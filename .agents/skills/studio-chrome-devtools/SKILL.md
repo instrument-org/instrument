@@ -165,7 +165,7 @@ A file that default-exports `async (app, args) => …` gets `scripts/studio-app.
 ```bash
 scripts/studio-drive rpc workspace.chats.tasks '{"id":"<chat-id>"}'
 scripts/studio-drive rpc workspace.chats.byId '{"id":"red-and-blue-squares"}'
-scripts/studio-drive rpc gateway.models.list
+scripts/studio-drive rpc workspace.models.list
 ```
 
 The input is one JSON argument, and the routes are the ones in `packages/workspace/src/rpc/routes/` under `workspace.`, plus Studio's own (`apps/studio/src/electron-main/rpc/routes/`) at the top level.
@@ -196,7 +196,7 @@ This is not `run-bash`, and the difference decides which one answers a question.
 Two routes start a chat and send its first prompt, the way the window's composer does, and no part of this has to go through the composer (whose ProseMirror editor is its own trap, see [references/repro-recipes.md](references/repro-recipes.md)). The chat's session id is the caller's to choose: `ses_` and a ULID.
 
 ```bash
-scripts/studio-drive rpc gateway.models.list                  # pick one; build <author>/<canonicalId>?provider=…&providerConfigId=…
+scripts/studio-drive rpc workspace.models.list                  # pick one; build <author>/<canonicalId>?provider=…&providerConfigId=…
 SES="ses_0$(LC_ALL=C tr -dc '0-9A-HJKMNP-TV-Z' </dev/urandom | head -c 25)"
 scripts/studio-drive rpc workspace.chats.ensure "{\"sessionId\":\"$SES\",\"firstWords\":\"smoke\"}"   # -> {id}
 scripts/studio-drive rpc workspace.message.create "{\"id\":\"<chat-id>\",\"newSessionId\":\"$SES\",\"modelURI\":\"<uri>\",\"prompt\":\"…\"}"

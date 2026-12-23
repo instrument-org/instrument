@@ -841,7 +841,7 @@ describe("the product guide's troubles", () => {
     rpc.answers["workspace.dismissals.live.list"] = {};
     // Only Auto, which a model Instrument no longer offers switches to and a
     // stopped chat is moved to, named as the guide stands in for any model.
-    rpc.answers["gateway.models.live.list"] = {
+    rpc.answers["workspace.models.live.list"] = {
       models: [
         {
           name: "<another model>",

@@ -318,7 +318,7 @@ export function readModelStatus({
 
 /** What a newer release of an image or a video model is read from. */
 export type ReplaceableModel = Pick<
-  RPCOutput["gateway"]["imageModels"]["list"]["models"][number],
+  RPCOutput["workspace"]["imageModels"]["list"]["models"][number],
   "id" | "maker" | "name" | "replacedBy" | "uri"
 >;
 

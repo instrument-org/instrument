@@ -125,7 +125,7 @@ export const CHOSEN = "bg-accent text-accent-foreground";
 const WORDS = "flex shrink-0 items-center gap-1 text-xs leading-4 font-medium";
 
 type ListError = NonNullable<
-  RPCOutput["gateway"]["models"]["list"]["errors"]
+  RPCOutput["workspace"]["models"]["list"]["errors"]
 >[number];
 
 /** A connection as the rail shows it: one that listed models, one whose list failed, or the chosen model's while it is not connected. */

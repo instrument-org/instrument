@@ -207,12 +207,19 @@ const connectionNotes: Extract<InboxMessage, { type: "noteConnection" }>[] = [];
 let servedCatalog:
   | Extract<InboxMessage, { type: "applyServedAppCatalog" }>
   | undefined;
+let servedModelSettings:
+  | Extract<InboxMessage, { type: "applyServedModelSettings" }>
+  | undefined;
 
 /** Keeps what a run of the host process needs told again from `message`. */
 function rememberForRuns(message: InboxMessage): void {
   switch (message.type) {
     case "applyServedAppCatalog": {
       servedCatalog = message;
+      return;
+    }
+    case "applyServedModelSettings": {
+      servedModelSettings = message;
       return;
     }
     case "noteConnection": {
@@ -236,13 +243,14 @@ function rememberForRuns(message: InboxMessage): void {
 /**
  * What main told the workspace that lives in the host's memory, told again
  * to each run: whether a window is in front, the network's changes, and
- * the app catalog our API served.
+ * the app catalog and model settings our API served.
  */
 function toldAgainEachRun(): InboxMessage[] {
   return [
     ...(inFront ? [inFront] : []),
     ...connectionNotes,
     ...(servedCatalog ? [servedCatalog] : []),
+    ...(servedModelSettings ? [servedModelSettings] : []),
   ];
 }
 

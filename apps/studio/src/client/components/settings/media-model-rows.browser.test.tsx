@@ -28,7 +28,7 @@ const grokImagine = (account: string) => ({
   uri: uri("x-ai/grok-imagine-image-2.0", "grok-account", account),
 });
 
-/** Instrument and two Grok accounts, as `gateway.imageModels.list` answers. */
+/** Instrument and two Grok accounts, as `workspace.imageModels.list` answers. */
 const CONNECTED = {
   connections: [
     { id: "instrument", type: "instrument" },
@@ -83,7 +83,7 @@ const saved = () =>
 describe("ImageModelRow", () => {
   it("stores a second Grok account's model, chosen from the account menu, with that account's id", async () => {
     answers.query.set("auth.live.hasToken", true);
-    answers.query.set("gateway.imageModels.live.list", CONNECTED);
+    answers.query.set("workspace.imageModels.live.list", CONNECTED);
     answers.query.set("preferences.live.imageModelURI", auto.uri);
     const screen = await renderInBrowser(<ImageModelRow />);
 
@@ -121,7 +121,7 @@ describe("ImageModelRow", () => {
 
   it("makes Instrument's first model the image model once signed in, and leaves a key's to the sheet", async () => {
     answers.query.set("auth.live.hasToken", false);
-    answers.query.set("gateway.imageModels.live.list", {
+    answers.query.set("workspace.imageModels.live.list", {
       connections: [],
       errors: [],
       models: [],
@@ -132,12 +132,12 @@ describe("ImageModelRow", () => {
     await userEvent.click(page.getByRole("button", { name: "Add a provider" }));
     const finish = openLogin.mock.lastCall?.[1] as () => void;
 
-    answers.call.set("gateway.imageModels.list", {
+    answers.call.set("workspace.imageModels.list", {
       ...CONNECTED,
       connections: [{ firstModelURI: "a-key", id: "key", type: "google" }],
     });
     finish();
-    answers.call.set("gateway.imageModels.list", {
+    answers.call.set("workspace.imageModels.list", {
       ...CONNECTED,
       connections: [
         { firstModelURI: "a-key", id: "key", type: "google" },
@@ -172,7 +172,7 @@ describe("ImageModelRow", () => {
     const nanoBanana3 = google("gemini-nano-banana-3", "Nano Banana 3");
     answers.query.set("auth.live.hasToken", true);
     answers.query.set("workspace.dismissals.live.list", {});
-    answers.query.set("gateway.imageModels.live.list", {
+    answers.query.set("workspace.imageModels.live.list", {
       connections: [{ id: "google-key", type: "google" }],
       errors: [],
       models: [
@@ -217,7 +217,7 @@ describe("ImageModelRow", () => {
     answers.query.set("billing.offer", {
       trial: { available: true, cardRequired: false, days: 7 },
     });
-    answers.query.set("gateway.imageModels.live.list", {
+    answers.query.set("workspace.imageModels.live.list", {
       connections: [],
       errors: [],
       models: [],
@@ -249,7 +249,7 @@ describe("VideoModelRow", () => {
   const row = () => page.getByRole("combobox", { name: "Video model" });
 
   it("is there only once something connected makes videos", async () => {
-    answers.query.set("gateway.videoModels.live.list", {
+    answers.query.set("workspace.videoModels.live.list", {
       connections: [],
       errors: [],
       models: [],
@@ -265,7 +265,7 @@ describe("VideoModelRow", () => {
   });
 
   it("opens Add a video provider once for each link to it with nothing connected", async () => {
-    answers.query.set("gateway.videoModels.live.list", {
+    answers.query.set("workspace.videoModels.live.list", {
       connections: [],
       errors: [],
       models: [],
@@ -316,7 +316,7 @@ describe("VideoModelRow", () => {
       uri: uri(`google/${id}`, "openrouter", "or"),
     });
     const plain = video("plain", "Plain Video");
-    answers.query.set("gateway.videoModels.live.list", {
+    answers.query.set("workspace.videoModels.live.list", {
       connections: [{ id: "or", type: "openrouter" }],
       errors: [],
       models: [plain, video("omni", "Omni", true)],

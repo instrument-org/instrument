@@ -63,7 +63,7 @@ beforeEach(() => {
   data.clear();
   reads.clear();
   data.set("preferences.live.get", { keepHistory: true });
-  data.set("gateway.models.live.list", { models: [] });
+  data.set("workspace.models.live.list", { models: [] });
   calls.set("actions.list", () => ({
     actions: [
       {

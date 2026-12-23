@@ -145,17 +145,6 @@ vi.mock("@/client/rpc/client", async () => ({
         },
       },
     },
-    gateway: {
-      models: {
-        live: {
-          list: {
-            experimental_liveOptions: query("models", () => ({
-              models: platform.models,
-            })),
-          },
-        },
-      },
-    },
     billing: {
       offer: { queryOptions: query("offer", () => platform.offer) },
       openWebsite: { call: openWebsite },
@@ -187,6 +176,15 @@ vi.mock("@/client/rpc/client", async () => ({
       },
     },
     workspace: {
+      models: {
+        live: {
+          list: {
+            experimental_liveOptions: query("models", () => ({
+              models: platform.models,
+            })),
+          },
+        },
+      },
       decision: { available: { queryKey: () => ["decision-available"] } },
       dismissals: {
         live: {

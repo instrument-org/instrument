@@ -1,0 +1,116 @@
+import {
+  AIGatewayImageModel,
+  AIGatewayVideoModel,
+  mediaModelListSchema,
+  ModelListSchema,
+  onReportedFastMode,
+} from "@instrument-org/ai-gateway";
+import { eventIterator } from "@orpc/server";
+
+import {
+  cachedModelList,
+  imageModels as imageModelsOf,
+  listModels,
+  type MediaModels,
+  videoModels as videoModelsOf,
+} from "../../lib/model-access/model-list";
+import { base } from "../base";
+import { liveRead } from "../live-read";
+import { publisher } from "../publisher";
+
+let followsFastMode = false;
+
+/**
+ * Says the models changed whenever a Claude account's Claude Code says
+ * whether it runs fast, which the models' choices read.
+ */
+function followFastMode() {
+  if (followsFastMode) {
+    return;
+  }
+  followsFastMode = true;
+  onReportedFastMode(() => {
+    publisher.publish("models.changed", null);
+  });
+}
+
+/** Every connection's chat models, fetched or cached. */
+const list = base
+  .output(ModelListSchema)
+  .handler(({ context }) => listModels(context.workspaceConfig));
+
+const live = {
+  /**
+   * Every connection's chat models: the list as last listed, while one was,
+   * then the fresh one, read again whenever the connections, the routes or
+   * what a person may choose about a model change.
+   */
+  list: base.output(eventIterator(ModelListSchema)).handler(async function* ({
+    context,
+    signal,
+  }) {
+    followFastMode();
+    // Subscribed before anything is read, so a change that lands while the
+    // cached or fresh list is on its way is read again rather than lost.
+    const changes = [publisher.subscribe("models.changed", { signal })];
+    const cached = cachedModelList(context.workspaceConfig);
+    if (cached) {
+      yield cached;
+    }
+    yield* liveRead({
+      changes,
+      read: () => listModels(context.workspaceConfig),
+    });
+  }),
+};
+
+/**
+ * A media model list: the lists known without reading anything while the
+ * fresh read runs, then the fresh one, read again as the connections change.
+ */
+async function* liveMediaModels<Model>(
+  media: MediaModels<Model>,
+  signal: AbortSignal | undefined,
+) {
+  // Subscribed before anything is read, as the chat models' stream is.
+  const changes = [publisher.subscribe("models.changed", { signal })];
+  const known = await media.known();
+  if (known) {
+    yield known;
+  }
+  yield* liveRead({ changes, read: () => media.list() });
+}
+
+export const models = { list, live };
+
+const ImageModelListSchema = mediaModelListSchema(AIGatewayImageModel.Schema);
+
+/** The connections that make images and their models, for Settings › Image model. */
+export const imageModels = {
+  list: base
+    .output(ImageModelListSchema)
+    .handler(({ context }) => imageModelsOf(context.workspaceConfig).list()),
+  live: {
+    list: base
+      .output(eventIterator(ImageModelListSchema))
+      .handler(({ context, signal }) =>
+        liveMediaModels(imageModelsOf(context.workspaceConfig), signal),
+      ),
+  },
+};
+
+const VideoModelListSchema = mediaModelListSchema(AIGatewayVideoModel.Schema);
+
+/** The connections that make videos and their models, for Settings › Video model. */
+export const videoModels = {
+  list: base
+    .output(VideoModelListSchema)
+    .handler(({ context }) => videoModelsOf(context.workspaceConfig).list()),
+  live: {
+    list: base
+      .output(eventIterator(VideoModelListSchema))
+      .handler(({ context, signal }) =>
+        liveMediaModels(videoModelsOf(context.workspaceConfig), signal),
+      ),
+  },
+};

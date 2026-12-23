@@ -6,8 +6,8 @@ import {
   readModelURI,
 } from "@instrument-org/ai-gateway/client";
 
-type ImageList = RPCOutput["gateway"]["imageModels"]["list"];
-type VideoList = RPCOutput["gateway"]["videoModels"]["list"];
+type ImageList = RPCOutput["workspace"]["imageModels"]["list"];
+type VideoList = RPCOutput["workspace"]["videoModels"]["list"];
 
 /** What picking an image or a video model reads of one. */
 export type MediaModel = Pick<
@@ -28,8 +28,8 @@ export async function readMediaModels(kind: MediaKind): Promise<{
   models: MediaModel[];
 }> {
   return kind === "image"
-    ? await rpcClient.gateway.imageModels.list.call()
-    : await rpcClient.gateway.videoModels.list.call();
+    ? await rpcClient.workspace.imageModels.list.call()
+    : await rpcClient.workspace.videoModels.list.call();
 }
 
 /** Makes this the model every chat makes images or videos with. */

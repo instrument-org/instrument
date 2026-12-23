@@ -1,3 +1,4 @@
+import { useModelList } from "@/client/hooks/use-model-list";
 import { noResultsFor } from "@/client/lib/no-results";
 import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import { ModelMakerIcon } from "@/client/components/model-maker-icon";
@@ -127,9 +128,7 @@ export function useMainModelChoice(
   connection?: LastConnection,
   { startsOnNew = false }: { startsOnNew?: boolean } = {},
 ) {
-  const { data: list, isLoading } = useQuery(
-    rpcClient.gateway.models.live.list.experimental_liveOptions(),
-  );
+  const { data: list, isLoading } = useModelList();
   const { data: defaultURI, isPending: isDefaultPending } = useQuery(
     rpcClient.preferences.live.storedDefaultModelURI.experimental_liveOptions(),
   );

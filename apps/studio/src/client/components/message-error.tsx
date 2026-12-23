@@ -1,3 +1,4 @@
+import { useModelList } from "@/client/hooks/use-model-list";
 import {
   type AIGatewayModel,
   type AIGatewayModelURI,
@@ -129,9 +130,7 @@ export function MessageError({
   onRunAgain,
 }: MessageErrorProps) {
   const error = message.metadata.error;
-  const { data: modelsData } = useQuery(
-    rpcClient.gateway.models.live.list.experimental_liveOptions(),
-  );
+  const { data: modelsData } = useModelList();
   const [showDetails, setShowDetails] = useState(false);
   const [expandedPast, setExpandedPast] = useState(false);
   const [reportSent, setReportSent] = useState(false);

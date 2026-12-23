@@ -168,7 +168,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-119 procedures only main may call, and the 176 of the window port below.
+119 procedures only main may call, and the 182 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -300,6 +300,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | --- | --- | --- |
 | `accountSignedIn` | drop | once |
 | `applyServedAppCatalog` | wait | again |
+| `applyServedModelSettings` | wait | again |
 | `lookAgainAtBundledMacApps` | drop | once |
 | `mainState` | wait | first |
 | `mainStateChanged` | wait | covered |
@@ -317,7 +318,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-176 procedures, served to each window on a port of its own and to main on the host port.
+182 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -414,6 +415,8 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.devices.running` | stream |
 | `workspace.dismissals.live.list` | stream |
 | `workspace.dismissals.set` | call |
+| `workspace.imageModels.list` | call |
+| `workspace.imageModels.live.list` | stream |
 | `workspace.instructions.create` | call |
 | `workspace.instructions.file` | call |
 | `workspace.memory.forget` | call |
@@ -432,6 +435,8 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.message.live.whole` | stream |
 | `workspace.message.older` | call |
 | `workspace.message.version` | call |
+| `workspace.models.list` | call |
+| `workspace.models.live.list` | stream |
 | `workspace.permissions.allowThroughProtection` | call |
 | `workspace.permissions.answer` | call |
 | `workspace.permissions.cloudFolders` | call |
@@ -494,6 +499,8 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.storage.workingFiles.list` | call |
 | `workspace.storage.workingFiles.putBack` | call |
 | `workspace.storage.workingFiles.trash` | call |
+| `workspace.videoModels.list` | call |
+| `workspace.videoModels.live.list` | stream |
 | `workspace.window.ensure` | call |
 | `workspace.window.events.tab` | stream |
 | `workspace.window.tabDone` | call |

@@ -1,20 +1,18 @@
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
-import { publisher } from "@/electron-main/rpc/publisher";
-import {
-  applyServedModelSettings,
-  onReportedFastMode,
-} from "@instrument-org/ai-gateway/electron";
+import { applyServedModelSettings } from "@instrument-org/ai-gateway/electron";
 import { app } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
 import { createScopedLogger } from "./electron-logger";
+import { postToHost } from "./workspace-host-client";
 
 /**
  * What our API says each model's thinking levels and fast mode are, for the
  * connections whose own model lists do not say. The last copy used is kept in
- * userData, so a launch without the network still has it.
+ * userData, so a launch without the network still has it, and the host is
+ * told each copy used, which its model lists and requests read.
  */
 
 const log = createScopedLogger("ModelSettings");
@@ -75,12 +73,12 @@ async function fetchModelSettings(): Promise<void> {
       log.warn("Kept the model settings as they were: could not read the new");
       return;
     }
+    postToHost({ document, type: "applyServedModelSettings" });
     writeState({
       document,
       etag: response.headers.get("etag") ?? undefined,
       fetchedAt: Date.now(),
     });
-    publisher.publish("model-choices.updated", null);
   } catch (error) {
     log.warn(new Error("Could not fetch the model settings", { cause: error }));
   }
@@ -92,9 +90,13 @@ async function fetchModelSettings(): Promise<void> {
  */
 export function startModelSettings() {
   const { document } = readState();
-  if (document !== undefined && !applyServedModelSettings(document)) {
-    // Asked for whole, as its ETag would answer that nothing changed.
-    writeState({ fetchedAt: 0 });
+  if (document !== undefined) {
+    if (applyServedModelSettings(document)) {
+      postToHost({ document, type: "applyServedModelSettings" });
+    } else {
+      // Asked for whole, as its ETag would answer that nothing changed.
+      writeState({ fetchedAt: 0 });
+    }
   }
   void fetchModelSettings();
   setInterval(() => void fetchModelSettings(), POLL_MS);
@@ -102,8 +104,5 @@ export function startModelSettings() {
     if (Date.now() - readState().fetchedAt > POLL_MS) {
       void fetchModelSettings();
     }
-  });
-  onReportedFastMode(() => {
-    publisher.publish("model-choices.updated", null);
   });
 }

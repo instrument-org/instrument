@@ -6,7 +6,7 @@
 //   node studio-drive.mjs run chat-turn.mjs --quiet --args '{"chat":"<id>","session":"ses_…","prompt":"…"}'
 //
 // Without `chat` it starts a new chat and opens it. `model` is a model URI
-// (`gateway.models.list`); without one it takes Instrument's Auto.
+// (`workspace.models.list`); without one it takes Instrument's Auto.
 // It returns when the chat has gone idle or one of its own cards is waiting,
 // whichever comes first, with `waitingOn` listing the cards. `answer`
 // ("allowed", "always" or "declined") answers the chat's open cards first, as
@@ -87,14 +87,14 @@ export default async (app, args) => {
 };
 
 async function firstModel(app) {
-  const models = await app.rpc("gateway.models.list", {});
+  const models = await app.rpc("workspace.models.list", {});
   const all = Array.isArray(models) ? models : (models.models ?? []);
   // Instrument's own Auto is what a new chat gets, so it is the default here.
   const first =
     all.find((model) => model.uri?.startsWith("instrument/auto")) ?? all[0];
   if (!first?.uri) {
     throw new Error(
-      "No model to send with. Pass model, a URI from gateway.models.list.",
+      "No model to send with. Pass model, a URI from workspace.models.list.",
     );
   }
   return first.uri;

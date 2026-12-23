@@ -1,3 +1,4 @@
+import { useModelList } from "@/client/hooks/use-model-list";
 import { openLogin } from "@/client/atoms/login-modal";
 import { openReportDialog } from "@/client/atoms/report-dialog";
 import { useOpenSettings } from "@/client/components/window/use-open-settings";
@@ -152,9 +153,7 @@ export function useChatNote({
     refetch,
   } = useBillingStatus();
   // Whether a model on another connection could take a refused turn instead.
-  const { data: modelsData } = useQuery(
-    rpcClient.gateway.models.live.list.experimental_liveOptions(),
-  );
+  const { data: modelsData } = useModelList();
   const hasOtherModel =
     modelsData?.models.some(
       (model) => model.params.provider !== OUR_MODELS.providerType,

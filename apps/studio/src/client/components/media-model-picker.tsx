@@ -54,7 +54,7 @@ import {
 } from "./model-picker";
 import { ModelMakerIcon } from "./model-maker-icon";
 
-type ImageList = RPCOutput["gateway"]["imageModels"]["list"];
+type ImageList = RPCOutput["workspace"]["imageModels"]["list"];
 
 /** What each kind's picker says. */
 const WORDS: Record<

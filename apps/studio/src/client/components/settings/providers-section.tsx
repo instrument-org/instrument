@@ -1,3 +1,4 @@
+import { useModelList } from "@/client/hooks/use-model-list";
 import { APP_NAME } from "@instrument-org/shared";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import { openLogin } from "@/client/atoms/login-modal";
@@ -111,12 +112,7 @@ export function ProvidersSection() {
 function DefaultModelRow() {
   const [modelURI, setModelURI, saveModelURI, choice, setChoice] =
     useDefaultModelURI();
-  const {
-    data: modelsData,
-    isError,
-    isLoading,
-    refetch,
-  } = useQuery(rpcClient.gateway.models.live.list.experimental_liveOptions());
+  const { data: modelsData, isError, isLoading, refetch } = useModelList();
   const { data: disabledProviders = [] } = useQuery(
     rpcClient.providerConfig.live.disabled.experimental_liveOptions(),
   );

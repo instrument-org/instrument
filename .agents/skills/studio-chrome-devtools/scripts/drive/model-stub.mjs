@@ -278,7 +278,7 @@ export async function registerStub(rpc, { baseURL, modelId }, name) {
   });
   const { id } = (await rpc("providerConfig.list", {})).find((each) => each.displayName === name);
   for (const deadline = Date.now() + 15_000; ; ) {
-    const listed = await rpc("gateway.models.list", {});
+    const listed = await rpc("workspace.models.list", {});
     const models = Array.isArray(listed) ? listed : listed.models;
     const uri = models.find((each) => {
       const text = String(each.uri);

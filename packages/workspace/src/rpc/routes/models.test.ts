@@ -1,0 +1,234 @@
+import {
+  AIGatewayModel,
+  type AIGatewayProviderConfig,
+} from "@instrument-org/ai-gateway";
+import { CLAUDE_ACCOUNT_PROVIDER_CONFIG } from "@instrument-org/shared";
+import { call } from "@orpc/server";
+import { beforeEach, expect, it, vi } from "vitest";
+
+import { getWorkspaceConfig } from "../../lib/workspace-config";
+import { type WorkspaceConfig } from "../../types";
+import { type WorkspaceRPCContext } from "../base";
+import { publisher } from "../publisher";
+import { imageModels, models } from "./models";
+
+const mocks = vi.hoisted(() => ({
+  fetchModels: vi.fn(),
+  listImageModels: vi.fn(),
+}));
+
+vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchModelResultsForProviders: mocks.fetchModels,
+  listImageModels: mocks.listImageModels,
+}));
+
+const cachedModel = AIGatewayModel.Schema.parse({
+  author: "anthropic",
+  canonicalId: "claude-sonnet-4.6",
+  features: [],
+  name: "Claude Sonnet 4.6",
+  params: { provider: "claude-account", providerConfigId: "claude-account" },
+  providerId: "claude-sonnet-4-6",
+  providerName: "Claude",
+  tags: [],
+  uri: "anthropic/claude-sonnet-4.6?provider=claude-account&providerConfigId=claude-account",
+});
+
+const banana = {
+  id: "gemini-3.1-flash-image",
+  maker: "google",
+  name: "Nano Banana 2",
+  params: {},
+  uri: "google/gemini-3.1-flash-image?provider=google&providerConfigId=g",
+};
+
+const flare = {
+  id: "openai/gpt-image-2.6-flare",
+  maker: "openai",
+  name: "GPT Image 2.6 Flare",
+  params: {},
+  uri: "openai/gpt-image-2.6-flare?provider=openrouter&providerConfigId=o",
+};
+
+// The Claude account's connection holds no key: Claude Code keeps the sign-in.
+const claude = {
+  ...CLAUDE_ACCOUNT_PROVIDER_CONFIG,
+  apiKey: "NOT_NEEDED",
+} as AIGatewayProviderConfig.Type;
+
+const openRouter = {
+  apiKey: "key",
+  cacheIdentifier: "o",
+  id: "o",
+  type: "openrouter",
+} as AIGatewayProviderConfig.Type;
+const google = {
+  apiKey: "key",
+  cacheIdentifier: "g",
+  id: "g",
+  type: "google",
+} as AIGatewayProviderConfig.Type;
+
+/** A context whose config has `configs` and these caches. */
+function contextWith({
+  configs,
+  imageCache,
+  modelCache,
+  refresh,
+}: {
+  configs: () => AIGatewayProviderConfig.Type[];
+  imageCache?: (cacheIdentifier: string) => unknown[] | undefined;
+  modelCache?: (cacheIdentifier: string) => unknown[] | undefined;
+  refresh?: (id: string) => Promise<boolean>;
+}) {
+  const workspaceConfig = {
+    ...getWorkspaceConfig(),
+    getAIProviderConfigs: configs,
+    imageModelCache: {
+      read: (cacheIdentifier: string) => imageCache?.(cacheIdentifier),
+      write: vi.fn(),
+    },
+    modelCache: {
+      read: (cacheIdentifier: string) => modelCache?.(cacheIdentifier),
+      write: vi.fn(),
+    },
+    modelRoutes: {
+      read: () => ({}),
+      remember: vi.fn(),
+      unavailable: () => new Set(),
+    },
+    refreshExpiredCredentials: refresh,
+  } as WorkspaceConfig;
+  return { workspaceConfig } as WorkspaceRPCContext;
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.fetchModels.mockResolvedValue([]);
+});
+
+it("streams the models as last listed, then the fresh list, and lists again when the connections change", async () => {
+  const configs = vi.fn(() => [claude]);
+  const context = contextWith({ configs, modelCache: () => [cachedModel] });
+  mocks.fetchModels.mockResolvedValue([{ ok: true, value: [cachedModel] }]);
+  const abort = new AbortController();
+  const stream = await call(models.live.list, undefined, {
+    context,
+    signal: abort.signal,
+  });
+
+  const cached = await stream.next();
+  expect(cached.value).toEqual({
+    connections: [{ id: "claude-account", type: "claude-account" }],
+    errors: [],
+    models: [{ ...cachedModel, details: { inputs: [] } }],
+    routes: {},
+  });
+  expect(mocks.fetchModels).not.toHaveBeenCalled();
+
+  expect((await stream.next()).value).toEqual(cached.value);
+  expect(mocks.fetchModels).toHaveBeenCalledTimes(1);
+
+  const again = stream.next();
+  publisher.publish("models.changed", null);
+  await again;
+  expect(mocks.fetchModels).toHaveBeenCalledTimes(2);
+  abort.abort();
+  await stream.return?.();
+});
+
+it("refreshes an account's expired token before listing its models", async () => {
+  const chatgpt = {
+    apiKey: "token",
+    cacheIdentifier: "c",
+    id: "c",
+    type: "chatgpt-account",
+  } as AIGatewayProviderConfig.Type;
+  const refresh = vi.fn(() => Promise.resolve(false));
+  const context = contextWith({ configs: () => [chatgpt, google], refresh });
+
+  await call(models.list, undefined, { context });
+
+  expect(refresh).toHaveBeenCalledExactlyOnceWith("c");
+  expect(refresh.mock.invocationCallOrder[0]).toBeLessThan(
+    mocks.fetchModels.mock.invocationCallOrder[0] ?? 0,
+  );
+});
+
+it("lists the image models of only the connections that make images, with each failure and each one's first pick", async () => {
+  mocks.listImageModels.mockImplementation(({ type }: { type: string }) =>
+    Promise.resolve(
+      type === "google"
+        ? { ok: true, value: [banana] }
+        : { error: new Error("offline"), ok: false },
+    ),
+  );
+  const context = contextWith({
+    configs: () => [claude, openRouter, google],
+  });
+
+  const listed = await call(imageModels.list, undefined, { context });
+
+  expect(listed).toEqual({
+    connections: [
+      {
+        firstModelURI:
+          "openai/gpt-image-2.6-flare?provider=openrouter&providerConfigId=o",
+        id: "o",
+        type: "openrouter",
+      },
+      {
+        firstModelURI:
+          "google/gemini-3.1-flash-lite-image?provider=google&providerConfigId=g",
+        id: "g",
+        type: "google",
+      },
+    ],
+    errors: [{ config: { id: "o", type: "openrouter" }, message: "offline" }],
+    models: [banana],
+  });
+});
+
+it("streams the image models known without reading before the fresh list, and waits when OpenRouter's was never read", async () => {
+  // OpenRouter's catalog never answers; Google's list is kept in the app.
+  mocks.listImageModels.mockImplementation(({ type }: { type: string }) =>
+    type === "openrouter"
+      ? new Promise(() => {})
+      : Promise.resolve({ ok: true, value: [banana] }),
+  );
+  const streamWith = async (cached: unknown[] | undefined) => {
+    const context = contextWith({
+      configs: () => [openRouter, google],
+      imageCache: () => cached,
+    });
+    return call(imageModels.live.list, undefined, {
+      context,
+      signal: new AbortController().signal,
+    });
+  };
+
+  const warm = await streamWith([flare]);
+  const first = await warm.next();
+  expect(first.value).toMatchObject({ models: [flare, banana] });
+  await warm.return?.();
+
+  mocks.listImageModels.mockClear();
+  const cold = await streamWith(undefined);
+  let yielded = false;
+  void cold.next().then(() => {
+    yielded = true;
+  });
+  // The fresh read starts only past the cached yield, so once it has, a
+  // cached list would already have arrived.
+  await vi.waitFor(
+    () =>
+      expect(mocks.listImageModels).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+      ),
+    { interval: 1 },
+  );
+  await Promise.resolve();
+  expect(yielded).toBe(false);
+});

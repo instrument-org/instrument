@@ -619,7 +619,7 @@ async function main() {
             z.looseObject({ providerId: z.string(), uri: z.string() }),
           ),
         })
-        .parse(await studioRpc(app, "gateway.models.list"));
+        .parse(await studioRpc(app, "workspace.models.list"));
       modelURI =
         models.find((model) => model.providerId === "instrument/auto")?.uri ??
         "";

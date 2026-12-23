@@ -38,7 +38,7 @@ vi.mock("@/client/rpc/client", async () => ({
     {
       query: (route) => {
         switch (route) {
-          case "gateway.videoModels.live.list": {
+          case "workspace.videoModels.live.list": {
             return { connections, errors: [], models: [] };
           }
           case "grokAccount.live.status": {

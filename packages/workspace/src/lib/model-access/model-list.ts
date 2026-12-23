@@ -1,0 +1,271 @@
+import {
+  type AIGatewayImageModel,
+  type AIGatewayModel,
+  type AIGatewayModelURI,
+  type AIGatewayProviderConfig,
+  type AIGatewayVideoModel,
+  fetchModelResultsForProviders,
+  firstImageModelURI,
+  firstVideoModelURI,
+  listImageModels,
+  listVideoModels,
+  makesImages,
+  makesVideo,
+  type ModelList,
+  modelListOf,
+} from "@instrument-org/ai-gateway";
+
+import { type WorkspaceConfig } from "../../types";
+
+/** What a model list reads of the workspace config. */
+export type ModelListConfig = Pick<
+  WorkspaceConfig,
+  | "captureException"
+  | "getAIProviderConfigs"
+  | "imageModelCache"
+  | "modelCache"
+  | "modelRoutes"
+  | "refreshExpiredCredentials"
+  | "videoModelCache"
+>;
+
+/** The kinds of connection whose credential expires and is refreshed. */
+const EXPIRING = new Set<AIGatewayProviderConfig.Type["type"]>([
+  "chatgpt-account",
+  "grok-account",
+]);
+
+/**
+ * Refreshes each of `configs`' credentials that has expired, so a list asks
+ * the provider with one it accepts.
+ */
+async function refreshExpired(
+  config: ModelListConfig,
+  configs: readonly AIGatewayProviderConfig.Type[],
+): Promise<void> {
+  const refresh = config.refreshExpiredCredentials;
+  if (!refresh) {
+    return;
+  }
+  await Promise.all(
+    configs
+      .filter(({ type }) => EXPIRING.has(type))
+      .map(({ id }) => refresh(id).catch(() => false)),
+  );
+}
+
+/**
+ * Every model the connections that are on list, fetched or cached, and
+ * whether any list failed: what the default model is picked from.
+ */
+export async function fetchModels(config: ModelListConfig): Promise<{
+  errors: ModelList["errors"];
+  hasFailed: boolean;
+  models: AIGatewayModel.Type[];
+  providers: AIGatewayProviderConfig.Type[];
+}> {
+  const providers = config.getAIProviderConfigs();
+  if (providers.length === 0) {
+    return { errors: [], hasFailed: false, models: [], providers };
+  }
+  await refreshExpired(config, providers);
+  const results = await fetchModelResultsForProviders(providers, {
+    captureException: config.captureException,
+    modelCache: config.modelCache,
+  });
+  const errors: ModelList["errors"] = [];
+  const models: AIGatewayModel.Type[] = [];
+  for (const result of results) {
+    if (result.ok) {
+      models.push(...result.value);
+    } else {
+      errors.push({
+        config: result.error.config,
+        message: result.error.message,
+      });
+    }
+  }
+  return { errors, hasFailed: errors.length > 0, models, providers };
+}
+
+/** Every connection's models, fetched or cached, as the picker reads them. */
+export async function listModels(config: ModelListConfig): Promise<ModelList> {
+  const { errors, models, providers } = await fetchModels(config);
+  return modelListOf({
+    errors,
+    models,
+    providers,
+    routes: config.modelRoutes?.read() ?? {},
+  });
+}
+
+/**
+ * Every connection's models as last listed, read without asking any
+ * provider; undefined when none was ever listed.
+ */
+export function cachedModelList(
+  config: Pick<
+    ModelListConfig,
+    "getAIProviderConfigs" | "modelCache" | "modelRoutes"
+  >,
+): ModelList | undefined {
+  const providers = config.getAIProviderConfigs();
+  const models = providers.flatMap(
+    ({ cacheIdentifier }) => config.modelCache.read(cacheIdentifier) ?? [],
+  );
+  return models.length > 0
+    ? modelListOf({
+        models,
+        providers,
+        routes: config.modelRoutes?.read() ?? {},
+      })
+    : undefined;
+}
+
+/** One connection's media models, or why they could not be listed. */
+type ListResult<Model> = {
+  config: AIGatewayProviderConfig.Type;
+  result: { ok: false; error: Error } | { ok: true; value: Model[] };
+};
+
+/** The models of the connections that make images, or videos. */
+export interface MediaModels<Model> {
+  /** Every connection's models, read afresh where they are read from a catalog. */
+  list(): Promise<MediaModelList<Model>>;
+  /**
+   * The models known without reading anything: each connection's kept
+   * list, and a catalog's as last read. Undefined while one has never been
+   * read, so a reader waits for the fresh list rather than show it missing.
+   */
+  known(): Promise<MediaModelList<Model> | undefined>;
+}
+
+/** What a media model list answers. */
+export interface MediaModelList<Model> {
+  connections: {
+    displayName?: string;
+    firstModelURI?: AIGatewayModelURI.Type;
+    id: AIGatewayProviderConfig.Type["id"];
+    type: AIGatewayProviderConfig.Type["type"];
+  }[];
+  errors: ModelList["errors"];
+  models: Model[];
+}
+
+function mediaModels<Model>(
+  config: ModelListConfig,
+  {
+    cached,
+    firstURI,
+    list,
+    makes,
+  }: {
+    /**
+     * A connection's last list where its models are read from a catalog,
+     * undefined where that was never read, and "kept" where the app keeps them.
+     */
+    cached: (
+      config: AIGatewayProviderConfig.Type,
+    ) => "kept" | undefined | Model[];
+    firstURI: (
+      configs: AIGatewayProviderConfig.Type[],
+    ) => AIGatewayModelURI.Type | undefined;
+    list: (
+      config: AIGatewayProviderConfig.Type,
+    ) => Promise<ListResult<Model>["result"]>;
+    makes: (type: AIGatewayProviderConfig.Type["type"]) => boolean;
+  },
+): MediaModels<Model> {
+  const connectionsOf = () =>
+    config.getAIProviderConfigs().filter(({ type }) => makes(type));
+  const answer = (results: ListResult<Model>[]): MediaModelList<Model> => ({
+    connections: results.map(({ config: each }) => ({
+      displayName: each.displayName,
+      firstModelURI: firstURI([each]),
+      id: each.id,
+      type: each.type,
+    })),
+    errors: results.flatMap(({ config: each, result }) =>
+      result.ok
+        ? []
+        : [
+            {
+              config: {
+                displayName: each.displayName,
+                id: each.id,
+                type: each.type,
+              },
+              message: result.error.message,
+            },
+          ],
+    ),
+    models: results.flatMap(({ result }) => (result.ok ? result.value : [])),
+  });
+  return {
+    known: async () => {
+      const results: ListResult<Model>[] = [];
+      for (const each of connectionsOf()) {
+        const last = cached(each);
+        if (last === undefined) {
+          return undefined;
+        }
+        results.push({
+          config: each,
+          result:
+            last === "kept" ? await list(each) : { ok: true, value: last },
+        });
+      }
+      return answer(results);
+    },
+    list: async () => {
+      const connections = connectionsOf();
+      await refreshExpired(config, connections);
+      return answer(
+        await Promise.all(
+          connections.map(async (each) => ({
+            config: each,
+            result: await list(each),
+          })),
+        ),
+      );
+    },
+  };
+}
+
+/** The connections that make images, with their models. */
+export function imageModels(
+  config: ModelListConfig,
+): MediaModels<AIGatewayImageModel.Type> {
+  const cache = config.imageModelCache;
+  return mediaModels(config, {
+    cached: ({ cacheIdentifier, type }) =>
+      type === "openrouter" ? cache?.read(cacheIdentifier) : "kept",
+    firstURI: firstImageModelURI,
+    list: (each) =>
+      listImageModels(each, {
+        cache,
+        captureException: config.captureException,
+      }),
+    makes: makesImages,
+  });
+}
+
+/** The connections that make videos, with their models. */
+export function videoModels(
+  config: ModelListConfig,
+): MediaModels<AIGatewayVideoModel.Type> {
+  const cache = config.videoModelCache;
+  return mediaModels(config, {
+    cached: ({ cacheIdentifier, type }) =>
+      type === "openrouter" || type === "vercel"
+        ? cache?.read(cacheIdentifier)
+        : "kept",
+    firstURI: firstVideoModelURI,
+    list: (each) =>
+      listVideoModels(each, {
+        cache,
+        captureException: config.captureException,
+      }),
+    makes: makesVideo,
+  });
+}

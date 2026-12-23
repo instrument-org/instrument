@@ -180,7 +180,7 @@ async function seed(file) {
   // A seed with no chats needs no model.
   let chatModel;
   if (spec.chats?.length) {
-    const { models } = JSON.parse(drive("rpc", "gateway.models.list", "{}", "--clean-room", room));
+    const { models } = JSON.parse(drive("rpc", "workspace.models.list", "{}", "--clean-room", room));
     chatModel = models.find((m) => m.name === (spec.chatModel ?? "Claude"));
     if (!chatModel) {
       throw new Error(`No model named ${spec.chatModel ?? "Claude"}: is the clean room signed in? (${models.map((m) => m.name).join(", ")})`);

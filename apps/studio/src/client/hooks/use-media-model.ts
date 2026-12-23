@@ -37,7 +37,9 @@ export function useImageModel({ enabled = true }: { enabled?: boolean } = {}) {
     }),
   );
   const list = useQuery(
-    rpcClient.gateway.imageModels.live.list.experimental_liveOptions({ input }),
+    rpcClient.workspace.imageModels.live.list.experimental_liveOptions({
+      input,
+    }),
   );
   const { data: hasToken } = useQuery(
     rpcClient.auth.live.hasToken.experimental_liveOptions({ input }),
@@ -68,7 +70,7 @@ export function useVideoModel() {
     rpcClient.preferences.live.videoModelURI.experimental_liveOptions(),
   );
   const list = useQuery(
-    rpcClient.gateway.videoModels.live.list.experimental_liveOptions(),
+    rpcClient.workspace.videoModels.live.list.experimental_liveOptions(),
   );
   return useMediaModel({
     kind: "video",
@@ -77,12 +79,12 @@ export function useVideoModel() {
   });
 }
 
-type Connections = RPCOutput["gateway"]["imageModels"]["list"]["connections"];
+type Connections = RPCOutput["workspace"]["imageModels"]["list"]["connections"];
 
-/** What `gateway.imageModels` and `gateway.videoModels` both answer. */
+/** What `workspace.imageModels` and `workspace.videoModels` both answer. */
 interface MediaList<Model> {
   connections: Connections;
-  errors: RPCOutput["gateway"]["imageModels"]["list"]["errors"];
+  errors: RPCOutput["workspace"]["imageModels"]["list"]["errors"];
   models: Model[];
 }
 

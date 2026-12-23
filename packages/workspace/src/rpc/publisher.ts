@@ -180,6 +180,12 @@ export const publisher = new EventPublisherWithDropAlarm<{
     forSession: undefined | { chatId: ChatId; sessionId: StoreId.Session };
   };
   /**
+   * What a model list reads may have changed: the connections, the routes,
+   * or what a person may choose about a model. Carries no payload because
+   * every listener re-reads the list.
+   */
+  "models.changed": null;
+  /**
    * The workspace skills directory changed: a skill was installed, revised, or
    * deleted. Carries no payload because every listener re-reads the list.
    */

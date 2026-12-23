@@ -109,7 +109,7 @@ vi.mock("@/client/rpc/client", async () => ({
         },
       },
     },
-    gateway: {
+    workspace: {
       models: {
         live: {
           list: {

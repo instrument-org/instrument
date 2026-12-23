@@ -9,6 +9,7 @@ import { dismissals } from "./routes/dismissals";
 import { instructions } from "./routes/instructions";
 import { memory } from "./routes/memory";
 import { message } from "./routes/message";
+import { imageModels, models, videoModels } from "./routes/models";
 import { permissions } from "./routes/permissions";
 import { printing } from "./routes/printing";
 
@@ -31,7 +32,9 @@ export const router = {
   dismissals,
   instructions,
   memory,
+  imageModels,
   message,
+  models,
   permissions,
   printing,
   session,
@@ -40,6 +43,7 @@ export const router = {
   skill,
   storage,
   projects,
+  videoModels,
   window,
 };
 

@@ -7,7 +7,7 @@
 //   node studio-drive.mjs run perf-chat-turns.mjs --clean-room perf --allow-reload \
 //     --args '{"prompts":["Without using any tools, write 600 words on lighthouses."]}'
 //
-// Without `model` (a URI from gateway.models.list) it adds Workers AI from the
+// Without `model` (a URI from workspace.models.list) it adds Workers AI from the
 // two CLOUDFLARE_ lines in packages/workspace/.env, read here so the key never
 // prints, and sends with `modelMatch` (glm-4.7-flash by default). `watch`
 // names components to record why they rendered. `turnSeconds` (120) caps how
@@ -112,7 +112,7 @@ async function waitForTurn(app, chat, timeoutMs) {
 async function workersAiModel(app, args) {
   const match = new RegExp(args.modelMatch ?? "glm-4.7-flash", "i");
   const find = async () => {
-    const models = await app.rpc("gateway.models.list", {});
+    const models = await app.rpc("workspace.models.list", {});
     const all = Array.isArray(models) ? models : (models.models ?? []);
     return all.find((model) => match.test(model.uri ?? ""))?.uri;
   };

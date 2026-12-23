@@ -1,3 +1,4 @@
+import { useModelList } from "@/client/hooks/use-model-list";
 import { focusAfterPress } from "@/client/lib/keyboard-home";
 import { displayLocale } from "@/client/lib/display-locale";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
@@ -537,7 +538,7 @@ export const PromptInput = ({
     isError: modelsIsError,
     isLoading: modelsIsLoading,
     refetch: modelsRefetch,
-  } = useQuery(rpcClient.gateway.models.live.list.experimental_liveOptions());
+  } = useModelList();
   // Read one by one: `?? {}` would be an object the compiler counts as
   // changed by the calls it is handed to below, past the hooks between,
   // and it would keep none of what is worked out from the models.

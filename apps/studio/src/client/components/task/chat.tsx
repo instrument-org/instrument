@@ -1,3 +1,4 @@
+import { useModelList } from "@/client/hooks/use-model-list";
 import { focusAfterPress } from "@/client/lib/keyboard-home";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { openReportDialog } from "@/client/atoms/report-dialog";
@@ -570,9 +571,7 @@ export function ChatConversation({
     setPending(unsettled);
   }
   const isWaitingToSettle = unsettled.length > 0;
-  const { data: modelsData } = useQuery(
-    rpcClient.gateway.models.live.list.experimental_liveOptions(),
-  );
+  const { data: modelsData } = useModelList();
   // What the person might send next, offered under the chat's last reply
   // once the chat is at rest.
   const { data: nextMessages } = useQuery(

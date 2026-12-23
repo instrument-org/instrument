@@ -278,7 +278,7 @@ async function addStandIn(app, baseURL) {
     skipValidation: true,
   });
   for (let at = 0; at < 60; at++) {
-    const listed = await app.rpc("gateway.models.list", {});
+    const listed = await app.rpc("workspace.models.list", {});
     const uri = (Array.isArray(listed) ? listed : listed.models).find(
       (model) => String(model.uri).includes(MODEL_ID),
     )?.uri;

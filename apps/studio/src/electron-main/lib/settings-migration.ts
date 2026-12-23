@@ -6,22 +6,21 @@ import {
   MACHINE_PREFERENCES_NAME,
   MACHINE_STATE_NAME,
 } from "@/electron-main/stores/machine/names";
-import { removeEntrySync } from "@instrument-org/workspace/launch";
-import { workspaceLayout } from "@instrument-org/workspace/layout";
-import fs from "node:fs";
-import path from "node:path";
-
-import { freeNameIn } from "../drafts/free-name";
-import { pathWithin } from "./path-identity";
-
 import {
+  removeEntrySync,
+  pathWithin,
   hasWorkspaceIdentity,
   readWorkspaceIdentityToChange,
   type ResolvedWorkspace,
   WORKSPACE_FORMAT_VERSION,
   writeJsonAtomic,
   writeWorkspaceIdentity,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
+import { workspaceLayout } from "@instrument-org/workspace/layout";
+import fs from "node:fs";
+import path from "node:path";
+
+import { freeNameIn } from "../drafts/free-name";
 
 /**
  * Brings settings written before workspaces existed into the shape the

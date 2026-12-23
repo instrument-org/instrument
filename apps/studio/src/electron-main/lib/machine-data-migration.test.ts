@@ -25,7 +25,7 @@ import {
   WORKSPACE_FORMAT_VERSION,
   workspaceMachineDirOf,
   writeWorkspaceIdentity,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
 
 let userDataDir: string;
 

@@ -122,7 +122,6 @@
             "src/electron-main/lib/output-folder-icon.ts": 2,
             "src/electron-main/lib/report-redaction.ts": 1,
             "src/electron-main/lib/update.ts": 1,
-            "src/electron-main/lib/upgrade-workspace.ts": 1,
             "src/electron-main/rpc/routes/files.ts": 2,
             "src/shared/skill-sources.ts": 1
           }
@@ -174,7 +173,6 @@
             "src/electron-main/lib/updater-cache.ts": 1,
             "src/electron-main/lib/video-storyboard.ts": 2,
             "src/electron-main/lib/workspace-move.ts": 3,
-            "src/electron-main/lib/workspaces.ts": 3,
             "src/electron-main/rpc/routes/files.ts": 1,
             "src/electron-main/stores/workspace/session.ts": 1,
             "src/electron-main/windows/tab-pictures.ts": 1,
@@ -400,11 +398,6 @@
             "src/electron-main/lib/settings-migration.ts": 5,
             "src/electron-main/lib/update-velopack.ts": 5,
             "src/electron-main/lib/workspace-move.ts": 3,
-            // The workspaces registry, its lock and the open workspace's pid
-            // mark, a few bytes at launch and when a workspace is added,
-            // moved or picked, under a lock its synchronous callers hold; and
-            // a damaged registry or workspace.json kept beside the new one.
-            "src/electron-main/lib/workspaces.ts": 8,
             // The crash markers: at launch, as the system ends the session,
             // and on a throw in main, which may be the process's last.
             "src/electron-main/lib/register-crash-diagnostics.ts": 4,
@@ -503,11 +496,6 @@
         "src/electron-main/stores/workspace/kept-state.ts",
         "src/electron-main/stores/workspace/session.ts",
         "src/electron-main/tray/tray.ts",
-        // Synchronous on purpose: readWorkspaceIdentity has about fifteen
-        // synchronous callers, mostly launch and move code, and the launch
-        // reads the open workspace's workspace.json first. The rest of its
-        // reads are pid files in the machine folder.
-        "src/electron-main/lib/workspaces.ts",
         // Reads the synced workspace, synchronously for now: readSetupFacts,
         // its one caller, is synchronous into setup. It reads the first 16 KB
         // of each chat's logs once per process, and stops at the first sign.

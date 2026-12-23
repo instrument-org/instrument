@@ -4,13 +4,13 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { isDataless, presenceOfSync } from "./dataless";
-import { pathWithin } from "./path-identity";
 import {
+  pathWithin,
   type ResolvedWorkspace,
   WorkspaceIdentitySchema,
   WORKSPACE_FORMAT_VERSION,
-  workspacePlaceConcern,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
+import { workspacePlaceConcern } from "./workspace-folder-check";
 
 /**
  * Why the resolved workspace is not opened, said back to the person in a

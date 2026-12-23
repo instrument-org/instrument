@@ -83,7 +83,7 @@ Ordered by what to fix first.
 ### L. A `workspace.json` that is there but does not parse is opened and written again from defaults
 
 - Status: open
-- Where: [workspace-refusal.ts:183](/apps/studio/src/electron-main/lib/workspace-refusal.ts#L183), [workspaces.ts:319](/apps/studio/src/electron-main/lib/workspaces.ts#L319)
+- Where: [workspace-refusal.ts:183](/apps/studio/src/electron-main/lib/workspace-refusal.ts#L183), [workspaces.ts:319](/packages/workspace/src/lib/launch/workspaces.ts)
 - What: two readers reached this separately. The format, layout and settings versions go back to zero, the migrations run again, and the newer-build guard is lost for every device. `apps/studio/AGENTS.md` says such a record is never opened. Not checked.
 - Note: a damaged record is copied beside the one written over it. The version marks and the newer-build guard are still lost with it.
 

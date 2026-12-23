@@ -16,6 +16,20 @@ import {
   removePartialCopiesSync,
   setAsideSync,
   WORKSPACE_LAYOUT_VERSION,
+  pathWithin,
+  samePath,
+  hasWorkspaceIdentity,
+  liveHolderOf,
+  markWorkspaceOpen,
+  openElsewhereBy,
+  readRegistry,
+  readWorkspaceIdentity,
+  type ResolvedWorkspace,
+  updateRegistry,
+  workspaceMachineDirOf,
+  type WorkspaceRegistry,
+  MACHINE_DATA_FORMAT_VERSION,
+  WORKSPACE_FORMAT_VERSION,
 } from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { randomUUID } from "node:crypto";
@@ -29,26 +43,11 @@ import {
   type FolderWarning,
   FolderWarningSchema,
 } from "../../shared/workspace-folder-refusal";
-import { pathWithin, samePath } from "./path-identity";
 import { CURRENT_SETTINGS_VERSION } from "./settings-migration";
 import {
   folderConcernHere,
   systemTemporaryDirs,
 } from "./workspace-folder-check";
-import {
-  hasWorkspaceIdentity,
-  liveHolderOf,
-  markWorkspaceOpen,
-  openElsewhereBy,
-  readRegistry,
-  readWorkspaceIdentity,
-  type ResolvedWorkspace,
-  updateRegistry,
-  workspaceMachineDirOf,
-  type WorkspaceRegistry,
-  MACHINE_DATA_FORMAT_VERSION,
-  WORKSPACE_FORMAT_VERSION,
-} from "./workspaces";
 
 /**
  * Moving a workspace to a folder the person picked, from Settings, the

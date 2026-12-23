@@ -71,14 +71,14 @@ const log = { info: () => {}, warn: () => {} };
 let root: string;
 let home: string;
 // Fresh per test: which workspace the process runs is module state.
-let lib: typeof import("../../lib/workspaces");
+let lib: typeof import("@instrument-org/workspace/launch");
 let run: typeof import("../../lib/workspace-run");
 let route: typeof import("./workspaces");
 
 beforeEach(async () => {
   vi.resetModules();
   mocks.setupUp = false;
-  lib = await import("../../lib/workspaces");
+  lib = await import("@instrument-org/workspace/launch");
   run = await import("../../lib/workspace-run");
   route = await import("./workspaces");
   const { resolveLaunchWorkspace } = await import("../../lib/open-workspace");

@@ -21,7 +21,10 @@ import { resolveLaunchWorkspace, settleMachineFolders } from "./open-workspace";
 import { runLaunchUpgrades } from "@/tests/launch-upgrades";
 
 import { beginWorkspaceRun } from "./workspace-run";
-import { readWorkspaceIdentity, writeWorkspaceIdentity } from "./workspaces";
+import {
+  readWorkspaceIdentity,
+  writeWorkspaceIdentity,
+} from "@instrument-org/workspace/launch";
 
 /**
  * The launch's steps over every chat, once a launch before has finished them

@@ -1,6 +1,6 @@
 import { type LayoutMarksService } from "@instrument-org/workspace/workspace-host-protocol";
 
-import { workspaceLayoutMarks } from "../workspaces";
+import { workspaceLayoutMarks } from "@instrument-org/workspace/launch";
 
 /**
  * Main's side of the workspace's layout marks: each one the layout

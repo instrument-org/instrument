@@ -23,6 +23,7 @@
     "./host-path": "./src/lib/host-path.ts",
     "./html-to-markdown-worker": "./src/lib/html-to-markdown/worker.ts",
     "./launch": "./src/launch.ts",
+    "./upgrade": "./src/upgrade.ts",
     "./layout": "./src/lib/workspace-layout.ts",
     "./mac-apps-server": "./src/lib/mac-apps/main.ts",
     "./page-title": "./src/lib/page-title.ts",

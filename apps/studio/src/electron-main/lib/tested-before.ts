@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
-import { hasLegacyTask } from "./workspaces";
+import { hasLegacyTask } from "@instrument-org/workspace/launch";
 
 /**
  * Whether a build is one only testers ran: a `-beta.` prerelease of 2.x, or

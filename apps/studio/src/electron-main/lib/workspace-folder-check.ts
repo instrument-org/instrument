@@ -4,7 +4,14 @@ import {
   cloudServiceOf,
   oneDriveDirsHere,
 } from "@instrument-org/workspace/cloud-service";
-import { placePaths, startupPaths } from "@instrument-org/workspace/launch";
+import {
+  pathKey,
+  placePaths,
+  readRegistry,
+  readWorkspaceIdentity,
+  samePath,
+  startupPaths,
+} from "@instrument-org/workspace/launch";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -16,7 +23,6 @@ import {
 } from "../../shared/workspace-folder-refusal";
 import { ICLOUD_DRIVE } from "./folder-asks";
 import { isUbiquitousItem } from "./mac-native";
-import { pathKey } from "./path-identity";
 
 /**
  * Whether a folder can be an Instrument folder, for every way one reaches the
@@ -457,4 +463,34 @@ function platformHere(): FolderPlatform {
   return process.platform === "win32" || process.platform === "darwin"
     ? process.platform
     : "linux";
+}
+
+/**
+ * What's wrong with keeping the workspace in `dir` where it is (`folderConcern`),
+ * against every other workspace this computer knows: entries naming the
+ * same folder, the workspace with registry id `id`, or the same workspace
+ * by the id in its `workspace.json` (one moved by hand) are its own.
+ */
+export function workspacePlaceConcern({
+  dir,
+  id,
+  userDataDir,
+}: {
+  dir: string;
+  id?: string;
+  userDataDir: string;
+}): FolderConcern | undefined {
+  const workspaceId = readWorkspaceIdentity(dir).id;
+  return folderConcernHere({
+    folder: dir,
+    otherWorkspaces: readRegistry(userDataDir)
+      .workspaces.filter(
+        (entry) =>
+          entry.id !== id &&
+          !samePath(entry.path, dir) &&
+          (workspaceId === undefined || entry.workspaceId !== workspaceId),
+      )
+      .map((entry) => entry.path),
+    userDataDir,
+  });
 }

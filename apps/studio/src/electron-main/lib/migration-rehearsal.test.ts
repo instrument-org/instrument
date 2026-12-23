@@ -1,5 +1,6 @@
 import {
   convertChatSettingsFiles,
+  convertWorkspaceChats,
   migrateWorkspaceLayout,
   moveMemoriesToFolder,
   moveSkillsToFolder,
@@ -20,8 +21,8 @@ import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
 
-import { convertChatRecords } from "./convert-chat-records";
-import { workspaceLayoutMarks } from "./workspaces";
+import { workspaceLayoutMarks } from "@instrument-org/workspace/launch";
+import { convertChatRecords } from "@instrument-org/workspace/upgrade";
 
 /**
  * The launch migrations, run against a copy of a real install.
@@ -298,6 +299,7 @@ async function runLaunchMigrations(): Promise<void> {
   settleWorkspaceDb({ machineDir, rootDir: clone });
   await convertChatRecords({
     appVersion: "0.0.0-rehearsal",
+    convert: convertWorkspaceChats,
     deviceId,
     machineDir,
     rootDir: clone,

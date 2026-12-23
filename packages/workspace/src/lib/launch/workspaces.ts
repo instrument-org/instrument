@@ -5,29 +5,25 @@ import {
   SETTINGS_FILE_NAME,
   WORKSPACE_MACHINE_ENTRIES,
 } from "@instrument-org/shared";
-import {
-  instrumentFolderInDocuments,
-  instrumentFolderUnchosen,
-  isDirectorySync,
-  LEGACY_TASK_DB_FILE_NAME,
-  type LayoutMarkStore,
-  localRecordsLayout,
-  rewriteStoredPaths,
-  TASKS_DIR_NAME,
-} from "@instrument-org/workspace/launch";
-import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { ulid } from "ulid";
 import { z } from "zod";
 
-import { pathKey, pathWithin, samePath } from "./path-identity";
+import { LEGACY_TASK_DB_FILE_NAME, TASKS_DIR_NAME } from "../../constants";
+import { appExecPath } from "../app-exec-path";
 import {
-  type FolderConcern,
-  folderConcernHere,
-} from "./workspace-folder-check";
-import { windowsSystemProgram } from "./windows-system-program";
+  instrumentFolderInDocuments,
+  instrumentFolderUnchosen,
+} from "../chat/output-folder";
+import { type LayoutMarkStore } from "../layout-marks";
+import { localRecordsLayout } from "../local-records/local-layout";
+import { isDirectorySync } from "../move-entry";
+import { rewriteStoredPaths } from "../rewrite-stored-paths";
+import { windowsSystemProgram } from "../windows-system-program";
+import { workspaceLayout } from "../workspace-layout";
+import { pathKey, pathWithin, samePath } from "./path-identity";
 
 /**
  * Which workspace folder this process runs, out of the ones this machine knows.
@@ -549,36 +545,6 @@ export function registerWorkspaceFolder({
     });
   }
   return { id };
-}
-
-/**
- * What's wrong with keeping the workspace in `dir` where it is (`folderConcern`),
- * against every other workspace this computer knows: entries naming the
- * same folder, the workspace with registry id `id`, or the same workspace
- * by the id in its `workspace.json` (one moved by hand) are its own.
- */
-export function workspacePlaceConcern({
-  dir,
-  id,
-  userDataDir,
-}: {
-  dir: string;
-  id?: string;
-  userDataDir: string;
-}): FolderConcern | undefined {
-  const workspaceId = readWorkspaceIdentity(dir).id;
-  return folderConcernHere({
-    folder: dir,
-    otherWorkspaces: readRegistry(userDataDir)
-      .workspaces.filter(
-        (entry) =>
-          entry.id !== id &&
-          !samePath(entry.path, dir) &&
-          (workspaceId === undefined || entry.workspaceId !== workspaceId),
-      )
-      .map((entry) => entry.path),
-    userDataDir,
-  });
 }
 
 /**
@@ -1123,7 +1089,7 @@ function runsThisApp(pid: number): boolean {
   if (name === undefined) {
     return true;
   }
-  const own = path.basename(process.execPath);
+  const own = path.basename(appExecPath());
   return process.platform === "win32"
     ? name.toLowerCase() === own.toLowerCase()
     : name === own;

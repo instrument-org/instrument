@@ -1,12 +1,12 @@
 import { claimWorkFolders } from "@instrument-org/workspace/work-folders";
 import path from "node:path";
 
-import { pathWithin } from "./path-identity";
 import {
+  pathWithin,
   defaultWorkspacePath,
   type ResolvedWorkspace,
   readWorkspaceIdentity,
-} from "./workspaces";
+} from "@instrument-org/workspace/launch";
 
 /** Longest the readable part of a name gets, before its suffix. */
 const LABEL_LENGTH = 40;

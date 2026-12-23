@@ -8,6 +8,7 @@ import {
   settleSentDrafts,
   StoreId,
 } from "@instrument-org/workspace/electron";
+import { chooseLaunchDeviceId } from "@instrument-org/workspace/launch";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 
 import {
@@ -46,7 +47,7 @@ import {
   getWorkspaceFolder,
   workspaceMachineDir,
 } from "./get-workspace-folder";
-import { chooseLaunchDeviceId, describeLaunchDevice } from "./launch-device-id";
+import { describeLaunchDevice, machineStateDevice } from "./launch-device-id";
 import { quitsWithLastWindow } from "./quit";
 import { adoptFinderViewOnce } from "./finder-view";
 import { logWorkspacePlace } from "./workspace-cloud";
@@ -132,9 +133,14 @@ export function startWorkspace(): Promise<void> {
     await startBrowserSession();
     // Chosen before the workspace starts, which writes every chat record
     // under it.
-    deviceIdOfRun ??= await timeBootStep(
-      "chooseDeviceId",
-      chooseLaunchDeviceId,
+    deviceIdOfRun ??= await timeBootStep("chooseDeviceId", () =>
+      chooseLaunchDeviceId({
+        held: machineStateDevice(),
+        log: (message) => {
+          logger.info(message);
+        },
+        machineDir: workspaceMachineDir(),
+      }),
     );
     const deviceId = deviceIdOfRun;
     startOnce("logWorkspacePlace", logWorkspacePlace);

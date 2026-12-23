@@ -28,7 +28,10 @@ import {
 } from "@/electron-main/lib/setup-state";
 import { startWorkspace } from "@/electron-main/lib/start-workspace";
 import { workspaceCloudService } from "@/electron-main/lib/workspace-cloud";
-import { iCloudDriveOffer } from "@/electron-main/lib/workspace-folder-check";
+import {
+  iCloudDriveOffer,
+  workspacePlaceConcern,
+} from "@/electron-main/lib/workspace-folder-check";
 import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
 import {
   getResolvedWorkspace,
@@ -64,11 +67,10 @@ import {
   WorkspaceColorSchema,
   WorkspaceIdentitySchema,
   workspaceMachineDirOf,
-  workspacePlaceConcern,
-} from "@/electron-main/lib/workspaces";
+  samePath,
+} from "@instrument-org/workspace/launch";
 import { LostReasonSchema } from "@/shared/setup";
 import { FolderRefusalSchema } from "@/shared/workspace-folder-refusal";
-import { samePath } from "@/electron-main/lib/path-identity";
 import { base, devOnly } from "@/electron-main/rpc/base";
 import { isDeveloperMode } from "@/electron-main/stores/workspace/preferences";
 import {

@@ -22,10 +22,7 @@ import {
   getUutilsDir,
   getUvBinPath,
 } from "@/electron-main/lib/setup-bin-directory";
-import {
-  unchosenOutputFolder,
-  workspaceDbFileOf,
-} from "@/electron-main/lib/workspaces";
+import { workspaceStartValues } from "@instrument-org/workspace/launch";
 
 const UNPACKAGED_SYSTEM_SKILLS_DIR = path.resolve(
   import.meta.dirname,
@@ -33,10 +30,12 @@ const UNPACKAGED_SYSTEM_SKILLS_DIR = path.resolve(
 );
 
 /**
- * The plain values the workspace starts with: which app and device it runs
- * as, its folders, and the programs it runs.
+ * The plain values the workspace starts with (`workspaceStartValues` in the
+ * workspace package), from this app's folders and the programs it ships:
+ * Electron's userData and known folders, the bundled binaries, and this
+ * executable as the Mac apps' server's launcher.
  */
-export function workspaceStartValues({
+export function appStartValues({
   deviceId,
   inAppData,
   rootDir,
@@ -46,31 +45,10 @@ export function workspaceStartValues({
   inAppData: boolean;
   rootDir: string;
 }): StartValues {
-  return {
+  return workspaceStartValues({
     appVersion: app.getVersion(),
     deviceId,
-    ...(process.platform === "darwin"
-      ? {
-          // The Mac apps' MCP server, run as Node by this executable, so
-          // macOS holds the app responsible for it and what it starts.
-          macAppsServer: {
-            args: [macAppsServerPath()],
-            command: process.execPath,
-          },
-        }
-      : {}),
-    macHelperBinPath: macHelperBinPath(),
-    seatbeltHelperPath: seatbeltHelperPath(),
-    mxcExecPath: getMxcExecPath(),
-    // This computer's folder, and in it the workspace's: where the
-    // folder rules, the browser profile and the apps' servers are, which
-    // the agent never reaches.
-    userDataDir: getUserDataDir(),
-    // In the workspace's machine folder rather than in the workspace: a
-    // workspace may sit in a synced folder.
-    workspaceDbFile: workspaceDbFileOf(workspaceMachineDir()),
-    workspaceMachineDir: workspaceMachineDir(),
-    workFoldersDir: workspaceWorkFoldersDir(),
+    inAppData,
     knownFolders: {
       desktop: app.getPath("desktop"),
       documents: app.getPath("documents"),
@@ -79,30 +57,37 @@ export function workspaceStartValues({
       pictures: app.getPath("pictures"),
       videos: app.getPath("videos"),
     },
-    nodeExecEnv: {
-      // Required to allow Electron to operate as a node process
-      // See https://www.electronjs.org/docs/latest/api/environment-variables
-      ELECTRON_RUN_AS_NODE: "1",
+    machineDir: workspaceMachineDir(),
+    programs: {
+      ...(process.platform === "darwin"
+        ? {
+            // The Mac apps' MCP server, run as Node by this executable, so
+            // macOS holds the app responsible for it and what it starts.
+            macAppsServer: {
+              args: [macAppsServerPath()],
+              command: process.execPath,
+            },
+          }
+        : {}),
+      macHelperBinPath: macHelperBinPath(),
+      seatbeltHelperPath: seatbeltHelperPath(),
+      mxcExecPath: getMxcExecPath(),
+      nodeExecEnv: {
+        // Required to allow Electron to operate as a node process
+        // See https://www.electronjs.org/docs/latest/api/environment-variables
+        ELECTRON_RUN_AS_NODE: "1",
+      },
+      pnpmBinPath: getPNPMBinPath(),
+      registryDir: getRegistryDir(),
+      runtimeDir: getRuntimeDir(),
+      systemSkillsDir: app.isPackaged
+        ? path.join(process.resourcesPath, PACKAGED_RESOURCES.systemSkills)
+        : UNPACKAGED_SYSTEM_SKILLS_DIR,
+      uvBinPath: getUvBinPath(),
+      uutilsDir: getUutilsDir(),
     },
-    // A folder the person picked is where their finished work goes too,
-    // and only the app's own data ever held 1.x tasks.
-    ...(inAppData
-      ? {
-          legacyTasks: true,
-          outputDir: unchosenOutputFolder(getUserDataDir()),
-        }
-      : { outputDir: rootDir }),
-    // Passwords and sign-ins stay out of every native command's reach.
-    nativeSandbox: true,
-    pnpmBinPath: getPNPMBinPath(),
-    registryDir: getRegistryDir(),
     rootDir,
-    runtimeDir: getRuntimeDir(),
-    systemSkillsDir: app.isPackaged
-      ? path.join(process.resourcesPath, PACKAGED_RESOURCES.systemSkills)
-      : UNPACKAGED_SYSTEM_SKILLS_DIR,
-    uvBinPath: getUvBinPath(),
-    uutilsDir: getUutilsDir(),
-    uutilsOutsideSandbox: true,
-  };
+    userDataDir: getUserDataDir(),
+    workFoldersDir: workspaceWorkFoldersDir(),
+  });
 }

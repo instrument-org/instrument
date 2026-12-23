@@ -44,7 +44,10 @@ vi.mock("@/electron-main/lib/workspace-run", () => ({
           machineDir: "/data/machine/default",
         },
 }));
-vi.mock("@/electron-main/lib/workspaces", () => ({
+vi.mock("@instrument-org/workspace/launch", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@instrument-org/workspace/launch")
+  >()),
   readRegistry: () => ({ workspaces: [] }),
   chatsOnThisComputer: () => 1,
 }));

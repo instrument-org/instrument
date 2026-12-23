@@ -13,7 +13,10 @@ vi.mock("@/electron-main/lib/workspace-run", () => ({
 vi.mock("@/electron-main/lib/electron-logger", () => ({
   logger: { error: vi.fn() },
 }));
-vi.mock("@/electron-main/lib/workspaces", () => ({
+vi.mock("@instrument-org/workspace/launch", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@instrument-org/workspace/launch")
+  >()),
   writeJsonAtomic: (file: string, value: unknown) => {
     fs.writeFileSync(file, JSON.stringify(value));
   },

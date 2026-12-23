@@ -11,7 +11,7 @@ import path from "node:path";
 import { logger } from "./electron-logger";
 import { workspaceMachineDir } from "./get-workspace-folder";
 import { recordsCopierLauncherPath } from "./mac-native";
-import { workspaceDbFileOf } from "./workspaces";
+import { workspaceDbFileOf } from "@instrument-org/workspace/launch";
 
 /** The copier's entry, built beside the main process's own (`electron.vite.config.ts`). */
 function recordsCopierPath(): string {

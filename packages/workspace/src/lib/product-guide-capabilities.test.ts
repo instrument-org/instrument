@@ -1,7 +1,7 @@
 // land: every landing. It reads the skills' own files as text, which `vitest
 // related` cannot trace to the change that breaks it, so scripts/land.sh
 // always runs it.
-// turn end, regenerating: packages/workspace/system-skills/*/SKILL.md, registry/skills/*/SKILL.md
+// turn end, regenerating: packages/workspace/system-skills/*/SKILL.md, registry/skills/*/SKILL.md, packages/directory/services/**
 import path from "node:path";
 import { expect, it } from "vitest";
 

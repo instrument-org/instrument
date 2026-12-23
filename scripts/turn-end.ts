@@ -17,7 +17,9 @@
 // trace. `// turn end, regenerating:` is one that holds a file equal to its
 // source: --regenerate runs those with -u, as `pnpm fix` does, and rewrites the
 // docs/ indexes after an edit under docs/. It goes first, so that no other test
-// reads the stale file. Without the flag the rest run, and the React Compiler
+// reads the stale file, and first of all reassembles the app directory after an
+// edit under packages/directory/, whose assembled document is gitignored and
+// what every test reads. Without the flag the rest run, and the React Compiler
 // says what it skips in the edited client files.
 //
 // A test run past the deadline says nothing: landing and CI run it again.
@@ -204,6 +206,17 @@ if (import.meta.main) {
   const read = (file: string) => readFileSync(path.join(root, file), "utf8");
   const problems: string[] = [];
   const before = changedFiles(root);
+
+  if (update && edited.some((file) => file.startsWith("packages/directory/"))) {
+    const assembled = spawnSync(
+      process.execPath,
+      ["packages/directory/scripts/assemble-directory.ts"],
+      { cwd: root, encoding: "utf8" },
+    );
+    if (assembled.status !== 0) {
+      problems.push(`packages/directory/: ${assembled.stderr.trim()}`);
+    }
+  }
 
   const byPackage = new Map<string, string[]>();
   for (const test of turnEndTests(root)) {

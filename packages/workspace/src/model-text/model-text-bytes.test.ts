@@ -1,4 +1,4 @@
-// turn end: packages/workspace/src/{model-text,agents,tools}/**
+// turn end: packages/workspace/src/{model-text,agents,tools}/**, packages/directory/services/**
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";

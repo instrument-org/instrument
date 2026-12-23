@@ -4,7 +4,10 @@ import { type AddressInfo } from "node:net";
 import { AI_GATEWAY_API_KEY_NOT_NEEDED } from "@instrument-org/shared";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { fetchLocalContextLength } from "./local-context-length";
+import {
+  fetchLocalContextLength,
+  fetchModelContextLength,
+} from "./local-context-length";
 
 let server: Server | undefined;
 
@@ -62,6 +65,57 @@ describe("fetchLocalContextLength", () => {
         baseURL,
         type: "openai-compatible",
       }),
+    ).resolves.toBe(expected);
+  });
+});
+
+describe("fetchModelContextLength", () => {
+  it.each([
+    [
+      "the named model's own window in LM Studio",
+      {
+        "/api/v0/models": {
+          data: [
+            { id: "small", loaded_context_length: 16_384, type: "llm" },
+            { id: "asked", loaded_context_length: 131_072, type: "llm" },
+          ],
+        },
+      },
+      131_072,
+    ],
+    [
+      "nothing for a model LM Studio has not loaded",
+      {
+        "/api/v0/models": {
+          data: [
+            { id: "small", loaded_context_length: 16_384, type: "llm" },
+            { id: "asked", type: "llm" },
+          ],
+        },
+      },
+      undefined,
+    ],
+    [
+      "the one model llama.cpp runs, which it does not name",
+      { "/props": { default_generation_settings: { n_ctx: 8192 } } },
+      8192,
+    ],
+    [
+      "vLLM's model list",
+      { "/v1/models": { data: [{ id: "asked", max_model_len: 40_960 }] } },
+      40_960,
+    ],
+  ])("reads %s", async (_name, routes, expected) => {
+    const baseURL = await serve(routes);
+    await expect(
+      fetchModelContextLength(
+        {
+          apiKey: AI_GATEWAY_API_KEY_NOT_NEEDED,
+          baseURL,
+          type: "openai-compatible",
+        },
+        "asked",
+      ),
     ).resolves.toBe(expected);
   });
 });

@@ -1,7 +1,8 @@
 /**
  * Context windows a provider reported while serving a model, which outrank
  * the catalog's figure: a Claude account's Claude Code says at the end of each
- * turn how large a window it ran the model in. Kept for as long as this
+ * turn how large a window it ran the model in, and a server the person runs
+ * says how large a window it loaded the model with. Kept for as long as this
  * process runs, so the catalog's figure stands in until the model has
  * answered once.
  *

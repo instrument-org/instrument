@@ -10,6 +10,7 @@ import {
   browserTargetOf,
   StoreId,
 } from "@instrument-org/workspace/electron";
+import { runInNewContext } from "node:vm";
 import { noop } from "radashi";
 import { afterEach, describe, expect, it, type Mock, vi } from "vitest";
 
@@ -1620,6 +1621,43 @@ describe("sendCommand", () => {
         x: 1,
         y: 1,
       });
+    });
+
+    // Its timers run on time while each frame is late, as on a computer
+    // drawing without its graphics card. Runs the page's scripts for real.
+    it("delivers input to a page that is only slow to draw", async () => {
+      vi.useFakeTimers();
+      try {
+        const wcSendCommand = vi.fn().mockResolvedValue({});
+        const entry = makeEntry({ sendCommand: wcSendCommand });
+        const wc = entry.webContents as unknown as {
+          executeJavaScript: ReturnType<typeof vi.fn>;
+        };
+        wc.executeJavaScript = vi.fn((code: string) =>
+          isRenderingProbe(code)
+            ? runInNewContext(code, {
+                performance,
+                Promise,
+                requestAnimationFrame: (frame: () => void) =>
+                  setTimeout(frame, 700),
+                setTimeout,
+              })
+            : Promise.resolve(true),
+        );
+        const sent = dispatch({
+          entries: new Map([[TARGET_ID, entry]]),
+          method: "Input.dispatchMouseEvent",
+          params: { type: "mouseMoved", x: 1, y: 1 },
+        });
+        const settled = sent.then(
+          () => "sent",
+          (error: unknown) => String(error),
+        );
+        await vi.advanceTimersByTimeAsync(1500);
+        expect(await settled).toBe("sent");
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("still answers reads while the page is not rendering", async () => {

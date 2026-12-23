@@ -1199,6 +1199,12 @@ function sendToDebugger(
 // for it once.
 const RENDERING_PROBE_SCRIPT =
   "new Promise((resolve) => { const asked = performance.now(); requestAnimationFrame(() => resolve(true)); setTimeout(() => resolve(performance.now() - asked > 200), 150); })";
+// A page that draws slowly (a computer drawing without its graphics card, a
+// low-power one under load) can miss that window with its timer on time, so
+// once the window is made to draw the page has until this to give a frame.
+// Only a page that gives none is refused.
+const FRAME_WAIT_MS = 3000;
+const FRAME_ARRIVES_SCRIPT = `new Promise((resolve) => { requestAnimationFrame(() => resolve(true)); setTimeout(() => resolve(false), ${FRAME_WAIT_MS}); })`;
 const RENDERING_REUSE_MS = 1000;
 const renderingSeenAt = new WeakMap<BrowserEntry, number>();
 
@@ -1207,6 +1213,10 @@ const renderingSeenAt = new WeakMap<BrowserEntry, number>();
 async function guestIsRendering(
   entry: BrowserEntry,
   method: string,
+  {
+    script = RENDERING_PROBE_SCRIPT,
+    timeoutMs = GUEST_PROBE_TIMEOUT_MS,
+  }: { script?: string; timeoutMs?: number } = {},
 ): Promise<boolean> {
   const wc = entry.webContents;
   if (!wc || wc.isDestroyed()) {
@@ -1219,13 +1229,14 @@ async function guestIsRendering(
   let rendering: unknown;
   try {
     rendering = await withinGuestProbeTimeout(
-      wc.executeJavaScript(RENDERING_PROBE_SCRIPT),
+      wc.executeJavaScript(script),
       () => {
         throw new CdpCommandTimeoutError(
           method,
-          `CDP command timed out: ${method}. The page did not answer within ${GUEST_PROBE_TIMEOUT_MS / 1000}s, so the input was not sent; it may be unresponsive or still loading. Take a snapshot to see its current state before retrying.`,
+          `CDP command timed out: ${method}. The page did not answer within ${timeoutMs / 1000}s, so the input was not sent; it may be unresponsive or still loading. Take a snapshot to see its current state before retrying.`,
         );
       },
+      timeoutMs,
     );
   } catch (error) {
     if (error instanceof CdpCommandTimeoutError) {
@@ -1251,15 +1262,22 @@ async function guestRendersOnceEmbedderDraws(
   if (!wc || wc.isDestroyed()) {
     return false;
   }
-  return await whileEmbedderComposites(wc, guestIsRendering(entry, method));
+  return await whileEmbedderComposites(
+    wc,
+    guestIsRendering(entry, method, {
+      script: FRAME_ARRIVES_SCRIPT,
+      timeoutMs: FRAME_WAIT_MS + GUEST_PROBE_TIMEOUT_MS,
+    }),
+  );
 }
 
 // Settles with the guest's answer, or with what `onTimeout` gives once the
-// host has waited GUEST_PROBE_TIMEOUT_MS; an answer arriving after that is
+// host has waited `timeoutMs`; an answer arriving after that is
 // ignored.
 async function withinGuestProbeTimeout<T>(
   answer: Promise<T>,
   onTimeout: () => T,
+  timeoutMs = GUEST_PROBE_TIMEOUT_MS,
 ): Promise<T> {
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -1272,7 +1290,7 @@ async function withinGuestProbeTimeout<T>(
           } catch (error) {
             reject(error instanceof Error ? error : new Error(String(error)));
           }
-        }, GUEST_PROBE_TIMEOUT_MS);
+        }, timeoutMs);
       }),
     ]);
   } finally {

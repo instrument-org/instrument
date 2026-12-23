@@ -24,7 +24,7 @@ const CHANGE_EVENTS = [
 ] as const;
 
 /** The connections main signs in to and the accounts signed out, as main reads them now. */
-function connectionsNow(): ModelsState {
+export function mainConnectionsNow(): ModelsState {
   return modelsStateOf({
     getAIProviderConfigs: mainProviderConfigs,
     modelRoutes: { unavailable: signedOutProviderConfigIds },
@@ -47,6 +47,6 @@ export const modelsState = readOnChange<ModelsState>({
       }
     };
   },
-  read: connectionsNow,
-  readChecked: connectionsNow,
+  read: mainConnectionsNow,
+  readChecked: mainConnectionsNow,
 });

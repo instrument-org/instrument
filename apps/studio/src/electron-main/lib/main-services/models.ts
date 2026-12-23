@@ -12,6 +12,7 @@ import {
   forgetVideoModelOf,
   videoModelURIForUse,
 } from "@/electron-main/lib/video-model";
+import { mainConnectionsNow } from "@/electron-main/lib/main-state/models";
 import { platformSearchRequest } from "@/electron-main/platform-api/web-search";
 import { storedDefaultModel } from "@/electron-main/stores/workspace/preferences";
 import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
@@ -25,7 +26,8 @@ import { claudeAccount, planSignIns } from "./plan-sign-ins";
  * in the workspace's state, the account, the key files the host keeps the
  * saved keys and the ChatGPT and Grok accounts in, sealed here, what their
  * sign-ins need of main, Claude Code's sign-ins, and what a web search
- * through the platform is sent with.
+ * through the platform is sent with, and the connections main signs in
+ * to, read now.
  */
 export function modelsService(): ModelsService {
   return {
@@ -36,6 +38,7 @@ export function modelsService(): ModelsService {
       forgetVideoModelOf(removed);
     },
     keyFiles,
+    mainConnections: () => Promise.resolve(mainConnectionsNow()),
     noteConnections: noteHostConnections,
     noteSignedOut,
     planSignIns,

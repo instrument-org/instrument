@@ -30,6 +30,12 @@ export interface FromMain {
     write: (state: MainState) => Partial<MainState>,
     applied: Promise<void>,
   ) => void;
+  /**
+   * Takes into the host's copy of main's state fields main answered a call
+   * with, read as main has them now, as a push of them would: only where
+   * they differ from the copy.
+   */
+  takeIn: (fields: Partial<MainState>) => void;
   /** What main has for the workspace beyond what every main has. */
   start: Pick<
     HostStart,

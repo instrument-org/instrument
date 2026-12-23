@@ -76,7 +76,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 8;
+export const HOST_PROTOCOL_VERSION = 9;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -566,7 +566,9 @@ const hostedRows = {
  * model Settings stores, the account and its state, the key files main
  * seals, what the sign-ins need of main, and what a web search is sent
  * with. The connections main signs in to the host reads from its copy of
- * main's state (`ModelsState`), the stored default from the preferences
+ * main's state (`ModelsState`), asking for them afresh where it must have
+ * what main changed just before (`mainConnections`), the stored default
+ * from the preferences
  * (`PreferencesState`), and the account's last-read state from the hosted
  * features (`HostedState`).
  */
@@ -576,6 +578,7 @@ export type ModelsService = Pick<
   | "getUser"
   | "imageModelURI"
   | "keyFiles"
+  | "mainConnections"
   | "noteConnections"
   | "noteSignedOut"
   | "planSignIns"
@@ -598,6 +601,7 @@ const modelsRows = {
   getUser: "call",
   imageModelURI: "call",
   keyFiles: { canSave: "call", read: "call", write: "call" },
+  mainConnections: "call",
   noteConnections: "notice",
   noteSignedOut: "notice",
   planSignIns: {
@@ -1029,6 +1033,7 @@ export const WHY_IN_MAIN = {
   "services.models.keyFiles.canSave": "electron",
   "services.models.keyFiles.read": "electron",
   "services.models.keyFiles.write": "electron",
+  "services.models.mainConnections": "secret",
   "services.models.noteConnections": "main-store",
   "services.models.noteSignedOut": "main-store",
   "services.models.planSignIns.chatGPTRedirectURI": "electron",

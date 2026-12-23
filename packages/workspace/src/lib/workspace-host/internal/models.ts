@@ -14,22 +14,29 @@ import {
   setDefaultModel,
 } from "../../model-access/default-model";
 import { setConnectionEnabled } from "../../model-access/provider-connections";
-import { whenInboxApplied } from "../crossing";
+import { getWorkspaceConfig } from "../../workspace-config";
+
+/**
+ * Asks main for the connections it signs in to, taken into the host's copy
+ * of main's state, so a default model call reads the connection and the
+ * sign-in main changed just before it asked, the answer coming after
+ * everything main told the host before it (`stampInboxSeq`).
+ */
+async function readMainConnections(): Promise<void> {
+  await getWorkspaceConfig().mainConnections?.();
+}
 
 /**
  * The default model, as main's sign-ins, billing and launch move it, and
- * the accounts main signs out of. Each default model call starts once the inbox has applied batch `atInboxSeq`, the last main
- * had told when it asked, so it reads the connections, the sign-in and the
- * stored default main changed just before.
+ * the accounts main signs out of. Each default model call starts by asking
+ * main for its connections (`readMainConnections`).
  */
 export const models = {
   /** The model a new chat starts on (`effectiveDefaultModelURI`). */
-  effectiveDefault: base
-    .input(type<{ atInboxSeq: number }>())
-    .handler(async ({ input }) => {
-      await whenInboxApplied(input.atInboxSeq);
-      return effectiveDefaultModelURI();
-    }),
+  effectiveDefault: base.handler(async () => {
+    await readMainConnections();
+    return effectiveDefaultModelURI();
+  }),
   /** Forgets that an account was turned off, as signing out of it does, so a sign-in again starts it on. */
   forgetTurnedOff: base
     .input(type<{ id: string }>())
@@ -38,31 +45,28 @@ export const models = {
     }),
   /** Puts back the model the default stands in for, once a plan runs it (`endDefaultModelStandIn`). */
   endDefaultStandIn: base
-    .input(
-      type<{ account: { state: string; tier: string }; atInboxSeq: number }>(),
-    )
+    .input(type<{ account: { state: string; tier: string } }>())
     .handler(async ({ input }) => {
-      await whenInboxApplied(input.atInboxSeq);
+      await readMainConnections();
       endDefaultModelStandIn(input.account);
     }),
   /** Whether the default counts as chosen (`isDefaultModelChosen`). */
   isDefaultChosen: base
-    .input(type<{ atInboxSeq: number; when: DefaultChoiceTime }>())
+    .input(type<{ when: DefaultChoiceTime }>())
     .handler(async ({ input }) => {
-      await whenInboxApplied(input.atInboxSeq);
+      await readMainConnections();
       return isDefaultModelChosen(input.when);
     }),
   /** Saves the model the person picked as the default, answering whether it changed (`saveDefaultModelAsPerson`). */
   saveDefaultAsPerson: base
     .input(
       type<{
-        atInboxSeq: number;
         modelURI: AIGatewayModelURI.Type;
         standsInFor?: AIGatewayModelURI.Type;
       }>(),
     )
     .handler(async ({ input }) => {
-      await whenInboxApplied(input.atInboxSeq);
+      await readMainConnections();
       return saveDefaultModelAsPerson(input.modelURI, {
         standsInFor: input.standsInFor,
       });
@@ -72,25 +76,23 @@ export const models = {
     .input(
       type<{
         accountId?: string;
-        atInboxSeq: number;
         provider: DefaultingAccount;
       }>(),
     )
-    .handler(async ({ input: { atInboxSeq, ...account } }) => {
-      await whenInboxApplied(atInboxSeq);
-      return setAccountDefaultModel(account);
+    .handler(async ({ input }) => {
+      await readMainConnections();
+      return setAccountDefaultModel(input);
     }),
   /** Picks a default from what the connections list (`setDefaultModel`). */
   setDefault: base
     .input(
       type<{
-        atInboxSeq: number;
         atLaunch?: boolean;
         replacing: DefaultReplacing;
       }>(),
     )
-    .handler(async ({ input: { atInboxSeq, ...choice } }) => {
-      await whenInboxApplied(atInboxSeq);
-      await setDefaultModel(choice);
+    .handler(async ({ input }) => {
+      await readMainConnections();
+      await setDefaultModel(input);
     }),
 };

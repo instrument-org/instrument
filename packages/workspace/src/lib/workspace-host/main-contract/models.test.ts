@@ -10,6 +10,7 @@ import { call } from "@orpc/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { aiGatewayFetchOf } from "../../../logic/ai-gateway";
+import { publisher } from "../../../rpc/publisher";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { WEB_SEARCH_CANCELED } from "../../../schemas/web-search";
 import { type WorkspaceConfig } from "../../../types";
@@ -214,6 +215,29 @@ describe("the models service over a port", () => {
     );
     expect(told).toEqual([{ searchRequestAsked: true }]);
     fetched.mockRestore();
+  });
+
+  it("asks main for its connections now, taking any it changed into the host's copy", async () => {
+    const { config } = makeConfig();
+    const { host, state } = linked(config);
+    // The copy before main's push of a sign-in has reached it.
+    state.update({ providerConfigs: [] });
+    const changed = vi.fn();
+    const stop = publisher.subscribe("models.changed", changed);
+
+    expect(await host.mainConnections?.()).toEqual({
+      providerConfigs: [providerConfig("expired-key")],
+      unavailableProviders: ["chatgpt-signed-out"],
+    });
+
+    expect(host.getAIProviderConfigs()).toEqual([
+      providerConfig("expired-key"),
+    ]);
+    expect(changed).toHaveBeenCalledOnce();
+    // Nothing changed this time, so no list reads again.
+    await host.mainConnections?.();
+    expect(changed).toHaveBeenCalledOnce();
+    stop();
   });
 
   it("reads the routes from main once a run, and remembers one in the host at once, telling main to keep it", async () => {

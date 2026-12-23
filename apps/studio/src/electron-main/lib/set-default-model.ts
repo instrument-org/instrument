@@ -1,19 +1,15 @@
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
 
 import { captureServerException } from "./capture-server-exception";
-import {
-  hostClientAfterInbox,
-  isWorkspaceNotStarted,
-} from "./workspace-host-client";
+import { hostClient, isWorkspaceNotStarted } from "./workspace-host-client";
 
 /**
  * The default model as the host works it out and moves it
- * (`internal.models`), asked once the host has what main told it before the
- * call: the connections, the sign-in and the stored default.
+ * (`internal.models`), each call asking main again for the connections and
+ * the sign-in, so it reads what main changed before the call.
  */
-async function hostModels() {
-  const { client, inboxSeq } = await hostClientAfterInbox();
-  return { atInboxSeq: inboxSeq, models: client.internal.models };
+function hostModels() {
+  return hostClient().internal.models;
 }
 
 /** A move of the default that fails is left for the next one; only one other than the workspace not having started is reported. */
@@ -33,8 +29,7 @@ export async function endDefaultModelStandIn(account: {
   tier: string;
 }): Promise<void> {
   try {
-    const { atInboxSeq, models } = await hostModels();
-    await models.endDefaultStandIn({ account, atInboxSeq });
+    await hostModels().endDefaultStandIn({ account });
   } catch (error) {
     reportUnlessNotStarted(error);
   }
@@ -44,8 +39,7 @@ export async function endDefaultModelStandIn(account: {
 export async function isDefaultModelChosen(
   when: "connecting" | "launch",
 ): Promise<boolean> {
-  const { atInboxSeq, models } = await hostModels();
-  return models.isDefaultChosen({ atInboxSeq, when });
+  return hostModels().isDefaultChosen({ when });
 }
 
 /**
@@ -56,10 +50,8 @@ export async function isDefaultModelChosen(
 export async function setClaudeAccountDefaultModel({
   accountId,
 }: { accountId?: string } = {}): Promise<string | undefined> {
-  const { atInboxSeq, models } = await hostModels();
-  return models.setAccountDefault({
+  return hostModels().setAccountDefault({
     ...(accountId !== undefined && { accountId }),
-    atInboxSeq,
     provider: "claude",
   });
 }
@@ -74,8 +66,7 @@ export async function setDefaultModel(choice: {
   replacing: "anything" | "nothing" | "ours";
 }): Promise<void> {
   try {
-    const { atInboxSeq, models } = await hostModels();
-    await models.setDefault({ ...choice, atInboxSeq });
+    await hostModels().setDefault(choice);
   } catch (error) {
     reportUnlessNotStarted(error);
   }
@@ -90,9 +81,7 @@ export async function saveDefaultModelAsPerson(
   modelURI: AIGatewayModelURI.Type,
   { standsInFor }: { standsInFor?: AIGatewayModelURI.Type } = {},
 ): Promise<boolean> {
-  const { atInboxSeq, models } = await hostModels();
-  return models.saveDefaultAsPerson({
-    atInboxSeq,
+  return hostModels().saveDefaultAsPerson({
     modelURI,
     ...(standsInFor && { standsInFor }),
   });
@@ -102,6 +91,5 @@ export async function saveDefaultModelAsPerson(
 export async function effectiveDefaultModelURI(): Promise<
   AIGatewayModelURI.Type | undefined
 > {
-  const { atInboxSeq, models } = await hostModels();
-  return models.effectiveDefault({ atInboxSeq });
+  return hostModels().effectiveDefault();
 }

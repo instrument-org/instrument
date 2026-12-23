@@ -43,6 +43,7 @@ export function modelsFromMain(
   | "getUser"
   | "imageModelURI"
   | "keyFiles"
+  | "mainConnections"
   | "modelRoutes"
   | "noteConnections"
   | "noteSignedOut"
@@ -84,6 +85,11 @@ export function modelsFromMain(
     getUser: rows.getUser,
     imageModelURI: rows.imageModelURI,
     keyFiles: rows.keyFiles,
+    mainConnections: async () => {
+      const now = await rows.mainConnections();
+      main.takeIn(now);
+      return now;
+    },
     modelRoutes: {
       ...modelRoutes,
       unavailable: () =>

@@ -604,6 +604,18 @@ export interface WorkspaceConfig {
   macosPromptOnScreen?: () => Promise<boolean>;
   getAIProviderConfigs: GetProviderConfigs;
   /**
+   * The connections main signs in to (Instrument's, with the sign-in's
+   * token, and Claude Code's accounts) and the accounts signed out without
+   * the person asking, read now. The host keeps them in its copy of main's
+   * state; it asks for them where it must have what main changed just
+   * before, as the default model calls main makes after a sign-in, and
+   * takes the answer into that copy.
+   */
+  mainConnections?: () => Promise<{
+    providerConfigs: AIGatewayProviderConfig.Type[];
+    unavailableProviders: string[];
+  }>;
+  /**
    * Every connection there is, the ones turned off in Settings too, for
    * what turns one off or on. Absent, `getAIProviderConfigs` stands in.
    */

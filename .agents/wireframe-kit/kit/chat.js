@@ -36,13 +36,13 @@ const turnMeta = ({
  * tint, its corner nearest the reply squared off. `hover` shows the row's buttons
  * beside it (Edit message, or Undo send while queued, then Copy message), 22px each.
  * `queued` is a message sent with Return while the agent works, a steer the agent
- * takes at its next step (turn-view.tsx): the bubble faded until then, and "Delivered"
+ * takes at its next step (turn-view.tsx): the bubble faded until then, and "Queued"
  * under the last one waiting (`label`). A message sent to go once the agent is done is
  * `whenDone`.
  */
 const you = (text, { queued = false, label = queued, hover = false } = {}) => {
   const tools = `<span class="flex shrink-0 items-center pb-1.75 ${hover ? "" : "opacity-0"}">${queued ? footTool("arrow-u-up-left") : footTool("pencil-simple")}${footTool("copy")}</span>`;
-  return `<div class="flex flex-col gap-1 pb-2"><div class="flex w-full items-end justify-end gap-1">${tools}<div class="max-w-[80%] rounded-2xl rounded-br-md bg-[light-dark(#b9d9cd,#1f4a41)] px-3.5 py-2 text-sm text-foreground ${queued ? "opacity-60" : ""}">${text}</div></div>${label ? `<p class="pr-1 text-right text-xs text-muted-foreground">Delivered</p>` : ""}</div>`;
+  return `<div class="flex flex-col gap-1 pb-2"><div class="flex w-full items-end justify-end gap-1">${tools}<div class="max-w-[80%] rounded-2xl rounded-br-md bg-[light-dark(#b9d9cd,#1f4a41)] px-3.5 py-2 text-sm text-foreground ${queued ? "opacity-60" : ""}">${text}</div></div>${label ? `<p class="pr-1 text-right text-xs text-muted-foreground">Queued</p>` : ""}</div>`;
 };
 
 /** One of the 22px icon buttons beside a bubble or in a reply's footer (styles.tsx messageFooterButton): a 14px glyph in the muted ink. `icon` is a Phosphor name or an SVG. */

@@ -269,7 +269,8 @@ export const TurnView = memo(function TurnView({
             agent's next step. */}
           {turn.queued && isLast && (
             <p className="pr-1 text-right text-xs text-muted-foreground select-none">
-              Delivered
+              {/* copy: jeremy */}
+              Queued
             </p>
           )}
           {changes && <InstructionsChangesNote changes={changes} />}

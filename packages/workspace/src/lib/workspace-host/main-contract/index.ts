@@ -5,7 +5,7 @@ import { type ModelCaches } from "../../model-access/model-caches";
 import { type WorkspaceInput } from "../../workspace";
 import { platformWebSearch } from "../../platform-web-search";
 import { type Snapshot } from "../../snapshot";
-import { applyMainStateChange } from "../internal/inbox/main-state";
+import { applyMainStateChange } from "../main-state";
 import { browserReads } from "../main-state/browser";
 import { appCredentialsFromMain } from "./app-credentials";
 import { browserFromMain } from "./browser";

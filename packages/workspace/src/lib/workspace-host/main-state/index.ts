@@ -1,4 +1,5 @@
-import { createSnapshot } from "../../snapshot";
+import { publisher } from "../../../rpc/publisher";
+import { createSnapshot, type Snapshot } from "../../snapshot";
 import { type MainState } from "../protocol";
 import { browserStateOf } from "./browser";
 import { credentialsStateOf } from "./credentials";
@@ -10,6 +11,37 @@ import { tabHostStateOf } from "./tab-host";
 
 /** The host's copy of main's state, which main sends through the inbox. */
 export const mainState = createSnapshot<MainState>("Main's state");
+
+/** The parts of main's state a model list reads (`models.changed`). */
+const READ_BY_MODEL_LISTS = [
+  "providerConfigs",
+  "unavailableProviders",
+] as const satisfies (keyof MainState)[];
+
+/** The parts of main's state the default model is worked out from (`defaultModel.changed`). */
+const READ_FOR_THE_DEFAULT = [
+  "hosted",
+  "preferences",
+  "providerConfigs",
+] as const satisfies (keyof MainState)[];
+
+/**
+ * Writes the fields of main's state that changed over `copy`, saying so to
+ * what reads them: a model list (`models.changed`) and the default model
+ * (`defaultModel.changed`).
+ */
+export function applyMainStateChange(
+  copy: Snapshot<MainState>,
+  changed: Partial<MainState>,
+): void {
+  copy.update(changed);
+  if (READ_BY_MODEL_LISTS.some((key) => Object.hasOwn(changed, key))) {
+    publisher.publish("models.changed", null);
+  }
+  if (READ_FOR_THE_DEFAULT.some((key) => Object.hasOwn(changed, key))) {
+    publisher.publish("defaultModel.changed", null);
+  }
+}
 
 /** The members of a config `MainState` is read from. */
 type MainStateConfig = Parameters<typeof browserStateOf>[0] &

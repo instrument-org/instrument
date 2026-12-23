@@ -8,8 +8,9 @@
  * Subtract what this says to measure only the time the process could run.
  *
  * The desktop app measures holds from a worker thread whose own timer comes
- * late with main's (`main-thread-freezes.ts`); anywhere nothing measures
- * them, holds read as none.
+ * late with its process's: main's freeze watchdog (`main-thread-freezes.ts`)
+ * and the workspace host's watchdog (`host-watchdog.ts`). Anywhere nothing
+ * measures them, holds read as none.
  */
 
 let read: () => number = () => 0;

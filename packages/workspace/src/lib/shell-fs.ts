@@ -10,7 +10,9 @@ import { buildBashFs, type WorkspaceFsLayout } from "./workspace-fs-layout";
  * (`maxOutputSize`); maxHeredocSize unchanged (64 MiB). Pipelines buffer
  * rather than stream, so a file passes through `cat big.csv | wc -l` whole, and
  * an output bound below the read bound fails a file the agent may read. The
- * shell runs off the app's thread, so carrying it costs the window nothing.
+ * shell runs in a process of its own, and a bash call's output over
+ * `SHELL_SPILL_OVER_BYTES` is written to its spill file there, so only its
+ * head and tail reach the workspace's host.
  */
 export const SANDBOX_MAX_BYTES = 256 * 1024 * 1024;
 
@@ -19,8 +21,8 @@ export const SANDBOX_MAX_BYTES = 256 * 1024 * 1024;
  * (the user's whole home folder), counted on their own (`WalkBudget`). A stray
  * `find` over the home folder is the likeliest runaway walk there is, and the
  * budget counts entries rather than time: 300,000 of them costs a few
- * seconds of `find` on macOS and over half a minute on Windows, all on the
- * thread that paints the window.
+ * seconds of `find` on macOS and over half a minute on Windows, all in the
+ * shell's one process, where every chat's commands wait behind it.
  */
 const HOME_MAX_TRAVERSAL = 20_000;
 

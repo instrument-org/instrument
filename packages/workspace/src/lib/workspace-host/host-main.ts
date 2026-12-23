@@ -5,6 +5,7 @@ import createHtmlToMarkdownWorker from "../html-to-markdown/worker?nodeWorker";
 import { setPictureWorkerFactory } from "../pictures/run-job";
 import createPictureWorker from "../pictures/worker?nodeWorker";
 import { installWatcherWorker } from "../watcher-worker/install";
+import { endAtOnce } from "./end-at-once";
 import { type HostPort, watchParent } from "./host";
 import { startHostWatchdog } from "./host-watchdog";
 import createWatchdogWorker from "./host-watchdog-worker?nodeWorker";
@@ -76,7 +77,7 @@ const parentPort = process.parentPort as ParentPort;
 
 watchParent({
   exit: () => {
-    exitWith(0, `its main process ${start.parentPid} is gone`);
+    endAtOnce(`its main process ${start.parentPid} is gone`);
   },
   intervalMs: PARENT_CHECK_MS,
   parentPid: start.parentPid,
@@ -97,6 +98,7 @@ const watchdog = startHostWatchdog(createWatchdogWorker);
 
 runHost<HostPort>({
   asHostPort: (port) => port,
+  endWithoutMain: endAtOnce,
   exit: exitWith,
   grants: (listener) => {
     parentPort.on("message", ({ data, ports }) => {

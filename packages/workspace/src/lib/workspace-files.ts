@@ -13,8 +13,9 @@ import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
  * Dropbox, OneDrive), which can keep any file there by name only, with its
  * contents downloaded when something reads it. On macOS a read of such a
  * file does not fail: a synchronous one blocks its thread until the
- * download ends, and the workspace runs on the main thread. So every read
- * here goes through `fs.promises`, which waits on the thread pool instead.
+ * download ends, and the threads that read here serve many at once: the
+ * workspace host's every chat, main's every window. So every read here goes
+ * through `fs.promises`, which waits on the thread pool instead.
  *
  * A read waits for a file kept by name only. A caller whose next look picks
  * the file up, and so would rather pass over one, tells it first with

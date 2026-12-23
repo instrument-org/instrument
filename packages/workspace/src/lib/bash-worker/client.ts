@@ -177,7 +177,14 @@ export function createRemoteBash(
   answerScript?: ChannelAnswer,
 ): BashRunner {
   return {
-    exec: async (command, { signal, ...execOptions }: ExecOptions = {}) => {
+    exec: async (
+      command,
+      {
+        signal,
+        spillTo,
+        ...execOptions
+      }: ExecOptions & { spillTo?: string } = {},
+    ) => {
       // Read here, where the projects store is: the worker has none.
       const projects = await shellProjects(options.chatId);
       return new Promise((resolve, reject) => {
@@ -233,6 +240,7 @@ export function createRemoteBash(
             chat: chatId ? { dir: chatDir(chatId), id: chatId } : undefined,
             path: programSearchPath(),
             projects,
+            ...(spillTo !== undefined && { spillTo }),
             stream: sink !== undefined,
             type: "exec",
           });

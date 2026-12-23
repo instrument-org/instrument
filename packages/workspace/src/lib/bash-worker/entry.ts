@@ -1,9 +1,10 @@
 /**
  * The bash worker: runs the just-bash interpreter, its filesystem and every
- * command that only does host work, off the thread that paints the window. In
- * the app it is an Electron utility process, so running out of memory here ends
- * this process and not the app; tests and scripts run it as a worker thread.
- * See `client.ts` for the main-thread half.
+ * command that only does host work, off the workspace host's thread, which
+ * every chat's turn shares. In the app it is an Electron utility process, so
+ * running out of memory here ends this process and not the host; tests and
+ * scripts run it as a worker thread. See `client.ts` for the half on the
+ * host's thread.
  */
 import { type CaptureContext } from "@instrument-org/shared";
 import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
@@ -33,6 +34,7 @@ import { handChat } from "../record-folders";
 import { keepRecordsOnMain } from "../records/chat-records";
 import { CommandRuns, withCommandRuns } from "../shell-commands/command-runs";
 import { withShellOutputSink } from "../shell-commands/output-sink";
+import { spillLargeOutput } from "../shell-output-spill";
 import { setSubprocessTreeObserver } from "../subprocess-tree";
 import {
   createProxyRoutes,
@@ -41,6 +43,7 @@ import {
 } from "../system-proxy";
 import { lookUpNativeCommandProxy } from "../native-env";
 import { setWorkspaceConfig } from "../workspace-config";
+import { writeOwnWorkFile } from "../work-dir";
 import { setMacosForwarder } from "../permissions/macos";
 import { setProtectionForwarder } from "../permissions/windows-protection";
 import { setSetupTouchForwarder } from "../setup-changes";
@@ -453,6 +456,7 @@ async function runExec({
   chat,
   path: searchPath,
   projects,
+  spillTo,
   stream,
 }: Extract<ToWorker, { type: "exec" }>) {
   const controller = new AbortController();
@@ -491,8 +495,14 @@ async function runExec({
     const result = await currentExec.run(id, () =>
       stream ? withShellOutputSink((text) => sendChunk(id, text), run) : run(),
     );
+    const sent =
+      spillTo === undefined
+        ? result
+        : await spillLargeOutput(result, (output) =>
+            writeOwnWorkFile(spillTo, output),
+          );
     post({ id, rows: commandRuns.rows(), type: "ran" });
-    post({ id, result: toWireResult(result), type: "result" });
+    post({ id, result: toWireResult(sent), type: "result" });
   } catch (error) {
     post({ id, rows: commandRuns.rows(), type: "ran" });
     post({ error: toWireError(error), id, type: "error" });

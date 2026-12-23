@@ -1,14 +1,16 @@
-# The main process redoes whole-chat work for every record a turn writes
+# The workspace's host redoes whole-chat work for every record a turn writes
 
 **Status:** open. The menu symbols are kept by name; the per-record work is measured and unchanged.
 
 ## Context
 
-The agent runs in Electron's main process, and so does everything that reads a chat for the window. A turn in a long chat costs the main process about twice the CPU of the same turn in a short one, and typing and pasting wait on that thread.
+The agent runs on the workspace's host thread ([workspace-host.md](../architecture/workspace-host.md)), and so does everything that reads a chat for the window. That is one thread for every chat in the workspace. A turn in a long chat costs it about twice the CPU of the same turn in a short one, and every other chat's stream, its Stop and the window's reads of chats wait on it.
+
+The host's thread has a budget: main's supervisor kills a host that leaves six pings 5 seconds apart unanswered (`HOST_UNANSWERED_PINGS_LIMIT` in [protocol.ts](../../packages/workspace/src/lib/workspace-host/protocol.ts)), and every turn in it ends. So any synchronous work on that thread stays well under 30 seconds. Each record's rework below is one such stretch, it grows with the chat's length, and nothing bounds it.
 
 ## What we found
 
-One stand-in turn (12 tool steps and a 500-word reply, about 13 s, about 92 records written), production build on a Mac Studio, developer mode on. Short is a chat of about 500 record lines, long one of about 5,500 (300 turns).
+Measured while the workspace ran in Electron's main process; the code measured is the code the host runs. One stand-in turn (12 tool steps and a 500-word reply, about 13 s, about 92 records written), production build on a Mac Studio, developer mode on. Short is a chat of about 500 record lines, long one of about 5,500 (300 turns).
 
 | Main process, CPU seconds per turn | Short | Long |
 | --- | --- | --- |

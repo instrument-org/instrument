@@ -13,6 +13,7 @@ import {
 import ms from "ms";
 import path from "node:path";
 
+import { threadPoolEnv } from "@/electron-main/thread-pool";
 import { logger } from "./electron-logger";
 
 /** Names the process in Activity Monitor, `app.getAppMetrics()` and `child-process-gone`. */
@@ -54,7 +55,11 @@ export function startShellForHost({
     [process.execPath, GRANTED_PORT_ARGUMENT],
     // A utility process takes no stdin. Never `disclaim`: what the agent
     // reaches is reached through what macOS granted this app.
-    { serviceName: SERVICE_NAME, stdio: ["ignore", "inherit", "inherit"] },
+    {
+      env: threadPoolEnv("shell"),
+      serviceName: SERVICE_NAME,
+      stdio: ["ignore", "inherit", "inherit"],
+    },
   );
   return new Promise((resolve, reject) => {
     let spawned = false;

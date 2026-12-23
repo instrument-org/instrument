@@ -7,6 +7,7 @@ import {
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { APP_FLAVOR } from "@instrument-org/shared";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { threadPoolEnv } from "@/electron-main/thread-pool";
 import {
   app,
   MessageChannelMain,
@@ -309,6 +310,7 @@ function forkHost({
     workspaceHostPath(),
     [JSON.stringify(start)],
     {
+      env: threadPoolEnv("host"),
       execArgv,
       serviceName,
       // A utility process takes no stdin: only stdout and stderr can be set,

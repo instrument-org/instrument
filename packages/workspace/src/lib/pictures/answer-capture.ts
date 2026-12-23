@@ -109,11 +109,13 @@ export async function answerCapture({
     try {
       return await captureClip({
         join: async (pieces, format, quality) =>
-          await encodeCapture(
-            await runPictureJob("join", pieces),
-            format,
-            quality,
-          ),
+          format === "jpeg"
+            ? await encodeCapture(
+                await runPictureJob("join", pieces),
+                format,
+                quality,
+              )
+            : await runPictureJob("joinedPng", pieces),
         pageZoom,
         request: { ...asked, clip },
         send: (request) => send("Page.captureScreenshot", request),

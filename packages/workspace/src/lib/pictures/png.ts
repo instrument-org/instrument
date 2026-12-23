@@ -1,5 +1,7 @@
 import zlib from "node:zlib";
 
+import { deflateInBands } from "./deflate-in-bands.ts";
+
 /**
  * An image's pixels as Chromium hands them over (`nativeImage.toBitmap`):
  * four bytes each, blue, green, red and alpha, with the colors premultiplied
@@ -41,29 +43,64 @@ export function pngSize(
   return { height: view.getUint32(20), width: view.getUint32(16) };
 }
 
+/** A bitmap's rows as a PNG keeps them, each filtered, with the PNG color type they are in. */
+interface FilteredRows {
+  colorType: 2 | 6;
+  rows: Buffer;
+}
+
 /**
- * A bitmap as a PNG: RGB where every pixel is opaque, as Chromium writes a
- * page's picture, and RGBA otherwise. Each row is filtered by its
- * difference from the row above, which on a page's flat colors and text
- * leaves zlib long runs to work with. `fast` trades size for time
- * (`FAST_DEFLATE`), for a picture sent on at once and many a second, as a
- * screencast's frames are.
+ * A bitmap's rows as a PNG keeps them: RGB where every pixel is opaque, as
+ * Chromium writes a page's picture, and RGBA otherwise, colors no longer
+ * premultiplied. Each row is filtered by its difference from the row above,
+ * which on a page's flat colors and text leaves zlib long runs to work with.
  */
-export function encodePng(
-  { data, height, width }: Bitmap,
-  { fast = false }: { fast?: boolean } = {},
-): Buffer {
+function filteredRows({ data, height, width }: Bitmap): FilteredRows {
+  // Each pixel as one number, its bytes read little-endian, as on every
+  // platform the app runs on: alpha, red, green, blue from the top byte.
+  const pixels = new Uint32Array(
+    data.byteOffset % 4 === 0 ? data.buffer : data.slice().buffer,
+    data.byteOffset % 4 === 0 ? data.byteOffset : 0,
+    width * height,
+  );
   let opaque = true;
-  for (let at = 3; at < data.length; at += 4) {
-    if (data[at] !== 0xff) {
+  for (const pixel of pixels) {
+    if (pixel >>> 24 !== 0xff) {
       opaque = false;
       break;
     }
   }
-  const channels = opaque ? 3 : 4;
-  const stride = width * channels;
-  // Each row as PNG keeps it: red, green, blue (and alpha), colors no longer
-  // premultiplied.
+  if (opaque) {
+    // An opaque pixel's colors are its own, so the row above is read from
+    // the bitmap as it is. A byte array keeps the low byte of what it is
+    // given, which is each color and each difference.
+    const stride = width * 3;
+    const rows = Buffer.allocUnsafe((stride + 1) * height);
+    for (let y = 0, to = 0; y < height; y += 1) {
+      // Filter 2, "up": each byte less the one above it.
+      rows[to++] = 2;
+      const start = y * width;
+      const end = start + width;
+      if (y === 0) {
+        for (let at = start; at < end; at += 1) {
+          const pixel = pixels[at] ?? 0;
+          rows[to++] = pixel >>> 16;
+          rows[to++] = pixel >>> 8;
+          rows[to++] = pixel;
+        }
+      } else {
+        for (let at = start, up = start - width; at < end; at += 1, up += 1) {
+          const pixel = pixels[at] ?? 0;
+          const above = pixels[up] ?? 0;
+          rows[to++] = (pixel >>> 16) - (above >>> 16);
+          rows[to++] = (pixel >>> 8) - (above >>> 8);
+          rows[to++] = pixel - above;
+        }
+      }
+    }
+    return { colorType: 2, rows };
+  }
+  const stride = width * 4;
   const rows = Buffer.alloc((stride + 1) * height);
   const line = new Uint8Array(stride);
   const above = new Uint8Array(stride);
@@ -83,35 +120,110 @@ export function encodePng(
         line[to++] = Math.min(0xff, Math.round((green * 0xff) / alpha));
         line[to++] = Math.min(0xff, Math.round((blue * 0xff) / alpha));
       }
-      if (!opaque) {
-        line[to++] = alpha;
-      }
+      line[to++] = alpha;
     }
     const start = y * (stride + 1);
-    // Filter 2, "up": each byte less the one above it.
     rows[start] = 2;
     for (let at = 0; at < stride; at += 1) {
       rows[start + 1 + at] = ((line[at] ?? 0) - (above[at] ?? 0)) & 0xff;
     }
     above.set(line);
   }
+  return { colorType: 6, rows };
+}
+
+/** A PNG of rows as a PNG keeps them, eight bits a channel, their zlib stream given. */
+function pngOfRows({
+  colorType,
+  compressed,
+  height,
+  width,
+}: {
+  colorType: number;
+  compressed: Uint8Array;
+  height: number;
+  width: number;
+}): Buffer {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
   header[8] = 8;
-  header[9] = opaque ? 2 : 6;
+  header[9] = colorType;
   return Buffer.concat([
     SIGNATURE,
     chunk("IHDR", header),
-    chunk(
-      "IDAT",
-      zlib.deflateSync(
-        rows,
-        fast ? FAST_DEFLATE : { level: COMPRESSION_LEVEL },
-      ),
-    ),
+    chunk("IDAT", compressed),
     chunk("IEND", Buffer.alloc(0)),
   ]);
+}
+
+/**
+ * A bitmap as a PNG (`filteredRows`). `fast` trades size for time
+ * (`FAST_DEFLATE`), for a picture sent on at once and many a second, as a
+ * screencast's frames are.
+ */
+export function encodePng(
+  bitmap: Bitmap,
+  { fast = false }: { fast?: boolean } = {},
+): Buffer {
+  const { colorType, rows } = filteredRows(bitmap);
+  return pngOfRows({
+    colorType,
+    compressed: zlib.deflateSync(
+      rows,
+      fast ? FAST_DEFLATE : { level: COMPRESSION_LEVEL },
+    ),
+    height: bitmap.height,
+    width: bitmap.width,
+  });
+}
+
+/**
+ * A PNG of rows as a PNG keeps them (`parts`, one after another), compressed
+ * a band at a time on several of the process's threads at once
+ * (`deflateInBands`), for a picture large enough that one thread's zlib is
+ * most of the wait. `fast` is `encodePng`'s.
+ */
+export async function pngInBands(
+  {
+    colorType,
+    height,
+    parts,
+    width,
+  }: {
+    colorType: number;
+    height: number;
+    parts: readonly Uint8Array[];
+    width: number;
+  },
+  { fast = false }: { fast?: boolean } = {},
+): Promise<Buffer> {
+  return pngOfRows({
+    colorType,
+    compressed: await deflateInBands(
+      parts,
+      fast ? FAST_DEFLATE : { level: COMPRESSION_LEVEL },
+    ),
+    height,
+    width,
+  });
+}
+
+/** The PNG `encodePng` makes of a bitmap, compressed as `pngInBands` does. */
+export async function encodePngInBands(
+  bitmap: Bitmap,
+  options: { fast?: boolean } = {},
+): Promise<Buffer> {
+  const { colorType, rows } = filteredRows(bitmap);
+  return await pngInBands(
+    {
+      colorType,
+      height: bitmap.height,
+      parts: [rows],
+      width: bitmap.width,
+    },
+    options,
+  );
 }
 
 function chunk(type: string, body: Uint8Array): Buffer {
@@ -124,11 +236,18 @@ function chunk(type: string, body: Uint8Array): Buffer {
 }
 
 /**
- * A PNG's pixels (`Bitmap`). Reads what a browser's screenshot is written
- * as: eight bits a channel, not interlaced, gray or RGB with or without
- * alpha. Throws on anything else, and on bytes that are not a whole PNG.
+ * A PNG's rows as it keeps them, filtered, with what they are: eight bits a
+ * channel, not interlaced, gray or RGB with or without alpha, what a
+ * browser's screenshot is written as. Throws on anything else, and on bytes
+ * that are not a whole PNG.
  */
-export function decodePng(png: Uint8Array): Bitmap {
+export function pngRows(png: Uint8Array): {
+  channels: number;
+  colorType: number;
+  height: number;
+  rows: Buffer;
+  width: number;
+} {
   const size = pngSize(png);
   if (!size) {
     throw new Error("Not a PNG");
@@ -157,34 +276,25 @@ export function decodePng(png: Uint8Array): Bitmap {
     at += 12 + length;
   }
   const rows = zlib.inflateSync(Buffer.concat(compressed));
-  const stride = width * channels;
-  if (rows.length < (stride + 1) * height) {
+  if (rows.length < (width * channels + 1) * height) {
     throw new Error("The PNG ends early");
   }
+  return { channels, colorType, height, rows, width };
+}
+
+/** A PNG's pixels (`Bitmap`), of a PNG `pngRows` reads. */
+export function decodePng(png: Uint8Array): Bitmap {
+  const { channels, height, rows, width } = pngRows(png);
+  const stride = width * channels;
   const data = new Uint8Array(width * height * 4);
   let previous = new Uint8Array(stride);
   let line = new Uint8Array(stride);
   for (let y = 0; y < height; y += 1) {
-    const start = y * (stride + 1);
-    const filter = rows[start];
-    for (let at = 0; at < stride; at += 1) {
-      const raw = rows[start + 1 + at] ?? 0;
-      const left = at >= channels ? (line[at - channels] ?? 0) : 0;
-      const up = previous[at] ?? 0;
-      const upLeft = at >= channels ? (previous[at - channels] ?? 0) : 0;
-      line[at] =
-        (raw +
-          (filter === 1
-            ? left
-            : filter === 2
-              ? up
-              : filter === 3
-                ? (left + up) >> 1
-                : filter === 4
-                  ? paeth(left, up, upLeft)
-                  : 0)) &
-        0xff;
-    }
+    unfilterRow(rows.subarray(y * (stride + 1), (y + 1) * (stride + 1)), {
+      channels,
+      line,
+      previous,
+    });
     let to = y * width * 4;
     for (let x = 0; x < width; x += 1, to += 4) {
       const from = x * channels;
@@ -204,6 +314,40 @@ export function decodePng(png: Uint8Array): Bitmap {
     [previous, line] = [line, previous];
   }
   return { data, height, width };
+}
+
+/**
+ * One filtered row of a PNG (its filter's byte, then the row) read back into
+ * `line`, the row's own bytes, from `previous`, the row above's.
+ */
+export function unfilterRow(
+  row: Uint8Array,
+  {
+    channels,
+    line,
+    previous,
+  }: { channels: number; line: Uint8Array; previous: Uint8Array },
+): void {
+  const filter = row[0];
+  const stride = line.length;
+  for (let at = 0; at < stride; at += 1) {
+    const raw = row[1 + at] ?? 0;
+    const left = at >= channels ? (line[at - channels] ?? 0) : 0;
+    const up = previous[at] ?? 0;
+    const upLeft = at >= channels ? (previous[at - channels] ?? 0) : 0;
+    line[at] =
+      (raw +
+        (filter === 1
+          ? left
+          : filter === 2
+            ? up
+            : filter === 3
+              ? (left + up) >> 1
+              : filter === 4
+                ? paeth(left, up, upLeft)
+                : 0)) &
+      0xff;
+  }
 }
 
 function premultiplied(color: number, alpha: number): number {

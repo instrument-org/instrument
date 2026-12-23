@@ -1,4 +1,11 @@
-import { type Bitmap, decodePng } from "./png.ts";
+import {
+  type Bitmap,
+  decodePng,
+  encodePngInBands,
+  pngInBands,
+  pngRows,
+  unfilterRow,
+} from "./png.ts";
 
 /** How much of a piece goes into the image, each way, past what an earlier piece holds. */
 export function placedSize(
@@ -60,4 +67,104 @@ export function joinPieces({ height, pieces, width }: PiecesToJoin): Bitmap {
     drawPiece(image, decodePng(png), { left, skip, top });
   }
   return image;
+}
+
+/**
+ * Rewrites row `index` of a PNG's filtered rows unfiltered, so it reads the
+ * same whatever row is above it. A row whose filter reads none (none, or
+ * "sub") is left as it is.
+ */
+function unfilteredInPlace(
+  rows: Uint8Array,
+  index: number,
+  { channels, width }: { channels: number; width: number },
+): void {
+  const stride = width * channels;
+  const rowAt = (y: number) =>
+    rows.subarray(y * (stride + 1), (y + 1) * (stride + 1));
+  if ((rows[index * (stride + 1)] ?? 0) <= 1) {
+    return;
+  }
+  // Read back down from the nearest row at or above it that reads nothing
+  // above, or from the first, whose row above is all zeros.
+  let from = index;
+  while (from > 0 && (rows[from * (stride + 1)] ?? 0) > 1) {
+    from -= 1;
+  }
+  let previous = new Uint8Array(stride);
+  let line = new Uint8Array(stride);
+  for (let y = from; y <= index; y += 1) {
+    unfilterRow(rowAt(y), { channels, line, previous });
+    [previous, line] = [line, previous];
+  }
+  const row = rowAt(index);
+  row[0] = 0;
+  row.set(previous, 1);
+}
+
+/**
+ * The pieces as one PNG without decoding them, where they stack in one
+ * column, each as wide as the image and with the same color type: each
+ * piece's filtered rows go in as they are, past what an earlier piece holds,
+ * but for the first, whose filter can read the row above, which in the
+ * image is another piece's (`unfilteredInPlace`). Undefined for pieces laid
+ * out any other way.
+ */
+async function stackedPng({
+  height,
+  pieces,
+  width,
+}: PiecesToJoin): Promise<Buffer | undefined> {
+  const read = pieces.map((piece) => ({ ...piece, ...pngRows(piece.png) }));
+  const colorType = read[0]?.colorType;
+  let top = 0;
+  for (const piece of read) {
+    if (
+      piece.left !== 0 ||
+      piece.skip.x !== 0 ||
+      piece.top !== top ||
+      piece.width !== width ||
+      piece.colorType !== colorType
+    ) {
+      return undefined;
+    }
+    top += placedSize(piece, piece.skip).height;
+  }
+  const parts: Uint8Array[] = [];
+  let lines = 0;
+  for (const piece of read) {
+    const placed = Math.min(
+      placedSize(piece, piece.skip).height,
+      height - piece.top,
+    );
+    if (placed <= 0) {
+      break;
+    }
+    if (piece.top > 0 || piece.skip.y > 0) {
+      unfilteredInPlace(piece.rows, piece.skip.y, piece);
+    }
+    const stride = width * piece.channels + 1;
+    parts.push(
+      piece.rows.subarray(
+        piece.skip.y * stride,
+        (piece.skip.y + placed) * stride,
+      ),
+    );
+    lines += placed;
+  }
+  if (colorType === undefined || lines === 0) {
+    return undefined;
+  }
+  return await pngInBands({ colorType, height: lines, parts, width });
+}
+
+/**
+ * The image the pieces make (`PiecesToJoin`) as a PNG: stacked as they are
+ * kept where they can be (`stackedPng`), as a full page's are, and drawn
+ * into one image that is then encoded otherwise (`joinPieces`).
+ */
+export async function joinedPng(pieces: PiecesToJoin): Promise<Buffer> {
+  return (
+    (await stackedPng(pieces)) ?? (await encodePngInBands(joinPieces(pieces)))
+  );
 }

@@ -41,6 +41,7 @@ import { z } from "zod";
 
 // The contract's types that live beside their code.
 export type { WorkspaceRouter } from "../../rpc";
+export type { AccountCheck } from "../check-account";
 export type {
   BrowserConfig,
   BrowserEvent,

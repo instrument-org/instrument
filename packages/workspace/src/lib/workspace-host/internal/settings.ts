@@ -1,7 +1,8 @@
+import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
 import { type } from "@orpc/server";
 
-import { getWorkspaceServerURL } from "../../../logic/server/url";
 import { base } from "../../../rpc/base";
+import { checkAccountWithRequest } from "../../check-account";
 import {
   allowProgramsWithoutSandbox,
   nativeSandboxOff,
@@ -25,6 +26,19 @@ export const settings = {
     .handler(({ input }) => {
       simulateSandboxOff(input.off);
     }),
-  /** Where the workspace server listens, which a model request made outside the workspace goes through (`checkAccountWithRequest`). */
-  workspaceServerURL: base.handler(() => getWorkspaceServerURL()),
+  /**
+   * Whether the plan account `modelURI` runs on can run a turn now
+   * (`checkAccountWithRequest`), asked here because the request goes
+   * through this process's model gateway, which takes only this process's
+   * key.
+   */
+  checkAccount: base
+    .input(type<{ modelURI: AIGatewayModelURI.Type }>())
+    .handler(({ context, input, signal }) =>
+      checkAccountWithRequest({
+        config: context.workspaceConfig,
+        modelURI: input.modelURI,
+        signal,
+      }),
+    ),
 };

@@ -17,6 +17,7 @@ import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot, type Snapshot } from "../../snapshot";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { loadChatGPTAccounts } from "../../model-access/chatgpt-account";
+import { loadModelRoutes } from "../../model-access/model-routes";
 import { loadProviderConnections } from "../../model-access/provider-connections";
 import { overPort, serveOnPort } from "../link";
 import { mainStateOf } from "../main-state";
@@ -69,7 +70,7 @@ function model(name: string): AIGatewayModel.Type {
   });
 }
 
-/** Main's model connections and caches, noting what reached them. */
+/** Main's model connections and the routes it keeps, noting what reached them. */
 function makeConfig() {
   const told: unknown[] = [];
   const listed = [model("claude-sonnet")];
@@ -90,20 +91,10 @@ function makeConfig() {
       acquire: () => Promise.resolve({ lease: "lease-1" }),
       release: () => undefined,
     },
-    imageModelCache: { read: () => undefined, write: () => undefined },
     imageModelURI: () => Promise.resolve(undefined),
-    modelCache: {
-      read: (cacheIdentifier) =>
-        cacheIdentifier === "openrouter-home" ? listed : undefined,
-      write: (cacheIdentifier, models) => {
-        told.push({ modelCache: cacheIdentifier, models: models.length });
-      },
-    },
     modelRoutes: {
-      read: () => ({ "openrouter:claude-sonnet": "openrouter-home" }),
-      remember: (key, providerConfigId) => {
-        told.push({ remember: key, providerConfigId });
-      },
+      read: () => ({}),
+      remember: () => undefined,
       unavailable: () => new Set(["chatgpt-signed-out"]),
     },
     storedDefaultModel: {
@@ -114,7 +105,13 @@ function makeConfig() {
         return Promise.resolve();
       },
     },
-    videoModelCache: { read: () => undefined, write: () => undefined },
+    storedModelRoutes: {
+      read: () =>
+        Promise.resolve({ "openrouter:claude-sonnet": "openrouter-home" }),
+      remember: (key, providerConfigId) => {
+        told.push({ remember: key, providerConfigId });
+      },
+    },
     videoModelURI: () => Promise.resolve(undefined),
     platformSearchRequest: () => {
       told.push({ searchRequestAsked: true });
@@ -164,28 +161,17 @@ function linked(
 }
 
 describe("the models service over a port", () => {
-  it("reaches main's calls, and reads the connections, routes and caches from the host's copy of main's state", async () => {
+  it("reaches main's calls, and reads the connections from the host's copy of main's state", async () => {
     const { config, told } = makeConfig();
-    const { host, state } = linked(config);
+    const { host } = linked(config);
 
     expect(host.getAIProviderConfigs()).toEqual([
       providerConfig("expired-key"),
     ]);
-    expect(host.modelRoutes?.read()).toEqual({
-      "openrouter:claude-sonnet": "openrouter-home",
-    });
     expect(host.modelRoutes?.unavailable()).toEqual(
       new Set(["chatgpt-signed-out"]),
     );
-    expect(host.modelCache.read("openrouter-home")).toEqual([
-      model("claude-sonnet"),
-    ]);
-    expect(host.modelCache.read("elsewhere")).toBeUndefined();
-
-    state.update({ modelRoutes: { "openrouter:gpt": "openrouter-home" } });
-    expect(host.modelRoutes?.read()).toEqual({
-      "openrouter:gpt": "openrouter-home",
-    });
+    expect(host).not.toHaveProperty("modelCache");
 
     expect(host.storedDefaultModel?.read()).toEqual({
       modelURI: model("claude-sonnet").uri,
@@ -230,116 +216,33 @@ describe("the models service over a port", () => {
     fetched.mockRestore();
   });
 
-  it("writes a cache list and a route to the host's copy at once, and tells main", async () => {
+  it("reads the routes from main once a run, and remembers one in the host at once, telling main to keep it", async () => {
     const { config, told } = makeConfig();
     const { host } = linked(config);
-    const listed = [model("claude-opus")];
-
-    host.modelCache.write("openrouter-work", listed);
-    host.modelRoutes?.remember("openrouter:claude-opus", "openrouter-work");
-
-    expect(host.modelCache.read("openrouter-work")).toEqual(listed);
-    expect(host.modelRoutes?.read()).toEqual({
-      "openrouter:claude-opus": "openrouter-work",
-      "openrouter:claude-sonnet": "openrouter-home",
-    });
-    await vi.waitFor(() => {
-      expect(told).toEqual([
-        { modelCache: "openrouter-work", models: 1 },
-        {
-          providerConfigId: "openrouter-work",
-          remember: "openrouter:claude-opus",
-        },
-      ]);
-    });
-
-    // An empty list is a cold cache, as main reads it.
-    host.modelCache.write("openrouter-home", []);
-    expect(host.modelCache.read("openrouter-home")).toBeUndefined();
-  });
-
-  it("tells main a list equal to the one it has at most once a day", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    await loadModelRoutes(host.storedModelRoutes, console);
     try {
-      const { config, told } = makeConfig();
-      const { host } = linked(config);
-      const listed = () => [model("claude-opus")];
-      const sent = () =>
-        told.filter((one) => Object.hasOwn(one as object, "modelCache"));
+      expect(host.modelRoutes?.read()).toEqual({
+        "openrouter:claude-sonnet": "openrouter-home",
+      });
 
-      host.modelCache.write("openrouter-work", listed());
-      host.modelCache.write("openrouter-work", listed());
-      // Main has this one in its cache already.
-      host.modelCache.write("openrouter-home", [model("claude-sonnet")]);
-      vi.setSystemTime(Date.now() + 23 * 60 * 60 * 1000);
-      host.modelCache.write("openrouter-work", listed());
+      host.modelRoutes?.remember("openrouter:claude-opus", "openrouter-work");
+      host.modelRoutes?.remember("openrouter:claude-opus", "openrouter-work");
+
+      expect(host.modelRoutes?.read()).toEqual({
+        "openrouter:claude-opus": "openrouter-work",
+        "openrouter:claude-sonnet": "openrouter-home",
+      });
       await vi.waitFor(() => {
-        expect(sent()).toEqual([
-          { modelCache: "openrouter-work", models: 1 },
-          { modelCache: "openrouter-home", models: 1 },
+        expect(told).toEqual([
+          {
+            providerConfigId: "openrouter-work",
+            remember: "openrouter:claude-opus",
+          },
         ]);
       });
-
-      vi.setSystemTime(Date.now() + 2 * 60 * 60 * 1000);
-      host.modelCache.write("openrouter-work", listed());
-      await vi.waitFor(() => {
-        expect(sent()).toHaveLength(3);
-      });
     } finally {
-      vi.useRealTimers();
+      await loadModelRoutes(undefined, console);
     }
-  });
-});
-
-describe("the host's own model cache and route writes", () => {
-  it("are read over main's pushes until main has applied them, then as main has them", async () => {
-    const { config } = makeConfig();
-    const state = createSnapshot<MainState>("Main's state");
-    const listed = [model("claude-opus")];
-    const elsewhere = [model("gpt")];
-    // Main pushes the list it wrote before it answers; the route it
-    // refuses comes to nothing.
-    const { host } = linked(
-      {
-        ...config,
-        modelCache: {
-          ...config.modelCache,
-          write: (cacheIdentifier, models) => {
-            state.update({
-              modelCache: {
-                ...state.current().modelCache,
-                [cacheIdentifier]: models,
-              },
-            });
-          },
-        },
-        modelRoutes: {
-          read: () => ({}),
-          remember: () => {
-            throw new Error("The route was refused");
-          },
-          unavailable: () => new Set(),
-        },
-      },
-      { state },
-    );
-
-    host.modelCache.write("openrouter-work", listed);
-    host.modelRoutes?.remember("openrouter:claude-opus", "openrouter-work");
-    // Main pushes a list of its own before it has applied either.
-    state.update({
-      modelCache: { "openrouter-home": elsewhere },
-      modelRoutes: {},
-    });
-    expect(host.modelCache.read("openrouter-home")).toEqual(elsewhere);
-    expect(host.modelCache.read("openrouter-work")).toEqual(listed);
-    expect(host.modelRoutes?.read()).toEqual({
-      "openrouter:claude-opus": "openrouter-work",
-    });
-
-    await expect.poll(() => host.modelRoutes?.read()).toEqual({});
-    expect(host.modelCache.read("openrouter-work")).toEqual(listed);
-    expect(host.modelCache.read("openrouter-home")).toEqual(elsewhere);
   });
 });
 

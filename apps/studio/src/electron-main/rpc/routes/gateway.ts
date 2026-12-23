@@ -2,7 +2,7 @@ import { claudeAccountStatusKnown } from "@/electron-main/lib/claude-account";
 import { getAIProviderConfigs } from "@/electron-main/lib/get-ai-provider-configs";
 import { holdVideoWake } from "@/electron-main/lib/video-provider-watch";
 import { base } from "@/electron-main/rpc/base";
-import { diskModelCache } from "@/electron-main/stores/machine/model-cache";
+import { cachedModelsOf } from "@/electron-main/stores/machine/model-cache";
 import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 import {
   modelListOf,
@@ -22,8 +22,8 @@ import { z } from "zod";
 const cached = base.output(ModelListSchema.nullable()).handler(async () => {
   await claudeAccountStatusKnown();
   const providers = getAIProviderConfigs();
-  const models = providers.flatMap(
-    ({ cacheIdentifier }) => diskModelCache.read(cacheIdentifier) ?? [],
+  const models = await cachedModelsOf(
+    providers.map(({ cacheIdentifier }) => cacheIdentifier),
   );
   return models.length > 0
     ? modelListOf({ models, providers, routes: workspaceModelRoutes.read() })

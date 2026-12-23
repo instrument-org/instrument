@@ -1,7 +1,6 @@
 import { storeJson } from "@/electron-main/stores/store-json";
 import { logger } from "@/electron-main/lib/electron-logger";
 import { workspaceMachineDir } from "@/electron-main/lib/get-workspace-folder";
-import { publisher } from "@/electron-main/rpc/publisher";
 import {
   addPick,
   type PickLog,
@@ -88,9 +87,10 @@ const getWorkspaceState = (): Store<WorkspaceState> => {
 };
 
 /**
- * This computer's model routes for the workspace, as `fetchModel` and the
- * models list read them, but for `unavailable`, which `create-workspace-actor`
- * adds from the provider configs so this store stays out of the startup bundle.
+ * This computer's model routes for the workspace, kept here for the host,
+ * which owns them: it reads them once a run and tells each one it
+ * remembers (`storedModelRoutes`). Main writes the file, its one writer,
+ * and reads them for the list a window shows until the host answers.
  */
 export const workspaceModelRoutes: Omit<ModelRoutes, "unavailable"> = {
   read: () => getWorkspaceState().get("modelRoutes"),
@@ -103,7 +103,6 @@ export const workspaceModelRoutes: Omit<ModelRoutes, "unavailable"> = {
       ...routes,
       [key]: providerConfigId,
     });
-    publisher.publish("model-routes.updated", null);
   },
 };
 

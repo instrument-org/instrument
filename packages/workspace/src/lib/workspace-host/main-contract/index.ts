@@ -1,5 +1,6 @@
 import { type AnyRouter, os, type } from "@orpc/server";
 
+import { type ModelCaches } from "../../model-access/model-caches";
 import { type WorkspaceInput } from "../../workspace";
 import { platformWebSearch } from "../../platform-web-search";
 import { type Snapshot } from "../../snapshot";
@@ -121,7 +122,7 @@ export function configFromMain({
   main: MainClient;
   start: FromMain["start"];
   state: Snapshot<MainState>;
-}): Omit<WorkspaceInput, keyof StartValues> {
+}): Omit<WorkspaceInput, keyof ModelCaches | keyof StartValues> {
   const held = heldWrites(state);
   const parts: FromMain = {
     client: main,

@@ -1,4 +1,4 @@
-import { isEqual } from "radashi";
+import { isEqual, pick } from "radashi";
 import { MessageChannel } from "node:worker_threads";
 
 import { overPort, serveOnPort } from "../../lib/workspace-host/link";
@@ -17,7 +17,7 @@ import {
   throwWireErrors,
 } from "../../lib/workspace-host/wire-error";
 import { createSnapshot } from "../../lib/snapshot";
-import { type BrowserTargetId } from "../../types";
+import { type BrowserTargetId, type WorkspaceConfig } from "../../types";
 import {
   type MainServices,
   type MainState,
@@ -74,6 +74,40 @@ function leaveOutWhatMainLacks<T extends object>(
   return kept as T;
 }
 
+/** The model caches, the host's own files, as a test's config has them. */
+type HostCaches = Pick<
+  WorkspaceConfig,
+  "imageModelCache" | "modelCache" | "videoModelCache"
+>;
+
+/**
+ * `host` with what the host keeps of its own taken from `config` in
+ * process: the model caches, its files, and the routes, which it reads
+ * from main once a run (`loadModelRoutes`), with the accounts unavailable
+ * still read as the host reads them.
+ */
+function ownOf<T extends Pick<Partial<WorkspaceConfig>, "modelRoutes">>(
+  host: T,
+  config: MainAsConfig,
+): T & HostCaches {
+  const routes = config.modelRoutes;
+  const hostRoutes = host.modelRoutes;
+  return {
+    ...host,
+    ...pick(config, ["imageModelCache", "modelCache", "videoModelCache"]),
+    ...(routes &&
+      hostRoutes && {
+        modelRoutes: {
+          read: () => routes.read(),
+          remember: (key: string, providerConfigId: string) => {
+            routes.remember(key, providerConfigId);
+          },
+          unavailable: () => hostRoutes.unavailable(),
+        },
+      }),
+  };
+}
+
 /**
  * `config` as the workspace's host has it from a main serving it, in this
  * process over a node MessageChannel: served as main's services
@@ -101,7 +135,7 @@ export function configThroughMain(
   },
 ): {
   close: () => void;
-  config: ReturnType<typeof configFromMain>;
+  config: ReturnType<typeof configFromMain> & HostCaches;
   main: MainClient;
 } {
   const targets = new Set<BrowserTargetId>();
@@ -153,8 +187,8 @@ export function configThroughMain(
       channel.port1.close();
       channel.port2.close();
     },
-    config: leaveOutWhatMainLacks(
-      configFromMain({ main, start, state }),
+    config: ownOf(
+      leaveOutWhatMainLacks(configFromMain({ main, start, state }), config),
       config,
     ),
     main,

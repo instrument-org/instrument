@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-115 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+113 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -92,13 +92,10 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.models.claudeAccount.usage` | call | studio-code |
 | `services.models.forgetMediaModelsOf` | notice | main-store |
 | `services.models.getUser` | call | secret |
-| `services.models.imageModelCache.write` | notice | main-store |
 | `services.models.imageModelURI` | call | main-store |
 | `services.models.keyFiles.canSave` | call | electron |
 | `services.models.keyFiles.read` | call | electron |
 | `services.models.keyFiles.write` | call | electron |
-| `services.models.modelCache.write` | notice | main-store |
-| `services.models.modelRoutes.remember` | notice | main-store |
 | `services.models.noteConnections` | notice | main-store |
 | `services.models.noteSignedOut` | notice | main-store |
 | `services.models.planSignIns.chatGPTRedirectURI` | call | electron |
@@ -107,7 +104,8 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.models.planSignIns.setup` | call | studio-code |
 | `services.models.platformSearchRequest` | call | secret |
 | `services.models.storedDefaultModel.save` | call | main-store |
-| `services.models.videoModelCache.write` | notice | main-store |
+| `services.models.storedModelRoutes.read` | call | main-store |
+| `services.models.storedModelRoutes.remember` | notice | main-store |
 | `services.models.videoModelURI` | call | main-store |
 | `services.personData.approximateLocation` | call | secret |
 | `services.personData.browserHasSiteData` | call | electron |
@@ -161,7 +159,8 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `disabledProviderConfigIds` | host |
 | `finderEntries` | host |
 | `getAIProviderConfigs` | mirror |
-| `imageModelCache.read` | mirror |
+| `imageModelCache.read` | host |
+| `imageModelCache.write` | host |
 | `isDataless` | host |
 | `isFeatureOn` | mirror |
 | `isHostedFeatureAvailable` | mirror |
@@ -172,8 +171,10 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `mayOfferFeedback` | mirror |
 | `mayShareActions` | mirror |
 | `maySuggestNextMessage` | mirror |
-| `modelCache.read` | mirror |
-| `modelRoutes.read` | mirror |
+| `modelCache.read` | host |
+| `modelCache.write` | host |
+| `modelRoutes.read` | host |
+| `modelRoutes.remember` | host |
 | `modelRoutes.unavailable` | mirror |
 | `refreshExpiredCredentials` | host |
 | `replaceRefusedCredential` | host |
@@ -181,7 +182,8 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `resolveAlias` | host |
 | `storedDefaultModel.read` | mirror |
 | `tablessPages.list` | mirror |
-| `videoModelCache.read` | mirror |
+| `videoModelCache.read` | host |
+| `videoModelCache.write` | host |
 | `webSearch` | host |
 | `windowForChat` | mirror |
 

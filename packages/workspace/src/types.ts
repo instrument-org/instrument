@@ -12,6 +12,7 @@ import {
   type ImageModelCache,
   type ModelCache,
   type ModelRoutes,
+  type ModelRouteTable,
   type PlatformRefusal,
   type ReportPlatformRefusal,
   type ReasoningEffort,
@@ -911,6 +912,16 @@ export interface WorkspaceConfig {
    * is still routed, just worked out afresh each time.
    */
   modelRoutes?: ModelRoutes;
+  /**
+   * Where `modelRoutes` are kept between runs: the workspace's
+   * `state.json` in its machine folder, which main writes with the rest of
+   * that file. `read` answers them all, read once a run; `remember` keeps
+   * one more.
+   */
+  storedModelRoutes?: {
+    read(): Promise<ModelRouteTable>;
+    remember(key: string, providerConfigId: string): void;
+  };
   nodeExecEnv: Record<string, string>;
   /**
    * How hard every model request this process makes is asked to think, for

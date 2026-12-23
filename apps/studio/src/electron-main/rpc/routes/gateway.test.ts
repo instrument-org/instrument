@@ -23,7 +23,7 @@ vi.mock("@/electron-main/lib/get-ai-provider-configs", () => ({
   getAIProviderConfigs: mocks.getAIProviderConfigs,
 }));
 vi.mock("@/electron-main/stores/machine/model-cache", () => ({
-  diskModelCache: { read: mocks.readModelCache, write: vi.fn() },
+  cachedModelsOf: mocks.readModelCache,
 }));
 vi.mock("@/electron-main/stores/workspace/state", () => ({
   workspaceModelRoutes: { read: () => ({ "a/b": "claude-account" }) },
@@ -51,7 +51,7 @@ beforeEach(() => {
 });
 
 it("answers the models as last listed from disk, with this computer's connections and routes", async () => {
-  mocks.readModelCache.mockReturnValue([cachedModel]);
+  mocks.readModelCache.mockResolvedValue([cachedModel]);
 
   expect(await call(gateway.models.cached, undefined, { context })).toEqual({
     connections: [{ id: "claude-account", type: "claude-account" }],
@@ -62,7 +62,7 @@ it("answers the models as last listed from disk, with this computer's connection
 });
 
 it("answers null where no list was ever kept, so a window waits for the host's", async () => {
-  mocks.readModelCache.mockReturnValue(undefined);
+  mocks.readModelCache.mockResolvedValue([]);
 
   expect(await call(gateway.models.cached, undefined, { context })).toBeNull();
 });
@@ -74,7 +74,7 @@ it("reads the connections only once Claude Code's status is known, so a Claude a
       known = resolve;
     }),
   );
-  mocks.readModelCache.mockReturnValue([cachedModel]);
+  mocks.readModelCache.mockResolvedValue([cachedModel]);
 
   const answer = call(gateway.models.cached, undefined, { context });
   await vi.waitFor(() => {

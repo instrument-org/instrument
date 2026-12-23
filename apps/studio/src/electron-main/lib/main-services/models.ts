@@ -13,9 +13,6 @@ import {
   videoModelURIForUse,
 } from "@/electron-main/lib/video-model";
 import { platformSearchRequest } from "@/electron-main/platform-api/web-search";
-import { diskImageModelCache } from "@/electron-main/stores/machine/image-model-cache";
-import { diskModelCache } from "@/electron-main/stores/machine/model-cache";
-import { diskVideoModelCache } from "@/electron-main/stores/machine/video-model-cache";
 import { storedDefaultModel } from "@/electron-main/stores/workspace/preferences";
 import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 
@@ -24,8 +21,8 @@ import { claudeAccount, planSignIns } from "./plan-sign-ins";
 
 /**
  * The stored default model and the account's state, the image and video
- * default models, what is known of each connection's models, the routes
- * this computer settled on, the account, the key files the host keeps the
+ * default models, the routes this computer settled on, kept for the host
+ * in the workspace's state, the account, the key files the host keeps the
  * saved keys and the ChatGPT and Grok accounts in, sealed here, what their
  * sign-ins need of main, Claude Code's sign-ins, and what a web search
  * through the platform is sent with.
@@ -42,14 +39,14 @@ export function modelsService(): ModelsService {
     noteConnections: noteHostConnections,
     noteSignedOut,
     planSignIns,
-    imageModelCache: diskImageModelCache,
     imageModelURI: imageModelURIForUse,
-    videoModelCache: diskVideoModelCache,
     videoModelURI: videoModelURIForUse,
     getUser: getSignedInUser,
-    modelCache: diskModelCache,
-    modelRoutes: workspaceModelRoutes,
     platformSearchRequest,
     storedDefaultModel,
+    storedModelRoutes: {
+      read: () => Promise.resolve(workspaceModelRoutes.read()),
+      remember: workspaceModelRoutes.remember,
+    },
   };
 }

@@ -36,6 +36,8 @@ import { runningDevicesFolder } from "../local-records/held-copies";
 import { loadChatGPTAccounts } from "../model-access/chatgpt-account";
 import { startDeviceModels } from "../model-access/device-models";
 import { loadGrokAccounts } from "../model-access/grok-account";
+import { loadModelCaches } from "../model-access/model-caches";
+import { loadModelRoutes } from "../model-access/model-routes";
 import {
   loadProviderConnections,
   tellMainConnections,
@@ -144,7 +146,9 @@ function whenSentWhole<T extends object>(
  * whole (`MAIN_STATE_WAIT_MS`), the records copier over main, the reporter
  * (`report`), which tells main each error with the host's last calls as
  * its breadcrumbs, and the workspace's actor on the one config the host
- * builds of main's services and its start values, then the agent's shell
+ * builds of main's services, its start values and the model caches it
+ * keeps in the computer's folder, once it has read them, the key files
+ * and the routes, then the agent's shell
  * ahead of its first command. Calls on the ports this host serves reach
  * that workspace from then on. A start that fails is reported by main,
  * which the failed answer reaches.
@@ -163,16 +167,18 @@ export async function startInHost(): Promise<void> {
   installCopierFromMain(main, values);
   const fromMain = configFromMain({ main, start, state: mainState });
   installReporter(withCallBreadcrumbs(fromMain.captureException));
-  await Promise.all([
+  const [modelCaches] = await Promise.all([
+    loadModelCaches({ log: console, userDataDir: values.userDataDir }),
     loadProviderConnections(fromMain.keyFiles),
     loadChatGPTAccounts(fromMain),
     loadGrokAccounts(fromMain),
+    loadModelRoutes(fromMain.storedModelRoutes, console),
   ]);
   tellMainConnections(fromMain.noteConnections);
   setHostContext(
     await startWorkspace({
       aiGatewayApp,
-      config: workspaceConfigOf({ ...fromMain, ...values }),
+      config: workspaceConfigOf({ ...fromMain, ...values, ...modelCaches }),
       launchedAt: start.launchedAt,
     }),
   );

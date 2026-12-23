@@ -76,7 +76,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 7;
+export const HOST_PROTOCOL_VERSION = 8;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -562,12 +562,13 @@ const hostedRows = {
 } as const satisfies RowTable<HostedService>;
 
 /**
- * The models, the writes to their caches and routes and to the default
- * model Settings stores, the account and its state, and what a web search
- * is sent with. The connections, caches and routes the host reads from its
- * copy of main's state (`ModelsState`), the stored default from the
- * preferences (`PreferencesState`), and the account's last-read state from
- * the hosted features (`HostedState`).
+ * The models: the routes kept in main's workspace state and the default
+ * model Settings stores, the account and its state, the key files main
+ * seals, what the sign-ins need of main, and what a web search is sent
+ * with. The connections main signs in to the host reads from its copy of
+ * main's state (`ModelsState`), the stored default from the preferences
+ * (`PreferencesState`), and the account's last-read state from the hosted
+ * features (`HostedState`).
  */
 export type ModelsService = Pick<
   WorkspaceConfig,
@@ -579,23 +580,14 @@ export type ModelsService = Pick<
   | "noteSignedOut"
   | "planSignIns"
   | "platformSearchRequest"
+  | "storedModelRoutes"
   | "videoModelURI"
 > & {
   accountState?: Pick<NonNullable<WorkspaceConfig["accountState"]>, "read">;
   forgetMediaModelsOf?: WorkspaceConfig["forgetMediaModelsOf"];
-  imageModelCache?: Pick<
-    NonNullable<WorkspaceConfig["imageModelCache"]>,
-    "write"
-  >;
-  modelCache: Pick<WorkspaceConfig["modelCache"], "write">;
-  modelRoutes?: Pick<NonNullable<WorkspaceConfig["modelRoutes"]>, "remember">;
   storedDefaultModel?: Pick<
     NonNullable<WorkspaceConfig["storedDefaultModel"]>,
     "save"
-  >;
-  videoModelCache?: Pick<
-    NonNullable<WorkspaceConfig["videoModelCache"]>,
-    "write"
   >;
 };
 
@@ -604,11 +596,8 @@ const modelsRows = {
   claudeAccount: { status: "call", statusKnown: "call", usage: "call" },
   forgetMediaModelsOf: "notice",
   getUser: "call",
-  imageModelCache: { write: "notice" },
   imageModelURI: "call",
   keyFiles: { canSave: "call", read: "call", write: "call" },
-  modelCache: { write: "notice" },
-  modelRoutes: { remember: "notice" },
   noteConnections: "notice",
   noteSignedOut: "notice",
   planSignIns: {
@@ -619,7 +608,7 @@ const modelsRows = {
   },
   platformSearchRequest: "call",
   storedDefaultModel: { save: "call" },
-  videoModelCache: { write: "notice" },
+  storedModelRoutes: { read: "call", remember: "notice" },
   videoModelURI: "call",
 } as const satisfies RowTable<ModelsService>;
 
@@ -1036,13 +1025,10 @@ export const WHY_IN_MAIN = {
   "services.models.claudeAccount.usage": "studio-code",
   "services.models.forgetMediaModelsOf": "main-store",
   "services.models.getUser": "secret",
-  "services.models.imageModelCache.write": "main-store",
   "services.models.imageModelURI": "main-store",
   "services.models.keyFiles.canSave": "electron",
   "services.models.keyFiles.read": "electron",
   "services.models.keyFiles.write": "electron",
-  "services.models.modelCache.write": "main-store",
-  "services.models.modelRoutes.remember": "main-store",
   "services.models.noteConnections": "main-store",
   "services.models.noteSignedOut": "main-store",
   "services.models.planSignIns.chatGPTRedirectURI": "electron",
@@ -1051,7 +1037,8 @@ export const WHY_IN_MAIN = {
   "services.models.planSignIns.setup": "studio-code",
   "services.models.platformSearchRequest": "secret",
   "services.models.storedDefaultModel.save": "main-store",
-  "services.models.videoModelCache.write": "main-store",
+  "services.models.storedModelRoutes.read": "main-store",
+  "services.models.storedModelRoutes.remember": "main-store",
   "services.models.videoModelURI": "main-store",
   "services.personData.approximateLocation": "secret",
   "services.personData.browserHasSiteData": "electron",
@@ -1135,7 +1122,8 @@ export const ANSWERED_IN_HOST = {
   disabledProviderConfigIds: "host",
   finderEntries: "host",
   getAIProviderConfigs: "mirror",
-  "imageModelCache.read": "mirror",
+  "imageModelCache.read": "host",
+  "imageModelCache.write": "host",
   isDataless: "host",
   isFeatureOn: "mirror",
   isHostedFeatureAvailable: "mirror",
@@ -1146,8 +1134,10 @@ export const ANSWERED_IN_HOST = {
   mayOfferFeedback: "mirror",
   mayShareActions: "mirror",
   maySuggestNextMessage: "mirror",
-  "modelCache.read": "mirror",
-  "modelRoutes.read": "mirror",
+  "modelCache.read": "host",
+  "modelCache.write": "host",
+  "modelRoutes.read": "host",
+  "modelRoutes.remember": "host",
   "modelRoutes.unavailable": "mirror",
   refreshExpiredCredentials: "host",
   replaceRefusedCredential: "host",
@@ -1155,7 +1145,8 @@ export const ANSWERED_IN_HOST = {
   resolveAlias: "host",
   "storedDefaultModel.read": "mirror",
   "tablessPages.list": "mirror",
-  "videoModelCache.read": "mirror",
+  "videoModelCache.read": "host",
+  "videoModelCache.write": "host",
   webSearch: "host",
   windowForChat: "mirror",
 } as const satisfies Record<string, Exclude<Crossing, RowKind>>;

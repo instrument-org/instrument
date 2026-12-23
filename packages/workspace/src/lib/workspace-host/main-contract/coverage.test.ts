@@ -233,12 +233,16 @@ function hostConfigOverPort(reached: Set<string>) {
  * the write over its copy of main's state until main applies the notice.
  */
 const ARGUMENTS: Partial<Record<keyof typeof CROSSINGS, unknown[]>> = {
-  "imageModelCache.write": ["cache", []],
-  "modelCache.write": ["cache", []],
   "storedDefaultModel.save": ["model", {}],
   "tablessPages.keep": [{ chatId: "chat", tabId: StoreId.newTabId() }],
-  "videoModelCache.write": ["cache", []],
 };
+
+/** Whether `at` is a model cache's, which the host reads from its own files beside this config (`loadModelCaches`). */
+function isModelCacheMember(at: string): boolean {
+  return ["imageModelCache.", "modelCache.", "videoModelCache."].some((cache) =>
+    at.startsWith(cache),
+  );
+}
 
 /** Calls `member` with `args`, answering how it failed, if it did. */
 async function failureOf(
@@ -286,7 +290,8 @@ describe("the workspace config as the host has it from main", () => {
     const { failures, host } = hostConfigOverPort(reached);
 
     const missing = Object.keys(CROSSINGS).filter(
-      (at) => typeof memberAt(host, at) !== "function",
+      (at) =>
+        typeof memberAt(host, at) !== "function" && !isModelCacheMember(at),
     );
     expect(missing).toEqual([]);
     const calls = Object.keys(CROSSINGS).map((at) =>

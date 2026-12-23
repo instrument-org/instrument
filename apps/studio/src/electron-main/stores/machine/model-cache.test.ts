@@ -1,4 +1,4 @@
-import { type AIGatewayModel } from "@instrument-org/ai-gateway/electron";
+import { AIGatewayModel } from "@instrument-org/ai-gateway/schemas";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -6,72 +6,50 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const { dir } = vi.hoisted(() => ({ dir: { path: "" } }));
 
+vi.mock("electron", () => ({ app: { getPath: () => dir.path } }));
 vi.mock("@/electron-main/lib/electron-logger", () => ({
   logger: { error: vi.fn() },
 }));
-// The store as the app makes it, in a folder of the test's own.
-vi.mock("@/electron-main/stores/store", async (original) => {
-  const { default: Store } =
-    await original<typeof import("@/electron-main/stores/store")>();
-  return {
-    default: class extends Store<Record<string, unknown>> {
-      constructor(options: ConstructorParameters<typeof Store>[0]) {
-        super({ ...options, cwd: dir.path });
-      }
-    },
-  };
-});
+
+const { cachedModelsOf } = await import("./model-cache");
 
 beforeEach(() => {
   dir.path = fs.mkdtempSync(path.join(os.tmpdir(), "model-cache-"));
-  vi.useFakeTimers({ now: Date.UTC(2026, 10, 1) });
 });
 afterEach(() => {
-  vi.useRealTimers();
-  vi.resetModules();
   fs.rmSync(dir.path, { force: true, recursive: true });
 });
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-const models = (id: string) => [{ id }] as unknown as AIGatewayModel.Type[]; // only the cache's keys matter here
-
-const stored = () =>
-  JSON.parse(
-    fs.readFileSync(path.join(dir.path, "model-cache.json"), "utf8"),
-  ) as { models: Record<string, unknown>; written: Record<string, number> };
-
-it("drops lists not written in 30 days, and lists written before writes were dated", async () => {
-  fs.writeFileSync(
-    path.join(dir.path, "model-cache.json"),
-    JSON.stringify({ models: { undated: [] } }),
-  );
-  const { diskModelCache } = await import("./model-cache");
-
-  diskModelCache.write("old", models("old"));
-  vi.advanceTimersByTime(20 * DAY_MS);
-  diskModelCache.write("recent", models("recent"));
-  vi.advanceTimersByTime(11 * DAY_MS);
-  diskModelCache.write("new", models("new"));
-
-  expect(Object.keys(stored().models).toSorted()).toEqual(["new", "recent"]);
-  expect(Object.keys(stored().written).toSorted()).toEqual(["new", "recent"]);
+const sonnet = AIGatewayModel.Schema.parse({
+  author: "anthropic",
+  canonicalId: "claude-sonnet-4.6",
+  features: [],
+  name: "Claude Sonnet 4.6",
+  params: { provider: "openrouter", providerConfigId: "openrouter-home" },
+  providerId: "anthropic/claude-sonnet-4.6",
+  providerName: "Anthropic",
+  tags: [],
+  uri: "anthropic/claude-sonnet-4.6?provider=openrouter&providerConfigId=openrouter-home",
 });
 
-it("keeps a list written unchanged all along, restamping it once a day", async () => {
-  const { diskModelCache } = await import("./model-cache");
+it("reads the lists the host keeps for the connections asked about, a list it can't read as cold", async () => {
+  fs.writeFileSync(
+    path.join(dir.path, "model-cache.json"),
+    JSON.stringify({
+      models: {
+        broken: [{ name: "no uri" }],
+        elsewhere: [sonnet],
+        "openrouter-home": [sonnet],
+      },
+      written: { "openrouter-home": 1 },
+    }),
+  );
 
-  diskModelCache.write("active", models("active"));
-  const first = stored().written.active;
-  diskModelCache.write("active", models("active"));
-  expect(stored().written.active).toBe(first);
+  expect(await cachedModelsOf(["openrouter-home", "broken", "gone"])).toEqual([
+    sonnet,
+  ]);
+});
 
-  for (let day = 0; day < 31; day += 1) {
-    vi.advanceTimersByTime(DAY_MS);
-    diskModelCache.write("active", models("active"));
-  }
-  diskModelCache.write("other", models("other"));
-
-  expect(Object.keys(stored().models).toSorted()).toEqual(["active", "other"]);
-  expect(stored().written.active).toBe(Date.now());
+it("reads no lists where the host never kept any", async () => {
+  expect(await cachedModelsOf(["openrouter-home"])).toEqual([]);
 });

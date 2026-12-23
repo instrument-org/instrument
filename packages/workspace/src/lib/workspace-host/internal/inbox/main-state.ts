@@ -5,7 +5,6 @@ import { type MainState } from "../../protocol";
 
 /** The parts of main's state a model list reads (`models.changed`). */
 const READ_BY_MODEL_LISTS = [
-  "modelRoutes",
   "providerConfigs",
   "unavailableProviders",
 ] as const satisfies (keyof MainState)[];

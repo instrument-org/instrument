@@ -216,8 +216,6 @@ interface PublisherEvents {
   "exceptions.updated": null;
   // The network status the window's corner shows changed.
   "network.status.updated": null;
-  // This computer settled on a connection for a model another computer chose.
-  "model-routes.updated": null;
   // The image model Settings names was set or cleared.
   "image-model.updated": null;
   // The image model was cleared with the connection it was on.

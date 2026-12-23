@@ -31,7 +31,7 @@ import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { createWriteQueue } from "../create-write-queue";
 import { getCurrentDate } from "../get-current-date";
-import { hostPathWithin } from "../host-path";
+import { canonicalizeThroughMissing, hostPathWithin } from "../host-path";
 import { appBundleId, grantApp } from "../permissions/apps";
 import { setDenied } from "../permissions/denials";
 import {
@@ -1306,6 +1306,42 @@ export async function answerPrintAsk(
   }
   await appendAnswer(chatId, askId, { kind: "print", ...given });
   driveAsks(chatId, workspaceRef).catch(getWorkspaceConfig().captureException);
+}
+
+/**
+ * Answers this computer's open cards for a file the person printed from its
+ * own tab, in every chat, as printed from the system Print dialog: the card
+ * would otherwise go on asking to print what is already on paper.
+ */
+export async function answerPrintedFile(
+  file: AbsolutePath,
+  workspaceRef: WorkspaceActorRef,
+): Promise<void> {
+  // As a card's file is kept: with every link on its way followed.
+  const printed = canonicalizeThroughMissing(file) ?? file;
+  for (const chatId of listChatIds()) {
+    try {
+      for (const { ask, live, pending } of await chatAskStatesOf(chatId)) {
+        if (
+          live &&
+          pending === undefined &&
+          ask.kind === "print" &&
+          ask.stage.is === "open" &&
+          ask.device === thisDevice() &&
+          hostPathWithin(ask.file, printed) === "/"
+        ) {
+          await answerPrintAsk(
+            chatId,
+            ask.id,
+            { decision: "in-dialog" },
+            workspaceRef,
+          );
+        }
+      }
+    } catch (error) {
+      getWorkspaceConfig().captureException(error);
+    }
+  }
 }
 
 /** Cancels the job a print card is printing; the card closes once the printer lets it go. */

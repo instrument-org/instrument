@@ -181,6 +181,7 @@ import {
   PANEL_HEADING_HEIGHT,
   PANEL_ROW_HEIGHT,
 } from "./side-panel-fit";
+import { PanelSections, PressSectionContext } from "./side-panel-sections";
 import { type Place } from "./files-places";
 import { FolderMark } from "./folder-mark";
 import { useFolderRowsTarget } from "./favorites-drops";
@@ -706,8 +707,9 @@ function PanelHead({
 }
 
 /**
- * What scrolls in the panel, fading out at an end with more past it. The
- * room under its last row moves the window, as the sidebar's does.
+ * What scrolls in the panel, fading out at an end with more past it. It
+ * reaches over the panel's side padding, which leaves a section lifted out
+ * of it room for its tilt and shadow (`PanelSections`). The room under its last row moves the window, as the sidebar's does.
  */
 function PanelScroll({
   children,
@@ -718,7 +720,7 @@ function PanelScroll({
 }) {
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y pb-2 [-webkit-app-region:no-drag]"
+      className="-mr-2 -ml-1 flex min-h-0 flex-1 flex-col overflow-y-auto scroll-fade-y pr-2 pb-2 pl-1 [-webkit-app-region:no-drag]"
       ref={ref}
     >
       {children}
@@ -731,7 +733,7 @@ function PanelScroll({
  * A section's name over its rows. Given `opens`, the clicks of the place
  * that shows all of the section, it is a button there with a caret after it.
  * `count`, given while the section shows only some of its rows, is how many
- * it has in all.
+ * it has in all. In the panel's sections it is what the section is dragged by.
  */
 function Heading({
   children,
@@ -742,14 +744,27 @@ function Heading({
   count?: number | undefined;
   opens?: Pick<
     ComponentProps<"button">,
-    "onAuxClick" | "onClick" | "onContextMenu" | "onPointerDown"
+    "onAuxClick" | "onClick" | "onContextMenu"
   >;
 }) {
+  const onPointerDown = useContext(PressSectionContext);
   return (
-    <h3 className="flex h-6 items-center text-xs font-medium text-muted-foreground not-first:mt-2">
+    <h3
+      className="flex h-6 items-center text-xs font-medium text-muted-foreground not-first:mt-2"
+      onPointerDown={(event) => {
+        // A press on the button is the button's, so one that slips still clicks it.
+        if (
+          event.target instanceof Element &&
+          event.target.closest("button") === null
+        ) {
+          onPointerDown?.(event);
+        }
+      }}
+    >
       {opens ? (
         <button
           className="group/heading flex h-6 cursor-default items-center gap-0.5 rounded-md px-2 hover:bg-foreground/6 hover:text-foreground"
+          onPointerDown={onPointerDown}
           type="button"
           {...opens}
         >
@@ -875,9 +890,10 @@ const PANEL_SCROLL_FOOT = 16;
  * The panel's sections, fit to its height. Every section always shows its
  * heading and its first row, its way in or a line saying it is empty, and
  * the room left is dealt out a row at a time to Chats, Files, Web and
- * Bookmarks in turn (`dealRows`), so a short window takes evenly from each
- * and none is ever pushed out of sight. A section cut short says on its
- * heading how many it has in all, and the heading opens the whole list.
+ * Bookmarks in turn, whatever order they stand in (`dealRows`), so a short
+ * window takes evenly from each, none is ever pushed out of sight, and moving
+ * one changes no section's size. A section cut short says on its heading how
+ * many it has in all, and the heading opens the whole list.
  */
 function PanelHome({
   group,
@@ -923,48 +939,65 @@ function PanelHome({
   return (
     <PanelResizingContext value={isResizing}>
       <PanelScroll ref={scrollRef}>
-        <div className="flex shrink-0 flex-col" ref={appsRef}>
-          <AppsSection
-            onAll={() => {
-              onAll("apps");
-            }}
-            open={open}
-            openAppsPage={openAppsPage}
-            openScreen={openScreen}
-          />
-        </div>
-        {/* Sized by its own rows, as Apps is, so the sections below fit what is left. */}
-        <div
-          className="flex shrink-0 flex-col not-first:mt-2 empty:hidden"
-          ref={scheduledRef}
-        >
-          <ScheduledSection group={group} open={openScreen} />
-        </div>
-        <ChatsSection
-          chats={chats}
+        <PanelSections
+          contents={{
+            apps: (
+              <div className="flex shrink-0 flex-col" ref={appsRef}>
+                <AppsSection
+                  onAll={() => {
+                    onAll("apps");
+                  }}
+                  open={open}
+                  openAppsPage={openAppsPage}
+                  openScreen={openScreen}
+                />
+              </div>
+            ),
+            bookmarks: (
+              <BookmarksSection
+                onAll={() => {
+                  onAll("bookmarks");
+                }}
+                open={open}
+                shown={1 + bookmarksMore}
+              />
+            ),
+            chats: (
+              <ChatsSection
+                chats={chats}
+                group={group}
+                onAll={() => {
+                  onAll("chats");
+                }}
+                open={openScreen}
+                shown={1 + chatsMore}
+              />
+            ),
+            files: (
+              <FilesSection
+                held={files.rows ? 0 : filesMore}
+                open={openScreen}
+                rows={files.rows?.slice(0, filesMore) ?? []}
+              />
+            ),
+            // Sized by its own rows, as Apps is, so the others fit what is left.
+            scheduled: (
+              <div
+                className="flex shrink-0 flex-col empty:hidden"
+                ref={scheduledRef}
+              >
+                <ScheduledSection group={group} open={openScreen} />
+              </div>
+            ),
+            web: (
+              <WebSection
+                open={open}
+                openScreen={openScreen}
+                sites={frequent.slice(0, webMore)}
+              />
+            ),
+          }}
           group={group}
-          onAll={() => {
-            onAll("chats");
-          }}
-          open={openScreen}
-          shown={1 + chatsMore}
-        />
-        <FilesSection
-          held={files.rows ? 0 : filesMore}
-          open={openScreen}
-          rows={files.rows?.slice(0, filesMore) ?? []}
-        />
-        <WebSection
-          open={open}
-          openScreen={openScreen}
-          sites={frequent.slice(0, webMore)}
-        />
-        <BookmarksSection
-          onAll={() => {
-            onAll("bookmarks");
-          }}
-          open={open}
-          shown={1 + bookmarksMore}
         />
       </PanelScroll>
     </PanelResizingContext>
@@ -1629,10 +1662,7 @@ function ChatsSection({
   const row = useChatRow(group, open);
   // One box, which the upgrade introduction's coach mark rings.
   return (
-    <div
-      className="flex shrink-0 flex-col not-first:mt-2"
-      data-side-panel-chats=""
-    >
+    <div className="flex shrink-0 flex-col" data-side-panel-chats="">
       <Heading
         count={chats.length > shown ? chats.length : undefined}
         opens={{ onClick: onAll }}
@@ -2024,8 +2054,8 @@ function useFilesRows(): { count: number; rows: FilesRow[] | undefined } {
 }
 
 /**
- * Browse files, which opens the home folder and drags as a link to it as
- * the heading does, then `rows`, or while they are read, the room of `held`
+ * Browse files, which opens the home folder as the heading does and drags
+ * as a link to it, then `rows`, or while they are read, the room of `held`
  * of them. The room is no row of `FitRows`, which would keep it a frame
  * beside the rows that take its place.
  */
@@ -2040,16 +2070,18 @@ function FilesSection({
 }) {
   const now = useMinuteClock();
   const browseHref = folderHref("~");
-  const browse = {
-    ...bookmarkClicks(browseHref, open),
-    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
-      pressShortcut(event, { href: browseHref, title: "Files" });
-    },
-  };
+  const browse = bookmarkClicks(browseHref, open);
   return (
     <>
       <Heading opens={browse}>Files</Heading>
-      <button className={cn(ROW, "font-medium")} {...browse} type="button">
+      <button
+        className={cn(ROW, "font-medium")}
+        {...browse}
+        onPointerDown={(event) => {
+          pressShortcut(event, { href: browseHref, title: "Files" });
+        }}
+        type="button"
+      >
         <span className="flex size-4 shrink-0 items-center justify-center">
           <FolderOpenIcon className="size-4 text-muted-foreground" />
         </span>
@@ -2106,16 +2138,18 @@ function WebSection({
   openScreen: OpenAddress;
   sites: ReturnType<typeof useFrequentSites>;
 }) {
-  const browse = {
-    ...bookmarkClicks(BROWSER_HREF, openScreen),
-    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
-      pressShortcut(event, { href: BROWSER_HREF, title: "Browser" });
-    },
-  };
+  const browse = bookmarkClicks(BROWSER_HREF, openScreen);
   return (
     <>
       <Heading opens={browse}>Web</Heading>
-      <button className={cn(ROW, "font-medium")} {...browse} type="button">
+      <button
+        className={cn(ROW, "font-medium")}
+        {...browse}
+        onPointerDown={(event) => {
+          pressShortcut(event, { href: BROWSER_HREF, title: "Browser" });
+        }}
+        type="button"
+      >
         <span className="flex size-4 shrink-0 items-center justify-center">
           <GlobeIcon className="size-4 text-muted-foreground" />
         </span>
@@ -2270,7 +2304,7 @@ function BookmarksSection({
   const othersShown = shown - (hasBar ? 1 : 0);
   return (
     <>
-      <AllBookmarksDrop className="not-first:mt-2">
+      <AllBookmarksDrop>
         {(className) => (
           <div className={cn("rounded-lg", className)}>
             <Heading

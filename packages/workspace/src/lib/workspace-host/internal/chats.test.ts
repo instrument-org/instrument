@@ -25,7 +25,7 @@ it("hands main a chat's cards with what crosses a port", async () => {
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);
   const askId = await recordAsk(
-    { chatId, sessionId },
+    { chatId, sessionId, signal: undefined },
     "folder",
     path.join(getWorkspaceConfig().rootDir, "Reports"),
   );
@@ -42,7 +42,7 @@ it("hands main the asks raised since a time, for every chat named in one call", 
   const sessionId = StoreId.newSessionId();
   const waiting = await chatFor(sessionId);
   const askId = await recordAsk(
-    { chatId: waiting, sessionId },
+    { chatId: waiting, sessionId, signal: undefined },
     "folder",
     path.join(getWorkspaceConfig().rootDir, "Reports"),
   );

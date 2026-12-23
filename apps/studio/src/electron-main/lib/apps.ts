@@ -1,10 +1,13 @@
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
+import type { ServiceMark } from "@/electron-main/auth/page";
 import { AUTH_CALLBACK_PATHS } from "@/electron-main/auth/routes";
 import { getAuthServerPort } from "@/electron-main/auth/state";
 import {
   directoryIconDataUri,
+  directoryIconFor,
   iconDataUri,
 } from "@/electron-main/lib/directory-icons";
+import { lookOfIcon, measureIconLooks } from "@/electron-main/lib/icon-looks";
 import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
 import {
   getAppCredentials,
@@ -64,10 +67,10 @@ export async function appName(slug: string): Promise<string> {
 }
 
 /**
- * The app's mark for the page a sign-in lands on, as a data address: its own
- * icon, else the directory's for the service it reaches.
+ * The app's mark for the page a sign-in lands on: its own icon, else the
+ * directory's for the service it reaches.
  */
-export async function appMark(slug: string): Promise<string | undefined> {
+export async function appMark(slug: string): Promise<ServiceMark | undefined> {
   const { appStore } = hostClient().internal;
   const { app } = await appStore.loadApp({ slug });
   if (app === undefined) {
@@ -78,10 +81,27 @@ export async function appMark(slug: string): Promise<string | undefined> {
     .findAppIcon({ slug: app.slug })
     .catch(() => undefined);
   if (own) {
-    return iconDataUri(Buffer.from(own.bytes), own.fileName);
+    const bytes = Buffer.from(own.bytes);
+    const { ink } = await lookOfIcon({ bytes, type: own.fileName });
+    return { ink, src: iconDataUri(bytes, own.fileName) };
   }
   const entry = catalogEntryForApp(slug, manifest);
-  return entry ? directoryIconDataUri(entry.slug) : undefined;
+  return entry ? directoryMark(entry.slug) : undefined;
+}
+
+/** The directory's icon for a service, with its ink as measured when the icon was added. */
+export async function directoryMark(
+  slug: string,
+): Promise<ServiceMark | undefined> {
+  const [address, src] = await Promise.all([
+    directoryIconFor(slug),
+    directoryIconDataUri(slug),
+  ]);
+  if (address === undefined || src === undefined) {
+    return undefined;
+  }
+  const looks = await measureIconLooks([address]);
+  return { ink: looks[address]?.ink ?? null, src };
 }
 
 /**

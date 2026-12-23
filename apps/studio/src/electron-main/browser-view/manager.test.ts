@@ -1223,7 +1223,7 @@ describe("getBrowserViewManager", () => {
       }).toEqual({ asleep: true, mayLeave: true });
     });
 
-    it("keeps a page asleep as its frames stop being watched, and wakes it for a command the page answers", async () => {
+    it("keeps a page asleep for what is sent as an agent leaves it, and wakes it for a command that needs it drawing", async () => {
       const host = hostWith(1482);
       const manager = getBrowserViewManager();
       const targetId = browserTargetOf(StoreId.newTabId());
@@ -1236,6 +1236,9 @@ describe("getBrowserViewManager", () => {
 
       void manager.browser
         .sendCommand(targetId, "Target.setAutoAttach", { autoAttach: false })
+        .catch(() => undefined);
+      void manager.browser
+        .sendCommand(targetId, "Accessibility.disable", {})
         .catch(() => undefined);
       expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
 

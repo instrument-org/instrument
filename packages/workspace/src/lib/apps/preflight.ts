@@ -1,3 +1,8 @@
+import { z } from "zod";
+
+import { packageName } from "./manifest";
+import { readBodyCapped } from "./request";
+
 /**
  * What can be learned about a way in before the user is asked to use it, so
  * `instrument app new` refuses a set-up that cannot work instead of handing the user a
@@ -73,15 +78,11 @@ export async function mcpSignInSupport(
  * is one the agent made up.
  */
 export async function packageExists(
-  name: string,
+  spec: string,
   runtime: "node" | "python",
 ): Promise<"exists" | "missing" | "unknown"> {
-  const url =
-    runtime === "node"
-      ? `https://registry.npmjs.org/${name.replace("/", "%2F")}`
-      : `https://pypi.org/pypi/${encodeURIComponent(name)}/json`;
   try {
-    const response = await fetch(url, {
+    const response = await fetch(registryUrl(spec, runtime), {
       headers: { accept: "application/json" },
       method: "GET",
       signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
@@ -95,6 +96,50 @@ export async function packageExists(
   } catch {
     return "unknown";
   }
+}
+
+/**
+ * When a package's first release went up, in epoch milliseconds, as its
+ * registry has it; undefined when the registry does not say.
+ */
+export async function packageFirstPublished(
+  spec: string,
+  runtime: "node" | "python",
+): Promise<number | undefined> {
+  const { data } = FirstPublishedSchema[runtime].safeParse(
+    await getJson(registryUrl(spec, runtime)),
+  );
+  return data?.getTime();
+}
+
+const FirstPublishedSchema = {
+  node: z
+    .object({ time: z.object({ created: z.coerce.date() }) })
+    .transform(({ time }) => time.created),
+  // PyPI gives each file's own time and none for the project.
+  python: z
+    .object({
+      releases: z.record(
+        z.string(),
+        z.array(z.object({ upload_time_iso_8601: z.coerce.date() })),
+      ),
+    })
+    .transform(({ releases }) =>
+      Object.values(releases)
+        .flat()
+        .map((file) => file.upload_time_iso_8601)
+        .reduce<Date | undefined>(
+          (first, at) => (first === undefined || at < first ? at : first),
+          undefined,
+        ),
+    ),
+};
+
+function registryUrl(spec: string, runtime: "node" | "python"): string {
+  const name = packageName(spec, runtime);
+  return runtime === "node"
+    ? `https://registry.npmjs.org/${name.replace("/", "%2F")}`
+    : `https://pypi.org/pypi/${encodeURIComponent(name)}/json`;
 }
 
 async function authorizationServerMetadata(
@@ -120,6 +165,12 @@ async function authorizationServerMetadata(
   return undefined;
 }
 
+/**
+ * The most of an answer that is read. A registry sends every release a package
+ * ever had, and whoever publishes it decides how much that is.
+ */
+const MAX_JSON_BYTES = 10 * 1024 * 1024;
+
 async function getJson(
   url: string,
 ): Promise<Record<string, unknown> | undefined> {
@@ -132,7 +183,14 @@ async function getJson(
       await response.body?.cancel().catch(() => undefined);
       return undefined;
     }
-    const body: unknown = await response.json();
+    const { bodyText, truncated } = await readBodyCapped(
+      response,
+      MAX_JSON_BYTES,
+    );
+    if (truncated) {
+      return undefined;
+    }
+    const body: unknown = JSON.parse(bodyText);
     return isRecord(body) ? body : undefined;
   } catch {
     return undefined;

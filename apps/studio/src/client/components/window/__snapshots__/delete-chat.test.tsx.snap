@@ -1,0 +1,21 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`deleting a chat > names the chat and counts its 0 tasks 1`] = `
+{
+  "text": "Quiet dishwashers under $900",
+}
+`;
+
+exports[`deleting a chat > names the chat and counts its 1 tasks 1`] = `
+{
+  "after": "and 1 task",
+  "text": "Quiet dishwashers under $900",
+}
+`;
+
+exports[`deleting a chat > names the chat and counts its 3 tasks 1`] = `
+{
+  "after": "and 3 tasks",
+  "text": "Quiet dishwashers under $900",
+}
+`;

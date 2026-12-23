@@ -883,10 +883,11 @@ export function useOpeners({
     );
     const hostPath = hostPaths?.[filePath];
     if (error || !hostPath) {
-      toast(`Nothing at “${path}”`, {
+      toast.info("Nothing at that path", {
         description: isFolder
           ? "Not a folder Instrument can reach."
           : "Not a file Instrument can reach.",
+        line: path,
       });
       return;
     }

@@ -1,3 +1,4 @@
+import { fileLine } from "@/client/components/toast-leads";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { rpcClient } from "@/client/rpc/client";
 import { useMutation } from "@tanstack/react-query";
@@ -7,8 +8,11 @@ import { toast } from "@/client/lib/toast";
 export function useOpenFile() {
   const openPathMutation = useMutation(
     rpcClient.utils.openPath.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t open the file", { cause: error });
+      onError: (error, { filepath }) => {
+        toast.error("Couldn’t open the file", {
+          cause: error,
+          line: fileLine({ path: filepath }),
+        });
       },
     }),
   );
@@ -22,8 +26,11 @@ export function useOpenFile() {
 export function useOpenFileWith() {
   const openFileWithMutation = useMutation(
     rpcClient.utils.openFileWith.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t open the file", { cause: error });
+      onError: (error, { filePath }) => {
+        toast.error("Couldn’t open the file", {
+          cause: error,
+          line: fileLine({ path: filePath }),
+        });
       },
     }),
   );

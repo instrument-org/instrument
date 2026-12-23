@@ -228,7 +228,12 @@ export function capabilityContexts(
       throw error;
     }));
   return (signal, shell, from) => ({
-    asker: { chatId, ...(partId === undefined ? {} : { partId }), sessionId },
+    asker: {
+      chatId,
+      ...(partId === undefined ? {} : { partId }),
+      sessionId,
+      signal,
+    },
     ...(runBrowser === undefined
       ? {}
       : {

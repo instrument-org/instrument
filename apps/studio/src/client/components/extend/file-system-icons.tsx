@@ -188,10 +188,12 @@ function fileIconColorVariables(mode: 0 | 1) {
 }
 // The variables live on :root rather than the component root because the
 // filter menus and dialogs portal outside it; the --fs-file-icon-*
-// namespace keeps them collision-free.
+// namespace keeps them collision-free. A toast is the theme's inverse, so its
+// icons take the other theme's colors.
 const FILE_ICON_COLOR_CSS = `
 :root { ${fileIconColorVariables(0)} }
-.dark { ${fileIconColorVariables(1)} }
+.dark, .toast-hud { ${fileIconColorVariables(1)} }
+.dark .toast-hud { ${fileIconColorVariables(0)} }
 `;
 export function FileSystemIconSpriteSheet() {
   const materialSprite = useMaterialFileIconSprite();

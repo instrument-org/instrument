@@ -28,7 +28,9 @@ export {
   appCatalogChanges,
   applyServedAppCatalog,
   getAppCatalog,
+  isPackageInDirectory,
 } from "./lib/apps/catalog";
+export { packageFirstPublished } from "./lib/apps/preflight";
 export {
   catalogEntriesFromBrowser,
   catalogEntryOfferedAt,

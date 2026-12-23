@@ -6,6 +6,7 @@ import { splitFrontMatter } from "@instrument-org/shared";
 import {
   BrowserWindow,
   type CallbackResponse,
+  nativeImage,
   type NativeImage,
   type OnBeforeRequestListenerDetails,
   session,
@@ -252,6 +253,55 @@ async function drawPicture(
   });
   return { complete: true, image: shot.resize({ ...box, quality: "good" }) };
 }
+
+/**
+ * An SVG's bytes drawn as an image on clear ground, `side` along its longer
+ * side, for reading its pixels, which `nativeImage` cannot decode it for. Read
+ * from a canvas and not photographed, which would lay a page's ground under
+ * it. Throws for bytes that are not a picture.
+ */
+export async function drawSvgOnClear(
+  svg: Buffer,
+  side: number,
+  theme: "dark" | "light",
+): Promise<NativeImage> {
+  if (svg.length > PICTURE_BYTES_MAX) {
+    throw new Error("The SVG is too large to draw here");
+  }
+  return withWindow(async (window) => {
+    await emulateTheme(window, theme);
+    const contents = window.webContents;
+    await writeDocument(contents, SVG_DOCUMENT);
+    const drawn: unknown = await Promise.race([
+      contents.executeJavaScript(
+        `(async () => {
+          const image = document.images[0];
+          image.style.colorScheme = ${JSON.stringify(theme)};
+          image.src = "data:image/svg+xml;base64,${svg.toString("base64")}";
+          await image.decode();
+          const width = image.naturalWidth || ${side};
+          const height = image.naturalHeight || ${side};
+          const scale = ${side} / Math.max(width, height);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(width * scale));
+          canvas.height = Math.max(1, Math.round(height * scale));
+          canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+          return canvas.toDataURL("image/png");
+        })()`,
+        true,
+      ),
+      sleep(CAPTURE_TIMEOUT_MS),
+    ]);
+    if (typeof drawn !== "string") {
+      throw new TypeError("The SVG did not draw in time");
+    }
+    return nativeImage.createFromDataURL(drawn);
+  });
+}
+
+/** What an SVG is drawn in to read its pixels: an image that runs no script and loads nothing. */
+const SVG_DOCUMENT = `<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:"></head><body><img></body></html>`;
 
 /**
  * The document written into the window's blank page. A navigation to it as a

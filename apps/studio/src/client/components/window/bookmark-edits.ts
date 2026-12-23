@@ -1,3 +1,11 @@
+import {
+  aboutPage,
+  GlyphLead,
+  moreWords,
+} from "@/client/components/toast-leads";
+import type { ToastOptions } from "@/client/lib/toast-list";
+import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
+import { createElement } from "react";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { applyBookmarkOpsAtom } from "@/client/bookmarks/store";
 import { type Bookmark, type BookmarkFolder } from "@/shared/bookmarks";
@@ -20,7 +28,12 @@ export function useBookmarkEdits() {
   return {
     remove: (bookmark: Bookmark) => {
       void applyBookmarkOps([{ id: bookmark.id, type: "remove" }]);
-      toast(deletedTitle({ bookmarks: [bookmark], folders: [] }), {
+      const { about, title } = removedWords({
+        bookmarks: [bookmark],
+        folders: [],
+      });
+      toast(title, {
+        ...about,
         action: {
           label: UNDO_LABEL,
           // Back where it was, by the order it had.
@@ -43,26 +56,39 @@ export function useBookmarkEdits() {
 }
 
 /**
- * What the toast after removing bookmarks says: the one removed by name, or
- * the folders and bookmarks counted by kind, `Removed a folder and 2 bookmarks`.
+ * What the toast after removing bookmarks says: that they went, or how many
+ * of each kind where there were several (`Removed a folder and 2 bookmarks`),
+ * and what the first is.
  */
-export function deletedTitle(removed: {
+export function removedWords(removed: {
   bookmarks: readonly Bookmark[];
   folders: readonly BookmarkFolder[];
-}): string {
-  const [onlyFolder] = removed.folders;
-  const [onlyBookmark] = removed.bookmarks;
-  if (removed.folders.length + removed.bookmarks.length === 1) {
-    return `Removed “${onlyFolder?.title ?? (onlyBookmark ? bookmarkName(onlyBookmark) : "")}” from Bookmarks`;
+}): { about: Pick<ToastOptions, "lead" | "line">; title: string } {
+  const [folder] = removed.folders;
+  const [bookmark] = removed.bookmarks;
+  const count = removed.folders.length + removed.bookmarks.length;
+  const name = folder?.title ?? (bookmark ? bookmarkName(bookmark) : "");
+  const about = {
+    lead:
+      folder === undefined && bookmark
+        ? aboutPage(bookmark).lead
+        : createElement(GlyphLead, { icon: FolderSimpleIcon }),
+    line: count > 1 ? { after: moreWords(count - 1), text: name } : name,
+  };
+  if (count === 1) {
+    return { about, title: "Removed from Bookmarks" };
   }
-  const counted = (count: number, kind: string) =>
-    count === 0
+  const counted = (each: number, kind: string) =>
+    each === 0
       ? []
-      : [count === 1 ? `a ${kind}` : `${count.toString()} ${kind}s`];
-  return `Removed ${[
-    ...counted(removed.folders.length, "folder"),
-    ...counted(removed.bookmarks.length, "bookmark"),
-  ].join(" and ")}`;
+      : [each === 1 ? `a ${kind}` : `${each.toString()} ${kind}s`];
+  return {
+    about,
+    title: `Removed ${[
+      ...counted(removed.folders.length, "folder"),
+      ...counted(removed.bookmarks.length, "bookmark"),
+    ].join(" and ")}`,
+  };
 }
 
 /** The site a page is on, as its bar would name it. */

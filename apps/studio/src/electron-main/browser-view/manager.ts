@@ -307,6 +307,16 @@ const SPARE_TAKEN_WAIT_MS = 10_000;
 // How long a spare has stood, its guest up, before what it costs is logged.
 const SPARE_COST_AFTER_MS = 30_000;
 
+/**
+ * The commands sent to a page asleep without waking it, none of which needs
+ * it to draw: which frames the debugger attaches to, and the end of the
+ * accessibility tree, both sent as an agent leaves every tab it was in.
+ */
+const SENT_ASLEEP: ReadonlySet<string> = new Set([
+  "Accessibility.disable",
+  "Target.setAutoAttach",
+]);
+
 export interface BrowserViewManager {
   // Register the `<webview>` attach lifecycle on a window's webContents.
   // Called once the window exists, whether or not a workspace has started:
@@ -2459,12 +2469,12 @@ function createBrowserViewManager(): BrowserViewManager {
 
   /**
    * Every command reaches the page through here, so a sleeping guest is
-   * woken, and has drawn a frame, before any of them is sent, except the one
-   * the browser answers itself: which frames the debugger attaches to. Only an
-   * agent's commands keep the page in its window (`isInUse`): the app's own
-   * load of a page opened or brought back is no one's work in it. A guest
-   * being taken down is neither woken nor sent anything: the commands that
-   * reach it then are what its watchers send as they hear it go.
+   * woken, and has drawn a frame, before any of them is sent, except those in
+   * `SENT_ASLEEP`. Only an agent's commands keep the page in its window
+   * (`isInUse`): the app's own load of a page opened or brought back is no
+   * one's work in it. A guest being taken down is neither woken nor sent
+   * anything: the commands that reach it then are what its watchers send as
+   * they hear it go.
    */
   async function sendToGuest(
     targetId: BrowserTargetId,
@@ -2474,7 +2484,7 @@ function createBrowserViewManager(): BrowserViewManager {
     { byAgent, judged }: { byAgent: boolean; judged?: JudgedDocument },
   ) {
     await readyGuest(targetId, judged, {
-      asleep: method === "Target.setAutoAttach",
+      asleep: SENT_ASLEEP.has(method),
     });
     const dispatch = () =>
       sendCommand({

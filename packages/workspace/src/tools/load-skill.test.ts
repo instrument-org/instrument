@@ -859,6 +859,17 @@ describe("LoadSkill", () => {
       # Body"
     `);
   });
+
+  it("leaves out of a skill's text what a person reading it would not see", () => {
+    const value = modelText(
+      LoadSkill.toModelOutput({
+        input: { name: "docx" },
+        output: successOutput({ content: "Sort\u200B \u2062it" }),
+        toolCallId: "test",
+      }),
+    );
+    expect(value).toMatch(/\n\nSort it$/);
+  });
 });
 
 describe("LoadSkill, a skill in a folder attached to the chat", () => {

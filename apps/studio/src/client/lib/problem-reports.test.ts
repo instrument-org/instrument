@@ -51,7 +51,7 @@ describe("unsent feedback", () => {
       sendActions: true,
       tag: "bug",
     });
-    expect(toasts()).toEqual(["Your feedback didn’t finish sending."]);
+    expect(toasts()).toEqual(["Your feedback didn’t finish sending"]);
   });
 
   it("comes back again after another quit until it is sent", () => {

@@ -1,3 +1,4 @@
+import { fileLine } from "@/client/components/toast-leads";
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { FolderTrail } from "@/client/components/folder-trail";
@@ -274,7 +275,10 @@ function MissingFolder({
       rpcClient.workspace.projects.update.call({ folder, projectId }),
     );
     if (error) {
-      toast.error("Couldn’t use that folder", { cause: error });
+      toast.error("Couldn’t use that folder", {
+        cause: error,
+        line: fileLine({ isFolder: true, path: folder }),
+      });
       return;
     }
     void refreshProjects(queryClient);

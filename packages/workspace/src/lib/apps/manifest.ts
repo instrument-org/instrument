@@ -380,6 +380,22 @@ const LocalMcpAppManifestSchema = z
 
 export type LocalMcpAppManifest = z.output<typeof LocalMcpAppManifestSchema>;
 
+/**
+ * The package's name as its registry has it, without the version (or, on
+ * PyPI, the extras) an install spec may carry. PyPI takes `Notes_MCP` and
+ * `notes-mcp` as one name; npm does not.
+ */
+export function packageName(spec: string, runtime: "node" | "python"): string {
+  if (runtime === "python") {
+    return spec
+      .replace(/[[!<=>~].*$/, "")
+      .toLowerCase()
+      .replaceAll(/[-_.]+/g, "-");
+  }
+  const at = spec.lastIndexOf("@");
+  return at > 0 ? spec.slice(0, at) : spec;
+}
+
 // A "web" app: a service worked on its own website, in the window's browser,
 // where the user signs in themselves. For a service whose every agent-usable
 // way in waits on a sign-in client of the vendor's approving (Google Drive,

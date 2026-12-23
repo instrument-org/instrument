@@ -17,7 +17,7 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { macAppNamed } from "../../mac-apps/bundled-apps";
 import { appProgramPath } from "../app-program";
 import { appProgramLaunch } from "../catalog";
-import { type LocalMcpAppManifest } from "../manifest";
+import { type LocalMcpAppManifest, packageName } from "../manifest";
 import { workspaceMachineDir } from "../../workspace-machine-dir";
 import { appExecPath } from "../../app-exec-path";
 
@@ -249,7 +249,7 @@ async function installNodePackage({
   manifest: LocalMcpAppManifest;
   signal?: AbortSignal;
 }): Promise<Result<string, string>> {
-  const name = packageName(manifest.package);
+  const name = packageName(manifest.package, "node");
   const marker = path.join(dir, INSTALLED_MARKER);
   const alreadyInstalled =
     (await fs.readFile(marker, "utf8").catch(() => null)) === manifest.package;
@@ -331,19 +331,14 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** The package's name without the version an install spec may carry. */
-function packageName(spec: string): string {
-  const at = spec.lastIndexOf("@");
-  return at > 0 ? spec.slice(0, at) : spec;
-}
-
 /**
  * uv pinned to the app's own dirs and its managed interpreter, the same way
  * the sandbox's python runs it, minus the chat's virtualenv: a local MCP
  * server belongs to the workspace rather than to whichever task calls it.
  * Its cache is the build folders' rather than the chats': the server runs
  * outside every chat's sandbox from the environment uv keeps there, so no
- * chat may write it.
+ * chat may write it. For the same reason it takes no release younger than a
+ * week and reads none of the person's pip settings, as every other install.
  */
 function uvEnv(): Record<string, string> {
   const { runtimeDir, uvBinPath } = getWorkspaceConfig();
@@ -356,7 +351,9 @@ function uvEnv(): Record<string, string> {
     ),
     TERM: "dumb",
     ...pick(uvBuildEnvFor(runtimeDir), [
+      "PIP_CONFIG_FILE",
       "UV_CACHE_DIR",
+      "UV_EXCLUDE_NEWER",
       "UV_PYTHON_INSTALL_DIR",
       "UV_TOOL_DIR",
       "XDG_CACHE_HOME",

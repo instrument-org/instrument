@@ -984,8 +984,9 @@ function WebLink({
   const tidy = label === undefined ? undefined : tidyLink(href, label);
   // Only a title this computer already has. Nothing here asks a page for
   // one, which would tell whoever wrote the address that it was read; the
-  // pages a person's own message links to are asked once when it is sent
-  // (`lookUpSentLinkTitles`).
+  // pages a person's own message links to are asked once when it is sent, and
+  // the hosted Instrument pages a reply links to as its turn ends
+  // (`link-titles.ts`).
   const { data: pageTitle } = useQuery(
     rpcClient.history.live.title.experimental_liveOptions({
       input: tidy ? { url: href } : skipToken,

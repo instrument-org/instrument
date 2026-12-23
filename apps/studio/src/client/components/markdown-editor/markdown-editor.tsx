@@ -1,3 +1,4 @@
+import { aboutFile, fileLine } from "@/client/components/toast-leads";
 import { AgentFilesBlock } from "@/client/components/agent-files-block";
 import "@milkdown/crepe/theme/common/style.css";
 
@@ -315,7 +316,10 @@ function LiveDocument({
   const noteChange = (change: ExternalChange) => {
     changedRef.current = change.element;
     if (change.keptYours) {
-      toast.message("Kept your version", { description: change.result });
+      toast("Kept your version", {
+        ...aboutFile({ path: hostPath }),
+        description: change.result,
+      });
     }
     const element = change.element;
     const scroller = rootRef.current ? scrollParentOf(rootRef.current) : null;
@@ -384,7 +388,10 @@ function LiveDocument({
       onStatus: (next, detail) => {
         setStatus(next);
         if (next === "error") {
-          toast.error("Couldn’t save your changes", { cause: detail });
+          toast.error("Couldn’t save your changes", {
+            cause: detail,
+            line: fileLine({ path: hostPath }),
+          });
         }
       },
       renderFence: (language, content) => {

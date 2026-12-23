@@ -53,6 +53,7 @@ function makeGuest() {
     partitionDir: "/tmp/partition" as AbsolutePath,
     targetId: browserTargetOf(StoreId.newTabId()) as BrowserTargetId,
   });
+  entry.shown = true;
   // Cast: only the members the pointer touches are faked.
   entry.webContents = {
     debugger: { sendCommand: () => Promise.resolve() },
@@ -96,6 +97,25 @@ const mouse = (entry: BrowserEntry, type: string, x: number, y: number) =>
   );
 
 describe("showAgentCommand", () => {
+  it("holds nothing in a tab no slot shows, and still draws each act in order", async () => {
+    const guest = makeGuest();
+    guest.entry.shown = false;
+    let sentOn = 0;
+    const count = () => {
+      sentOn += 1;
+    };
+    void mouse(guest.entry, "mouseMoved", 10, 10).then(count);
+    void mouse(guest.entry, "mousePressed", 10, 10).then(count);
+    await guest.settle();
+    expect(sentOn).toBe(2);
+    await guest.answer();
+    await guest.answer();
+    expect(guest.acts()).toEqual([
+      { kind: "move", x: 10, y: 10 },
+      { kind: "press", x: 10, y: 10 },
+    ]);
+  });
+
   it("holds a move until the pointer arrives, and sends a drag's newest move only", async () => {
     const guest = makeGuest();
     let arrived = false;

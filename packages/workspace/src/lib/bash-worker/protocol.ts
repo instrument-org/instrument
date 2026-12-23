@@ -85,11 +85,20 @@ export type FromWorker =
    * A command's look into `root` that waits, which the main thread watches
    * for macOS's prompt about it until the matching unwatch.
    */
-  | { asker: Asker; id: string; root: string; type: "macos-watch" }
+  | {
+      asker: Asker;
+      /** The exec whose command looks, whose stop ends the watch. */
+      exec: number | undefined;
+      id: string;
+      root: string;
+      type: "macos-watch";
+    }
   | { id: string; type: "macos-unwatch" }
   /** Programs Windows' ransomware protection kept out of `folder`, which the chat's card says. */
   | {
       asker: Asker;
+      /** The exec that ran them, whose stop keeps the card from going up. */
+      exec: number | undefined;
       folder: string;
       programs: string[];
       type: "windows-protection-block";

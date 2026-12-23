@@ -1,16 +1,28 @@
 import os from "node:os";
 import path from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
-import { cardLine, closeAsksOf, openPermissionAsks, recordAsk } from "./asks";
+import {
+  type AskingCall,
+  cardLine,
+  closeAsksOf,
+  openPermissionAsks,
+  recordAsk,
+  recordPick,
+  recordPrint,
+  recordQuestion,
+  recordSignIn,
+} from "./asks";
 import { openAsks } from "./open-asks";
 import { ruleRefusal } from "../permissions/rules-fs";
 import { rulesFor } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
+import { watchForMacosAsking } from "../permissions/macos";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 
 const settings = {
   apps: [],
@@ -47,17 +59,17 @@ it("asks once per folder, and a second session joins the card", async () => {
   const second = StoreId.newSessionId();
   const target = path.join(os.homedir(), "Desktop");
   await recordAsk(
-    { chatId, reason: "To copy it.", sessionId: first },
+    { chatId, reason: "To copy it.", sessionId: first, signal: undefined },
     "folder",
     target,
   );
   await recordAsk(
-    { chatId, reason: "Again.", sessionId: first },
+    { chatId, reason: "Again.", sessionId: first, signal: undefined },
     "folder",
     target,
   );
   await recordAsk(
-    { chatId, reason: "To read it.", sessionId: second },
+    { chatId, reason: "To read it.", sessionId: second, signal: undefined },
     "folder",
     target,
   );
@@ -77,6 +89,92 @@ it("asks once per folder, and a second session joins the card", async () => {
   expect(await openAsks(chatId)).toEqual([]);
 });
 
+type CardAsker = AskingCall & {
+  messageId: StoreId.Message;
+  partId: StoreId.Part;
+};
+
+it.each<[string, (asker: CardAsker) => Promise<unknown>]>([
+  ["permission", (asker) => recordAsk(asker, "app", "Shortcuts")],
+  [
+    "question",
+    (asker) =>
+      recordQuestion(asker, [
+        {
+          choices: [{ label: "Blue" }, { label: "Green" }],
+          header: "Color",
+          question: "Which color?",
+        },
+      ]),
+  ],
+  [
+    "pick",
+    (asker) =>
+      recordPick(asker, { of: "files", what: "the lease", why: "To read it." }),
+  ],
+  [
+    "print",
+    (asker) =>
+      recordPrint(asker, {
+        file: "/Users/mac-user/menu.pdf",
+        pageCount: 1,
+        settings: { copies: 1, printer: "Office" },
+      }),
+  ],
+  [
+    "sign-in",
+    (asker) =>
+      recordSignIn(asker, [{ name: "Linear", slug: "linear" }], undefined),
+  ],
+])(
+  "puts up no %s card for a call stopped while it waits its turn",
+  async (_, record) => {
+    const chatId = await chatFor();
+    const sessionId = sessionOfChat(chatId);
+    if (!sessionId) {
+      throw new Error("no chat session");
+    }
+    const stopped = new AbortController();
+    const recorded = record({
+      chatId,
+      messageId: StoreId.newMessageId(),
+      partId: StoreId.newPartId(),
+      sessionId,
+      signal: stopped.signal,
+    });
+    // Before the chat's queue of ask writes runs it.
+    stopped.abort();
+    await expect(recorded).rejects.toBe(stopped.signal.reason);
+    expect(await openAsks(chatId)).toEqual([]);
+  },
+);
+
+it("puts up no card for macOS asking once the command that looks is stopped", async () => {
+  const chatId = await chatFor();
+  const stopped = new AbortController();
+  // The prompt shows as the command is stopped.
+  const promptOnScreen = vi.fn(() => {
+    stopped.abort();
+    return Promise.resolve(true);
+  });
+  setWorkspaceConfig({
+    ...getWorkspaceConfig(),
+    macosPromptOnScreen: promptOnScreen,
+  });
+  const stop = watchForMacosAsking(
+    { chatId, sessionId: StoreId.newSessionId() },
+    "/Users/mac-user/Downloads",
+    stopped.signal,
+  );
+  await vi.waitFor(() => {
+    expect(promptOnScreen).toHaveBeenCalled();
+  });
+  // A card would be on record once the queue behind it has run.
+  await closeAsksOf(chatId, StoreId.newSessionId());
+  expect(await openAsks(chatId)).toEqual([]);
+  stop();
+});
+
 it("marks a card one of the chat's tasks waits on", async () => {
   const chatId = await chatFor();
   const own = sessionOfChat(chatId);
@@ -84,10 +182,14 @@ it("marks a card one of the chat's tasks waits on", async () => {
     throw new Error("no chat session");
   }
   const target = path.join(os.homedir(), "Pictures");
-  await recordAsk({ chatId, sessionId: own }, "folder", target);
+  await recordAsk(
+    { chatId, sessionId: own, signal: undefined },
+    "folder",
+    target,
+  );
   expect((await openPermissionAsks(chatId))[0]?.byTask).toBeUndefined();
   await recordAsk(
-    { chatId, sessionId: StoreId.newSessionId() },
+    { chatId, sessionId: StoreId.newSessionId(), signal: undefined },
     "folder",
     target,
   );
@@ -100,7 +202,7 @@ it("stops counting a session as waiting once it asks with a call that ends its t
   const target = path.join(os.homedir(), "Downloads");
   const macos = { allowed: "allowed", status: "macos-asking" } as const;
   await recordAsk(
-    { chatId, sessionId: own, waits: true },
+    { chatId, sessionId: own, waits: true, signal: undefined },
     "folder",
     target,
     macos,
@@ -110,7 +212,7 @@ it("stops counting a session as waiting once it asks with a call that ends its t
   ]);
   // Its command's watch again: still waiting.
   await recordAsk(
-    { chatId, sessionId: own, waits: true },
+    { chatId, sessionId: own, waits: true, signal: undefined },
     "folder",
     target,
     macos,
@@ -119,7 +221,7 @@ it("stops counting a session as waiting once it asks with a call that ends its t
     { at: expect.any(Date), sessionId: own, waits: true },
   ]);
   await recordAsk(
-    { chatId, reason: "To list it.", sessionId: own },
+    { chatId, reason: "To list it.", sessionId: own, signal: undefined },
     "folder",
     target,
     macos,

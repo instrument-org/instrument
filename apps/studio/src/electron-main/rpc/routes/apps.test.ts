@@ -866,6 +866,42 @@ describe("setUp", () => {
   );
 });
 
+describe("allow", () => {
+  const SERVER = {
+    auth: { kind: "none" },
+    package: "timer-mcp",
+    runtime: "node",
+    type: "mcp-local",
+  } as const;
+  const RUNS = describeLocalLaunch(SERVER, "Timer");
+
+  it("runs the server the card named", async () => {
+    await writeApp("Timer", "timer", SERVER);
+    await call(apps.allow, { allowedToRun: RUNS, slug: "timer" }, options);
+    expect(mocks.recordConnection.mock.calls[0]).toEqual([
+      "timer",
+      expect.objectContaining({ approvedManifestHash: "hash-of-timer" }),
+    ]);
+    expect(mocks.runAppTest).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the card named another server", RUNS],
+    ["the card named none", undefined],
+  ])("approves and runs nothing when %s", async (_what, allowedToRun) => {
+    await writeApp("Timer", "timer", { ...SERVER, package: "clock-mcp" });
+    await expect(
+      call(
+        apps.allow,
+        { ...(allowedToRun && { allowedToRun }), slug: "timer" },
+        options,
+      ),
+    ).rejects.toThrow(/clock-mcp/);
+    expect(mocks.recordConnection).not.toHaveBeenCalled();
+    expect(mocks.runAppTest).not.toHaveBeenCalled();
+  });
+});
+
 describe("live.catalog", () => {
   /** The directory as the Apps page first reads it. */
   async function readOnce() {

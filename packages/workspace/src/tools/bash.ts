@@ -385,12 +385,14 @@ async function askToRunAsAdmin({
   partId,
   reason,
   sessionId,
+  signal,
 }: {
   chatId: ChatId;
   command: string;
   partId: StoreId.Part;
   reason: string | undefined;
   sessionId: StoreId.Session;
+  signal: AbortSignal;
 }): Promise<z.output<typeof bashOutputSchema>> {
   const result = (
     admin: "asked" | "refused",
@@ -423,7 +425,7 @@ async function askToRunAsAdmin({
     return result("refused", refusal);
   }
   const askId = await recordAsk(
-    { chatId, partId, ...(reason && { reason }), sessionId },
+    { chatId, partId, ...(reason && { reason }), sessionId, signal },
     "admin",
     command,
   );
@@ -484,6 +486,7 @@ const bashCapability = defineCapability({
               partId,
               reason: input.reason?.trim() || undefined,
               sessionId,
+              signal,
             }),
           );
         }
@@ -747,7 +750,12 @@ const bashCapability = defineCapability({
         const screenshot =
           screenshotPath !== undefined && model.features.includes("inputImage")
             ? await browserScreenshot({
-                files: await sessionToolFs({ chatId, partId, sessionId }),
+                files: await sessionToolFs({
+                  chatId,
+                  partId,
+                  sessionId,
+                  signal,
+                }),
                 hostPath: screenshotPath,
                 signal,
               })

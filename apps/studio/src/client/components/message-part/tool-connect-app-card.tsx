@@ -7,6 +7,7 @@ import {
 import {
   ConnectControls,
   localServerLine,
+  useUnlistedPackageLine,
 } from "@/client/components/window/connect-controls";
 import { WindowContext } from "@/client/components/window/context";
 import { useOptionalPlanSignIns } from "@/client/components/window/plan-sign-in";
@@ -622,12 +623,25 @@ function ConnectRow({
   ) : null;
   const isQuiet = status === "declined" || status === "removed";
   // What a local server would run, said before Allow runs it.
+  const unlistedLine = useUnlistedPackageLine(
+    row.slug,
+    actionable && kind === "run",
+  );
+  // What it runs at this moment, which is what Allow agrees to: the setup can
+  // have been written over since the card was asked.
+  const runs = app?.type === "mcp-local" ? app.runs : row.runs;
   const runsLine =
-    actionable && kind === "run" && row.runs !== undefined
-      ? localServerLine({
-          inApp: app?.type === "mcp-local" && app.inApp,
-          runs: row.runs,
-        })
+    actionable && kind === "run" && runs !== undefined
+      ? [
+          ...(row.runs === undefined || runs === row.runs
+            ? []
+            : [`The setup for ${row.name} has changed.`]),
+          localServerLine({
+            inApp: app?.type === "mcp-local" && app.inApp,
+            runs,
+          }),
+          ...(unlistedLine === undefined ? [] : [unlistedLine]),
+        ].join(" ")
       : undefined;
   // Whose sign-in a command would give chats, said before Connect gives it.
   const commandLine =

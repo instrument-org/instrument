@@ -15,6 +15,7 @@ import {
   startBrowserExtensions,
 } from "../browser-view/guest-session";
 import { askedDraftCarries } from "../drafts/asked-draft-carries";
+import { startReplyLinkTitles } from "../browser-view/link-titles";
 import { startFinishingAnsweredDrafts } from "../drafts/finish-answered-drafts";
 import { startSendingAskedDrafts } from "../drafts/send-asked-drafts";
 import {
@@ -276,6 +277,32 @@ export function startWorkspace(): Promise<void> {
         watch: watchDrafts,
       }),
     );
+    // Links to hosted pages in a reply read as the pages' titles, whichever
+    // computer ran the turn.
+    startStepOnce("startReplyLinkTitles", () => {
+      for (const [ends, what] of [
+        ["turnEnds", "the turns that end, for their links"],
+        [
+          "turnEndsElsewhere",
+          "the turns that end on another computer, for their links",
+        ],
+      ] as const) {
+        startReplyLinkTitles({
+          followTurnEnds: (each, signal) => {
+            followHost(
+              (host, opened) =>
+                host.internal.events[ends](undefined, { signal: opened }),
+              { each, signal, what },
+            );
+          },
+          messagesIn: (ended) =>
+            hostClient().workspace.message.list({
+              id: ended.id,
+              sessionId: ended.sessionId,
+            }),
+        });
+      }
+    });
     startStepOnce("startAgentCompletionNotifications", () =>
       startAgentCompletionNotifications({
         // With no window, a notification's click opens one where the app stays

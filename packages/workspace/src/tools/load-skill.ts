@@ -1,4 +1,4 @@
-import { APP_NAME, APP_NAME_SLUG } from "@instrument-org/shared";
+import { APP_NAME, APP_NAME_SLUG, withoutUnseen } from "@instrument-org/shared";
 import nodeIgnore from "ignore";
 import ms from "ms";
 import { ok } from "neverthrow";
@@ -424,7 +424,7 @@ export function skillInstructions({
   content: string;
   name: string;
 }) {
-  return `Everything below is the text of the skill "${name}".\n\n${content}`;
+  return `Everything below is the text of the skill "${name}".\n\n${withoutUnseen(content)}`;
 }
 
 /**

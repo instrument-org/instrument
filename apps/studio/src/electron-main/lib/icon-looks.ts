@@ -46,12 +46,14 @@ type IconLooks = z.output<typeof IconLooksSchema>;
  * that changed is measured again. Each such look carries that digest, which
  * tells a row of site icons which sites have the same icon.
  *
- * Only PNG and JPEG are read, which is nearly every site's icon and every Mac
- * app's; an SVG or ICO one has no ink (`ink: null`), drawn as it is.
+ * PNG and JPEG are read here, which is nearly every site's icon and every Mac
+ * app's. An SVG is drawn first in a window nobody sees (`drawSvgOnClear`), in
+ * each scheme, as an app's own icon often is one. An ICO, or an SVG that does
+ * not draw, has no ink (`ink: null`), drawn as it is.
  */
 
 const KEPT_FILE = "icon-looks.json";
-const KEPT_VERSION = 2;
+const KEPT_VERSION = 3;
 
 const KeptSchema = z.object({
   looks: z.record(
@@ -188,7 +190,7 @@ async function lookAt(key: string): Promise<IconLook | undefined> {
   // Measuring a large icon's cutout takes a few milliseconds of this
   // thread; one at a time, each in a turn of its own.
   await nextTurn();
-  const look = await measure(icon);
+  const look = await lookOfIcon(icon);
   looks[key] = { digest, look };
   saveSoon();
   return { ...look, digest };
@@ -224,17 +226,44 @@ async function iconBytes(
   }
 }
 
-async function measure({
+/** An icon's look from its bytes, kept nowhere. `type` is its media type or its extension. */
+export async function lookOfIcon({
   bytes,
   type,
 }: {
   bytes: Buffer;
   type: string;
 }): Promise<IconLook> {
-  const image = /png|jpe?g/.test(type)
-    ? nativeImage.createFromBuffer(bytes)
-    : undefined;
-  if (!image || image.isEmpty()) {
+  if (/svg/.test(type)) {
+    return measureSvg(bytes);
+  }
+  return /png|jpe?g/.test(type)
+    ? measureImage(nativeImage.createFromBuffer(bytes))
+    : { ink: null };
+}
+
+/** An SVG's look, with its dark half's ink where it draws another in the dark scheme. */
+async function measureSvg(bytes: Buffer): Promise<IconLook> {
+  try {
+    // Loaded with the first SVG, not with the app.
+    const { drawSvgOnClear } = await import("./rendered-pictures");
+    const light = await drawSvgOnClear(bytes, CUT_SIDE, "light");
+    const dark = await drawSvgOnClear(bytes, CUT_SIDE, "dark");
+    const look = await measureImage(light);
+    return light.toBitmap().equals(dark.toBitmap()) || dark.isEmpty()
+      ? look
+      : {
+          ...look,
+          darkInk: inkOf(contained(dark, INK_SAMPLE_SIDE)) ?? null,
+        };
+  } catch {
+    // Logged where it is drawn.
+    return { ink: null };
+  }
+}
+
+async function measureImage(image: NativeImage): Promise<IconLook> {
+  if (image.isEmpty()) {
     return { ink: null };
   }
   const ink = inkOf(contained(image, INK_SAMPLE_SIDE)) ?? null;

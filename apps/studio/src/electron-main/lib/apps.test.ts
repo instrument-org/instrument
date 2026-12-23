@@ -18,7 +18,12 @@ vi.mock("@/electron-main/platform-api/base-url", () => ({
 }));
 vi.mock("@/electron-main/lib/directory-icons", () => ({
   directoryIconDataUri: vi.fn(),
+  directoryIconFor: vi.fn(),
   iconDataUri: vi.fn(),
+}));
+vi.mock("@/electron-main/lib/icon-looks", () => ({
+  lookOfIcon: vi.fn(),
+  measureIconLooks: vi.fn(),
 }));
 vi.mock("@/electron-main/stores/workspace/app-connections", () => ({
   appConnectionStore: { get: () => Promise.resolve(undefined) },

@@ -412,7 +412,7 @@ export function AllTabsMenu({
       groupOwn[current.group]?.pinned === true &&
       !pinnedCloses(current.group)
     ) {
-      askForSecondClose();
+      askForSecondClose(current.row.title);
       return;
     }
     shell.requestClose(tab.id, { chord });

@@ -1,3 +1,5 @@
+import { AppLead } from "@/client/components/toast-leads";
+import { useAppTest } from "@/client/components/window/use-app-test";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -203,7 +205,7 @@ function useAppMenu({
   const setAccount = useMutation(
     rpcClient.apps.setAccount.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn’t name the account", { cause: error });
+        toast.error("Couldn’t name the account", { cause: error, line: name });
       },
     }),
   );
@@ -214,23 +216,19 @@ function useAppMenu({
       },
     }),
   );
-  const test = useMutation(
-    rpcClient.apps.test.mutationOptions({
-      onError: (error) => {
-        toast.error(`Couldn’t test ${name}`, { cause: error });
-      },
-      onSuccess: (report) => {
-        if (report.passed) {
-          toast.success(`${name} is connected.`);
-          return;
-        }
-        const failure = report.checks.find((check) => check.status === "fail");
-        toast.error(`Couldn’t connect ${name}`, {
-          cause: failure?.detail.split("\n")[0],
-        });
-      },
-    }),
-  );
+  const test = useAppTest(name, {
+    onPassed: () => {
+      toast.success(`${name} is connected`, {
+        lead: (
+          <AppLead
+            icon={app.icon ?? entry?.icon}
+            name={name}
+            site={app.site ?? (entry && `https://${entry.domain}`)}
+          />
+        ),
+      });
+    },
+  });
   const disconnect = useMutation(
     rpcClient.apps.disconnect.mutationOptions({
       onError: (error) => {

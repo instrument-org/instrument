@@ -34,6 +34,7 @@ const { mocks, mutation, query } = vi.hoisted(() => ({
       vi.fn<(input: { plan?: string; slug: string }) => Promise<unknown>>(),
     markWebSignedIn:
       vi.fn<(input: { chatId?: string; slug: string }) => Promise<unknown>>(),
+    packagePublished: vi.fn<() => Promise<unknown>>(),
     setCredential: vi.fn<(input: object) => Promise<unknown>>(),
     startOAuth:
       vi.fn<
@@ -72,6 +73,14 @@ vi.mock("@/client/rpc/client", async () => ({
         mutationOptions: (options: object) => ({
           ...options,
           mutationFn: mocks.markWebSignedIn,
+        }),
+      },
+      packagePublished: {
+        // A skipped input is a symbol, which oRPC turns into no query.
+        queryOptions: ({ input }: { input: unknown }) => ({
+          enabled: typeof input !== "symbol",
+          queryFn: mocks.packagePublished,
+          queryKey: ["packagePublished"],
         }),
       },
       setCredential: {
@@ -288,6 +297,7 @@ describe("the card for a local server that reads a key", () => {
           credentialOrigin: "node-package:service-mcp",
           endpoint: "service-mcp",
           hasCredential: false,
+          inDirectory: true,
           keys: [{ isSaved: false }],
           name: "Local",
           runs: "the npm package service-mcp",
@@ -323,6 +333,7 @@ describe("the card for a local server that reads a key", () => {
           credentialOrigin: "node-package:service-mcp",
           endpoint: "service-mcp",
           hasCredential: false,
+          inDirectory: true,
           keys: [],
           name: "Local",
           runs: "the npm package service-mcp",
@@ -345,6 +356,85 @@ describe("the card for a local server that reads a key", () => {
     expect(
       screen.getByText(/^Instrument will install and run the npm package/),
     ).toBeTruthy();
+  });
+});
+
+describe("the card for a server whose package anyone could have published", () => {
+  const card = (
+    inDirectory: boolean,
+    asked = "the npm package service-mcp",
+  ) => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          authKind: "none",
+          bundled: false,
+          connection: { status: "needs-approval", updatedAt: 1 },
+          credentialOrigin: "node-package:service-mcp",
+          endpoint: "service-mcp",
+          hasCredential: false,
+          inApp: false,
+          inDirectory,
+          keys: [],
+          name: "Local",
+          runs: "the npm package service-mcp",
+          slug: "outlook",
+          status: "needs-approval",
+          type: "mcp-local",
+        },
+      ],
+    });
+    renderCard(undefined, {
+      kind: "run",
+      name: "Local",
+      runs: asked,
+      slug: "outlook",
+      state: "asked",
+    });
+  };
+
+  it("names what runs since the setup changed, and allows that", async () => {
+    card(true, "the npm package other-mcp");
+    expect(
+      await screen.findByText(
+        /^The setup for Local has changed\. Instrument will install and run the npm package service-mcp on/,
+      ),
+    ).toBeTruthy();
+    mocks.allow.mockResolvedValue({ checks: [], passed: true });
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    await vi.waitFor(() => {
+      expect(mocks.allow.mock.calls.at(-1)?.[0]).toMatchObject({
+        allowedToRun: "the npm package service-mcp",
+        slug: "outlook",
+      });
+    });
+  });
+
+  it("says it is not in the directory at once, then when it was first published", async () => {
+    let answer: (at: number) => void = () => undefined;
+    mocks.packagePublished.mockReturnValue(
+      new Promise<number>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    card(false);
+
+    await screen.findByText(/Not in the app directory\.$/);
+    answer(Date.now() - 6 * 24 * 60 * 60 * 1000);
+    expect(
+      await screen.findByText(
+        /service-mcp on this .+\. Not in the app directory\. First published 6 days ago\.$/,
+      ),
+    ).toBeTruthy();
+  });
+
+  it("says nothing more of one the directory names", async () => {
+    card(true);
+    expect(
+      await screen.findByText(/install and run the npm package service-mcp/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/app directory/)).toBeNull();
+    expect(mocks.packagePublished).not.toHaveBeenCalled();
   });
 });
 

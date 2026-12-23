@@ -326,6 +326,14 @@ function getInstance(): WorkerInstance {
   return instance;
 }
 
+/** The signal of an exec still running, by its id. */
+function execSignal(
+  instance: WorkerInstance,
+  exec: number | undefined,
+): AbortSignal | undefined {
+  return exec === undefined ? undefined : instance.pending.get(exec)?.signal;
+}
+
 async function onMessage(instance: WorkerInstance, message: FromWorker) {
   switch (message.type) {
     case "call": {
@@ -392,7 +400,11 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
     case "macos-watch": {
       instance.macosWatches.set(
         message.id,
-        watchForMacosAsking(message.asker, message.root),
+        watchForMacosAsking(
+          message.asker,
+          message.root,
+          execSignal(instance, message.exec),
+        ),
       );
       return;
     }
@@ -406,11 +418,17 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
       return;
     }
     case "windows-protection-block": {
+      const signal = execSignal(instance, message.exec);
       await raiseProtectionCard(
-        message.asker,
+        { ...message.asker, signal },
         message.folder,
         message.programs,
-      );
+      ).catch((error: unknown) => {
+        // A command stopped since puts up no card, and has nobody to tell.
+        if (!signal?.aborted) {
+          throw error;
+        }
+      });
       return;
     }
     case "capability": {

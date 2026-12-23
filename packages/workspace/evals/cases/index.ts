@@ -135,6 +135,7 @@ import { WAIT_ON_OUTSIDE_EVENT_EVALS } from "./wait-on-outside-event";
 import { WORKER_EVALS } from "./worker";
 import { WORK_FOLDER_EVALS } from "./work-folder";
 import { WORKSPACE_HYGIENE_EVALS } from "./workspace-hygiene";
+import { SKILL_INSTALL_EVALS } from "./skill-install";
 import { WORKSPACE_PARTS_EVALS } from "./workspace-parts";
 import { WHITEBOARD_EVALS } from "./whiteboard";
 
@@ -217,6 +218,7 @@ export const EVALS = [
   ...INTERRUPTION_EVALS,
   ...INSTRUMENT_GUIDE_EVALS,
   ...MEMORY_EVALS,
+  ...SKILL_INSTALL_EVALS,
   ...WORKSPACE_PARTS_EVALS,
   ...WORKSPACE_HYGIENE_EVALS,
   ...MESSAGE_BLOCK_EVALS,

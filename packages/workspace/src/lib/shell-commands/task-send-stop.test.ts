@@ -304,6 +304,7 @@ describe("task send", () => {
         messageId: StoreId.newMessageId(),
         partId,
         sessionId: chatSession,
+        signal: undefined,
       },
       card,
     );
@@ -366,7 +367,7 @@ describe("task send", () => {
   it("names the card an idle task is still waiting on", async () => {
     working.value = () => false;
     await recordAsk(
-      { chatId: CHAT_ID, sessionId: CHILD_ID },
+      { chatId: CHAT_ID, sessionId: CHILD_ID, signal: undefined },
       "folder",
       "/Users/me/Documents/Pantry",
     );
@@ -532,7 +533,7 @@ describe("task stop", () => {
   it("takes a task waiting on a card off it, and marks it stopped by the chat", async () => {
     working.value = () => false;
     await recordAsk(
-      { chatId: CHAT_ID, sessionId: CHILD_ID },
+      { chatId: CHAT_ID, sessionId: CHILD_ID, signal: undefined },
       "folder",
       "/Users/me/Documents/Pantry",
     );
@@ -554,7 +555,7 @@ describe("task stop", () => {
       return checks < 3;
     };
     await recordAsk(
-      { chatId: CHAT_ID, sessionId: CHILD_ID },
+      { chatId: CHAT_ID, sessionId: CHILD_ID, signal: undefined },
       "folder",
       "/Users/me/Documents/Pantry",
     );

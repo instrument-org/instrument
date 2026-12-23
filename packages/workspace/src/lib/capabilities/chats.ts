@@ -1,3 +1,4 @@
+import { withoutUnseen } from "@instrument-org/shared";
 import ms from "ms";
 import { parallel, sleep } from "radashi";
 import { z } from "zod";
@@ -233,7 +234,9 @@ function filedHere(
   }
   const folder = shellPath(primary);
   const file = project.instructionsFile ?? PROJECT_FILE_NAME;
-  const lines = project.instructions?.trim().split("\n") ?? [];
+  const lines = withoutUnseen(project.instructions ?? "")
+    .trim()
+    .split("\n");
   const instructions =
     lines.length === 0 || lines[0] === ""
       ? `It has no ${PROJECT_FILE_NAME}.`

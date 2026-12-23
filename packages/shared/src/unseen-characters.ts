@@ -16,11 +16,12 @@ const TAG_FLAG = `\\u{1F3F4}(?:${["gbeng", "gbsct", "gbwls"].map(tagsOf).join("|
  * format character (zero-width spaces and joiners, the marks that turn text
  * around, the byte-order mark, the invisible math operators, the tag block,
  * which spells whole hidden sentences), the variation selectors, which can
- * carry a byte each after any character, the combining grapheme joiner and
- * the Hangul fillers, which draw as nothing.
+ * carry a byte each after any character, and whatever else Unicode says to
+ * draw as nothing: the combining grapheme joiner, the Hangul fillers, and the
+ * code points it keeps back for more of these.
  */
 const UNSEEN = new RegExp(
-  `${TAG_FLAG}|[\\p{Cf}\\u{E0000}-\\u{E007F}\\u034F\\u115F\\u1160\\u3164\\uFFA0\\u180B-\\u180F\\uFE00-\\uFE0F\\u{E0100}-\\u{E01EF}]`,
+  `${TAG_FLAG}|[\\p{Cf}\\p{Default_Ignorable_Code_Point}]`,
   "gu",
 );
 

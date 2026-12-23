@@ -850,9 +850,8 @@ export function ChatConversation({
 
   const handleRetry = (prompt: string) => {
     if (!selectedModelURI) {
-      toast.error("Couldn’t try again", {
+      toast.info("No model selected", {
         action: { label: "Choose a model", onClick: chooseModel },
-        description: "No model selected.",
       });
       return;
     }
@@ -872,9 +871,8 @@ export function ChatConversation({
     options?: { ifIdle: boolean },
   ) => {
     if (!modelURI) {
-      toast.error("Couldn’t try again", {
+      toast.info("No model selected", {
         action: { label: "Choose a model", onClick: chooseModel },
-        description: "No model selected.",
       });
       return;
     }
@@ -1389,9 +1387,8 @@ export function ChatConversation({
     } = {},
   ): boolean => {
     if (!selectedModelURI) {
-      toast.error("Couldn’t send your message", {
+      toast.info("No model selected", {
         action: { label: "Choose a model", onClick: chooseModel },
-        description: "No model selected.",
       });
       return false;
     }
@@ -1486,9 +1483,8 @@ export function ChatConversation({
   const sendPicked = ({ files, picked }: PickedSend) =>
     new Promise<void>((resolve, reject) => {
       if (!selectedModelURI) {
-        toast.error("Couldn’t send your message", {
+        toast.info("No model selected", {
           action: { label: "Choose a model", onClick: chooseModel },
-          description: "No model selected.",
         });
         reject(new Error("No model chosen"));
         return;
@@ -1543,7 +1539,7 @@ export function ChatConversation({
           if (takenBack) {
             giveBack(takenBack);
           } else if (sent) {
-            toast("Already sent");
+            toast.info("That message was already sent");
           }
         },
       },
@@ -1567,7 +1563,7 @@ export function ChatConversation({
                 { id: draftId, set: { words: prompt }, type: "update" },
               ]);
             } else if (sent) {
-              toast("Already sent");
+              toast.info("That message was already sent");
             }
           },
         },
@@ -1584,7 +1580,7 @@ export function ChatConversation({
                 { id: draftId, type: "remove" },
               ]);
             } else if (sent) {
-              toast("Already sent");
+              toast.info("That message was already sent");
             }
           },
         },

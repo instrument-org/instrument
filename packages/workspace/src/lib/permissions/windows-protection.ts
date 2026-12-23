@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 
 import { APP_NAME } from "@instrument-org/shared";
 
-import { type Asker, recordAsk } from "../chat/asks";
+import { type Asker, type AskingCall, recordAsk } from "../chat/asks";
 import { getWorkspaceConfig } from "../workspace-config";
 import { ABOVE_REPLY_BOX } from "../screen-words";
 import {
@@ -332,12 +332,14 @@ export function setProtectionForwarder(
 
 /** Raises the chat's card for programs the protection kept out of `folder`. */
 export async function raiseProtectionCard(
-  asker: Asker,
+  asker: AskingCall,
   folder: string,
   programs: string[],
 ): Promise<void> {
   if (forward) {
-    forward(asker, folder, programs);
+    const { signal, ...from } = asker;
+    signal?.throwIfAborted();
+    forward(from, folder, programs);
     return;
   }
   await recordAsk(asker, "folder", folder, {
@@ -354,7 +356,7 @@ export async function raiseProtectionCard(
  */
 export async function reportBlocks(
   blocks: readonly ProtectionBlock[],
-  asker: Asker | undefined,
+  asker: AskingCall | undefined,
   spell: (hostPath: string) => string,
 ): Promise<string> {
   const byFolder = new Map<string, Set<string>>();

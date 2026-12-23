@@ -1391,9 +1391,9 @@ function WindowsFixes({
       ...onAnswerError,
       onSuccess: ({ outcome }) => {
         if (outcome === "failed") {
-          toast.error(
-            "Error changing Windows settings. Try Windows Security instead.",
-          );
+          toast.error("Couldn’t change Windows settings", {
+            description: "Try Windows Security instead.",
+          });
         }
       },
     }),

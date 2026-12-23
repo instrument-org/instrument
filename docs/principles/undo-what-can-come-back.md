@@ -4,7 +4,7 @@ Removing something the app can put back happens at once, with no question, and a
 
 - **Can come back:** a record the app keeps, a flag it sets, or a file it moves to the Trash and can put back from there (files, skills, memories, chats with their tasks, bookmarks, drafts, projects).
 - **Can't:** a sign-in, a key, history the app deletes for good (an app's Remove, an AI provider's Remove, several History entries at once).
-- **Words:** Move to Trash when it goes to the system Trash, Delete when the app's own record goes, Remove from … when only its place in a list goes. The toast repeats that verb: Delete gives Deleted “name”.
+- **Words:** Move to Trash when it goes to the system Trash, Delete when the app's own record goes, Remove from … when only its place in a list goes. The toast repeats that verb over a line that names the thing: Delete gives “Deleted the draft”, Remove from Bookmarks gives “Removed from Bookmarks”.
 
 **Applies when:** adding or changing anything that removes, deletes, trashes or forgets a thing the person made or kept.
 

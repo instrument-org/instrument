@@ -64,6 +64,7 @@ export function SignInBadge({ className }: { className?: string }) {
  */
 export function AppIcon({
   className,
+  ground = "page",
   icon,
   name,
   plate = false,
@@ -71,6 +72,8 @@ export function AppIcon({
   size = "md",
 }: {
   className?: string;
+  /** What a plate sits on: the page, or a toast, whose glass is the other theme's shade. */
+  ground?: "page" | "toast";
   /** The app's own icon, its installed Mac app's, or the directory's mark for the service, drawn in place of the site's. */
   icon?: string | undefined;
   /** What the app is called, which its initial comes from when it has no site. */
@@ -98,8 +101,14 @@ export function AppIcon({
     : size === "sm"
       ? "rounded-sm"
       : "rounded-[22%]";
-  // A plate is in the screen's theme, and its icon is drawn for it.
-  const screenTheme = useScreenTheme();
+  // A plate is in the theme of what it sits on, and its icon is drawn for it.
+  const pageTheme = useScreenTheme();
+  const isOnToast = ground === "toast";
+  const screenTheme = !isOnToast
+    ? pageTheme
+    : pageTheme === "dark"
+      ? "light"
+      : "dark";
   const theme = plate ? screenTheme : undefined;
   const faviconUrl = useFaviconUrl(site ?? "", theme);
   // On a dark plate a site's mark comes first, cut out of its tile by the
@@ -152,12 +161,15 @@ export function AppIcon({
     ink !== undefined &&
     !readsOnDark(ink);
   const onPlate = plate || backed;
+  // Whether what is under the icon is a toast's glass rather than a plate.
+  const isTinted =
+    isOnToast && !(plateKind === "white" && screenTheme === "dark");
   const initial = name ? (
     <span
       aria-label={name}
       className={cn(
         "grid size-full place-items-center rounded-[inherit] font-semibold",
-        plate
+        plate && !isOnToast
           ? "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-300"
           : "bg-foreground/10 text-foreground/60",
         size === "xl"
@@ -187,17 +199,23 @@ export function AppIcon({
         plate && "relative rounded-[22.37%] p-0",
         // An initial's tile is its plate: a white ground under it would show
         // at its antialiased corners.
-        (plateKind === "white" || backed) && "bg-white",
-        plateKind === "dark" && "bg-gray-800",
+        // On a toast, a mark made for its shade of glass sits on the glass's
+        // own tint, and only one that would sink into dark glass gets white.
+        (plateKind === "white" || backed) &&
+          (isTinted ? "bg-(--toast-plate)" : "bg-white"),
+        plateKind === "dark" &&
+          (isTinted ? "bg-(--toast-plate)" : "bg-gray-800"),
         plateKind === "own" && "overflow-visible",
         className,
       )}
       style={
-        plateKind === "white" || plateKind === "initial" || backed
-          ? PLATE_EDGE
-          : plateKind === "dark"
-            ? DARK_PLATE_EDGE
-            : undefined
+        isTinted
+          ? undefined
+          : plateKind === "white" || plateKind === "initial" || backed
+            ? PLATE_EDGE
+            : plateKind === "dark"
+              ? DARK_PLATE_EDGE
+              : undefined
       }
     >
       {cutout ? (

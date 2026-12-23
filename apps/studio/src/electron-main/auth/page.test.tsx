@@ -35,4 +35,26 @@ describe("renderAuthPage", () => {
       String(await renderAuthPage(outcome, { inApp: true })),
     ).not.toContain(back);
   });
+
+  // An SVG that is a full square of its own color (Dropbox), once drawn as a
+  // glyph inside a white plate.
+  it.each([
+    ["a full square", { height: 1, solidity: 1, width: 1, x: 0, y: 0 }, false],
+    ["a glyph", { height: 0.5, solidity: 0.4, width: 1, x: 0, y: 0.25 }, true],
+  ])(
+    "draws %s on a white plate only for a glyph",
+    async (_, ink, isOnWhite) => {
+      const page = await renderAuthPage({
+        kind: "connected",
+        service: {
+          mark: { ink: { light: 0.2, ...ink }, src: "data:image/svg+xml,x" },
+          name: "Example",
+        },
+      });
+      const parsed = new DOMParser().parseFromString(String(page), "text/html");
+      const mark = parsed.querySelector('img[alt="Example"]');
+      expect(mark).not.toBeNull();
+      expect(mark?.closest(".bg-white") !== null).toBe(isOnWhite);
+    },
+  );
 });

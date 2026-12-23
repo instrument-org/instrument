@@ -12,10 +12,12 @@ import {
 } from "@/client/components/ui/alert-dialog";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import { chatListOptions } from "@/client/components/window/chat-list-query";
-import { type Project } from "@/client/components/window/chats";
 import { isTurnRunning } from "@/client/components/window/delete-chat";
 import { projectReadAs } from "@/client/components/window/project-wells";
-import { useDeleteProjectNow } from "@/client/components/window/use-delete-project";
+import {
+  type ProjectToDelete,
+  useDeleteProjectNow,
+} from "@/client/components/window/use-delete-project";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -84,7 +86,7 @@ function DeleteProjectSheet({
   project,
 }: {
   onClose: () => void;
-  project: Pick<Project, "id" | "name">;
+  project: ProjectToDelete;
 }) {
   const deleteNow = useDeleteProjectNow();
   const [isFolderChecked, setFolderChecked] = useState(false);

@@ -168,11 +168,23 @@ setMacosForwarder({
     post({ id, type: "macos-unwatch" });
   },
   watch: (id, asker, root) => {
-    post({ asker, id, root, type: "macos-watch" });
+    post({
+      asker,
+      exec: currentExec.getStore(),
+      id,
+      root,
+      type: "macos-watch",
+    });
   },
 });
 setProtectionForwarder((asker, folder, programs) => {
-  post({ asker, folder, programs, type: "windows-protection-block" });
+  post({
+    asker,
+    exec: currentExec.getStore(),
+    folder,
+    programs,
+    type: "windows-protection-block",
+  });
 });
 setSubprocessTreeObserver({
   settled: (pid) => {

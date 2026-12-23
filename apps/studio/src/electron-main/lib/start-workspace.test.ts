@@ -38,6 +38,9 @@ vi.mock("../browser-view/guest-session", () => ({
   sessionCookiesRestored: () => Promise.resolve(),
   startBrowserExtensions: counted("startBrowserExtensions"),
 }));
+vi.mock("../browser-view/link-titles", () => ({
+  startReplyLinkTitles: counted("startReplyLinkTitles"),
+}));
 vi.mock("../drafts/asked-draft-carries", () => ({
   askedDraftCarries: vi.fn(),
 }));
@@ -189,6 +192,7 @@ describe("the workspace's start in main", () => {
       startBrowserExtensions: 1,
       startDeviceStatus: 1,
       startFinishingAnsweredDrafts: 2,
+      startReplyLinkTitles: 2,
       startRun: 1,
       startSchedules: 1,
       startSendingAskedDrafts: 1,

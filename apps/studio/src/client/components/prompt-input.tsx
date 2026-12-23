@@ -1,3 +1,9 @@
+import {
+  aboutFiles,
+  aboutFile,
+  FileLead,
+  fileLine,
+} from "@/client/components/toast-leads";
 import { focusAfterPress } from "@/client/lib/keyboard-home";
 import { displayLocale } from "@/client/lib/display-locale";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
@@ -921,7 +927,10 @@ export const PromptInput = ({
         ]);
       });
       reader.addEventListener("error", () => {
-        toast.error(`Couldn’t attach “${file.name}”`, { cause: reader.error });
+        toast.error("Couldn’t attach the file", {
+          cause: reader.error,
+          line: fileLine({ path: file.name }),
+        });
       });
       reader.readAsDataURL(file);
     }
@@ -939,7 +948,7 @@ export const PromptInput = ({
 
     for (const folder of folders) {
       if (existingPaths.has(folder.path)) {
-        duplicates.push(folderLabel(folder.path));
+        duplicates.push(folder.path);
       } else {
         newFolders.push({
           id: ulid(),
@@ -950,14 +959,12 @@ export const PromptInput = ({
     }
 
     if (duplicates.length > 0) {
-      const names = duplicates.join(", ");
-      if (duplicates.length === 1) {
-        toast.info(`“${names}” is already added`);
-      } else {
-        toast.info("Some folders are already added", {
-          description: `${names} are already attached.`,
-        });
-      }
+      toast.info(
+        duplicates.length === 1
+          ? "That folder is already added"
+          : `${duplicates.length.toLocaleString(displayLocale)} folders are already added`,
+        aboutFiles(duplicates.map((path) => ({ isFolder: true, path }))),
+      );
     }
 
     if (newFolders.length === 0) {
@@ -1041,8 +1048,9 @@ export const PromptInput = ({
       rpcClient.utils.fileToAttach.call({ path: filePath }),
     );
     if (error || !file) {
-      toast.error(`Couldn’t attach “${filenameFromFilePath(filePath)}”`, {
+      toast.error("Couldn’t attach the file", {
         cause: error ?? undefined,
+        line: fileLine({ path: filePath }),
       });
       return;
     }
@@ -1081,7 +1089,10 @@ export const PromptInput = ({
     if (
       attachedItems.some((i) => i.type === "folder" && i.path === folderPath)
     ) {
-      toast.info(`“${folderLabel(folderPath)}” is already added`);
+      toast.info(
+        "That folder is already added",
+        aboutFile({ isFolder: true, path: folderPath }),
+      );
       return;
     }
 
@@ -1520,9 +1531,10 @@ export const PromptInput = ({
       });
       reader.readAsDataURL(blob);
 
-      toast.info(
-        `Attached your long text (${text.length.toLocaleString(displayLocale)} characters) as a file`,
-      );
+      toast.info("Attached your text as a file", {
+        lead: <FileLead path={filename} />,
+        line: `${text.length.toLocaleString(displayLocale)} characters`,
+      });
       return true;
     }
     return false;

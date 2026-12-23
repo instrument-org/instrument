@@ -39,6 +39,35 @@ export function hostedPageUrl(id: string, token: string): string {
   return `https://${id}.${PAGES_DOMAIN}/${token}/`;
 }
 
+/** A page's host label: its id, after words of its title and a hyphen in links made before 2026-12-21. */
+const HOST_LABEL = /^(?:[a-z0-9-]+-)?([a-z2-7]{12})$/;
+
+/** A page's one path segment: its link token, before a hyphen and words of its title. */
+const TOKEN_PATH = /^\/([a-z2-7]{16})(?:-[a-z0-9-]*)?\/?$/;
+
+/**
+ * The address of the hosted page a link opens, with only its id and link token
+ * in it, or nothing for a link to anything else: a page's comments, the share
+ * host, or an address that only resembles a page's.
+ */
+export function hostedPageOf(link: string): string | undefined {
+  const url = URL.parse(link);
+  if (
+    url?.protocol !== "https:" ||
+    url.port !== "" ||
+    url.username !== "" ||
+    url.password !== "" ||
+    url.search !== "" ||
+    !url.hostname.endsWith(`.${PAGES_DOMAIN}`)
+  ) {
+    return undefined;
+  }
+  const label = url.hostname.slice(0, -`.${PAGES_DOMAIN}`.length);
+  const id = HOST_LABEL.exec(label)?.[1];
+  const token = TOKEN_PATH.exec(url.pathname)?.[1];
+  return id && token ? hostedPageUrl(id, token) : undefined;
+}
+
 /**
  * The page's bytes, from its own host only: a redirect to any other origin,
  * an answer other than 200, a page past `MAX_BYTES` or one slower than

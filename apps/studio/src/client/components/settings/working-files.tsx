@@ -1,3 +1,5 @@
+import type { ToastLine } from "@/client/lib/toast-list";
+import { aboutChat, moreWords } from "@/client/components/toast-leads";
 import { SelectionBar } from "@/client/components/selection-bar";
 import { RelativeTime } from "@/client/components/relative-time";
 import {
@@ -298,16 +300,22 @@ async function moveToTrash(
   queryClient: QueryClient,
   chats: readonly WorkingFiles[],
 ) {
-  const moved: { chatId: ChatId; putBack: null | string }[] = [];
+  const moved: { chatId: ChatId; putBack: null | string; title: string }[] = [];
+  const stuck: { title: string }[] = [];
   let failure: unknown;
   for (const each of chats) {
     try {
       const answer = await rpcClient.workspace.storage.workingFiles.trash.call({
         chatId: each.chatId,
       });
-      moved.push({ chatId: each.chatId, putBack: answer.putBack });
+      moved.push({
+        chatId: each.chatId,
+        putBack: answer.putBack,
+        title: each.title,
+      });
     } catch (error) {
       failure = error;
+      stuck.push(each);
     }
   }
   const gone = new Set<string>(moved.map((each) => each.chatId));
@@ -320,20 +328,18 @@ async function moveToTrash(
   if (failure !== undefined) {
     toast.error(`Couldn’t move the working files to the ${trash}`, {
       cause: failure,
+      line: titlesLine(stuck),
     });
   }
-  if (moved.length === 0) {
+  const [first] = moved;
+  if (!first) {
     return;
   }
   const backs = moved.flatMap((each) =>
-    each.putBack === null
-      ? []
-      : [{ chatId: each.chatId, putBack: each.putBack }],
+    each.putBack === null ? [] : [{ ...each, putBack: each.putBack }],
   );
   toastWithUndo(
-    moved.length === 1
-      ? `Moved the working files to the ${trash}`
-      : `Moved the working files of ${moved.length.toLocaleString()} chats to the ${trash}`,
+    `Moved the working files to the ${trash}`,
     backs.length === moved.length
       ? {
           journalIds: backs.map((each) => each.putBack),
@@ -342,25 +348,42 @@ async function moveToTrash(
           },
         }
       : null,
+    {
+      ...aboutChat(first.title),
+      line: titlesLine(moved),
+    },
   );
+}
+
+function titlesLine(chats: readonly { title: string }[]): ToastLine {
+  return {
+    text: chats[0]?.title ?? "",
+    ...(chats.length > 1 && { after: moreWords(chats.length - 1) }),
+  };
 }
 
 async function putBack(
   queryClient: QueryClient,
-  backs: readonly { chatId: ChatId; putBack: string }[],
+  backs: readonly { chatId: ChatId; putBack: string; title: string }[],
 ) {
+  const stuck: { title: string }[] = [];
   let failure: unknown;
-  for (const each of backs) {
+  for (const { chatId, putBack: journalId, title } of backs) {
     try {
-      await rpcClient.workspace.storage.workingFiles.putBack.call(each);
+      await rpcClient.workspace.storage.workingFiles.putBack.call({
+        chatId,
+        putBack: journalId,
+      });
     } catch (error) {
       failure = error;
+      stuck.push({ title });
     }
   }
   if (failure !== undefined) {
     toast.error("Couldn’t put the working files back", {
       cause: failure,
       description: `They’re in the ${osConventions().trash}.`,
+      line: titlesLine(stuck),
     });
   }
   await queryClient.invalidateQueries({

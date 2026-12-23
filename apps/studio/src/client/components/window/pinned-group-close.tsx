@@ -1,20 +1,27 @@
+import { GlyphLead } from "@/client/components/toast-leads";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { toast } from "@/client/lib/toast";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { PushPinIcon } from "@phosphor-icons/react/PushPin";
-import { createElement } from "react";
 
 /** How long a second Close Tab has to close a pinned tab group, as long as its toast shows. */
 export const PINNED_GROUP_CLOSE_MS = 4000;
 
-/** Says that Close Tab pressed again closes the pinned tab group, for as long as it would. */
-export function askForSecondClose() {
+/** Says that Close Tab pressed again closes the pinned tab group called `name`, for as long as it would. */
+export function askForSecondClose(name: string | undefined) {
   toast(
-    `Press ${formatAcceleratorText(WINDOW_SHORTCUTS.closeTab.accelerator)} again to close the pinned tab group`,
+    <>
+      Press{" "}
+      <kbd className="mx-0.5 inline-flex h-5 items-center rounded-[5px] bg-(--toast-fill-hover) px-1.5 align-middle font-sans text-xs">
+        {formatAcceleratorText(WINDOW_SHORTCUTS.closeTab.accelerator)}
+      </kbd>{" "}
+      again to close
+    </>,
     {
       duration: PINNED_GROUP_CLOSE_MS,
-      icon: createElement(PushPinIcon, { className: "size-4" }),
       id: "pinned-group-close",
+      lead: <GlyphLead icon={PushPinIcon} />,
+      line: name ?? "Pinned tab group",
     },
   );
 }

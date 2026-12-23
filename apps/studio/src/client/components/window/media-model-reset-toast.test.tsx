@@ -44,13 +44,14 @@ vi.mock(import("@/client/atoms/settings-modal"), () => ({
   openSettings: mocks.openSettings,
 }));
 
-it("says the image model was reset, naming the next one, with Change opening its row", async () => {
+it("says the image model changed, naming the next one, with Change opening its row", async () => {
   render(<MediaModelResetToast kind="image" />);
 
   await vi.waitFor(() => {
-    expect(mocks.toast).toHaveBeenCalledWith("Image model reset", {
+    expect(mocks.toast).toHaveBeenCalledWith("Image model changed", {
       action: { label: "Change", onClick: expect.any(Function) },
-      description: "Images use GPT Image 2.6 Flare on OpenRouter now.",
+      lead: expect.anything(),
+      line: "GPT Image 2.6 Flare on OpenRouter",
     });
   });
   const [, { action }] = mocks.toast.mock.lastCall as [

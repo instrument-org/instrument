@@ -1,5 +1,5 @@
 import { TOOL_NAMES } from "../../tools/name";
-import { APP_NAME } from "@instrument-org/shared";
+import { APP_NAME, withoutUnseen } from "@instrument-org/shared";
 import ms from "ms";
 import { isPlainObject } from "radashi";
 import { z } from "zod";
@@ -275,7 +275,7 @@ function mcpGuide({
 }): string | undefined {
   const parts = guide?.trim() ? [guide.trim()] : [];
   if (guidance.instructions !== undefined) {
-    const { instructions } = guidance;
+    const instructions = withoutUnseen(guidance.instructions);
     const shown =
       instructions.length > SERVER_INSTRUCTIONS_LIMIT
         ? `${instructions.slice(0, SERVER_INSTRUCTIONS_LIMIT)}\n[cut at ${SERVER_INSTRUCTIONS_LIMIT} characters]`

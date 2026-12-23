@@ -1,3 +1,4 @@
+import { fileLine } from "@/client/components/toast-leads";
 import { isZipName, zipOpensInPlace } from "@/client/lib/extract-zip";
 import { type DrawnIn } from "@/shared/kept-state";
 import { type FileTab } from "@/client/atoms/window";
@@ -548,9 +549,9 @@ export function FilesScreen({
     if (file === undefined) {
       return;
     }
-    toast.error(
-      `Couldn’t find that version of “${segmentsOf(file).at(-1) ?? file}”`,
-    );
+    toast.error("Couldn’t find that version", {
+      line: fileLine({ path: file }),
+    });
     showFile(file, { replace: true });
   });
   useEffect(() => {

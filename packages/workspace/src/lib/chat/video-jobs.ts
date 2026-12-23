@@ -467,7 +467,7 @@ function saved(
 ): Promise<Pick<Outcome, "askedPath" | "path">> {
   // In order, so two finishing at once never take one name.
   return saves(chatId, async () => {
-    const files = await sessionToolFs({ chatId });
+    const files = await sessionToolFs({ chatId, signal: undefined });
     let written: string;
     try {
       written = await writeFree(files, asked.resolved, bytes);

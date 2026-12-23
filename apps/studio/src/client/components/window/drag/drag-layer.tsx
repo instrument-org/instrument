@@ -82,7 +82,8 @@ export function DragLayer({
   }
   // Nothing in the group is drawn again while something is held over it:
   // the page stays as it is, and only this layer shows where it would land.
-  if (!drag) {
+  // A section of the side panel is held in the panel itself (`PanelSections`).
+  if (!drag || drag.held.kind === "section") {
     return null;
   }
   const isLit = lit !== undefined;

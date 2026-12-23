@@ -81,8 +81,8 @@ export function MemoryChangesCard({
         changes: recorded,
       }),
     said: {
-      all: "Your memories are back the way they were.",
-      some: "Your memories are back the way they were, except what you changed since.",
+      kept: "What you changed since was left as it is.",
+      title: "Your memories are back the way they were",
     },
     undoneBefore,
   });

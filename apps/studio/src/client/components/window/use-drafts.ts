@@ -1,3 +1,4 @@
+import { aboutDraft } from "@/client/components/toast-leads";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
 import {
@@ -32,7 +33,7 @@ import { logger } from "@/client/lib/logger";
 import { toast } from "@/client/lib/toast";
 import { ulid } from "ulid";
 
-import { type Project } from "./chats";
+import { draftTitle, type Project } from "./chats";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { pageToChat, pagesForChat } from "./draft-band";
 import { draftLinksOf, withDraftLinks } from "@/shared/window/draft-links";
@@ -258,7 +259,9 @@ export function useDrafts({
       return undefined;
     };
     const leave = finishBeforeLeaving(() => settle(false));
+    const words = drafts.find((draft) => draft.id === id)?.words ?? "";
     toast("Deleted the draft", {
+      ...aboutDraft(draftTitle(words)),
       action: {
         label: UNDO_LABEL,
         onClick: () => {

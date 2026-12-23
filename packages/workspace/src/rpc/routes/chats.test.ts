@@ -76,7 +76,7 @@ describe("chats.tasks", () => {
     const pantry = await chatFor(StoreId.newSessionId());
     const task = await chatTaskFor(pantry, { title: "Count the jars" });
     await recordAsk(
-      { chatId: pantry, sessionId: task },
+      { chatId: pantry, sessionId: task, signal: undefined },
       "folder",
       "/Users/me/Pantry",
     );

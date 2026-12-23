@@ -14,7 +14,7 @@ import {
 import { useDeferredModalState } from "@/client/hooks/use-deferred-modal-state";
 import { sinceOf, type TimeRangeId } from "@/client/lib/browsing-data";
 import {
-  activityClearedMessage,
+  activityClearedWords,
   thingsDetail,
 } from "@/client/lib/clear-activity";
 import { toast } from "@/client/lib/toast";
@@ -91,7 +91,9 @@ function ClearActivityContent({
       toast.error("Couldn’t clear your history", { cause: error });
     },
     onSuccess: () => {
-      toast.success(activityClearedMessage({ ...picked, range }));
+      toast.success("Cleared your history", {
+        description: activityClearedWords({ ...picked, range }),
+      });
       onCleared();
       onClose();
     },

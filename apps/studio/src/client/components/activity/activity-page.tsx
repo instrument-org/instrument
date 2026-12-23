@@ -419,8 +419,8 @@ export function ActivityPage({
         pick(undefined);
         startOver();
         if (requestsKept > 0) {
-          toast(
-            "AI usage from your other computers can only be removed there.",
+          toast.info(
+            "AI usage from your other computers can only be removed there",
           );
         }
       },
@@ -517,13 +517,11 @@ export function ActivityPage({
                     .call(show === undefined ? {} : { show })
                     .then(({ status }) => {
                       if (status === "failed") {
-                        toast.error("The file couldn’t be saved.");
+                        toast.error("Couldn’t save the file");
                       }
                     })
                     .catch((error: unknown) => {
-                      toast.error("The file couldn’t be saved.", {
-                        cause: error,
-                      });
+                      toast.error("Couldn’t save the file", { cause: error });
                     });
                 }
           }

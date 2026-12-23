@@ -26,7 +26,7 @@ import {
 } from "@/shared/browser-extensions";
 import { SCREENS } from "@/shared/instrument-screens";
 import { APP_NAME } from "@instrument-org/shared";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { InfoIcon } from "@phosphor-icons/react/Info";
 import { PuzzlePieceIcon } from "@phosphor-icons/react/PuzzlePiece";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
@@ -96,29 +96,42 @@ export function useExtensionKeys() {
 export function useExtensionActions() {
   const appWindow = useContext(WindowContext);
   const openExternalLink = useOpenExternalLink();
+  const queryClient = useQueryClient();
+  const nameOf = (id: string) =>
+    queryClient
+      .getQueryData(
+        rpcClient.browserExtensions.live.list.experimental_liveKey(),
+      )
+      ?.find((extension) => extension.id === id)?.name;
   const { mutate: remove } = useMutation(
     rpcClient.browserExtensions.remove.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t remove the extension", { cause: error });
+      onError: (error, { id }) => {
+        toast.error("Couldn’t remove the extension", {
+          cause: error,
+          line: nameOf(id),
+        });
       },
     }),
   );
   const { mutate: setEnabled } = useMutation(
     rpcClient.browserExtensions.setEnabled.mutationOptions({
-      onError: (error, { enabled }) => {
+      onError: (error, { enabled, id }) => {
         toast.error(
           enabled
             ? "Couldn’t turn on the extension"
             : "Couldn’t turn off the extension",
-          { cause: error },
+          { cause: error, line: nameOf(id) },
         );
       },
     }),
   );
   const { mutate: acceptUpdate } = useMutation(
     rpcClient.browserExtensions.acceptUpdate.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t update the extension", { cause: error });
+      onError: (error, { id }) => {
+        toast.error("Couldn’t update the extension", {
+          cause: error,
+          line: nameOf(id),
+        });
       },
     }),
   );

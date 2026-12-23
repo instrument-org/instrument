@@ -200,7 +200,10 @@ export function useStopBeforeClosing() {
             })
           : rpcClient.workspace.session.stop.call({ id: chat.id });
         return stopping.catch((error: unknown) => {
-          toast.error(`Couldn’t stop “${chat.title}”`, { cause: error });
+          toast.error("Couldn’t stop the chat", {
+            cause: error,
+            line: chat.title,
+          });
         });
       }),
     );

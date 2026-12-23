@@ -148,6 +148,7 @@ import { registerUnattendedQuit } from "./lib/unattended-quit";
 import { getWorkspaceRefusal } from "./lib/workspace-refusal";
 import { getWorkspaceRun } from "./lib/workspace-run";
 import {
+  openWindowsWhileStarting,
   startBrowserSession,
   startWorkspace,
   whenWorkspaceActorStarted,
@@ -604,15 +605,18 @@ async function bootstrapPrimaryInstance() {
   // main's routes wait for their port to be served (`initializeRPC`), its
   // changes to the drafts and bookmarks wait for the start
   // (`whenStartSettled`), and its calls to the host wait for a run.
-  launch.openWindows();
-  logBootMark("restoreAppWindows");
-  if (workspaceStarted) {
-    await workspaceStarted;
-    logBootMark("workspaceStarted");
-  }
-
-  await timeBootStep("initializeRPC", () => {
-    initializeRPC({ appUpdater: updater });
+  await openWindowsWhileStarting({
+    openWindows: () => {
+      launch.openWindows();
+      logBootMark("restoreAppWindows");
+    },
+    serveRoutes: () =>
+      timeBootStep("initializeRPC", () => {
+        initializeRPC({ appUpdater: updater });
+      }),
+    started: workspaceStarted?.then(() => {
+      logBootMark("workspaceStarted");
+    }),
   });
 
   timeBootStepSync("startAccounts", () => {

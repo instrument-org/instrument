@@ -6,6 +6,7 @@ import {
   commandMenuOpenAtom,
   commandMenuPageAtom,
   commandMenuTabActionsAtom,
+  openCommandMenuOnAllTabs,
   openCommandMenuOverPage,
   toggleCommandMenu,
 } from "@/client/atoms/command-menu";
@@ -792,9 +793,11 @@ function openOrCloseAllTabs() {
   const store = getDefaultStore();
   if (store.get(commandMenuOpenAtom) && store.get(commandMenuAllTabsAtom)) {
     store.set(commandMenuOpenAtom, false);
-  } else if (store.get(commandMenuOpenAtom) || !isWindowHeld(store)) {
+  } else if (store.get(commandMenuOpenAtom)) {
     store.set(commandMenuOpenAtom, true);
     store.set(commandMenuAllTabsAtom, true);
+  } else if (!isWindowHeld(store)) {
+    openCommandMenuOnAllTabs();
   }
 }
 

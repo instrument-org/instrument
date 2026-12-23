@@ -1,9 +1,10 @@
 import {
   commandMenuAllTabsAtom,
   commandMenuOpenAtom,
+  openCommandMenuOnAllTabs,
 } from "@/client/atoms/command-menu";
 import { renderInBrowser } from "@/tests/render-browser";
-import { createStore } from "jotai";
+import { createStore, getDefaultStore } from "jotai";
 import { flushSync } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -37,8 +38,7 @@ vi.mock("@/client/components/theme-provider", () => ({
 }));
 
 /** The menu Cmd+K opens, open unless said otherwise. */
-async function renderMenu({ isOpen = true } = {}) {
-  const store = createStore();
+async function renderMenu({ isOpen = true, store = createStore() } = {}) {
   store.set(commandMenuOpenAtom, isOpen);
   await renderInBrowser(
     <CommandMenu
@@ -106,6 +106,42 @@ describe("the menu opened again", () => {
     await userEvent.keyboard("after");
     await new Promise((resolve) => setTimeout(resolve, 400));
     await expect.element(field).toHaveValue("after");
+  });
+});
+
+describe("going back from All Tabs", () => {
+  const field = (name: string) => page.getByRole("combobox", { name });
+
+  it.each([
+    ["Escape", () => userEvent.keyboard("{Escape}")],
+    [
+      "the Back button",
+      () => page.getByRole("button", { name: "Back" }).click(),
+    ],
+  ])("brings the menu's own rows up on %s", async (_by, goBack) => {
+    const store = await renderMenu();
+    store.set(commandMenuAllTabsAtom, true);
+    await expect.element(field("Search tabs")).toHaveFocus();
+
+    await goBack();
+    await expect.element(field("Search or type an address")).toHaveFocus();
+    expect(store.get(commandMenuOpenAtom)).toBe(true);
+
+    await userEvent.keyboard("{Escape}");
+    expect(store.get(commandMenuOpenAtom)).toBe(false);
+  });
+
+  it("closes on Escape when the menu was opened on All Tabs", async () => {
+    const store = await renderMenu({
+      isOpen: false,
+      store: getDefaultStore(),
+    });
+    openCommandMenuOnAllTabs();
+    await expect.element(field("Search tabs")).toHaveFocus();
+    expect(page.getByRole("button", { name: "Back" }).elements()).toEqual([]);
+
+    await userEvent.keyboard("{Escape}");
+    expect(store.get(commandMenuOpenAtom)).toBe(false);
   });
 });
 

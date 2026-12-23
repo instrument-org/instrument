@@ -1,5 +1,6 @@
 import {
   commandMenuAllTabsAtom,
+  commandMenuBackAtom,
   commandMenuOpenAtom,
   commandMenuTabActionsAtom,
 } from "@/client/atoms/command-menu";
@@ -415,6 +416,27 @@ describe("useWindowCommands", () => {
     press();
     expect(store.get(commandMenuTabActionsAtom)).toBe(false);
     expect(store.get(commandMenuOpenAtom)).toBe(true);
+  });
+
+  it("has the menu's rows to go back to only when All Tabs' chord was pressed over them", () => {
+    renderWithDefaultStore(<Window />);
+    const store = getDefaultStore();
+    const press = () =>
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "a",
+          metaKey: true,
+          shiftKey: true,
+        }),
+      );
+    press();
+    expect(store.get(commandMenuAllTabsAtom)).toBe(true);
+    expect(store.get(commandMenuBackAtom)).toBe(false);
+
+    store.set(commandMenuOpenAtom, true);
+    press();
+    expect(store.get(commandMenuAllTabsAtom)).toBe(true);
+    expect(store.get(commandMenuBackAtom)).toBe(true);
   });
 
   // The tests run as a Mac, where Ctrl+K and Ctrl+L are the text system's

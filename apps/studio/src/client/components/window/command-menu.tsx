@@ -18,8 +18,8 @@ import { ulid } from "ulid";
 import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import {
   commandMenuAllTabsAtom,
+  commandMenuBackAtom,
   commandMenuOpenAtom,
-  commandMenuTabActionsAtom,
   commandMenuMovingTabAtom,
   commandMenuPageAtom,
 } from "@/client/atoms/command-menu";
@@ -127,6 +127,7 @@ import {
 } from "@/client/lib/locate-typed-path";
 import { typedFileName } from "@/shared/typed-path";
 import { webSearchLabel, webSearchUrl } from "@/shared/resolve-url-or-search";
+import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { typedAddress } from "@/client/lib/typed-address";
 import { cn } from "@/client/lib/utils";
@@ -2107,6 +2108,7 @@ function CommandMenuField({
   className,
   containerClassName,
   listId,
+  onBack,
   onKeyDown,
   onValueChange,
   placeholder,
@@ -2119,6 +2121,8 @@ function CommandMenuField({
   containerClassName?: string;
   /** The list the field drives. */
   listId: string;
+  /** Goes back to the list this one was opened from, by a button in the glass's place. */
+  onBack?: (() => void) | undefined;
   /** The field's keys: the arrows move the pick, Return runs it. */
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
   onValueChange: (value: string) => void;
@@ -2131,7 +2135,23 @@ function CommandMenuField({
     <div
       className={cn("flex h-9 items-center gap-2 px-4.5", containerClassName)}
     >
-      <MagnifyingGlassIcon className="size-4 shrink-0 text-muted-foreground" />
+      {onBack ? (
+        <button
+          aria-label="Back"
+          className="-m-1.5 shrink-0 rounded-md p-1.5 text-muted-foreground hover:bg-foreground/6 hover:text-foreground"
+          onClick={onBack}
+          // The caret stays in the field, whose Escape does the same.
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
+          tabIndex={-1}
+          type="button"
+        >
+          <CaretLeftIcon className="size-4" />
+        </button>
+      ) : (
+        <MagnifyingGlassIcon className="size-4 shrink-0 text-muted-foreground" />
+      )}
       <input
         aria-activedescendant={activeId}
         aria-autocomplete="list"
@@ -2339,16 +2359,16 @@ export function CommandMenu(picks: CommandMenuPicks) {
         className="top-[12%] translate-y-0 overflow-hidden rounded-2xl p-0 motion-safe:transition-[max-width] motion-safe:ease-out"
         // Every tab group with the one picked beside the list takes more room.
         maxWidth={allTabs ? "60rem" : "40rem"}
-        // Over the actions of the tab picked in All Tabs, Escape goes back
-        // to its tab groups. Read as it is pressed, so a chord that has
-        // just closed the menu is not held up by it.
+        // Escape goes back where there is a list to go back to. Read as it
+        // is pressed, so a chord that has just closed the menu is not held
+        // up by it.
         onEscapeKeyDown={(event) => {
           if (
             store.get(commandMenuOpenAtom) &&
-            store.get(commandMenuTabActionsAtom)
+            store.get(commandMenuBackAtom)
           ) {
             event.preventDefault();
-            store.set(commandMenuTabActionsAtom, false);
+            store.set(commandMenuBackAtom);
           }
         }}
         showCloseButton={false}
@@ -2376,6 +2396,7 @@ function CommandMenuBody({
   const held = useHeldPickPlace(open);
   const movingTab = useAtomValue(commandMenuMovingTabAtom);
   const [allTabs, setAllTabs] = useAtom(commandMenuAllTabsAtom);
+  const [hasBack, goBack] = useAtom(commandMenuBackAtom);
   const [search, setSearch] = useState("");
   const listId = useId();
 
@@ -2426,6 +2447,7 @@ function CommandMenuBody({
             <CommandMenuField
               containerClassName="h-13"
               listId={listId}
+              onBack={hasBack ? goBack : undefined}
               placeholder={
                 isActions ? TAB_ACTIONS_PLACEHOLDER : ALL_TABS_PLACEHOLDER
               }

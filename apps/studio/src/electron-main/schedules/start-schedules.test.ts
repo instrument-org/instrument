@@ -186,7 +186,7 @@ afterAll(() => {
 });
 
 describe("main's side of the scheduled runs", () => {
-  it("holds the computer awake while a run is under way, until it ends or its run of the host process does, and has the next run take that run up", async () => {
+  it("holds the computer awake while a run is under way, until it ends or its run of the host process does, its lost stream included, and has the next run take that run up", async () => {
     startSchedules({ deviceId: HERE, revealChat: vi.fn() });
     await settle();
     expect(startedAs).toEqual([HERE]);
@@ -202,12 +202,16 @@ describe("main's side of the scheduled runs", () => {
     tell({ runs: [{ chatId: NEWS, due: EIGHT_AM }], type: "underWay" });
     await settle();
     expect(held.size).toBe(1);
+    // A crash can close the run's ports, losing the stream, before the end of
+    // the run is told: the cut-off notice reads the run as under way then.
+    tell({ type: "end" });
+    await settle();
+    expect([held.size, isScheduledRunUnderWay(NEWS)]).toEqual([1, true]);
     emitHostEnd({ pid: 4242, reason: "crashed", run: 1 });
 
     expect([held.size, isScheduledRunUnderWay(NEWS)]).toEqual([0, false]);
 
     // The next run's stream opens, and its scheduler starts.
-    tell({ type: "end" });
     await vi.advanceTimersByTimeAsync(1000);
     expect(tookUp).toEqual([[], [{ chatId: NEWS, due: EIGHT_AM }]]);
   });

@@ -53,7 +53,12 @@ export async function scheduledChatsQuitStops(
   }
 }
 
-/** The chats with a scheduled run under way, as the workspace last said. */
+/**
+ * The chats with a scheduled run under way, as the workspace last said,
+ * kept through a lost stream until its run of the host process ends: a
+ * crash can close the run's ports before its end is told, and the notice of
+ * the turns it cut off reads which were scheduled runs.
+ */
 let underWay: ReadonlySet<ChatId> = new Set();
 /**
  * The runs the current run of the host process last said were under way,
@@ -118,9 +123,6 @@ export function startSchedules({
         } else {
           listChatFromPhone(told.chatId);
         }
-      },
-      lost: () => {
-        noteRunsUnderWay([]);
       },
       what: "the scheduled runs",
     },

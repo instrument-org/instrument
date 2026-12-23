@@ -2215,7 +2215,7 @@ async function cmdStop() {
     }
     return false;
   };
-  endTree(session.pid);
+  endTree(session.pid, { port: session.port });
   if (session.standIn?.pid) {
     try {
       process.kill(session.standIn.pid, "SIGTERM");
@@ -2689,6 +2689,17 @@ try {
   }
   process.exitCode = 1;
 }
+
+// The command is over once its result is written. Electron on Linux can answer
+// the close frame of the connection `boot` holds and leave the connection
+// open, and Node's WebSocket waits for the app to end it, so without this the
+// process stays up after printing its result.
+await Promise.all(
+  [process.stdout, process.stderr].map(
+    (stream) => new Promise((resolve) => stream.write("", resolve)),
+  ),
+);
+process.exit();
 
 /**
  * Says so when the app has reloaded since the last command ran against it.

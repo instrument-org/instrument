@@ -2,7 +2,7 @@
 
 Status: open. The pointer is built; whether it ships is judged from use, and the checks below that never ran are still owed.
 
-The in-app browser shows what the agent did to a page only after the fact. A teal dart with a tag saying what it is doing, in the page for as long as the agent works there, moving to each point it clicks, types or scrolls, makes its actions visible as they happen. The person's own OS cursor stays theirs.
+The in-app browser shows what the agent did to a page only after the fact. A teal dart in the page for as long as the agent works there, moving to each point it clicks, types or scrolls, makes its actions visible as they happen. The person's own OS cursor stays theirs.
 
 ## The pointer is drawn in the page
 
@@ -17,21 +17,21 @@ A host overlay above the `<webview>` was the earlier plan. It kept the page from
 ## When it is there
 
 - It comes in with the agent's first work in the page (`isPageWork`: input, a navigation, a script, a snapshot or a read, not agent-browser attaching to every tab it can see): at the middle of the page, popping up from small, or at the first point it clicks.
-- It stays, at the last place it acted, for as long as an agent with a turn running has driven the tab (`isDrivenByWorkingAgent`, asked once a second), through the agent's thinking between steps. While idle it breathes and wanders a few pixels around that place, so it reads as waiting rather than gone.
+- It stays, at the last place it acted, for as long as an agent with a turn running has driven the tab (`isDrivenByWorkingAgent`, asked once a second), through the agent's thinking between steps. While the agent thinks it holds still and a band of light crosses it, as the glint crosses the chat's working line, so it reads as working rather than idle.
 - A document the tab loads meanwhile gets it back at the same point (`carryAgentPointer` on `dom-ready`), since a click on a link takes the old document, and the pointer drawn in it, with it.
 - It shrinks and fades out once no agent at work drives the tab: when the turn ends.
 - Claude in Chrome's pointer was the closest reference: it shows for the whole run, travels curved paths timed by distance, holds the click until it lands, and names the action on a label.
 
 ## How it moves
 
-- A move glides along a curve that bows to one side, alternating, in 140 to 380 ms growing with the distance as a hand's does, leaning into its travel and overshooting a few pixels before it settles.
+- A move takes 140 to 380 ms, growing with the distance as a hand's does. A hop shorter than 320 px goes straight and upright; a longer glide bows to one side, alternating, leans into its travel and overshoots a few pixels before it settles.
 - In a tab a slot shows, main holds each `Input.dispatchMouseEvent` move until the pointer has arrived, at most 450 ms, so the page sees the move, and the press after it, as the pointer lands. Nothing else waits on it, and it never fails a command.
-- A press squeezes the dart and pulses a ring; the release lets it bounce back. Typing glides it to the focused field and taps it per key; a wheel glides it to the scroll point and nudges it the way the page went. The tag names the act ("Clicking", "Typing", "Scrolling", "Dragging") for a moment, then reads "Thinking" until the next act.
+- A press squeezes the dart and pulses a ring; the release lets it bounce back. Typing glides it to the focused field, where the agent's caret takes its place until the next move, press or scroll; where no caret can be read it stays and taps per key. A wheel glides it to the scroll point and nudges it the way the page went. The tag names only a shortcut or a named key ("⌘A", "Return"), for a moment.
 - The tag sits in the dart's notch and moves to the other side of the tip near the page's right or bottom edge.
 - One act is in flight per tab, and a move replaces a move waiting, so a drag never queues behind a slow page. A page that does not answer in a second is given up on.
 - A frame's commands are in the frame's coordinates: they keep the pointer in the page but do not move it.
 - The agent's own `Page.captureScreenshot` hides it for the capture: in the agent's picture it would only cover what it is looking at.
-- With reduced motion it jumps rather than glides and does not wander.
+- With reduced motion it jumps rather than glides, and no light crosses it.
 
 ## Checked in the running app
 
@@ -47,4 +47,4 @@ On macOS, against a local test page, github.com, Wikipedia and a form:
 
 - [ ] Device preview ("View as") and a cross-origin frame, both expected to be right by construction or left alone, never looked at.
 - [ ] Windows and Linux.
-- [ ] Whether the idle wander and the verbs on the tag stay welcome over many turns, or want to be calmer.
+- [ ] Whether the light crossing the dart stays welcome over many turns, and shows at its real size on busy pages.

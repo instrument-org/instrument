@@ -408,15 +408,23 @@ export function finishPlacingLeftovers() {
   });
 }
 
-const ClashSchema = z.object({
+const ClashFactsSchema = z.object({
+  /** When it was last changed, in ms. */
+  modifiedAt: z.number().optional(),
+  /** A file's bytes. */
+  size: z.number().optional(),
+});
+
+const ClashSchema = ClashFactsSchema.extend({
   kind: z.enum(["file", "folder", "link", "package"]),
   name: z.string(),
   path: z.string(),
   replaceable: z.boolean(),
-  with: z.object({
+  with: ClashFactsSchema.extend({
     by: z.enum(["entry", "source"]),
     identity: z.object({ dev: z.number(), ino: z.string() }),
     kind: z.enum(["file", "folder", "link", "package"]),
+    path: z.string(),
   }),
 });
 

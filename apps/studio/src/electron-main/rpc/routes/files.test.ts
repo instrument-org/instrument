@@ -734,6 +734,22 @@ it("finds the names a drop would land on, but not one going back into its own fo
       clash.with.kind,
     ]),
   ).toEqual([["pics", "folder", "entry", "folder"]]);
+  // Both, as the dialog shows them: a folder with its date and no size.
+  const there = path.join(await fs.realpath(into), "pics");
+  expect(clashes[0]).toMatchObject({
+    modifiedAt: (await fs.stat(path.join(from, "pics"))).mtimeMs,
+    with: { modifiedAt: (await fs.stat(there)).mtimeMs, path: there },
+  });
+  expect(clashes[0]?.size ?? clashes[0]?.with.size).toBeUndefined();
+  await fs.writeFile(path.join(into, "notes.txt"), "other notes");
+  const [file] = (
+    await call(
+      files.clashes,
+      { folder: into, op: "move", paths: sources },
+      options,
+    )
+  ).clashes;
+  expect([file?.size, file?.with.size]).toEqual([5, 11]);
   expect(
     await call(
       files.clashes,

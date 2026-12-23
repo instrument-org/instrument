@@ -33,7 +33,8 @@ export const HUMAN_CHECK_SOURCE = String.raw`() => {
   const on = (site) => hostname === site || hostname.endsWith("." + site);
   const words = document.body ? document.body.innerText.trim().length : 0;
 
-  if (pathname.startsWith("/checkpoint/") ||
+  // LinkedIn's sign-in pages are under /checkpoint/ too, beside its checks.
+  if (pathname.startsWith(on("linkedin.com") ? "/checkpoint/challenge" : "/checkpoint/") ||
       pathname === "/errors/validateCaptcha" ||
       (pathname.startsWith("/sorry/") && /(^|\.)google\.[a-z.]+$/.test(hostname)) ||
       (pathname.startsWith("/challenge/") && on("instagram.com"))) return "challenge";

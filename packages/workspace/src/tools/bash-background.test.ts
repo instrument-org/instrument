@@ -99,8 +99,36 @@ function makeEnv() {
   async function read(processId: string, waitMs: number) {
     return bash(`fg ${processId} --timeout ${waitMs}`, 30_000);
   }
+  /**
+   * What a command moved to the background has printed, once `text` is in it.
+   * On a busy computer a program can be moved there before it has started.
+   */
+  async function printed(
+    started: { output: string; processId?: string },
+    text: string,
+  ) {
+    let { output } = started;
+    for (let tries = 0; tries < 100 && !output.includes(text); tries++) {
+      output += (await read(started.processId ?? "", 200)).output;
+    }
+    return output;
+  }
   async function kill(processId: string) {
     return bash(`kill ${processId}`, 30_000);
+  }
+  /** The pid a program writes to a file in the work folder as it starts. */
+  async function writtenPid(name: string) {
+    return vi.waitFor(
+      async () => {
+        const pid = await fs.readFile(
+          path.join(chatRoot, "work", `${name}.pid`),
+          "utf8",
+        );
+        expect(pid).not.toBe("");
+        return Number(pid);
+      },
+      { timeout: 20_000 },
+    );
   }
   return {
     bash,
@@ -109,10 +137,12 @@ function makeEnv() {
     },
     chatRoot,
     kill,
+    printed,
     read,
     sessionId,
     setup,
     toolOptions,
+    writtenPid,
   };
 }
 
@@ -133,7 +163,7 @@ describe(
   { concurrent: process.platform !== "win32" },
   () => {
     it("promotes a command that outlives its yield and streams its output", async ({
-      env: { bash, chatRoot, kill, read },
+      env: { bash, chatRoot, kill, printed, read },
     }) => {
       await fs.writeFile(
         path.join(chatRoot, "work", "tick.js"),
@@ -147,7 +177,7 @@ describe(
       expect(started.processId).toBeDefined();
       expect(started.exitCode).toBeUndefined();
       // Streamed while it ran, which is the part a doubled test cannot prove.
-      expect(started.output).toContain("tick");
+      expect(await printed(started, "tick")).toContain("tick");
 
       const processId = started.processId ?? "";
       const readOutput = await read(processId, 400);
@@ -195,7 +225,7 @@ describe(
     // Windows has no SIGTERM: a kill there ends the process before any handler runs.
     it.skipIf(process.platform === "win32")(
       "captures output a killed process writes while shutting down",
-      async ({ env: { bash, chatRoot, kill, read } }) => {
+      async ({ env: { bash, chatRoot, kill, printed, read } }) => {
         await fs.writeFile(
           path.join(chatRoot, "work", "graceful.js"),
           [
@@ -211,6 +241,8 @@ describe(
 
         const started = await bash("node work/graceful.js", 500);
         const processId = started.processId ?? "";
+        // Its handler is in place once it prints.
+        await printed(started, "beat");
 
         await kill(processId);
 
@@ -225,8 +257,7 @@ describe(
 
     it.runIf(process.platform !== "win32")(
       "does not return from a kill until descendants are gone",
-      async ({ env: { bash, chatRoot, kill } }) => {
-        const childPidPath = path.join(chatRoot, "work", "child.pid");
+      async ({ env: { bash, chatRoot, kill, writtenPid } }) => {
         await fs.writeFile(
           path.join(chatRoot, "work", "parent.js"),
           [
@@ -242,7 +273,7 @@ describe(
 
         const started = await bash("node work/parent.js", 500);
         const processId = started.processId ?? "";
-        const childPid = Number(await fs.readFile(childPidPath, "utf8"));
+        const childPid = await writtenPid("child");
 
         try {
           const killed = await kill(processId);
@@ -379,7 +410,7 @@ describe(
     }, 30_000);
 
     it("redacts credentials from streamed output", async ({
-      env: { bash, chatId, chatRoot, kill },
+      env: { bash, chatId, chatRoot, kill, printed },
     }) => {
       // A shim redacts the value it returns, which is what a foreground call
       // reports. A promoted call reports the streamed copy instead, so redaction
@@ -401,10 +432,11 @@ describe(
       const processId = started.processId ?? "";
       expect(processId).not.toBe("");
 
-      expect(started.output).toContain("https://***@example.com");
-      expect(started.output).not.toContain("tok3n");
-      expect(started.output).toContain("password=***");
-      expect(started.output).not.toContain("hunter2");
+      const output = await printed(started, "password=");
+      expect(output).toContain("https://***@example.com");
+      expect(output).not.toContain("tok3n");
+      expect(output).toContain("password=***");
+      expect(output).not.toContain("hunter2");
 
       // The log file on disk is the other copy the streamed bytes reach. Read it
       // after the kill, which waits for the log to close, so this sees the whole
@@ -522,7 +554,7 @@ describe(
       async (
         [, command, names],
         {
-          env: { bash, chatRoot, kill },
+          env: { bash, chatRoot, kill, writtenPid },
           // expect.poll in a concurrent test needs the test's own expect.
           // oxlint-disable-next-line no-shadow -- expect.poll in a concurrent test needs the test's own expect
           expect,
@@ -539,12 +571,7 @@ describe(
         expect(processId).not.toBe("");
         const pids = await Promise.all(
           names.map(async (name) => {
-            const written = Number(
-              await fs.readFile(
-                path.join(chatRoot, "work", `${name}.pid`),
-                "utf8",
-              ),
-            );
+            const written = await writtenPid(name);
             return process.platform === "linux"
               ? await hostPidOf(`work/linger.js\0${name}\0`)
               : written;

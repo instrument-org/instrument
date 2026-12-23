@@ -6,7 +6,7 @@ import {
 import { generateText } from "ai";
 import { alphabetical } from "radashi";
 
-import { getWorkspaceServerURL } from "../../logic/server/url";
+import { aiGatewayFetch } from "../../logic/ai-gateway-fetch";
 import { RUN_CHECK_INSTRUCTIONS } from "../../model-text/request/run-check-instructions";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -138,7 +138,7 @@ export async function scheduledRunVerdict(
     modelCache: workspaceConfig.modelCache,
     modelRoutes: workspaceConfig.modelRoutes,
     modelURI,
-    workspaceServerURL: getWorkspaceServerURL(),
+    gatewayFetch: aiGatewayFetch,
   });
   if (!aiSDKModel.ok) {
     return undefined;

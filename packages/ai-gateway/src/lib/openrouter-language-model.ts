@@ -1,10 +1,5 @@
 import { type LanguageModelV4 } from "@ai-sdk/provider";
-import {
-  APP_NAME,
-  ATTRIBUTION_URL,
-  OUR_MODELS,
-  type WorkspaceServerURL,
-} from "@instrument-org/shared";
+import { APP_NAME, ATTRIBUTION_URL, OUR_MODELS } from "@instrument-org/shared";
 import {
   defaultSettingsMiddleware,
   type LanguageModelMiddleware,
@@ -12,8 +7,7 @@ import {
 } from "ai";
 
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
-import { internalURL } from "./internal-url";
-import { internalAPIKey } from "./key-for-provider";
+import { gatewayEndpoint } from "./gateway-endpoint";
 
 /**
  * Language models for an OpenRouter-shaped config: by model id, either the
@@ -27,19 +21,16 @@ export async function createOpenRouterLanguageModel({
   config,
   fetch,
   sourceModelIdOf = () => undefined,
-  workspaceServerURL,
 }: {
   chat: (modelId: string) => LanguageModelV4;
   config: AIGatewayProviderConfig.Type;
-  fetch?: typeof globalThis.fetch;
+  /** The fetch that reaches the gateway (`gatewayEndpoint`). */
+  fetch: typeof globalThis.fetch;
   sourceModelIdOf?: (modelId: string) => string | undefined;
-  workspaceServerURL: WorkspaceServerURL;
 }): Promise<(modelId: string) => LanguageModelV4> {
   const { createOpenAI } = await import("@ai-sdk/openai");
   const openai = createOpenAI({
-    apiKey: internalAPIKey(),
-    baseURL: internalURL({ config, workspaceServerURL }),
-    fetch,
+    ...gatewayEndpoint(config, fetch),
     // The app attribution the OpenRouter provider sends on the chat path.
     headers: {
       "HTTP-Referer": ATTRIBUTION_URL,

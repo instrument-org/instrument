@@ -1,16 +1,12 @@
 import { type LanguageModelV4 } from "@ai-sdk/provider";
-import {
-  type AIProviderType,
-  type WorkspaceServerURL,
-} from "@instrument-org/shared";
+import { type AIProviderType } from "@instrument-org/shared";
 import { Result } from "typescript-result";
 
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
 import { TypedError } from "./errors";
 import { fetchJson } from "./fetch-json";
-import { internalURL } from "./internal-url";
+import { gatewayEndpoint } from "./gateway-endpoint";
 import { keyErrorMessage } from "./key-error-message";
-import { internalAPIKey } from "./key-for-provider";
 import { setProviderAuthHeaders } from "./providers/set-auth-headers";
 
 type OpenCodeProviderType = Extract<
@@ -118,14 +114,9 @@ export function openCodeAuthor(modelId: string): string {
  */
 export async function createOpenCodeLanguageModel(
   config: OpenCodeProviderConfig,
-  workspaceServerURL: WorkspaceServerURL,
-  fetch?: typeof globalThis.fetch,
+  gatewayFetch: typeof globalThis.fetch,
 ): Promise<(modelId: string) => LanguageModelV4> {
-  const settings = {
-    apiKey: internalAPIKey(),
-    baseURL: internalURL({ config, workspaceServerURL }),
-    fetch,
-  };
+  const settings = gatewayEndpoint(config, gatewayFetch);
   const [
     { createAnthropic },
     { createGoogle },

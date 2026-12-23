@@ -189,6 +189,8 @@ providerApp.all("/:providerConfigId/*", async (context) => {
           })
         : await proxy(targetUrl.toString(), {
             body: context.req.raw.body,
+            // `fetch` takes a stream body only with this.
+            ...(context.req.raw.body && { duplex: "half" }),
             headers,
             method: context.req.raw.method,
             signal: context.req.raw.signal,

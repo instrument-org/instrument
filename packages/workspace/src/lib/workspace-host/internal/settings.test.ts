@@ -4,10 +4,9 @@ import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import http from "node:http";
 import { type AddressInfo } from "node:net";
 import { afterEach, expect, it } from "vitest";
-import { createActor } from "xstate";
 
-import { workspaceServerLogic } from "../../../logic/server";
-import { type WorkspaceServerParentRef } from "../../../logic/server/types";
+import { aiGatewayFetchOf } from "../../../logic/ai-gateway";
+import { setAIGatewayFetch } from "../../../logic/ai-gateway-fetch";
 import { createMockAIGatewayModel } from "../../../test/helpers/mock-ai-gateway-model";
 import { mainState, mainStateOf } from "../main-state";
 import { type WorkspaceRPCContext } from "../../../rpc/base";
@@ -144,28 +143,11 @@ it("checks an account through the model gateway this process serves, once it has
   };
   setWorkspaceConfig(running);
 
-  // The workspace server with the gateway, as the host's workspace runs it.
-  let started = () => {};
-  const listening = new Promise<void>((resolve) => {
-    started = resolve;
-  });
-  const server = createActor(workspaceServerLogic, {
-    input: {
-      aiGatewayApp,
-      // Only told the server's events, of which this waits for the start.
-      parentRef: {
-        send: (event: { type: string }) => {
-          if (event.type === "workspaceServer.started") {
-            started();
-          }
-        },
-      } as unknown as WorkspaceServerParentRef,
-      workspaceConfig: running,
-    },
-  });
-  server.start();
+  // The gateway, as the host's workspace installs it.
+  setAIGatewayFetch(
+    aiGatewayFetchOf({ aiGatewayApp, workspaceConfig: running }),
+  );
   try {
-    await listening;
     // Main saved the connection and told it just before asking, in a batch
     // that reaches the host's inbox after the check does.
     const saved = nextInboxBatch([
@@ -182,7 +164,7 @@ it("checks an account through the model gateway this process serves, once it has
     await expect(check).resolves.toEqual({ state: "ready" });
     expect(chatRequests).toBe(1);
   } finally {
-    server.stop();
+    setAIGatewayFetch(undefined);
     provider.close();
   }
 });

@@ -1,18 +1,11 @@
 import { serve, type ServerType } from "@hono/node-server";
-import {
-  type AIGatewayApp,
-  type AIGatewayEnv,
-  type HostedLimiter,
-} from "@instrument-org/ai-gateway";
-import {
-  AI_GATEWAY_API_PATH,
-  APP_CLIENT_NAME_STUDIO,
-  listenWithPortFallback,
-} from "@instrument-org/shared";
-import { Hono } from "hono";
+import { type AIGatewayApp } from "@instrument-org/ai-gateway";
+import { listenWithPortFallback } from "@instrument-org/shared";
 import { type ActorRefFrom, type AnyEventObject, fromCallback } from "xstate";
 
-import { type HostedLeases, type WorkspaceConfig } from "../../types";
+import { type WorkspaceConfig } from "../../types";
+import { aiGatewayFetchOf } from "../ai-gateway";
+import { setAIGatewayFetch } from "../ai-gateway-fetch";
 import { DEFAULT_APPS_SERVER_PORT, LOOPBACK_HOST } from "./constants";
 import { setupCdpWebSocketBridge } from "./routes/cdp-sockets";
 import { type WorkspaceServerParentRef } from "./types";
@@ -20,27 +13,12 @@ import { setWorkspaceServerPort } from "./url";
 import { report } from "../../lib/reporter";
 
 /**
- * The hosted limiter's acquire as the model proxy takes it, whose answer is
- * the release, over the workspace's leases.
- */
-function limiterOverLeases(
-  leases: HostedLeases,
-): Pick<HostedLimiter, "acquire"> {
-  return {
-    acquire: async ({ signal, ...request }) => {
-      const { lease } = await leases.acquire(request, { signal });
-      return (outcome) => {
-        leases.release({ lease, ...outcome });
-      };
-    },
-  };
-}
-
-/**
- * The loopback server: the CDP bridge agent-browser drives a guest through,
- * and the model proxy every in-process model call is pointed at, which is
- * where provider credentials are added. It serves no files; a page on this
- * computer opens at its `file://` address for the person and the agent alike.
+ * The loopback server, which carries only the CDP bridge agent-browser drives
+ * a guest through (a WebSocket upgrade; any other request is answered 404),
+ * started with the model gateway installed in this process
+ * (`aiGatewayFetch`), which every model call is handed to without a network
+ * hop. It serves no files; a page on this computer opens at its `file://`
+ * address for the person and the agent alike.
  */
 export const workspaceServerLogic = fromCallback<
   AnyEventObject,
@@ -50,52 +28,18 @@ export const workspaceServerLogic = fromCallback<
     workspaceConfig: WorkspaceConfig;
   }
 >(({ input }) => {
-  const app = new Hono();
-
-  app.use<string, AIGatewayEnv>(`${AI_GATEWAY_API_PATH}/*`, async (c, next) => {
-    if (input.workspaceConfig.refreshExpiredCredentials) {
-      c.set(
-        "refreshExpiredCredentials",
-        input.workspaceConfig.refreshExpiredCredentials,
-      );
-    }
-    if (input.workspaceConfig.replaceRefusedCredential) {
-      c.set(
-        "replaceRefusedCredential",
-        input.workspaceConfig.replaceRefusedCredential,
-      );
-    }
-    c.set("getAIProviderConfigs", input.workspaceConfig.getAIProviderConfigs);
-    // What the gateway captures is the gateway's, wherever it is mounted.
-    c.set("captureException", (error, context) => {
-      report(error, {
-        area: "ai-gateway",
-        ...context,
-      });
-    });
-    c.set("reportPlatformRefusal", input.workspaceConfig.reportPlatformRefusal);
-    if (input.workspaceConfig.hostedLimiter) {
-      c.set(
-        "hostedLimiter",
-        limiterOverLeases(input.workspaceConfig.hostedLimiter),
-      );
-    }
-    c.set("clientInfo", {
-      clientArch: process.arch,
-      clientName: APP_CLIENT_NAME_STUDIO,
-      clientPlatform: process.platform,
-      clientVersion: input.workspaceConfig.appVersion,
-    });
-    await next();
-  });
-  app.route("/", input.aiGatewayApp);
+  setAIGatewayFetch(aiGatewayFetchOf(input));
 
   let server: null | ServerType = null;
 
   void listenWithPortFallback({
     basePort: DEFAULT_APPS_SERVER_PORT,
     listen: (port) =>
-      serve({ fetch: app.fetch, hostname: LOOPBACK_HOST, port }),
+      serve({
+        fetch: () => new Response(null, { status: 404 }),
+        hostname: LOOPBACK_HOST,
+        port,
+      }),
   })
     .then(({ port, server: startedServer }) => {
       server = startedServer;
@@ -131,6 +75,7 @@ export const workspaceServerLogic = fromCallback<
     });
 
   return () => {
+    setAIGatewayFetch(undefined);
     if (server) {
       server.close();
     }

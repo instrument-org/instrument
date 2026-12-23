@@ -44,9 +44,6 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
   fetchModel: () => Promise.resolve({ ok: true, value: {} } as never),
 }));
-vi.mock(import("../../logic/server/url"), () => ({
-  getWorkspaceServerURL: () => "http://localhost:1" as never,
-}));
 
 const root = withTempDir("video-jobs");
 const model = createMockAIGatewayModel();

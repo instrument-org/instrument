@@ -15,7 +15,7 @@ import {
 import { mapValues } from "radashi";
 
 import { instrumentAgent } from "../../agents/instrument";
-import { getWorkspaceServerURL } from "../../logic/server/url";
+import { aiGatewayFetch } from "../../logic/ai-gateway-fetch";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -250,7 +250,7 @@ async function suggestOnSettle(
     modelCache: workspaceConfig.modelCache,
     modelRoutes: workspaceConfig.modelRoutes,
     modelURI: model.uri,
-    workspaceServerURL: getWorkspaceServerURL(),
+    gatewayFetch: aiGatewayFetch,
   });
   if (!aiSDKModel.ok) {
     noteNoSuggestions(chatId, "its model is not available");

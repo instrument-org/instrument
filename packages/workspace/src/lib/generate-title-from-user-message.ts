@@ -18,7 +18,7 @@ import os from "node:os";
 import path from "node:path";
 import { dedent } from "radashi";
 
-import { getWorkspaceServerURL } from "../logic/server/url";
+import { aiGatewayFetch } from "../logic/ai-gateway-fetch";
 import { type LayoutTab } from "../schemas/group-layout";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
@@ -176,7 +176,7 @@ export function generateTitleFromUserMessage({
         modelCache: workspaceConfig.modelCache,
         modelRoutes: workspaceConfig.modelRoutes,
         modelURI: model.uri,
-        workspaceServerURL: getWorkspaceServerURL(),
+        gatewayFetch: aiGatewayFetch,
       });
 
       if (!aiSDKModelResult.ok) {

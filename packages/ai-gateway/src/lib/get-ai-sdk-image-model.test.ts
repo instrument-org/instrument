@@ -2,7 +2,6 @@ import {
   type AIProviderConfigId,
   type AIProviderType,
   OUR_PROVIDER_CONFIG,
-  type WorkspaceServerURL,
 } from "@instrument-org/shared";
 import { Result } from "typescript-result";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,6 +20,10 @@ import {
   listImageModels,
 } from "./image-models";
 import { MediaModelUnavailable } from "./media-models";
+
+/** Reaches the gateway as the global `fetch` a test stubs. */
+const gatewayFetch: typeof fetch = (input, init) =>
+  globalThis.fetch(input, init);
 
 vi.mock("./fetch-models/openrouter-images", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -146,7 +149,7 @@ describe("getImageModelFor", () => {
         params: {},
         uri: uri(`test/${id}`, on),
       },
-      workspaceServerURL: "http://localhost" as WorkspaceServerURL,
+      gatewayFetch,
     });
 
     expect(resolved.model.modelId).toBe(id);

@@ -1,12 +1,7 @@
-import {
-  OUR_PROVIDER_CONFIG,
-  type PlanRefusal,
-  type WorkspaceServerURL,
-} from "@instrument-org/shared";
+import { OUR_PROVIDER_CONFIG, type PlanRefusal } from "@instrument-org/shared";
 
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
-import { internalURL } from "./internal-url";
-import { internalAPIKey } from "./key-for-provider";
+import { gatewayEndpoint } from "./gateway-endpoint";
 import { planRefusalIn } from "./read-platform-refusal";
 
 /**
@@ -63,8 +58,8 @@ export class DecisionRequestError extends Error {
 }
 
 /**
- * One decision request through the gateway's provider proxy, which swaps
- * the internal key for the provider's own. `body` is passed through as the
+ * One decision request through the gateway's provider proxy, which adds
+ * the provider's key. `body` is passed through as the
  * contract defines it (`state` and `questions`); the model is filled in here,
  * moving to the next of the provider's models only when one is refused as
  * unknown.
@@ -73,31 +68,26 @@ export async function requestDecision({
   body,
   config,
   signal,
-  workspaceServerURL,
+  gatewayFetch,
 }: {
   body: { questions: Record<string, unknown>; state: unknown };
   config: AIGatewayProviderConfig.Type;
   signal?: AbortSignal;
-  workspaceServerURL: WorkspaceServerURL;
+  gatewayFetch: typeof globalThis.fetch;
 }): Promise<unknown> {
   const { models = [], path = "" } = DECISION_MODELS.get(config.type) ?? {};
   let failure = new DecisionRequestError(
     `The decision model is not available via ${config.type}`,
     404,
   );
+  const { baseURL, fetch } = gatewayEndpoint(config, gatewayFetch);
   for (const model of models) {
-    const response = await fetch(
-      `${internalURL({ config, workspaceServerURL })}/${path}`,
-      {
-        body: JSON.stringify({ ...body, model }),
-        headers: {
-          Authorization: `Bearer ${internalAPIKey()}`,
-          "Content-Type": "application/json",
-        },
-        method: "POST",
-        signal,
-      },
-    );
+    const response = await fetch(`${baseURL}/${path}`, {
+      body: JSON.stringify({ ...body, model }),
+      headers: { "Content-Type": "application/json" },
+      method: "POST",
+      signal,
+    });
     if (response.ok) {
       return response.json();
     }

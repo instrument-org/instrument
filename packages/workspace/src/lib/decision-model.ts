@@ -9,7 +9,7 @@ import { OUR_MODELS } from "@instrument-org/shared";
 import ms from "ms";
 import { z } from "zod";
 
-import { getWorkspaceServerURL } from "../logic/server/url";
+import { aiGatewayFetch } from "../logic/ai-gateway-fetch";
 import { type ActivityCall, recordActivity } from "./activity/record";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
 
@@ -150,7 +150,7 @@ export async function askDecisionModel({
           body,
           config,
           signal,
-          workspaceServerURL: getWorkspaceServerURL(),
+          gatewayFetch: aiGatewayFetch,
         }),
       );
       unreachableUntil = 0;

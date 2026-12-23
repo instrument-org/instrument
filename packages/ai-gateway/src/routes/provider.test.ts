@@ -476,8 +476,7 @@ describe("hosted request limits", () => {
     return { acquire, limiter, release };
   }
 
-  // Outside the node server, only a Responses request's body can be proxied
-  // (it is read whole), so the other paths are asked for with a GET.
+  // The other paths are asked for with a GET, which is all these checks need.
   const send = (
     config: AIGatewayProviderConfig.Type,
     vars: Parameters<typeof gatewayWith>[1],

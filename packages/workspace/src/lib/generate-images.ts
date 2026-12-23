@@ -20,7 +20,6 @@ import {
   OUR_IMAGE_MODELS,
   OUR_MODELS,
   type PlanRefusal,
-  type WorkspaceServerURL,
 } from "@instrument-org/shared";
 import {
   APICallError,
@@ -353,7 +352,7 @@ type ImageStreamArgs = {
   sourceImages?: Buffer[];
   /** The chat asking, which its record of model requests files the image under. */
   chatId: ChatId;
-  workspaceServerURL: WorkspaceServerURL;
+  gatewayFetch: typeof globalThis.fetch;
 };
 
 /**
@@ -405,7 +404,7 @@ async function* streamImages(args: ImageStreamArgs) {
   const resolved = await getImageModelFor({
     config: args.selected.config,
     model: args.selected.model,
-    workspaceServerURL: args.workspaceServerURL,
+    gatewayFetch: args.gatewayFetch,
   });
   yield* imagesFrom(args, resolved);
 }
@@ -475,7 +474,7 @@ async function* streamViaOpenRouter(args: {
   prompt: string;
   sessionId: StoreId.Session;
   signal: AbortSignal;
-  workspaceServerURL: WorkspaceServerURL;
+  gatewayFetch: typeof globalThis.fetch;
 }) {
   const modelId = args.model.id;
   // The streaming body sends provider-option knobs (quality/background) as
@@ -506,7 +505,7 @@ async function* streamViaOpenRouter(args: {
       prompt: args.prompt,
       sessionId: args.sessionId,
       signal: args.signal,
-      workspaceServerURL: args.workspaceServerURL,
+      gatewayFetch: args.gatewayFetch,
     })) {
       if (event.type === "refused") {
         yield err(new ImageRefused(event.refusal));

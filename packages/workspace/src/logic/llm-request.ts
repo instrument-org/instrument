@@ -58,7 +58,7 @@ import { turnNoteFor } from "../lib/turn-note";
 import { turnRequest } from "../lib/turn-request";
 import { getWorkspaceConfig } from "../lib/workspace-config";
 import { report } from "../lib/reporter";
-import { getWorkspaceServerURL } from "../logic/server/url";
+import { aiGatewayFetch } from "./ai-gateway-fetch";
 import { SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
@@ -300,8 +300,8 @@ export const llmRequestLogic = fromPromise<
         configs: workspaceConfig.getAIProviderConfigs(),
         modelCache: workspaceConfig.modelCache,
         modelRoutes: workspaceConfig.modelRoutes,
+        gatewayFetch: aiGatewayFetch,
         modelURI: input.model.uri,
-        workspaceServerURL: getWorkspaceServerURL(),
       });
       if (!fetched.ok) {
         return undefined;
@@ -520,13 +520,12 @@ export const llmRequestLogic = fromPromise<
       // Bytes arriving start the chunk timeout over, so a request a provider
       // holds in its queue, sending only keep-alive comments, is not aborted
       // as one that went quiet.
-      fetch: fetchWithActivity(() => {
+      gatewayFetch: fetchWithActivity(() => {
         input.self.send({ type: "llmRequest.chunkReceived" });
-      }),
+      }, aiGatewayFetch),
       modelCache: workspaceConfig.modelCache,
       modelRoutes: workspaceConfig.modelRoutes,
       modelURI: input.model.uri,
-      workspaceServerURL: getWorkspaceServerURL(),
     });
 
     if (!aiSDKModelResult.ok) {

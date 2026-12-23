@@ -1,5 +1,5 @@
 import { type ImageModelV4 } from "@ai-sdk/provider";
-import { OUR_MODELS, type WorkspaceServerURL } from "@instrument-org/shared";
+import { OUR_MODELS } from "@instrument-org/shared";
 
 import { type AIGatewayImageModel } from "../schemas/image-model";
 import {
@@ -27,11 +27,11 @@ export type ImageProviderConfig = AIGatewayProviderConfig.Type & {
 export async function getImageModelFor({
   config,
   model,
-  workspaceServerURL,
+  gatewayFetch,
 }: {
   config: ImageProviderConfig;
   model: AIGatewayImageModel.Type;
-  workspaceServerURL: WorkspaceServerURL;
+  gatewayFetch: typeof globalThis.fetch;
 }): Promise<
   AISDKImageModelResult & {
     config: ImageProviderConfig;
@@ -42,19 +42,18 @@ export async function getImageModelFor({
     config as { [TEST_IMAGE_MODEL_OVERRIDE_KEY]?: AISDKImageModelResult }
   )[TEST_IMAGE_MODEL_OVERRIDE_KEY];
   const built =
-    testOverride ??
-    (await sdkImageModel({ config, model, workspaceServerURL }));
+    testOverride ?? (await sdkImageModel({ config, model, gatewayFetch }));
   return { ...built, config, entry: model };
 }
 
 async function sdkImageModel({
   config,
   model,
-  workspaceServerURL,
+  gatewayFetch,
 }: {
   config: ImageProviderConfig;
   model: AIGatewayImageModel.Type;
-  workspaceServerURL: WorkspaceServerURL;
+  gatewayFetch: typeof globalThis.fetch;
 }): Promise<AISDKImageModelResult> {
   const image = (built: ImageModelV4) => ({
     model: built,
@@ -63,45 +62,37 @@ async function sdkImageModel({
   switch (config.type) {
     case "deepinfra": {
       return image(
-        (await createDeepInfraSDK(config, workspaceServerURL)).image(model.id),
+        (await createDeepInfraSDK(config, gatewayFetch)).image(model.id),
       );
     }
     case "fireworks": {
       return image(
-        (await createFireworksSDK(config, workspaceServerURL)).imageModel(
-          model.id,
-        ),
+        (await createFireworksSDK(config, gatewayFetch)).imageModel(model.id),
       );
     }
     case "google": {
       return image(
-        (await createGoogleSDK(config, workspaceServerURL)).imageModel(
-          model.id,
-        ),
+        (await createGoogleSDK(config, gatewayFetch)).imageModel(model.id),
       );
     }
     case "openai": {
       return image(
-        (await createOpenAISDK(config, workspaceServerURL)).image(model.id),
+        (await createOpenAISDK(config, gatewayFetch)).image(model.id),
       );
     }
     case "openrouter":
     case OUR_MODELS.providerType: {
       return image(
-        (await createOpenRouterSDK(config, workspaceServerURL)).imageModel(
-          model.id,
-        ),
+        (await createOpenRouterSDK(config, gatewayFetch)).imageModel(model.id),
       );
     }
     case "vercel": {
-      return image(
-        createVercelSDK(config, workspaceServerURL).imageModel(model.id),
-      );
+      return image(createVercelSDK(config, gatewayFetch).imageModel(model.id));
     }
     case "grok-account":
     case "x-ai": {
       return image(
-        (await createXAISDK(config, workspaceServerURL)).imageModel(model.id),
+        (await createXAISDK(config, gatewayFetch)).imageModel(model.id),
       );
     }
     default: {

@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
-import { getWorkspaceServerURL } from "../../logic/server/url";
+import { aiGatewayFetch } from "../../logic/ai-gateway-fetch";
 import { activityTelemetry } from "../activity/record";
 import { NO_ALLOWANCE_PATTERN } from "../classify-provider-error";
 import { getCurrentDate } from "../get-current-date";
@@ -419,7 +419,7 @@ async function searchX<Shape>({
     configs: workspaceConfig.getAIProviderConfigs(),
     modelCache: workspaceConfig.modelCache,
     options,
-    workspaceServerURL: getWorkspaceServerURL(),
+    gatewayFetch: aiGatewayFetch,
   });
   if (!resolved.ok) {
     throw new NoGrokPlan();

@@ -4,7 +4,7 @@ import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
 
-import { getWorkspaceServerURL } from "../logic/server/url";
+import { aiGatewayFetch } from "../logic/ai-gateway-fetch";
 import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { type WebSearchClient } from "../schemas/web-search";
@@ -68,8 +68,8 @@ async function collect(callingModel: AIGatewayModel.Type) {
         prompt: "what changed recently",
         sessionId: StoreId.newSessionId(),
         signal: new AbortController().signal,
+        gatewayFetch: aiGatewayFetch,
         workspaceConfig,
-        workspaceServerURL: getWorkspaceServerURL(),
       })) {
         results.push(result);
       }

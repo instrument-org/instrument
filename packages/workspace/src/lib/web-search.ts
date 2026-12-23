@@ -6,11 +6,7 @@ import {
   getWebSearchModel,
   namesSameModel,
 } from "@instrument-org/ai-gateway";
-import {
-  APP_NAME,
-  OUR_MODELS,
-  type WorkspaceServerURL,
-} from "@instrument-org/shared";
+import { APP_NAME, OUR_MODELS } from "@instrument-org/shared";
 import { APICallError, type LanguageModelUsage, streamText } from "ai";
 import { err, ok, type Result } from "neverthrow";
 import { dedent } from "radashi";
@@ -145,7 +141,7 @@ export async function* webSearch({
   signal,
   chatId,
   workspaceConfig,
-  workspaceServerURL,
+  gatewayFetch,
 }: {
   callingModel: AIGatewayModel.Type;
   configs: AIGatewayProviderConfig.Type[];
@@ -155,7 +151,7 @@ export async function* webSearch({
   /** The chat searching, which its record of model requests files the search under. */
   chatId: ChatId;
   workspaceConfig: WorkspaceConfig;
-  workspaceServerURL: WorkspaceServerURL;
+  gatewayFetch: typeof globalThis.fetch;
 }): AsyncGenerator<Result<WebSearchResults, WebSearchFailure>> {
   const ours = callingModel.params.provider === OUR_MODELS.providerType;
   // A model on our provider searches through our endpoint first. So does a
@@ -212,7 +208,7 @@ export async function* webSearch({
     signal,
     chatId,
     workspaceConfig,
-    workspaceServerURL,
+    gatewayFetch,
   })) {
     // A provider with no search of its own (an OpenAI-compatible endpoint, say)
     // leaves ours as the only backend, which beats the agent's alternative of
@@ -471,7 +467,7 @@ async function* searchWithProviderModel({
   signal,
   chatId,
   workspaceConfig,
-  workspaceServerURL,
+  gatewayFetch,
 }: {
   callingModel: AIGatewayModel.Type;
   configs: AIGatewayProviderConfig.Type[];
@@ -480,13 +476,13 @@ async function* searchWithProviderModel({
   signal: AbortSignal;
   chatId: ChatId;
   workspaceConfig: WorkspaceConfig;
-  workspaceServerURL: WorkspaceServerURL;
+  gatewayFetch: typeof globalThis.fetch;
 }): AsyncGenerator<Result<WebSearchResults, WebSearchFailure>> {
   const modelResult = await getWebSearchModel({
     callingModel,
     configs,
     modelCache: workspaceConfig.modelCache,
-    workspaceServerURL,
+    gatewayFetch,
   });
 
   const [resolved, modelError] = modelResult.toTuple();

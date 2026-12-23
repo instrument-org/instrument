@@ -6,7 +6,6 @@ import {
 import {
   type AIProviderConfigId,
   OUR_PROVIDER_CONFIG,
-  type WorkspaceServerURL,
 } from "@instrument-org/shared";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { wrapLanguageModel } from "ai";
@@ -35,7 +34,9 @@ const ourConfig: AIGatewayProviderConfig.Type = {
   type: OUR_PROVIDER_CONFIG.type,
 };
 
-const workspaceServerURL = "http://localhost:1" as WorkspaceServerURL;
+/** Reaches the gateway as the global `fetch` a test stubs. */
+const gatewayFetch: typeof fetch = (input, init) =>
+  globalThis.fetch(input, init);
 
 /**
  * Captures the body a provider would have sent and then fails the request, so
@@ -104,7 +105,7 @@ describe("createOpenRouterLanguageModel", () => {
       chat,
       config: ourConfig,
       sourceModelIdOf: (modelId) => sourceModelIds[modelId],
-      workspaceServerURL,
+      fetch: gatewayFetch,
     });
 
     expect(
@@ -137,7 +138,7 @@ describe("createOpenRouterLanguageModel", () => {
           throw new Error("not called");
         },
         config: openrouterConfig,
-        workspaceServerURL,
+        fetch: gatewayFetch,
       });
       await expect(
         languageModel("openai/gpt-5.6-luna").doGenerate({
@@ -354,7 +355,7 @@ describe("an alias that moves between shapes mid-conversation", () => {
         chat: createOpenRouter({ apiKey: "test", fetch }),
         config: ourConfig,
         sourceModelIdOf: () => sourceModelId,
-        workspaceServerURL,
+        fetch: gatewayFetch,
       });
       await expect(
         languageModel("instrument/auto").doGenerate({ prompt }),

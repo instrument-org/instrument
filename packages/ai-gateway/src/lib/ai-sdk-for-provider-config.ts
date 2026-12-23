@@ -1,18 +1,13 @@
 // Static import because @ai-sdk/gateway is already statically imported by the ai package,
 // so dynamic import won't code-split it into a separate chunk
 import { createGateway } from "@ai-sdk/gateway";
-import {
-  APP_NAME,
-  ATTRIBUTION_URL,
-  type WorkspaceServerURL,
-} from "@instrument-org/shared";
+import { APP_NAME, ATTRIBUTION_URL } from "@instrument-org/shared";
 
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
 import { getPackageForProviderType } from "./bundled-providers";
 import { fetchReleasingBodies } from "./held-body";
 import { isWorkersAiProviderConfig } from "./fetch-models/parse-workers-ai-base-url";
-import { internalURL } from "./internal-url";
-import { internalAPIKey } from "./key-for-provider";
+import { gatewayEndpoint } from "./gateway-endpoint";
 import {
   createOpenCodeLanguageModel,
   isOpenCodeProviderConfig,
@@ -26,28 +21,26 @@ import { repairWorkersAiStream } from "./workers-ai-stream-repair";
 
 type Fetch = typeof globalThis.fetch;
 
+/**
+ * `gatewayFetch` is the fetch every request to the provider goes through,
+ * which reaches the gateway and which a caller may wrap to watch the response
+ * arrive. The provider's own fixes wrap it, and it is handed a JSON body as a
+ * stream (`fetchReleasingBodies`).
+ */
 export async function aiSDKForProviderConfig(
   config: AIGatewayProviderConfig.Type,
-  workspaceServerURL: WorkspaceServerURL,
+  gatewayFetch: Fetch,
   {
-    fetch: givenFetch,
     sourceModelIdOf,
   }: {
-    /**
-     * The fetch every request to the provider goes through, which a caller
-     * wraps to watch the response arrive. The provider's own fixes wrap it,
-     * and it is handed a JSON body as a stream (`fetchReleasingBodies`).
-     */
-    fetch?: Fetch;
     /** The model an alias resolves to right now, by its provider id. */
     sourceModelIdOf?: (modelId: string) => string | undefined;
   } = {},
 ) {
-  const baseURL = internalURL({ config, workspaceServerURL });
-  const apiKey = internalAPIKey();
+  const { apiKey, baseURL } = gatewayEndpoint(config, gatewayFetch);
   const packageName = getPackageForProviderType(config.type);
   // Inside each provider's own fixes, so they still see the body as written.
-  const fetch = fetchReleasingBodies(givenFetch);
+  const fetch = fetchReleasingBodies(gatewayFetch);
 
   if (config.type === "claude-account") {
     if (!config.executablePath) {
@@ -63,12 +56,12 @@ export async function aiSDKForProviderConfig(
   }
 
   if (isOpenCodeProviderConfig(config)) {
-    return createOpenCodeLanguageModel(config, workspaceServerURL, fetch);
+    return createOpenCodeLanguageModel(config, fetch);
   }
 
   switch (packageName) {
     case "@ai-sdk/anthropic": {
-      return createAnthropicSDK(config, workspaceServerURL, fetch);
+      return createAnthropicSDK(config, fetch);
     }
     case "@ai-sdk/cerebras": {
       const { createCerebras } = await import("@ai-sdk/cerebras");
@@ -83,13 +76,13 @@ export async function aiSDKForProviderConfig(
       return createDeepSeek({ apiKey, baseURL, fetch });
     }
     case "@ai-sdk/fireworks": {
-      return createFireworksSDK(config, workspaceServerURL, fetch);
+      return createFireworksSDK(config, fetch);
     }
     case "@ai-sdk/gateway": {
-      return createVercelSDK(config, workspaceServerURL, fetch);
+      return createVercelSDK(config, fetch);
     }
     case "@ai-sdk/google": {
-      return createGoogleSDK(config, workspaceServerURL, fetch);
+      return createGoogleSDK(config, fetch);
     }
     case "@ai-sdk/groq": {
       const { createGroq } = await import("@ai-sdk/groq");
@@ -104,7 +97,7 @@ export async function aiSDKForProviderConfig(
       return createMistral({ apiKey, baseURL, fetch });
     }
     case "@ai-sdk/openai": {
-      return createOpenAISDK(config, workspaceServerURL, fetch);
+      return createOpenAISDK(config, fetch);
     }
     case "@ai-sdk/openai-compatible": {
       const { createOpenAICompatible } =
@@ -133,7 +126,7 @@ export async function aiSDKForProviderConfig(
       return createTogetherAI({ apiKey, baseURL, fetch });
     }
     case "@ai-sdk/xai": {
-      return createXAISDK(config, workspaceServerURL, fetch);
+      return createXAISDK(config, fetch);
     }
     case "@ai-sdk/zai": {
       const { createZai } = await import("@ai-sdk/zai");
@@ -141,11 +134,10 @@ export async function aiSDKForProviderConfig(
     }
     case "@openrouter/ai-sdk-provider": {
       return createOpenRouterLanguageModel({
-        chat: await createOpenRouterSDK(config, workspaceServerURL, fetch),
-        fetch,
+        chat: await createOpenRouterSDK(config, fetch),
         config,
+        fetch,
         sourceModelIdOf,
-        workspaceServerURL,
       });
     }
     case "ai-sdk-ollama": {
@@ -168,55 +160,45 @@ function runsOwnServer({ type }: AIGatewayProviderConfig.Type) {
 
 export async function createAnthropicSDK(
   config: AIGatewayProviderConfig.Type,
-  workspaceServerURL: WorkspaceServerURL,
-  fetch?: Fetch,
+  gatewayFetch: Fetch,
 ) {
-  const baseURL = internalURL({ config, workspaceServerURL });
-  const apiKey = internalAPIKey();
+  const { apiKey, baseURL, fetch } = gatewayEndpoint(config, gatewayFetch);
   const { createAnthropic } = await import("@ai-sdk/anthropic");
   return createAnthropic({ apiKey, baseURL, fetch });
 }
 
 export async function createDeepInfraSDK(
   config: AIGatewayProviderConfig.Type,
-  workspaceServerURL: WorkspaceServerURL,
-  fetch?: Fetch,
+  gatewayFetch: Fetch,
 ) {
-  const baseURL = internalURL({ config, workspaceServerURL });
-  const apiKey = internalAPIKey();
+  const { apiKey, baseURL, fetch } = gatewayEndpoint(config, gatewayFetch);
   const { createDeepInfra } = await import("@ai-sdk/deepinfra");
   return createDeepInfra({ apiKey, baseURL, fetch });
 }
 
 export async function createFireworksSDK(
   config: AIGatewayProviderConfig.Type,
-  workspaceServerURL: WorkspaceServerURL,
-  fetch?: Fetch,
+  gatewayFetch: Fetch,
 ) {
-  const baseURL = internalURL({ config, workspaceServerURL });
-  const apiKey = internalAPIKey();
+  const { apiKey, baseURL, fetch } = gatewayEndpoint(config, gatewayFetch);
   const { createFireworks } = await import("@ai-sdk/fireworks");
   return createFireworks({ apiKey, baseURL, fetch });
 }
 
 export async function createGoogleSDK(
   config: AIGatewayProviderConfig.Type,
-  workspaceServerURL: WorkspaceServerURL,
-  fetch?: Fetch,
+  gatewayFetch: Fetch,
 ) {
-  const baseURL = internalURL({ config, workspaceServerURL });
-  const apiKey = internalAPIKey();
+  const { apiKey, baseURL, fetch } = gatewayEndpoint(config, gatewayFetch);
   const { createGoogle } = await import("@ai-sdk/google");
   return createGoogle({ apiKey, baseURL, fetch });
 }
 
 export async function createOpenAISDK(
   config: AIGatewayProviderConfig.Type,
-  workspaceServerURL: WorkspaceServerURL,
-  fetch?: Fetch,
+  gatewayFetch: Fetch,
 ) {
-  const baseURL = internalURL({ config, workspaceServerURL });
-  const apiKey = internalAPIKey();
+  const { apiKey, baseURL, fetch } = gatewayEndpoint(config, gatewayFetch);
   const { createOpenAI } = await import("@ai-sdk/openai");
   return createOpenAI({
     apiKey,
@@ -230,11 +212,9 @@ export async function createOpenAISDK(
 
 export async function createOpenRouterSDK(
   config: AIGatewayProviderConfig.Type,
-  workspaceServerURL: WorkspaceServerURL,
-  fetch?: Fetch,
+  gatewayFetch: Fetch,
 ) {
-  const baseURL = internalURL({ config, workspaceServerURL });
-  const apiKey = internalAPIKey();
+  const { apiKey, baseURL, fetch } = gatewayEndpoint(config, gatewayFetch);
   const { createOpenRouter } = await import("@openrouter/ai-sdk-provider");
   const extraConfig =
     config.type === "openrouter"
@@ -255,11 +235,9 @@ export async function createOpenRouterSDK(
 
 export function createVercelSDK(
   config: AIGatewayProviderConfig.Type,
-  workspaceServerURL: WorkspaceServerURL,
-  fetch?: Fetch,
+  gatewayFetch: Fetch,
 ) {
-  const baseURL = internalURL({ config, workspaceServerURL });
-  const apiKey = internalAPIKey();
+  const { apiKey, baseURL, fetch } = gatewayEndpoint(config, gatewayFetch);
   return createGateway({
     apiKey,
     baseURL,
@@ -273,11 +251,9 @@ export function createVercelSDK(
 
 export async function createXAISDK(
   config: AIGatewayProviderConfig.Type,
-  workspaceServerURL: WorkspaceServerURL,
-  fetch?: Fetch,
+  gatewayFetch: Fetch,
 ) {
-  const baseURL = internalURL({ config, workspaceServerURL });
-  const apiKey = internalAPIKey();
+  const { apiKey, baseURL, fetch } = gatewayEndpoint(config, gatewayFetch);
   const { createXai } = await import("@ai-sdk/xai");
   return createXai({ apiKey, baseURL, fetch });
 }

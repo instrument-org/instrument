@@ -15,7 +15,7 @@ import { err, ok, type Result } from "neverthrow";
 import path from "node:path";
 import { z } from "zod";
 
-import { getWorkspaceServerURL } from "../../logic/server/url";
+import { aiGatewayFetch } from "../../logic/ai-gateway-fetch";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -234,7 +234,7 @@ async function ask({
   jobs.set(id, unanswered);
   let operation: VideoOperation;
   try {
-    operation = await videoMakerFor(config, getWorkspaceServerURL()).start(
+    operation = await videoMakerFor(config, aiGatewayFetch).start(
       { ...request, modelId: model.id },
       AbortSignal.timeout(START_TIMEOUT_MS),
     );
@@ -412,7 +412,7 @@ async function standingOf(job: Job): Promise<Standing> {
     return { is: "unreached" };
   }
   try {
-    const checked = await videoMakerFor(config, getWorkspaceServerURL()).check({
+    const checked = await videoMakerFor(config, aiGatewayFetch).check({
       modelId: job.modelId,
       operation: job.operation,
       // These two can answer with the whole file.

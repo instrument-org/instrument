@@ -6,8 +6,9 @@
  *
  * Every case runs the real path: stored session -> `prepareModelMessages` ->
  * `fetchAISDKModel` -> the provider's own SDK -> `streamText` with the full
- * tool set and our provider options. Only `fetch` is replaced: it records the
- * request and answers with a minimal stream in that provider's format.
+ * tool set and our provider options. Only the gateway's fetch (and `fetch`)
+ * is replaced: it records the request and answers with a minimal stream in
+ * that provider's format.
  *
  * Skipped unless WIRE_CAPTURE_DIR is set. To compare two checkouts, run it in
  * each and diff the output:
@@ -37,7 +38,7 @@ import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model"
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
 import { TOOLS } from "../tools/all";
 import { llmRequestLogic } from "./llm-request";
-import { setWorkspaceServerPort } from "./server/url";
+import { setAIGatewayFetch } from "./ai-gateway-fetch";
 
 vi.mock(import("ulid"));
 vi.mock(import("../lib/get-current-date"));
@@ -648,11 +649,12 @@ const SCENARIOS: Record<string, Scenario> = {
 describe.skipIf(!captureDir)("llm request wire capture", () => {
   beforeEach(() => {
     recorded = [];
-    setWorkspaceServerPort(4555);
+    setAIGatewayFetch(recordingFetch);
     vi.stubGlobal("fetch", recordingFetch);
   });
 
   afterEach(() => {
+    setAIGatewayFetch(undefined);
     vi.unstubAllGlobals();
   });
 

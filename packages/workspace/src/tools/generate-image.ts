@@ -26,7 +26,7 @@ import { normalizePath } from "../lib/normalize-path";
 import { prepareSourceImage } from "../lib/prepare-source-image";
 import { isMissing, sessionToolFs } from "../lib/tool-fs";
 import { getWorkspaceConfig } from "../lib/workspace-config";
-import { getWorkspaceServerURL } from "../logic/server/url";
+import { aiGatewayFetch } from "../logic/ai-gateway-fetch";
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
 import { ProviderOutputSchema, UsageOutputSchema } from "./base";
@@ -463,7 +463,7 @@ async function* imageFrames({
     signal,
     sourceImages: sourceImageBuffers,
     chatId,
-    workspaceServerURL: getWorkspaceServerURL(),
+    gatewayFetch: aiGatewayFetch,
   })) {
     if (chunk.isErr()) {
       const generateError = chunk.error;

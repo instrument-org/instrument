@@ -214,13 +214,13 @@ async function collectStream(
   for await (const chunk of generateImageStream({
     chatId: ChatIdSchema.parse("images"),
     count: 1,
+    gatewayFetch: fetch,
     parameters,
     prompt: "a cat",
     selected,
     sessionId: SESSION_ID,
     signal,
     sourceImages,
-    workspaceServerURL: "http://localhost" as never,
   })) {
     chunks.push(chunk);
   }

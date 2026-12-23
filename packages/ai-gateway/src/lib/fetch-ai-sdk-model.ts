@@ -1,8 +1,5 @@
 import { type LanguageModelV4 } from "@ai-sdk/provider";
-import {
-  type CaptureExceptionFunction,
-  type WorkspaceServerURL,
-} from "@instrument-org/shared";
+import { type CaptureExceptionFunction } from "@instrument-org/shared";
 import { Result } from "typescript-result";
 
 import { AIGatewayModelURI } from "../schemas/model-uri";
@@ -19,20 +16,18 @@ import { type ModelRoutes } from "./route-model";
 export async function fetchAISDKModel({
   captureException,
   configs,
-  fetch,
+  gatewayFetch,
   modelCache,
   modelRoutes,
   modelURI,
-  workspaceServerURL,
 }: {
   captureException: CaptureExceptionFunction;
   configs: AIGatewayProviderConfig.Type[];
   /** The fetch the model's requests go through; see `aiSDKForProviderConfig`. */
-  fetch?: typeof globalThis.fetch;
+  gatewayFetch: typeof globalThis.fetch;
   modelCache: ModelCache;
   modelRoutes?: ModelRoutes;
   modelURI: AIGatewayModelURI.Type;
-  workspaceServerURL: WorkspaceServerURL;
 }) {
   return Result.gen(async function* () {
     // Test override: check early to avoid fetching models over network
@@ -67,8 +62,7 @@ export async function fetchAISDKModel({
       );
     }
 
-    const sdk = await aiSDKForProviderConfig(routed, workspaceServerURL, {
-      fetch,
+    const sdk = await aiSDKForProviderConfig(routed, gatewayFetch, {
       sourceModelIdOf: (modelId) =>
         modelId === model.providerId ? model.sourceModelId : undefined,
     });

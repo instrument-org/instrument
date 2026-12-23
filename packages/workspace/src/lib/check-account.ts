@@ -1,7 +1,7 @@
 import { AIGatewayModelURI, fetchAISDKModel } from "@instrument-org/ai-gateway";
 import { APICallError, generateText } from "ai";
 
-import { getWorkspaceServerURL } from "../logic/server/url";
+import { aiGatewayFetch } from "../logic/ai-gateway-fetch";
 import { type WorkspaceConfig } from "../types";
 import { activityTelemetry, connectionFor } from "./activity/record";
 import {
@@ -57,7 +57,7 @@ export async function checkAccountWithRequest({
     configs: config.getAIProviderConfigs(),
     modelCache: config.modelCache,
     modelURI,
-    workspaceServerURL: getWorkspaceServerURL(),
+    gatewayFetch: aiGatewayFetch,
   });
   signal?.throwIfAborted();
   if (!model.ok) {

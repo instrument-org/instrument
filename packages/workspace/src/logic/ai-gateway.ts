@@ -1,0 +1,91 @@
+import {
+  type AIGatewayApp,
+  type AIGatewayEnv,
+  type HostedLimiter,
+  inProcessFetch,
+} from "@instrument-org/ai-gateway";
+import {
+  AI_GATEWAY_API_PATH,
+  APP_CLIENT_NAME_STUDIO,
+} from "@instrument-org/shared";
+import { Hono } from "hono";
+
+import { type HostedLeases, type WorkspaceConfig } from "../types";
+import { report } from "../lib/reporter";
+
+type Fetch = typeof globalThis.fetch;
+
+/**
+ * The hosted limiter's acquire as the model proxy takes it, whose answer is
+ * the release, over the workspace's leases.
+ */
+function limiterOverLeases(
+  leases: HostedLeases,
+): Pick<HostedLimiter, "acquire"> {
+  return {
+    acquire: async ({ signal, ...request }) => {
+      const { lease } = await leases.acquire(request, { signal });
+      return (outcome) => {
+        leases.release({ lease, ...outcome });
+      };
+    },
+  };
+}
+
+/**
+ * A fetch that hands each request to the model gateway in this process, run
+ * over the workspace's config: where provider credentials are added, and our
+ * own platform's requests are paced.
+ */
+export function aiGatewayFetchOf({
+  aiGatewayApp,
+  workspaceConfig,
+}: {
+  aiGatewayApp: AIGatewayApp;
+  workspaceConfig: Pick<
+    WorkspaceConfig,
+    | "appVersion"
+    | "getAIProviderConfigs"
+    | "hostedLimiter"
+    | "refreshExpiredCredentials"
+    | "replaceRefusedCredential"
+    | "reportPlatformRefusal"
+  >;
+}): Fetch {
+  const app = new Hono();
+  app.use<string, AIGatewayEnv>(`${AI_GATEWAY_API_PATH}/*`, async (c, next) => {
+    if (workspaceConfig.refreshExpiredCredentials) {
+      c.set(
+        "refreshExpiredCredentials",
+        workspaceConfig.refreshExpiredCredentials,
+      );
+    }
+    if (workspaceConfig.replaceRefusedCredential) {
+      c.set(
+        "replaceRefusedCredential",
+        workspaceConfig.replaceRefusedCredential,
+      );
+    }
+    c.set("getAIProviderConfigs", workspaceConfig.getAIProviderConfigs);
+    // What the gateway captures is the gateway's, wherever it runs.
+    c.set("captureException", (error, context) => {
+      report(error, {
+        area: "ai-gateway",
+        ...context,
+      });
+    });
+    c.set("reportPlatformRefusal", workspaceConfig.reportPlatformRefusal);
+    if (workspaceConfig.hostedLimiter) {
+      c.set("hostedLimiter", limiterOverLeases(workspaceConfig.hostedLimiter));
+    }
+    c.set("clientInfo", {
+      clientArch: process.arch,
+      clientName: APP_CLIENT_NAME_STUDIO,
+      clientPlatform: process.platform,
+      clientVersion: workspaceConfig.appVersion,
+    });
+    await next();
+  });
+  app.route("/", aiGatewayApp);
+  return inProcessFetch(app);
+}

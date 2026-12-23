@@ -9,9 +9,6 @@ vi.mock("@instrument-org/ai-gateway/electron", async (importOriginal) => ({
   >()),
   requestDecision,
 }));
-vi.mock("../logic/server/url", () => ({
-  getWorkspaceServerURL: () => "http://127.0.0.1:0",
-}));
 const decisionsAvailable = vi.hoisted(() => ({
   value: undefined as boolean | undefined,
 }));

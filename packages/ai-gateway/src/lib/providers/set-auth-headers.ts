@@ -4,9 +4,9 @@ import { type AIGatewayProviderConfig } from "../../schemas/provider-config";
 
 /**
  * Every header a provider reads a key from. A caller's copy of any of them is
- * the gateway's own key, never the provider's, so it is removed before the
- * provider's is set: a provider that needs no key (a local server, a custom
- * base URL) would otherwise receive the gateway's.
+ * the placeholder an SDK sends (`gatewayEndpoint`), never the provider's key,
+ * so it is removed before the provider's is set: a provider that needs no key
+ * (a local server, a custom base URL) would otherwise receive the placeholder.
  */
 const AUTH_HEADERS = ["authorization", "x-api-key", "x-goog-api-key"];
 

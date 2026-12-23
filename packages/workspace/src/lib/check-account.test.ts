@@ -16,9 +16,6 @@ vi.mock("@instrument-org/ai-gateway", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@instrument-org/ai-gateway")>()),
   fetchAISDKModel: () => Promise.resolve({ ok: true, value: {} }),
 }));
-vi.mock("../logic/server/url", () => ({
-  getWorkspaceServerURL: () => "http://localhost:1",
-}));
 
 function refusal(
   statusCode: number,

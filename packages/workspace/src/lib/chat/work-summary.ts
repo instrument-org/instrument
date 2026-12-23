@@ -7,7 +7,7 @@ import { APP_NAME } from "@instrument-org/shared";
 import { generateText } from "ai";
 import { group, unique } from "radashi";
 
-import { getWorkspaceServerURL } from "../../logic/server/url";
+import { aiGatewayFetch } from "../../logic/ai-gateway-fetch";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
@@ -265,7 +265,7 @@ async function summarize({
     modelCache: workspaceConfig.modelCache,
     modelRoutes: workspaceConfig.modelRoutes,
     modelURI: model.uri,
-    workspaceServerURL: getWorkspaceServerURL(),
+    gatewayFetch: aiGatewayFetch,
   });
   if (!aiSDKModel.ok) {
     return;

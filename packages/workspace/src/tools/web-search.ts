@@ -12,7 +12,7 @@ import { truncateWithoutSplitting } from "../lib/sanitize-model-text";
 import { webSearch } from "../lib/web-search";
 import { readWebSearchResults } from "../lib/web-search-results";
 import { getWorkspaceConfig } from "../lib/workspace-config";
-import { getWorkspaceServerURL } from "../logic/server/url";
+import { aiGatewayFetch } from "../logic/ai-gateway-fetch";
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
 import { ProviderOutputSchema, UsageOutputSchema } from "./base";
@@ -362,7 +362,7 @@ async function* searchOutputs({
     signal,
     chatId,
     workspaceConfig: getWorkspaceConfig(),
-    workspaceServerURL: getWorkspaceServerURL(),
+    gatewayFetch: aiGatewayFetch,
   })) {
     if (signal.aborted) {
       return;

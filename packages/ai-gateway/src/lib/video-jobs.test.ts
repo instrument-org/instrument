@@ -1,11 +1,12 @@
-import {
-  type AIProviderConfigId,
-  type WorkspaceServerURL,
-} from "@instrument-org/shared";
+import { type AIProviderConfigId } from "@instrument-org/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type VideoGenerationProviderType } from "./providers/metadata";
 import { videoMakerFor } from "./video-jobs";
+
+/** Reaches the gateway as the global `fetch` a test stubs. */
+const gatewayFetch: typeof fetch = (input, init) =>
+  globalThis.fetch(input, init);
 
 const REQUEST = {
   modelId: "acme/clips",
@@ -22,7 +23,7 @@ function makerFor(type: VideoGenerationProviderType) {
       id: "connection-1" as AIProviderConfigId,
       type,
     },
-    "http://localhost:1" as WorkspaceServerURL,
+    gatewayFetch,
   );
 }
 

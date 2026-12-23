@@ -19,7 +19,8 @@ import { ScreenMark } from "@/client/components/window/app-chip";
 import { AppIcon } from "@/client/components/window/app-icon";
 import { ExtensionIcon } from "@/client/components/window/browser-extensions";
 import { ProjectMark } from "@/client/components/window/project-mark";
-import { nameOf } from "@/shared/window/host-path";
+import { FilePicture } from "@/client/components/window/file-picture";
+import { joinHostPath, nameOf } from "@/shared/window/host-path";
 import { PlaceIcon } from "@/client/components/window/place-icons";
 import { useScreenTheme } from "@/client/lib/favicon-url";
 import { cn } from "@/client/lib/utils";
@@ -114,8 +115,8 @@ function glyphClass(size: IconSize) {
 }
 
 /**
- * The icon of what an action names: a page's, a file's by its kind, a
- * folder's, an app's, an AI provider's, an extension's or a project's own.
+ * The icon of what an action names: a page's, a picture file itself while it
+ * is still where the action left it, another file's by its kind, a folder's, an app's, an AI provider's, an extension's or a project's own.
  * The log keeps a name and no more, so the last four are looked up by it
  * (`iconsByName`). One with no icon of its own, not found, not in yet or
  * that does not load has the plain glyph of its kind, in the same box.
@@ -135,7 +136,7 @@ export function ActionIcon({
 }) {
   const box = BOX[size];
   const file = (path: string) => (
-    <FileTypeIcon className={box} fileName={nameOf(path)} />
+    <FilePicture className={box} hostPath={path} name={nameOf(path)} />
   );
   const glyph = glyphClass(size);
   switch (action.kind) {
@@ -166,7 +167,7 @@ export function ActionIcon({
     case "copy": {
       const [only, ...rest] = action.names;
       if (only !== undefined && rest.length === 0) {
-        return file(only);
+        return file(joinHostPath(action.to, only));
       }
       return action.kind === "move" ? (
         <ArrowBendDownRightIcon className={glyph} />

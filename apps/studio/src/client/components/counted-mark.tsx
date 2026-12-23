@@ -1,10 +1,16 @@
-import { type ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 
 /** How far the pill's left end sits inside the mark's right edge, in px. */
 const INSIDE = 3;
 const PILL_HEIGHT = 10;
 /** The gap cut around the pill, so it reads on any row color. */
 const GAP = 1.5;
+
+/**
+ * Whether the mark here stands for several things, so it shows their kind: no
+ * one file's picture can stand for the rest (`FilePicture`).
+ */
+export const IsCountedContext = createContext(false);
 
 /**
  * A mark standing for several things of one kind, with how many in a small
@@ -38,7 +44,7 @@ export function CountedMark({
       style={{ marginRight: width - INSIDE }}
     >
       <span className="flex" style={{ maskImage: cut }}>
-        {children}
+        <IsCountedContext value>{children}</IsCountedContext>
       </span>
       <span
         className="absolute bottom-0 left-[calc(100%-3px)] flex h-2.5 items-center justify-center rounded-full bg-foreground/12 text-[8px] leading-none font-semibold text-foreground/70 tabular-nums"

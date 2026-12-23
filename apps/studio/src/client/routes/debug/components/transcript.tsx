@@ -892,7 +892,7 @@ function Viewer({ scenario }: { scenario: Playable }) {
                 data-transcript
               >
                 <MessageScrollerContent
-                  className="mx-auto w-full max-w-3xl gap-4 p-4 pb-8 [--transcript-room:100cqi]"
+                  className="mx-auto w-full max-w-3xl p-4 pb-8 [--transcript-room:100cqi]"
                   ref={contentRef}
                 >
                   <ScrollRelease>

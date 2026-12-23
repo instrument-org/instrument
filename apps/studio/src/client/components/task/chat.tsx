@@ -191,7 +191,7 @@ import {
   unsettledPrompts,
   withSentSwitch,
 } from "./pending-prompts";
-import { TURN_GAP } from "../transcript/card-motion";
+import { TURN_GAP } from "../transcript/row-gaps";
 import { FoldsOpenedByFind } from "../transcript/folds-opened-by-find";
 import { ChatFind } from "./chat-find";
 import { ScrollToEndBridge } from "./scroll-to-end-bridge";
@@ -2373,8 +2373,8 @@ function SentPrompt({
     }),
   );
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1 pb-2">
+    <div className="flex flex-col" style={{ gap: TURN_GAP }}>
+      <div className="flex flex-col gap-1">
         <ChatSeparatorRow
           separator={{ at: part.metadata.createdAt, timed: true }}
         />

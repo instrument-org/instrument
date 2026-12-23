@@ -19,11 +19,11 @@ import {
   type TurnRow,
   type TurnVideos,
 } from "@instrument-org/workspace/client";
-import { CheckIcon } from "@phosphor-icons/react/Check";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   type ComponentProps,
   memo,
+  type ReactElement,
   type ReactNode,
   use,
   useCallback,
@@ -62,26 +62,29 @@ import { EditMessageBox } from "./edit-message-box";
 import { MessageEditingContext, versionsOf } from "./message-editing";
 import { MessageVersions } from "./message-versions";
 import { SentChips } from "../window/context-chip";
-import {
-  CardPresence,
-  FOLD_TRANSITION,
-  ROW_GAP,
-  TURN_GAP,
-  useCardOpens,
-} from "./card-motion";
+import { CardPresence, FOLD_TRANSITION, useCardOpens } from "./card-motion";
 import {
   ActivityRowView,
   Badges,
   FoldedActivityView,
   FoldedWords,
-  MidDot,
+  openedActivityEdges,
   RowLine,
   StepDetail,
 } from "./activity-row";
 import { BranchedFromLine } from "./branched-from-line";
+import { DrawnRow, useDrawnRows } from "./drawn-row";
 import { FoldsOpenedByFind } from "./folds-opened-by-find";
 import { KeptOpenTurn, useKeptOpen } from "./kept-open";
 import { NextStepRows, useHasNextSteps } from "./next-steps";
+import {
+  gapBetween,
+  openedGapBetween,
+  type RowEdges,
+  rowGaps,
+  type RowKind,
+  TURN_GAP,
+} from "./row-gaps";
 import { RUNNING_LINE_ROOM } from "./running-line";
 import { StoppedLine } from "./stopped-line";
 import { useStage } from "./stage/stage-context";
@@ -104,72 +107,123 @@ const THINKING_AFTER_MS = 1000;
  * `custom`. A row leaving for any other reason just goes, or what is under it
  * would slide up for no reason the reader can see.
  *
- * While it opens, the gap above it comes in with it, and its words are moved
- * back by as much on the same curve, so they open where they will stay rather
- * than sliding down the gap's height.
+ * The gap over it is inside it, so it opens and closes with the row, and its
+ * words open where they will stay. As the fold takes the rows over the pinned
+ * one, that row's gap changes to the one under the Worked row on the same
+ * curve; what is pinned is its words, below the gap.
  */
 function FoldingRow({
   children,
+  expected,
+  gap,
   id,
   isPinned = false,
+  mayBeBox,
+  onDraws,
   opens,
 }: {
   children: ReactNode;
-  id: string;
   /** Kept still on screen while rows above it fold (`usePinnedRow`). */
   isPinned?: boolean;
   /** Whether it opens from nothing when it comes, read when it mounts. */
   opens: boolean;
-}) {
+} & Pick<
+  ComponentProps<typeof DrawnRow>,
+  "expected" | "gap" | "id" | "mayBeBox" | "onDraws"
+>) {
   const isReduced = useReducedMotion();
   const transition = isReduced ? { duration: 0 } : FOLD_TRANSITION;
   const ref = useRef<HTMLDivElement>(null);
   return (
     <motion.div
       animate="open"
-      ref={ref}
-      className="flex min-w-0 flex-col has-[>:empty]:hidden"
-      data-transcript-row={id}
+      className="flex min-w-0 flex-col"
       exit="leaving"
       initial={opens ? "closed" : false}
       variants={{
-        closed: {
-          height: 0,
-          marginTop: -ROW_GAP,
-          opacity: 0,
-          overflow: "hidden",
-        },
+        closed: { height: 0, opacity: 0, overflow: "hidden" },
         open: {
           height: "auto",
-          marginTop: 0,
           opacity: 1,
           transition,
           transitionEnd: { overflow: "visible" },
         },
         leaving: (isFolding: boolean) =>
           isFolding
-            ? {
-                height: 0,
-                marginTop: -ROW_GAP,
-                opacity: 0,
-                overflow: "hidden",
-                transition,
-              }
+            ? { height: 0, opacity: 0, overflow: "hidden", transition }
             : { opacity: 0, transition: { duration: 0 } },
       }}
     >
-      <motion.div
-        className="flex min-w-0 flex-col gap-2"
-        variants={{
-          closed: { y: ROW_GAP },
-          open: { transition, y: 0 },
-        }}
+      <DrawnRow
+        data-transcript-row={id}
+        expected={expected}
+        gap={gap}
+        id={id}
+        mayBeBox={mayBeBox}
+        onDraws={onDraws}
+        ref={ref}
+        style={
+          isPinned && !isReduced
+            ? {
+                transition: `margin-top ${(FOLD_TRANSITION.duration * 1000).toString()}ms cubic-bezier(${FOLD_TRANSITION.ease.join(", ")})`,
+              }
+            : undefined
+        }
       >
         {children}
-      </motion.div>
+      </DrawnRow>
       <ScrollPin hold={isPinned} target={ref} />
     </motion.div>
   );
+}
+
+/** What a kind of row is at its edges, as far as the row itself says. */
+function edgesOf(row: TurnRow): Exclude<RowEdges, "nothing"> {
+  const kind = kindOfRow(row);
+  return { bottom: kind, top: kind };
+}
+
+function kindOfRow(row: TurnRow): RowKind {
+  switch (row.kind) {
+    case "activity":
+    case "ask":
+    case "error":
+    case "video-spaces": {
+      return "line";
+    }
+    case "note": {
+      const { part } = row;
+      return part.type === "data-scheduledRun"
+        ? part.data.nudge === undefined
+          ? "message"
+          : "divider"
+        : part.type === "data-modelChange"
+          ? "divider"
+          : part.type === "data-fileChanges"
+            ? "box"
+            : "line";
+    }
+    case "task":
+    case "videos": {
+      return "box";
+    }
+    case "text": {
+      return "words";
+    }
+  }
+}
+
+/** Whether a row is a line or a box by what it comes to (`DrawnRow`). */
+const mayBeBox = (row: TurnRow): boolean =>
+  row.kind === "ask" ||
+  row.kind === "error" ||
+  row.kind === "note" ||
+  row.kind === "video-spaces";
+
+/** What a turn starts on, for the gap over it when it carries on the turn above. */
+export function firstKindOf(turn: Turn): RowKind {
+  const [first] = turn.rows;
+  return first ? kindOfRow(first) : "line";
 }
 
 /**
@@ -187,6 +241,7 @@ export const TurnView = memo(function TurnView({
   isCardAway,
   isAboveRunningLine,
   isFaded,
+  followedBy,
   isLast,
   replyEnd,
   separator,
@@ -194,7 +249,10 @@ export const TurnView = memo(function TurnView({
   turn,
   videos,
 }: {
-  /** It continues the turn above it as one reply, so it sits as close as that turn's rows. */
+  /**
+   * It continues the turn above it as one reply, so it sits as close as that
+   * turn's rows: right against it, since the turn above ends with the gap.
+   */
   carriesOn: boolean;
   chatId: ChatId;
   /** What its message brought to the agent's project and workspace instructions. */
@@ -203,6 +261,11 @@ export const TurnView = memo(function TurnView({
   hasCard: boolean;
   /** That card is out of sight (`useIsCardAway`). */
   isCardAway: boolean;
+  /**
+   * What stands right against its end as if it were its next row: a turn that
+   * carries on from it, or a line at the chat's end. It ends with the gap to it.
+   */
+  followedBy: RowKind | undefined;
   /** The line at the chat's end is drawn under it (`RunningLine`). */
   isAboveRunningLine: boolean;
   /** It would go if the message being edited were sent: all of it, or only its work under that message. */
@@ -238,7 +301,8 @@ export const TurnView = memo(function TurnView({
         <MessageScrollerItem
           className={cn(
             // The arrow keys draw their own ring (`message-keys.tsx`).
-            "flex flex-col gap-1 pb-2 outline-none",
+            "flex flex-col gap-1 outline-none first:mt-0",
+            OVER_MESSAGE,
             isFaded === "all" && "opacity-40",
           )}
           data-message-stop="message"
@@ -279,7 +343,12 @@ export const TurnView = memo(function TurnView({
       <MessageScrollerItem
         className={cn(
           // Relative, for the live card pinned where it stood as it goes (`usePinnedWhileGoing`).
-          "group/assistant-turn relative flex flex-col gap-2 outline-none",
+          // One that draws nothing takes back the gap it stands under.
+          "group/assistant-turn relative flex flex-col outline-none has-[>[data-draws-nothing]]:-mt-6",
+          !turn.opener &&
+            !carriesOn &&
+            firstKindOf(turn) === "message" &&
+            cn("first:mt-0", OVER_MESSAGE),
           isFaded && "opacity-40",
         )}
         // A turn with no message of its own that runs on from the one above
@@ -287,14 +356,16 @@ export const TurnView = memo(function TurnView({
         data-message-stop={carriesOn && !turn.opener ? "continues" : "reply"}
         keepDrawn={keepDrawn}
         ref={floorRef}
-        style={carriesOn ? { marginTop: ROW_GAP - TURN_GAP } : undefined}
+        // A message still waiting has nothing under it, so the next one
+        // follows it as it would anything else.
+        style={carriesOn || turn.queued ? { marginTop: -TURN_GAP } : undefined}
         turnId={turn.id}
         {...(turn.opener ? {} : { messageId: turn.id })}
       >
-        {turn.computerLine && <ComputerLineRow line={turn.computerLine} />}
         <ClipsDrawnContext value={clipsIn(turn)}>
           <TurnBody
             chatId={chatId}
+            followedBy={followedBy}
             hasCard={hasCard}
             heldFrom={heldFrom}
             imageCard={imageCard}
@@ -312,6 +383,12 @@ export const TurnView = memo(function TurnView({
     </KeptOpenTurn>
   );
 });
+
+/**
+ * What a message adds to the column's own gap over it, none where it is the
+ * first thing in the chat: `gapBetween(…, "message") - TURN_GAP`.
+ */
+const OVER_MESSAGE = "mt-3";
 
 /** The line over the work one of two computers did on a message moved between them. */
 function ComputerLineRow({ line }: { line: ComputerLine }) {
@@ -469,7 +546,7 @@ function ReplyFoot({
 }) {
   const hasNextSteps = useHasNextSteps(isLast);
   return (
-    <>
+    <div className="flex flex-col gap-2">
       <AssistantMessagesFooter
         alwaysVisible={hasNextSteps}
         {...(chatId === undefined ? {} : { chatId })}
@@ -477,7 +554,7 @@ function ReplyFoot({
         onBranch={onBranch}
       />
       {hasNextSteps && <NextStepRows />}
-    </>
+    </div>
   );
 }
 
@@ -490,6 +567,7 @@ function personStopOf(part: SessionMessagePart.DataPart) {
 
 function TurnBody({
   chatId,
+  followedBy,
   hasCard,
   heldFrom,
   imageCard,
@@ -503,6 +581,7 @@ function TurnBody({
   videos,
 }: {
   chatId: ChatId;
+  followedBy: RowKind | undefined;
   hasCard: boolean;
   /** Where its rows stop for now (`useHeldFrom`). */
   heldFrom: number;
@@ -545,33 +624,49 @@ function TurnBody({
     isFolded || !hasCard || isUnderWords ? undefined : workCardOf(turn);
   const cardOpens = useCardOpens(card !== undefined && !isCardAway);
   const { onFoldClosed, pinnedRow } = usePinnedRow(turn, isFolded);
-  const rows = shown.flatMap((row, index) => {
-    const out = [];
+  const { drawn, onDraws } = useDrawnRows();
+  // Everything the turn draws, in order: the rows that open and fold, then
+  // what stands under them.
+  const folding: TurnPiece[] = shown.flatMap((row, index) => {
+    const pieces: TurnPiece[] = [];
     if (isFolded && row.id === turn.foldLineAt) {
-      out.push(
-        <WorkedRow
-          chatId={chatId}
-          isOpened={isOpened || isOpenedForFind}
-          key="worked"
-          onToggle={() => {
-            releaseAutoScroll();
-            setIsOpened(!isOpened);
-          }}
-          turn={turn}
-        />,
-      );
+      pieces.push({
+        draw: (gap) => (
+          <WorkedRow
+            chatId={chatId}
+            gap={gap}
+            isOpened={isOpened || isOpenedForFind}
+            key="worked"
+            onToggle={() => {
+              releaseAutoScroll();
+              setIsOpened(!isOpened);
+            }}
+            turn={turn}
+          />
+        ),
+        expected: { bottom: "worked", top: "line" },
+        id: "worked",
+      });
     }
-    if (!isFolded || !turn.foldedRowIds.has(row.id)) {
-      const live =
-        turn.live?.kind === "activity" && turn.live.activityId === row.id
-          ? turn.live
-          : undefined;
-      out.push(
+    if (isFolded && turn.foldedRowIds.has(row.id)) {
+      return pieces;
+    }
+    const live =
+      turn.live?.kind === "activity" && turn.live.activityId === row.id
+        ? turn.live
+        : undefined;
+    const expected = edgesOf(row);
+    pieces.push({
+      draw: (gap) => (
         // Words open in place as they come out, so only the other rows open.
         <FoldingRow
+          expected={expected}
+          gap={gap}
           id={row.id}
           isPinned={row.id === pinnedRow}
           key={row.id}
+          mayBeBox={mayBeBox(row)}
+          onDraws={onDraws}
           opens={row.kind !== "text"}
         >
           <RowView
@@ -584,16 +679,19 @@ function TurnBody({
             thought={live?.thought}
             videos={videos}
           />
-        </FoldingRow>,
-      );
-      if (index === cardAt && card) {
-        out.push(
+        </FoldingRow>
+      ),
+      expected,
+      id: row.id,
+      under: index === cardAt &&
+        card && (
           // One key among the rows, so going from under one activity to under
           // the next keeps it mounted, with its picture and its sweep going,
           // and moves it there in the frame the new activity arrives. It goes
-          // at once as words end it, so they never start below it.
+          // at once as words end it, so they never start below it. Its gaps are
+          // its own on both sides, so its coming and going changes no row's.
           <CardPresence
-            className="ml-7"
+            className="pb-2 pl-6"
             isAway={isCardAway}
             key="work-card"
             opens={cardOpens}
@@ -603,22 +701,49 @@ function TurnBody({
               isCurrent={turn.phase === "working"}
               sessionId={sessionId}
             />
-          </CardPresence>,
-        );
-      }
-    }
-    return out;
+          </CardPresence>
+        ),
+    });
+    return pieces;
   });
-  return (
-    <>
-      <AnimatePresence
-        custom={isFolded}
-        initial={false}
-        onExitComplete={onFoldClosed}
-      >
-        {rows}
-      </AnimatePresence>
-      {turn.live?.kind === "thinking" && !isHolding && (
+  /** A piece that comes and goes at once, however it does that itself. */
+  const still = (
+    id: string,
+    kind: RowKind,
+    children: ReactNode,
+  ): TurnPiece[] => {
+    const expected = { bottom: kind, top: kind };
+    return children
+      ? [
+          {
+            draw: (gap) => (
+              <DrawnRow
+                expected={expected}
+                gap={gap}
+                id={id}
+                key={id}
+                onDraws={onDraws}
+              >
+                {children}
+              </DrawnRow>
+            ),
+            expected,
+            id,
+          },
+        ]
+      : [];
+  };
+  const over = still(
+    "computer-line",
+    "divider",
+    turn.computerLine && <ComputerLineRow line={turn.computerLine} />,
+  );
+  const hasStopped = turn.phase !== "working" && !isHolding;
+  const under = [
+    ...still(
+      "thinking",
+      "line",
+      turn.live?.kind === "thinking" && !isHolding && (
         <ThinkingRow
           isSummarizing={turn.live.summarizing === true}
           since={turn.live.since}
@@ -628,22 +753,34 @@ function TurnBody({
             )
           }
         />
-      )}
-      {isLast && turn.phase !== "working" && !isHolding && <StoppedLine />}
-      {/* Over the footer, so it stays where it is when the image it was for
-        goes on in a turn below. */}
-      {imageCard && turn.phase !== "working" && !isHolding && (
+      ),
+    ),
+    ...still("stopped", "line", isLast && hasStopped && <StoppedLine />),
+    // Over the footer, so it stays where it is when the image it was for
+    // goes on in a turn below.
+    ...still(
+      "image-card",
+      "box",
+      imageCard && hasStopped && (
         <UnmadeImageCard
           chatId={chatId}
           isLast={isLast}
           isMadeSince={imageCard.isMadeSince}
           part={imageCard.part}
         />
-      )}
-      {videoCard && turn.phase !== "working" && !isHolding && (
+      ),
+    ),
+    ...still(
+      "video-card",
+      "box",
+      videoCard && hasStopped && (
         <UnmadeVideoCard chatId={chatId} part={videoCard.part} />
-      )}
-      {replyEnd?.hasFooter && !isHolding && (
+      ),
+    ),
+    ...still(
+      "foot",
+      "foot",
+      replyEnd?.hasFooter && !isHolding && (
         <ReplyFoot
           chatId={chatId}
           isLast={isLast}
@@ -654,9 +791,13 @@ function TurnBody({
               : undefined
           }
         />
-      )}
-      {!isHolding &&
-        stops.map((part) => (
+      ),
+    ),
+    ...stops.flatMap((part) =>
+      still(
+        part.metadata.id,
+        "line",
+        !isHolding && (
           <ScheduleStoppedLine
             card={{
               chatId,
@@ -667,23 +808,78 @@ function TurnBody({
             chatId={chatId}
             data={part.data}
             isLast={isLast}
-            key={part.metadata.id}
           />
-        ))}
-      {!isHolding &&
-        replyEnd?.askedOffers?.map((part) => (
-          <ToolOfferFeedback
-            chatId={chatId}
-            key={part.toolCallId}
-            part={part}
-          />
-        ))}
-      {replyEnd?.ratingCard && !isHolding && (
+        ),
+      ),
+    ),
+    ...(replyEnd?.askedOffers ?? []).flatMap((part) =>
+      still(
+        part.toolCallId,
+        "box",
+        !isHolding && <ToolOfferFeedback chatId={chatId} part={part} />,
+      ),
+    ),
+    ...still(
+      "rating-card",
+      "box",
+      replyEnd?.ratingCard && !isHolding && (
         <RatingCard chatId={chatId} part={replyEnd.ratingCard} />
+      ),
+    ),
+    ...still(
+      "branched-from",
+      "divider",
+      turn.branchedFrom && <BranchedFromLine part={turn.branchedFrom} />,
+    ),
+  ];
+  const pieces = [...over, ...folding, ...under];
+  const { gaps, last } = rowGaps(
+    pieces.map(({ expected, id }) => ({
+      edges: drawn.get(id) ?? expected,
+      expected,
+    })),
+    gapBetween,
+  );
+  const drawAll = (some: TurnPiece[], from: number) =>
+    some.flatMap(({ draw, under: below }, index) => [
+      draw(gaps[from + index] ?? 0),
+      ...(below ? [below] : []),
+    ]);
+  return (
+    <>
+      {drawAll(over, 0)}
+      <AnimatePresence
+        custom={isFolded}
+        initial={false}
+        onExitComplete={onFoldClosed}
+      >
+        {drawAll(folding, over.length)}
+      </AnimatePresence>
+      {drawAll(under, over.length + folding.length)}
+      {followedBy !== undefined && (last !== undefined || turn.queued) && (
+        <div
+          aria-hidden
+          style={{ height: gapBetween(last ?? "message", followedBy) }}
+        />
       )}
-      {turn.branchedFrom && <BranchedFromLine part={turn.branchedFrom} />}
+      {/* Under a message with something following, the message's own gap is
+          the one to it. */}
+      {last === undefined && !(turn.opener && followedBy !== undefined) && (
+        <span data-draws-nothing hidden />
+      )}
     </>
   );
+}
+
+/** One thing a turn draws. */
+interface TurnPiece {
+  /** Draws it, keyed, with the gap over it. */
+  draw: (gap: number) => ReactElement;
+  /** What it is at its edges, unless the page says otherwise (`DrawnRow`). */
+  expected: Exclude<RowEdges, "nothing">;
+  id: string;
+  /** What goes under it with no gap of the rows' own. */
+  under?: ReactElement | false | undefined;
 }
 
 /**
@@ -907,27 +1103,28 @@ export function ThinkingRow({
               }
             : undefined
         }
-        right={
-          <>
-            <MidDot />
-            {formatElapsed(now - since.getTime())}
-          </>
-        }
+        right={formatElapsed(now - since.getTime())}
       >
-        {isOpen && thought && <div className="mt-1 ml-7">{thought}</div>}
+        {isOpen && thought && <div className="mt-1 ml-6 pb-2">{thought}</div>}
       </RowLine>
     </div>
   );
 }
 
-/** A finished turn's work as one line, opening onto its rows. */
+/**
+ * A finished turn's work as one line, opening onto its rows. The line is as
+ * tall as its words, so it stands as close over the answer as a heading, with
+ * the usual height to press: the wrapper takes the rest back.
+ */
 function WorkedRow({
   chatId,
+  gap,
   isOpened,
   onToggle,
   turn,
 }: {
   chatId: ChatId;
+  gap: number;
   isOpened: boolean;
   onToggle: () => void;
   turn: Turn;
@@ -938,80 +1135,94 @@ function WorkedRow({
     <motion.div
       animate={{
         height: "auto",
-        marginTop: 0,
         opacity: 1,
         transitionEnd: { overflow: "visible" },
       }}
-      className="min-w-0"
-      data-transcript-row={`worked:${turn.id}`}
-      initial={{
-        height: 0,
-        marginTop: -ROW_GAP,
-        opacity: 0,
-        overflow: "hidden",
-      }}
+      className="flex min-w-0 flex-col"
+      initial={{ height: 0, opacity: 0, overflow: "hidden" }}
       transition={transition}
     >
-      <RowLine
-        isOpen={isOpened}
-        label={workedLine(turn)}
-        mark={
-          turn.workFailed ? (
-            <WarningMark />
-          ) : (
-            <span className="flex size-5 items-center justify-center rounded-lg bg-black/5 dark:bg-white/5">
-              <CheckIcon className="size-3 text-foreground/70" />
-            </span>
-          )
-        }
-        onClick={onToggle}
-        places={
-          <Badges
-            apps={turn.apps}
-            files={turn.files}
-            imageModels={turn.imageModels}
-            sites={turn.sites}
-          />
-        }
-        sweepsIn
-      >
-        <AnimatePresence initial={false}>
-          {isOpened && (
-            <motion.div
-              animate={{
-                height: "auto",
-                opacity: 1,
-                transitionEnd: { overflow: "visible" },
-              }}
-              exit={{ height: 0, opacity: 0, overflow: "hidden" }}
-              initial={{ height: 0, opacity: 0, overflow: "hidden" }}
-              transition={transition}
-            >
-              <div className="mt-1 ml-2.5 flex flex-col gap-1.5 border-l border-border pl-4">
-                {turn.rows
-                  .filter((row) => turn.foldedRowIds.has(row.id))
-                  .map((row) => (
-                    <div data-transcript-row={row.id} key={row.id}>
-                      {row.kind === "activity" ? (
-                        <FoldedActivityView chatId={chatId} row={row} />
-                      ) : row.kind === "text" ? (
-                        <FoldedWords chatId={chatId} part={row.part} />
-                      ) : (
-                        <RowView
-                          chatId={chatId}
-                          isLast={false}
-                          isLive={false}
-                          row={row}
-                        />
-                      )}
-                    </div>
-                  ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </RowLine>
+      <div className="-mb-1 flex flex-col" style={{ marginTop: gap - 4 }}>
+        <RowLine
+          isOpen={isOpened}
+          label={workedLine(turn)}
+          {...(turn.workFailed && { mark: <WarningMark /> })}
+          onClick={onToggle}
+          places={
+            <Badges
+              apps={turn.apps}
+              files={turn.files}
+              imageModels={turn.imageModels}
+              sites={turn.sites}
+            />
+          }
+          rowId={`worked:${turn.id}`}
+          sweepsIn
+        >
+          <AnimatePresence initial={false}>
+            {isOpened && (
+              <motion.div
+                animate={{
+                  height: "auto",
+                  opacity: 1,
+                  transitionEnd: { overflow: "visible" },
+                }}
+                exit={{ height: 0, opacity: 0, overflow: "hidden" }}
+                initial={{ height: 0, opacity: 0, overflow: "hidden" }}
+                transition={transition}
+              >
+                <OpenedWork chatId={chatId} turn={turn} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </RowLine>
+      </div>
     </motion.div>
+  );
+}
+
+/**
+ * The rows the Worked row stands for, set in behind a rule. The room under
+ * them, over the answer, opens with them, so the answer moves on one curve.
+ */
+function OpenedWork({ chatId, turn }: { chatId: ChatId; turn: Turn }) {
+  const { drawn, onDraws } = useDrawnRows();
+  const rows = turn.rows
+    .filter((row) => turn.foldedRowIds.has(row.id))
+    .map((row) => ({
+      expected:
+        row.kind === "activity" ? openedActivityEdges(row) : edgesOf(row),
+      row,
+    }));
+  const { gaps } = rowGaps(
+    rows.map(({ expected, row }) => ({
+      edges: drawn.get(row.id) ?? expected,
+      expected,
+    })),
+    openedGapBetween,
+  );
+  return (
+    <div className="mt-1 mb-3.5 ml-px flex flex-col border-l border-border pl-3.75">
+      {rows.map(({ expected, row }, index) => (
+        <DrawnRow
+          data-transcript-row={row.id}
+          expected={expected}
+          gap={gaps[index] ?? 0}
+          id={row.id}
+          key={row.id}
+          mayBeBox={mayBeBox(row)}
+          onDraws={onDraws}
+        >
+          {row.kind === "activity" ? (
+            <FoldedActivityView chatId={chatId} row={row} />
+          ) : row.kind === "text" ? (
+            <FoldedWords chatId={chatId} part={row.part} />
+          ) : (
+            <RowView chatId={chatId} isLast={false} isLive={false} row={row} />
+          )}
+        </DrawnRow>
+      ))}
+    </div>
   );
 }
 
@@ -1055,7 +1266,6 @@ function RowView({
       return (
         <MessageError
           chatId={chatId}
-          compact
           draws={row.draws}
           isAgentRunning={isLast && actions.isRunning}
           isLastMessage={row.isLastMessage}
@@ -1119,9 +1329,7 @@ function RowView({
     }
     case "text": {
       return (
-        // As tall as the row it replaces, so the transcript does not shrink under
-        // a message held at the top when Thinking gives way to a one-line reply.
-        <div className="min-h-7" data-reply-row={row.part.metadata.id}>
+        <div data-reply-row={row.part.metadata.id}>
           <AssistantMessage chatId={chatId} part={row.part} />
         </div>
       );

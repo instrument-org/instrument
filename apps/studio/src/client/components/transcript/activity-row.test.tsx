@@ -7,7 +7,7 @@ import {
   type TurnStep,
 } from "@instrument-org/workspace/client";
 import { fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   ActivityRowView,
@@ -15,6 +15,15 @@ import {
   FoldedActivityView,
   RowLine,
 } from "./activity-row";
+
+vi.mock(import("@/client/components/window/apps-by-slug"), async (load) => ({
+  ...(await load()),
+  useAppsBySlug: () =>
+    new Map([
+      ["notion", { name: "Notion", site: "https://notion.so" }],
+      ["linear", { name: "Linear", site: "https://linear.app" }],
+    ]),
+}));
 
 /** Finds a line by its whole text, however many elements its words are in. */
 const wholeLine = (text: string) => (_: string, element: Element | null) =>
@@ -135,6 +144,50 @@ const activity = (steps: TurnStep[], title?: string): ActivityRow => ({
   ...(title !== undefined && { title }),
 });
 
+/** The logos and marks before a row's words, by name, and how many are after them. */
+const marksAround = (label: string) => {
+  const words = screen.getByText(label);
+  const marks = (side: number) =>
+    screen
+      .getAllByRole("img")
+      .filter((mark) => words.compareDocumentPosition(mark) & side)
+      .filter((mark) => !mark.parentElement?.closest("[role=img]"));
+  return {
+    after: marks(Node.DOCUMENT_POSITION_FOLLOWING).length,
+    before: marks(Node.DOCUMENT_POSITION_PRECEDING).map((mark) =>
+      mark.getAttribute("aria-label"),
+    ),
+  };
+};
+
+describe("the app a step's line leads with", () => {
+  const reached = (step: Partial<TurnStep> = {}): ActivityRow => ({
+    ...activity([{ ...call("Reading the plan"), ...step }], "Reading the plan"),
+    apps: ["notion", "linear"],
+  });
+
+  it("is the first it reached, left out of the marks after its words", () => {
+    renderWithProviders(
+      <ActivityRowView chatId={chatId} isLive={false} row={reached()} />,
+    );
+    expect(marksAround("Reading the plan")).toEqual({
+      after: 1,
+      before: ["Notion"],
+    });
+  });
+
+  it("gives way to the warning mark", () => {
+    renderWithProviders(
+      <ActivityRowView
+        chatId={chatId}
+        isLive={false}
+        row={reached({ blocked: { why: "It was refused." }, status: "failed" })}
+      />,
+    );
+    expect(marksAround("Reading the plan").after).toBe(2);
+  });
+});
+
 describe("FoldedActivityView", () => {
   it("lists an activity's calls under its name without opening it", () => {
     renderWithProviders(
@@ -147,7 +200,7 @@ describe("FoldedActivityView", () => {
       />,
     );
     expect(screen.getByText("Checking competitors' list prices")).toBeTruthy();
-    expect(screen.getByText("· 3 pages")).toBeTruthy();
+    expect(screen.getByText("3 pages")).toBeTruthy();
     expect(
       screen.getAllByRole("button").map((button) => button.textContent),
     ).toEqual(["Opening Zendesk's pricing page", "Opening Intercom's"]);
@@ -160,7 +213,7 @@ describe("FoldedActivityView", () => {
         row={activity([call("Multiplying each plan by ten seats")])}
       />,
     );
-    expect(screen.queryByText("· 3 pages")).toBeNull();
+    expect(screen.queryByText("3 pages")).toBeNull();
     expect(
       screen.getAllByRole("button").map((button) => button.textContent),
     ).toEqual(["Multiplying each plan by ten seats"]);
@@ -176,7 +229,7 @@ describe("FoldedActivityView", () => {
         )}
       />,
     );
-    expect(screen.queryByText("· 3 pages")).toBeNull();
+    expect(screen.queryByText("3 pages")).toBeNull();
     expect(
       screen.getAllByRole("button").map((button) => button.textContent),
     ).toEqual(["Reading your plan sheet"]);

@@ -9,6 +9,7 @@ import { pathExists } from "../path-exists";
 import {
   daysAgo,
   type DownloadedSkillReview,
+  quotedName,
   reviewDownloadedSkill,
 } from "../review-downloaded-skill";
 import { findSkills, getSkillSources } from "../skills";
@@ -178,9 +179,10 @@ function parseDownloadArgs(args: string[]) {
 }
 
 function formatReview(
-  name: string,
+  folder: string,
   { findings, repository }: DownloadedSkillReview,
 ) {
+  const name = quotedName(folder);
   if (findings.length > 0) {
     return [
       `${name}: not added. The user decides whether they still want it, once they know this:`,
@@ -194,7 +196,7 @@ function formatReview(
       : repository.state === "unknown"
         ? `GitHub did not say when github.com/${repository.repository} was created.`
         : "It is not from a GitHub repository, so how old its source is isn't known.";
-  return `${name}: no packages or encoded text in its files. ${age} What its SKILL.md and scripts do is not checked here.\n`;
+  return `${name}: found no bundled packages or long encoded text. ${age} What its SKILL.md and scripts do is not checked here.\n`;
 }
 
 function fail(message: string) {

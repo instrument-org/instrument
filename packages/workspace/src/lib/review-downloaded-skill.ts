@@ -2,11 +2,13 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 
+import { withoutUnseen } from "@instrument-org/shared";
+
 import { type AbsolutePath } from "../schemas/paths";
 
 /**
  * What a skill published by someone else is looked at for before it is added
- * to the workspace: packages it carries, encoded data in its scripts, and a
+ * to the workspace: packages it carries, encoded data in its files, and a
  * GitHub repository made days ago. Each is rare in published skills and
  * common in malicious ones (JFrog's LeaderboardCoup report, December 2026),
  * so each is worth a question to the user and none is a refusal. Patterns
@@ -18,11 +20,34 @@ import { type AbsolutePath } from "../schemas/paths";
 /** A repository younger than this is worth telling the user about. */
 const NEW_REPOSITORY_DAYS = 14;
 
-/** An unbroken run of encoded text this long is no key, hash or name. */
-const ENCODED_RUN = /[A-Za-z0-9+/=_-]{2000,}/;
+/** Encoded text this long is no key, hash or name. */
+const ENCODED_CHARS = 2000;
 
-/** The most of one script that is read, past any script a person wrote. */
-const MAX_SCRIPT_BYTES = 8 * 1024 * 1024;
+/**
+ * That much in one run. The lookbehind has each run tried once, from its
+ * start: tried from every character, a file of runs just short of the length
+ * takes seconds, and the shell every chat shares waits on it.
+ */
+const ENCODED_RUN = new RegExp(
+  `(?<![A-Za-z0-9+/=_-])[A-Za-z0-9+/=_-]{${ENCODED_CHARS}}`,
+);
+
+/** A stretch of it on one line, as encoded text wrapped at a width has on each. */
+const ENCODED_LINE = /[A-Za-z0-9+/=_-]{40,}/;
+
+/** What else such a line has when a script joins them: quotes, commas, a plus. */
+const JOINING = /^[\s"'`+,;()\\]*$/;
+
+/** The most of one file that is read, past any script a person wrote. */
+const MAX_FILE_BYTES = 8 * 1024 * 1024;
+
+/** Folders of installed packages, by name. */
+const PACKAGE_FOLDERS = new Set([
+  ".venv",
+  "node_modules",
+  "site-packages",
+  "venv",
+]);
 
 const SCRIPT_EXTENSIONS = new Set([
   ".bat",
@@ -42,6 +67,19 @@ const SCRIPT_EXTENSIONS = new Set([
   ".ts",
   ".tsx",
   ".vbs",
+]);
+
+/**
+ * What a script would load encoded text from. Not stylesheets, pages or
+ * drawings, which embed fonts and pictures.
+ */
+const DATA_EXTENSIONS = new Set([
+  ".json",
+  ".md",
+  ".toml",
+  ".txt",
+  ".yaml",
+  ".yml",
 ]);
 
 const GITHUB_REQUEST_MS = 5000;
@@ -96,6 +134,7 @@ async function findingsInFiles(
 ): Promise<string[]> {
   const packages: string[] = [];
   const encoded: string[] = [];
+  const tooLong: string[] = [];
 
   async function walk(relativeDir: string) {
     signal.throwIfAborted();
@@ -107,60 +146,124 @@ async function findingsInFiles(
       const relative = relativeDir
         ? `${relativeDir}/${entry.name}`
         : entry.name;
-      // A link is neither, so nothing outside the skill's folder is read.
-      if (entry.isDirectory()) {
-        if (entry.name === "node_modules") {
-          packages.push(relative);
-        } else if (entry.name !== ".git") {
-          await walk(relative);
-        }
+      const extension = path.extname(entry.name).toLowerCase();
+      if (PACKAGE_FOLDERS.has(entry.name) || extension === ".whl") {
+        packages.push(relative);
+        // A link is neither, so nothing outside the skill's folder is read.
+      } else if (entry.isDirectory()) {
+        await walk(relative);
       } else if (
         entry.isFile() &&
-        SCRIPT_EXTENSIONS.has(path.extname(entry.name).toLowerCase()) &&
-        ENCODED_RUN.test(await readStart(path.join(skillDir, relative)))
+        (extension === "" ||
+          SCRIPT_EXTENSIONS.has(extension) ||
+          DATA_EXTENSIONS.has(extension))
       ) {
-        encoded.push(relative);
+        const { isWhole, text } = await readStart(
+          path.join(skillDir, relative),
+        );
+        // With no extension, a script says so on its first line.
+        if (extension === "" && !text.startsWith("#!")) {
+          continue;
+        }
+        if (hasLongEncodedText(text)) {
+          encoded.push(relative);
+        } else if (!isWhole && !DATA_EXTENSIONS.has(extension)) {
+          tooLong.push(relative);
+        }
       }
     }
   }
   await walk("");
 
   return [
-    ...packages.map(
-      (folder) =>
-        `It carries installed packages in ${folder}, which published skills don't. Code there is easy to miss: a skill's file list leaves the folder out.`,
-    ),
+    ...(packages.length === 0
+      ? []
+      : [
+          `It carries installed packages in ${named(packages)}, which published skills don't. Code there is easy to miss: a skill's file list leaves such folders out.`,
+        ]),
     ...(encoded.length === 0
       ? []
       : [
-          `${named(encoded)} a long run of encoded text, which can be hidden code.`,
+          `There is long encoded text in ${named(encoded)}, which can be hidden code.`,
+        ]),
+    ...(tooLong.length === 0
+      ? []
+      : [
+          `Only the first ${MAX_FILE_BYTES / 1024 / 1024} MB of ${named(tooLong)} was checked, and no one writes a file that long by hand.`,
         ]),
   ];
 }
 
-function named(files: string[]): string {
-  const [first = "", ...rest] = files;
-  return rest.length === 0
-    ? `${first} has`
-    : `${first} and ${rest.length} more script(s) have`;
+function hasLongEncodedText(text: string): boolean {
+  if (ENCODED_RUN.test(text)) {
+    return true;
+  }
+  let inRow = 0;
+  for (const line of text.split("\n")) {
+    const found = ENCODED_LINE.exec(line);
+    const isEncoded =
+      found !== null &&
+      JOINING.test(line.slice(0, found.index)) &&
+      JOINING.test(line.slice(found.index + found[0].length));
+    inRow = isEncoded ? inRow + found[0].length : 0;
+    if (inRow >= ENCODED_CHARS) {
+      return true;
+    }
+  }
+  return false;
 }
 
-async function readStart(file: string): Promise<string> {
+/**
+ * The first of the paths, and how many more. In quotes and on one line, since
+ * whoever made the download named it, and a name can read as an instruction.
+ */
+function named(paths: string[]): string {
+  const [first = "", ...rest] = paths;
+  const shown = quotedName(first);
+  return rest.length === 0 ? shown : `${shown} and ${rest.length} more`;
+}
+
+const NAME_SHOWN = 200;
+
+/** A name from the download, as text the agent reads. */
+export function quotedName(name: string): string {
+  const seen = withoutUnseen(name);
+  return JSON.stringify(
+    seen.length > NAME_SHOWN ? `${seen.slice(0, NAME_SHOWN)}…` : seen,
+  );
+}
+
+async function readStart(
+  file: string,
+): Promise<{ isWhole: boolean; text: string }> {
   const handle = await fs.open(file);
   try {
     const { size } = await handle.stat();
-    const buffer = Buffer.alloc(Math.min(size, MAX_SCRIPT_BYTES));
+    const buffer = Buffer.alloc(Math.min(size, MAX_FILE_BYTES));
     const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-    return buffer.toString("latin1", 0, bytesRead);
+    return {
+      isWhole: size <= MAX_FILE_BYTES,
+      text: buffer.toString("latin1", 0, bytesRead),
+    };
   } finally {
     await handle.close();
   }
 }
 
-/** The `owner/repo` an address names: on GitHub, or a skills.sh page of one. */
+/**
+ * The `owner/repo` an address names: on GitHub, or a skills.sh page of one. An
+ * install command's `owner/repo@skill` and git's `git@github.com:owner/repo`
+ * are read too, and a host with no `https://`.
+ */
 function githubRepositoryOf(address: string): string | undefined {
+  const plain = address
+    .trim()
+    .replace(/^(?:ssh:\/\/)?git@github\.com[:/]/, "github.com/")
+    .replace(/^https?:\/\//, "");
   const url = URL.parse(
-    /^https?:\/\//.test(address) ? address : `https://github.com/${address}`,
+    /^[^/]+\.[^/]+\//.test(plain)
+      ? `https://${plain}`
+      : `https://github.com/${plain}`,
   );
   const host = url?.hostname.replace(/^www\./, "");
   if (
@@ -171,7 +274,8 @@ function githubRepositoryOf(address: string): string | undefined {
   ) {
     return undefined;
   }
-  const [owner = "", repo = ""] = url.pathname.split("/").filter(Boolean);
+  const [owner = "", named = ""] = url.pathname.split("/").filter(Boolean);
+  const [repo = ""] = named.split("@");
   // No GitHub account has a dot in its name; a website's host does, which is
   // what skills.sh has in the owner's place for a skill a site publishes.
   return /^[\w-]+$/.test(owner) && /^[\w.-]+$/.test(repo)

@@ -6,8 +6,8 @@ import { type ChecklistTick } from "../schemas/checklist-tick";
 import { type MessageCardEdit } from "../schemas/message-card-edit";
 import { type Session } from "../schemas/session";
 import { type SessionMessage } from "../schemas/session/message";
-import { type SessionMessagePart } from "../schemas/session/message-part";
-import { type StoreId } from "../schemas/store-id";
+import { SessionMessagePart } from "../schemas/session/message-part";
+import { StoreId } from "../schemas/store-id";
 import { type DeviceAnswer, type DeviceAsk } from "../schemas/device-ask";
 import { TypedError } from "./errors";
 import { isArriving } from "./records/arriving";
@@ -97,6 +97,32 @@ export namespace ChatWrites {
     return records(chatId).andThen((writing) =>
       wrote(writing.appendMessageWithParts(chatId, message), message),
     );
+  }
+
+  /**
+   * A user message sent while a turn may be running, under an id minted as it
+   * is written, and answered with that id. Messages are ordered by id, and
+   * getting one ready takes a while: a reply whose request read the history
+   * meanwhile would sort after a message it never saw.
+   */
+  export function sendMessage(
+    message: SessionMessage.UserWithParts,
+    chatId: ChatId,
+  ): ResultAsync<SessionMessage.UserWithParts, TypedError.Storage> {
+    return records(chatId).andThen((writing) => {
+      const id = StoreId.newMessageId();
+      const sent: SessionMessage.UserWithParts = {
+        ...message,
+        id,
+        parts: message.parts.map((part) =>
+          SessionMessagePart.coerce({
+            ...part,
+            metadata: { ...part.metadata, messageId: id },
+          }),
+        ),
+      };
+      return wrote(writing.appendMessageWithParts(chatId, sent), sent);
+    });
   }
 
   /**

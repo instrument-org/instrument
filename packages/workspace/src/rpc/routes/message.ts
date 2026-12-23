@@ -460,7 +460,7 @@ const create = base
           const made = edit
             ? asNewVersion(messageResult.value, edit)
             : messageResult.value;
-          const message: SessionMessage.UserWithParts = {
+          const ready: SessionMessage.UserWithParts = {
             ...made,
             metadata: {
               ...made.metadata,
@@ -486,14 +486,14 @@ const create = base
             // waits behind it on the first message of a session.
             void (async () => {
               const title = await nameChat({
-                message,
+                message: ready,
                 model,
                 chatId,
                 workspaceConfig: context.workspaceConfig,
               });
               if (title.isOk()) {
                 await updateSessionTitle({
-                  sessionId: message.metadata.sessionId,
+                  sessionId: ready.metadata.sessionId,
                   chatId,
                   title: title.value,
                 });
@@ -507,8 +507,8 @@ const create = base
           // session runs it when its turn comes and never writes it again.
           // An edit's message goes in as the ones it replaces go out, so the
           // words are never in neither.
-          const written = await Promise.all([
-            ChatWrites.saveMessageWithParts(message, chatId),
+          const [written, retracted] = await Promise.all([
+            ChatWrites.sendMessage(ready, chatId),
             edit
               ? ChatWrites.retract(
                   chatId,
@@ -518,11 +518,13 @@ const create = base
                 )
               : undefined,
           ]);
-          for (const result of written) {
-            if (result?.isErr()) {
-              throw toORPCError(result.error, errors);
-            }
+          if (written.isErr()) {
+            throw toORPCError(written.error, errors);
           }
+          if (retracted?.isErr()) {
+            throw toORPCError(retracted.error, errors);
+          }
+          const message = written.value;
           // Files chosen on a folder's card answer it in place of the folder:
           // the card goes as a Stop would take it, waking nobody, since this
           // message is what the agent reads next. A pick card is moved past by

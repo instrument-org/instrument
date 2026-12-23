@@ -1,4 +1,5 @@
 import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
+import type { MessageBoxOptions } from "electron";
 import {
   overPort,
   serveOnPort,
@@ -55,14 +56,27 @@ async function freshQuit() {
   const client = await import("./workspace-host-client");
   const quit = await import("./quit");
   const stages = await import("./quit-workspace");
-  return { ...client, ...quit, ...stages };
+  const reasons = await import("./quit-reasons");
+  return { ...client, ...quit, ...stages, ...reasons };
 }
 
-/** Run `run` of the host process over a node port, its thread held: it answers nothing. */
-function heldRun(run: number) {
+const held = os.handler(() => new Promise<never>(() => undefined));
+
+/**
+ * Run `run` of the host process over a node port, its thread held: it
+ * answers nothing, but for the quit's questions given an answer (`answers`).
+ */
+function heldRun(
+  run: number,
+  answers: {
+    aliveChatCount?: { count: number };
+    runningJobs?: { command: string }[];
+  } = {},
+) {
   const channel = new MessageChannel();
   channels.push(channel);
-  const held = os.handler(() => new Promise<never>(() => undefined));
+  const answer = (value: unknown) =>
+    value === undefined ? held : os.handler(() => value);
   serveOnPort(
     {
       internal: {
@@ -70,7 +84,7 @@ function heldRun(run: number) {
           quit: {
             closeBrowserSessions: held,
             disposeRecords: held,
-            runningJobs: held,
+            runningJobs: answer(answers.runningJobs),
             stopAgents: held,
             stopServices: held,
           },
@@ -78,7 +92,12 @@ function heldRun(run: number) {
         inbox: { post: held },
       },
       workspace: {
-        chats: { agentStatus: { aliveAgentCount: held } },
+        chats: {
+          agentStatus: {
+            aliveAgentCount: held,
+            aliveChatCount: answer(answers.aliveChatCount),
+          },
+        },
       },
     },
     channel.port1,
@@ -142,6 +161,60 @@ describe("what quitting would stop, with the workspace in its host process", () 
     const read = readWork(host);
     await settle();
     expect(read()).toBe("idle");
+  });
+});
+
+describe("the quit question, with the workspace in its host process", () => {
+  /** The quit question over the workspace's reasons alone, with what it asked. */
+  async function askQuit(answers: Parameters<typeof heldRun>[1]) {
+    const host = await freshQuit();
+    const run = heldRun(1, answers);
+    void host.bindHostRun(run.bind);
+    host.noteHostStarted(1);
+    host.addWorkspaceQuitReasons(host.hostClientNow);
+    const capture = vi.fn();
+    const showQuestion = vi.fn((_: MessageBoxOptions) => Promise.resolve(0));
+    const confirmed = host.confirmQuit({
+      ask: { byPerson: true },
+      capture,
+      showQuestion,
+    });
+    await settle();
+    await vi.advanceTimersByTimeAsync(host.QUIT_QUESTION_MS);
+    await settle();
+    return {
+      asked: showQuestion.mock.calls.map(
+        ([{ detail, message }]: [MessageBoxOptions]) => `${message}\n${detail}`,
+      ),
+      capture,
+      confirmed: await confirmed,
+    };
+  }
+
+  it.each([
+    { answered: "chats", answers: { aliveChatCount: { count: 2 } } },
+    {
+      answered: "jobs",
+      answers: { runningJobs: [{ command: "npm run dev" }] },
+    },
+  ])(
+    "asks over the $answered where the other question does not answer in time",
+    async ({ answered, answers }) => {
+      const { asked, capture, confirmed } = await askQuit(answers);
+      expect(asked).toHaveLength(1);
+      expect(asked[0]).toMatch(
+        answered === "chats" ? "Stop 2 chats and quit?" : "npm run dev",
+      );
+      expect(confirmed).toBe(false);
+      expect(capture).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("quits without asking where neither question answers in time", async () => {
+    const { asked, capture, confirmed } = await askQuit({});
+    expect(asked).toEqual([]);
+    expect(confirmed).toBe(true);
+    expect(capture).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -55,7 +55,6 @@ import { getWorkspaceFolder, workspaceInAppData } from "./get-workspace-folder";
 import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
 import { startGettingStarted } from "../getting-started/make-getting-started";
 import { quitMachine } from "./quit-machine";
-import { jobNamesOf } from "./quit-prompt";
 import { addQuitReason, confirmQuit, withQuitReason } from "./quit-reasons";
 import { windowForQuitQuestion } from "./quit-question";
 import {
@@ -63,7 +62,7 @@ import {
   workspaceQuitIsHandled,
 } from "./workspace-quit-handled";
 import {
-  askRunningWorkspace,
+  addWorkspaceQuitReasons,
   QUIT_FLUSH_MS,
   QUIT_QUESTION_MS,
   QUIT_TEARDOWN_MS,
@@ -355,25 +354,10 @@ function handleWorkspaceQuit(
   // What quitting now would cost, read at each quit: the chats at work and
   // the jobs chats left running, from the workspace running now, the
   // downloads still running, and, for a quit a person started, the scheduled
-  // chats that stop running here. A workspace that does not answer in time
-  // adds nothing. A chat waiting on the person is not counted: its question
-  // is still there at the next launch.
-  addQuitReason(async () => {
-    const [chats, jobs] = await Promise.all([
-      askRunningWorkspace(hostClientNow, (workspace, signal) =>
-        workspace.workspace.chats.agentStatus.aliveChatCount(undefined, {
-          signal,
-        }),
-      ),
-      askRunningWorkspace(hostClientNow, (workspace, signal) =>
-        workspace.internal.control.quit.runningJobs(undefined, { signal }),
-      ),
-    ]);
-    return [
-      { count: chats?.count ?? 0, kind: "chats" },
-      { kind: "jobs", names: jobNamesOf(jobs ?? []) },
-    ];
-  });
+  // chats that stop running here. A question the workspace does not answer
+  // in time adds nothing. A chat waiting on the person is not counted: its
+  // question is still there at the next launch.
+  addWorkspaceQuitReasons(hostClientNow);
   addQuitReason(() => [{ kind: "downloads", names: runningDownloadNames() }]);
   addQuitReason(async ({ byPerson }) =>
     byPerson

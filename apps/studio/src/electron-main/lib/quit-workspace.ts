@@ -7,6 +7,8 @@ import { type HostClient } from "@instrument-org/workspace/workspace-host-protoc
 import ms from "ms";
 
 import { BROWSER_SESSIONS_CLOSE_MS, PAGES_CLOSE_MS } from "./quit-machine";
+import { jobNamesOf } from "./quit-prompt";
+import { addQuitReason } from "./quit-reasons";
 import { isWorkspaceNotStarted } from "./workspace-host-client";
 import { HOST_SHUTDOWN_WAIT_MS } from "./workspace-host-supervisor";
 
@@ -62,7 +64,7 @@ function runningWorkspace(host: () => HostClient): HostClient | undefined {
  * one asked ends before it answers; throws where it does not answer in
  * time.
  */
-export async function askRunningWorkspace<T>(
+async function askRunningWorkspace<T>(
   host: () => HostClient,
   ask: (workspace: HostClient, signal: AbortSignal) => Promise<T>,
 ): Promise<T | undefined> {
@@ -99,6 +101,29 @@ export async function readWorkspaceWork(
     ),
   ]);
   return { agents: agents?.count ?? 0, jobs: jobs?.length ?? 0 };
+}
+
+/**
+ * Puts on the quit's list (`addQuitReason`) what quitting now would stop of
+ * the workspace running now (`host`): its chats at work and the jobs its
+ * chats left running. Each is its own reader, so where one question does
+ * not answer in time the other's answer still reaches the quit question.
+ */
+export function addWorkspaceQuitReasons(host: () => HostClient): void {
+  addQuitReason(async () => {
+    const chats = await askRunningWorkspace(host, (workspace, signal) =>
+      workspace.workspace.chats.agentStatus.aliveChatCount(undefined, {
+        signal,
+      }),
+    );
+    return [{ count: chats?.count ?? 0, kind: "chats" }];
+  });
+  addQuitReason(async () => {
+    const jobs = await askRunningWorkspace(host, (workspace, signal) =>
+      workspace.internal.control.quit.runningJobs(undefined, { signal }),
+    );
+    return [{ kind: "jobs", names: jobNamesOf(jobs ?? []) }];
+  });
 }
 
 /**

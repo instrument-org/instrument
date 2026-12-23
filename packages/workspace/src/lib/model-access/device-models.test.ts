@@ -1,19 +1,16 @@
-import {
-  AIGatewayModel,
-  AIGatewayModelURI,
-} from "@instrument-org/ai-gateway/electron";
-import {
-  newDeviceId,
-  readDeviceModels,
-  writeDeviceFile,
-} from "@instrument-org/workspace/electron";
+import { AIGatewayModel, AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { publisher } from "../../rpc/publisher";
+import { newDeviceId } from "../records/device-id";
+import { writeDeviceFile } from "../records/device-file";
+import { readDeviceModels } from "../records/device-models-file";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+
 const kept = vi.hoisted(() => ({
-  cacheWritten: [] as (() => void)[],
   defaultURI: undefined as string | undefined,
   models: [] as unknown[],
   // How many writes have read the default, which each does before it
@@ -22,10 +19,8 @@ const kept = vi.hoisted(() => ({
   writes: 0,
 }));
 
-vi.mock("electron", () => ({}));
-vi.mock("@instrument-org/workspace/electron", async (importOriginal) => {
-  const original =
-    await importOriginal<typeof import("@instrument-org/workspace/electron")>();
+vi.mock(import("../records/device-models-file"), async (importOriginal) => {
+  const original = await importOriginal();
   return {
     ...original,
     writeDeviceModelsFile: (
@@ -36,31 +31,20 @@ vi.mock("@instrument-org/workspace/electron", async (importOriginal) => {
     },
   };
 });
-vi.mock("./electron-logger", () => ({
-  createScopedLogger: () => ({ warn: () => undefined }),
-}));
-vi.mock("../rpc/publisher", () => ({
-  publisher: { subscribe: () => () => undefined },
-}));
-vi.mock("../stores/machine/model-cache", () => ({
-  diskModelCache: { read: () => kept.models },
-  onModelCacheWritten: (listener: () => void) => {
-    kept.cacheWritten.push(listener);
-    return () => undefined;
-  },
-}));
-vi.mock("./get-ai-provider-configs", () => ({
-  getAIProviderConfigs: () => [{ cacheIdentifier: "key-a", id: "key-a" }],
-  unavailableProviderConfigIds: () => new Set(),
-}));
-vi.mock("./set-default-model", () => ({
+vi.mock(import("./default-model"), async (importOriginal) => ({
+  ...(await importOriginal()),
   effectiveDefaultModelURI: async () => {
     kept.defaultReads++;
-    return kept.defaultURI;
+    return kept.defaultURI as never;
   },
 }));
 
 const { startDeviceModels } = await import("./device-models");
+
+/** Tells the listing a chat model list was written to the cache. */
+const listWritten = () => {
+  publisher.publish("models.listed", null);
+};
 
 const HERE = newDeviceId();
 const THERE = newDeviceId();
@@ -88,7 +72,13 @@ const file = () => path.join(devicesDir, HERE, "models.json");
 
 beforeEach(() => {
   devicesDir = fs.mkdtempSync(path.join(os.tmpdir(), "device-models-"));
-  kept.cacheWritten = [];
+  setWorkspaceConfig({
+    ...getWorkspaceConfig(),
+    getAIProviderConfigs: () =>
+      [{ cacheIdentifier: "key-a", id: "key-a" }] as never,
+    modelCache: { read: () => kept.models as never, write: () => undefined },
+    modelRoutes: undefined,
+  });
   kept.defaultReads = 0;
   kept.writes = 0;
   kept.defaultURI = uriOf("sonnet");
@@ -128,14 +118,14 @@ describe("this computer's models.json", () => {
 
     // The same list written to the cache again leaves the file alone, and a
     // changed one, queued behind it, is written.
-    for (const listener of kept.cacheWritten) listener();
+    listWritten();
     await vi.waitFor(() => {
       expect(kept.defaultReads).toBe(2);
     });
     await new Promise((resolve) => setImmediate(resolve));
     expect(kept.writes).toBe(1);
     kept.models = [model("sonnet")];
-    for (const listener of kept.cacheWritten) listener();
+    listWritten();
 
     await vi.waitFor(async () => {
       expect(
@@ -156,7 +146,7 @@ describe("this computer's models.json", () => {
     await describeComputer(HERE, "Studio");
 
     startDeviceModels({ deviceId: HERE, devicesDir, settleMs: 0 });
-    for (const listener of kept.cacheWritten) listener();
+    listWritten();
     // oxlint-disable-next-line studio/no-real-wait -- a change heard while alone queues nothing to wait for; with settleMs 0 a wrong write lands within this, and a slow machine can only let a break pass, never fail a correct build
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(fs.existsSync(file())).toBe(false);

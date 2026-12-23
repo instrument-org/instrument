@@ -70,13 +70,17 @@ function makeConfig() {
   const told: unknown[] = [];
   let apiKey = "expired-key";
   const listed = [model("claude-sonnet")];
+  let storedDefault = { modelURI: listed[0]?.uri };
   const config: Partial<WorkspaceConfig> = {
+    accountState: {
+      lastRead: () => "trial-ended",
+      read: () => Promise.resolve("active"),
+    },
     apps: createMemoryAppsConfig(),
     browser: getWorkspaceConfig().browser,
     captureException: (error: unknown) => {
       told.push({ captured: error });
     },
-    defaultModelURI: () => Promise.resolve(listed[0]?.uri),
     getAIProviderConfigs: () => [providerConfig(apiKey)],
     getUser: () => Promise.resolve({ email: "sam@example.com", name: "Sam" }),
     hostedLimiter: {
@@ -106,6 +110,14 @@ function makeConfig() {
     },
     replaceRefusedCredential: (_providerConfigId, refusedKey) =>
       Promise.resolve(refusedKey === "expired-key"),
+    storedDefaultModel: {
+      read: () => storedDefault,
+      save: (modelURI) => {
+        storedDefault = { modelURI };
+        told.push({ savedDefault: modelURI });
+        return Promise.resolve();
+      },
+    },
     videoModelCache: { read: () => undefined, write: () => undefined },
     videoModelURI: () => Promise.resolve(undefined),
     platformSearchRequest: () => {
@@ -171,7 +183,7 @@ function linked(
 
 describe("the models service over a port", () => {
   it("reaches main's calls, and reads the connections, routes and caches from the host's copy of main's state", async () => {
-    const { config } = makeConfig();
+    const { config, told } = makeConfig();
     const { host, state } = linked(config);
 
     expect(host.getAIProviderConfigs()).toEqual([
@@ -193,7 +205,17 @@ describe("the models service over a port", () => {
       "openrouter:gpt": "openrouter-home",
     });
 
-    expect(await host.defaultModelURI?.()).toBe(model("claude-sonnet").uri);
+    expect(host.storedDefaultModel?.read()).toEqual({
+      modelURI: model("claude-sonnet").uri,
+    });
+    const saved = host.storedDefaultModel?.save(model("gpt").uri, {});
+    expect(host.storedDefaultModel?.read()).toEqual({
+      modelURI: model("gpt").uri,
+    });
+    await saved;
+    expect(told).toContainEqual({ savedDefault: model("gpt").uri });
+    expect(host.accountState?.lastRead()).toBe("trial-ended");
+    expect(await host.accountState?.read()).toBe("active");
     expect(await host.getUser?.()).toEqual({
       email: "sam@example.com",
       name: "Sam",

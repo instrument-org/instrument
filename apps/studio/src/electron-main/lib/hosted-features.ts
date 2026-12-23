@@ -1,4 +1,4 @@
-import { holdsBackModels } from "@/shared/billing-account";
+import { holdsBackModels } from "@instrument-org/shared";
 import { type PlatformRefusal } from "@instrument-org/ai-gateway/electron";
 import { sleep } from "radashi";
 

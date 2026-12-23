@@ -5,6 +5,7 @@ import {
   getWorkspaceFeatures,
   getWorkspacePreferences,
   keepsHistory,
+  storedDefaultModel,
 } from "@/electron-main/stores/workspace/preferences";
 import { preferencesStateOf } from "@instrument-org/workspace/electron";
 import {
@@ -27,6 +28,7 @@ function preferencesNow(): PreferencesState["preferences"] {
     mayKeepHistory: keepsHistory,
     maySuggestNextMessage: () =>
       getWorkspacePreferences().get("suggestNextMessage"),
+    storedDefaultModel,
   }).preferences;
 }
 

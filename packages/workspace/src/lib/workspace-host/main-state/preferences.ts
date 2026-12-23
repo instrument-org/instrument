@@ -13,6 +13,7 @@ type PreferencesConfig = Pick<
   | "mayShareActions"
   | "maySuggestNextMessage"
   | "programsWithoutSandbox"
+  | "storedDefaultModel"
 >;
 
 /**
@@ -32,6 +33,10 @@ export interface PreferencesState {
     maySuggestNextMessage: boolean;
     /** The config's `programsWithoutSandbox`, read where the host's config is built. */
     programsWithoutSandbox: boolean;
+    /** The default model Settings stores, and what it stands in for (`storedDefaultModel`). */
+    storedDefaultModel: ReturnType<
+      NonNullable<WorkspaceConfig["storedDefaultModel"]>["read"]
+    >;
   };
 }
 
@@ -55,6 +60,7 @@ export function preferencesStateOf(
       mayShareActions: config.mayShareActions?.() ?? true,
       maySuggestNextMessage: config.maySuggestNextMessage?.() ?? true,
       programsWithoutSandbox: config.programsWithoutSandbox === true,
+      storedDefaultModel: config.storedDefaultModel?.read() ?? {},
     },
   };
 }

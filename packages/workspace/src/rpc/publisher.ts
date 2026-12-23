@@ -186,6 +186,17 @@ export const publisher = new EventPublisherWithDropAlarm<{
    */
   "models.changed": null;
   /**
+   * What the default model a new chat starts on is worked out from may have
+   * changed: the default stored, the connections, or the account's state.
+   * Carries no payload because every listener reads the default again.
+   */
+  "defaultModel.changed": null;
+  /**
+   * A connection's chat models were listed and written to the cache, which
+   * this computer's `models.json` is written from.
+   */
+  "models.listed": null;
+  /**
    * The workspace skills directory changed: a skill was installed, revised, or
    * deleted. Carries no payload because every listener re-reads the list.
    */

@@ -43,7 +43,7 @@ export function servicesOfConfig(
     layoutMarks: notServedYetGroup("services.layoutMarks"),
     logs: notServedYetGroup("services.logs"),
     models: pick(config, [
-      "defaultModelURI",
+      "accountState",
       "getUser",
       "imageModelCache",
       "imageModelURI",
@@ -52,6 +52,7 @@ export function servicesOfConfig(
       "platformSearchRequest",
       "refreshExpiredCredentials",
       "replaceRefusedCredential",
+      "storedDefaultModel",
       "videoModelCache",
       "videoModelURI",
     ]),

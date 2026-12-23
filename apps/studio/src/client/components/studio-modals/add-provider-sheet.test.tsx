@@ -165,6 +165,7 @@ vi.mock("@/client/rpc/client", async () => ({
     workspace: {
       models: {
         live: {
+          storedDefaultModelURI: live("default", null),
           list: {
             experimental_liveOptions: () => ({
               queryFn: () => Promise.resolve({ models: gateway.models }),
@@ -196,7 +197,6 @@ vi.mock("@/client/rpc/client", async () => ({
       },
     },
     preferences: {
-      live: { storedDefaultModelURI: live("default", null) },
       setDefaultModelURI: {
         mutationOptions: () => ({ mutationFn: gateway.setDefaultModelURI }),
       },

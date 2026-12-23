@@ -26,7 +26,7 @@ import { authenticated, base, devOnly } from "@/electron-main/rpc/base";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getDefaultModelURI } from "@/electron-main/stores/workspace/preferences";
 import { setSessionToken } from "@/electron-main/stores/workspace/session";
-import { holdsBackModels } from "@/shared/billing-account";
+import { holdsBackModels } from "@instrument-org/shared";
 import { readPlatformRefusal } from "@instrument-org/ai-gateway/electron";
 import { app } from "electron";
 import { z } from "zod";
@@ -41,7 +41,7 @@ const live = {
 };
 
 onBillingStatus(({ account }) => {
-  endDefaultModelStandIn(account);
+  void endDefaultModelStandIn(account);
 });
 
 const status = authenticated.handler(async () => {

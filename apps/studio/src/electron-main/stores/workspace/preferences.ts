@@ -13,6 +13,7 @@ import {
   ModelChoiceSchema,
 } from "@instrument-org/ai-gateway/schemas";
 import { APP_FLAVOR } from "@instrument-org/shared";
+import { type WorkspaceConfig } from "@instrument-org/workspace/workspace-host-protocol";
 import {
   DEFAULT_SEARCH_ENGINE,
   SearchEngineIdSchema,
@@ -220,6 +221,25 @@ export function setDefaultModelURI(
     preferencesStore.delete("defaultModelStandsInFor");
   }
 }
+
+/**
+ * The stored default and what it stands in for, as the host reads and saves
+ * it (`WorkspaceConfig.storedDefaultModel`).
+ */
+export const storedDefaultModel = {
+  read: () => {
+    const modelURI = getDefaultModelURI();
+    const standsInFor = getDefaultModelStandsInFor();
+    return {
+      ...(modelURI && { modelURI }),
+      ...(standsInFor && { standsInFor }),
+    };
+  },
+  save: (modelURI, options) => {
+    setDefaultModelURI(modelURI, options);
+    return Promise.resolve();
+  },
+} satisfies NonNullable<WorkspaceConfig["storedDefaultModel"]>;
 
 /** Every experimental feature and whether it is on, each by name. */
 export function getWorkspaceFeatures(): Features {

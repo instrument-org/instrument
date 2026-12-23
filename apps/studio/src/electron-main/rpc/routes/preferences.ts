@@ -5,11 +5,7 @@ import {
   notificationSettingsTarget,
   openNotificationSettings as openSystemNotificationSettings,
 } from "@/electron-main/lib/notification-settings";
-import {
-  effectiveDefaultModelURI,
-  saveDefaultModelAsPerson,
-  storedDefaultModelURI,
-} from "@/electron-main/lib/set-default-model";
+import { saveDefaultModelAsPerson } from "@/electron-main/lib/set-default-model";
 import {
   effectiveImageModelURI,
   saveImageModelAsPerson,
@@ -518,15 +514,6 @@ const get = base.output(PreferencesSchema).handler(() => {
   return getPreferencesData();
 });
 
-/** What moves the default model: the choice itself, and the connections and the sign-in it runs on. */
-function defaultModelChanges(signal: AbortSignal | undefined) {
-  return [
-    publisher.subscribe("preferences.updated", { signal }),
-    publisher.subscribe("provider-config.updated", { signal }),
-    publisher.subscribe("session.apiBearerToken.updated", { signal }),
-  ];
-}
-
 const live = {
   defaultModelChoice: base
     .output(eventIterator(ModelChoiceSchema.optional()))
@@ -535,23 +522,6 @@ const live = {
         changes: [publisher.subscribe("preferences.updated", { signal })],
         read: () =>
           Promise.resolve(getWorkspacePreferences().get("defaultModelChoice")),
-      });
-    }),
-  defaultModelURI: base
-    .output(eventIterator(AIGatewayModelURI.Schema.optional()))
-    .handler(async function* ({ signal }) {
-      yield* liveRead({
-        changes: defaultModelChanges(signal),
-        read: effectiveDefaultModelURI,
-      });
-    }),
-  /** The same with nothing standing in for a default not stored. */
-  storedDefaultModelURI: base
-    .output(eventIterator(AIGatewayModelURI.Schema.optional()))
-    .handler(async function* ({ signal }) {
-      yield* liveRead({
-        changes: defaultModelChanges(signal),
-        read: storedDefaultModelURI,
       });
     }),
   imageModelReset: imageModelLive.reset,

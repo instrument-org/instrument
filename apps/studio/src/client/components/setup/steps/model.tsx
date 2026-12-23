@@ -17,8 +17,7 @@ import {
   type AIGatewayModel,
   type AIGatewayModelURI,
 } from "@instrument-org/ai-gateway/client";
-import { holdsBackModels } from "@/shared/billing-account";
-import { OUR_MODELS } from "@instrument-org/shared";
+import { holdsBackModels, OUR_MODELS } from "@instrument-org/shared";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/MagnifyingGlass";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -130,7 +129,7 @@ export function useMainModelChoice(
 ) {
   const { data: list, isLoading } = useModelList();
   const { data: defaultURI, isPending: isDefaultPending } = useQuery(
-    rpcClient.preferences.live.storedDefaultModelURI.experimental_liveOptions(),
+    rpcClient.workspace.models.live.storedDefaultModelURI.experimental_liveOptions(),
   );
   const { isPending, mutate: saveDefault } = useMutation(
     rpcClient.preferences.setDefaultModelURI.mutationOptions(),

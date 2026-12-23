@@ -154,14 +154,6 @@ vi.mock("@/client/rpc/client", async () => ({
       },
     },
     preferences: {
-      live: {
-        defaultModelURI: {
-          experimental_liveOptions: query(
-            "defaultModel",
-            () => platform.defaultModel,
-          ),
-        },
-      },
       setDefaultModelURI: { mutationOptions: mutation(saveDefaultModel) },
     },
     user: {
@@ -178,6 +170,12 @@ vi.mock("@/client/rpc/client", async () => ({
     workspace: {
       models: {
         live: {
+          defaultModelURI: {
+            experimental_liveOptions: query(
+              "defaultModel",
+              () => platform.defaultModel,
+            ),
+          },
           list: {
             experimental_liveOptions: query("models", () => ({
               models: platform.models,

@@ -1,8 +1,10 @@
 import {
   isHostedFeatureAvailable,
   isPlatformSearchForEveryModel,
+  lastReadAccountState,
   nextHostedFeatureReset,
   onHostedFeaturesRecorded,
+  readAccountState,
 } from "@/electron-main/lib/hosted-features";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { hostedStateOf } from "@instrument-org/workspace/electron";
@@ -15,6 +17,7 @@ const LONGEST_TIMER_MS = 2 ** 31 - 1;
 
 function hostedNow(): HostedState {
   return hostedStateOf({
+    accountState: { lastRead: lastReadAccountState, read: readAccountState },
     isHostedFeatureAvailable,
     isPlatformSearchForEveryModel,
   });

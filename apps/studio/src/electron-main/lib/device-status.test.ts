@@ -30,7 +30,6 @@ vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
   readDarkWake: () => Promise.resolve(undefined),
 }));
 // The model listing is its own test; here it would load the key store.
-vi.mock(import("./device-models"), () => ({ startDeviceModels: vi.fn() }));
 
 vi.mock(import("./electron-logger"), () => ({
   createScopedLogger: () =>

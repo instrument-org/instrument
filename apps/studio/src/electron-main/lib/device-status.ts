@@ -12,7 +12,6 @@ import {
 import { mainDevicesFolder } from "@/electron-main/lib/main-place";
 import { app, powerMonitor } from "electron";
 
-import { startDeviceModels } from "./device-models";
 import { createScopedLogger } from "./electron-logger";
 import { AWAY_AFTER_SECONDS } from "./phone-notices";
 
@@ -152,7 +151,6 @@ export function startDeviceStatus({
       update("other device", {}, { always: true });
     }
   });
-  startDeviceModels({ deviceId, devicesDir });
 
   const heartbeat = setInterval(() => {
     update(

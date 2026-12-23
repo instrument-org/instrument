@@ -1,6 +1,8 @@
 import { type MediaModelCache } from "@instrument-org/ai-gateway";
 import { isEqual } from "radashi";
 
+import { publisher } from "../../../rpc/publisher";
+import { effectiveDefaultModelURI } from "../../model-access/default-model";
 import { type WorkspaceInput } from "../../workspace";
 import { type CachedModels } from "../main-state/models";
 import { type FromMain } from "./from-main";
@@ -69,17 +71,21 @@ function cacheFromMain<Model>({
 }
 
 /**
- * The model connections, credentials and caches, and what a web search is
- * sent with, as the host reaches them through main: the calls and the cache
- * and route writes through main's service, and the reads from the host's
- * copy of main's state, which has each write at once, held until main has
- * applied it (`FromMain.hold`).
+ * The model connections, credentials and caches, the stored default model
+ * and the account's state, and what a web search is sent with, as the host
+ * reaches them through main: the calls and the cache, route and default
+ * writes through main's service, and the reads from the host's copy of
+ * main's state, which has each write at once, held until main has applied
+ * it (`FromMain.hold`). The default a new chat starts on is worked out
+ * here (`effectiveDefaultModelURI`).
  */
 export function modelsFromMain(
   main: FromMain,
 ): Pick<
   WorkspaceInput,
+  | "accountState"
   | "defaultModelURI"
+  | "disabledProviderConfigIds"
   | "getAIProviderConfigs"
   | "getUser"
   | "imageModelCache"
@@ -89,12 +95,19 @@ export function modelsFromMain(
   | "platformSearchRequest"
   | "refreshExpiredCredentials"
   | "replaceRefusedCredential"
+  | "storedDefaultModel"
   | "videoModelCache"
   | "videoModelURI"
 > {
   const rows = main.client.models;
   return {
-    defaultModelURI: rows.defaultModelURI,
+    accountState: {
+      lastRead: () => main.state.current().hosted.accountState,
+      read: rows.accountState.read,
+    },
+    defaultModelURI: effectiveDefaultModelURI,
+    disabledProviderConfigIds: () =>
+      new Set(main.state.current().disabledProviders),
     getAIProviderConfigs: () => main.state.current().providerConfigs,
     getUser: rows.getUser,
     imageModelCache: cacheFromMain({
@@ -115,6 +128,7 @@ export function modelsFromMain(
           (state) => ({ modelCache: written(state.modelCache) }),
           applied,
         );
+        publisher.publish("models.listed", null);
       },
       write: rows.modelCache.write,
     }),
@@ -133,6 +147,23 @@ export function modelsFromMain(
     platformSearchRequest: rows.platformSearchRequest,
     refreshExpiredCredentials: rows.refreshExpiredCredentials,
     replaceRefusedCredential: rows.replaceRefusedCredential,
+    storedDefaultModel: {
+      read: () => main.state.current().preferences.storedDefaultModel,
+      save: (modelURI, { standsInFor }) => {
+        const saved = { modelURI, ...(standsInFor && { standsInFor }) };
+        const applied = rows.storedDefaultModel.save(modelURI, {
+          standsInFor,
+        });
+        main.hold(
+          (state) => ({
+            preferences: { ...state.preferences, storedDefaultModel: saved },
+          }),
+          applied,
+        );
+        publisher.publish("defaultModel.changed", null);
+        return applied;
+      },
+    },
     videoModelCache: cacheFromMain({
       cached: () => main.state.current().videoModelCache,
       hold: (written, applied) => {

@@ -70,6 +70,9 @@ vi.mock("@/electron-main/stores/machine/video-model-cache", () => ({
     return caches.video;
   },
 }));
+vi.mock("@/electron-main/stores/workspace/provider-configs", () => ({
+  getDisabledProviderConfigIds: () => new Set(),
+}));
 vi.mock("@/electron-main/stores/workspace/state", () => ({
   workspaceModelRoutes: {
     read: () => ({ ...state.routes }),

@@ -5,8 +5,13 @@ import {
   ModelListSchema,
   onReportedFastMode,
 } from "@instrument-org/ai-gateway";
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
 import { eventIterator } from "@orpc/server";
 
+import {
+  effectiveDefaultModelURI,
+  storedDefaultModelURI,
+} from "../../lib/model-access/default-model";
 import {
   cachedModelList,
   imageModels as imageModelsOf,
@@ -39,7 +44,23 @@ const list = base
   .output(ModelListSchema)
   .handler(({ context }) => listModels(context.workspaceConfig));
 
+/** The default model, read again whenever what it is worked out from changes. */
+function liveDefault(read: () => Promise<AIGatewayModelURI.Type | undefined>) {
+  return base
+    .output(eventIterator(AIGatewayModelURI.Schema.optional()))
+    .handler(async function* ({ signal }) {
+      yield* liveRead({
+        changes: [publisher.subscribe("defaultModel.changed", { signal })],
+        read,
+      });
+    });
+}
+
 const live = {
+  /** The model a new chat starts on, as Settings › Default model has it. */
+  defaultModelURI: liveDefault(effectiveDefaultModelURI),
+  /** The same with nothing standing in for a default not stored. */
+  storedDefaultModelURI: liveDefault(storedDefaultModelURI),
   /**
    * Every connection's chat models: the list as last listed, while one was,
    * then the fresh one, read again whenever the connections, the routes or

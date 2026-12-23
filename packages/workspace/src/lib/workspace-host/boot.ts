@@ -31,6 +31,9 @@ import { type HostPortGrant } from "./protocol";
 import { reportTreesToMain } from "./report-trees";
 import { acceptShellPort, setShellsFromMain } from "./shell-from-main";
 import { startWorkspace } from "./start-workspace";
+import { thisDevice } from "../chat/asks";
+import { runningDevicesFolder } from "../local-records/held-copies";
+import { startDeviceModels } from "../model-access/device-models";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 import { serveWindowPort } from "./window-ports";
 
@@ -163,4 +166,8 @@ export async function startInHost(): Promise<void> {
   );
   // Once the workspace can report, which a shell that fails to start does.
   warmBashWorker();
+  startDeviceModels({
+    deviceId: thisDevice(),
+    devicesDir: runningDevicesFolder().devicesDir,
+  });
 }

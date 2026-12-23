@@ -9,6 +9,7 @@ import {
   onModelCacheWritten,
 } from "@/electron-main/stores/machine/model-cache";
 import { diskVideoModelCache } from "@/electron-main/stores/machine/video-model-cache";
+import { getDisabledProviderConfigIds } from "@/electron-main/stores/workspace/provider-configs";
 import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 import { modelsStateOf } from "@instrument-org/workspace/electron";
 import { type ModelsState } from "@instrument-org/workspace/workspace-host-protocol";
@@ -65,6 +66,7 @@ export const modelsState = readOnChange<ModelsState>({
   },
   read: () =>
     modelsStateOf({
+      disabledProviderConfigIds: getDisabledProviderConfigIds,
       getAIProviderConfigs,
       imageModelCache: diskImageModelCache,
       modelCache: diskModelCache,

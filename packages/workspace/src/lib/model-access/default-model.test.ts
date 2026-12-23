@@ -1,113 +1,67 @@
-import {
-  AIGatewayModel,
-  AIGatewayModelURI,
-} from "@instrument-org/ai-gateway/schemas";
+import { AIGatewayModel, AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { AIProviderConfigIdSchema, OUR_MODELS } from "@instrument-org/shared";
-import {
-  type ActionInput,
-  type LoggedAction,
-} from "@instrument-org/workspace/electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { connectAccount } from "./account-check";
-import {
-  recordHostedFeatures,
-  setHostedFeaturesReader,
-} from "./hosted-features";
+import { type ActionInput, type LoggedAction } from "../actions/schema";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import {
   effectiveDefaultModelURI,
   endDefaultModelStandIn,
+  isDefaultModelChosen,
   saveDefaultModelAsPerson,
+  setAccountDefaultModel,
   setDefaultModel,
   storedDefaultModelURI,
-} from "./set-default-model";
+} from "./default-model";
 
 const state = vi.hoisted(() => ({
   connected: [] as string[],
   defaultURI: undefined as string | undefined,
   disabled: [] as string[],
   failing: [] as string[],
+  /** The account's state as the last billing status read gave it. */
+  lastRead: undefined as string | undefined,
   log: [] as object[],
+  /** What a billing status read answers now: "offline" for no answer. */
+  reads: undefined as string | undefined,
   standsInFor: undefined as string | undefined,
   token: undefined as string | undefined,
 }));
 
-vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
-  workspaceMachineDir: () => "/machine",
-}));
-vi.mock("@/electron-main/stores/machine/model-cache", () => ({
-  diskModelCache: {},
-}));
-vi.mock("@/electron-main/stores/workspace/preferences", () => ({
-  getDefaultModelStandsInFor: () => state.standsInFor,
-  getDefaultModelURI: () => state.defaultURI,
-  setDefaultModelURI: (
-    uri: string,
-    { standsInFor }: { standsInFor?: string } = {},
-  ) => {
-    state.defaultURI = uri;
-    state.standsInFor = standsInFor;
-  },
-}));
-vi.mock("@/electron-main/stores/workspace/provider-configs", () => ({
-  getDisabledProviderConfigIds: () => new Set(state.disabled),
-}));
-vi.mock("../platform-api/utils", () => ({ getToken: () => state.token }));
-vi.mock("./actions", () => ({
-  recordPersonAction: (action: object) => {
-    state.log.push(action);
-  },
-}));
-vi.mock("./capture-server-exception", () => ({ captureFor: () => vi.fn() }));
-// Instrument's models are listed for any account signed in, as the API
-// lists them, whether or not it can run them.
-vi.mock("./get-ai-provider-configs", () => ({
-  getAIProviderConfigs: () =>
-    [...(state.token ? ["instrument"] : []), ...state.connected].map(
-      (type) => ({ id: type, type }),
-    ),
-}));
-vi.mock("./chatgpt-account", () => ({
-  chatGPTAccountPlan: () => "plus",
-  chatGPTAccountsStatus: () => ({
-    accounts: [{ id: "chatgpt-account", state: "signed-in" }],
-  }),
-  refreshExpiredTokens: () => Promise.resolve(),
-}));
-vi.mock("./claude-account", () => ({}));
-vi.mock("./grok-account", () => ({}));
-vi.mock("@instrument-org/ai-gateway/electron", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  fetchModelResultsForProviders: (configs: { type: string }[]) =>
-    Promise.resolve(
-      configs.map(({ type }) => ({
-        ok: !state.failing.includes(type),
-        value: [auto, gpt, keyModel].filter(
-          ({ params }) => params.provider === type,
-        ),
-      })),
-    ),
-}));
-vi.mock("./workspace-host-client", () => ({
-  hostClientAfterInbox: () =>
-    Promise.resolve({
-      client: {
-        internal: {
-          settings: { checkAccount: () => Promise.resolve({ state: "ready" }) },
-        },
-      },
-      inboxSeq: 1,
-    }),
-}));
-vi.mock("./main-state-sources", () => ({ checkMainState: () => undefined }));
-vi.mock("@instrument-org/workspace/electron", () => ({
+vi.mock(import("../actions/log"), async (importOriginal) => ({
+  ...(await importOriginal()),
   newestActionIn: (_dir: string, which: (action: LoggedAction) => boolean) =>
     Promise.resolve(
       // `as`: the log above holds actions without their times, which nothing here reads.
       (state.log as LoggedAction[]).findLast(which),
     ),
+  recordAction: (action: ActionInput) => {
+    state.log.push(action);
+    return true;
+  },
+}));
+vi.mock(import("../actions/model-words"), () => ({
   modelWords: (uri: string) => uri,
 }));
+vi.mock(
+  import("@instrument-org/ai-gateway/electron"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    fetchModelResultsForProviders: ((configs: { type: string }[]) =>
+      Promise.resolve(
+        configs.map((config) =>
+          state.failing.includes(config.type)
+            ? { error: { config, message: "unreachable" }, ok: false }
+            : {
+                ok: true,
+                value: [auto, gpt, keyModel].filter(
+                  ({ params }) => params.provider === config.type,
+                ),
+              },
+        ),
+      )) as never,
+  }),
+);
 
 function model(
   provider: "chatgpt-account" | "instrument" | "openrouter",
@@ -142,11 +96,12 @@ const keyModel = model("openrouter", "gpt-5.5");
 /** Signs in to Instrument on an account in `accountState`, or one whose state can't be read. */
 function signIn(accountState: string | undefined) {
   state.token = "token";
-  setHostedFeaturesReader(() =>
-    accountState === undefined
-      ? Promise.reject(new Error("offline"))
-      : Promise.resolve({ account: { state: accountState } }),
-  );
+  state.reads = accountState ?? "offline";
+}
+
+/** A billing status read for this sign-in that found the account in `accountState`. */
+function recordHostedFeatures(_features: object, account: { state: string }) {
+  state.lastRead = account.state;
 }
 
 /** A default as it stands, and the log's line for whoever set it. */
@@ -160,17 +115,57 @@ function defaultSetBy(by: "app" | "person", uri: string = auto.uri) {
   } satisfies ActionInput);
 }
 
+/**
+ * ChatGPT signed in and checked, which makes its model the default where
+ * nothing is chosen (`connectAccount` in main).
+ */
 async function connectChatGPT() {
   state.connected.push("chatgpt-account");
-  await connectAccount({ provider: "chatgpt" });
+  if (!(await isDefaultModelChosen("connecting"))) {
+    await setAccountDefaultModel({ provider: "chatgpt" });
+  }
 }
 
 beforeEach(() => {
+  setWorkspaceConfig({
+    ...getWorkspaceConfig(),
+    accountState: {
+      lastRead: () => (state.token ? state.lastRead : undefined),
+      read: () =>
+        Promise.resolve(
+          state.token
+            ? state.reads === "offline"
+              ? undefined
+              : state.reads
+            : "signed-out",
+        ),
+    },
+    disabledProviderConfigIds: () => new Set(state.disabled),
+    // Instrument's models are listed for any account signed in, as the API
+    // lists them, whether or not it can run them.
+    getAIProviderConfigs: () =>
+      [...(state.token ? ["instrument"] : []), ...state.connected]
+        .filter((type) => !state.disabled.includes(type))
+        .map((type) => ({ cacheIdentifier: type, id: type, type })) as never,
+    storedDefaultModel: {
+      read: () => ({
+        ...(state.defaultURI && { modelURI: state.defaultURI as never }),
+        ...(state.standsInFor && { standsInFor: state.standsInFor as never }),
+      }),
+      save: (uri, { standsInFor }) => {
+        state.defaultURI = uri;
+        state.standsInFor = standsInFor;
+        return Promise.resolve();
+      },
+    },
+  });
   state.connected = [];
   state.defaultURI = undefined;
   state.disabled = [];
   state.failing = [];
+  state.lastRead = undefined;
   state.log = [];
+  state.reads = undefined;
   state.standsInFor = undefined;
   state.token = undefined;
 });

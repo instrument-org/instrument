@@ -10,6 +10,7 @@ import { control } from "./control";
 import { debug } from "./debug";
 import { events } from "./events";
 import { inbox } from "./inbox";
+import { models } from "./models";
 import { privateChats } from "./private-chats";
 import { projects } from "./projects";
 import { schedules } from "./schedules";
@@ -33,6 +34,7 @@ export const hostInternalRouter = {
   debug,
   events,
   inbox,
+  models,
   privateChats,
   projects,
   schedules,

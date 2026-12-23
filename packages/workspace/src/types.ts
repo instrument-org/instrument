@@ -575,6 +575,39 @@ export interface WorkspaceConfig {
    */
   defaultModelURI?: () => Promise<AIGatewayModelURI.Type | undefined>;
   /**
+   * The default model Settings stores, whoever chose it, and the Instrument
+   * model it stands in for until a plan starts, if it does. A save without
+   * `standsInFor` clears what it stood in for, and settles once it is
+   * stored. Absent, nothing is stored, and the app chooses no default of
+   * its own.
+   */
+  storedDefaultModel?: {
+    read(): {
+      modelURI?: AIGatewayModelURI.Type;
+      standsInFor?: AIGatewayModelURI.Type;
+    };
+    save(
+      modelURI: AIGatewayModelURI.Type,
+      options: { standsInFor?: AIGatewayModelURI.Type },
+    ): Promise<void>;
+  };
+  /**
+   * The Instrument account's `state`, as the platform's billing status gives
+   * it: `read` asks the platform now (`signed-out` with no account, undefined
+   * with no answer in time), and `lastRead` answers what the last status
+   * read for this sign-in said, undefined before one. Absent, the account's
+   * state is never known.
+   */
+  accountState?: {
+    lastRead(): string | undefined;
+    read(): Promise<string | undefined>;
+  };
+  /**
+   * The connections turned off in Settings, by id, which
+   * `getAIProviderConfigs` leaves out. Absent, none is.
+   */
+  disabledProviderConfigIds?: () => ReadonlySet<string>;
+  /**
    * The image model every chat makes images with, as Settings › Image model
    * has it: a model on one connection. With none stored, the host stores the
    * one `firstImageModelURI` picks from the connections that make images,

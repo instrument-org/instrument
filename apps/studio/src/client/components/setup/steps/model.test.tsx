@@ -112,6 +112,12 @@ vi.mock("@/client/rpc/client", async () => ({
     workspace: {
       models: {
         live: {
+          storedDefaultModelURI: {
+            experimental_liveOptions: () => ({
+              queryFn: () => state.defaultURI ?? null,
+              queryKey: ["default"],
+            }),
+          },
           list: {
             experimental_liveOptions: () => ({
               queryFn: () => ({
@@ -128,14 +134,6 @@ vi.mock("@/client/rpc/client", async () => ({
       },
     },
     preferences: {
-      live: {
-        storedDefaultModelURI: {
-          experimental_liveOptions: () => ({
-            queryFn: () => state.defaultURI ?? null,
-            queryKey: ["default"],
-          }),
-        },
-      },
       setDefaultModelURI: {
         mutationOptions: () => ({
           mutationFn: ({ modelURI }: { modelURI: string }) => {

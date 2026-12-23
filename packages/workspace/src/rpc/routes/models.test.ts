@@ -17,11 +17,14 @@ const mocks = vi.hoisted(() => ({
   listImageModels: vi.fn(),
 }));
 
-vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  fetchModelResultsForProviders: mocks.fetchModels,
-  listImageModels: mocks.listImageModels,
-}));
+vi.mock(
+  import("@instrument-org/ai-gateway/electron"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    fetchModelResultsForProviders: mocks.fetchModels,
+    listImageModels: mocks.listImageModels,
+  }),
+);
 
 const cachedModel = AIGatewayModel.Schema.parse({
   author: "anthropic",

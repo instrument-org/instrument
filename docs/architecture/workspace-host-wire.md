@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-103 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+104 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -86,7 +86,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.hostSetup.startValues` | call | electron |
 | `services.layoutMarks.write` | call | main-store |
 | `services.logs.write` | notice | main-store |
-| `services.models.defaultModelURI` | call | main-store |
+| `services.models.accountState.read` | call | secret |
 | `services.models.getUser` | call | secret |
 | `services.models.imageModelCache.write` | notice | main-store |
 | `services.models.imageModelURI` | call | main-store |
@@ -95,6 +95,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.models.platformSearchRequest` | call | secret |
 | `services.models.refreshExpiredCredentials` | call | secret |
 | `services.models.replaceRefusedCredential` | call | secret |
+| `services.models.storedDefaultModel.save` | call | main-store |
 | `services.models.videoModelCache.write` | notice | main-store |
 | `services.models.videoModelURI` | call | main-store |
 | `services.personData.approximateLocation` | call | secret |
@@ -129,6 +130,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 | Function | Answered by |
 | --- | --- |
+| `accountState.lastRead` | mirror |
 | `apps.oauth.redirectUrl` | mirror |
 | `apps.oauth.relayRedirectUrl` | mirror |
 | `apps.oauth.relayTokenUrl` | mirror |
@@ -143,6 +145,8 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `browser.tabsWithSoundNews` | mirror |
 | `chatTabOf` | mirror |
 | `cloudServiceOf` | host |
+| `defaultModelURI` | host |
+| `disabledProviderConfigIds` | mirror |
 | `finderEntries` | host |
 | `getAIProviderConfigs` | mirror |
 | `imageModelCache.read` | mirror |
@@ -161,6 +165,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `modelRoutes.unavailable` | mirror |
 | `requestDownload` | host |
 | `resolveAlias` | host |
+| `storedDefaultModel.read` | mirror |
 | `tablessPages.list` | mirror |
 | `videoModelCache.read` | mirror |
 | `webSearch` | host |
@@ -168,7 +173,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-119 procedures only main may call, and the 182 of the window port below.
+125 procedures only main may call, and the 184 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -276,6 +281,12 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.events.turnEnds` | stream |
 | `internal.events.turnEndsElsewhere` | stream |
 | `internal.inbox.post` | call |
+| `internal.models.effectiveDefault` | call |
+| `internal.models.endDefaultStandIn` | call |
+| `internal.models.isDefaultChosen` | call |
+| `internal.models.saveDefaultAsPerson` | call |
+| `internal.models.setAccountDefault` | call |
+| `internal.models.setDefault` | call |
 | `internal.privateChats.live` | stream |
 | `internal.projects.createProject` | call |
 | `internal.projects.projectDetails` | call |
@@ -318,7 +329,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-182 procedures, served to each window on a port of its own and to main on the host port.
+184 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -436,7 +447,9 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.message.older` | call |
 | `workspace.message.version` | call |
 | `workspace.models.list` | call |
+| `workspace.models.live.defaultModelURI` | stream |
 | `workspace.models.live.list` | stream |
+| `workspace.models.live.storedDefaultModelURI` | stream |
 | `workspace.permissions.allowThroughProtection` | call |
 | `workspace.permissions.answer` | call |
 | `workspace.permissions.cloudFolders` | call |

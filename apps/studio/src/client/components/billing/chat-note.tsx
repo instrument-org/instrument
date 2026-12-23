@@ -159,7 +159,7 @@ export function useChatNote({
       (model) => model.params.provider !== OUR_MODELS.providerType,
     ) ?? false;
   const { data: defaultModelURI } = useQuery(
-    rpcClient.preferences.live.defaultModelURI.experimental_liveOptions(),
+    rpcClient.workspace.models.live.defaultModelURI.experimental_liveOptions(),
   );
   const { mutate: saveDefaultModel } = useMutation(
     rpcClient.preferences.setDefaultModelURI.mutationOptions(),

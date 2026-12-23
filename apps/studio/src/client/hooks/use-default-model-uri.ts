@@ -9,7 +9,7 @@ import { useState } from "react";
 
 export function useDefaultModelURI() {
   const { data: serverModelURI } = useQuery(
-    rpcClient.preferences.live.defaultModelURI.experimental_liveOptions(),
+    rpcClient.workspace.models.live.defaultModelURI.experimental_liveOptions(),
   );
   const { data: serverChoice } = useQuery(
     rpcClient.preferences.live.defaultModelChoice.experimental_liveOptions(),

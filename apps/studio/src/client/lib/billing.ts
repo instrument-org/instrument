@@ -1,8 +1,11 @@
 import { type FeedbackWriteup } from "@/client/atoms/report-dialog";
 import { displayLocale } from "@/client/lib/display-locale";
 import { type RPCOutput } from "@/client/rpc/client";
-import { holdsBackModels } from "@/shared/billing-account";
-import { APP_NAME, type BillingNextStep } from "@instrument-org/shared";
+import {
+  APP_NAME,
+  type BillingNextStep,
+  holdsBackModels,
+} from "@instrument-org/shared";
 
 type Offer = RPCOutput["billing"]["offer"];
 type OfferPlan = Offer["plans"][number];

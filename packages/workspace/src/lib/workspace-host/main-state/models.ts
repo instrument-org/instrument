@@ -22,6 +22,8 @@ export interface ModelsState {
   providerConfigs: AIGatewayProviderConfig.Type[];
   /** The connections this computer has that no model path reaches just now, by id (`modelRoutes.unavailable`). */
   unavailableProviders: string[];
+  /** The connections turned off in Settings, by id (`disabledProviderConfigIds`). */
+  disabledProviders: string[];
   modelRoutes: ModelRouteTable;
   modelCache: CachedModels<AIGatewayModel.Type>;
   imageModelCache: CachedModels<AIGatewayImageModel.Type>;
@@ -50,6 +52,7 @@ export function modelsStateOf(
   config: Partial<
     Pick<
       WorkspaceConfig,
+      | "disabledProviderConfigIds"
       | "getAIProviderConfigs"
       | "imageModelCache"
       | "modelCache"
@@ -60,6 +63,7 @@ export function modelsStateOf(
 ): ModelsState {
   const providerConfigs = config.getAIProviderConfigs?.() ?? [];
   return {
+    disabledProviders: [...(config.disabledProviderConfigIds?.() ?? [])],
     imageModelCache: cachedModelsOf(config.imageModelCache, providerConfigs),
     modelCache: cachedModelsOf(config.modelCache, providerConfigs),
     modelRoutes: config.modelRoutes?.read() ?? {},

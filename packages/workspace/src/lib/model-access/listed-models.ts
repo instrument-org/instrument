@@ -5,8 +5,8 @@ import {
   modelChoicesFor,
   modelDetailsFor,
   routeKeyOf,
-} from "@instrument-org/ai-gateway/electron";
-import type { ListedModel } from "@instrument-org/workspace/electron";
+} from "@instrument-org/ai-gateway";
+import { type ListedModel } from "../records/device-models-file";
 import { pick, shake } from "radashi";
 
 /**

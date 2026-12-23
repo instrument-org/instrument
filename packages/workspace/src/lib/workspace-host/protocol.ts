@@ -75,7 +75,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 4;
+export const HOST_PROTOCOL_VERSION = 5;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -561,13 +561,15 @@ const hostedRows = {
 } as const satisfies RowTable<HostedService>;
 
 /**
- * The models, the writes to their caches and routes, the account and what a
- * web search is sent with. The connections, caches and routes the host
- * reads from its copy of main's state (`ModelsState`).
+ * The models, the writes to their caches and routes and to the default
+ * model Settings stores, the account and its state, and what a web search
+ * is sent with. The connections, caches and routes the host reads from its
+ * copy of main's state (`ModelsState`), the stored default from the
+ * preferences (`PreferencesState`), and the account's last-read state from
+ * the hosted features (`HostedState`).
  */
 export type ModelsService = Pick<
   WorkspaceConfig,
-  | "defaultModelURI"
   | "getUser"
   | "imageModelURI"
   | "platformSearchRequest"
@@ -575,12 +577,17 @@ export type ModelsService = Pick<
   | "replaceRefusedCredential"
   | "videoModelURI"
 > & {
+  accountState?: Pick<NonNullable<WorkspaceConfig["accountState"]>, "read">;
   imageModelCache?: Pick<
     NonNullable<WorkspaceConfig["imageModelCache"]>,
     "write"
   >;
   modelCache: Pick<WorkspaceConfig["modelCache"], "write">;
   modelRoutes?: Pick<NonNullable<WorkspaceConfig["modelRoutes"]>, "remember">;
+  storedDefaultModel?: Pick<
+    NonNullable<WorkspaceConfig["storedDefaultModel"]>,
+    "save"
+  >;
   videoModelCache?: Pick<
     NonNullable<WorkspaceConfig["videoModelCache"]>,
     "write"
@@ -588,7 +595,7 @@ export type ModelsService = Pick<
 };
 
 const modelsRows = {
-  defaultModelURI: "call",
+  accountState: { read: "call" },
   getUser: "call",
   imageModelCache: { write: "notice" },
   imageModelURI: "call",
@@ -597,6 +604,7 @@ const modelsRows = {
   platformSearchRequest: "call",
   refreshExpiredCredentials: "call",
   replaceRefusedCredential: "call",
+  storedDefaultModel: { save: "call" },
   videoModelCache: { write: "notice" },
   videoModelURI: "call",
 } as const satisfies RowTable<ModelsService>;
@@ -1003,7 +1011,7 @@ export const WHY_IN_MAIN = {
   "services.hosted.noteHostedRefusal": "secret",
   "services.layoutMarks.write": "main-store",
   "services.logs.write": "main-store",
-  "services.models.defaultModelURI": "main-store",
+  "services.models.accountState.read": "secret",
   "services.models.getUser": "secret",
   "services.models.imageModelCache.write": "main-store",
   "services.models.imageModelURI": "main-store",
@@ -1012,6 +1020,7 @@ export const WHY_IN_MAIN = {
   "services.models.platformSearchRequest": "secret",
   "services.models.refreshExpiredCredentials": "secret",
   "services.models.replaceRefusedCredential": "secret",
+  "services.models.storedDefaultModel.save": "main-store",
   "services.models.videoModelCache.write": "main-store",
   "services.models.videoModelURI": "main-store",
   "services.personData.approximateLocation": "secret",
@@ -1076,6 +1085,7 @@ export const ROWS_IN_CONFIG = {
  *   it what the request is sent with (`platformWebSearch`).
  */
 export const ANSWERED_IN_HOST = {
+  "accountState.lastRead": "mirror",
   "apps.oauth.redirectUrl": "mirror",
   "apps.oauth.relayRedirectUrl": "mirror",
   "apps.oauth.relayTokenUrl": "mirror",
@@ -1090,6 +1100,8 @@ export const ANSWERED_IN_HOST = {
   "browser.tabsWithSoundNews": "mirror",
   chatTabOf: "mirror",
   cloudServiceOf: "host",
+  defaultModelURI: "host",
+  disabledProviderConfigIds: "mirror",
   finderEntries: "host",
   getAIProviderConfigs: "mirror",
   "imageModelCache.read": "mirror",
@@ -1108,6 +1120,7 @@ export const ANSWERED_IN_HOST = {
   "modelRoutes.unavailable": "mirror",
   requestDownload: "host",
   resolveAlias: "host",
+  "storedDefaultModel.read": "mirror",
   "tablessPages.list": "mirror",
   "videoModelCache.read": "mirror",
   webSearch: "host",

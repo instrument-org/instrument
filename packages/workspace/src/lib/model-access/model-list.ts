@@ -13,7 +13,7 @@ import {
   makesVideo,
   type ModelList,
   modelListOf,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 
 import { type WorkspaceConfig } from "../../types";
 

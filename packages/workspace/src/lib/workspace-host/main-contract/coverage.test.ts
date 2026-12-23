@@ -235,6 +235,7 @@ function hostConfigOverPort(reached: Set<string>) {
 const ARGUMENTS: Partial<Record<keyof typeof CROSSINGS, unknown[]>> = {
   "imageModelCache.write": ["cache", []],
   "modelCache.write": ["cache", []],
+  "storedDefaultModel.save": ["model", {}],
   "tablessPages.keep": [{ chatId: "chat", tabId: StoreId.newTabId() }],
   "videoModelCache.write": ["cache", []],
 };

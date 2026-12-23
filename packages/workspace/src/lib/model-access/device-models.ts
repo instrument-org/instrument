@@ -1,26 +1,15 @@
+import { publisher } from "../../rpc/publisher";
+import { type DeviceId } from "../../schemas/device-id";
+import { whenWorkspaceHasOtherDevice } from "../records/device-file";
 import {
-  type DeviceId,
   isSameModelList,
   type ListedModel,
   readDeviceModels,
-  whenWorkspaceHasOtherDevice,
   writeDeviceModelsFile,
-} from "@instrument-org/workspace/electron";
-
-import { publisher } from "../rpc/publisher";
-import {
-  diskModelCache,
-  onModelCacheWritten,
-} from "../stores/machine/model-cache";
-import { createScopedLogger } from "./electron-logger";
-import {
-  getAIProviderConfigs,
-  unavailableProviderConfigIds,
-} from "./get-ai-provider-configs";
+} from "../records/device-models-file";
+import { getWorkspaceConfig } from "../workspace-config";
+import { effectiveDefaultModelURI } from "./default-model";
 import { listedModelsOf } from "./listed-models";
-import { effectiveDefaultModelURI } from "./set-default-model";
-
-const log = createScopedLogger("deviceModels");
 
 /** How long a change waits for the next before the file is written. */
 const SETTLE_MS = 5000;
@@ -69,12 +58,13 @@ export function startDeviceModels({
 
   const write = (reason: string) => {
     queue = queue.then(async () => {
-      const unavailable = unavailableProviderConfigIds();
-      const configs = getAIProviderConfigs().filter(
-        ({ id }) => !unavailable.has(id),
-      );
+      const config = getWorkspaceConfig();
+      const unavailable = config.modelRoutes?.unavailable() ?? new Set();
+      const configs = config
+        .getAIProviderConfigs()
+        .filter(({ id }) => !unavailable.has(id));
       const cached = configs.flatMap(
-        (config) => diskModelCache.read(config.cacheIdentifier) ?? [],
+        ({ cacheIdentifier }) => config.modelCache.read(cacheIdentifier) ?? [],
       );
       // Connections whose lists are not cached yet would read as none: the
       // first list written to the cache comes back here.
@@ -93,7 +83,7 @@ export function startDeviceModels({
         await writeDeviceModelsFile({ device: deviceId, devicesDir, models });
         written = models;
       } catch (error) {
-        log.warn(
+        console.warn(
           `Could not write the models this computer lists (${reason})`,
           error,
         );
@@ -109,13 +99,13 @@ export function startDeviceModels({
       }
     },
   );
-  onModelCacheWritten(() => {
+  publisher.subscribe("models.listed", () => {
     update("models");
   });
-  publisher.subscribe("provider-config.updated", () => {
+  publisher.subscribe("models.changed", () => {
     update("connections");
   });
-  publisher.subscribe("preferences.updated", () => {
+  publisher.subscribe("defaultModel.changed", () => {
     update("default model");
   });
 }

@@ -106,13 +106,13 @@ beforeEach(() => {
 });
 
 describe("ChooseAI", () => {
-  it("offers Instrument AI while signed out", async () => {
+  it("offers Instrument’s AI while signed out", async () => {
     instrument.signedIn = false;
     instrument.start.mockResolvedValue({ outcome: { kind: "canceled" } });
     renderChoices();
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Sign in to use Instrument AI",
+        name: "Sign in to use Instrument’s AI",
       }),
     );
     expect(instrument.start).toHaveBeenCalledWith({ place: "setup" });
@@ -127,7 +127,7 @@ describe("ChooseAI", () => {
     renderChoices();
     expect(
       await screen.findByRole("button", {
-        name: "Sign in to try Instrument AI free",
+        name: "Sign in to try Instrument’s AI free",
       }),
     ).toBeTruthy();
     expect(
@@ -148,7 +148,7 @@ describe("ChooseAI", () => {
     renderChoices();
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Sign in to try Instrument AI free",
+        name: "Sign in to try Instrument’s AI free",
       }),
     );
     expect(screen.getByText(/Try it free for 7 days\./)).toBeTruthy();

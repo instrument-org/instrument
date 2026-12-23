@@ -620,7 +620,10 @@ const bashCapability = defineCapability({
               return {
                 exitCode: result.exitCode,
                 output: result.spilled ? result.stdout : joinedOutput(result),
-                ...(result.spilled && { spilled: result.spilled }),
+                ...(result.spilled && {
+                  spilled: result.spilled,
+                  spillFile: { absolute: spillTo, path: toolOutputFile },
+                }),
               };
             } catch (error) {
               if (runSignal.aborted) {

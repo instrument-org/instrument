@@ -718,6 +718,7 @@ function toJson(process: BackgroundProcessInfo) {
     id: process.id,
     logFilePath: process.logFilePath,
     pids: process.pids,
+    spillFilePath: process.spillFilePath,
     status: process.status,
   };
 }

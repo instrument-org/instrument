@@ -17,6 +17,8 @@ import {
 import { ensureForegroundWindowVisible } from "@/electron-main/windows/ensure-foreground-visible";
 import { finishBeforeLeaving } from "@/electron-main/windows/finish-before-leaving";
 import { getForegroundWindow } from "@/electron-main/windows/foreground";
+import { keepsOffScreen } from "@/electron-main/windows/on-screen";
+import { comeBack } from "@/electron-main/tray/tray";
 import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedules";
 import { is } from "@electron-toolkit/utils";
 import {
@@ -46,13 +48,14 @@ import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
 import { followHost } from "./follow-host";
 import { isDictationInProgress } from "./dictation-in-progress";
-import { logger } from "./electron-logger";
+import { flushLog, logger } from "./electron-logger";
 import { installPythonBaseInEachRun } from "./install-python-base";
 import { getWorkspaceFolder, workspaceInAppData } from "./get-workspace-folder";
 import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
 import { startGettingStarted } from "../getting-started/make-getting-started";
 import { quitMachine } from "./quit-machine";
 import { jobNamesOf, quitPrompt } from "./quit-prompt";
+import { windowForQuitQuestion } from "./quit-question";
 import {
   askRunningWorkspace,
   QUIT_FLUSH_MS,
@@ -107,6 +110,12 @@ import { trashInput } from "./workspace-input/trash";
 
 /** What the watchdog gives `app.exit` past teardown's own deadline. */
 const QUIT_WATCHDOG_SLACK_MS = ms("5 seconds");
+
+/**
+ * The longest `app.exit` waits for the log's last lines to reach the file,
+ * well inside the watchdog's slack.
+ */
+const QUIT_LOG_FLUSH_MS = ms("500 ms");
 
 /**
  * The workspace's host process, forked once for the app's run: a start
@@ -267,13 +276,31 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     });
   });
 
-  // The window a quit's question hangs from: none while the app runs behind
-  // its menu bar icon with its windows put away, where a sheet on one would
-  // never be seen.
-  const visibleForegroundWindow = () => {
-    const window = getForegroundWindow();
-    return window?.isVisible() ? window : null;
-  };
+  // The window a quit's question hangs from, so it is a sheet on the window
+  // it asks about rather than a detached app-modal box that can end up
+  // behind it: the one in front where it is on screen. With none on screen
+  // (the app running behind its menu bar icon with its windows put away, or
+  // in the Dock with every window closed), a sheet on a hidden window would
+  // never be seen, so on macOS the windows Quit put away come back, or the
+  // one in front, or a new one (`windowForQuitQuestion`). An instance an
+  // agent drives holds every question for its script, so nothing comes up.
+  const windowForQuestion = () =>
+    windowForQuitQuestion({
+      bringUpWindow: () => {
+        if (keepsOffScreen()) {
+          return null;
+        }
+        if (!comeBack()) {
+          ensureForegroundWindowVisible();
+        }
+        return getForegroundWindow();
+      },
+      platform: process.platform,
+      visibleWindow: () => {
+        const window = getForegroundWindow();
+        return window?.isVisible() ? window : null;
+      },
+    });
 
   // Quitting mid-dictation throws away what was said, which the person likely
   // forgot was still recording, so it asks before anything else.
@@ -290,7 +317,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       noLink: true,
       type: "warning",
     };
-    const parentWindow = visibleForegroundWindow();
+    const parentWindow = await windowForQuestion();
     const { response } = await (parentWindow
       ? dialog.showMessageBox(parentWindow, options)
       : dialog.showMessageBox(options));
@@ -346,10 +373,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       type: "warning",
     };
 
-    // Parent the dialog on the window that is being closed so it is
-    // window-modal, rather than a detached app-modal box that can end up behind
-    // the window it is asking about.
-    const parentWindow = visibleForegroundWindow();
+    const parentWindow = await windowForQuestion();
     const { response } = await (parentWindow
       ? dialog.showMessageBox(parentWindow, options)
       : dialog.showMessageBox(options));
@@ -400,7 +424,11 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           writeTabGroupsFileNow();
           writeSessionCookiesNow();
           writeDeviceStatusClosed();
-          app.exit(quitExitCode());
+          // The log's last lines, this stage's among them, go out on main's
+          // event loop, which `app.exit` ends: they get a moment to land.
+          void flushLog(QUIT_LOG_FLUSH_MS).finally(() => {
+            app.exit(quitExitCode());
+          });
         },
         reportAgentsStopTimeout: () => {
           captureServerException(new Error("Agents still at work on quit"));

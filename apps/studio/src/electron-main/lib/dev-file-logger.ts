@@ -62,6 +62,23 @@ export function openDevLog() {
   }
 }
 
+/**
+ * Settles once every entry written so far is in the file, for an exit that
+ * would otherwise end the process with the last ones still queued.
+ */
+export function flushDevLog(): Promise<void> {
+  const stream = logStream;
+  if (!stream?.writable) {
+    return Promise.resolve();
+  }
+  // Called back once it and every write before it are done, or have failed.
+  return new Promise((resolve) => {
+    stream.write("", () => {
+      resolve();
+    });
+  });
+}
+
 function closeDevLog() {
   const stream = logStream;
   logStream = undefined;

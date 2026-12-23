@@ -9,6 +9,7 @@ import { inspect } from "node:util";
 
 import { breadcrumbLogTransport } from "./breadcrumbs";
 import {
+  flushDevLog,
   getDevLogFilePath,
   openDevLog,
   writeDevLogEntry,
@@ -115,6 +116,22 @@ log.transports.file = Object.assign((message: Parameters<Transport>[0]) => {
 }, fileTransport);
 
 log.transports.console.level = getConsoleLevel();
+
+/**
+ * Settles once the lines logged so far are in the log file, or after
+ * `withinMs` where the disk is slower than that: the file is written on
+ * main's event loop, which `app.exit` ends with the last lines still queued.
+ */
+export async function flushLog(withinMs: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    Promise.all([fileWriter.flush(), flushDevLog()]),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, withinMs);
+    }),
+  ]);
+  clearTimeout(timer);
+}
 
 /**
  * Turn the console transport off for good, for a failed write to the

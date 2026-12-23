@@ -173,7 +173,7 @@ export function taskEventModelNote(
     )
   ) {
     return systemNote`
-      ${data.events.length === 1 ? "Chats restarted while a task you created was working: the process that runs them crashed and started again, with the app open throughout." : "Chats restarted while tasks you created were working: the process that runs them crashed and started again, with the app open throughout."}
+      ${data.events.length === 1 ? "Instrument ran into a problem while a task you created was working: the process that runs chats crashed and started again, with the app open throughout." : "Instrument ran into a problem while tasks you created were working: the process that runs chats crashed and started again, with the app open throughout."}
       ${lines.join("\n")}
       Pick up what the user still wants before starting anything over.
     `;

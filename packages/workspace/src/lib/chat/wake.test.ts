@@ -835,7 +835,7 @@ describe("a task a crash cut off", () => {
       [
         "
       <instrument-system-note>
-      Chats restarted while a task you created was working: the process that runs them crashed and started again, with the app open throughout.
+      Instrument ran into a problem while a task you created was working: the process that runs chats crashed and started again, with the app open throughout.
       - t1 ("Audit the vault") did not finish: Instrument ran into a problem while counting to a million (1 second of work, 0 tokens so far). \`instrument task send t1\` picks it up again.
       Pick up what the user still wants before starting anything over.
       </instrument-system-note>",

@@ -242,8 +242,8 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
 /**
  * Starts the workspace's host again once it stopped for good this run
  * (`workspaceProcessStoppedAt`), for a start of the workspace asked for
- * again: the supervisor starts the next run afresh, and Help's notice that
- * chats stopped goes. Nothing while a host may still run, which would be a
+ * again: the supervisor starts the next run afresh, and the notice that
+ * Instrument needs to restart goes. Nothing while a host may still run, which would be a
  * second writer of this device's records.
  */
 export function startWorkspaceHostAfresh(): void {

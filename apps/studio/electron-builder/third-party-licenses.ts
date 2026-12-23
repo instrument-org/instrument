@@ -29,6 +29,7 @@ import type { ElectronPlatform } from "./paths";
 
 import { FFMPEG_RELEASE, FFMPEG_VERSION } from "./ffmpeg-release";
 import { THIRD_PARTY_NOTICES_FILE_NAME } from "./third-party-notices";
+import { enginePackage } from "./verify-dictation-engine";
 
 const STUDIO_DIR = path.resolve(import.meta.dirname, "..");
 const PACKAGE_ROOTS = {
@@ -341,16 +342,57 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     version: packageVersion,
   },
   {
-    // The FFI library main reads Windows' foreground window through, and its
-    // addon in the platform package beside it.
+    // The FFI library the speech engine is called through, and Windows'
+    // foreground window read, with its addon in the platform package beside it.
     files: ["LICENSE.txt"],
     id: "koffi",
     license: () => "MIT",
     name: "Koffi (koffi)",
     origin: { from: "studio", package: "koffi" },
-    platforms: ["win32"],
     ships: ["node_modules/koffi/", "node_modules/@koromix/"],
     version: packageVersion,
+  },
+  {
+    // The platform package beside this one carries the libraries and the
+    // texts of what they are built from.
+    files: [
+      {
+        from: `../${enginePackage(process.platform, process.arch)}/licenses`,
+        to: "libraries",
+      },
+      "LICENSE",
+    ],
+    id: "transcribe-cpp",
+    license: () => "MIT",
+    name: "transcribe.cpp (transcribe-cpp), with ggml, miniz and Silero VAD",
+    origin: { from: "studio", package: "transcribe-cpp" },
+    // The speech detector is weights alone, under the Silero VAD text.
+    ships: ["node_modules/@transcribe-cpp/", "resources/silero-vad-v6.2.gguf"],
+    version: packageVersion,
+  },
+  {
+    // Not in the app: dictation downloads it when asked. Its license asks that
+    // whoever passes it on includes the license and the notice.
+    checkedIn: ["LICENSE", "NOTICE"],
+    files: [],
+    id: "parakeet",
+    license: () => "NVIDIA Open Model License",
+    name: "Parakeet Unified English 0.6B, the speech model dictation downloads",
+    origin: { from: "studio", package: "transcribe-cpp" },
+    ships: [],
+    version: () => "0.6B, 8-bit, for transcribe.cpp",
+  },
+  {
+    // Source files ported into src/dictation-engine, each naming where from.
+    checkedIn: ["LICENSE"],
+    files: [],
+    id: "hex",
+    license: () => "MIT",
+    name: "Hex, parts of its live dictation",
+    origin: { from: "studio", package: "transcribe-cpp" },
+    ships: [],
+    source: () => ["https://github.com/anomalyco/hex"],
+    version: () => "4f97c66",
   },
   {
     files: ["LICENSE"],

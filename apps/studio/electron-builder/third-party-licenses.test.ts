@@ -181,6 +181,10 @@ describe("writeThirdPartyLicenses", () => {
           "react-xlsx: MIT",
           "sqlite: blessing",
           "velopack: MIT",
+          "koffi: MIT",
+          "transcribe-cpp: MIT",
+          "parakeet: NVIDIA Open Model License",
+          "hex: MIT",
           "tailwindcss-browser: MIT",
         ]
       `);

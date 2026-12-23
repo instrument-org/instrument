@@ -2142,9 +2142,7 @@ code[data-stream-frame=""] {
 
 /* A task's name opening into its card's second line once the call names it;
  * see `task-card.tsx`, which takes the class off when it has run. The title
- * arrival's wash, over a width growing from nothing so the time after it moves
- * along rather than jumping. The width runs to the whole line, past where the
- * name stops, so the push is over early and the wash finishes on its own. */
+ * arrival's wash, over a width growing from nothing to the whole line. */
 @utility task-name-arrival {
   animation: task-name-arrival 600ms ease-out backwards;
   display: inline-block;

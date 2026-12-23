@@ -35,7 +35,7 @@ Every oRPC port posts structured clones: bytes cross as themselves, a stream as 
 
 The launch puts its windows up while this goes on (`bootstrapPrimaryInstance` in [`index.ts`](../../apps/studio/src/electron-main/index.ts)). No window reads the workspace before the launch's upgrades are done: main serves the windows' routes once the workspace's start in main is done, a window's changes to the drafts and bookmarks wait for it (`whenStartSettled`), and a call through `hostClient` made once main forked the host waits for the first run, however long it takes to start, or fails once no run follows. A start retried after it failed (setup's folder step) runs only what it left undone, and forks a host afresh only where the last one stopped for good (`createWorkspaceActor`).
 
-A run that does not answer `hello` in 10 seconds, or `start` in 2 minutes, is killed. Where no run links in a minute, main gives up on the host, and Help says chats stopped working.
+A run that does not answer `hello` in 10 seconds, or `start` in 2 minutes, is killed. Where no run links in a minute, main gives up on the host, and Help says Instrument needs to restart.
 
 ## Main's state and the inbox
 
@@ -51,7 +51,7 @@ What main tells the host one way goes through the inbox: the messages told in on
 
 The supervisor ([`workspace-host-supervisor.ts`](../../apps/studio/src/electron-main/lib/workspace-host-supervisor.ts)) pings a started host every 5 seconds and kills one that leaves six pings in a row unanswered, counting none while its inspector is open. A watchdog thread in the host takes the held thread's stack first, for the log and Help. The host starts with a 2 GB heap limit (`HOST_HEAP_LIMIT_MB`, through `--js-flags`), so a runaway ends as `oom` and is started again; a development run opens its inspector on the port `INSTRUMENT_INSPECT_HOST` names (`studio-drive boot --inspect-host`).
 
-A run that ends is followed by the next after 1, 5 and then 15 seconds, up to three ends an hour. An end that a new run would repeat (another build, a start that failed or timed out, a start the host could not read) is never followed. When no run follows, main tells every window (`workspace-stopped`), and Help says chats stopped working and offers a restart.
+A run that ends is followed by the next after 1, 5 and then 15 seconds, up to three ends an hour. An end that a new run would repeat (another build, a start that failed or timed out, a start the host could not read) is never followed. When no run follows, main tells every window (`workspace-stopped`), and Help says Instrument needs to restart and offers a restart.
 
 When a run ends:
 

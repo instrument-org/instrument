@@ -200,7 +200,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     );
   } catch (error) {
     // The host process stopped for good before the upgrades were done: the
-    // app opens without the workspace, and Help says chats stopped working.
+    // app opens without the workspace, and Help says Instrument needs to restart.
     if (workspaceProcessStoppedAt() === undefined) {
       throw error;
     }

@@ -76,8 +76,8 @@ export function SignInButton({
   /** Shows the ways to connect besides this sign-in; without it the menu has no such item. */
   onOtherWays?: (() => void) | undefined;
   onStart: (where: SignInDestination) => void;
-  size?: "default" | "sm" | "xs";
-  variant?: "brand" | "default" | "ghost" | "outline";
+  size?: "compact" | "default" | "sm" | "xs";
+  variant?: "brand" | "default" | "ghost" | "outline" | "secondary";
   waiting: boolean;
 }) {
   const browser = useDefaultBrowser();
@@ -127,7 +127,9 @@ export function SignInButton({
           className="text-foreground"
           onClick={onCancel}
           size={size}
-          variant={variant === "ghost" ? "ghost" : "outline"}
+          variant={
+            variant === "ghost" || variant === "secondary" ? variant : "outline"
+          }
         >
           Cancel
         </Button>

@@ -2,7 +2,7 @@ import {
   CLIENT_SESSION_ID_HEADER,
   type PlatformRefusal,
   platformRefusalCode,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { PlanRefusalBodySchema } from "@instrument-org/shared";
 import { z } from "zod";
 

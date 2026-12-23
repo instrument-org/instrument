@@ -1,7 +1,7 @@
 import {
   AIGatewayModelURI,
   type ModelChoice,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/schemas";
 import { errAsync, type ResultAsync } from "neverthrow";
 
 import { type ChatId } from "../schemas/chat-id";

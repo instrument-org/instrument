@@ -45,10 +45,13 @@ export const MAIN_STARTUP_BANS = {
     /^packages\/workspace\/src\/lib\/workspace-host\/internal\//,
   ],
   packages: [
+    "@ai-sdk/gateway",
     "@anthropic-ai/claude-agent-sdk",
     "@ghostery/adblocker",
     "@milkdown/crepe",
+    "@modelcontextprotocol/sdk",
     "@zip.js/zip.js",
+    "ai",
     "htmlparser2",
     "just-bash",
     "katex",
@@ -65,7 +68,7 @@ const STARTUP = {
     // re-exports that does something as it loads, so a re-export of one
     // would load the workspace in main with no import of it there.
     bannedModules: MAIN_STARTUP_BANS.modules,
-    budgetBytes: 10.9 * MB,
+    budgetBytes: 9.2 * MB,
     moduleHint:
       "The workspace runs in its host process alone: keep it out of what main imports from @instrument-org/workspace, re-exports included.",
   },

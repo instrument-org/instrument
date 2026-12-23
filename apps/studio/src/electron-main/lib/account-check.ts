@@ -8,10 +8,7 @@ import {
   chatGPTAccountDefaultModel,
   fetchModelResultsForProviders,
 } from "@instrument-org/ai-gateway/electron";
-import {
-  type AccountCheck,
-  checkAccountWithRequest,
-} from "@instrument-org/workspace/electron";
+import { type AccountCheck } from "@instrument-org/workspace/check-account";
 
 import { captureFor } from "./capture-server-exception";
 import {
@@ -311,6 +308,10 @@ async function checkWithModel(
     // A plan that lists no models has none it may use here.
     return { kind: "no-plan" };
   }
+  // Loaded here: it calls a model through the AI SDK, which main otherwise
+  // never loads.
+  const { checkAccountWithRequest } =
+    await import("@instrument-org/workspace/check-account");
   return fromAccountCheck(
     await checkAccountWithRequest({
       config: requestConfig,

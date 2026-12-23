@@ -56,7 +56,7 @@ vi.mock("./workspace-host-client", () => ({
     internal: { settings: { workspaceServerURL: mocks.workspaceServerURL } },
   }),
 }));
-vi.mock("@instrument-org/workspace/electron", () => ({
+vi.mock("@instrument-org/workspace/check-account", () => ({
   checkAccountWithRequest: mocks.checkAccountWithRequest,
 }));
 

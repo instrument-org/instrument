@@ -14,6 +14,7 @@
   "type": "module",
   "exports": {
     "./bash-worker": "./src/lib/bash-worker/entry.ts",
+    "./check-account": "./src/lib/check-account.ts",
     "./client": "./src/client.ts",
     "./cloud-service": "./src/lib/cloud-service.ts",
     "./disk-space": "./src/lib/disk-space.ts",

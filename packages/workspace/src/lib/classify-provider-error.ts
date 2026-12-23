@@ -5,7 +5,7 @@ import {
   type ProviderErrorKind,
   STREAM_ENDED_EARLY_CODE,
 } from "@instrument-org/shared";
-import { APICallError } from "ai";
+import { APICallError } from "@ai-sdk/provider";
 
 export interface ProviderErrorClassification {
   evidence: ProviderErrorEvidence;

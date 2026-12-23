@@ -177,7 +177,11 @@ describe("the AI gateway's entry for main", () => {
     const { externals, importedBy } = startupGraph([
       path.join(REPO, "packages/ai-gateway/src/electron.ts"),
     ]);
-    const loaded = ["ai", "@modelcontextprotocol/sdk"].flatMap((name) => {
+    const loaded = [
+      "ai",
+      "@ai-sdk/gateway",
+      "@modelcontextprotocol/sdk",
+    ].flatMap((name) => {
       const from = externals.get(name);
       return from ? [`${chainTo(from, importedBy)} > ${name}`] : [];
     });

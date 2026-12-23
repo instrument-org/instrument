@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const requestDecision = vi.hoisted(() => vi.fn());
 
-vi.mock("@instrument-org/ai-gateway", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@instrument-org/ai-gateway")>()),
+vi.mock("@instrument-org/ai-gateway/electron", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@instrument-org/ai-gateway/electron")
+  >()),
   requestDecision,
 }));
 vi.mock("../logic/server/url", () => ({
@@ -20,7 +22,8 @@ vi.mock("./workspace-config", () => ({
   hasWorkspaceConfig: () => true,
 }));
 
-const { DecisionRequestError } = await import("@instrument-org/ai-gateway");
+const { DecisionRequestError } =
+  await import("@instrument-org/ai-gateway/electron");
 const { askDecisionModel, decisionModelAvailable } =
   await import("./decision-model");
 

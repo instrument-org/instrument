@@ -51,6 +51,11 @@ export function runtimeLayout(runtimeDir: string) {
      */
     darkline: path.join(runtimeDir, "darkline"),
     /**
+     * The speech model English dictation runs on this computer, which the
+     * person downloads (`electron-main/dictation/model-download.ts`).
+     */
+    dictation: path.join(runtimeDir, "dictation"),
+    /**
      * One environment per skill dependency set, which the app builds and
      * native commands only read: a Python skill's per `uv.lock`, a Node
      * skill's per version of the skill, each named by a hash of what

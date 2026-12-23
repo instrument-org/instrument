@@ -55,6 +55,17 @@ const MachineStateSchema = z.object({
   deviceId: z.string().optional(),
   hardwareId: z.string().optional(),
   /**
+   * What running the speech model here has shown (`EngineMemory`), and the
+   * build and processor it was shown on.
+   */
+  dictationEngine: z
+    .object({
+      learnedOn: z.string(),
+      processorOnly: z.boolean().optional(),
+    })
+    .optional()
+    .catch(undefined),
+  /**
    * The version an install the person asked for was quitting to put in place,
    * for the next launch to say whether it did; see `checkRecentVersionBump`.
    */

@@ -93,3 +93,53 @@ export type DictationStreamEvent =
       type: "end";
     }
   | { type: "lost" };
+
+/** What the download weighs, as the app writes it. */
+export const DICTATION_MODEL_MB = 731;
+
+/** Where the speech model that dictates in English on this computer stands. */
+export type DictationModelStatus =
+  | { kind: "absent" }
+  | { kind: "downloading"; receivedMb: number }
+  | { kind: "ready" }
+  /** `needsMb` is how much more room the disk has to have. */
+  | { kind: "stopped"; needsMb: number; reason: "space" }
+  | { kind: "stopped"; reason: "connection" };
+
+/**
+ * Where a recording made now is turned into words: `here`, on this computer,
+ * or `account`, by the API. Only English is ever dictated here, since the
+ * model writes nonsense for any other language without saying so. This is the
+ * one place that chooses.
+ */
+export function dictationPlace({
+  language,
+  model,
+}: {
+  language: DictationLanguage | undefined;
+  model: DictationModelStatus["kind"] | undefined;
+}): "account" | "here" {
+  return language === "en" && model === "ready" ? "here" : "account";
+}
+
+/** What a press of the microphone meets, read by main at the press. */
+export type DictationPress = {
+  /**
+   * The download could be offered: it isn't here, and it would dictate the
+   * language chosen.
+   */
+  canOfferModel: boolean;
+  model: DictationModelStatus["kind"];
+  place: "account" | "here";
+};
+
+/**
+ * What a take on this computer reports. `words` are the live ones, replaced
+ * by the next. `text` comes once, after Stop, and is what lands; `failed`
+ * comes instead when the engine could not be got to work.
+ */
+export type DictationHereEvent =
+  | { id: string; type: "open" }
+  | { interim: string; settled: string; type: "words" }
+  | { text: string; type: "text" }
+  | { type: "failed" };

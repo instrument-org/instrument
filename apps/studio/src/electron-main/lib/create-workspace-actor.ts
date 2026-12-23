@@ -163,6 +163,8 @@ import { getRegistryDir } from "./registry-dir";
 import { armQuitWatchdog } from "./quit-watchdog";
 import { startRecordsCopier } from "./records-copier";
 import { startWorkspaceHost } from "./workspace-host";
+import { stopDictationEngine } from "@/electron-main/dictation/dictation-here";
+import { ENGINE_QUIT_WAIT_MS } from "@/electron-main/dictation/speech-engine";
 import { HOST_SHUTDOWN_WAIT_MS } from "./workspace-host-supervisor";
 import { noteRecordsLookedOnce } from "./setup-facts";
 import { quitExitCode } from "./relaunch";
@@ -196,7 +198,8 @@ const QUIT_TEARDOWN_MS =
   BACKGROUND_PROCESS_TEARDOWN_MS +
   QUIT_TEARDOWN_SLACK_MS +
   QUIT_FLUSH_MS +
-  HOST_SHUTDOWN_WAIT_MS;
+  HOST_SHUTDOWN_WAIT_MS +
+  ENGINE_QUIT_WAIT_MS;
 /** What the watchdog gives `app.exit` past teardown's own deadline. */
 const QUIT_WATCHDOG_SLACK_MS = ms("5 seconds");
 const UNPACKAGED_SYSTEM_SKILLS_DIR = path.resolve(
@@ -654,6 +657,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           );
           // Asked to shut down, given a moment, then killed.
           await workspaceHost?.stop(HOST_SHUTDOWN_WAIT_MS);
+          await stopDictationEngine();
         }),
       },
       delays: {

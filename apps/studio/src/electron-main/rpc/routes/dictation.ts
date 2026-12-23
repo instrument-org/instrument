@@ -4,6 +4,18 @@ import {
   finishDictation,
   listenForDictation,
 } from "@/electron-main/platform-api/dictation-stream";
+import {
+  cancelDictationDownload,
+  dictateHere,
+  dictationModelStatus,
+  downloadDictationModel,
+  engineRunsHere,
+  finishHere,
+  hearHere,
+  removeDictationModel,
+} from "@/electron-main/dictation/dictation-here";
+import { publisher } from "@/electron-main/rpc/publisher";
+import { liveRead } from "@instrument-org/workspace/electron";
 import { holdDictation } from "@/electron-main/lib/dictation-in-progress";
 import {
   microphoneAccess,
@@ -18,6 +30,8 @@ import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps
 import {
   DictationLanguageSchema,
   DictationMicrophoneSchema,
+  dictationPlace,
+  type DictationPress,
   DictationSurfaceSchema,
 } from "@/shared/dictation";
 import { z } from "zod";
@@ -78,6 +92,57 @@ const feed = base
 /** Stop for a live take: the stream settles its last words and ends. */
 const finish = base.input(z.object({ id: z.string() })).handler(({ input }) => {
   finishDictation(input.id);
+});
+
+/**
+ * Dictation on this computer: its own calls, so a recording that belongs here
+ * has no way to the ones that upload.
+ */
+const here = {
+  cancelDownload: base.handler(() => cancelDictationDownload()),
+  /** Starts the download, or picks a stopped one up; how it goes is in `live.model`. */
+  download: base.handler(() => {
+    void downloadDictationModel();
+  }),
+  /** The next stretch of a take's audio: 16 kHz mono floats. */
+  feed: base
+    .input(z.object({ id: z.string(), samples: z.instanceof(Blob) }))
+    .handler(({ input }) => hearHere(input.id, input.samples)),
+  finish: base.input(z.object({ id: z.string() })).handler(({ input }) => {
+    finishHere(input.id);
+  }),
+  /** Yields a take's words, throwing it away when the caller stops listening. */
+  listen: base.handler(async function* ({ signal }) {
+    yield* dictateHere(signal);
+  }),
+  live: {
+    model: base.handler(async function* ({ signal }) {
+      yield* liveRead({
+        changes: [publisher.subscribe("dictation.model-changed", { signal })],
+        read: dictationModelStatus,
+      });
+    }),
+  },
+  remove: base.handler(() => removeDictationModel()),
+  /** Whether the engine runs on this computer, asked before offering the download. */
+  runs: base.handler(() => engineRunsHere()),
+};
+
+/**
+ * Where the take a press is about to start is turned into words, and whether
+ * to offer the download first. Read here rather than from what the window
+ * last heard, so a recording that belongs on this computer is never uploaded
+ * because a window had not caught up.
+ */
+const press = base.handler(async (): Promise<DictationPress> => {
+  const language = getMachinePreferences().get("dictationLanguage");
+  const { kind: model } = await dictationModelStatus();
+  return {
+    canOfferModel:
+      model !== "ready" && (language === undefined || language === "en"),
+    model,
+    place: dictationPlace({ language, model }),
+  };
 });
 
 /** Picks the microphone dictation records from; none means the system default. */
@@ -143,7 +208,9 @@ export const dictation = {
   access,
   feed,
   finish,
+  here,
   listen,
+  press,
   recording,
   setLanguage,
   setMicrophone,

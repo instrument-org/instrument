@@ -128,17 +128,24 @@ export async function settleSentDraftsAtLaunch({
  * while no run was up was heard by nothing, so its drafts would wait for
  * the next launch. Only the drafts last updated before the run before
  * ended (`updatedBefore`): one claimed since is on its way to the run that
- * starts, which may not have written its message yet. Answers the stop.
+ * starts, which may not have written its message yet. The first run is the
+ * launch's, which settles them itself; a later run with no end heard takes
+ * this call's own time as the cutoff, which no draft claimed since passes.
+ * Answers the stop.
  */
 export function settleSentDraftsOnLaterRuns(
   settle: (updatedBefore: number) => Promise<unknown>,
 ): () => void {
+  const subscribedAt = Date.now();
   let endedAt: number | undefined;
   const stopHearingEnds = onHostEnd(() => {
     endedAt = Date.now();
   });
-  const stopHearingStarts = onHostStarted(() => {
-    void settle(endedAt ?? Date.now());
+  const stopHearingStarts = onHostStarted((run) => {
+    if (run === 1) {
+      return;
+    }
+    void settle(endedAt ?? subscribedAt);
   });
   return () => {
     stopHearingEnds();

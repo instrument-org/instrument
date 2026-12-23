@@ -225,4 +225,26 @@ describe("settling sends again on a later run of the host process", () => {
 
     expect(applied).toEqual([{ id: "d1", type: "release" }]);
   });
+
+  it("settles nothing as the launch's own run starts", () => {
+    const settle = vi.fn(() => Promise.resolve());
+    const stop = settleSentDraftsOnLaterRuns(settle);
+
+    emitHostStarted(1);
+    stop();
+
+    expect(settle).not.toHaveBeenCalled();
+  });
+
+  it("leaves a draft claimed after it began listening to a later run it heard no end of", () => {
+    const settle = vi.fn((_updatedBefore: number) => Promise.resolve());
+    const stop = settleSentDraftsOnLaterRuns(settle);
+    const claimedAfter = Date.now() + 60_000;
+
+    emitHostStarted(2);
+    stop();
+
+    expect(settle).toHaveBeenCalledOnce();
+    expect(settle.mock.calls[0]?.[0]).toBeLessThan(claimedAfter);
+  });
 });

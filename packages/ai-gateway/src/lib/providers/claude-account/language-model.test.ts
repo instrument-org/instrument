@@ -26,6 +26,8 @@ interface FakeProcess {
   ) => void;
   /** Ends the process, as one that exits by itself does. */
   exit: () => void;
+  /** Whether it was told to stop what it was doing while it still ran. */
+  interrupted: () => boolean;
   options: Options;
   /** How many messages the process has been sent. */
   received: () => number;
@@ -79,6 +81,7 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
       wake?.();
       child?.emit("close");
     };
+    let interrupted = false;
     let received = 0;
     void (async () => {
       for await (const _ of prompt) {
@@ -91,11 +94,16 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
         wake?.();
       },
       exit,
+      interrupted: () => interrupted,
       options,
       received: () => received,
     });
     return {
       close: exit,
+      interrupt: () => {
+        interrupted = !ended;
+        return Promise.resolve();
+      },
       async *[Symbol.asyncIterator]() {
         while (true) {
           const next = output.shift();
@@ -282,6 +290,7 @@ it("removes the transcript of a resume stopped on its first step", async () => {
 
   stop.abort();
 
+  expect(process.interrupted()).toBe(true);
   expect((await parts).map((part) => part.type)).toContain("error");
   await vi.waitFor(async () => {
     expect(await transcriptsOf(configDir)).toEqual({

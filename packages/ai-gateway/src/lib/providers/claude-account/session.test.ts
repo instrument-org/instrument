@@ -22,6 +22,8 @@ const cli = vi.hoisted(() => ({
   /** What PostToolBatch hooks added beside the results, as the model reads it. */
   besideResults: [] as string[],
   inputs: [] as unknown[],
+  /** Whether it was told to stop its turn. */
+  interrupted: false,
   options: undefined as Options | undefined,
   output: [] as unknown[],
   wake: undefined as (() => void) | undefined,
@@ -42,6 +44,7 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
     cli.options = options;
     cli.besideResults = [];
     cli.inputs = [];
+    cli.interrupted = false;
     cli.output = [];
     void (async () => {
       for await (const input of prompt) {
@@ -50,6 +53,10 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
     })();
     return {
       close: () => {},
+      interrupt: () => {
+        cli.interrupted = true;
+        return Promise.resolve();
+      },
       async *[Symbol.asyncIterator]() {
         while (true) {
           const next = cli.output.shift();
@@ -251,6 +258,17 @@ it("ends the turn on the results and sends a message with a file after them as i
     },
   ]);
   session.close();
+});
+
+it("stops the turn of a session closed while Claude Code waits on our tools", () => {
+  const session = bashSession();
+  session.beginStep([]);
+  session.awaitingToolCallIds = ["toolu_1"];
+  session.endStep();
+
+  session.close();
+
+  expect(cli.interrupted).toBe(true);
 });
 
 it("remembers the notes it was given since its turn began", () => {

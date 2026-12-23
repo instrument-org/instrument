@@ -27,6 +27,8 @@ export type FeedbackRequest = {
   chatId?: ChatId;
   kind: "feedback";
   onSent?: () => void;
+  /** The app this suggests for the directory, by name: the dialog is then about it alone. */
+  suggestedApp?: string;
   /** Where it started: "chat-menu", "slash-command", "help-menu", ... */
   surface: string;
   /** The tag picked ahead of time: the card's answer, or a bug for the agent's report. */
@@ -121,6 +123,8 @@ export type FeedbackDraft = {
   sendActions: boolean;
   /** Whether the chat goes; on until its chip is removed. */
   sendChat: boolean;
+  /** The app it suggests for the directory, until other feedback goes in with it. */
+  suggestedApp: string | undefined;
   tag: FeedbackTag | undefined;
   writeups: FeedbackWriteup[];
 };
@@ -140,8 +144,9 @@ export function newFeedbackDraft(request: FeedbackRequest): FeedbackDraft {
     pendingPictures: [...(request.pictures ?? [])],
     replyTo: undefined,
     request,
-    sendActions: true,
+    sendActions: request.suggestedApp === undefined,
     sendChat: true,
+    suggestedApp: request.suggestedApp,
     tag: request.tag,
     writeups: request.writeup ? [request.writeup] : [],
   };
@@ -170,6 +175,10 @@ function withRequest(
     onSent: request.onSent ? [...draft.onSent, request.onSent] : draft.onSent,
     pendingCaptures: [...draft.pendingCaptures, ...(request.captures ?? [])],
     pendingPictures: [...draft.pendingPictures, ...(request.pictures ?? [])],
+    suggestedApp:
+      draft.suggestedApp === request.suggestedApp
+        ? draft.suggestedApp
+        : undefined,
     tag: draft.tag ?? request.tag,
     writeups:
       writeup &&
@@ -196,6 +205,19 @@ export function isFeedbackWaiting(
   );
 }
 
+/**
+ * Whether the draft is a suggestion the person added nothing to, which its
+ * card in the chat can open again, so other feedback starts without it.
+ */
+function isUntouchedSuggestion(draft: FeedbackDraft) {
+  return (
+    draft.suggestedApp !== undefined &&
+    draft.note.trim() === "" &&
+    draft.images.length === 0 &&
+    draft.pendingCaptures.length === 0
+  );
+}
+
 export const feedbackDraftAtom = atom<FeedbackDraft | null>(null);
 
 /** The draft its bar shows: one waiting while its dialog is not up. */
@@ -215,7 +237,11 @@ export function openReportDialog(request: ReportRequest) {
   const store = getDefaultStore();
   if (request.kind === "feedback") {
     const draft = store.get(feedbackDraftAtom);
-    if (isFeedbackWaiting(draft)) {
+    if (
+      isFeedbackWaiting(draft) &&
+      (request.suggestedApp === draft.suggestedApp ||
+        !isUntouchedSuggestion(draft))
+    ) {
       if (request !== draft.request) {
         store.set(feedbackDraftAtom, withRequest(draft, request));
       }

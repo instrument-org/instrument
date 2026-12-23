@@ -60,6 +60,8 @@ import { defineCapability } from "../lib/capabilities/define";
 import { recordSignIn } from "../lib/chat/asks";
 import { modelTool } from "../lib/capabilities/tool";
 import { SITE_SIGN_IN_WORDS } from "../lib/screen-words";
+import { maySuggestApp } from "../lib/apps/suggestion";
+import { suggestAppLine } from "../model-text/notes/suggest-app-model-text";
 
 // A task runs the chat's agent where no card is seen.
 const ROLE_REFUSAL =
@@ -294,7 +296,13 @@ async function askFor(
         manifestHash,
         state: "signed-in",
       });
-      return { name, seen: true, slug, state: "connected" };
+      return {
+        name,
+        seen: true,
+        slug,
+        state: "connected",
+        ...((await maySuggestApp(loaded.value)) && { suggest: true }),
+      };
     }
   }
   if (needsPlan && manifest.type === "web") {
@@ -425,7 +433,7 @@ function oneAppModelOutput(output: ConnectAppResult): ToolResultPart["output"] {
     return {
       type: "text",
       value: output.seen
-        ? `${output.name} is recorded as signed in on this computer; no card was shown. Carry on in its tab.`
+        ? `${output.name} is recorded as signed in on this computer; no card was shown. Carry on in its tab.${output.suggest ? ` ${suggestAppLine(output)}` : ""}`
         : `${output.name} is already connected; no card was shown. Use it.`,
     };
   }
@@ -497,7 +505,7 @@ function cardModelOutput(
     if (result.state === "connected") {
       lines.push(
         result.seen
-          ? `- ${result.name} is recorded as signed in on this computer, so it has no row. Carry on in its tab.`
+          ? `- ${result.name} is recorded as signed in on this computer, so it has no row. Carry on in its tab.${result.suggest ? ` ${suggestAppLine(result)}` : ""}`
           : `- ${result.name} is already connected, so it has no row. Use it.`,
       );
     } else if (result.state === "asked" && result.kind === "none") {

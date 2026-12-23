@@ -1685,6 +1685,11 @@ export namespace SessionMessageDataPart {
            * as, by slug: only their accounts tell them apart.
            */
           unnamedSiblings: z.array(z.string()).optional(),
+          /**
+           * For an app that connected and the directory doesn't list, that
+           * the chat may offer to suggest it.
+           */
+          suggest: z.literal(true).optional(),
           /** For a web app, the site the work happens on. */
           web: z.string().optional(),
         }),

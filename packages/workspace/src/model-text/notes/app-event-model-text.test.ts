@@ -26,6 +26,27 @@ describe("the note an app event wakes the chat with", () => {
     `);
   });
 
+  it("asks for a suggestion of an app the directory doesn't list, only where it wakes the chat", () => {
+    const note = (carried: boolean) =>
+      appEventModelNote({
+        apps: {},
+        ...(carried && { carried: true }),
+        events: [
+          {
+            event: "connected",
+            name: "Clio",
+            slug: "clio",
+            suggest: true,
+            web: "https://app.clio.com",
+          },
+        ],
+      });
+    expect(note(false)).toContain(
+      `Clio isn't in the Instrument app directory. Once it has done what the user asked, call offer_feedback with \`app\` "clio" just before your last words, so they can suggest it.`,
+    );
+    expect(note(true)).not.toContain("offer_feedback");
+  });
+
   it("sends a Grok plan sign-in for X to its tools", () => {
     expect(
       appEventModelNote({

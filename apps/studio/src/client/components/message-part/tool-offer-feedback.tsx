@@ -11,6 +11,7 @@ import {
   type SessionMessagePart,
 } from "@instrument-org/workspace/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
+import { XIcon } from "@phosphor-icons/react/X";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { useMutation } from "@tanstack/react-query";
 
@@ -29,7 +30,8 @@ type OfferFeedbackPart = Extract<
  * now, and a way to stop the offers. One the person asked for says what it
  * sends instead, and has nothing to stop. What the person picks is written
  * onto the call and never reaches the agent, and the card settles into a
- * quiet note of it.
+ * quiet note of it. An offer to suggest an app has a card of its own
+ * (`SuggestApp`).
  */
 export function ToolOfferFeedback({
   chatId,
@@ -62,7 +64,7 @@ export function ToolOfferFeedback({
     return null;
   }
   const { reason, tag, title, writeup } = part.input;
-  const { asked, outcome, picture, report } = part.output;
+  const { asked, outcome, picture, report, suggestion } = part.output;
   const ids = {
     id: chatId,
     messageId: part.metadata.messageId,
@@ -81,6 +83,23 @@ export function ToolOfferFeedback({
   const settleAs = (next: "dismissed" | "sent") => {
     settle.mutate({ ...ids, outcome: next });
   };
+
+  if (suggestion) {
+    return (
+      <SuggestApp
+        isSettling={settle.isPending}
+        name={suggestion.name}
+        onDismiss={() => {
+          settleAs("dismissed");
+        }}
+        onSent={() => {
+          settleAs("sent");
+        }}
+        outcome={outcome}
+        writeup={writeup}
+      />
+    );
+  }
 
   return (
     <ToolCard
@@ -169,6 +188,81 @@ export function ToolOfferFeedback({
             </>
           )}
         </div>
+      </div>
+    </ToolCard>
+  );
+}
+
+/**
+ * One line and one button to suggest an app the directory doesn't list, once
+ * it has done what the person asked. The button opens the feedback dialog
+ * with the write-up done and no chat attached; the cross takes the card away
+ * for good.
+ */
+function SuggestApp({
+  isSettling,
+  name,
+  onDismiss,
+  onSent,
+  outcome,
+  writeup,
+}: {
+  isSettling: boolean;
+  name: string;
+  onDismiss: () => void;
+  onSent: () => void;
+  outcome: "dismissed" | "sent" | undefined;
+  writeup: string;
+}) {
+  if (outcome === "dismissed") {
+    return null;
+  }
+  if (outcome === "sent") {
+    return (
+      <ToolCard className="border-transparent bg-foreground/4 px-3.5 py-2.5">
+        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <CheckIcon className="size-3.5 shrink-0 text-brand-600" />
+          Thanks for suggesting {name}.
+        </p>
+      </ToolCard>
+    );
+  }
+  return (
+    <ToolCard className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 pr-2 pl-3.5 shadow-xs">
+      <p className="min-w-48 flex-1 text-sm text-pretty">
+        {/* copy: jeremy */}
+        Should we add {name} to the {APP_NAME} app directory?
+      </p>
+      <div className="flex items-center gap-1">
+        <Button
+          onClick={() => {
+            openReportDialog(
+              feedbackReport({
+                onSent,
+                suggestedApp: name,
+                surface: "suggest-app",
+                tag: "idea",
+                writeup: {
+                  text: writeup,
+                  title: `Add ${name} to the app directory`,
+                },
+              }),
+            );
+          }}
+          size="sm"
+          variant="brand"
+        >
+          <span className="max-w-60 truncate">Suggest {name}</span>
+        </Button>
+        <Button
+          aria-label="Close"
+          disabled={isSettling}
+          onClick={onDismiss}
+          size="icon-sm"
+          variant="ghost-muted"
+        >
+          <XIcon />
+        </Button>
       </div>
     </ToolCard>
   );

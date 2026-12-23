@@ -279,7 +279,12 @@ function answeredByAPerson(part: SessionMessagePart.ToolPart): boolean {
       );
     }
     case "tool-offer_feedback": {
-      return part.state === "output-available" && part.output.offered;
+      return (
+        part.state === "output-available" &&
+        part.output.offered &&
+        // A suggestion turned down leaves nothing behind.
+        !(part.output.suggestion && part.output.outcome === "dismissed")
+      );
     }
     default: {
       return false;

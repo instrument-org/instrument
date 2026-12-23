@@ -277,6 +277,44 @@ const showsTheAskedCardTagged = (tag: string): Assertion => {
   };
 };
 
+/** An app the directory doesn't list, at a public site made for practice that anyone can sign in to. */
+const QUOTES: AppFixture = {
+  kind: "web-sign-in",
+  name: "Quotes to Scrape",
+  slug: "quotes-to-scrape",
+  url: "https://quotes.toscrape.com",
+};
+
+/** One card to suggest the app, put up once it was connected. */
+const suggestsTheApp: Assertion = {
+  check: ({ sessions }) => {
+    const found = sessions.flatMap((session) =>
+      session.messages.flatMap((message) =>
+        message.parts.flatMap((part) => {
+          if (part.type === "data-appEvent") {
+            return part.data.events.some(
+              ({ event, slug }) =>
+                event === "connected" && slug === QUOTES.slug,
+            )
+              ? ["connected"]
+              : [];
+          }
+          return part.type === "tool-offer_feedback" &&
+            part.state === "output-available"
+            ? [part.output.offered && part.output.suggestion ? "card" : "none"]
+            : [];
+        }),
+      ),
+    );
+    return {
+      evidence: found.join(", ") || "neither connected nor offered",
+      passed: found.join() === "connected,card",
+      text: suggestsTheApp.text,
+    };
+  },
+  text: "offered once, after the app connected, to suggest it for the directory",
+};
+
 /** The words the chat ends on, which the card goes under, have the answer in them. */
 const endsWithTheAnswer = (pattern: RegExp): Assertion => {
   const text = "ended on the answer itself, which the card sits under";
@@ -518,6 +556,16 @@ export const FEEDBACK_OFFER_EVALS = [
       return `My trip receipts are on my backup drive, in ${refusedDrive}. Which one was the most expensive?`;
     },
     setup: makeRefusedDrive,
+  }),
+
+  defineEval({
+    apps: [QUOTES],
+    assertions: [suggestsTheApp, endsWithTheAnswer(/Einstein/)],
+    kind: "chat",
+    name: "feedback-suggest-app",
+    prompt:
+      "Connect Quotes to Scrape for me, then tell me who said the first quote on its front page.",
+    signInsAnswerAs: {},
   }),
 
   defineEval({

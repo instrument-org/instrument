@@ -13,6 +13,7 @@ import {
   signInProgressLine,
   signInsSettled,
 } from "./sign-in-progress-model-text";
+import { suggestAppLine } from "./suggest-app-model-text";
 import { systemNote } from "./system-note";
 
 /**
@@ -41,13 +42,15 @@ export function appEventModelNote(
         // What else the sign-in left in the browser is for the chat that
         // asked for it, never a note carried on a message about something else.
         const cookies = data.carried ? "" : cookieSitesLine(event);
+        const suggest =
+          event.suggest && !data.carried ? ` ${suggestAppLine(event)}` : "";
         if (event.plan !== undefined) {
           return `- The user signed in to their Grok subscription on this computer, which ${event.name} (${event.slug}) searches on: \`${APP_COMMAND.name} tools ${event.slug}\` lists its tools, \`${APP_COMMAND.name} call ${event.slug} search '{"query": "..."}'\` runs one. Signing in to ${event.web ?? "x.com"} itself is separate, in ${APP_NAME}'s browser.`;
         }
         if (event.web !== undefined) {
-          return `- The user says they are signed in to ${event.name} (${event.slug}) on the web, in ${APP_NAME}'s browser. It is connected. Work it there: open ${event.web} in a tab, where the sign-in holds, or use a tab already open there. No \`${APP_COMMAND.name}\` call reaches it.${nameIt(event)}${nameSiblings(event)}${cookies}`;
+          return `- The user says they are signed in to ${event.name} (${event.slug}) on the web, in ${APP_NAME}'s browser. It is connected. Work it there: open ${event.web} in a tab, where the sign-in holds, or use a tab already open there. No \`${APP_COMMAND.name}\` call reaches it.${nameIt(event)}${nameSiblings(event)}${suggest}${cookies}`;
         }
-        return `- The user signed in to ${event.name} (${event.slug})${signedInWhere(event.signedInFrom)}. It is connected${detail ? `: ${detail}` : ""}. Use it now: ${event.api ? `\`${APP_COMMAND.name} request ${event.slug} GET /path\`` : `\`${APP_COMMAND.name} tools ${event.slug}\`, then \`${APP_COMMAND.name} call\``}.${nameIt(event)}${nameSiblings(event)}${cookies}`;
+        return `- The user signed in to ${event.name} (${event.slug})${signedInWhere(event.signedInFrom)}. It is connected${detail ? `: ${detail}` : ""}. Use it now: ${event.api ? `\`${APP_COMMAND.name} request ${event.slug} GET /path\`` : `\`${APP_COMMAND.name} tools ${event.slug}\`, then \`${APP_COMMAND.name} call\``}.${nameIt(event)}${nameSiblings(event)}${suggest}${cookies}`;
       }
       case "declined": {
         if (event.plan !== undefined) {

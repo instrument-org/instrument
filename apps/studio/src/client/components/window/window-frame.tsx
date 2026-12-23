@@ -37,17 +37,26 @@ export function WindowFrame({
   children,
   corner,
   hasBar = true,
+  isOpening = false,
   rail,
   rowRef,
 }: {
   /** The column down the window's right edge, past the card, on the window's own ground as the rail is. */
   aside?: ReactNode;
   bar?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
   /** Laid over the window's top left corner, where it stays whatever comes and goes under it. */
   corner?: ReactNode;
   /** Whether the window keeps a row across its top; without one, the columns reach the top and drag the window there themselves. */
   hasBar?: boolean;
+  /**
+   * Whether the window has yet to open (`workspace.window.ensure`). It then
+   * draws no ground or card of its own, so the window keeps the shape drawn
+   * under the page until its frame is up (`launch-shape.ts`), its card where
+   * the window left it, rather than a card across the whole window that
+   * moves once the window opens.
+   */
+  isOpening?: boolean;
   /** The rail down the window's left edge, outside the row the columns share. */
   rail?: ReactNode;
   /** The row the columns share, for whoever sizes them against it. */
@@ -99,7 +108,10 @@ export function WindowFrame({
       {/* Marked once the window is up, which is when it has its bar: the
         packaged-app smoke test waits for this rather than a loading frame. */}
       <div
-        className="relative flex h-full flex-col bg-ground"
+        className={cn(
+          "relative flex h-full flex-col",
+          !isOpening && "bg-ground",
+        )}
         data-testid={bar || !hasBar ? "app-page" : undefined}
         inert={isSetupUp}
         ref={frameRef}
@@ -121,7 +133,7 @@ export function WindowFrame({
             style={{ height: cardTop }}
           />
         )}
-        <div className="flex min-h-0 flex-1">
+        <div className={cn("flex min-h-0 flex-1", isOpening && "invisible")}>
           {rail}
           {/* Measured on its own, past the rail, so a column sized against
             the row is sized against the width the columns actually share. */}

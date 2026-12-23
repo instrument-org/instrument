@@ -12,7 +12,6 @@ import { setFilesTabOpener } from "@/client/lib/show-in-files";
 import { draftsAtom } from "@/client/drafts/store";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
-import { Spinner } from "@/client/components/ui/spinner";
 import { ActiveTabProvider } from "@/client/hooks/use-active-tab";
 import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { useGroupTabRouters } from "@/client/hooks/use-group-tab-routers";
@@ -523,13 +522,7 @@ export function WindowShell({
   }
 
   if (!screens) {
-    return (
-      <WindowFrame>
-        <div className="flex h-full flex-1 items-center justify-center">
-          <Spinner className="size-6" />
-        </div>
-      </WindowFrame>
-    );
+    return <WindowFrame isOpening />;
   }
 
   const shell: Shell = {

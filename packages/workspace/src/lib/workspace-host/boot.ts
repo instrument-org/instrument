@@ -1,4 +1,5 @@
 import { aiGatewayApp, onReportedFastMode } from "@instrument-org/ai-gateway";
+import { onReportedContextLength } from "@instrument-org/ai-gateway/context-windows";
 import { type SupportedMessagePort } from "@orpc/client/message-port";
 import ms from "ms";
 
@@ -169,6 +170,10 @@ export async function startInHost(): Promise<void> {
   // and the model picker main serves reads main's copy.
   onReportedFastMode((providerConfigId, disabledReason) => {
     config.noteReportedFastMode?.(providerConfigId, disabledReason);
+  });
+  // So is the context window it reports a model ran in.
+  onReportedContextLength((model, tokens) => {
+    config.noteReportedContextLength?.(model, tokens);
   });
   // The standing suggestions are read again whenever the person turns
   // suggesting the next message on or off.

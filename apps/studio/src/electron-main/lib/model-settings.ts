@@ -2,6 +2,7 @@ import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   applyServedModelSettings,
+  onReportedContextLength,
   onReportedFastMode,
 } from "@instrument-org/ai-gateway/electron";
 import { app } from "electron";
@@ -116,6 +117,9 @@ export function startModelSettings() {
     }
   });
   onReportedFastMode(() => {
+    publisher.publish("model-choices.updated", null);
+  });
+  onReportedContextLength(() => {
     publisher.publish("model-choices.updated", null);
   });
 }

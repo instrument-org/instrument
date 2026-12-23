@@ -89,6 +89,7 @@ export function modelsFromMain(
   | "imageModelURI"
   | "modelCache"
   | "modelRoutes"
+  | "noteReportedContextLength"
   | "noteReportedFastMode"
   | "platformSearchRequest"
   | "refreshExpiredCredentials"
@@ -137,6 +138,9 @@ export function modelsFromMain(
         );
       },
       unavailable: () => new Set(main.state.current().unavailableProviders),
+    },
+    noteReportedContextLength: (model, tokens) => {
+      void rows.noteReportedContextLength(model, tokens);
     },
     noteReportedFastMode: (providerConfigId, disabledReason) => {
       void rows.noteReportedFastMode(providerConfigId, disabledReason);

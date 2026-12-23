@@ -1,4 +1,7 @@
-import { noteReportedFastMode } from "@instrument-org/ai-gateway/electron";
+import {
+  noteReportedContextLength,
+  noteReportedFastMode,
+} from "@instrument-org/ai-gateway/electron";
 import { type WorkspaceInput } from "@instrument-org/workspace/electron";
 
 import {
@@ -49,6 +52,7 @@ export function modelsInput(): Pick<
   | "modelCache"
   | "modelRoutes"
   | "noteHostedRefusal"
+  | "noteReportedContextLength"
   | "noteReportedFastMode"
   | "platformSearchRequest"
   | "refreshExpiredCredentials"
@@ -75,6 +79,7 @@ export function modelsInput(): Pick<
     noteHostedRefusal: (refusal) => {
       noteHostedRefusal(refusal);
     },
+    noteReportedContextLength,
     noteReportedFastMode,
     platformSearchRequest,
     refreshExpiredCredentials: async (providerConfigId) => {

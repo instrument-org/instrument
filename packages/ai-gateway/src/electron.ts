@@ -56,6 +56,10 @@ export {
   noteReportedFastMode,
   onReportedFastMode,
 } from "./lib/reported-fast-mode";
+export {
+  noteReportedContextLength,
+  onReportedContextLength,
+} from "./lib/reported-context-windows";
 export { modelDisplayName } from "./lib/model-display-name";
 export { withClaudeAutoCompactLimit } from "./lib/claude-auto-compact-limit";
 export { modelNameFromURI } from "./lib/model-name-from-uri";

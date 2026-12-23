@@ -455,4 +455,35 @@ describe("the host's boot", () => {
       ["claude-1", undefined],
     ]);
   });
+
+  it("tells main each new context window a Claude account reports, for the model picker main serves", async () => {
+    const main = makeMain();
+    const told: [string, string, number][] = [];
+    standIn.config = {
+      ...(standIn.config as ConfigFromMain),
+      noteReportedContextLength: ({ params, providerId }, tokens) => {
+        told.push([params.providerConfigId, providerId, tokens]);
+      },
+    } satisfies ConfigFromMain;
+    const { sendMainState, start } = await bootHost(main, 1);
+    const started = start();
+    await sendMainState();
+    await started;
+    // The gateway this run loaded, which a Claude account's turn tells.
+    const { noteReportedContextLength } =
+      await import("@instrument-org/ai-gateway/context-windows");
+    const model = {
+      params: { providerConfigId: "claude-1" },
+      providerId: "claude-opus-5-5",
+    };
+
+    noteReportedContextLength(model, 200_000);
+    noteReportedContextLength(model, 200_000);
+    noteReportedContextLength(model, 1_000_000);
+
+    expect(told).toEqual([
+      ["claude-1", "claude-opus-5-5", 200_000],
+      ["claude-1", "claude-opus-5-5", 1_000_000],
+    ]);
+  });
 });

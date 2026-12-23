@@ -854,6 +854,15 @@ export interface WorkspaceConfig {
    */
   noteHostedRefusal?: (refusal: PlatformRefusal) => void;
   /**
+   * Told whenever the window a provider reports serving a model in changes,
+   * as a Claude account's Claude Code says at the end of a turn, so the
+   * model picker main serves shows that window (`noteReportedContextLength`).
+   */
+  noteReportedContextLength?: (
+    model: { params: { providerConfigId: string }; providerId: string },
+    tokens: number,
+  ) => void;
+  /**
    * Told whenever a Claude account's Claude Code says Fast is off for a
    * connection, or on again (`undefined`), so the model picker main serves
    * offers what the account can run (`noteReportedFastMode`).

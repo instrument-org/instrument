@@ -343,14 +343,20 @@ describe("the card for a local server that reads a key", () => {
           status: "declined",
           type: "mcp-local",
         },
+        ...google({}).apps,
       ],
     });
     renderCard(undefined, {
-      kind: "run",
-      name: "Local",
-      runs: "the npm package service-mcp",
-      slug: "outlook",
-      state: "asked",
+      apps: [
+        {
+          kind: "run",
+          name: "Local",
+          runs: "the npm package service-mcp",
+          slug: "outlook",
+          state: "asked",
+        },
+        { kind: "sign-in", name: "Gmail", slug: "gmail", state: "asked" },
+      ],
     });
 
     expect(await screen.findByText("Skipped")).toBeTruthy();
@@ -736,7 +742,7 @@ describe("the card for one app", () => {
     expect(screen.queryByRole("button", { name: /Sign in/ })).toBeNull();
   });
 
-  it("folds to the account once connected, and opens the app's page beside the chat", async () => {
+  it("becomes a line once connected, which opens the app's page beside the chat", async () => {
     mocks.apps.mockResolvedValue({
       apps: [
         {
@@ -752,35 +758,14 @@ describe("the card for one app", () => {
     });
     const { openScreen } = renderCard("2026-10-29-connect");
 
-    expect(await screen.findByText("Outlook connected")).toBeTruthy();
-    expect(screen.getByText("Signed in as you@example.com")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Outlook connected/ }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Connected Outlook" }),
+    );
+    expect(document.querySelector(".chat-box")).toBeNull();
     expect(openScreen).toHaveBeenCalledWith("/apps/outlook", {
       from: { chat: "2026-10-29-connect", kind: "chat" },
       gesture: "split",
     });
-  });
-});
-
-describe("a key app's folded card", () => {
-  it("says the key is in use", async () => {
-    mocks.apps.mockResolvedValue({
-      apps: [
-        {
-          ...outlook({ status: "needs-sign-in" }).apps[0],
-          connection: { status: "connected", updatedAt: 1 },
-          status: "connected",
-        },
-      ],
-    });
-    renderCard(undefined, {
-      kind: "key",
-      name: "Outlook",
-      slug: "outlook",
-      state: "asked",
-    });
-
-    expect(await screen.findByText("Using your API key")).toBeTruthy();
   });
 });
 
@@ -1245,33 +1230,23 @@ describe("the card asking for several apps", () => {
     ]);
   });
 
-  it("says what connected once every app is answered, each row where it was, the skipped one still offering its sign-in", async () => {
+  it("leaves a line for each connected app once every one is answered, and nothing for the skipped", async () => {
     mocks.apps.mockResolvedValue(
       google({ docs: "declined", drive: "connected", gmail: "connected" }),
     );
     renderGroupCard();
 
-    await screen.findByText("2 apps connected");
-    expect(reads()).toMatchInlineSnapshot(`
-      [
-        "2 apps connected",
-        "Google Drive",
-        "Signed in as you@example.com",
-        "Google Docs",
-        "Skipped",
-        "Gmail",
-        "Signed in as you@example.com",
-        "[Open]",
-        "[Sign in]",
-        "[]",
-        "[Open]",
-      ]
-    `);
+    await screen.findByText("Connected Google Drive");
+    expect(
+      screen.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["Connected Google Drive", "Connected Gmail"]);
+    expect(screen.queryByText(/Google Docs/)).toBeNull();
+    expect(document.querySelector(".chat-box")).toBeNull();
   });
 
-  it("signs in to a skipped app from the folded card on behalf of its chat, so the chat hears it", async () => {
+  it("signs in to a skipped app, while another is left to answer, on behalf of its chat, so the chat hears it", async () => {
     mocks.apps.mockResolvedValue(
-      google({ docs: "declined", drive: "connected", gmail: "connected" }),
+      google({ docs: "declined", drive: "connected" }),
     );
     mocks.startOAuth.mockResolvedValue({
       status: "started",
@@ -1279,7 +1254,12 @@ describe("the card asking for several apps", () => {
     });
     renderGroupCard();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+    await screen.findByText("Skipped");
+    const [skipped] = screen.getAllByRole("button", { name: "Sign in" });
+    if (!skipped) {
+      throw new Error("no sign-in on the skipped row");
+    }
+    fireEvent.click(skipped);
     await waitFor(
       () => {
         expect(mocks.startOAuth).toHaveBeenCalled();
@@ -1364,22 +1344,39 @@ describe("a sign-in card another computer put up", () => {
     );
   });
 
-  // Written past, or settled with an app skipped: still that computer's
-  // card, so this one never offers to sign in, which would keep the
+  // Written past: still that computer's card, so this one never offers to sign in, which would keep the
   // credentials here and wake nobody.
   it("never offers this computer's sign-in once it no longer waits", async () => {
     mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }));
     mocks.signIn.mockResolvedValue(
       asked({
         answerable: false,
-        apps: [{ name: "Outlook", slug: "outlook", standing: "declined" }],
         live: false,
       }),
     );
     renderCard("2026-10-31-mail");
 
-    expect(await screen.findByText("Skipped")).toBeDefined();
+    expect(await screen.findByText("Not signed in yet")).toBeDefined();
     expect(screen.queryAllByRole("button")).toEqual([]);
+  });
+
+  it("leaves a line for what connected there once every app is answered", async () => {
+    mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }));
+    mocks.signIn.mockResolvedValue(
+      asked({
+        answerable: false,
+        apps: [
+          { name: "Outlook", slug: "outlook", standing: "connected" },
+          { name: "Gmail", slug: "gmail", standing: "declined" },
+        ],
+        live: false,
+      }),
+    );
+    const { container } = renderCard("2026-10-31-mail");
+
+    await screen.findByText("Connected Outlook");
+    expect(container.textContent).not.toMatch(/Gmail|Skipped/);
+    expect(container.querySelector(".chat-box")).toBeNull();
   });
 
   // The card was trimmed to the one app the person had not answered, which
@@ -1488,7 +1485,7 @@ describe("X's row asking for the Grok plan", () => {
     expect(
       await screen.findByText("Sign in with Grok to search X."),
     ).toBeTruthy();
-    expect(screen.queryByText("Grok subscription connected")).toBeNull();
+    expect(screen.queryByText("Connected your Grok subscription")).toBeNull();
   });
 
   it("folds once a Grok account can search", async () => {
@@ -1498,7 +1495,9 @@ describe("X's row asking for the Grok plan", () => {
     });
     show();
 
-    expect(await screen.findByText("Grok subscription connected")).toBeTruthy();
+    expect(
+      await screen.findByText("Connected your Grok subscription"),
+    ).toBeTruthy();
   });
 
   it("turns down the plan alone on Not now", async () => {
@@ -1522,7 +1521,11 @@ describe("X's row asking for the Grok plan", () => {
     mocks.signIn.mockResolvedValue(asked("declined"));
     show("2026-11-27-x");
 
-    expect(await screen.findByText("Skipped")).toBeTruthy();
+    // Its card goes once the answer is read.
+    await screen.findByRole("button", { name: "Not now" });
+    await waitFor(() => {
+      expect(screen.queryAllByRole("button")).toEqual([]);
+    });
   });
 
   it("names the Grok plan on another computer's card", async () => {
@@ -1551,7 +1554,7 @@ describe("X's row asking for the Grok plan", () => {
     expect(
       await screen.findByText("Your Grok account is disabled."),
     ).toBeTruthy();
-    expect(screen.queryByText("Grok subscription connected")).toBeNull();
+    expect(screen.queryByText("Connected your Grok subscription")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Enable" }));
     await waitFor(() => {
       expect(mocks.setEnabled).toHaveBeenCalledWith(

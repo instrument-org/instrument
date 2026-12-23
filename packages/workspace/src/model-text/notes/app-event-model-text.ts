@@ -195,8 +195,9 @@ function failedSignInNext(
 }
 
 /**
- * Each app's connection on this computer, for a session last told another
- * computer's: a key or sign-in stays on the computer it was given on.
+ * Each app's connection on this computer and whom it is signed in as, for a
+ * session last told another computer's: a key or sign-in stays on the
+ * computer it was given on.
  */
 function onThisComputer(
   apps: SessionMessageDataPart.AppEventDataPart["apps"],
@@ -204,13 +205,19 @@ function onThisComputer(
   const named = (connected: boolean) =>
     Object.entries(apps)
       .filter(([, app]) => app.connected === connected)
-      .map(([slug, app]) => `${app.name} (${slug})`)
+      .map(
+        ([slug, app]) =>
+          `${app.name} (${slug})${connected && app.account !== undefined ? ` as ${app.account}` : ""}`,
+      )
       .join(", ");
   const connected = named(true);
   const not = named(false);
+  const isUnnamed = Object.values(apps).some(
+    (app) => app.connected && app.account === undefined,
+  );
   return [
     "You were last told about apps on another computer. Each computer has its own sign-ins and keys; on this one:",
-    `- Connected: ${connected || "none"}.`,
+    `- Connected: ${connected || "none"}.${isUnnamed ? " One with no account here is not named on this computer: any account you were told for it is the other computer's." : ""}`,
     ...(not ? [`- Not connected here: ${not}.`] : []),
   ];
 }

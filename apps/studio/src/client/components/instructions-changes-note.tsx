@@ -1,7 +1,7 @@
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { useEditWorkspaceInstructions } from "@/client/hooks/use-edit-workspace-instructions";
-import { type InstructionsChange } from "@/client/lib/instructions-changes";
 import { rpcClient } from "@/client/rpc/client";
+import { type InstructionsChange } from "@instrument-org/workspace/client";
 import { FileTextIcon } from "@phosphor-icons/react/FileText";
 import { useQuery } from "@tanstack/react-query";
 
@@ -9,7 +9,7 @@ import { ChangeCard, ChangeRow } from "./change-card";
 import { ProjectMark } from "./window/project-mark";
 
 /**
- * What changed in the instructions the agent reads, as a card over the
+ * What changed in the instructions the agent reads, as a card under the
  * message that brought the change to it, a row per place. A change made in
  * a project or in `AGENTS.md` reaches a chat only with its next message,
  * and this is where the person sees that it did. There is no Undo: the
@@ -24,15 +24,10 @@ export function InstructionsChangesNote({
     rpcClient.workspace.projects.list.queryOptions(),
   );
   const editInstructions = useEditWorkspaceInstructions();
-  const count = changes.length;
   return (
     <div className="flex flex-col items-end">
       <ChangeCard
-        heading={
-          count === 1
-            ? "Changed instructions"
-            : `Changed ${count.toString()} instructions`
-        }
+        heading={headingOf(changes)}
         icon={FileTextIcon}
         slot="instructions-changes"
       >
@@ -89,6 +84,25 @@ export function InstructionsChangesNote({
       </ChangeCard>
     </div>
   );
+}
+
+/**
+ * Names what changed: a chat moved between projects, or a project's folders,
+ * is a change to the project and not to anyone's instructions.
+ */
+function headingOf(changes: readonly InstructionsChange[]): string {
+  const instructions = changes.filter(
+    (change) => "instructions" in change,
+  ).length;
+  if (instructions === 0) {
+    return "Changed project";
+  }
+  if (instructions < changes.length) {
+    return "Changed instructions and project";
+  }
+  return instructions === 1
+    ? "Changed instructions"
+    : `Changed ${instructions.toString()} instructions`;
 }
 
 /** What changed for one project, a line each: "Instructions updated", "1 folder added". */

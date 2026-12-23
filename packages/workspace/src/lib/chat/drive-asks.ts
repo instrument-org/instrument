@@ -1133,7 +1133,7 @@ export async function refreshSignIn(
     return wrote;
   }
   const others = progress.filter((app) => app.slug !== event?.slug);
-  const told = [
+  const events = [
     ...(event ? [event] : []),
     ...(await Promise.all(
       others.map((app) =>
@@ -1146,20 +1146,6 @@ export async function refreshSignIn(
       ),
     )),
   ];
-  // The account a sign-in learned is on the connection, where the event,
-  // read from the manifest, does not look; told per app, so the note does
-  // not ask the agent to name an account it already has.
-  const accounts = new Map(
-    progress.flatMap((app) =>
-      app.account === undefined ? [] : [[app.slug, app.account] as const],
-    ),
-  );
-  const events = told.map((each) => {
-    const account = each.account ?? accounts.get(each.slug);
-    return account === undefined || each.event !== "connected"
-      ? each
-      : { ...each, account };
-  });
   return write(chatId, ask.id, ({ ask: now }) =>
     now.kind === "sign-in" && now.stage.is !== "closed"
       ? {

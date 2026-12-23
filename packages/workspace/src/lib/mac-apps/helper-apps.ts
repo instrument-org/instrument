@@ -5,6 +5,7 @@ import {
   helperFlags,
   type MacAppDefinition,
   type ToolContext,
+  ToolRefusal,
   runHelper,
 } from "./tool";
 
@@ -29,6 +30,9 @@ const CalendarSchema = z.object({
   writable: z.boolean(),
 });
 
+const REPEAT_WORDS =
+  "FREQ=WEEKLY;BYDAY=MO,WE or FREQ=MONTHLY;BYDAY=-1FR, with INTERVAL, UNTIL or COUNT";
+
 const EventSchema = z.object({
   allDay: z.boolean(),
   attendees: z.array(
@@ -40,21 +44,47 @@ const EventSchema = z.object({
   link: z.string().nullable(),
   location: z.string().nullable(),
   notes: z.string().nullable(),
+  repeat: z.string().optional(),
   repeats: z.boolean(),
   start: z.string().nullable(),
   title: z.string(),
   url: z.string().nullable(),
 });
 
+const ReminderListSchema = CalendarSchema.extend({
+  sections: z.array(z.string()).optional(),
+});
+
+/** A reminder; the optional fields are left out of one that has none. */
 const ReminderSchema = z.object({
   completed: z.boolean(),
+  completedAt: z.string().optional(),
   due: z.string().nullable(),
+  early: z.string().optional(),
+  flagged: z.boolean().optional(),
   id: z.string(),
+  images: z.int().optional().meta({ description: "How many it has." }),
   link: z.string().nullable(),
   list: z.string(),
+  location: z
+    .object({ address: z.string(), radius: z.number(), when: z.string() })
+    .optional(),
   notes: z.string().nullable(),
+  parent: z
+    .string()
+    .optional()
+    .meta({ description: "The id of the reminder it is a subtask of." }),
+  partial: z.boolean().optional().meta({
+    description:
+      "True when its urgent, flagged, tags, urls, images, early, parent and section couldn't be read.",
+  }),
   priority: z.enum(["high", "medium", "low"]).nullable(),
+  repeat: z.string().optional(),
+  section: z.string().optional(),
+  tags: z.array(z.string()).optional(),
   title: z.string(),
+  urgent: z.boolean().optional(),
+  urls: z.array(z.string()).optional(),
 });
 
 const LabeledSchema = z.object({ label: z.string(), value: z.string() });
@@ -243,6 +273,13 @@ export const CALENDAR_APP: MacAppDefinition = {
         end: z.string().min(1).optional(),
         location: z.string().min(1).optional(),
         notes: z.string().min(1).optional(),
+        repeat: z
+          .string()
+          .min(1)
+          .optional()
+          .meta({
+            description: `An iCalendar rule, counted from the start: ${REPEAT_WORDS}.`,
+          }),
         start: z.string().min(1),
         title: z.string().min(1),
       },
@@ -273,6 +310,12 @@ export const CALENDAR_APP: MacAppDefinition = {
         id: Id("event"),
         location: Clearable,
         notes: Clearable,
+        repeat: z
+          .string()
+          .optional()
+          .meta({
+            description: `An iCalendar rule: ${REPEAT_WORDS}. Empty ends the repeat. An event that already repeats takes it with span future.`,
+          }),
         span: Span,
         start: z.string().min(1).optional(),
         title: z.string().min(1).optional(),
@@ -309,6 +352,105 @@ export const CALENDAR_APP: MacAppDefinition = {
   ],
 };
 
+/**
+ * What add_reminder and update_reminder both set, past the title, due, notes
+ * and list. An empty string, an empty list of tags and a null location are
+ * none, which clears what was there.
+ */
+const ReminderDetails = {
+  early: z
+    .string()
+    .regex(/^(?:[1-9]\d*(?:m|h|d|w|mo))?$/, "takes 15m, 2h, 1d, 1w or 1mo")
+    .optional()
+    .meta({
+      description:
+        "An extra notice this long before the due: 15m, 2h, 1d, 1w or 1mo.",
+    }),
+  flagged: z.boolean().optional(),
+  images: z.array(z.string().min(1)).min(1).optional().meta({
+    description:
+      "Paths of image files to add, which you have to be able to read. Reminders takes no other kind of file.",
+  }),
+  location: z
+    .strictObject({
+      address: z.string().min(1).meta({
+        description:
+          "A street address, looked up in Apple's maps; the answer has the place found.",
+      }),
+      radius: z
+        .number()
+        .positive()
+        .optional()
+        .meta({ description: "In meters, 100 unless given." }),
+      when: z.enum(["arriving", "leaving"]),
+    })
+    .nullable()
+    .optional()
+    .meta({ description: "Remind on arriving at a place or leaving it." }),
+  parent: z.string().optional().meta({
+    description:
+      "The id of the reminder to make it a subtask of, in the same list. Subtasks go one level deep.",
+  }),
+  priority: z.enum(["none", "low", "medium", "high"]).optional().meta({
+    description: "The exclamation marks by the title. It sets no alarm.",
+  }),
+  repeat: z
+    .string()
+    .optional()
+    .meta({
+      description: `An iCalendar rule, counted from the due: ${REPEAT_WORDS}. FREQ=HOURLY takes only INTERVAL.`,
+    }),
+  section: z.string().optional().meta({
+    description: "The list's section it goes in, made if there is none.",
+  }),
+  tags: z
+    .array(z.string().regex(/^#?[^\s#]+$/, "a tag is one word, with no spaces"))
+    .optional()
+    .meta({ description: "All the tags it is to have, each one word." }),
+  urgent: z.boolean().optional().meta({
+    description:
+      "Reminders' Urgent switch, an alarm that rings at the due, which needs a time.",
+  }),
+  url: z.string().optional().meta({ description: "The link shown on it." }),
+};
+
+/** The helper's flags for a reminder's fields. */
+function reminderFlags({
+  flagged,
+  images,
+  location,
+  remove_images,
+  tags,
+  urgent,
+  ...rest
+}: z.output<z.ZodObject<typeof ReminderDetails>> & {
+  account?: string | undefined;
+  due?: string | undefined;
+  id?: string;
+  list?: string | undefined;
+  notes?: string | undefined;
+  remove_images?: boolean | undefined;
+  title?: string | undefined;
+}) {
+  if (images?.some((file) => file.includes("\n"))) {
+    throw new ToolRefusal("An image's path can't have a line break.");
+  }
+  return helperFlags({
+    ...rest,
+    flagged: flagged === undefined ? undefined : String(flagged),
+    images: images?.join("\n"),
+    location:
+      location === undefined
+        ? undefined
+        : location === null
+          ? ""
+          : JSON.stringify(location),
+    "remove-images": remove_images,
+    tags: tags?.join("\n"),
+    urgent: urgent === undefined ? undefined : String(urgent),
+  });
+}
+
 export const REMINDERS_APP: MacAppDefinition = {
   about:
     "Reminders on this Mac, with every list synced to it, iCloud's included.",
@@ -319,19 +461,73 @@ export const REMINDERS_APP: MacAppDefinition = {
   tools: [
     defineTool({
       description:
-        "Every reminder list, with its account, whether it takes new reminders, and its id, which any list input takes in place of the name to tell apart two with one name.",
+        "Every reminder list, with its account, sections, whether it takes new reminders, and its id, which any list input takes in place of the name to tell apart two with one name.",
       input: {},
       name: "list_lists",
-      output: { lists: z.array(CalendarSchema) },
+      output: { lists: z.array(ReminderListSchema) },
       readOnly: true,
       run: async (_input, context) => ({
         structured: {
-          lists: await runHelper(context, ["lists"], z.array(CalendarSchema)),
+          lists: await runHelper(
+            context,
+            ["lists"],
+            z.array(ReminderListSchema),
+          ),
         },
       }),
     }),
     defineTool({
-      description: `Reminders not yet done, or every one with all, soonest due first and undated last, each in the order added. A date is ${DATE_WORDS}.`,
+      description:
+        "Add a reminder list, to the default list's account unless account names another.",
+      input: {
+        account: z.string().min(1).optional(),
+        name: z.string().min(1),
+      },
+      name: "add_list",
+      output: { list: ReminderListSchema },
+      readOnly: false,
+      run: async (input, context) => ({
+        structured: {
+          list: await runHelper(
+            context,
+            ["add-list", ...helperFlags(input)],
+            ReminderListSchema,
+          ),
+        },
+      }),
+    }),
+    defineTool({
+      description: "Rename a reminder list.",
+      input: {
+        account: Account,
+        list: z.string().min(1),
+        name: z.string().min(1).meta({ description: "Its new name." }),
+      },
+      name: "rename_list",
+      output: { list: ReminderListSchema },
+      readOnly: false,
+      run: async (input, context) => ({
+        structured: {
+          list: await runHelper(
+            context,
+            ["rename-list", ...helperFlags(input)],
+            ReminderListSchema,
+          ),
+        },
+      }),
+    }),
+    defineTool({
+      description:
+        "Delete a reminder list and the completed reminders in it, on every device and for everyone it is shared with. One with reminders still to do is refused.",
+      input: { account: Account, list: z.string().min(1) },
+      name: "delete_list",
+      output: DeletedSchema.shape,
+      readOnly: false,
+      run: (input, context) =>
+        deleteItem(context, ["delete-list", ...helperFlags(input)]),
+    }),
+    defineTool({
+      description: `Reminders not yet done, or every one with all, soonest due first and undated last, each in the order added. One with no urgent, flagged, tags, urls, images, repeat, early, location, parent or section in its answer has none. A date is ${DATE_WORDS}.`,
       input: {
         account: Account,
         all: z
@@ -340,6 +536,7 @@ export const REMINDERS_APP: MacAppDefinition = {
           .meta({ description: "Completed ones too." }),
         due_after: z.string().min(1).optional(),
         due_before: z.string().min(1).optional(),
+        flagged: z.literal(true).optional(),
         limit: Limit,
         list: z
           .string()
@@ -349,6 +546,8 @@ export const REMINDERS_APP: MacAppDefinition = {
         search: z.string().min(1).optional().meta({
           description: "Only reminders whose title or notes holds every word.",
         }),
+        tag: z.string().min(1).optional(),
+        urgent: z.literal(true).optional(),
       },
       name: "list_reminders",
       output: { reminders: z.array(ReminderSchema) },
@@ -371,13 +570,15 @@ export const REMINDERS_APP: MacAppDefinition = {
       }),
     }),
     defineTool({
-      description: `Add a reminder, to the default list unless list names another. A date is ${DATE_WORDS}.`,
+      description: `Add a reminder, to the default list unless list names another. A due with a time notifies then. A date is ${DATE_WORDS}.`,
+      files: ["images"],
       input: {
         account: Account,
         due: z.string().min(1).optional(),
         list: z.string().min(1).optional(),
         notes: z.string().min(1).optional(),
         title: z.string().min(1),
+        ...ReminderDetails,
       },
       name: "add_reminder",
       output: { reminder: ReminderSchema },
@@ -386,14 +587,15 @@ export const REMINDERS_APP: MacAppDefinition = {
         structured: {
           reminder: await runHelper(
             context,
-            ["add-reminder", ...helperFlags(input)],
+            ["add-reminder", ...reminderFlags(input)],
             ReminderSchema,
           ),
         },
       }),
     }),
     defineTool({
-      description: "Mark a reminder done, or not done again with undo.",
+      description:
+        "Mark a reminder done, or not done again with undo. One that repeats comes back under the same id, not done and due next time. Its subtasks stay as they are.",
       input: { id: Id("reminder"), undo: z.boolean().optional() },
       name: "complete_reminder",
       output: { reminder: ReminderSchema },
@@ -409,7 +611,8 @@ export const REMINDERS_APP: MacAppDefinition = {
       }),
     }),
     defineTool({
-      description: `Change a reminder: each field given is set, and the rest stay as they are. A date is ${DATE_WORDS}.`,
+      description: `Change a reminder: each field given is set, and the rest stay as they are. "" clears a text field, [] the tags and null the location. Taking the time off the due turns urgent off. A date is ${DATE_WORDS}.`,
+      files: ["images"],
       input: {
         account: Account,
         due: Clearable,
@@ -420,8 +623,11 @@ export const REMINDERS_APP: MacAppDefinition = {
           .optional()
           .meta({ description: "Move it to this list." }),
         notes: Clearable,
-        priority: z.enum(["none", "low", "medium", "high"]).optional(),
+        remove_images: z.boolean().optional().meta({
+          description: "Take out the images it has, before adding any given.",
+        }),
         title: z.string().min(1).optional(),
+        ...ReminderDetails,
       },
       name: "update_reminder",
       output: { reminder: ReminderSchema },
@@ -430,7 +636,7 @@ export const REMINDERS_APP: MacAppDefinition = {
         structured: {
           reminder: await runHelper(
             context,
-            ["update-reminder", ...helperFlags(input)],
+            ["update-reminder", ...reminderFlags(input)],
             ReminderSchema,
           ),
         },
@@ -438,7 +644,7 @@ export const REMINDERS_APP: MacAppDefinition = {
     }),
     defineTool({
       description:
-        "Delete a reminder from its list, on every device and for everyone the list is shared with.",
+        "Delete a reminder and its subtasks from its list, on every device and for everyone the list is shared with.",
       input: { id: Id("reminder") },
       name: "delete_reminder",
       output: DeletedSchema.shape,

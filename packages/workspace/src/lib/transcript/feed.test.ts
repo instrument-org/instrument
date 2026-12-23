@@ -12,6 +12,7 @@ import {
   type TranscriptFeedEvent,
   TranscriptProjection,
 } from "./feed";
+import { instructionsChanges } from "./instructions-changes";
 
 const sessionId = StoreId.newSessionId();
 
@@ -56,6 +57,71 @@ const text = (
   }) as SessionMessagePart.Type;
 const typed = (words: string) =>
   stored("user", (id) => [text(id, words, undefined, "done")]);
+
+/** A message sent with the workspace's instructions as they stood. */
+const typedUnder = (instructions: string, words = "Hi") =>
+  stored("user", (id) => [
+    text(id, words, undefined, "done"),
+    {
+      data: { file: "AGENTS.md", instructions },
+      metadata: partMeta(id),
+      type: "data-workspaceInstructions",
+    },
+  ]);
+const updated = [{ instructions: "updated", kind: "workspace" }];
+const changesIn = (feed: TranscriptFeed) =>
+  feed.messages.map(
+    (message) => message.role === "user" && message.instructionsChanges,
+  );
+
+describe("instructions changed between messages", () => {
+  it("says what changed on the message that brought it, without the texts", () => {
+    const feed = lastTurnsOf([typedUnder("Be brief"), typedUnder("Be kind")]);
+    expect(changesIn(feed)).toEqual([undefined, updated]);
+    expect(JSON.stringify(feed)).not.toMatch(/Be (brief|kind)/);
+  });
+
+  it("reads a page's first message against the page above it", () => {
+    const messages = [
+      typedUnder("Be brief"),
+      typedUnder("Be kind"),
+      typedUnder("Be kind"),
+    ];
+    const last = lastTurnsOf(messages, { turns: 2 });
+    expect(changesIn(last)).toEqual([updated, undefined]);
+    const above = lastTurnsOf(messages, { before: last.messages[0]!.id });
+    expect(changesIn(applyOlder(last, above))).toEqual([
+      undefined,
+      updated,
+      undefined,
+    ]);
+  });
+
+  it("sends what a new message brought, and again when its notes come after it", () => {
+    const first = typedUnder("Be brief");
+    const second = typedUnder("Be kind", "Two");
+    const third = typed("Three");
+    const notes = stored("user", () => typedUnder("Be quick").parts.slice(1));
+    const projection = new TranscriptProjection();
+    let held = applyFeedEvent(undefined, projection.reset([first]));
+    const arrive = (
+      message: SessionMessage.WithParts,
+      all: SessionMessage.WithParts[],
+    ) => {
+      const event = projection.update({
+        changed: [message],
+        instructions: instructionsChanges(all),
+        removed: [],
+      });
+      held = applyFeedEvent(held, event!);
+    };
+    arrive(second, [first, second]);
+    expect(changesIn(held)).toEqual([undefined, updated]);
+    arrive(third, [first, second, third]);
+    arrive(notes, [first, second, third, notes]);
+    expect(changesIn(held)).toEqual([undefined, updated, updated, undefined]);
+  });
+});
 
 describe("TranscriptProjection", () => {
   it("keeps the objects of what did not move when a reader comes back", () => {

@@ -37,6 +37,7 @@ vi.mock(import("./electron-logger"), () => ({
     ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() }) as never,
 }));
 
+const testStartedAt = Date.now();
 const HERE = DeviceIdSchema.parse("dev_AAAAAAAA");
 const OTHER_COMPUTER = "dev_BBBBBBBB";
 
@@ -57,7 +58,7 @@ afterEach(async () => {
 });
 
 describe("startDeviceStatus", () => {
-  it("says it takes tasks once a second computer uses the folder, with no flag on", async () => {
+  it("says it takes tasks, and since when it has run, once a second computer uses the folder, with no flag on", async () => {
     await fs.mkdir(path.join(devicesDir(), OTHER_COMPUTER), {
       recursive: true,
     });
@@ -76,11 +77,14 @@ describe("startDeviceStatus", () => {
     });
 
     const file = path.join(devicesDir(), HERE, "status.json");
-    await vi.waitFor(async () => {
-      expect(JSON.parse(await fs.readFile(file, "utf8"))).toMatchObject({
-        state: "awake",
-        takesTasks: true,
-      });
+    const status = await vi.waitFor(async () => {
+      const read = JSON.parse(await fs.readFile(file, "utf8")) as {
+        launchedAt: string;
+      };
+      expect(read).toMatchObject({ state: "awake", takesTasks: true });
+      return read;
     });
+    // A turn of this launch is never older than it.
+    expect(Date.parse(status.launchedAt)).toBeLessThan(testStartedAt);
   });
 });

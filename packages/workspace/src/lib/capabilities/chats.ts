@@ -237,8 +237,9 @@ function filedHere(
   const lines = withoutUnseen(project.instructions ?? "")
     .trim()
     .split("\n");
-  const instructions =
-    lines.length === 0 || lines[0] === ""
+  const instructions = project.instructionsNotRead
+    ? `Its ${file} could not be read just now; it may still be downloading from the cloud.`
+    : lines.length === 0 || lines[0] === ""
       ? `It has no ${PROJECT_FILE_NAME}.`
       : `Its ${file}, which every chat under it follows, begins:\n${lines.slice(0, INSTRUCTIONS_LINES_SHOWN).join("\n")}${lines.length > INSTRUCTIONS_LINES_SHOWN ? `\n[The rest is in ${folder}/${file}.]` : ""}`;
   return `This chat's project folder is ${folder}/, $${FOLDER_VARIABLES.project} from your next command. ${instructions}${folders}`;

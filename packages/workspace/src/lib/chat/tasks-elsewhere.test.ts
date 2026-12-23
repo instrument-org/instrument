@@ -29,13 +29,13 @@ import {
   newsOfAsks,
   START_RETRY_MS,
   TAKE_MS,
-  turnEndedAt,
   UNSTARTED_WAKE_MS,
   unstartedTasks,
   unwatchAsks,
   watchAsksLeftOpen,
   watchedAsks,
 } from "./tasks-elsewhere";
+import { turnEndedAt } from "./turn-ended-at";
 import { taskStatus } from "./task-status";
 
 const ASKED_AT = new Date("2026-03-02T10:00:00Z");

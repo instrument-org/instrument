@@ -68,6 +68,7 @@ import {
   catalogKeyHelp,
   getAppCatalog,
   APP_NAME_MAX_LENGTH,
+  accountLabel,
   catalogSignInKind,
   catalogWayIn,
   offersAnotherAccount,
@@ -421,8 +422,9 @@ const list = base.output(AppListSchema).handler(async () => {
         status === "connected" ? undefined : elsewhere.get(app.slug);
       const entry = catalogEntryForApp(app.slug, app.manifest);
       const signIn = commandSignInFor(app.manifest);
+      const account = accountLabel(app, connection);
       const listed = {
-        ...(app.manifest.account ? { account: app.manifest.account } : {}),
+        ...(account ? { account } : {}),
         connection,
         credentialOrigin: credentialOrigin(app.manifest),
         ...(elsewhereClause === undefined
@@ -1463,6 +1465,7 @@ const setCredential = base
       });
     }
     setAppCredentials(input.slug, keptKeys(input.keys, input.origin));
+    await host.appConnections.forgetAccount({ slug: input.slug });
     const report = await host.apps.runAppTest(
       { slug: input.slug, timeoutMs: 60_000 },
       { signal },
@@ -1529,6 +1532,7 @@ const replaceCredential = base
       return { outcome: "failed" } as const;
     }
     setAppCredentials(slug, keptKeys([key], origin));
+    await host.appConnections.forgetAccount({ slug });
     await host.appStore.appChanged({ slug });
     return { outcome: "replaced" } as const;
   });

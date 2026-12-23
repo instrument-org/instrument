@@ -121,6 +121,10 @@ export {
   type TranscriptFeed,
 } from "./lib/transcript/feed";
 export {
+  type InstructionsChange,
+  instructionsChanges,
+} from "./lib/transcript/instructions-changes";
+export {
   type PersonFiles,
   PersonFilesReader,
 } from "./lib/transcript/person-files";

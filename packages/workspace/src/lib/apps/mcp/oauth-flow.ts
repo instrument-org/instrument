@@ -518,6 +518,7 @@ async function completeHostedMcpOAuth(
     // The connect and the list prove the app works, so it is connected now:
     // the user should not have to wait on a separate test after signing in.
     await recordConnection(flow.slug, {
+      account: undefined,
       connectedAt: Date.now(),
       manifestHash: loaded.value.manifestHash,
       signedInFrom: flow.opensIn,
@@ -622,6 +623,7 @@ async function completeApiOAuth(
   // Before the test, whose passing is what readers of the connection wait for.
   const connection = await readConnection(flow.slug);
   await recordConnection(flow.slug, {
+    account: undefined,
     signedInFrom: flow.opensIn,
     status: connection?.status === "connected" ? "connected" : "needs-sign-in",
   });

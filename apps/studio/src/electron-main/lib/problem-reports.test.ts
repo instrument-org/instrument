@@ -97,11 +97,8 @@ vi.mock("./workspace-host-client", () => ({
             memories: () => Promise.resolve(chats.memories),
             readActions: () => Promise.resolve([]),
           },
-          appStore: {
-            listApps: () =>
-              Promise.resolve({
-                apps: appAccounts.map((account) => ({ manifest: { account } })),
-              }),
+          appConnections: {
+            namedAppAccounts: () => Promise.resolve([...appAccounts]),
           },
           chatInfo: {
             chatModelURI: () => Promise.resolve(undefined),

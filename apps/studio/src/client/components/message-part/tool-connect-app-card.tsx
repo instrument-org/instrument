@@ -6,6 +6,7 @@ import {
   ChatBoxIcon,
   ChatBoxLine,
 } from "@/client/components/chat-box";
+import { ChatLine } from "@/client/components/chat-line";
 import { Button } from "@/client/components/ui/button";
 import { AppIcon } from "@/client/components/window/app-icon";
 import {
@@ -85,9 +86,9 @@ const LIST = new Intl.ListFormat("en", { type: "conjunction" });
  * Skip of its own; the first that needs the user has its button lit. Each row's state
  * is its app's connection record, live, so it says what happened wherever it
  * is seen and long after the call returned, and it changes where it stands.
- * Once no row is left to answer, or the chat was written past it, the title
- * says what was connected, and a row the user skipped or left still offers
- * its sign-in.
+ * Once every app is answered, the card gives way to a line for each connected
+ * one. Written past with apps left, it says what was connected, and the rest
+ * still offer their sign-in.
  */
 export function ConnectAppCard({
   asked,
@@ -224,58 +225,52 @@ export function ConnectAppCard({
         ? "Using your API key"
         : undefined;
   };
-  const isFolded =
-    apps.data !== undefined && (left.length === 0 || isMovedPast);
   const [only] = rows;
   const onlyAlone = rows.length === 1 ? only : undefined;
 
-  if (isFolded) {
-    const removed = onlyAlone !== undefined && statuses[0] === "removed";
-    // One app and nothing else to say: the card is that app's row.
-    if (onlyAlone && connected.length === 1) {
-      return (
-        <ConnectedBox
-          icon={
-            <AppIcon
-              className="size-4.5"
-              icon={drawn.get(onlyAlone.slug)?.icon}
-              name={onlyAlone.name}
-              site={drawn.get(onlyAlone.slug)?.site ?? onlyAlone.site}
-              size="sm"
-            />
-          }
-          line={connectedLine(onlyAlone)}
-          onOpen={() => {
-            openApp(onlyAlone.slug);
-          }}
-          title={`${nameOf(onlyAlone)} connected`}
+  // Every app answered: a line for each connected one, and nothing for one
+  // the person skipped.
+  if (apps.data !== undefined && left.length === 0) {
+    return rows.map((row, index) => {
+      const status = statuses[index];
+      const icon = (
+        <AppIcon
+          icon={drawn.get(row.slug)?.icon}
+          name={row.name}
+          site={drawn.get(row.slug)?.site ?? row.site}
+          size="sm"
         />
       );
-    }
+      return status === "connected" || status === "stale" ? (
+        <ConnectedLine
+          icon={icon}
+          key={row.slug}
+          name={row.plan === undefined ? row.name : "your Grok subscription"}
+          onOpen={() => {
+            openApp(row.slug);
+          }}
+        />
+      ) : status === "removed" ? (
+        <ChatLine icon={icon} key={row.slug}>
+          {row.name} was removed
+        </ChatLine>
+      ) : null;
+    });
+  }
+
+  // Written past with apps left: what connected, and the others still offering
+  // their sign-in.
+  if (apps.data !== undefined && isMovedPast) {
     return (
       <ChatBox>
         <ChatBoxHead
-          icon={
-            removed ? (
-              <AppIcon
-                className="size-4.5"
-                icon={drawn.get(onlyAlone.slug)?.icon}
-                name={onlyAlone.name}
-                site={drawn.get(onlyAlone.slug)?.site ?? onlyAlone.site}
-                size="sm"
-              />
-            ) : (
-              <PlugsConnectedIcon />
-            )
-          }
+          icon={<PlugsConnectedIcon />}
           title={
-            removed
-              ? `${onlyAlone.name} was removed`
-              : connected.length === 0
-                ? "No apps connected"
-                : connected.length > 1
-                  ? `${connected.length} apps connected`
-                  : `${connected.map(nameOf).join("")} connected`
+            connected.length === 0
+              ? "No apps connected"
+              : connected.length > 1
+                ? `${connected.length} apps connected`
+                : `${connected.map(nameOf).join("")} connected`
           }
         />
         {/* The last row's own room stands in for the box's. */}
@@ -292,7 +287,7 @@ export function ConnectAppCard({
                 row={row}
                 status={status}
               />
-            ) : status === "removed" && removed ? null : (
+            ) : (
               <ConnectRow
                 key={row.slug}
                 line={
@@ -422,43 +417,30 @@ function kindNow(row: Row, app: ListedApp | undefined): Row["kind"] {
             : row.kind;
 }
 
-/**
- * An app the card connected, as one press that opens its page beside the
- * chat: its mark, `title`, how it connected, and Open at the end.
- */
-function ConnectedBox({
+/** An app the person connected, once its card is answered. A press opens its page beside the chat. */
+export function ConnectedLine({
   icon,
-  line,
+  name,
   onOpen,
-  title,
 }: {
   icon: ReactNode;
-  line: string | undefined;
-  onOpen: () => void;
-  title: string;
+  name: string;
+  onOpen?: () => void;
 }) {
   return (
-    <ChatBox className="overflow-hidden p-0">
-      <button
-        className="group/open block w-full px-3.5 py-3 text-left outline-none hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04]"
-        onClick={onOpen}
-        type="button"
-      >
-        <ChatBoxHead
-          end={
-            <span className="flex items-center gap-1 text-[13px] text-muted-foreground group-hover/open:text-foreground">
-              Open
-              <CaretRightIcon className="size-3" />
-            </span>
-          }
-          icon={icon}
-          isCentered
-          title={<span className="block truncate">{title}</span>}
+    <ChatLine icon={icon}>
+      {onOpen ? (
+        <button
+          className="text-left hover:text-foreground focus-visible:text-foreground"
+          onClick={onOpen}
+          type="button"
         >
-          {line ? <ChatBoxLine className="truncate">{line}</ChatBoxLine> : null}
-        </ChatBoxHead>
-      </button>
-    </ChatBox>
+          Connected {name}
+        </button>
+      ) : (
+        `Connected ${name}`
+      )}
+    </ChatLine>
   );
 }
 

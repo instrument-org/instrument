@@ -435,6 +435,20 @@ export namespace SessionMessageDataPart {
    * exists rather than the part simply going absent.
    */
   const BackgroundProcessesDataPartSchema = z.object({
+    /**
+     * Ones another of the person's computers said it had running, which this
+     * one can neither read nor stop.
+     */
+    elsewhere: z
+      .array(
+        z.object({
+          command: z.string(),
+          computer: z.string(),
+          device: z.string(),
+          id: z.string(),
+        }),
+      )
+      .optional(),
     /** Ids the session was told about that are no longer there. */
     ended: z.array(z.object({ command: z.string(), id: z.string() })),
     running: z.array(
@@ -1064,6 +1078,11 @@ export namespace SessionMessageDataPart {
     folder: z.string().optional(),
     /** The file its instructions were read from where that is not `AGENTS.md`. */
     instructionsFile: z.string().optional(),
+    /**
+     * Its instructions file was there and could not be read for the message,
+     * as one still downloading from the cloud.
+     */
+    instructionsNotRead: z.literal(true).optional(),
     /** Set where its primary folder was not on the computer that sent the message. */
     missing: z.literal(true).optional(),
   };

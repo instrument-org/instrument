@@ -39,6 +39,7 @@ const mocks = vi.hoisted(() => ({
   oauthState: undefined as string | undefined,
   pending: new Map<string, string>(),
   updates: new Set<string>(),
+  forgetAccount: vi.fn(),
   /** Runs once while the next read of a sign-in is answered, after the host took its answer. */
   whileAnswering: undefined as undefined | (() => Promise<void>),
   recordConnection: vi.fn(),
@@ -150,6 +151,7 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
   }
   const internal = {
     appConnections: {
+      forgetAccount: ({ slug }: { slug: string }) => mocks.forgetAccount(slug),
       recordConnection: ({ patch, slug }: { patch: object; slug: string }) =>
         mocks.recordConnection(slug, patch),
     },
@@ -281,6 +283,8 @@ describe("setCredential", () => {
         value: "k3y",
       },
     ]);
+    // It may be another account's than the last key.
+    expect(mocks.forgetAccount).toHaveBeenCalledWith("keyed");
   });
 
   it("refuses the key when the manifest points elsewhere than the card showed", async () => {
@@ -390,6 +394,7 @@ describe("replaceCredential", () => {
       expect.objectContaining({ trying: [{ value: "n3w" }] }),
     );
     expect(mocks.setAppCredentials).toHaveBeenCalledOnce();
+    expect(mocks.forgetAccount).toHaveBeenCalledWith("keyed");
   });
 });
 

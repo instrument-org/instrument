@@ -1,6 +1,7 @@
 import path from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
+import { gitSignIn } from "../apps/git-sign-in";
 import { shellSpelledOutput } from "../filter-shell-output";
 import { gitBinaryPath } from "../git";
 import { ruleRefusal } from "../permissions/rules-fs";
@@ -25,8 +26,8 @@ import { hostPathArgs, resolveCommandContext } from "./utils";
 
 export const GIT_COMMAND = {
   description:
-    `Clone and fetch public repositories over http(s), inspect history, branch, and commit locally (\`-m\` or \`-F\`; there is no editor), in any folder you reach; in a read-only one it only reads. ` +
-    `No credentials, so no private repositories, pushing or ssh:// remotes.`,
+    `Clone and fetch over http(s), inspect history, branch, and commit (\`-m\` or \`-F\`; there is no editor), in any folder you reach; in a read-only one it only reads. ` +
+    `Pushing and private repositories work on github.com alone, with the user's \`gh\` sign-in once "github-cli" is connected; a script that runs git gets no sign-in.`,
   name: "git",
 } as const;
 
@@ -181,6 +182,19 @@ const LISTING_WRITE_FLAGS = new Set([
   "-u",
 ]);
 
+/** Subcommands that talk to a remote, which may want a sign-in. */
+const REMOTE_SUBCOMMANDS = new Set([
+  "clone",
+  "fetch",
+  "ls-remote",
+  "pull",
+  "push",
+  "submodule",
+]);
+
+/** The `git remote` commands that ask the remote itself. */
+const REMOTE_QUERIES = new Set(["prune", "set-head", "show", "update"]);
+
 /** `git config` flags that only read; anything else on `config` writes. */
 const CONFIG_READ_FLAGS = new Set([
   "--get",
@@ -247,10 +261,15 @@ export function createGitCommand({
       );
     }
 
+    const signIn = talksToRemote(args) ? await gitSignIn() : undefined;
+
     return run(
       gitBinaryPath(),
       [
-        ...FORCED_CONFIG.flatMap((entry) => ["-c", entry]),
+        ...[...FORCED_CONFIG, ...(signIn?.config ?? [])].flatMap((entry) => [
+          "-c",
+          entry,
+        ]),
         ...(readsOnly(args) ? ["--no-optional-locks"] : []),
         ...resolvedArgs,
       ],
@@ -268,15 +287,30 @@ export function createGitCommand({
           ...(findSubcommand(args)?.name === "clone" && {
             GIT_CONFIG_GLOBAL: "",
           }),
+          ...signIn?.env,
         },
       },
-      (result) => ({
-        exitCode: result.exitCode ?? 1,
-        ...mapStreams(shimOutput(result, GIT_COMMAND.name), (text) =>
-          shellSpelledOutput(withoutStatPadding(collapseProgress(text))),
-        ),
-        ...binaryStdout(result),
-      }),
+      (result) => {
+        const token = signIn?.token;
+        const streams = mapStreams(
+          shimOutput(result, GIT_COMMAND.name),
+          (text) => {
+            const shown = shellSpelledOutput(
+              withoutStatPadding(collapseProgress(text)),
+            );
+            return token === undefined
+              ? shown
+              : shown.replaceAll(token, "<token>");
+          },
+        );
+        const note = signIn?.noteFor(result.stderr + result.stdout);
+        return {
+          exitCode: result.exitCode ?? 1,
+          ...streams,
+          ...(note !== undefined && { stderr: `${streams.stderr}${note}\n` }),
+          ...binaryStdout(result),
+        };
+      },
     );
   });
 }
@@ -443,6 +477,18 @@ function readsOnly(args: string[]): boolean {
       return READ_SUBCOMMANDS.has(subcommand.name);
     }
   }
+}
+
+/** Whether an invocation talks to a remote, so it may want a sign-in. */
+function talksToRemote(args: string[]): boolean {
+  const subcommand = findSubcommand(args);
+  if (subcommand?.name === "remote") {
+    const action = args
+      .slice(subcommand.index + 1)
+      .find((arg) => !arg.startsWith("-"));
+    return action !== undefined && REMOTE_QUERIES.has(action);
+  }
+  return subcommand !== undefined && REMOTE_SUBCOMMANDS.has(subcommand.name);
 }
 
 /** Global options whose value is the next argv token, so it is not a subcommand. */

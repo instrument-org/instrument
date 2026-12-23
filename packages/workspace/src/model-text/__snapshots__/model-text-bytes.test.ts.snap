@@ -1571,6 +1571,9 @@ Write your handoff notes before the room runs out. Say what a future reader need
 
 Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost is fine.
 </context-budget>",
+  "cutOffElsewhere": "<instrument-system-note>
+The unfinished work above was being done on Laptop, another of the user's computers, which went to sleep partway through. It has been asked to stop there, and you are on this computer now. What it did last may not be above. Before you do anything with an effect outside this conversation (something sent, posted, bought, moved or deleted), check whether it is already done.
+</instrument-system-note>",
   "environmentChange": "
 <instrument-system-note>
 These facts about the computer changed since the system information above was written, which they supersede:
@@ -1622,8 +1625,8 @@ These facts about the computer changed since the system information above was wr
 
 - list_calendars(): Every calendar, with its account, whether it takes new events, and its id, which any calendar input takes in place of the name to tell apart two with one name.
 - list_events(account?, calendar?, from?, limit?, search?, to?): Events between two days, earliest first, with their notes, attendees and whether they repeat: today's when no days are given, and one day's with only from. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
-- add_event(account?, calendar?, end?, location?, notes?, start, title): Add an event. It lasts an hour unless end says otherwise, and goes in the default calendar unless calendar names another. A start with no time makes an all-day event, whose end is its last day, included. It can't invite people. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
-- update_event(account?, all_day?, calendar?, end?, id, location?, notes?, span?, start?, title?): Change an event: each field given is set, and the rest stay as they are. Moving start keeps its length unless end is given too. An all-day event's end is its last day, included. It can't invite people. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
+- add_event(account?, calendar?, end?, location?, notes?, repeat?, start, title): Add an event. It lasts an hour unless end says otherwise, and goes in the default calendar unless calendar names another. A start with no time makes an all-day event, whose end is its last day, included. It can't invite people. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
+- update_event(account?, all_day?, calendar?, end?, id, location?, notes?, repeat?, span?, start?, title?): Change an event: each field given is set, and the rest stay as they are. Moving start keeps its length unless end is given too. An all-day event's end is its last day, included. It can't invite people. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
 - delete_event(id, span?): Delete an event from its calendar, on every device and for everyone the calendar is shared with.
 
 An item's \`link\`, when it has one, opens it in Calendar; when the person would want to open the item, put the link in a Markdown link in your reply.
@@ -1727,12 +1730,15 @@ The first time a chat uses Photos, macOS may ask the person. Exit code 2 means m
 
 \`instrument app call apple-reminders <tool> '<json>'\` runs a tool, and \`instrument app tool apple-reminders <tool>\` shows the JSON it takes.
 
-- list_lists(): Every reminder list, with its account, whether it takes new reminders, and its id, which any list input takes in place of the name to tell apart two with one name.
-- list_reminders(account?, all?, due_after?, due_before?, limit?, list?, search?): Reminders not yet done, or every one with all, soonest due first and undated last, each in the order added. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
-- add_reminder(account?, due?, list?, notes?, title): Add a reminder, to the default list unless list names another. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
-- complete_reminder(id, undo?): Mark a reminder done, or not done again with undo.
-- update_reminder(account?, due?, id, list?, notes?, priority?, title?): Change a reminder: each field given is set, and the rest stay as they are. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
-- delete_reminder(id): Delete a reminder from its list, on every device and for everyone the list is shared with.
+- list_lists(): Every reminder list, with its account, sections, whether it takes new reminders, and its id, which any list input takes in place of the name to tell apart two with one name.
+- add_list(account?, name): Add a reminder list, to the default list's account unless account names another.
+- rename_list(account?, list, name): Rename a reminder list.
+- delete_list(account?, list): Delete a reminder list and the completed reminders in it, on every device and for everyone it is shared with. One with reminders still to do is refused.
+- list_reminders(account?, all?, due_after?, due_before?, flagged?, limit?, list?, search?, tag?, urgent?): Reminders not yet done, or every one with all, soonest due first and undated last, each in the order added. One with no urgent, flagged, tags, urls, images, repeat, early, location, parent or section in its answer has none. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
+- add_reminder(account?, due?, list?, notes?, title, early?, flagged?, images?, location?, parent?, priority?, repeat?, section?, tags?, urgent?, url?): Add a reminder, to the default list unless list names another. A due with a time notifies then. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
+- complete_reminder(id, undo?): Mark a reminder done, or not done again with undo. One that repeats comes back under the same id, not done and due next time. Its subtasks stay as they are.
+- update_reminder(account?, due?, id, list?, notes?, remove_images?, title?, early?, flagged?, images?, location?, parent?, priority?, repeat?, section?, tags?, urgent?, url?): Change a reminder: each field given is set, and the rest stay as they are. "" clears a text field, [] the tags and null the location. Taking the time off the due turns urgent off. A date is today, tomorrow, yesterday, 2026-10-06, or 2026-10-06T14:30 in local time (a Z or an offset also works).
+- delete_reminder(id): Delete a reminder and its subtasks from its list, on every device and for everyone the list is shared with.
 
 An item's \`link\`, when it has one, opens it in Reminders; when the person would want to open the item, put the link in a Markdown link in your reply.
 
@@ -1765,6 +1771,10 @@ The user took over tab tab_1, at https://example.com, and that stopped your work
     "The shell spells a Windows path the POSIX way (\`C:\\Users\\sam\` is \`/c/Users/sam\`); when you name a path to the user, write it the Windows way. Paths you pass a program as arguments are converted, but paths written inside a script's own code are not: write those the Windows way. \`/tmp\` in the shell is the temp folder (\`%TEMP%\`); a script gets it from its language (\`tempfile.gettempdir()\`, \`os.tmpdir()\`, \`$env:TEMP\`) rather than writing \`/tmp\`. \`tasklist\` lists every process on the computer; a program you start (PowerShell's \`Get-Process\` included) may see only its own. A Markdown link in your reply can open a page of the system's settings: [Open Sound settings](ms-settings:sound). Whenever the user would change a setting themselves (a permission, notifications, an input level, a display), link its page and say what to change there. A setting only an administrator changes (the time zone, sharing, the firewall) goes through a bash call with \`admin: true\`, which runs in Windows PowerShell: never sudo, and never ask for the user's password. If they don't allow it, link its page. A Markdown link to another app's own address opens that app the same way, where it is installed: \`[Daily note](obsidian://open?vault=Notes&file=Daily)\`, \`[the standup channel](slack://channel?team=T123&id=C456)\`.",
     undefined,
   ],
+  "processesElsewhere": "
+<instrument-system-note>
+Left running on another of the user's computers: bg_1 (\`pnpm dev\`) on Laptop. It may still be running there, and its id means nothing on this computer, which can neither read nor stop it. Do not start a second copy here of anything with an effect outside this conversation.
+</instrument-system-note>",
   "repeatedSteps": "
 <instrument-system-note>
 Your last 3 steps made the same tool calls and got the same results. The turn is stopped at 5 in a row.
@@ -2534,7 +2544,11 @@ exports[`the exported text constants > messageGap 1`] = `{}`;
 
 exports[`the exported text constants > modelChange 1`] = `{}`;
 
-exports[`the exported text constants > movedFrom 1`] = `{}`;
+exports[`the exported text constants > movedFrom 1`] = `
+{
+  "CHECK_BEFORE_EFFECTS": "Before you do anything with an effect outside this conversation (something sent, posted, bought, moved or deleted), check whether it is already done.",
+}
+`;
 
 exports[`the exported text constants > nativeSandboxRefusals 1`] = `{}`;
 

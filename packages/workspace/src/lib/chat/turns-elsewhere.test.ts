@@ -16,7 +16,7 @@ import {
 import { type ChatId } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
-import { writtenIn } from "../../test/helpers/chat-task";
+import { chatTaskFor, writtenIn } from "../../test/helpers/chat-task";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
@@ -587,6 +587,7 @@ describe("a stop naming the message whose turn it stops", () => {
   async function stopAsked(
     chat: Awaited<ReturnType<typeof chatWithMessage>>,
     message: StoreId.Message = chat.messageId,
+    session = chat.sessionId,
   ) {
     const asked = await ChatWrites.deviceAsk(chat.chatId, chat.sessionId, {
       at: new Date(),
@@ -594,7 +595,7 @@ describe("a stop naming the message whose turn it stops", () => {
       from: DEVICE_B,
       id: "stop-1",
       kind: "stop",
-      stop: { by: "person", message, session: chat.sessionId },
+      stop: { by: "person", message, session },
     });
     if (asked.isErr()) throw asked.error;
     const { actions, stopped } = actionsFor();
@@ -607,6 +608,25 @@ describe("a stop naming the message whose turn it stops", () => {
     await replied(chat);
     const { answered, stopped } = await stopAsked(chat);
     expect(stopped).toEqual([chat.sessionId]);
+    expect(answered).toMatchObject({ status: "taken" });
+  });
+
+  it("stops a task this computer started by itself", async () => {
+    const chat = await chatWithMessage();
+    const task = {
+      chatId: chat.chatId,
+      sessionId: await chatTaskFor(chat.chatId),
+    };
+    const message = await chatWithMessageIn(task);
+    await replied(task);
+
+    const { answered, stopped } = await stopAsked(
+      chat,
+      message,
+      task.sessionId,
+    );
+
+    expect(stopped).toEqual([task.sessionId]);
     expect(answered).toMatchObject({ status: "taken" });
   });
 

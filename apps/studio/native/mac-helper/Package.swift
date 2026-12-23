@@ -9,6 +9,8 @@ let package = Package(
   name: "instrument-mac",
   platforms: [.macOS(.v14)],
   targets: [
-    .executableTarget(name: "instrument-mac", path: "Sources")
+    .executableTarget(
+      name: "instrument-mac", dependencies: ["ReminderKitBridge"], path: "Sources"),
+    .target(name: "ReminderKitBridge", path: "ReminderKitBridge"),
   ]
 )

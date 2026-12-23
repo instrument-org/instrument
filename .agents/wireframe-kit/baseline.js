@@ -121,7 +121,7 @@ const chatStates = [
       sidebar: sidebar({ groups: [{ ...GROUPS[0], working: true }], up: 0 }),
       body: chatSide({
         stick: "bottom",
-                reply: { working: true },
+        reply: { working: true },
         body:
           turnMeta() +
           you("How does our pricing compare with Zendesk, Intercom and Freshdesk?") +
@@ -476,7 +476,7 @@ const states = [
   },
   {
     title: "Task working",
-    note: "A task the chat started shows as a tinted card in the transcript, with its step shimmering and its live card under it showing the page it's on.",
+    note: "A task the chat started is a box in the transcript: the working mark, its step shimmering over its name, how long it has run, and its live card under it showing the page it's on.",
     body: appWindow({
       body:
         chatSide({
@@ -493,7 +493,7 @@ const states = [
   },
   {
     title: "Turn finished",
-    note: "Once a turn is done its work folds into one line above the reply, the task card goes flat with a check, and the reply's footer says how long it took and what it read.",
+    note: "Once a turn is done its work folds into one line with no mark, the task's box wears a check, the files stand two across under the reply, and its footer says how long it took and what it read.",
     body: appWindow({
       body:
         chatSide({
@@ -502,19 +502,152 @@ const states = [
           body:
             turnMeta() +
             you("How does our pricing compare with Zendesk, Intercom and Freshdesk?") +
-            `<div class="flex flex-col gap-2">${workedRow("Worked for 4m", { sites: ["zendesk", "intercom", "freshdesk"] })}${taskCard({ working: false, line: "Noted every tier on three pricing pages", span: "3 min" })}${agent("The comparison is ready: at 10 agents our Team plan is 18% under Zendesk Suite Team and 8% under Freshdesk Pro. Intercom looks cheaper per seat, but its AI agent bills per resolution.")}<div class="flex flex-col gap-1">${fileLine("comparison")}${fileLine("prices")}</div>${replyFoot({ took: "4m 12s", sources: ["zendesk", "intercom", "freshdesk"] })}</div>`,
+            workedRow("Worked for 4m", { sites: ["zendesk", "intercom", "freshdesk"] }) +
+            taskCard({ working: false, line: "Noted every tier on three pricing pages", span: "3m" }) +
+            agent("The comparison is ready: at 10 agents our Team plan is 18% under Zendesk Suite Team and 8% under Freshdesk Pro. Intercom looks cheaper per seat, but its AI agent bills per resolution.") +
+            fileCards(["comparison", "prices"]) +
+            replyFoot({ took: "4m 12s", sources: ["zendesk", "intercom", "freshdesk"] }),
         }),
     }),
   },
   {
     title: "Permission card",
-    note: "When the agent needs a folder, it asks on a card over the reply box, and the cards waiting behind it stack under it.",
-    body: appWindow({ body: chatSide({ foot: permissionCard({ more: 1 }) }) }),
+    note: "When the agent needs a folder, it asks on a card over the reply box: the folder in an outlined row, Remember for every chat at the left and Allow at the right. The cards waiting behind it stack under it.",
+    body: appWindow({ body: chatSide({ foot: permissionCard({ more: 2, reason: "So I can read last quarter’s price sheet.", allowedIn: 3 }) }) }),
+  },
+  {
+    title: "Permission card, a location",
+    note: "Asked for a location, the card names the place it would share and says where the estimate comes from; an app’s has the app’s icon and name.",
+    body: appWindow({ body: chatSide({ foot: permissionCard({ kind: "app", reason: "So I can find Dana’s last quote." }) + permissionCard({ kind: "location" }) }) }),
   },
   {
     title: "Question card",
-    note: "When the agent needs a choice, it asks on a card over the reply box: numbered choices as menu rows, a row to write your own, and Skip and the arrow under a rule. The box folds to one line under it.",
-    body: appWindow({ body: chatSide({ foot: questionCard({ steps: ["Team size", "Billing", "Competitors", "Review"] }), reply: { folded: true } }) }),
+    note: "When the agent needs a choice, it asks on a card over the reply box: each choice under its number, a row to write your own, then Skip and Next, faded until there is an answer. The box folds to one line under it.",
+    body: appWindow({ body: chatSide({ body: pricing(2) + askedLine(), foot: questionCard({ steps: ["Team size", "Billing", "Competitors", "Review"] }), reply: { folded: true } }) }),
+  },
+  {
+    title: "Question card, several picked",
+    note: "A question that takes several answers has a checkbox at each row’s end and counts the picks; picked rows fill their number, and Skip goes once there is an answer.",
+    body: appWindow({ body: chatSide({ foot: questionCard({ question: "Which competitors should go in the table?", choices: ["Zendesk", "Intercom", "Freshdesk", "Help Scout"], many: true, pick: [0, 2] }), reply: { folded: true } }) }),
+  },
+  {
+    title: "Questions answered",
+    note: "Once answered, the card stays where it was asked with every choice under its number: the picks filled, typed words in a row of their own, and Skipped beside a question left alone.",
+    body: appWindow({
+      body: chatSide({
+        body:
+          turnMeta() +
+          you("Which plans should we compare?") +
+          answeredCard(
+            [
+              ["Which team size should I compare prices at?", "10 agents", [["10 agents", "Where most of your customers are"], "25 agents", "50 agents"]],
+              ["Should I use annual or monthly prices?", "Skipped", ["Annual", "Monthly"]],
+              ["Which competitors should go in the table?", ["Zendesk", "Freshdesk", "Gorgias, if it has a team plan"], ["Zendesk", "Intercom", "Freshdesk"]],
+            ],
+            { note: "Use list prices, not the promo ones on Intercom’s page." },
+          ) +
+          agent("I’ll compare them at 10 agents."),
+      }),
+    }),
+  },
+  {
+    title: "Connect card",
+    note: "The agent asks to connect an app where it needs it, saying why: one app under its own name, or a row for each with its own Skip and Sign in, the first one’s filled.",
+    body: appWindow({
+      body: chatSide({
+        body:
+          turnMeta() +
+          you("Put it in Notion and file the follow-ups.") +
+          connectAppCard() +
+          connectAppCard({ apps: [["Notion", SITES.notion.mark("size-4.5 text-[9px]")], ["Slack", brand("slack", "size-4.5")]], reason: "So I can post the follow-ups with the table." }) +
+          connectAppCard({ apps: [["Zendesk", SITES.zendesk.mark("size-4.5 text-[9px]")]], reason: "So I can read your plan’s seat count.", web: true, waiting: true }),
+      }),
+    }),
+  },
+  {
+    title: "Answered cards as lines",
+    note: "A card the person has answered leaves one small line where it stood, or nothing when they turned it down; a permission leaves the same kind of line.",
+    body: appWindow({
+      body: chatSide({
+        body:
+          turnMeta() +
+          you("Put it in Notion and tell the team what went wrong.") +
+          chatNoteLine() +
+          chatNoteLine("You didn’t allow Gmail in this chat.", { icon: "prohibit" }) +
+          connectedLine() +
+          connectedLine({ name: "Slack", mark: brand("slack", "size-4") }) +
+          feedbackOffer({ sent: true }) +
+          suggestAppCard({ sent: true }) +
+          agent("It’s in Notion under Pricing."),
+      }),
+    }),
+  },
+  {
+    title: "Feedback cards",
+    note: "Three cards ask for something for the Instrument team: a problem the agent ran into, an app the directory lacks, and how a chat went.",
+    body: appWindow({ body: chatSide({ body: turnMeta() + you("The page kept closing.") + feedbackOffer() + suggestAppCard() + rateChatCard() }) }),
+  },
+  {
+    title: "Message to send",
+    note: "A message the agent wrote for the person to send is a box as wide as the column, with Edit, Copy and Send; sent, it says when and opens where it went. A prompt for a new chat is the same box.",
+    body: appWindow({
+      body: chatSide({
+        body:
+          turnMeta() +
+          you("Draft a note to Dana.") +
+          agent("Here’s a note to Dana.") +
+          messageToSend() +
+          messageToSend({ kind: "prompt", body: "Find what Zendesk, Intercom and Freshdesk charge for each conversation their AI resolves.", sent: "2:39 PM" }),
+      }),
+    }),
+  },
+  {
+    title: "Memories saved",
+    note: "What the agent saved shows under its reply as a narrower box with Undo, each memory’s name over its words.",
+    body: appWindow({
+      body: chatSide({
+        body:
+          turnMeta() +
+          you("Always quote annual prices, and compare at 10 agents.") +
+          agent("I’ll quote annual prices from now on.") +
+          changesCard({ title: "Saved 2 memories", rows: [["Quote annual prices", "Saved: “Quote annual prices, not monthly ones.”"], ["Ten agents", "Saved: “You compare help desk plans at 10 agents.”"]] }) +
+          changesCard({ undone: true }),
+      }),
+    }),
+  },
+  {
+    title: "Turns that went wrong",
+    note: "A turn that failed ends on a box with the amber warning, what to do about it and the first way on filled; a task that failed wears the same warning, and work that failed wears it on its line.",
+    body: appWindow({
+      body: chatSide({
+        body:
+          turnMeta() +
+          you("Read the pricing pages again.") +
+          activityRow("Opening zendesk.com", { failed: true }) +
+          taskCard({ working: false, failed: true, line: "Couldn’t open two of the pages", span: "1m" }) +
+          taskCard({ working: false, stopped: true, line: "Stopped", title: "Freshdesk add-ons", span: "12s" }) +
+          replyError() +
+          replyError({ title: "Instrument paused after working on its own for a while.", line: "", actions: ["Keep going"], report: false }),
+        foot: trialEndedNote(),
+      }),
+    }),
+  },
+  {
+    title: "Finished work opened",
+    note: "Opened, a finished turn’s line shows its steps and boxes set in behind a rule, closer together than in the chat.",
+    body: appWindow({
+      body: chatSide({
+        body:
+          turnMeta() +
+          you("How does our pricing compare?") +
+          workedRow("Compared three pricing pages", {
+            sites: ["zendesk", "intercom"],
+            rows: activityRow("Opened our plans page", { icon: "globe" }) + activityRow("Searched for list prices", { icon: "magnifying-glass", count: "3 searches" }) + taskCard({ working: false, line: "Noted every tier", span: "3m" }) + taskCard({ working: false, line: "Checked the add-ons", title: "Freshdesk add-ons", span: "1m" }),
+          }) +
+          agent("The comparison is ready.") +
+          replyFoot(),
+      }),
+    }),
   },
   {
     title: "Model picker",
@@ -532,13 +665,66 @@ const states = [
   },
   {
     title: "Page wait card",
-    note: "When the agent hands the person one of the chat's pages, a card over the composer says what to do there, with Skip then Done at the right and Show Page while the page is out of sight.",
+    note: "When the agent waits on the person in one of the chat’s pages that is out of sight, a card over the composer shows the page, says what to do there, and fills Show page.",
     body: appWindow({ body: chatSide({ foot: pageWaitCard() }) }),
+  },
+  {
+    title: "Page wait card, page in view",
+    note: "With the page beside the chat, the card drops its picture and Show page, and Done is filled.",
+    body: appWindow({ sides: [[chatSide({ foot: pageWaitCard({ away: false }) }), { w: 420 }], pageSide({ tabs: [{ site: "zendesk" }], end: "close", chat: false, shield: false })] }),
   },
   {
     title: "Chat in the dark theme",
     note: "The window takes the dark theme from `dark`, which flips every token the kit draws with.",
     body: appWindow({ dark: true, body: chatSide({ working: "Reading plans on zendesk.com" }) }),
+  },
+  {
+    title: "Transcript in the dark theme",
+    note: "In the dark theme a chat’s boxes are a pale wash with their top edge lit, over the same rows.",
+    body: appWindow({
+      dark: true,
+      body: chatSide({
+        body:
+          turnMeta() +
+          you("Read the pricing pages and draft a note to Dana.") +
+          workedRow() +
+          taskCard({ sites: ["zendesk"] }) +
+          taskCard({ working: false, line: "Noted every tier on three pricing pages", span: "3m" }) +
+          connectAppCard(),
+        foot: permissionCard({ more: 1, reason: "So I can read last quarter’s price sheet." }),
+      }),
+    }),
+  },
+  {
+    title: "Finished reply in the dark theme",
+    note: "An answered question, a small line, the reply with its files, and a message waiting its turn, dark.",
+    body: appWindow({
+      dark: true,
+      body: chatSide({
+        body:
+          turnMeta() +
+          you("Which plans should we compare?") +
+          answeredCard() +
+          connectedLine() +
+          agent("I compared them at 10 agents. The table and the prices behind it are in two files.") +
+          fileCards(["comparison", "prices"]) +
+          replyFoot({ took: "1m 12s" }) +
+          you("Add Help Scout too.", { queued: true }),
+      }),
+    }),
+  },
+  {
+    title: "Cards in the dark theme",
+    note: "The message to send, a saved memory, the failed turn and the question card, dark.",
+    body: appWindow({
+      dark: true,
+      body: chatSide({
+        stick: "bottom",
+        body: messageToSend({ body: "The comparison is ready." }) + changesCard() + replyError(),
+        foot: questionCard({ pick: 0 }),
+        reply: { folded: true },
+      }),
+    }),
   },
   {
     title: "Setup welcome",

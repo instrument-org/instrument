@@ -37,7 +37,7 @@ const ANSWERS: readonly {
 
 /**
  * The card asking how the chat went, in the transcript under the footer of the
- * turn it came after. It stays there until the person closes it or sends. An
+ * turn it came after. It stays there until the person closes it or sends, which leaves a line. An
  * answer opens the feedback dialog with its tag picked, and canceling the
  * dialog leaves the card waiting.
  */
@@ -64,66 +64,60 @@ export function RatingCard({
       sessionId: part.metadata.sessionId,
     });
   };
-  const sent = part.data.outcome === "sent";
+  if (part.data.outcome === "sent") {
+    return <SentLine>Sent to the {APP_NAME} team</SentLine>;
+  }
 
   return (
     <ChatBox>
       <ChatBoxHead
-        {...(!sent && {
-          end: (
-            <Button
-              aria-label="Close"
-              className="-my-0.5 -mr-1.5 size-6"
-              disabled={settle.isPending}
-              onClick={() => {
-                settleAs("dismissed");
-              }}
-              size="icon"
-              variant="ghost-muted"
-            >
-              <XIcon className="size-3.5" />
-            </Button>
-          ),
-        })}
+        end={
+          <Button
+            aria-label="Close"
+            className="-my-0.5 -mr-1.5 size-6"
+            disabled={settle.isPending}
+            onClick={() => {
+              settleAs("dismissed");
+            }}
+            size="icon"
+            variant="ghost-muted"
+          >
+            <XIcon className="size-3.5" />
+          </Button>
+        }
         icon={<ChatTeardropTextIcon />}
         title={`How did ${APP_NAME} do here?`}
       >
-        {sent ? (
-          <SentLine>Sent to the {APP_NAME} team</SentLine>
-        ) : (
-          <ChatBoxLine>
-            The {APP_NAME} team reads every note you send.
-          </ChatBoxLine>
-        )}
+        <ChatBoxLine>
+          The {APP_NAME} team reads every note you send.
+        </ChatBoxLine>
       </ChatBoxHead>
-      {!sent && (
-        <ChatBoxActions>
-          <ButtonGroup aria-label="Your answer" className="rounded-[7px]">
-            {ANSWERS.map(({ Icon, label, tag }) => (
-              <Button
-                key={tag}
-                onClick={() => {
-                  openReportDialog(
-                    feedbackReport({
-                      chatId,
-                      onSent: () => {
-                        settleAs("sent");
-                      },
-                      surface: "rating-card",
-                      tag,
-                    }),
-                  );
-                }}
-                size="compact"
-                variant="secondary"
-              >
-                <Icon />
-                {label}
-              </Button>
-            ))}
-          </ButtonGroup>
-        </ChatBoxActions>
-      )}
+      <ChatBoxActions>
+        <ButtonGroup aria-label="Your answer" className="rounded-[7px]">
+          {ANSWERS.map(({ Icon, label, tag }) => (
+            <Button
+              key={tag}
+              onClick={() => {
+                openReportDialog(
+                  feedbackReport({
+                    chatId,
+                    onSent: () => {
+                      settleAs("sent");
+                    },
+                    surface: "rating-card",
+                    tag,
+                  }),
+                );
+              }}
+              size="compact"
+              variant="secondary"
+            >
+              <Icon />
+              {label}
+            </Button>
+          ))}
+        </ButtonGroup>
+      </ChatBoxActions>
     </ChatBox>
   );
 }

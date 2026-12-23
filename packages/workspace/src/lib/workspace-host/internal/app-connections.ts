@@ -1,6 +1,12 @@
 import { type } from "@orpc/server";
 
-import { publishAppSignIns, recordConnection } from "../../apps/connection";
+import {
+  forgetAccount,
+  publishAppSignIns,
+  recordConnection,
+} from "../../apps/connection";
+import { namedAppAccounts } from "../../apps/elsewhere";
+import { type AppSlug } from "../../apps/manifest";
 import {
   completeMcpOAuth,
   pendingMcpOAuthSlug,
@@ -35,10 +41,16 @@ export const appConnections = {
       const { message, reason } = result.error;
       return { error: { message, reason } };
     }),
+  /** Drops the account an app is signed in as here, for a key that may reach another. */
+  forgetAccount: base
+    .input(type<{ slug: AppSlug }>())
+    .handler(({ input }) => forgetAccount(input.slug)),
   /** A Grok plan signed in here, which X's search runs on: answers the X app it set up, if any. */
   grokPlanSignedInHere: base.handler(() => grokPlanSignedInHere()),
   /** A Grok account switched on in Settings, which every X app here hears. */
   grokPlanSwitchedOnHere: base.handler(() => grokPlanSwitchedOnHere()),
+  /** Every account the workspace's apps are named with, on this computer and the others. */
+  namedAppAccounts: base.handler(() => namedAppAccounts()),
   /** Writes where each app stands on this computer, for the workspace's other computers. */
   publishAppSignIns: base.handler(() => publishAppSignIns()),
   /** Records where an app's connection moved, keeping what the patch does not name. */

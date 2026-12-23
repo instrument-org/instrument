@@ -113,6 +113,9 @@ const StoreSchema = z.object({
     .array(z.object({ members: z.array(z.string()), name: z.string() }))
     .default([]),
   notes: z.array(NoteSchema).default(() => [SCRATCH_NOTE]),
+  lists: z
+    .array(z.object({ id: z.string(), name: z.string() }))
+    .default(() => [{ id: "LIST-REMINDERS", name: "Reminders" }]),
   reminders: z.array(z.record(z.string(), z.unknown())).default([]),
 });
 
@@ -447,20 +450,73 @@ function helperAnswer(args: string[]): string {
       ]);
     }
     case "lists": {
-      return JSON.stringify([
-        {
-          account: "iCloud",
-          id: "LIST-REMINDERS",
-          name: "Reminders",
-          writable: true,
-        },
-      ]);
+      const store = readStore();
+      return JSON.stringify(
+        store.lists.map((list) => listAnswer(list, store.reminders)),
+      );
+    }
+    case "add-list": {
+      return JSON.stringify(
+        changeStore((store) => {
+          const list = {
+            id: `LIST-${store.lists.length + 1}`,
+            name: flag(args, "name") ?? "",
+          };
+          store.lists.push(list);
+          return listAnswer(list, []);
+        }),
+      );
+    }
+    case "rename-list": {
+      return JSON.stringify(
+        changeStore((store) => {
+          const list = listNamed(store, flag(args, "list"));
+          const renamed = flag(args, "name") ?? "";
+          for (const reminder of store.reminders) {
+            if (reminder.list === list.name) {
+              reminder.list = renamed;
+            }
+          }
+          list.name = renamed;
+          return listAnswer(list, store.reminders);
+        }),
+      );
+    }
+    case "delete-list": {
+      return JSON.stringify(
+        changeStore((store) => {
+          const list = listNamed(store, flag(args, "list"));
+          const open = store.reminders.filter(
+            (each) => each.list === list.name && each.completed !== true,
+          ).length;
+          if (open > 0) {
+            throw new StandInFailure(
+              `${list.name} still has ${open} reminder${open === 1 ? "" : "s"} not done; move, complete or delete them first.`,
+            );
+          }
+          store.lists.splice(store.lists.indexOf(list), 1);
+          store.reminders = store.reminders.filter(
+            (each) => each.list !== list.name,
+          );
+          return { deleted: list.name, id: list.id };
+        }),
+      );
     }
     case "events": {
       return JSON.stringify(readStore().events);
     }
     case "reminders": {
-      return JSON.stringify(readStore().reminders);
+      const tag = flag(args, "tag")?.replace(/^#/, "").toLowerCase();
+      return JSON.stringify(
+        readStore().reminders.filter(
+          (each) =>
+            (!args.includes("--urgent") || each.urgent === true) &&
+            (!args.includes("--flagged") || each.flagged === true) &&
+            (tag === undefined ||
+              (Array.isArray(each.tags) &&
+                each.tags.some((one) => String(one).toLowerCase() === tag))),
+        ),
+      );
     }
     case "contacts": {
       const search = flag(args, "search")?.toLowerCase().split(/\s+/) ?? [];
@@ -490,7 +546,8 @@ function helperAnswer(args: string[]): string {
           link: `ical://ekevent/20261029T210000Z/${id}?method=show&options=more`,
           location: flag(args, "location") ?? null,
           notes: flag(args, "notes") ?? null,
-          repeats: false,
+          ...(flag(args, "repeat") && { repeat: flag(args, "repeat") }),
+          repeats: Boolean(flag(args, "repeat")),
           start: flag(args, "start") ?? null,
           title: flag(args, "title") ?? "",
           url: null,
@@ -513,6 +570,7 @@ function helperAnswer(args: string[]): string {
           priority: null,
           title: flag(args, "title") ?? "",
         };
+        setReminderDetails(made, args);
         store.reminders.push(made);
         return made;
       });
@@ -527,6 +585,16 @@ function helperAnswer(args: string[]): string {
           const item = itemWithId(store[kind], flag(args, "id"));
           if (args[0] === "complete-reminder") {
             item.completed = !args.includes("--undo");
+          }
+          const rule = flag(args, "repeat");
+          if (args[0] === "update-event" && rule !== undefined) {
+            delete item.repeat;
+            Object.assign(item, rule && { repeat: rule }, {
+              repeats: rule !== "",
+            });
+          }
+          if (args[0] === "update-reminder") {
+            setReminderDetails(item, args);
           }
           for (const field of CHANGED_FIELDS) {
             const value = flag(args, field === "allDay" ? "all-day" : field);
@@ -652,6 +720,90 @@ function itemWithId(items: StoreItem[], id: string | undefined): StoreItem {
     );
   }
   return found;
+}
+
+function listNamed(store: Store, wanted: string | undefined) {
+  const found = store.lists.find(
+    (list) => list.name === wanted || list.id === wanted,
+  );
+  if (found === undefined) {
+    throw new StandInFailure(`There is no list named ${wanted ?? ""}.`);
+  }
+  return found;
+}
+
+/** A stored list as the helper's `lists` writes one. */
+function listAnswer(
+  list: Store["lists"][number],
+  reminders: StoreItem[],
+): StoreItem {
+  const sections = [
+    ...new Set(
+      reminders
+        .filter((each) => each.list === list.name)
+        .flatMap((each) => each.section ?? []),
+    ),
+  ];
+  return {
+    account: "iCloud",
+    ...list,
+    writable: true,
+    ...(sections.length > 0 && { sections }),
+  };
+}
+
+/**
+ * A reminder's details as the helper saves them, leaving out what one has
+ * none of, and turning down what it would: an alarm with no time to ring at.
+ */
+function setReminderDetails(item: StoreItem, args: string[]) {
+  const due = flag(args, "due") ?? item.due;
+  const timed = typeof due === "string" && due.includes(":");
+  if (flag(args, "urgent") === "true" && !timed) {
+    throw new StandInFailure(
+      "An urgent reminder rings at the time it is due, and this one has no time; give --due a time.",
+    );
+  }
+  const images =
+    (args.includes("--remove-images") ? 0 : Number(item.images ?? 0)) +
+    (flag(args, "images")?.split("\n").length ?? 0);
+  const place = flag(args, "location");
+  const url = flag(args, "url");
+  const tags = flag(args, "tags");
+  const set: StoreItem = {
+    ...(images > 0 || item.images !== undefined ? { images } : {}),
+    ...(place !== undefined && {
+      location: place && { radius: 100, ...JSON.parse(place) },
+    }),
+    ...(tags !== undefined && {
+      tags: tags && tags.split("\n").map((tag) => tag.replace(/^#/, "")),
+    }),
+    ...(url !== undefined && { urls: url && [url] }),
+    ...(timed ? {} : { urgent: false }),
+  };
+  for (const field of ["flagged", "urgent"]) {
+    const value = flag(args, field);
+    if (value !== undefined) {
+      set[field] = value === "true";
+    }
+  }
+  for (const field of ["early", "parent", "repeat", "section"]) {
+    const value = flag(args, field);
+    if (value !== undefined) {
+      set[field] = value;
+    }
+  }
+  const priority = flag(args, "priority");
+  if (priority !== undefined) {
+    item.priority = priority === "none" ? null : priority;
+  }
+  for (const [field, value] of Object.entries(set)) {
+    if (value) {
+      item[field] = value;
+    } else {
+      delete item[field];
+    }
+  }
 }
 
 /** The fields update-event and update-reminder set, by the helper's flag. */

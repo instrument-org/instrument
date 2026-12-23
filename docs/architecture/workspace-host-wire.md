@@ -169,7 +169,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-121 procedures only main may call, and the 177 of the window port below.
+123 procedures only main may call, and the 177 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -188,8 +188,10 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.activity.removeOwnActivity` | call |
 | `internal.appConnections.checkAppSignIns` | call |
 | `internal.appConnections.completeMcpOAuth` | call |
+| `internal.appConnections.forgetAccount` | call |
 | `internal.appConnections.grokPlanSignedInHere` | call |
 | `internal.appConnections.grokPlanSwitchedOnHere` | call |
+| `internal.appConnections.namedAppAccounts` | call |
 | `internal.appConnections.publishAppSignIns` | call |
 | `internal.appConnections.recordConnection` | call |
 | `internal.appSignIns.appUpdateEnded` | call |

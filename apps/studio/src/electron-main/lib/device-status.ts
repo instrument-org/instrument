@@ -70,6 +70,8 @@ export function startDeviceStatus({
     app: app.getVersion(),
     busy: 0,
     inUse: isInUse(),
+    // The process's own start, before any turn of this launch.
+    launchedAt: new Date(Date.now() - process.uptime() * 1000),
     locked: powerMonitor.getSystemIdleState(1) === "locked",
     power: powerMonitor.isOnBatteryPower() ? "battery" : "plugged-in",
     since: new Date(),

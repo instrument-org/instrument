@@ -171,7 +171,7 @@ it("refuses a file outside the Instrument folder, writing nothing", async () => 
   await fs.rm(outside, { force: true, recursive: true });
 });
 
-it("refuses a turn here, or on a third computer, while the chat's turn is on another; sends to that one go", async () => {
+it("sends to the computer the chat's turn is on, and refuses one for a third", async () => {
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);
   const send = (prompt: string, runOn?: { device: typeof DEVICE_B }) =>
@@ -182,9 +182,7 @@ it("refuses a turn here, or on a third computer, while the chat's turn is on ano
     );
   await send("Sort the receipts.", { device: DEVICE_B });
 
-  await expect(send("And the photos.")).rejects.toThrow(
-    "The chat’s turn runs on another computer",
-  );
+  await send("And the letters.");
   await expect(send("And the photos.", { device: DEVICE_C })).rejects.toThrow(
     "The chat’s turn runs on another computer",
   );
@@ -194,7 +192,11 @@ it("refuses a turn here, or on a third computer, while the chat's turn is on ano
   const asks = (
     await ChatReads.deviceAsks({ chatId, sessionId })
   )._unsafeUnwrap();
-  expect(asks.map(({ ask }) => ask.device)).toEqual([DEVICE_B, DEVICE_B]);
+  expect(asks.map(({ ask }) => ask.device)).toEqual([
+    DEVICE_B,
+    DEVICE_B,
+    DEVICE_B,
+  ]);
 });
 
 it("carries folders in the Instrument folder and in the draft's folder, and refuses one outside", async () => {

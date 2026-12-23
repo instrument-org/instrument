@@ -43,6 +43,7 @@ import {
   type StoreId,
   taskSlices,
   type TranscriptMessage,
+  instructionsChanges,
   transcriptMessage,
   turnsOf,
 } from "@instrument-org/workspace/client";
@@ -445,13 +446,14 @@ function lightMessages(
   /** The other computer they were sent on. */
   writtenOn?: string,
 ): TranscriptMessage[] {
+  const changes = instructionsChanges(messages);
   return messages.flatMap((message) => {
-    const light = transcriptMessage(
-      message,
-      writtenOn === undefined
-        ? undefined
-        : { device: writtenOn, here: false, name: writtenOn },
-    );
+    const light = transcriptMessage(message, {
+      instructionsChanges: changes.get(message.id),
+      ...(writtenOn !== undefined && {
+        writtenOn: { device: writtenOn, here: false, name: writtenOn },
+      }),
+    });
     return light ? [light] : [];
   });
 }

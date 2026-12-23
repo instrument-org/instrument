@@ -1,4 +1,5 @@
 import { eventIterator, type } from "@orpc/server";
+import ms from "ms";
 import { z } from "zod";
 
 import { stopTurnAndTasksHere } from "../../lib/chat/ask-actions";
@@ -11,6 +12,7 @@ import {
   moveTurn,
   runAskedTurnHere,
   startMovedTurnNow,
+  type TurnElsewhere,
   turnElsewhere,
 } from "../../lib/chat/turns-elsewhere";
 import { recordChanges } from "../../lib/record-changes";
@@ -28,13 +30,16 @@ const ListedModelSchema = z.object({
 
 const TurnElsewhereSchema = z
   .object({
-    askId: z.string(),
-    /** When it was asked, in epoch milliseconds. */
+    /** The ask it runs for; none for a turn that computer began by itself. */
+    askId: z.string().optional(),
+    /** When it was asked, or began, in epoch milliseconds. */
     at: z.number(),
     device: z.string(),
     message: StoreId.MessageSchema,
     model: ListedModelSchema.optional(),
     movedFrom: z.string().optional(),
+    /** Still waiting for a computer on an earlier turn of the chat, which a Stop ends too. */
+    onEarlierTurn: z.literal(true).optional(),
     reason: z.string().optional(),
     status: z.enum([
       "refused",
@@ -48,16 +53,41 @@ const TurnElsewhereSchema = z
   .nullable();
 
 /**
- * Where the newest turn this computer asked another one to run in the chat
- * stands, for its end line, read again as the chat's records move, at the
- * give-up time, and when a computer it moved to stops waiting; null when
- * there is nothing to say.
+ * How often a turn another computer began by itself is read again with no
+ * record of it moving: it holds the chat only while that computer is awake,
+ * which its `status.json` says and the chat's records do not.
+ */
+const LOOK_MS = ms("5 seconds");
+
+/** When to read a turn again though none of the chat's records moved. */
+function readAgainAt(turn: TurnElsewhere | undefined): number | undefined {
+  if (turn === undefined) {
+    return undefined;
+  }
+  if (turn.status === "switching") {
+    return turn.at.getTime() + MOVE_WAIT_MS;
+  }
+  const looksAt =
+    turn.askId === undefined || turn.onEarlierTurn
+      ? Date.now() + LOOK_MS
+      : Infinity;
+  const givesUpAt =
+    turn.status === "waiting" ? turn.at.getTime() + GIVE_UP_MS : Infinity;
+  const next = Math.min(looksAt, givesUpAt);
+  return next === Infinity ? undefined : next;
+}
+
+/**
+ * Where the chat's turn on another computer stands, for its end line, read
+ * again as the chat's records move, at the give-up time, when a computer it
+ * moved to stops waiting, and every `LOOK_MS` while it hangs on that
+ * computer being awake; null when there is nothing to say.
  */
 const liveTurnElsewhereRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(eventIterator(TurnElsewhereSchema))
   .handler(async function* ({ input, signal }) {
-    const givesUp = atMoment(signal);
+    const again = atMoment(signal);
     yield* distinct(
       liveRead({
         changes: [
@@ -67,17 +97,11 @@ const liveTurnElsewhereRoute = base
               (change.kind === "messages" || change.kind === "session"),
             live: false,
           }),
-          givesUp.fires,
+          again.fires,
         ],
         read: async () => {
           const turn = await turnElsewhere(input.id);
-          givesUp.set(
-            turn?.status === "waiting"
-              ? turn.at.getTime() + GIVE_UP_MS
-              : turn?.status === "switching"
-                ? turn.at.getTime() + MOVE_WAIT_MS
-                : undefined,
-          );
+          again.set(readAgainAt(turn));
           return turn ? { ...turn, at: turn.at.getTime() } : null;
         },
       }),

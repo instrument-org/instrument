@@ -1,4 +1,9 @@
+import { type ChatId } from "../schemas/chat-id";
+import { thisDevice } from "./chat/asks";
+import { ChatReads } from "./chat-reads";
+import { listComputers } from "./computers";
 import { type SessionHistory } from "./records/fold";
+import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { jobHandedTo, listBackgroundProcesses } from "./background-processes";
@@ -7,19 +12,19 @@ import { partsAfter } from "./last-told";
 import { getWorkspaceConfig } from "./workspace-config";
 import { awakeMs } from "./awake-clock";
 
+type ProcessNote = Extract<
+  SessionMessagePart.DataPart,
+  { type: "data-backgroundProcesses" }
+>;
+
 /**
- * The processes the session was last told are there: each of its own
- * process notes takes away what it says ended and adds what it says is
- * running. Only the session's own notes, since a process belongs to the
- * session that started it, and a task's inherited history tells of its
- * chat's.
+ * The processes a computer's notes last told the session are there: each
+ * takes away what it says ended and adds what it says is running.
  */
 function lastToldProcesses(
-  history: SessionHistory,
+  notes: readonly ProcessNote[],
 ): { command: string; id: string }[] {
-  return partsAfter(history.own, ["data-backgroundProcesses"]).reduce<
-    { command: string; id: string }[]
-  >((told, note) => {
+  return notes.reduce<{ command: string; id: string }[]>((told, note) => {
     const gone = new Set([
       ...note.data.ended.map(({ id }) => id),
       ...note.data.running.map(({ id }) => id),
@@ -29,6 +34,56 @@ function lastToldProcesses(
       ...note.data.running.map(({ command, id }) => ({ command, id })),
     ];
   }, []);
+}
+
+/**
+ * What the session was told is running, on this computer and on the
+ * person's others: a process is its computer's, and so is its id. One of a
+ * computer that quit, or is no longer among theirs, ended with it. Only the
+ * session's own notes, since a process belongs to the session that started
+ * it, and a task's inherited history tells of its chat's.
+ */
+async function toldProcesses(
+  chatId: ChatId,
+  history: SessionHistory,
+): Promise<{
+  elsewhere: SessionMessageDataPart.BackgroundProcessesDataPart["elsewhere"] &
+    object;
+  here: { command: string; id: string }[];
+}> {
+  const notes = partsAfter(history.own, ["data-backgroundProcesses"]);
+  const writers = notes.length > 0 && (await ChatReads.writers({ chatId }));
+  const here = thisDevice();
+  const writerOf = (note: ProcessNote) =>
+    (writers && writers.isOk()
+      ? writers.value.get(note.metadata.messageId)
+      : undefined) ?? here;
+  if (notes.every((note) => writerOf(note) === here)) {
+    return { elsewhere: [], here: lastToldProcesses(notes) };
+  }
+  const others = (await listComputers()).filter(
+    (computer) => !computer.here && computer.state.kind !== "closed",
+  );
+  const own = notes.filter((note) =>
+    others.every(({ device }) => device !== writerOf(note)),
+  );
+  const told = own.flatMap((note) => note.data.elsewhere ?? []);
+  return {
+    elsewhere: others.flatMap(({ device, name }) =>
+      lastToldProcesses(notes.filter((note) => writerOf(note) === device))
+        .filter(
+          ({ command, id }) =>
+            !told.some(
+              (each) =>
+                each.device === device &&
+                each.id === id &&
+                each.command === command,
+            ),
+        )
+        .map((process) => ({ ...process, computer: name, device })),
+    ),
+    here: lastToldProcesses(own),
+  };
 }
 
 /**
@@ -50,11 +105,13 @@ function lastToldProcesses(
  * up. Naming what went away is the only way to correct that.
  */
 export async function createBackgroundProcessesPart({
+  chatId,
   createdAt,
   history,
   messageId,
   sessionId,
 }: {
+  chatId: ChatId;
   createdAt: Date;
   /** The session's history the note is worked out from; see `newMessage`. */
   history: SessionHistory;
@@ -62,7 +119,7 @@ export async function createBackgroundProcessesPart({
   sessionId: StoreId.Session;
 }): Promise<SessionMessagePart.Type | undefined> {
   try {
-    const previous = lastToldProcesses(history);
+    const { elsewhere, here: previous } = await toldProcesses(chatId, history);
 
     const now = getCurrentDate().getTime();
     const processes = listBackgroundProcesses(sessionId);
@@ -97,7 +154,7 @@ export async function createBackgroundProcessesPart({
     );
 
     // Nothing running and nothing to correct is the common case.
-    if (running.length === 0 && ended.length === 0) {
+    if (running.length === 0 && ended.length === 0 && elsewhere.length === 0) {
       return undefined;
     }
     // Nothing has gone away and nothing is running that the session was not
@@ -105,6 +162,7 @@ export async function createBackgroundProcessesPart({
     // is.
     if (
       ended.length === 0 &&
+      elsewhere.length === 0 &&
       running.every((process) =>
         previous.some((earlier) => earlier.id === process.id),
       )
@@ -113,7 +171,11 @@ export async function createBackgroundProcessesPart({
     }
 
     return {
-      data: { ended, running },
+      data: {
+        ...(elsewhere.length > 0 ? { elsewhere } : {}),
+        ended,
+        running,
+      },
       metadata: {
         createdAt,
         id: StoreId.newPartId(),

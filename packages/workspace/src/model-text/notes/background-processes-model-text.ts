@@ -25,6 +25,17 @@ export function backgroundProcessesModelNote(
     );
   }
 
+  if (data.elsewhere?.length) {
+    const listed = data.elsewhere
+      .map(
+        ({ command, computer, id }) => `${id} (\`${command}\`) on ${computer}`,
+      )
+      .join("; ");
+    lines.push(
+      `Left running on another of the user's computers: ${listed}. It may still be running there, and its id means nothing on this computer, which can neither read nor stop it. Do not start a second copy here of anything with an effect outside this conversation.`,
+    );
+  }
+
   if (data.ended.length > 0) {
     const listed = data.ended
       .map((process) => `${process.id} (\`${process.command}\`)`)

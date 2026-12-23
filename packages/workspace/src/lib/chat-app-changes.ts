@@ -6,6 +6,7 @@ import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { type ToldApps } from "../schemas/told";
+import { accountHere } from "./apps/account";
 import { type AppConnection, isConnected } from "./apps/connection";
 import { connectionsAsMacosSays } from "./apps/mac-app";
 import { signsInDirectly } from "./apps/site";
@@ -13,6 +14,8 @@ import { type AppInfo, appFingerprint, listApps } from "./apps/store";
 import { ChatReads } from "./chat-reads";
 import { baselineRecorded, partsAfter } from "./last-told";
 import { getWorkspaceConfig } from "./workspace-config";
+
+type ToldApp = ToldApps[string];
 
 /** The workspace's apps as a chat's agent is told about them: each one's name and whether it is connected on this computer. */
 export async function currentChatApps(): Promise<ToldApps> {
@@ -28,6 +31,7 @@ export async function currentChatApps(): Promise<ToldApps> {
         async (app): Promise<[string, ToldApps[string]]> => [
           app.slug,
           {
+            ...accountOf(app, connections[app.slug]),
             connected: isConnected(connections[app.slug], app.manifestHash),
             device: deviceId,
             fingerprint: await appFingerprint(app.slug),
@@ -39,6 +43,11 @@ export async function currentChatApps(): Promise<ToldApps> {
       ),
     ),
   );
+}
+
+function accountOf(app: AppInfo, connection: AppConnection | undefined) {
+  const account = accountHere(app, connection);
+  return account === undefined ? {} : { account };
 }
 
 function signedInFromOf(app: AppInfo, connection: AppConnection | undefined) {
@@ -192,9 +201,11 @@ function toldOnOtherComputer(told: ToldApps, current: ToldApps): boolean {
 /**
  * What changed between two readings of the apps, as the events a chat is
  * told: an app gone is removed, one that lost its connection is
- * disconnected, one that gained it is connected, a new one not connected yet
- * is added, and one whose folder holds something else is changed. What the
- * conversation's own turn did is told already (`appsToldByTurn`).
+ * disconnected, one that gained it, or is not signed in as whom it was
+ * (disconnected and signed in again between messages), is connected, a new
+ * one not connected yet is added, and one whose folder holds something else
+ * is changed. What the conversation's own turn did is told already
+ * (`appsToldByTurn`).
  *
  * A connection is compared only between two readings on one computer: one
  * computer's against another's is no change at all (`toldOnOtherComputer`).
@@ -218,7 +229,8 @@ export function appEventsBetween(
       });
     } else if (
       was.fingerprint !== now.fingerprint &&
-      (!sameComputer || was.connected === now.connected)
+      (!sameComputer || was.connected === now.connected) &&
+      !signedInAnew(was, now)
     ) {
       events.push({ event: "changed", name: now.name, slug });
     }
@@ -229,9 +241,12 @@ export function appEventsBetween(
       events.push({ event: "added", name: now.name, slug });
     } else if (
       now.connected &&
-      (was === undefined || (was.device === now.device && !was.connected))
+      (was === undefined ||
+        (was.device === now.device && !was.connected) ||
+        signedInAnew(was, now))
     ) {
       events.push({
+        ...(now.account ? { account: now.account } : {}),
         event: "connected",
         name: now.name,
         ...(now.signedInFrom ? { signedInFrom: now.signedInFrom } : {}),
@@ -241,6 +256,17 @@ export function appEventsBetween(
     }
   }
   return events;
+}
+
+/** Whether an app the session was told an account of is connected here as another, or as one not named yet. */
+function signedInAnew(was: ToldApp, now: ToldApp): boolean {
+  return (
+    was.device === now.device &&
+    was.connected &&
+    now.connected &&
+    was.account !== undefined &&
+    was.account !== now.account
+  );
 }
 
 /**

@@ -1,5 +1,4 @@
 import { type ChatSeparator } from "@/client/lib/chat-separators";
-import { type InstructionsChange } from "@/client/lib/instructions-changes";
 import { workedLine } from "@/client/lib/worked-line";
 import {
   type ChatId,
@@ -234,7 +233,6 @@ export function firstKindOf(turn: Turn): RowKind {
 export const TurnView = memo(function TurnView({
   carriesOn,
   chatId,
-  changes,
   hasCard,
   imageCard,
   videoCard,
@@ -255,8 +253,6 @@ export const TurnView = memo(function TurnView({
    */
   carriesOn: boolean;
   chatId: ChatId;
-  /** What its message brought to the agent's project and workspace instructions. */
-  changes: readonly InstructionsChange[] | undefined;
   /** Its card is the one up in the transcript (`workCardTurnOf`). */
   hasCard: boolean;
   /** That card is out of sight (`useIsCardAway`). */
@@ -295,6 +291,9 @@ export const TurnView = memo(function TurnView({
   // The last turn is where a reply streams and following the end reads, and
   // the card's is where the live work shows.
   const keepDrawn = isLast || hasCard;
+  const sent = turn.opener?.message;
+  const instructionsChanges =
+    sent?.role === "user" ? sent.instructionsChanges : undefined;
   return (
     <KeptOpenTurn value={turn.id}>
       {turn.opener && (
@@ -337,7 +336,19 @@ export const TurnView = memo(function TurnView({
               Queued
             </p>
           )}
-          {changes && <InstructionsChangesNote changes={changes} />}
+          {instructionsChanges && (
+            <div
+              style={{
+                marginTop:
+                  gapBetween(
+                    turn.queued && isLast ? "line" : "message",
+                    "box",
+                  ) - OPENER_GAP,
+              }}
+            >
+              <InstructionsChangesNote changes={instructionsChanges} />
+            </div>
+          )}
         </MessageScrollerItem>
       )}
       <MessageScrollerItem
@@ -389,6 +400,9 @@ export const TurnView = memo(function TurnView({
  * first thing in the chat: `gapBetween(…, "message") - TURN_GAP`.
  */
 const OVER_MESSAGE = "mt-3";
+
+/** The space between what a message is drawn from, its row's `gap-1`. */
+const OPENER_GAP = 4;
 
 /** The line over the work one of two computers did on a message moved between them. */
 function ComputerLineRow({ line }: { line: ComputerLine }) {
@@ -815,13 +829,13 @@ function TurnBody({
     ...(replyEnd?.askedOffers ?? []).flatMap((part) =>
       still(
         part.toolCallId,
-        "box",
+        part.output.offered && part.output.outcome === "sent" ? "line" : "box",
         !isHolding && <ToolOfferFeedback chatId={chatId} part={part} />,
       ),
     ),
     ...still(
       "rating-card",
-      "box",
+      replyEnd?.ratingCard?.data.outcome === "sent" ? "line" : "box",
       replyEnd?.ratingCard && !isHolding && (
         <RatingCard chatId={chatId} part={replyEnd.ratingCard} />
       ),

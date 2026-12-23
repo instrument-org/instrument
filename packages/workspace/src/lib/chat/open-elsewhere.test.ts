@@ -1,0 +1,560 @@
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
+import { call } from "@orpc/server";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { type ChatId } from "../../schemas/chat-id";
+import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
+import { StoreId } from "../../schemas/store-id";
+import { type AnyAgent } from "../../agents/types";
+import { type WorkspaceRPCContext } from "../../rpc/base";
+import { message } from "../../rpc/routes/message";
+import { turnElsewhereRoutes } from "../../rpc/routes/turn-elsewhere";
+import { chatFor } from "../../test/helpers/chat-record";
+import { writtenIn } from "../../test/helpers/chat-task";
+import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
+import {
+  asStudio,
+  STUDIO,
+  studioBegins,
+  studioFinishes,
+  studioIs,
+} from "../../test/helpers/other-computer";
+import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
+import { type CapabilityContext } from "../capabilities/define";
+import { taskList } from "../capabilities/task/list";
+import { taskSend } from "../capabilities/task/send";
+import { taskStop } from "../capabilities/task/stop";
+import { setChatModel } from "../chat-settings";
+import { ChatReads } from "../chat-reads";
+import { ChatWrites } from "../chat-writes";
+import { prepareModelMessages } from "../prepare-model-messages";
+import { forgetChatFolders } from "../record-folders";
+import { DEVICE_B } from "../records/test-records";
+import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { askTurnStopElsewhere, turnElsewhere } from "./turns-elsewhere";
+import { enqueueWake } from "./wake-queue";
+
+/**
+ * A chat another of the person's computers is partway through a turn of,
+ * begun there from a message sent there: what a send, a wake and the task
+ * commands do about it on this one.
+ */
+
+const { sent, workspaceRef } = vi.hoisted(() => {
+  const events: { type: string }[] = [];
+  return {
+    sent: events,
+    workspaceRef: {
+      getSnapshot: () => ({
+        context: {
+          chatsById: new Map(),
+          sessionRefsByChatId: new Map(),
+          sessionRefsById: new Map(),
+        },
+      }),
+      send: (event: { type: string }) => events.push(event),
+    } as never,
+  };
+});
+vi.mock(import("../workspace-actor-ref"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getWorkspaceActorRef: () => workspaceRef,
+}));
+vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchModel: () => Promise.resolve({ ok: true, value: {} }) as never,
+}));
+
+const modelURI = AIGatewayModelURI.Schema.parse(
+  "anthropic/claude-sonnet-5-5?provider=anthropic&providerConfigId=here",
+);
+const SONNET = {
+  id: "claude-sonnet-5-5",
+  name: "Claude Sonnet 5.5",
+  provider: "anthropic",
+};
+
+let root: string;
+let chatId: ChatId;
+let sessionId: StoreId.Session;
+
+beforeEach(async () => {
+  root = await fs.mkdtemp(path.join(os.tmpdir(), "open-elsewhere-"));
+  setWorkspaceConfig({
+    ...getWorkspaceConfig(),
+    chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
+    rootDir: WorkspaceDirSchema.parse(root),
+    workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
+  });
+  forgetChatFolders();
+  sent.length = 0;
+  sessionId = StoreId.newSessionId();
+  chatId = await chatFor(sessionId);
+  await writtenIn(chatId);
+  await setChatModel(chatId, modelURI);
+});
+
+afterEach(async () => {
+  forgetChatFolders();
+  await removeChatsDir(root);
+});
+
+const sends = (input: { edits?: StoreId.Message } = {}) =>
+  call(
+    message.create,
+    { id: chatId, modelURI, prompt: "Is it ordered yet?", ...input },
+    {
+      context: {
+        workspaceConfig: getWorkspaceConfig(),
+        workspaceRef,
+      } as WorkspaceRPCContext,
+    },
+  );
+
+const messagesHere = async () =>
+  (await ChatReads.history({ chatId, sessionId }))._unsafeUnwrap().messages;
+
+const asksMade = async () =>
+  (await ChatReads.deviceAsks({ chatId, sessionId }))
+    ._unsafeUnwrap()
+    .map(({ ask: { device, kind, stop, turn } }) => ({
+      device,
+      kind,
+      ...(stop ? { stop } : {}),
+      ...(turn ? { turn } : {}),
+    }));
+
+/** The chat's next request, as JSON. */
+async function modelReads(): Promise<string> {
+  const request = await prepareModelMessages({
+    agent: {
+      getMessages: () => Promise.resolve([]),
+    } as unknown as AnyAgent,
+    chatId,
+    model: createMockAIGatewayModel(),
+    sessionId,
+    signal: new AbortController().signal,
+  });
+  return JSON.stringify(request._unsafeUnwrap());
+}
+
+/** The turns started here. */
+const startedHere = () => sent.filter(({ type }) => type === "addMessage");
+
+describe("a message sent here", () => {
+  it("goes to the computer while it is awake, on the model chosen here where it lists it", async () => {
+    await studioIs("awake", { models: [SONNET] });
+    await studioBegins(chatId, sessionId, "order-shelves");
+
+    await sends();
+
+    expect(startedHere()).toEqual([]);
+    const written = (await messagesHere()).at(-1);
+    expect(await asksMade()).toEqual([
+      {
+        device: DEVICE_B,
+        kind: "turn",
+        turn: { message: written?.id, model: SONNET },
+      },
+    ]);
+  });
+
+  it("is stopped with that turn while it waits for the computer to take it", async () => {
+    await studioIs("awake");
+    const opener = await studioBegins(chatId, sessionId, "order-shelves");
+    await sends();
+    expect(await turnElsewhere(chatId)).toMatchObject({
+      onEarlierTurn: true,
+      status: "waiting",
+    });
+
+    await askTurnStopElsewhere(chatId, "person");
+
+    const states = (
+      await ChatReads.deviceAsks({ chatId, sessionId })
+    )._unsafeUnwrap();
+    expect(states.map(({ ask, status }) => [ask.kind, status])).toEqual([
+      ["turn", "withdrawn"],
+      ["stop", "pending"],
+      ["stop", "pending"],
+    ]);
+    expect(states.map(({ ask }) => ask.stop?.message)).toContain(opener);
+  });
+
+  it("starts a turn here once that one ended", async () => {
+    await studioIs("awake");
+    await studioBegins(chatId, sessionId, "order-shelves");
+    await studioFinishes(chatId, sessionId);
+
+    await sends();
+
+    expect(startedHere()).toHaveLength(1);
+    expect(await asksMade()).toEqual([]);
+  });
+
+  it("is not taken as an edit while the turn it would undo runs there", async () => {
+    await studioIs("awake");
+    const opener = await studioBegins(chatId, sessionId, "order-shelves");
+
+    await expect(sends({ edits: opener })).rejects.toThrow(
+      "The chat’s turn runs on another computer",
+    );
+  });
+
+  it("is answered here when the computer sleeps, which is asked to stop, and the model is told what it can't see", async () => {
+    await studioIs("asleep", { sinceMs: 60_000 });
+    const opener = await studioBegins(chatId, sessionId, "order-shelves");
+
+    await sends();
+
+    expect(startedHere()).toHaveLength(1);
+    expect(await asksMade()).toEqual([
+      {
+        device: DEVICE_B,
+        kind: "stop",
+        stop: { by: "person", message: opener, session: sessionId },
+      },
+    ]);
+    const read = await modelReads();
+    expect(read).toContain(
+      `was being done on ${STUDIO}, another of the user's computers, which went to sleep partway through`,
+    );
+    expect(read).toContain(
+      `This call was made on ${STUDIO}, another of the user's computers, and its result has not reached this one.`,
+    );
+  });
+
+  it("starts a turn here once that computer says nothing of the turn is left there", async () => {
+    await studioIs("awake");
+    const opener = await studioBegins(chatId, sessionId, "order-shelves");
+    const asked = await ChatWrites.deviceAsk(chatId, sessionId, {
+      at: new Date(),
+      device: DEVICE_B,
+      from: getWorkspaceConfig().deviceId,
+      id: "stop-1",
+      kind: "stop",
+      stop: { by: "person", message: opener, session: sessionId },
+    });
+    asked._unsafeUnwrap();
+    await asStudio(chatId, (records) =>
+      records.deviceAnswer(chatId, sessionId, {
+        ask: "stop-1",
+        reason: "ended",
+        result: "refused",
+      }),
+    );
+
+    await sends();
+
+    expect(startedHere()).toHaveLength(1);
+  });
+
+  it("asks nothing of a computer that has slept for days, as one replaced does", async () => {
+    await studioIs("asleep", { sinceMs: 3 * 24 * 60 * 60 * 1000 });
+    await studioBegins(chatId, sessionId, "order-shelves");
+
+    await sends();
+
+    expect(startedHere()).toHaveLength(1);
+    expect(await asksMade()).toEqual([]);
+  });
+});
+
+describe("a turn that computer's app crashed in", () => {
+  /** Has the app of the other computer launched since all it wrote. */
+  const studioLaunchedSince = () =>
+    studioIs("awake", { launchedAt: new Date(Date.now() + 1000) });
+  /** A message of the other computer's that starts a turn there, for an ask where one is given. */
+  const studioOpens = (turnAsk?: string) =>
+    asStudio(chatId, (records) =>
+      records.appendMessage(chatId, {
+        id: StoreId.newMessageId(),
+        metadata: {
+          createdAt: new Date(),
+          sessionId,
+          ...(turnAsk ? { turnAsk } : {}),
+        },
+        role: "user",
+      }),
+    );
+
+  it.each([
+    [
+      "during a call",
+      () => studioBegins(chatId, sessionId, "order-shelves").then(() => {}),
+    ],
+    ["before any reply", () => studioOpens()],
+  ])("is over once the app is open again, %s", async (_, crashed) => {
+    await crashed();
+    await studioIs("awake");
+    expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
+
+    await studioLaunchedSince();
+    expect(await turnElsewhere(chatId)).toBeUndefined();
+    await sends();
+
+    expect(startedHere()).toHaveLength(1);
+    expect(await asksMade()).toEqual([]);
+  });
+
+  it("holds no wake here", async () => {
+    await studioBegins(chatId, sessionId, "order-shelves");
+    await studioLaunchedSince();
+
+    await enqueueWake({
+      chatId,
+      part: { data: { text: "bg_1 finished" }, type: "data-intent" } as never,
+      workspaceRef,
+    });
+
+    expect(startedHere()).toHaveLength(1);
+  });
+
+  it("can't be told from one under way on a build that doesn't say when it launched, so neither holds the chat", async () => {
+    await studioBegins(chatId, sessionId, "order-shelves");
+    await studioIs("awake", { launchedAt: "unsaid" });
+
+    await sends();
+
+    expect(startedHere()).toHaveLength(1);
+    expect(await asksMade()).toEqual([]);
+  });
+
+  it("is over when it was asked for from here, but one with no reply yet starts again there", async () => {
+    await studioIs("awake");
+    await studioOpens();
+    await sends();
+    const ask = (await ChatReads.deviceAsks({ chatId, sessionId }))
+      ._unsafeUnwrap()
+      .at(0)?.ask.id;
+    if (ask === undefined) {
+      throw new Error("The message was not asked of the other computer");
+    }
+    await asStudio(chatId, (records) =>
+      records.deviceAnswer(chatId, sessionId, { ask, result: "taken" }),
+    );
+    await studioOpens(ask);
+
+    await studioLaunchedSince();
+    expect(await turnElsewhere(chatId)).toMatchObject({
+      askId: ask,
+      status: "running",
+    });
+
+    await asStudio(chatId, (records) =>
+      records.appendMessage(chatId, {
+        id: StoreId.newMessageId(),
+        metadata: {
+          createdAt: new Date(),
+          finishReason: "tool-calls",
+          finishedAt: new Date(),
+          modelId: "m",
+          providerId: "p",
+          sessionId,
+        },
+        role: "assistant",
+      }),
+    );
+    await studioIs("awake");
+    expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
+    await studioLaunchedSince();
+    expect(await turnElsewhere(chatId)).toBeUndefined();
+  });
+});
+
+describe("the line at the chat's end", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("goes once that computer sleeps, which writes nothing in the chat", async () => {
+    await studioIs("awake");
+    await studioBegins(chatId, sessionId, "order-shelves");
+    vi.useFakeTimers({ toFake: ["clearTimeout", "setTimeout"] });
+    const controller = new AbortController();
+    const line = await call(
+      turnElsewhereRoutes.liveTurnElsewhere,
+      { id: chatId },
+      {
+        context: {
+          workspaceConfig: getWorkspaceConfig(),
+          workspaceRef,
+        } as WorkspaceRPCContext,
+        signal: controller.signal,
+      },
+    );
+    expect((await line.next()).value).toMatchObject({ status: "running" });
+
+    await studioIs("asleep");
+    const next = line.next();
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect((await next).value).toBeNull();
+    controller.abort();
+  });
+});
+
+describe("a process that computer left running", () => {
+  const PROCESS = { command: "node send-invoices.js", id: "bg_1" };
+  /** What the next message sent here says of processes. */
+  const told = async () => {
+    await sends();
+    const part = (await messagesHere())
+      .at(-1)
+      ?.parts.find(({ type }) => type === "data-backgroundProcesses");
+    return part?.type === "data-backgroundProcesses" ? part.data : undefined;
+  };
+
+  beforeEach(async () => {
+    await asStudio(chatId, async (records) => {
+      const createdAt = new Date();
+      const id = StoreId.newMessageId();
+      await records.appendMessage(chatId, {
+        id,
+        metadata: { createdAt, sessionId },
+        role: "user",
+      });
+      await records.appendPart(chatId, {
+        data: { ended: [], running: [{ ...PROCESS, runningForMs: 1000 }] },
+        metadata: {
+          createdAt,
+          id: StoreId.newPartId(),
+          messageId: id,
+          sessionId,
+        },
+        type: "data-backgroundProcesses",
+      });
+    });
+    await studioFinishes(chatId, sessionId);
+  });
+
+  it("is told as that computer's, once", async () => {
+    await studioIs("awake");
+
+    expect(await told()).toEqual({
+      elsewhere: [{ ...PROCESS, computer: STUDIO, device: DEVICE_B }],
+      ended: [],
+      running: [],
+    });
+    expect(await told()).toBeUndefined();
+  });
+
+  it("is told as ended once that computer quit", async () => {
+    await studioIs("closed");
+
+    expect(await told()).toEqual({ ended: [PROCESS], running: [] });
+    expect(await told()).toBeUndefined();
+  });
+});
+
+describe("a wake here", () => {
+  const wakes = () =>
+    enqueueWake({
+      chatId,
+      part: { data: { text: "bg_1 finished" }, type: "data-intent" } as never,
+      workspaceRef,
+    });
+  const noted = () =>
+    vi.waitFor(async () => {
+      expect((await messagesHere()).at(-1)?.role).toBe("user");
+    });
+
+  it("starts its turn once that computer's ends", async () => {
+    await studioIs("awake");
+    await studioBegins(chatId, sessionId, "order-shelves");
+
+    const woken = wakes();
+    await noted();
+    expect(startedHere()).toEqual([]);
+    await studioFinishes(chatId, sessionId);
+    await woken;
+
+    expect(startedHere()).toHaveLength(1);
+  });
+
+  it("starts none when the person stopped the chat meanwhile", async () => {
+    await studioIs("awake");
+    await studioBegins(chatId, sessionId, "order-shelves");
+
+    const woken = wakes();
+    await noted();
+    await asStudio(chatId, async (records) => {
+      await records.stopped(chatId, sessionId, "person");
+    });
+    await woken;
+
+    expect(startedHere()).toEqual([]);
+  });
+});
+
+describe("a task that computer started by itself", () => {
+  let task: StoreId.Session;
+  let opener: StoreId.Message;
+
+  beforeEach(async () => {
+    await studioIs("awake");
+    task = StoreId.newSessionId();
+    await asStudio(chatId, async (records) => {
+      await records.startSession(chatId, {
+        createdAt: new Date(),
+        handle: "t1",
+        id: task,
+        parent: sessionId,
+        startedAs: "Send the invites",
+      });
+    });
+    opener = await studioBegins(chatId, task, "send-invites");
+  });
+
+  const run = async (
+    capability: {
+      input: { parse: (value: unknown) => never };
+      run: (input: never, context: CapabilityContext) => Promise<unknown>;
+      text: (output: never) => unknown;
+    },
+    input: unknown,
+  ) =>
+    String(
+      capability.text(
+        (await capability.run(capability.input.parse(input), {
+          chatId,
+          remainingYieldMs: () => 10_000,
+          role: "chat",
+          sessionId,
+          surface: "cli",
+        } as unknown as CapabilityContext)) as never,
+      ),
+    );
+
+  it("is listed as running, takes no message here, and is stopped there", async () => {
+    expect(await run(taskList as never, {})).toMatch(/t1 +running/);
+    await expect(
+      run(taskSend as never, { message: "Send the invites.", task: "t1" }),
+    ).rejects.toThrow(
+      `send: t1 runs on ${STUDIO}, so only ${STUDIO} can send it. ${STUDIO} started it, and \`instrument task list\` says when it has finished.`,
+    );
+    expect(await run(taskStop as never, { tasks: ["t1"] })).toBe(
+      `Asked ${STUDIO}, which started t1, to stop it. \`instrument task list\` shows it working until it has.\n`,
+    );
+    expect(sent).toEqual([]);
+    expect(await asksMade()).toEqual([
+      {
+        device: DEVICE_B,
+        kind: "stop",
+        stop: { by: "agent", message: opener, session: task },
+      },
+    ]);
+  });
+
+  it("is this computer's to go on with once it has ended there", async () => {
+    await studioFinishes(chatId, task);
+
+    expect(await run(taskList as never, {})).not.toMatch(/t1 +running/);
+    await run(taskSend as never, { message: "And the maps.", task: "t1" });
+
+    expect(startedHere()).toHaveLength(1);
+  });
+});

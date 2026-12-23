@@ -1,4 +1,5 @@
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { accountHere } from "./account";
 import { type AppConnection, readConnection } from "./connection";
 import { loadApp } from "./store";
 import { grokPlanSignedIn } from "./x-site";
@@ -82,7 +83,7 @@ export async function signInProgress(
       const standing = standingOf(connection);
       const account =
         standing === "connected"
-          ? (connection.account ?? loaded.value.manifest.account)
+          ? accountHere(loaded.value, connection)
           : undefined;
       return [
         {

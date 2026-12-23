@@ -175,6 +175,7 @@ export async function finishAppUpdate({
     return false;
   }
   await recordConnection(slug, {
+    account: undefined,
     connectedAt: Date.now(),
     error: undefined,
     manifestHash: written.value.manifestHash,

@@ -55,6 +55,7 @@ import * as pickedFiles from "./notes/picked-files-model-text";
 import * as project from "./notes/project-model-text";
 import * as questionAnswer from "./notes/question-answer-model-text";
 import { ChatWrites } from "../lib/chat-writes";
+import { cutOffElsewhereNote } from "./notes/cut-off-elsewhere-model-text";
 import { contextRolloverNotice } from "./request/context-rollover-notice";
 import { sessionOfChat } from "../lib/record-folders";
 import { turnNoteFor } from "../lib/turn-note";
@@ -833,6 +834,19 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
           },
         ],
         undone: { at: "2026-11-10T10:00:00Z", skipped: 1 },
+      }),
+      cutOffElsewhere: cutOffElsewhereNote("Laptop"),
+      processesElsewhere: backgroundProcesses.backgroundProcessesModelNote({
+        elsewhere: [
+          {
+            command: "pnpm dev",
+            computer: "Laptop",
+            device: "dev_0000000A",
+            id: "bg_1",
+          },
+        ],
+        ended: [],
+        running: [],
       }),
       changedFile: changedFile.changedFileNote(
         "/Users/mac-user/Documents/Trips/checklist.md",

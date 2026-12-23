@@ -25,6 +25,7 @@ import { driveAsks, driveOwedAsks, openSignInsOf } from "../chat/drive-asks";
 import { chatDir } from "../record-folders";
 import { ChatRecords, writingChatRecords } from "../records/chat-records";
 import { newDeviceId } from "../records/device-id";
+import { appEventOf } from "./changed";
 import { type AppConnectionStatus, readConnection } from "./connection";
 import { startAppEvents } from "./events";
 import { AppSlugSchema } from "./manifest";
@@ -238,7 +239,7 @@ async function answerRow(
   event: "connected" | "declined" | "failed",
 ) {
   await setStatus(slug, event);
-  publisher.publish("app.event", { event, name: slug, slug });
+  publisher.publish("app.event", await appEventOf(slug, { event }));
   await new Promise((resolve) => setTimeout(resolve, 20));
 }
 

@@ -11,6 +11,7 @@ import {
 import { cloudFolders } from "../permissions/cloud-folders";
 import { getWorkspaceConfig } from "../workspace-config";
 import { shellPath } from "../workspace-fs-layout";
+import { accountHere, accountLabel } from "./account";
 import {
   catalogEntryCli,
   catalogEntryExtension,
@@ -54,10 +55,10 @@ export async function buildAppsContextText(): Promise<string> {
   const elsewhere = await connectedElsewhere(apps);
   const googleAccounts = googleAccountsHere(apps, connections);
 
-  const rows = apps.map(
-    (app) =>
-      `- ${app.slug} (${app.name}${app.manifest.account ? `, signed in as ${app.manifest.account}` : ""}, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type === "cli" ? `the \`${app.manifest.command}\` command on this computer` : app.manifest.type}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${accountUnnamed(app, connections[app.slug]) ? ", account not named" : ""}${googleAccountsClause(app, googleAccounts)}): ${appStanding(app, connections[app.slug], { nextSteps: false })}${standingElsewhere(app, connections, elsewhere)}`,
-  );
+  const rows = apps.map((app) => {
+    const account = accountNote(app, connections[app.slug]);
+    return `- ${app.slug} (${app.name}, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type === "cli" ? `the \`${app.manifest.command}\` command on this computer` : app.manifest.type}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${account === undefined ? "" : `, ${account}`}${googleAccountsClause(app, googleAccounts)}): ${appStanding(app, connections[app.slug], { nextSteps: false })}${standingElsewhere(app, connections, elsewhere)}`;
+  });
   for (const entry of invalid) {
     rows.push(`- ${entry.slug}: broken manifest, ${entry.message}`);
   }
@@ -184,7 +185,31 @@ async function installedNotConnected(apps: AppInfo[]) {
 }
 
 /**
- * A connected app nobody has named, which the first chat to use it names: a
+ * What a row says of an account its standing does not name (`accountHere`):
+ * that a connected app's is not named on this computer, and the last name it
+ * had, which another computer or an earlier sign-in may have left.
+ */
+export function accountNote(
+  app: AppInfo,
+  connection: AppConnection | undefined,
+): string | undefined {
+  const isSaid =
+    accountHere(app, connection) !== undefined &&
+    isConnected(connection, app.manifestHash);
+  if (isSaid) {
+    return undefined;
+  }
+  const last = accountLabel(app, connection);
+  if (!accountUnnamed(app, connection)) {
+    return last === undefined ? undefined : `named ${last}`;
+  }
+  return last === undefined
+    ? "account not named"
+    : `account not named on this computer, last named ${last}`;
+}
+
+/**
+ * A connected app nobody has named on this computer, which the first chat to use it names: a
  * hosted one (MCP or API) behind a sign-in or key by asking the service, and
  * a web app only from a page that shows the account, since naming one can
  * move it to that account's address. A local app is left out, since it
@@ -196,8 +221,7 @@ export function accountUnnamed(
 ): boolean {
   return (
     (app.manifest.type === "web" || serviceNamesAccount(app.manifest)) &&
-    app.manifest.account === undefined &&
-    connection?.account === undefined &&
+    accountHere(app, connection) === undefined &&
     isConnected(connection, app.manifestHash)
   );
 }
@@ -213,7 +237,7 @@ function googleAccountsHere(
 ): string[] {
   const accounts = new Set(
     apps.flatMap((app) => {
-      const account = app.manifest.account ?? connections[app.slug]?.account;
+      const account = accountLabel(app, connections[app.slug]);
       return account !== undefined &&
         catalogEntryForApp(app.slug, app.manifest)?.family === "google"
         ? [account]
@@ -277,6 +301,7 @@ export function appStanding(
 ): string {
   const { manifest } = app;
   const standing = describeConnection(connection, app.manifestHash, {
+    account: accountHere(app, connection),
     direct: signsInDirectly(manifest),
     nextSteps,
     noSignInAt,

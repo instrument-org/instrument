@@ -26,6 +26,17 @@ describe("InstructionsChangesNote", () => {
         <InstructionsChangesNote
           changes={[{ kind: "filed", project: { id: "gone", name: "Old" } }]}
         />
+        <InstructionsChangesNote
+          changes={[
+            { instructions: "cleared", kind: "workspace" },
+            {
+              foldersAdded: 0,
+              foldersRemoved: 1,
+              kind: "project",
+              project: { id: "gone", name: "Old" },
+            },
+          ]}
+        />
       </div>,
     );
     queryClient.setQueryData(
@@ -46,7 +57,16 @@ describe("InstructionsChangesNote", () => {
         "Instructions for every chatUpdated",
       ],
       ["OOldThis chat moved here"],
+      ["Instructions for every chatCleared", "OOld1 folder removed"],
     ]);
-    expect(page.getByText("Changed 2 instructions")).toBeTruthy();
+    for (const heading of [
+      "Changed 2 instructions",
+      "Changed project",
+      "Changed instructions and project",
+    ]) {
+      await expect
+        .element(page.getByText(heading, { exact: true }))
+        .toBeVisible();
+    }
   });
 });

@@ -26,7 +26,7 @@ import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useContext } from "react";
 
 import { ToolCardSection } from "./tool-card";
-import { ConnectAppCard } from "./tool-connect-app-card";
+import { ConnectAppCard, ConnectedLine } from "./tool-connect-app-card";
 
 type ConnectAppPart = Extract<
   SessionMessagePart.ToolPart,
@@ -117,7 +117,8 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
 /**
  * A sign-in card another computer put up: its rows as that computer last
  * wrote them, since signing in happens there, where its sign-ins and keys
- * are. This device may say Not now to the whole card.
+ * are. This device may say Not now to the whole card. Once every app on it is
+ * answered, only a line for each connected one is left.
  */
 function RemoteSignInCard({
   ask,
@@ -163,6 +164,32 @@ function RemoteSignInCard({
       size="sm"
     />
   );
+  if (
+    !ask.live &&
+    ask.apps.every(
+      ({ standing }) => standing === "connected" || standing === "declined",
+    )
+  ) {
+    return ask.apps
+      .filter(({ standing }) => standing === "connected")
+      .map((app) => (
+        <ConnectedLine
+          icon={
+            <AppIcon
+              icon={drawn.get(app.slug)?.icon}
+              name={app.name}
+              site={
+                drawn.get(app.slug)?.site ??
+                rows.find((each) => each.slug === app.slug)?.site
+              }
+              size="sm"
+            />
+          }
+          key={app.slug}
+          name={app.plan === undefined ? app.name : "your Grok subscription"}
+        />
+      ));
+  }
   return (
     <ChatBox>
       <ChatBoxHead

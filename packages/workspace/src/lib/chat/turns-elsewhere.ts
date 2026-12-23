@@ -45,6 +45,11 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { isWorking } from "./activity";
 import { nameChat } from "./chat-name";
 import { chatTurnElsewhere } from "./chats";
+import {
+  isCutOffByLaunch,
+  type OpenTurn,
+  openTurnsElsewhere,
+} from "./open-elsewhere";
 import { earlierRun, moveStep, runRecords } from "./moved-turn";
 import { startsTurn } from "./starts-turn";
 import { type TakenBack } from "./take-back";
@@ -52,8 +57,8 @@ import {
   deviceAskStates,
   GIVE_UP_MS,
   type ListedModelRef,
-  turnEndedAt,
 } from "./tasks-elsewhere";
+import { turnEndedAt } from "./turn-ended-at";
 
 /**
  * The chat's turn for a message, run on another of the person's computers:
@@ -198,10 +203,11 @@ export async function giveUpTurnAsks(
   }
 }
 
-/** Where the chat's newest turn asked of another computer stands, for the chat's end. */
+/** Where the chat's turn on another computer stands, for the chat's end. */
 export type TurnElsewhere = {
-  askId: string;
-  /** When it was asked, by the asking computer's clock. */
+  /** The ask it runs for; none for a turn that computer began by itself. */
+  askId?: string;
+  /** When it was asked, or began, by the clock of the computer that did. */
   at: Date;
   device: DeviceId;
   message: StoreId.Message;
@@ -219,7 +225,111 @@ export type TurnElsewhere = {
     /** Taken back by the give-up time with no answer. */
     | "unanswered"
     | "waiting";
+  /** Set on a message still waiting for a computer that is on an earlier turn of the chat, which a Stop ends too. */
+  onEarlierTurn?: true;
 };
+
+/**
+ * The chat's turn on another computer, while it has something to say: the
+ * newest one this computer asked for, or else one that computer began by
+ * itself.
+ */
+export async function turnElsewhere(
+  chatId: ChatId,
+): Promise<TurnElsewhere | undefined> {
+  return (
+    (await askedTurnElsewhere(chatId)) ?? (await begunTurnElsewhere(chatId))
+  );
+}
+
+/**
+ * A turn of the chat a computer that is awake began by itself and has under
+ * way. None while this computer runs one, and none on a build that can be
+ * neither sent a message nor stopped.
+ */
+async function begunTurnElsewhere(
+  chatId: ChatId,
+): Promise<TurnElsewhere | undefined> {
+  const chatSessionId = sessionOfChat(chatId);
+  if (chatSessionId === undefined) {
+    return undefined;
+  }
+  const turn = (await begunTurns(chatId, chatSessionId)).find(
+    ({ computer }) => computer.state.kind === "awake" && computer.takesTurns,
+  );
+  return turn && !isWorking(chatId, chatSessionId)
+    ? {
+        at: turn.at,
+        device: turn.computer.device,
+        message: turn.message,
+        status: turn.stopAsked ? "stopping" : "running",
+      }
+    : undefined;
+}
+
+/** The turns of the chat other computers began by themselves and can be asked to stop. */
+async function begunTurns(
+  chatId: ChatId,
+  chatSessionId: StoreId.Session,
+): Promise<OpenTurn[]> {
+  return (await openTurnsElsewhere(chatId, chatSessionId)).filter(
+    ({ ask, computer }) => ask === undefined && computer.stopsTurns,
+  );
+}
+
+/**
+ * The computer the chat's next message goes to because the chat's turn
+ * waits for it or runs there; none while the next message can start a turn
+ * anywhere.
+ */
+export async function computerOnTurn(
+  chatId: ChatId,
+): Promise<DeviceId | undefined> {
+  const asked = await askedTurnElsewhere(chatId);
+  if (
+    asked?.status === "waiting" ||
+    asked?.status === "running" ||
+    asked?.status === "stopping"
+  ) {
+    return asked.device;
+  }
+  return (await begunTurnElsewhere(chatId))?.device;
+}
+
+/**
+ * Asks the computers partway through a turn of the chat they began by
+ * themselves to stop it, each once, and answers with those asked. One
+ * asleep reads the stop before it goes on (`wake-hold.ts`).
+ */
+export async function askBegunTurnsToStop(
+  chatId: ChatId,
+  {
+    by,
+    only = () => true,
+    tasks = false,
+  }: {
+    by: Stopper;
+    only?: (turn: OpenTurn) => boolean;
+    /** Stops the tasks the chat started there too. */
+    tasks?: boolean;
+  },
+): Promise<OpenTurn[]> {
+  const chatSessionId = sessionOfChat(chatId);
+  if (chatSessionId === undefined) {
+    return [];
+  }
+  const turns = (await begunTurns(chatId, chatSessionId)).filter(
+    (turn) => !turn.stopAsked && only(turn),
+  );
+  for (const { computer, message } of turns) {
+    await askStop(chatId, chatSessionId, computer.device, {
+      by,
+      message,
+      ...(tasks ? { tasks } : {}),
+    });
+  }
+  return turns;
+}
 
 /**
  * The newest turn this computer asked another one to run in a chat, while
@@ -227,9 +337,9 @@ export type TurnElsewhere = {
  * stopped), refused, or given up on with no answer. Nothing once the reply
  * ended, once the message was taken back, or once it ran here.
  */
-export async function turnElsewhere(
+async function askedTurnElsewhere(
   chatId: ChatId,
-): Promise<TurnElsewhere | undefined> {
+): Promise<(TurnElsewhere & { askId: string }) | undefined> {
   const chatSessionId = sessionOfChat(chatId);
   if (chatSessionId === undefined) {
     return undefined;
@@ -266,10 +376,12 @@ export async function turnElsewhere(
     writtenBy,
   });
   const earlier = all.findLast((message) => !after.includes(message));
-  // A reply, or the notes Run here started its turn with.
+  // A reply, or the notes Run here started its turn with; not what a turn
+  // already under way went on to write.
+  const goesOn = ofEarlierTurn(ask.turn.message, messages, writtenBy);
   const answered = after.some(
     (message) =>
-      message.role === "assistant" ||
+      (message.role === "assistant" && !goesOn(message)) ||
       (message.role === "user" && message.metadata.turnAsk === ask.id),
   );
   const stopFirst =
@@ -303,6 +415,20 @@ export async function turnElsewhere(
       writtenBy,
     );
     if (turnEndedAt(after, stopped) !== undefined) {
+      return undefined;
+    }
+    const wrote = after.filter(({ id }) => writtenBy.get(id) === ask.device);
+    const notes = wrote.findIndex(
+      (each) => each.role === "user" && each.metadata.turnAsk === ask.id,
+    );
+    const launchedAt = (await listComputers()).find(
+      ({ device }) => device === ask.device,
+    )?.launchedAt;
+    if (
+      notes !== -1 &&
+      launchedAt &&
+      isCutOffByLaunch(wrote.slice(notes), launchedAt)
+    ) {
       return undefined;
     }
     const stopsAsked = (await deviceAskStates(chatId, chatSessionId)).filter(
@@ -341,9 +467,17 @@ export async function turnElsewhere(
   }
   const records = await runRecords(chatId, chatSessionId);
   const step = records && (await moveStep(ask, records, 0));
+  if (step?.kind === "wait") {
+    return { ...fields, status: "switching" };
+  }
+  const onEarlierTurn = (await openTurnsElsewhere(chatId, chatSessionId)).some(
+    ({ computer }) =>
+      computer.device === ask.device && computer.state.kind === "awake",
+  );
   return {
     ...fields,
-    status: step?.kind === "wait" ? "switching" : "waiting",
+    ...(onEarlierTurn ? { onEarlierTurn } : {}),
+    status: "waiting",
   };
 }
 
@@ -384,6 +518,31 @@ function withoutEarlierRuns(
   });
 }
 
+/**
+ * Whether a message after `messageId` belongs to a turn its computer began
+ * before that one was sent, which goes on writing until it takes it up.
+ */
+function ofEarlierTurn(
+  messageId: StoreId.Message,
+  messages: readonly SessionMessage.WithParts[],
+  writtenBy: ReadonlyMap<string, DeviceId>,
+): (message: SessionMessage.WithParts) => boolean {
+  return (message) => {
+    const writer = writtenBy.get(message.id);
+    const opener = messages.findLast(
+      (each) =>
+        each.role === "user" &&
+        each.id < message.id &&
+        writtenBy.get(each.id) === writer,
+    );
+    return (
+      message.role === "assistant" &&
+      opener !== undefined &&
+      opener.id < messageId
+    );
+  };
+}
+
 /** Whether the chat's records have a stop of the turn an ask is for. */
 async function stopsAskOf(chatId: ChatId, askId: string): Promise<boolean> {
   const chatSessionId = sessionOfChat(chatId);
@@ -396,25 +555,39 @@ async function stopsAskOf(chatId: ChatId, askId: string): Promise<boolean> {
 }
 
 /**
- * Asks the computer running the chat's own turn to stop it. One moved to a
- * computer that has not taken it yet is taken back too.
+ * Asks every other computer running the chat's own turn to stop it, this
+ * one running one too or not.
  */
 export async function askTurnStopElsewhere(
   chatId: ChatId,
   by: Stopper,
 ): Promise<boolean> {
+  const asked = await askAskedTurnToStop(chatId, by);
+  const begun = await askBegunTurnsToStop(chatId, { by });
+  return asked || begun.length > 0;
+}
+
+/**
+ * Asks the computer this one asked to run the chat's turn to stop it. One
+ * it has not taken yet is taken back too, where it was moved there or that
+ * computer is on an earlier turn, whose Stop reaches what waits behind it.
+ */
+async function askAskedTurnToStop(
+  chatId: ChatId,
+  by: Stopper,
+): Promise<boolean> {
   const chatSessionId = sessionOfChat(chatId);
-  const turn = await turnElsewhere(chatId);
+  const turn = await askedTurnElsewhere(chatId);
   if (chatSessionId === undefined || turn === undefined) {
     return false;
   }
-  const isMoving =
-    turn.movedFrom !== undefined &&
+  const isUntaken =
+    (turn.movedFrom !== undefined || turn.onEarlierTurn === true) &&
     (turn.status === "switching" || turn.status === "waiting");
-  if (turn.status !== "running" && !isMoving) {
+  if (turn.status !== "running" && !isUntaken) {
     return false;
   }
-  if (isMoving) {
+  if (isUntaken) {
     await withdrawTurnAsk(chatId, turn.askId);
   }
   await askStop(chatId, chatSessionId, turn.device, { ask: turn.askId, by });
@@ -571,6 +744,13 @@ export async function moveTurn({
   if (turn.ask?.state.status === "pending" && turn.ask.ask.from === here) {
     await withdrawTurnAsk(chatId, turn.ask.ask.id);
   }
+  // One a computer is still on from before the message was sent.
+  await askBegunTurnsToStop(chatId, {
+    by: "person",
+    only: ({ computer, message }) =>
+      computer.device !== device && message !== turn.message,
+    tasks: true,
+  });
   const kept = await setChatComputer(chatId, device === here ? null : device);
   if (kept.isErr()) {
     throw kept.error;
@@ -776,7 +956,7 @@ export async function takeBackAskedTurn(
   const messages = history.isOk() ? history.value.messages : [];
   const message = messages.find(({ id }) => id === messageId);
   // A computer it was moved from has begun on it.
-  if (message && messages.at(-1) !== message) {
+  if (message && (await begunAfter(chatId, messageId, messages))) {
     return "sent";
   }
   const draftId =
@@ -839,11 +1019,11 @@ async function runAskedTurnHereNow({
     throw history.error;
   }
   const messages = history.value.messages;
-  const at = messages.findIndex(({ id }) => id === newest.ask.turn.message);
-  const message = messages[at];
-  // Anything after the message is its turn begun: the notes that start it
-  // here, or a reply.
-  if (message?.role !== "user" || messages.length > at + 1) {
+  const message = messages.find(({ id }) => id === newest.ask.turn.message);
+  if (
+    message?.role !== "user" ||
+    (await begunAfter(chatId, message.id, messages))
+  ) {
     return false;
   }
   const model =
@@ -852,6 +1032,8 @@ async function runAskedTurnHereNow({
   if (!model) {
     throw new TypedError.NotFound("No model on this computer runs this chat");
   }
+  // The computer it waited for may be on a turn from before it.
+  await askBegunTurnsToStop(chatId, { by: "person" });
   // An ask of this computer, taken as it is made: the computer the message
   // was asked of gives way to it however late it reads it.
   const turnAsk = await askTurnElsewhere({
@@ -877,6 +1059,26 @@ async function runAskedTurnHereNow({
     workspaceRef,
   });
   return true;
+}
+
+/**
+ * Whether a message's turn has begun: anything after it is the notes that
+ * start one or a reply, but what a turn from before it went on to write.
+ */
+async function begunAfter(
+  chatId: ChatId,
+  messageId: StoreId.Message,
+  messages: readonly SessionMessage.WithParts[],
+): Promise<boolean> {
+  const writers = await ChatReads.writers({ chatId });
+  const goesOn = ofEarlierTurn(
+    messageId,
+    messages,
+    writers.isOk() ? writers.value : new Map(),
+  );
+  return messages
+    .slice(messages.findIndex(({ id }) => id === messageId) + 1)
+    .some((message) => !goesOn(message));
 }
 
 /** The chat's model setting, as this computer runs it. */

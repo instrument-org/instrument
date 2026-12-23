@@ -196,6 +196,26 @@ function writable(reach: NativeReach, file: string): boolean {
 }
 
 /**
+ * The person's own copy of the command, to ask for its sign-in: undefined
+ * where there is none, or where commands are held in a sandbox and this chat
+ * could have changed the file.
+ */
+export async function personsProgram(
+  signIn: CommandSignIn,
+): Promise<OwnProgram | undefined> {
+  const program = await ownProgram(signIn);
+  if (program === undefined || !nativeCommandsSandboxed()) {
+    return program;
+  }
+  const reach = heldNativeReach();
+  return reach !== undefined &&
+    !writable(reach, program.file) &&
+    !writable(reach, program.path)
+    ? program
+    : undefined;
+}
+
+/**
  * The program to run with the person's sign-in, for `hostPath` named in the
  * shell, or undefined where it is not one to give it to: the command is not
  * held in a sandbox and reads its sign-in itself, or the file is a copy
@@ -206,17 +226,11 @@ export async function programTakingSignIn(
   signIn: CommandSignIn,
   hostPath: string,
 ): Promise<OwnProgram | undefined> {
-  const reach = heldNativeReach();
-  if (reach === undefined || !nativeCommandsSandboxed()) {
+  if (heldNativeReach() === undefined || !nativeCommandsSandboxed()) {
     return undefined;
   }
-  const program = await ownProgram(signIn);
-  return program !== undefined &&
-    program.file === (await realpath(hostPath)) &&
-    !writable(reach, program.file) &&
-    !writable(reach, program.path)
-    ? program
-    : undefined;
+  const program = await personsProgram(signIn);
+  return program?.file === (await realpath(hostPath)) ? program : undefined;
 }
 
 /**

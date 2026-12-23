@@ -947,8 +947,8 @@ async function recentActions(): Promise<Action[]> {
 }
 
 /**
- * The accounts the workspace's apps are signed in as, which the prompt
- * names, for the redactor to take out with the person's own: an address as
+ * The accounts the workspace's apps are named with, on this computer and the
+ * others, which the prompt names, for the redactor to take out with the person's own: an address as
  * one of `people`, any other account name (a handle, a workspace) in `names`.
  */
 async function appAccounts(): Promise<{
@@ -960,10 +960,8 @@ async function appAccounts(): Promise<{
     return none;
   }
   try {
-    const { apps } = await hostClient().internal.appStore.listApps();
-    const accounts = apps.flatMap(({ manifest }) =>
-      manifest.account ? [manifest.account] : [],
-    );
+    const accounts =
+      await hostClient().internal.appConnections.namedAppAccounts();
     return {
       names: accounts.filter((account) => !account.includes("@")),
       people: accounts

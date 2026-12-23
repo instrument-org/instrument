@@ -30,6 +30,7 @@ let chatId: ChatId;
 /** The note the next message carries, written with it as a turn does. */
 async function makePart() {
   const part = await createBackgroundProcessesPart({
+    chatId,
     history: (await ChatReads.history({ chatId, sessionId }))._unsafeUnwrap(),
     createdAt: new Date(),
     messageId: StoreId.newMessageId(),

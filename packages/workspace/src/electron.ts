@@ -61,6 +61,7 @@ export {
   isConnected,
   type SignInEnd,
 } from "./lib/apps/connection";
+export { accountLabel } from "./lib/apps/account";
 export { isWebAppAddress } from "./lib/apps/app-address";
 export {
   commandSignInFor,

@@ -9,6 +9,7 @@ import {
   isConnected,
   readConnection,
 } from "../apps/connection";
+import { accountHere } from "../apps/account";
 import { isMcpManifest } from "../apps/manifest";
 import { bundledMacApp } from "../apps/bundled-mac-app";
 import {
@@ -51,6 +52,7 @@ import { bearerKey, type PlacedKey } from "../apps/keys";
 import { performAppRequest, redactKeys } from "../apps/request";
 import { type AppInfo, listApps, loadApp, readAppGuide } from "../apps/store";
 import {
+  accountNote,
   accountUnnamed,
   appStanding,
   standingElsewhere,
@@ -1398,7 +1400,10 @@ export const appsList = defineCapability({
   output: z.object({
     apps: z.array(
       z.object({
+        /** Whom it is signed in as on this computer. */
         account: z.string().optional(),
+        /** What is known of the account otherwise. */
+        accountNote: z.string().optional(),
         connected: z.boolean(),
         name: z.string(),
         slug: z.string(),
@@ -1427,7 +1432,8 @@ export const appsList = defineCapability({
     );
     return {
       apps: apps.map((app, index) => ({
-        ...(app.manifest.account ? { account: app.manifest.account } : {}),
+        account: accountHere(app, connections[app.slug]),
+        accountNote: accountNote(app, connections[app.slug]),
         connected: isConnected(connections[app.slug], app.manifestHash),
         name: app.name,
         slug: app.slug,
@@ -1449,7 +1455,7 @@ export const appsList = defineCapability({
     return `${[
       ...apps.map(
         (app) =>
-          `${app.slug}  ${app.name}${app.account ? ` (${app.account})` : ""}  ${app.type}  ${app.status}`,
+          `${app.slug}  ${app.name}${app.accountNote ? ` (${app.accountNote})` : ""}  ${app.type}  ${app.status}`,
       ),
       ...invalid.map(
         (entry) => `${entry.slug}  broken manifest: ${entry.message}`,

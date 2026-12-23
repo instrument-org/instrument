@@ -81,8 +81,8 @@ export function gitSubprocessEnv(
       // repo's own config and would otherwise run on commit/rebase/tag.
       GIT_EDITOR: "false",
       GIT_SEQUENCE_EDITOR: "false",
-      // No credentials are configured, so a private repository must fail fast
-      // rather than block on a prompt until the tool times out.
+      // A repository git has no sign-in for must fail fast rather than block
+      // on a prompt until the tool times out.
       GIT_TERMINAL_PROMPT: "0",
       SSH_ASKPASS: "",
     },

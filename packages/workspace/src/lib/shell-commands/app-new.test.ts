@@ -1228,7 +1228,7 @@ describe("app account", () => {
       before._unsafeUnwrap().manifestHash,
     );
     expect((await app("list")).stdout).toContain(
-      "inbox-two  Inbox at work (name@example.com)  web",
+      "inbox-two  Inbox at work (named name@example.com)  web",
     );
 
     await app("account", "inbox-two", "--clear");

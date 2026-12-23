@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { parallel } from "radashi";
 import { describe, expect, it } from "vitest";
 
 import { withTempDir } from "../../test/helpers/temp-dir";
@@ -288,27 +289,33 @@ async function run(seed: number, root: string) {
   };
 }
 
+/** Seeds run at once: each has its own folders, and most of its time is spent waiting on the disk. */
+const AT_ONCE = 5;
+
+async function check(seed: number) {
+  const root = fs.mkdtempSync(path.join(dir.path, `seed-${seed}-`));
+  const result = await run(seed, root);
+  try {
+    expect(result.lost).toEqual([]);
+    expect(result.folder).toEqual(result.expected);
+    expect(result.local).toEqual(result.expected);
+    expect(result.store).toEqual(result.expected);
+  } catch (error) {
+    if (error instanceof Error) {
+      error.message = `seed ${seed}: ${error.message}`;
+    }
+    throw error;
+  } finally {
+    await result.stop();
+  }
+}
+
 describe("a local copy and a folder a sync engine keeps", () => {
   it(
     "lose no line, and fold to the same bookmarks in the folder, the local copy and the store, in every ordering",
     async () => {
-      for (let seed = 1; seed <= SEEDS; seed++) {
-        const root = fs.mkdtempSync(path.join(dir.path, `seed-${seed}-`));
-        const result = await run(seed, root);
-        try {
-          expect(result.lost).toEqual([]);
-          expect(result.folder).toEqual(result.expected);
-          expect(result.local).toEqual(result.expected);
-          expect(result.store).toEqual(result.expected);
-        } catch (error) {
-          if (error instanceof Error) {
-            error.message = `seed ${seed}: ${error.message}`;
-          }
-          throw error;
-        } finally {
-          await result.stop();
-        }
-      }
+      const seeds = Array.from({ length: SEEDS }, (_, index) => index + 1);
+      await parallel(AT_ONCE, seeds, check);
     },
     SEEDS * 100 + 5000,
   );

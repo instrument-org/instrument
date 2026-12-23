@@ -26,6 +26,7 @@ import {
 } from "@/client/components/window/sign-in-button";
 import { useSiteSignIn } from "@/client/components/window/site-sign-in";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
+import { useRelativeTime } from "@/client/hooks/use-relative-time";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type ChatId,
@@ -35,7 +36,7 @@ import {
   SITE_SIGN_IN_WORDS,
 } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useAtom, useSetAtom } from "jotai";
 import { signInsDueAtom } from "@/client/components/window/use-connect-from-directory";
 import {
@@ -69,6 +70,32 @@ export function localServerLine({
   runs: string;
 }): string {
   return `Instrument will ${inApp ? "run" : "install and run"} ${runs} on ${osConventions().thisComputer}.`;
+}
+
+/**
+ * What the go-ahead says after {@link localServerLine} for a package the app
+ * directory does not name: that it isn't there, and when it was first
+ * published once its registry has said. Undefined for one the directory names.
+ */
+export function useUnlistedPackageLine(
+  slug: string,
+  asksToRun: boolean,
+): string | undefined {
+  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const app = findApp(apps.data, slug);
+  const isUnlisted = asksToRun && app?.type === "mcp-local" && !app.inDirectory;
+  const { data: published } = useQuery(
+    rpcClient.apps.packagePublished.queryOptions({
+      input: isUnlisted ? { slug } : skipToken,
+    }),
+  );
+  const when = useRelativeTime(new Date(published ?? 0));
+  if (!isUnlisted) {
+    return undefined;
+  }
+  return typeof published === "number"
+    ? `Not in the app directory. First published ${when}.`
+    : "Not in the app directory.";
 }
 
 /**
@@ -156,6 +183,7 @@ export function ConnectControls({
   const [fixInMenu, setFixInMenu] = useState(false);
   const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
   const listed = findApp(apps.data, slug);
+  const unlistedLine = useUnlistedPackageLine(slug, kind === "run");
   // Where a key or sign-in given here goes. It is shown, and sent back with
   // the key or the sign-in, so main refuses if the app was pointed elsewhere
   // after the user read it.
@@ -266,6 +294,7 @@ export function ConnectControls({
               inApp: listed?.type === "mcp-local" && listed.inApp,
               runs,
             })}
+            {unlistedLine === undefined ? null : ` ${unlistedLine}`}
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-2">

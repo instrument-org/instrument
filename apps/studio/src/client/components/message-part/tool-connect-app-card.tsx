@@ -7,6 +7,7 @@ import {
 import {
   ConnectControls,
   localServerLine,
+  useUnlistedPackageLine,
 } from "@/client/components/window/connect-controls";
 import { WindowContext } from "@/client/components/window/context";
 import { useOptionalPlanSignIns } from "@/client/components/window/plan-sign-in";
@@ -622,12 +623,19 @@ function ConnectRow({
   ) : null;
   const isQuiet = status === "declined" || status === "removed";
   // What a local server would run, said before Allow runs it.
+  const unlistedLine = useUnlistedPackageLine(
+    row.slug,
+    actionable && kind === "run",
+  );
   const runsLine =
     actionable && kind === "run" && row.runs !== undefined
-      ? localServerLine({
-          inApp: app?.type === "mcp-local" && app.inApp,
-          runs: row.runs,
-        })
+      ? [
+          localServerLine({
+            inApp: app?.type === "mcp-local" && app.inApp,
+            runs: row.runs,
+          }),
+          ...(unlistedLine === undefined ? [] : [unlistedLine]),
+        ].join(" ")
       : undefined;
   // Whose sign-in a command would give chats, said before Connect gives it.
   const commandLine =

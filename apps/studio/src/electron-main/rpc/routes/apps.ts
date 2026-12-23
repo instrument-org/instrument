@@ -52,6 +52,8 @@ import {
   boundTo,
   cancelMcpOAuth,
   describeLocalLaunch,
+  isPackageInDirectory,
+  packageFirstPublished,
   endedAppUpdate,
   isPendingAppUpdate,
   pendingAppUpdate,
@@ -314,6 +316,8 @@ const AppListItemSchema = z.discriminatedUnion("type", [
     bundled: z.boolean(),
     /** Whether the server is a program inside an installed app, which nothing installs. */
     inApp: z.boolean(),
+    /** Whether what it runs is one the app directory names, or the app's own. */
+    inDirectory: z.boolean(),
     keyHelp: KeyHelpSchema,
     /** What runs on this computer, in words. */
     runs: z.string(),
@@ -518,6 +522,13 @@ const list = base.output(AppListSchema).handler(async () => {
             bundled: manifest.runtime === "bundled",
             endpoint: manifest.package,
             inApp: manifest.runtime === "app",
+            inDirectory:
+              manifest.runtime === "app" ||
+              manifest.runtime === "bundled" ||
+              isPackageInDirectory({
+                package: manifest.package,
+                runtime: manifest.runtime,
+              }),
             ...keyHelpFor(app.slug, manifest),
             runs: describeLocalLaunch(manifest, app.name),
             type: manifest.type,
@@ -1972,6 +1983,28 @@ const AppStepSchema = z.object({
  * connects an app whose steps are all done (`appSteps`), so the card asks
  * again when the window comes back to the front and on Check again.
  */
+/** When the package an app's server is installed from was first published, or null where its registry does not say. */
+const packagePublished = base
+  .input(z.object({ slug: AppSlugSchema }))
+  .output(z.number().nullable())
+  .handler(async ({ input }) => {
+    const loaded = await loadApp(input.slug);
+    if (loaded.isErr()) {
+      return null;
+    }
+    const { manifest } = loaded.value;
+    if (
+      manifest.type !== "mcp-local" ||
+      manifest.runtime === "app" ||
+      manifest.runtime === "bundled"
+    ) {
+      return null;
+    }
+    return (
+      (await packageFirstPublished(manifest.package, manifest.runtime)) ?? null
+    );
+  });
+
 const steps = base
   .input(
     z.object({
@@ -2137,6 +2170,7 @@ export const apps = {
   measureIcons,
   onThisMac,
   openedOnThisMac,
+  packagePublished,
   readyToSetUpClosed,
   read,
   remove,

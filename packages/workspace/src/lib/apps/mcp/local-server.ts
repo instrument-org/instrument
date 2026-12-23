@@ -16,7 +16,7 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { macAppNamed } from "../../mac-apps/bundled-apps";
 import { appProgramPath } from "../app-program";
 import { appProgramLaunch } from "../catalog";
-import { type LocalMcpAppManifest } from "../manifest";
+import { type LocalMcpAppManifest, packageName } from "../manifest";
 import { workspaceMachineDir } from "../../workspace-machine-dir";
 
 /** How a local server is started: what to run, with what, in what environment. */
@@ -240,7 +240,7 @@ async function installNodePackage({
   manifest: LocalMcpAppManifest;
   signal?: AbortSignal;
 }): Promise<Result<string, string>> {
-  const name = packageName(manifest.package);
+  const name = packageName(manifest.package, "node");
   const marker = path.join(dir, INSTALLED_MARKER);
   const alreadyInstalled =
     (await fs.readFile(marker, "utf8").catch(() => null)) === manifest.package;
@@ -317,12 +317,6 @@ function localServerDir(slug: string): AbsolutePath {
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-/** The package's name without the version an install spec may carry. */
-function packageName(spec: string): string {
-  const at = spec.lastIndexOf("@");
-  return at > 0 ? spec.slice(0, at) : spec;
 }
 
 /**

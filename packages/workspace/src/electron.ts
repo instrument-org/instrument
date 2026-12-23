@@ -46,8 +46,10 @@ export {
   applyServedAppCatalog,
   findCatalogEntry,
   getAppCatalog,
+  isPackageInDirectory,
   searchAppCatalogByMeaning,
 } from "./lib/apps/catalog";
+export { packageFirstPublished } from "./lib/apps/preflight";
 export {
   catalogEntriesFromBrowser,
   catalogEntryOfferedAt,

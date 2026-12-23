@@ -35,15 +35,30 @@ export function waitsFromLogin(): boolean {
 
 /**
  * Notes whether the workspace has a scheduled chat, as its chats are read.
- * As the last one goes, the app stops opening at login, which is for them.
+ * As the last one goes, the app stops opening at login, which is for them,
+ * and opens at login again as one comes back, unless the person set Open at
+ * login since (`chooseOpenAtLogin`).
  */
 export function noteScheduledChats(has: boolean): void {
+  const preferences = getMachinePreferences();
   if (!has && mayRunInBackground() && opensAtLogin()) {
+    preferences.set("openAtLoginStopped", true);
     setOpensAtLogin(false).catch((error: unknown) => {
       log.warn("Could not stop opening at login", error);
     });
+  } else if (has && preferences.get("openAtLoginStopped")) {
+    preferences.set("openAtLoginStopped", false);
+    setOpensAtLogin(true).catch((error: unknown) => {
+      log.warn("Could not open at login again", error);
+    });
   }
   writeHasScheduledChats(has);
+}
+
+/** Has the system open the app at login, or stop doing so, as the person chose. */
+export async function chooseOpenAtLogin(open: boolean): Promise<void> {
+  getMachinePreferences().set("openAtLoginStopped", false);
+  await setOpensAtLogin(open);
 }
 
 /** Calls `listener` each time the app comes to run in the background or stops. */

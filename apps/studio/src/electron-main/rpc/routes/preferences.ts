@@ -27,7 +27,8 @@ import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
 import { noteUpdateAsker } from "@/electron-main/lib/update-asker";
 import { isNewerVersion } from "@/electron-main/lib/update-status";
 import { hostClient } from "@/electron-main/lib/workspace-host-client";
-import { opensAtLogin, setOpensAtLogin } from "@/electron-main/tray/login-item";
+import { chooseOpenAtLogin } from "@/electron-main/tray/keeps-running";
+import { opensAtLogin } from "@/electron-main/tray/login-item";
 import { trayHostPresent } from "@/electron-main/tray/tray-host";
 import {
   buildDefaultPlatformApiBaseUrl,
@@ -231,7 +232,7 @@ const setOpenAtLogin = base
   .input(z.object({ enabled: z.boolean() }))
   .output(z.boolean())
   .handler(async ({ input }) => {
-    await setOpensAtLogin(input.enabled);
+    await chooseOpenAtLogin(input.enabled);
     return opensAtLogin();
   });
 

@@ -412,13 +412,15 @@ export function postedInboxSeq(run: number): number {
 }
 
 /**
- * Main is about to fork the host process: from now on a call through
- * `hostClient()` made before its first run starts waits for that run,
- * as the windows' own calls to it wait for their port, so the launch can
- * put its windows up while the host starts.
+ * Main is about to fork the host process, at the launch or afresh after it
+ * stopped for good: from now on a call through `hostClient()` made before
+ * the next run starts waits for that run, as the windows' own calls to it
+ * wait for their port, so the launch can put its windows up while the host
+ * starts.
  */
 export function expectHostRuns(): void {
   hostExpected = true;
+  hostStoppedForGood = false;
 }
 
 /**

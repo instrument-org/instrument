@@ -69,6 +69,7 @@ import { startRecordsCopier } from "./records-copier";
 import {
   computerSleeps,
   startWorkspaceHost,
+  startWorkspaceHostAfresh,
   workspaceProcessStoppedAt,
 } from "./workspace-host";
 import {
@@ -111,9 +112,13 @@ const QUIT_WATCHDOG_SLACK_MS = ms("5 seconds");
 /**
  * The workspace's host process, forked once for the app's run: a start
  * that failed and is asked for again reaches the same one, since a second
- * would be a second writer of this device's records.
+ * would be a second writer of this device's records, and starts it afresh
+ * only once it has stopped for good (`startHostProcessAfresh`).
  */
 let hostProcess: ReturnType<typeof startHostProcess> | undefined;
+
+/** Whether a run of the host has started the workspace's background work (`startBackgroundWork`). */
+let backgroundStarted = false;
 
 /** What the workspace's start set up in main once the upgrades were done, once for the app's run. */
 let opened:
@@ -128,8 +133,11 @@ let opened:
  * launch's upgrades in it, then starts main's records copier and lets the
  * host's first run start. Answers once the copier is up, with `started`,
  * which settles with whether a run of the host started, without waiting
- * for it: nothing main serves the windows waits on the host's start, and
- * main's calls to the host wait for it (`expectHostRuns`).
+ * for it: main serves the windows its routes once the upgrades are done,
+ * and its calls to the host wait for the run (`expectHostRuns`). Asked
+ * again after a start that failed, it does again only what that start
+ * left undone: the upgrades where they failed, and a host started afresh,
+ * its upgrades made again, where the last one stopped for good.
  */
 export async function createWorkspaceActor(deviceId: DeviceId) {
   const rootDir = getWorkspaceFolder();
@@ -157,8 +165,16 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   });
   // The workspace's own process, forked before the launch's upgrades, whose
   // boot migrations run in it.
+  const startedAfresh =
+    hostProcess !== undefined && workspaceProcessStoppedAt() !== undefined;
   hostProcess ??= startHostProcess({ buildInput, services });
+  if (startedAfresh) {
+    startHostProcessAfresh(hostProcess);
+  }
   const { runs, supervisor: workspaceHost } = hostProcess;
+  if (opened && !startedAfresh) {
+    return opened;
+  }
   try {
     // Each step is idempotent, so a run that ends under one costs only the
     // upgrades made again on the next run.
@@ -177,6 +193,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     );
   }
   if (opened) {
+    // Main's side is up already, so the fresh host's first run starts at once.
+    const started = timeBootStep("startHostRuns", () => runs.startRuns());
+    startBackgroundWork(started);
+    opened = { ...opened, started };
     return opened;
   }
 
@@ -220,52 +240,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       }
     });
   });
-  // What the workspace does in the background once it has started. Each run
-  // of its host process after the first starts again what that run holds in
-  // its memory alone (the look at another device's records) or may have
-  // left half done (the Python packages); what the first run wrote stays.
-  void started.then((didStart) => {
-    if (!didStart) {
-      logger.warn("The workspace process stopped before the workspace started");
-      return;
-    }
-    const start = hostClient().internal.control.start;
-    followHost(
-      (host, signal) =>
-        host.internal.control.start.startRecordArrivals(undefined, { signal }),
-      {
-        each: (error) => {
-          logger.warn(
-            "Could not look at another device's chat records",
-            fromWireError(error),
-          );
-        },
-        what: "the look at another device's chat records",
-      },
-    );
-    // In the background: a shell builds its mounts per command, so the bundled
-    // skills appear in the shell for the first command after this lands. What
-    // the runtime folder replaced goes once its skills are in place, the `bin`
-    // links having been made before the workspace started.
-    start
-      .prepareBundledSkills()
-      .catch((error: unknown) => {
-        logger.warn("Could not prepare the bundled skills", error);
-      })
-      .then(() => removeFormerRuntime())
-      .catch((error: unknown) => {
-        logger.warn("Could not remove the former runtime folders", error);
-      });
-    installPythonBaseInEachRun();
-    // The `soffice` a script finds on its PATH, where LibreOffice is
-    // installed, since a launch may have made the `bin/` links anew.
-    start.linkOfficeIfInstalled().catch((error: unknown) => {
-      logger.warn("Could not link soffice", error);
-    });
-    start.linkDarklineIfInstalled().catch((error: unknown) => {
-      logger.warn("Could not link darkline", error);
-    });
-  });
+  startBackgroundWork(started);
 
   // The window a quit's question hangs from: none while the app runs behind
   // its menu bar icon with its windows put away, where a sheet on one would
@@ -562,4 +537,74 @@ function startHostProcess({
   startWindowHostPorts();
   supervisor = startWorkspaceHost();
   return { runs, supervisor };
+}
+
+/**
+ * What the workspace does in the background once it has started, set going
+ * by the first run of its host process that does (`started`). Each run of
+ * its host process after the first starts again what that run holds in its
+ * memory alone (the look at another device's records) or may have left
+ * half done (the Python packages); what the first run wrote stays.
+ */
+function startBackgroundWork(started: Promise<boolean>): void {
+  void started.then((didStart) => {
+    if (!didStart) {
+      logger.warn("The workspace process stopped before the workspace started");
+      return;
+    }
+    if (backgroundStarted) {
+      return;
+    }
+    backgroundStarted = true;
+    const start = hostClient().internal.control.start;
+    followHost(
+      (host, signal) =>
+        host.internal.control.start.startRecordArrivals(undefined, { signal }),
+      {
+        each: (error) => {
+          logger.warn(
+            "Could not look at another device's chat records",
+            fromWireError(error),
+          );
+        },
+        what: "the look at another device's chat records",
+      },
+    );
+    // In the background: a shell builds its mounts per command, so the bundled
+    // skills appear in the shell for the first command after this lands. What
+    // the runtime folder replaced goes once its skills are in place, the `bin`
+    // links having been made before the workspace started.
+    start
+      .prepareBundledSkills()
+      .catch((error: unknown) => {
+        logger.warn("Could not prepare the bundled skills", error);
+      })
+      .then(() => removeFormerRuntime())
+      .catch((error: unknown) => {
+        logger.warn("Could not remove the former runtime folders", error);
+      });
+    installPythonBaseInEachRun();
+    // The `soffice` a script finds on its PATH, where LibreOffice is
+    // installed, since a launch may have made the `bin/` links anew.
+    start.linkOfficeIfInstalled().catch((error: unknown) => {
+      logger.warn("Could not link soffice", error);
+    });
+    start.linkDarklineIfInstalled().catch((error: unknown) => {
+      logger.warn("Could not link darkline", error);
+    });
+  });
+}
+
+/**
+ * Starts the host process afresh once it stopped for good, for a start of
+ * the workspace asked for again: main's calls to it and its runs' service
+ * wait for the next run, which starts once the upgrades are made in it.
+ * The process that stopped has ended, so the new one is the only writer.
+ */
+function startHostProcessAfresh(
+  host: ReturnType<typeof startHostProcess>,
+): void {
+  expectHostRuns();
+  host.runs.expectRuns();
+  startWorkspaceHostAfresh();
 }

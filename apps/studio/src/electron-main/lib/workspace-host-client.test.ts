@@ -377,6 +377,22 @@ describe("main's link to each run of the host process", () => {
     ).rejects.toBeInstanceOf(host.WorkspaceNotStartedError);
   });
 
+  it("holds calls for the next run again once the host is forked afresh after it stopped for good", async () => {
+    const host = await freshClient();
+    host.expectHostRuns();
+    host.emitHostStoppedForGood();
+    await expect(
+      host.hostClient().internal.chats.listProjects(),
+    ).rejects.toBeInstanceOf(host.WorkspaceNotStartedError);
+
+    host.expectHostRuns();
+    const call = host.hostClient().internal.chats.listProjects();
+    const second = hostRun(2);
+    void host.bindHostRun(second.bind);
+    host.noteHostStarted(2);
+    await expect(call).resolves.toBe("run 2");
+  });
+
   it("fails a call waiting for a run once the quit stops main reaching the host", async () => {
     const host = await freshClient();
     const first = hostRun(1);

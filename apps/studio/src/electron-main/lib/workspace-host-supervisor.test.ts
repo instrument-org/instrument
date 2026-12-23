@@ -452,6 +452,35 @@ describe("the workspace host's supervisor", () => {
     ]);
   });
 
+  it("starts a host it stopped starting afresh, its earlier ends counted toward no limit, and never beside a running one", () => {
+    const { last, runs, started, supervisor } = fakeHosts();
+    supervisor.start();
+    for (let host = 0; host <= HOST_RESTART_LIMIT; host++) {
+      last().answerHello();
+      last().end(crashed);
+      vi.advanceTimersToNextTimer();
+    }
+    expect(runs.at(-1)).toBe(`end ${HOST_RESTART_LIMIT + 1} crashed none`);
+
+    supervisor.startAfresh();
+    expect(started).toHaveLength(HOST_RESTART_LIMIT + 2);
+    supervisor.startAfresh();
+    expect(started).toHaveLength(HOST_RESTART_LIMIT + 2);
+
+    for (let restart = 1; restart <= HOST_RESTART_LIMIT; restart++) {
+      last().answerHello();
+      last().end(crashed);
+      vi.advanceTimersToNextTimer();
+    }
+    expect(started).toHaveLength(2 * HOST_RESTART_LIMIT + 2);
+
+    last().answerHello();
+    void supervisor.stop();
+    last().end({ exitCode: 0, reason: "clean-exit" });
+    supervisor.startAfresh();
+    expect(started).toHaveLength(2 * HOST_RESTART_LIMIT + 2);
+  });
+
   it("counts no unanswered ping while the host's inspector is open", async () => {
     const { last } = await startedHost();
     vi.advanceTimersByTime(ms("5 seconds"));

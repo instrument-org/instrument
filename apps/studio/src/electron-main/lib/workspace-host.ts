@@ -239,6 +239,25 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
   return host;
 }
 
+/**
+ * Starts the workspace's host again once it stopped for good this run
+ * (`workspaceProcessStoppedAt`), for a start of the workspace asked for
+ * again: the supervisor starts the next run afresh, and Help's notice that
+ * chats stopped goes. Nothing while a host may still run, which would be a
+ * second writer of this device's records.
+ */
+export function startWorkspaceHostAfresh(): void {
+  if (!running) {
+    throw new Error("The workspace process was never started");
+  }
+  if (stoppedAt === undefined) {
+    return;
+  }
+  stoppedAt = undefined;
+  publisher.publish("notices.updated", null);
+  running.startAfresh();
+}
+
 /** Puts a host's end in Help, with the last lines it wrote, once per cause a launch. */
 function recordFault(end: SupervisedEnd) {
   const lines = lastHostLines();

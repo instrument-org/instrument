@@ -1,3 +1,5 @@
+import { withoutUnseen } from "@instrument-org/shared";
+
 /**
  * Standing instructions as a session is given them: a project's, inlined up
  * to a budget and cut on a paragraph break past it, with where the whole of
@@ -8,9 +10,11 @@
 const INSTRUCTIONS_MAX = 20_000;
 
 /**
- * The instructions, trimmed, or nothing where there are none. Past the budget
- * they end at the last paragraph break within it, and the line after says
- * where the whole of them is.
+ * The instructions, trimmed, or nothing where there are none. Characters that
+ * draw as nothing are taken out, since a folder from someone else can have an
+ * instruction written in them that the person reading the file never sees.
+ * Past the budget they end at the last paragraph break within it, and the
+ * line after says where the whole of them is.
  */
 export function instructionsInContext({
   file,
@@ -24,7 +28,7 @@ export function instructionsInContext({
   file: string;
   instructions: string | undefined;
 }): string | undefined {
-  const trimmed = instructions?.trim();
+  const trimmed = withoutUnseen(instructions ?? "").trim();
   if (!trimmed) {
     return undefined;
   }

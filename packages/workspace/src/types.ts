@@ -702,11 +702,13 @@ export interface WorkspaceConfig {
   };
   /**
    * Claude Code's sign-ins, which main reads by running it: `status` reads
-   * them again (`force` even when read moments ago), and `usage` reads an
-   * account's usage windows, null when it can't.
+   * them again (`force` even when read moments ago), `statusKnown` settles
+   * once main's first read of them this launch has, whatever it found, and
+   * `usage` reads an account's usage windows, null when it can't.
    */
   claudeAccount?: {
     status(options: { force?: boolean }): Promise<ClaudeAccountsRead>;
+    statusKnown(): Promise<void>;
     usage(accountId: string): Promise<ClaudeAccountUsage | null>;
   };
   /**

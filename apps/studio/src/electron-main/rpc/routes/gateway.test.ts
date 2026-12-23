@@ -7,6 +7,7 @@ import { type InitialRPCContext } from "../context";
 import { gateway } from "./gateway";
 
 const mocks = vi.hoisted(() => ({
+  claudeAccountStatusKnown: vi.fn(),
   getAIProviderConfigs: vi.fn(),
   readModelCache: vi.fn(),
 }));
@@ -14,6 +15,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/electron-main/rpc/base", () => ({ base: os }));
 vi.mock("@/electron-main/lib/video-provider-watch", () => ({
   holdVideoWake: vi.fn(),
+}));
+vi.mock("@/electron-main/lib/claude-account", () => ({
+  claudeAccountStatusKnown: mocks.claudeAccountStatusKnown,
 }));
 vi.mock("@/electron-main/lib/get-ai-provider-configs", () => ({
   getAIProviderConfigs: mocks.getAIProviderConfigs,
@@ -42,6 +46,7 @@ const context = {} as InitialRPCContext;
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.claudeAccountStatusKnown.mockResolvedValue(undefined);
   mocks.getAIProviderConfigs.mockReturnValue([CLAUDE_ACCOUNT_PROVIDER_CONFIG]);
 });
 
@@ -60,4 +65,23 @@ it("answers null where no list was ever kept, so a window waits for the host's",
   mocks.readModelCache.mockReturnValue(undefined);
 
   expect(await call(gateway.models.cached, undefined, { context })).toBeNull();
+});
+
+it("reads the connections only once Claude Code's status is known, so a Claude account's models are there", async () => {
+  let known = () => {};
+  mocks.claudeAccountStatusKnown.mockReturnValue(
+    new Promise<void>((resolve) => {
+      known = resolve;
+    }),
+  );
+  mocks.readModelCache.mockReturnValue([cachedModel]);
+
+  const answer = call(gateway.models.cached, undefined, { context });
+  await vi.waitFor(() => {
+    expect(mocks.claudeAccountStatusKnown).toHaveBeenCalled();
+  });
+  expect(mocks.getAIProviderConfigs).not.toHaveBeenCalled();
+  known();
+
+  expect(await answer).toMatchObject({ models: [{ uri: cachedModel.uri }] });
 });

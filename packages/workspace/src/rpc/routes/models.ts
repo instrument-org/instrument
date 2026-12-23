@@ -14,6 +14,7 @@ import {
 } from "../../lib/model-access/default-model";
 import {
   cachedModelList,
+  claudeStatusKnown,
   imageModels as imageModelsOf,
   listModels,
   type MediaModels,
@@ -74,6 +75,9 @@ const live = {
     // Subscribed before anything is read, so a change that lands while the
     // cached or fresh list is on its way is read again rather than lost.
     const changes = [publisher.subscribe("models.changed", { signal })];
+    // Even the list as last listed leaves out a Claude account's models
+    // until its status is known.
+    await claudeStatusKnown(context.workspaceConfig);
     const cached = cachedModelList(context.workspaceConfig);
     if (cached) {
       yield cached;

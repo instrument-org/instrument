@@ -76,7 +76,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 6;
+export const HOST_PROTOCOL_VERSION = 7;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -601,7 +601,7 @@ export type ModelsService = Pick<
 
 const modelsRows = {
   accountState: { read: "call" },
-  claudeAccount: { status: "call", usage: "call" },
+  claudeAccount: { status: "call", statusKnown: "call", usage: "call" },
   forgetMediaModelsOf: "notice",
   getUser: "call",
   imageModelCache: { write: "notice" },
@@ -1032,6 +1032,7 @@ export const WHY_IN_MAIN = {
   "services.logs.write": "main-store",
   "services.models.accountState.read": "secret",
   "services.models.claudeAccount.status": "studio-code",
+  "services.models.claudeAccount.statusKnown": "studio-code",
   "services.models.claudeAccount.usage": "studio-code",
   "services.models.forgetMediaModelsOf": "main-store",
   "services.models.getUser": "secret",

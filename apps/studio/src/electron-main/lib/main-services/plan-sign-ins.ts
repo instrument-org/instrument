@@ -1,4 +1,5 @@
 import {
+  claudeAccountStatusKnown,
   claudeAccountUsage,
   refreshClaudeAccountStatus,
 } from "@/electron-main/lib/claude-account";
@@ -65,6 +66,9 @@ export const claudeAccount: NonNullable<ModelsService["claudeAccount"]> = {
       })),
       kind: status.kind,
     };
+  },
+  statusKnown: async () => {
+    await claudeAccountStatusKnown();
   },
   usage: claudeAccountUsage,
 };

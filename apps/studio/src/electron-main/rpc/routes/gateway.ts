@@ -1,3 +1,4 @@
+import { claudeAccountStatusKnown } from "@/electron-main/lib/claude-account";
 import { getAIProviderConfigs } from "@/electron-main/lib/get-ai-provider-configs";
 import { holdVideoWake } from "@/electron-main/lib/video-provider-watch";
 import { base } from "@/electron-main/rpc/base";
@@ -14,9 +15,12 @@ import { z } from "zod";
  * Every connection's chat models as last listed, read from disk without
  * asking any provider, or null where none was: what a window shows until
  * the workspace's host process answers `workspace.models.live.list`, which
- * lists them.
+ * lists them. Answered once Claude Code's status is known, since until
+ * then no Claude account has a connection and the list would leave out its
+ * models.
  */
-const cached = base.output(ModelListSchema.nullable()).handler(() => {
+const cached = base.output(ModelListSchema.nullable()).handler(async () => {
+  await claudeAccountStatusKnown();
   const providers = getAIProviderConfigs();
   const models = providers.flatMap(
     ({ cacheIdentifier }) => diskModelCache.read(cacheIdentifier) ?? [],

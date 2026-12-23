@@ -21,6 +21,7 @@ import { type WorkspaceConfig } from "../../types";
 export type ModelListConfig = Pick<
   WorkspaceConfig,
   | "captureException"
+  | "claudeAccount"
   | "getAIProviderConfigs"
   | "imageModelCache"
   | "modelCache"
@@ -52,6 +53,33 @@ async function refreshExpired(
       .filter(({ type }) => EXPIRING.has(type))
       .map(({ id }) => refresh(id).catch(() => false)),
   );
+}
+
+/** Main's first read of Claude Code's status, by the service that asks for it, once asked. */
+const claudeStatusReads = new WeakMap<object, Promise<void>>();
+
+/**
+ * Settles once main's first read of Claude Code's status this launch has.
+ * Until then main gives no Claude account a connection, so a list read
+ * before it, even from a warm cache, would leave out the account's models.
+ * Asked of main once; a read that fails is asked again next time, and lets
+ * this list go on without it.
+ */
+export function claudeStatusKnown(
+  config: Pick<ModelListConfig, "claudeAccount">,
+): Promise<void> {
+  const account = config.claudeAccount;
+  if (!account) {
+    return Promise.resolve();
+  }
+  let known = claudeStatusReads.get(account);
+  if (!known) {
+    known = account.statusKnown().catch(() => {
+      claudeStatusReads.delete(account);
+    });
+    claudeStatusReads.set(account, known);
+  }
+  return known;
 }
 
 /**
@@ -88,8 +116,12 @@ export async function fetchModels(config: ModelListConfig): Promise<{
   return { errors, hasFailed: errors.length > 0, models, providers };
 }
 
-/** Every connection's models, fetched or cached, as the picker reads them. */
+/**
+ * Every connection's models, fetched or cached, as the picker reads them,
+ * once Claude Code's status is known (`claudeStatusKnown`).
+ */
 export async function listModels(config: ModelListConfig): Promise<ModelList> {
+  await claudeStatusKnown(config);
   const { errors, models, providers } = await fetchModels(config);
   return modelListOf({
     errors,

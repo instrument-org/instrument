@@ -75,11 +75,13 @@ const google = {
 
 /** A context whose config has `configs` and these caches. */
 function contextWith({
+  claudeStatusKnown,
   configs,
   imageCache,
   modelCache,
   refresh,
 }: {
+  claudeStatusKnown?: () => Promise<void>;
   configs: () => AIGatewayProviderConfig.Type[];
   imageCache?: (cacheIdentifier: string) => unknown[] | undefined;
   modelCache?: (cacheIdentifier: string) => unknown[] | undefined;
@@ -87,6 +89,13 @@ function contextWith({
 }) {
   const workspaceConfig = {
     ...getWorkspaceConfig(),
+    ...(claudeStatusKnown && {
+      claudeAccount: {
+        status: vi.fn(),
+        statusKnown: claudeStatusKnown,
+        usage: vi.fn(),
+      },
+    }),
     getAIProviderConfigs: configs,
     imageModelCache: {
       read: (cacheIdentifier: string) => imageCache?.(cacheIdentifier),
@@ -137,6 +146,51 @@ it("streams the models as last listed, then the fresh list, and lists again when
   publisher.publish("models.changed", null);
   await again;
   expect(mocks.fetchModels).toHaveBeenCalledTimes(2);
+  abort.abort();
+  await stream.return?.();
+});
+
+it("lists no models, cached or fresh, until Claude Code's status is known, and asks for it once", async () => {
+  let known = () => {};
+  const claudeStatusKnown = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        known = resolve;
+      }),
+  );
+  // Main gives the Claude account its connection once the status is read.
+  let configs: AIGatewayProviderConfig.Type[] = [];
+  const context = contextWith({
+    claudeStatusKnown,
+    configs: () => configs,
+    modelCache: () => [cachedModel],
+  });
+  const abort = new AbortController();
+  const stream = await call(models.live.list, undefined, {
+    context,
+    signal: abort.signal,
+  });
+  const first = stream.next();
+  const listed = call(models.list, undefined, { context });
+  let isAnswered = false;
+  void Promise.race([first, listed]).then(() => {
+    isAnswered = true;
+  });
+  await vi.waitFor(() => {
+    expect(claudeStatusKnown).toHaveBeenCalled();
+  });
+  await Promise.resolve();
+  expect(isAnswered).toBe(false);
+
+  configs = [claude];
+  known();
+
+  expect((await first).value).toMatchObject({
+    connections: [{ id: "claude-account", type: "claude-account" }],
+    models: [{ uri: cachedModel.uri }],
+  });
+  await listed;
+  expect(claudeStatusKnown).toHaveBeenCalledOnce();
   abort.abort();
   await stream.return?.();
 });

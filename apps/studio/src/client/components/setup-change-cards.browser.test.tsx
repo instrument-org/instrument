@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { renderInBrowser } from "../../tests/render-browser";
 import { MemoryChangesCard, SkillChangesCard } from "./setup-change-cards";
+import { SetupChangesNote } from "./setup-changes-note";
 
 const { undoChanges } = vi.hoisted(() => ({
   undoChanges: vi.fn(() => Promise.resolve({ skipped: 0, undone: 2 })),
@@ -84,5 +85,35 @@ describe("SkillChangesCard", () => {
       [...container.querySelectorAll("li")].map((row) => row.textContent),
     ).toEqual(["/price-checkCreated", "/pricing-faqUpdated"]);
     expect(page.getByRole("button", { name: "Undo" }).query()).toBeNull();
+  });
+});
+
+describe("SetupChangesNote", () => {
+  it("sets its cards a box's gap apart", async () => {
+    const { container } = await renderInBrowser(
+      <SetupChangesNote
+        changes={[
+          ...memories,
+          { change: "added", kind: "skill", name: "price-check" },
+        ]}
+      />,
+    );
+    const [first, second] = [...container.querySelectorAll(".chat-box")].map(
+      (box) => box.getBoundingClientRect(),
+    );
+    expect((second?.top ?? 0) - (first?.bottom ?? 0)).toBe(8);
+  });
+
+  it("draws nothing for an app, so its row takes no room", async () => {
+    const { container } = await renderInBrowser(
+      <div data-testid="row">
+        <SetupChangesNote
+          changes={[{ change: "added", kind: "app", name: "notion" }]}
+        />
+      </div>,
+    );
+    expect(
+      container.querySelector("[data-testid=row]")?.childElementCount,
+    ).toBe(0);
   });
 });

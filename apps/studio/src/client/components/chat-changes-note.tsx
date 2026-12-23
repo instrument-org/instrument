@@ -7,13 +7,16 @@ import {
   type SessionMessageDataPart,
 } from "@instrument-org/workspace/client";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
-import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { useQuery } from "@tanstack/react-query";
 import { isEqual } from "radashi";
 import { type ReactNode, useContext, useState } from "react";
 
-import { ChangeCard, SHOWN_ROWS, useChangeCardUndo } from "./change-card";
-import { ScreenLinkButton } from "./screen-link-button";
+import {
+  ChangeCard,
+  ChangeRow,
+  SHOWN_ROWS,
+  useChangeCardUndo,
+} from "./change-card";
 import { type ChangesCard } from "./project-changes-card";
 import { type Chat, type Project } from "./window/chats";
 import { chatListOptions } from "./window/chat-list-query";
@@ -164,54 +167,18 @@ function ChatRow({
 }) {
   // An archived chat reads as put away, as it does in the list.
   const away = !undone && row?.archived === true;
-  const titleClassName = cn(
-    "min-w-0 truncate text-sm leading-5",
-    undone && "line-through",
-    away || undone ? "text-muted-foreground" : "text-foreground",
-  );
   return (
-    <li className="py-3">
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="flex h-5 w-4 shrink-0 items-center justify-center">
-          <ChatCircleIcon
-            className={cn(
-              "size-3.75",
-              away || undone
-                ? "text-muted-foreground/50"
-                : "text-muted-foreground/80",
-            )}
-          />
-        </span>
-        {href !== undefined && onOpen ? (
-          <ScreenLinkButton
-            className={cn(titleClassName, "text-left hover:underline")}
-            href={href}
-            open={onOpen}
-            title={title}
-          >
-            {title}
-          </ScreenLinkButton>
-        ) : (
-          <span className={titleClassName}>{title}</span>
-        )}
-      </span>
-      <span className="mt-1 flex flex-col gap-0.5 pl-6">
-        {changes.map((change) => (
-          <span
-            className={cn(
-              "min-w-0 truncate text-xs leading-4",
-              undone && "line-through",
-              away || undone
-                ? "text-muted-foreground/80"
-                : "text-muted-foreground",
-            )}
-            key={change.field}
-          >
-            {changeWords(change, projects, undone)}
-          </span>
-        ))}
-      </span>
-    </li>
+    <ChangeRow
+      lines={changes.map((change) => ({
+        key: change.field,
+        words: changeWords(change, projects, undone),
+      }))}
+      name={undone ? <span className="line-through">{title}</span> : title}
+      {...(href !== undefined &&
+        onOpen && { opens: { href, open: onOpen, title } })}
+      quiet={away || undone}
+      struck={undone}
+    />
   );
 }
 
@@ -223,12 +190,7 @@ function changeWords(
 ): ReactNode {
   switch (change.field) {
     case "title": {
-      return (
-        <>
-          Renamed from{" "}
-          <span className="text-muted-foreground/80">“{change.before}”</span>
-        </>
-      );
+      return `Renamed from “${change.before}”`;
     }
     case "archived": {
       return change.after ? "Archived" : "Unarchived";
@@ -261,14 +223,7 @@ function changeWords(
           ? "Paused its schedule"
           : "Resumed its schedule";
       }
-      return (
-        <>
-          {change.before === null ? "Scheduled" : "Changed schedule to"}{" "}
-          <span className="text-muted-foreground/80">
-            “{change.after.name}”
-          </span>
-        </>
-      );
+      return `${change.before === null ? "Scheduled" : "Changed schedule to"} “${change.after.name}”`;
     }
   }
 }

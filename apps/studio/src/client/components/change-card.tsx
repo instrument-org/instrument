@@ -6,6 +6,7 @@ import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClo
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { type ReactNode, useState } from "react";
 
+import { ChatBox, ChatBoxHead } from "./chat-box";
 import { ScreenLinkButton } from "./screen-link-button";
 
 /** How many rows a card shows before the rest wait behind Show more. */
@@ -51,10 +52,9 @@ export function useChangeCardUndo({
 }
 
 /**
- * What a turn changed of one kind, as a card under the reply: a gray icon
- * and a heading drawn from the changes, Undo where they can be taken back,
- * then a row per thing, the rest past a few behind Show more. Every card of
- * this kind is the same width, whatever its rows say.
+ * What a turn changed of one kind, as a box under the reply: an icon and a
+ * heading drawn from the changes, Undo where they can be taken back, then a
+ * row per thing, the rest past a few behind Show more.
  */
 export function ChangeCard({
   children,
@@ -78,63 +78,56 @@ export function ChangeCard({
   undone?: boolean;
 }) {
   return (
-    <div
-      className={cn(
-        "mt-3 w-full max-w-115 overflow-hidden rounded-2xl border border-border/80 bg-card shadow-[0_1px_2px_rgb(0_0_0/0.04)]",
-        undone && "bg-muted/40",
-      )}
-      data-slot={slot}
-    >
-      <div className="flex h-11 items-center gap-2 border-b border-border/70 px-4">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center">
-          <HeadIcon className="size-4 text-muted-foreground" />
-        </span>
-        <span
-          className={cn(
-            "flex-1 truncate text-sm leading-5 font-medium",
-            undone ? "text-muted-foreground" : "text-foreground",
-          )}
-        >
-          {heading}
-        </span>
-        {undone ? (
-          <span className="-mr-1.5 flex h-7 items-center gap-1 px-2 text-xs text-muted-foreground">
-            <CheckIcon className="size-3" />
-            Undone
-          </span>
-        ) : (
-          undo && (
-            <Button
-              className="-mr-1.5 h-7 gap-1 px-2 text-xs"
-              disabled={undo.busy}
-              onClick={undo.onUndo}
-              size="sm"
-              variant="ghost-muted"
-            >
-              <ArrowCounterClockwiseIcon className="size-3" />
-              Undo
-            </Button>
+    <ChatBox className="max-w-115" data-slot={slot}>
+      <ChatBoxHead
+        end={
+          undone ? (
+            <>
+              <CheckIcon className="size-3" />
+              Undone
+            </>
+          ) : (
+            undo && (
+              <Button
+                className="-my-0.5 -mr-1.5"
+                disabled={undo.busy}
+                onClick={undo.onUndo}
+                size="xs"
+                variant="ghost-muted"
+              >
+                <ArrowCounterClockwiseIcon />
+                Undo
+              </Button>
+            )
           )
-        )}
-      </div>
-      <ul className="divide-y divide-border/60 px-4">{children}</ul>
+        }
+        icon={<HeadIcon />}
+        title={
+          <span className={cn(undone && "text-muted-foreground")}>
+            {heading}
+          </span>
+        }
+      />
+      <ul className="mt-2 flex flex-col gap-2">{children}</ul>
       {hidden > 0 && onShowMore && (
         <button
-          className="w-full border-t border-border/60 px-4 py-2.5 text-left text-xs text-muted-foreground hover:text-foreground"
+          className="mt-1 -mb-1 w-full py-1 pl-7.5 text-left text-xs text-muted-foreground hover:text-foreground"
           onClick={onShowMore}
           type="button"
         >
           Show {hidden.toString()} more
         </button>
       )}
-    </div>
+    </ChatBox>
   );
 }
 
 /**
- * One thing a card names: its mark, its name (opening it while it is still
- * there), and a line for each change. `quiet` is for a thing gone or put
- * back, and `struck` strikes its lines through once the card is undone.
+ * One thing a card names: its name (opening it while it is still there),
+ * and a line for each change, from the edge the heading's words start at.
+ * `lead` is a mark of the thing's own, which stands under the heading's icon.
+ * `quiet` is for a thing gone or put back, and `struck` strikes its lines
+ * through once the card is undone.
  */
 export function ChangeRow({
   lead,
@@ -145,7 +138,8 @@ export function ChangeRow({
   quiet = false,
   struck = false,
 }: {
-  lead: ReactNode;
+  /** Absent for a thing with no mark of its own. */
+  lead?: ReactNode;
   lines: readonly { key: string; words: ReactNode }[];
   name: ReactNode;
   /** What a click on the name opens, where that has no address of its own (a dialog); `opens` for a page. */
@@ -156,20 +150,20 @@ export function ChangeRow({
   struck?: boolean;
 }) {
   const nameClassName = cn(
-    "min-w-0 truncate text-sm leading-5",
+    "block max-w-full min-w-0 truncate text-[13px] leading-5",
     quiet ? "text-muted-foreground" : "text-foreground",
   );
   return (
-    <li className="py-3">
-      <span className="flex min-w-0 items-center gap-2">
-        <span
-          className={cn(
-            "flex h-5 w-5 shrink-0 items-center justify-center",
-            quiet && "opacity-50",
-          )}
-        >
-          {lead}
-        </span>
+    <li className="flex min-w-0 items-start gap-2.5">
+      <span
+        className={cn(
+          "flex size-5 shrink-0 items-center justify-center",
+          quiet && "opacity-50",
+        )}
+      >
+        {lead}
+      </span>
+      <div className="min-w-0 flex-1">
         {opens ? (
           <ScreenLinkButton
             className={cn(nameClassName, "text-left hover:underline")}
@@ -188,26 +182,18 @@ export function ChangeRow({
         ) : (
           <span className={nameClassName}>{name}</span>
         )}
-      </span>
-      <span className="mt-1 flex flex-col gap-0.5 pl-7">
         {lines.map((line) => (
           <span
             className={cn(
-              "min-w-0 truncate text-xs leading-5",
+              "block truncate text-xs leading-4 text-faint-foreground",
               struck && "line-through",
-              quiet ? "text-muted-foreground/80" : "text-muted-foreground",
             )}
             key={line.key}
           >
             {line.words}
           </span>
         ))}
-      </span>
+      </div>
     </li>
   );
-}
-
-/** A row's glyph, where the thing has no mark of its own. */
-export function RowGlyph({ icon: RowIcon }: { icon: Icon }) {
-  return <RowIcon className="size-3.75 text-muted-foreground/80" />;
 }

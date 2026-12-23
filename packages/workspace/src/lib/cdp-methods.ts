@@ -61,6 +61,10 @@ const TARGET_TREE =
   "the guest's debugger would answer with every Electron target (the app window, DevTools), so the bridge answers with the tabs the task holds";
 
 export const CDP_METHODS = {
+  "Accessibility.disable": {
+    sender: "bridge",
+    why: "sent when a connection closes, so the page stops keeping an accessibility tree for an agent that has left; main sends it without waking a page asleep",
+  },
   "Accessibility.enable": {},
   "Accessibility.getFullAXTree": {
     session: "wrapped",

@@ -263,9 +263,11 @@ const watchedForFrames = new Set<BrowserTargetId>();
  * interception or a debugger that would hold the page with nobody left to
  * release it, blocked addresses, a slowed network or CPU, scripts or a check
  * switched off, an emulated place, time, language or browser, a trace left
- * running.
+ * running, the accessibility tree a snapshot has the page keep, which slows
+ * every change to the page and outlives its navigations.
  */
 const UNDONE_ON_LEAVING: Record<string, [string, Record<string, unknown>]> = {
+  "Accessibility.enable": ["Accessibility.disable", {}],
   "Debugger.enable": ["Debugger.disable", {}],
   "Emulation.setCPUThrottlingRate": [
     "Emulation.setCPUThrottlingRate",

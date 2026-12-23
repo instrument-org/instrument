@@ -95,6 +95,7 @@ import { quitExitCode } from "./relaunch";
 import { removeFormerRuntime } from "./runtime-dir";
 import {
   againOnNextRun,
+  runEndedUnder,
   expectHostRuns,
   hostClient,
   hostClientNow,
@@ -211,9 +212,19 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     );
   } catch (error) {
     // The host process stopped for good before the upgrades were done: the
-    // app opens without the workspace, and Help says Instrument needs to restart.
-    if (!isQuitUnderWay() && workspaceProcessStoppedAt() === undefined) {
+    // app opens without the workspace, and Help says Instrument needs to
+    // restart. A second run ending under them leaves them to the next
+    // launch, as a quit does, rather than keeping the workspace from opening.
+    const secondRunEnded = runEndedUnder(error);
+    if (
+      !isQuitUnderWay() &&
+      workspaceProcessStoppedAt() === undefined &&
+      !secondRunEnded
+    ) {
       throw error;
+    }
+    if (secondRunEnded) {
+      captureServerException(error);
     }
     logger.warn(
       "The launch's upgrades stopped with the workspace process",

@@ -64,6 +64,7 @@ import { type WorkspaceActorRef } from "../../machines/workspace";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
+import { browserTargetOf } from "../../types";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
 import { type WorkspaceRPCContext } from "../base";
@@ -1751,6 +1752,55 @@ describe("permissions.answer", () => {
       expect(await outcomeOf(skipped.id)).toMatchObject({
         outcome: { data: { answer: "declined" } },
       });
+    });
+
+    it("says where a page with no tab is, never that it closed, while the chat is in no group", async () => {
+      const { chatId, own } = await chatWithTask();
+      const before = getWorkspaceConfig();
+      const tabId = StoreId.newTabId();
+      setWorkspaceConfig({
+        ...before,
+        answerTabAsk: () => Promise.resolve({ windows: [] }),
+        browser: {
+          ...before.browser,
+          getTargetAddress: () => "https://example.com/review",
+        },
+        tablessPages: {
+          backToNoGroup: () => undefined,
+          keep: () => undefined,
+          list: () => [{ chatId, tabId, targetId: browserTargetOf(tabId) }],
+        },
+      });
+      onTestFinished(() => {
+        setWorkspaceConfig(before);
+      });
+      const answered = async (tab: string) => {
+        const id = await recordAsk(
+          { chatId, sessionId: own, signal: undefined },
+          "page",
+          tab,
+          { page: { title: "Cart", url: "https://example.com/cart" } },
+        );
+        const stateOf = async () =>
+          (await chatAskStates(chatId)).find(({ ask }) => ask.id === id)?.ask;
+        const ask = await stateOf();
+        if (ask?.kind !== "permission") {
+          throw new Error("no card was raised");
+        }
+        await closePassedCheck(chatId, ask);
+        const stage = (await stateOf())?.stage;
+        return stage && "outcome" in stage ? stage.outcome : undefined;
+      };
+
+      expect(await answered(tabId)).toMatchObject({
+        data: { page: { url: "https://example.com/review" } },
+      });
+      // A tab the person opened, which the window can't say left the chat.
+      const other = await answered(StoreId.newTabId());
+      expect(other).toMatchObject({
+        data: { page: { url: "https://example.com/cart" } },
+      });
+      expect(other).not.toHaveProperty("data.closed");
     });
 
     /** A clock as it read half an hour ago, past when an answer stays fresh. */

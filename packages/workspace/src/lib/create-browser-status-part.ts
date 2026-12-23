@@ -108,9 +108,10 @@ function createPart({
 /**
  * The chat's tabs, every session's to drive, as the session names them: one
  * whose page is unloaded too, by the title and address the window keeps for
- * it; with the chat's tab group where the window answered with it. Null where there is no window (the eval harness): a
- * session browses in a browser of its own there, so there is nothing true
- * to tell it.
+ * it; with the chat's tab group where the window answered with it. Null
+ * where nothing true can be said: no window answered, so which tabs are open
+ * is unknown, or there is none (the eval harness), where a session browses
+ * in a browser of its own.
  */
 async function chatTabsStatus(
   chatId: ChatId,
@@ -119,28 +120,30 @@ async function chatTabsStatus(
   layout?: LayoutSnapshot;
   tabs: SessionMessageDataPart.BrowserStatusDataPart["tabs"];
 }> {
-  const { browser } = getWorkspaceConfig();
-  if (browser.hasNoWindow) {
+  const { answerTabAsk, browser, windowForChat } = getWorkspaceConfig();
+  if (
+    browser.hasNoWindow ||
+    (answerTabAsk === undefined && windowForChat?.(chatId) === undefined)
+  ) {
     return null;
   }
-  // With no page up anywhere there is no window to ask.
-  const titles = await liveTabTitles(browser);
-  if (titles.size === 0) {
-    return { tabs: [] };
-  }
-  const [answer, { openedTabs }, tasks] = await Promise.all([
+  const [answer, titles, { openedTabs }, tasks] = await Promise.all([
     chatTabs(chatId),
+    liveTabTitles(browser),
     getChatState(chatDir(chatId)),
     listChildTasks(chatId),
   ]);
+  if (answer === undefined) {
+    return null;
+  }
   // A session by its task's handle; the chat's own has none.
   const sessionRef = (session: StoreId.Session) => {
     const task = tasks.find((each) => each.id === session);
     return task ? { handle: task.handle, session } : { session };
   };
-  const listed = answer?.pages;
+  const listed = answer.pages;
   const tabs = await Promise.all(
-    (listed ?? []).map(async (tab) => {
+    listed.map(async (tab) => {
       const { targetId } = tab;
       const loaded = browser.getTargetMeta(targetId) !== null;
       const { title, url } = tabPage(browser, targetId, {
@@ -188,7 +191,7 @@ async function chatTabsStatus(
       };
     }),
   );
-  return answer?.layout ? { layout: answer.layout, tabs } : { tabs };
+  return answer.layout ? { layout: answer.layout, tabs } : { tabs };
 }
 
 /**

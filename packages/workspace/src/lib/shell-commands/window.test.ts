@@ -1508,6 +1508,42 @@ describe("window list", () => {
       url: "about:blank",
     });
 
+    setWorkspaceConfig({
+      ...config,
+      answerTabAsk: () =>
+        Promise.resolve({
+          opened: [
+            {
+              id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
+              title: "Draft",
+              url: "https://example.com/draft",
+            },
+          ],
+          windows: [
+            {
+              groups: [
+                {
+                  focused: 0,
+                  group: { id: "group_a" },
+                  sides: [
+                    {
+                      tabs: [
+                        {
+                          address: "https://example.com/draft",
+                          id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
+                          kind: "website",
+                          title: "Draft",
+                        },
+                      ],
+                    },
+                  ],
+                  title: "Draft",
+                },
+              ],
+            },
+          ],
+        }),
+    });
     const result = await run({}, "list");
     setWorkspaceConfig(config);
 
@@ -1515,6 +1551,7 @@ describe("window list", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toMatchInlineSnapshot(`
       "This chat has no tab in any group. \`instrument window list --all\` lists every group. Its open pages:
+        tab_01M8FKN7EM04DCR24XDM65DP1K  in group_a   Draft · https://example.com/draft
         tab_01M8FKN7EM04DCR24XDM65DP1H  no tab   about:blank
       "
     `);

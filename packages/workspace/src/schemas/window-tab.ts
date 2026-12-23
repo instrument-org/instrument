@@ -272,6 +272,16 @@ export const ListedBookmarkSchema = z.object({
   url: z.string().optional(),
 });
 
+/** Page tabs as a list answers them. */
+const ListedPagesSchema = z.array(
+  z.object({
+    id: z.string(),
+    targetId: z.string().optional(),
+    title: z.string(),
+    url: z.string(),
+  }),
+);
+
 /** The window's answer: the tab acted on or made, or why nothing was done. */
 export const WindowTabAnswerSchema = z.object({
   /** For an open: the tab waits behind what is up on its side, since the user is working there. */
@@ -341,16 +351,12 @@ export const WindowTabAnswerSchema = z.object({
    * each with the address its page shows: by the id agents name the tab by,
    * and its page's own id (`targetId`, the same id for most page tabs).
    */
-  pages: z
-    .array(
-      z.object({
-        id: z.string(),
-        targetId: z.string().optional(),
-        title: z.string(),
-        url: z.string(),
-      }),
-    )
-    .optional(),
+  pages: ListedPagesSchema.optional(),
+  /**
+   * For a list by a chat with no tab in any group, in place of `pages`: the
+   * page tabs its agents opened, whichever group each is in.
+   */
+  opened: ListedPagesSchema.optional(),
   /** For a look: what the window draws where. */
   look: WindowLookSchema.optional(),
   /** The page's text, for a read. */

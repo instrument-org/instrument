@@ -192,7 +192,7 @@ export function groupLines(
   ];
 }
 
-/** The line over the pages of a chat with no tab in any group (`tablessLines`). */
+/** The line over the pages of a chat with no tab in any group (`openedLines`, `tablessLines`). */
 export const NO_GROUP_PAGES_LINE: string = `This chat has no tab in any group. \`${WINDOW_COMMAND.name} list --all\` lists every group. Its open pages:`;
 
 /**
@@ -203,18 +203,53 @@ export function tablessLines({
   tabless,
   tasks,
 }: {
-  tabless: readonly { id: string; title: string; url: string }[];
+  tabless: readonly ListedPage[];
   tasks: TabTasks;
 }): string[] {
-  return tabless.map(({ id, title, url }) => {
-    const task = tasks[id];
-    const working = task
-      ? task.you
-        ? "  you are working in it"
-        : `  task ${task.id} is working in it`
-      : "";
-    return `  ${id}  no tab   ${title === "" ? url : `${title} · ${url}`}${working}`;
+  return tabless.map((page) => pageLine(page, "no tab", tasks));
+}
+
+interface ListedPage {
+  id: string;
+  title: string;
+  url: string;
+}
+
+/** The page tabs the agents of a chat in no group opened, each on a line with the group it is in. */
+export function openedLines({
+  opened,
+  tasks,
+  windows,
+}: {
+  opened: readonly ListedPage[];
+  tasks: TabTasks;
+  windows: WindowGroups;
+}): string[] {
+  const groups = windows.flatMap((window) => window.groups);
+  return opened.map((page) => {
+    const group = groups.find((each) =>
+      each.sides.some(({ tabs }) => tabs.some((tab) => tab.id === page.id)),
+    );
+    return pageLine(
+      page,
+      group === undefined ? "in a tab group" : `in ${group.group.id}`,
+      tasks,
+    );
   });
+}
+
+function pageLine(
+  { id, title, url }: ListedPage,
+  place: string,
+  tasks: TabTasks,
+): string {
+  const task = tasks[id];
+  const working = task
+    ? task.you
+      ? "  you are working in it"
+      : `  task ${task.id} is working in it`
+    : "";
+  return `  ${id}  ${place}   ${title === "" ? url : `${title} · ${url}`}${working}`;
 }
 
 /** Names, quoted, the first few and an ellipsis past them. */

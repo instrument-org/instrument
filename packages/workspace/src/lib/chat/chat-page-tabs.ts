@@ -34,7 +34,7 @@ export async function chatPageTabs(
 export interface ChatTabs {
   /** The chat's tab group as the chat reads it, where the window answered with it. */
   layout?: LayoutSnapshot;
-  /** The tabs of the chat's group up on a side while the window shows the group. */
+  /** The tabs of the chat's group up on a side while the window shows the group; of each group its agents' tabs are in, for a chat in none. */
   onScreen: Set<string>;
   pages: ChatPageTab[];
   /**
@@ -50,8 +50,9 @@ export interface ChatTabs {
 /**
  * The chat's page tabs (`chatPageTabs`), and every tab in the chat's own tab
  * group, the one the pages are listed from. A chat in no group (one the
- * person drives from another computer, or whose tab they closed) has only
- * its pages with no tab. Undefined when no window answered.
+ * person drives from another computer, or whose tab they closed) has the
+ * page tabs its agents opened, whichever group each is in, and its pages
+ * with no tab. Undefined when no window answered.
  */
 export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
   const answer = await askWindow({
@@ -63,10 +64,12 @@ export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
     return undefined;
   }
   const isInGroup = answer.pages !== undefined;
-  const listed: ChatPageTab[] = (answer.pages ?? []).flatMap((tab) => {
-    const targetId = parseBrowserTargetId(tab.targetId ?? tab.id);
-    return targetId === null ? [] : [{ ...tab, targetId }];
-  });
+  const listed: ChatPageTab[] = (answer.pages ?? answer.opened ?? []).flatMap(
+    (tab) => {
+      const targetId = parseBrowserTargetId(tab.targetId ?? tab.id);
+      return targetId === null ? [] : [{ ...tab, targetId }];
+    },
+  );
   // The chat's pages with no tab come after its tabs, each until it has one.
   const { browser } = getWorkspaceConfig();
   const tabless = tablessPagesOf(chatId).filter(
@@ -90,24 +93,35 @@ export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
   ];
   noteTabPages(pages);
   const standing = new Set<string>(pages.map((tab) => tab.id));
-  // The chat's group is the one with the chat's own tab in it.
-  const own = (answer.windows ?? [])
+  // The chat's group is the one with the chat's own tab in it; for a chat in
+  // none, every group with a tab its agents opened.
+  const groups = (answer.windows ?? [])
     .flatMap((window) => window.groups)
-    .find((group) =>
-      group.sides.some((side) => side.tabs.some((tab) => tab.isThisChat)),
-    );
+    .filter((group) =>
+      group.sides.some((side) =>
+        side.tabs.some((tab) =>
+          isInGroup ? tab.isThisChat : standing.has(tab.id),
+        ),
+      ),
+    )
+    .slice(0, isInGroup ? 1 : undefined);
   const onScreen = new Set<string>();
-  for (const tab of own?.sides.flatMap((side) => side.tabs) ?? []) {
-    standing.add(tab.id);
-    if (tab.isUp === true && own?.isShown !== false) {
-      onScreen.add(tab.id);
+  let workedIn: string | undefined;
+  for (const group of groups) {
+    for (const tab of group.sides.flatMap((side) => side.tabs)) {
+      if (isInGroup) {
+        standing.add(tab.id);
+      }
+      if (tab.isUp === true && group.isShown !== false) {
+        onScreen.add(tab.id);
+      }
+    }
+    if (group.isShown !== false && group.outOfSight === undefined) {
+      workedIn ??= group.sides[group.focused]?.tabs.find(
+        (tab) => tab.isUp === true,
+      )?.id;
     }
   }
-  const inSight =
-    own !== undefined && own.isShown !== false && own.outOfSight === undefined;
-  const workedIn = inSight
-    ? own.sides[own.focused]?.tabs.find((tab) => tab.isUp === true)?.id
-    : undefined;
   const layout = answer.read?.layout;
   return {
     ...(layout ? { layout } : {}),

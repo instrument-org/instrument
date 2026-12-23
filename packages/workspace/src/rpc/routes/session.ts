@@ -18,7 +18,7 @@ import { stopChat } from "../../lib/chat/stop-chat";
 import { takeBackQueued, type TakenBack } from "../../lib/chat/take-back";
 import { takeBackAskedTurn } from "../../lib/chat/turns-elsewhere";
 import { enqueueWake, saveNote } from "../../lib/chat/wake-queue";
-import { askWindow } from "../../lib/chat/window-tab";
+import { chatPageTabs } from "../../lib/chat/chat-page-tabs";
 import {
   editWhenDone,
   stopAndSendWhenDone,
@@ -280,12 +280,8 @@ const STOP_SETTLE_MS = 3000;
 
 /** A chat's tab as the window has it now, or nothing when it is not one of the chat's pages. */
 async function chatPage(id: ChatId, tab: string) {
-  const listed = await askWindow({
-    action: { kind: "list" },
-    askedBy: id,
-    group: id,
-  }).catch(() => undefined);
-  const found = listed?.pages?.find((each) => each.id === tab);
+  const listed = await chatPageTabs(id).catch(() => undefined);
+  const found = listed?.find((each) => each.id === tab);
   return found && { title: found.title, url: found.url };
 }
 

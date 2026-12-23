@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { promisify } from "node:util";
 import { z } from "zod";
 
-import { type WorkspaceInput } from "../../../machines/workspace";
+import { type WorkspaceInput } from "../../workspace";
 import { type FinderEntry, FinderEntrySchema } from "../../chat/finder-entries";
 import { isRefusedFile } from "../../refused-files";
 import { keptByNameOnly } from "../../workspace-files";

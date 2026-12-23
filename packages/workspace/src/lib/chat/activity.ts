@@ -8,8 +8,8 @@ import { getChatAgentStatus } from "../get-chat-agent-status";
 import { sessionOfChat } from "../record-folders";
 import { writingChatRecords } from "../records/chat-records";
 import { liveView } from "../records/views";
-import { type WorkspaceActorRef } from "../../machines/workspace";
-import { getWorkspaceActorRef } from "../workspace-actor-ref";
+import { type Workspace } from "../workspace";
+import { getWorkspaceRef } from "../workspace-ref";
 import { listChildTasks } from "./children";
 import { latestStepIn } from "./step-label";
 import { type LeftRunning } from "./left-running";
@@ -46,7 +46,7 @@ export interface SessionRef {
 export function isWorking(chatId: ChatId, sessionId?: StoreId.Session) {
   const status = getChatAgentStatus({
     id: chatId,
-    workspaceRef: getWorkspaceActorRef(),
+    workspaceRef: getWorkspaceRef(),
   });
   return (
     status.isOk() &&
@@ -68,9 +68,9 @@ export function isOtherSessionWorking(
   chatId: ChatId,
   sessionId: StoreId.Session,
 ) {
-  let workspaceRef: WorkspaceActorRef;
+  let workspaceRef: Workspace;
   try {
-    workspaceRef = getWorkspaceActorRef();
+    workspaceRef = getWorkspaceRef();
   } catch {
     return false;
   }

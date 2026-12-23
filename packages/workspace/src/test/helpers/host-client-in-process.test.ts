@@ -12,8 +12,8 @@ import { nextInboxBatch } from "./inbox-batch";
 function context(): WorkspaceRPCContext {
   return {
     workspaceConfig: getWorkspaceConfig(),
-    // Nothing here reads the actor, so the cast spares the test booting a
-    // workspace machine it would not use.
+    // Nothing here reads the actor, so the cast spares the test starting a
+    // workspace it would not use.
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
 }

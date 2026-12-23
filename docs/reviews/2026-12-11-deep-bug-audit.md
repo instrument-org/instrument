@@ -291,7 +291,7 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 - Status: open
 - Impact: medium-high (wakes restart turns on chats being deleted, stalling trash for 8s; retrying on a newly selected model during `Stopping` runs the old model)
 - Fix size: tiny
-- Where: [workspace/index.ts:375-406](/packages/workspace/src/machines/workspace/index.ts#L375-L406), [workspace/index.ts:500-524](/packages/workspace/src/machines/workspace/index.ts#L500-L524), [session.ts:634-665](/packages/workspace/src/machines/session.ts#L634-L665)
+- Where: [workspace/index.ts:375-406](https://github.com/instrument-org/instrument/blob/19646849e4bb3cb9c5c2053c0a7c1bf8fca30fc8/packages/workspace/src/machines/workspace/index.ts#L375-L406), [workspace/index.ts:500-524](https://github.com/instrument-org/instrument/blob/19646849e4bb3cb9c5c2053c0a7c1bf8fca30fc8/packages/workspace/src/machines/workspace/index.ts#L500-L524), [session.ts:634-665](/packages/workspace/src/machines/session.ts#L634-L665)
 - What: `chatsBeingTrashed` is checked only on `internal.spawnSession`, not when routing `addMessage` or `runTurn` to a still-stopping session; `runTurn` sends `{ type: "runTurn" }` without `event.value.model`; and `SpawningAgentOverStoredMessages` falls back directly to `"Done"` instead of `"ProcessingQueuedMessages"`, dropping queued messages if `runRequested` was cleared while `getLastMessageId` was in flight.
 - Fix: guard live-session `addMessage`/`runTurn` on `!context.chatsBeingTrashed.includes(event.value.id)`, forward `model` in `runTurn`, and change the fallback target in `SpawningAgentOverStoredMessages` to `"ProcessingQueuedMessages"`.
 - Verification: traced statically.

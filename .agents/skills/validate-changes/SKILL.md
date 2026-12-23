@@ -59,7 +59,7 @@ Full options, folders, and what the sandbox provides: `run-bash` skill.
 
 ## Rung 3: a real agent, on real models
 
-Boots the real workspace machine and runs the agent loop against real models.
+Boots the real workspace and runs the agent loop against real models.
 This is the only rung that tells you whether a model finds and uses what you
 built.
 

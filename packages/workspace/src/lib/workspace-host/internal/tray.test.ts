@@ -4,23 +4,22 @@ import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { StoreId } from "../../../schemas/store-id";
 import { chatFor } from "../../../test/helpers/chat-record";
 import { setChatSchedule } from "../../chat-settings";
-import { setWorkspaceActorRef } from "../../workspace-actor-ref";
+import { setWorkspaceRef } from "../../workspace-ref";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
+import { recordingWorkspace } from "../../../test/helpers/recording-workspace";
 
 beforeEach(() => {
   // A workspace with no agent at work, which is all a chat's row reads of it.
   // The cast stands in for the actor the rows never read more of.
-  setWorkspaceActorRef({
-    getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-  } as never);
+  setWorkspaceRef(recordingWorkspace());
 });
 
 function tray() {
   const context: WorkspaceRPCContext = {
     workspaceConfig: getWorkspaceConfig(),
-    // Nothing here reads the actor, so the cast spares the test booting a
-    // workspace machine it would not use.
+    // Nothing here reads the actor, so the cast spares the test starting a
+    // workspace it would not use.
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
   return hostClientInProcess(context).internal.tray;

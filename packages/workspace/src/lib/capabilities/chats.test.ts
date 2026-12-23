@@ -47,18 +47,19 @@ import {
 import { withTurnContext } from "../turn-context";
 import { shellPath } from "../shell-path";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 const running = vi.hoisted(() => {
   const value: ChatActivity["running"] = [];
   return { value };
 });
-/** What reached the workspace machine; a stop ends the work it names. */
+/** What the workspace was asked; a stop ends the work it names. */
 const sent = vi.hoisted(() => ({ value: [] as unknown[] }));
 const closedTabs = vi.hoisted(() => ({ value: [] as string[] }));
 /** How many tabs each chat's close closes. */
 const tabsOf = vi.hoisted(() => ({ value: new Map<string, number>() }));
 
-// Which tasks are at work is the machine's to say, so it is a dial here.
+// Which tasks are at work is the workspace's to say, so it is a dial here.
 vi.mock(import("../chat/activity"), async (importOriginal) => ({
   ...(await importOriginal()),
   isWorking: (chatId: ChatId) =>
@@ -71,20 +72,20 @@ vi.mock(import("../chat/activity"), async (importOriginal) => ({
     }),
 }));
 // No session has a live agent here.
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      getSnapshot: () => ({
-        context: { sessionRefsByChatId: { get: () => [] } },
-      }),
-      send: (event: { value: { id: ChatId } }) => {
+vi.mock(import("../workspace-ref"), () => ({
+  getWorkspaceRef: () =>
+    recordingWorkspace({
+      state: { sessionRefsByChatId: { get: () => [] } },
+      onCall: (event) => {
         sent.value.push(event);
-        running.value = running.value.filter(
-          (task) => task.chat !== sessionOfChat(event.value.id),
-        );
+        if (event.type === "stopSessions") {
+          running.value = running.value.filter(
+            (task) => task.chat !== sessionOfChat(event.value.id),
+          );
+        }
       },
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
+    }),
+  setWorkspaceRef: vi.fn(),
 }));
 // Closing a chat's tabs asks the window, which a test has none of.
 vi.mock(import("../chat/tab-cap"), async (importOriginal) => ({

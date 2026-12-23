@@ -1,6 +1,6 @@
 import { ok } from "neverthrow";
 
-import { type WorkspaceActorRef } from "../machines/workspace";
+import { type Workspace } from "./workspace";
 import {
   type SessionTag,
   type ChatAgentStatus,
@@ -13,12 +13,9 @@ export function getChatAgentStatus({
   workspaceRef,
 }: {
   id: ChatId;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }) {
-  const snapshot = workspaceRef.getSnapshot();
-  const context = snapshot.context;
-
-  const sessionRefs = context.sessionRefsByChatId.get(id) ?? [];
+  const sessionRefs = workspaceRef.sessionRefsByChatId.get(id) ?? [];
   const sessionActors = sessionRefs.map((sessionRef) => {
     const sessionSnapshot = sessionRef.getSnapshot();
     const { whenDone } = sessionSnapshot.context;

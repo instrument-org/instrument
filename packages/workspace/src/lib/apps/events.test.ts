@@ -8,7 +8,7 @@ import {
   vi,
 } from "vitest";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
@@ -52,7 +52,7 @@ async function answer(event: "connected" | "declined" | "failed") {
 
 beforeAll(() => {
   // A subscriber for the file's life, as the workspace starts one.
-  startAppEvents({} as WorkspaceActorRef);
+  startAppEvents({} as Workspace);
 });
 
 describe("startAppEvents", () => {
@@ -525,7 +525,7 @@ describe("Not now from another computer", () => {
     });
 
     await owner.catchUp(chatId);
-    await driveAsks(chatId, {} as WorkspaceActorRef);
+    await driveAsks(chatId, {} as Workspace);
     await new Promise((resolve) => setTimeout(resolve, 40));
 
     expect((await readConnection("docs"))?.status).toBe("declined");
@@ -582,7 +582,7 @@ describe("Not now from another computer", () => {
     });
 
     try {
-      await driveAsks(chatId, {} as WorkspaceActorRef);
+      await driveAsks(chatId, {} as Workspace);
       await new Promise((resolve) => setTimeout(resolve, 40));
     } finally {
       stop();
@@ -603,7 +603,7 @@ describe("a launch after a sign-in finished as the app quit", () => {
     // Saved as connected, with the app gone before its event went out.
     await setStatus("linear", "connected");
 
-    await driveOwedAsks({} as WorkspaceActorRef);
+    await driveOwedAsks({} as Workspace);
 
     expect(await openAsks(chatId)).toEqual([]);
     expect(
@@ -728,7 +728,7 @@ describe("a card's row asking for X's Grok plan", () => {
     });
 
     await owner.catchUp(chatId);
-    await driveAsks(chatId, {} as WorkspaceActorRef);
+    await driveAsks(chatId, {} as Workspace);
     await new Promise((resolve) => setTimeout(resolve, 40));
 
     expect((await readConnection("x"))?.status).toBe("connected");

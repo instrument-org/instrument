@@ -20,6 +20,7 @@ import { chatFor } from "../../test/helpers/chat-record";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { type WorkspaceRPCContext } from "../base";
 import { message } from "./message";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 const reached = vi.hoisted(() => ({ models: 0 }));
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
@@ -50,10 +51,8 @@ const sent: unknown[] = [];
 function context(): WorkspaceRPCContext {
   return {
     workspaceConfig: getWorkspaceConfig(),
-    // Only `send` is read, which a send for another computer never calls.
-    workspaceRef: {
-      send: (event: unknown) => sent.push(event),
-    } as unknown as WorkspaceRPCContext["workspaceRef"],
+    // A send for another computer asks nothing of the workspace.
+    workspaceRef: recordingWorkspace({ onCall: (event) => sent.push(event) }),
   };
 }
 

@@ -15,12 +15,14 @@ import {
   getWorkspaceConfig,
   setWorkspaceConfig,
 } from "../../lib/workspace-config";
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
-import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { printing } from "./printing";
+import {
+  recordingWorkspace,
+  type WorkspaceCall,
+} from "../../test/helpers/recording-workspace";
 
 // What the printer does with a job, which a test sets: no paper is sent.
 const printer = vi.hoisted(() => ({
@@ -60,18 +62,15 @@ beforeEach(() => {
 });
 
 describe("the print card", () => {
-  const sent: {
-    type: string;
-    value: { message?: SessionMessage.UserWithParts; sessionId?: string };
-  }[] = [];
+  const sent: WorkspaceCall[] = [];
   const context = () => ({
     workspaceConfig: getWorkspaceConfig(),
-    // A wake reads only `send`, which hands a session its note.
-    workspaceRef: {
-      send: (event: (typeof sent)[number]) => {
+    // A wake asks only `addMessage`, which hands a session its note.
+    workspaceRef: recordingWorkspace({
+      onCall: (event) => {
         sent.push(event);
       },
-    } as unknown as WorkspaceActorRef,
+    }),
   });
 
   /** The print answers the chat's session was woken with since the `before`th event. */

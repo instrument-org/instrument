@@ -1,12 +1,12 @@
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
 import { type WhenDoneSend } from "./when-done";
 
-function liveSessions(workspaceRef: WorkspaceActorRef, chatId: ChatId) {
-  return (
-    workspaceRef.getSnapshot().context.sessionRefsByChatId.get(chatId) ?? []
-  ).filter((ref) => ref.getSnapshot().status === "active");
+function liveSessions(workspaceRef: Workspace, chatId: ChatId) {
+  return (workspaceRef.sessionRefsByChatId.get(chatId) ?? []).filter(
+    (ref) => ref.getSnapshot().status === "active",
+  );
 }
 
 /**
@@ -23,7 +23,7 @@ export function waitForTurnEnd({
   chatId: ChatId;
   send: WhenDoneSend;
   sessionId: StoreId.Session;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }): boolean {
   const sessionRef = liveSessions(workspaceRef, chatId).find(
     (ref) => ref.getSnapshot().context.sessionId === sessionId,
@@ -51,7 +51,7 @@ export function takeWhenDone({
   chatId: ChatId;
   ids?: readonly string[];
   sessionId?: StoreId.Session;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }): WhenDoneSend[] {
   return liveSessions(workspaceRef, chatId).flatMap((sessionRef) => {
     const { context } = sessionRef.getSnapshot();
@@ -85,7 +85,7 @@ export function editWhenDone({
   chatId: ChatId;
   id: string;
   prompt: string;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }): undefined | WhenDoneSend {
   for (const sessionRef of liveSessions(workspaceRef, chatId)) {
     const send = sessionRef
@@ -109,7 +109,7 @@ export function stopAndSendWhenDone({
   workspaceRef,
 }: {
   chatId: ChatId;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }): boolean {
   const sessionRef = liveSessions(workspaceRef, chatId).find(
     (ref) => ref.getSnapshot().context.whenDone.length > 0,

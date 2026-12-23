@@ -40,8 +40,8 @@ vi.mock(
 function createContext(): WorkspaceRPCContext {
   return {
     workspaceConfig: getWorkspaceConfig(),
-    // These routes never read the actor ref, so the cast spares the test
-    // booting a workspace machine it would not use.
+    // These routes never read the workspace, so the cast spares the test
+    // starting a workspace it would not use.
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
 }

@@ -4,7 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
@@ -14,7 +13,7 @@ import { chatTaskFor, writtenIn } from "../../test/helpers/chat-task";
 import { setChatModel } from "../chat-settings";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { sessionOfChat } from "../record-folders";
-import { setWorkspaceActorRef } from "../workspace-actor-ref";
+import { setWorkspaceRef } from "../workspace-ref";
 import {
   chatById,
   markChatRead,
@@ -25,6 +24,7 @@ import { settleIsNews } from "./settle-is-news";
 import { askActionsFor } from "./ask-actions";
 import { noteTasksInterruptedByQuit, startChatWake, wakeAskers } from "./wake";
 import { hasWakeOnItsWay } from "./wake-queue";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 // A wake waits out the app's debounce for more news; here a shorter one.
 vi.mock(import("./wake-queue"), async (importOriginal) => {
@@ -61,27 +61,25 @@ const alive = new Set<StoreId.Session>();
 // The machine records what it was sent, and a message it is sent starts a
 // turn in its session at once, as `addMessage` spawns one; which sessions
 // have a turn running is `alive`.
-const workspaceRef = {
-  getSnapshot: () => ({
-    context: {
-      sessionRefsByChatId: {
-        get: () =>
-          [...alive].map((sessionId) => ({
-            getSnapshot: () => ({
-              context: { sessionId },
-              tags: new Set(["agent.alive"]),
-            }),
-          })),
-      },
+const workspaceRef = recordingWorkspace({
+  state: {
+    sessionRefsByChatId: {
+      get: () =>
+        [...alive].map((sessionId) => ({
+          getSnapshot: () => ({
+            context: { sessionId },
+            tags: new Set(["agent.alive"]),
+          }),
+        })),
     },
-  }),
-  send: (event: { type: string; value: { sessionId: StoreId.Session } }) => {
+  },
+  onCall: (event) => {
     sent.push(event);
     if (event.type === "addMessage") {
       alive.add(event.value.sessionId);
     }
   },
-} as unknown as WorkspaceActorRef;
+});
 
 /** What `chat.settled` said, by chat. */
 const settles: { by?: string; id: string; sessionId: string }[] = [];
@@ -93,7 +91,7 @@ beforeAll(() => {
     chatsDir: AbsolutePathSchema.parse(path.join(root, "chats")),
     rootDir: WorkspaceDirSchema.parse(root),
   });
-  setWorkspaceActorRef(workspaceRef);
+  setWorkspaceRef(workspaceRef);
   startChatSettle();
   startChatWake(workspaceRef, { askActions: askActionsFor(workspaceRef) });
   startChatUnreadOnSettle();

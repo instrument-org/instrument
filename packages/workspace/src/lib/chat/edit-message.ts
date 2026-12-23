@@ -1,6 +1,6 @@
 import { sleep } from "radashi";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import {
   editedMessageNote,
   type EditedAwayTask,
@@ -44,7 +44,7 @@ export async function beginEdit({
   chatId: ChatId;
   messageId: StoreId.Message;
   sessionId: StoreId.Session;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }): Promise<MessageEdit> {
   // Before anything is stopped, so an edit that can't be made costs nothing.
   await editedIn(chatId, sessionId, messageId);
@@ -60,13 +60,10 @@ export async function beginEdit({
   }));
   const stopped = [sessionId, ...tasks.map((task) => task.id)];
   for (const each of stopped) {
-    workspaceRef.send({
-      type: "stopSessions",
-      value: {
-        id: chatId,
-        notice: { by: "person", wakesChat: false },
-        sessionId: each,
-      },
+    workspaceRef.stopSessions({
+      id: chatId,
+      notice: { by: "person", wakesChat: false },
+      sessionId: each,
     });
   }
   await Promise.all(stopped.map((each) => closeAsksOf(chatId, each)));

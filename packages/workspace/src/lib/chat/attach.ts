@@ -1,6 +1,6 @@
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { startAppEvents } from "../apps/events";
-import { setWorkspaceActorRef } from "../workspace-actor-ref";
+import { setWorkspaceRef } from "../workspace-ref";
 import { askActionsFor } from "./ask-actions";
 import { startAskDriver } from "./drive-asks";
 import { startChatListFile } from "./chat-list-file";
@@ -40,8 +40,8 @@ import { report } from "../reporter";
  * itself, so a test that builds a machine does not also start a subscriber
  * it never stops.
  */
-export function attachChats(workspaceRef: WorkspaceActorRef): void {
-  setWorkspaceActorRef(workspaceRef);
+export function attachChats(workspaceRef: Workspace): void {
+  setWorkspaceRef(workspaceRef);
   startAwakeClock();
   // Each tool's own wait, read here since the tools reach back into the
   // wake through the `task` command. The part's input is typed as every

@@ -256,7 +256,7 @@ export { watch } from "./lib/watcher-worker/client";
 export { osName } from "./lib/get-system-info";
 export { getMimeType } from "./lib/get-mime-type";
 export { serveStaticFile } from "./logic/server/serve-static";
-export { type WorkspaceInput } from "./machines/workspace";
+export { type WorkspaceInput } from "./lib/workspace";
 export { type MemoryLevel } from "./machines/page-lifetime";
 export { isReportableRPCError, RPC_ERROR_CODES } from "./rpc/report-policy";
 export { stampInboxSeq } from "./lib/workspace-host/inbox-barrier";

@@ -2,7 +2,7 @@ import { fork, sleep } from "radashi";
 import { waitFor } from "xstate";
 
 import { STOP_FAILSAFE_MS } from "./stop-failsafe";
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { type StopNotice } from "../../schemas/stop-notice";
 import { sessionRole } from "./children";
 import { videoRequestsAnswered } from "./video-jobs";
@@ -28,9 +28,9 @@ const QUIT_NOTICE = { by: "app", wakesChat: false } satisfies StopNotice;
  * video by.
  */
 export async function stopAgentsForQuit(
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ): Promise<void> {
-  const { sessionRefsByChatId } = workspaceRef.getSnapshot().context;
+  const { sessionRefsByChatId } = workspaceRef;
   const alive = [...sessionRefsByChatId].flatMap(([chatId, refs]) =>
     refs.flatMap((ref) => {
       const snapshot = ref.getSnapshot();

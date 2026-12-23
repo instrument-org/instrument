@@ -1,4 +1,4 @@
-import { type WorkspaceInput } from "../../../machines/workspace";
+import { type WorkspaceInput } from "../../workspace";
 import { credentialsReads } from "../main-state/credentials";
 import { type FromMain } from "./from-main";
 

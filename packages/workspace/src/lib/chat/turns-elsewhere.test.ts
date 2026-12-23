@@ -21,7 +21,7 @@ import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { setChatModel } from "../chat-settings";
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { chatDir, forgetChatFolders } from "../record-folders";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { chatRecords } from "../records/chat-records";
@@ -50,6 +50,10 @@ import {
 import { isWorking } from "./activity";
 import { askActionsFor } from "./ask-actions";
 import { chatTurnElsewhere } from "./chats";
+import {
+  recordingWorkspace,
+  type WorkspaceCall,
+} from "../../test/helpers/recording-workspace";
 
 const SONNET = {
   id: "claude-sonnet-5-5",
@@ -510,7 +514,7 @@ describe("a turn asked of this computer", () => {
         ),
     });
     // The model is read without the actor.
-    const workspaceRef = {} as unknown as WorkspaceActorRef;
+    const workspaceRef = {} as unknown as Workspace;
 
     expect(await askActionsFor(workspaceRef).turnModel(undefined)).toBe(
       RUNNABLE,
@@ -541,11 +545,10 @@ describe("a turn asked of this computer", () => {
     };
     const written = await ChatWrites.saveMessageWithParts(message, chat.chatId);
     if (written.isErr()) throw written.error;
-    const sent: { value: { message: { id: string } } }[] = [];
-    // Only `send` is read.
-    const workspaceRef = {
-      send: (event: (typeof sent)[number]) => sent.push(event),
-    } as unknown as WorkspaceActorRef;
+    const sent: WorkspaceCall[] = [];
+    const workspaceRef = recordingWorkspace({
+      onCall: (event) => sent.push(event),
+    });
 
     await runTurnForMessage({
       chatId: chat.chatId,
@@ -554,7 +557,11 @@ describe("a turn asked of this computer", () => {
       workspaceRef,
     });
 
-    expect((sent[0]?.value.message.id ?? "") > id).toBe(true);
+    const [woken] = sent;
+    expect(woken?.type).toBe("addMessage");
+    expect(
+      (woken?.type === "addMessage" ? woken.value.message.id : "") > id,
+    ).toBe(true);
   });
 
   it("stops the chat's turn it took when asked", async () => {
@@ -623,10 +630,9 @@ describe("a stop naming the message whose turn it stops", () => {
     await replied(chat);
     const sent: unknown[] = [];
     vi.mocked(isWorking).mockReturnValueOnce(true);
-    const workspaceRef = {
-      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-      send: (event: unknown) => sent.push(event),
-    } as unknown as WorkspaceActorRef; // all a stop asks of the actor
+    const workspaceRef = recordingWorkspace({
+      onCall: (event) => sent.push(event),
+    }); // all a stop asks of the actor
 
     await askActionsFor(workspaceRef).stop(
       chat.chatId,
@@ -828,11 +834,10 @@ describe("a turn this computer asked of another", () => {
       ),
     );
     if (set.isErr()) throw set.error;
-    const sent: { type: string; value: { message: { id: string } } }[] = [];
-    // Only `send` is read.
-    const workspaceRef = {
-      send: (event: (typeof sent)[number]) => sent.push(event),
-    } as unknown as WorkspaceActorRef;
+    const sent: WorkspaceCall[] = [];
+    const workspaceRef = recordingWorkspace({
+      onCall: (event) => sent.push(event),
+    });
 
     expect(await runAskedTurnHere({ chatId: chat.chatId, workspaceRef })).toBe(
       true,
@@ -844,9 +849,11 @@ describe("a turn this computer asked of another", () => {
       { kind: "turn" },
     ]);
     expect(sent.map(({ type }) => type)).toEqual(["addMessage"]);
+    const [woken] = sent;
+    const wokenId = woken?.type === "addMessage" ? woken.value.message.id : "";
     const ids = (await ChatReads.messageIds(chat))._unsafeUnwrap();
-    expect(ids.at(-1)).toBe(sent[0]?.value.message.id);
-    expect((sent[0]?.value.message.id ?? "") > chat.messageId).toBe(true);
+    expect(ids.at(-1)).toBe(wokenId);
+    expect(wokenId > chat.messageId).toBe(true);
   });
 
   it("runs here once when Run here is pressed twice", async () => {
@@ -860,9 +867,9 @@ describe("a turn this computer asked of another", () => {
     if (set.isErr()) throw set.error;
     const sent: unknown[] = [];
     // Only `send` is read.
-    const workspaceRef = {
-      send: (event: unknown) => sent.push(event),
-    } as unknown as WorkspaceActorRef;
+    const workspaceRef = recordingWorkspace({
+      onCall: (event) => sent.push(event),
+    });
 
     const ran = await Promise.all([
       runAskedTurnHere({ chatId: chat.chatId, workspaceRef }),

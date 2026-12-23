@@ -6,7 +6,7 @@ const aliveAgentCount = base
   .input(z.void())
   .output(z.object({ count: z.number() }))
   .handler(({ context }) => {
-    const { sessionRefsByChatId } = context.workspaceRef.getSnapshot().context;
+    const { sessionRefsByChatId } = context.workspaceRef;
     let count = 0;
 
     for (const sessionRefs of sessionRefsByChatId.values()) {
@@ -25,7 +25,7 @@ const aliveChatCount = base
   .input(z.void())
   .output(z.object({ count: z.number() }))
   .handler(({ context }) => {
-    const { sessionRefsByChatId } = context.workspaceRef.getSnapshot().context;
+    const { sessionRefsByChatId } = context.workspaceRef;
     let count = 0;
     for (const sessionRefs of sessionRefsByChatId.values()) {
       if (

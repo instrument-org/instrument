@@ -74,10 +74,7 @@ const open = base
         browser: workspaceConfig.browser,
         captureException: report,
         register: (target) => {
-          workspaceRef.send({
-            type: "registerBrowserTarget",
-            value: { targetId: target },
-          });
+          workspaceRef.registerBrowserTarget(target);
         },
       },
     ).catch((error: unknown) => {
@@ -102,10 +99,7 @@ const presence = base
   .output(eventIterator(PresenceSchema))
   .handler(async function* ({ context, input, signal }) {
     invariant(signal, "presence subscription requires an AbortSignal");
-    context.workspaceRef.send({
-      type: "acquireBrowserPresence",
-      value: { targetId: input.targetId },
-    });
+    context.workspaceRef.acquireBrowserPresence(input.targetId);
 
     try {
       yield { active: true as const };
@@ -123,10 +117,7 @@ const presence = base
         );
       });
     } finally {
-      context.workspaceRef.send({
-        type: "releaseBrowserPresence",
-        value: { targetId: input.targetId },
-      });
+      context.workspaceRef.releaseBrowserPresence(input.targetId);
     }
   });
 

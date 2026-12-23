@@ -21,13 +21,13 @@ import { ulid } from "ulid";
 
 import type { Session } from "../src/schemas/session";
 
-import { startWorkspaceActor } from "../src/lib/workspace-host/start-workspace-actor";
+import { startWorkspace } from "../src/lib/workspace-host/start-workspace";
 import { prepareBundledSkills } from "../src/lib/prepare-bundled-skills";
 import {
-  type WorkspaceActorRef,
+  type Workspace,
   type WorkspaceInput,
   workspaceConfigOf,
-} from "../src/machines/workspace";
+} from "../src/lib/workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { siteOf } from "../src/lib/apps/same-site";
 import { registerInstalledApps } from "../src/lib/apps/step-probes";
@@ -1043,9 +1043,9 @@ async function settledPythonBase() {
 }
 
 /**
- * Starts the workspace a run's cases go through: the real actor over the
+ * Starts the workspace a run's cases go through: the real workspace over the
  * run's folders, with the stand-ins the cases ask for (sites, a shared
- * Chrome, Mac apps, sign-ins). `stop` ends the actor and the stand-in window
+ * Chrome, Mac apps, sign-ins). `stop` ends the workspace and the stand-in window
  * once the cases are done; `closeBrowsers` closes the shared Chrome and the
  * stand-in sites however the run ends.
  */
@@ -1276,7 +1276,7 @@ export async function buildEvalWorkspace(
       webSearch: platformSearchClient(),
     });
     installReporter(input.captureException);
-    const { workspaceRef: actor } = await startWorkspaceActor({
+    const { workspaceRef } = await startWorkspace({
       aiGatewayApp,
       config: workspaceConfigOf(input),
     });
@@ -1284,13 +1284,11 @@ export async function buildEvalWorkspace(
     // launching beside another can lose the swap into the shared runtime's
     // `skills/` to it, which leaves the other's copy of the same skills, so a
     // failure is reported and the run goes on, as the app's does.
-    await prepareBundledSkills(actor.getSnapshot().context.config).catch(
-      (error: unknown) => {
-        write(
-          `${c.dim}Skills    :${c.reset} could not prepare the bundled skills: ${error instanceof Error ? error.message : String(error)}\n`,
-        );
-      },
-    );
+    await prepareBundledSkills(workspaceRef.config).catch((error: unknown) => {
+      write(
+        `${c.dim}Skills    :${c.reset} could not prepare the bundled skills: ${error instanceof Error ? error.message : String(error)}\n`,
+      );
+    });
     // Awaited too, so every case starts as a launch that has finished it, and
     // its context says what `python` already has.
     const pythonBase = await settledPythonBase();
@@ -1300,7 +1298,7 @@ export async function buildEvalWorkspace(
       );
     }
     return {
-      actor,
+      workspaceRef,
       appsConfig,
       closeBrowsers,
       sharedChrome,
@@ -1308,7 +1306,7 @@ export async function buildEvalWorkspace(
       standInWindow,
       stop: () => {
         stopStandInWindow();
-        actor.stop();
+        workspaceRef.stop();
       },
     };
   } catch (error) {
@@ -1390,7 +1388,7 @@ export async function runEvals(
   }
 
   const {
-    actor,
+    workspaceRef,
     appsConfig,
     closeBrowsers,
     sharedChrome,
@@ -1471,8 +1469,8 @@ export async function runEvals(
         write(`${evalPrefix(label)}${c.dim}Starting...${c.reset}\n`);
 
         const context = {
-          workspaceConfig: actor.getSnapshot().context.config,
-          workspaceRef: actor,
+          workspaceConfig: workspaceRef.config,
+          workspaceRef,
         };
 
         standInWindow.keep(evalCase.bookmarks);
@@ -1492,10 +1490,9 @@ export async function runEvals(
           // Drawn, as a page shown beside the chat is, for what an agent
           // is told only of a page on screen.
           for (const shown of await standInWindow.lay(evalCase.layout)) {
-            actor.send({
-              type: "acquireBrowserPresence",
-              value: { targetId: BrowserTargetIdSchema.parse(shown) },
-            });
+            workspaceRef.acquireBrowserPresence(
+              BrowserTargetIdSchema.parse(shown),
+            );
           }
           if (evalCase.actions) {
             writeActions(evalCase.actions, { sentAt: Date.now() });
@@ -2098,7 +2095,7 @@ export async function runEvals(
         if (evalCase.finishesAs && !stoppedBy && outcome !== "timeout") {
           await standInForTasks(id, evalCase.finishesAs, {
             standInWindow,
-            workspaceRef: actor,
+            workspaceRef,
           });
           // The wake asks for what the task needs; its card is answered below
           // only once that turn has put it up.
@@ -2221,7 +2218,7 @@ export async function runEvals(
             );
             if (taskToStop) {
               const { timeouts } = await timeOutTaskTurn(
-                actor,
+                workspaceRef,
                 { chatId: id, sessionId: taskToStop.id },
                 Date.now() + (remainingMs() ?? DEFAULT_MAX_RUN_SECONDS * 1000),
               );
@@ -2249,7 +2246,7 @@ export async function runEvals(
             write(
               `${evalPrefix(label)}${c.dim}Quit, then Continue${c.reset}\n`,
             );
-            await stopAgentsForQuit(actor);
+            await stopAgentsForQuit(workspaceRef);
             await killAllBackgroundProcesses();
             await call(
               sessionRoute.run,
@@ -2691,7 +2688,7 @@ async function openChatUnderProject(
   }: {
     context: {
       workspaceConfig: WorkspaceConfig;
-      workspaceRef: WorkspaceActorRef;
+      workspaceRef: Workspace;
     };
     folders: { path: string }[];
     uri: string;
@@ -2920,18 +2917,15 @@ async function standInForTasks(
     workspaceRef,
   }: {
     standInWindow: ReturnType<typeof createStandInWindow>;
-    workspaceRef: WorkspaceActorRef;
+    workspaceRef: Workspace;
   },
 ) {
   const resolved = resolveChat(chatId);
   for (const child of resolved ? await listChildTasks(resolved) : []) {
-    workspaceRef.send({
-      type: "stopSessions",
-      value: {
-        id: chatId,
-        notice: { by: "agent", wakesChat: false },
-        sessionId: child.id,
-      },
+    workspaceRef.stopSessions({
+      id: chatId,
+      notice: { by: "agent", wakesChat: false },
+      sessionId: child.id,
     });
     while (isWorking(chatId, child.id)) {
       await new Promise((resolve) => setTimeout(resolve, TREE_POLL_MS));

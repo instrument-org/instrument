@@ -39,8 +39,8 @@ afterEach(() => {
 async function ensure() {
   const context: WorkspaceRPCContext = {
     workspaceConfig: getWorkspaceConfig(),
-    // The route never reads the actor ref, so the cast spares the test
-    // booting a workspace machine it would not use.
+    // The route never reads the workspace, so the cast spares the test
+    // starting a workspace it would not use.
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
   await call(window.ensure, undefined, { context });

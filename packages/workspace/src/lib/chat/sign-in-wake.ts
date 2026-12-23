@@ -1,4 +1,4 @@
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -175,7 +175,7 @@ async function stillWants(
 async function wakeWaiting(
   media: Media,
   forSession: MediaSession | undefined,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ) {
   const pressed = forSession && keyOf(forSession);
   const asked = new Map(waiting[media]);
@@ -208,7 +208,7 @@ async function wakeWaiting(
  * Wakes the sessions waiting on a sign-in to Instrument for an image, or on a
  * provider that makes videos, once the person connects one.
  */
-export function startSignInWake(workspaceRef: WorkspaceActorRef): void {
+export function startSignInWake(workspaceRef: Workspace): void {
   void (async () => {
     for await (const { forImage } of publisher.subscribe("account.signedIn")) {
       await wakeWaiting("image", forImage, workspaceRef);

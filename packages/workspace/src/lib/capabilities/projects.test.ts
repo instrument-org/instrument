@@ -24,16 +24,13 @@ import {
 import { withTurnContext } from "../turn-context";
 import { shellPath } from "../shell-path";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 // No session has a live agent here.
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      getSnapshot: () => ({
-        context: { sessionRefsByChatId: { get: () => [] } },
-      }),
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
+vi.mock(import("../workspace-ref"), () => ({
+  getWorkspaceRef: () =>
+    recordingWorkspace({ state: { sessionRefsByChatId: { get: () => [] } } }),
+  setWorkspaceRef: vi.fn(),
 }));
 
 let counter = 0;

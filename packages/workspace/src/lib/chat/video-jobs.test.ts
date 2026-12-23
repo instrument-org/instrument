@@ -13,7 +13,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createActor, SimulatedClock, waitFor } from "xstate";
 
 import { executeToolCallMachine } from "../../machines/execute-tool-call";
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { withStoppedToolCallModelText } from "../../model-text/notes/stopped-tool-call-model-text";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
@@ -30,7 +29,7 @@ import { ChatWrites } from "../chat-writes";
 import { setChatModel } from "../chat-settings";
 import { sessionOfChat } from "../record-folders";
 import { scheduledRunVerdict } from "../schedule/run-verdict";
-import { setWorkspaceActorRef } from "../workspace-actor-ref";
+import { setWorkspaceRef } from "../workspace-ref";
 import { workDir } from "../work-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import {
@@ -38,6 +37,7 @@ import {
   videoRequestsAnswered,
   videosInTheMaking,
 } from "./video-jobs";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 // The turn a wake starts is the machine's, which records what it was sent.
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
@@ -86,11 +86,13 @@ beforeEach(async () => {
       path.join(root.path, "machine"),
     ),
   });
-  setWorkspaceActorRef({
-    send: () => {
-      sent += 1;
-    },
-  } as unknown as WorkspaceActorRef);
+  setWorkspaceRef(
+    recordingWorkspace({
+      onCall: () => {
+        sent += 1;
+      },
+    }),
+  );
   chatId = await chatFor(StoreId.newSessionId());
   (
     await setChatModel(

@@ -1,7 +1,6 @@
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import { describe, expect, it, vi } from "vitest";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
@@ -13,6 +12,10 @@ import { sessionOfChat } from "../record-folders";
 import { branchChat } from "./branch-chat";
 import { ensureChat } from "./chat-records";
 import { asNewVersion, beginEdit } from "./edit-message";
+import {
+  recordingWorkspace,
+  type WorkspaceCall,
+} from "../../test/helpers/recording-workspace";
 
 /** The sessions the edit is told are running. */
 const working = new Set<StoreId.Session>();
@@ -80,14 +83,13 @@ async function chat() {
   return { chatId, messages, sessionId };
 }
 
-const sent: unknown[] = [];
-const workspaceRef = {
-  send: (event: unknown) => {
+const sent: WorkspaceCall[] = [];
+const workspaceRef = recordingWorkspace({
+  onCall: (event) => {
     sent.push(event);
     working.clear();
   },
-  // Only `send` is asked of it.
-} as unknown as WorkspaceActorRef;
+});
 
 /** Edits `messageId` to say `text`, as the send route does. */
 async function edit(
@@ -170,8 +172,9 @@ describe("editing a message", () => {
       await beginEdit({ chatId, messageId, sessionId, workspaceRef });
       return sent
         .slice(before)
-        .map((event) => (event as { value: { sessionId: string } }).value)
-        .map((value) => value.sessionId);
+        .map((event) =>
+          event.type === "stopSessions" ? event.value.sessionId : undefined,
+        );
     };
 
     expect(await stoppedBy(after.id)).toEqual([sessionId]);

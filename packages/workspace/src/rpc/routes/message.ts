@@ -550,16 +550,13 @@ const create = base
         }
 
         const message = await write({ prompt });
-        context.workspaceRef.send({
-          type: "addMessage",
-          value: {
-            id,
-            ...(interrupt && { interrupt }),
-            message,
-            model,
-            saved: true,
-            sessionId: message.metadata.sessionId,
-          },
+        context.workspaceRef.addMessage({
+          id,
+          ...(interrupt && { interrupt }),
+          message,
+          model,
+          saved: true,
+          sessionId: message.metadata.sessionId,
         });
         return { sessionId: message.metadata.sessionId };
       }),

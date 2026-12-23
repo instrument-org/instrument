@@ -2,7 +2,7 @@ import ms from "ms";
 import { errAsync, ResultAsync } from "neverthrow";
 import fs from "node:fs/promises";
 
-import { type WorkspaceActorRef } from "../machines/workspace";
+import { type Workspace } from "./workspace";
 import { type ChatId } from "../schemas/chat-id";
 import { type AbsolutePath } from "../schemas/paths";
 import { type WorkspaceConfig } from "../types";
@@ -70,16 +70,16 @@ export async function trashChat({
 }: {
   id: ChatId;
   workspaceConfig: WorkspaceConfig;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }) {
-  if (workspaceRef.getSnapshot().context.chatsBeingTrashed.includes(id)) {
+  if (workspaceRef.chatsBeingTrashed.includes(id)) {
     return errAsync(
       new TypedError.Conflict("That chat is already being deleted."),
     );
   }
   return ResultAsync.fromPromise(
     (async () => {
-      workspaceRef.send({ type: "prepareToTrashChat", value: { id } });
+      workspaceRef.prepareToTrashChat(id);
       let releaseRecords: (() => void) | undefined;
 
       // Background processes outlive the turn that started them, so the chat
@@ -198,10 +198,7 @@ export async function trashChat({
         return { id, putBack };
       } finally {
         releaseRecords?.();
-        workspaceRef.send({
-          type: "removeChatBeingTrashed",
-          value: { id },
-        });
+        workspaceRef.removeChatBeingTrashed(id);
       }
     })(),
     (error: unknown) =>
@@ -284,10 +281,10 @@ export async function putBackChat({
  * deadline. A session that has ended drops out of the chat's refs, and one
  * on its way out reports itself no longer active.
  */
-async function sessionsEnded(workspaceRef: WorkspaceActorRef, id: ChatId) {
+async function sessionsEnded(workspaceRef: Workspace, id: ChatId) {
   const deadline = Date.now() + SESSIONS_END_MS;
   const running = () =>
-    (workspaceRef.getSnapshot().context.sessionRefsByChatId.get(id) ?? []).some(
+    (workspaceRef.sessionRefsByChatId.get(id) ?? []).some(
       (ref) => ref.getSnapshot().status === "active",
     );
   while (running() && Date.now() < deadline) {

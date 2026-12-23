@@ -4,7 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { parallel } from "radashi";
 
-import { type WorkspaceActorRef } from "../machines/workspace";
+import { type Workspace } from "./workspace";
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { type AbsolutePath, AbsolutePathSchema } from "../schemas/paths";
 import { type WorkspaceConfig } from "../types";
@@ -113,7 +113,7 @@ export function trashWorkingFiles({
 }: {
   chatId: ChatId;
   workspaceConfig: WorkspaceConfig;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }): ResultAsync<{ putBack: null | string }, TypedError.Type> {
   if (resolveChat(chatId) === undefined) {
     return errAsync(
@@ -190,7 +190,7 @@ export async function putBackWorkingFiles({
   chatId: ChatId;
   putBack: string;
   workspaceConfig: WorkspaceConfig;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }): Promise<void> {
   const { putBackFromTrash } = workspaceConfig;
   if (!putBackFromTrash || resolveChat(chatId) === undefined) {
@@ -226,12 +226,11 @@ export async function putBackWorkingFiles({
 }
 
 /** Whether a session of the chat, its tasks' included, or a command it left running is at work. */
-function chatAtWork(chatId: ChatId, workspaceRef: WorkspaceActorRef): boolean {
-  const { context } = workspaceRef.getSnapshot();
-  if (context.chatsBeingTrashed.includes(chatId)) {
+function chatAtWork(chatId: ChatId, workspaceRef: Workspace): boolean {
+  if (workspaceRef.chatsBeingTrashed.includes(chatId)) {
     return true;
   }
-  const running = (context.sessionRefsByChatId.get(chatId) ?? []).some(
+  const running = (workspaceRef.sessionRefsByChatId.get(chatId) ?? []).some(
     (ref) => ref.getSnapshot().status === "active",
   );
   return (

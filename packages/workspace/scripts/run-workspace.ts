@@ -16,8 +16,8 @@ import readline from "node:readline";
 import { ulid } from "ulid";
 
 import { type ChatId } from "../src/client";
-import { workspaceConfigOf } from "../src/machines/workspace";
-import { startWorkspaceActor } from "../src/lib/workspace-host/start-workspace-actor";
+import { workspaceConfigOf } from "../src/lib/workspace";
+import { startWorkspace } from "../src/lib/workspace-host/start-workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { defaultTaskName } from "../src/lib/default-task-name";
 import { claimWorkFolders } from "../src/lib/work-folders";
@@ -149,7 +149,7 @@ const config = workspaceConfigOf({
   webSearch: unavailableWebSearchClient,
 });
 installReporter(config.captureException);
-const { workspaceRef: actor } = await startWorkspaceActor(
+const { workspaceRef } = await startWorkspace(
   { aiGatewayApp, config },
   {
     inspect(event) {
@@ -266,8 +266,8 @@ rl.on("line", (input) => {
       : trimmedInput;
     const { files, prompt } = extractFilePrefix(textAfterChatPrefix);
     const context = {
-      workspaceConfig: actor.getSnapshot().context.config,
-      workspaceRef: actor,
+      workspaceConfig: workspaceRef.config,
+      workspaceRef,
     };
 
     if (chatId) {
@@ -311,7 +311,7 @@ function shutdown(exitCode = 0) {
   }
   isShuttingDown = true;
   process.exitCode = exitCode;
-  actor.stop();
+  workspaceRef.stop();
   rl.close();
 }
 

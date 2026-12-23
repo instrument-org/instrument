@@ -34,7 +34,7 @@ import {
   installChatRecords,
   writingChatRecords,
 } from "../records/chat-records";
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import {
   recordAsk,
   recordQuestion,
@@ -91,6 +91,7 @@ import { spawnCopier } from "../local-records/copier-process";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { blobPath, readBlobPromptly, writeBlob } from "../records/blobs";
 import { workspaceLayout } from "../workspace-layout";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 const running = vi.hoisted(() => {
   const value: ChatActivity["running"] = [];
@@ -115,24 +116,22 @@ vi.mock(import("./activity"), async (importOriginal) => ({
       ),
     }),
 }));
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      getSnapshot: () => ({
-        context: {
-          sessionRefsByChatId: {
-            get: () =>
-              [...alive.value].map((sessionId) => ({
-                getSnapshot: () => ({
-                  context: { sessionId, whenDone: [] },
-                  tags: new Set(["agent.alive"]),
-                }),
-              })),
-          },
+vi.mock(import("../workspace-ref"), () => ({
+  getWorkspaceRef: () =>
+    recordingWorkspace({
+      state: {
+        sessionRefsByChatId: {
+          get: () =>
+            [...alive.value].map((sessionId) => ({
+              getSnapshot: () => ({
+                context: { sessionId, whenDone: [] },
+                tags: new Set(["agent.alive"]),
+              }),
+            })),
         },
-      }),
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
+      },
+    }),
+  setWorkspaceRef: vi.fn(),
 }));
 
 // Task state and sessions are real files under the mock workspace, so a task
@@ -1518,7 +1517,7 @@ describe("listChats", () => {
       await chatFor(sessionId),
       partId,
       { event: "connected", name: "Reminders", slug: "apple-reminders" },
-      {} as WorkspaceActorRef,
+      {} as Workspace,
     );
     expect((await listChats())[0]?.status).toBe("idle");
 

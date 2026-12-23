@@ -1,4 +1,4 @@
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { startAskedTask } from "../capabilities/task/fork";
 import { type ChatId } from "../../schemas/chat-id";
 import { sessionOfChat } from "../record-folders";
@@ -25,7 +25,7 @@ import { saveFailedTurn } from "./wake-queue";
  */
 export async function stopTurnAndTasksHere(
   chatId: ChatId,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ): Promise<void> {
   const { deviceId } = getWorkspaceConfig();
   const asks = await taskAsks(chatId);
@@ -52,7 +52,7 @@ export async function stopTurnAndTasksHere(
  * What this computer does for an ask another of the person's devices made
  * of it, once it has answered it taken.
  */
-export function askActionsFor(workspaceRef: WorkspaceActorRef): AskActions {
+export function askActionsFor(workspaceRef: Workspace): AskActions {
   return {
     startTask: startAskedTask,
     failTurn: (chatId, sessionId) =>
@@ -93,14 +93,11 @@ export function askActionsFor(workspaceRef: WorkspaceActorRef): AskActions {
       }
       // The computer that asked tells the chat of the stop, from the log.
       if (isWorking(chatId, sessionId)) {
-        workspaceRef.send({
-          type: "stopSessions",
-          value: {
-            id: chatId,
-            notice: { by, wakesChat: false },
-            ...(by === "agent" ? { reason: "chat" } : {}),
-            sessionId,
-          },
+        workspaceRef.stopSessions({
+          id: chatId,
+          notice: { by, wakesChat: false },
+          ...(by === "agent" ? { reason: "chat" } : {}),
+          sessionId,
         });
         return;
       }

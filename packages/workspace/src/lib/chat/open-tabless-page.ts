@@ -14,7 +14,7 @@ import { noteBrowserAgentActivity } from "../browser-agent-activity";
 import { watchBrowserEvents } from "../browser-events";
 import { getBrowserSessionDir } from "../chat-dir-utils";
 import { noteTabCommand } from "../tab-activity";
-import { getWorkspaceActorRef } from "../workspace-actor-ref";
+import { getWorkspaceRef } from "../workspace-ref";
 import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
 import { noteOpenedTab } from "./chat-tabs";
@@ -91,10 +91,7 @@ export async function keepOpenedPage({
   // out of sight, and unloads, which closes a page with no tab, once left
   // alone long enough.
   try {
-    getWorkspaceActorRef().send({
-      type: "registerBrowserTarget",
-      value: { targetId },
-    });
+    getWorkspaceRef().registerBrowserTarget(targetId);
   } catch {
     // No workspace running, as in tests: nothing keeps the page's clock.
   }

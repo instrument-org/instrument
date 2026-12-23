@@ -554,8 +554,8 @@
                   "hostClientInProcess",
                   "hostRouter",
                   "mainClientInProcess",
-                  "startWorkspaceActor",
-                  "workspaceMachine",
+                  "startWorkspace",
+                  "Workspace",
                   "workspaceRouter"
                 ],
                 "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."
@@ -632,8 +632,8 @@
                   "hostClientInProcess",
                   "hostRouter",
                   "mainClientInProcess",
-                  "startWorkspaceActor",
-                  "workspaceMachine",
+                  "startWorkspace",
+                  "Workspace",
                   "workspaceRouter"
                 ],
                 "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."
@@ -694,8 +694,8 @@
                   "hostClientInProcess",
                   "hostRouter",
                   "mainClientInProcess",
-                  "startWorkspaceActor",
-                  "workspaceMachine",
+                  "startWorkspace",
+                  "Workspace",
                   "workspaceRouter"
                 ],
                 "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."
@@ -759,8 +759,8 @@
                   "hostClientInProcess",
                   "hostRouter",
                   "mainClientInProcess",
-                  "startWorkspaceActor",
-                  "workspaceMachine",
+                  "startWorkspace",
+                  "Workspace",
                   "workspaceRouter"
                 ],
                 "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."
@@ -804,8 +804,8 @@
               "hostClientInProcess",
               "hostRouter",
               "mainClientInProcess",
-              "startWorkspaceActor",
-              "workspaceMachine",
+              "startWorkspace",
+              "Workspace",
               "workspaceRouter"
             ],
             "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."

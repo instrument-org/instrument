@@ -29,19 +29,20 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { type CapabilityScope } from "../capabilities/context";
 import { type HandOff, withHandOffs } from "./task-hand-off";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 const runNew = capabilityRunner("task", "new");
 
 const sent = vi.hoisted(() => ({ events: [] as unknown[] }));
 
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      send: (event: unknown) => {
+vi.mock(import("../workspace-ref"), () => ({
+  getWorkspaceRef: () =>
+    recordingWorkspace({
+      onCall: (event) => {
         sent.events.push(event);
       },
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
+    }),
+  setWorkspaceRef: vi.fn(),
 }));
 
 const jobs = vi.hoisted(() => ({

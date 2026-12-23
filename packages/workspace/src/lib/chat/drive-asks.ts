@@ -2,7 +2,7 @@ import { isFreshAsk } from "@instrument-org/shared";
 import nodePath from "node:path";
 import { ORPCError } from "@orpc/server";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { publisher } from "../../rpc/publisher";
 import {
   type AnswerRef,
@@ -121,7 +121,7 @@ const looks = new Map<string, Promise<void>>();
  */
 export async function driveAsks(
   chatId: ChatId,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ): Promise<void> {
   const started: Promise<void>[] = [];
   await pass(chatId, workspaceRef, started);
@@ -131,7 +131,7 @@ export async function driveAsks(
 /** One pass over the chat's asks, after any other pass of the chat's. */
 function pass(
   chatId: ChatId,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
   started: Promise<void>[],
 ): Promise<void> {
   return passes(chatId, async () => {
@@ -159,7 +159,7 @@ function pass(
 async function step(
   chatId: ChatId,
   state: AskState,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
   started: Promise<void>[],
 ): Promise<boolean> {
   const { ask, askers, live, pending } = state;
@@ -390,7 +390,7 @@ async function carryOut(
   chatId: ChatId,
   ask: PermissionAskRecord,
   answer: AnswerRef & { decision: PermissionDecision },
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ): Promise<{ look: Promise<void> } | undefined> {
   const data = {
     kind: ask.on,
@@ -608,7 +608,7 @@ function startLook(
   chatId: ChatId,
   ask: PermissionAskRecord,
   decision: "allowed" | "always",
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
   /** The yes was to the whole home folder, given on a card for one file in it. */
   home = false,
 ): Promise<void> {
@@ -710,7 +710,7 @@ function startAdminRun(
   chatId: ChatId,
   ask: PermissionAskRecord,
   answer: AnswerRef,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ): Promise<void> {
   const running = looks.get(ask.id);
   if (running) {
@@ -772,7 +772,7 @@ function startPrint(
   chatId: ChatId,
   ask: PrintAskRecord,
   answer: Extract<Taken, { kind: "print" }>,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ): Promise<void> {
   const running = looks.get(ask.id);
   if (running) {
@@ -883,7 +883,7 @@ const setWakes = new Map<string, Promise<void>>();
 async function wake(
   chatId: ChatId,
   { ask, askers }: AskState,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ): Promise<{ delivering?: Promise<void> }> {
   const { stage } = ask;
   if (stage.is !== "closed" || stage.outcome.kind === "left") {
@@ -1072,7 +1072,7 @@ export async function refreshSignIn(
   chatId: ChatId,
   askId: string,
   event: AppEventLine | undefined,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
   { quiet = false }: { quiet?: boolean } = {},
 ): Promise<boolean> {
   const state = (await chatAskStates(chatId)).find(
@@ -1216,7 +1216,7 @@ async function connectedEvent(
 export async function declineSignInAsk(
   chatId: ChatId,
   askId: string,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ): Promise<void> {
   const state = (await chatAskStates(chatId)).find(
     ({ ask, live }) => live && ask.id === askId,
@@ -1243,7 +1243,7 @@ export async function answerQuestionAsk(
   chatId: ChatId,
   askId: string,
   answer: SessionMessageDataPart.QuestionCardAnswer,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ): Promise<void> {
   const state = (await chatAskStates(chatId)).find(
     ({ ask, live }) => live && ask.id === askId,
@@ -1278,7 +1278,7 @@ export async function answerPrintAsk(
     decision: "declined" | "in-dialog" | "print";
     settings?: PrintSettings;
   },
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ): Promise<void> {
   const state = (await chatAskStates(chatId)).find(
     ({ ask, live }) => live && ask.id === askId,
@@ -1359,7 +1359,7 @@ export async function answerAsk(
   chatId: ChatId,
   askId: string,
   decision: PermissionDecision,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
   /** A yes to the whole home folder, on a card asking for one file in it. */
   home = false,
   /** A no for every chat on this computer, from the card's remember box. */
@@ -1487,7 +1487,7 @@ export async function answerAsk(
 export async function retryAsk(
   chatId: ChatId,
   askId: string,
-  workspaceRef: WorkspaceActorRef,
+  workspaceRef: Workspace,
 ): Promise<void> {
   const ask = await ownWaitingAsk(chatId, askId);
   if (ask.stage.is !== "waiting") {
@@ -1527,7 +1527,7 @@ export async function ownWaitingAsk(
  * and once per chat at launch for what was left part-way or answered
  * while it was off (which, no longer fresh, is not taken).
  */
-export function startAskDriver(workspaceRef: WorkspaceActorRef): void {
+export function startAskDriver(workspaceRef: Workspace): void {
   const drive = (chatId: ChatId) => {
     driveAsks(chatId, workspaceRef).catch(report);
   };
@@ -1552,9 +1552,7 @@ export function startAskDriver(workspaceRef: WorkspaceActorRef): void {
  * against its apps' connections first, since one the app quit while
  * finishing is connected with no event left to settle its card.
  */
-export async function driveOwedAsks(
-  workspaceRef: WorkspaceActorRef,
-): Promise<void> {
+export async function driveOwedAsks(workspaceRef: Workspace): Promise<void> {
   for (const chatId of listChatIds()) {
     try {
       const states = (await chatAskStatesOf(chatId)).filter(

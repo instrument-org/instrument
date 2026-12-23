@@ -28,44 +28,36 @@ import { listChildTasks } from "./chat/children";
 import { updateSessionTitle } from "./update-session-title";
 import { workDir } from "./work-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
-import { ChatIdSchema } from "../schemas/chat-id";
+import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 import { installReporter } from "./reporter";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
 
 let rootDir: string;
 let trashed: string[];
 
 /**
- * A workspace machine with no session running unless `running` says one is
- * still active, which answers the browser teardown at once and notes each
- * event it is sent in `sent`.
+ * A workspace with no session running unless `running` says one is
+ * still active, which notes each call it gets in `sent`.
  */
 function fakeWorkspaceRef({
   running = () => false,
   sent = [],
   trashing = [],
-}: { running?: () => boolean; sent?: string[]; trashing?: string[] } = {}) {
+}: { running?: () => boolean; sent?: string[]; trashing?: ChatId[] } = {}) {
   const session = {
     getSnapshot: () => ({ status: running() ? "active" : "done" }),
   };
-  return {
-    getSnapshot: () => ({
-      context: {
-        chatsBeingTrashed: trashing,
-        sessionRefsByChatId: { get: () => [session] },
-      },
-    }),
-    send: (event: {
-      type: string;
-      value?: { onBrowserReaped?: () => void };
-    }) => {
-      sent.push(event.type);
-      event.value?.onBrowserReaped?.();
+  return recordingWorkspace({
+    onCall: ({ type }) => sent.push(type),
+    state: {
+      chatsBeingTrashed: trashing,
+      sessionRefsByChatId: { get: () => [session] },
     },
-  };
+  });
 }
 
-const workspaceRef = fakeWorkspaceRef() as never;
+const workspaceRef = fakeWorkspaceRef();
 
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "trash-chat-"));
@@ -287,7 +279,7 @@ describe("trashChat", () => {
     const pending = trashChat({
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: fakeWorkspaceRef({ sent }) as never,
+      workspaceRef: fakeWorkspaceRef({ sent }),
     });
     let settled = false;
     void pending.finally(() => {
@@ -311,7 +303,7 @@ describe("trashChat", () => {
     const result = await trashChat({
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: fakeWorkspaceRef({ sent, trashing: [chat] }) as never,
+      workspaceRef: fakeWorkspaceRef({ sent, trashing: [chat] }),
     });
 
     expect(result.isErr()).toBe(true);
@@ -339,7 +331,7 @@ describe("trashChat", () => {
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: fakeWorkspaceRef({
         running: () => running,
-      }) as never,
+      }),
     });
 
     expect(result.isOk()).toBe(true);

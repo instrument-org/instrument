@@ -66,7 +66,7 @@ import {
   REQUEST_ABORT_BACKSTOP_MS,
   STOP_FAILSAFE_MS,
 } from "../lib/chat/stop-failsafe";
-import { type WorkspaceActorRef } from "./workspace";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
 
 vi.mock(import("ulid"));
 vi.mock(import("../lib/get-current-date"));
@@ -1051,13 +1051,13 @@ describe("sessionMachine", () => {
       );
     });
 
-    await stopAgentsForQuit({
-      getSnapshot: () => ({
-        context: {
+    await stopAgentsForQuit(
+      recordingWorkspace({
+        state: {
           sessionRefsByChatId: new Map([[result.chatId, [result.actor]]]),
         },
       }),
-    } as unknown as WorkspaceActorRef); // the quit reads only its sessions
+    ); // the quit reads only its sessions
 
     expect(result.actor.getSnapshot().status).toBe("done");
     const { sessions } = await foldChatInFolder(

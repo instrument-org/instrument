@@ -1,4 +1,4 @@
-import { type WorkspaceInput } from "../../../machines/workspace";
+import { type WorkspaceInput } from "../../workspace";
 import { browserTargetOf, type TablessPage } from "../../../types";
 import { tabHostReads } from "../main-state/tab-host";
 import { type FromMain } from "./from-main";

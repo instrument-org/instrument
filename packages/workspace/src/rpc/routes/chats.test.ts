@@ -12,7 +12,7 @@ import { recordAsk } from "../../lib/chat/asks";
 import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
 import { sessionOfChat } from "../../lib/record-folders";
-import { setWorkspaceActorRef } from "../../lib/workspace-actor-ref";
+import { setWorkspaceRef } from "../../lib/workspace-ref";
 import {
   getWorkspaceConfig,
   setWorkspaceConfig,
@@ -30,6 +30,7 @@ import { chatTitle } from "../../lib/chat-info";
 import { readActions } from "../../lib/actions/read";
 import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
 import { ChatIdSchema } from "../../schemas/chat-id";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 // A chat, and a record that is not one. The chat is a folder under a
 // workspace root of this file's own.
@@ -54,8 +55,8 @@ const otherChatId = ChatIdSchema.parse("chat-other");
 describe("chats.tasks", () => {
   const context: WorkspaceRPCContext = {
     workspaceConfig: getWorkspaceConfig(),
-    // Listing never reaches the actor ref for a task it leaves out, so the
-    // cast spares the test booting a workspace machine it would not use.
+    // Listing never reaches the workspace for a task it leaves out, so the
+    // cast spares the test starting a workspace it would not use.
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
 
@@ -70,9 +71,7 @@ describe("chats.tasks", () => {
   // Its turn ended with the card it ran into still up: no agent is at work,
   // but it waits on the person, and a Stop takes it off the card.
   it("lists a task waiting on a card as waiting, with a stop, though no agent is at work", async () => {
-    setWorkspaceActorRef({
-      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-    } as never);
+    setWorkspaceRef(recordingWorkspace());
     const pantry = await chatFor(StoreId.newSessionId());
     const task = await chatTaskFor(pantry, { title: "Count the jars" });
     await recordAsk(
@@ -95,9 +94,7 @@ describe("chats.tasks", () => {
 
   // Its log has not reached this computer, so it has no session here.
   it("lists a task another computer took and has not started as starting there", async () => {
-    setWorkspaceActorRef({
-      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-    } as never);
+    setWorkspaceRef(recordingWorkspace());
     const sessionId = StoreId.newSessionId();
     const shed = await chatFor(sessionId);
     await writtenIn(shed);
@@ -142,9 +139,7 @@ describe("chats.tasks", () => {
 describe("chats.live.tasks", () => {
   it("answers again when the chat starts a task", async () => {
     // No agent is alive in a test; the list asks the machine whether one is.
-    setWorkspaceActorRef({
-      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-    } as never);
+    setWorkspaceRef(recordingWorkspace());
     const context: WorkspaceRPCContext = {
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: undefined as never,
@@ -211,25 +206,23 @@ describe("chats.live.activity", () => {
     const context: WorkspaceRPCContext = {
       workspaceConfig: getWorkspaceConfig(),
       // Only the snapshot's session refs are read.
-      workspaceRef: {
-        getSnapshot: () => ({
-          context: {
-            sessionRefsByChatId: new Map([
+      workspaceRef: recordingWorkspace({
+        state: {
+          sessionRefsByChatId: new Map([
+            [
+              chatId,
               [
-                chatId,
-                [
-                  sessionRef(own, ["agent.alive"]),
-                  sessionRef(StoreId.newSessionId(), ["agent.done"]),
-                ],
+                sessionRef(own, ["agent.alive"]),
+                sessionRef(StoreId.newSessionId(), ["agent.done"]),
               ],
-              [
-                otherChatId,
-                [sessionRef(StoreId.newSessionId(), ["agent.alive"])],
-              ],
-            ]),
-          },
-        }),
-      } as never,
+            ],
+            [
+              otherChatId,
+              [sessionRef(StoreId.newSessionId(), ["agent.alive"])],
+            ],
+          ]),
+        },
+      }),
     };
     const controller = new AbortController();
     const live = await call(
@@ -279,9 +272,7 @@ describe("chats.live.info", () => {
 describe("chats.rename", () => {
   it("keeps the rename in History, under the new title with the old one beside it, and only once", async () => {
     forgetRecordedActions();
-    setWorkspaceActorRef({
-      getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-    } as never);
+    setWorkspaceRef(recordingWorkspace());
     const context: WorkspaceRPCContext = {
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: undefined as never,
@@ -468,7 +459,7 @@ describe("chats.sendPrompt", () => {
 describe("chats.feedbackPicture", () => {
   const context: WorkspaceRPCContext = {
     workspaceConfig: getWorkspaceConfig(),
-    // Reading a picture never reaches the actor ref.
+    // Reading a picture never reaches the workspace.
     workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
   };
   const PNG =

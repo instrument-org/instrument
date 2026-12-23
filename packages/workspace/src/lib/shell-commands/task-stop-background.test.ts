@@ -20,6 +20,7 @@ import { type CapabilityScope } from "../capabilities/context";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { capabilityRunner } from "../../test/helpers/run-capability";
 import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 const runLog = capabilityRunner("task", "log");
 const runStop = capabilityRunner("task", "stop");
@@ -33,16 +34,16 @@ vi.mock(import("../chat/activity"), async (importOriginal) => ({
   isWorking: () => working.value,
 }));
 
-vi.mock(import("../workspace-actor-ref"), () => ({
-  getWorkspaceActorRef: () =>
-    ({
-      send: (event: unknown) => {
+vi.mock(import("../workspace-ref"), () => ({
+  getWorkspaceRef: () =>
+    recordingWorkspace({
+      onCall: (event) => {
         sent.events.push(event);
         // A stopped session goes idle.
         working.value = false;
       },
-    }) as never,
-  setWorkspaceActorRef: vi.fn(),
+    }),
+  setWorkspaceRef: vi.fn(),
 }));
 
 // The chat the tasks were started in, a fresh one per test: a store handle is

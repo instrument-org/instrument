@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { type WorkspaceActorRef } from "../machines/workspace";
 import { type ChatId } from "../schemas/chat-id";
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
@@ -10,25 +9,26 @@ import { chatFor } from "../test/helpers/chat-record";
 import { type WorkspaceConfig } from "../types";
 import { ChatWrites } from "./chat-writes";
 import { workDir, workFoldersRoot } from "./work-dir";
-import { setWorkspaceActorRef } from "./workspace-actor-ref";
+import { setWorkspaceRef } from "./workspace-ref";
 import { getWorkspaceConfig } from "./workspace-config";
 import {
   listWorkingFiles,
   putBackWorkingFiles,
   trashWorkingFiles,
 } from "./working-files";
+import { recordingWorkspace } from "../test/helpers/recording-workspace";
 
 /** Chats with a session running. */
 const running = new Set<ChatId>();
 
-// The workspace machine is more than a test builds; this stands in for the
-// parts the move and a chat's row read, which chats run a session and
-// which are being trashed, so it is a different type than the one it is passed as.
-const workspaceRef = {
-  getSnapshot: () => ({
-    context: {
-      chatsBeingTrashed: [],
-      sessionRefsByChatId: new Map(
+// The workspace is more than a test builds; this stands in for the parts
+// the move and a chat's row read, which chats run a session and which are
+// being trashed, read again at each use.
+const workspaceRef = recordingWorkspace({
+  state: {
+    chatsBeingTrashed: [],
+    get sessionRefsByChatId() {
+      return new Map(
         [...running].map((chatId) => [
           chatId,
           [
@@ -41,14 +41,14 @@ const workspaceRef = {
             },
           ],
         ]),
-      ),
+      );
     },
-  }),
-} as unknown as WorkspaceActorRef;
+  },
+});
 
 beforeAll(() => {
   // What a chat's row reads to tell whether it is working.
-  setWorkspaceActorRef(workspaceRef);
+  setWorkspaceRef(workspaceRef);
 });
 
 afterEach(() => {

@@ -16,12 +16,12 @@ import {
 } from "../../lib/transcript/feed";
 import { getWorkspaceConfig } from "../../lib/workspace-config";
 import { llmRequestLogic } from "../../logic/llm-request";
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
 import { message } from "./message";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 let dir = "";
 
@@ -105,7 +105,7 @@ async function replyFollowedByAReader() {
     {
       context: {
         workspaceConfig: getWorkspaceConfig(),
-        workspaceRef: { send: () => undefined } as unknown as WorkspaceActorRef,
+        workspaceRef: recordingWorkspace(),
       },
       signal: reading.signal,
     },

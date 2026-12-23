@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
@@ -14,28 +13,28 @@ import {
 } from "../background-processes";
 import { workDir } from "../work-dir";
 import { reapWorkDir, reapWorkDirs, startWorkDirReap } from "./work-dir-reap";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 /** Chats with a session running, and chats being trashed. */
 const running = new Set<ChatId>();
 const trashing: ChatId[] = [];
 
-// The workspace machine is more than a test builds; this stands in for the
-// one part the reap reads, its snapshot of which chats run a session and
-// which are being trashed, so it is a different type than the one it is
-// passed as.
-const workspaceRef = {
-  getSnapshot: () => ({
-    context: {
-      chatsBeingTrashed: trashing,
-      sessionRefsByChatId: new Map(
+// The workspace is more than a test builds; this stands in for the one
+// part the reap reads, which chats run a session and which are being
+// trashed, read again at each use.
+const workspaceRef = recordingWorkspace({
+  state: {
+    chatsBeingTrashed: trashing,
+    get sessionRefsByChatId() {
+      return new Map(
         [...running].map((chatId) => [
           chatId,
           [{ getSnapshot: () => ({ status: "active" }) }],
         ]),
-      ),
+      );
     },
-  }),
-} as unknown as WorkspaceActorRef;
+  },
+});
 
 const sessions: StoreId.Session[] = [];
 

@@ -3,7 +3,7 @@ import { SYNTHETIC_MODEL_ID } from "@instrument-org/shared";
 import ms from "ms";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { type WorkspaceActorRef } from "../../machines/workspace";
+import { type Workspace } from "../workspace";
 import { publisher } from "../../rpc/publisher";
 import { type ChatId } from "../../schemas/chat-id";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -82,7 +82,7 @@ export interface Wake {
   sessionId?: StoreId.Session;
   /** Whether it still has news to start a turn with while it waits; counted as on its way only then. */
   stillNews?: () => boolean;
-  workspaceRef: WorkspaceActorRef;
+  workspaceRef: Workspace;
 }
 
 /** A wake waiting under its key: out its debounce, or for its session's turn to end. */
@@ -342,9 +342,12 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
       await saveFailedTurn(chatId, sessionId, error);
       throw error;
     });
-    wake.workspaceRef.send({
-      type: "addMessage",
-      value: { id: chatId, message, model, saved: true, sessionId },
+    wake.workspaceRef.addMessage({
+      id: chatId,
+      message,
+      model,
+      saved: true,
+      sessionId,
     });
   } finally {
     release();

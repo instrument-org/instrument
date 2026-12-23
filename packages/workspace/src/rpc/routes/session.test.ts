@@ -30,7 +30,6 @@ import {
   getWorkspaceConfig,
   setWorkspaceConfig,
 } from "../../lib/workspace-config";
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
@@ -40,8 +39,12 @@ import { createMockAIGatewayModel } from "../../test/helpers/mock-ai-gateway-mod
 import { publisher } from "../publisher";
 import { permissions } from "./permissions";
 import { session } from "./session";
+import {
+  recordingWorkspace,
+  type WorkspaceCall,
+} from "../../test/helpers/recording-workspace";
 
-// Whether a session has a turn running is the workspace machine's to say,
+// Whether a session has a turn running is the workspace's to say,
 // which a test has none of: none is, so a wake would start one, and no task
 // is at work.
 vi.mock(import("../../lib/chat/activity"), async (importOriginal) => ({
@@ -64,13 +67,12 @@ vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   fetchModel: vi.fn(() => Promise.resolve({ ok: true, value: {} } as never)),
 }));
 
-const sent: { type: string; value: { sessionId?: string } }[] = [];
-const workspaceRef = {
-  getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-  send: (event: { type: string; value: { sessionId?: string } }) => {
+const sent: WorkspaceCall[] = [];
+const workspaceRef = recordingWorkspace({
+  onCall: (event) => {
     sent.push(event);
   },
-} as unknown as WorkspaceActorRef;
+});
 const context = () => ({
   workspaceConfig: getWorkspaceConfig(),
   workspaceRef,
@@ -576,12 +578,12 @@ describe("session.editWhenDone", () => {
       }),
       send: sessionSent,
     };
-    const holding = {
-      ...workspaceRef,
-      getSnapshot: () => ({
-        context: { sessionRefsByChatId: new Map([[chatId, [sessionRef]]]) },
-      }),
-    } as unknown as WorkspaceActorRef;
+    const holding = recordingWorkspace({
+      onCall: (event) => {
+        sent.push(event);
+      },
+      state: { sessionRefsByChatId: new Map([[chatId, [sessionRef]]]) },
+    });
 
     const answer = await call(
       session.editWhenDone,

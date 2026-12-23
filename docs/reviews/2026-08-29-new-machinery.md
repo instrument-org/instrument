@@ -62,7 +62,7 @@ Asked to audit the 684 commits since 2026-08-08, concentrating on the renderer, 
 ### I. Browser presence churns on every switch
 
 - Status: open
-- Where: [index.ts:189](/packages/workspace/src/machines/workspace/index.ts#L189), [index.ts:359](/packages/workspace/src/machines/workspace/index.ts#L359)
+- Where: [index.ts:189](https://github.com/instrument-org/instrument/blob/a4da0fd041eb94bdee3f0afc757d737cd0533e81/packages/workspace/src/machines/workspace/index.ts#L189), [index.ts:359](https://github.com/instrument-org/instrument/blob/a4da0fd041eb94bdee3f0afc757d737cd0533e81/packages/workspace/src/machines/workspace/index.ts#L359)
 - What: one session logged 268 release-then-reacquire pairs about 1ms apart, one per task switch, the most frequent event in the logs; the cost to the webview pool was never measured.
 - Note: an open question, not a confirmed defect. Presence is keyed by tab at HEAD; churn not re-measured.
 

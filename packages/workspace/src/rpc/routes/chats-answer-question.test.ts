@@ -31,38 +31,34 @@ import {
   getWorkspaceConfig,
   setWorkspaceConfig,
 } from "../../lib/workspace-config";
-import { type WorkspaceActorRef } from "../../machines/workspace";
 import { WorkspaceDirSchema } from "../../schemas/paths";
-import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { writeMessage } from "../../test/helpers/told-history";
 import { chats } from "./chats";
 import { permissions } from "./permissions";
+import {
+  recordingWorkspace,
+  type WorkspaceCall,
+} from "../../test/helpers/recording-workspace";
 
 vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
   ...(await importOriginal()),
   fetchModel: () => Promise.resolve({ ok: true, value: {} } as never),
 }));
 
-const sent: {
-  type: string;
-  value: {
-    id?: string;
-    message?: SessionMessage.UserWithParts;
-    sessionId?: string;
-  };
-}[] = [];
+const sent: Extract<WorkspaceCall, { type: "addMessage" }>[] = [];
 
 const context = () => ({
   workspaceConfig: getWorkspaceConfig(),
-  // A wake reads only `send`, which hands a session its note, so the cast
-  // spares the test a workspace machine.
-  workspaceRef: {
-    send: (event: (typeof sent)[number]) => {
-      sent.push(event);
+  // A wake asks only `addMessage`, which hands a session its note.
+  workspaceRef: recordingWorkspace({
+    onCall: (event) => {
+      if (event.type === "addMessage") {
+        sent.push(event);
+      }
     },
-  } as unknown as WorkspaceActorRef,
+  }),
 });
 
 beforeEach(() => {

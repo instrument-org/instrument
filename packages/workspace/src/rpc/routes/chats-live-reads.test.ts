@@ -8,7 +8,7 @@ import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
 import { recordMessageChanged } from "../../lib/record-changes";
 import { sessionOfChat } from "../../lib/record-folders";
-import { setWorkspaceActorRef } from "../../lib/workspace-actor-ref";
+import { setWorkspaceRef } from "../../lib/workspace-ref";
 import {
   getWorkspaceConfig,
   setWorkspaceConfig,
@@ -24,6 +24,7 @@ import { withTestRecords } from "../../test/helpers/with-test-records";
 import { type WorkspaceRPCContext } from "../base";
 import { chats } from "./chats";
 import { session } from "./session";
+import { recordingWorkspace } from "../../test/helpers/recording-workspace";
 
 /**
  * What a chat's live routes read again while a turn streams in: a change to
@@ -50,9 +51,7 @@ beforeEach(() => {
     ),
   });
   // No agent is alive in a test; the task list asks the machine whether one is.
-  setWorkspaceActorRef({
-    getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-  } as never);
+  setWorkspaceRef(recordingWorkspace());
   controller = new AbortController();
 });
 

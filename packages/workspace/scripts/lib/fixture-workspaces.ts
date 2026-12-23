@@ -18,9 +18,9 @@ import {
 import { chatDir, loadChatIndex } from "../../src/lib/record-folders";
 import { resolveWorkspaceFilePaths } from "../../src/lib/resolve-workspace-file-path";
 import { workDir } from "../../src/lib/work-dir";
-import { setWorkspaceActorRef } from "../../src/lib/workspace-actor-ref";
+import { setWorkspaceRef } from "../../src/lib/workspace-ref";
 import { setWorkspaceConfig } from "../../src/lib/workspace-config";
-import { type WorkspaceActorRef } from "../../src/machines/workspace";
+import { type Workspace } from "../../src/lib/workspace";
 import { AbsolutePathSchema } from "../../src/schemas/paths";
 import { createStubWorkspaceConfig } from "./stub-workspace-config";
 import { installReporter } from "../../src/lib/reporter";
@@ -50,13 +50,13 @@ export interface ReadChat {
 
 /**
  * A workspace with no agent running, which is what the chat list asks of the
- * workspace's actor: a chat's row says whether one of its agents is alive.
- * Cast because a reader asks only for the sessions running, and an actor
+ * workspace: a chat's row says whether one of its agents is alive. Cast
+ * because a reader asks only for the sessions running, and a workspace
  * cannot be made without the whole runtime.
  */
 const idleWorkspace = {
-  getSnapshot: () => ({ context: { sessionRefsByChatId: new Map() } }),
-} as unknown as WorkspaceActorRef;
+  sessionRefsByChatId: new Map(),
+} as unknown as Workspace;
 
 /**
  * Reads a workspace the way the app does once it has launched on it: the
@@ -89,7 +89,7 @@ export async function readWorkspace({
   });
   setWorkspaceConfig(config);
   installReporter(config.captureException);
-  setWorkspaceActorRef(idleWorkspace);
+  setWorkspaceRef(idleWorkspace);
   // In place of the chats of another workspace this process read.
   await loadChatIndex();
   const records = new ChatRecords({

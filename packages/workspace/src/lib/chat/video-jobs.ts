@@ -31,7 +31,7 @@ import {
   selectedModelWords,
 } from "../select-media-model";
 import { sessionToolFs, type ToolFs } from "../tool-fs";
-import { getWorkspaceActorRef } from "../workspace-actor-ref";
+import { getWorkspaceRef } from "../workspace-ref";
 import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
 import { enqueueWake, type WakePart } from "./wake-queue";
@@ -312,7 +312,7 @@ async function step(id: StoreId.Part): Promise<void> {
       key: "videos",
       merge: together,
       part: { data: { videos: [outcome] }, type: "data-videoEvent" },
-      workspaceRef: getWorkspaceActorRef(),
+      workspaceRef: getWorkspaceRef(),
     });
   }
   // The note is what the chat keeps, so the job goes only once it is there.

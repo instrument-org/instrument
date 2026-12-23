@@ -60,7 +60,7 @@ const rejectBrowserTarget = () => {
   return Promise.reject(new Error("browser not available in test setup"));
 };
 
-// Install a workspace config for every test, the way the workspace machine does
+// Install a workspace config for every test, the way startWorkspace does
 // at boot in production. Without it, code that reads getWorkspaceConfig() would
 // need an "if initialized" escape hatch just to survive tests. Tests that need
 // specific paths override it (createMockChatConfig). Keep this setup free of

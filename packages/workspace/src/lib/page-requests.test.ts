@@ -55,6 +55,7 @@ function event(
 function starts(
   requestId: string,
   {
+    loaderId = "document",
     method = "GET",
     target = PAGE,
     type = "Fetch",
@@ -63,7 +64,7 @@ function starts(
 ) {
   event(
     "Network.requestWillBeSent",
-    { request: { method, url }, requestId, type },
+    { loaderId, request: { method, url }, requestId, type },
     { target },
   );
 }
@@ -230,6 +231,7 @@ describe("holdForPageRequests", () => {
   it.each([
     ["a picture", { type: "Image" }],
     ["an event source", { type: "EventSource" }],
+    ["a worker's own script", { loaderId: "", type: "Script" }],
     ["another tab's", { target: OTHER_PAGE }],
     ["an address that is not on the web", { url: "blob:https://a.example/1" }],
   ])("does not hold for %s", async (_what, request) => {

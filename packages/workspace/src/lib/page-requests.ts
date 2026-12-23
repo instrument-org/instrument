@@ -184,6 +184,7 @@ export function notePageEvent(
     canceled?: boolean;
     errorText?: string;
     frame?: { parentId?: string };
+    loaderId?: string;
     request?: { method: string; url: string };
     requestId?: string;
     response?: { mimeType: string; status: number };
@@ -213,10 +214,14 @@ export function notePageEvent(
       return;
     }
     const redirected = watch.loading.get(key);
+    // A worker's own script, which no document loads, starts on the page's
+    // session and never finishes there: only the worker's hears that it has.
+    const isWorkerScript = type === "Script" && params.loaderId === "";
     const counts =
       Date.now() < watch.deadline &&
       (watch.targetId === undefined || watch.targetId === targetId) &&
       COUNTED_TYPES.has(type) &&
+      !isWorkerScript &&
       /^https?:/i.test(request.url) &&
       watch.loading.size < MAX_REQUESTS;
     if (redirected !== undefined || counts) {

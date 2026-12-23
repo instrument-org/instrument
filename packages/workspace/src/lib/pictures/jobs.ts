@@ -1,20 +1,22 @@
 import type { WindowBox } from "../../schemas/window-look";
 
-import { joinPieces, type PiecesToJoin } from "./join-pieces.ts";
+import { joinedPng, joinPieces, type PiecesToJoin } from "./join-pieces.ts";
 import { maskedWindow, type WindowPixels } from "./masked-window.ts";
 import { type PagePicture, pagePictures } from "./page-pictures.ts";
-import { type Bitmap, encodePng } from "./png.ts";
+import { type Bitmap, encodePngInBands } from "./png.ts";
 
 /** The work on pictures the picture worker does, each kind with what it takes and what it answers. */
 export interface PictureJobs {
   /** The pieces of a capture taken in several, joined into one image (`joinPieces`). */
   join: { input: PiecesToJoin; output: Bitmap };
+  /** The pieces of a capture taken in several, as one PNG (`joinedPng`). */
+  joinedPng: { input: PiecesToJoin; output: Uint8Array };
   /** Each page of a PDF as a picture (`pagePictures`). */
   pages: {
     input: { dpi: number; pdf: Uint8Array; wasmPath: string };
     output: PagePicture[];
   };
-  /** A bitmap as a PNG, a fast one where it says so (`encodePng`). */
+  /** A bitmap as a PNG, a fast one where it says so (`encodePngInBands`). */
   png: { input: Bitmap & { fast?: boolean }; output: Uint8Array };
   /** A window's frame as a PNG with parts of it blanked and the pointer drawn (`maskedWindow`). */
   window: {
@@ -42,8 +44,9 @@ export async function doPictureJob<K extends PictureJobKind>(
     ) => PictureJobs[Kind]["output"] | Promise<PictureJobs[Kind]["output"]>;
   } = {
     join: joinPieces,
+    joinedPng,
     pages: pagePictures,
-    png: (picture) => encodePng(picture, { fast: picture.fast }),
+    png: (picture) => encodePngInBands(picture, { fast: picture.fast }),
     window: maskedWindow,
   };
   return await jobs[kind](input);

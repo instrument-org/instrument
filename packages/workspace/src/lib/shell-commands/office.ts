@@ -504,6 +504,14 @@ class OfficeRun {
       }
       const outcome = writeBack(original, exported);
       if (!check) {
+        // The values belong to the workbook as it was read, and writing them
+        // would take a save made meanwhile with it.
+        const current = await this.ctx.fs.readFileBuffer(file.spelled);
+        if (!Buffer.from(current).equals(Buffer.from(original))) {
+          throw new Error(
+            `${this.display(file.spelled)} was changed while it was being recalculated, so nothing was written; run it again.`,
+          );
+        }
         await this.ctx.fs.writeFile(file.spelled, outcome.bytes);
       }
       const changed =

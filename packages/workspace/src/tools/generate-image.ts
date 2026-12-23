@@ -313,8 +313,11 @@ async function* imageFrames({
     yield err(typed.error);
     return;
   }
-  // Strip extension if mistakenly provided
-  const parsedPath = path.posix.parse(typed.value);
+  // Strip an image's extension if mistakenly provided: the model's own is
+  // added, and a name's other dots (`logo-v1.2`) are part of it.
+  const { dir, ...parsed } = path.posix.parse(typed.value);
+  const isImageExt = String(mime.lookup(parsed.ext)).startsWith("image/");
+  const parsedPath = { dir, name: isImageExt ? parsed.name : parsed.base };
 
   // A folder the rules keep closed refuses here, before the model is paid
   // for, with the note that says what to ask for.
@@ -374,6 +377,17 @@ async function* imageFrames({
     sourceImageBuffers = prepared.value;
   }
 
+  // What each path held before a frame was drawn over it, until the finished
+  // image is there.
+  const before = new Map<string, Uint8Array | undefined>();
+  const putBack = async () => {
+    for (const [filename, bytes] of before) {
+      await (bytes === undefined
+        ? files.fs.rm(filename, { force: true })
+        : files.fs.writeFile(filename, bytes));
+    }
+  };
+
   // Each frame overwrites the same path so the UI preview fills in place.
   const writeFrame = (frameImages: { base64: string; mediaType: string }[]) =>
     Promise.all(
@@ -390,6 +404,17 @@ async function* imageFrames({
 
         const imageBuffer = Buffer.from(image.base64, "base64");
 
+        if (!before.has(filename)) {
+          before.set(
+            filename,
+            await files.fs.readFileBuffer(filename).catch((error: unknown) => {
+              if (isMissing(error)) {
+                return undefined;
+              }
+              throw error;
+            }),
+          );
+        }
         await files.fs.writeFile(filename, imageBuffer);
         const stats = await files.fs.stat(filename);
 
@@ -454,103 +479,112 @@ async function* imageFrames({
 
   let lastPartialWriteMs = 0;
 
-  for await (const chunk of generateImageStream({
-    count: 1,
-    parameters: requestedSettings(input),
-    prompt: input.prompt,
-    selected: selected.value,
-    sessionId,
-    signal,
-    sourceImages: sourceImageBuffers,
-    chatId,
-    workspaceConfig: getWorkspaceConfig(),
-    workspaceServerURL: getWorkspaceServerURL(),
-  })) {
-    if (chunk.isErr()) {
-      const generateError = chunk.error;
+  // A failure or a stop partway leaves the picture that was there, never a
+  // half-drawn one.
+  try {
+    for await (const chunk of generateImageStream({
+      count: 1,
+      parameters: requestedSettings(input),
+      prompt: input.prompt,
+      selected: selected.value,
+      sessionId,
+      signal,
+      sourceImages: sourceImageBuffers,
+      chatId,
+      workspaceConfig: getWorkspaceConfig(),
+      workspaceServerURL: getWorkspaceServerURL(),
+    })) {
+      if (chunk.isErr()) {
+        const generateError = chunk.error;
 
-      switch (generateError.type) {
-        case "workspace-image-refused-error": {
-          const { refusal } = generateError;
-          yield ok({
-            errorMessage:
-              refusal.code === "usage-limit-exceeded"
-                ? `Your ${APP_NAME} usage has run out for now.`
-                : `Your ${APP_NAME} account needs a plan to make images.`,
-            errorType: "refused" as const,
-            imageModel,
-            refusal,
-            state: "failure" as const,
-          });
-          return;
-        }
-        case "workspace-api-call-error": {
-          yield ok({
-            errorMessage: generateError.message,
-            errorType: "api-call" as const,
-            imageModel,
-            responseBody: generateError.responseBody,
-            state: "failure" as const,
-          });
-          return;
-        }
-        case "workspace-provider-limitation-error": {
-          yield ok({
-            errorMessage: generateError.message,
-            errorType: "provider-limitation" as const,
-            imageModel,
-            state: "failure" as const,
-          });
-          return;
-        }
-        default: {
-          generateError satisfies never;
-          yield executeError(JSON.stringify(generateError));
-          return;
+        switch (generateError.type) {
+          case "workspace-image-refused-error": {
+            const { refusal } = generateError;
+            yield ok({
+              errorMessage:
+                refusal.code === "usage-limit-exceeded"
+                  ? `Your ${APP_NAME} usage has run out for now.`
+                  : `Your ${APP_NAME} account needs a plan to make images.`,
+              errorType: "refused" as const,
+              imageModel,
+              refusal,
+              state: "failure" as const,
+            });
+            return;
+          }
+          case "workspace-api-call-error": {
+            yield ok({
+              errorMessage: generateError.message,
+              errorType: "api-call" as const,
+              imageModel,
+              responseBody: generateError.responseBody,
+              state: "failure" as const,
+            });
+            return;
+          }
+          case "workspace-provider-limitation-error": {
+            yield ok({
+              errorMessage: generateError.message,
+              errorType: "provider-limitation" as const,
+              imageModel,
+              state: "failure" as const,
+            });
+            return;
+          }
+          default: {
+            generateError satisfies never;
+            yield executeError(JSON.stringify(generateError));
+            return;
+          }
         }
       }
-    }
 
-    const {
-      appliedParameters,
-      config,
-      images,
-      kind,
-      modelId,
-      modelIdServed,
-      quality,
-      usage,
-    } = chunk.value;
+      const {
+        appliedParameters,
+        config,
+        images,
+        kind,
+        modelId,
+        modelIdServed,
+        quality,
+        usage,
+      } = chunk.value;
 
-    if (kind === "partial") {
-      const now = Date.now();
-      if (now - lastPartialWriteMs < PARTIAL_THROTTLE_MS) {
-        continue;
+      if (kind === "partial") {
+        const now = Date.now();
+        if (now - lastPartialWriteMs < PARTIAL_THROTTLE_MS) {
+          continue;
+        }
+        lastPartialWriteMs = now;
       }
-      lastPartialWriteMs = now;
+
+      const writtenImages = await writeFrame(images);
+      if (kind === "final") {
+        before.clear();
+      }
+
+      yield ok({
+        appliedParameters,
+        images: writtenImages,
+        modelId,
+        modelIdServed,
+        ...(quality && { quality }),
+        provider: {
+          displayName: config.displayName,
+          id: config.id,
+          type: config.type,
+        },
+        sourceImages,
+        state: "success" as const,
+        usage: {
+          inputTokens: usage?.inputTokens,
+          outputTokens: usage?.outputTokens,
+          totalTokens: usage?.totalTokens,
+        },
+      });
     }
-
-    const writtenImages = await writeFrame(images);
-
-    yield ok({
-      appliedParameters,
-      images: writtenImages,
-      modelId,
-      modelIdServed,
-      ...(quality && { quality }),
-      provider: {
-        displayName: config.displayName,
-        id: config.id,
-        type: config.type,
-      },
-      sourceImages,
-      state: "success" as const,
-      usage: {
-        inputTokens: usage?.inputTokens,
-        outputTokens: usage?.outputTokens,
-        totalTokens: usage?.totalTokens,
-      },
-    });
+  } finally {
+    await putBack();
   }
 }
 

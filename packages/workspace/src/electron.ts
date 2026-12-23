@@ -1,7 +1,6 @@
 // What the desktop app's main process loads from the workspace once its first
 // window is up, with what it loads before that (`./launch`).
 export * from "./launch";
-export { newestActionIn } from "./lib/actions/log";
 export { modelWords } from "./lib/actions/model-words";
 export { REPEAT_WINDOW_MS } from "./lib/actions/read";
 export {
@@ -191,12 +190,6 @@ export {
   writeDeviceStatusFile,
   writeDeviceStatusFileSync,
 } from "./lib/records/device-status-file";
-export {
-  isSameModelList,
-  type ListedModel,
-  readDeviceModels,
-  writeDeviceModelsFile,
-} from "./lib/records/device-models-file";
 export {
   openSyncedStore,
   type SyncedStore,

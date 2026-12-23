@@ -141,7 +141,7 @@ export interface MediaModels<Model> {
 }
 
 /** What a media model list answers. */
-export interface MediaModelList<Model> {
+interface MediaModelList<Model> {
   connections: {
     displayName?: string;
     firstModelURI?: AIGatewayModelURI.Type;

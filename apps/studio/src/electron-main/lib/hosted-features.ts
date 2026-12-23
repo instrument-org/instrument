@@ -1,4 +1,3 @@
-import { holdsBackModels } from "@instrument-org/shared";
 import { type PlatformRefusal } from "@instrument-org/ai-gateway/electron";
 import { sleep } from "radashi";
 
@@ -112,16 +111,6 @@ export async function readAccountState(): Promise<string | undefined> {
  */
 export function lastReadAccountState(): string | undefined {
   return last?.token === getToken() ? last?.account?.state : undefined;
-}
-
-/**
- * Whether the last status read for this sign-in found an account that can't
- * run Instrument's models; false before one. For a read too frequent to ask
- * the platform each time.
- */
-export function lastReadHeldBackModels(): boolean {
-  const state = lastReadAccountState();
-  return state !== undefined && holdsBackModels({ state });
 }
 
 /**

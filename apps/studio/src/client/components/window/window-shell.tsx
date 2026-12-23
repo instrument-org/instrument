@@ -12,6 +12,7 @@ import { setFilesTabOpener } from "@/client/lib/show-in-files";
 import { draftsAtom } from "@/client/drafts/store";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
+import { Spinner } from "@/client/components/ui/spinner";
 import { ActiveTabProvider } from "@/client/hooks/use-active-tab";
 import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { useGroupTabRouters } from "@/client/hooks/use-group-tab-routers";
@@ -127,6 +128,9 @@ import { useScreenWays } from "./use-screen-ways";
 import { useShellWays, useSidebarWays } from "./use-shell-ways";
 import { NewProjectDialog, type NewProject } from "./new-project-dialog";
 import { UpdateCheckToast } from "./update-check-toast";
+
+/** How long a window may take to open before it shows that it is still opening. */
+const SLOW_OPENING_MS = 2000;
 
 export function WindowShell({
   routers,
@@ -522,7 +526,17 @@ export function WindowShell({
   }
 
   if (!screens) {
-    return <WindowFrame isOpening />;
+    // A window that takes longer than a launch should to open (its workspace
+    // host slow to start) gets a spinner over the shape, late enough that an
+    // ordinary launch never shows it.
+    return (
+      <>
+        <WindowFrame isOpening />
+        <div className="pointer-events-none fixed inset-0 flex items-center justify-center">
+          <Spinner className="size-6" delay={SLOW_OPENING_MS} />
+        </div>
+      </>
+    );
   }
 
   const shell: Shell = {

@@ -11,7 +11,9 @@ import {
   ChatIdSchema,
   StoreId,
 } from "@instrument-org/workspace/client";
+import { StopCircleIcon } from "@phosphor-icons/react/StopCircle";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TaskCardRow } from "./task-card";
@@ -218,7 +220,13 @@ describe("TaskCardRow for a task asked of another computer", () => {
     if (place?.querySelector(".text-warning-700")) {
       return "warning";
     }
-    return place?.querySelector("svg") ? "check" : "none";
+    const drawing = place?.querySelector("path")?.getAttribute("d");
+    if (!drawing) {
+      return "none";
+    }
+    return renderToStaticMarkup(<StopCircleIcon />).includes(drawing)
+      ? "stop"
+      : "check";
   };
   const face = () => ({ mark: mark(), text: document.body.textContent });
 
@@ -273,7 +281,7 @@ describe("TaskCardRow for a task asked of another computer", () => {
       { mark: "warning", text: "Couldn’t startPricing" },
     ],
     [
-      "stopped before it started there, with no check",
+      "stopped before it started there, with a stop mark",
       {
         ...unstarted(
           { kind: "done", line: "Stopped before it started on Studio Mac" },
@@ -282,7 +290,7 @@ describe("TaskCardRow for a task asked of another computer", () => {
         stoppedBy: "person",
       },
       {
-        mark: "none",
+        mark: "stop",
         text: "Stopped before it started on Studio MacPricing",
       },
     ],

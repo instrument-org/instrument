@@ -8,6 +8,7 @@ import {
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { PauseIcon } from "@phosphor-icons/react/Pause";
 import { StopIcon } from "@phosphor-icons/react/Stop";
+import { StopCircleIcon } from "@phosphor-icons/react/StopCircle";
 import { AnimatePresence } from "motion/react";
 import { type ReactNode, use, useState } from "react";
 
@@ -199,7 +200,9 @@ function LiveTaskCard({
           <WarningMark />
         ) : facts?.waiting ? (
           <PauseIcon className="size-4 text-faint-foreground" />
-        ) : facts?.handedOn || facts?.stopped || facts?.gone ? null : (
+        ) : facts?.stopped ? (
+          <StopCircleIcon className="size-4 text-faint-foreground" />
+        ) : facts?.handedOn || facts?.gone ? null : (
           // Only a task that finished wears the check.
           <CheckIcon className="size-4 text-faint-foreground" />
         )

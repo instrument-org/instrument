@@ -46,11 +46,12 @@ import { MessageEditingContext } from "./message-editing";
 import { type EditSource } from "../reply-blocks/message-edits";
 
 import { cn } from "@/client/lib/utils";
+import { ChatBox, ChatBoxActions, ChatBoxHead } from "../chat-box";
 import { type RunAgain } from "../message-error";
-import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { MessageScrollerItem } from "../ui/message-scroller";
 import { Spinner } from "../ui/spinner";
+import { WarningMark } from "../warning-mark";
 import {
   type TranscriptActions,
   TranscriptActionsContext,
@@ -365,16 +366,17 @@ export function Transcript({
             )}
           {pausedAtMaxSteps && onContinue && (
             <MessageScrollerItem key="continue">
-              <Alert variant="warning">
-                <AlertDescription className="flex flex-col gap-3">
-                  <div>
-                    Instrument paused after working on its own for a while.
-                  </div>
-                  <Button onClick={onContinue} size="sm" variant="secondary">
+              <ChatBox role="alert">
+                <ChatBoxHead
+                  icon={<WarningMark className="size-4.5" />}
+                  title="Instrument paused after working on its own for a while."
+                />
+                <ChatBoxActions>
+                  <Button onClick={onContinue} size="compact" variant="brand">
                     Keep going
                   </Button>
-                </AlertDescription>
-              </Alert>
+                </ChatBoxActions>
+              </ChatBox>
             </MessageScrollerItem>
           )}
           {isDeveloperMode && (

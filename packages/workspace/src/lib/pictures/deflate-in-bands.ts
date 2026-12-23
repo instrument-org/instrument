@@ -60,7 +60,8 @@ function zlibHeader({ level = 6, strategy = 0 }: zlib.ZlibOptions): Buffer {
  * band but the last ends on a flush, so the next one starts on a whole
  * byte, and is primed with the end of the one before, so a match can reach
  * back across the cut as it would in one stream. The checksum is taken here
- * while the pool compresses.
+ * while the pool compresses. Bytes that fit in one band are compressed on
+ * the calling thread.
  */
 export async function deflateInBands(
   parts: readonly Uint8Array[],
@@ -68,6 +69,14 @@ export async function deflateInBands(
 ): Promise<Buffer> {
   const total = parts.reduce((sum, part) => sum + part.byteLength, 0);
   const bandSize = Math.max(SMALLEST_BAND, Math.ceil(total / BANDS_AT_ONCE));
+  // Bytes one band holds gain nothing from the pool, so they are compressed
+  // here, without the wait for a pool thread.
+  if (total <= bandSize) {
+    return zlib.deflateSync(
+      parts.length === 1 && parts[0] ? parts[0] : Buffer.concat(parts),
+      options,
+    );
+  }
   const bands: Uint8Array[] = [];
   for (const part of parts) {
     const count = Math.ceil(part.byteLength / bandSize);
@@ -105,9 +114,7 @@ export async function deflateInBands(
   trailer.writeUInt32BE(adler, 0);
   return Buffer.concat([
     zlibHeader(options),
-    ...(bands.length > 0
-      ? await Promise.all(compressed)
-      : [zlib.deflateRawSync(Buffer.alloc(0), options)]),
+    ...(await Promise.all(compressed)),
     trailer,
   ]);
 }

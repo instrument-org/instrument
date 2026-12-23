@@ -14,16 +14,21 @@ function rowsLike(length: number, seed: number) {
 }
 
 describe("deflateInBands", () => {
-  it("answers what deflateSync does for bytes one band holds", async () => {
-    const bytes = rowsLike(40_000, 3);
+  it("opens a stream of several bands as zlib does for the same settings", async () => {
+    const parts = [rowsLike(600_000, 3), rowsLike(600_000, 4)];
 
     for (const options of [
       { level: 6 },
       { level: 1, strategy: zlib.constants.Z_RLE },
     ]) {
-      expect(await deflateInBands([bytes], options)).toEqual(
-        zlib.deflateSync(bytes, options),
-      );
+      const stream = await deflateInBands(parts, options);
+      expect({
+        header: [...stream.subarray(0, 2)],
+        readsBack: zlib.inflateSync(stream).equals(Buffer.concat(parts)),
+      }).toEqual({
+        header: [...zlib.deflateSync(parts[0] ?? [], options).subarray(0, 2)],
+        readsBack: true,
+      });
     }
   });
 

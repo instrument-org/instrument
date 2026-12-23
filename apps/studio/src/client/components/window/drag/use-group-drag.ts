@@ -359,13 +359,15 @@ function heldInGroup(
  * (`UnderPoint`): a composer's box and a folder in Files
  * (`data-file-drop-region`), a field that takes words, and anything
  * standing over the page there, as a dialog or a page in a frame of its own
- * does. Nothing else in a page takes a drop, an open file's editor
- * included, so files let go there open beside it as tabs instead of going
- * into it.
+ * does. Files over anything else go to the page's message box, where it has
+ * one (`data-message-box`). Nothing else in a page takes a drop, an open
+ * file's editor included, so files let go there open beside it as tabs
+ * instead of going into it.
  */
 function underPointOf(
   page: Element | null | undefined,
   point: Point,
+  held: Held["kind"],
 ): UnderPoint | undefined {
   const under = document.elementFromPoint(point.x, point.y);
   if (
@@ -381,12 +383,55 @@ function underPointOf(
   if (region && page.contains(region)) {
     return region.hasAttribute("data-folder-drop") ? "folder" : "box";
   }
+  if (held === "files" && hasMessageBox(page)) {
+    return "message";
+  }
   const isField =
     (under instanceof HTMLElement && under.isContentEditable) ||
     under.closest(
       "textarea, input:not([type]), input[type=text], input[type=search], input[type=url], input[type=email]",
     ) !== null;
   return isField ? "text" : undefined;
+}
+
+/** Whether a side's page shows a message box; a screen kept behind the one up has one out of sight. */
+function hasMessageBox(page: Element) {
+  return [...page.querySelectorAll("[data-message-box]")].some((box) =>
+    box.checkVisibility({ visibilityProperty: true }),
+  );
+}
+
+/**
+ * Where a side shows that what is held opens as its last tab: its strip,
+ * with the line after the last tab, or the top row of its page while it
+ * draws no strip.
+ */
+function lastTabRowOf(
+  strip: Element | null | undefined,
+  page: Rect,
+): NonNullable<Extract<Landing, { kind: "side" }>["row"]> {
+  const lit = rectOf(strip);
+  const last = rectOf(
+    [...(strip?.querySelectorAll("[data-tab-key]") ?? [])].at(-1),
+  );
+  const shown = rectOf(strip?.querySelector("[data-strip-scroller]")) ?? lit;
+  if (!lit || !shown || !last) {
+    return { lit: { ...page, height: Math.min(page.height, SIDE_HEAD_PX) } };
+  }
+  return {
+    line: {
+      height: last.height - LINE_INSET_PX * 2,
+      left:
+        clamp(
+          last.left + last.width + END_LINE_PX,
+          shown.left + 1,
+          shown.left + shown.width - 1,
+        ) - 1,
+      top: last.top + LINE_INSET_PX,
+      width: 2,
+    },
+    lit,
+  };
 }
 
 /**
@@ -428,8 +473,9 @@ function sideShows(tab: WindowTab | undefined): SideShows {
  * content goes to whatever in the page takes it (a composer, a field, a web
  * page, a folder in Files); a new tab nobody has written in turns into
  * files or a link; and content anywhere else joins the side under the
- * pointer. A tab, a bookmark or a whole group from this window lands
- * nowhere on a page but its edge, which reaches deeper for them
+ * pointer, shown on that side's tab bar (`lastTabRowOf`). A tab, a bookmark
+ * or a whole group from this window lands nowhere on a page but its edge,
+ * which reaches deeper for them
  * (`edgeAt`), a place nowhere on a page at all, and a whole group that
  * came free of the sidebar inside an edge waits until the pointer has been
  * out of it (`waitingEnd`). The margin between an outer page and the
@@ -488,7 +534,7 @@ export function useSidePagesTarget({
               sides,
               waits: waitingEnd(held, edgeAt({ held: heldIn, point, sides })),
             });
-            return pageLandingOf({
+            const landing = pageLandingOf({
               group,
               held,
               input,
@@ -502,10 +548,25 @@ export function useSidePagesTarget({
               tab: up?.id,
               under:
                 input === "native"
-                  ? underPointOf(pageOf(at), point)
+                  ? underPointOf(pageOf(at), point, held.kind)
                   : undefined,
               zone,
             });
+            return landing !== undefined &&
+              landing !== "native" &&
+              landing.kind === "side" &&
+              !landing.edge &&
+              !landing.isMiddle
+              ? {
+                  ...landing,
+                  row: lastTabRowOf(
+                    scroller()?.querySelector(
+                      `[data-group-tabs="${landing.side}"]`,
+                    ),
+                    landing.lit,
+                  ),
+                }
+              : landing;
           },
           // Read once a frame wherever the pointer is, so a whole group
           // waiting at an edge it came free inside sees the pointer leave

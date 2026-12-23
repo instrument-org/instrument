@@ -957,7 +957,7 @@ export function NewChatView({
         )}
       </div>
       {/* The composer, where files let go on a new tab nobody has written
-          in attach to the first message; anywhere else on the tab they
+          in attach to the first message; anywhere else on that tab they
           open in it (`useSidePagesTarget`). */}
       <div
         className={cn(

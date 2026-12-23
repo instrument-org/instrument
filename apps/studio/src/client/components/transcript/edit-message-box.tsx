@@ -124,6 +124,7 @@ export function EditMessageBox({
         }}
         placeholder="Your message"
         ref={ref}
+        takesPageFiles={false}
       />
     </div>
   );

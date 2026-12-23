@@ -1,11 +1,22 @@
-import { AIProviderIcon } from "@/client/components/ai-provider-icon";
-import { ConnectIcon } from "@/client/components/connect-button";
+import { ProviderLead } from "@/client/components/toast-brand-leads";
 import { type ConnectResult } from "@/client/hooks/use-connect-flow";
 import { type ConnectProvider } from "@/shared/connect-outcome";
-import { OUR_MODELS } from "@instrument-org/shared";
+import { type AIProviderType, OUR_MODELS } from "@instrument-org/shared";
 
 import { connectToast } from "./connect-copy";
 import { toast } from "./toast";
+
+/**
+ * What a success leads with the logo of, so it reads apart from every other
+ * toast. Instrument is its own here, not Google's, since signing in is how
+ * it was reached rather than what it is.
+ */
+const PROVIDER_TYPES: Record<ConnectProvider, AIProviderType> = {
+  chatgpt: "chatgpt-account",
+  claude: "claude-account",
+  grok: "grok-account",
+  instrument: OUR_MODELS.providerType,
+};
 
 /**
  * Says how a connect ended in a toast, for a surface with no room of its own
@@ -32,20 +43,6 @@ export function showConnectToast(
   }
   toast.success(copy.title, {
     description: copy.description,
-    icon: <SuccessMark provider={provider} />,
+    lead: <ProviderLead type={PROVIDER_TYPES[provider]} />,
   });
-}
-
-/**
- * A success leads with the mark of what it connected, so it reads apart from
- * every other toast; a failure keeps the warning, whose color is the news.
- * Instrument is its own mark here, not Google's, since signing in is how it
- * was reached rather than what it is.
- */
-function SuccessMark({ provider }: { provider: ConnectProvider }) {
-  return provider === "instrument" ? (
-    <AIProviderIcon className="size-4" colored type={OUR_MODELS.providerType} />
-  ) : (
-    <ConnectIcon className="size-4" provider={provider} />
-  );
 }

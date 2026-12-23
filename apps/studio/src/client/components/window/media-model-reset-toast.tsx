@@ -1,3 +1,5 @@
+import { ProviderLead } from "@/client/components/toast-brand-leads";
+import { readModelURI } from "@instrument-org/ai-gateway/client";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { keepListening } from "@/client/lib/keep-listening";
 import { type MediaKind } from "@/client/lib/media-kind";
@@ -6,9 +8,9 @@ import { rpcClient } from "@/client/rpc/client";
 import { type MediaModelReset } from "@/shared/media-model";
 import { useEffect } from "react";
 
-const WORDS: Record<MediaKind, { plural: string; title: string }> = {
-  image: { plural: "Images", title: "Image model reset" },
-  video: { plural: "Videos", title: "Video model reset" },
+const WORDS: Record<MediaKind, { changed: string; reset: string }> = {
+  image: { changed: "Image model changed", reset: "Image model reset" },
+  video: { changed: "Video model changed", reset: "Video model reset" },
 };
 
 /**
@@ -22,7 +24,8 @@ export function MediaModelResetToast({ kind }: { kind: MediaKind }) {
     const controller = new AbortController();
     void keepListening<MediaModelReset>({
       onEach: ({ fallback }) => {
-        toast(WORDS[kind].title, {
+        const provider = fallback && readModelURI(fallback.uri)?.provider;
+        toast(fallback ? WORDS[kind].changed : WORDS[kind].reset, {
           ...((kind === "image" || fallback) && {
             action: {
               label: "Change",
@@ -32,7 +35,10 @@ export function MediaModelResetToast({ kind }: { kind: MediaKind }) {
             },
           }),
           ...(fallback && {
-            description: `${WORDS[kind].plural} use ${fallback.model} on ${fallback.connection} now.`,
+            line: `${fallback.model} on ${fallback.connection}`,
+          }),
+          ...(provider && {
+            lead: <ProviderLead type={provider} />,
           }),
         });
       },

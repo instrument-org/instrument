@@ -134,7 +134,7 @@ export function restoreUnsentFeedback() {
   const { draft, request } = draftOf(kept.data);
   store.set(feedbackDraftAtom, draft);
   keepUnsentFeedback(draft);
-  toast("Your feedback didn’t finish sending.", {
+  toast("Your feedback didn’t finish sending", {
     action: {
       label: "Open",
       onClick: () => {

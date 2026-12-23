@@ -12,16 +12,37 @@ const { holdThroughBoot } = await import("./early-window-hold");
 const event = () => ({ preventDefault: vi.fn() });
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-function heldWindow({ isMac = true, onScreen = true } = {}) {
+function heldWindow({
+  isMac = true,
+  onScreen = true,
+  quitIsHandled = (): boolean => false,
+} = {}) {
   const window = Object.assign(new EventEmitter(), {
     focus: vi.fn(),
     isDestroyed: () => false,
   });
-  const letGo = holdThroughBoot(window, { canFocus: () => onScreen, isMac });
+  const letGo = holdThroughBoot(window, {
+    canFocus: () => onScreen,
+    isMac,
+    quitIsHandled,
+  });
   return { letGo, window };
 }
 
 describe("holding the early window through boot", () => {
+  it("leaves a quit to the workspace's own quit once that is set up, and asks it nothing again", async () => {
+    vi.mocked(app.quit).mockClear();
+    const { letGo } = heldWindow({ quitIsHandled: () => true });
+
+    const quit = event();
+    app.emit("before-quit", quit);
+    letGo();
+    await flush();
+
+    expect(quit.preventDefault).not.toHaveBeenCalled();
+    expect(app.quit).not.toHaveBeenCalled();
+  });
+
   it("keeps the window open and a quit waiting until boot lets go, then quits", async () => {
     vi.mocked(app.quit).mockClear();
     const { letGo, window } = heldWindow();

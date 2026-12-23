@@ -283,10 +283,35 @@ describe("the workspace's start in main", () => {
     expect(quits.ask()).toBe(false);
   });
 
+  it("asks a held quit again once the workspace's own quit is set up, with the upgrades still not answered", async () => {
+    const { openWindowsWhileStarting, startWorkspace } = await load();
+    // The launch's upgrades, which never answer.
+    workspaceActor.next = new Promise(() => undefined);
+    const quits = quitsAt();
+    const serveRoutes = vi.fn(() => Promise.resolve());
+    void openWindowsWhileStarting({
+      openWindows: () => undefined,
+      quits,
+      serveRoutes,
+      started: startWorkspace(),
+    });
+    await vi.waitFor(() => {
+      expect(calls).toContain("createWorkspaceActor");
+    });
+    expect(quits.ask()).toBe(true);
+
+    quits.handle();
+    await vi.waitFor(() => {
+      expect(quits.app.quit).toHaveBeenCalledTimes(1);
+    });
+    expect(quits.ask()).toBe(false);
+    expect(serveRoutes).not.toHaveBeenCalled();
+  });
+
   it("leaves a quit to the workspace's own quit once that is set up", async () => {
     const { openWindowsWhileStarting } = await load();
     const quits = quitsAt();
-    quits.handled = true;
+    quits.handle();
     let started: () => void = () => undefined;
     const launched = openWindowsWhileStarting({
       openWindows: () => undefined,
@@ -306,6 +331,7 @@ describe("the workspace's start in main", () => {
 
 /** The app's quits as a launch sees them: `ask` sends a quit through every listener and answers whether one held it. */
 function quitsAt() {
+  let markHandled: () => void = () => undefined;
   const listeners = new Set<(event: { preventDefault: () => void }) => void>();
   const quits = {
     app: {
@@ -334,8 +360,16 @@ function quitsAt() {
       }
       return held;
     },
-    handled: false,
-    isHandled: () => quits.handled,
+    /** Sets up the workspace's own quit, as its start does before the upgrades. */
+    handle: () => {
+      quits.handledNow = true;
+      markHandled();
+    },
+    handled: new Promise<void>((resolve) => {
+      markHandled = resolve;
+    }),
+    handledNow: false,
+    isHandled: () => quits.handledNow,
   };
   return quits;
 }

@@ -72,6 +72,8 @@ The quit stops the host stage by stage, each stage bounded by its own deadline, 
 
 The host ignores a stop of the app's process group, so only these stages end it.
 
+The quit's question reads main's one list of what quitting now would cost ([`quit-reasons.ts`](../../apps/studio/src/electron-main/lib/quit-reasons.ts)): the chats at work and the jobs they left running, asked of the host at each quit, the downloads, the scheduled chats, and an upgrade of the workspace folder while one runs. The quit is set up as the start forks the host, before the launch's upgrades, so a quit asked while a step runs, or hangs, asks whether to quit anyway, and Quit Anyway stops the host mid-step, which the next launch finishes, each step being safe to cut off as a Force Quit would. A quit asked before then waits and is asked again once the quit is set up (`openWindowsWhileStarting`).
+
 ## What crosses, and why it lives where it does
 
 Every function of the workspace config is sorted once in `CROSSINGS`, and `protocol.test-d.ts` fails until a new one is:

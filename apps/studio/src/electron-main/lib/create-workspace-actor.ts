@@ -11,6 +11,7 @@ import {
   isQuitApproving,
   isQuitByPerson,
   isQuitGuardForcedInDev,
+  isQuitUnderWay,
   requestQuit,
   startQuit,
 } from "@/electron-main/lib/quit";
@@ -54,8 +55,13 @@ import { getWorkspaceFolder, workspaceInAppData } from "./get-workspace-folder";
 import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
 import { startGettingStarted } from "../getting-started/make-getting-started";
 import { quitMachine } from "./quit-machine";
-import { jobNamesOf, quitPrompt } from "./quit-prompt";
+import { jobNamesOf } from "./quit-prompt";
+import { addQuitReason, confirmQuit, withQuitReason } from "./quit-reasons";
 import { windowForQuitQuestion } from "./quit-question";
+import {
+  markWorkspaceQuitHandled,
+  workspaceQuitIsHandled,
+} from "./workspace-quit-handled";
 import {
   askRunningWorkspace,
   QUIT_FLUSH_MS,
@@ -136,14 +142,6 @@ let backgroundStarted = false;
  */
 let upgraded = false;
 
-/** Whether the workspace's quit handling (its `before-quit`) is set up, which the start does once for the app's run. */
-let quitHandled = false;
-
-/** Whether a quit now goes through the workspace's own quit: its question, Keep running and teardown. */
-export function workspaceQuitIsHandled(): boolean {
-  return quitHandled;
-}
-
 /** What the workspace's start set up in main once the upgrades were done, once for the app's run. */
 let opened:
   | {
@@ -197,25 +195,40 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     upgraded = false;
   }
   const { runs, supervisor: workspaceHost } = hostProcess;
+  // Before the upgrades, which a quit asks about and may stop: a step that
+  // never answers holds nothing but the quit's own question.
+  if (!workspaceQuitIsHandled()) {
+    handleWorkspaceQuit(workspaceHost);
+  }
   if (opened && upgraded) {
     return opened;
   }
   try {
     // Each step is idempotent, so a run that ends under one costs only the
-    // upgrades made again on the next run.
+    // upgrades made again on the next run, and a quit during them only the
+    // upgrades made again on the next launch.
     await timeBootStep("upgradeWorkspace", () =>
-      againOnNextRun(() => upgradeWorkspace({ deviceId, inAppData, rootDir })),
+      withQuitReason({ kind: "updating" }, () =>
+        againOnNextRun(() =>
+          upgradeWorkspace({ deviceId, inAppData, rootDir }),
+        ),
+      ),
     );
   } catch (error) {
     // The host process stopped for good before the upgrades were done: the
     // app opens without the workspace, and Help says Instrument needs to restart.
-    if (workspaceProcessStoppedAt() === undefined) {
+    if (!isQuitUnderWay() && workspaceProcessStoppedAt() === undefined) {
       throw error;
     }
     logger.warn(
       "The launch's upgrades stopped with the workspace process",
       error,
     );
+  }
+  // A quit approved during the upgrades ends the app: nothing of the start
+  // after them is set going under its teardown.
+  if (isQuitUnderWay()) {
+    return new Promise<never>(() => undefined);
   }
   upgraded = true;
   if (opened) {
@@ -238,10 +251,16 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // Its first run starts once main's records copier and place are set,
   // which the workspace reaches through main.
   const started = timeBootStep("startHostRuns", () => runs.startRuns());
-  const browserViewManager = getBrowserViewManager();
   // In the background, once the copier has looked: the upgrades that write
-  // the synced stores, against the local copy.
-  void upgradeWorkspaceStores({ deviceId, records: recordsCopier, rootDir });
+  // the synced stores, against the local copy, which a quit asks about while
+  // they run.
+  void recordsCopier
+    .lookedOnce()
+    .then(() =>
+      withQuitReason({ kind: "updating" }, () =>
+        upgradeWorkspaceStores({ deviceId, records: recordsCopier, rootDir }),
+      ),
+    );
   startGettingStarted({ device: deviceId, records: recordsCopier });
   rememberAppsReady();
   recordInstalledUpdate();
@@ -267,6 +286,23 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     });
   });
   startBackgroundWork(started);
+
+  opened = { recordsCopier, started };
+  return opened;
+}
+
+/**
+ * Sets up the workspace's own quit, once for the app's run, as the start
+ * forks its host and before the launch's upgrades: the quit's questions,
+ * the one over main's list of reasons (`confirmQuit`) among them, with
+ * this module's readers of what the workspace, the downloads and the
+ * schedules would lose added to it, then Keep running and the teardown,
+ * which stops `workspaceHost`.
+ */
+function handleWorkspaceQuit(
+  workspaceHost: ReturnType<typeof startHostProcess>["supervisor"],
+): void {
+  const browserViewManager = getBrowserViewManager();
 
   // The window a quit's question hangs from, so it is a sheet on the window
   // it asks about rather than a detached app-modal box that can end up
@@ -316,62 +352,56 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     return response === 1;
   };
 
-  // Warn before stopping the chats at work and the jobs chats left running,
-  // and, for a quit a person started, before scheduled chats stop running
-  // here.
-  // Fails open so a count error never blocks quitting, nor a workspace that
-  // does not answer in time. A chat waiting on the person is not counted:
-  // its question is still there at the next launch.
-  const confirmQuitWithRunningWork = async (): Promise<boolean> => {
-    let chatCount = 0;
-    let jobNames: string[] = [];
-    try {
-      const [chats, jobs] = await Promise.all([
-        askRunningWorkspace(hostClientNow, (workspace, signal) =>
-          workspace.workspace.chats.agentStatus.aliveChatCount(undefined, {
-            signal,
-          }),
-        ),
-        askRunningWorkspace(hostClientNow, (workspace, signal) =>
-          workspace.internal.control.quit.runningJobs(undefined, { signal }),
-        ),
-      ]);
-      chatCount = chats?.count ?? 0;
-      jobNames = jobNamesOf(jobs ?? []);
-    } catch (error) {
-      captureServerException(error);
-      return true;
-    }
+  // What quitting now would cost, read at each quit: the chats at work and
+  // the jobs chats left running, from the workspace running now, the
+  // downloads still running, and, for a quit a person started, the scheduled
+  // chats that stop running here. A workspace that does not answer in time
+  // adds nothing. A chat waiting on the person is not counted: its question
+  // is still there at the next launch.
+  addQuitReason(async () => {
+    const [chats, jobs] = await Promise.all([
+      askRunningWorkspace(hostClientNow, (workspace, signal) =>
+        workspace.workspace.chats.agentStatus.aliveChatCount(undefined, {
+          signal,
+        }),
+      ),
+      askRunningWorkspace(hostClientNow, (workspace, signal) =>
+        workspace.internal.control.quit.runningJobs(undefined, { signal }),
+      ),
+    ]);
+    return [
+      { count: chats?.count ?? 0, kind: "chats" },
+      { kind: "jobs", names: jobNamesOf(jobs ?? []) },
+    ];
+  });
+  addQuitReason(() => [{ kind: "downloads", names: runningDownloadNames() }]);
+  addQuitReason(async ({ byPerson }) =>
+    byPerson
+      ? [
+          {
+            count: await scheduledChatsQuitStops(
+              AbortSignal.timeout(QUIT_QUESTION_MS),
+            ),
+            kind: "scheduled",
+          },
+        ]
+      : [],
+  );
 
-    const prompt = quitPrompt({
-      chatCount,
-      downloadNames: runningDownloadNames(),
-      jobNames,
-      scheduledCount: isQuitByPerson()
-        ? await scheduledChatsQuitStops(AbortSignal.timeout(QUIT_QUESTION_MS))
-        : 0,
+  // The one quit question, over every reason on the list, the launch's
+  // upgrades of the workspace folder among them while they run.
+  const confirmQuitWithRunningWork = () =>
+    confirmQuit({
+      ask: { byPerson: isQuitByPerson() },
+      capture: captureServerException,
+      showQuestion: async (options) => {
+        const parentWindow = await windowForQuestion();
+        const { response } = await (parentWindow
+          ? dialog.showMessageBox(parentWindow, options)
+          : dialog.showMessageBox(options));
+        return response;
+      },
     });
-    if (!prompt) {
-      return true;
-    }
-
-    const { confirm, ...words } = prompt;
-    const options: Electron.MessageBoxOptions = {
-      ...words,
-      buttons: ["Cancel", confirm],
-      cancelId: 0,
-      defaultId: 0,
-      noLink: true,
-      type: "warning",
-    };
-
-    const parentWindow = await windowForQuestion();
-    const { response } = await (parentWindow
-      ? dialog.showMessageBox(parentWindow, options)
-      : dialog.showMessageBox(options));
-
-    return response === 1;
-  };
 
   const quitStages = workspaceQuitStages({
     capture: captureServerException,
@@ -380,13 +410,17 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     // launch's copier sends what this one had not, so the copier gets a
     // moment to send what was just written, this device's last tab groups
     // and closed status among it, and is then ended: a write the sync
-    // service holds up never holds up the quit.
-    sendRecords: () =>
-      sendRecordsAndStop(
-        recordsCopier,
-        [writeTabGroupsFileNow, writeDeviceStatusClosed],
-        QUIT_FLUSH_MS,
-      ),
+    // service holds up never holds up the quit. Before the upgrades are
+    // done there is no copier yet, and nothing for it to send.
+    sendRecords: async () => {
+      if (opened) {
+        await sendRecordsAndStop(
+          opened.recordsCopier,
+          [writeTabGroupsFileNow, writeDeviceStatusClosed],
+          QUIT_FLUSH_MS,
+        );
+      }
+    },
     // Asked to shut down, given a moment, then killed.
     stopHostProcess: () => workspaceHost.stop(),
     warn: (message, error) => {
@@ -523,10 +557,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     }
     requestQuit();
   });
-  quitHandled = true;
-
-  opened = { recordsCopier, started };
-  return opened;
+  markWorkspaceQuitHandled();
 }
 
 /**

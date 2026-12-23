@@ -341,10 +341,13 @@ export function startWorkspace(): Promise<void> {
  * reads the workspace before them. A start that fails fails the launch,
  * which ends it (`handleBootFailure`), with main's routes never served.
  *
- * A quit asked while the windows are up and the start is not done waits for
- * the start and is asked again once main's routes are served, so it goes
- * through the workspace's own quit (`quits.isHandled`): its question,
- * Keep running and teardown, none of which is set up before the start ends.
+ * A quit asked while the windows are up and the workspace's own quit is not
+ * set up yet waits, and is asked again once it is (`quits.handled`), which
+ * the start does as it forks the workspace's host, before the launch's
+ * upgrades: the quit then goes through its question, Keep running and
+ * teardown, the question naming an upgrade still running. Where the start
+ * ends without setting it up, the quit is asked again once main's routes
+ * are served.
  */
 export async function openWindowsWhileStarting({
   openWindows,
@@ -358,6 +361,12 @@ export async function openWindowsWhileStarting({
   started: Promise<void> | undefined;
 }): Promise<void> {
   const held = { quit: false };
+  const askAgain = () => {
+    if (held.quit) {
+      held.quit = false;
+      quits.app.quit();
+    }
+  };
   const holdQuit = (event: { preventDefault: () => void }) => {
     if (quits.isHandled()) {
       return;
@@ -367,6 +376,7 @@ export async function openWindowsWhileStarting({
   };
   if (started) {
     quits.app.on("before-quit", holdQuit);
+    void quits.handled.then(askAgain);
   }
   try {
     openWindows();
@@ -377,9 +387,7 @@ export async function openWindowsWhileStarting({
   } finally {
     quits.app.off("before-quit", holdQuit);
   }
-  if (held.quit) {
-    quits.app.quit();
-  }
+  askAgain();
 }
 
 /** The app's quits, as `openWindowsWhileStarting` holds one asked while the workspace starts. */
@@ -395,6 +403,8 @@ type QuitsWhileStarting = {
     ) => void;
     quit: () => void;
   };
+  /** Settles once a quit goes through the workspace's own quit (`whenWorkspaceQuitIsHandled`). */
+  handled: Promise<void>;
   /** Whether a quit now goes through the workspace's own quit (`workspaceQuitIsHandled`). */
   isHandled: () => boolean;
 };

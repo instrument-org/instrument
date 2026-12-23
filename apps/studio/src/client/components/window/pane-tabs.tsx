@@ -30,7 +30,7 @@ import { ShellContext } from "./shell-context";
 import { useTasksOf } from "./child-tasks-query";
 import { useComputerVolumes, useKnownICloudApps } from "./computer-volumes";
 import { useDeleteChat } from "./delete-chat";
-import { useTabPictures } from "./hover-pictures";
+import { useTabPictures } from "./tab-pictures";
 import { useFileTabTitles } from "./file-tab-titles";
 import { pageIdOfTab } from "./hosted-page";
 import { CaptureTabIcon, usePageCaptures } from "./page-capture-mark";

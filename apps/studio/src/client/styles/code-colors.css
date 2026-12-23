@@ -1,11 +1,12 @@
 /* Code's colors, after GitHub's light and dark themes, for every place code is
    drawn: the CodeMirror that edits a code file and the one in a Markdown
    document's code blocks, and the static markup of a reply's code blocks,
-   commands, notebook cells and thumbnails (`.code-highlight`). Each token
+   commands, notebook cells and thumbnails (`.code-highlight`), and code in a
+   message, being written or sent (`.message-code`). Each token
    carries a `syntax-<kind>` class from `shared/syntax-highlight.ts`; the
    rules below color the kinds, so a theme is this file alone. */
 
-:is(.code-editor, .md-editor, .md-popover, .code-highlight) {
+:is(.code-editor, .md-editor, .md-popover, .code-highlight, .message-code) {
   --cm-keyword: #cf222e;
   --cm-string: #0a3069;
   --cm-constant: #0550ae;
@@ -16,7 +17,8 @@
   --cm-invalid: #82071e;
 }
 
-.dark :is(.code-editor, .md-editor, .md-popover, .code-highlight),
+.dark
+  :is(.code-editor, .md-editor, .md-popover, .code-highlight, .message-code),
 .dark.md-popover {
   --cm-keyword: #ff7b72;
   --cm-string: #a5d6ff;
@@ -78,7 +80,7 @@
    key in a data file is a tag's green, a CSS property a constant's blue, and a
    property in code the text's own color. The editor sets these per file in
    theme.ts. */
-.code-highlight:is(
+:is(.code-highlight, .message-code, .message-code span):is(
     [data-language="json"],
     [data-language="yaml"],
     [data-language="toml"]
@@ -86,7 +88,7 @@
   .syntax-property {
   color: var(--cm-tag);
 }
-.code-highlight:is(
+:is(.code-highlight, .message-code, .message-code span):is(
     [data-language="css"],
     [data-language="scss"],
     [data-language="sass"],

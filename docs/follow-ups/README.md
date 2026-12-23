@@ -66,6 +66,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether page links without a link token can stop opening](page-links-without-a-token.md): closed 2026-12-17: no page without a link token is left, and the app opens only links that carry one · Last checked: 2026-12-17
 - [Pages that stop taking the wheel](pages-that-stop-taking-the-wheel.md): open · Check after: 2027-01-08, or the next report of a page that will not scroll · Last checked: 2026-12-15
 - [Whether a second computer's projects fold cleanly after 3.0](projects-mixed-version-duplicates.md): resolved 2026-12-20: the fold worked on a synced workspace · Check after: 2026-12-16, or once a workspace synced across two computers has run 3.0 on both for...
+- [How long a provider's prompt cache outlives a reply](prompt-cache-lifetimes.md): open · Check after: 2027-03-22, or when a provider changes how long it keeps a cache · Last checked: 2026-12-22
 - [A third sighting of the quit-teardown livelock](quit-teardown-livelock.md): open, passive · Check after: 2027-01-15, or at once after an update that left the app spinning with no window · Last checked: 2026-12-10
 - [Whether staying on Radix still holds](radix-and-base-ui-watch.md): open · Check after: 2027-01-28 · Last checked: 2026-11-30
 - [What the records copier writes so much of](records-copier-disk-writes.md): open · Check after: 2027-01-11, once a build that logs its writes has been out for two weeks · Last checked: never

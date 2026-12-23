@@ -784,6 +784,23 @@ export function catalogEntryAppProgram(
 }
 
 /**
+ * Whether a command is the server an entry's app ships inside itself, which
+ * the app starts and no shell runs, rather than a command the entry is
+ * worked through.
+ */
+export function isAppServerCommand(
+  entry: AppCatalogEntry,
+  command: string,
+): boolean {
+  const program = catalogEntryAppProgram(entry)?.program;
+  return (
+    program !== undefined &&
+    program.split("/").at(-1) === command &&
+    catalogEntryCli(entry)?.command !== command
+  );
+}
+
+/**
  * The program inside an installed app that the directory lists for the app
  * and path, with what it is started with and who signs it. Undefined for
  * any other program: only what the directory names is ever started from

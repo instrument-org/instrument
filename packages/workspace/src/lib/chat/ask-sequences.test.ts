@@ -67,7 +67,6 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
       "sign-in" as const,
       "pick" as const,
       "print" as const,
-      "run" as const,
     ),
     newSet: fc.boolean(),
     t: fc.constant("raise" as const),
@@ -212,16 +211,6 @@ class World {
       });
       return;
     }
-    if (kind === "run") {
-      this.asks.push({
-        ...base,
-        command: "python3 add.py",
-        kind,
-        reason: "Adds the items.",
-        title: "Add the items",
-      });
-      return;
-    }
     const messageId = StoreId.newMessageId();
     if (kind === "question") {
       const set = newSet || this.lastSet === undefined ? base.id : this.lastSet;
@@ -289,8 +278,6 @@ class World {
         kind: "print",
         settings: ask.settings,
       };
-    } else if (ask.kind === "run") {
-      given = { decision: action.yes ? "run" : "declined", kind: "run" };
     } else {
       given = { decision: "declined", kind: "sign-in" };
     }

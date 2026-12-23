@@ -24,7 +24,6 @@ import { tabGroupModelNote } from "../../model-text/notes/group-layout-model-tex
 import { permissionAnswerModelNote } from "../../model-text/notes/permission-answer-model-text";
 import { projectMentionsModelNote } from "../../model-text/notes/project-model-text";
 import { printAnswerModelNote } from "../../model-text/notes/print-answer-model-text";
-import { runAnswerModelNote } from "../../model-text/notes/run-answer-model-text";
 import { questionAnswerModelNote } from "../../model-text/notes/question-answer-model-text";
 import { pageTakeoverModelNote } from "../../model-text/notes/page-takeover-model-text";
 import { scheduledRunModelNote } from "../../model-text/notes/scheduled-run-model-text";
@@ -1015,7 +1014,6 @@ const USER_TURN_NOTES = [
   noted("pageTakeover", ({ data }) => pageTakeoverModelNote(data)),
   noted("printAnswer", ({ data }) => printAnswerModelNote(data)),
   noted("questionAnswer", ({ data }) => questionAnswerModelNote(data)),
-  noted("runAnswer", ({ data }) => runAnswerModelNote(data)),
   noted("messageSend", ({ data }) => messageSendModelNote(data)),
   noted("guideStep", ({ data }) => guideStepModelNote(data)),
   noted("signedIn", ({ data }) => signedInModelNote(data)),

@@ -119,6 +119,9 @@ export function CodeFindCard({
                 setQuery({ replace: event.target.value });
               }}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) {
+                  return;
+                }
                 if (event.key === "Enter") {
                   event.preventDefault();
                   replaceNext(view);

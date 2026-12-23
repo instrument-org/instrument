@@ -427,9 +427,7 @@ describe("session.stop", () => {
               ? ask.partId
               : ask.kind === "print"
                 ? ask.file
-                : ask.kind === "run"
-                  ? ask.title
-                  : ask.target,
+                : ask.target,
       })),
     ).toMatchInlineSnapshot(`
       [

@@ -9,7 +9,11 @@ import { shownName } from "./file-system-index";
 import { filePreviewUrls, FileVisual } from "./file-system-file-visual";
 import type { FileSystemViewProps } from "./file-system-view";
 import { useFocusWhenDrawn, useListingNav } from "./file-system-view-hooks";
-import { COLUMN_WIDTH_DEFAULT, FileSystemColumn } from "./file-system-column";
+import {
+  COLUMN_WIDTH_DEFAULT,
+  FileSystemColumn,
+  fittingColumnWidth,
+} from "./file-system-column";
 import {
   FileSystemInformation,
   FileSystemSelectionStack,
@@ -178,19 +182,80 @@ export function FileSystemColumnsView(props: FileSystemViewProps) {
     useNaturalAspectRatio(
       selectedFile ? filePreviewUrls(selectedFile)[0] : undefined,
     ) ?? 0.78;
-  // One width for every column, dragged at any column's right edge, the way
-  // the Finder's option-drag sets them all.
+  // Widths go the way the Finder's do. The first column opens at the width
+  // kept, and each one after it at the width of the column it opened from. A
+  // drag sets that column alone, until it closes; only a drag with Option
+  // held sets them all, and is kept.
   const [internalColumnWidth, setInternalColumnWidth] =
     React.useState(COLUMN_WIDTH_DEFAULT);
-  const columnWidth = columnWidthProp ?? internalColumnWidth;
+  const keptColumnWidth = columnWidthProp ?? internalColumnWidth;
+  const [storedColumns, setOpenColumns] = React.useState<
+    ReadonlyArray<{ path: string; width: number }>
+  >([]);
+  let openColumns = storedColumns;
+  if (
+    openColumns.length !== columnPaths.length ||
+    openColumns.some((column, at) => column.path !== columnPaths[at])
+  ) {
+    let width = keptColumnWidth;
+    openColumns = columnPaths.map((path) => {
+      width =
+        storedColumns.find((column) => column.path === path)?.width ?? width;
+      return { path, width };
+    });
+    setOpenColumns(openColumns);
+  }
+  // Read by the fit below, so a change of columns leaves it the same function
+  // and the memoized columns alone.
+  const columnPathsRef = React.useRef(columnPaths);
+  React.useLayoutEffect(() => {
+    columnPathsRef.current = columnPaths;
+  }, [columnPaths]);
   React.useEffect(() => {
     const container = scrollContainerRef.current;
     if (container) container.scrollLeft = container.scrollWidth;
   }, [columnPaths.length, deferredSelectedPath]);
-  // After the last hook, where the compiler can keep it the same function.
-  const setColumnWidth = (next: number) => {
-    setInternalColumnWidth(next);
-    onColumnWidthChange?.(next);
+  // A pane made narrower or wider keeps the end of the trail in view, unless
+  // the person scrolled back from it.
+  const isAtEndRef = React.useRef(true);
+  const paneWidthRef = React.useRef(0);
+  React.useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (container.clientWidth === paneWidthRef.current) return;
+      paneWidthRef.current = container.clientWidth;
+      if (isAtEndRef.current) container.scrollLeft = container.scrollWidth;
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+  // After the last hook, where the compiler can keep them the same functions.
+  const resizeColumn = (path: string, width: number, isForAll: boolean) => {
+    setOpenColumns((columns) =>
+      columns.map((column) =>
+        isForAll || column.path === path ? { ...column, width } : column,
+      ),
+    );
+    if (isForAll) {
+      setInternalColumnWidth(width);
+      onColumnWidthChange?.(width);
+    }
+  };
+  const fitColumn = (columnPath: string, isForAll: boolean) => {
+    const drawnName = scrollContainerRef.current?.querySelector(
+      "[data-file-system-name]",
+    );
+    if (!drawnName) return;
+    for (const path of isForAll ? columnPathsRef.current : [columnPath]) {
+      const entries = index.children.get(path) ?? [];
+      if (entries.length === 0) continue;
+      const width = fittingColumnWidth(entries, drawnName, {
+        index,
+        ...(isBookmarked === undefined ? {} : { isBookmarked }),
+      });
+      resizeColumn(path, width, false);
+    }
   };
   return (
     // The container a column's width is capped to.
@@ -199,7 +264,22 @@ export function FileSystemColumnsView(props: FileSystemViewProps) {
         <InlineScrollArea2
           orientation="horizontal"
           viewportClassName="overscroll-x-contain"
-          viewportProps={{ disableImplicitContentElement: true }}
+          viewportProps={{
+            disableImplicitContentElement: true,
+            onScroll: ({ currentTarget, target }) => {
+              // A column's own scroll bubbles here, and one read while the
+              // pane is changing width says nothing of where the person is.
+              if (
+                target !== currentTarget ||
+                currentTarget.clientWidth !== paneWidthRef.current
+              ) {
+                return;
+              }
+              isAtEndRef.current =
+                currentTarget.scrollLeft + currentTarget.clientWidth >=
+                currentTarget.scrollWidth - 1;
+            },
+          }}
           viewportRef={scrollContainerRef}
         >
           {/* The Content part's ResizeObserver tells the scroll area when the
@@ -234,14 +314,16 @@ export function FileSystemColumnsView(props: FileSystemViewProps) {
                 }
                 onFolderHover={onFolderHover}
                 onItemContextMenu={onItemContextMenu}
+                onFit={fitColumn}
                 onOpen={onOpen}
-                onResize={setColumnWidth}
+                onResize={resizeColumn}
                 onSelect={onSelect}
                 ownFolder={
                   columnIndex === 0
                     ? null
                     : (index.folders.get(columnPath) ?? null)
                 }
+                path={columnPath}
                 // Scalar per-column props so the memoized column only
                 // re-renders when its own rows change — a selection deeper in
                 // the trail leaves ancestor columns untouched.
@@ -270,7 +352,7 @@ export function FileSystemColumnsView(props: FileSystemViewProps) {
                     : null
                 }
                 trailChildPath={columnPaths[columnIndex + 1] ?? null}
-                width={columnWidth}
+                width={openColumns[columnIndex]?.width ?? keptColumnWidth}
               />
             ))}
             {unreadableColumnPath !== undefined ? (
@@ -279,7 +361,7 @@ export function FileSystemColumnsView(props: FileSystemViewProps) {
               </div>
             ) : selectedFile ? (
               <InlineScrollArea2
-                className="min-w-60 flex-1 contain-inline-size"
+                className="min-w-40 flex-1 contain-inline-size"
                 orientation="vertical"
                 viewportClassName="flex justify-center p-4"
               >

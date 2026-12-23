@@ -5,6 +5,7 @@ import {
   LEGACY_APP_DOMAIN,
 } from "./constants";
 import { expandHomePath } from "./folder-paths";
+import { renderPastedAsText } from "./pasted-text";
 import { withoutUnseen } from "./unseen-characters";
 
 // The one reading of an `instrument://` address, for the window that opens
@@ -354,7 +355,9 @@ export function outsideLinkOf(url: string): OutsideLink | undefined {
   if (host !== "new") {
     return undefined;
   }
-  const words = withoutUnseen(parsed.searchParams.get("text") ?? "").trim();
+  const words = unfolded(
+    withoutUnseen(parsed.searchParams.get("text") ?? ""),
+  ).trim();
   if (words.length > OUTSIDE_WORDS_MAX) {
     return undefined;
   }
@@ -364,6 +367,16 @@ export function outsideLinkOf(url: string): OutsideLink | undefined {
     ...(project !== undefined && NAME.test(project) ? { project } : {}),
     words,
   };
+}
+
+/**
+ * A link's words with none folded into a paste's token, which would keep them
+ * from the person asked to send them. Unwrapping one can leave another whole,
+ * so it goes on until none is left.
+ */
+function unfolded(words: string): string {
+  const shown = renderPastedAsText(words);
+  return shown === words ? words : unfolded(shown);
 }
 
 /**

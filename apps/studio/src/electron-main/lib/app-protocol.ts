@@ -2,8 +2,10 @@ import { capturePath, captureThumbnail } from "@/electron-main/lib/captures";
 import { isDeveloperMode } from "@/electron-main/stores/workspace/preferences";
 import { CAPTURE_NAME_PATTERN, CAPTURES_HOST } from "@/shared/captures";
 import { DIRECTORY_ICON_HOST } from "@/shared/directory-icon";
-import { HOVER_PICTURE_HOST } from "@/shared/hover-pictures";
-import { hoverPictureBytes } from "@/electron-main/windows/hover-pictures";
+import {
+  pictureBytes,
+  TAB_PICTURE_HOST,
+} from "@/electron-main/windows/tab-pictures";
 import { LIVE_PAGE_HOST } from "@/shared/live-page";
 import { APP_PROTOCOL } from "@instrument-org/shared";
 import {
@@ -95,8 +97,8 @@ export function registerAppProtocol(ses: Session) {
       case FILE_OPEN_ICON_HOST: {
         return handleFileOpenIconRequest({ request, url });
       }
-      case HOVER_PICTURE_HOST: {
-        return handleHoverPictureRequest({ request, url });
+      case TAB_PICTURE_HOST: {
+        return handleTabPictureRequest({ request, url });
       }
       case LIVE_PAGE_HOST: {
         return handleLivePageRequest({ request, url });
@@ -163,10 +165,10 @@ async function handleCaptureRequest({
 }
 
 /**
- * A tab's or a group's hover picture. Its name says when it was taken, and a
+ * A picture of a tab, its page or a group. Its name says when it was taken, and a
  * new picture is a new name, so one served never changes.
  */
-async function handleHoverPictureRequest({
+async function handleTabPictureRequest({
   request,
   url,
 }: {
@@ -175,7 +177,7 @@ async function handleHoverPictureRequest({
 }) {
   const jpeg =
     request.method === "GET"
-      ? await hoverPictureBytes(url.pathname.slice(1))
+      ? await pictureBytes(url.pathname.slice(1))
       : undefined;
   return jpeg
     ? new Response(new Uint8Array(jpeg), {

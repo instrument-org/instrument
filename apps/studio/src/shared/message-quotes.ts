@@ -1,6 +1,8 @@
 // What a message quotes, kept as the text it is: Markdown quotes among the
 // words, each a run of `> ` lines with a blank line before and after it.
 
+import { codeLinesOf } from "./code-lines";
+
 /** A run of a message's words, or one quote in it. */
 export type MessagePart = { quote: string } | { words: string };
 
@@ -12,17 +14,22 @@ const QUOTE_START = /^> \S/;
  * message or comes after a blank line, and ends at a blank line or the end:
  * words right under a quote read as more of it in Markdown, so it isn't one
  * set apart from them. Words before the first quote or between two are left
- * out when there are none.
+ * out when there are none. A `> ` in code that is closed is the code's own.
  */
 export function splitQuotes(text: string): MessagePart[] {
   const parts: MessagePart[] = [];
   const lines = text.split("\n");
+  const code = codeLinesOf(lines);
   let words: string[] = [];
   let index = 0;
   while (index < lines.length) {
     const line = lines[index] ?? "";
     const startsBlock = words.length === 0 || words.at(-1) === "";
-    if (startsBlock && QUOTE_START.test(line)) {
+    if (
+      startsBlock &&
+      code[index]?.isClosed !== true &&
+      QUOTE_START.test(line)
+    ) {
       const length = lines
         .slice(index)
         .findIndex((each) => !/^>(?: |$)/.test(each));

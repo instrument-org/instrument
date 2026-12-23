@@ -161,6 +161,8 @@ export function AppUpdateControls({
             <SignInButton
               busy={startUpdate.isPending}
               canSignInHere={Boolean(browser)}
+              // Offered only on an app connected by its site's sign-in here.
+              first="app"
               onCancel={cancel}
               onCopyLink={() => {
                 start("link");

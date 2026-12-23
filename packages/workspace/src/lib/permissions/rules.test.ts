@@ -389,6 +389,28 @@ describe("folderToAskFor in App files", () => {
   });
 });
 
+describe("folderToAskFor in cloud storage", () => {
+  it.each([
+    ["Dropbox/Taxes/2025/w2.pdf", "Dropbox"],
+    ...(process.platform === "darwin"
+      ? [
+          [
+            "Library/CloudStorage/GoogleDrive-sam@example.com/My Drive/a.pdf",
+            "Library/CloudStorage/GoogleDrive-sam@example.com",
+          ],
+          ["Library/CloudStorage", "Library/CloudStorage"],
+        ]
+      : []),
+  ])("%s asks for the service's whole folder", (file, folder) => {
+    const rules = rulesFor({ home, settings });
+    const hostPath = inHome(file);
+    const { rule } = reachOf(rules, hostPath, "read");
+    expect(folderToAskFor({ hostPath, isDirectory: false, rule, rules })).toBe(
+      inHome(folder),
+    );
+  });
+});
+
 describe.runIf(process.platform !== "win32")("an allow above the home", () => {
   const plantedHome = "/scratch/run/home";
   const base = rulesFor({ home: plantedHome, settings });

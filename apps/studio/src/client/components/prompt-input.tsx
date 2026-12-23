@@ -1714,7 +1714,13 @@ export const PromptInput = ({
                         <Button
                           aria-label="Stop"
                           className="size-8 shrink-0 rounded-full p-0"
-                          onClick={onStop}
+                          // Stop comes up where Send was, so a double
+                          // click on Send ends on it.
+                          onClick={(event) => {
+                            if (event.detail !== 2) {
+                              onStop();
+                            }
+                          }}
                           variant="brand"
                         >
                           <StopIcon className="size-4" weight="fill" />

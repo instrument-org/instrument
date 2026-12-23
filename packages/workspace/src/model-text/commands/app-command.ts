@@ -92,11 +92,33 @@ export function lapsedSignInOnSite({
 }
 
 /**
+ * Why a command is not set up as an app: it is the server the service's own
+ * app ships inside itself, so a card asking for the command would never be
+ * done.
+ */
+export function appServerNotCommand(
+  service: { name: string; slug: string },
+  command: string,
+): string {
+  return `${command} is the MCP server inside the ${service.name} app, which ${APP_NAME} starts itself, not a command run in bash. Set it up with the line \`${APP_COMMAND.name} catalog ${service.slug}\` gives.`;
+}
+
+/**
  * Said once under the list every chat starts with: the guides are not in
  * the context, so each is read where it is before its app is first used,
  * a web app's before its site is opened.
  */
 export const READ_THE_GUIDE_FIRST = `Before first using an app, read its guide: \`${APP_COMMAND.name} guide <app>\`, printed whole. It says how the app is worked and what earlier chats found out. A web app's guide comes before opening its site.`;
+
+/**
+ * The folders on this computer that the apps in the list keep in step, which
+ * the user allowed, said once under the list every chat starts with.
+ */
+export function cloudFoldersHere(
+  folders: { app: string; path: string }[],
+): string {
+  return `On this computer, allowed for every chat: ${folders.map(({ app, path }) => `${app}'s files at \`${path}\``).join(", ")}. Find, read and change those files there with the shell and file tools, with no sign-in and no guide to read. Use the app itself only for what the folder can't do, such as a sharing link or a file that isn't in it. A Google Docs, Sheets or Slides file in a folder is only a link to the document.`;
+}
 
 /**
  * What the list every chat starts with asks of the connected web apps it

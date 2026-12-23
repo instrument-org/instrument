@@ -732,6 +732,9 @@ function PagesSetting({
               setTyped(event.target.value);
             }}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) {
+                return;
+              }
               if (event.key === "Enter" && valid) {
                 event.preventDefault();
                 onChange(range === "" ? undefined : range);

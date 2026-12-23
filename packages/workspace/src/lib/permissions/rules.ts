@@ -726,7 +726,9 @@ function compiled(rules: Rules) {
  * when it holds only a workspace's `.instrument/`, which the deeper rule keeps
  * closed, and named nothing to ask for otherwise (`askableFolder`). In the app-files place a
  * folder holding a folder per app gives way the same way, so the card names
- * one app's folder (`AppData\Roaming\Discord`).
+ * one app's folder (`AppData\Roaming\Discord`), and a folder in a cloud
+ * service's own is asked for with the rest of that service's
+ * (`~/Library/CloudStorage/Dropbox`), which its app's page allows whole.
  */
 export function folderToAskFor({
   hostPath,
@@ -741,6 +743,14 @@ export function folderToAskFor({
 }): string {
   if (rule?.place === "passwords") {
     return rule.path;
+  }
+  if (rule?.place === "cloudStorage" && !holdsAppData(rules, rule.path)) {
+    // macOS keeps every service's folder in one, so the service is a level in.
+    const service =
+      path.basename(rule.path) === "CloudStorage"
+        ? hostPathWithin(rule.path, hostPath)?.split("/").find(Boolean)
+        : undefined;
+    return service === undefined ? rule.path : path.join(rule.path, service);
   }
   // A rule over a folder holding the home folder (the drive it is on, a
   // folder rule on `/Users`) asks from the home folder down for a path in

@@ -186,6 +186,34 @@ describe("app new --command", () => {
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toContain("a command takes no --auth");
   });
+
+  it("refuses the server an app ships inside itself, which no step on a card would ever finish", async () => {
+    const result = await app(
+      "new",
+      "fantastical",
+      "--name",
+      "Fantastical",
+      "--command",
+      "FantasticalMCP",
+    );
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("instrument app catalog fantastical");
+  });
+
+  it("refuses a server's arguments, which a command would drop", async () => {
+    const result = await app(
+      "new",
+      "notes-tool",
+      "--name",
+      "Notes Tool",
+      "--command",
+      "notes",
+      "--arg",
+      "mcp",
+    );
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("--arg goes with --local");
+  });
 });
 
 describe("app new --runtime app", () => {

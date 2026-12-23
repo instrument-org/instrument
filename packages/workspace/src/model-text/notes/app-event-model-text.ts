@@ -234,19 +234,25 @@ function nameSiblings({
  * Whose account the app is signed in as, when someone named it, or what a
  * connection note asks of the agent when nobody has: an app reached through
  * its service asks the service, and a web app, whose name moves it to that
- * account's address, is named only from what is plain.
+ * account's address, is named only from what is plain. An app with no
+ * account is asked nothing.
  */
 function nameIt({
   account,
+  noAccount,
   slug,
   web,
 }: {
   account?: string;
+  noAccount?: true;
   slug: string;
   web?: string;
 }): string {
   if (account !== undefined) {
     return ` It is signed in as ${account}.`;
+  }
+  if (noAccount) {
+    return "";
   }
   const name = `\`${APP_COMMAND.name} account ${slug} '<account>'\``;
   return web === undefined

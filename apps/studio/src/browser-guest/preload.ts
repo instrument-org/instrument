@@ -5,6 +5,7 @@ import {
   PAGE_CAPTURE_STOP_CHANNEL,
   PAGE_CHORD_UNUSED_CHANNEL,
   PAGE_DIALOG_CHANNEL,
+  PAGE_DRAWN_CHANNEL,
   PAGE_EDIT_CHANNEL,
   PAGE_EDGE_CHANNEL,
   PAGE_LAYER_CHANNEL,
@@ -634,6 +635,21 @@ function reportPictureInPicture() {
 }
 
 /**
+ * Tells the window when the page has drawn its first text or picture, which
+ * no Electron event says: a page can commit, and even finish loading, with
+ * nothing to see yet.
+ */
+function reportFirstDraw() {
+  const observer = new PerformanceObserver((list) => {
+    if (list.getEntriesByName("first-contentful-paint").length > 0) {
+      observer.disconnect();
+      ipcRenderer.sendToHost(PAGE_DRAWN_CHANNEL);
+    }
+  });
+  observer.observe({ buffered: true, type: "paint" });
+}
+
+/**
  * How long the page has to change after a chord it swallowed before it
  * counts as unused: an editor's bold shows within the frame.
  */
@@ -692,5 +708,6 @@ handDialogsToWindow();
 if (isMainFrame) {
   handKeysToWindow();
   reportUnusedChords();
+  reportFirstDraw();
   offerGuide();
 }

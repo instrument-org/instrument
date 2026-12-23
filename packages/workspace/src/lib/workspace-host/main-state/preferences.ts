@@ -48,7 +48,6 @@ export function preferencesStateOf(
       features: {
         guides: config.isFeatureOn?.("guides") === true,
         other_computers: config.isFeatureOn?.("other_computers") === true,
-        run_cards: config.isFeatureOn?.("run_cards") === true,
       },
       hasAppSettings: config.appSettings !== undefined,
       mayKeepHistory: config.mayKeepHistory?.() ?? true,

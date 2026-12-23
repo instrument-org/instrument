@@ -139,7 +139,6 @@ function showPage({
       frame_profiler: false,
       guides: false,
       other_computers: flag,
-      run_cards: false,
     });
     queryClient.setQueryData(rpcClient.preferences.getAppVersion.queryKey(), {
       version: "3.1.8",

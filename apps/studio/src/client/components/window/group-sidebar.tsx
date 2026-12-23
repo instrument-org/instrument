@@ -90,15 +90,14 @@ import { projectTint } from "./project-tint";
 import { SoftKey } from "@/client/components/soft-key";
 import { SidebarSearch } from "./sidebar-search";
 import {
-  type SharedTooltipLook,
   ToolbarTooltipProvider,
   useSharedTooltipGround,
   useSharedTooltips,
   useSharedTooltipTrigger,
 } from "@/client/components/toolbar-tooltip-surface";
 import { Slot } from "@radix-ui/react-slot";
-import { HoverPicture } from "./hover-picture";
-import { useGroupPicture } from "./hover-pictures";
+import { GROUP_PICTURE_LOOK, HoverPicture } from "./hover-picture";
+import { useGroupPicture } from "./tab-pictures";
 import { groupTitleOf, leadTabOf, rowSidesOf } from "./group-leads";
 import { GroupLeadItems } from "./group-lead-items";
 import { ChatTabRenameField } from "./chat-tab-menu";
@@ -1607,19 +1606,6 @@ export function GroupRow({
     </GroupRowPicture>
   );
 }
-
-/**
- * A row's picture in the list's shared tooltip: beside the row from its top,
- * sliding from row to row. After the first, the rows reached show theirs at
- * once.
- */
-const GROUP_PICTURE_LOOK: SharedTooltipLook = {
-  align: "start",
-  className: "rounded-lg shadow-float-lg",
-  delay: 450,
-  kind: "group",
-  side: "right",
-};
 
 /**
  * A row with a picture beside it on hover: the whole of what picking it

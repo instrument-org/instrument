@@ -8,11 +8,14 @@ import {
 } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 
+import { codeLinesIn } from "./prompt-editor-code";
+
 // Lists in the reply box, kept as the text they are: a line starting with
 // `- `, `* `, `• ` or `1. ` is a list item, and the box only helps write one.
 // A new line carries the marker on, a line left with only its marker ends the
 // list, and a wrapped item lines up under its first word rather than under
-// the marker. What is sent is exactly what was typed.
+// the marker. What is sent is exactly what was typed. A line of code is never
+// a list item, whatever it starts with.
 
 /** A list item's marker at the start of a line: its indent, the marker, and the space after it. */
 const MARKER = /^( *)(?:([-*•])|(\d{1,3})([.)]))( +)/u;
@@ -60,7 +63,11 @@ function listLineOf(paragraph: ProseMirrorNode, start: number) {
 /** The list item the caret's line is, with the caret past its marker. */
 function caretListLine(state: EditorState) {
   const { $from, empty } = state.selection;
-  if (!empty || $from.parent.type.name !== "paragraph") {
+  if (
+    !empty ||
+    $from.parent.type.name !== "paragraph" ||
+    codeLinesIn(state.doc)[$from.index(0)]
+  ) {
     return undefined;
   }
   const line = listLineOf($from.parent, $from.start());
@@ -118,7 +125,10 @@ export const indentListItem =
   (direction: 1 | -1): Command =>
   (state, dispatch) => {
     const { $from } = state.selection;
-    if (!$from.sameParent(state.selection.$to)) {
+    if (
+      !$from.sameParent(state.selection.$to) ||
+      codeLinesIn(state.doc)[$from.index(0)]
+    ) {
       return false;
     }
     const line = listLineOf($from.parent, $from.start());
@@ -212,8 +222,11 @@ export function promptListsPlugin() {
         }
         const width = measure;
         const decorations: Decoration[] = [];
-        state.doc.forEach((paragraph, offset) => {
-          const line = listLineOf(paragraph, offset + 1);
+        const code = codeLinesIn(state.doc);
+        state.doc.forEach((paragraph, offset, index) => {
+          const line = code[index]
+            ? undefined
+            : listLineOf(paragraph, offset + 1);
           if (line) {
             decorations.push(
               Decoration.node(offset, offset + paragraph.nodeSize, {

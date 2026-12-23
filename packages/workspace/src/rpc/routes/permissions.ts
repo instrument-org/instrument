@@ -24,6 +24,7 @@ import {
   updatePermissionSettings,
 } from "../../lib/permissions/rules";
 import { appBundleId } from "../../lib/permissions/apps";
+import { cloudFolders as readCloudFolders } from "../../lib/permissions/cloud-folders";
 import {
   readLocationPermissions,
   setLocationLevel,
@@ -187,6 +188,25 @@ const macos = base
       folders: macosRefusedFolders(),
     };
   });
+
+/** The cloud services' folders on this computer, for each service's app page to offer. */
+const cloudFolders = base
+  .output(
+    z.array(
+      z.object({
+        level: LevelSchema,
+        name: z.string(),
+        path: AbsolutePathSchema,
+        service: z.string(),
+      }),
+    ),
+  )
+  .handler(async () =>
+    (await readCloudFolders()).map((folder) => ({
+      ...folder,
+      path: AbsolutePathSchema.parse(folder.path),
+    })),
+  );
 
 /** Sets a built-in place's rule. The output folder is always allowed. */
 const setPlace = base
@@ -459,6 +479,7 @@ const dismiss = base
 export const permissions = {
   allowThroughProtection: allowThroughProtectionRoute,
   answer,
+  cloudFolders,
   declineAll,
   dismiss,
   macos,

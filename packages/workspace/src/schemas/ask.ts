@@ -121,11 +121,6 @@ const GivenSchema = z.discriminatedUnion("kind", [
     /** What Print sends: the agent's settings, with whatever the person changed. */
     settings: PrintSettingsSchema.optional(),
   }),
-  /** A run card's answer, from any device: its action (`run`), or Not now. */
-  z.object({
-    decision: z.enum(["declined", "run"]),
-    kind: z.literal("run"),
-  }),
 ]);
 
 /**
@@ -197,10 +192,6 @@ const OutcomeSchema = z.discriminatedUnion("kind", [
   z.object({
     data: SessionMessageDataPart.PrintAnswerDataPartSchema,
     kind: z.literal("print"),
-  }),
-  z.object({
-    data: SessionMessageDataPart.RunAnswerDataPartSchema,
-    kind: z.literal("run"),
   }),
   /** Every asker was stopped: nobody is woken. */
   z.object({ kind: z.literal("left") }),
@@ -376,25 +367,6 @@ export const AskRecordSchema = z.discriminatedUnion("kind", [
     /** The settings as the agent asked, which the card starts from. */
     settings: PrintSettingsSchema,
   }),
-  AskBaseSchema.extend({
-    /** The word or two on the button that runs it, as the agent wrote them; Run when absent. */
-    action: z.string().optional(),
-    /** The command as the agent wrote it, which is what runs. */
-    command: z.string(),
-    /** What the command acts on, as Markdown the card shows: an order, an email, a list of files. */
-    detail: z.string().optional(),
-    kind: z.literal("run"),
-    /** One line on what the command does, as the agent wrote it. */
-    reason: z.string(),
-    /**
-     * The Run answer whose run started, written just before it starts. A
-     * launch that finds it with the ask still taken knows the app quit
-     * while it ran, and never runs it again.
-     */
-    running: AnswerRefSchema.optional(),
-    /** What tapping the button does, as the agent wrote it, for the card's title. */
-    title: z.string(),
-  }),
 ]);
 
 export type AskRecord = z.output<typeof AskRecordSchema>;
@@ -402,5 +374,3 @@ export type AskRecord = z.output<typeof AskRecordSchema>;
 export type PermissionAskRecord = Extract<AskRecord, { kind: "permission" }>;
 
 export type PrintAskRecord = Extract<AskRecord, { kind: "print" }>;
-
-export type RunAskRecord = Extract<AskRecord, { kind: "run" }>;

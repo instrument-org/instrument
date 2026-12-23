@@ -839,7 +839,7 @@ describe("what the directory offers on each platform", () => {
     ["day-one", true],
     // A program inside a Mac app, and nothing else.
     ["bear", false],
-    // A Mac app's scripts.
+    // A program inside a Mac app, with scripts for the same app after it.
     ["things", false],
     // A server its app serves, found by the bundle id macOS knows the app by.
     ["logseq", false],

@@ -787,6 +787,9 @@ export function AppsHome({
                 setQuery(event.target.value);
               }}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) {
+                  return;
+                }
                 if (event.key !== "Escape") {
                   return;
                 }

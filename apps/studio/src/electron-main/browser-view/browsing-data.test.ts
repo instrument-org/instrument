@@ -1,11 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { cookieSitesOf } from "./browsing-data";
+import { cookieSitesOf, deleteSiteData } from "./browsing-data";
 
 vi.mock("@/electron-main/lib/main-place", () => ({
   browserSessionDir: vi.fn(),
 }));
-vi.mock("./guest-session", () => ({ configureGuestSession: vi.fn() }));
+vi.mock("./guest-session", () => ({
+  configureGuestSession: () => ({
+    clearStorageData: () => Promise.resolve(),
+    cookies: {
+      flushStore: () => Promise.resolve(),
+      get: () => Promise.resolve([]),
+    },
+  }),
+}));
+const forgetSitePictures = vi.hoisted(() => vi.fn());
+vi.mock("@/electron-main/windows/tab-pictures", () => ({
+  clearPictures: vi.fn(),
+  forgetSitePictures,
+}));
 vi.mock("./session-cookies", () => ({ forgetSessionCookies: vi.fn() }));
 
 describe("cookieSitesOf", () => {
@@ -33,5 +46,12 @@ describe("cookieSitesOf", () => {
         "someone.github.io",
       ]
     `);
+  });
+});
+
+describe("deleteSiteData", () => {
+  it("deletes the pictures of the whole site, not only the page's host", async () => {
+    await deleteSiteData("https://accounts.bank.example/sign-in");
+    expect(forgetSitePictures).toHaveBeenCalledWith("bank.example");
   });
 });

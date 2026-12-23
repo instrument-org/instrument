@@ -190,7 +190,7 @@ const FOLDER_ROW_MARKS = {
 };
 
 /**
- * Where something held over folder rows outside Files lands: files over a
+ * Where something held over folder rows outside Favorites lands: files over a
  * row go into its folder, as they do over a row of Files' Favorites;
  * "refused" where they are in it already, or are not known yet. Nothing
  * else held lands there, and nothing between the rows.
@@ -219,7 +219,8 @@ export function folderRowLandingAt({
 }
 
 /**
- * Folder rows outside Files as places files land in (`folderRowLandingAt`),
+ * Folder rows outside Favorites (the other places of Files' sidebar, the side
+ * panel's folders) as places files land in (`folderRowLandingAt`),
  * each marked `data-folder-row` with its folder's path and
  * `data-folder-row-name` with its name, anywhere in `within`. `onInto` puts
  * what lands in the row's folder.

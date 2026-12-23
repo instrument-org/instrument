@@ -69,6 +69,7 @@ function PageShot({
         "block w-full transition-opacity duration-200",
         !hasDrawn && "opacity-0",
       )}
+      data-page-picture={page}
       draggable={false}
       onLoad={() => {
         setHasDrawn(true);

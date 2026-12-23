@@ -12,7 +12,6 @@ import { listChildTasks } from "./children";
 import { openAsks, openAsksOf, openQuestions } from "./open-asks";
 import { type TakenBack, takeBackUnanswered } from "./take-back";
 import { askStopElsewhere, runsElsewhere, taskAsks } from "./tasks-elsewhere";
-import { stopRunsOf } from "./run-card";
 import { askTurnStopElsewhere } from "./turns-elsewhere";
 import { noteTaskStoppedOnCard } from "./wake";
 import { takeWhenDone } from "./when-done-sends";
@@ -148,11 +147,6 @@ export async function stopChat(
   // instead (`wake.ts`), so it names nothing as still running.
   if (sessionId !== undefined && sessionId !== chatSessionId) {
     stopRunningProcesses({ by: "user", sessionId }).catch(captureException);
-  }
-  // A run card's command running here is the chat's, as its own bash call
-  // would be.
-  if (reachesChat) {
-    stopRunsOf(chatId);
   }
   // Taken before the stop lands, which would let them go on its own.
   const whenDone = takeWhenDone({

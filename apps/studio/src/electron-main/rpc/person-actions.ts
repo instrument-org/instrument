@@ -111,6 +111,7 @@ const THEMES: Record<string, string> = {
 
 const NOTIFICATION_MODES: Record<string, string> = {
   always: "Always",
+  "needs-you": "Only when a chat needs you",
   never: "Never",
   unfocused: "Only when not focused",
 };

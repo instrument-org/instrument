@@ -74,7 +74,10 @@ export function useInlineRename({
         setEditValue(e.target.value);
       },
       onKeyDown: (e: React.KeyboardEvent) => {
-        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+        if (e.nativeEvent.isComposing) {
+          return;
+        }
+        if (e.key === "Enter") {
           e.preventDefault();
           void save();
         } else if (e.key === "Escape") {

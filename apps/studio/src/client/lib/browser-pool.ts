@@ -119,6 +119,9 @@ interface PooledWebview {
   // through.
   blankStart: boolean;
   container: HTMLDivElement;
+  // Whether a page has drawn in the guest, or its load ended with nothing to
+  // draw (`onFirstDraw`).
+  drawn: boolean;
   // What the window draws over the page (`overPageOf`): the container's last
   // child, so it stands over the webview wherever the container goes.
   overPage: HTMLDivElement;
@@ -157,6 +160,7 @@ interface PooledWebview {
 const loadStages = new WeakMap<WebviewElement, LoadStage>();
 
 import { type GuestEventMap, type GuestHandle } from "./guest-handle";
+import { onFirstDraw } from "./first-draw";
 import {
   claimPopupSlot,
   getPopup,
@@ -941,16 +945,44 @@ export function isGuestShown(targetId: BrowserTargetId): boolean {
 }
 
 /**
- * Whether a slot shows a guest still out of sight there (`blankStart`): the
- * app is all there is to see where its first page will be.
+ * Whether a slot shows a guest whose first page has nothing to see yet: one
+ * still out of sight there (`blankStart`), or in sight and not drawn.
  */
 export function isShownPageBlank(): boolean {
   for (const pooled of pool.values()) {
-    if (pooled.lastReportedShown === true && pooled.blankStart) {
+    if (
+      pooled.lastReportedShown === true &&
+      (pooled.blankStart || !pooled.drawn)
+    ) {
       return true;
     }
   }
   return false;
+}
+
+const drawnListeners = new Set<() => void>();
+
+function notifyDrawn() {
+  for (const listener of drawnListeners) {
+    listener();
+  }
+}
+
+/**
+ * Whether a target's guest has drawn a page since it was made
+ * (`onFirstDraw`): false while it has none. A popup's page, which main draws,
+ * always counts as drawn.
+ */
+export function hasDrawnPage(targetId: BrowserTargetId): boolean {
+  return isPopupTarget(targetId) || pool.get(targetId)?.drawn === true;
+}
+
+/** useSyncExternalStore glue for {@link hasDrawnPage}. */
+export function subscribeDrawnPages(listener: () => void): () => void {
+  drawnListeners.add(listener);
+  return () => {
+    drawnListeners.delete(listener);
+  };
 }
 
 /** useSyncExternalStore glue for {@link isGuestShown}. */
@@ -1243,6 +1275,7 @@ function disposeWebview(targetId: BrowserTargetId) {
   if (pooled.lastReportedShown === true) {
     notifyShown();
   }
+  notifyDrawn();
 }
 
 // Guest creation happens only here, driven by `reconcile` off the main
@@ -1379,6 +1412,8 @@ function ensureWebview(
   Object.assign(overPage.style, {
     borderRadius: "inherit",
     inset: "0",
+    // A page's picture stands under the rest of what is drawn here.
+    isolation: "isolate",
     pointerEvents: "none",
     position: "absolute",
   } satisfies Partial<CSSStyleDeclaration>);
@@ -1390,6 +1425,7 @@ function ensureWebview(
     blankStart: true,
     container,
     desiredSurface: desiredSurfaces.get(targetId) ?? null,
+    drawn: false,
     generation,
     handle: null,
     lastReportedShown: undefined,
@@ -1421,6 +1457,10 @@ function ensureWebview(
     }
   });
   webview.addEventListener("did-stop-loading", endBlankStart);
+  onFirstDraw(webview, () => {
+    pooled.drawn = true;
+    notifyDrawn();
+  });
   // The element's methods throw until its guest is dom-ready, so the guest is
   // handed out only from then on.
   webview.addEventListener(

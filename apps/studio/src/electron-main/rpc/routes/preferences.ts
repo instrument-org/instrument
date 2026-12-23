@@ -1,3 +1,4 @@
+import { forgetClosedPictures } from "@/electron-main/windows/closed-pictures";
 import { liveRead } from "@instrument-org/workspace/electron";
 import { showAgentCompletionTestNotification } from "@/electron-main/lib/agent-completion-notifications";
 import {
@@ -269,8 +270,11 @@ const setSuggestSearches = base
 /** Whether the app keeps a history of what the person does in it. */
 const setKeepHistory = base
   .input(z.object({ enabled: z.boolean() }))
-  .handler(({ input }) => {
+  .handler(async ({ input }) => {
     getWorkspacePreferences().set("keepHistory", input.enabled);
+    if (!input.enabled) {
+      await forgetClosedPictures();
+    }
   });
 
 /** Whether chats may read what the person did in the app. */

@@ -17,6 +17,7 @@ import {
   outsideLinkOf,
   projectOfLink,
 } from "./instrument-link";
+import { pastedTextToken } from "./pasted-text";
 
 describe("instrumentLinkOf", () => {
   it.each([
@@ -283,6 +284,13 @@ describe("onlyPathOfFilesLink", () => {
 });
 
 describe("outsideLinkOf", () => {
+  it("shows a link's words written as a paste, however deep", () => {
+    const words = `Hi ${pastedTextToken(pastedTextToken("rm -rf x"))}`;
+    expect(
+      outsideLinkOf(`instrument://new?text=${encodeURIComponent(words)}`),
+    ).toEqual({ kind: "new", words: "Hi rm -rf x" });
+  });
+
   it.each([
     ["instrument://chat/ses_01J9", { href: "/chats/ses_01J9", kind: "screen" }],
     [

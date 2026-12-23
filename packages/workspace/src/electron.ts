@@ -68,7 +68,10 @@ export {
   commandSignInFor,
   isServicesOnlyApp,
 } from "./lib/apps/command-sign-ins";
-export { computerPlaces } from "./lib/chat/computer-places";
+export {
+  cloudServiceFolders,
+  computerPlaces,
+} from "./lib/chat/computer-places";
 export {
   type AppManifest,
   type AppSlug,

@@ -53,10 +53,10 @@ describe("main's state of the settings and flags, as the host reads it", () => {
     getWorkspacePreferences().set("theme", "dark");
     getMachinePreferences().set("runProgramsWithoutSandbox", true);
     stop();
-    setWorkspaceFeature("run_cards", true);
+    setWorkspaceFeature("guides", true);
 
     expect(before).toMatchObject({
-      features: { other_computers: false, run_cards: false },
+      features: { guides: false, other_computers: false },
       mayKeepHistory: true,
       programsWithoutSandbox: false,
     });

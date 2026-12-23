@@ -360,6 +360,33 @@ static napi_value appForBundleId(napi_env env, napi_callback_info info) {
   });
 }
 
+/// When the app with a bundle id was last opened, in epoch milliseconds: now
+/// for one that is running, and otherwise the date Spotlight keeps with the
+/// app, read without a query and without asking the person for permission.
+/// Nothing when the app is not installed or has no date.
+static napi_value appLastOpened(napi_env env, napi_callback_info info) {
+  NSArray *args = stringArguments(env, info, 1);
+  NSString *bundleId = args.count > 0 && args[0] != NSNull.null ? args[0] : nil;
+  return answer(env, ^(Done done) {
+    if (bundleId == nil) {
+      done(@{@"error" : @"a bundle id is required"});
+      return;
+    }
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+      NSDate *openedAt = nil;
+      if ([NSRunningApplication runningApplicationsWithBundleIdentifier:bundleId].count > 0) {
+        openedAt = NSDate.date;
+      } else {
+        NSURL *url = [NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:bundleId];
+        NSMetadataItem *item = url != nil ? [[NSMetadataItem alloc] initWithURL:url] : nil;
+        openedAt = [item valueForAttribute:NSMetadataItemLastUsedDateKey];
+      }
+      done(openedAt != nil ? @{@"openedAt" : @(floor(openedAt.timeIntervalSince1970 * 1000))}
+                           : @{});
+    });
+  });
+}
+
 /// Gives a folder or file a custom icon from image data (any format NSImage
 /// reads, SVG included) in base64, as the Finder's Get Info does. One at a
 /// time, on a queue of its own: AppKit's icon writer is not safe to call from
@@ -961,6 +988,7 @@ static const struct {
     {"defaultApp", defaultApp},
     {"openWithApps", openWithApps},
     {"appForBundleId", appForBundleId},
+    {"appLastOpened", appLastOpened},
     {"setFileIcon", setFileIcon},
     {"isDataless", isDataless},
     {"downloadPercent", downloadPercent},

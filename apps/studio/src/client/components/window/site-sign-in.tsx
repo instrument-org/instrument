@@ -16,7 +16,7 @@ import { type WindowTab } from "@/shared/window/window-tab";
 import { useContext, useEffect, useEffectEvent } from "react";
 
 import { WindowContext } from "./context";
-import { PAGE_STRIP } from "./page-strip";
+import { PageStrip } from "./page-strip";
 import { useWindowTabs } from "./window-tabs";
 
 /** How long the bar over a sign-in page says the app connected before it goes. */
@@ -319,43 +319,46 @@ export function SiteSignInBar({ tabId }: { tabId: string }) {
   }, [readsCookies, slug, start, tabId]);
   const bar =
     slug === undefined || app === undefined ? null : isSignedIn ? (
-      <div className={PAGE_STRIP} role="status">
-        <CheckIcon
-          className="size-4 shrink-0 text-brand-600 dark:text-brand-400"
-          weight="bold"
-        />
-        <span className="min-w-0 flex-1 truncate">
-          {app.type === "web"
-            ? `${name} is connected.`
-            : `Signed in to ${name}.`}
-        </span>
-      </div>
+      <PageStrip
+        icon={
+          <CheckIcon
+            className="size-4 shrink-0 text-brand-600 dark:text-brand-400"
+            weight="bold"
+          />
+        }
+        role="status"
+      >
+        {app.type === "web" ? `${name} is connected.` : `Signed in to ${name}.`}
+      </PageStrip>
     ) : (
-      <div className={PAGE_STRIP}>
-        <InstrumentGlyph
-          className="shrink-0 text-brand-600 dark:text-brand-400"
-          size={16}
-        />
-        <span className="min-w-0 flex-1 truncate">
-          When you’re signed in to {name}, press {SITE_SIGN_IN_WORDS.done}.
-        </span>
-        <Button
-          className="min-w-14"
-          disabled={mark.isPending}
-          onClick={() => {
-            mark.mutate({
-              ...(started?.chatId === undefined
-                ? {}
-                : { chatId: started.chatId }),
-              slug,
-            });
-          }}
-          size="xs"
-          variant="brand"
-        >
-          {SITE_SIGN_IN_WORDS.done}
-        </Button>
-      </div>
+      <PageStrip
+        actions={
+          <Button
+            className="min-w-14"
+            disabled={mark.isPending}
+            onClick={() => {
+              mark.mutate({
+                ...(started?.chatId === undefined
+                  ? {}
+                  : { chatId: started.chatId }),
+                slug,
+              });
+            }}
+            size="xs"
+            variant="brand"
+          >
+            {SITE_SIGN_IN_WORDS.done}
+          </Button>
+        }
+        icon={
+          <InstrumentGlyph
+            className="shrink-0 text-brand-600 dark:text-brand-400"
+            size={16}
+          />
+        }
+      >
+        When you’re signed in to {name}, press {SITE_SIGN_IN_WORDS.done}.
+      </PageStrip>
     );
   const { barRef, onFoldLanded } = usePageHeldThroughFold(bar !== null);
   // The bar as last drawn stays through the fold, since the sign-in has

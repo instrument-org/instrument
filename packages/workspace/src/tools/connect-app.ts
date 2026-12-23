@@ -17,7 +17,7 @@ import { type LocalMcpAppManifest } from "../lib/apps/manifest";
 import { describeLocalLaunch } from "../lib/apps/mcp/local-server";
 import { commandCannotConnect } from "../model-text/commands/command-sign-in-model-text";
 import { wayOfApp } from "../lib/apps/app-way";
-import { catalogEntryForApp } from "../lib/apps/catalog";
+import { catalogEntryForApp, isAppServerCommand } from "../lib/apps/catalog";
 import {
   canGiveSignIn,
   type CommandSignIn,
@@ -44,7 +44,10 @@ import {
   loadApp,
   readAppGuide,
 } from "../lib/apps/store";
-import { APP_COMMAND } from "../model-text/commands/app-command";
+import {
+  APP_COMMAND,
+  appServerNotCommand,
+} from "../model-text/commands/app-command";
 import { ChatReads } from "../lib/chat-reads";
 import { getWorkspaceConfig } from "../lib/workspace-config";
 import {
@@ -203,6 +206,18 @@ async function askFor(
   const signIn = commandSignInFor(manifest);
   if (signIn !== undefined) {
     return askForCommand(signIn, loaded.value);
+  }
+  const entry = catalogEntryForApp(slug, manifest);
+  if (
+    manifest.type === "cli" &&
+    entry &&
+    isAppServerCommand(entry, manifest.command)
+  ) {
+    return {
+      message: `${appServerNotCommand(entry, manifest.command)} Add --force to that line, since "${slug}" is already set up, then ask again.`,
+      slug,
+      state: "failure",
+    };
   }
   const connection = await connectionAsMacosSays(
     manifest,

@@ -1,12 +1,14 @@
 import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { getExternalAppLinksStore } from "@/electron-main/stores/workspace/external-app-links";
 import { type Cookie, type Session } from "electron";
-import { getDomain } from "tldts";
 
+import { registrableDomainOf } from "./group-sites";
 import { configureGuestSession } from "./guest-session";
-import { clearHoverPictures } from "@/electron-main/windows/hover-pictures";
+import {
+  clearPictures,
+  forgetSitePictures,
+} from "@/electron-main/windows/tab-pictures";
 import { forgetSiteCapture } from "./page-capture";
-import { keepOnlyPageThumbnails } from "./page-thumbnails";
 import { forgetSessionCookies } from "./session-cookies";
 
 /** The in-app browser's session, opened if no page has opened it yet this run. */
@@ -49,16 +51,6 @@ export function cookieSitesOf(cookies: Pick<Cookie, "domain">[]): string[] {
     .map(([site]) => site);
 }
 
-/**
- * The site a host or a cookie's domain is part of, by its registrable domain
- * (`accounts.google.com` and `.google.com` are both `google.com`), or the
- * host itself where it has none (`localhost`, an IP address).
- */
-export function registrableDomainOf(host: string): string {
-  const bare = host.replace(/^\./, "");
-  return getDomain(bare, { allowPrivateDomains: true }) ?? bare;
-}
-
 /** What the browser holds that the clearing dialog can say something about. */
 export async function browsingDataSummary(): Promise<{
   cacheBytes: number;
@@ -92,8 +84,9 @@ export async function siteDataOf(
 
 /**
  * Deletes what the browser keeps for the site a page is on: every cookie set
- * for any of its hosts, and the storage of the page's own origin, which is
- * all of a site's storage Electron can name. Answers the site.
+ * for any of its hosts, the storage of the page's own origin, which is all of
+ * a site's storage Electron can name, and every picture kept with a page of
+ * the site in it. Answers the site.
  */
 export async function deleteSiteData(url: string): Promise<string | undefined> {
   const parsed = URL.parse(url);
@@ -119,6 +112,7 @@ export async function deleteSiteData(url: string): Promise<string | undefined> {
     storages: SITE_STORAGES.filter((storage) => storage !== "cookies"),
   });
   await ses.cookies.flushStore();
+  await forgetSitePictures(site);
   return site;
 }
 
@@ -149,7 +143,7 @@ export async function clearBrowsingData({
   }
   // The pictures kept of pages are what the sites showed, signed in or not.
   if (cache || siteData) {
-    await Promise.all([clearHoverPictures(), keepOnlyPageThumbnails([])]);
+    await clearPictures();
   }
   if (cache) {
     await ses.clearCache();

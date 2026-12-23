@@ -16,7 +16,7 @@ On a Mac, Instrument works in these apps through what each lets it do. The first
 - **Notes**: Notes on this Mac, with the notes synced to it, iCloud's included. A locked note can be listed but not read, changed, moved or deleted, and a note with attachments, a bulleted list or a checklist can't be added to. Actions: list folders, list notes, search notes, read note, create note, append to note, move note, delete note.
 - **Photos**: Photos on this Mac: its albums, and the photos and videos in its library, iCloud Photos included. It copies photos into a folder, imports files, makes albums and fills them, and marks favorites; it never deletes a photo. Actions: list albums, find photos, export photos, make album, add to album, remove from album, import photos, set favorite.
 - **Reminders**: Reminders on this Mac, with every list synced to it, iCloud's included. Actions: list lists, list reminders, add reminder, complete reminder, update reminder, delete reminder.
-- **Things**: Things on this Mac, worked through scripts Instrument has for it. Things opens when a chat uses it, and macOS asks once whether Instrument may control it. Actions: today, inbox, projects, search, add todo, complete todo, move todo.
+- **Things**: Things on this Mac: to-dos, projects, areas, headings, checklists and tags. Actions: today, inbox, projects, search, add todo, complete todo, move todo.
 
 ## Built in
 

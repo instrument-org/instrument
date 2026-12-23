@@ -161,6 +161,7 @@ export function useZipExtractions({
     if (
       event.key !== "Escape" ||
       event.defaultPrevented ||
+      event.isComposing ||
       !selectedExtraction
     ) {
       return;

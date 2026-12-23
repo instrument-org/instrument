@@ -91,6 +91,7 @@ export function EditMessageBox({
         if (
           event.key === "Escape" &&
           !event.defaultPrevented &&
+          !event.nativeEvent.isComposing &&
           !editing.isSending
         ) {
           event.preventDefault();

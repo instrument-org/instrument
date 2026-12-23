@@ -279,6 +279,20 @@ describe("connect_app", () => {
     expect(await signInOfCall(lisbon.chatId, StoreId.newPartId())).toBeNull();
   });
 
+  it("puts no card up for a command the directory lists as the server inside an app", async () => {
+    await writeApp({
+      guide: "",
+      manifest: { command: "FantasticalMCP", type: "cli" },
+      name: "Fantastical",
+      slug: AppSlugSchema.parse("fantastical"),
+    });
+    const lisbon = await chat();
+    expect(await ask(lisbon, ["fantastical"])).toMatchObject({
+      apps: [{ slug: "fantastical", state: "failure" }],
+    });
+    expect(await openAsks(lisbon.chatId)).toEqual([]);
+  });
+
   it("puts no card up, and asks for no app after, once a step's check outlasts the call", async () => {
     await writeApp({
       guide: "",

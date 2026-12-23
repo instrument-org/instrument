@@ -1,3 +1,4 @@
+import { PAGE_DRAWN_CHANNEL } from "@/shared/browser-guest-channels";
 import { type GuestStateMessage } from "@/shared/guest-state";
 import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";
 import {
@@ -13,6 +14,7 @@ import {
 
 import {
   canShowInPlaceOf,
+  hasDrawnPage,
   hasFailedLoad,
   getAttachedTargetsSnapshot,
   getGuest,
@@ -23,6 +25,7 @@ import {
   settlePress,
   showInPlaceOf,
   showOverSlot,
+  subscribeDrawnPages,
 } from "./browser-pool";
 import {
   giveKeyboardTo,
@@ -214,8 +217,22 @@ it("keeps a new guest out of sight in its slot until its first page commits", ()
   expect(isShownPageBlank()).toBe(true);
   navigate("https://example.com/");
   expect(placement().opacity).toBe("1");
-  expect(isShownPageBlank()).toBe(false);
+  // In sight, and nothing in it yet.
+  expect(isShownPageBlank()).toBe(true);
   setPaintHost(target, inline);
+});
+
+it("counts a guest's page as drawn once it draws, and tells whoever asked", () => {
+  const told = vi.fn();
+  const stopHearing = subscribeDrawnPages(told);
+  expect(hasDrawnPage(target)).toBe(false);
+  element()?.dispatchEvent(
+    Object.assign(new Event("ipc-message"), { channel: PAGE_DRAWN_CHANNEL }),
+  );
+  expect(hasDrawnPage(target)).toBe(true);
+  expect(isShownPageBlank()).toBe(false);
+  expect(told).toHaveBeenCalledTimes(1);
+  stopHearing();
 });
 
 it("keeps the page in the frontmost slot while one beneath measures after it", () => {

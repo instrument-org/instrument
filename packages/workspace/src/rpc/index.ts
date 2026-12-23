@@ -11,7 +11,6 @@ import { memory } from "./routes/memory";
 import { message } from "./routes/message";
 import { permissions } from "./routes/permissions";
 import { printing } from "./routes/printing";
-import { runCards } from "./routes/run-cards";
 
 import { session } from "./routes/session";
 import { bookmarks } from "./routes/bookmarks";
@@ -35,7 +34,6 @@ export const router = {
   message,
   permissions,
   printing,
-  runCards,
   session,
   bookmarks,
   settings,

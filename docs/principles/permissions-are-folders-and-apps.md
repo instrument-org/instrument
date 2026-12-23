@@ -8,7 +8,6 @@ A person grants two kinds of things: folders and apps. Nothing finer. A capabili
 - When free-form scripting of other apps could not be held to the app grant, it was removed and replaced with fixed commands per app rather than a new permission level.
 - A fix that only works with Full Disk Access is not offered, even as an option. Probe as the signed app: a dev build inherits the terminal's access and hides this.
 - No approval per tool call. A card asks for a folder or an app, never for one command, which a person could not judge.
-- The exception: a card may offer to run an action the chat could already run, at the person's word. It never grants access, and a site's human check goes to the person on its page, not on a card.
 - A folder is allowed, asked about, or not allowed. There is no separate read-only mode, which was a nightmare to explain.
 - Grants belong to the computer they were given on and do not sync.
 - A grant given in a chat outlasts a later Settings change around it.

@@ -1,4 +1,5 @@
 import { ActivityPage } from "@/client/components/activity/activity-page";
+import { useAddressSearch } from "@/client/hooks/use-address-search";
 import { SHOWS } from "@/shared/history-show";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
@@ -25,21 +26,32 @@ export const Route = createFileRoute("/_app/activity")({
 function ActivityRoute() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const narrow = (next: Partial<typeof search>) => {
+    void navigate({
+      replace: true,
+      search: (current) => {
+        const merged = { ...current, ...next };
+        return {
+          ...(merged.q ? { q: merged.q } : {}),
+          ...(merged.show ? { show: merged.show } : {}),
+        };
+      },
+    });
+  };
+  const [q, setQ] = useAddressSearch(search.q ?? "", (words) => {
+    narrow({ q: words });
+  });
   return (
     <ActivityPage
       onSearch={(next) => {
-        void navigate({
-          replace: true,
-          search: (current) => {
-            const merged = { ...current, ...next };
-            return {
-              ...(merged.q ? { q: merged.q } : {}),
-              ...(merged.show ? { show: merged.show } : {}),
-            };
-          },
-        });
+        if (next.q !== undefined) {
+          setQ(next.q);
+        }
+        if ("show" in next) {
+          narrow({ show: next.show });
+        }
       }}
-      q={search.q ?? ""}
+      q={q}
       show={search.show}
     />
   );

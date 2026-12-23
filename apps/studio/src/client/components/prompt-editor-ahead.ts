@@ -134,16 +134,20 @@ export function dropAhead(state: EditorState): Transaction | undefined {
   return ahead == null || ahead.before ? undefined : takeOut(state.tr, ahead);
 }
 
+/** Takes out everything written in, ahead or over, when there is anything. */
+export function takeOutAhead(state: EditorState): Transaction | undefined {
+  return aheadKey.getState(state)?.before
+    ? backTo(state, withoutAhead(state), "all")
+    : dropAhead(state);
+}
+
 /**
  * An undo or a redo that takes the letters written in ahead or over out first, since
  * history knows the box only as the person left it.
  */
 export function pastAhead(command: Command): Command {
   return (state, dispatch, view) => {
-    const ahead = aheadKey.getState(state);
-    const dropped = ahead?.before
-      ? backTo(state, withoutAhead(state), "all")
-      : dropAhead(state);
+    const dropped = takeOutAhead(state);
     if (dropped === undefined || dispatch === undefined || view === undefined) {
       return command(state, dispatch, view);
     }

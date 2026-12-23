@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { storeFileOpenIcon, storeFileOpenNativeImage } from "./app-protocol";
+import { appLastOpened } from "./mac-native";
 import * as cacheStore from "./file-open-target/cache-store";
 import {
   curateCandidates,
@@ -193,6 +194,19 @@ export function findInstalledMacApps(
   return process.platform !== "darwin" || bundleIds.length === 0
     ? Promise.resolve(new Set())
     : findDarwinInstalledApps(bundleIds);
+}
+
+/**
+ * Which of the bundle identifiers name an app installed on this Mac that was
+ * opened since `since` (epoch milliseconds). Empty off macOS.
+ */
+export async function macAppsOpenedSince(
+  bundleIds: string[],
+  since: number,
+): Promise<Set<string>> {
+  const installed = [...(await getInstalledMacApps(bundleIds))];
+  const openedAt = await Promise.all(installed.map(appLastOpened));
+  return new Set(installed.filter((_, at) => (openedAt[at] ?? 0) >= since));
 }
 
 /** Where a Mac app's icon is kept among the icons kept by app path, which no bundle identifier can be mistaken for. */

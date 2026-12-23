@@ -79,6 +79,36 @@ describe("the add strip's line", () => {
     await expect.element(page.getByText(line, { exact: true })).toBeVisible();
     const strip = page.getByRole("button", { name: "Add" }).element()
       .parentElement?.parentElement;
-    expect(strip?.getBoundingClientRect().height).toBe(40);
+    expect(strip?.getBoundingClientRect().height).toBe(24);
+    expect(strip?.parentElement?.getBoundingClientRect().height).toBe(40);
+  });
+
+  it("keeps Add beside the words, centered, and takes the whole sentence back as it widens", async () => {
+    const at = (width: number) => (
+      <div data-testid="pane" style={{ width }}>
+        <ConnectBanner tabId="tab-1" url="https://substack.com/inbox" />
+      </div>
+    );
+    const { rerender } = await renderInBrowser(at(440));
+    await expect
+      .element(page.getByText("Add Substack to your apps", { exact: true }))
+      .toBeVisible();
+    await rerender(at(1200));
+    const words = page.getByText(SENTENCE, { exact: true });
+    await expect.element(words).toBeVisible();
+    const box = (element: Element) => element.getBoundingClientRect();
+    const add = box(page.getByRole("button", { name: "Add" }).element());
+    expect(add.left - box(words.element()).right).toBeLessThan(24);
+    const row = page.getByRole("button", { name: "Add" }).element()
+      .parentElement?.parentElement;
+    const [icon, buttons] = [row?.firstElementChild, row?.lastElementChild];
+    if (!icon || !buttons) {
+      throw new Error("The strip has no icon or buttons");
+    }
+    const pane = box(page.getByTestId("pane").element());
+    expect(box(icon).left - pane.left).toBeCloseTo(
+      pane.right - box(buttons).right,
+      0,
+    );
   });
 });

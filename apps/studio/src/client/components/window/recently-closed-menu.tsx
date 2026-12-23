@@ -1,5 +1,6 @@
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
+import { ToolbarTooltipProvider } from "@/client/components/toolbar-tooltip-surface";
 import {
   ContextMenuContent,
   ContextMenuItem,
@@ -25,8 +26,9 @@ import { type ReactNode, useRef, useState } from "react";
 
 import { recentlyClosedAtom } from "./app-tabs";
 import { useAppsBySlug } from "./apps-by-slug";
-import { closedGroupsOf } from "./closed-groups";
+import { type ClosedGroup, closedGroupsOf } from "./closed-groups";
 import { GroupRowLines } from "./group-row-lines";
+import { GROUP_PICTURE_LOOK } from "./hover-picture";
 import {
   OtherComputersRows,
   useTabGroupsOnOtherComputers,
@@ -39,6 +41,7 @@ import {
   SidebarPopoverAnchor,
 } from "./sidebar-popover";
 import { useTabTitle } from "./tab-title";
+import { useClosedGroupPicture } from "./use-closed-group-picture";
 import { useRecentlyClosed } from "./window-space-menu";
 import { RECENTLY_CLOSED } from "@instrument-org/workspace/client";
 
@@ -231,26 +234,21 @@ export function HistoryPopover({
               Tab groups you close show up here.
             </p>
           ) : (
-            <div className="flex flex-col gap-0.5">
-              {closed.map((group) => (
-                <button
-                  className="flex shrink-0 rounded-lg px-2.5 py-1.5 text-left hover:bg-foreground/[0.04] focus-visible:-outline-offset-2"
-                  key={group.id}
-                  onClick={() => {
-                    pick(() => {
-                      shell.reopenClosed(group.id);
-                    });
-                  }}
-                  type="button"
-                >
-                  <GroupRowLines
-                    chatTitles={shell.chatTitles}
-                    isOnScreen={false}
-                    sides={group.sides}
+            <ToolbarTooltipProvider>
+              <div className="flex flex-col gap-0.5">
+                {closed.map((group) => (
+                  <ClosedGroupRow
+                    group={group}
+                    key={group.id}
+                    onPick={() => {
+                      pick(() => {
+                        shell.reopenClosed(group.id);
+                      });
+                    }}
                   />
-                </button>
-              ))}
-            </div>
+                ))}
+              </div>
+            </ToolbarTooltipProvider>
           )}
         </div>
         <div className="mt-1 shrink-0 border-t border-border/60 pt-1">
@@ -268,5 +266,30 @@ export function HistoryPopover({
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** A closed tab group in the list, with its last picture beside it on hover. */
+function ClosedGroupRow({
+  group,
+  onPick,
+}: {
+  group: ClosedGroup;
+  onPick: () => void;
+}) {
+  const { chatTitles } = useShell();
+  return (
+    <button
+      className="flex shrink-0 rounded-lg px-2.5 py-1.5 text-left hover:bg-foreground/[0.04] focus-visible:-outline-offset-2"
+      onClick={onPick}
+      type="button"
+      {...useClosedGroupPicture(group, GROUP_PICTURE_LOOK)}
+    >
+      <GroupRowLines
+        chatTitles={chatTitles}
+        isOnScreen={false}
+        sides={group.sides}
+      />
+    </button>
   );
 }

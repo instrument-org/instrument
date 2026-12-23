@@ -8,6 +8,7 @@ import {
   cardNotice,
   cardsAtRest,
   cardToAnswer,
+  needsYouNotice,
   phoneNotice,
   settledNotice,
   shouldShowAgentCompletionNotification,
@@ -88,21 +89,6 @@ function printAsk(change: Partial<PrintAsk> = {}): PrintAsk {
     settings: { copies: 1, printer: "Office" },
     ...change,
   } as PrintAsk; // the device id is branded
-}
-
-type RunAsk = Extract<Ask, { kind: "run" }>;
-
-function runAsk(change: Partial<RunAsk> = {}): RunAsk {
-  return {
-    ...base,
-    answerable: true,
-    command: "python3 add_to_cart.py",
-    kind: "run",
-    reason: "Adds the 3 items you picked to your cart.",
-    running: false,
-    title: "Add 3 items to your cart",
-    ...change,
-  } as RunAsk; // the device id is branded
 }
 
 describe("cardNotice", () => {
@@ -210,7 +196,6 @@ describe("settledNotice", () => {
     ["a sign-in", signInAsk(), false, "Connect Slack"],
     ["a pick", pickAsk(), false, "Choose your signed lease"],
     ["a print", printAsk(), false, "Print “lease.pdf”?"],
-    ["a run", runAsk({ here: false }), false, "Add 3 items to your cart"],
   ])(
     "tells of %s card a turn that said nothing left, by its line",
     (_name, ask, buttons, line) => {
@@ -249,14 +234,6 @@ describe("settledNotice", () => {
     expect(settled([ask])).toBeUndefined();
   });
 
-  it("says nothing of a run card already answered from another device", () => {
-    expect(
-      settled([
-        runAsk({ answered: { by: "Phone", decision: "run", taken: false } }),
-      ]),
-    ).toBeUndefined();
-  });
-
   it("tells of the first card this computer can answer", () => {
     expect(
       settled([folderAsk({ answerable: false }), questionAsk({ id: "ask-2" })]),
@@ -269,6 +246,33 @@ describe("settledNotice", () => {
       settled([folderAsk()], { body: "Done.", offered: ["ask-1"] }),
     ).toEqual({ body: "Done." });
   });
+});
+
+describe("needsYouNotice", () => {
+  const reply = { body: "The report is ready." };
+  const waiting = { ...reply, card: { buttons: false, id: "ask-1" } };
+
+  it("tells of a card, and nothing of a chat that finished", () => {
+    expect(needsYouNotice({ notice: waiting, status: "waiting" })).toBe(
+      waiting,
+    );
+    expect(needsYouNotice({ notice: reply, status: "idle" })).toBeUndefined();
+  });
+
+  it("says nothing more of a card a notification told of already", () => {
+    expect(
+      needsYouNotice({ notice: reply, status: "waiting" }),
+    ).toBeUndefined();
+  });
+
+  it.each(["failed", "limited"] as const)(
+    "tells of a %s chat, even one that said nothing",
+    (status) => {
+      expect(needsYouNotice({ notice: undefined, status })).toEqual({
+        body: "Stopped before it finished",
+      });
+    },
+  );
 });
 
 describe("cardsAtRest", () => {

@@ -158,7 +158,7 @@ function useFloatingCard<T extends HTMLElement>(
       }
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.isComposing) {
         event.preventDefault();
         event.stopPropagation();
         dismiss();

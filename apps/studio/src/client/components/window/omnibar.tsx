@@ -617,6 +617,9 @@ export function Omnibar({
           send({ type: "edit" });
         }}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) {
+            return;
+          }
           switch (event.key) {
             case "ArrowDown": {
               event.preventDefault();

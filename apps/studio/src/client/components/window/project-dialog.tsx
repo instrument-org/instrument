@@ -723,6 +723,9 @@ function ProjectForm({
                 edit({ name: event.target.value });
               }}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) {
+                  return;
+                }
                 if (event.key === "Enter") {
                   commit();
                 }

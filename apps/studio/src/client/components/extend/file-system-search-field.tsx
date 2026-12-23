@@ -144,6 +144,9 @@ export function FileSystemSearchField({
         className="h-full w-0 min-w-12 flex-1 rounded-[inherit] bg-transparent text-ellipsis outline-none placeholder:text-muted-foreground"
         onChange={(event) => onValueChange(event.target.value)}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) {
+            return;
+          }
           if (!isOffering && !isSearched && event.key === "ArrowDown") {
             event.preventDefault();
             setIsOffering(true);

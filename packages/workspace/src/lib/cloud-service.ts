@@ -97,13 +97,20 @@ export function cloudServiceOf(
   return synced === undefined ? undefined : "icloud-drive";
 }
 
-/** The OneDrive folders Windows names in the environment. */
+/**
+ * The OneDrive folders Windows names in the environment, read at load: the
+ * permission rules ask for them while a shell command runs, when the shell's
+ * guard refuses any read of `process.env`.
+ */
+const ONE_DRIVE_DIRS = [
+  process.env.OneDrive,
+  process.env.OneDriveConsumer,
+  process.env.OneDriveCommercial,
+].filter((dir): dir is string => dir !== undefined && dir !== "");
+
+/** The OneDrive folders Windows names. */
 export function oneDriveDirsHere(): string[] {
-  return [
-    process.env.OneDrive,
-    process.env.OneDriveConsumer,
-    process.env.OneDriveCommercial,
-  ].filter((dir): dir is string => dir !== undefined && dir !== "");
+  return [...ONE_DRIVE_DIRS];
 }
 
 /** The Finder's iCloud setting per folder, read once a process. */

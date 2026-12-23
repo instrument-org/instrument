@@ -6,11 +6,16 @@
   "examples": [
     "What is on my Today list?",
     "Add a to-do to call the dentist tomorrow",
-    "Move this to my Someday list"
+    "Help me sort my Inbox into projects"
   ],
-  "description": "Things on this Mac, worked through scripts Instrument has for it. Things opens when a chat uses it, and macOS asks once whether Instrument may control it.",
+  "description": "Things on this Mac: to-dos, projects, areas, headings, checklists and tags.",
   "domain": "culturedcode.com",
   "authMethods": [
+    {
+      "type": "app",
+      "label": "Things on this computer",
+      "note": "No sign-in: the Things app has the to-dos, and its own server works in them. Things asks once whether to allow AI apps."
+    },
     {
       "type": "automation",
       "label": "Things on this Mac",
@@ -18,6 +23,27 @@
     }
   ],
   "interfaces": [
+    {
+      "format": "mcp-app",
+      "name": "Things MCP server",
+      "bundleId": "com.culturedcode.ThingsMac",
+      "program": "Contents/MacOS/thingscli",
+      "args": ["mcp"],
+      "teamId": "JLMPQHK86H",
+      "limits": "Needs Things 3.26 or later, opened at least once. The first time a chat reads or changes something, Things asks the person to allow AI apps on this Mac; that choice is in Things’s Settings › Advanced. DeleteItems is for good: to move something to the Trash, set trashed with CreateOrUpdateItems.",
+      "steps": [
+        {
+          "text": "Install Things 3.26 or later, and open it once.",
+          "check": {
+            "app": "com.culturedcode.ThingsMac"
+          },
+          "action": {
+            "open": "https://culturedcode.com/things/"
+          },
+          "label": "Get Things"
+        }
+      ]
+    },
     {
       "format": "app-scripts",
       "name": "Things",

@@ -5,6 +5,8 @@ import {
   type Transaction,
 } from "prosemirror-state";
 
+import { isInCode } from "./prompt-editor-code";
+
 /** The slash or @ being typed: where it starts, where the caret is, and what follows it. */
 interface SlashMenuRange {
   /** Whether the slash is the first thing in the box, where the app's own commands answer it. */
@@ -104,10 +106,10 @@ function nextSlashMenu(
   };
 }
 
-/** The slash or @ the caret is in, if it is in one. */
+/** The slash or @ the caret is in, if it is in one. Neither opens a menu in code. */
 function slashRangeAt(state: EditorState): null | SlashMenuRange {
   const { empty, from } = state.selection;
-  if (!empty) {
+  if (!empty || isInCode(state)) {
     return null;
   }
   const before = state.doc.textBetween(0, from, "\n", "\uFFFC");

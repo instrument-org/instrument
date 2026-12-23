@@ -7,7 +7,7 @@ import {
   type ReactElement,
   type RefObject,
 } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 // Relative, not `@/tests/render`: oxlint's type-aware pass does not resolve the
 // alias to this module and every access downstream then reads as an error type.
@@ -330,7 +330,7 @@ describe("PromptEditor app chips", () => {
 });
 
 describe("the placeholder after chips", () => {
-  const onlyTokens = (defaultValue: string) =>
+  const placeholderAt = (defaultValue: string) =>
     renderWithProviders(
       <PromptEditor
         apps={[]}
@@ -342,16 +342,83 @@ describe("the placeholder after chips", () => {
       />,
     )
       .container.querySelector(".prompt-editor")
-      ?.hasAttribute("data-only-tokens");
+      ?.getAttribute("data-placeholder-at");
 
   it("follows an app's chip", () => {
-    expect(onlyTokens("[Paper](instrument://app/paper)")).toBe(true);
+    expect(placeholderAt("[Paper](instrument://app/paper)")).toBe(
+      "after-chips",
+    );
   });
 
   it("is gone once a long paste is in the box", () => {
-    expect(onlyTokens(pastedTextToken("a long paste\n".repeat(40)))).toBe(
-      false,
+    expect(
+      placeholderAt(pastedTextToken("a long paste\n".repeat(40))),
+    ).toBeNull();
+  });
+});
+
+describe("dictating into the box", () => {
+  beforeAll(() => {
+    // jsdom has none, and the box follows the words heard with it.
+    Element.prototype.scrollIntoView = noop;
+  });
+
+  function dictatedBox(defaultValue: string) {
+    const ref = createRef<PromptEditorRef>();
+    const onChange = vi.fn();
+    const box = (dictating: boolean, settled = "") => (
+      <PromptEditor
+        apps={[]}
+        {...editorProps}
+        autoFocus={false}
+        defaultValue={defaultValue}
+        dictating={dictating}
+        dictatingWords={dictating ? { interim: "", settled } : undefined}
+        onChange={onChange}
+        placeholder="Talk to Instrument"
+        ref={ref}
+      />
     );
+    const { container, rerender } = renderWithProviders(box(false));
+    const element = container.querySelector(".prompt-editor");
+    if (!element || !ref.current) {
+      throw new Error("no editor");
+    }
+    return {
+      editor: ref.current,
+      element,
+      onChange,
+      show: (dictating: boolean, settled?: string) => {
+        rerender(box(dictating, settled));
+      },
+    };
+  }
+
+  it.each([
+    { at: "start", value: "" },
+    { at: "after-chips", value: "[Paper](instrument://app/paper) " },
+  ])("puts the placeholder at $at away for the take", ({ at, value }) => {
+    const { element, show } = dictatedBox(value);
+    expect(element.getAttribute("data-placeholder-at")).toBe(at);
+    show(true);
+    expect(element.getAttribute("data-placeholder-at")).toBeNull();
+    show(false);
+    expect(element.getAttribute("data-placeholder-at")).toBe(at);
+  });
+
+  it("swaps the words heard for the ones landed, never showing both", () => {
+    const { editor, element, show } = dictatedBox("");
+    show(true, "Book a table");
+    // The box still says it is dictating as the words land.
+    editor.appendDictation("Book a table");
+    expect(element.textContent).toBe("Book a table");
+  });
+
+  it("starts from the person's words, without the rest of an address", () => {
+    const { editor, onChange, show } = dictatedBox("git");
+    expect(editor.completeAhead("hub.com")).toBe(true);
+    show(true);
+    expect(onChange).toHaveBeenLastCalledWith("git");
   });
 });
 

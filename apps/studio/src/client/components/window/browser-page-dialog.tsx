@@ -92,6 +92,9 @@ function PageDialogSheet({
           leaveKeys ? "max-w-80" : "max-w-72",
         )}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) {
+            return;
+          }
           if (event.key === "Escape") {
             event.preventDefault();
             answer({ accept: false });

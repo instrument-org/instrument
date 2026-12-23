@@ -29,6 +29,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { capitalize } from "radashi";
 import { useEffect, useEffectEvent, useState } from "react";
 
+import { firstSignInDestination } from "./apps-by-slug";
 import { useWindow } from "./context";
 import { usePendingGrokCode, usePlanSignIns } from "./plan-sign-in";
 import { AccountRow, AccountsCard, AskCard, RowMenu } from "./app-page-parts";
@@ -65,9 +66,7 @@ export function AiAppAccounts({
   const isOnSite = app === undefined || app.type === "web";
   const isSiteConnected = isOnSite && app?.status === "connected";
   const plan = usePlan({
-    // Beside the site's own session in this window, signing in here is the
-    // shorter way; otherwise the person's own browser is likelier to have one.
-    first: isSiteConnected ? "app" : "external",
+    first: firstSignInDestination(app),
     name,
     provider,
     slug,

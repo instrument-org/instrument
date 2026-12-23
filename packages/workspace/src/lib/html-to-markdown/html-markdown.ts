@@ -1,7 +1,9 @@
 // From opencode (packages/core/src/tool/html-markdown.ts at c9b55845035d,
 // https://github.com/anomalyco/opencode), MIT License, Copyright (c) 2025
 // opencode. Its code is kept as written there, so their later fixes apply,
-// apart from one `!` this repo's stricter index checks ask for.
+// apart from one `!` this repo's stricter index checks ask for, and `lead`:
+// a list marker, `#` or `---` is escaped only where it opens a line, once the
+// line is whole (theirs escapes each word as it comes, mid-sentence too).
 // htmlparser2 is pinned to 8.0.2, as opencode pins it: 9 and later keep the
 // open tags with `unshift`, which makes a page nested thousands deep take
 // seconds.
@@ -75,6 +77,13 @@ const MAX_MARKDOWN_BYTES = 5 * 1024 * 1024;
 const CONTENT_BYTES = MAX_MARKDOWN_BYTES - 64 * 1024;
 const encoder = new TextEncoder();
 
+/** Where to put the backslash that keeps a line of text from reading as a list
+ * item, a heading or a rule, or -1 for a line that reads as text anyway. */
+function lineEscapeAt(line: string) {
+  if (/^(?:[+-]|#{1,6})(?: |$)|^-[- ]*$/.test(line)) return 0;
+  return (/^(\d{1,9})\.(?: |$)/.exec(line)?.[1]?.length ?? 0) || -1;
+}
+
 export function convertHTMLToMarkdown(html: string) {
   const output: Chunk[] = [];
   const stack: Frame[] = [];
@@ -99,6 +108,9 @@ export function convertHTMLToMarkdown(html: string) {
   let fallbackSuppressedDepth = 0;
   let fallbackOmittedDepth = 0;
   let activeDetails: Frame["details"] | undefined;
+  /** The chunk that opens the line being written, when it is text that could
+   * turn out to be a marker: `1` may yet be followed by `.` from another tag. */
+  let lead: number | undefined;
 
   const sliceBytes = (value: string, bytes: number) => {
     if (bytes <= 0) return "";
@@ -131,7 +143,40 @@ export function convertHTMLToMarkdown(html: string) {
     if (output.length > before)
       output[output.length - 1] = { raw: output[output.length - 1] as string };
   };
+  const opensLine = (index: number) => {
+    if (activeCell) return false;
+    for (let before = index - 1; before >= 0; before--) {
+      const chunk = output[before]!;
+      if (typeof chunk !== "string") return false;
+      if (/\n(?:: )?$/.test(chunk)) return true;
+      if (!/^[ >]*(?:(?:-|\d+\.) )?$/.test(chunk)) return false;
+    }
+    return true;
+  };
+  const settleLead = () => {
+    if (lead === undefined) return;
+    const start = lead;
+    lead = undefined;
+    let at = lineEscapeAt(
+      output
+        .slice(start)
+        .map((chunk) => (typeof chunk === "string" ? chunk : chunk.raw))
+        .join(""),
+    );
+    if (at < 0) return;
+    for (let index = start; index < output.length; index++) {
+      const chunk = output[index]!;
+      if (typeof chunk !== "string") return;
+      if (at < chunk.length) {
+        output[index] = `${chunk.slice(0, at)}\\${chunk.slice(at)}`;
+        outputBytes++;
+        return;
+      }
+      at -= chunk.length;
+    }
+  };
   const take = (start: number) => {
+    settleLead();
     const chunks = output.splice(start);
     const value = chunks
       .map((chunk) => (typeof chunk === "string" ? chunk : chunk.raw))
@@ -183,6 +228,7 @@ export function convertHTMLToMarkdown(html: string) {
       linkOpen = false;
     }
     pendingSpace = false;
+    settleLead();
     append("\n\n");
     blockCount++;
     needsQuotePrefix = quoteDepth > 0;
@@ -206,15 +252,19 @@ export function convertHTMLToMarkdown(html: string) {
         pendingSpace = true;
         continue;
       }
+      const before = output.length;
       inline(
-        part
-          .replace(/([\\`*_[\]<>|])/g, "\\$1")
-          .replace(/~/g, "\\~")
-          .replace(/^([#+-])/, "\\$1")
-          .replace(/^(\d+)\./, "$1\\."),
+        part.replace(/([\\`*_[\]<>|])/g, "\\$1").replace(/~/g, "\\~"),
         true,
         true,
       );
+      if (
+        lead === undefined &&
+        /^[#+\d-]/.test(part) &&
+        output.length > before &&
+        opensLine(output.length - 1)
+      )
+        lead = output.length - 1;
     }
   };
   const destination = (value: string) =>
@@ -380,6 +430,7 @@ export function convertHTMLToMarkdown(html: string) {
       }
       if (name === "br") {
         pendingSpace = false;
+        settleLead();
         inline("  \n");
         needsQuotePrefix = quoteDepth > 0;
         return;
@@ -536,6 +587,7 @@ export function convertHTMLToMarkdown(html: string) {
         return;
       }
       if (name === "dd") {
+        settleLead();
         inline("\n: ");
         return;
       }
@@ -699,7 +751,11 @@ export function convertHTMLToMarkdown(html: string) {
             } else {
               for (const [index, row] of table.rows.entries()) {
                 if (index > 0) block();
-                append(row.join(" | "));
+                const line = row.join(" | ");
+                const at = lineEscapeAt(line);
+                append(
+                  at < 0 ? line : `${line.slice(0, at)}\\${line.slice(at)}`,
+                );
               }
             }
           }
@@ -714,6 +770,7 @@ export function convertHTMLToMarkdown(html: string) {
   for (let index = 0; index < html.length; index += 64 * 1024)
     parser.write(html.slice(index, index + 64 * 1024));
   parser.end();
+  settleLead();
 
   const normalized: string[] = [];
   let pendingText = "";

@@ -73,6 +73,7 @@ import ReactMarkdown, {
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import rehypeSlug from "rehype-slug";
 import remarkBreaks from "remark-breaks";
+import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkGfm from "remark-gfm";
 
 import { useHashLinkScroll } from "../hooks/use-hash-link-scroll";
@@ -144,6 +145,7 @@ import { shortcutAccelerator } from "./reply-blocks/parse-shortcut";
 import { ShortcutKeys } from "./shortcut-keys";
 import { OptionsBlock } from "./reply-blocks/options-block";
 import { rehypeChecklistLabel } from "./reply-blocks/rehype-checklist-label";
+import { rehypeTextDirection } from "./reply-blocks/rehype-text-direction";
 import { rehypeTableShape } from "./reply-blocks/rehype-table-shape";
 import { rehypeUnbrokenInline } from "./reply-blocks/rehype-unbroken-inline";
 import { remarkReplyAsides } from "./reply-blocks/remark-reply-asides";
@@ -339,6 +341,7 @@ const baseRehypePlugins: PluginList = [
   rehypeTableShape,
   rehypeUnbrokenInline,
   rehypeChecklistLabel,
+  rehypeTextDirection,
 ];
 
 const nodeText = (node: FenceNode["children"][number]): string => {
@@ -1864,6 +1867,9 @@ export const Markdown = memo(
     const remarkPluginList = useMemo(
       () => [
         remarkGfmDoubleTilde,
+        // Bold and italics that end on Chinese, Japanese or Korean
+        // punctuation with no space after, which CommonMark reads as text.
+        remarkCjkFriendly,
         remarkBreaks,
         remarkDropBreakAfterBr,
         remarkReplyAsides,

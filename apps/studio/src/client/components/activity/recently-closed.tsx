@@ -11,6 +11,8 @@ import {
   type ClosedGroup,
   closedGroupsOf,
 } from "@/client/components/window/closed-groups";
+import { GROUP_PICTURE_LOOK } from "@/client/components/window/hover-picture";
+import { useClosedGroupPicture } from "@/client/components/window/use-closed-group-picture";
 import { GroupRowLines } from "@/client/components/window/group-row-lines";
 import { ShellContext } from "@/client/components/window/shell-context";
 import { useTabTitle } from "@/client/components/window/tab-title";
@@ -104,7 +106,10 @@ function CardGrid({
   );
 }
 
-/** A closed tab group, as the sidebar's row showed it as it closed; a press brings it back. */
+/** Under the card, as one beside it would cover the next. */
+const CARD_PICTURE_LOOK = { ...GROUP_PICTURE_LOOK, side: "bottom" } as const;
+
+/** A closed tab group, as the sidebar's row showed it as it closed, with its last picture on hover; a press brings it back. */
 function ClosedGroupCard({
   className,
   group,
@@ -114,6 +119,7 @@ function ClosedGroupCard({
 }) {
   const shell = useContext(ShellContext);
   const store = useStore();
+  const picture = useClosedGroupPicture(group, CARD_PICTURE_LOOK);
   const reopen = () => {
     shell?.reopenClosed(group.id);
   };
@@ -127,6 +133,7 @@ function ClosedGroupCard({
           )}
           onClick={reopen}
           type="button"
+          {...picture}
         >
           <GroupRowLines
             chatTitles={shell?.chatTitles ?? NO_TITLES}

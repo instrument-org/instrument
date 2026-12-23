@@ -12,4 +12,53 @@ describe("convertHTMLToMarkdown", () => {
       "<p>Baptism <b>1820".repeat(100_000);
     expect(convertHTMLToMarkdown(page)).toMatch(/^# Records\n/);
   });
+
+  it("leaves decimals, signs and hashtags as the page wrote them", () => {
+    const text =
+      "From 3.25 to 4.5 in 2024. A low of -5 or +2 - room #12, run --help.";
+    expect(convertHTMLToMarkdown(`<p>${text}</p>`)).toBe(text);
+  });
+
+  it.each([
+    ["a decimal", "<p>3.25 percent</p>", "3.25 percent"],
+    ["a negative number", "<p>-5 degrees</p>", "-5 degrees"],
+    ["a hashtag", "<p>#12 is free</p>", "#12 is free"],
+    ["a flag", "<p>--help prints this</p>", "--help prints this"],
+    ["a bullet", "<p>- milk</p>", "\\- milk"],
+    ["a plus bullet", "<p>+ milk</p>", "\\+ milk"],
+    ["a number and a dot", "<p>12. December</p>", "12\\. December"],
+    ["a heading", "<p>## Notes</p>", "\\## Notes"],
+    ["a rule", "<p>---</p>", "\\---"],
+    ["dashes under a line", "<p>Total<br>--<br>4</p>", "Total  \n\\--  \n4"],
+    ["a line after a break", "<p>To buy:<br>- milk</p>", "To buy:  \n\\- milk"],
+    ["a quote", "<blockquote>1. milk</blockquote>", "> 1\\. milk"],
+    ["a list item", "<ul><li>- milk</li></ul>", "- \\- milk"],
+    ["a number in a title", "<h2>1. Milk</h2>", "## 1. Milk"],
+    [
+      "a cell",
+      "<table><tr><th>- 1</th><th>#</th></tr></table>",
+      "| - 1 | # |\n| --- | --- |",
+    ],
+    [
+      "a row with no table to sit in",
+      "<table><tr><td colspan=2>1. milk</td></tr></table>",
+      "1\\. milk",
+    ],
+  ])("escapes only what opens a line as syntax: %s", (_, html, markdown) => {
+    expect(convertHTMLToMarkdown(html)).toBe(markdown);
+  });
+
+  it.each([
+    ["<p><span>1</span>. milk</p>", "1\\. milk"],
+    ["<p><span>1</span>.5 liters</p>", "1.5 liters"],
+    ["<p><span>-</span> milk</p>", "\\- milk"],
+    ["<p><span>-</span>5 degrees</p>", "-5 degrees"],
+    ["<p>- <b>milk</b></p>", "\\- **milk**"],
+    ["<p><b>1</b>. milk</p>", "**1**. milk"],
+    ["<p>room <b>#</b> 12</p>", "room **#** 12"],
+    ['<p><a href="/a">- milk</a></p>', "[- milk](/a)"],
+    ["<p>1<code>.</code> milk</p>", "1`.` milk"],
+  ])("reads a line across its tags: %s", (html, markdown) => {
+    expect(convertHTMLToMarkdown(html)).toBe(markdown);
+  });
 });

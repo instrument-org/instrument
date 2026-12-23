@@ -434,6 +434,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.message.version` | call |
 | `workspace.permissions.allowThroughProtection` | call |
 | `workspace.permissions.answer` | call |
+| `workspace.permissions.cloudFolders` | call |
 | `workspace.permissions.declineAll` | call |
 | `workspace.permissions.dismiss` | call |
 | `workspace.permissions.get` | call |
@@ -462,7 +463,6 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.projects.retire` | call |
 | `workspace.projects.undoChanges` | call |
 | `workspace.projects.update` | call |
-| `workspace.runCards.answer` | call |
 | `workspace.session.contextBreakdown` | call |
 | `workspace.session.contextText` | call |
 | `workspace.session.contextTokens` | call |

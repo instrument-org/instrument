@@ -38,7 +38,6 @@ export namespace SessionMessageDataPart {
     "pageTakeover",
     "printAnswer",
     "questionAnswer",
-    "runAnswer",
     "attachments",
     "backgroundProcesses",
     "branchedFrom",
@@ -261,8 +260,6 @@ export namespace SessionMessageDataPart {
     permissionAnswer: { author: "app", cadence: "event", shown: "always" },
     // The line the print card folds to once it is answered.
     printAnswer: { author: "app", cadence: "event", shown: "always" },
-    // The line the run card folds to once it is answered.
-    runAnswer: { author: "app", cadence: "event", shown: "always" },
     project: { author: "any", cadence: "state", shown: "dev" },
     projects: { author: "any", cadence: "state", shown: "dev" },
     // The card the question was asked on shows the answer.
@@ -1657,6 +1654,11 @@ export namespace SessionMessageDataPart {
           ]),
           name: z.string(),
           /**
+           * For an app that connected with no account of a service to name:
+           * one that runs on this computer, or takes no sign-in or key.
+           */
+          noAccount: z.literal(true).optional(),
+          /**
            * For an X app, that what connected or was turned down is the
            * Grok plan its search runs on, never its site.
            */
@@ -1842,42 +1844,6 @@ export namespace SessionMessageDataPart {
   });
 
   export type PrintAnswerDataPart = z.output<typeof PrintAnswerDataPartSchema>;
-
-  /**
-   * How a run card the agent put up with `instrument card run` ended: run,
-   * with its exit code and output; Not now; not run because it could not
-   * start; stopped by the person's Stop, or at the run's time limit; or cut
-   * off by the app quitting, so it may have partly run. Wakes the session
-   * that asked, except after a Stop, which leaves the note for the next turn.
-   */
-  export const RunAnswerDataPartSchema = z.object({
-    /** The button's word or two, as the agent wrote them; Run when absent. */
-    action: z.string().optional(),
-    /** The ask it answers, by id: a session holds one note per ask. */
-    ask: z.string(),
-    /** The command the card ran, or would have. */
-    command: z.string(),
-    /** The Markdown the card showed of what the command acts on, when it showed any. */
-    detail: z.string().optional(),
-    /** With `ran`, `stopped` and `timed-out`: how it exited, when it did. */
-    exitCode: z.number().int().optional(),
-    /** Why it did not run (`failed`). */
-    message: z.string().optional(),
-    /** What it printed, stdout and stderr together, head and tail kept. */
-    output: z.string().optional(),
-    result: z.enum([
-      "declined",
-      "failed",
-      "interrupted",
-      "ran",
-      "stopped",
-      "timed-out",
-    ]),
-    /** The card's title, as the agent wrote it. */
-    title: z.string(),
-  });
-
-  export type RunAnswerDataPart = z.output<typeof RunAnswerDataPartSchema>;
 
   /**
    * The person took a page the chat was working in away from it with Take
@@ -2731,7 +2697,6 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.permissionAnswer]: PermissionAnswerDataPartSchema,
     [NameSchema.enum.printAnswer]: PrintAnswerDataPartSchema,
     [NameSchema.enum.questionAnswer]: QuestionAnswerDataPartSchema,
-    [NameSchema.enum.runAnswer]: RunAnswerDataPartSchema,
     [NameSchema.enum.attachments]: FileAttachmentsDataPartSchema,
     [NameSchema.enum.backgroundProcesses]: BackgroundProcessesDataPartSchema,
     [NameSchema.enum.branchedFrom]: BranchedFromDataPartSchema,

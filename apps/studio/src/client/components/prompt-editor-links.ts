@@ -14,6 +14,7 @@ import {
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 
 import { addressOrText } from "./prompt-editor-addresses";
+import { codeLinesIn } from "./prompt-editor-code";
 import { addressOfNode, linkOfNode, promptSchema } from "./prompt-editor-model";
 
 // Links in the reply box, drawn the way the sent message will draw them: the
@@ -228,11 +229,13 @@ export function linkRect(view: EditorView, link: PromptLink) {
 /**
  * Every link in the document. Linked words are found by their mark; an
  * address written out is found the way the sent message finds one
- * (`splitLinks`), so the box and the message agree on where it ends.
+ * (`splitLinks`), so the box and the message agree on where it ends, and one
+ * in code is only characters in both.
  */
 function linksIn(doc: ProseMirrorNode): PromptLink[] {
   const links: PromptLink[] = [];
-  doc.forEach((paragraph, offset) => {
+  const code = codeLinesIn(doc);
+  doc.forEach((paragraph, offset, index) => {
     const start = offset + 1;
     // The line as text the bare-address pass can read, one character per
     // position: a chip and linked words read as spaces, which end an address.
@@ -266,6 +269,9 @@ function linksIn(doc: ProseMirrorNode): PromptLink[] {
           ? (node.text ?? "")
           : " ".repeat(node.nodeSize);
     });
+    if (code[index]) {
+      return;
+    }
     let at = 0;
     for (const segment of splitLinks(line)) {
       // How much of the line the segment covers: a Markdown link left as

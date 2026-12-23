@@ -55,6 +55,7 @@ const THEMES = [
 const NOTIFICATIONS = [
   { label: "Always", value: "always" },
   { label: "Not focused", value: "unfocused" },
+  { label: "Needs you", value: "needs-you" },
   { label: "Never", value: "never" },
 ];
 

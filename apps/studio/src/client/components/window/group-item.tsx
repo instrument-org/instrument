@@ -517,10 +517,11 @@ export function GroupItem({
               <>
                 <SiteSignInBar tabId={up.id} />
                 <PlanSignInBar tabId={up.id} />
-                <SkillOffer tabId={up.id} url={up.url}>
-                  <ConnectBanner tabId={up.id} url={up.url} />
-                </SkillOffer>
-                <PageWaitBanner askingChat={chatId} tab={up} />
+                <PageWaitBanner askingChat={chatId} tab={up}>
+                  <SkillOffer tabId={up.id} url={up.url}>
+                    <ConnectBanner tabId={up.id} url={up.url} />
+                  </SkillOffer>
+                </PageWaitBanner>
               </>,
             )}
           </>
@@ -752,6 +753,7 @@ function AskedField({
         if (
           event.key === "Escape" &&
           !event.defaultPrevented &&
+          !event.nativeEvent.isComposing &&
           event.target instanceof HTMLInputElement &&
           event.target.value === ""
         ) {

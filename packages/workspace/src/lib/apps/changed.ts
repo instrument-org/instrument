@@ -3,7 +3,11 @@ import { recordAction } from "../actions/log";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SignInEnd } from "./connection";
 import { catalogEntryForApp } from "./catalog";
-import { otherAppsOfService, unnamedToAsk } from "./service-siblings";
+import {
+  otherAppsOfService,
+  serviceNamesAccount,
+  unnamedToAsk,
+} from "./service-siblings";
 import { loadApp } from "./store";
 import { getWorkspaceConfig } from "../workspace-config";
 import { signsInDirectly, webInsteadUrl } from "./site";
@@ -96,6 +100,12 @@ export async function appEventOf(
     ...(happened.detail === undefined ? {} : { detail: happened.detail }),
     event: happened.event,
     name: app?.name ?? slug,
+    ...(happened.event === "connected" &&
+    manifest !== undefined &&
+    manifest.type !== "web" &&
+    !serviceNamesAccount(manifest)
+      ? { noAccount: true as const }
+      : {}),
     ...(happened.plan === undefined ? {} : { plan: happened.plan }),
     ...(signedInFrom === undefined ? {} : { signedInFrom }),
     ...(cookieSites.length === 0 ? {} : { signInCookieSites: cookieSites }),

@@ -49,6 +49,7 @@ describe("appChanged", () => {
         detail: "12 tools",
         event: "connected",
         name: "Drafts",
+        noAccount: true,
         slug: "drafts",
       },
     ]);

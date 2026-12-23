@@ -68,7 +68,7 @@ function mainConfig(preferences: Partial<WorkspaceConfig>) {
 
 describe("the person's settings and flags the host reaches through main", () => {
   it("answers the flags and may reads from main's state, following each change main pushes", () => {
-    const flags = new Set<string>(["run_cards"]);
+    const flags = new Set<string>(["guides"]);
     let keepsHistory = false;
     const main = mainConfig({
       isFeatureOn: (feature) => flags.has(feature),
@@ -77,7 +77,7 @@ describe("the person's settings and flags the host reaches through main", () => 
     });
     const { host, state } = hostConfigOf(main);
 
-    expect(host.isFeatureOn?.("run_cards")).toBe(true);
+    expect(host.isFeatureOn?.("guides")).toBe(true);
     expect(host.isFeatureOn?.("other_computers")).toBe(false);
     expect(host.mayKeepHistory?.()).toBe(false);
     expect(host.programsWithoutSandbox).toBe(true);

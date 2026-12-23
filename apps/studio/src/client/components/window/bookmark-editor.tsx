@@ -352,6 +352,9 @@ function PlaceTree({ tree }: { tree: PlaceTreeState }) {
                   event.currentTarget.select();
                 }}
                 onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) {
+                    return;
+                  }
                   // Return names the folder; the dialog saves on the next.
                   if (event.key === "Enter" || event.key === "Escape") {
                     event.preventDefault();

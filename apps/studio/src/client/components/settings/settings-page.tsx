@@ -199,6 +199,13 @@ export function SettingsPage({
           onSearch(event.target.value);
         }}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) {
+            // A search field clears itself on any Escape.
+            if (event.key === "Escape") {
+              event.preventDefault();
+            }
+            return;
+          }
           if (event.key === "Escape") {
             // Clears the search, then hands the keyboard to the section,
             // on the rail putting the search away, rather than leaving the

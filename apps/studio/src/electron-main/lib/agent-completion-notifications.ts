@@ -84,8 +84,7 @@ const LIST = new Intl.ListFormat("en", { type: "conjunction" });
  * A print card is named, without buttons: what prints is on the card. A
  * question's line is its own words, and a sign-in or pick card's is its
  * title, each of those two only on the computer that asked, where the
- * signing in and the choosing happen. A run card's line is its title, on
- * any device that can answer it.
+ * signing in and the choosing happen.
  */
 export function cardNotice(
   ask: Ask,
@@ -112,11 +111,6 @@ export function cardNotice(
               ? `Connect ${LIST.format(names)}`
               : `Connect ${names.length} apps`,
         }
-      : undefined;
-  }
-  if (ask.kind === "run") {
-    return ask.answerable && !ask.answered
-      ? { buttons: false, line: ask.title }
       : undefined;
   }
   if (ask.kind === "pick") {
@@ -229,6 +223,28 @@ export function phoneNotice({
     return { askId: ask.id, body: line, kind: "needs-you" };
   }
   return body === undefined ? undefined : { body, kind: "done" };
+}
+
+/**
+ * What the notification says when only chats that need the person are told
+ * of (`needs-you`): what it says otherwise where that tells of a card, or that
+ * the chat's turn broke off, which may have left no words. None for a chat
+ * that finished.
+ */
+export function needsYouNotice({
+  notice,
+  status,
+}: {
+  /** What a settled chat's notification says otherwise. */
+  notice: ReturnType<typeof settledNotice>;
+  status: Chat["status"] | undefined;
+}): ReturnType<typeof settledNotice> {
+  if (notice?.card) {
+    return notice;
+  }
+  return status === "failed" || status === "limited"
+    ? { body: "Stopped before it finished" }
+    : undefined;
 }
 
 export function shouldShowAgentCompletionNotification({
@@ -403,17 +419,26 @@ export function startAgentCompletionNotifications({
     if (fromPhone && cardToAnswer(asks) === undefined) {
       return;
     }
-    const notice = settledNotice({
+    const settled = settledNotice({
       asks,
       body,
       offered,
       platform: process.platform,
     });
+    const onlyNeedsYou =
+      getWorkspacePreferences().get("agentCompletionNotifications") ===
+      "needs-you";
+    if (settled === undefined && !onlyNeedsYou) {
+      return;
+    }
+    const chat = await chatOf(id);
+    const notice = onlyNeedsYou
+      ? needsYouNotice({ notice: settled, status: chat?.status })
+      : settled;
     if (notice === undefined) {
       return;
     }
     const { card } = notice;
-    const chat = await chatOf(id);
 
     const inFront = await isAppInFront();
     if (

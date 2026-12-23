@@ -1,5 +1,6 @@
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
 import { err, ok, Result } from "neverthrow";
+import ms from "ms";
 import { alphabetical } from "radashi";
 
 import { type AnyAgent } from "../agents/types";
@@ -7,6 +8,7 @@ import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { ChatWrites } from "./chat-writes";
+import { isFromUser } from "./message-gap";
 import { type SessionHistory } from "./records/fold";
 
 /**
@@ -20,21 +22,33 @@ import { type SessionHistory } from "./records/fold";
  *
  * - the session has none yet;
  * - a build bumps `SESSION_CONTEXT_VERSION`, for a change old chats must hear
- *   before their next rollover;
+ *   sooner than the two below bring it;
  * - the session's window rolled over past it. The rollover already rewrites
- *   the front of the request, so this costs nothing extra, and it is where a
- *   release's new system prompt reaches a chat that began on an older one.
+ *   the front of the request, so this costs nothing extra;
+ * - the person writes after the session sat idle for `CACHE_COLD_AFTER_MS`,
+ *   and this build's system prompt is not the stored one. The provider has
+ *   dropped its cache by then, so the request is read in full either way.
  *
- * A system prompt that differs from the stored one is never a reason on its
- * own: an app update and a chat moving to another computer both look like
- * that, and rewriting on either would rewrite every synced chat each time it
- * changed hands.
+ * The last two are how a release's new system prompt reaches a chat that
+ * began on an older one. A system prompt that differs is never a reason on its
+ * own: an app update and a chat moving to a computer on another build both
+ * look like that, and rewriting on either would miss a cache still warm.
  */
 
 /**
+ * How long after a session's last reply its provider's cache is taken to be
+ * gone. Claude keeps one for an hour at most, and in real chats on ChatGPT,
+ * Claude, Grok and Instrument's own models none outlived four hours. OpenAI's
+ * API may keep one for up to 24, typically 30 minutes: there a rewrite can
+ * cost one uncached request, once for each prompt a chat is brought up to.
+ * `docs/follow-ups/prompt-cache-lifetimes.md` says how to measure it again.
+ */
+const CACHE_COLD_AFTER_MS = ms("4 hours");
+
+/**
  * Which shape of baseline this build writes. Bump it only when what
- * `agent.getMessages` writes has to reach chats before their next rollover:
- * each one writes its baseline again, once, on its next turn.
+ * `agent.getMessages` writes cannot wait for a rollover or a long absence:
+ * every chat then writes its baseline again, once, on its next turn.
  *
  * A baseline marked older (or not at all, from before the marker existed) is
  * written again; one marked newer is kept, since an older build running
@@ -43,7 +57,7 @@ import { type SessionHistory } from "./records/fold";
 export const SESSION_CONTEXT_VERSION = 45;
 
 /** Why a session's baseline has to be written now. */
-type Due = "none" | "older-shape" | "rolled-over";
+type Due = "newer-prompt" | "none" | "older-shape" | "rolled-over";
 
 /**
  * The baseline a session's requests start with, oldest message first: its
@@ -72,16 +86,55 @@ function isContextMessage(
 }
 
 /**
+ * Whether the session's newest message is the person coming back to it after
+ * its provider's cache went cold, read from the messages' own times.
+ *
+ * Only a message the person sent, since that one carries a note for each thing
+ * that changed since the session was last told (`newMessage`). A wake carries
+ * none, so a baseline written on it would sit in front of older notes with
+ * nothing after them to say which is current.
+ */
+function cameBackCold(messages: SessionMessage.WithParts[]) {
+  const said = alphabetical(
+    messages.filter((message) => !isContextMessage(message)),
+    (message) => message.id,
+  );
+  const newest = said.at(-1);
+  const reply = said.findLast((message) => message.role === "assistant");
+  if (newest === undefined || reply === undefined || !isFromUser(newest)) {
+    return false;
+  }
+  const repliedAt = reply.metadata.finishedAt ?? reply.metadata.createdAt;
+  return (
+    newest.metadata.createdAt.getTime() - repliedAt.getTime() >=
+    CACHE_COLD_AFTER_MS
+  );
+}
+
+/** The system prompt `baseline` holds. */
+function promptIn(baseline: SessionMessage.ContextWithParts[]) {
+  return baseline
+    .filter((message) => message.metadata.realRole === "system")
+    .flatMap((message) => message.parts)
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join("");
+}
+
+/**
  * Why `baseline` has to be written again, or undefined while it stands.
  *
  * @param rolledOverAfterMessageId The boundary of the session's window in
  * force for this request, if it has rolled over.
  */
 function baselineDue({
+  agent,
   baseline,
+  messages,
   rolledOverAfterMessageId,
 }: {
+  agent: AnyAgent;
   baseline: SessionMessage.ContextWithParts[];
+  messages: SessionMessage.WithParts[];
   rolledOverAfterMessageId: StoreId.Message | undefined;
 }): Due | undefined {
   const newest = baseline.at(-1);
@@ -102,6 +155,16 @@ function baselineDue({
   ) {
     return "rolled-over";
   }
+  if (
+    cameBackCold(messages) &&
+    !baseline.some(
+      (message) =>
+        (message.metadata.contextVersion ?? 0) > SESSION_CONTEXT_VERSION,
+    ) &&
+    promptIn(baseline) !== agent.systemPrompt()
+  ) {
+    return "newer-prompt";
+  }
   return undefined;
 }
 
@@ -121,13 +184,20 @@ export async function sessionBaseline({
 }: {
   agent: AnyAgent;
   chatId: ChatId;
-  history: Pick<SessionHistory, "inherited" | "own">;
+  history: Pick<SessionHistory, "inherited" | "messages" | "own">;
   model: AIGatewayModel.Type;
   rolledOverAfterMessageId: StoreId.Message | undefined;
   sessionId: StoreId.Session;
 }) {
   const baseline = baselineInForce(history);
-  if (baselineDue({ baseline, rolledOverAfterMessageId }) === undefined) {
+  if (
+    baselineDue({
+      agent,
+      baseline,
+      messages: history.messages,
+      rolledOverAfterMessageId,
+    }) === undefined
+  ) {
     return ok(baseline);
   }
 

@@ -16,6 +16,7 @@ import {
   APP_ICON_SIZE,
   getInstalledMacApps,
   getMacAppIconUrl,
+  macAppsOpenedSince,
 } from "@/electron-main/lib/file-open-target";
 import { directoryIconFor } from "@/electron-main/lib/directory-icons";
 import { allIconLooks, measureIconLooks } from "@/electron-main/lib/icon-looks";
@@ -58,6 +59,7 @@ import {
   isOfferedOn,
   catalogEntriesFromBrowser,
   catalogEntriesOnThisMac,
+  cloudServiceFolders,
   catalogEntryForApp,
   catalogEntryOfferedAt,
   catalogMacBundleIds,
@@ -734,9 +736,10 @@ const measureIcons = base
   .handler(({ input }) => measureIconLooks(input.keys));
 
 /**
- * The directory's services whose app for macOS is installed here, most used
- * first, each by its slug and that app's icon: asked of Launch Services when
- * the Apps page asks, once per session, and never stored. Empty off macOS.
+ * The directory's services found on this computer: those whose app for macOS
+ * is installed, most used first, each by its slug and that app's icon, then
+ * those that keep a folder in step here. Asked when the Apps page asks, once
+ * per session, and never stored.
  */
 const onThisMac = base
   .output(z.array(z.object({ icon: z.string().optional(), slug: z.string() })))
@@ -744,13 +747,44 @@ const onThisMac = base
     const installed = await getInstalledMacApps(catalogMacBundleIds()).catch(
       () => new Set<string>(),
     );
-    return Promise.all(
-      catalogEntriesOnThisMac(installed).map(async ({ bundleId, slug }) => {
-        const icon = await getMacAppIconUrl(bundleId).catch(() => null);
-        return icon === null ? { slug } : { icon, slug };
-      }),
+    const [apps, folders] = await Promise.all([
+      Promise.all(
+        catalogEntriesOnThisMac(installed).map(async ({ bundleId, slug }) => {
+          const icon = await getMacAppIconUrl(bundleId).catch(() => null);
+          return icon === null ? { slug } : { icon, slug };
+        }),
+      ),
+      cloudServiceFolders().catch(() => []),
+    ]);
+    const known = new Set(apps.map((app) => app.slug));
+    const inFolders = new Set(
+      folders
+        // A Mac has iCloud's folders whether or not the person uses iCloud Drive.
+        .filter(
+          ({ service }) =>
+            !(process.platform === "darwin" && service === "icloud"),
+        )
+        .map(({ service }) => service),
     );
+    return [
+      ...apps,
+      ...[...inFolders]
+        .filter((slug) => !known.has(slug))
+        .map((slug) => ({ slug })),
+    ];
   });
+
+/**
+ * The directory's services, by slug, whose app for macOS is installed here
+ * and was opened in the last week. Empty off macOS.
+ */
+const openedOnThisMac = base.output(z.array(z.string())).handler(async () => {
+  const opened = await macAppsOpenedSince(
+    catalogMacBundleIds(),
+    Date.now() - 7 * 24 * 60 * 60 * 1000,
+  ).catch(() => new Set<string>());
+  return catalogEntriesOnThisMac(opened).map(({ slug }) => slug);
+});
 
 /**
  * What the banner over a page offers to add, when it offers anything
@@ -2075,6 +2109,7 @@ export const apps = {
   markWebSignedIn,
   measureIcons,
   onThisMac,
+  openedOnThisMac,
   readyToSetUpClosed,
   read,
   remove,

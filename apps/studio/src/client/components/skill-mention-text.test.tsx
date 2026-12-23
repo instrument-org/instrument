@@ -1,5 +1,5 @@
 import { pastedTextToken } from "@instrument-org/shared/pasted-text";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { expect, it } from "vitest";
 
 // Relative, not `@/tests/render`: oxlint's type-aware pass does not resolve the
@@ -31,4 +31,25 @@ it("keeps quotes around words that are no path", () => {
   );
 
   expect(container.textContent).toBe('she said "hello there" to me');
+});
+
+it("shows code as the characters sent, backticks and quotes included", () => {
+  const code = '```python\nCDLL("/usr/lib/libproc.dylib")\n\n> /release\n```';
+  const { container } = renderWithProviders(
+    <SkillMentionText text={`Run this:\n\n${code}\nThanks`} />,
+  );
+
+  expect(container.querySelector("code")?.textContent).toBe(code);
+  expect(container.querySelector("code")?.querySelector("button")).toBeNull();
+});
+
+it("colors code once its language's grammar has loaded", async () => {
+  const { container } = renderWithProviders(
+    <SkillMentionText text={"```ruby\nputs 'hi'\n```"} />,
+  );
+
+  expect(container.querySelector(".syntax-string")).toBeNull();
+  await waitFor(() => {
+    expect(container.querySelector(".syntax-string")?.textContent).toBe("'hi'");
+  });
 });

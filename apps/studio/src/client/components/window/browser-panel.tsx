@@ -135,6 +135,10 @@ import {
 } from "@/client/components/window/browser-page-hang";
 import { createPortal } from "react-dom";
 import { tabCarryViewAtom } from "@/client/components/window/tab-carry-view";
+import {
+  ReturningPagePicture,
+  useReturningPage,
+} from "@/client/components/window/returning-page-picture";
 import { LinkAddressBubble } from "@/client/components/window/link-address-bubble";
 
 /** How many times a page on screen is opened inside `AUTO_OPEN_WINDOW_MS` before its crashing is shown instead. */
@@ -326,6 +330,12 @@ export function BrowserPanel({
     surfaceRef,
     targetId,
   });
+  const pageCover = pageCoverOf({
+    dialog: pageDialog !== null,
+    hang: pageHang,
+    isAsking: asking,
+    loadError: loadError !== null,
+  });
   const slotRef = useBrowserSlot({
     active,
     emulatedDeviceHeight: emulatedDevice?.height,
@@ -337,15 +347,10 @@ export function BrowserPanel({
     // the question over a page that stopped answering portal onto the body
     // a layer above the page (`OverPage`), so the page stays in view under
     // them, except in a floating host, which draws them in place.
-    hasLoadError: isParkedUnder(
-      pageCoverOf({
-        dialog: pageDialog !== null,
-        hang: pageHang,
-        isAsking: asking,
-        loadError: loadError !== null,
-      }),
-      { blankPage, isFloating: layer !== undefined },
-    ),
+    hasLoadError: isParkedUnder(pageCover, {
+      blankPage,
+      isFloating: layer !== undefined,
+    }),
     isVisible,
     layer,
     layoutWidth,
@@ -703,6 +708,17 @@ export function BrowserPanel({
     (tab) => tab.id === tabId,
   );
   const group = thisTab?.group;
+  const returning = useReturningPage({
+    guestUrl: blankPage ? null : nav.url,
+    hasNotice:
+      pageCover !== undefined ||
+      isShownElsewhere ||
+      openStatus === "error" ||
+      crashed === targetId,
+    isUp: isVisible && !isBeneath,
+    tab: thisTab,
+    targetId,
+  });
   const openInBrowserTab =
     windowContext && group !== undefined
       ? (url: string) => {
@@ -1100,12 +1116,15 @@ export function BrowserPanel({
             runFind={find.runFind}
             setFindQuery={find.setFindQuery}
           />
-          {blankPage && !loadError && !asking && (
+          {blankPage && !loadError && !asking && !returning && (
             <div
               aria-hidden
               // oxlint-disable-next-line studio/float-outside-tab -- covers the slot only while no page shows over it: the pool keeps a guest's first blank document out of sight (`blankStart`), and a floating host parks a blank page (`hasLoadError`); the z-index orders it over the slot's other children
               className="pointer-events-none absolute inset-0 z-10 bg-card"
             />
+          )}
+          {returning && (
+            <ReturningPagePicture {...returning} targetId={targetId} />
           )}
           {pageDialog && (
             <PageDialogOver
@@ -1203,6 +1222,9 @@ export function BrowserPanel({
               <Spinner className="size-5" delay={0} />
               <span>Opening browser…</span>
             </Delayed>
+          )}
+          {returning && (
+            <ReturningPagePicture {...returning} targetId={targetId} />
           )}
         </div>
       )}

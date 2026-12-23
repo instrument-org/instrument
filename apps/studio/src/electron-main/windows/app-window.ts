@@ -28,10 +28,10 @@ import { bindAppWindowChords } from "@/electron-main/menus/app-window";
 import { bindShortcutAccelerators } from "@/electron-main/menus/shortcuts";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { NEW_SCHEDULED_CHAT_WORDS } from "@/shared/new-scheduled-chat";
+import { forgetWindowAndPictures } from "./closed-pictures";
 import {
   changeClosedList,
   chatGroupNoWindowLists,
-  forgetWindowKeptState,
   getKeptState,
   getWindowKeptState,
   keptGroupedTabs,
@@ -1304,7 +1304,7 @@ export function forgetClosedSince(since: number | undefined) {
       ),
     ]);
     forgetWindow(id);
-    forgetWindowKeptState(id);
+    forgetWindowAndPictures(id);
   }
   if (windows.length > 0) {
     publisher.publish("windows.changed", null);
@@ -1703,10 +1703,10 @@ function createAppWindow(
     // A spare has nothing of anyone's to come back to.
     if (emptied.delete(window) || closedSpare) {
       forgetWindow(id);
-      forgetWindowKeptState(id);
+      forgetWindowAndPictures(id);
     } else if (!isQuitApproved()) {
       for (const gone of rememberWindowClosed(id)) {
-        forgetWindowKeptState(gone);
+        forgetWindowAndPictures(gone);
       }
     }
     publisher.publish("windows.changed", null);

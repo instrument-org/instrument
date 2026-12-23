@@ -75,6 +75,9 @@ export function PromptLinkBar({
             setDraft(event.target.value);
           }}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) {
+              return;
+            }
             if (event.key === "Escape") {
               event.preventDefault();
               event.stopPropagation();

@@ -8,6 +8,7 @@ import { type Node as ProseMirrorNode } from "prosemirror-model";
 import { Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 
+import { codeLinesIn } from "./prompt-editor-code";
 import { addressNode } from "./prompt-editor-model";
 
 /** What every path in the draft is drawn with, under its words. */
@@ -51,10 +52,14 @@ export const pathsPlugin = (platform: string) =>
     },
   });
 
-/** The decorations for every path the document's paragraphs name. */
+/** The decorations for every path the document's paragraphs name outside code. */
 export function pathDecorations(doc: ProseMirrorNode, platform: string) {
   const decorations: Decoration[] = [];
-  doc.forEach((paragraph, offset) => {
+  const code = codeLinesIn(doc);
+  doc.forEach((paragraph, offset, index) => {
+    if (code[index]) {
+      return;
+    }
     const text = paragraph.textBetween(
       0,
       paragraph.content.size,

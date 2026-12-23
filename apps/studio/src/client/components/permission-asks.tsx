@@ -27,6 +27,7 @@ import {
   useState,
 } from "react";
 
+import { useKeptPagePicture } from "@/client/components/transcript/use-page-picture";
 import { useOpenSettings } from "@/client/components/window/use-open-settings";
 import { WindowContext } from "@/client/components/window/context";
 import { useWindowTabs } from "@/client/components/window/window-tabs";
@@ -46,7 +47,6 @@ import { ShieldWarningIcon } from "@phosphor-icons/react/ShieldWarning";
 
 import { ButtonRow } from "./button-row";
 import { PrintAskCard } from "./print-ask-card";
-import { RunAskCard } from "./run-ask-card";
 import { BashCommandPreview } from "./message-part/bash-command-section";
 import { ComposerDock } from "./composer-dock";
 import { CopyButton } from "./copy-button";
@@ -79,7 +79,7 @@ function useAskTargetName(
 
 type Ask = Exclude<
   NonNullable<ReturnType<typeof useChatAsks>>[number],
-  { kind: "pick" | "print" | "question" | "run" | "sign-in" }
+  { kind: "pick" | "print" | "question" | "sign-in" }
 >;
 type PickAsk = Extract<
   NonNullable<ReturnType<typeof useChatAsks>>[number],
@@ -89,12 +89,8 @@ type PrintAsk = Extract<
   NonNullable<ReturnType<typeof useChatAsks>>[number],
   { kind: "print" }
 >;
-type RunAsk = Extract<
-  NonNullable<ReturnType<typeof useChatAsks>>[number],
-  { kind: "run" }
->;
-/** A card the dock draws: a permission card, one asking the person to choose files, one to print, or one to run a command. */
-type DockAsk = Ask | PickAsk | PrintAsk | RunAsk;
+/** A card the dock draws: a permission card, one asking the person to choose files, or one to print. */
+type DockAsk = Ask | PickAsk | PrintAsk;
 
 /**
  * What a card sends once the person chose files on it: the files, and the
@@ -114,17 +110,10 @@ function useChatAsks(chatId: ChatId) {
   ).data;
 }
 
-/**
- * The chat's open permission, pick, print and run cards; its questions and
- * sign-ins are drawn apart, and a run card goes once its command runs, which
- * the chat's end shows.
- */
+/** The chat's open permission, pick and print cards; its questions and sign-ins are drawn apart. */
 function useAsks(chatId: ChatId) {
   return useChatAsks(chatId)?.filter(
-    (ask): ask is DockAsk =>
-      ask.kind !== "question" &&
-      ask.kind !== "sign-in" &&
-      !(ask.kind === "run" && ask.running !== undefined),
+    (ask): ask is DockAsk => ask.kind !== "question" && ask.kind !== "sign-in",
   );
 }
 
@@ -215,19 +204,6 @@ export function PermissionAsksFoot({
             ) : null}
             {first.kind === "print" ? (
               <PrintAskCard
-                ask={first}
-                chatId={chatId}
-                key={first.id}
-                stackControls={
-                  stack.length > 1 ? (
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {`1 of ${stack.length}`}
-                    </span>
-                  ) : null
-                }
-              />
-            ) : first.kind === "run" ? (
-              <RunAskCard
                 ask={first}
                 chatId={chatId}
                 key={first.id}
@@ -423,6 +399,7 @@ function PermissionAskCard({
     return (
       <PageWaitCard
         ask={ask}
+        chatId={chatId}
         dismiss={letGo}
         done={choice("allowed")}
         elsewhere={elsewhere}
@@ -1047,18 +1024,21 @@ function ChoiceLink({
 
 /**
  * A page of the chat's the agent handed the person (`instrument window
- * wait`): the page's mark in a tile, what the agent asks them to do and why,
- * then Skip and Done, with Show Page while the page is out of sight. Pressing
- * the mark or the words brings that tab up in its group too.
+ * wait`): what the agent asks them to do and why, then Skip and Done. Beside
+ * the page itself it has the page's mark in a tile; with the page out of
+ * sight, a picture of it, and Show Page as its main button. Pressing the mark,
+ * the picture or the words brings that tab up in its group too.
  */
 function PageWaitCard({
   ask,
+  chatId,
   dismiss,
   done,
   elsewhere,
   skip,
 }: {
   ask: Ask;
+  chatId: ChatId;
   dismiss: Omit<Parameters<typeof AnswerButton>[0], "children">;
   done: Omit<Parameters<typeof AnswerButton>[0], "children">;
   elsewhere: string | undefined;
@@ -1072,7 +1052,15 @@ function PageWaitCard({
   // The ask names the tab by the id agents name it by.
   const tab = tabNamed(windowTabs.allTabs, ask.target);
   const appWindow = useContext(WindowContext);
+  const showTabless = useMutation(
+    rpcClient.workspace.browser.showPage.mutationOptions(),
+  );
   const showPage = () => {
+    // A page kept in no group gets its tab beside the chat first.
+    if (tab && tab.group === undefined) {
+      showTabless.mutate({ chatId, tabId: tab.id });
+      return;
+    }
     const id = tab?.id ?? ask.target;
     if (appWindow?.showTab?.(id) !== true) {
       windowTabs.select(id);
@@ -1083,6 +1071,87 @@ function PageWaitCard({
     tab?.group !== undefined &&
     tab.group === windowTabs.groupOnScreen &&
     windowTabs.layoutOf(tab.group).sides.some((side) => side.up === tab.id);
+  if (!isShowing) {
+    const mark = (
+      <span className="grid size-full place-items-center">
+        <PageFavicon
+          className="size-7"
+          hasTooltip={false}
+          url={ask.page?.url}
+        />
+      </span>
+    );
+    return (
+      <div className="relative grid animate-in grid-cols-[auto_minmax(0,1fr)] grid-rows-[1fr_auto] gap-x-3.5 gap-y-2 rounded-2xl border border-border bg-card p-3 shadow-xs duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none">
+        {/* The words beside it are the same press, named. */}
+        <button
+          aria-hidden
+          className="row-span-2 h-23 w-33 overflow-hidden rounded-lg border border-border bg-background @max-sm/asks:row-span-1"
+          data-page-wait-picture
+          onClick={showPage}
+          tabIndex={-1}
+          type="button"
+        >
+          {tab?.kind === "page" && elsewhere === undefined ? (
+            <WaitingPagePicture fallback={mark} tab={tab} />
+          ) : (
+            mark
+          )}
+        </button>
+        <button
+          className="flex flex-col gap-y-0.5 self-start rounded-lg text-left"
+          data-page-wait={ask.target}
+          onClick={showPage}
+          type="button"
+        >
+          <span className="text-sm font-medium">{title}</span>
+          {asker?.reason ? (
+            <span className="text-[13px] text-muted-foreground">
+              {asker.reason}
+            </span>
+          ) : null}
+        </button>
+        <div className="flex flex-wrap items-center justify-end gap-2 @max-sm/asks:col-span-2">
+          {elsewhere ? (
+            <>
+              <p className="mr-auto text-[13px] text-muted-foreground">
+                {elsewhere}
+              </p>
+              <AnswerButton
+                {...dismiss}
+                className="text-muted-foreground"
+                variant="ghost"
+              >
+                Dismiss
+              </AnswerButton>
+            </>
+          ) : (
+            <>
+              <AnswerButton
+                {...skip}
+                className="mr-auto -ml-2 text-muted-foreground @max-sm/asks:ml-0"
+                variant="ghost"
+              >
+                {WAIT_CARD_WORDS.skip}
+              </AnswerButton>
+              {/* With the tab closed there is no page to go to first. */}
+              <AnswerButton {...done} variant={tab ? "outline" : "brand"}>
+                {WAIT_CARD_WORDS.done}
+              </AnswerButton>
+              <AnswerButton
+                disabled={false}
+                onClick={showPage}
+                pending={false}
+                variant={tab ? "brand" : "outline"}
+              >
+                {WAIT_CARD_WORDS.show}
+              </AnswerButton>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="relative animate-in rounded-2xl border border-border bg-card p-3 shadow-xs duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none">
       {/* Narrow, the reason runs under the icon rather than beside it, so
@@ -1109,43 +1178,39 @@ function PageWaitCard({
           </span>
         ) : null}
       </button>
-      {elsewhere ? (
-        <div className="mt-2.5 flex items-center gap-2">
-          <p className="mr-auto text-[13px] text-muted-foreground">
-            {elsewhere}
-          </p>
-          <AnswerButton
-            {...dismiss}
-            className="text-muted-foreground"
-            variant="ghost"
-          >
-            Dismiss
-          </AnswerButton>
-        </div>
-      ) : (
-        <div className="mt-3 flex flex-wrap items-center justify-end gap-2 pl-12 @max-sm/asks:pl-0">
-          {isShowing ? null : (
-            <AnswerButton
-              className="mr-auto text-muted-foreground"
-              disabled={false}
-              onClick={showPage}
-              pending={false}
-              variant="ghost"
-            >
-              {WAIT_CARD_WORDS.show}
-            </AnswerButton>
-          )}
-          <AnswerButton
-            {...skip}
-            className="text-muted-foreground"
-            variant="ghost"
-          >
-            {WAIT_CARD_WORDS.skip}
-          </AnswerButton>
-          <AnswerButton {...done}>{WAIT_CARD_WORDS.done}</AnswerButton>
-        </div>
-      )}
+      <div className="mt-3 flex flex-wrap items-center justify-end gap-2 pl-12 @max-sm/asks:pl-0">
+        <AnswerButton
+          {...skip}
+          className="text-muted-foreground"
+          variant="ghost"
+        >
+          {WAIT_CARD_WORDS.skip}
+        </AnswerButton>
+        <AnswerButton {...done}>{WAIT_CARD_WORDS.done}</AnswerButton>
+      </div>
     </div>
+  );
+}
+
+/** The waited-on page's picture, from its top, or `fallback` while there is none. */
+function WaitingPagePicture({
+  fallback,
+  tab,
+}: {
+  fallback: ReactNode;
+  tab: Parameters<typeof useKeptPagePicture>[0];
+}) {
+  const url = useKeptPagePicture(tab);
+  return url === undefined ? (
+    fallback
+  ) : (
+    <img
+      alt=""
+      className="size-full object-cover object-top"
+      data-page-picture={tab.url ?? tab.openedUrl}
+      draggable={false}
+      src={url}
+    />
   );
 }
 

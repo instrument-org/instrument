@@ -9,7 +9,6 @@ const defaultFeatures: Features = {
   frame_profiler: false,
   guides: false,
   other_computers: false,
-  run_cards: false,
 };
 
 async function listen(

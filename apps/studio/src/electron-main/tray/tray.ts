@@ -46,6 +46,7 @@ import workingWhite2x from "../../../resources/menu-bar/working-white@2x.png?ass
 
 import { createDockIcon } from "./dock-icon";
 import { keepsRunning, onMayRunInBackgroundChange } from "./keeps-running";
+import { createMenuAhead } from "./menu-ahead";
 import { trayGuidOf } from "./tray-guid";
 import { trayHostPresent, watchTrayHost } from "./tray-host";
 import {
@@ -68,7 +69,7 @@ const IS_MAC = process.platform === "darwin";
 const IS_LINUX = process.platform === "linux";
 const { trayQuit } = OS_CONVENTIONS[osOf(process.platform)];
 
-/** How often a menu set ahead (Linux) is brought up to the time. */
+/** How often a menu set ahead is brought up to the time. */
 const CLOCK_MS = 60_000;
 
 const ICONS = {
@@ -88,7 +89,6 @@ let hostWatch: ReturnType<typeof watchTrayHost> | null = null;
 /** Reads the clock again for a menu set ahead, whose rows say when a chat runs next. */
 let clockWatch: NodeJS.Timeout | undefined;
 let chats: readonly TrayChat[] = [];
-let shownMenu = "";
 let shownIcon: TrayIcon | undefined;
 let reveal: ((id: ChatId) => void) | undefined;
 let here: DeviceId | undefined;
@@ -241,60 +241,73 @@ function scheduledHere(): number {
   return here !== undefined ? countScheduledHere(chats, here, Date.now()) : 0;
 }
 
-/** The menu for the chats as they stand. */
-function currentMenu(): Menu {
-  return buildMenu(trayView(chats, schedules()).sections);
+/**
+ * Whether the icon has its menu set ahead, for the system to open. Linux
+ * shows no other kind. On a Mac, a menu the app opens itself (`openMenu`)
+ * closes again when the pointer moves a few points up or down during the
+ * press, and takes the next press with it. One held off screen is for the
+ * script, so the app opens it.
+ */
+function setsMenuAhead() {
+  return IS_LINUX || (IS_MAC && !keepsOffScreen());
 }
 
+/** The menu set ahead (`setsMenuAhead`). The Dock icon stays while it is open (`dockIcon`). */
+const menuAhead = createMenuAhead({
+  onOpenChange: (isOpen) => {
+    dockIcon?.setMenuOpen(isOpen);
+  },
+  read: () => {
+    const { sections } = trayView(chats, schedules());
+    return {
+      build: () => buildMenu(sections),
+      // Off the Mac only a scheduled chat's row has its line (`sectionRows`).
+      shows: JSON.stringify(
+        sections.map((each) => ({
+          ...each,
+          chats: each.chats.map(({ id, line, title }) =>
+            IS_MAC || each.label === "Scheduled"
+              ? { id, line, title }
+              : { id, title },
+          ),
+        })),
+      ),
+    };
+  },
+  set: (menu) => {
+    tray?.setContextMenu(menu);
+  },
+  waitsWhileOpen: IS_MAC,
+});
+
 /**
- * Opens the menu from the icon. In an instance held off screen it is held
- * for the script, as any menu the app pops up there is. The Dock icon stays
- * while it is open (`dockIcon`).
+ * Opens the menu from the icon, built as it opens. In an instance held off
+ * screen it is held for the script, as any menu the app pops up there is.
  */
 function openMenu() {
-  const menu = currentMenu();
+  const menu = buildMenu(trayView(chats, schedules()).sections);
   if (keepsOffScreen()) {
     menu.popup();
     return;
   }
-  menu.on("menu-will-show", () => {
-    dockIcon?.setMenuOpen(true);
-  });
-  menu.on("menu-will-close", () => {
-    dockIcon?.setMenuOpen(false);
-  });
   tray?.popUpContextMenu(menu);
 }
 
 /**
- * Brings the icon up to the chats as they stand, and on Linux the menu too.
- * Elsewhere the menu is built as it opens (`openMenu`).
+ * Brings the icon up to the chats as they stand, and the menu too where it
+ * is set ahead (`setsMenuAhead`). Elsewhere it is built as it opens.
  */
 function refresh() {
   if (!tray || tray.isDestroyed()) {
     return;
   }
-  const { icon, sections } = trayView(chats, schedules());
+  const { icon } = trayView(chats, schedules());
   if (icon !== shownIcon) {
     shownIcon = icon;
     tray.setImage(iconFor(icon));
   }
-  if (!IS_LINUX) {
-    return;
-  }
-  // Rebuilt only when a row would change: a scheduled chat's says when it runs
-  // next, and the others show no step.
-  const menu = JSON.stringify(
-    sections.map((each) => ({
-      ...each,
-      chats: each.chats.map(({ id, line, title }) =>
-        each.label === "Scheduled" ? { id, line, title } : { id, title },
-      ),
-    })),
-  );
-  if (menu !== shownMenu) {
-    shownMenu = menu;
-    tray.setContextMenu(buildMenu(sections));
+  if (setsMenuAhead()) {
+    menuAhead.refresh();
   }
 }
 
@@ -354,6 +367,10 @@ function showTray() {
   setTrayUp(true);
   following = new AbortController();
   followChats(following.signal);
+  if (setsMenuAhead()) {
+    clockWatch = setInterval(refresh, CLOCK_MS);
+    clockWatch.unref();
+  }
   if (!IS_LINUX) {
     makeIcon();
     return;
@@ -367,8 +384,6 @@ function showTray() {
   });
   hostWatch = watch;
   setTrayHostCheck(watch.check);
-  clockWatch = setInterval(refresh, CLOCK_MS);
-  clockWatch.unref();
   void watch.check();
 }
 
@@ -384,12 +399,9 @@ function makeIcon() {
       : new Tray(iconFor("idle"), guid);
   tray.setToolTip(app.getName());
   shownIcon = "idle";
-  shownMenu = "";
-  // On macOS and Windows the menu is built as it opens, so it is never
-  // stale and never changes under the pointer; either click opens it, as
-  // other tray menus on Windows do. Linux shows only a menu set ahead
-  // (`refresh`).
-  if (!IS_LINUX) {
+  menuAhead.reset();
+  // Either click opens the menu, as other tray menus on Windows do.
+  if (!setsMenuAhead()) {
     tray.on("click", openMenu);
     tray.on("right-click", openMenu);
   }
@@ -405,6 +417,7 @@ function hideTray() {
   clockWatch = undefined;
   setTrayHostCheck(undefined);
   setTrayHostShowing(true);
+  menuAhead.reset();
   tray?.destroy();
   tray = null;
   setTrayUp(false);

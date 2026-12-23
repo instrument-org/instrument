@@ -1,12 +1,26 @@
 {
-  "authMethods": [],
-  "interfaces": [],
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Porkbun MCP server",
+      "endpoint": "https://mcp.porkbun.com/mcp/no-purchases",
+      "auth": "oauth",
+      "limits": "Cannot buy or charge anything: registering, renewing and transferring domains, turning auto-renew on or off, adding credit and new hosting are done on porkbun.com. Mailboxes, email forwarding and SSL private keys are there too."
+    }
+  ],
   "tier": "listed",
   "slug": "porkbun",
   "name": "Porkbun",
   "tagline": "Domains, DNS, and renewals.",
   "benefit": "check your domains, DNS, and renewal dates",
-  "description": "Porkbun is a domain registrar. A signed-in customer has their domains with expiration dates and auto-renew, DNS records, nameservers, and URL forwarding. Reached on the web: the user signs in to porkbun.com in Instrument's browser.",
+  "description": "See and manage domains, DNS records, nameservers, URL forwarding and hosting on a Porkbun account.",
   "domain": "porkbun.com",
   "home": "https://porkbun.com/account/domainsSpeedy",
   "signIn": "https://porkbun.com/account/login",
@@ -15,5 +29,7 @@
     "Which of my domains expire soon?",
     "What are the DNS records for my domain?",
     "Which domains don't auto-renew?"
-  ]
+  ],
+  "docsUrl": "https://porkbun.com/mcp",
+  "registryName": "com.porkbun/mcp"
 }

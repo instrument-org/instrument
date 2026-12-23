@@ -26,6 +26,28 @@ describe("windowsDrives", () => {
   });
 });
 
+describe("the cloud storage place", () => {
+  it("asks before a chat reads a cloud service's folder", () => {
+    const home = path.resolve("/h");
+    const rules = rulesFor({
+      home,
+      settings: {
+        apps: [],
+        chats: {},
+        dangerouslyAllowEveryFolder: false,
+        folders: [],
+        places: {},
+        projects: {},
+      },
+    });
+    const dropbox = reachOf(rules, path.join(home, "Dropbox", "a.pdf"), "list");
+    expect(dropbox).toMatchObject({
+      level: "ask",
+      rule: { place: "cloudStorage" },
+    });
+  });
+});
+
 describe("the app-files place", () => {
   const home = "/h";
   const relative = (paths: string[] | undefined) =>

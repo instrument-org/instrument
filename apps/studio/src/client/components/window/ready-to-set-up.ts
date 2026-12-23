@@ -117,31 +117,29 @@ export function pickedToSetUp<T extends { slug: string }>({
 }
 
 /**
- * The services the line under a new tab's box is about: the ones picked in
- * setup alone while any are left, and otherwise every one ready.
+ * The services the line under a new tab's box takes turns naming, the ones
+ * picked in setup first. One found only as an app installed here counts once
+ * it was used lately (`usedLately`): many are installed that the person
+ * never opens.
  */
-export function setUpLineServices<T>(
+export function setUpLineServices<T extends { slug: string }>(
   ready: readonly ReadyService<T>[],
-): readonly ReadyService<T>[] {
-  const picked = ready.filter((service) => service.from === "setup");
-  return picked.length > 0 ? picked : ready;
+  { usedLately }: { usedLately: readonly string[] },
+): ReadyService<T>[] {
+  const used = ready.filter(
+    ({ entry, from }) => from !== "computer" || usedLately.includes(entry.slug),
+  );
+  return [
+    ...used.filter(({ from }) => from === "setup"),
+    ...used.filter(({ from }) => from !== "setup"),
+  ];
 }
 
-/**
- * The words of the line under a new tab's box, for the services it is about
- * (`setUpLineServices`): up to two named and the rest counted, the ones
- * found here as apps the person uses.
- */
+/** The words of the line under a new tab's box, naming the services given. */
 export function setUpLineWords(
   services: readonly ReadyService<{ name: string }>[],
 ): string {
-  const isPicked = services.some((service) => service.from === "setup");
-  const named = services.slice(0, 2).map((service) => service.entry.name);
-  const verb = isPicked ? "Finish setting up" : "Set up";
-  const more = services.length - named.length;
-  if (more === 0) {
-    return `${verb} ${named.join(" and ")}`;
-  }
-  const found = isPicked ? "" : more === 1 ? " app you use" : " apps you use";
-  return `${verb} ${named.join(", ")} and ${more} more${found}`;
+  const isPicked = services.every(({ from }) => from === "setup");
+  const names = services.map(({ entry }) => entry.name).join(" and ");
+  return `${isPicked ? "Finish setting up" : "Set up"} ${names}`;
 }

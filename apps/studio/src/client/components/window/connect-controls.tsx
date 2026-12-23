@@ -7,7 +7,10 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { cn, osConventions } from "@/client/lib/utils";
-import { findApp } from "@/client/components/window/apps-by-slug";
+import {
+  findApp,
+  firstSignInDestination,
+} from "@/client/components/window/apps-by-slug";
 import { KeyForm } from "@/client/components/window/key-form";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
@@ -77,9 +80,8 @@ export function localServerLine({
  * sends the agent a word.
  *
  * A sign-in is one button, whose menu has the user's own browser and the
- * window's. The browser leads, since it is where they are most likely already
- * signed in and have their passkeys, saved passwords and extensions. Either
- * one connects the app, since the answer comes back to the same callback. A key
+ * window's, the likelier to be signed in already leading
+ * (`firstSignInDestination`). Either one connects the app, since the answer comes back to the same callback. A key
  * goes straight to the encrypted store and is tested on arrival. A web app
  * signs in on its own site in the window's browser, and the user's word that
  * they did is what connects it: Done on the bar over the site
@@ -369,6 +371,7 @@ export function ConnectControls({
         <SignInButton
           busy={busy}
           canSignInHere={Boolean(appWindow?.browser)}
+          first={firstSignInDestination(listed)}
           {...(offersFix && fixInMenu ? { fix } : {})}
           label={
             failure === undefined

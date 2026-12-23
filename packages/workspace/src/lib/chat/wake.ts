@@ -780,9 +780,6 @@ export function cardNamed(card: Ask): string {
   if (card.kind === "print") {
     return `print: ${shellPath(card.file)}`;
   }
-  if (card.kind === "run") {
-    return `run: ${card.title}`;
-  }
   const what = card.kind === "folder" ? shellPath(card.target) : card.target;
   return `${card.kind}: ${what}`;
 }

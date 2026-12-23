@@ -613,12 +613,10 @@ export interface WorkspaceConfig {
   /**
    * Whether one of the app's Developer flags is on now, read when a session
    * writes its skill catalog and when a skill loads (`skill-features.ts`),
-   * for tasks on the person's other computers (`computers.ts`), and for run
-   * cards (`run-card.ts`). Absent, every flag is off.
+   * and for tasks on the person's other computers (`computers.ts`). Absent,
+   * every flag is off.
    */
-  isFeatureOn?: (
-    feature: SkillFeature | "other_computers" | "run_cards",
-  ) => boolean;
+  isFeatureOn?: (feature: SkillFeature | "other_computers") => boolean;
   /** The app's own settings, which `instrument settings` reads and sets. Absent where no app is behind the workspace. */
   appSettings?: AppSettings;
   /**

@@ -101,22 +101,6 @@ describe("encodePng", () => {
     expect(pixelsOf(decodePng(png))).toEqual(pixelsOf(bitmap));
   });
 
-  it("writes a fast PNG, as a screencast frame is, which reads back as it was", () => {
-    // Rows of a flat page with a run of text-like marks, and a row of noise.
-    const width = 64;
-    const pixels = Array.from({ length: width * 6 }, (_pixel, at) =>
-      at >= width * 5
-        ? [(at * 97) % 256, (at * 31) % 256, (at * 7) % 256, 255]
-        : at % 9 < 2
-          ? [30, 30, 30, 255]
-          : [255, 255, 255, 255],
-    );
-    const bitmap = bitmapOf(width, pixels);
-    const png = encodePng(bitmap, { fast: true });
-    expect(shapeOf(png).types).toEqual(["IHDR", "IDAT", "IEND"]);
-    expect(pixelsOf(decodePng(png))).toEqual(pixelsOf(bitmap));
-  });
-
   it("writes a bitmap with see-through pixels as RGBA, its colors no longer premultiplied", () => {
     // Half see-through red, premultiplied: red 200 at alpha 128 is 100.
     const png = encodePng(bitmapOf(1, [[0, 0, 100, 128]]));

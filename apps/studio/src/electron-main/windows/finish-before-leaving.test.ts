@@ -16,11 +16,16 @@ vi.mock("../lib/electron-logger", () => ({
 const { finishBeforeLeaving } = await import("./finish-before-leaving");
 
 /** A window that answers each ask after `answerMs`, or never. */
-function windowAnswering(id: number, answerMs: number | null) {
+function windowAnswering(
+  id: number,
+  answerMs: number | null,
+  { isLoading = false }: { isLoading?: boolean } = {},
+) {
   return Object.assign(new EventEmitter(), {
     id,
     isCrashed: () => false,
     isDestroyed: () => false,
+    isLoadingMainFrame: () => isLoading,
     send: (channel: string, token: unknown) => {
       expect(channel).toBe(LEAVING_CHANNEL.ask);
       if (answerMs !== null) {
@@ -43,7 +48,7 @@ afterEach(() => {
 it("settles once every window has answered", async () => {
   let settled = false;
   const finishing = finishBeforeLeaving(
-    // The calls only reach `send`, `id`, `isCrashed`, `isDestroyed` and the events.
+    // The calls only reach `send`, `id`, `isCrashed`, `isDestroyed`, `isLoadingMainFrame` and the events.
     [windowAnswering(1, 10), windowAnswering(2, 50)] as never,
     { deadlineMs: 1000 },
   ).then(() => {
@@ -85,4 +90,19 @@ it("goes on without waiting for a window whose page goes while it is asked", asy
   await vi.advanceTimersByTimeAsync(0);
   expect(settled).toBe(true);
   expect(gone.listenerCount("render-process-gone")).toBe(0);
+});
+
+it("goes on without waiting for a window still loading its page", async () => {
+  let settled = false;
+  void finishBeforeLeaving(
+    [
+      windowAnswering(1, 10),
+      windowAnswering(2, null, { isLoading: true }),
+    ] as never,
+    { deadlineMs: 1000 },
+  ).then(() => {
+    settled = true;
+  });
+  await vi.advanceTimersByTimeAsync(10);
+  expect(settled).toBe(true);
 });

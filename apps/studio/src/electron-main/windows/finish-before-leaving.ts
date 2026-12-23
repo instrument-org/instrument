@@ -7,7 +7,8 @@ import { logger } from "../lib/electron-logger";
  * How long a quit waits on the windows to finish what they put off. What
  * they send is a few small writes to main, so a window that has not answered
  * by then is one that cannot (still loading) and the quit goes on without it.
- * A window whose page is gone is not waited on at all.
+ * A window whose page is gone, or still loading its page, which nobody could
+ * have done anything in yet, is not waited on at all.
  */
 export const FINISH_BEFORE_LEAVING_MS = 2000;
 
@@ -25,7 +26,10 @@ export async function finishBeforeLeaving(
   { deadlineMs = FINISH_BEFORE_LEAVING_MS }: { deadlineMs?: number } = {},
 ): Promise<void> {
   const asking = windows.filter(
-    (contents) => !contents.isDestroyed() && !contents.isCrashed(),
+    (contents) =>
+      !contents.isDestroyed() &&
+      !contents.isCrashed() &&
+      !contents.isLoadingMainFrame(),
   );
   if (asking.length === 0) {
     return;

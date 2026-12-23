@@ -52,9 +52,9 @@ export async function runUvCommand({
   buildFolders?: boolean;
   cwd?: AbsolutePath;
   /**
-   * Whether the versions come from a lockfile someone already chose them
-   * in (a skill's own uv.lock), which the week-old release gate would
-   * refuse to read whenever it pins a newer release.
+   * Whether to leave out the week-old release gate: to read a lockfile,
+   * which uv refuses under a cutoff it was not made with, or to install one
+   * whose releases waited the week before they were locked.
    */
   lockfilePinned?: boolean;
   signal?: AbortSignal;

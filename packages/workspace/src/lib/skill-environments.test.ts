@@ -280,6 +280,70 @@ describe("ensurePythonEnvironment", () => {
     ).toEqual([false, false, false]);
   });
 
+  it("holds what a workspace skill's lockfile names to the week's wait, and says how to lock older versions", async () => {
+    const { runUvCommand } = await import("./run-uv");
+    const skillDir = workspaceSkill("mine", PYTHON_SKILL);
+    const usual = vi.mocked(runUvCommand).getMockImplementation();
+    vi.mocked(runUvCommand).mockImplementation((call) =>
+      call.args[0] === "pip"
+        ? Promise.resolve({
+            combined: "hint: `pypdf` was filtered by `exclude-newer`\n",
+            exitCode: 1,
+            stdout: "",
+          })
+        : (usual?.(call) ??
+          Promise.resolve({ combined: "", exitCode: 0, stdout: "" })),
+    );
+
+    const built = await ensurePythonEnvironment({ chatId, skillDir });
+    expect(
+      vi
+        .mocked(runUvCommand)
+        .mock.calls.map(([call]) => [call.args[0], call.lockfilePinned]),
+    ).toEqual([
+      ["venv", true],
+      ["export", true],
+      ["pip", false],
+    ]);
+    // Kept so review shows a change to the words the model reads.
+    expect(
+      "error" in built &&
+        built.error.output.replace(JSON.stringify(skillDir), '"<skill>"'),
+    ).toMatchInlineSnapshot(`
+      "hint: \`pypdf\` was filtered by \`exclude-newer\`
+
+      A Python package is installed only once it has been out for a week, and this skill's uv.lock names a newer one. Leave the wait in place: \`uv lock --project "<skill>"\` picks the newest versions that old, after loosening any version pyproject.toml asks for that is newer. Then run the script again.
+      "
+    `);
+  });
+
+  it.each([
+    [
+      "a date",
+      'exclude-newer = "2026-12-16T00:00:00Z"',
+      "2026-12-16T00:00:00Z",
+    ],
+    [
+      "a span",
+      'exclude-newer = "0001-01-01T00:00:00Z"\nexclude-newer-span = "P7D"',
+      "P7D",
+    ],
+  ])(
+    "reads a lockfile made with %s for a cutoff under that same cutoff",
+    async (_kind, options, cutoff) => {
+      const { runUvCommand } = await import("./run-uv");
+      const skillDir = workspaceSkill("mine", {
+        ...PYTHON_SKILL,
+        "uv.lock": `version = 1\n\n[options]\n${options}\n`,
+      });
+      await ensurePythonEnvironment({ chatId, skillDir });
+      const exported = vi
+        .mocked(runUvCommand)
+        .mock.calls.find(([call]) => call.args[0] === "export")?.[0];
+      expect(exported?.args).toContain(`--exclude-newer=${cutoff}`);
+    },
+  );
+
   it("reports a failed export and leaves no environment behind", async () => {
     const { runUvCommand } = await import("./run-uv");
     const skillDir = shippedSkill("pdf", PYTHON_SKILL);

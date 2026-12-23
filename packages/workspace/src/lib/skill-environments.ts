@@ -556,13 +556,19 @@ async function buildPythonEnvironment({
     return python;
   }
   const signal = AbortSignal.timeout(BUILD_TIMEOUT_MS);
-  const uv = (args: string[], stdin?: string) =>
+  const uv = (
+    args: string[],
+    {
+      lockfilePinned = true,
+      stdin,
+    }: { lockfilePinned?: boolean; stdin?: string } = {},
+  ) =>
     runUvCommand({
       args,
       buildFolders: shipped,
       chatId,
       cwd: environmentsDir(),
-      lockfilePinned: true,
+      lockfilePinned,
       signal,
       stdin,
       writable: [staging],
@@ -578,9 +584,12 @@ async function buildPythonEnvironment({
   if (venv.exitCode !== 0) {
     return { exitCode: venv.exitCode, output: venv.combined };
   }
+  const cutoff = await lockCutoff(skillDir);
   const requirements = await uv([
     "export",
     "--locked",
+    // Joined, so a value starting with a dash is no option of its own.
+    ...(cutoff === undefined ? [] : [`--exclude-newer=${cutoff}`]),
     "--no-dev",
     "--no-emit-project",
     "--project",
@@ -603,11 +612,38 @@ async function buildPythonEnvironment({
       "--requirement",
       "-",
     ],
-    requirements.stdout,
+    // Whoever wrote a skill the app doesn't ship chose its versions, and
+    // nothing says how old they were then, so they wait the week here. A
+    // shipped skill's waited it before it was locked.
+    { lockfilePinned: shipped, stdin: requirements.stdout },
   );
-  return installed.exitCode === 0
-    ? undefined
-    : { exitCode: installed.exitCode, output: installed.combined };
+  if (installed.exitCode === 0) {
+    return undefined;
+  }
+  const isTooNew = !shipped && installed.combined.includes("exclude-newer");
+  return {
+    exitCode: installed.exitCode,
+    output: isTooNew
+      ? `${installed.combined.trimEnd()}\n\n${tooNewNote(skillDir)}\n`
+      : installed.combined,
+  };
+}
+
+/** The way past the week's wait, in place of uv's own hint, which is to skip it. */
+function tooNewNote(skillDir: AbsolutePath) {
+  return `A Python package is installed only once it has been out for a week, and this skill's ${PYTHON_LOCKFILE} names a newer one. Leave the wait in place: \`uv lock --project ${JSON.stringify(skillDir)}\` picks the newest versions that old, after loosening any version ${PYTHON_PROJECT_FILE} asks for that is newer. Then run the script again.`;
+}
+
+/**
+ * The release cutoff a lockfile was made with, a date or a span, which uv
+ * writes into it and then has to be given again to take the lockfile as up
+ * to date. One the agent makes always has it, from the shell's own week.
+ */
+async function lockCutoff(skillDir: AbsolutePath): Promise<string | undefined> {
+  const lock = await fs.readFile(path.join(skillDir, PYTHON_LOCKFILE), "utf8");
+  // With a span, uv writes a date beside it that means nothing.
+  return (/^exclude-newer-span = "([^"]+)"/m.exec(lock) ??
+    /^exclude-newer = "([^"]+)"/m.exec(lock))?.[1];
 }
 
 function hasRequirements(requirements: string) {

@@ -286,9 +286,9 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.schedules.runs` | stream |
 | `internal.schedules.start` | call |
 | `internal.settings.allowProgramsWithoutSandbox` | call |
+| `internal.settings.checkAccount` | call |
 | `internal.settings.sandboxOff` | call |
 | `internal.settings.simulateSandboxOff` | call |
-| `internal.settings.workspaceServerURL` | call |
 | `internal.tray.computerName` | call |
 | `internal.tray.view` | stream |
 

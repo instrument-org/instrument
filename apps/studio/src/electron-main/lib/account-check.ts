@@ -8,7 +8,7 @@ import {
   chatGPTAccountDefaultModel,
   fetchModelResultsForProviders,
 } from "@instrument-org/ai-gateway/electron";
-import { type AccountCheck } from "@instrument-org/workspace/check-account";
+import { type AccountCheck } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { captureFor } from "./capture-server-exception";
 import {
@@ -22,7 +22,8 @@ import {
 } from "./claude-account";
 import { getAIProviderConfigs } from "./get-ai-provider-configs";
 import { checkGrokSubscriptions, grokAccountsStatus } from "./grok-account";
-import { hostClient } from "./workspace-host-client";
+import { checkMainState } from "./main-state-sources";
+import { hostClientAfterInbox } from "./workspace-host-client";
 import {
   isDefaultModelChosen,
   setChatGPTAccountDefaultModel,
@@ -39,13 +40,6 @@ export type CheckedProvider = Exclude<ConnectProvider, "instrument">;
  * several seconds.
  */
 const ACCOUNT_CHECK_DEADLINE_MS = 30_000;
-
-/** What a plan check's request reads its connection and models from. */
-const requestConfig = {
-  captureException: captureFor("ai-gateway"),
-  getAIProviderConfigs,
-  modelCache: diskModelCache,
-};
 
 /**
  * Whether the account signed in to `provider` can run a turn now, in the
@@ -292,7 +286,7 @@ async function checkWithModel(
   }
   const [models] = await untilAborted(
     fetchModelResultsForProviders([config], {
-      captureException: requestConfig.captureException,
+      captureException: captureFor("ai-gateway"),
       modelCache: diskModelCache,
     }),
     signal,
@@ -308,21 +302,17 @@ async function checkWithModel(
     // A plan that lists no models has none it may use here.
     return { kind: "no-plan" };
   }
-  // Loaded here: it calls a model through the AI SDK, which main otherwise
-  // never loads.
-  const { checkAccountWithRequest } =
-    await import("@instrument-org/workspace/check-account");
+  // Asked of the host: the request goes through its model gateway, which
+  // takes only the host's own key. The connection main has now, a token
+  // just saved or refreshed included, is told first, and the host checks
+  // once it has applied it.
+  checkMainState();
+  const { client, inboxSeq } = await hostClientAfterInbox({ signal });
   return fromAccountCheck(
-    await checkAccountWithRequest({
-      config: requestConfig,
-      modelURI: model.uri,
-      signal,
-      // The workspace server listens in the host process, where it runs.
-      workspaceServerURL:
-        await hostClient().internal.settings.workspaceServerURL(undefined, {
-          signal,
-        }),
-    }),
+    await client.internal.settings.checkAccount(
+      { atInboxSeq: inboxSeq, modelURI: model.uri },
+      { signal },
+    ),
   );
 }
 

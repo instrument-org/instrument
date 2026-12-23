@@ -88,9 +88,18 @@ vi.mock("@instrument-org/ai-gateway/electron", async (importOriginal) => ({
       })),
     ),
 }));
-vi.mock("@instrument-org/workspace/check-account", () => ({
-  checkAccountWithRequest: () => Promise.resolve({ state: "ready" }),
+vi.mock("./workspace-host-client", () => ({
+  hostClientAfterInbox: () =>
+    Promise.resolve({
+      client: {
+        internal: {
+          settings: { checkAccount: () => Promise.resolve({ state: "ready" }) },
+        },
+      },
+      inboxSeq: 1,
+    }),
 }));
+vi.mock("./main-state-sources", () => ({ checkMainState: () => undefined }));
 vi.mock("@instrument-org/workspace/electron", () => ({
   newestActionIn: (_dir: string, which: (action: LoggedAction) => boolean) =>
     Promise.resolve(

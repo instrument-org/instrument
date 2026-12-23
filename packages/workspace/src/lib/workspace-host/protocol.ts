@@ -266,7 +266,6 @@ const HostThreadStackSchema = z.union([
   }),
   z.object({ failed: z.string() }),
 ]);
-export type HostThreadStack = z.output<typeof HostThreadStackSchema>;
 
 /**
  * What the host's watchdog tells main about a held thread: written once the

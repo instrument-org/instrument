@@ -24,7 +24,7 @@ import {
   useIsCardAway,
   useIsTaskBeside,
   useTaskFacts,
-  useTaskMessages,
+  useTaskFeed,
 } from "./transcript-data";
 import { formatDuration, formatElapsed } from "@/client/lib/format-time";
 
@@ -149,13 +149,17 @@ function LiveTaskCard({
   const facts = useTaskFacts(sessionId, from);
   const isWorking = facts?.working !== false;
   // A task with no log here has no messages to read yet.
-  const messages = useTaskMessages(
+  const { messages, personFiles } = useTaskFeed(
     sessionId,
     isWorking && facts?.unstarted !== true,
   );
   const now = useTicking(isWorking);
   const turn = isWorking
-    ? turnsOf(messages, { isRunning: true, sessionId }).at(-1)
+    ? turnsOf(messages, {
+        isRunning: true,
+        ...(personFiles && { personFiles }),
+        sessionId,
+      }).at(-1)
     : undefined;
   const card = showsWork && turn ? workCardOf(turn) : undefined;
   const isPageAway = useIsCardAway(card && turn, sessionId);
@@ -187,7 +191,11 @@ function LiveTaskCard({
     : facts.ranMs;
   return (
     <TaskCardFace
-      badges={turn && <Badges apps={turn.apps} sites={turn.sites} />}
+      badges={
+        turn && (
+          <Badges apps={turn.apps} files={turn.files} sites={turn.sites} />
+        )
+      }
       disabled={facts?.gone === true || facts?.unstarted === true}
       easesTint={seenAs?.working === true}
       firstLine={firstLine}

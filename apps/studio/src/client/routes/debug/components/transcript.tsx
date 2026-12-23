@@ -37,6 +37,7 @@ import {
   type DeveloperNote,
   type DeveloperNoteBody,
   latestStepIn,
+  PersonFilesReader,
   type SessionMessagePart,
   type StoreId,
   taskSlices,
@@ -1218,6 +1219,11 @@ function FrameTranscript({
     () => lightMessages(frame.messages, writtenOn),
     [frame.messages, writtenOn],
   );
+  const personFiles = useMemo(() => {
+    const reader = new PersonFilesReader(chat ?? DEBUG_CHAT);
+    reader.read(frame.messages);
+    return reader.current;
+  }, [chat, frame.messages]);
   const [shownTurns, setShownTurns] = useState(pageTurns);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const turns = useMemo(
@@ -1295,6 +1301,7 @@ function FrameTranscript({
       developerNotes: noteRead,
       hostPathOf: standInHostPath,
       parts,
+      personFiles,
       videos: (videos ?? [])
         .filter(({ id }) => isBeingMade(id, parts))
         .map((video) => ({ ...video, startedAt: new Date(startedAgo) })),
@@ -1323,6 +1330,7 @@ function FrameTranscript({
     frameIndex,
     frames.length,
     noteRead,
+    personFiles,
     sessionId,
     startedAgo,
     taskStarts,
@@ -1361,6 +1369,7 @@ function FrameTranscript({
             onModelChange={noop}
             onRetry={noop}
             onRunAgain={noop}
+            personFiles={personFiles}
             sessionId={sessionId}
           />
         </TranscriptRecordsContext>

@@ -967,6 +967,7 @@ function WorkedRow({
         places={
           <Badges
             apps={turn.apps}
+            files={turn.files}
             imageModels={turn.imageModels}
             sites={turn.sites}
           />

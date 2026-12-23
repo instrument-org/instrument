@@ -1,6 +1,6 @@
 import { CountedMark } from "@/client/components/counted-mark";
 import { openSettings } from "@/client/atoms/settings-modal";
-import { useIconRow } from "@/client/lib/same-icon-sites";
+import { useSiteIcons } from "@/client/lib/same-icon-sites";
 import { getToolStreamingLabel, TOOL_ICONS } from "@/client/lib/tool-display";
 import { cn } from "@/client/lib/utils";
 import {
@@ -31,7 +31,10 @@ import { ToolCallBody } from "../message-part/tool-call";
 import { makerOfModel } from "@/shared/activity-timeline";
 import { Favicon } from "../favicon";
 import { ModelMakerIcon } from "../model-maker-icon";
+import { FileTypeIcon, resolveFileTypeIcon } from "../extend/file-system-icons";
+import { useMaterialFileIconSprite } from "../extend/material-file-icons";
 import { AppChipIcon } from "../inline-link";
+import { segmentsOf } from "@/shared/window/host-path";
 import { isSiteOf, useAppsBySlug } from "../window/apps-by-slug";
 import { SessionMarkdown } from "../session-markdown";
 import { ShimmerSweep } from "../shimmer-sweep";
@@ -41,6 +44,7 @@ import { WarningMark } from "../warning-mark";
 import { useReleaseAutoScroll } from "../transcript-scroll-context";
 import { FOLD_TRANSITION } from "./card-motion";
 import { useKeptOpen } from "./kept-open";
+import { MARKS_SHOWN, placeMarks } from "./place-marks";
 import { RollingText } from "./rolling-text";
 import { useStepPart } from "./transcript-data";
 import { TranscriptActionsContext } from "./transcript-actions";
@@ -180,87 +184,163 @@ export function MidDot() {
 }
 
 /**
- * The most icons a row shows, each with a count when it stands for more than
- * one site; the sites past them are a count after them.
- */
-const SITES_SHOWN = 6;
-
-/**
- * The sites and apps a row reached, each new one sliding in after the last as
- * it arrives. Those already there when the row is drawn stay put.
+ * What a row's work touched: the apps and sites it reached, then the person's
+ * files it read or changed, each new mark sliding in after the last as it
+ * arrives. Those already there when the row is drawn stay put.
  */
 export function Badges({
   apps,
+  files = [],
   imageModels = [],
   sites,
 }: {
   apps: readonly string[];
+  /** The person's files, by path. Those of one kind share its icon. */
+  files?: readonly string[];
   /** The image models the work made images with, each wearing its maker's mark. */
   imageModels?: Turn["imageModels"];
   sites: readonly string[];
 }) {
   const isReduced = useReducedMotion();
   const appsBySlug = useAppsBySlug();
+  // Files are put in kinds again once Material's icons arrive.
+  useMaterialFileIconSprite();
   // A site of an app the row reached is left to the app's mark, which
   // already stands for it.
-  const { icons, more } = useIconRow(
+  const { icons, unread } = useSiteIcons(
     sites
       .filter(
         (site) => !apps.some((slug) => isSiteOf(site, appsBySlug.get(slug))),
       )
       .map((site) => `https://${site}`),
-    SITES_SHOWN,
   );
-  if (apps.length === 0 && icons.length === 0 && imageModels.length === 0) {
+  const { marks, past } = placeMarks({
+    files: fileKinds(files).map(({ key, names }) => ({
+      icon: <FileKindMark names={names} />,
+      key,
+      names,
+    })),
+    places: [
+      ...apps.map((app) => ({
+        icon: <AppChipIcon slug={app} />,
+        key: app,
+        names: [appsBySlug.get(app)?.name ?? app],
+      })),
+      ...imageModels.map(({ model }) => ({
+        icon: <ImageModelMark model={model} />,
+        key: `image:${model}`,
+        names: [imageModelName(model)],
+      })),
+      ...icons.map(({ hosts, url }) => ({
+        icon: (
+          <CountedMark count={hosts.length}>
+            <Favicon
+              className="size-3.5"
+              tooltip={hosts.join(", ")}
+              url={url}
+            />
+          </CountedMark>
+        ),
+        key: url,
+        names: hosts,
+      })),
+    ],
+    unread,
+  });
+  if (marks.length === 0) {
     return null;
   }
-  const arrive = isReduced ? false : { opacity: 0, x: 4 };
   return (
     <span className="flex shrink-0 items-center gap-0.5">
       <AnimatePresence initial={false}>
-        {apps.map((app) => (
+        {marks.map(({ at, mark }) => (
           <motion.span
             animate={{ opacity: 1, x: 0 }}
-            initial={arrive}
-            key={app}
+            className={cn(
+              "flex items-center",
+              at >= MARKS_SHOWN.narrow && "@max-[480px]/transcript:hidden",
+            )}
+            initial={isReduced ? false : { opacity: 0, x: 4 }}
+            key={mark.key}
           >
-            <AppChipIcon slug={app} />
-          </motion.span>
-        ))}
-        {imageModels.map(({ model }) => (
-          <motion.span
-            animate={{ opacity: 1, x: 0 }}
-            className="flex items-center"
-            initial={arrive}
-            key={`image:${model}`}
-          >
-            <ImageModelMark model={model} />
-          </motion.span>
-        ))}
-        {icons.map(({ hosts, url }) => (
-          <motion.span
-            animate={{ opacity: 1, x: 0 }}
-            className="flex items-center"
-            initial={arrive}
-            key={url}
-          >
-            <CountedMark count={hosts.length}>
-              <Favicon
-                className="size-3.5"
-                tooltip={hosts.join(", ")}
-                url={url}
-              />
-            </CountedMark>
+            {mark.icon}
           </motion.span>
         ))}
       </AnimatePresence>
-      {more > 0 && (
-        <span className="ml-0.5 text-xs text-muted-foreground tabular-nums">
-          +{more}
-        </span>
-      )}
+      <PastCount className="@max-[480px]/transcript:hidden" names={past.wide} />
+      <PastCount
+        className="hidden @max-[480px]/transcript:inline"
+        names={past.narrow}
+      />
     </span>
   );
+}
+
+/** The files by the icon their names draw, in the order each first came up. */
+function fileKinds(
+  files: readonly string[],
+): { key: string; names: string[] }[] {
+  const kinds = new Map<string, string[]>();
+  for (const file of files) {
+    const name = segmentsOf(file).at(-1) ?? file;
+    const key = `file:${resolveFileTypeIcon(name).name}`;
+    kinds.set(key, [...(kinds.get(key) ?? []), name]);
+  }
+  return [...kinds].map(([key, names]) => ({ key, names }));
+}
+
+/** The icon files of one kind share, naming them on hover. */
+function FileKindMark({ names }: { names: readonly string[] }) {
+  const label = listed(names);
+  return (
+    <CountedMark count={names.length}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span aria-label={label} className="flex" role="img">
+            <FileTypeIcon className="size-3.5" fileName={names[0] ?? ""} />
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+    </CountedMark>
+  );
+}
+
+/** How many more a line touched than it has marks for, naming them on hover. */
+function PastCount({
+  className,
+  names,
+}: {
+  className: string;
+  names: readonly string[];
+}) {
+  return (
+    names.length > 0 && (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span
+            className={cn(
+              "ml-0.5 text-xs text-muted-foreground tabular-nums",
+              className,
+            )}
+          >
+            +{names.length}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{listed(names)}</TooltipContent>
+      </Tooltip>
+    )
+  );
+}
+
+/** The most names a tooltip lists before it counts the rest. */
+const NAMES_LISTED = 12;
+
+function listed(names: readonly string[]): string {
+  const rest = names.length - NAMES_LISTED;
+  return rest > 0
+    ? `${names.slice(0, NAMES_LISTED).join(", ")} and ${rest} more`
+    : names.join(", ");
 }
 
 /**
@@ -401,7 +481,7 @@ export function ActivityRowView({
         releaseAutoScroll();
         setIsOpen(!isOpen);
       }}
-      places={<Badges apps={row.apps} sites={row.sites} />}
+      places={<Badges apps={row.apps} files={row.files} sites={row.sites} />}
       right={
         <>
           {counts && (
@@ -599,6 +679,7 @@ function StepRow({
       places={
         <Badges
           apps={[...new Set((step.facts?.apps ?? []).map((call) => call.app))]}
+          files={step.files}
           sites={[
             ...new Set([...(step.sites ?? []), ...(step.facts?.hosts ?? [])]),
           ]}

@@ -176,6 +176,10 @@ const startsTask = (sessionId: string, name: string) =>
 
 const SHOPIFY_TASK = "ses_01M0000000000000000000TASK";
 
+/** A project's folder, whose files the work wears the icons of. */
+const HARBOR = "/Users/mac-user/Harbor";
+const HARBOR_TASK = "ses_01M0000000000000000000HRBR";
+
 const assignment = (text: string): Act =>
   user("", {
     data: { kind: "assignment", text },
@@ -825,6 +829,114 @@ export const scenarios: DebugScenario[] = [
         type: "data-workSummary",
       }),
     ],
+  },
+  {
+    id: "person-files",
+    name: "The person’s files beside sites",
+    script: [
+      user(
+        "Compare our prices with Zendesk and Intercom, then update our sheet.",
+        {
+          data: {
+            files: [
+              {
+                ...file({
+                  filePath: "supplier-prices.pdf",
+                  mimeType: "application/pdf",
+                }),
+                agentPath: `${HARBOR}/supplier-prices.pdf`,
+              },
+            ],
+          },
+          type: "data-attachments",
+        },
+        {
+          data: { project: { folder: HARBOR, id: "harbor", name: "Harbor" } },
+          type: "data-project",
+        },
+      ),
+      activity("Reading the prices in your PDF and online"),
+      read({
+        explanation: "Reading the supplier’s prices",
+        filePath: `${HARBOR}/supplier-prices.pdf`,
+      }),
+      fetched({
+        explanation: "Reading Zendesk’s plans",
+        text: "# Suite plans",
+        url: "https://www.zendesk.com/pricing",
+      }),
+      fetched({
+        explanation: "Reading Intercom’s plans",
+        text: "# Pricing",
+        url: "https://www.intercom.com/pricing",
+      }),
+      activity("Working out the difference"),
+      wrote({
+        content: "print('compare')\n",
+        explanation: "Writing a script to compare them",
+        filePath: "./compare.py",
+      }),
+      ran({
+        command: "python3 compare.py",
+        explanation: "Comparing the prices",
+      }),
+      activity("Looking at the shelf photos"),
+      ...["front", "left", "right"].map((side) =>
+        readImage({
+          explanation: `Looking at the ${side} shelf`,
+          filePath: `${HARBOR}/photos/${side}.jpg`,
+        }),
+      ),
+      activity("Updating your price list and the letter that goes with it"),
+      ran({
+        command: "python3 update.py",
+        explanation: "Updating the price list",
+      }),
+      facts({
+        files: [
+          {
+            change: "changed",
+            path: `${HARBOR}/price-list-2027.xlsx`,
+            via: "disk",
+          },
+        ],
+        hosts: ["zendesk.com", "intercom.com", "notion.so"],
+      }),
+      edited({
+        explanation: "Updating the letter",
+        filePath: `${HARBOR}/letter.docx`,
+        newString: "$49",
+        oldString: "$47",
+      }),
+      read({
+        explanation: "Checking the menu",
+        filePath: `${HARBOR}/menu.md`,
+      }),
+      startsTask(HARBOR_TASK, "Check last year’s orders"),
+      prose("Your sheet is up to date. You’re the cheapest of the three."),
+    ],
+    tasks: {
+      [HARBOR_TASK]: {
+        ended: "Checked last year’s orders",
+        script: [
+          assignment("Check last year’s orders against the new prices."),
+          activity("Reading last year’s orders"),
+          read({
+            explanation: "Reading the orders",
+            filePath: `${HARBOR}/orders-2026.csv`,
+          }),
+          fetched({
+            explanation: "Reading Zendesk’s plans",
+            text: "# Suite plans",
+            url: "https://www.zendesk.com/pricing",
+          }),
+          facts({ hosts: ["zendesk.com"] }),
+          activity("Adding them up"),
+          pause(),
+        ],
+        title: "Check last year’s orders",
+      },
+    },
   },
   {
     id: "rating-card",

@@ -2155,6 +2155,7 @@ export function ChatConversation({
                                   }
                                   onLoadOlder={messagesQuery.loadOlder}
                                   slideToSentRef={slideToSentRef}
+                                  personFiles={messagesQuery.data?.personFiles}
                                   sessionId={selectedSessionId}
                                   onContinue={
                                     isLookingBack ? undefined : handleContinue

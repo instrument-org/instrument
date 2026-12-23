@@ -15,6 +15,7 @@ import {
   type DeveloperNote,
   type DeveloperNoteBody,
   isToolPart,
+  type PersonFiles,
   type SessionMessagePart,
   type StepPart,
   type StoreId,
@@ -53,6 +54,8 @@ export interface TranscriptRecords {
   };
   /** Where a path a call named is on this computer. */
   hostPathOf: (path: string) => null | string;
+  /** Which files are the person's, in the chat and its tasks. */
+  personFiles?: PersonFiles;
   /** Every part of the chat's messages, which an opened step is read whole from. */
   parts: readonly SessionMessagePart.Type[];
   /** Each task's messages, by its session. */
@@ -74,7 +77,7 @@ function useLiveChat(): ChatId | undefined {
   return records ? undefined : chat;
 }
 
-const NO_MESSAGES: readonly TranscriptMessage[] = [];
+const NOTHING_READ = { messages: [] };
 const NO_NOTES: readonly DeveloperNote[] = [];
 
 /** An opened step's call or thought, read whole; nothing is read while it is closed. */
@@ -172,11 +175,11 @@ export function useTaskFacts(
   return task && taskCardFacts(task, from);
 }
 
-/** A task's messages, read while it works. */
-export function useTaskMessages(
+/** A task's messages and which of its files are the person's, read while it works. */
+export function useTaskFeed(
   id: StoreId.Session,
   isWorking: boolean,
-): readonly TranscriptMessage[] {
+): { messages: readonly TranscriptMessage[]; personFiles?: PersonFiles } {
   const records = use(TranscriptRecordsContext);
   const chat = useLiveChat();
   const feed = useQuery({
@@ -186,11 +189,14 @@ export function useTaskMessages(
     enabled: isWorking,
   });
   if (!isWorking) {
-    return NO_MESSAGES;
+    return NOTHING_READ;
   }
   return records
-    ? (records.taskMessages.get(id) ?? NO_MESSAGES)
-    : (feed.data?.messages ?? NO_MESSAGES);
+    ? {
+        messages: records.taskMessages.get(id) ?? [],
+        personFiles: records.personFiles,
+      }
+    : (feed.data ?? NOTHING_READ);
 }
 
 type PageTab = Extract<WindowTab, { kind: "page" }>;

@@ -137,6 +137,10 @@ export {
   type TranscriptFeedEvent,
 } from "./lib/transcript/feed";
 export {
+  type PersonFiles,
+  PersonFilesReader,
+} from "./lib/transcript/person-files";
+export {
   countMatches,
   type TurnMatches,
 } from "./lib/transcript/find-in-transcript";

@@ -69,6 +69,24 @@ describe("Badges", () => {
       "ChatGPT images",
     ]);
   });
+
+  it("draws the files of one kind as one icon with their count, named without their folders", () => {
+    const { container } = renderWithProviders(
+      <Badges
+        apps={[]}
+        files={[
+          "/Users/mac-user/Bakery/oven.jpg",
+          "/Users/mac-user/Bakery/menu.pdf",
+          String.raw`C:\Users\windows-user\Bakery\counter.png`,
+        ]}
+        sites={[]}
+      />,
+    );
+    expect(
+      screen.getAllByRole("img").map((mark) => mark.getAttribute("aria-label")),
+    ).toEqual(["oven.jpg, counter.png", "menu.pdf"]);
+    expect(container.textContent).toBe("2");
+  });
 });
 
 const chatId = ChatIdSchema.parse("2026-11-10-help-desk-pricing");
@@ -89,6 +107,7 @@ const call = (explanation: string): TurnStep => ({
 const activity = (steps: TurnStep[], title?: string): ActivityRow => ({
   apps: [],
   counts: [{ count: 3, label: "pages" }],
+  files: [],
   id: StoreId.newPartId(),
   imageModels: [],
   kind: "activity",

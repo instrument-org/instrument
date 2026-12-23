@@ -479,8 +479,14 @@ describe(
     ] as const) {
       it(`moves a foreground command to the background when a message arrives ${when}, and lets it finish`, async ({
         env: { bash, chatId, chatRoot, read, sessionId },
+        onTestFinished,
       }) => {
-        const published = vi.spyOn(publisher, "publish");
+        const settled: unknown[] = [];
+        const unsubscribe = publisher.subscribe(
+          "backgroundProcess.settled",
+          (event) => settled.push(event),
+        );
+        onTestFinished(unsubscribe);
         const running = bash(
           "until [ -e work/go ]; do sleep 0.05; done; echo went",
           60_000,
@@ -505,10 +511,7 @@ describe(
         // Ended on its own, so the session's wake hears of it.
         await vi.waitFor(
           () => {
-            expect(published).toHaveBeenCalledWith(
-              "backgroundProcess.settled",
-              { id: chatId, sessionId },
-            );
+            expect(settled).toContainEqual({ id: chatId, sessionId });
           },
           { timeout: 10_000 },
         );

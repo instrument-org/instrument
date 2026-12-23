@@ -3,7 +3,8 @@ import type { ToastKind, ToastOptions } from "@/client/lib/toast-list";
 import { describe, expect, it, vi } from "vitest";
 
 const shown: { title: unknown; data: ToastOptions | undefined }[] = [];
-vi.mock("@/client/lib/toast-list", () => ({
+vi.mock("@/client/lib/toast-list", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/client/lib/toast-list")>()),
   toastList: {
     dismiss: vi.fn(),
     show: (kind: ToastKind, title: unknown, data?: ToastOptions) => {
@@ -16,6 +17,7 @@ vi.mock("@/client/lib/toast-list", () => ({
 }));
 
 const { setToastDeveloperMode } = await import("@/client/lib/toast");
+const { lineText } = await import("@/client/lib/toast-list");
 const { rootParentSearch } = await import("./computer-folder-paths");
 const {
   fileActionFailed,
@@ -96,6 +98,19 @@ it("says nothing when ⌘Z has nothing to undo, and why when an undo fails", () 
   expect(shown).toEqual([]);
   undoFailed(new ORPCError("CANNOT_UNDO", { message: "It is gone." }));
   expect(shown.map((each) => each.title)).toEqual(["Couldn’t undo that"]);
+});
+
+it.each([
+  { line: "beach.jpg", paths: ["/Photos/beach.jpg"] },
+  {
+    line: "beach.jpg and 2 more",
+    paths: ["/Photos/beach.jpg", "/Photos/dunes.jpg", "/Photos/pier.jpg"],
+  },
+])("names $line when an undo is refused", ({ line, paths }) => {
+  shown.length = 0;
+  undoFailed(new ORPCError("CANNOT_UNDO", { data: { paths } }));
+  const said = shown[0]?.data?.line;
+  expect(said && lineText(said)).toBe(line);
 });
 
 // The Finder's Copy leaves each file on an item of its own, which the page's

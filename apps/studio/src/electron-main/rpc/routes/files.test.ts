@@ -373,6 +373,7 @@ it("leaves a folder renamed into a key folder's name there when asked to undo", 
   );
   await expect(call(files.undo, undefined, options)).rejects.toMatchObject({
     code: "CANNOT_UNDO",
+    data: { paths: [renamed] },
     message:
       "Instrument saves your memories in this folder, so you can’t rename or delete it.",
   });
@@ -577,14 +578,17 @@ async function journalTrash(
 // next undo takes back the action before it.
 it("drops a move to the Trash it can never put back once it has said why", async () => {
   const made = await call(files.newFolder, { parent: dir }, options);
-  await journalTrash(async (notes) => {
+  const trashed = await journalTrash(async (notes) => {
     await fs.rm(notes);
     return null;
   });
 
-  await expect(call(files.undo, undefined, options)).rejects.toThrow(
-    "Instrument couldn't find “notes.txt” in the",
-  );
+  await expect(call(files.undo, undefined, options)).rejects.toMatchObject({
+    data: { paths: [trashed] },
+    message: expect.stringContaining(
+      "Instrument couldn't find “notes.txt” in the",
+    ),
+  });
   expect(await call(files.undo, undefined, options)).toMatchObject({
     kind: "new-folder",
   });

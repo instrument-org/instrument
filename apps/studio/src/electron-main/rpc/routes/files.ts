@@ -945,7 +945,11 @@ async function record(
  */
 const undo = base
   .errors({
-    CANNOT_UNDO: { message: "That cannot be undone" },
+    CANNOT_UNDO: {
+      /** The files and folders the action was about. */
+      data: z.object({ paths: z.array(z.string()) }),
+      message: "That cannot be undone",
+    },
     NOTHING_TO_UNDO: { message: "There is nothing to undo" },
   })
   .input(z.object({ journalId: z.string().optional() }).optional())
@@ -977,13 +981,16 @@ const undo = base
       if (!entry) {
         throw errors.NOTHING_TO_UNDO();
       }
+      const data = {
+        paths: entry.kind === "trash" ? [entry.from] : takenAwayByUndo(entry),
+      };
       // What became one of the folders kept in place since, by a move or a
       // rename into its name, stays there: the app may be using it now.
       for (const at of takenAwayByUndo(entry)) {
         const kept = await keptInPlace(at);
         if (kept) {
           fileJournal.remove(entry.id);
-          throw errors.CANNOT_UNDO({ message: kept });
+          throw errors.CANNOT_UNDO({ data, message: kept });
         }
       }
       try {
@@ -1027,6 +1034,7 @@ const undo = base
           fileJournal.remove(entry.id);
         }
         throw errors.CANNOT_UNDO({
+          data,
           message:
             error instanceof UndoRefusedError
               ? error.message

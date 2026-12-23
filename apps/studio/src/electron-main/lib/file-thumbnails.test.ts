@@ -311,7 +311,7 @@ describe("fileThumbnail", () => {
       // named "broken".
       await fs.writeFile(
         ffmpeg,
-        `#!/bin/sh\necho "$@" >> "${asked}"\ncase "$*" in *broken*) exit 1;; esac\nprintf frame\n`,
+        `#!/bin/sh\necho "$@" >> "${asked}"\ncase "$*" in *broken*) exit 1;; *slow*) [ -e "${root}/busy" ] && exec sleep 30;; esac\nprintf frame\n`,
         { mode: 0o755 },
       );
     });
@@ -332,6 +332,23 @@ describe("fileThumbnail", () => {
       const drawn = await fileThumbnail(video, 512, { dir, ffmpeg });
       expect(drawn?.bytes.toString()).toBe("jpeg system frame");
       await expect(fs.stat(asked)).rejects.toThrow();
+    });
+
+    it("shows the stock icon and takes the frame next time where ffmpeg ran out of time", async () => {
+      const slow = path.join(root, "slow.mp4");
+      const busy = path.join(root, "busy");
+      await fs.writeFile(slow, "");
+      await fs.writeFile(busy, "");
+      createThumbnailFromPath.mockResolvedValue(picture("stock icon"));
+      const during = await fileThumbnail(slow, 512, {
+        dir,
+        ffmpeg,
+        frameTimeoutMs: 50,
+      });
+      expect(during?.bytes.toString()).toBe("stock icon");
+      await fs.rm(busy);
+      const after = await fileThumbnail(slow, 512, { dir, ffmpeg });
+      expect(after?.bytes.toString()).toBe("frame");
     });
 
     it("keeps the stock icon where ffmpeg takes no frame either", async () => {

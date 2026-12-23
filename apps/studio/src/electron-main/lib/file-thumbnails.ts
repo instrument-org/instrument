@@ -84,6 +84,8 @@ export interface Deps {
   dir: string;
   /** The ffmpeg a video's frame is taken with where the system has none. */
   ffmpeg?: string;
+  /** How long ffmpeg has, where a test cannot wait for it. */
+  frameTimeoutMs?: number;
 }
 
 /** A picture encoded, and the format it is in, which is also its file's extension. */
@@ -94,7 +96,8 @@ interface Encoded {
 
 /**
  * A thumbnail encoded. An incomplete one is a page photographed before it
- * finished loading: shown, but kept nowhere, so the next ask draws it again.
+ * finished loading, or a video's stock icon where taking its frame ran out of
+ * time: shown, but kept nowhere, so the next ask draws it again.
  */
 export interface Thumbnail extends Encoded {
   complete: boolean;
@@ -164,13 +167,10 @@ export async function fileThumbnail(
     const rendered = isRendered
       ? await renderedAt(hostPath, stats.mtimeMs, size, theme, deps)
       : null;
-    const complete = rendered?.complete ?? true;
-    const image = isFolder
-      ? await withTurn(() => iconOf(hostPath, size))
-      : (rendered?.image ??
-        pageShaped(
-          hostPath,
-          await withTurn(() =>
+    const drawn =
+      isFolder || rendered
+        ? null
+        : await withTurn(() =>
             draw(
               hostPath,
               PAGE_SHAPED.test(hostPath)
@@ -178,8 +178,11 @@ export async function fileThumbnail(
                 : { height: size, width: size },
               deps,
             ),
-          ),
-        ));
+          );
+    const complete = (rendered ?? drawn)?.complete ?? true;
+    const image = isFolder
+      ? await withTurn(() => iconOf(hostPath, size))
+      : (rendered?.image ?? pageShaped(hostPath, drawn?.image ?? null));
     await fs.mkdir(deps.dir, { recursive: true });
     if (!image || image.isEmpty()) {
       // A file macOS refuses the app has a picture once the person lets the
@@ -276,7 +279,7 @@ async function draw(
   hostPath: string,
   box: { height: number; width: number },
   deps: Deps,
-): Promise<NativeImage | null> {
+): Promise<null | { complete: boolean; image: NativeImage }> {
   const size = Math.max(box.height, box.width);
   if (process.platform === "darwin" || process.platform === "win32") {
     try {
@@ -284,7 +287,7 @@ async function draw(
       const isVideo =
         getFileType({ filename: path.basename(hostPath) }) === "video";
       if (isOpaque(drawn) || (isVideo && !deps.ffmpeg)) {
-        return drawn;
+        return { complete: true, image: drawn };
       }
       if (isVideo && deps.ffmpeg) {
         // The system's stock icon for a video it drew no frame of. The frame
@@ -297,14 +300,17 @@ async function draw(
             width: Math.round(box.width * scale),
           },
           deps.ffmpeg,
+          deps.frameTimeoutMs,
         );
-        return frame ?? drawn;
+        return frame === "timed-out"
+          ? { complete: false, image: drawn }
+          : { complete: true, image: frame ?? drawn };
       }
       // A JPEG shows nothing through, so this is the system's stock icon for
       // one it drew no picture of (a large one, at the largest size); it is
       // scaled here instead.
       if (!/\.jpe?g$/i.test(hostPath)) {
-        return drawn;
+        return { complete: true, image: drawn };
       }
     } catch {
       // No system picture of it; a PNG or JPEG can still be scaled here.
@@ -320,11 +326,14 @@ async function draw(
   }
   const { height, width } = image.getSize();
   const scale = Math.min(1, size / Math.max(width, height));
-  return image.resize({
-    height: Math.max(1, Math.round(height * scale)),
-    quality: "good",
-    width: Math.max(1, Math.round(width * scale)),
-  });
+  return {
+    complete: true,
+    image: image.resize({
+      height: Math.max(1, Math.round(height * scale)),
+      quality: "good",
+      width: Math.max(1, Math.round(width * scale)),
+    }),
+  };
 }
 
 /** How long ffmpeg has to take a video's frame. */
@@ -333,15 +342,17 @@ const FRAME_TIMEOUT_MS = 20_000;
 /**
  * A frame of the video inside `box` px, never larger than the video: a
  * second in, past a recording's first blank frame, or the first frame of a
- * video shorter than that. Null where ffmpeg takes none.
+ * video shorter than that. Null where ffmpeg takes none, and `timed-out`
+ * where it was stopped before it could say, which tells nothing of the video.
  */
 async function videoFrame(
   hostPath: string,
   box: { height: number; width: number },
   ffmpeg: string,
-): Promise<NativeImage | null> {
+  timeoutMs = FRAME_TIMEOUT_MS,
+): Promise<"timed-out" | NativeImage | null> {
   for (const seconds of ["1", "0"]) {
-    const png = await new Promise<Buffer | null>((resolve) => {
+    const png = await new Promise<"timed-out" | Buffer | null>((resolve) => {
       execFile(
         ffmpeg,
         [
@@ -366,14 +377,23 @@ async function videoFrame(
           encoding: "buffer",
           killSignal: "SIGKILL",
           maxBuffer: 64 * 1024 * 1024,
-          timeout: FRAME_TIMEOUT_MS,
+          timeout: timeoutMs,
           windowsHide: true,
         },
         (error, stdout) => {
+          // `killed` is also set on output past `maxBuffer`, which has a code.
+          if (error?.killed && typeof error.code !== "string") {
+            resolve("timed-out");
+            return;
+          }
           resolve(error || stdout.length === 0 ? null : stdout);
         },
       );
     });
+    if (png === "timed-out") {
+      log.warn(`No frame of a video within ${timeoutMs} ms`);
+      return png;
+    }
     const image = png && nativeImage.createFromBuffer(png);
     if (image && !image.isEmpty()) {
       return image;

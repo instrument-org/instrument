@@ -19,6 +19,10 @@ import {
   beginTurnFileVersions,
   takeOriginals,
 } from "../lib/chat/turn-originals";
+import {
+  holdFilesChangedBeforeTurn,
+  keepHeldOfChanged,
+} from "../lib/chat/turn-start-files";
 import { keptReader } from "../lib/chat/version-records";
 import { currentEnvironment } from "../lib/environment";
 import { runningModelText } from "../model-text/notes/model-change-model-text";
@@ -150,6 +154,9 @@ export const instrumentAgent = setupAgent({
     const changes = await consumeSetupChanges({ id: chatId, sessionId });
     // What a stopped, failed or step-limited turn kept before changing a
     // file, which it never reached `shouldContinue` to record.
+    await keepHeldOfChanged({ chatId, sessionId }).catch((error: unknown) => {
+      getWorkspaceConfig().captureException(error, { area: "file-versions" });
+    });
     const { files: originals, made } = takeOriginals(sessionId);
     if (
       changes.length === 0 &&
@@ -281,6 +288,11 @@ export const instrumentAgent = setupAgent({
     beginBookmarkChangeTracking({ id: chatId, sessionId });
     beginSettingChangeTracking({ id: chatId, sessionId });
     beginTurnFileVersions(sessionId, keptReader(chatId));
+    await holdFilesChangedBeforeTurn({ chatId, sessionId }).catch(
+      (error: unknown) => {
+        getWorkspaceConfig().captureException(error, { area: "file-versions" });
+      },
+    );
   },
   // A reply whose links open nothing gets one step more to correct them. A
   // turn that ends keeps a version of each file its reply handed over, the page of each tab

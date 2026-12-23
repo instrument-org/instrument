@@ -41,7 +41,7 @@ export const KILL_COMMAND = {
 
 export const FG_COMMAND = {
   description: dedent`
-    \`fg [<id>...] [--timeout <ms>]\`: print what a background process (by default each one running) wrote since your last read, and wait for it to exit, with its exit code (\`fg bg_1 && pnpm test\`), so a build is waited out in one call, not polled. \`--timeout 0\` glances without waiting. It never waits past this call's \`yieldMs\`: raise \`yieldMs\` to wait longer. Reading consumes, so \`fg bg_1 | rg error\` drops the rest; the full output stays in the process's log file.
+    \`fg [<id>...] [--timeout <ms>]\`: print what a background process (by default each one running) wrote since your last read, and wait for it to exit, with its exit code (\`fg bg_1 && pnpm test\`), or 124 while it is still running, so a build is waited out in one call, not polled. \`--timeout 0\` glances without waiting. It never waits past this call's \`yieldMs\`: raise \`yieldMs\` to wait longer. Reading consumes, so \`fg bg_1 | rg error\` drops the rest; the full output stays in the process's log file.
   `.trim(),
   name: "fg",
 } as const;

@@ -22,6 +22,8 @@ const app = vi.hoisted(() => ({
   openedSettings: 0,
   /** What macOS's prompt leaves the status at. */
   promptAnswer: "allowed",
+  /** Settles once macOS's prompt is answered; undefined answers at once. */
+  promptUp: undefined as Promise<void> | undefined,
   requests: 0,
   status: undefined as string | undefined,
 }));
@@ -34,8 +36,13 @@ vi.mock("@/client/rpc/client", async () => ({
         switch (route) {
           case "mac.notifications.request": {
             app.requests += 1;
-            app.status = app.promptAnswer;
-            return { granted: app.promptAnswer === "allowed" };
+            const answer = () => {
+              app.status = app.promptAnswer;
+              return { granted: app.promptAnswer === "allowed" };
+            };
+            return app.promptUp === undefined
+              ? answer()
+              : app.promptUp.then(answer);
           }
           case "preferences.openNotificationSettings": {
             app.openedSettings += 1;
@@ -150,6 +157,7 @@ beforeEach(() => {
     mode: "unfocused",
     openedSettings: 0,
     promptAnswer: "allowed",
+    promptUp: undefined,
     requests: 0,
     status: "not-asked" satisfies Status,
   });
@@ -212,6 +220,32 @@ it("Allow raises macOS's prompt, and the row goes once allowed", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Allow" }));
   await pass(1000);
   expect(app.requests).toBe(1);
+  expect(isOffered()).toBe(false);
+});
+
+it("keeps Allow while macOS's prompt is up and the window comes back", async () => {
+  let answerPrompt = () => {};
+  app.promptUp = new Promise((resolve) => {
+    answerPrompt = resolve;
+  });
+  const { queryClient } = renderWithProviders(offer());
+  await pass(61_000);
+  fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+  await pass(0);
+
+  // What macOS says until its prompt is answered.
+  app.status = "denied";
+  act(() => {
+    queryClient.setQueryData(
+      rpcClient.utils.events.windowFocusChanged.experimental_liveKey(),
+      { focused: 1 },
+    );
+  });
+  await pass(1000);
+  expect(screen.queryByRole("button", { name: "Allow" })).not.toBeNull();
+
+  answerPrompt();
+  await pass(1000);
   expect(isOffered()).toBe(false);
 });
 

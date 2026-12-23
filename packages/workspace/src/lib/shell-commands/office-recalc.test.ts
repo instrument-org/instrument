@@ -103,6 +103,9 @@ beforeAll(async () => {
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
     rootDir: WorkspaceDirSchema.parse(tmp),
+    // Where the recalculated copy is read from. Windows reads nothing outside
+    // the folders the shell mounts.
+    tempFolders: [AbsolutePathSchema.parse(os.tmpdir())],
   });
 });
 beforeEach(async () => {

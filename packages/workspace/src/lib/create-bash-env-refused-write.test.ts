@@ -190,7 +190,7 @@ it("reports tee and cp into a refused place and goes on", async () => {
       {
         "exitCode": 0,
         "stderr": "tee: <tmp>/outside/tee.txt: Read-only file system
-      cp: cannot safely determine whether 'copy.txt' and '<tmp>/closed' are the same file
+      cp: cannot create regular file '<tmp>/closed/': Not a directory
       "<tmp>/outside/tee.txt" needs the person's yes. If the work needs it, ask for "<tmp>/outside" with ask_permission.
       "<tmp>/closed" is marked Not allowed in Settings › Permissions. Don't look for another way in; tell the person what you needed it for.
       ",

@@ -471,6 +471,7 @@ export async function prepareModelMessages({
   agent,
   model,
   onNote,
+  onRead,
   sessionId,
   signal,
   chatId,
@@ -481,6 +482,12 @@ export async function prepareModelMessages({
   model: AIGatewayModel.Type;
   /** Called with each note a user turn of the request carries. */
   onNote?: SessionMessage.ModelNoteOptions["onNote"];
+  /**
+   * Called as the history is read, with the messages the request is built
+   * from, and again each time it is built over from a later reading, such as
+   * after a summary that took a while to write.
+   */
+  onRead?: (ids: ReadonlySet<StoreId.Message>) => void;
   sessionId: StoreId.Session;
   signal: AbortSignal;
   chatId: ChatId;
@@ -541,6 +548,7 @@ export async function prepareModelMessages({
   }
   const history = messageResults.value;
   const { messages } = history;
+  onRead?.(new Set(messages.map((message) => message.id)));
   // Read before failed replies are dropped below, since a refusal is recorded
   // on the reply that failed.
   const refusedMedia = standingRefusals(messages);
@@ -809,6 +817,7 @@ export async function prepareModelMessages({
       chatId,
       model,
       onNote,
+      onRead,
       sessionId,
       signal,
       summarize,
@@ -954,6 +963,7 @@ export async function prepareModelMessages({
         chatId,
         model,
         onNote,
+        onRead,
         sessionId,
         signal,
       });

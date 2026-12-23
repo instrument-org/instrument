@@ -254,24 +254,30 @@ describe("askStates", () => {
     `);
   });
 
-  it("lets a message written after a permission the chat asked move it past, not one a task or a command waits on", () => {
+  it("lets a message written after a permission the chat asked move it past, not one a task or a command waits on, nor an administrator's", () => {
     const card = (
       askers: Extract<AskRecord, { kind: "permission" }>["askers"],
-    ): AskRecord => ({
+    ) => ({
       askedAt: at(2),
       askers,
       device: owner,
       id: "page",
-      kind: "permission",
-      on: "page",
+      kind: "permission" as const,
+      on: "page" as const,
       page: { title: "Recipes", url: "https://example.com/login" },
-      stage: { is: "open" },
+      stage: { is: "open" as const },
       target: "tab_1",
     });
+    const admin: AskRecord = {
+      ...card([{ at: at(2), sessionId: own }]),
+      on: "admin",
+      page: undefined,
+      target: "date",
+    };
     const chats = [{ at: at(2), sessionId: own }];
     const live = (
       movedPast: Parameters<typeof askStates>[0]["movedPast"],
-      ask = card(chats),
+      ask: AskRecord = card(chats),
     ) =>
       askStates({
         answers: [],
@@ -282,6 +288,8 @@ describe("askStates", () => {
     const typed = StoreId.newMessageId();
     const after = { typed, typedAt: at(3) };
     expect({
+      adminStoppedAfter: live({ stoppedAt: at(3) }, admin),
+      adminTypedAfter: live(after, admin),
       commandWaits: live(after, card([{ ...chats[0]!, waits: true }])),
       stoppedAfter: live({ stoppedAt: at(3) }),
       taskAsked: live(after, card([{ at: at(2), sessionId: task }])),
@@ -289,6 +297,8 @@ describe("askStates", () => {
       typedBefore: live({ typed, typedAt: at(1) }),
     }).toMatchInlineSnapshot(`
       {
+        "adminStoppedAfter": false,
+        "adminTypedAfter": true,
         "commandWaits": true,
         "stoppedAfter": false,
         "taskAsked": true,

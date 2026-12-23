@@ -111,7 +111,9 @@ function isRepliedPast(ask: AskRecord, moved: MovedPast | undefined): boolean {
  * a permission card the chat itself asked: wrote after its call (after it
  * was asked, for a permission), or stopped since. A permission card a task
  * asked, or one a running command waits on, and a print card stay until
- * they are answered.
+ * they are answered. A card to run a command as an administrator stays up
+ * past a message, which is often its own What does this do?, and a Stop
+ * closes it.
  */
 function isMovedPast(ask: AskRecord, moved: MovedPast | undefined): boolean {
   if (ask.kind === "print" || ask.stage.is !== "open" || !moved) {
@@ -122,7 +124,8 @@ function isMovedPast(ask: AskRecord, moved: MovedPast | undefined): boolean {
       ask.askers.every(
         (asker) => asker.sessionId === moved.session && !asker.waits,
       ) &&
-      ((moved.typedAt !== undefined &&
+      ((ask.on !== "admin" &&
+        moved.typedAt !== undefined &&
         moved.typedAt.getTime() > ask.askedAt.getTime()) ||
         (moved.stoppedAt !== undefined &&
           moved.stoppedAt.getTime() >= ask.askedAt.getTime()))

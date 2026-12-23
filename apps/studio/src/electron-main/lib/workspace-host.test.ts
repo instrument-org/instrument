@@ -326,6 +326,28 @@ describe("the workspace's host process", () => {
     supervisor.kill();
   });
 
+  it("logs a V8 fatal error in the host as the host's, which main would otherwise throw as its own", async () => {
+    const { startWorkspaceHost } = await load();
+    const { createScopedLogger } = await import("./electron-logger");
+    const supervisor = startWorkspaceHost();
+    const { answerHello, child, crash } = lastHost();
+    answerHello();
+
+    // Electron's utility process is an EventEmitter: an `error` no
+    // listener takes is thrown from the emit, an uncaught throw in main.
+    expect(() =>
+      child.emit("error", "FatalError", "v8::Isolate::Enter", "{}"),
+    ).not.toThrow();
+    crash("crashed");
+    await vi.advanceTimersByTimeAsync(ms("1 second"));
+
+    expect(createScopedLogger("workspaceHost").error).toHaveBeenCalledWith(
+      expect.stringContaining("v8::Isolate::Enter"),
+    );
+    expect(crashes.map(({ reason }) => reason)).toEqual(["crashed"]);
+    supervisor.kill();
+  });
+
   it("starts the host with its heap limit, and with its inspector where a development run names a port", async () => {
     const { HOST_HEAP_LIMIT_MB, startWorkspaceHost } = await load();
     vi.stubEnv("INSTRUMENT_INSPECT_HOST", "9340");

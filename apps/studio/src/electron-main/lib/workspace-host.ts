@@ -328,8 +328,8 @@ function forkHost({
       serviceName,
       // A utility process takes no stdin: only stdout and stderr can be set,
       // and stdin as anything but `ignore` fails the fork. Stderr is read
-      // into main's log (`followHostStderr`), since a V8 fatal error is
-      // written there and nowhere else.
+      // into main's log (`followHostStderr`), since V8 running out of
+      // memory is written there and nowhere else.
       stdio: ["ignore", "inherit", "pipe"],
       // Never `disclaim`: the folders the agent reaches are reachable through
       // what macOS granted this app, and a disclaimed process is a separate
@@ -396,6 +396,14 @@ function forkHost({
     }
   };
   app.on("child-process-gone", onGone);
+  // A V8 fatal error in the host, just before it crashes, which then ends
+  // it as any crash does. An `error` with no listener is thrown from the
+  // emit, as an uncaught throw in main. The report, a Node diagnostic
+  // report, carries the host's environment, so only where it failed is
+  // logged.
+  child.on("error", (type, location) => {
+    hostLog.error(`${type} at ${location}`);
+  });
   child.once("exit", (code) => {
     exitCode = code;
     if (code === 0) {

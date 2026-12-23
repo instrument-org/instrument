@@ -70,14 +70,14 @@ Every finding marked *test* was reproduced by a test that was run again by a sec
 
 ### I. A message sent while a long chat is being summarized is acted on twice
 
-- Status: open
+- Status: fixed `955e782cc`
 - Impact: serious
 - Where: [llm-request.ts:226](/packages/workspace/src/logic/llm-request.ts#L226), [prepare-model-messages.ts:951](/packages/workspace/src/lib/prepare-model-messages.ts#L951)
 - What: the request built after the summary already holds the message, and the queued copy is then sent as new. *Test* of both requests; the timing between them is traced.
 
 ### J. `fg bg_1 && next` runs `next` while bg_1 is still running
 
-- Status: open
+- Status: fixed `5e1eaf71b`
 - Impact: serious
 - Where: [background-jobs.ts:532](/packages/workspace/src/lib/shell-commands/background-jobs.ts#L532)
 - What: a wait that ends early exits 0, so an unfinished build is published. The command's own help offers this use. `5d5f66fcf` kept 0 so that a plain check would not look like an error. *Test.*
@@ -85,7 +85,7 @@ Every finding marked *test* was reproduced by a test that was run again by a sec
 
 ### K. Undo can take the person's own edits with it
 
-- Status: open
+- Status: fixed `ea7e0efed`
 - Impact: serious
 - Where: [file-version-history.ts:398](/packages/workspace/src/lib/chat/file-version-history.ts#L398)
 - What: a file changed by a program, rather than an edit tool or the shell's own commands, has no copy from just before. Undo goes back to the last version the chat recorded, which can be older than what the person has saved since. *Test.*
@@ -107,7 +107,7 @@ Every finding marked *test* was reproduced by a test that was run again by a sec
 
 ### N. The message that closes an administrator card says the card is still up
 
-- Status: open
+- Status: fixed `6337445cf`
 - Impact: serious (always happens; nothing wrong runs)
 - Where: [ask-states.ts:116](/packages/workspace/src/lib/chat/ask-states.ts#L116), [new-message.ts:565](/packages/workspace/src/lib/new-message.ts#L565)
 - What: the note is written on the intent that the card stays through a message, which is often a question about it, and storing the message closes the card. *Test.*

@@ -1822,16 +1822,14 @@ export function useOpeners({
       const own = askedChatTab(request);
       const group = action.group ?? own?.group;
       const windows = await windowsRead(own?.id);
-      if (group === undefined) {
-        return { windows };
-      }
-      return {
-        windows,
-        // A tab on a page's file is listed with its page, by the tab's own
-        // id and the page's id it is driven by, so the tab an agent
-        // drives is the one the person sees.
-        pages: windowTabs.allTabs.flatMap((entry) => {
-          if (entry.group !== group) {
+      // A tab on a page's file is listed with its page, by the tab's own
+      // id and the page's id it is driven by, so the tab an agent
+      // drives is the one the person sees.
+      const pagesOf = (
+        isWanted: (entry: (typeof windowTabs.allTabs)[number]) => boolean,
+      ) =>
+        windowTabs.allTabs.flatMap((entry) => {
+          if (!isWanted(entry)) {
             return [];
           }
           const pageId = agentPageOf(entry);
@@ -1851,7 +1849,24 @@ export function useOpeners({
                     (file === undefined ? "about:blank" : fileUrlOf(file)),
                 },
               ];
-        }),
+        });
+      if (group === undefined) {
+        return {
+          windows,
+          ...(request.chatId === undefined
+            ? {}
+            : {
+                opened: pagesOf(
+                  (entry) =>
+                    entry.group !== undefined &&
+                    entry.openedBy === request.chatId,
+                ),
+              }),
+        };
+      }
+      return {
+        windows,
+        pages: pagesOf((entry) => entry.group === group),
         read: withOutOfSight(
           groupReadOf(
             { titleOf, windowTabs },

@@ -16,6 +16,7 @@ import {
   outsidePlan,
   projectFolder,
 } from "../pnpm-outside";
+import { NPM_PACKAGE } from "../bin-programs";
 import { programSearchPath } from "../program-search-path";
 import { PNPM_NAME, runPnpmCommand } from "../run-pnpm";
 import { systemNote } from "../../model-text/notes/system-note";
@@ -31,6 +32,11 @@ export const PNPM_COMMAND = {
   description:
     "CLI tool for managing JavaScript packages. Global installs (--global / -g) are not supported; packages must be installed locally.",
   name: PNPM_NAME,
+} as const;
+
+export const NPM_COMMAND = {
+  description: "npm itself, for a project that keeps a package-lock.json.",
+  name: "npm",
 } as const;
 
 export const NPX_COMMAND = {
@@ -49,6 +55,7 @@ export const PNX_COMMAND = {
 } as const;
 
 const GLOBAL_FLAGS = new Set(["--global", "-g"]);
+const NPM_GLOBAL_FLAGS = new Set([...GLOBAL_FLAGS, "--location=global"]);
 
 /**
  * Options that move where an install writes `node_modules`, or install into
@@ -74,6 +81,17 @@ function installsElsewhere(args: readonly string[]): boolean {
   );
 }
 
+/** npm's subcommands that fill `node_modules`, by every name in use. */
+const NPM_INSTALLS = new Set([
+  "add",
+  "ci",
+  "clean-install",
+  "i",
+  "install",
+  "install-clean",
+  "update",
+]);
+
 /** Subcommands that run install scripts in an installed project. */
 const BUILD_SUBCOMMANDS = new Set(["approve-builds", "rb", "rebuild"]);
 
@@ -89,6 +107,39 @@ function blockedSubcommand(
     `,
     stdout: "",
   };
+}
+
+/**
+ * npm itself, fetched and run by `pnpm dlx`, so it is there on a computer
+ * with no Node of its own and is the same version on every one.
+ */
+export function createNpmCommand(chatId: ChatId, layout: WorkspaceFsLayout) {
+  const npm = createDlxAliasCommand(
+    NPM_COMMAND.name,
+    chatId,
+    layout,
+    (args) => [NPM_PACKAGE, ...args],
+  );
+  return defineCommand(NPM_COMMAND.name, async (args, ctx) => {
+    const installs = NPM_INSTALLS.has(args[0] ?? "");
+    if (installs && args.some((arg) => NPM_GLOBAL_FLAGS.has(arg))) {
+      return {
+        exitCode: 1,
+        stderr: `${NPM_COMMAND.name}: nothing is installed globally here. Run a package's program with \`${NPX_COMMAND.name} <package>\`, or install it in the project without the flag.\n`,
+        stdout: "",
+      };
+    }
+    if (!installs || installsElsewhere(args)) {
+      return npm.execute(args, ctx);
+    }
+    const { hostCwd } = resolveCommandContext(chatId, ctx);
+    const modules = path.join(projectFolder(layout, hostCwd), "node_modules");
+    const kept = await keepOutOfSync(modules, {
+      mayWrite: chatMayMake(layout, modules),
+    });
+    const result = await npm.execute(args, ctx);
+    return { ...result, stderr: result.stderr + (await kept.finish()) };
+  });
 }
 
 export function createNpxCommand(chatId: ChatId, layout: WorkspaceFsLayout) {

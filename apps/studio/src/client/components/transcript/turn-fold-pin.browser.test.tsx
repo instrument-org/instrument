@@ -202,14 +202,16 @@ it.each([
       if (top !== undefined) {
         // An answer that came with the end is held from where it was first drawn.
         before ??= top;
-        tops.push(Math.round(top));
+        tops.push(top);
       }
     }
     expect(document.querySelector("[data-transcript-row^=worked]")).not.toBe(
       null,
     );
     expect(tops.length).toBeGreaterThan(0);
-    const moved = tops.filter((top) => Math.abs(top - (before ?? 0)) > 1);
+    // Under 2px either way: the gap over the answer closes through fractions of
+    // a pixel, and the browser scrolls by whole ones to make up for it.
+    const moved = tops.filter((top) => Math.abs(top - (before ?? 0)) >= 2);
     expect(moved).toEqual([]);
   },
   // A few hundred frames, each waited for as the browser paints it, which a

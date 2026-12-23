@@ -581,11 +581,13 @@ describe("task stop of a task asked of another computer", () => {
   }
 
   async function asksOf(chatSessionId: StoreId.Session) {
-    return (
+    const asks = (
       await ChatReads.deviceAsks({ chatId: CHAT_ID, sessionId: chatSessionId })
-    )
-      ._unsafeUnwrap()
-      .map(({ ask, status }) => [ask.kind, status]);
+    )._unsafeUnwrap();
+    // By kind: two asked in the same millisecond read in either order.
+    return Object.fromEntries(
+      asks.map(({ ask, status }) => [ask.kind, status]),
+    );
   }
 
   it("takes back an ask not answered yet", async () => {
@@ -596,10 +598,10 @@ describe("task stop of a task asked of another computer", () => {
     expect(result.stdout).toBe(
       "t2 had not started on the other computer, and the ask is taken back, so it will not start there.\n",
     );
-    expect(await asksOf(chatSessionId)).toEqual([
-      ["task", "withdrawn"],
-      ["stop", "pending"],
-    ]);
+    expect(await asksOf(chatSessionId)).toEqual({
+      stop: "pending",
+      task: "withdrawn",
+    });
   });
 
   it("asks the computer that took it to stop it before it starts", async () => {
@@ -614,10 +616,10 @@ describe("task stop of a task asked of another computer", () => {
     expect(result.stdout).toBe(
       "Asked the other computer to stop t2 before it starts. You will be told when it has stopped.\n",
     );
-    expect(await asksOf(chatSessionId)).toEqual([
-      ["task", "taken"],
-      ["stop", "pending"],
-    ]);
+    expect(await asksOf(chatSessionId)).toEqual({
+      stop: "pending",
+      task: "taken",
+    });
   });
 
   it("asks the computer it runs on to stop its turn", async () => {

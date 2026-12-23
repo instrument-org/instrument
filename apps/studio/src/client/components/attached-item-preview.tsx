@@ -20,9 +20,9 @@ import { OutsideHintTooltip } from "./outside-hint";
  * what goes with the message alike: one quiet line on a faint fill with a
  * hairline ring, its mark and its name, and an x inside its end.
  *
- * In the row over a sent message the chip takes the bubble's size instead:
- * its one-line height, its text size, its corners and the room it leaves
- * before its words, so the chip and the bubble under it read as one stack.
+ * In the row over a sent message the chip is larger, with the bubble's
+ * corners and near its one-line height, so the chip and the bubble under it
+ * read as one stack.
  * It is a little wider there, to fit the same name in the larger text.
  */
 export const COMPOSER_CHIP_CLASSNAME = [

@@ -139,10 +139,12 @@ import {
   PIP_COMMAND,
 } from "./shell-commands/pip";
 import {
+  createNpmCommand,
   createNpxCommand,
   createPnpmCommand,
   createPnpxCommand,
   createPnxCommand,
+  NPM_COMMAND,
   NPX_COMMAND,
   PNPM_COMMAND,
   PNPX_COMMAND,
@@ -291,13 +293,6 @@ export const SCHEDULING_PLATFORMS: Partial<Record<string, NodeJS.Platform[]>> =
 function schedulingRefusal(name: string): string {
   return `${name} doesn't run here: a job it schedules would run later, outside this conversation's sandbox. Do the work in this turn instead, and if something genuinely needs to run on a schedule, tell the person to set it up themselves.`;
 }
-
-const STATIC_STUB_COMMANDS = [
-  stubCommand(
-    "npm",
-    "npm is not available in this environment. Use 'pnpm' instead (e.g. 'pnpm add <package>').",
-  ),
-];
 
 /**
  * Visits the name of every simple command in a script, including the ones inside
@@ -620,6 +615,12 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
     name: PNPM_COMMAND.name,
   },
   {
+    description: NPM_COMMAND.description,
+    factory: ({ layout, chatId }) => createNpmCommand(chatId, layout),
+    listInDescription: false,
+    name: NPM_COMMAND.name,
+  },
+  {
     description: NPX_COMMAND.description,
     factory: ({ layout, chatId }) => createNpxCommand(chatId, layout),
     listInDescription: false,
@@ -730,6 +731,7 @@ function pythonProgram(chatId: ChatId): string | undefined {
  */
 const BUNDLED_PROGRAM_COMMANDS: ReadonlySet<string> = new Set([
   ...Object.keys(COMMAND_PROGRAMS),
+  NPM_COMMAND.name,
   NPX_COMMAND.name,
   PIP_COMMAND.name,
   PIP3_COMMAND.name,
@@ -921,7 +923,7 @@ export function createBashDescription() {
 
     There is no terminal: a command waiting at a prompt waits forever, so pass \`-y\`, \`--yes\` or \`--no-input\`.
 
-    \`${PYTHON_COMMAND.name}\` (alias \`${PYTHON3_COMMAND.name}\`) and \`${NODE_COMMAND.name}\` are real programs; packages come from \`${PIP_COMMAND.name}\`/\`${UV_COMMAND.name}\` and \`${PNPM_COMMAND.name}\` (no \`npm\`). When a command is missing, a short script usually does the job; don't keep probing for equivalents.
+    \`${PYTHON_COMMAND.name}\` (alias \`${PYTHON3_COMMAND.name}\`) and \`${NODE_COMMAND.name}\` are real programs; packages come from \`${PIP_COMMAND.name}\`/\`${UV_COMMAND.name}\` and \`${PNPM_COMMAND.name}\`, which the app ships. \`${NPM_COMMAND.name}\` runs too: use it in a project that has a \`package-lock.json\`, so its lockfile stays the one in use. When a command is missing, a short script usually does the job; don't keep probing for equivalents.
 
     A command that outlives \`yieldMs\`, or a call ending in \`&\` (\`pnpm dev &\`; \`&\` anywhere else is refused), keeps running in the background and returns its id for \`${JOBS_COMMAND.name}\`, \`${FG_COMMAND.name}\` (or \`wait\`) and \`${KILL_COMMAND.name}\`. One that ends on its own after your turn wakes you, and costs nothing while it runs. So when the user wants to hear once something outside you happens (a deploy lands, a page or file changes, a build finishes), end the call with a command that exits when it happens, as in \`until curl -s <url> | grep -q <text>; do sleep 30; done &\`, end your turn saying what you're waiting for, and act when woken. A wait held inside a call keeps the chat busy, and a single check leaves the user to ask again.
 
@@ -1174,7 +1176,6 @@ export async function createLocalBashEnv({
         cmd.factory({ remainingYieldMs, sessionId }),
       ),
       createWhichCommand(chatId),
-      ...STATIC_STUB_COMMANDS,
     ].map((command) =>
       // A stand-in's run is recorded on the main thread, where it runs.
       standIn && MAIN_THREAD_COMMANDS.has(command.name)

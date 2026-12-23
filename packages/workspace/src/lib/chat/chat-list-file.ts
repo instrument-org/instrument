@@ -10,6 +10,7 @@ import { type DeviceId } from "../records/device-id";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type Chat } from "./chats";
 import { liveChatList } from "./live-chat-list";
+import { type NextMessages, nextMessagesOfRow } from "./next-message";
 
 /**
  * Every chat's row as this device lists it, written whole into this device's
@@ -43,17 +44,20 @@ const CHAT_LIST_FORMAT = 1;
 const WRITE_AFTER_MS = 10_000;
 
 /**
- * How long after a turn ends the file is written, whatever the wait above
- * says: a finished reply is the change a person looks at their phone for,
- * and the moment gives the list time to take in the turn's last records.
+ * How long after a turn ends, or a chat's suggested next messages come or go,
+ * the file is written, whatever the wait above says: a finished reply is the
+ * change a person looks at their phone for, and the moment gives the list
+ * time to take in the turn's last records. Suggestions are made at most once
+ * each time a chat settles, seconds after the turn, so they cost one more
+ * write.
  */
 const TURN_END_WRITE_MS = 1000;
 
 /**
- * What a row in the file carries: what a list shows of a chat at rest.
- * What only this process knows while it runs (a turn under way, the tasks at
- * work, the step a turn is on) stays out, and so does the opening message,
- * which can carry whole attachments.
+ * What a row in the file carries of the chat's own row: what a list shows of
+ * a chat at rest. What only this process knows while it runs (a turn under
+ * way, the tasks at work, the step a turn is on) stays out, and so does the
+ * opening message, which can carry whole attachments.
  */
 const ROW_FIELDS = [
   "archived",
@@ -76,7 +80,14 @@ const ROW_FIELDS = [
   "updatedAt",
 ] as const satisfies (keyof Chat)[];
 
-type ChatListRow = Pick<Chat, (typeof ROW_FIELDS)[number]>;
+type ChatListRow = Pick<Chat, (typeof ROW_FIELDS)[number]> & {
+  /**
+   * What this computer suggests the person send next, while it does. It
+   * names the reply it follows because this file and the chat's records reach
+   * a reader apart: one whose newest reply is another shows none.
+   */
+  nextMessages?: NextMessages;
+};
 
 /** The file's contents for a list of chats. */
 function chatListFile(
@@ -89,7 +100,13 @@ function chatListFile(
   writtenAt: string;
 } {
   return {
-    chats: chats.map((chat) => pick(chat, [...ROW_FIELDS])),
+    chats: chats.map((chat) => {
+      const nextMessages = nextMessagesOfRow(chat);
+      return {
+        ...pick(chat, [...ROW_FIELDS]),
+        ...(nextMessages && { nextMessages }),
+      };
+    }),
     device,
     format: CHAT_LIST_FORMAT,
     writtenAt: writtenAt.toISOString(),
@@ -100,11 +117,11 @@ function chatListFile(
  * Writes the file from the live chat list for as long as the process runs,
  * once a phone has used the workspace: once the list is first read after the
  * phone is first seen, then at most every `WRITE_AFTER_MS` while it moves and
- * a moment after any turn ends, and not at all for a move that leaves every
- * row the file carries as it was (a step a running turn is on, say). The list
- * is followed only from then: on a workspace no phone has used, reading every
- * chat's records at launch would compete with the window's own first reads
- * for a file that is never written. Stops with `signal`.
+ * a moment after any turn ends or suggestions come or go, and not at all for
+ * a move that leaves every row the file carries as it was (a step a running
+ * turn is on, say). The list is followed only from then: on a workspace no
+ * phone has used, reading every chat's records at launch would compete with
+ * the window's own first reads for a file that is never written. Stops with `signal`.
  */
 export function startChatListFile({
   onWrite,
@@ -132,12 +149,18 @@ export function startChatListFile({
   let written: ChatListRow[] | undefined;
   let timer: NodeJS.Timeout | undefined;
 
-  const stopHearingTurns = publisher.subscribe("session.done", () => {
+  const writeSoon = () => {
     clearTimeout(timer);
     timer = setTimeout(() => void write(), turnEndWriteMs);
-  });
+  };
+  const stopHearingTurns = publisher.subscribe("session.done", writeSoon);
+  const stopHearingSuggestions = publisher.subscribe(
+    "chat.nextMessage",
+    writeSoon,
+  );
   signal?.addEventListener("abort", () => {
     stopHearingTurns();
+    stopHearingSuggestions();
     clearTimeout(timer);
   });
 

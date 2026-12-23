@@ -5,7 +5,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { FileTextIcon } from "@phosphor-icons/react/FileText";
 import { useQuery } from "@tanstack/react-query";
 
-import { ChangeCard, ChangeRow, RowGlyph } from "./change-card";
+import { ChangeCard, ChangeRow } from "./change-card";
 import { ProjectMark } from "./window/project-mark";
 
 /**
@@ -41,7 +41,6 @@ export function InstructionsChangesNote({
             return (
               <ChangeRow
                 key="workspace"
-                lead={<RowGlyph icon={FileTextIcon} />}
                 lines={[
                   {
                     key: "said",

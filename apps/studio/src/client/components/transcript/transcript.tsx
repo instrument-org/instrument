@@ -46,11 +46,12 @@ import { MessageEditingContext } from "./message-editing";
 import { type EditSource } from "../reply-blocks/message-edits";
 
 import { cn } from "@/client/lib/utils";
+import { ChatBox, ChatBoxActions, ChatBoxHead } from "../chat-box";
 import { type RunAgain } from "../message-error";
-import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { MessageScrollerItem } from "../ui/message-scroller";
 import { Spinner } from "../ui/spinner";
+import { WarningMark } from "../warning-mark";
 import {
   type TranscriptActions,
   TranscriptActionsContext,
@@ -64,7 +65,7 @@ import {
   RevisedMessagesContext,
 } from "./message-edit-sources";
 import { KeptOpen, KeptOpenContext } from "./kept-open";
-import { ROW_GAP, TURN_GAP } from "./card-motion";
+import { gapBetween, type RowKind, TURN_GAP } from "./row-gaps";
 import { RunningLine } from "./running-line";
 import { runningLineItems, type VideoSpacePlaces } from "./running-work";
 import { ScheduleLine } from "./schedule-line";
@@ -73,7 +74,7 @@ import {
   useRunningWork,
   useVideoIdsInTheMaking,
 } from "./transcript-data";
-import { TurnView } from "./turn-view";
+import { firstKindOf, TurnView } from "./turn-view";
 import {
   type WhenDoneActions,
   WhenDoneCluster,
@@ -257,6 +258,19 @@ export function Transcript({
   // Where a turn stopped at the step limit an earlier build had.
   const pausedAtMaxSteps =
     !isRunning && last?.replies.at(-1)?.metadata.finishReason === "max-steps";
+  const hasWhenDone = whenDone !== undefined && whenDone.messages.length > 0;
+  // The lines at the chat's end stand against the last turn as its next row,
+  // or against one another; under messages that wait, as under any message.
+  const isLineAtEnd = elsewhere?.line !== undefined || drawsRunningLine;
+  const followedBy = (turn: Turn): RowKind | undefined => {
+    if (turn === last) {
+      return isLineAtEnd && !hasWhenDone ? "line" : undefined;
+    }
+    const next = turns[turns.indexOf(turn) + 1];
+    return next && replies.carriedOn.has(next.id)
+      ? firstKindOf(next)
+      : undefined;
+  };
   const drawTurn = (turn: Turn) => (
     <CardFileVersionsContext key={turn.id} value={versions.get(turn.id)}>
       <MessageEditSourcesContext value={editSources.get(turn.id)}>
@@ -267,6 +281,7 @@ export function Transcript({
             hasCard={turn.id === cardTurn}
             imageCard={imageCards.get(turn.id)}
             videoCard={videoCards.get(turn.id)}
+            followedBy={followedBy(turn)}
             isAboveRunningLine={turn === last && drawsRunningLine}
             isCardAway={turn.id === cardTurn && isCardAway}
             isFaded={
@@ -312,8 +327,11 @@ export function Transcript({
             </EarlierInTheChat>
           )}
           {own.map(drawTurn)}
-          {whenDone && whenDone.messages.length > 0 && (
-            <MessageScrollerItem key="when-done">
+          {hasWhenDone && (
+            <MessageScrollerItem
+              key="when-done"
+              style={{ marginTop: gapBetween("words", "message") - TURN_GAP }}
+            >
               <WhenDoneCluster
                 actions={whenDone.actions}
                 messages={whenDone.messages}
@@ -324,7 +342,7 @@ export function Transcript({
             <MessageScrollerItem
               className="flex flex-col"
               key="elsewhere"
-              style={{ marginTop: ROW_GAP - TURN_GAP }}
+              style={{ marginTop: hasWhenDone ? 0 : -TURN_GAP }}
             >
               {elsewhere.line}
             </MessageScrollerItem>
@@ -333,7 +351,9 @@ export function Transcript({
             <MessageScrollerItem
               className="flex flex-col"
               key="running"
-              style={{ marginTop: ROW_GAP - TURN_GAP }}
+              style={{
+                marginTop: hasWhenDone && !elsewhere?.line ? 0 : -TURN_GAP,
+              }}
             >
               <RunningLine items={inLine} videoSpaces={spaces} />
             </MessageScrollerItem>
@@ -346,16 +366,17 @@ export function Transcript({
             )}
           {pausedAtMaxSteps && onContinue && (
             <MessageScrollerItem key="continue">
-              <Alert className="mt-4" variant="warning">
-                <AlertDescription className="flex flex-col gap-3">
-                  <div>
-                    Instrument paused after working on its own for a while.
-                  </div>
-                  <Button onClick={onContinue} size="sm" variant="secondary">
+              <ChatBox role="alert">
+                <ChatBoxHead
+                  icon={<WarningMark className="size-4.5" />}
+                  title="Instrument paused after working on its own for a while."
+                />
+                <ChatBoxActions>
+                  <Button onClick={onContinue} size="compact" variant="brand">
                     Keep going
                   </Button>
-                </AlertDescription>
-              </Alert>
+                </ChatBoxActions>
+              </ChatBox>
             </MessageScrollerItem>
           )}
           {isDeveloperMode && (

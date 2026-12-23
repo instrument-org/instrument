@@ -42,6 +42,7 @@ import {
   type ListFacts,
   otherGroupsLine,
   NO_GROUP_PAGES_LINE,
+  openedLines,
   tablessLines,
   type WindowGroups,
 } from "../../model-text/notes/window-list-model-text";
@@ -358,6 +359,10 @@ const ListedSchema = z.object({
   /** Where each chat's tab's chat stands, by the tab's id. */
   chats: z.record(z.string(), ChatStateSchema),
   layout: ListedGroupSchema.optional(),
+  /** For a chat with no tab in any group: the page tabs its agents opened. */
+  opened: z
+    .array(z.object({ id: z.string(), title: z.string(), url: z.string() }))
+    .optional(),
   /** The projects in use, their names by the ids the groups have. */
   projects: z.record(z.string(), z.string()),
   /** The step of the task whose page a tab shows, by the tab's id, while it works. */
@@ -481,8 +486,13 @@ export const windowList = defineCapability({
       return { all, layout: named.group, ...facts, windows };
     }
     if (!answer.read) {
-      if (facts.tabless.length > 0) {
-        return { all, ...facts, windows };
+      const opened = (answer.opened ?? []).map(({ id, title, url }) => ({
+        id,
+        title,
+        url,
+      }));
+      if (facts.tabless.length > 0 || opened.length > 0) {
+        return { all, ...facts, opened, windows };
       }
       throw new Error(
         `this chat has no tab in any group. \`${NAME} list --all\` lists every group.`,
@@ -506,14 +516,18 @@ export const windowList = defineCapability({
     cli: { help: "", positional: ["group"], words: ["window", "list"] },
     script: { positional: ["group"] },
   },
-  text: ({ all, layout, windows, ...facts }) => {
+  text: ({ all, layout, opened = [], windows, ...facts }) => {
     if (all) {
       return [...allWindowsLines(windows, facts), ...tablessLines(facts)].join(
         "\n",
       );
     }
     return layout === undefined
-      ? [NO_GROUP_PAGES_LINE, ...tablessLines(facts)].join("\n")
+      ? [
+          NO_GROUP_PAGES_LINE,
+          ...openedLines({ opened, tasks: facts.tasks, windows }),
+          ...tablessLines(facts),
+        ].join("\n")
       : [
           ...groupLines(layout, { facts }),
           ...tablessLines(facts),

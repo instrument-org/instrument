@@ -53,16 +53,21 @@ let tasks: { handle: string; id: string; working?: boolean }[] = [];
 let acts = new Map<string, string[]>();
 /** The tab group as the window's list answers it. */
 let layout: unknown;
+let windowAnswers = true;
 
 vi.mock("./chat/chat-tabs", () => ({
   chatTabs: () =>
-    Promise.resolve({
-      ...(layout ? { layout } : {}),
-      pages: windowList.map((entry) => ({
-        ...entry,
-        targetId: (entry.targetId ?? entry.id) as BrowserTargetId,
-      })),
-    }),
+    Promise.resolve(
+      windowAnswers
+        ? {
+            ...(layout ? { layout } : {}),
+            pages: windowList.map((entry) => ({
+              ...entry,
+              targetId: (entry.targetId ?? entry.id) as BrowserTargetId,
+            })),
+          }
+        : undefined,
+    ),
   isWorkingNow: ({ sessionId }: { sessionId: string }) =>
     tasks.some((task) => task.id === sessionId && task.working === true),
   takeClosedTabs: () => Promise.resolve([]),
@@ -94,6 +99,7 @@ vi.mock("./workspace-config", () => ({
   getWorkspaceConfig: () =>
     // Only the browser's reads of its tabs are asked for here.
     ({
+      answerTabAsk: () => Promise.resolve(undefined),
       browser: {
         getTargetMeta: (id: string) =>
           loaded.has(id) ? { partitionDir: "/tmp/profile" } : null,
@@ -135,6 +141,7 @@ beforeEach(() => {
   tasks = [];
   acts = new Map();
   layout = undefined;
+  windowAnswers = true;
 });
 
 describe("the tabs a session is told its chat has", () => {
@@ -246,6 +253,18 @@ describe("the tabs a session is told its chat has", () => {
         workedIn: { handle: "t2", session: "ses_task2", working: true },
       },
     ]);
+  });
+
+  it("names its tabs while no page anywhere is loaded, as after a relaunch", async () => {
+    windowList = [
+      { id: "tab_doc", kind: "page", title: "Doc", url: "https://doc/" },
+    ];
+    expect((await tabsTold())?.map(({ id }) => id)).toEqual(["tab_doc"]);
+  });
+
+  it("says nothing of its tabs when no window answers, rather than that none is open", async () => {
+    windowAnswers = false;
+    expect(await statusTold()).toBeUndefined();
   });
 
   it("keeps the tab group only when asked to", async () => {

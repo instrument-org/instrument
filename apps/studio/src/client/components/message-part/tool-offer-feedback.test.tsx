@@ -120,7 +120,7 @@ describe("ToolOfferFeedback", () => {
     ).toBeTruthy();
     expect(
       screen.getAllByRole("button").map((button) => button.textContent),
-    ).toEqual(["Review and send", "Not now"]);
+    ).toEqual(["Not now", "Review and send"]);
     fireEvent.click(screen.getByRole("button", { name: "Review and send" }));
     await waitFor(
       () => {

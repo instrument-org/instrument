@@ -77,7 +77,7 @@ import { grantFile, grantFolder } from "./grants";
 import { askedFromElsewhere } from "./tasks-elsewhere";
 import { wakeChatForApp } from "./wake";
 import { enqueueWake, saveNote, type WakePart } from "./wake-queue";
-import { askWindow } from "./window-tab";
+import { chatTabs } from "./chat-page-tabs";
 
 /**
  * The driver: on the computer an ask belongs to, and only there, moves
@@ -1677,7 +1677,7 @@ export async function closePassedCheck(
 /**
  * Where a waited-on page stands as the person answers: the chat's tab as the
  * window has it now, or as the card showed it when the window does not say.
- * A tab the window no longer lists is `closed`, as when a sign-in finished
+ * A tab gone from the chat's group is `closed`, as when a sign-in finished
  * in a tab of its own.
  */
 async function pageNow(
@@ -1687,19 +1687,15 @@ async function pageNow(
   closed?: true;
   page?: { title: string; url: string };
 }> {
-  const listed = await askWindow({
-    action: { kind: "list" },
-    askedBy: chatId,
-    group: chatId,
-  }).catch(() => undefined);
-  if (listed?.pages === undefined) {
-    return ask.page ? { page: ask.page } : {};
-  }
-  const tab = listed.pages.find((each) => each.id === ask.target);
+  const listed = await chatTabs(chatId).catch(() => undefined);
+  const tab = listed?.pages.find((each) => each.id === ask.target);
   if (tab) {
     return { page: { title: tab.title, url: tab.url } };
   }
-  return { closed: true, ...(ask.page && { page: ask.page }) };
+  return {
+    ...(listed?.standing !== undefined && { closed: true }),
+    ...(ask.page && { page: ask.page }),
+  };
 }
 
 /**

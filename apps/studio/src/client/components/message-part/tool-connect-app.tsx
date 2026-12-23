@@ -1,6 +1,16 @@
+import {
+  ChatBox,
+  ChatBoxActions,
+  ChatBoxHead,
+  ChatBoxIcon,
+  ChatBoxLine,
+} from "@/client/components/chat-box";
 import { Button } from "@/client/components/ui/button";
+import { AppIcon } from "@/client/components/window/app-icon";
+import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { WindowContext } from "@/client/components/window/context";
 import { toast } from "@/client/lib/toast";
+import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import {
   askedOnCard,
@@ -11,10 +21,11 @@ import {
   type SessionMessagePart,
   type SignInAsk,
 } from "@instrument-org/workspace/client";
+import { PlugsConnectedIcon } from "@phosphor-icons/react/PlugsConnected";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useContext } from "react";
 
-import { ToolCard, ToolCardSection } from "./tool-card";
+import { ToolCardSection } from "./tool-card";
 import { ConnectAppCard } from "./tool-connect-app-card";
 
 type ConnectAppPart = Extract<
@@ -86,17 +97,20 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
     );
   }
   return (
-    <ToolCard>
+    <ChatBox className="overflow-hidden p-0">
       <ToolCardSection collapsedHeight={256}>
         {results.map((result) => (
-          <p className="text-sm text-muted-foreground" key={result.slug}>
+          <p
+            className="text-[13px] leading-5 text-muted-foreground"
+            key={result.slug}
+          >
             {result.state === "failure"
               ? result.message
               : `${result.name} is already connected.`}
           </p>
         ))}
       </ToolCardSection>
-    </ToolCard>
+    </ChatBox>
   );
 }
 
@@ -117,6 +131,7 @@ function RemoteSignInCard({
   /** The call's rows, which say what it asked of each app, for the title the asking computer shows. */
   rows: CardRow[];
 }) {
+  const drawn = useAppsBySlug();
   const [only] = ask.apps;
   const row = rows.find((each) => each.slug === only?.slug);
   // An app moved to the web signs in there, as the asking computer reads it
@@ -133,53 +148,79 @@ function RemoteSignInCard({
       },
     }),
   );
+  // One app is the box itself, its name in the title; a plan's title names
+  // the plan, so its app keeps a row.
+  const alone =
+    ask.apps.length === 1 && only?.plan === undefined ? only : undefined;
+  const markOf = (slug: string) => (
+    <AppIcon
+      className="size-4.5"
+      icon={drawn.get(slug)?.icon}
+      name={ask.apps.find((app) => app.slug === slug)?.name}
+      site={
+        drawn.get(slug)?.site ?? rows.find((each) => each.slug === slug)?.site
+      }
+      size="sm"
+    />
+  );
   return (
-    <ToolCard>
-      <div className="px-4 py-3">
-        <p className="text-sm font-medium">
-          {ask.apps.length > 1
+    <ChatBox>
+      <ChatBoxHead
+        icon={alone === undefined ? <PlugsConnectedIcon /> : markOf(alone.slug)}
+        title={
+          ask.apps.length > 1
             ? `Connect ${ask.apps.length} apps`
             : only?.plan === undefined
               ? connectTitle(kind, only?.name ?? "the app", ask.computer)
-              : "Connect your Grok subscription"}
-        </p>
-        {reason === undefined ? null : (
-          <p className="text-xs leading-5 text-muted-foreground">{reason}</p>
+              : "Connect your Grok subscription"
+        }
+      >
+        {reason === undefined ? null : <ChatBoxLine>{reason}</ChatBoxLine>}
+        {alone === undefined ? null : (
+          <ChatBoxLine>{remoteRowLine(alone)}</ChatBoxLine>
         )}
-      </div>
-      {ask.apps.map((app) => (
-        <div
-          className="flex min-h-11 items-center gap-3 border-t border-border px-4 py-1.5"
-          key={app.slug}
-        >
-          <span className="min-w-0 flex-1 truncate text-sm">{app.name}</span>
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {remoteRowLine(app)}
-          </span>
+      </ChatBoxHead>
+      {alone === undefined ? (
+        <div className="mt-1.5 flex flex-col divide-y divide-border">
+          {ask.apps.map((app) => (
+            <div className="flex items-center gap-2.5 py-2.5" key={app.slug}>
+              <ChatBoxIcon>{markOf(app.slug)}</ChatBoxIcon>
+              <span className="min-w-0 flex-1 truncate text-[13px] leading-5 font-medium">
+                {app.name}
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                {remoteRowLine(app)}
+              </span>
+            </div>
+          ))}
         </div>
-      ))}
+      ) : null}
       {ask.live ? (
-        <div className="flex min-h-11 items-center justify-between gap-3 border-t border-border bg-muted/40 px-4 py-1.5">
-          <span className="text-xs text-muted-foreground">
-            {ask.answered
-              ? `You said not now from ${ask.answered.by}. ${ask.computer} needs to be on for it to take effect.`
-              : `You can sign in on ${ask.computer}.`}
-          </span>
+        <ChatBoxActions
+          className={cn(alone === undefined && "mt-1.5")}
+          start={
+            <span className="text-xs text-muted-foreground">
+              {ask.answered
+                ? `You said not now from ${ask.answered.by}. ${ask.computer} needs to be on for it to take effect.`
+                : `You can sign in on ${ask.computer}.`}
+            </span>
+          }
+        >
           {ask.answerable ? (
             <Button
               disabled={decline.isPending}
               onClick={() => {
                 decline.mutate({ askId: ask.id, id: chatId });
               }}
-              size="sm"
-              variant="ghost"
+              size="compact"
+              variant="ghost-muted"
             >
               Not now
             </Button>
           ) : null}
-        </div>
+        </ChatBoxActions>
       ) : null}
-    </ToolCard>
+    </ChatBox>
   );
 }
 

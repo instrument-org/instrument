@@ -71,6 +71,12 @@ vi.mock(import("./copier-from-main"), () => ({
     standIn.installCopier();
   },
 }));
+vi.mock(import("../chat/next-message"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  nextMessageSettingChanged: () => {
+    standIn.happened.push("suggestions read again");
+  },
+}));
 vi.mock(import("./main-contract"), async (importOriginal) => ({
   ...(await importOriginal()),
   // The config this test made, as `standIn` holds it.
@@ -396,5 +402,32 @@ describe("the host's boot", () => {
     await expect(
       second.host.workspace.chats.byId({ id }),
     ).resolves.toMatchObject({ id });
+  });
+
+  it("has the suggestions read again only when main says suggesting turned on or off", async () => {
+    const main = makeMain();
+    const { host, sendMainState, start } = await bootHost(main, 1);
+    const started = start();
+    await sendMainState();
+    await started;
+    const { preferences } = mainStateOf(main.config);
+    const post = (seq: number, maySuggestNextMessage: boolean) =>
+      host.internal.inbox.post({
+        messages: [
+          {
+            changed: { preferences: { ...preferences, maySuggestNextMessage } },
+            type: "mainStateChanged",
+          },
+        ],
+        seq,
+      });
+
+    await post(2, preferences.maySuggestNextMessage);
+    await post(3, !preferences.maySuggestNextMessage);
+    await post(4, !preferences.maySuggestNextMessage);
+
+    expect(
+      standIn.happened.filter((what) => what === "suggestions read again"),
+    ).toHaveLength(1);
   });
 });

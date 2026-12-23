@@ -68,6 +68,7 @@ import { createMessageOptions } from "@/client/lib/message-sends";
 import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
 import { WINDOW_KEPT_FILE } from "@/shared/kept-state";
 import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
+import { NotificationsOffer } from "@/client/components/notifications-offer";
 import {
   PermissionAsksFoot,
   type PickedSend,
@@ -190,7 +191,7 @@ import {
   unsettledPrompts,
   withSentSwitch,
 } from "./pending-prompts";
-import { TURN_GAP } from "../transcript/card-motion";
+import { TURN_GAP } from "../transcript/row-gaps";
 import { FoldsOpenedByFind } from "../transcript/folds-opened-by-find";
 import { ChatFind } from "./chat-find";
 import { ScrollToEndBridge } from "./scroll-to-end-bridge";
@@ -1815,6 +1816,18 @@ export function ChatConversation({
       }
       modelURI={selectedModelURI}
       note={note}
+      offer={
+        draftKey.scope === "chat" &&
+        !isLookingBack && (
+          <NotificationsOffer
+            chatId={draftKey.chatId}
+            isAgentRunning={isAgentRunning}
+            isQuestionUp={questionDock.docked.length > 0}
+            messages={messages}
+            replyId={replyDraft?.id}
+          />
+        )
+      }
       onChatDropped={
         draftKey.scope === "chat"
           ? (chat) => {
@@ -2360,8 +2373,8 @@ function SentPrompt({
     }),
   );
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1 pb-2">
+    <div className="flex flex-col" style={{ gap: TURN_GAP }}>
+      <div className="flex flex-col gap-1">
         <ChatSeparatorRow
           separator={{ at: part.metadata.createdAt, timed: true }}
         />

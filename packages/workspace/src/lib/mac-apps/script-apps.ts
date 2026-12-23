@@ -268,12 +268,13 @@ async function compose(
   const toWhom = to.length > 0 ? ` to ${to.join(", ")}` : "";
   // Mail sends in the background and tells the person itself when a
   // message can't go out.
+  const note =
+    mode === "send"
+      ? `Mail is sending${titled || " it"}${toWhom}.`
+      : `Opened a new message${titled}${toWhom} in Mail for the person to look over and send.`;
   return {
-    structured: { sent: mode === "send", subject, to },
-    text:
-      mode === "send"
-        ? `Mail is sending${titled || " it"}${toWhom}.`
-        : `Opened a new message${titled}${toWhom} in Mail for the person to look over and send.`,
+    structured: { note, sent: mode === "send", subject, to },
+    text: note,
   };
 }
 
@@ -472,6 +473,7 @@ export const MAIL_APP: MacAppDefinition = {
       input: { ...ComposeInput, to: z.array(z.string().min(1)).optional() },
       name: "draft_message",
       output: {
+        note: z.string(),
         sent: z.boolean(),
         subject: z.string(),
         to: z.array(z.string()),
@@ -486,6 +488,7 @@ export const MAIL_APP: MacAppDefinition = {
       input: { ...ComposeInput, to: z.array(z.string().min(1)).min(1) },
       name: "send_message",
       output: {
+        note: z.string(),
         sent: z.boolean(),
         subject: z.string(),
         to: z.array(z.string()),
@@ -587,6 +590,7 @@ export const MAIL_APP: MacAppDefinition = {
       },
       name: "reply_message",
       output: {
+        note: z.string(),
         sent: z.boolean(),
         subject: z.string(),
         to: z.array(z.string()),
@@ -612,11 +616,12 @@ export const MAIL_APP: MacAppDefinition = {
         const [subject = "", recipients = ""] = parseRecords(output)[0] ?? [];
         const to = recipients.split(",").filter(Boolean);
         const toWhom = to.length > 0 ? ` to ${to.join(", ")}` : "";
+        const note = sendNow
+          ? `Mail is sending the reply "${subject}"${toWhom}.`
+          : `Opened the reply "${subject}"${toWhom} in Mail for the person to look over and send.`;
         return {
-          structured: { sent: sendNow, subject, to },
-          text: sendNow
-            ? `Mail is sending the reply "${subject}"${toWhom}.`
-            : `Opened the reply "${subject}"${toWhom} in Mail for the person to look over and send.`,
+          structured: { note, sent: sendNow, subject, to },
+          text: note,
         };
       },
     }),
@@ -1358,6 +1363,7 @@ export const MESSAGES_APP: MacAppDefinition = {
       name: "send_message",
       output: {
         inHistory: z.boolean().nullable(),
+        note: z.string(),
         sms: z.boolean(),
         status: z.enum(["delivered", "missing", "sending", "sent"]).nullable(),
         to: z.string(),
@@ -1387,6 +1393,7 @@ export const MESSAGES_APP: MacAppDefinition = {
         return {
           structured: {
             inHistory: found === null ? null : found !== "missing",
+            note: outcome.said,
             sms,
             status: outcome.status,
             to,

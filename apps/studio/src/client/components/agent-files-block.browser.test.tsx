@@ -67,16 +67,16 @@ vi.mock("@/client/lib/computer-file-url", () => ({
  *
  * Two things are measured. The grid's height as the fence arrives, because the
  * last line is held back until its closing fence arrives, so any height that
- * lands there is height the reader has to go and find. And the tiles' widths at column widths,
- * because both of the rules that set them are container queries and the same
- * grid is drawn in a message column, a pane, and a card.
+ * lands there is height the reader has to go and find. And how the cards stand
+ * at two column widths, because the rule that sets it is a container query and
+ * the same grid is drawn in a message column, a pane, and a card.
  *
  * The third thing is not a measurement at all: what the grid *is*, to anything
  * that reads structure rather than pixels -- a screen reader, or a script
  * driving the app.
  */
 
-// Either side of the breakpoint the media rule turns on, @xl at 36rem.
+// Either side of the breakpoint file cards go two across at, @lg at 32rem.
 const NARROW = 380;
 const WIDE = 640;
 
@@ -246,23 +246,28 @@ test("names a file's kind beside it the way the row cards do", async () => {
   await expect.element(getByText("Text file")).toBeInTheDocument();
 });
 
-test("lands a lone tile's edge on the column its file cards are laid out on", async () => {
-  // The point of giving one tile all but the last column rather than a width of
-  // its own: the picture ends where a card below it ends, instead of at a
-  // measurement nothing else in the grid shares.
-  const { container } = await drawFence(
-    "output/plan.excalidraw\noutput/report.md\noutput/data.csv\noutput/notes.txt",
-    { width: WIDE },
-  );
+test.each([
+  { across: 1, width: NARROW },
+  { across: 2, width: WIDE },
+])(
+  "stands file cards $across across in a column $width wide",
+  async ({ across, width }) => {
+    // Two only where each still has room for its name beside its thumbnail.
+    const { container } = await drawFence(
+      "output/report.md\noutput/data.csv\noutput/notes.txt",
+      { width },
+    );
 
-  const tile = container.querySelector("[data-slot='files-grid-media']");
-  const cards = container.querySelectorAll("[data-slot='files-grid-card']");
+    const cards = [
+      ...container.querySelectorAll("[data-slot='files-grid-card']"),
+    ].map((card) => card.getBoundingClientRect());
 
-  expect(cards).toHaveLength(3);
-  expect(Math.round(tile?.getBoundingClientRect().right ?? 0)).toBe(
-    Math.round(cards[1]?.getBoundingClientRect().right ?? 0),
-  );
-});
+    expect(cards).toHaveLength(3);
+    expect(cards.filter((card) => card.top === cards[0]?.top)).toHaveLength(
+      across,
+    );
+  },
+);
 
 test("keeps a row of media the same height as its last card lands", async () => {
   // A video and an image, which is where the heights used to diverge: the
@@ -388,9 +393,8 @@ test("draws a drawing a reply names as a picture of it, in a media tile", async 
 });
 
 test("keeps a lone card with a long name inside the conversation's column", async () => {
-  // A lone card in the conversation is as wide as its name, and a name never
-  // wraps, so nothing but the column's width stops a long one from drawing
-  // the card past the column's edge.
+  // A name never wraps, so nothing but the column's width stops a long one
+  // from drawing the card past the column's edge.
   const { container } = await drawFence(
     "output/shopify-headless-storefront-frameworks-comparison-final.html",
     { chatColumn: true, width: NARROW },

@@ -80,12 +80,34 @@ export async function keepOpenedPage({
   tabId: StoreId.Tab;
   targetId: BrowserTargetId;
 }): Promise<void> {
-  const { browser, tablessPages } = getWorkspaceConfig();
-  tablessPages?.keep({
+  keepTablessPage({
     chatId,
     tabId,
-    url: browser.getTargetAddress(targetId) ?? "about:blank",
+    targetId,
+    url:
+      getWorkspaceConfig().browser.getTargetAddress(targetId) ?? "about:blank",
   });
+  // Sending it to a page is this session's work in it.
+  noteTabCommand({ tabId, targetId }, { chatId, sessionId });
+  noteBrowserAgentActivity(targetId);
+  await noteOpenedTab(chatId, targetId, sessionId);
+  // One more tab out of sight may put the chat past what it may keep.
+  void closeTabsOverCap(chatId).catch(getWorkspaceConfig().captureException);
+}
+
+/** Has the host keep a page with no tab as the chat's (`WorkspaceConfig.tablessPages`), and starts its page's clock. */
+export function keepTablessPage({
+  chatId,
+  tabId,
+  targetId,
+  url,
+}: {
+  chatId: ChatId;
+  tabId: StoreId.Tab;
+  targetId: BrowserTargetId;
+  url: string;
+}): void {
+  getWorkspaceConfig().tablessPages?.keep({ chatId, tabId, url });
   // Its page lives by the rules a tab's does (`page-lifetime.ts`): it sleeps
   // out of sight, and unloads, which closes a page with no tab, once left
   // alone long enough.
@@ -97,12 +119,6 @@ export async function keepOpenedPage({
   } catch {
     // No workspace running, as in tests: nothing keeps the page's clock.
   }
-  // Sending it to a page is this session's work in it.
-  noteTabCommand({ tabId, targetId }, { chatId, sessionId });
-  noteBrowserAgentActivity(targetId);
-  await noteOpenedTab(chatId, targetId, sessionId);
-  // One more tab out of sight may put the chat past what it may keep.
-  void closeTabsOverCap(chatId).catch(getWorkspaceConfig().captureException);
 }
 
 /**

@@ -16,6 +16,7 @@ import { displayPath } from "@/client/lib/path-utils";
 import { cn } from "@/client/lib/utils";
 import { nameOfPath } from "@instrument-org/workspace/client";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
+import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { rpcClient } from "@/client/rpc/client";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useContext, useState } from "react";
@@ -44,14 +45,25 @@ import { contextMenuComponents } from "./ui/menu-components";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { VersionTag } from "./version-tag";
 
+/**
+ * The box of a row card, for a file or a folder: a thumbnail, its name over
+ * what it is, and the arrow of one that opens.
+ */
+const ROW_CARD =
+  "group relative flex items-center gap-3 chat-box py-2.5 pr-3.5 pl-2.5 select-none";
+
+/** The control over a whole row card, which shows the card's hover and focus. */
+const ROW_CARD_CONTROL =
+  "absolute inset-0 z-0 size-full rounded-[11px] group-hover:not-disabled:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden";
+
+/** The line under a row card's name, in one line of 16px. */
+const ROW_CARD_DETAIL = "mt-px text-xs text-faint-foreground";
+
 export function FilePreviewCard({
-  keepsActionsRoom,
   file,
   onClick,
   shape,
 }: {
-  /** Keeps a row card's menu its room when not hovered; see `FileRowCard`. */
-  keepsActionsRoom?: boolean;
   file: ViewerFile;
   onClick: () => void;
   /** The box a media card takes; ignored by the types drawn as a row. */
@@ -80,7 +92,6 @@ export function FilePreviewCard({
     <PresentFileCard
       file={file}
       isDrawing={fileType === "excalidraw"}
-      keepsActionsRoom={keepsActionsRoom}
       onClick={onClick}
       shape={shape}
     />
@@ -95,13 +106,11 @@ export function FilePreviewCard({
 function PresentFileCard({
   file,
   isDrawing,
-  keepsActionsRoom,
   onClick,
   shape,
 }: {
   file: ViewerFile;
   isDrawing: boolean;
-  keepsActionsRoom?: boolean;
   onClick: () => void;
   shape?: MediaCardShape;
 }) {
@@ -122,7 +131,6 @@ function PresentFileCard({
         <FileRowCard
           absence={absence}
           file={file}
-          keepsActionsRoom={keepsActionsRoom}
           onClick={onClick}
           percent={percent}
           service={service}
@@ -151,13 +159,10 @@ export function FolderRowCard({
   const name = nameOfPath(path);
   const { count, ref, size } = useFolderSummary(hostPath);
   return (
-    <div
-      className="group relative flex items-center gap-3 overflow-hidden rounded-2xl bg-card px-3 py-3 shadow-xs select-none hover:bg-muted/40 dark:border dark:border-black/5 dark:hover:bg-muted/40"
-      ref={ref}
-    >
+    <div className={ROW_CARD} ref={ref}>
       <button
         aria-label={`Open ${name}`}
-        className="absolute inset-0 z-0 size-full rounded-2xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+        className={ROW_CARD_CONTROL}
         onClick={onClick}
         type="button"
       />
@@ -172,7 +177,12 @@ export function FolderRowCard({
           {name}
         </span>
         {/* Wraps the size away when it has no room, as a file card does. */}
-        <span className="flex h-[18px] min-w-0 flex-wrap overflow-hidden text-xs leading-[18px] font-medium text-muted-foreground">
+        <span
+          className={cn(
+            ROW_CARD_DETAIL,
+            "flex h-4 min-w-0 flex-wrap overflow-hidden",
+          )}
+        >
           <span className="truncate">
             {count === undefined
               ? "Folder"
@@ -188,7 +198,18 @@ export function FolderRowCard({
           )}
         </span>
       </div>
+      <OpensArrow />
     </div>
+  );
+}
+
+/** The arrow at the end of a row card that opens something. */
+function OpensArrow() {
+  return (
+    <ArrowUpRightIcon
+      aria-hidden
+      className="pointer-events-none relative z-10 size-3.5 shrink-0 text-faint-foreground"
+    />
   );
 }
 
@@ -280,10 +301,7 @@ export function UnreachableFileRowCard({
 }) {
   const name = nameOfPath(path);
   return (
-    <div
-      className="flex items-center gap-3 overflow-hidden rounded-2xl bg-card px-3 py-3 shadow-xs select-none dark:border dark:border-black/5"
-      data-slot="unreachable-file"
-    >
+    <div className={ROW_CARD} data-slot="unreachable-file">
       <span className="grid h-11.5 w-9 shrink-0 place-items-center">
         <FileTypeIcon className="size-7 opacity-50" fileName={name} />
       </span>
@@ -294,9 +312,7 @@ export function UnreachableFileRowCard({
         >
           {name}
         </span>
-        <span className="truncate text-xs leading-[18px] font-medium text-muted-foreground">
-          {label}
-        </span>
+        <span className={cn(ROW_CARD_DETAIL, "truncate")}>{label}</span>
       </div>
     </div>
   );
@@ -304,7 +320,6 @@ export function UnreachableFileRowCard({
 
 function FileRowCard({
   absence,
-  keepsActionsRoom,
   file,
   onClick,
   percent,
@@ -313,7 +328,6 @@ function FileRowCard({
 }: {
   /** Why the file isn't here, said in place of its kind; a file on its way still opens. */
   absence?: FileAbsence;
-  keepsActionsRoom?: boolean;
   file: ViewerFile;
   onClick: () => void;
   /** How much of a downloading file is here, 0 to 100 (`fileAbsenceLabel`). */
@@ -337,12 +351,7 @@ function FileRowCard({
 
   const row = (
     <div
-      className={cn(
-        "group relative flex items-center gap-3 overflow-hidden rounded-2xl px-3 py-3 select-none",
-        absence !== undefined
-          ? "bg-card opacity-60 shadow-xs dark:border dark:border-black/5"
-          : "bg-card shadow-xs hover:bg-muted/40 dark:border dark:border-black/5 dark:hover:bg-muted/40",
-      )}
+      className={cn(ROW_CARD, absence !== undefined && "opacity-60")}
       onClick={isMissing ? undefined : onClick}
       onMouseEnter={() => {
         if (!isMissing) {
@@ -359,7 +368,7 @@ function FileRowCard({
           and the actions menu still take the pointer first. */}
       <button
         aria-label={`Open ${filename}`}
-        className="absolute inset-0 z-0 size-full rounded-2xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
+        className={ROW_CARD_CONTROL}
         disabled={isMissing}
         type="button"
       />
@@ -378,10 +387,18 @@ function FileRowCard({
         {/* One line tall and wrapping, so a size with no room beside the kind
             drops onto a line that is not shown: it is there whole or not at
             all, and never shortens the kind. */}
-        <span className="flex h-[18px] min-w-0 flex-wrap overflow-hidden text-xs leading-[18px] font-medium text-muted-foreground">
+        <span
+          className={cn(
+            ROW_CARD_DETAIL,
+            "flex h-4 min-w-0 flex-wrap overflow-hidden",
+          )}
+        >
           <span className="flex max-w-full min-w-0 items-center gap-1.5">
             {version && (
-              <VersionTag className="h-4 text-[11px]" number={version.number} />
+              <VersionTag
+                className="h-4 rounded-[5px] px-[5px] text-[11px] font-medium text-muted-foreground"
+                number={version.number}
+              />
             )}
             <span className="truncate">
               {absence === undefined
@@ -401,16 +418,10 @@ function FileRowCard({
           narrow grid cell has the whole row to itself until the menu is
           wanted. Collapsed rather than removed: it stays in the tab order,
           and focus reaching it is what opens it back up. Held open while
-          its menu is, which the pointer has left the row to reach. A card
-          sized to its name keeps the room open, so it does not grow under
-          the pointer. */}
+          its menu is, which the pointer has left the row to reach. */}
       {hasFileActions && !isMissing && (
         <div
-          className={cn(
-            "relative z-10 flex shrink-0 items-center overflow-hidden opacity-0 group-focus-within:overflow-visible group-focus-within:opacity-100 group-hover:opacity-100 has-data-[state=open]:opacity-100",
-            !keepsActionsRoom &&
-              "-ml-3 w-0 group-focus-within:ml-0 group-focus-within:w-auto group-hover:ml-0 group-hover:w-auto has-data-[state=open]:ml-0 has-data-[state=open]:w-auto",
-          )}
+          className="relative z-10 -ml-3 flex w-0 shrink-0 items-center overflow-hidden opacity-0 group-focus-within:ml-0 group-focus-within:w-auto group-focus-within:overflow-visible group-focus-within:opacity-100 group-hover:ml-0 group-hover:w-auto group-hover:opacity-100 has-data-[state=open]:ml-0 has-data-[state=open]:w-auto has-data-[state=open]:opacity-100"
           data-slot="file-row-actions"
           onClick={(e) => {
             e.stopPropagation();
@@ -419,6 +430,7 @@ function FileRowCard({
           <FileActionsMenu file={file} />
         </div>
       )}
+      {!isMissing && <OpensArrow />}
     </div>
   );
 

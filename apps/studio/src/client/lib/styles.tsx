@@ -6,6 +6,6 @@ export const MESSAGE_FOOTER_ICON_SIZE = 14;
 export const SHARED = {
   // Icon buttons in a message footer, sized against the 12px text beside them.
   messageFooterButton: cn(
-    "rounded-sm p-1 text-muted-foreground hover:bg-muted/50 hover:text-foreground disabled:opacity-50",
+    "rounded-sm p-1 text-faint-foreground hover:bg-muted/50 hover:text-foreground disabled:opacity-50",
   ),
 };

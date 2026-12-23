@@ -15,6 +15,8 @@ export const dismissalKey = {
   extraUsage: "extra-usage",
   /** A newer-model offer set aside, by `offerKeyOf`. */
   modelOffer: (offer: string) => `model-offer/${offer}`,
+  /** Not now, or a no to macOS's prompt, on the offer over the reply box to turn on notifications: never made again. */
+  notificationsOffer: "notifications-offer",
   /** A project offer turned down in a chat, with the project as `about`, so another project's is still made. */
   projectOffer: (chat: string) => `project-offer/${chat}`,
   /** The starter note closed in a project's well, so a computer that lists Getting started later never shows it. */

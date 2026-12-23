@@ -108,7 +108,7 @@ function Rows({ isBoxEmpty, isChordHere, lines, onSend }: NextSteps) {
           type="button"
         >
           {/* The footer's copy button is this box: its padding, its icon size. */}
-          <span className="shrink-0 p-1 text-muted-foreground/60 group-hover/next-step:text-foreground/70">
+          <span className="shrink-0 p-1 text-faint-foreground group-hover/next-step:text-foreground/70">
             <ArrowBendDownRightIcon size={MESSAGE_FOOTER_ICON_SIZE} />
           </span>
           <span className="min-w-0 truncate rounded-md px-1.5 py-0.5 group-hover/next-step:bg-muted/50 group-focus-visible/next-step:bg-muted/50">

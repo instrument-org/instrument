@@ -1,5 +1,4 @@
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
-import { cn } from "@/client/lib/utils";
 import { rpcClient, type RPCInput } from "@/client/rpc/client";
 import {
   type ChangedProject,
@@ -11,7 +10,12 @@ import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { ChangeCard, SHOWN_ROWS, useChangeCardUndo } from "./change-card";
+import {
+  ChangeCard,
+  ChangeRow,
+  SHOWN_ROWS,
+  useChangeCardUndo,
+} from "./change-card";
 import { ProjectMark, type ProjectMarkSpec } from "./window/project-mark";
 
 /** A changes card's part, by where it is in its chat. */
@@ -113,53 +117,33 @@ function ProjectRow({
   const { after: now, before } = projectLooks(change, { ...project });
   const name = (undone ? before.name : now.name) ?? change.name;
   const away = !undone && project?.retired === true;
-  const quiet = away || undone;
-  const nameClassName = cn(
-    "min-w-0 truncate text-sm leading-5",
-    quiet ? "text-muted-foreground" : "text-foreground",
-  );
-  const lineClassName = cn(
-    "flex min-w-0 items-center gap-1.5 truncate text-xs leading-5",
-    undone && "line-through",
-    quiet ? "text-muted-foreground/80" : "text-muted-foreground",
-  );
   return (
-    <li className="py-3">
-      <span className="flex min-w-0 items-center gap-2">
+    <ChangeRow
+      lead={
         <ProjectMark
-          className={cn("size-5 rounded-md", quiet && "opacity-50")}
+          className="size-5 rounded-md"
           project={undone ? before : now}
         />
-        {project && !project.retired && !undone ? (
-          <button
-            className={cn(nameClassName, "text-left hover:underline")}
-            onClick={() => {
-              openProjectDetails(project.id);
-            }}
-            type="button"
-          >
-            {name}
-          </button>
-        ) : (
-          <span className={nameClassName}>{name}</span>
-        )}
-      </span>
-      <span className="mt-1 flex flex-col gap-0.5 pl-7">
-        {projectChangeLines(change).map((line) => (
-          <span className={lineClassName} key={line.kind}>
-            {line.kind === "renamed" ? (
-              <span>
-                {undone ? "Renamed to" : "Renamed from"}{" "}
-                <span className="text-muted-foreground/80">
-                  “{undone ? line.after : line.before}”
-                </span>
-              </span>
-            ) : (
-              <span>{line.words}</span>
-            )}
-          </span>
-        ))}
-      </span>
-    </li>
+      }
+      lines={projectChangeLines(change).map((line) => ({
+        key: line.kind,
+        words:
+          line.kind === "renamed"
+            ? undone
+              ? `Renamed to “${line.after}”`
+              : `Renamed from “${line.before}”`
+            : line.words,
+      }))}
+      name={name}
+      {...(project &&
+        !project.retired &&
+        !undone && {
+          onOpen: () => {
+            openProjectDetails(project.id);
+          },
+        })}
+      quiet={away || undone}
+      struck={undone}
+    />
   );
 }

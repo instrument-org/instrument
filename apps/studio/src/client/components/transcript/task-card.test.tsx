@@ -11,7 +11,9 @@ import {
   ChatIdSchema,
   StoreId,
 } from "@instrument-org/workspace/client";
+import { StopCircleIcon } from "@phosphor-icons/react/StopCircle";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TaskCardRow } from "./task-card";
@@ -93,15 +95,15 @@ describe("TaskCardRow for a task sent more work", () => {
 
   it("works at the bottom from the delivered message, leaving the first card as it ended", () => {
     expect(renderBoth(resumed(true))).toStrictEqual({
-      bottom: "Reading 2025 plansTask · Pricing · 40s",
-      first: "Noted every tier on three pricing pagesTask · Pricing · 3m",
+      bottom: "Reading 2025 plansPricing40s",
+      first: "Noted every tier on three pricing pagesPricing3m",
     });
   });
 
   it("settles the bottom card on its own run's line and time", () => {
     expect(renderBoth(resumed(false))).toStrictEqual({
-      bottom: "Compared this year's tiers with last year'sTask · Pricing · 1m",
-      first: "Noted every tier on three pricing pagesTask · Pricing · 3m",
+      bottom: "Compared this year's tiers with last year'sPricing1m",
+      first: "Noted every tier on three pricing pagesPricing3m",
     });
   });
 
@@ -141,18 +143,18 @@ describe("TaskCardRow for a task sent more work", () => {
       status: { kind: "done" as const, line: "Our Team plan is 18% under." },
     };
     expect(renderBoth(before)).toStrictEqual({
-      bottom: "StartingTask · Pricing · 41s",
-      first: "Our Team plan is 18% under.Task · Pricing · 3m",
+      bottom: "StartingPricing41s",
+      first: "Our Team plan is 18% under.Pricing3m",
     });
   });
 
-  it("leaves the name out of a starting card's second line until its call names one", () => {
+  it("leaves the name out of a starting card until its call names one", () => {
     renderWithProviders(
       <TranscriptRecordsContext value={transcriptRecords({ tasks: [] })}>
         <TaskCardRow startedAt={new Date(NOW.getTime() - 2000)} />
       </TranscriptRecordsContext>,
     );
-    expect(document.body.textContent).toBe("StartingTask · 2s");
+    expect(document.body.textContent).toBe("Starting2s");
   });
 
   it("leaves the check off a first card the chat sent on from mid-step", () => {
@@ -209,16 +211,22 @@ describe("TaskCardRow for a task asked of another computer", () => {
     );
   }
 
-  /** What the card's first line wears after it: dots while working, else its mark. */
+  /** What the card wears at the left. */
   const mark = () => {
-    const line = document.querySelector(".gap-1\\.5");
-    if (line?.querySelector(".animate-pulse")) {
+    const place = document.querySelector(".chat-box .size-5");
+    if (place?.querySelector(".working-mark")) {
       return "working";
     }
-    if (line?.querySelector(".text-warning-700")) {
+    if (place?.querySelector(".text-warning-700")) {
       return "warning";
     }
-    return line?.querySelector("svg") ? "check" : "none";
+    const drawing = place?.querySelector("path")?.getAttribute("d");
+    if (!drawing) {
+      return "none";
+    }
+    return renderToStaticMarkup(<StopCircleIcon />).includes(drawing)
+      ? "stop"
+      : "check";
   };
   const face = () => ({ mark: mark(), text: document.body.textContent });
 
@@ -238,19 +246,19 @@ describe("TaskCardRow for a task asked of another computer", () => {
     [
       "taken and not started there yet, working",
       unstarted({ kind: "running", line: "Starting on Studio Mac" }, true),
-      { mark: "working", text: "Starting on Studio MacTask · Pricing · 3m 0s" },
+      { mark: "working", text: "Starting on Studio MacPricing3m 0s" },
     ],
     [
       "running there, working on its step",
       started({ kind: "running", line: "Reading 2025 plans" }),
-      { mark: "working", text: "Reading 2025 plansTask · Pricing · 3m 0s" },
+      { mark: "working", text: "Reading 2025 plansPricing3m 0s" },
     ],
     [
       "finished there, checked",
       started({ kind: "done", line: "Zendesk raised its mid tier." }),
       {
         mark: "check",
-        text: "Zendesk raised its mid tier.Task · Pricing · 3m",
+        text: "Zendesk raised its mid tier.Pricing3m",
       },
     ],
     [
@@ -270,10 +278,10 @@ describe("TaskCardRow for a task asked of another computer", () => {
           ],
         },
       ),
-      { mark: "warning", text: "Couldn’t startTask · Pricing" },
+      { mark: "warning", text: "Couldn’t startPricing" },
     ],
     [
-      "stopped before it started there, with no check",
+      "stopped before it started there, with a stop mark",
       {
         ...unstarted(
           { kind: "done", line: "Stopped before it started on Studio Mac" },
@@ -282,14 +290,14 @@ describe("TaskCardRow for a task asked of another computer", () => {
         stoppedBy: "person",
       },
       {
-        mark: "none",
-        text: "Stopped before it started on Studio MacTask · Pricing",
+        mark: "stop",
+        text: "Stopped before it started on Studio MacPricing",
       },
     ],
     [
       "never answered and taken back, warning",
       unstarted({ kind: "failed", line: "No answer from Studio Mac" }, false),
-      { mark: "warning", text: "No answer from Studio MacTask · Pricing" },
+      { mark: "warning", text: "No answer from Studio MacPricing" },
     ],
   ] satisfies [string, ChildTask, ReturnType<typeof face>][])(
     "shows one %s",
@@ -309,7 +317,7 @@ describe("TaskCardRow for a task asked of another computer", () => {
         />
       </TranscriptRecordsContext>,
     );
-    expect(face()).toStrictEqual({ mark: "none", text: "PricingTask" });
+    expect(face()).toStrictEqual({ mark: "none", text: "Pricing" });
   });
 });
 
@@ -335,7 +343,6 @@ describe("TaskCardRow arrivals", () => {
   const arrivals = () => ({
     mark: document.querySelector(".zoom-in-75") !== null,
     name: document.querySelector(".task-name-arrival") !== null,
-    tint: document.querySelector(".duration-300.ease-out.rounded-2xl") !== null,
   });
   const single = (working: boolean): ChildTask => {
     const task = resumed(working);
@@ -344,13 +351,13 @@ describe("TaskCardRow arrivals", () => {
 
   it("draws a card already finished as it is, with nothing arriving", () => {
     renderWithProviders(row(single(false), {}));
-    expect(arrivals()).toStrictEqual({ mark: false, name: false, tint: false });
+    expect(arrivals()).toStrictEqual({ mark: false, name: false });
   });
 
-  it("settles the mark and the tint when a task it watched working finishes", () => {
+  it("settles the mark in when a task it watched working finishes", () => {
     const { rerender } = renderWithProviders(row(single(true), {}));
     rerender(row(single(false), {}));
-    expect(arrivals()).toStrictEqual({ mark: true, name: false, tint: true });
+    expect(arrivals()).toStrictEqual({ mark: true, name: false });
   });
 
   it("opens the name in when the call names the task after the card is up", () => {
@@ -386,13 +393,13 @@ describe("TaskCardRow arrivals", () => {
     const running = document.body.textContent;
     rerender(at(secondsAgo(1), arrived));
     expect({
-      arrived: document.body.textContent?.endsWith(" · 5s"),
+      arrived: document.body.textContent?.endsWith("5s"),
       running,
       writing,
     }).toStrictEqual({
       arrived: true,
-      running: "StartingTask · 5s",
-      writing: "StartingTask · 5s",
+      running: "Starting5s",
+      writing: "Starting5s",
     });
   });
 

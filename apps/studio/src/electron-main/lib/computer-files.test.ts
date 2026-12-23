@@ -15,8 +15,14 @@ import {
 import { fileThumbnail } from "./file-thumbnails";
 import { isDataless } from "./dataless";
 import { iCloudFileState } from "./icloud-file";
+import { listedThumbnail } from "./listed-thumbnail";
+import { resolveAlias } from "./mac-native";
 import { pictureSize } from "./picture-size";
 
+vi.mock("./listed-thumbnail", () => ({ listedThumbnail: vi.fn() }));
+vi.mock("./mac-native", () => ({
+  resolveAlias: vi.fn(() => Promise.resolve(undefined)),
+}));
 vi.mock("./dataless", () => ({ isDataless: vi.fn(() => false) }));
 vi.mock(import("./picture-size"), async (importOriginal) => {
   const original = await importOriginal();
@@ -163,6 +169,36 @@ describe("handleComputerFileRequest", () => {
       expect(response.headers.get("Content-Type")).toBe(contentType);
     },
   );
+
+  it.each([
+    [
+      "naming its mtime",
+      () => `&version=${mtimeMs}`,
+      "public, max-age=31536000, immutable",
+    ],
+    ["naming none", () => "", "no-cache"],
+  ])(
+    "draws a listed file's thumbnail without following where it leads, %s",
+    async (_, version, cacheControl) => {
+      vi.mocked(listedThumbnail).mockResolvedValueOnce({
+        drawn: { bytes: Buffer.from("small"), complete: true, format: "jpg" },
+        modifiedAt: mtimeMs,
+      });
+      vi.mocked(resolveAlias).mockClear();
+      const response = await request(
+        urlFor(file, `?thumbnail=64&listed${version()}`),
+      );
+      expect(await response.text()).toBe("small");
+      expect(response.headers.get("Cache-Control")).toBe(cacheControl);
+      expect(resolveAlias).not.toHaveBeenCalled();
+    },
+  );
+
+  it("answers a listed file with no picture to show as one there is none of", async () => {
+    vi.mocked(listedThumbnail).mockResolvedValueOnce(null);
+    const response = await request(urlFor(file, "?thumbnail=64&listed"));
+    expect(response.status).toBe(404);
+  });
 
   it("answers a range with the slice and the whole's size", async () => {
     const response = await request(urlFor(file), {

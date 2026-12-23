@@ -418,6 +418,57 @@ describe("a task whose reply fell into a loop", () => {
   });
 });
 
+describe("a task whose reply an error cut off", () => {
+  it("wakes the chat with the failure, its words as what it had written", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    const now = new Date();
+    const cutOff = StoreId.newMessageId();
+    await ChatWrites.saveMessageWithParts(
+      {
+        id: cutOff,
+        metadata: {
+          createdAt: now,
+          error: {
+            classification: "content-policy",
+            kind: "unknown",
+            message: "Blocked",
+          },
+          finishReason: "error",
+          modelId: "glm-5.3-flash",
+          providerId: "openai-compatible",
+          sessionId: taskSession,
+        },
+        parts: [
+          {
+            metadata: {
+              createdAt: now,
+              id: StoreId.newPartId(),
+              messageId: cutOff,
+              sessionId: taskSession,
+            },
+            state: "done",
+            text: "The form is filled in. Pressing Send now",
+            type: "text",
+          },
+        ],
+        role: "assistant",
+      },
+      chatId,
+    );
+
+    publisher.publish("session.done", { id: chatId, sessionId: taskSession });
+
+    await vi.waitFor(() => {
+      expect(wakesOf(chatId)).toHaveLength(1);
+    }, 5000);
+    expect(wakesOf(chatId)[0]).toMatchObject({
+      resumable: true,
+      status: "error",
+      summary: "The form is filled in. Pressing Send now",
+    });
+  });
+});
+
 describe("a task whose turn ended on a card", () => {
   // The card it ran into outlives its turn, and the person's answer wakes it:
   // the chat is told the task waits on that answer rather than that it

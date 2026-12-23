@@ -46,6 +46,12 @@ interface Picture {
 
 const SQUARE = { height: 100, width: 100 };
 
+/** The head of a PNG 100px square, as much of one as its size is read from. */
+const PNG_HEAD = Buffer.from(
+  "89504e470d0a1a0a0000000d494844520000006400000064",
+  "hex",
+);
+
 function picture(bytes: string, size = SQUARE, opaque = false): Picture {
   return {
     getScaleFactors: () => [2],
@@ -118,7 +124,7 @@ describe("fileThumbnail", () => {
 
   it("keeps a picture in its own shape", async () => {
     const photo = path.join(root, "photo.png");
-    await fs.writeFile(photo, "");
+    await fs.writeFile(photo, PNG_HEAD);
     createThumbnailFromPath.mockResolvedValue(picture("photo"));
     const drawn = await fileThumbnail(photo, 512, { dir });
     expect(drawn?.bytes.toString()).toBe("photo");
@@ -131,7 +137,7 @@ describe("fileThumbnail", () => {
     "keeps a picture that is opaque: %s as %s",
     async (opaque, format, bytes) => {
       const photo = path.join(root, "photo.png");
-      await fs.writeFile(photo, "");
+      await fs.writeFile(photo, PNG_HEAD);
       createThumbnailFromPath.mockResolvedValue(
         picture("photo", SQUARE, opaque),
       );
@@ -284,6 +290,30 @@ describe("fileThumbnail", () => {
     createThumbnailFromPath.mockResolvedValue(picture("system"));
     const drawn = await fileThumbnail(code, 512, { dir });
     expect(drawn?.bytes.toString()).toBe("system");
+  });
+
+  it("has no picture of a broken PNG, which the system draws as its stock icon", async () => {
+    const broken = path.join(root, "broken.png");
+    await fs.writeFile(broken, "not a picture");
+    createThumbnailFromPath.mockResolvedValue(picture("stock icon"));
+    expect(await fileThumbnail(broken, 64, { dir })).toBeNull();
+  });
+
+  it("scales a kept picture down where only a kept one may be shown", async () => {
+    const photo = path.join(root, "photo.png");
+    await fs.writeFile(photo, PNG_HEAD);
+    createThumbnailFromPath.mockResolvedValue(picture("photo"));
+    const small = () =>
+      fileThumbnail(photo, 64, { dir }, "light", { keptOnly: true });
+    expect(await small()).toBeNull();
+    // Files draws a tile of it, and the small one is asked for meanwhile.
+    const [, whileDrawing] = await Promise.all([
+      fileThumbnail(photo, 512, { dir }),
+      small(),
+    ]);
+    expect(whileDrawing?.bytes.toString()).toBe("photo 64x64");
+    expect((await small())?.bytes.toString()).toBe("photo 64x64");
+    expect(createThumbnailFromPath).toHaveBeenCalledTimes(1);
   });
 
   it("scales a JPEG itself where the system drew its stock icon", async () => {

@@ -1,5 +1,8 @@
 import { APP_NAME } from "@instrument-org/shared";
+import { StopCircleIcon } from "@phosphor-icons/react/StopCircle";
 import { createContext, use } from "react";
+
+import { ChatLine } from "../chat-line";
 
 /** What the line under a stopped turn offers. */
 export interface Stopped {
@@ -21,7 +24,7 @@ export function StoppedLine() {
     return null;
   }
   return (
-    <p className="mt-0.5 text-xs/5 text-muted-foreground select-none">
+    <ChatLine className="select-none" icon={<StopCircleIcon />}>
       You stopped {APP_NAME}.
       {stopped.onSendFeedback && (
         <>
@@ -37,6 +40,6 @@ export function StoppedLine() {
           .
         </>
       )}
-    </p>
+    </ChatLine>
   );
 }

@@ -113,17 +113,18 @@ export function QuestionDock({
       {(card) => {
         const waiting = Math.max(0, docked.length - 1);
         return (
-          <div className={cn("relative mb-2", waiting > 0 && "pb-2")}>
+          <div className={cn("relative mb-2", waiting > 0 && "pb-4")}>
             {waiting > 1 ? (
-              <div className="absolute inset-x-6 bottom-0 h-6 rounded-b-2xl border border-border bg-card/70" />
+              <div className="absolute inset-x-6 bottom-0 h-6 chat-box opacity-70" />
             ) : null}
             {waiting > 0 ? (
-              <div className="absolute inset-x-3 bottom-1 h-6 rounded-b-2xl border border-border bg-card shadow-xs" />
+              <div className="absolute inset-x-3 bottom-1 h-6 chat-box" />
             ) : null}
             {/* Rises in the way a message arrives in the chat above it. */}
-            <div className="relative animate-in duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 *:mt-0 *:shadow-xs motion-reduce:animate-none">
+            <div className="relative animate-in duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none">
               <QuestionCard
                 askId={card.id}
+                isWide
                 key={card.id}
                 onAnswer={(answered) => {
                   send(card.id, answered);

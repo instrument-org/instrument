@@ -44,9 +44,10 @@ export function useSeenSrc(url: null | string | undefined): {
   const [settled, setSettled] = React.useState<null | string>(null);
   React.useEffect(() => {
     if (!element) return;
-    const observer = new IntersectionObserver(([entry]) => {
+    const observer = new IntersectionObserver((entries) => {
+      // A busy window hears of several changes at once, the newest last.
       setSeen(
-        !entry?.isIntersecting
+        !entries.at(-1)?.isIntersecting
           ? "off"
           : performance.now() - scrolledAt < ASK_AFTER_MS
             ? "passing"

@@ -4,6 +4,7 @@ import ms from "ms";
 
 import { workspaceConfigOf } from "../../machines/workspace";
 import { warmBashWorker } from "../bash-worker/client";
+import { nextMessageSettingChanged } from "../chat/next-message";
 import { type Snapshot } from "../snapshot";
 import { installCopierFromMain } from "./copier-from-main";
 import { hostCallContext, setHostContext } from "./host-context";
@@ -163,6 +164,15 @@ export async function startInHost(): Promise<void> {
       launchedAt: start.launchedAt,
     }),
   );
+  // The standing suggestions are read again whenever the person turns
+  // suggesting the next message on or off.
+  let suggesting = mainState.current().preferences.maySuggestNextMessage;
+  mainState.subscribe(({ preferences }) => {
+    if (preferences.maySuggestNextMessage !== suggesting) {
+      suggesting = preferences.maySuggestNextMessage;
+      nextMessageSettingChanged();
+    }
+  });
   // Once the workspace reports through its config, which a shell that
   // fails to start does.
   warmBashWorker();

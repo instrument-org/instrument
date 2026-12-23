@@ -6,13 +6,16 @@ import {
   turnsOf,
 } from "@instrument-org/workspace/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
-import { PauseCircleIcon } from "@phosphor-icons/react/PauseCircle";
+import { PauseIcon } from "@phosphor-icons/react/Pause";
 import { StopIcon } from "@phosphor-icons/react/Stop";
-import { WarningIcon } from "@phosphor-icons/react/Warning";
+import { StopCircleIcon } from "@phosphor-icons/react/StopCircle";
 import { AnimatePresence } from "motion/react";
 import { type ReactNode, use, useState } from "react";
 
+import { ChatBox, ChatBoxHead } from "../chat-box";
+import { WorkingMark } from "../icons/working-mark";
 import { ShimmerSweep } from "../shimmer-sweep";
+import { WarningMark } from "../warning-mark";
 import { taskHref } from "../window/tab-location";
 import { Badges } from "./activity-row";
 import { CardPresence, useCardOpens } from "./card-motion";
@@ -30,27 +33,14 @@ import { formatDuration, formatElapsed } from "@/client/lib/format-time";
 
 import { useTicking } from "./time";
 
-/** The dots after a working task's step. */
-function WorkingDots() {
-  return (
-    <span aria-hidden className="flex shrink-0 items-center gap-0.5">
-      {[0, 200, 400].map((delay) => (
-        <span
-          className="size-1 animate-pulse rounded-full bg-current"
-          key={delay}
-          style={{ animationDelay: `${delay.toString()}ms` }}
-        />
-      ))}
-    </span>
-  );
-}
-
 /**
  * A task the chat started or sent work to, where it did, standing for the
  * stretch of the task's log from there to the next message the chat sent it:
- * only the task's last stretch is ever live. Two lines, tinted while it
- * works and flat once it has finished, the apps, sites and person's files that
- * stretch reached after its first line however it stands, the task's own Stop on hover, and while it works the task's own live
+ * only the task's last stretch is ever live. One box from start to finish:
+ * its mark at the left, what it is doing or came to over its name, and its
+ * time at the right. The apps, sites and person's files that stretch reached
+ * stand after its first line however it stands, the task's own Stop beside
+ * the time on hover, and while it works the task's own live
  * card, since a chat's visual work is mostly its tasks', as long as nothing
  * comes after it in the chat: a card growing above words already there would
  * move them. It never folds.
@@ -201,19 +191,20 @@ function LiveTaskCard({
         )
       }
       disabled={facts?.gone === true || facts?.unstarted === true}
-      easesTint={seenAs?.working === true}
       firstLine={firstLine}
       isWorking={isWorking}
       markArrives={!isWorking && seenAs?.working === true}
       nameArrives={title !== undefined && seenAs?.hasTitle === false}
       mark={
         facts?.failed ? (
-          <WarningIcon className="size-3.5 shrink-0 text-warning-700 dark:text-warning-300" />
+          <WarningMark />
         ) : facts?.waiting ? (
-          <PauseCircleIcon className="size-3.5 shrink-0 text-muted-foreground" />
-        ) : facts?.handedOn || facts?.stopped || facts?.gone ? null : (
+          <PauseIcon className="size-4 text-faint-foreground" />
+        ) : facts?.stopped ? (
+          <StopCircleIcon className="size-4 text-faint-foreground" />
+        ) : facts?.handedOn || facts?.gone ? null : (
           // Only a task that finished wears the check.
-          <CheckIcon className="size-3.5 shrink-0 text-muted-foreground" />
+          <CheckIcon className="size-4 text-faint-foreground" />
         )
       }
       {...(chat !== undefined && { href: taskHref(sessionId, chat) })}
@@ -250,7 +241,6 @@ function TaskCardFace({
   badges,
   children,
   disabled,
-  easesTint = false,
   firstLine,
   href,
   isWorking,
@@ -265,109 +255,124 @@ function TaskCardFace({
   badges?: ReactNode;
   children?: ReactNode;
   disabled: boolean;
-  /** Whether the tint fades to flat as the task finishes, rather than going at once. */
-  easesTint?: boolean;
   firstLine: string;
   /** The task's page, which the card is a link to once the task is known. */
   href?: string;
   isWorking: boolean;
-  /** What a finished task wears after its first line. */
+  /** What a finished task wears at the left. */
   mark?: ReactNode;
-  /** Whether the mark settles in, taking the working dots' place. */
+  /** Whether the mark settles in, taking the working mark's place. */
   markArrives?: boolean;
-  /** Whether the name opens into the second line, pushing the time along. */
+  /** Whether the name opens into the second line. */
   nameArrives?: boolean;
   onOpen?: () => void;
   onStop?: () => void;
   span: number | undefined;
-  /** Absent until the task's name is known, which the second line then leaves out. */
+  /** Absent until the task's name is known. */
   title?: string;
 }) {
   // The arrival's layout comes off once it has run, so a long name truncates
   // with the rest of the line.
   const [isNameSettled, setIsNameSettled] = useState(false);
+  // A title the first line already says is not said twice.
+  const name = title === firstLine ? undefined : title;
   return (
-    <div className="flex max-w-115 flex-col gap-2">
-      <div
-        className={cn(
-          "group/task flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5",
-          easesTint &&
-            "transition-[background-color,border-color] duration-300 ease-out motion-reduce:transition-none",
-          isWorking
-            ? "border-brand-600/40 bg-brand-500/10"
-            : "border-transparent bg-foreground/5 dark:bg-muted/60",
-        )}
-      >
-        <TaskButton
-          disabled={disabled}
-          href={href}
-          onOpen={onOpen}
-          title={title ?? "Task"}
-        >
-          <span className="min-w-0 flex-1">
-            <span className="flex min-w-0 items-center gap-1.5">
-              <RollingText className="min-w-0" rollKey={firstLine}>
-                <span
-                  className={cn(
-                    "block min-w-0 truncate text-sm",
-                    isWorking ? "brand-shiny-text" : "text-foreground",
-                  )}
+    <div className="flex flex-col">
+      <ChatBox className="group/task relative">
+        <ChatBoxHead
+          // One line alone stands in the middle of the box, whose height is
+          // the same with one or two.
+          className={cn(!isWorking && !name && "items-center")}
+          end={
+            <>
+              {onStop && (
+                // Over the face, whose press reaches across the whole box.
+                <button
+                  aria-label="Stop this task"
+                  className="relative z-10 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 group-hover/task:opacity-100 hover:bg-muted hover:text-foreground"
+                  onClick={onStop}
+                  type="button"
                 >
-                  {firstLine}
-                  {isWorking && <ShimmerSweep text={firstLine} />}
-                </span>
-              </RollingText>
-              {isWorking ? (
-                <span className="brand-shiny-text">
-                  <WorkingDots />
-                </span>
-              ) : markArrives && mark ? (
-                <span className="flex shrink-0 animate-in duration-300 ease-out fade-in-0 zoom-in-75 motion-reduce:animate-none">
-                  {mark}
-                </span>
-              ) : (
-                mark
+                  <StopIcon className="size-3.5" weight="fill" />
+                </button>
               )}
-              {badges}
-            </span>
-            <span className="block truncate text-xs text-muted-foreground tabular-nums">
-              Task
-              {/* A title the first line already says is not said twice. */}
-              {title && title !== firstLine && (
-                <span
-                  className={cn(
-                    nameArrives && !isNameSettled && "task-name-arrival",
-                  )}
-                  onAnimationEnd={() => {
-                    setIsNameSettled(true);
-                  }}
-                >
-                  {` · ${title}`}
+              {span !== undefined && (
+                <span>
+                  {isWorking ? formatElapsed(span) : formatDuration(span)}
                 </span>
               )}
-              {span !== undefined &&
-                ` · ${isWorking ? formatElapsed(span) : formatDuration(span)}`}
-            </span>
-          </span>
-        </TaskButton>
-        {onStop && (
-          <button
-            aria-label="Stop this task"
-            className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 group-hover/task:opacity-100 hover:bg-muted hover:text-foreground"
-            onClick={onStop}
-            type="button"
-          >
-            <StopIcon className="size-3.5" weight="fill" />
-          </button>
-        )}
-      </div>
+            </>
+          }
+          icon={
+            isWorking ? (
+              <WorkingMark />
+            ) : markArrives && mark ? (
+              <span className="flex animate-in duration-300 ease-out fade-in-0 zoom-in-75 motion-reduce:animate-none">
+                {mark}
+              </span>
+            ) : (
+              mark
+            )
+          }
+          isCentered
+          title={
+            <TaskButton
+              disabled={disabled}
+              href={href}
+              onOpen={onOpen}
+              title={title ?? "Task"}
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <RollingText className="min-w-0" rollKey={firstLine}>
+                  <span
+                    className={cn(
+                      "block min-w-0 truncate",
+                      isWorking
+                        ? "brand-shiny-text"
+                        : "font-normal text-foreground",
+                    )}
+                  >
+                    {firstLine}
+                    {isWorking && <ShimmerSweep text={firstLine} />}
+                  </span>
+                </RollingText>
+                {/* Over the button's reach, so each icon answers the pointer
+                    with what it stands for. */}
+                <span className="relative z-10 flex shrink-0 empty:hidden">
+                  {badges}
+                </span>
+              </span>
+              {/* Held while the task works, so a name that arrives, or a step
+                  that says it, moves nothing. */}
+              {(isWorking || name) && (
+                <span className="mt-px block h-4 truncate text-xs font-normal text-faint-foreground">
+                  {name && (
+                    <span
+                      className={cn(
+                        nameArrives && !isNameSettled && "task-name-arrival",
+                      )}
+                      onAnimationEnd={() => {
+                        setIsNameSettled(true);
+                      }}
+                    >
+                      {name}
+                    </span>
+                  )}
+                </span>
+              )}
+            </TaskButton>
+          }
+        />
+      </ChatBox>
       {children}
     </div>
   );
 }
 
+// Its `after` stretches over the whole box, the positioned ancestor, so a
+// press anywhere on the box is the button's.
 const TASK_BUTTON =
-  "flex min-w-0 flex-1 items-center gap-2.5 text-left outline-none";
+  "flex min-h-9.25 w-full min-w-0 flex-col justify-center text-left outline-none after:absolute after:inset-0 after:rounded-xl";
 
 /**
  * The card's face as a button: a press opens the task, and with its page

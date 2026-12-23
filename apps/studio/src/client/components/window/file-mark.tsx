@@ -1,6 +1,8 @@
 import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
 import { rpcClient } from "@/client/rpc/client";
-import { skipToken, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+
+import { FilePicture } from "./file-picture";
 
 /**
  * What a file in a video's container is typed when it has no picture, by its
@@ -21,33 +23,45 @@ export function soundTypeIfNoPicture(name: string) {
 }
 
 /**
- * A file's type icon, by its name, except for one that may be a video or a
- * sound (`soundTypeIfNoPicture`): it is read (`files.probeMedia`, kept per
- * version), and one with no picture wears the sound icon, as the viewer opens
- * it.
+ * A file's mark: a picture as itself (`FilePicture`) and any other by its
+ * type's icon, by its name, except for one that may be a video or a sound
+ * (`soundTypeIfNoPicture`): it is read (`files.probeMedia`, kept per version),
+ * and one with no picture wears the sound icon, as the viewer opens it.
  */
-export function FileMark({
-  className,
-  hostPath,
-  name,
-}: {
+export function FileMark(props: {
   className?: string;
   hostPath: string;
   name: string;
 }) {
-  const soundType = soundTypeIfNoPicture(name);
+  const soundType = soundTypeIfNoPicture(props.name);
+  return soundType === undefined ? (
+    <FilePicture {...props} />
+  ) : (
+    <VideoOrSoundMark {...props} soundType={soundType} />
+  );
+}
+
+function VideoOrSoundMark({
+  className,
+  hostPath,
+  name,
+  soundType,
+}: {
+  className?: string;
+  hostPath: string;
+  name: string;
+  soundType: string;
+}) {
   const probe = useQuery(
     rpcClient.files.probeMedia.queryOptions({
-      input: soundType === undefined ? skipToken : { path: hostPath },
+      input: { path: hostPath },
       retry: false,
     }),
   );
   return (
     <FileTypeIcon
       className={className}
-      {...(soundType !== undefined && probe.data?.picture === false
-        ? { contentType: soundType }
-        : {})}
+      {...(probe.data?.picture === false ? { contentType: soundType } : {})}
       fileName={name}
     />
   );

@@ -7,6 +7,7 @@ import {
 import { PaperclipIcon } from "@phosphor-icons/react/Paperclip";
 
 import { FileTypeIcon } from "../extend/file-system-icons";
+import { ChatLine } from "../chat-line";
 import { ImageWithFallback } from "../image-with-fallback";
 import { useTranscriptHostPaths } from "./transcript-data";
 
@@ -32,58 +33,54 @@ export function PickedFilesLine({
   );
   const noun = picked.of === "photos" ? "photo" : "file";
   return (
-    <div
-      className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground"
-      data-picked-files={picked.ask}
-    >
-      <span className="flex size-5 shrink-0 items-center justify-center">
-        <PaperclipIcon className="size-3.5" />
-      </span>
-      <span>{`You added ${files.length} ${noun}${files.length === 1 ? "" : "s"}`}</span>
-      <span className="flex min-w-0 flex-wrap items-center gap-1">
-        {files.map((file) => {
-          const hostPath = hostPaths[file.filePath];
-          const url = hostPath
-            ? getComputerFileUrl({ hostPath, version: file.modifiedAt })
-            : undefined;
-          const open = () => {
-            showChatFile(file.filePath);
-          };
-          return picked.of === "photos" &&
-            file.mimeType.startsWith("image/") &&
-            url ? (
-            <button
-              aria-label={file.filename}
-              className="size-7 shrink-0 overflow-hidden rounded-md ring-1 ring-foreground/8 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              key={file.filePath}
-              onClick={open}
-              title={file.filename}
-              type="button"
-            >
-              <ImageWithFallback
-                alt=""
-                className="size-full object-cover"
-                fallbackClassName="size-4"
-                filename={file.filename}
-                src={url}
-              />
-            </button>
-          ) : (
-            <button
-              className="inline-flex h-6 max-w-48 min-w-0 items-center gap-1.5 rounded-md border border-border bg-card px-1.5 text-xs text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-              key={file.filePath}
-              onClick={open}
-              type="button"
-            >
-              <FileTypeIcon
-                className="size-3.5 shrink-0 text-muted-foreground"
-                fileName={file.filename}
-              />
-              <span className="truncate">{file.filename}</span>
-            </button>
-          );
-        })}
-      </span>
-    </div>
+    <ChatLine data-picked-files={picked.ask} icon={<PaperclipIcon />}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span>{`You added ${files.length} ${noun}${files.length === 1 ? "" : "s"}`}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-1">
+          {files.map((file) => {
+            const hostPath = hostPaths[file.filePath];
+            const url = hostPath
+              ? getComputerFileUrl({ hostPath, version: file.modifiedAt })
+              : undefined;
+            const open = () => {
+              showChatFile(file.filePath);
+            };
+            return picked.of === "photos" &&
+              file.mimeType.startsWith("image/") &&
+              url ? (
+              <button
+                aria-label={file.filename}
+                className="size-7 shrink-0 overflow-hidden rounded-md ring-1 ring-foreground/8 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                key={file.filePath}
+                onClick={open}
+                title={file.filename}
+                type="button"
+              >
+                <ImageWithFallback
+                  alt=""
+                  className="size-full object-cover"
+                  fallbackClassName="size-4"
+                  filename={file.filename}
+                  src={url}
+                />
+              </button>
+            ) : (
+              <button
+                className="inline-flex h-6 max-w-48 min-w-0 items-center gap-1.5 rounded-md border border-border bg-card px-1.5 text-xs text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                key={file.filePath}
+                onClick={open}
+                type="button"
+              >
+                <FileTypeIcon
+                  className="size-3.5 shrink-0 text-muted-foreground"
+                  fileName={file.filename}
+                />
+                <span className="truncate">{file.filename}</span>
+              </button>
+            );
+          })}
+        </span>
+      </div>
+    </ChatLine>
   );
 }

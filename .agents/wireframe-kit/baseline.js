@@ -116,7 +116,7 @@ const chatStates = [
   },
   {
     title: "Waiting messages",
-    note: "A message sent with Return while the agent works is faded with Delivered under it until its next step; one sent with ⇧⌘↩ waits at the chat's end in a dashed bubble over Sends when done. The chat ends on one line for what still runs.",
+    note: "A message sent with Return while the agent works is faded with Queued under it until its next step; one sent with ⇧⌘↩ waits at the chat's end in a dashed bubble over Sends when done. The chat ends on one line for what still runs.",
     body: appWindow({
       sidebar: sidebar({ groups: [{ ...GROUPS[0], working: true }], up: 0 }),
       body: chatSide({

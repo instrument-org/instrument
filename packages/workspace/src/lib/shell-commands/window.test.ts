@@ -1535,6 +1535,42 @@ describe("window list", () => {
       url: "about:blank",
     });
 
+    setWorkspaceConfig({
+      ...config,
+      answerTabAsk: () =>
+        Promise.resolve({
+          opened: [
+            {
+              id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
+              title: "Draft",
+              url: "https://example.com/draft",
+            },
+          ],
+          windows: [
+            {
+              groups: [
+                {
+                  focused: 0,
+                  group: { id: "group_a" },
+                  sides: [
+                    {
+                      tabs: [
+                        {
+                          address: "https://example.com/draft",
+                          id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
+                          kind: "website",
+                          title: "Draft",
+                        },
+                      ],
+                    },
+                  ],
+                  title: "Draft",
+                },
+              ],
+            },
+          ],
+        }),
+    });
     const result = await run({}, "list");
     setWorkspaceConfig(config);
 
@@ -1542,6 +1578,7 @@ describe("window list", () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toMatchInlineSnapshot(`
       "This chat has no tab in any group. \`instrument window list --all\` lists every group. Its open pages:
+        tab_01M8FKN7EM04DCR24XDM65DP1K  in group_a   Draft · https://example.com/draft
         tab_01M8FKN7EM04DCR24XDM65DP1H  no tab   about:blank
       "
     `);
@@ -2242,7 +2279,7 @@ describe("window group, move, history and restore", () => {
     expect(raised).toHaveLength(1);
     // The exact words the model reads, so review shows a change to them.
     expect(result.stdout.replaceAll(fileTab, "<file>")).toMatchInlineSnapshot(`
-      "Left tab <file> ("Report") behind the tab the user is working in, with a card above the reply box titled "Log in", your reason, Show Page, Done and Skip. Tab <file>: hidden on the right side, beside you, behind zendesk.com/pricing, since the user is working on that side. Your turn ends here; their answer wakes you.
+      "Left tab <file> ("Report") behind the tab the user is working in, with a card above the reply box titled "Log in", your reason, Show page, Done and Skip. Tab <file>: hidden on the right side, beside you, behind zendesk.com/pricing, since the user is working on that side. Your turn ends here; their answer wakes you.
       "
     `);
   });

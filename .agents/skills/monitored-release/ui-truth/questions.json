@@ -251,7 +251,7 @@
   {
     "id": 16,
     "question": "If I send another message while Instrument is still working, does it stop what it's doing?",
-    "answer": "No; it waits under the work marked Delivered, and the chat reads it at its next step. Pressing ⌘Enter instead sends it now, stopping the turn in progress, as switching the chat's model before sending does. ⇧⌘Return sends it when done: it waits until the turn ends and goes with any other waiting messages as the next turn.",
+    "answer": "No; it waits under the work marked Queued, and the chat reads it at its next step. Pressing ⌘Enter instead sends it now, stopping the turn in progress, as switching the chat's model before sending does. ⇧⌘Return sends it when done: it waits until the turn ends and goes with any other waiting messages as the next turn.",
     "readOff": [
       {
         "file": "packages/workspace/src/machines/session.ts",
@@ -267,7 +267,7 @@
       },
       {
         "file": "apps/studio/src/client/components/transcript/turn-view.tsx",
-        "text": "Delivered"
+        "text": "Queued"
       }
     ]
   },

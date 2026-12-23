@@ -45,9 +45,17 @@
       "message": {
         "id": "msg_01MAA2XEH15RXQ2W9KD0B7N3FA",
         "textPart": "prt_01MAA2XEH15RXQ2W9KD0B7N3FB",
-        "viewContextPart": "prt_01MAA2XEH15RXQ2W9KD0B7N3FC",
-        "attachmentsPart": "prt_01MAA2XEH15RXQ2W9KD0B7N3FD",
+        "suggestionsPart": "prt_01MAA2XEH15RXQ2W9KD0B7N3FC",
+        "viewContextPart": "prt_01MAA2XEH15RXQ2W9KD0B7N3FD",
+        "attachmentsPart": "prt_01MAA2XEH15RXQ2W9KD0B7N3FE",
         "words": "Make a planting calendar for them.",
+        "suggestions": {
+          "lines": [
+            "Make a planting calendar for them.",
+            "Which ones can share a bed?"
+          ],
+          "picked": 0
+        },
         "files": [],
         "context": [
           {

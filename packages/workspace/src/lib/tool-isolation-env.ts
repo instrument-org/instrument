@@ -95,6 +95,8 @@ function nodeToolsEnvIn(
     npm_config_cache: path.join(caches, "npm"),
     npm_config_devdir: path.join(caches, "node-gyp"),
     npm_config_globalconfig: globalConfig,
+    // The release-age gate pnpm has below, in days.
+    npm_config_min_release_age: String(RELEASE_AGE_DAYS),
     npm_config_userconfig: userConfig,
     // pnpm 11 reads its settings from `pnpm_config_*` alone.
     pnpm_config_cache_dir: path.join(caches, "pnpm"),

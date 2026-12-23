@@ -11,12 +11,11 @@ import { skillMentionLabel } from "@instrument-org/shared/skill-mention";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { FingerprintIcon } from "@phosphor-icons/react/Fingerprint";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import {
   ChangeCard,
   ChangeRow,
-  RowGlyph,
   SHOWN_ROWS,
   useChangeCardUndo,
 } from "./change-card";
@@ -25,7 +24,7 @@ import { type ChangesCard } from "./project-changes-card";
 type SetupChange =
   SessionMessageDataPart.SetupChangesDataPart["changes"][number];
 
-const NAME_LINK_CLASS_NAME = "min-w-0 truncate hover:underline";
+const NAME_LINK_CLASS_NAME = "block max-w-full truncate hover:underline";
 
 /** The rows a card shows now, and the Show more that opens the rest. */
 function useShown<T>(rows: readonly T[]) {
@@ -47,12 +46,8 @@ function memoryTitle(name: string): string {
 }
 
 /** A memory's first line in quotes, which is the fact when the rest is detail. */
-function quoted(text: string): ReactNode {
-  return (
-    <span className="text-muted-foreground/80">
-      “{text.split("\n")[0]?.trim()}”
-    </span>
-  );
+function quoted(text: string): string {
+  return `“${text.split("\n")[0]?.trim() ?? ""}”`;
 }
 
 /**
@@ -113,17 +108,10 @@ export function MemoryChangesCard({
         return (
           <ChangeRow
             key={change.name}
-            lead={<RowGlyph icon={FingerprintIcon} />}
             lines={[
               {
                 key: "said",
-                words: text ? (
-                  <>
-                    {word}: {quoted(text)}
-                  </>
-                ) : (
-                  word
-                ),
+                words: text ? `${word}: ${quoted(text)}` : word,
               },
             ]}
             name={
@@ -188,7 +176,6 @@ export function SkillChangesCard({
         return (
           <ChangeRow
             key={change.name}
-            lead={<RowGlyph icon={CubeIcon} />}
             lines={[
               { key: "done", words: setupChangeWord("skill", change.change) },
             ]}

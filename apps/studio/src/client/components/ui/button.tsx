@@ -12,6 +12,9 @@ export const buttonVariants = tv({
   },
   variants: {
     size: {
+      // The button of a box in a chat (`ChatBoxActions`).
+      compact:
+        "h-7 gap-1.5 rounded-[7px] px-2.5 text-[13px] [&_svg:not([class*='size-'])]:size-3.5",
       default:
         "h-9 px-4 py-2 has-[>svg]:px-3 [&_svg:not([class*='size-'])]:size-4",
       icon: "size-9 rounded-md [&_svg:not([class*='size-'])]:size-4",

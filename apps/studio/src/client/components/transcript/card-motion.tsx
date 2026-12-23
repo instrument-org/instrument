@@ -1,3 +1,4 @@
+import { cn } from "@/client/lib/utils";
 import {
   motion,
   useIsPresent,
@@ -17,15 +18,6 @@ export const FOLD_TRANSITION = {
   duration: 0.24,
   ease: [0.32, 0.72, 0, 1],
 } as const;
-
-/** The gap between a turn's rows, which a row opening or closing brings or takes with it. */
-export const ROW_GAP = 8;
-
-/**
- * The gap between turns in a chat's transcript. A turn that carries on the one
- * above sits at `ROW_GAP` instead.
- */
-export const TURN_GAP = 16;
 
 /**
  * An element leaving under `AnimatePresence`, taken out of the layout in the
@@ -104,7 +96,7 @@ export function useCardOpens(isShown: boolean): boolean {
  *
  * A card opens from nothing to its height and fades in, so what is below moves
  * down with it rather than jumping. One that closes takes its height and the
- * gap above it with it, on the fold's own curve, so a card going as its turn
+ * gap it has inside it with it, on the fold's own curve, so a card going as its turn
  * folds closes with the rows around it. One that goes as words end it leaves
  * the layout in that frame, so the words start where it stood, and fades out
  * over them on the same curve (`usePinnedWhileGoing`).
@@ -116,6 +108,7 @@ export function CardPresence({
   opens,
 }: {
   children: ReactNode;
+  /** The card's place in what opens and closes, its gap over it included. */
   className?: string;
   /** Closed in place, for as long as what it shows is in sight elsewhere. */
   isAway: boolean;
@@ -135,7 +128,6 @@ export function CardPresence({
   return (
     <motion.div
       animate={isAway ? "closed" : "open"}
-      className={className}
       exit={closes === true ? "closed" : "fades"}
       inert={isAway}
       initial={opens || isAway ? "closed" : false}
@@ -146,7 +138,6 @@ export function CardPresence({
       variants={{
         closed: {
           height: 0,
-          marginTop: -ROW_GAP,
           opacity: 0,
           overflow: "hidden",
           transition,
@@ -154,7 +145,6 @@ export function CardPresence({
         fades: { opacity: 0, transition },
         open: {
           height: "auto",
-          marginTop: 0,
           opacity: 1,
           overflow: "hidden",
           transition,
@@ -162,7 +152,9 @@ export function CardPresence({
         },
       }}
     >
-      {isAway && isClosed ? null : children}
+      <div className={cn("pt-2", className)}>
+        {isAway && isClosed ? null : children}
+      </div>
     </motion.div>
   );
 }

@@ -374,6 +374,7 @@ body {
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
+  --color-faint-foreground: var(--faint-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
@@ -608,6 +609,9 @@ body {
   --secondary-foreground: var(--gray-800);
   --muted: var(--gray-100);
   --muted-foreground: color-mix(in oklab, var(--gray-500) 85%, var(--gray-600));
+  /* A step under `muted-foreground`, for times, counts and the icon that leads
+   * a chat's line: the lightest that still reads at 12px on a chat box. */
+  --faint-foreground: rgb(28 25 23 / 62%);
   --accent: var(--gray-200);
   --accent-foreground: var(--gray-800);
   --destructive: var(--error-500);
@@ -793,6 +797,7 @@ body {
    * contrast. White 8% sits between accent (5%) and border (10%). */
   --muted: rgb(255 255 255 / 8%);
   --muted-foreground: rgb(255 255 255 / 60%);
+  --faint-foreground: rgb(255 255 255 / 50%);
   --accent: rgb(255 255 255 / 5%);
   --accent-foreground: #ffffff;
   --destructive: #ef6b82;
@@ -1670,6 +1675,29 @@ body {
     linear-gradient(to bottom, rgb(255 255 255 / 0.03), rgb(0 0 0 / 0));
 }
 
+/* The one box a chat draws: a task, a file, a card that asks. It is one tone
+ * over the chat's own background, opaque so what passes under a docked one
+ * can't show through, with a hairline edge and a soft shadow. */
+@utility chat-box {
+  border: 1px solid rgb(28 25 23 / 0.1);
+  border-radius: var(--radius-xl);
+  background: #ffffff;
+  box-shadow:
+    0 1px 2px rgb(28 25 23 / 0.05),
+    0 6px 16px -8px rgb(28 25 23 / 0.1);
+  &:where(.dark, .dark *) {
+    border-color: rgb(255 255 255 / 0.07);
+    background:
+      linear-gradient(rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.03))
+        border-box,
+      var(--background);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      0 1px 2px rgb(0 0 0 / 0.24),
+      0 6px 16px -8px rgb(0 0 0 / 0.5);
+  }
+}
+
 /* A button's hover and press: a veil laid over whatever color it is, so
  * every fill moves by the same small step, darker in light mode and lighter
  * in dark, rather than jumping to a neighboring shade, which reads as a
@@ -2114,9 +2142,7 @@ code[data-stream-frame=""] {
 
 /* A task's name opening into its card's second line once the call names it;
  * see `task-card.tsx`, which takes the class off when it has run. The title
- * arrival's wash, over a width growing from nothing so the time after it moves
- * along rather than jumping. The width runs to the whole line, past where the
- * name stops, so the push is over early and the wash finishes on its own. */
+ * arrival's wash, over a width growing from nothing to the whole line. */
 @utility task-name-arrival {
   animation: task-name-arrival 600ms ease-out backwards;
   display: inline-block;

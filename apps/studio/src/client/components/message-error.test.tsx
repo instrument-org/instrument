@@ -204,7 +204,6 @@ describe("MessageError", () => {
       <TooltipProvider>
         <MessageError
           chatId={ChatIdSchema.parse("2026-10-29-model-error")}
-          compact
           isAgentRunning={false}
           isLastMessage
           message={message}
@@ -695,20 +694,20 @@ describe("MessageError", () => {
         ),
       ).toMatchInlineSnapshot(`
         {
-          "api key": "Edit AI providers, Try again, Change model",
-          "auth": "Edit AI providers, Try again, Change model",
-          "content policy": "Change model, Try again",
-          "context overflow": "Try again, Change model",
+          "api key": "Change model, Try again, Edit AI providers",
+          "auth": "Change model, Try again, Edit AI providers",
+          "content policy": "Try again, Change model",
+          "context overflow": "Change model, Try again",
           "disk full": "Try again",
-          "rate limit": "Try again, Change model",
-          "repetition": "Try again, Change model",
+          "rate limit": "Change model, Try again",
+          "repetition": "Change model, Try again",
           "stopped": "Try again",
-          "timeout": "Try again, Change model",
-          "transient": "Try again, Change model",
-          "unclassified": "Try again, Change model",
-          "unknown": "Try again, Change model",
-          "unsendable content": "Try again, Change model",
-          "usage limit": "Change model, Try again, Edit AI providers",
+          "timeout": "Change model, Try again",
+          "transient": "Change model, Try again",
+          "unclassified": "Change model, Try again",
+          "unknown": "Change model, Try again",
+          "unsendable content": "Change model, Try again",
+          "usage limit": "Edit AI providers, Try again, Change model",
         }
       `);
     });

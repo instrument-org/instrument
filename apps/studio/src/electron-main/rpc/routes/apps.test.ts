@@ -87,6 +87,7 @@ vi.mock("@/electron-main/browser-view/sign-in-cookies", () => ({
 }));
 vi.mock("../../lib/apps", () => ({
   announceConnected: vi.fn(),
+  appOAuthRedirectUrl: () => "http://127.0.0.1:49200/auth/callback/app",
   disconnectApp: vi.fn(),
 }));
 // The browser's profile, which opens Electron's session.
@@ -401,7 +402,7 @@ describe("startOAuth", () => {
     });
   });
 
-  it("starts the sign-in at the origin the card showed", async () => {
+  it("starts the sign-in at the origin the card showed, back to the port the callback server bound", async () => {
     await expect(
       call(
         apps.startOAuth,
@@ -409,6 +410,11 @@ describe("startOAuth", () => {
         options,
       ),
     ).resolves.toEqual({ status: "connected" });
+    expect(mocks.beginMcpOAuth).toHaveBeenCalledWith(
+      expect.objectContaining({
+        redirectUrl: "http://127.0.0.1:49200/auth/callback/app",
+      }),
+    );
   });
 
   it("refuses to start when the manifest points elsewhere than the card showed", async () => {

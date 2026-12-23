@@ -16,8 +16,12 @@ import { OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { forgetApps, seedApp } from "../../../test/helpers/seed-app";
+import { serveRegisteredClient } from "../../../test/helpers/serve-registered-client";
+import { resetServedAppCatalog } from "../../apps/catalog";
 import { appChanged } from "../../apps/changed";
 import { AppSlugSchema } from "../../apps/manifest";
+import { createMemoryAppsConfig } from "../../apps/memory-config";
+import { cancelMcpOAuth } from "../../apps/mcp/oauth-flow";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 
@@ -213,4 +217,74 @@ it("searches the directory by meaning over the host's own model connections", as
 
   expect(decisions.configs.length).toBeGreaterThan(0);
   expect(decisions.configs).toEqual(decisions.configs.map(() => [connection]));
+});
+
+it("starts an app's sign-in back to the address main passes, whatever the host's copy of main's state says", async () => {
+  // Outlook signs in through the relay, which reads the loopback port the
+  // browser comes back to from the front of the state.
+  serveRegisteredClient("outlook", "outlook-client");
+  await seedApp("outlook", {
+    name: "Outlook",
+    setup: {
+      auth: { kind: "oauth" },
+      service: "outlook",
+      test: { path: "/me" },
+      type: "api",
+      url: "https://graph.microsoft.com/v1.0",
+    },
+  });
+  const saved = new Map<string, string>();
+  const save = (key: string, value: string) => {
+    saved.set(key, value);
+    return Promise.resolve();
+  };
+  const { apps } = hostClientInProcess({
+    workspaceConfig: {
+      ...getWorkspaceConfig(),
+      apps: {
+        ...createMemoryAppsConfig(),
+        oauth: {
+          // The port a run's first sign-in found taken, before the copy
+          // heard which one the callback server bound.
+          redirectUrl: () => "http://127.0.0.1:48757/auth/callback/app",
+          relayRedirectUrl: (service) =>
+            `https://api.example/oauth/${service}/callback`,
+          relayTokenUrl: (service) =>
+            `https://api.example/oauth/${service}/token`,
+          store: {
+            clearClientInformation: () => Promise.resolve(),
+            clearTokens: () => Promise.resolve(),
+            clearTransient: () => Promise.resolve(),
+            getClientInformation: () => Promise.resolve(undefined),
+            getCodeVerifier: (slug) => Promise.resolve(saved.get(`v.${slug}`)),
+            getState: (slug) => Promise.resolve(saved.get(`s.${slug}`)),
+            getTokens: () => Promise.resolve(undefined),
+            saveClientInformation: () => Promise.resolve(),
+            saveCodeVerifier: (slug, verifier) => save(`v.${slug}`, verifier),
+            saveState: (slug, state) => save(`s.${slug}`, state),
+            saveTokens: () => Promise.resolve(),
+          },
+        },
+      },
+    },
+    // Nothing here reads the actor, as in `host`.
+    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+  }).internal;
+
+  try {
+    const result = await apps.beginMcpOAuth({
+      opensIn: "app",
+      redirectUrl: "http://127.0.0.1:48758/auth/callback/app",
+      slug: "outlook",
+    });
+
+    expect(
+      result.begun?.alreadyConnected === false && result.begun.state,
+    ).toMatch(/^48758\./);
+    if (result.begun?.alreadyConnected === false) {
+      await cancelMcpOAuth(result.begun.state);
+    }
+  } finally {
+    resetServedAppCatalog();
+  }
 });

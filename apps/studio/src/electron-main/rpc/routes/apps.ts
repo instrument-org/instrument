@@ -104,7 +104,12 @@ import { z } from "zod";
 
 import { publisher } from "../publisher";
 import { recordPersonAction } from "../../lib/actions";
-import { announceConnected, appName, disconnectApp } from "../../lib/apps";
+import {
+  announceConnected,
+  appName,
+  appOAuthRedirectUrl,
+  disconnectApp,
+} from "../../lib/apps";
 import {
   AppStatusSchema,
   settleConnection,
@@ -1260,6 +1265,7 @@ const startOAuth = base
     await startAuthCallbackServer();
     const result = await host.apps.beginMcpOAuth({
       opensIn: input.opensIn,
+      redirectUrl: appOAuthRedirectUrl(),
       slug: input.slug,
     });
     if (result.error !== undefined) {
@@ -1322,6 +1328,7 @@ const startUpdate = base
     await startAuthCallbackServer();
     const result = await host.apps.beginMcpOAuth({
       opensIn,
+      redirectUrl: appOAuthRedirectUrl(),
       slug,
       updatesTo: update.manifest,
     });

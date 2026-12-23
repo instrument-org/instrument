@@ -153,16 +153,18 @@ export const apps = {
     .input(type<{ manifest: Parameters<typeof askMacosForBundledApp>[0] }>())
     .handler(({ input }) => askMacosForBundledApp(input.manifest)),
   /**
-   * Starts a sign-in to an app with the workspace's OAuth store and
+   * Starts a sign-in to an app with the workspace's OAuth store and relay
    * addresses, handing back the authorization page's address, or why it
-   * could not start.
+   * could not start. `redirectUrl` is the address main's callback server
+   * bound just before the call, which the host's copy of main's state may
+   * not have yet.
    */
   beginMcpOAuth: base
     .input(
       type<
         Pick<
           Parameters<typeof beginMcpOAuth>[0],
-          "opensIn" | "slug" | "updatesTo"
+          "opensIn" | "redirectUrl" | "slug" | "updatesTo"
         >
       >(),
     )
@@ -173,7 +175,6 @@ export const apps = {
       }
       const result = await beginMcpOAuth({
         ...input,
-        redirectUrl: oauth.redirectUrl(),
         relayRedirectUrl: oauth.relayRedirectUrl,
         relayTokenUrl: oauth.relayTokenUrl,
         store: oauth.store,

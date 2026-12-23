@@ -110,7 +110,7 @@ export async function directoryMark(
  * running instance takes the default, and a sign-in sent back to it would
  * land on a server that knows nothing of the flow.
  */
-function appOAuthRedirectUrl(): string {
+export function appOAuthRedirectUrl(): string {
   return `http://127.0.0.1:${getAuthServerPort() ?? DEFAULT_PORT}${AUTH_CALLBACK_PATHS.app}`;
 }
 

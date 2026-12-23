@@ -62,6 +62,14 @@ const FAULTS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Ends that cut off what the host was doing without the app asking: the
+ * faults, and a kill from outside the app (Force Quit, or the system ending
+ * it for memory). The app's own kills are told as `unresponsive`, as a
+ * seam's, or come with the quit.
+ */
+const CUT_OFF: ReadonlySet<string> = new Set([...FAULTS, "killed"]);
+
+/**
  * The host's JavaScript heap limit, in MB: past it V8 ends the host as out
  * of memory and the supervisor starts it again, rather than a runaway
  * growing to the system's own limit. About twice the most the agent has
@@ -165,7 +173,7 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
     if (pid !== undefined) {
       told.delete(end.run);
       emitHostEnd({
-        ...(FAULTS.has(end.reason) && end.next !== "quit" && { fault: true }),
+        ...(CUT_OFF.has(end.reason) && end.next !== "quit" && { cutOff: true }),
         pid,
         reason: end.reason,
         run: end.run,

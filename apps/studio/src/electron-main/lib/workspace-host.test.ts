@@ -251,15 +251,15 @@ describe("the workspace's host process", () => {
     supervisor.kill();
   });
 
-  it("tells an end as a fault where the host failed, and not where a development seam or the quit ended it", async () => {
+  it("tells an end as cutting off the run where the host failed or something outside the app killed it, and not where a development seam or the quit ended it", async () => {
     const { markHostSeam, onHostEnd, startWorkspaceHost } = await load();
     const heard: string[] = [];
-    onHostEnd(({ fault, reason }) => heard.push(`${reason} ${fault ?? "-"}`));
+    onHostEnd(({ cutOff, reason }) => heard.push(`${reason} ${cutOff ?? "-"}`));
     const supervisor = startWorkspaceHost();
-    const crashRun = async () => {
+    const crashRun = async (reason = "crashed") => {
       const { answerHello, child, crash } = lastHost();
       answerHello();
-      crash("crashed");
+      crash(reason);
       child.stderr.end();
       await vi.advanceTimersByTimeAsync(0);
       // To the next start.
@@ -267,12 +267,18 @@ describe("the workspace's host process", () => {
     };
 
     await crashRun();
+    await crashRun("killed");
     markHostSeam("crashed-by-seam");
     await crashRun();
     supervisor.quitting();
     await crashRun();
 
-    expect(heard).toEqual(["crashed true", "crashed-by-seam -", "crashed -"]);
+    expect(heard).toEqual([
+      "crashed true",
+      "killed true",
+      "crashed-by-seam -",
+      "crashed -",
+    ]);
     supervisor.kill();
   });
 

@@ -453,7 +453,7 @@ describe("the turns a crash of the host cuts off", () => {
   /** What the notifications say once a run of the host ends as `end`, the chats being `chats`. */
   async function notifiedAfter(
     atWork: ReturnType<typeof createChatsAtWork>,
-    end: { fault?: true },
+    end: { cutOff?: true },
   ) {
     await notifyTurnsCutOff({
       canRevealChat: () => true,
@@ -467,12 +467,12 @@ describe("the turns a crash of the host cuts off", () => {
     const atWork = createChatsAtWork();
     atWork.note([chatAtWork("Flights"), chatAtWork("Recipes")]);
 
-    expect(await notifiedAfter(atWork, { fault: true })).toEqual([
+    expect(await notifiedAfter(atWork, { cutOff: true })).toEqual([
       "Flights: Interrupted when Instrument ran into a problem",
       "Recipes: Interrupted when Instrument ran into a problem",
     ]);
     // The next run crashed before its list said anything.
-    expect(await notifiedAfter(atWork, { fault: true })).toHaveLength(2);
+    expect(await notifiedAfter(atWork, { cutOff: true })).toHaveLength(2);
   });
 
   it("tells of nothing after the quit", async () => {
@@ -492,7 +492,7 @@ describe("the turns a crash of the host cuts off", () => {
       ]),
     );
 
-    expect(await notifiedAfter(atWork, { fault: true })).toEqual([
+    expect(await notifiedAfter(atWork, { cutOff: true })).toEqual([
       "Flights: Interrupted when Instrument ran into a problem",
     ]);
   });
@@ -504,7 +504,7 @@ describe("the turns a crash of the host cuts off", () => {
     atWork.note([chatAtWork("Flights"), daily]);
     answerRunsUnderWay((id) => id === daily.id);
 
-    expect(await notifiedAfter(atWork, { fault: true })).toEqual([
+    expect(await notifiedAfter(atWork, { cutOff: true })).toEqual([
       "Daily: Interrupted when Instrument ran into a problem",
     ]);
   });

@@ -257,8 +257,8 @@ const CUT_OFF_BODY = `Interrupted when ${APP_NAME} ran into a problem`;
 
 /**
  * The chats at work as the host last said them (`internal.chats.atWork`),
- * for the turns a run of the workspace's host process cut off by ending in
- * a fault: that run can no longer be asked, and the next one reads those
+ * for the turns a run of the workspace's host process cut off by ending
+ * without the app asking (`HostRunEnd.cutOff`): that run can no longer be asked, and the next one reads those
  * turns as interrupted with no settle to say so.
  */
 export function createChatsAtWork() {
@@ -270,11 +270,11 @@ export function createChatsAtWork() {
     },
     /**
      * The chats whose turns a run's end cut off: those at work, where it
-     * ended by a fault, and none otherwise. None are at work after it until
+     * ended without the app asking, and none otherwise. None are at work after it until
      * the next run's list says so.
      */
-    ended(end: Pick<HostRunEnd, "fault">): readonly ChatAtWork[] {
-      const cutOff = end.fault ? atWork : [];
+    ended(end: Pick<HostRunEnd, "cutOff">): readonly ChatAtWork[] {
+      const cutOff = end.cutOff ? atWork : [];
       atWork = [];
       return cutOff;
     },

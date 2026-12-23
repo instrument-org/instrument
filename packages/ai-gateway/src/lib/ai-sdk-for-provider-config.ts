@@ -17,8 +17,11 @@ import {
   createOpenCodeLanguageModel,
   isOpenCodeProviderConfig,
 } from "./opencode";
+import { notingContextLength } from "./note-context-length";
 import { openRouterCacheShape } from "./openrouter-cache-shape";
 import { createOpenRouterLanguageModel } from "./openrouter-language-model";
+import { getProviderMetadata } from "./providers/metadata";
+import { withUsageRequestFallback } from "./usage-request-fallback";
 import { repairWorkersAiStream } from "./workers-ai-stream-repair";
 
 type Fetch = typeof globalThis.fetch;
@@ -112,9 +115,16 @@ export async function aiSDKForProviderConfig(
         // Workers AI is reached as an OpenAI-compatible provider, because that
         // is the only type whose model listing knows its models/search API.
         // Its stream needs the same repair here as on the `openai` path.
-        fetch: isWorkersAiProviderConfig(config)
-          ? repairWorkersAiStream(fetch)
-          : fetch,
+        fetch: withUsageRequestFallback(
+          config.id,
+          isWorkersAiProviderConfig(config)
+            ? repairWorkersAiStream(fetch)
+            : runsOwnServer(config)
+              ? notingContextLength(config, fetch)
+              : fetch,
+        ),
+        // The chat's context budget works from the tokens a reply reports.
+        includeUsage: true,
         name: config.type,
       });
     }
@@ -142,11 +152,18 @@ export async function aiSDKForProviderConfig(
       const { createOllama } = await import("ai-sdk-ollama");
       return createOllama({
         baseURL,
-        fetch,
+        fetch: notingContextLength(config, fetch),
         headers: { Authorization: `Bearer ${apiKey}` },
       });
     }
   }
+}
+
+/** Whether the server is one the person runs, which chooses its own window. */
+function runsOwnServer({ type }: AIGatewayProviderConfig.Type) {
+  return (
+    type === "openai-compatible" || !getProviderMetadata(type).requiresAPIKey
+  );
 }
 
 export async function createAnthropicSDK(

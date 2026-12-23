@@ -1,18 +1,59 @@
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-
-import { type Ask } from "@instrument-org/workspace/electron";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  type Ask,
+  ChatIdSchema,
+  type TrayChat,
+} from "@instrument-org/workspace/electron";
+
+import { answerRunsUnderWay } from "../schedules/runs-under-way";
+
+/** The notifications put up, as title and body, and what the app and the setting say. */
+const electron = vi.hoisted(() => ({
+  inFront: false,
+  mode: "unfocused" as "always" | "never" | "unfocused",
+  shown: [] as string[],
+}));
+
+vi.mock("electron", () => ({
+  app: { isPackaged: true, on: () => undefined },
+  BrowserWindow: {},
+  Notification: class {
+    static isSupported() {
+      return true;
+    }
+    readonly #shows: string;
+    constructor({ body, title }: { body: string; title: string }) {
+      this.#shows = `${title}: ${body}`;
+    }
+    on() {}
+    once() {}
+    show() {
+      electron.shown.push(this.#shows);
+    }
+  },
+  powerMonitor: {},
+}));
+vi.mock("@/electron-main/windows/app-in-front", () => ({
+  isAppInFront: () => Promise.resolve(electron.inFront),
+}));
+vi.mock("@/electron-main/stores/workspace/preferences", () => ({
+  getWorkspacePreferences: () => ({ get: () => electron.mode }),
+}));
+
+const {
   cardNotice,
   cardsAtRest,
   cardToAnswer,
+  createChatsAtWork,
   needsYouNotice,
+  notifyTurnsCutOff,
   phoneNotice,
   settledNotice,
   shouldShowAgentCompletionNotification,
-} from "./agent-completion-notifications";
+} = await import("./agent-completion-notifications");
 
 const base = {
   askedAt: new Date(0),
@@ -382,5 +423,79 @@ describe("phoneNotice", () => {
     expect(
       phoneNotice({ asks: [], body: undefined, told: new Set() }),
     ).toBeUndefined();
+  });
+});
+
+/** A chat as the menu bar's list has it, with only what a crash's notification reads. */
+function trayChat(title: string, status: TrayChat["status"]): TrayChat {
+  return {
+    id: ChatIdSchema.parse(`2026-12-23-${title.toLowerCase()}`),
+    lastUserMessageAt: 0,
+    status,
+    title,
+  };
+}
+
+describe("the turns a crash of the host cuts off", () => {
+  beforeEach(() => {
+    electron.inFront = false;
+    electron.mode = "unfocused";
+    electron.shown.length = 0;
+    answerRunsUnderWay(() => false);
+  });
+
+  /** What the notifications say once a run of the host ends as `end`, the chats being `chats`. */
+  async function notifiedAfter(
+    atWork: ReturnType<typeof createChatsAtWork>,
+    end: { fault?: true },
+  ) {
+    await notifyTurnsCutOff({
+      canRevealChat: () => true,
+      chats: atWork.ended(end),
+      revealChat: () => undefined,
+    });
+    return [...electron.shown];
+  }
+
+  it("tells of each chat at work once, for the run it cut off", async () => {
+    const atWork = createChatsAtWork();
+    atWork.note([
+      trayChat("Flights", "working"),
+      trayChat("Garden", "idle"),
+      trayChat("Recipes", "working"),
+    ]);
+
+    expect(await notifiedAfter(atWork, { fault: true })).toEqual([
+      "Flights: Interrupted when Instrument ran into a problem",
+      "Recipes: Interrupted when Instrument ran into a problem",
+    ]);
+    // The next run crashed before its list said anything.
+    expect(await notifiedAfter(atWork, { fault: true })).toHaveLength(2);
+  });
+
+  it.each([
+    { chats: [trayChat("Flights", "working")], end: {}, what: "the quit" },
+    {
+      chats: [trayChat("Flights", "stopped")],
+      end: { fault: true } as const,
+      what: "a crash after the person stopped the turn",
+    },
+  ])("tells of nothing after $what", async ({ chats, end }) => {
+    const atWork = createChatsAtWork();
+    atWork.note(chats);
+
+    expect(await notifiedAfter(atWork, end)).toEqual([]);
+  });
+
+  it("tells of nothing with the app in front, but a scheduled run", async () => {
+    electron.inFront = true;
+    const atWork = createChatsAtWork();
+    const daily = trayChat("Daily", "working");
+    atWork.note([trayChat("Flights", "working"), daily]);
+    answerRunsUnderWay((id) => id === daily.id);
+
+    expect(await notifiedAfter(atWork, { fault: true })).toEqual([
+      "Daily: Interrupted when Instrument ran into a problem",
+    ]);
   });
 });

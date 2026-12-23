@@ -164,7 +164,12 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
     const pid = told.get(end.run);
     if (pid !== undefined) {
       told.delete(end.run);
-      emitHostEnd({ pid, reason: end.reason, run: end.run });
+      emitHostEnd({
+        ...(FAULTS.has(end.reason) && end.next !== "quit" && { fault: true }),
+        pid,
+        reason: end.reason,
+        run: end.run,
+      });
     }
     if (FAULTS.has(end.reason) || end.next === "none") {
       recordFault(end);

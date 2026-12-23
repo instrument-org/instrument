@@ -251,6 +251,31 @@ describe("the workspace's host process", () => {
     supervisor.kill();
   });
 
+  it("tells an end as a fault where the host failed, and not where a development seam or the quit ended it", async () => {
+    const { markHostSeam, onHostEnd, startWorkspaceHost } = await load();
+    const heard: string[] = [];
+    onHostEnd(({ fault, reason }) => heard.push(`${reason} ${fault ?? "-"}`));
+    const supervisor = startWorkspaceHost();
+    const crashRun = async () => {
+      const { answerHello, child, crash } = lastHost();
+      answerHello();
+      crash("crashed");
+      child.stderr.end();
+      await vi.advanceTimersByTimeAsync(0);
+      // To the next start.
+      await vi.advanceTimersToNextTimerAsync();
+    };
+
+    await crashRun();
+    markHostSeam("crashed-by-seam");
+    await crashRun();
+    supervisor.quitting();
+    await crashRun();
+
+    expect(heard).toEqual(["crashed true", "crashed-by-seam -", "crashed -"]);
+    supervisor.kill();
+  });
+
   it("starts a host that stopped for good afresh, once its process has ended, and takes Help's notice back", async () => {
     const {
       startWorkspaceHost,

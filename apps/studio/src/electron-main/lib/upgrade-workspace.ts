@@ -2,6 +2,7 @@ import {
   noteChatsLeftBehind,
   noteStartedOver,
 } from "@/electron-main/lib/notices";
+import { isQuitUnderWay } from "@/electron-main/lib/quit";
 import {
   type ChatRecordsSplit,
   type CopierClient,
@@ -44,7 +45,9 @@ import {
  * a step here has for one is held in the machine folder for
  * `upgradeWorkspaceStores`. Reads the workspace the launch resolved
  * (`placeRun`) for its machine and work folders. Each step is idempotent
- * and none blocks the launch.
+ * and none blocks the launch. A quit approved while they run ends them
+ * between steps (`isQuitUnderWay`), its teardown stopping the host they
+ * ask: the steps left wait for the next launch, and none is reported.
  */
 export async function upgradeWorkspace({
   deviceId,
@@ -64,6 +67,9 @@ export async function upgradeWorkspace({
   // and carried every `settings.json`, the next launches read no chat's
   // folder for them, unless the layout sweep made chats from 1.x tasks.
   const settled = settledChats(rootDir);
+  if (isQuitUnderWay()) {
+    return;
+  }
 
   // Which database a chat opens is settled for every workspace, before
   // anything reads one: a chat whose own store holds none of its conversation
@@ -83,6 +89,9 @@ export async function upgradeWorkspace({
 
   // Whether a build before this one kept permission settings here is read
   // before the steps below, which write them.
+  if (isQuitUnderWay()) {
+    return;
+  }
   await markProjectFoldersSeen();
   let layoutSettled = true;
   let swept = false;
@@ -91,6 +100,9 @@ export async function upgradeWorkspace({
   // where those builds kept every workspace: a folder the person picked was
   // never one, its top level is theirs, and a workspace moved there had its
   // upgrades finished first.
+  if (isQuitUnderWay()) {
+    return;
+  }
   if (inAppData) {
     ({ settled: layoutSettled, swept } = await upgradeAppDataLayout(rootDir));
   } else {
@@ -98,12 +110,18 @@ export async function upgradeWorkspace({
       "Workspace layout migration: none for a folder the person picked",
     );
   }
+  if (isQuitUnderWay()) {
+    return;
+  }
   await timeBootStep("upgrade.workspaceDatabase", () =>
     upgradeWorkspaceDatabase(rootDir),
   );
   // Before the workspace starts, which puts in place the writer every write
   // to a chat's store appends through: a chat whose conversation is still in
   // its `chat.db` has to be on its records before one can reach them.
+  if (isQuitUnderWay()) {
+    return;
+  }
   if (settled.records && !swept) {
     await withholdChats([]);
   } else {
@@ -113,6 +131,9 @@ export async function upgradeWorkspace({
   }
   // Then what each chat's `settings.json` held goes where this build keeps
   // it, from the records just converted, before anything reads a chat.
+  if (isQuitUnderWay()) {
+    return;
+  }
   if (!settled.settings || swept) {
     await timeBootStep("upgrade.convertChatSettings", () =>
       convertChatSettings(deviceId, rootDir),
@@ -124,6 +145,9 @@ export async function upgradeWorkspace({
   // while the layout upgrade still has a folder to move in: it finds `chats/`
   // and `projects/` by the lowercase names earlier builds wrote, and one
   // renamed here is one it never finds again.
+  if (isQuitUnderWay()) {
+    return;
+  }
   if (layoutSettled) {
     for (const step of await hostControl().bootMigrations.settleKeyFolderCase({
       rootDir,
@@ -137,20 +161,46 @@ export async function upgradeWorkspace({
   }
   // The person's own folders come out of `.instrument/` before anything
   // reads one of them.
+  if (isQuitUnderWay()) {
+    return;
+  }
   await moveFolderOut("Memory", () =>
     hostControl().bootMigrations.moveMemoriesToFolder({ rootDir }),
   );
+  if (isQuitUnderWay()) {
+    return;
+  }
   await moveFolderOut("Skills", () =>
     hostControl().bootMigrations.moveSkillsToFolder({ rootDir }),
   );
+  if (isQuitUnderWay()) {
+    return;
+  }
   await moveFolderOut("Projects", () =>
     hostControl().bootMigrations.moveProjectsToFolder({ rootDir }),
   );
   // And the drafts come into `.instrument/drafts/`, in this build's shape.
+  if (isQuitUnderWay()) {
+    return;
+  }
   await timeBootStep("upgrade.moveDraftsIn", () => moveDraftsIn(rootDir));
   // Last, the guide for another coding agent opened in the workspace, once
   // `.instrument/` is in this build's shape.
+  if (isQuitUnderWay()) {
+    return;
+  }
   await timeBootStep("upgrade.writeDataDirReadme", () => writeGuide(rootDir));
+}
+
+/**
+ * Reports a step's failure, except under a quit approved while it ran, whose
+ * teardown stops the host the step was asking: the next launch makes the
+ * step again.
+ */
+function captureStepFailure(error: unknown) {
+  if (!isQuitUnderWay()) {
+    captureServerException(error);
+  }
 }
 
 /**
@@ -163,7 +213,7 @@ async function writeGuide(rootDir: string) {
       logger.info("Wrote the workspace guide in .instrument/README.md");
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -182,7 +232,7 @@ async function upgradeWorkspaceDatabase(rootDir: string) {
       );
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -198,7 +248,7 @@ async function nameChatDatabases(rootDir: string) {
       await hostControl().bootMigrations.renameChatDatabases({ rootDir }),
     );
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -264,7 +314,7 @@ async function markProjectFoldersSeen() {
       machineDir: workspaceMachineDir(),
     });
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -279,7 +329,7 @@ async function adoptedProjectFolders(): Promise<boolean> {
       machineDir: workspaceMachineDir(),
     });
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
     return false;
   }
 }
@@ -296,7 +346,9 @@ async function adoptedProjectFolders(): Promise<boolean> {
  * up the launch: the app runs from the start without them, a project
  * reading as an earlier build left it until its step is done, as on a
  * computer another device's changes have yet to reach. Each step is
- * idempotent, and a failure leaves its work for the next launch.
+ * idempotent, and a failure leaves its work for the next launch. A quit
+ * approved while they run ends them between steps, unreported, as it does
+ * `upgradeWorkspace`.
  */
 export async function upgradeWorkspaceStores({
   deviceId,
@@ -308,26 +360,44 @@ export async function upgradeWorkspaceStores({
   rootDir: string;
 }): Promise<void> {
   await records.lookedOnce();
+  if (isQuitUnderWay()) {
+    return;
+  }
   // The 1.x projects the layout sweep filed chats under become projects
   // before anything reads the projects.
   await makeLegacyProjects(deviceId, rootDir);
+  if (isQuitUnderWay()) {
+    return;
+  }
   // The steps below read every folder in `Projects/` as a project, as builds
   // before 3.0 did, and write its `.instrument-project`, so they run only
   // until this computer has adopted those folders as records.
   if (!(await adoptedProjectFolders())) {
+    if (isQuitUnderWay()) {
+      return;
+    }
     // Each project's files become what this build reads, which is its own
     // step: the folder moved whatever was inside it, and one already
     // converted is left alone.
     await convertProjectFiles(deviceId, rootDir);
+    if (isQuitUnderWay()) {
+      return;
+    }
     // The folders an earlier build granted in a project's file come onto
     // this computer's permission settings.
     await moveProjectFolderGrants(deviceId, rootDir);
+  }
+  if (isQuitUnderWay()) {
+    return;
   }
   // Then each project becomes a record naming its folder, with this
   // computer's list of its folders, and its `.instrument-project` goes. On a
   // computer that has adopted them, only a folder that still has a marker is
   // read, and the step costs a listing of `Projects/` where none has one.
   await adoptProjects(deviceId, rootDir);
+  if (isQuitUnderWay()) {
+    return;
+  }
   // Last, over every record the steps above wrote.
   await giveBackProjectNames(deviceId, rootDir);
 }
@@ -352,7 +422,7 @@ async function makeLegacyProjects(deviceId: DeviceId, rootDir: string) {
       );
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -373,7 +443,7 @@ async function adoptProjects(deviceId: DeviceId, rootDir: string) {
       logger.warn(`Projects: left ${each.where} as it was: ${each.reason}`);
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -399,7 +469,7 @@ async function giveBackProjectNames(
       );
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -415,7 +485,7 @@ async function moveProjectFolderGrants(deviceId: DeviceId, rootDir: string) {
       );
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -449,6 +519,9 @@ async function convertChatDatabases(deviceId: DeviceId, rootDir: string) {
     await withholdChats(converted.onDatabaseAlone);
     noteChatsLeftBehind(converted.left.length);
   } catch (error) {
+    if (isQuitUnderWay()) {
+      return;
+    }
     captureServerException(error);
     await withholdChats([]);
   }
@@ -478,7 +551,7 @@ async function convertChatSettings(deviceId: DeviceId, rootDir: string) {
       markChatSettingsConverted(rootDir);
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -521,7 +594,7 @@ async function moveDraftsIn(rootDir: string) {
       }
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -555,7 +628,7 @@ async function moveFolderOut(what: string, move: () => Promise<FolderMoved>) {
         break;
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -575,7 +648,7 @@ async function convertProjectFiles(deviceId: DeviceId, rootDir: string) {
       }),
     );
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -675,7 +748,7 @@ async function upgradeAppDataLayout(
       swept: migration.swept,
     };
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
     // How far it got is unknown, so the steps over every chat run.
     return { settled: false, swept: true };
   }

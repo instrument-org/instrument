@@ -7,17 +7,22 @@ import {
   projectFoldersAdopted,
   WORKSPACE_LAYOUT_VERSION,
 } from "@instrument-org/workspace/electron";
+import { hostRunInThisProcess } from "@instrument-org/workspace/host-run-in-this-process";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
+import { captureServerException } from "./capture-server-exception";
 import {
   workspaceInAppData,
   workspaceMachineDir,
 } from "./get-workspace-folder";
+import { layoutMarksService } from "./main-services/layout-marks";
 import { resolveLaunchWorkspace, settleMachineFolders } from "./open-workspace";
+import { upgradeWorkspace } from "./upgrade-workspace";
+import { bindHostRun, expectHostRuns, stopHost } from "./workspace-host-client";
 import { runLaunchUpgrades } from "@/tests/launch-upgrades";
 
 import { beginWorkspaceRun } from "./workspace-run";
@@ -29,6 +34,11 @@ import { readWorkspaceIdentity, writeWorkspaceIdentity } from "./workspaces";
  */
 
 const userData = vi.hoisted(() => ({ dir: "" }));
+/** Whether a quit is approved, and what runs as each timed step starts. */
+const boot = vi.hoisted(() => ({
+  beforeStep: undefined as ((name: string) => void) | undefined,
+  quitUnderWay: false,
+}));
 
 vi.mock("electron", () => ({
   app: {
@@ -44,6 +54,23 @@ vi.mock("./electron-logger", () => {
 vi.mock("@/electron-main/lib/notices", () => ({
   noteChatsLeftBehind: vi.fn(),
 }));
+vi.mock("@/electron-main/lib/quit", () => ({
+  isQuitUnderWay: () => boot.quitUnderWay,
+}));
+vi.mock("./capture-server-exception", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./capture-server-exception")>()),
+  captureServerException: vi.fn(),
+}));
+vi.mock("./boot-timing", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./boot-timing")>();
+  return {
+    ...actual,
+    timeBootStep: <T>(name: string, run: () => Promise<T> | T) => {
+      boot.beforeStep?.(name);
+      return actual.timeBootStep(name, run);
+    },
+  };
+});
 
 const base = fs.realpathSync(
   fs.mkdtempSync(path.join(os.tmpdir(), "upgrade-workspace-")),
@@ -177,4 +204,53 @@ it("reads no chat's folder for them on a launch after", async () => {
 
   expect(fs.existsSync(settings)).toBe(false);
   expect(readWorkspaceIdentity(rootDir).chatSettingsConverted).toBe(true);
+});
+
+// Last: it stops the host for good, as a quit's exit does.
+it("runs no step after a quit approved during the upgrades, and reports none", async () => {
+  // A draft a build before kept at the top level, which a step after the
+  // quit would move in.
+  const draft = path.join(rootDir, "Drafts", "2026-10-14", "DRAFT.md");
+  fs.mkdirSync(path.dirname(draft), { recursive: true });
+  fs.writeFileSync(
+    draft,
+    "---\nid: d1\ncreated: 2026-10-14T18:22:04Z\nupdated: 2026-10-14T18:22:04Z\n---\nFind a quiet dishwasher.\n",
+  );
+  const host = hostRunInThisProcess(
+    { layoutMarks: layoutMarksService() },
+    (error) => {
+      throw error;
+    },
+  );
+  await bindHostRun({
+    client: host.client,
+    closed: host.closed,
+    run: 1000,
+    // `as`: the upgrades read none of main's state.
+    state: {} as never,
+  });
+  vi.mocked(captureServerException).mockClear();
+  // Quit Anyway as the memories start moving: the quit's teardown stops the
+  // host under the step, and its exit stops main reaching one.
+  boot.beforeStep = (name) => {
+    if (name === "upgrade.moveMemory") {
+      boot.quitUnderWay = true;
+      host.close();
+      stopHost();
+    }
+  };
+  try {
+    await upgradeWorkspace({
+      deviceId: DEVICE,
+      inAppData: workspaceInAppData(),
+      rootDir,
+    });
+  } finally {
+    boot.beforeStep = undefined;
+    boot.quitUnderWay = false;
+    expectHostRuns();
+  }
+
+  expect(captureServerException).not.toHaveBeenCalled();
+  expect(fs.existsSync(draft)).toBe(true);
 });

@@ -346,7 +346,8 @@ export function startWorkspace(): Promise<void> {
  * set up yet waits, and is asked again once it is (`quits.handled`), which
  * the start does as it forks the workspace's host, before the launch's
  * upgrades: the quit then goes through its question, Keep running and
- * teardown, the question naming an upgrade still running. Where the start
+ * teardown, the question naming an upgrade with work still running, and an
+ * unattended one tears down without asking. Where the start
  * ends without setting it up, the quit is asked again once main's routes
  * are served.
  */

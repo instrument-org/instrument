@@ -37,7 +37,8 @@ export function registerUnattendedQuit() {
     logger.info(`Unattended quit: ${source}`);
     noteSystemEndingSession(source);
     requestUnattendedQuit();
-    // Before the workspace starts there is no quit machine to tell, and this
+    // Before the workspace's quit is set up, a quit the start holds is asked
+    // again once it is, and stays unattended; one with no workspace starting
     // is an ordinary quit.
     app.quit();
   };

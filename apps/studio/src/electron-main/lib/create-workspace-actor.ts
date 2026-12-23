@@ -55,7 +55,7 @@ import { getWorkspaceFolder, workspaceInAppData } from "./get-workspace-folder";
 import { upgradeWorkspace, upgradeWorkspaceStores } from "./upgrade-workspace";
 import { startGettingStarted } from "../getting-started/make-getting-started";
 import { quitMachine } from "./quit-machine";
-import { addQuitReason, confirmQuit, withQuitReason } from "./quit-reasons";
+import { addQuitReason, confirmQuit } from "./quit-reasons";
 import { windowForQuitQuestion } from "./quit-question";
 import {
   markWorkspaceQuitHandled,
@@ -194,8 +194,8 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     upgraded = false;
   }
   const { runs, supervisor: workspaceHost } = hostProcess;
-  // Before the upgrades, which a quit asks about and may stop: a step that
-  // never answers holds nothing but the quit's own question.
+  // Before the upgrades, which a quit may stop, asking about one with work: a
+  // step that never answers holds nothing but the quit's own question.
   if (!workspaceQuitIsHandled()) {
     handleWorkspaceQuit(workspaceHost);
   }
@@ -207,11 +207,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
     // upgrades made again on the next run, and a quit during them only the
     // upgrades made again on the next launch.
     await timeBootStep("upgradeWorkspace", () =>
-      withQuitReason({ kind: "updating" }, () =>
-        againOnNextRun(() =>
-          upgradeWorkspace({ deviceId, inAppData, rootDir }),
-        ),
-      ),
+      againOnNextRun(() => upgradeWorkspace({ deviceId, inAppData, rootDir })),
     );
   } catch (error) {
     // The host process stopped for good before the upgrades were done: the
@@ -252,18 +248,17 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   const started = timeBootStep("startHostRuns", () => runs.startRuns());
   // In the background, once the copier has looked: the upgrades that write
   // the synced stores, against the local copy, which a quit asks about while
-  // they run, made again on the next run where one ends under them.
+  // one with work runs, made again on the next run where one ends under
+  // them.
   void recordsCopier
     .lookedOnce()
     .then(() =>
-      withQuitReason({ kind: "updating" }, () =>
-        againOnNextRun(() =>
-          upgradeWorkspaceStores({
-            deviceId,
-            records: recordsCopier,
-            rootDir,
-          }),
-        ),
+      againOnNextRun(() =>
+        upgradeWorkspaceStores({
+          deviceId,
+          records: recordsCopier,
+          rootDir,
+        }),
       ),
     )
     .catch(captureServerException);

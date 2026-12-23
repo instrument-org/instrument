@@ -23,6 +23,7 @@ import {
 } from "./get-workspace-folder";
 import { layoutMarksService } from "./main-services/layout-marks";
 import { resolveLaunchWorkspace, settleMachineFolders } from "./open-workspace";
+import { readQuitReasons } from "./quit-reasons";
 import { upgradeWorkspace } from "./upgrade-workspace";
 import {
   againOnNextRun,
@@ -298,6 +299,43 @@ it("makes the upgrades again on the next run where the host ended under converti
     chatRecordsConverted: true,
     chatSettingsConverted: true,
   });
+});
+
+it("names the folder's update to a quit only while a step with work runs", async () => {
+  /** Whether a quit asked as each timed step starts names the update. */
+  const named = new Map<string, boolean>();
+  boot.beforeStep = (name) => {
+    void readQuitReasons({ byPerson: true }, () => undefined).then(
+      (reasons) => {
+        named.set(
+          name,
+          reasons.some((reason) => reason.kind === "updating"),
+        );
+      },
+    );
+  };
+  try {
+    await upgrade();
+    // A launch after, whose steps only look and find their work done.
+    expect([...named.values()]).not.toContain(true);
+    expect(named.size).toBeGreaterThan(0);
+
+    named.clear();
+    fs.writeFileSync(
+      path.join(chatDir, "settings.json"),
+      JSON.stringify({ modelURI: "openai/gpt" }),
+    );
+    const { chatSettingsConverted: _, ...identity } =
+      readWorkspaceIdentity(rootDir);
+    writeWorkspaceIdentity(rootDir, identity);
+
+    await upgrade();
+  } finally {
+    boot.beforeStep = undefined;
+  }
+
+  expect(named.get("upgrade.convertChatSettings")).toBe(true);
+  expect(named.get("upgrade.moveDraftsIn")).toBe(false);
 });
 
 // Last: it stops the host for good, as a quit's exit does.

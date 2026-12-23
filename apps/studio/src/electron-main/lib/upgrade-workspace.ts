@@ -11,6 +11,7 @@ import {
   type FolderMoved,
   fromWireError,
   settleDrafts,
+  WORKSPACE_LAYOUT_VERSION,
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { app } from "electron";
@@ -25,6 +26,7 @@ import {
   workspaceMachineDir,
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
+import { withQuitReason } from "./quit-reasons";
 import {
   hostControl,
   runEndedUnder,
@@ -49,9 +51,11 @@ import {
  * a step here has for one is held in the machine folder for
  * `upgradeWorkspaceStores`. Reads the workspace the launch resolved
  * (`placeRun`) for its machine and work folders. Each step is idempotent
- * and none blocks the launch. A run of the host that ends under one is
- * thrown on, for `againOnNextRun` to make them all again on the next run.
- * A quit approved while they run ends them between steps
+ * and none blocks the launch. A step known to have work runs with the
+ * update on the quit's list of reasons (`whileUpdating`); one that only
+ * looks and finds its work done runs without it. A run of the host that
+ * ends under one is thrown on, for `againOnNextRun` to make them all again
+ * on the next run. A quit approved while they run ends them between steps
  * (`isQuitUnderWay`), its teardown stopping the host they ask: the steps
  * left wait for the next launch, and none is reported.
  */
@@ -85,7 +89,7 @@ export async function upgradeWorkspace({
   // level is not in its place yet when this runs. A workspace whose every
   // chat is on its records has no database left to name.
   if (!settled.records) {
-    await nameChatDatabases(rootDir);
+    await whileUpdating(() => nameChatDatabases(rootDir));
   }
 
   const startedOver = getOpenedWithoutRecords();
@@ -110,7 +114,10 @@ export async function upgradeWorkspace({
     return;
   }
   if (inAppData) {
-    ({ settled: layoutSettled, swept } = await upgradeAppDataLayout(rootDir));
+    const upgradeLayout = () => upgradeAppDataLayout(rootDir);
+    ({ settled: layoutSettled, swept } = await (layoutUpgraded(rootDir)
+      ? upgradeLayout()
+      : whileUpdating(upgradeLayout)));
   } else {
     logger.info(
       "Workspace layout migration: none for a folder the person picked",
@@ -131,8 +138,10 @@ export async function upgradeWorkspace({
   if (settled.records && !swept) {
     await withholdChats([]);
   } else {
-    await timeBootStep("upgrade.convertChatDatabases", () =>
-      convertChatDatabases(deviceId, rootDir),
+    await whileUpdating(() =>
+      timeBootStep("upgrade.convertChatDatabases", () =>
+        convertChatDatabases(deviceId, rootDir),
+      ),
     );
   }
   // Then what each chat's `settings.json` held goes where this build keeps
@@ -141,8 +150,10 @@ export async function upgradeWorkspace({
     return;
   }
   if (!settled.settings || swept) {
-    await timeBootStep("upgrade.convertChatSettings", () =>
-      convertChatSettings(deviceId, rootDir),
+    await whileUpdating(() =>
+      timeBootStep("upgrade.convertChatSettings", () =>
+        convertChatSettings(deviceId, rootDir),
+      ),
     );
   }
   // A folder of the six under another case (`skills/`, which a build before
@@ -196,6 +207,28 @@ export async function upgradeWorkspace({
     return;
   }
   await timeBootStep("upgrade.writeDataDirReadme", () => writeGuide(rootDir));
+}
+
+/**
+ * Runs a step that has work to do with the update of the workspace folder
+ * on the quit's list of reasons, so a quit asked meanwhile says so.
+ */
+function whileUpdating<T>(step: () => Promise<T>): Promise<T> {
+  return withQuitReason({ kind: "updating" }, step);
+}
+
+/**
+ * Whether the layout upgrade has finished a sweep at this build's version,
+ * as its marks in `workspace.json` say (`migrateWorkspaceLayout`), when it
+ * only reads them.
+ */
+function layoutUpgraded(rootDir: string): boolean {
+  const { layoutVersion, legacyProjectsMigrated } =
+    workspaceLayoutMarks(rootDir).read();
+  return (
+    legacyProjectsMigrated === true &&
+    layoutVersion === WORKSPACE_LAYOUT_VERSION
+  );
 }
 
 /**
@@ -360,8 +393,10 @@ async function adoptedProjectFolders(): Promise<boolean> {
  * computer another device's changes have yet to reach. Each step is
  * idempotent, and a failure leaves its work for the next launch, except a
  * run of the host ending under one, which is thrown on as `upgradeWorkspace`
- * throws it. A quit approved while they run ends them between steps,
- * unreported, as it does `upgradeWorkspace`.
+ * throws it. The steps over the projects a computer has yet to adopt run
+ * with the update on the quit's list of reasons, as `upgradeWorkspace`'s
+ * steps with work do. A quit approved while they run ends them between
+ * steps, unreported, as it does `upgradeWorkspace`.
  */
 export async function upgradeWorkspaceStores({
   deviceId,
@@ -385,20 +420,21 @@ export async function upgradeWorkspaceStores({
   // The steps below read every folder in `Projects/` as a project, as builds
   // before 3.0 did, and write its `.instrument-project`, so they run only
   // until this computer has adopted those folders as records.
-  if (!(await adoptedProjectFolders())) {
+  const adopted = await adoptedProjectFolders();
+  if (!adopted) {
     if (isQuitUnderWay()) {
       return;
     }
     // Each project's files become what this build reads, which is its own
     // step: the folder moved whatever was inside it, and one already
     // converted is left alone.
-    await convertProjectFiles(deviceId, rootDir);
+    await whileUpdating(() => convertProjectFiles(deviceId, rootDir));
     if (isQuitUnderWay()) {
       return;
     }
     // The folders an earlier build granted in a project's file come onto
     // this computer's permission settings.
-    await moveProjectFolderGrants(deviceId, rootDir);
+    await whileUpdating(() => moveProjectFolderGrants(deviceId, rootDir));
   }
   if (isQuitUnderWay()) {
     return;
@@ -407,7 +443,8 @@ export async function upgradeWorkspaceStores({
   // computer's list of its folders, and its `.instrument-project` goes. On a
   // computer that has adopted them, only a folder that still has a marker is
   // read, and the step costs a listing of `Projects/` where none has one.
-  await adoptProjects(deviceId, rootDir);
+  const adoptFolders = () => adoptProjects(deviceId, rootDir);
+  await (adopted ? adoptFolders() : whileUpdating(adoptFolders));
   if (isQuitUnderWay()) {
     return;
   }

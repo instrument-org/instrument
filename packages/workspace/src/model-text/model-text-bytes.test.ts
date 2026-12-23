@@ -48,6 +48,7 @@ import * as movedFrom from "./notes/moved-from-model-text";
 import * as modelChange from "./notes/model-change-model-text";
 import * as nativeSandboxRefusals from "./commands/package-scope-note";
 import * as outputLimit from "./notes/output-limit-model-text";
+import * as pageRequests from "./notes/page-requests-model-text";
 import * as pageTakeover from "./notes/page-takeover-model-text";
 import * as permissionAnswer from "./notes/permission-answer-model-text";
 import * as pickedFiles from "./notes/picked-files-model-text";
@@ -253,6 +254,7 @@ const MODULES = {
   nativeSandboxRefusals,
   officeCommand,
   outputLimit,
+  pageRequests,
   pageTakeover,
   permissionAnswer,
   project,
@@ -707,6 +709,15 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
         reason: "rate-limit",
         tab: "tab_1",
       }),
+      pageRequestsFailed: pageRequests.failedRequestsModelNote([
+        { name: "POST /save", status: 500 },
+        { name: "GET api.example.com/rates", status: undefined },
+        { name: "GET /cart", status: 404 },
+        { name: "GET /offers", status: 404 },
+      ]),
+      pageRequestsLoading: pageRequests.loadingRequestsModelNote([
+        "GET /search",
+      ]),
       pageClosed: pageTakeover.pageTakeoverModelNote({
         page: { title: "Sign in", url: "https://example.com" },
         stage: "closed",

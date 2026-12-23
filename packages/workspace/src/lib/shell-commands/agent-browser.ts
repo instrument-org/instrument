@@ -119,6 +119,12 @@ import {
 } from "./agent-browser-focus-guard";
 import { typedTextRuns } from "./agent-browser-typed-text";
 import { capWait, waitOf, waitResult } from "./agent-browser-wait";
+import {
+  holdReadForRequests,
+  noteMetWait,
+  readsWhatPageShows,
+  watchRequestsOf,
+} from "./agent-browser-page-requests";
 import { tabStanding } from "../capabilities/window";
 import {
   activeTabId,
@@ -1626,11 +1632,28 @@ export function createAgentBrowserCommand({
         ]),
         input: undefined,
       }).catch(() => undefined);
-    if (drivesPage && needsLoadedDocument(resolvedArgs)) {
-      await runAside(
+    const waitForDocument = () =>
+      runAside(
         DOCUMENT_WAIT_ARGS,
         DOCUMENT_WAIT_TIMEOUT_MS + DOCUMENT_WAIT_GRACE_MS,
       );
+    if (drivesPage && needsLoadedDocument(resolvedArgs)) {
+      await waitForDocument();
+    }
+    // A read waits for what the command before it asked the site for. After
+    // the wait above, whose round trip to the page brings in the requests
+    // the page has started by then.
+    const heldRead =
+      drivesChatTabs && readsWhatPageShows(resolvedArgs)
+        ? await holdReadForRequests({
+            browser: workspaceConfig.browser,
+            followUp: currentBrowserFollowUp(),
+            sessionId,
+            signal: ctx.signal,
+          })
+        : undefined;
+    if (heldRead?.leftPage) {
+      await waitForDocument();
     }
     // A narrow page the person opened lays out at the desktop width before
     // the first command that reads or acts in it, as one an agent opened
@@ -1688,6 +1711,9 @@ export function createAgentBrowserCommand({
     // window's tabs the app saves it.
     const downloadFile = drivesChatTabs
       ? downloadFileIndex(resolvedArgs)
+      : undefined;
+    const endRequestWatch = drivesChatTabs
+      ? watchRequestsOf(resolvedArgs, sessionId)
       : undefined;
     try {
       if (downloadFile !== undefined) {
@@ -1758,6 +1784,7 @@ export function createAgentBrowserCommand({
         }
       }
     } finally {
+      endRequestWatch?.();
       if (drivesChatTabs) {
         await recordDrivenTabHosts({
           callPartId,
@@ -1771,6 +1798,9 @@ export function createAgentBrowserCommand({
     const scrub = (text: string) => agentSpellingOfFileUrls(text, layout);
 
     const exitCode = result.exitCode ?? 1;
+    if (drivesChatTabs && exitCode === 0) {
+      noteMetWait(resolvedArgs, sessionId);
+    }
     const stderr =
       ambiguousFind !== undefined && exitCode !== 0
         ? ambiguousFind
@@ -1873,7 +1903,19 @@ export function createAgentBrowserCommand({
           // snapshot of a loading document has no controls in it. Resolves at
           // once on a page that is already past loading.
           await run(FOLLOW_UP_WAIT_ARGS);
+          const held = drivesChatTabs
+            ? await holdReadForRequests({
+                browser: workspaceConfig.browser,
+                followUp,
+                sessionId,
+                signal,
+              })
+            : undefined;
+          if (held?.leftPage) {
+            await run(FOLLOW_UP_WAIT_ARGS);
+          }
           const snapshot = await run(FOLLOW_UP_SNAPSHOT_ARGS);
+          held?.notes();
           if (snapshot.exitCode !== 0) {
             return undefined;
           }
@@ -1965,6 +2007,7 @@ export function createAgentBrowserCommand({
     // the site is an app's that needs the user to sign in.
     const notes = [
       screenshotNote,
+      ...(heldRead?.notes() ?? []),
       ...(drivesChatTabs
         ? [
             pageOpenedTabsNote({ sessionId }),

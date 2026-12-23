@@ -24,6 +24,7 @@ import {
 } from "../../test/helpers/agent-browser-runs";
 import {
   browserTargetOf,
+  type BrowserTargetId,
   parseBrowserTargetId,
   type TabSound,
   type TabSoundNews,
@@ -32,6 +33,7 @@ import { agentBrowserSocketDir } from "../agent-browser";
 import { publisher } from "../../rpc/publisher";
 import { scriptStillRunningMessage } from "../running-page-script";
 import { notePageDownload } from "../chat/page-downloads";
+import { notePageEvent } from "../page-requests";
 import { noteTabCommand } from "../tab-activity";
 import { refuseAmbiguousRoleFind } from "../strict-role-find";
 import { sessionLayout } from "../session-layout";
@@ -2153,6 +2155,110 @@ describe("agent-browser routing", () => {
       "--timeout",
       "5000",
     ]);
+  });
+
+  describe("a read after a click that started a request", () => {
+    const targetId = "page-orders" as BrowserTargetId;
+    let requestId = "0";
+    const event = (method: string, params: object) => {
+      notePageEvent(sessionId, {
+        event: {
+          method,
+          params: { requestId, ...params },
+          sessionId: "s",
+        },
+        pageAddress: () => "https://shop.example/orders",
+        pageSession: "s",
+        targetId,
+      });
+    };
+    /** Lets everything that is not waiting for the request run. */
+    const settle = async () => {
+      for (let turn = 0; turn < 50; turn++) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    };
+    /** The wait for the document that comes ahead of the read has run, and nothing more is about to. */
+    const reachesRead = async () => {
+      await vi.waitFor(async () => {
+        expect((await ranOnSession()).slice(1)).toEqual([
+          ["click", "@e1"],
+          AFTER_ACTION_PAUSE_ARGS,
+          DOCUMENT_WAIT_ARGS,
+        ]);
+      });
+      await settle();
+    };
+    const snapshots = async () =>
+      (await ranOnSession()).filter(([name]) => name === "snapshot").length;
+
+    beforeEach(async () => {
+      noteTabCommand({ tabId: "tab_orders", targetId }, { chatId, sessionId });
+      requestId = String(Number(requestId) + 1);
+      // A click brings its tab across in the window, which here just says so.
+      getWorkspaceConfig().answerTabAsk = () =>
+        Promise.resolve({ error: "no window" });
+      await answerAgentBrowser((given) => {
+        if (given.includes("click")) {
+          event("Network.requestWillBeSent", {
+            request: { method: "POST", url: "https://shop.example/save?t=1" },
+            type: "Fetch",
+          });
+        }
+        return { exitCode: 0, stderr: "", stdout: "ok\n" };
+      });
+    });
+
+    it("runs once the request has finished, and ends with its failure", async () => {
+      const ran = chain("agent-browser click @e1 && agent-browser snapshot -i");
+      await reachesRead();
+      expect(await snapshots()).toBe(0);
+
+      event("Network.responseReceived", {
+        response: { mimeType: "text/html", status: 500 },
+      });
+      event("Network.loadingFinished", {});
+      expect((await ran).stdout).toBe(
+        "ok\nok\nFailed after your last change: POST /save (500).\n",
+      );
+      expect(await snapshots()).toBe(1);
+    });
+
+    it("holds the read the call ends with, whose line goes to the end of the call", async () => {
+      const followUp = new BrowserFollowUp();
+      await withBrowserFollowUp(followUp, () =>
+        command.execute(["click", "@e1"], commandCtx),
+      );
+      const page = followUp.take(new AbortController().signal);
+      await settle();
+      expect(await snapshots()).toBe(0);
+
+      event("Network.loadingFailed", { errorText: "net::ERR_FAILED" });
+      await page;
+      expect(await snapshots()).toBe(1);
+      expect(followUp.takeNews()).toEqual([
+        "Failed after your last change: POST /save (no response).",
+      ]);
+    });
+
+    it("runs at once after a wait the agent named was met", async () => {
+      const { stdout } = await chain(
+        "agent-browser click @e1 && agent-browser wait --text Saved && agent-browser snapshot -i",
+      );
+      expect(stdout).toBe("ok\nok\nok\n");
+    });
+
+    it("waits for the document a request turned out to load", async () => {
+      const ran = chain("agent-browser click @e1 && agent-browser snapshot -i");
+      await reachesRead();
+      event("Page.frameNavigated", { frame: {} });
+      await ran;
+      expect((await ranOnSession()).slice(-3)).toEqual([
+        DOCUMENT_WAIT_ARGS,
+        DOCUMENT_WAIT_ARGS,
+        ["snapshot", "-i"],
+      ]);
+    });
   });
 
   it("runs the command whatever the wait for the document came to", async () => {

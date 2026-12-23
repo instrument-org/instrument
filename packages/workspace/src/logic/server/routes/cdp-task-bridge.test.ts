@@ -10,6 +10,11 @@ import {
   tabsActedInBy,
   takeTabNews,
 } from "../../../lib/tab-activity";
+import {
+  holdForPageRequests,
+  takeFailedPageRequests,
+  watchPageRequests,
+} from "../../../lib/page-requests";
 import { armStrictRoleFind } from "../../../lib/strict-role-find";
 import { StoreId } from "../../../schemas/store-id";
 import { ChatIdSchema } from "../../../schemas/chat-id";
@@ -576,6 +581,59 @@ describe("a session's browser", () => {
       "Page.bringToFront",
       expect.anything(),
       expect.anything(),
+    );
+  });
+
+  describe("a tab's requests", () => {
+    /** A connection in a tab whose page an action has just run in, and its event of a request starting. */
+    async function acted() {
+      const only = tab();
+      const connection = connect();
+      const attached = await connection.command("Target.attachToTarget", {
+        flatten: true,
+        targetId: only.tabId,
+      });
+      await connection.command(
+        "DOM.getDocument",
+        {},
+        attached.result?.sessionId as string,
+      );
+      watchPageRequests(SESSION_ID)();
+      await connection.emit(only.targetId, "Network.requestWillBeSent", {
+        request: { method: "POST", url: "https://example.com/save?t=1" },
+        requestId: "1",
+        type: "Fetch",
+      });
+      return { ...connection, only };
+    }
+    it("are noted for the session's next read", async () => {
+      const { emit, only } = await acted();
+      await emit(only.targetId, "Network.responseReceived", {
+        requestId: "1",
+        response: { mimeType: "text/html", status: 500 },
+      });
+      expect(takeFailedPageRequests(SESSION_ID)).toMatchObject([
+        { name: "POST /save", status: 500 },
+      ]);
+    });
+
+    it.each(["its connection closes", "its page goes"])(
+      "are dropped when %s, so no read waits for them",
+      async (how) => {
+        const { closeByUser, disconnect, only } = await acted();
+        if (how === "its page goes") {
+          closeByUser(only.targetId);
+        } else {
+          disconnect();
+        }
+        expect(
+          await holdForPageRequests({
+            browser: { sendCommand: vi.fn() },
+            sessionId: SESSION_ID,
+            signal: AbortSignal.abort(),
+          }),
+        ).toEqual({ leftPage: false, loading: [] });
+      },
     );
   });
 

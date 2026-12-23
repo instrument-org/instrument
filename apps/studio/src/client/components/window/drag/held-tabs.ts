@@ -113,6 +113,7 @@ export function opensOf(held: Held): { id: string; opens: Opens }[] {
     }
     case "group":
     case "rows":
+    case "section":
     case "tab":
     case "well": {
       return [];
@@ -170,6 +171,7 @@ export function heldKeysOf(held: Held): string[] {
     }
     case "group":
     case "rows":
+    case "section":
     case "well": {
       return [];
     }

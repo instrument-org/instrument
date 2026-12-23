@@ -353,6 +353,7 @@ function useLander(
       case "bookmarks":
       case "favorite":
       case "into":
+      case "section":
       case "unfavorite": {
         return;
       }

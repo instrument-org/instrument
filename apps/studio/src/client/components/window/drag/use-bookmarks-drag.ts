@@ -77,6 +77,7 @@ export function keptAs(
   switch (held.kind) {
     case "folder":
     case "rows":
+    case "section":
     case "well": {
       return [];
     }

@@ -143,6 +143,10 @@ export function outcomeOf(
         held.kind === "tab" ? `Move to ${where}` : `Open on ${where}`,
       );
     }
+    case "section": {
+      // The place opened for it says it.
+      return { does: "nothing", line: undefined };
+    }
     case "sidebar": {
       if (held.kind === "group") {
         // A whole group takes a room in the list, standing there itself.

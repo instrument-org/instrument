@@ -89,10 +89,11 @@ export interface DropTarget {
   /**
    * The one place a kind held lands, every other target being passed over
    * for it: rows of the Bookmarks page held together, on its outline; a
-   * well's head, on the sidebar's list. Anything else held passes over this
+   * well's head, on the sidebar's list; a section of the side panel, among
+   * the panel's sections. Anything else held passes over this
    * target, so it neither lands here nor scrolls its list.
    */
-  takes?: "rows" | "well";
+  takes?: "rows" | "section" | "well";
 }
 
 const targets = new Set<DropTarget>();
@@ -273,7 +274,8 @@ function landingOverNothing(held: Held, isPast: boolean): Landing | undefined {
 /** Every target under a point for what is held, the innermost first. */
 function targetsAt(point: Point, drag: Pick<Drag, "held">) {
   const { kind } = drag.held;
-  const only = kind === "rows" || kind === "well" ? kind : undefined;
+  const only =
+    kind === "rows" || kind === "section" || kind === "well" ? kind : undefined;
   return [...targets]
     .flatMap((target) => {
       if (target.takes !== only) {

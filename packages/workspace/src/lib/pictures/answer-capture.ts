@@ -17,15 +17,23 @@ export function isAnsweredCapture(method: string): boolean {
   return ANSWERED.has(method);
 }
 
-/** A bitmap encoded as a capture asks: a JPEG for `jpeg`, else a PNG, each off this thread. */
+/**
+ * A bitmap encoded as a capture asks: a JPEG for `jpeg`, else a PNG, a fast
+ * one for `fast` (`encodePng`), each off this thread.
+ */
 export async function encodeCapture(
   bitmap: Bitmap,
   format: Protocol.Page.CaptureScreenshotRequest["format"],
   quality: number | undefined,
+  { fast = false }: { fast?: boolean } = {},
 ): Promise<Uint8Array> {
   return format === "jpeg"
     ? await encodeJpeg(bitmap, quality ?? 80)
-    : await runPictureJob("png", bitmap, { handOver: [bitmap.data] });
+    : await runPictureJob(
+        "png",
+        { ...bitmap, fast },
+        { handOver: [bitmap.data] },
+      );
 }
 
 export const base64Of = (bytes: Uint8Array) =>

@@ -21,6 +21,15 @@ const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 4: 2, 6: 4 };
 /** How hard zlib works on a PNG's rows: what Chromium's encoder uses. */
 const COMPRESSION_LEVEL = 6;
 
+/**
+ * How zlib works on a fast PNG's rows: its fastest level, looking only for
+ * runs of one byte, which the "up" filter leaves on a page's flat colors.
+ * On a 2560x1440 frame that is about 7 ms where level 6 takes 40 on a page
+ * of text, for a PNG about 1.8 times the size, and 30 ms where it takes 120
+ * on random pixels, which no setting shrinks.
+ */
+const FAST_DEFLATE = { level: 1, strategy: zlib.constants.Z_RLE };
+
 /** A PNG's size, read from its header alone; undefined for bytes that are not a PNG. */
 export function pngSize(
   png: Uint8Array,
@@ -36,9 +45,14 @@ export function pngSize(
  * A bitmap as a PNG: RGB where every pixel is opaque, as Chromium writes a
  * page's picture, and RGBA otherwise. Each row is filtered by its
  * difference from the row above, which on a page's flat colors and text
- * leaves zlib long runs to work with.
+ * leaves zlib long runs to work with. `fast` trades size for time
+ * (`FAST_DEFLATE`), for a picture sent on at once and many a second, as a
+ * screencast's frames are.
  */
-export function encodePng({ data, height, width }: Bitmap): Buffer {
+export function encodePng(
+  { data, height, width }: Bitmap,
+  { fast = false }: { fast?: boolean } = {},
+): Buffer {
   let opaque = true;
   for (let at = 3; at < data.length; at += 4) {
     if (data[at] !== 0xff) {
@@ -89,7 +103,13 @@ export function encodePng({ data, height, width }: Bitmap): Buffer {
   return Buffer.concat([
     SIGNATURE,
     chunk("IHDR", header),
-    chunk("IDAT", zlib.deflateSync(rows, { level: COMPRESSION_LEVEL })),
+    chunk(
+      "IDAT",
+      zlib.deflateSync(
+        rows,
+        fast ? FAST_DEFLATE : { level: COMPRESSION_LEVEL },
+      ),
+    ),
     chunk("IEND", Buffer.alloc(0)),
   ]);
 }

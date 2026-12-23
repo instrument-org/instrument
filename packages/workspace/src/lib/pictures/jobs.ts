@@ -14,8 +14,8 @@ export interface PictureJobs {
     input: { dpi: number; pdf: Uint8Array; wasmPath: string };
     output: PagePicture[];
   };
-  /** A bitmap as a PNG. */
-  png: { input: Bitmap; output: Uint8Array };
+  /** A bitmap as a PNG, a fast one where it says so (`encodePng`). */
+  png: { input: Bitmap & { fast?: boolean }; output: Uint8Array };
   /** A window's frame as a PNG with parts of it blanked and the pointer drawn (`maskedWindow`). */
   window: {
     input: {
@@ -43,7 +43,7 @@ export async function doPictureJob<K extends PictureJobKind>(
   } = {
     join: joinPieces,
     pages: pagePictures,
-    png: encodePng,
+    png: (input) => encodePng(input, { fast: input.fast }),
     window: maskedWindow,
   };
   return await jobs[kind](input);

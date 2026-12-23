@@ -16,8 +16,8 @@ import { bundledBuild, HostPortGrantSchema, type HostStart } from "./protocol";
  * start: `host-main.ts` in Electron's utility process, `host-worker.ts` in a
  * plain Node worker thread. Answers `hello`, `ping`, `start` and `shutdown`
  * on the control port it is granted, hands every other port to the boot
- * (`boot.ts`), and ends through `exit` when the control port's client lets
- * go of it or asks it to shut down.
+ * (`boot.ts`), and ends through `endWithoutMain` when the control port's
+ * client lets go of it and through `exit` when it asks it to shut down.
  *
  * `grants` calls its listener with each grant as it arrives, and
  * `asHostPort` gives the control port as `serveHostPort` reads it.
@@ -25,6 +25,7 @@ import { bundledBuild, HostPortGrantSchema, type HostStart } from "./protocol";
  */
 export function runHost<Port extends SupportedMessagePort>({
   asHostPort,
+  endWithoutMain,
   exit,
   grants,
   loadedAt,
@@ -32,6 +33,8 @@ export function runHost<Port extends SupportedMessagePort>({
   start,
 }: {
   asHostPort: (port: Port) => HostPort;
+  /** Ends the host where its client is gone, saying `why`. */
+  endWithoutMain: (why: string) => void;
   /** Ends the host, saying `why` where it ends for a reason of its own. */
   exit: (code: number, why?: string) => void;
   grants: (listener: (data: unknown, port: Port | undefined) => void) => void;
@@ -81,7 +84,7 @@ export function runHost<Port extends SupportedMessagePort>({
       nonce: grant.data.nonce,
       // Main's port closes when main ends, before the watchdog's next look.
       onClose: () => {
-        exit(0, "its main process let go of its port");
+        endWithoutMain("its main process let go of its port");
       },
       onShutdown: () => {
         // After the answer is on its way; main waits for the exit, not it.

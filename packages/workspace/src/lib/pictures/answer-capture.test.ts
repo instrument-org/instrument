@@ -129,7 +129,7 @@ describe("answerCapture", () => {
 
     const image = decodePng(Buffer.from(data, "base64"));
     expect({
-      sent: send.mock.calls[1],
+      sent: send.mock.calls.find(([sent]) => sent === "Page.captureScreenshot"),
       size: [image.width, image.height],
       rows: rowValues(image),
     }).toEqual({
@@ -323,7 +323,9 @@ describe("answerCapture", () => {
       send,
     );
 
-    expect(send.mock.calls[1]).toEqual([
+    expect(
+      send.mock.calls.find(([sent]) => sent === "Page.captureScreenshot"),
+    ).toEqual([
       "Page.captureScreenshot",
       {
         captureBeyondViewport: true,
@@ -345,6 +347,40 @@ describe("answerCapture", () => {
       ),
     ).rejects.toThrow("The page did not report its size");
     expect(capture.hold).not.toHaveBeenCalled();
+  });
+
+  it("holds the page at its width while the pieces are taken, and lets go of that after a piece fails", async () => {
+    const send = vi.fn((method: string, _params?: unknown) =>
+      method === "Page.getLayoutMetrics"
+        ? Promise.resolve({
+            cssContentSize: { height: 5, width: 2, x: 0, y: 0 },
+            cssVisualViewport: { clientHeight: 2, clientWidth: 2 },
+          })
+        : method === "Page.captureScreenshot"
+          ? Promise.reject(new Error("not drawn"))
+          : Promise.resolve({ result: { objectId: "sheet-1" } }),
+    );
+
+    await expect(
+      asked(
+        captureOf(),
+        "Page.captureScreenshot",
+        { captureBeyondViewport: true },
+        send,
+      ),
+    ).rejects.toThrow("not drawn");
+    expect(
+      send.mock.calls.map(([method, params]) => [
+        method,
+        (params as { objectId?: string }).objectId,
+      ]),
+    ).toEqual([
+      ["Page.getLayoutMetrics", undefined],
+      ["Runtime.evaluate", undefined],
+      ["Page.captureScreenshot", undefined],
+      ["Runtime.callFunctionOn", "sheet-1"],
+      ["Runtime.releaseObject", "sheet-1"],
+    ]);
   });
 
   it("lets go of the page when a piece fails", async () => {

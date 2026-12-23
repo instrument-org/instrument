@@ -46,6 +46,55 @@ export const base64Of = (bytes: Uint8Array) =>
   );
 
 /**
+ * Before each capture beyond the viewport, Chromium lays the page out at a
+ * viewport one pixel square, a workaround for a scrollbar bug in
+ * `PageHandler::CaptureScreenshot`. At that width text wraps a word or less
+ * to a line: a long article laid out millions of pixels tall, and its
+ * renderer took close to a minute a capture to record it, past the
+ * command's timeout. This sheet holds the page at its own width only while
+ * the viewport is that narrow, which no real one is, so the capture comes
+ * out the same. It is adopted, not added to the document as an element,
+ * which the page's mutation observers would hear of.
+ */
+const ADD_WIDTH_SHEET = `(() => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("@media (max-width: 10px) { html { min-width: " + innerWidth + "px !important } }");
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  return sheet;
+})()`;
+const REMOVE_WIDTH_SHEET = `function () {
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== this);
+}`;
+
+/** Runs `take` with `ADD_WIDTH_SHEET` adopted by the page, through `send`. */
+async function atPageWidth<T>(
+  send: (method: string, params: unknown) => Promise<unknown>,
+  take: () => Promise<T>,
+): Promise<T> {
+  // The debugger's answer, typed by the protocol rather than checked.
+  const added = (await send("Runtime.evaluate", {
+    expression: ADD_WIDTH_SHEET,
+  }).catch(() => undefined)) as
+    | Partial<Protocol.Runtime.EvaluateResponse>
+    | undefined;
+  const objectId = added?.exceptionDetails
+    ? undefined
+    : added?.result?.objectId;
+  try {
+    return await take();
+  } finally {
+    if (objectId) {
+      await send("Runtime.callFunctionOn", {
+        functionDeclaration: REMOVE_WIDTH_SHEET,
+        objectId,
+      })
+        .then(() => send("Runtime.releaseObject", { objectId }))
+        .catch(() => undefined);
+    }
+  }
+}
+
+/**
  * Answers a page capture or print the way the guest's debugger would, with
  * main giving only what it alone can (`BrowserConfig.capture`): the
  * viewport's pixels, the printed PDF's bytes, and a hold on the page while
@@ -111,21 +160,23 @@ export async function answerCapture({
     // held, so it is not put to sleep between two of them.
     const { pageZoom } = await capture.hold(targetId);
     try {
-      return await captureClip({
-        join: async (pieces, format, quality) => {
-          if (format !== "jpeg") {
-            return await runPictureJob("joinedPng", pieces);
-          }
-          const joined = await runPictureJob("join", pieces);
-          return await encodeCapture(joined, format, quality, {
-            iccProfile: joined.iccProfile,
-          });
-        },
-        pageZoom,
-        request: { ...asked, clip },
-        send: (request) => send("Page.captureScreenshot", request),
-        viewport,
-      });
+      return await atPageWidth(send, () =>
+        captureClip({
+          join: async (pieces, format, quality) => {
+            if (format !== "jpeg") {
+              return await runPictureJob("joinedPng", pieces);
+            }
+            const joined = await runPictureJob("join", pieces);
+            return await encodeCapture(joined, format, quality, {
+              iccProfile: joined.iccProfile,
+            });
+          },
+          pageZoom,
+          request: { ...asked, clip },
+          send: (request) => send("Page.captureScreenshot", request),
+          viewport,
+        }),
+      );
     } finally {
       capture.release(targetId);
     }

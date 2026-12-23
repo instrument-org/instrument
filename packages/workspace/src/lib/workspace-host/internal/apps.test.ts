@@ -180,6 +180,39 @@ it("hears of a change to the apps made as soon as the call to listen resolves", 
   stop.abort();
 });
 
+it("ends an app's test that never answers once its timeout passes, though the call has a signal", async () => {
+  // A server that takes every request and answers none.
+  const stuck = http.createServer(() => undefined);
+  await new Promise<void>((resolve) => {
+    stuck.listen(0, "127.0.0.1", resolve);
+  });
+  try {
+    const address = stuck.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("Expected a TCP address");
+    }
+    await seedApp("stuck", {
+      guide: "Lists the person's notes.",
+      name: "Stuck",
+      setup: {
+        auth: { kind: "none" },
+        test: { path: "/notes" },
+        type: "api",
+        url: `http://127.0.0.1:${address.port}`,
+      },
+    });
+
+    const report = await host().runAppTest({ slug: "stuck", timeoutMs: 1 });
+
+    expect(report.passed).toBe(false);
+  } finally {
+    stuck.closeAllConnections();
+    await new Promise<void>((resolve) => {
+      stuck.close(() => resolve());
+    });
+  }
+});
+
 it("refuses a name an app cannot have as a bad request", async () => {
   await seedApp("notes", {
     name: "Notes",

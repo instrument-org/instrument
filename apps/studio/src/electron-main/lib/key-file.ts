@@ -2,6 +2,7 @@ import { is } from "@electron-toolkit/utils";
 import { safeStorage } from "electron";
 import fs from "node:fs";
 import path from "node:path";
+import { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
 
 /**
  * How every key store in a workspace's `keys/` folder is written: plain JSON
@@ -37,9 +38,7 @@ export function decodeKeyFile(value: string): string {
   return safeStorage.decryptString(Buffer.from(value, "base64"));
 }
 
-/** What the person is told when a key or sign-in can't be kept. */
-export const KEYS_NOT_SAVABLE =
-  "Your computer’s keyring isn’t available, so Instrument can’t save this. Unlock it, then try again.";
+export { KEYS_NOT_SAVABLE } from "@instrument-org/shared";
 
 /** Whether there is a keyring to encrypt a key file with. */
 export function canSaveKeys(): boolean {
@@ -142,7 +141,7 @@ export function keyFileSerializer({
  * secret store) decodes again on a later launch, and the copy is then the
  * only place its other keys and sign-ins are.
  */
-function setAsideUndecodable(
+export function setAsideUndecodable(
   file: string,
   log: { error: (...data: unknown[]) => void },
 ): void {

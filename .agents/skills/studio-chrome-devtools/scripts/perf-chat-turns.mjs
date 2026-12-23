@@ -130,7 +130,7 @@ async function workersAiModel(app, args) {
       .filter(Boolean)
       .map(([, key, value]) => [key, value.replaceAll(/^["']|["']$/g, "")]),
   );
-  await app.rpc("providerConfig.create", {
+  await app.rpc("workspace.providerConfig.create", {
     config: {
       apiKey: env.CLOUDFLARE_WORKERS_AI_API_KEY,
       baseURL: `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/v1`,

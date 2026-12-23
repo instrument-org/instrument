@@ -68,6 +68,16 @@ vi.mock("@/client/rpc/client", async () => ({
       },
     },
     workspace: {
+      providerConfig: {
+        live: {
+          list: {
+            experimental_liveOptions: () => ({
+              queryFn: () => Promise.resolve([SAVED_KEY]),
+              queryKey: ["providerConfig"],
+            }),
+          },
+        },
+      },
       models: {
         live: {
           list: {
@@ -85,16 +95,6 @@ vi.mock("@/client/rpc/client", async () => ({
               queryKey: ["gateway", "models"],
             }),
           },
-        },
-      },
-    },
-    providerConfig: {
-      live: {
-        list: {
-          experimental_liveOptions: () => ({
-            queryFn: () => Promise.resolve([SAVED_KEY]),
-            queryKey: ["providerConfig"],
-          }),
         },
       },
     },

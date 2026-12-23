@@ -179,6 +179,8 @@ export const publisher = new EventPublisherWithDropAlarm<{
   "videoProvider.connected": {
     forSession: undefined | { chatId: ChatId; sessionId: StoreId.Session };
   };
+  /** The saved keys or the connections turned off changed in the host (`saveProviderConnections`). */
+  "connections.changed": null;
   /**
    * What a model list reads may have changed: the connections, the routes,
    * or what a person may choose about a model. Carries no payload because

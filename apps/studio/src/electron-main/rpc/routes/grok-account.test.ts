@@ -25,8 +25,8 @@ vi.mock("@/electron-main/lib/grok-account", () => ({
   signInWithGrok: mocks.signInWithGrok,
   signOutOfGrok: vi.fn(),
 }));
-vi.mock("@/electron-main/stores/workspace/provider-configs", () => ({
-  setProviderConfigEnabled: vi.fn(),
+vi.mock("@/electron-main/lib/turned-off-connections", () => ({
+  forgetTurnedOff: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/electron-main/lib/get-ai-provider-configs", () => ({
   getAllAIProviderConfigs: () => [

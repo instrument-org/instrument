@@ -54,6 +54,8 @@ export type {
   BrowserTarget,
   HumanCheckReason,
   JudgedDocument,
+  KeyFileName,
+  KeyFileRead,
   PageLayout,
   TablessPage,
   TabSound,
@@ -75,7 +77,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 5;
+export const HOST_PROTOCOL_VERSION = 6;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -572,12 +574,15 @@ export type ModelsService = Pick<
   WorkspaceConfig,
   | "getUser"
   | "imageModelURI"
+  | "keyFiles"
+  | "noteConnections"
   | "platformSearchRequest"
   | "refreshExpiredCredentials"
   | "replaceRefusedCredential"
   | "videoModelURI"
 > & {
   accountState?: Pick<NonNullable<WorkspaceConfig["accountState"]>, "read">;
+  forgetMediaModelsOf?: WorkspaceConfig["forgetMediaModelsOf"];
   imageModelCache?: Pick<
     NonNullable<WorkspaceConfig["imageModelCache"]>,
     "write"
@@ -596,11 +601,14 @@ export type ModelsService = Pick<
 
 const modelsRows = {
   accountState: { read: "call" },
+  forgetMediaModelsOf: "notice",
   getUser: "call",
   imageModelCache: { write: "notice" },
   imageModelURI: "call",
+  keyFiles: { canSave: "call", read: "call", write: "call" },
   modelCache: { write: "notice" },
   modelRoutes: { remember: "notice" },
+  noteConnections: "notice",
   platformSearchRequest: "call",
   refreshExpiredCredentials: "call",
   replaceRefusedCredential: "call",
@@ -912,11 +920,12 @@ export type MainRowPath = RowPath<typeof MAIN_ROWS>;
  *
  * - `electron`: it calls what only Electron's main process has: the
  *   browser's views and sessions, windows, printing, the Trash, forking a
- *   utility process, the crash reporter.
+ *   utility process, the crash reporter, the system keyring that seals the
+ *   key files the host keeps (`keyFiles`).
  * - `secret`: it reads or writes a credential main keeps encrypted, or
  *   sends a request signed with one: only main opens the stores those
- *   credentials are kept in. The model providers' connections are not
- *   rows: the host holds them in memory, in its copy of main's state.
+ *   credentials are kept in. The saved keys are not among them: the host
+ *   keeps them, in a key file main seals for it.
  * - `person`: it waits on, or is attributed to, the person at the app:
  *   an ask in a window, or a permission the system asks on the app's
  *   behalf.
@@ -1012,11 +1021,16 @@ export const WHY_IN_MAIN = {
   "services.layoutMarks.write": "main-store",
   "services.logs.write": "main-store",
   "services.models.accountState.read": "secret",
+  "services.models.forgetMediaModelsOf": "main-store",
   "services.models.getUser": "secret",
   "services.models.imageModelCache.write": "main-store",
   "services.models.imageModelURI": "main-store",
+  "services.models.keyFiles.canSave": "electron",
+  "services.models.keyFiles.read": "electron",
+  "services.models.keyFiles.write": "electron",
   "services.models.modelCache.write": "main-store",
   "services.models.modelRoutes.remember": "main-store",
+  "services.models.noteConnections": "main-store",
   "services.models.platformSearchRequest": "secret",
   "services.models.refreshExpiredCredentials": "secret",
   "services.models.replaceRefusedCredential": "secret",
@@ -1086,6 +1100,7 @@ export const ROWS_IN_CONFIG = {
  */
 export const ANSWERED_IN_HOST = {
   "accountState.lastRead": "mirror",
+  allAIProviderConfigs: "mirror",
   "apps.oauth.redirectUrl": "mirror",
   "apps.oauth.relayRedirectUrl": "mirror",
   "apps.oauth.relayTokenUrl": "mirror",
@@ -1101,7 +1116,7 @@ export const ANSWERED_IN_HOST = {
   chatTabOf: "mirror",
   cloudServiceOf: "host",
   defaultModelURI: "host",
-  disabledProviderConfigIds: "mirror",
+  disabledProviderConfigIds: "host",
   finderEntries: "host",
   getAIProviderConfigs: "mirror",
   "imageModelCache.read": "mirror",

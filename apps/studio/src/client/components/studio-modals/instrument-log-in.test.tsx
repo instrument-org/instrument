@@ -52,7 +52,9 @@ vi.mock("@/client/rpc/client", async () => ({
     },
     claudeAccount: { live: { status: live("claude", () => account.claude) } },
     grokAccount: { live: { status: live("grok", () => ({ accounts: [] })) } },
-    providerConfig: { live: { list: live("keys", () => account.keys) } },
+    workspace: {
+      providerConfig: { live: { list: live("keys", () => account.keys) } },
+    },
   }),
 }));
 vi.mock("@/client/components/connect-button", () => ({

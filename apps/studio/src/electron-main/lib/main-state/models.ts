@@ -1,6 +1,7 @@
 import {
-  getAIProviderConfigs,
-  unavailableProviderConfigIds,
+  getAllAIProviderConfigs,
+  mainProviderConfigs,
+  signedOutProviderConfigIds,
 } from "@/electron-main/lib/get-ai-provider-configs";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { diskImageModelCache } from "@/electron-main/stores/machine/image-model-cache";
@@ -9,7 +10,6 @@ import {
   onModelCacheWritten,
 } from "@/electron-main/stores/machine/model-cache";
 import { diskVideoModelCache } from "@/electron-main/stores/machine/video-model-cache";
-import { getDisabledProviderConfigIds } from "@/electron-main/stores/workspace/provider-configs";
 import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 import { modelsStateOf } from "@instrument-org/workspace/electron";
 import { type ModelsState } from "@instrument-org/workspace/workspace-host-protocol";
@@ -17,10 +17,11 @@ import { type ModelsState } from "@instrument-org/workspace/workspace-host-proto
 import { readOnChange } from "./read-on-change";
 
 /**
- * Main's events after which what `getAIProviderConfigs` and the routes read
- * may have changed: a saved key or a connection turned off or on, the
- * Instrument sign-in, each account's sign-in or token, an account signed
- * out without the person asking (the notices), and a route remembered.
+ * Main's events after which its connections, the routes or the caches it
+ * sends may have changed: the host telling of its saved keys (whose cached
+ * lists go too), the Instrument sign-in, each account's sign-in or token,
+ * an account signed out without the person asking (the notices), and a
+ * route remembered.
  */
 const CHANGE_EVENTS = [
   "chatgpt-account.updated",
@@ -32,15 +33,15 @@ const CHANGE_EVENTS = [
   "session.apiBearerToken.updated",
 ] as const;
 
-/** The connections every model path reaches, those it does not just now, and the routes, as main reads them now. */
+/** The connections main signs in to, the accounts signed out, and the routes, as main reads them now. */
 function connectionsNow(): Pick<
   ModelsState,
   "modelRoutes" | "providerConfigs" | "unavailableProviders"
 > {
   return {
     modelRoutes: workspaceModelRoutes.read(),
-    providerConfigs: getAIProviderConfigs(),
-    unavailableProviders: [...unavailableProviderConfigIds()],
+    providerConfigs: mainProviderConfigs(),
+    unavailableProviders: [...signedOutProviderConfigIds()],
   };
 }
 
@@ -65,16 +66,19 @@ export const modelsState = readOnChange<ModelsState>({
     };
   },
   read: () =>
-    modelsStateOf({
-      disabledProviderConfigIds: getDisabledProviderConfigIds,
-      getAIProviderConfigs,
-      imageModelCache: diskImageModelCache,
-      modelCache: diskModelCache,
-      modelRoutes: {
-        ...workspaceModelRoutes,
-        unavailable: unavailableProviderConfigIds,
+    modelsStateOf(
+      {
+        getAIProviderConfigs: mainProviderConfigs,
+        imageModelCache: diskImageModelCache,
+        modelCache: diskModelCache,
+        modelRoutes: {
+          ...workspaceModelRoutes,
+          unavailable: signedOutProviderConfigIds,
+        },
+        videoModelCache: diskVideoModelCache,
       },
-      videoModelCache: diskVideoModelCache,
-    }),
+      // The saved keys' lists too, which the host has no copy of otherwise.
+      { cachedFor: getAllAIProviderConfigs() },
+    ),
   readChecked: connectionsNow,
 });

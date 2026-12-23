@@ -1,0 +1,208 @@
+import {
+  AI_GATEWAY_API_KEY_NOT_NEEDED,
+  AIProviderConfigIdSchema,
+  KEYS_NOT_SAVABLE,
+} from "@instrument-org/shared";
+import { call } from "@orpc/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  disabledConnectionIds,
+  keyConnections,
+  loadProviderConnections,
+} from "../../lib/model-access/provider-connections";
+import { getWorkspaceConfig } from "../../lib/workspace-config";
+import { type KeyFileRead, type WorkspaceConfig } from "../../types";
+import { type WorkspaceRPCContext } from "../base";
+import { providerConfig } from "./provider-config";
+
+const mocks = vi.hoisted(() => ({
+  grokPlanSwitchedOnHere: vi.fn(() => Promise.resolve()),
+  setDefaultModel: vi.fn(() => Promise.resolve()),
+  verifyAPIKey: vi.fn(),
+}));
+
+vi.mock(import("../../lib/apps/x-app"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  grokPlanSwitchedOnHere: mocks.grokPlanSwitchedOnHere,
+}));
+vi.mock(
+  import("../../lib/model-access/default-model"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    setDefaultModel: mocks.setDefaultModel,
+  }),
+);
+vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  verifyAPIKey: mocks.verifyAPIKey,
+}));
+
+const key = (id: string, type = "openai") => ({
+  apiKey: "key",
+  cacheIdentifier: id,
+  id: AIProviderConfigIdSchema.parse(id),
+  type,
+});
+const grokAccount = { ...key("g1", "grok-account"), apiKey: "token" };
+
+/** Main's sealing of the providers file, as text kept in memory. */
+const file = { canSave: true, text: undefined as string | undefined };
+const forgetMediaModelsOf = vi.fn();
+
+const keyFiles: NonNullable<WorkspaceConfig["keyFiles"]> = {
+  canSave: () => Promise.resolve(file.canSave),
+  read: (): Promise<KeyFileRead> =>
+    Promise.resolve(
+      file.text === undefined
+        ? { kind: "none" }
+        : { json: file.text, kind: "read" },
+    ),
+  write: (_name, json) => {
+    file.text = json;
+    return Promise.resolve({ saved: true });
+  },
+};
+
+// The workspace itself is never reached on these paths.
+const context = {
+  workspaceConfig: {
+    ...getWorkspaceConfig(),
+    allAIProviderConfigs: () => [grokAccount, ...keyConnections()],
+    forgetMediaModelsOf,
+    getAIProviderConfigs: () =>
+      [grokAccount, ...keyConnections()].filter(
+        ({ id }) => !disabledConnectionIds().has(id),
+      ),
+    keyFiles,
+  } as WorkspaceConfig,
+} as WorkspaceRPCContext;
+
+/** The keys as main last sealed them. */
+const sealed = () =>
+  (JSON.parse(file.text ?? "{}") as { providers?: unknown[] }).providers;
+
+async function saved(...providers: unknown[]) {
+  file.text = JSON.stringify({ disabled: [], providers });
+  await loadProviderConnections(keyFiles);
+}
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  file.canSave = true;
+  await saved(key("k1"));
+});
+
+describe("providerConfig.setEnabled", () => {
+  it("tells X a Grok plan is back once a Grok account is turned on", async () => {
+    await call(
+      providerConfig.setEnabled,
+      { enabled: true, id: grokAccount.id },
+      { context },
+    );
+    expect(mocks.grokPlanSwitchedOnHere).toHaveBeenCalledOnce();
+  });
+
+  it("tells X nothing for another provider, or a Grok account turned off", async () => {
+    await call(
+      providerConfig.setEnabled,
+      { enabled: true, id: AIProviderConfigIdSchema.parse("k1") },
+      { context },
+    );
+    await call(
+      providerConfig.setEnabled,
+      { enabled: false, id: grokAccount.id },
+      { context },
+    );
+    expect(mocks.grokPlanSwitchedOnHere).not.toHaveBeenCalled();
+    expect([...disabledConnectionIds()]).toEqual(["g1"]);
+  });
+});
+
+describe("providerConfig.remove", () => {
+  it("clears an image and a video model on the connection removed", async () => {
+    await saved(key("k1"), key("k2"));
+    await call(
+      providerConfig.remove,
+      { id: AIProviderConfigIdSchema.parse("k1") },
+      { context },
+    );
+    expect(sealed()).toEqual([key("k2")]);
+    expect(forgetMediaModelsOf).toHaveBeenCalledWith(key("k1"));
+  });
+});
+
+describe("providerConfig.create", () => {
+  it("refuses a key there is no keyring to save, saying so, and stores nothing", async () => {
+    file.canSave = false;
+    await expect(
+      call(
+        providerConfig.create,
+        { config: { apiKey: "sk-test", type: "openai" }, skipValidation: true },
+        { context },
+      ),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST", message: KEYS_NOT_SAVABLE });
+    expect(sealed()).toEqual([key("k1")]);
+  });
+});
+
+describe("providerConfig.update", () => {
+  const work = { ...key("k1"), apiKey: "sk-old", displayName: "Work" };
+
+  beforeEach(async () => {
+    await saved(work);
+  });
+
+  it("replaces a key in place once the provider accepts it", async () => {
+    mocks.verifyAPIKey.mockResolvedValue({ ok: true });
+    await call(
+      providerConfig.update,
+      { apiKey: " sk-new ", displayName: "Work", id: work.id },
+      { context },
+    );
+    expect(mocks.verifyAPIKey).toHaveBeenCalledWith({
+      ...work,
+      apiKey: "sk-new",
+    });
+    expect(sealed()).toEqual([{ ...work, apiKey: "sk-new" }]);
+  });
+
+  it("keeps the old key when the provider refuses the new one", async () => {
+    mocks.verifyAPIKey.mockResolvedValue({
+      error: new Error("Unable to verify OpenAI API key"),
+      ok: false,
+    });
+    await expect(
+      call(
+        providerConfig.update,
+        { apiKey: "sk-bad", displayName: "Work", id: work.id },
+        { context },
+      ),
+    ).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    expect(sealed()).toEqual([work]);
+  });
+
+  it("renames without touching the key", async () => {
+    await call(
+      providerConfig.update,
+      { displayName: "Home", id: work.id },
+      { context },
+    );
+    expect(mocks.verifyAPIKey).not.toHaveBeenCalled();
+    expect(sealed()).toEqual([{ ...work, displayName: "Home" }]);
+  });
+});
+
+describe("providerConfig.list", () => {
+  it("shows no key for a provider added without one", async () => {
+    await saved({
+      apiKey: AI_GATEWAY_API_KEY_NOT_NEEDED,
+      baseURL: "http://127.0.0.1:8080/v1",
+      cacheIdentifier: "cache-c1",
+      id: "c1",
+      type: "openai-compatible",
+    });
+    const [listed] = await call(providerConfig.list, undefined, { context });
+    expect(listed?.maskedApiKey).toBe("");
+  });
+});

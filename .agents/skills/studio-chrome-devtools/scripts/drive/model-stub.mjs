@@ -268,15 +268,15 @@ function sideReply(replies) {
  * provider's id and the model's URI. `rpc` calls the app's routes.
  */
 export async function registerStub(rpc, { baseURL, modelId }, name) {
-  const configs = await rpc("providerConfig.list", {});
+  const configs = await rpc("workspace.providerConfig.list", {});
   for (const old of configs.filter((each) => each.displayName === name)) {
-    await rpc("providerConfig.remove", { id: old.id });
+    await rpc("workspace.providerConfig.remove", { id: old.id });
   }
-  await rpc("providerConfig.create", {
+  await rpc("workspace.providerConfig.create", {
     config: { apiKey: "stand-in", baseURL, displayName: name, type: "openai-compatible" },
     skipValidation: true,
   });
-  const { id } = (await rpc("providerConfig.list", {})).find((each) => each.displayName === name);
+  const { id } = (await rpc("workspace.providerConfig.list", {})).find((each) => each.displayName === name);
   for (const deadline = Date.now() + 15_000; ; ) {
     const listed = await rpc("workspace.models.list", {});
     const models = Array.isArray(listed) ? listed : listed.models;

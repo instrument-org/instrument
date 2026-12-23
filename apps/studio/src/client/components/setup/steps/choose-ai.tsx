@@ -187,7 +187,7 @@ export function ChooseAI({
   const [keyFrom, setKeyFrom] = useState<ChooseAIPage>(initial);
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   const { data: providerConfigs } = useQuery(
-    rpcClient.providerConfig.live.list.experimental_liveOptions(),
+    rpcClient.workspace.providerConfig.live.list.experimental_liveOptions(),
   );
   const { isOff, isRead: isSwitchRead } = useProviderSwitch();
   // Kept here, so Back from a provider's page finds the list as it was.

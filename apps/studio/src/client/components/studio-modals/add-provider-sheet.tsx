@@ -181,7 +181,7 @@ export function AddProviderSheet({
     billingStatus !== undefined &&
     includedFeatures(billingStatus).includes("images");
   const { data: providerConfigs } = useQuery(
-    rpcClient.providerConfig.live.list.experimental_liveOptions(),
+    rpcClient.workspace.providerConfig.live.list.experimental_liveOptions(),
   );
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   // What Instrument's row says, from the snapshot the build shipped with until

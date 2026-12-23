@@ -38,7 +38,7 @@ import { useAtomValue } from "jotai";
  */
 export function ProvidersSection() {
   const { data: providerConfigs } = useQuery(
-    rpcClient.providerConfig.live.list.experimental_liveOptions(),
+    rpcClient.workspace.providerConfig.live.list.experimental_liveOptions(),
   );
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   const providerSwitch = useProviderSwitch();
@@ -114,7 +114,7 @@ function DefaultModelRow() {
     useDefaultModelURI();
   const { data: modelsData, isError, isLoading, refetch } = useModelList();
   const { data: disabledProviders = [] } = useQuery(
-    rpcClient.providerConfig.live.disabled.experimental_liveOptions(),
+    rpcClient.workspace.providerConfig.live.disabled.experimental_liveOptions(),
   );
   const { data: signedOutAccounts = [] } = useQuery(
     rpcClient.notices.live.signedOut.experimental_liveOptions(),

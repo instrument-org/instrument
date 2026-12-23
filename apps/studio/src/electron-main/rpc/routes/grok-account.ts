@@ -21,8 +21,7 @@ import {
   postToHost,
 } from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
-import { setProviderConfigEnabled } from "@/electron-main/stores/workspace/provider-configs";
-import { AIProviderConfigIdSchema } from "@instrument-org/shared";
+import { forgetTurnedOff } from "@/electron-main/lib/turned-off-connections";
 import { z } from "zod";
 
 import { publisher } from "../publisher";
@@ -125,10 +124,7 @@ const signOut = base
       (config) => config.id === input.accountId,
     );
     await signOutOfGrok(input);
-    setProviderConfigEnabled(
-      AIProviderConfigIdSchema.parse(input.accountId),
-      true,
-    );
+    await forgetTurnedOff(input.accountId);
     // Signing out forgets the account, and a sign-in again is a new one.
     if (account) {
       forgetImageModelOf(account);

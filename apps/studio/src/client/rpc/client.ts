@@ -119,7 +119,6 @@ export const rpcClient = createTanstackQueryUtils(baseClient, {
     captures: { hasOriginal: ON_EACH_MOUNT, list: ON_EACH_MOUNT },
     // A folder that grew, a file rewritten at the same path.
     files: { folderSize: ON_EACH_MOUNT, probeMedia: ON_EACH_MOUNT },
-    providerConfig: { credits: { queryOptions: REMOTE } },
     releases: {
       list: {
         queryOptions: {
@@ -138,6 +137,7 @@ export const rpcClient = createTanstackQueryUtils(baseClient, {
       memory: { sources: ON_EACH_MOUNT },
       // Matches in messages that arrived since Find last searched the text.
       message: { find: ON_EACH_MOUNT },
+      providerConfig: { credits: { queryOptions: REMOTE } },
       // Folders granted from a chat's card, and what macOS allows since
       // System Settings.
       permissions: { get: ON_EACH_MOUNT, macos: ON_EACH_MOUNT },

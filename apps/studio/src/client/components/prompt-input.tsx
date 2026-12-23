@@ -668,7 +668,7 @@ export const PromptInput = ({
   const composerProjects: ComposerProject[] = [...useProjectsById().values()];
 
   const { data: disabledProviders } = useQuery(
-    rpcClient.providerConfig.live.disabled.experimental_liveOptions(),
+    rpcClient.workspace.providerConfig.live.disabled.experimental_liveOptions(),
   );
   const { data: signedOutAccounts } = useQuery(
     rpcClient.notices.live.signedOut.experimental_liveOptions(),

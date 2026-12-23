@@ -68,9 +68,6 @@ vi.mock("@/client/rpc/client", async () => ({
         },
       },
     },
-    providerConfig: {
-      live: { list: { experimental_liveOptions: query("keys", () => []) } },
-    },
     utils: {
       events: {
         windowFocusChanged: {
@@ -79,6 +76,9 @@ vi.mock("@/client/rpc/client", async () => ({
       },
     },
     workspace: {
+      providerConfig: {
+        live: { list: { experimental_liveOptions: query("keys", () => []) } },
+      },
       dismissals: {
         live: {
           list: {

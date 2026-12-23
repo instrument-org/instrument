@@ -68,7 +68,7 @@ const hasPlan = (status: Status | undefined) =>
  */
 export function useHasOwnAI(): boolean | undefined {
   const { data: keys } = useQuery(
-    rpcClient.providerConfig.live.list.experimental_liveOptions(),
+    rpcClient.workspace.providerConfig.live.list.experimental_liveOptions(),
   );
   const plans = useConnectedPlans();
   if (keys === undefined || plans === undefined) {

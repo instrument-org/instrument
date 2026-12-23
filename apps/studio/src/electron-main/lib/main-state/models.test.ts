@@ -32,17 +32,21 @@ const caches = vi.hoisted(() => ({
   video: undefined as unknown as ReturnType<typeof memoryCache>,
 }));
 
-vi.mock("@/electron-main/lib/get-ai-provider-configs", () => ({
-  getAIProviderConfigs: () => [
+vi.mock("@/electron-main/lib/get-ai-provider-configs", () => {
+  const configs = () => [
     {
       apiKey: state.apiKey,
       cacheIdentifier: "openrouter-home",
       id: "openrouter-home",
       type: "openrouter",
     },
-  ],
-  unavailableProviderConfigIds: () => new Set(state.unavailable),
-}));
+  ];
+  return {
+    getAllAIProviderConfigs: configs,
+    mainProviderConfigs: configs,
+    signedOutProviderConfigIds: () => new Set(state.unavailable),
+  };
+});
 vi.mock("@/electron-main/rpc/publisher", () => ({
   publisher: {
     subscribe: (event: string, listener: () => void) => {
@@ -69,9 +73,6 @@ vi.mock("@/electron-main/stores/machine/video-model-cache", () => ({
   get diskVideoModelCache() {
     return caches.video;
   },
-}));
-vi.mock("@/electron-main/stores/workspace/provider-configs", () => ({
-  getDisabledProviderConfigIds: () => new Set(),
 }));
 vi.mock("@/electron-main/stores/workspace/state", () => ({
   workspaceModelRoutes: {

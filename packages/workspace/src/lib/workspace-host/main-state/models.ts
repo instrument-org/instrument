@@ -12,18 +12,17 @@ import { type WorkspaceConfig } from "../../../types";
 export type CachedModels<Model> = Record<string, Model[]>;
 
 /**
- * The model connections, the routes this computer settled on, and what is
- * known of each connection's models, as main reads them
+ * The connections main signs in to, the routes this computer settled on,
+ * and what is known of each connection's models, as main reads them
  * (`WorkspaceConfig.getAIProviderConfigs`, `modelRoutes` and the three
- * model caches), for the host to read synchronously.
+ * model caches), for the host to read synchronously. The saved keys and
+ * the connections turned off are the host's own (`provider-connections.ts`).
  */
 export interface ModelsState {
-  /** The connections every model path reaches (`getAIProviderConfigs`). */
+  /** The connections main signs in to: Instrument's and the accounts', whether turned off or not (`getAIProviderConfigs`). */
   providerConfigs: AIGatewayProviderConfig.Type[];
-  /** The connections this computer has that no model path reaches just now, by id (`modelRoutes.unavailable`). */
+  /** The accounts signed out without the person asking, by id (`modelRoutes.unavailable`). */
   unavailableProviders: string[];
-  /** The connections turned off in Settings, by id (`disabledProviderConfigIds`). */
-  disabledProviders: string[];
   modelRoutes: ModelRouteTable;
   modelCache: CachedModels<AIGatewayModel.Type>;
   imageModelCache: CachedModels<AIGatewayImageModel.Type>;
@@ -33,7 +32,7 @@ export interface ModelsState {
 /** What a model cache answers for each of `providerConfigs`, by its `cacheIdentifier`. */
 function cachedModelsOf<Model>(
   cache: { read(cacheIdentifier: string): Model[] | undefined } | undefined,
-  providerConfigs: readonly AIGatewayProviderConfig.Type[],
+  providerConfigs: readonly { cacheIdentifier: string }[],
 ): CachedModels<Model> {
   return Object.fromEntries(
     providerConfigs.flatMap(({ cacheIdentifier }) => {
@@ -46,13 +45,13 @@ function cachedModelsOf<Model>(
 /**
  * `ModelsState` read from a config's own functions, as main or a test has
  * it: the caches as they answer for each connection `getAIProviderConfigs`
- * gives. A test's config may leave any of them out.
+ * gives, and for each of `cachedFor` (the saved keys main was told of). A
+ * test's config may leave any of them out.
  */
 export function modelsStateOf(
   config: Partial<
     Pick<
       WorkspaceConfig,
-      | "disabledProviderConfigIds"
       | "getAIProviderConfigs"
       | "imageModelCache"
       | "modelCache"
@@ -60,15 +59,18 @@ export function modelsStateOf(
       | "videoModelCache"
     >
   >,
+  {
+    cachedFor = [],
+  }: { cachedFor?: readonly { cacheIdentifier: string }[] } = {},
 ): ModelsState {
   const providerConfigs = config.getAIProviderConfigs?.() ?? [];
+  const cached = [...providerConfigs, ...cachedFor];
   return {
-    disabledProviders: [...(config.disabledProviderConfigIds?.() ?? [])],
-    imageModelCache: cachedModelsOf(config.imageModelCache, providerConfigs),
-    modelCache: cachedModelsOf(config.modelCache, providerConfigs),
+    imageModelCache: cachedModelsOf(config.imageModelCache, cached),
+    modelCache: cachedModelsOf(config.modelCache, cached),
     modelRoutes: config.modelRoutes?.read() ?? {},
     providerConfigs,
     unavailableProviders: [...(config.modelRoutes?.unavailable() ?? [])],
-    videoModelCache: cachedModelsOf(config.videoModelCache, providerConfigs),
+    videoModelCache: cachedModelsOf(config.videoModelCache, cached),
   };
 }

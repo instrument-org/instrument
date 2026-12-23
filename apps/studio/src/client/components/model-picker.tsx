@@ -1890,7 +1890,7 @@ export function FailedConnection({
 }) {
   const openSettings = useOpenSettings();
   const { data: saved } = useQuery({
-    ...rpcClient.providerConfig.live.list.experimental_liveOptions(),
+    ...rpcClient.workspace.providerConfig.live.list.experimental_liveOptions(),
     select: (configs) => configs.find(({ id }) => id === error.config.id),
   });
   return (

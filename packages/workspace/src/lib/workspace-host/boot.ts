@@ -34,6 +34,10 @@ import { startWorkspace } from "./start-workspace";
 import { thisDevice } from "../chat/asks";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { startDeviceModels } from "../model-access/device-models";
+import {
+  loadProviderConnections,
+  tellMainConnections,
+} from "../model-access/provider-connections";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 import { serveWindowPort } from "./window-ports";
 
@@ -157,6 +161,8 @@ export async function startInHost(): Promise<void> {
   installCopierFromMain(main, values);
   const fromMain = configFromMain({ main, start, state: mainState });
   installReporter(withCallBreadcrumbs(fromMain.captureException));
+  await loadProviderConnections(fromMain.keyFiles);
+  tellMainConnections(fromMain.noteConnections);
   setHostContext(
     await startWorkspace({
       aiGatewayApp,

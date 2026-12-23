@@ -4,6 +4,7 @@ import {
   AIGatewayProviderConfig,
 } from "@instrument-org/ai-gateway";
 import { MessageChannel } from "node:worker_threads";
+import { call } from "@orpc/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../../rpc/base";
@@ -12,6 +13,7 @@ import { type WorkspaceConfig } from "../../../types";
 import { createMemoryAppsConfig } from "../../apps/memory-config";
 import { createSnapshot, type Snapshot } from "../../snapshot";
 import { getWorkspaceConfig } from "../../workspace-config";
+import { loadProviderConnections } from "../../model-access/provider-connections";
 import { awaitInboxSeq, stampInboxSeq } from "../inbox-barrier";
 import { inbox } from "../internal/inbox";
 import { type LinkInterceptor, overPort, serveOnPort } from "../link";
@@ -373,6 +375,58 @@ const inboxContext: WorkspaceRPCContext = {
   } as unknown as WorkspaceRPCContext["workspaceConfig"],
   workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
 };
+
+describe("a key saved in Settings", () => {
+  it("is what the host's next model call reaches, before main has sealed it", async () => {
+    const { config } = makeConfig();
+    let sealed: (() => void) | undefined;
+    const written = vi.fn();
+    const { host } = linked({
+      ...config,
+      keyFiles: {
+        canSave: () => Promise.resolve(true),
+        read: () => Promise.resolve({ kind: "none" }),
+        write: (_name, json) => {
+          written(json);
+          return new Promise((resolve) => {
+            sealed = () => {
+              resolve({ saved: true });
+            };
+          });
+        },
+      },
+    });
+    await loadProviderConnections(host.keyFiles);
+    const routes = await import("../../../rpc/routes/provider-config");
+    try {
+      const created = call(
+        routes.providerConfig.create,
+        {
+          config: { apiKey: "sk-or-new", type: "openrouter" },
+          skipValidation: true,
+        },
+        {
+          context: {
+            workspaceConfig: { ...getWorkspaceConfig(), ...host },
+          } as WorkspaceRPCContext,
+        },
+      );
+      await vi.waitFor(() => {
+        expect(written).toHaveBeenCalledOnce();
+      });
+      expect(host.getAIProviderConfigs().map(({ apiKey }) => apiKey)).toContain(
+        "sk-or-new",
+      );
+
+      sealed?.();
+      const { id } = await created;
+      expect(host.getAIProviderConfigs().map((each) => each.id)).toContain(id);
+    } finally {
+      sealed?.();
+      await loadProviderConnections(undefined);
+    }
+  });
+});
 
 describe("a credential refreshed over a port", () => {
   it("is in the host's provider configs once refreshExpiredCredentials answers", async () => {

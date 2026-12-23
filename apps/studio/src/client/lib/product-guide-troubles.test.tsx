@@ -493,7 +493,7 @@ function planLimitsAndReturns() {
 
 async function signedOut() {
   const savedKey = "saved-key";
-  rpc.answers["providerConfig.live.list"] = [
+  rpc.answers["workspace.providerConfig.live.list"] = [
     { id: savedKey, maskedApiKey: "sk-…3kQ9", type: OWN_KEY },
   ];
   return [

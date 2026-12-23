@@ -54,7 +54,7 @@ export function AIProviderEditDialog({
   const [confirmingRemove, setConfirmingRemove] = useState(false);
 
   const updateMutation = useMutation(
-    rpcClient.providerConfig.update.mutationOptions(),
+    rpcClient.workspace.providerConfig.update.mutationOptions(),
   );
 
   const handleOpenChange = (newOpen: boolean) => {

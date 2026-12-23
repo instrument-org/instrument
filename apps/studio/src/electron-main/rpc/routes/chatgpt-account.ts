@@ -11,8 +11,7 @@ import {
 } from "@/electron-main/lib/chatgpt-account";
 import { PlanSignInOpensInSchema } from "@/electron-main/lib/plan-sign-in-page";
 import { base } from "@/electron-main/rpc/base";
-import { setProviderConfigEnabled } from "@/electron-main/stores/workspace/provider-configs";
-import { AIProviderConfigIdSchema } from "@instrument-org/shared";
+import { forgetTurnedOff } from "@/electron-main/lib/turned-off-connections";
 import { z } from "zod";
 
 import { publisher } from "../publisher";
@@ -69,10 +68,7 @@ const signOut = base
   .input(z.object({ accountId: z.string() }))
   .handler(async ({ input }) => {
     await signOutOfChatGPT(input);
-    setProviderConfigEnabled(
-      AIProviderConfigIdSchema.parse(input.accountId),
-      true,
-    );
+    await forgetTurnedOff(input.accountId);
   });
 
 /** The user gave up on the sign-in waiting in their browser. */

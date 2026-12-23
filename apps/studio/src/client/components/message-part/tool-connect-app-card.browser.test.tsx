@@ -75,8 +75,10 @@ vi.mock("@/client/rpc/client", async () => ({
     grokAccount: {
       live: { status: query("grok", () => Promise.resolve({ accounts: [] })) },
     },
-    providerConfig: {
-      live: { disabled: query("disabled", () => Promise.resolve([])) },
+    workspace: {
+      providerConfig: {
+        live: { disabled: query("disabled", () => Promise.resolve([])) },
+      },
     },
     utils: {
       browserOpenTarget: {

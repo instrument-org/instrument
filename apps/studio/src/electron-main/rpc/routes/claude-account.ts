@@ -11,8 +11,7 @@ import {
 } from "@/electron-main/lib/claude-account";
 import { PlanSignInOpensInSchema } from "@/electron-main/lib/plan-sign-in-page";
 import { base } from "@/electron-main/rpc/base";
-import { setProviderConfigEnabled } from "@/electron-main/stores/workspace/provider-configs";
-import { AIProviderConfigIdSchema } from "@instrument-org/shared";
+import { forgetTurnedOff } from "@/electron-main/lib/turned-off-connections";
 import { z } from "zod";
 
 import { publisher } from "../publisher";
@@ -69,7 +68,7 @@ const signOut = base
     }
     const status = await signOutOfClaude(id);
     // Signing in again later starts the account on.
-    setProviderConfigEnabled(AIProviderConfigIdSchema.parse(id), true);
+    await forgetTurnedOff(id);
     return status;
   });
 

@@ -33,7 +33,7 @@ export function useGrokPlan({ enabled = true }: { enabled?: boolean } = {}) {
     enabled,
   });
   const { data: off = [] } = useQuery({
-    ...rpcClient.providerConfig.live.disabled.experimental_liveOptions(),
+    ...rpcClient.workspace.providerConfig.live.disabled.experimental_liveOptions(),
     enabled,
   });
   const isOff = (id: string) => off.some((each) => each === id);

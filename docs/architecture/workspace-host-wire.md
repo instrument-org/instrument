@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-104 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+109 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -87,11 +87,16 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.layoutMarks.write` | call | main-store |
 | `services.logs.write` | notice | main-store |
 | `services.models.accountState.read` | call | secret |
+| `services.models.forgetMediaModelsOf` | notice | main-store |
 | `services.models.getUser` | call | secret |
 | `services.models.imageModelCache.write` | notice | main-store |
 | `services.models.imageModelURI` | call | main-store |
+| `services.models.keyFiles.canSave` | call | electron |
+| `services.models.keyFiles.read` | call | electron |
+| `services.models.keyFiles.write` | call | electron |
 | `services.models.modelCache.write` | notice | main-store |
 | `services.models.modelRoutes.remember` | notice | main-store |
+| `services.models.noteConnections` | notice | main-store |
 | `services.models.platformSearchRequest` | call | secret |
 | `services.models.refreshExpiredCredentials` | call | secret |
 | `services.models.replaceRefusedCredential` | call | secret |
@@ -131,6 +136,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | Function | Answered by |
 | --- | --- |
 | `accountState.lastRead` | mirror |
+| `allAIProviderConfigs` | mirror |
 | `apps.oauth.redirectUrl` | mirror |
 | `apps.oauth.relayRedirectUrl` | mirror |
 | `apps.oauth.relayTokenUrl` | mirror |
@@ -146,7 +152,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `chatTabOf` | mirror |
 | `cloudServiceOf` | host |
 | `defaultModelURI` | host |
-| `disabledProviderConfigIds` | mirror |
+| `disabledProviderConfigIds` | host |
 | `finderEntries` | host |
 | `getAIProviderConfigs` | mirror |
 | `imageModelCache.read` | mirror |
@@ -173,7 +179,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-125 procedures only main may call, and the 184 of the window port below.
+126 procedures only main may call, and the 193 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -283,6 +289,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.inbox.post` | call |
 | `internal.models.effectiveDefault` | call |
 | `internal.models.endDefaultStandIn` | call |
+| `internal.models.forgetTurnedOff` | call |
 | `internal.models.isDefaultChosen` | call |
 | `internal.models.saveDefaultAsPerson` | call |
 | `internal.models.setAccountDefault` | call |
@@ -329,7 +336,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-184 procedures, served to each window on a port of its own and to main on the host port.
+193 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -481,6 +488,15 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.projects.retire` | call |
 | `workspace.projects.undoChanges` | call |
 | `workspace.projects.update` | call |
+| `workspace.providerConfig.create` | call |
+| `workspace.providerConfig.credits` | call |
+| `workspace.providerConfig.disabled` | call |
+| `workspace.providerConfig.list` | call |
+| `workspace.providerConfig.live.disabled` | stream |
+| `workspace.providerConfig.live.list` | stream |
+| `workspace.providerConfig.remove` | call |
+| `workspace.providerConfig.setEnabled` | call |
+| `workspace.providerConfig.update` | call |
 | `workspace.session.contextBreakdown` | call |
 | `workspace.session.contextText` | call |
 | `workspace.session.contextTokens` | call |

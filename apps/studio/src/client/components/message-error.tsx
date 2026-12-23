@@ -146,7 +146,7 @@ export function MessageError({
   const failedConnectionId =
     message.metadata.aiGatewayModel?.params.providerConfigId;
   const { data: failedConnection } = useQuery({
-    ...rpcClient.providerConfig.live.list.experimental_liveOptions(),
+    ...rpcClient.workspace.providerConfig.live.list.experimental_liveOptions(),
     select: (configs) =>
       configs.find((config) => config.id === failedConnectionId),
   });

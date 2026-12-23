@@ -1624,7 +1624,7 @@ export function createWords(app, config = {}) {
       // Ended with the run, so the instance goes back to the model it had
       // (its own stand-in, booted with it) instead of naming a gone one.
       stub.forget = async () => {
-        await rpc("providerConfig.remove", { id });
+        await rpc("workspace.providerConfig.remove", { id });
         if (defaultModelURI && defaultModelURI !== uri) {
           await rpc("preferences.setDefaultModelURI", { modelURI: defaultModelURI });
         }

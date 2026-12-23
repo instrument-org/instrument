@@ -9,13 +9,15 @@ import { FailedConnection } from "./model-picker";
 const SAVED = vi.hoisted(() => ({ id: "saved-key", type: "openrouter" }));
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
-    providerConfig: {
-      live: {
-        list: {
-          experimental_liveOptions: () => ({
-            queryFn: () => Promise.resolve([SAVED]),
-            queryKey: ["providerConfig"],
-          }),
+    workspace: {
+      providerConfig: {
+        live: {
+          list: {
+            experimental_liveOptions: () => ({
+              queryFn: () => Promise.resolve([SAVED]),
+              queryKey: ["providerConfig"],
+            }),
+          },
         },
       },
     },

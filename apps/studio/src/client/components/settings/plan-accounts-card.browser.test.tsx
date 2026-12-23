@@ -52,7 +52,7 @@ const ANSWERS: Record<string, unknown> = {
       },
     ],
   },
-  "providerConfig.live.disabled": [],
+  "workspace.providerConfig.live.disabled": [],
   "providerConfig.metadata.list": [],
 };
 

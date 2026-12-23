@@ -10,6 +10,7 @@ import { instructions } from "./routes/instructions";
 import { memory } from "./routes/memory";
 import { message } from "./routes/message";
 import { imageModels, models, videoModels } from "./routes/models";
+import { providerConfig } from "./routes/provider-config";
 import { permissions } from "./routes/permissions";
 import { printing } from "./routes/printing";
 
@@ -35,6 +36,7 @@ export const router = {
   imageModels,
   message,
   models,
+  providerConfig,
   permissions,
   printing,
   session,

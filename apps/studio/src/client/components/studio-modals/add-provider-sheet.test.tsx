@@ -163,6 +163,27 @@ vi.mock("@/client/rpc/client", async () => ({
       },
     },
     workspace: {
+      providerConfig: {
+        credits: { call: openRouter.credits },
+        create: {
+          mutationOptions: () => ({ mutationFn: gateway.create }),
+        },
+        live: {
+          disabled: {
+            experimental_liveOptions: () => ({
+              queryFn: () => Promise.resolve(saved.disabled),
+              queryKey: ["disabled"],
+            }),
+          },
+          list: live("keys", saved.configs),
+        },
+        setEnabled: {
+          mutationOptions: (options: object) => ({
+            ...options,
+            mutationFn: saved.setEnabled,
+          }),
+        },
+      },
       models: {
         live: {
           storedDefaultModelURI: live("default", null),
@@ -217,10 +238,6 @@ vi.mock("@/client/rpc/client", async () => ({
       connectOpenRouter: {
         mutationOptions: () => ({ mutationFn: openRouter.connect }),
       },
-      credits: { call: openRouter.credits },
-      create: {
-        mutationOptions: () => ({ mutationFn: gateway.create }),
-      },
       metadata: {
         list: {
           call: () =>
@@ -257,21 +274,6 @@ vi.mock("@/client/rpc/client", async () => ({
               })),
             ),
         },
-      },
-      live: {
-        disabled: {
-          experimental_liveOptions: () => ({
-            queryFn: () => Promise.resolve(saved.disabled),
-            queryKey: ["disabled"],
-          }),
-        },
-        list: live("keys", saved.configs),
-      },
-      setEnabled: {
-        mutationOptions: (options: object) => ({
-          ...options,
-          mutationFn: saved.setEnabled,
-        }),
       },
     },
   }),

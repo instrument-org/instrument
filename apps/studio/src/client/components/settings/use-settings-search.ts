@@ -97,7 +97,7 @@ function useSettingsEntries({
   const features = useAtomValue(featuresAtom);
   const { providerMetadataMap } = useAtomValue(providerMetadataAtom);
   const { data: providers = [] } = useQuery(
-    rpcClient.providerConfig.live.list.experimental_liveOptions({
+    rpcClient.workspace.providerConfig.live.list.experimental_liveOptions({
       enabled: active,
     }),
   );

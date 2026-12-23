@@ -10,7 +10,9 @@ import { useQuery } from "@tanstack/react-query";
  */
 export function KeptComposerReads() {
   useModelList();
-  useQuery(rpcClient.providerConfig.live.disabled.experimental_liveOptions());
+  useQuery(
+    rpcClient.workspace.providerConfig.live.disabled.experimental_liveOptions(),
+  );
   useQuery(rpcClient.notices.live.signedOut.experimental_liveOptions());
   return null;
 }

@@ -5,6 +5,7 @@ import type { ProtocolMapping } from "devtools-protocol/types/protocol-mapping";
 import {
   type AIGatewayEnv,
   type AIGatewayModelURI,
+  type AIGatewayProviderConfig,
   type GetProviderConfigs,
   type HostedLane,
   type ImageModelCache,
@@ -469,6 +470,18 @@ export interface HostedLeases {
   release(ended: { lease: string; refusal?: string }): void;
 }
 
+/** A key file main seals, by its name in the machine folder's `keys/`. */
+export type KeyFileName = "providers";
+
+/** A key file as main read it: its JSON text, no file, or one it couldn't read or unseal. */
+export type KeyFileRead =
+  | { json: string; kind: "read" }
+  | { kind: "none" }
+  | { kind: "unreadable" };
+
+/** A connection as main is told of it: everything but its key. */
+type KeylessConnection = Omit<AIGatewayProviderConfig.Type, "apiKey">;
+
 export interface WorkspaceConfig {
   apps: WorkspaceAppsConfig;
   appVersion: string;
@@ -569,6 +582,11 @@ export interface WorkspaceConfig {
   macosPromptOnScreen?: () => Promise<boolean>;
   getAIProviderConfigs: GetProviderConfigs;
   /**
+   * Every connection there is, the ones turned off in Settings too, for
+   * what turns one off or on. Absent, `getAIProviderConfigs` stands in.
+   */
+  allAIProviderConfigs?: () => AIGatewayProviderConfig.Type[];
+  /**
    * The model a new chat starts on, as Settings › Default model has it: what
    * a turn another computer asks of this one runs on when the ask names no
    * model. Absent, such a turn has none.
@@ -607,6 +625,37 @@ export interface WorkspaceConfig {
    * `getAIProviderConfigs` leaves out. Absent, none is.
    */
   disabledProviderConfigIds?: () => ReadonlySet<string>;
+  /**
+   * This computer's key files, which main seals with the system's keyring
+   * and the host reads and writes whole as JSON text, each by its name in
+   * the machine folder's `keys/`. `read` answers `none` for no file and
+   * `unreadable` for one that can't be unsealed, and fails for one it
+   * couldn't read; `write` answers
+   * whether the file was written, which it isn't without a keyring, the
+   * file then left as it was. `canSave` says whether there is a keyring to
+   * seal with. Absent, nothing is kept across launches.
+   */
+  keyFiles?: {
+    canSave(): Promise<boolean>;
+    read(name: KeyFileName): Promise<KeyFileRead>;
+    write(name: KeyFileName, json: string): Promise<{ saved: boolean }>;
+  };
+  /**
+   * Tells main the saved keys' connections, without their keys, and the
+   * connections turned off, for what main shows of them: setup, the image
+   * and video model settings, and the model list a window shows first.
+   */
+  noteConnections?: (connections: {
+    disabled: string[];
+    keys: KeylessConnection[];
+  }) => void;
+  /**
+   * Clears Settings' image and video models where they are on a connection
+   * just removed, saying so with the ones that take their place.
+   */
+  forgetMediaModelsOf?: (
+    removed: Pick<AIGatewayProviderConfig.Type, "displayName" | "id" | "type">,
+  ) => void;
   /**
    * The image model every chat makes images with, as Settings › Image model
    * has it: a model on one connection. With none stored, the host stores the

@@ -3,6 +3,10 @@ import { isEqual } from "radashi";
 
 import { publisher } from "../../../rpc/publisher";
 import { effectiveDefaultModelURI } from "../../model-access/default-model";
+import {
+  disabledConnectionIds,
+  keyConnections,
+} from "../../model-access/provider-connections";
 import { type WorkspaceInput } from "../../workspace";
 import { type CachedModels } from "../main-state/models";
 import { type FromMain } from "./from-main";
@@ -76,22 +80,28 @@ function cacheFromMain<Model>({
  * reaches them through main: the calls and the cache, route and default
  * writes through main's service, and the reads from the host's copy of
  * main's state, which has each write at once, held until main has applied
- * it (`FromMain.hold`). The default a new chat starts on is worked out
- * here (`effectiveDefaultModelURI`).
+ * it (`FromMain.hold`). The saved keys and the connections turned off are
+ * the host's own, in the key file main seals (`provider-connections.ts`),
+ * and the default a new chat starts on is worked out here
+ * (`effectiveDefaultModelURI`).
  */
 export function modelsFromMain(
   main: FromMain,
 ): Pick<
   WorkspaceInput,
   | "accountState"
+  | "allAIProviderConfigs"
   | "defaultModelURI"
   | "disabledProviderConfigIds"
+  | "forgetMediaModelsOf"
   | "getAIProviderConfigs"
   | "getUser"
   | "imageModelCache"
   | "imageModelURI"
+  | "keyFiles"
   | "modelCache"
   | "modelRoutes"
+  | "noteConnections"
   | "platformSearchRequest"
   | "refreshExpiredCredentials"
   | "replaceRefusedCredential"
@@ -106,9 +116,23 @@ export function modelsFromMain(
       read: rows.accountState.read,
     },
     defaultModelURI: effectiveDefaultModelURI,
-    disabledProviderConfigIds: () =>
-      new Set(main.state.current().disabledProviders),
-    getAIProviderConfigs: () => main.state.current().providerConfigs,
+    disabledProviderConfigIds: disabledConnectionIds,
+    forgetMediaModelsOf: (removed) => {
+      void rows.forgetMediaModelsOf(removed);
+    },
+    allAIProviderConfigs: () => [
+      ...main.state.current().providerConfigs,
+      ...keyConnections(),
+    ],
+    // Instrument's and the accounts' from main, then the saved keys, all
+    // but the ones turned off.
+    getAIProviderConfigs: () => {
+      const disabled = disabledConnectionIds();
+      return [
+        ...main.state.current().providerConfigs,
+        ...keyConnections(),
+      ].filter(({ id }) => !disabled.has(id));
+    },
     getUser: rows.getUser,
     imageModelCache: cacheFromMain({
       cached: () => main.state.current().imageModelCache,
@@ -121,6 +145,7 @@ export function modelsFromMain(
       write: rows.imageModelCache.write,
     }),
     imageModelURI: rows.imageModelURI,
+    keyFiles: rows.keyFiles,
     modelCache: cacheFromMain({
       cached: () => main.state.current().modelCache,
       hold: (written, applied) => {
@@ -142,7 +167,14 @@ export function modelsFromMain(
           rows.modelRoutes.remember(key, providerConfigId),
         );
       },
-      unavailable: () => new Set(main.state.current().unavailableProviders),
+      unavailable: () =>
+        new Set([
+          ...disabledConnectionIds(),
+          ...main.state.current().unavailableProviders,
+        ]),
+    },
+    noteConnections: (connections) => {
+      void rows.noteConnections(connections);
     },
     platformSearchRequest: rows.platformSearchRequest,
     refreshExpiredCredentials: rows.refreshExpiredCredentials,

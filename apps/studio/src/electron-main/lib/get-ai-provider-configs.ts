@@ -3,55 +3,84 @@ import { chatGPTAccountProviderConfigs } from "@/electron-main/lib/chatgpt-accou
 import { claudeAccountProviderConfigs } from "@/electron-main/lib/claude-account";
 import { grokAccountProviderConfigs } from "@/electron-main/lib/grok-account";
 import { getToken } from "@/electron-main/platform-api/utils";
+import { publisher } from "@/electron-main/rpc/publisher";
 import { getNoticesStore } from "@/electron-main/stores/machine/notices";
-import {
-  getDisabledProviderConfigIds,
-  getProviderConfigsStore,
-} from "@/electron-main/stores/workspace/provider-configs";
 import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway/electron";
-import { OUR_PROVIDER_CONFIG } from "@instrument-org/shared";
+import {
+  AI_GATEWAY_API_KEY_NOT_NEEDED,
+  OUR_PROVIDER_CONFIG,
+} from "@instrument-org/shared";
+import { type ModelsService } from "@instrument-org/workspace/workspace-host-protocol";
+
+type HostConnections = Parameters<
+  NonNullable<ModelsService["noteConnections"]>
+>[0];
 
 /**
- * The connections every model path reaches: all of them but the ones turned
- * off in Settings. Anything that sends, lists or routes models reads this, so
- * a connection that is off is simply not there.
+ * The saved keys' connections, without their keys, and the connections
+ * turned off, as the host last told them (`noteConnections`): the host
+ * keeps both. None before it first does.
+ */
+let fromHost: HostConnections = { disabled: [], keys: [] };
+
+/** Takes in what the host told of its connections, for main's readers of them. */
+export function noteHostConnections(connections: HostConnections): void {
+  fromHost = connections;
+  publisher.publish("provider-config.updated", null);
+}
+
+/** The connections turned off in Settings, as the host last told them. */
+function getDisabledProviderConfigIds(): ReadonlySet<string> {
+  return new Set(fromHost.disabled);
+}
+
+/**
+ * The connections every model path reaches, as main shows them: all of
+ * them but the ones turned off in Settings, the saved keys as the host told
+ * them, without their keys. Only for listing them; the host sends.
  */
 export function getAIProviderConfigs(): AIGatewayProviderConfig.Type[] {
   const disabled = getDisabledProviderConfigIds();
   return getAllAIProviderConfigs().filter(({ id }) => !disabled.has(id));
 }
 
-/**
- * The connections this computer has that no model path reaches just now, by
- * id: the ones turned off in Settings and the accounts signed out without the
- * person asking. A chat on one stays on it (`routeModel`).
- */
-export function unavailableProviderConfigIds(): ReadonlySet<string> {
-  return new Set<string>([
-    ...getDisabledProviderConfigIds(),
-    ...Object.keys(getNoticesStore().store.signedOut),
-  ]);
+/** The accounts signed out without the person asking, by id. */
+export function signedOutProviderConfigIds(): ReadonlySet<string> {
+  return new Set(Object.keys(getNoticesStore().store.signedOut));
 }
 
-// Helper to get stored configs and add our config if the user is signed in,
-// one for each ChatGPT account signed in with its plan, and the Claude account
-// while the Claude Code CLI is signed in to one, whether turned off or not.
-export function getAllAIProviderConfigs(): AIGatewayProviderConfig.Type[] {
-  const providerConfigsStore = getProviderConfigsStore();
-  const keyBasedProviderConfigs = [...providerConfigsStore.get("providers")];
+/**
+ * The connections main signs in to: Instrument's while the person is
+ * signed in, one for each ChatGPT account signed in with its plan, the
+ * Claude account while the Claude Code CLI is signed in to one, and each
+ * Grok account, whether turned off or not. The host has them in its copy
+ * of main's state.
+ */
+export function mainProviderConfigs(): AIGatewayProviderConfig.Type[] {
   const token = getToken();
+  return [
+    ...(token
+      ? [
+          {
+            ...OUR_PROVIDER_CONFIG,
+            apiKey: token,
+            baseURL: `${platformApiBaseUrl()}/gateway/openrouter`,
+          },
+        ]
+      : []),
+    ...chatGPTAccountProviderConfigs(),
+    ...claudeAccountProviderConfigs(),
+    ...grokAccountProviderConfigs(),
+  ];
+}
 
-  if (token) {
-    keyBasedProviderConfigs.push({
-      ...OUR_PROVIDER_CONFIG,
-      apiKey: token,
-      baseURL: `${platformApiBaseUrl()}/gateway/openrouter`,
-    });
-  }
-
-  keyBasedProviderConfigs.push(...chatGPTAccountProviderConfigs());
-  keyBasedProviderConfigs.push(...claudeAccountProviderConfigs());
-  keyBasedProviderConfigs.push(...grokAccountProviderConfigs());
-
-  return keyBasedProviderConfigs;
+/** Every connection, turned off or not: main's, then the saved keys as the host told them. */
+export function getAllAIProviderConfigs(): AIGatewayProviderConfig.Type[] {
+  return [
+    ...mainProviderConfigs(),
+    ...fromHost.keys.map((connection) => ({
+      ...connection,
+      apiKey: AI_GATEWAY_API_KEY_NOT_NEEDED,
+    })),
+  ];
 }

@@ -55,7 +55,7 @@ A run that ends is followed by the next after 1, 5 and then 15 seconds, up to th
 
 When a run ends:
 
-- A call in flight on it fails with `LinkClosedError` and is never made again, since calls are not idempotent. A call made between runs waits for the next run (`HOST_RUN_WAIT_MS`).
+- A call in flight on it fails with `LinkClosedError` and is never made again, since calls are not idempotent. The launch's upgrades, each step idempotent, are the exception: a step the run ended under throws that on, and the upgrades are made again, once, on the next run (`againOnNextRun`), so a chat on its database alone stays out of the list. A call made between runs waits for the next run (`HOST_RUN_WAIT_MS`).
 - Each stream main follows is opened again on the next run and read again whole ([`follow-host.ts`](../../apps/studio/src/electron-main/lib/follow-host.ts)). A window gets a new port and calls each of its streams again.
 - Main ends the process trees the run started (`processes.treeStarted`) and its shells.
 - The next run reads the turns it cut off as interrupted, and takes up the scheduled runs it had under way.

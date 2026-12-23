@@ -8,6 +8,8 @@ import {
   WORKSPACE_LAYOUT_VERSION,
 } from "@instrument-org/workspace/electron";
 import { hostRunInThisProcess } from "@instrument-org/workspace/host-run-in-this-process";
+import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
+import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import os from "node:os";
@@ -22,7 +24,12 @@ import {
 import { layoutMarksService } from "./main-services/layout-marks";
 import { resolveLaunchWorkspace, settleMachineFolders } from "./open-workspace";
 import { upgradeWorkspace } from "./upgrade-workspace";
-import { bindHostRun, expectHostRuns, stopHost } from "./workspace-host-client";
+import {
+  againOnNextRun,
+  bindHostRun,
+  expectHostRuns,
+  stopHost,
+} from "./workspace-host-client";
 import { runLaunchUpgrades } from "@/tests/launch-upgrades";
 
 import { beginWorkspaceRun } from "./workspace-run";
@@ -204,6 +211,93 @@ it("reads no chat's folder for them on a launch after", async () => {
 
   expect(fs.existsSync(settings)).toBe(false);
   expect(readWorkspaceIdentity(rootDir).chatSettingsConverted).toBe(true);
+});
+
+/** `client`, its procedure at `procedure` answering with `answer`. */
+function answeringAt(
+  client: HostClient,
+  procedure: string,
+  answer: () => Promise<never>,
+): HostClient {
+  const wrap = <T extends object>(node: T, at: string[]): T =>
+    new Proxy(node, {
+      apply: (target, self, args) =>
+        at.join(".") === procedure
+          ? answer()
+          : // `as`: oRPC's client answers every name along a path with a function.
+            Reflect.apply(
+              target as (...args: unknown[]) => unknown,
+              self,
+              args,
+            ),
+      get: (target, key) => {
+        const child: unknown = Reflect.get(target, key);
+        return typeof child === "function" && typeof key === "string"
+          ? wrap(child, [...at, key])
+          : child;
+      },
+    });
+  return wrap(client, []);
+}
+
+it("makes the upgrades again on the next run where the host ended under converting the chats", async () => {
+  // A launch before this one that never put every chat on its records.
+  const {
+    chatRecordsConverted: _,
+    chatSettingsConverted: __,
+    ...identity
+  } = readWorkspaceIdentity(rootDir);
+  writeWorkspaceIdentity(rootDir, identity);
+  const run = () =>
+    hostRunInThisProcess({ layoutMarks: layoutMarksService() }, (error) => {
+      throw error;
+    });
+  const first = run();
+  let next: ReturnType<typeof run> | undefined;
+  // The host crashes under the conversion, and the supervisor links the
+  // next run.
+  const crash = () => {
+    first.close();
+    next = run();
+    void bindHostRun({
+      client: next.client,
+      closed: next.closed,
+      run: 2001,
+      // `as`: the upgrades read none of main's state.
+      state: {} as never,
+    });
+    return Promise.reject(new LinkClosedError());
+  };
+  await bindHostRun({
+    client: answeringAt(
+      first.client,
+      "internal.control.bootMigrations.convertWorkspaceChats",
+      crash,
+    ),
+    closed: first.closed,
+    run: 2000,
+    // `as`: the upgrades read none of main's state.
+    state: {} as never,
+  });
+  vi.mocked(captureServerException).mockClear();
+  try {
+    await againOnNextRun(() =>
+      upgradeWorkspace({
+        deviceId: DEVICE,
+        inAppData: workspaceInAppData(),
+        rootDir,
+      }),
+    );
+  } finally {
+    first.close();
+    next?.close();
+  }
+
+  expect(captureServerException).not.toHaveBeenCalled();
+  expect(readWorkspaceIdentity(rootDir)).toMatchObject({
+    chatRecordsConverted: true,
+    chatSettingsConverted: true,
+  });
 });
 
 // Last: it stops the host for good, as a quit's exit does.

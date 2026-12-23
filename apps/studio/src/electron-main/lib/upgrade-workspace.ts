@@ -25,7 +25,11 @@ import {
   workspaceMachineDir,
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
-import { hostControl, withholdChats } from "./workspace-host-client";
+import {
+  hostControl,
+  runEndedUnder,
+  withholdChats,
+} from "./workspace-host-client";
 import { getOpenedWithoutRecords } from "./workspace-run";
 import {
   unchosenOutputFolder,
@@ -45,9 +49,11 @@ import {
  * a step here has for one is held in the machine folder for
  * `upgradeWorkspaceStores`. Reads the workspace the launch resolved
  * (`placeRun`) for its machine and work folders. Each step is idempotent
- * and none blocks the launch. A quit approved while they run ends them
- * between steps (`isQuitUnderWay`), its teardown stopping the host they
- * ask: the steps left wait for the next launch, and none is reported.
+ * and none blocks the launch. A run of the host that ends under one is
+ * thrown on, for `againOnNextRun` to make them all again on the next run.
+ * A quit approved while they run ends them between steps
+ * (`isQuitUnderWay`), its teardown stopping the host they ask: the steps
+ * left wait for the next launch, and none is reported.
  */
 export async function upgradeWorkspace({
   deviceId,
@@ -195,12 +201,18 @@ export async function upgradeWorkspace({
 /**
  * Reports a step's failure, except under a quit approved while it ran, whose
  * teardown stops the host the step was asking: the next launch makes the
- * step again.
+ * step again. A run of the host that ended under the step otherwise
+ * (`runEndedUnder`) is thrown on, for the caller to make the steps again on
+ * the next run (`againOnNextRun`).
  */
 function captureStepFailure(error: unknown) {
-  if (!isQuitUnderWay()) {
-    captureServerException(error);
+  if (isQuitUnderWay()) {
+    return;
   }
+  if (runEndedUnder(error)) {
+    throw error;
+  }
+  captureServerException(error);
 }
 
 /**
@@ -346,9 +358,10 @@ async function adoptedProjectFolders(): Promise<boolean> {
  * up the launch: the app runs from the start without them, a project
  * reading as an earlier build left it until its step is done, as on a
  * computer another device's changes have yet to reach. Each step is
- * idempotent, and a failure leaves its work for the next launch. A quit
- * approved while they run ends them between steps, unreported, as it does
- * `upgradeWorkspace`.
+ * idempotent, and a failure leaves its work for the next launch, except a
+ * run of the host ending under one, which is thrown on as `upgradeWorkspace`
+ * throws it. A quit approved while they run ends them between steps,
+ * unreported, as it does `upgradeWorkspace`.
  */
 export async function upgradeWorkspaceStores({
   deviceId,
@@ -519,11 +532,10 @@ async function convertChatDatabases(deviceId: DeviceId, rootDir: string) {
     await withholdChats(converted.onDatabaseAlone);
     noteChatsLeftBehind(converted.left.length);
   } catch (error) {
-    if (isQuitUnderWay()) {
-      return;
+    captureStepFailure(error);
+    if (!isQuitUnderWay()) {
+      await withholdChats([]);
     }
-    captureServerException(error);
-    await withholdChats([]);
   }
 }
 

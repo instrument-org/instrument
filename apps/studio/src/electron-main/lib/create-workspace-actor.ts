@@ -252,14 +252,21 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   const started = timeBootStep("startHostRuns", () => runs.startRuns());
   // In the background, once the copier has looked: the upgrades that write
   // the synced stores, against the local copy, which a quit asks about while
-  // they run.
+  // they run, made again on the next run where one ends under them.
   void recordsCopier
     .lookedOnce()
     .then(() =>
       withQuitReason({ kind: "updating" }, () =>
-        upgradeWorkspaceStores({ deviceId, records: recordsCopier, rootDir }),
+        againOnNextRun(() =>
+          upgradeWorkspaceStores({
+            deviceId,
+            records: recordsCopier,
+            rootDir,
+          }),
+        ),
       ),
-    );
+    )
+    .catch(captureServerException);
   startGettingStarted({ device: deviceId, records: recordsCopier });
   rememberAppsReady();
   recordInstalledUpdate();

@@ -496,15 +496,28 @@ export function hostControl(): HostClient["internal"]["control"] {
 }
 
 /**
+ * Whether `error` is a call's run ending under it (`LinkClosedError`), or
+ * was thrown for one (its `cause`, as `timeBootStep` gives it).
+ */
+export function runEndedUnder(error: unknown): boolean {
+  for (let at = error; at instanceof Error; at = at.cause) {
+    if (at instanceof LinkClosedError) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Makes `call`, idempotent and through `hostControl()`, and once more where
- * the run it reached ended under it (`LinkClosedError`), which then reaches
+ * the run it reached ended under it (`runEndedUnder`), which then reaches
  * the next run to link.
  */
 export async function againOnNextRun<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
   } catch (error) {
-    if (!(error instanceof LinkClosedError)) {
+    if (!runEndedUnder(error)) {
       throw error;
     }
     return call();

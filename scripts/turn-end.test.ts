@@ -73,6 +73,16 @@ it.each([
     "",
     ["native-text-doc.test.ts"],
   ],
+  [
+    "packages/directory/services/slack/service.json",
+    "",
+    [
+      "app-catalog.test.ts",
+      "app-new.test.ts",
+      "model-text-bytes.test.ts",
+      "product-guide-capabilities.test.ts",
+    ],
+  ],
 ])("an edit to %s with %j runs %j", (file, text, expected) => {
   expect(due(file, text)).toEqual(expected);
 });

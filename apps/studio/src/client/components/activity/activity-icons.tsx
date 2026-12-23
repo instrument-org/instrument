@@ -7,17 +7,29 @@ import {
   FileSystemFolderGlyph,
   FileTypeIcon,
 } from "@/client/components/extend/file-system-icons";
+import { type IconsByName } from "@/client/components/activity/icons-by-name";
+import {
+  AIProviderIcon,
+  readsInColor,
+} from "@/client/components/ai-provider-icon";
 import { PageFavicon } from "@/client/components/favicon";
+import { useMacAppIconUrl } from "@/client/components/mac-app-icon";
 import { ModelMakerIcon } from "@/client/components/model-maker-icon";
 import { ScreenMark } from "@/client/components/window/app-chip";
+import { AppIcon } from "@/client/components/window/app-icon";
+import { ExtensionIcon } from "@/client/components/window/browser-extensions";
+import { ProjectMark } from "@/client/components/window/project-mark";
 import { nameOf } from "@/shared/window/host-path";
 import { PlaceIcon } from "@/client/components/window/place-icons";
+import { useScreenTheme } from "@/client/lib/favicon-url";
 import { cn } from "@/client/lib/utils";
 import {
   isScreenName,
   type ScreenName,
   SCREENS,
 } from "@/shared/instrument-screens";
+import { extensionOf } from "@/shared/rendered-kinds";
+import { type AIProviderType } from "@instrument-org/shared";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
 import { ArrowCircleUpIcon } from "@phosphor-icons/react/ArrowCircleUp";
@@ -36,8 +48,12 @@ import { StackIcon } from "@phosphor-icons/react/Stack";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { UserCircleIcon } from "@phosphor-icons/react/UserCircle";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
+import { type ReactNode } from "react";
 
-const GLYPH = "size-4 text-foreground/60";
+/** The box each size of icon fills: a row of Send feedback's, a row of History's, and the details'. */
+const BOX = { lg: "size-7", md: "size-4", sm: "size-3.5" };
+
+type IconSize = keyof typeof BOX;
 
 /** The glyph of a change to one of the app's own things, by the thing. */
 const CHANGE_GLYPHS = {
@@ -56,56 +72,77 @@ const CHANGE_GLYPHS = {
 >;
 
 /**
- * The mark a row wears: a page's icon, a file's by its kind, a folder's,
- * the chat's for an AI row, and a plain glyph for the rest. Among every other
- * kind of row (`isMixed`), an AI row wears its model's maker's mark, so it
- * does not read as its chat listed again. Several files moved or thrown away
- * together wear the move's or the bin's.
+ * The mark a row wears: the icon of what it names (`ActionIcon`), and the
+ * chat's for an AI row. Among every other kind of row (`isMixed`), an AI row wears
+ * its model's maker's mark, so it does not read as its chat listed again.
  */
 export function EntryIcon({
-  className,
   entry,
   favicon,
+  iconsByName,
   isMixed = false,
+  size = "md",
 }: {
-  className?: string;
   entry: TimelineEntry;
   /** The icon a page's row announced on its last visit, when one is known. */
   favicon?: string | undefined;
+  iconsByName: IconsByName;
   isMixed?: boolean;
+  size?: IconSize;
 }) {
   if (entry.kind === "turn") {
     const maker = isMixed ? makerOfTurn(entry.turn) : undefined;
     return maker === undefined ? (
-      <PlaceIcon className={cn(GLYPH, className)} place="chat" />
+      <PlaceIcon className={glyphClass(size)} place="chat" />
     ) : (
-      <MakerMark className={cn("size-4", className)} maker={maker} />
+      <MakerMark className={BOX[size]} maker={maker} />
     );
   }
   return (
-    <ActionIcon action={entry.action} className={className} favicon={favicon} />
+    <ActionIcon
+      action={entry.action}
+      favicon={favicon}
+      iconsByName={iconsByName}
+      size={size}
+    />
   );
 }
 
+/** A plain glyph's look at a size. */
+function glyphClass(size: IconSize) {
+  return cn(BOX[size], "text-foreground/60");
+}
+
+/**
+ * The icon of what an action names: a page's, a file's by its kind, a
+ * folder's, an app's, an AI provider's, an extension's or a project's own.
+ * The log keeps a name and no more, so the last four are looked up by it
+ * (`iconsByName`). One with no icon of its own, not found, not in yet or
+ * that does not load has the plain glyph of its kind, in the same box.
+ * Several files moved or thrown away together wear the move's or the bin's.
+ */
 export function ActionIcon({
   action,
-  className,
   favicon,
+  iconsByName,
+  size = "md",
 }: {
   action: ShownAction;
-  className?: string;
   /** The icon a page announced on its last visit, when one is known. */
   favicon?: string | undefined;
+  iconsByName: IconsByName;
+  size?: IconSize;
 }) {
+  const box = BOX[size];
   const file = (path: string) => (
-    <FileTypeIcon className={cn("size-4", className)} fileName={nameOf(path)} />
+    <FileTypeIcon className={box} fileName={nameOf(path)} />
   );
-  const glyph = cn(GLYPH, className);
+  const glyph = glyphClass(size);
   switch (action.kind) {
     case "page": {
       return (
         <PageFavicon
-          className={className}
+          className={box}
           favicon={favicon}
           hasTooltip={false}
           url={action.url}
@@ -123,7 +160,7 @@ export function ActionIcon({
     }
     case "folder":
     case "new-folder": {
-      return <FileSystemFolderGlyph className={cn("size-4", className)} />;
+      return <FileSystemFolderGlyph className={box} />;
     }
     case "move":
     case "copy": {
@@ -138,16 +175,45 @@ export function ActionIcon({
       );
     }
     case "trash": {
-      return <TrashIcon className={glyph} />;
+      const bin = <TrashIcon className={glyph} />;
+      const [only, ...rest] = action.paths;
+      // The log does not say what was a folder. A name with no extension can
+      // be one, and one of no known type would draw as a blank page.
+      return only === undefined || rest.length > 0 || !extensionOf(only) ? (
+        bin
+      ) : (
+        <FileTypeIcon className={box} fileName={nameOf(only)} unknown={bin} />
+      );
     }
     case "chat": {
       return <ChatCircleIcon className={glyph} />;
     }
     case "permission": {
-      return <ShieldCheckIcon className={glyph} />;
+      const shield = <ShieldCheckIcon className={glyph} />;
+      if (action.path !== undefined) {
+        return <FileSystemFolderGlyph className={box} />;
+      }
+      return action.app === undefined ? (
+        shield
+      ) : (
+        <PermittedAppIcon app={action.app} className={box} fallback={shield} />
+      );
     }
     case "app": {
-      return <PlugsIcon className={glyph} />;
+      const plugs = <PlugsIcon className={glyph} />;
+      const app = iconsByName.apps.get(action.name);
+      return app ? (
+        <AppIcon
+          className={box}
+          fallback={plugs}
+          icon={app.icon}
+          name={app.name}
+          site={app.site}
+          size="sm"
+        />
+      ) : (
+        plugs
+      );
     }
     case "error": {
       return <WarningCircleIcon className={glyph} />;
@@ -159,7 +225,12 @@ export function ActionIcon({
       return <GearSixIcon className={glyph} />;
     }
     case "account": {
-      return <UserCircleIcon className={glyph} />;
+      const type = iconsByName.providers.get(action.name);
+      return type === undefined ? (
+        <UserCircleIcon className={glyph} />
+      ) : (
+        <ProviderMark className={box} type={type} />
+      );
     }
     case "put-back": {
       const [only, ...rest] = action.paths;
@@ -170,6 +241,27 @@ export function ActionIcon({
       );
     }
     case "change": {
+      const extension =
+        action.thing === "extension"
+          ? iconsByName.extensions.get(action.name)
+          : undefined;
+      if (extension) {
+        // The glyph's color too, for the puzzle piece it draws without an icon.
+        return <ExtensionIcon className={glyph} extension={extension} />;
+      }
+      const project =
+        action.thing === "project"
+          ? iconsByName.projects.get(action.name)
+          : undefined;
+      if (project) {
+        return (
+          <ProjectMark
+            className={cn(size === "lg" && "size-7 rounded-[7px] text-[17px]")}
+            project={project}
+            size={size === "sm" ? "sm" : "md"}
+          />
+        );
+      }
       const Glyph = CHANGE_GLYPHS[action.thing];
       return <Glyph className={glyph} />;
     }
@@ -185,6 +277,44 @@ export function ActionIcon({
       );
     }
   }
+}
+
+/** A Mac app a chat was allowed or refused, drawn as any other app's icon is. */
+function PermittedAppIcon({
+  app,
+  className,
+  fallback,
+}: {
+  app: string;
+  className: string;
+  fallback: ReactNode;
+}) {
+  return (
+    <AppIcon
+      className={className}
+      fallback={fallback}
+      icon={useMacAppIconUrl(app)}
+      name={app}
+      size="sm"
+    />
+  );
+}
+
+/** An AI provider's mark, in its own colors where they read on the page. */
+function ProviderMark({
+  className,
+  type,
+}: {
+  className: string;
+  type: AIProviderType;
+}) {
+  return (
+    <AIProviderIcon
+      className={cn("shrink-0", className)}
+      colored={readsInColor(type, useScreenTheme())}
+      type={type}
+    />
+  );
 }
 
 /** The built-in page a screen row names by its title, as "Chats" or the "Settings" of "Settings › General". */

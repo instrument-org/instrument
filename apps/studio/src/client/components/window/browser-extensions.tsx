@@ -197,7 +197,8 @@ export function useExtensionActions() {
 /**
  * An extension's own icon, as the store shows it. One whose manifest names
  * none gets the icon of its button, which the browser session's `crx:`
- * handler serves while it runs.
+ * handler serves while it runs, and one whose icon does not load the puzzle
+ * piece.
  */
 export function ExtensionIcon({
   className,
@@ -206,17 +207,21 @@ export function ExtensionIcon({
   className: string;
   extension: BrowserExtension;
 }) {
-  if (!extension.enabled && !extension.icon) {
+  const [failed, setFailed] = useState<string>();
+  const src =
+    extension.icon ??
+    `crx://extension-icon/${extension.id}/32/1?partition=${BROWSER_EXTENSIONS_SESSION}`;
+  if ((!extension.enabled && !extension.icon) || failed === src) {
     return <PuzzlePieceIcon className={className} />;
   }
   return (
     <img
       alt=""
       className={className}
-      src={
-        extension.icon ??
-        `crx://extension-icon/${extension.id}/32/1?partition=${BROWSER_EXTENSIONS_SESSION}`
-      }
+      onError={() => {
+        setFailed(src);
+      }}
+      src={src}
     />
   );
 }

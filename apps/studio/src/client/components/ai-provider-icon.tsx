@@ -128,6 +128,17 @@ const PROVIDER_ICON_MAP: Record<
   "z-ai": ZAI,
 };
 
+/** The providers whose own colors sink into a dark ground, and into a light one. */
+const SINKS_IN: Record<"dark" | "light", ReadonlySet<AIProviderType>> = {
+  dark: new Set(["deepinfra", "fireworks", "z-ai"]),
+  light: new Set(["openrouter"]),
+};
+
+/** Whether a provider's mark can be read in its own colors on a ground; one that sinks into it is drawn there in one color. */
+export function readsInColor(type: AIProviderType, ground: "dark" | "light") {
+  return !SINKS_IN[ground].has(type);
+}
+
 export function AIProviderIcon({
   className = "size-5",
   colored = false,

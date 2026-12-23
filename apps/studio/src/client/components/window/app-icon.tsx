@@ -13,7 +13,7 @@ import {
   plateFit,
   readsOnDark,
 } from "@/shared/icon-fit";
-import { type CSSProperties, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 
 /**
  * The dot at the top right of an app's icon while its own sign-in needs the
@@ -46,7 +46,9 @@ export function SignInBadge({ className }: { className?: string }) {
  * site with no icon anywhere has the initial every surface draws for it; with
  * no site to ask, the app's own initial on a quiet tile fills the box, so a
  * missing mark reads as missing everywhere. Bare in a dark scheme, a glyph or
- * circle whose ink is too dark to read there stands on the white plate.
+ * circle whose ink is too dark to read there stands on the white plate. Given
+ * a `fallback`, an icon that is not in yet, does not load or was never there
+ * is the fallback instead.
  *
  * On a plate (`plate`), as wherever an app's icon is 40px or larger, every
  * icon fills one rounded square, so a glyph and an app's own tile read as
@@ -64,6 +66,7 @@ export function SignInBadge({ className }: { className?: string }) {
  */
 export function AppIcon({
   className,
+  fallback,
   ground = "page",
   icon,
   name,
@@ -72,6 +75,8 @@ export function AppIcon({
   size = "md",
 }: {
   className?: string;
+  /** What to draw, in the icon's box, until its look is in and where it has no picture; an empty box and then an initial otherwise. */
+  fallback?: ReactNode;
   /** What a plate sits on: the page, or a toast, whose glass is the other theme's shade. */
   ground?: "page" | "toast";
   /** The app's own icon, its installed Mac app's, or the directory's mark for the service, drawn in place of the site's. */
@@ -117,6 +122,7 @@ export function AppIcon({
   const markUrl =
     !icon && site && theme === "dark" ? siteMarkUrl(site, "dark") : undefined;
   const mark = markUrl === markMissing ? undefined : markUrl;
+  const [failedIcon, setFailedIcon] = useState<string>();
   const look = useIconLook(icon ?? mark ?? (site ? faviconUrl : undefined));
   // An SVG drawn in the dark scheme can carry another half for it.
   const ink =
@@ -218,7 +224,10 @@ export function AppIcon({
               : undefined
       }
     >
-      {cutout ? (
+      {fallback !== undefined &&
+      (look === undefined || (icon !== undefined && failedIcon === icon)) ? (
+        fallback
+      ) : cutout ? (
         <img
           alt={name ?? ""}
           className="size-full object-contain"
@@ -242,6 +251,9 @@ export function AppIcon({
           // process answers, so the ones below the fold wait until the
           // scroll nears them rather than all arriving on open.
           loading="lazy"
+          onError={() => {
+            setFailedIcon(icon);
+          }}
           src={icon}
           style={fitStyle(ink, onPlate)}
         />
@@ -263,10 +275,12 @@ export function AppIcon({
           // at the corners.
           className={cn("size-full border-0", corners, plate && "ring-0")}
           fallback={
-            <FaviconFallback
-              className={cn("size-full", corners)}
-              label={site}
-            />
+            fallback ?? (
+              <FaviconFallback
+                className={cn("size-full", corners)}
+                label={site}
+              />
+            )
           }
           // An app goes by its name, never its site's host.
           hasTooltip={false}

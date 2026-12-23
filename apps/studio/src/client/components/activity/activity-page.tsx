@@ -15,6 +15,10 @@ import {
 import { firstAndMore } from "@/client/components/toast-leads";
 import { useModelName } from "@/client/components/activity/activity-requests";
 import {
+  type IconsByName,
+  useIconsByName,
+} from "@/client/components/activity/icons-by-name";
+import {
   acrossSeam,
   dayLabel,
   type ActivityRequest,
@@ -251,6 +255,7 @@ export function ActivityPage({
   const view = viewOf(show);
   const queryClient = useQueryClient();
   const modelName = useModelName();
+  const iconsByName = useIconsByName();
   const words = { trash: osConventions().trash };
 
   const actions = useInfiniteQuery({
@@ -477,6 +482,7 @@ export function ActivityPage({
   const details = picked ? (
     <ActivityDetails
       entry={picked}
+      iconsByName={iconsByName}
       key={picked.id}
       onClose={() => {
         pick(undefined);
@@ -632,6 +638,7 @@ export function ActivityPage({
               cards={cards}
               checked={checked}
               hasMore={isLoading}
+              iconsByName={iconsByName}
               isBottomCovered={isListNarrow && details !== null}
               isMixed={isMixed}
               isSelecting={checkedEntries.length > 0}
@@ -891,6 +898,7 @@ function ActivityList({
   checked,
   cards,
   hasMore,
+  iconsByName,
   isBottomCovered,
   isMixed,
   isSelecting,
@@ -906,6 +914,7 @@ function ActivityList({
   /** The closed groups over the rows, which scroll with them. */
   cards: React.ReactNode;
   hasMore: boolean;
+  iconsByName: IconsByName;
   /** Whether the details cover the list's lower part, which the rows then clear. */
   isBottomCovered: boolean;
   /** Whether the rows are of every kind. */
@@ -1186,6 +1195,7 @@ function ActivityList({
                           ? announcedIcons.get(item.action.url)
                           : undefined
                       }
+                      iconsByName={iconsByName}
                       isMixed={isMixed}
                     />
                   }

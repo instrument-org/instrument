@@ -545,7 +545,7 @@ describe("Settings > Account", () => {
     renderWithProviders(<AccountSection />);
 
     expect(
-      await screen.findByText("Start a free trial of Instrument AI"),
+      await screen.findByText("Start a free trial of Instrument’s AI"),
     ).toBeDefined();
     expect(
       await screen.findByText(

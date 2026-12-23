@@ -301,8 +301,8 @@ function PlanGroup({ status }: { status: Status }) {
               isTrial
                 ? "Free trial"
                 : offerTrial
-                  ? // copy: neil
-                    `Start a free trial of ${APP_NAME} AI`
+                  ? // copy: jeremy
+                    `Start a free trial of ${APP_NAME}’s AI`
                   : account.tier === "free"
                     ? "Free account"
                     : "No plan"

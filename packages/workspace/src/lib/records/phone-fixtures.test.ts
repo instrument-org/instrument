@@ -249,6 +249,16 @@ describe("a computer reading the phone's logs", () => {
       "user",
     ]);
     const asked = messages.at(-1)?.id;
+    expect(
+      messages.at(-1)?.parts.find((part) => part.type === "data-suggestions")
+        ?.data,
+    ).toEqual({
+      lines: [
+        "Make a planting calendar for them.",
+        "Which ones can share a bed?",
+      ],
+      picked: 0,
+    });
 
     const { actions, ran, ranOn, told } = actionsFor();
     await answerAsksHere(

@@ -1,4 +1,4 @@
-import { ChatIdSchema, StoreId } from "@instrument-org/workspace/client";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { lookUpReplyLinkTitles, startReplyLinkTitles } from "./link-titles";

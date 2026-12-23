@@ -430,4 +430,29 @@ describe("the host's boot", () => {
       standIn.happened.filter((what) => what === "suggestions read again"),
     ).toHaveLength(1);
   });
+
+  it("tells main what a Claude account says of Fast, for the model picker main serves", async () => {
+    const main = makeMain();
+    const told: [string, string | undefined][] = [];
+    standIn.config = {
+      ...(standIn.config as ConfigFromMain),
+      noteReportedFastMode: (providerConfigId, disabledReason) => {
+        told.push([providerConfigId, disabledReason]);
+      },
+    } satisfies ConfigFromMain;
+    const { sendMainState, start } = await bootHost(main, 1);
+    const started = start();
+    await sendMainState();
+    await started;
+    // The gateway this run loaded, which a Claude account's turn tells.
+    const { noteReportedFastMode } = await import("@instrument-org/ai-gateway");
+
+    noteReportedFastMode("claude-1", "extra_usage_disabled");
+    noteReportedFastMode("claude-1", undefined);
+
+    expect(told).toEqual([
+      ["claude-1", "extra_usage_disabled"],
+      ["claude-1", undefined],
+    ]);
+  });
 });

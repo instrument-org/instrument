@@ -1,4 +1,4 @@
-import { aiGatewayApp } from "@instrument-org/ai-gateway";
+import { aiGatewayApp, onReportedFastMode } from "@instrument-org/ai-gateway";
 import { type SupportedMessagePort } from "@orpc/client/message-port";
 import ms from "ms";
 
@@ -153,17 +153,23 @@ export async function startInHost(): Promise<void> {
   await whenSentWhole(mainState, MAIN_STATE_WAIT_MS);
   installCopierFromMain(main, values);
   const fromMain = configFromMain({ main: mainLink, start, state: mainState });
+  const config = workspaceConfigOf({
+    ...fromMain,
+    ...values,
+    captureException: withCallBreadcrumbs(fromMain.captureException),
+  });
   setHostContext(
     await startWorkspaceActor({
       aiGatewayApp,
-      config: workspaceConfigOf({
-        ...fromMain,
-        ...values,
-        captureException: withCallBreadcrumbs(fromMain.captureException),
-      }),
+      config,
       launchedAt: start.launchedAt,
     }),
   );
+  // What a Claude account says of Fast is heard by the model gateway here,
+  // and the model picker main serves reads main's copy.
+  onReportedFastMode((providerConfigId, disabledReason) => {
+    config.noteReportedFastMode?.(providerConfigId, disabledReason);
+  });
   // The standing suggestions are read again whenever the person turns
   // suggesting the next message on or off.
   let suggesting = mainState.current().preferences.maySuggestNextMessage;

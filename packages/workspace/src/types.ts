@@ -854,6 +854,15 @@ export interface WorkspaceConfig {
    */
   noteHostedRefusal?: (refusal: PlatformRefusal) => void;
   /**
+   * Told whenever a Claude account's Claude Code says Fast is off for a
+   * connection, or on again (`undefined`), so the model picker main serves
+   * offers what the account can run (`noteReportedFastMode`).
+   */
+  noteReportedFastMode?: (
+    providerConfigId: string,
+    disabledReason: string | undefined,
+  ) => void;
+  /**
    * What a web search through the platform is sent with, asked for each
    * search (`platformWebSearch`); undefined while no one is signed in to
    * Instrument.

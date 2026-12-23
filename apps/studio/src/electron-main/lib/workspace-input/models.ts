@@ -1,3 +1,4 @@
+import { noteReportedFastMode } from "@instrument-org/ai-gateway/electron";
 import { type WorkspaceInput } from "@instrument-org/workspace/electron";
 
 import {
@@ -48,6 +49,7 @@ export function modelsInput(): Pick<
   | "modelCache"
   | "modelRoutes"
   | "noteHostedRefusal"
+  | "noteReportedFastMode"
   | "platformSearchRequest"
   | "refreshExpiredCredentials"
   | "replaceRefusedCredential"
@@ -73,6 +75,7 @@ export function modelsInput(): Pick<
     noteHostedRefusal: (refusal) => {
       noteHostedRefusal(refusal);
     },
+    noteReportedFastMode,
     platformSearchRequest,
     refreshExpiredCredentials: async (providerConfigId) => {
       const refreshed = await Promise.all([

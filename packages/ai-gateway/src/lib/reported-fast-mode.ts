@@ -9,7 +9,9 @@ import ms from "ms";
  */
 const LAPSES_MS = ms("30 minutes");
 const reasons = new Map<string, { at: number; reason: string }>();
-const listeners = new Set<() => void>();
+const listeners = new Set<
+  (providerConfigId: string, disabledReason: string | undefined) => void
+>();
 
 export function noteReportedFastMode(
   providerConfigId: string,
@@ -23,7 +25,7 @@ export function noteReportedFastMode(
   }
   if (held !== disabledReason) {
     for (const listener of listeners) {
-      listener();
+      listener(providerConfigId, disabledReason);
     }
   }
 }
@@ -33,8 +35,13 @@ export function fastModeDisabledReason(providerConfigId: string) {
   return held && Date.now() - held.at < LAPSES_MS ? held.reason : undefined;
 }
 
-/** Calls `listener` whenever a connection's reason changes. */
-export function onReportedFastMode(listener: () => void) {
+/** Calls `listener` with a connection and its new reason whenever that reason changes. */
+export function onReportedFastMode(
+  listener: (
+    providerConfigId: string,
+    disabledReason: string | undefined,
+  ) => void,
+) {
   listeners.add(listener);
   return () => {
     listeners.delete(listener);

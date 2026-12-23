@@ -9,7 +9,11 @@ import {
   feedbackOfferRefusal,
   lastFeedbackOffer,
   recordFeedbackOffer,
+  recordSiteSuggested,
 } from "../lib/feedback-offers";
+import { isConnected, readConnection } from "../lib/apps/connection";
+import { loadApp } from "../lib/apps/store";
+import { maySuggestApp, suggestableSite } from "../lib/apps/suggestion";
 import { getCurrentDate } from "../lib/get-current-date";
 import { getWorkspaceConfig } from "../lib/workspace-config";
 import {
@@ -32,6 +36,8 @@ const OfferFeedbackOutputSchema = z.union([
     asked: z.literal(true).optional(),
     /** The problem report this answers, when the person was asked about one. */
     report: z.string().optional(),
+    /** The app this suggests for the directory, which the card names. */
+    suggestion: z.object({ name: z.string() }).optional(),
     /** The picture of the window the chat took answering this message, which the card attaches to the report. */
     picture: BrowserScreenshotSchema.optional(),
     /**
@@ -59,6 +65,9 @@ const OfferFeedbackOutputSchema = z.union([
  * it can read an ask in any words or language; the call is taken at its word
  * because a card sends nothing until the person presses Send. A task shows no
  * card either way. A refused call shows no card.
+ *
+ * An offer to suggest an app for the directory (`app`) has its own limit, once
+ * for each app, and neither counts toward the others' nor waits on them.
  */
 const offerFeedbackCapability = defineCapability({
   input: z.object({
@@ -77,6 +86,10 @@ const offerFeedbackCapability = defineCapability({
     reportId: z.string().optional().meta({
       description:
         "The ID of the problem report the user's message is about, a 12-character code such as 'abcd2345efgh', copied exactly. It files the answer with that report, so give it here whenever the message has one, even when `writeup` names it too. The team keeps the report; there is nothing to look up. Leave it out when the message has none.",
+    }),
+    app: z.string().optional().meta({
+      description:
+        "The `id` of an app you connected and used, when a note says it isn't in the app directory: the card asks the user whether to suggest it. `title` is then 'Add <name> to the app directory', `reason` that it works and isn't listed, and `writeup` one or two sentences: the address it works at, how it was connected, and which kinds of things worked. Nothing from the user's account goes in it: no names, no amounts, no titles.",
     }),
     tag: z.enum(["bug", "slow", "idea", "other"]).optional().meta({
       description:
@@ -109,6 +122,17 @@ const offerFeedbackCapability = defineCapability({
             : undefined;
           return picture === undefined ? {} : { picture };
         };
+        if (input.app !== undefined) {
+          const suggestion = await suggest(input.app, {
+            asked: input.userAsked === true,
+          });
+          if (suggestion !== undefined) {
+            return ok({ offered: true as const, suggestion });
+          }
+          if (!input.userAsked) {
+            return ok({ offered: false as const, reason: "recent" as const });
+          }
+        }
         const report = reportIn(input.reportId);
         if (input.userAsked || report !== undefined) {
           return ok({
@@ -139,9 +163,11 @@ const offerFeedbackCapability = defineCapability({
       toModelOutput: ({ output }) => ({
         type: "text",
         value: output.offered
-          ? output.asked
-            ? "Nothing is sent yet: a card under your reply asks the user whether to send it. The card doesn't show your answer, so end with the whole answer to what they asked, and leave out the card, the team and sending, which the card covers."
-            : "The user sees your write-up on a card and decides there, so your reply leaves the card to speak for itself and carries on with the work."
+          ? output.suggestion
+            ? `Nothing is sent yet: a card under your reply asks the user whether to suggest ${output.suggestion.name}. End with the whole answer to what they asked, and leave out the card and the directory.`
+            : output.asked
+              ? "Nothing is sent yet: a card under your reply asks the user whether to send it. The card doesn't show your answer, so end with the whole answer to what they asked, and leave out the card, the team and sending, which the card covers."
+              : "The user sees your write-up on a card and decides there, so your reply leaves the card to speak for itself and carries on with the work."
           : output.reason === "background"
             ? "No card: only the chat offers this. Say what broke in your report to the chat."
             : "No card was shown this time, as is usual for an offer of your own; your reply carries on with the work. If the user asked for this, call again with `userAsked` true.",
@@ -200,9 +226,36 @@ export function offeredIn(messages: readonly SessionMessage.WithParts[]) {
         part.type === "tool-offer_feedback" &&
         part.state === "output-available" &&
         part.output.offered &&
-        !part.output.asked,
+        !part.output.asked &&
+        !part.output.suggestion,
     ),
   );
+}
+
+/**
+ * The app as its card names it, recorded as offered, or undefined when there
+ * is nothing to suggest: the app isn't connected here, the directory lists it,
+ * or it was offered before and the person didn't ask.
+ */
+async function suggest(
+  slug: string,
+  { asked }: { asked: boolean },
+): Promise<undefined | { name: string }> {
+  const loaded = await loadApp(slug);
+  if (loaded.isErr()) {
+    return undefined;
+  }
+  const { manifestHash, name } = loaded.value;
+  const site = suggestableSite(loaded.value);
+  if (
+    site === undefined ||
+    !isConnected(await readConnection(slug), manifestHash) ||
+    (!asked && !(await maySuggestApp(loaded.value)))
+  ) {
+    return undefined;
+  }
+  await recordSiteSuggested(site);
+  return { name };
 }
 
 /** The report ID a call gave, or undefined for anything that isn't one, which a model can fill the field with. */

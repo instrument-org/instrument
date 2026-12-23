@@ -25,6 +25,7 @@ import {
   tabOfSession,
   takenOverFrom,
 } from "../../../lib/tab-activity";
+import { forgetPageRequests, notePageEvent } from "../../../lib/page-requests";
 import { refuseAmbiguousRoleFind } from "../../../lib/strict-role-find";
 import { StoreId } from "../../../schemas/store-id";
 import { type ChatId } from "../../../schemas/chat-id";
@@ -475,6 +476,7 @@ export function handleTaskCdpClient(
       // took its page, which is then a new page of the same tab: the agent
       // hears that tab come back, to attach to again.
       onDetach: () => {
+        forgetPageRequests(sessionId, tab.targetId);
         forget(tab.tabId);
         queue = queue
           .then(async () => {
@@ -489,7 +491,19 @@ export function handleTaskCdpClient(
       // than one element, does nothing (`strict-role-find.ts`).
       refuseAnswer: (method, result) =>
         refuseAmbiguousRoleFind(sessionId, method, result),
-      send,
+      // What the agent hears of the page's requests is what its next read
+      // waits for (`page-requests.ts`).
+      send: (payload) => {
+        if ("method" in payload) {
+          notePageEvent(sessionId, {
+            event: payload,
+            pageAddress: () => browser.getTargetAddress(tab.targetId),
+            pageSession: entry.sessionId,
+            targetId: tab.targetId,
+          });
+        }
+        send(payload);
+      },
       sessionId: entry.sessionId,
       targetId: tab.targetId,
       workspaceConfig,
@@ -946,6 +960,7 @@ export function handleTaskCdpClient(
       return;
     }
     closed = true;
+    forgetPageRequests(sessionId);
     stopAnnouncing();
     stopClosing();
     for (const stop of watches.values()) {

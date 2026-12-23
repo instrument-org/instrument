@@ -155,7 +155,7 @@ describe.runIf(runs)("unsandboxed uutils under a deny-all profile", () => {
     expect({ status, stderr }).toMatchInlineSnapshot(`
       {
         "status": 1,
-        "stderr": "head: cannot open 'words.txt' for reading: Permission denied
+        "stderr": "head: cannot open 'words.txt' for reading: Operation not permitted
       ",
       }
     `);

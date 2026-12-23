@@ -2,7 +2,11 @@ import { type ParsedLocation } from "@tanstack/react-router";
 
 import { shouldRestoreScroll } from "./scroll-restoration";
 import { type TabRouter } from "./tab-router";
-import { restoreTabView, scrollsOf } from "./tab-view-state";
+import {
+  RESTORE_LONGEST_MS,
+  restoreTabView,
+  scrollsOf,
+} from "./tab-view-state";
 import { type TabView } from "@/shared/tabs";
 
 /** Where a tab's screen was scrolled at each history entry it left, by the entry's key. */
@@ -72,6 +76,7 @@ export function keepEntryScrolls(router: TabRouter, root: HTMLElement) {
       root,
       { focus: null, scrolls: kept },
       () => undefined,
+      { longestMs: RESTORE_LONGEST_MS },
     );
   });
   return () => {

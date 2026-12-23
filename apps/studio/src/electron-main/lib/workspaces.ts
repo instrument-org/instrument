@@ -981,32 +981,47 @@ function toResolved(entry: RegistryEntry, pinned: boolean): ResolvedWorkspace {
   };
 }
 
-const LOCK_STALE_MS = 10_000;
+/** How old a lock naming no process is before its writer is taken to have died part way through making it. */
+const LOCK_UNNAMED_MS = 10_000;
+/** How long to try for a lock nothing is seen to hold: a folder that can't be written, a full disk. */
 const LOCK_WAIT_MS = 2000;
+/** How long to wait on another running copy of the app, whose update takes milliseconds of work however long it waits for a turn. */
+const LOCK_HELD_WAIT_MS = 15_000;
+/** How long between looks at who holds the lock, which can start a system program. */
+const LOCK_LOOK_MS = 250;
 
 /**
- * Serialize registry writes across processes with a lock file. A boot is
- * never held hostage to it: past the wait, or on a lock older than any write
- * takes, the update goes ahead.
+ * Serialize registry writes across processes with a lock file, which names
+ * the process holding it. One whose process has ended is taken over at once,
+ * and one held by a running copy of the app is waited for. A boot is never
+ * held hostage to it: past the wait the update goes ahead.
  */
 function withRegistryLock<T>(userDataDir: string, run: () => T): T {
   const lock = `${registryPath(userDataDir)}.lock`;
   fs.mkdirSync(userDataDir, { recursive: true });
-  const deadline = Date.now() + LOCK_WAIT_MS;
+  const started = Date.now();
+  let deadline = started + LOCK_WAIT_MS;
+  let lookedAt = Number.NEGATIVE_INFINITY;
   let held = false;
   while (!held && Date.now() <= deadline) {
     try {
       fs.writeFileSync(lock, process.pid.toString(), { flag: "wx" });
       held = true;
     } catch {
-      try {
-        if (Date.now() - fs.statSync(lock).mtimeMs > LOCK_STALE_MS) {
-          fs.rmSync(lock, { force: true });
-          continue;
+      if (Date.now() - lookedAt >= LOCK_LOOK_MS) {
+        lookedAt = Date.now();
+        const state = registryLockState(lock);
+        if (state === "abandoned") {
+          try {
+            fs.rmSync(lock, { force: true });
+            continue;
+          } catch {
+            // Waited on like one that is held.
+          }
         }
-      } catch {
-        // A lock that can be neither made nor read nor removed (a folder that
-        // can't be written, a full disk) is waited on like one that is held.
+        if (state === "held") {
+          deadline = started + LOCK_HELD_WAIT_MS;
+        }
       }
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
     }
@@ -1017,6 +1032,26 @@ function withRegistryLock<T>(userDataDir: string, run: () => T): T {
     if (held) {
       fs.rmSync(lock, { force: true });
     }
+  }
+}
+
+/** Whether the registry's lock is a running copy of the app's, one left by a process that ended, or can't be told (gone again, or unreadable). */
+function registryLockState(lock: string): "abandoned" | "held" | "unknown" {
+  try {
+    const holder = fs.readFileSync(lock, "utf8");
+    if (holder.trim() === "") {
+      return Date.now() - fs.statSync(lock).mtimeMs > LOCK_UNNAMED_MS
+        ? "abandoned"
+        : "unknown";
+    }
+    if (liveHolderOf(lock) !== null) {
+      return "held";
+    }
+    // Still the same one, not another's made since.
+    return fs.readFileSync(lock, "utf8") === holder ? "abandoned" : "unknown";
+    // oxlint-disable-next-line studio/no-read-error-as-missing -- an unreadable lock is waited on, never taken for a missing one
+  } catch {
+    return "unknown";
   }
 }
 

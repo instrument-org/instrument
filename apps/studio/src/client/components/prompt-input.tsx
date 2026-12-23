@@ -376,6 +376,8 @@ interface PromptInputProps {
   onWordsChange?: (words: string) => void;
   /** Shows where a quote's words are, when its card is pressed. */
   onShowQuote?: (words: string) => void;
+  /** Whether files let go anywhere on the box's page attach to it, as the page's one message box; off for a box among a chat's messages. */
+  takesPageFiles?: boolean;
 }
 
 /** Shift with the command key and Return: sends once the agent is done. */
@@ -436,6 +438,7 @@ export const PromptInput = ({
   onEmptyChange,
   onWordsChange,
   onShowQuote,
+  takesPageFiles = true,
 }: PromptInputProps) => {
   const features = useAtomValue(featuresAtom);
   const isActiveTab = useIsActiveTab();
@@ -1570,8 +1573,6 @@ export const PromptInput = ({
           </motion.div>
         )}
       </AnimatePresence>
-      {/* The box itself takes files, so the page around it still takes them
-          as a page does. */}
       <FileDropRegion
         enabled={isActiveTab}
         note="Drop to attach to your message"
@@ -1581,6 +1582,7 @@ export const PromptInput = ({
         onFoldersDropped={attachFolders}
         onLinkDropped={(url) => promptEditorRef.current?.insertText(url)}
         ownChat={id}
+        takesPageFiles={takesPageFiles}
       >
         <ComposerFrame
           actions={

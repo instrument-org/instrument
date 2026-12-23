@@ -702,30 +702,14 @@ export class RecordsCopy implements DevicesCopy {
 
   /**
    * Moves files of a group taken into the local copy after its local copy
-   * went to the Trash here (`dir`: the group's folder in `arriving/`, or
-   * one an earlier build made again in the local copy) in with what
-   * {@link removeGroup} keeps, so Put Back brings them back with the rest
-   * and nothing of them is deleted. Given `onlyCopies`, moves nothing
-   * unless the folder has every line of every file in `dir`, as it does
-   * of files that were only taken in. Answers whether `dir` is gone.
+   * went to the Trash here (`dir`: the group's folder in `arriving/`) in
+   * with what {@link removeGroup} keeps, so Put Back brings them back with
+   * the rest and nothing of them is deleted.
    */
-  keepTakenInAfterTrash(
-    group: string,
-    dir: string,
-    onlyCopies = false,
-  ): Promise<boolean> {
+  keepTakenInAfterTrash(group: string, dir: string): Promise<void> {
     return this.#enqueue(async () => {
       // A move into what removals keep that was cut short, still beside where it was going.
       await this.#mergeInterruptedMoves(this.#keptDir());
-      const names = await filesUnder(dir, (name) =>
-        this.#keepsSystemFile(group, name),
-      );
-      if (names === undefined) {
-        return false;
-      }
-      if (onlyCopies && !(await this.#folderHasAll(group, dir, names))) {
-        return false;
-      }
       const kept = path.join(this.#keptDir(), group);
       await makeDirs(path.dirname(kept));
       const moving = tempBeside(kept);
@@ -733,7 +717,7 @@ export class RecordsCopy implements DevicesCopy {
         await fs.promises.rename(dir, moving);
       } catch (error) {
         if (isMissing(error)) {
-          return true;
+          return;
         }
         throw error;
       }
@@ -741,7 +725,6 @@ export class RecordsCopy implements DevicesCopy {
       await mergeFolder(moving, kept, (name) =>
         this.#kindOf(path.posix.join(group, name)),
       );
-      return true;
     });
   }
 
@@ -788,35 +771,6 @@ export class RecordsCopy implements DevicesCopy {
       await this.#cloneOver(from, to, makeDirs);
     }
     return whole;
-  }
-
-  /** Whether the folder has every line of every file of a group's in `dir`, named by `names`. */
-  async #folderHasAll(
-    group: string,
-    dir: string,
-    names: readonly string[],
-  ): Promise<boolean> {
-    for (const name of names) {
-      const file = path.posix.join(group, name);
-      const found = this.#kindOf(file);
-      const stats = await this.#folderStat(this.folderPath(file));
-      if (!found || !stats?.isFile() || this.#keptNow(file, stats)) {
-        return false;
-      }
-      const mine = await fs.promises.readFile(path.join(dir, name));
-      const mode = found.kind.mode ?? "lines";
-      if (mode === "once") {
-        if (stats.size !== mine.length) {
-          return false;
-        }
-        continue;
-      }
-      const theirs = await this.#folderRead(this.folderPath(file));
-      if (mode === "whole" ? !theirs.equals(mine) : !startsWith(theirs, mine)) {
-        return false;
-      }
-    }
-    return true;
   }
 
   /**
@@ -1115,7 +1069,8 @@ export class RecordsCopy implements DevicesCopy {
   async settled(): Promise<void> {
     await this.sendChanged({ atOnce: true });
     for (;;) {
-      if (this.#sendTimer !== undefined) {
+      // What a group put back in the local copy waits with no timer.
+      if (this.#sendTimer !== undefined || this.#toSend.size > 0) {
         realClearTimeout(this.#sendTimer);
         this.#sendTimer = undefined;
         void this.#enqueue(() => this.#sendWaiting());
@@ -2333,17 +2288,28 @@ export class RecordsCopy implements DevicesCopy {
         this.#wroteFile(file, "cleared", mine.length);
         this.#keep(file, mine);
       }
-      await fs.promises.rm(local + CLEARED_SUFFIX, { force: true });
+      const note = await readIfThere(local + CLEARED_SUFFIX);
+      if (note?.length === cleared.length) {
+        await fs.promises.rm(local + CLEARED_SUFFIX, { force: true });
+      } else {
+        // More was cleared as this was sent, which the note says too.
+        this.wrote(file);
+      }
       return;
     }
 
     if (!stats) {
-      if (mine.length > 0) {
-        await this.#inFolder(to, () =>
-          replaceFile(to, mine, this.#makeFolderDir),
-        );
-        this.#wroteFile(file, "copied", mine.length);
+      if (mine.length === 0) {
+        // Its writer has made it and not yet written a line. Nothing was
+        // sent, and saying it was would have the group, not in the folder
+        // yet, read as one another device removed.
+        this.#positions.delete(file);
+        return;
       }
+      await this.#inFolder(to, () =>
+        replaceFile(to, mine, this.#makeFolderDir),
+      );
+      this.#wroteFile(file, "copied", mine.length);
       this.#keep(file, mine);
       return;
     }

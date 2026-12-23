@@ -201,9 +201,12 @@ describe("LoadSkill", () => {
       await createSkill({ name: "stuck-skill" });
       const stuck = stuckFile(path.join(skillsDir, "stuck-skill", "SKILL.md"));
       readLimit.ms = 50;
+      const args = baseExecuteArgs();
+      const config = getWorkspaceConfig();
+      setWorkspaceConfig({ ...config, cloudServiceOf: () => "icloud-drive" });
       try {
         const result = await runTool(LoadSkill, {
-          ...baseExecuteArgs(),
+          ...args,
           input: { explanation: "loading", name: "stuck-skill" },
         });
         expect(result._unsafeUnwrapErr()).toMatchInlineSnapshot(`
@@ -214,6 +217,7 @@ describe("LoadSkill", () => {
         `);
       } finally {
         readLimit.ms = 0;
+        setWorkspaceConfig(config);
         await stuck.releaseRead();
       }
     },

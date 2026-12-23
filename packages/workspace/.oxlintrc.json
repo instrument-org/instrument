@@ -338,6 +338,9 @@
         "src/lib/work-folders.ts",
         // Read only by scripts/refresh-agent-browser-guide.ts, never the app.
         "src/lib/agent-browser-guide-source.ts",
+        // A test's file system, whose operations are synchronous so that a
+        // seed decides their order.
+        "src/lib/local-records/simulation/*.ts",
         // Where the sync wrappers are defined; the rule reports their callers.
         "src/lib/json-record-file.ts",
         // Synchronous on purpose: a read, render and rename that relies on

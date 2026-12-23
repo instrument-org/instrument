@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import * as taskSlicesModule from "../../lib/chat/task-slices";
 import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
 import { recordMessageChanged } from "../../lib/record-changes";
@@ -179,6 +180,107 @@ describe("chats.live.tasks", () => {
       );
     });
     await turn.clear();
+  });
+});
+
+/** A file tool's read of a file, which a reply of the session's made. */
+async function fileReadIn(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  filePath: string,
+) {
+  const { id: messageId } = await replyIn(chatId, sessionId);
+  const now = new Date();
+  (
+    await ChatWrites.savePart(
+      SessionMessagePart.coerce({
+        input: { explanation: "Reading it", filePath },
+        metadata: {
+          createdAt: now,
+          endedAt: now,
+          id: StoreId.newPartId(),
+          messageId,
+          sessionId,
+          startedAt: now,
+        },
+        output: {
+          content: "",
+          displayedLines: 0,
+          filePath,
+          offset: 0,
+          state: "exists",
+          totalLines: 0,
+        },
+        state: "output-available",
+        toolCallId: StoreId.newPartId(),
+        type: "tool-read_file",
+      }),
+      chatId,
+    )
+  )._unsafeUnwrap();
+}
+
+describe("a task's files in chats.tasks", () => {
+  /** A chat whose first message puts it in a project, with two tasks that have ended. */
+  async function harborChat() {
+    const chatId = await chatFor();
+    await writtenIn(chatId);
+    const own = sessionOfChat(chatId);
+    if (!own) {
+      throw new Error("The chat has no session of its own");
+    }
+    const { id: messageId } = await replyIn(chatId, own);
+    (
+      await ChatWrites.savePart(
+        SessionMessagePart.coerce({
+          data: {
+            project: {
+              folder: "/Users/mac-user/Harbor",
+              id: "p",
+              name: "Harbor",
+            },
+          },
+          metadata: {
+            createdAt: new Date(),
+            id: StoreId.newPartId(),
+            messageId,
+            sessionId: own,
+          },
+          type: "data-project",
+        }),
+        chatId,
+      )
+    )._unsafeUnwrap();
+    const counting = await chatTaskFor(chatId, {
+      forkedAtMessageId: messageId,
+    });
+    const labeling = await chatTaskFor(chatId, {
+      forkedAtMessageId: messageId,
+    });
+    await fileReadIn(chatId, counting, "/Users/mac-user/Harbor/orders.csv");
+    await fileReadIn(chatId, counting, "/Users/mac-user/Elsewhere/notes.csv");
+    await fileReadIn(chatId, labeling, "/Users/mac-user/Harbor/labels.docx");
+    const filesOf = async (task: StoreId.Session) => {
+      const tasks = await call(chats.tasks, { id: chatId }, { context });
+      return tasks
+        .find(({ id }) => id === task)
+        ?.slices.map(({ files }) => files);
+    };
+    return { chatId, counting, filesOf, labeling };
+  }
+
+  it("are those the chat the task came from says are the person's", async () => {
+    const { counting, filesOf } = await harborChat();
+    expect(await filesOf(counting)).toEqual([["orders.csv"]]);
+  });
+
+  it("are worked out again only for the task that was written in", async () => {
+    const { chatId, counting, filesOf, labeling } = await harborChat();
+    await filesOf(counting);
+    const slices = vi.spyOn(taskSlicesModule, "taskSlices");
+    await fileReadIn(chatId, labeling, "/Users/mac-user/Harbor/tins.pdf");
+    expect(await filesOf(labeling)).toEqual([["labels.docx", "tins.pdf"]]);
+    expect(slices).toHaveBeenCalledTimes(1);
   });
 });
 

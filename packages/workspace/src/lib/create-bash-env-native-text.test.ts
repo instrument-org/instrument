@@ -16,7 +16,6 @@ import {
   findNamingItsPrograms,
   xargsNamingItsProgram,
   xargsRunsParallel,
-  findComparesWithATime,
 } from "./shell-commands/native-text";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
@@ -251,21 +250,6 @@ describe("xargsRunsParallel", () => {
   });
 });
 
-describe("findComparesWithATime", () => {
-  it.each<[string[], boolean]>([
-    [[".", "-newermt", "2026-06-01"], true],
-    [["-L", ".", "-name", "*.md", "-newermt", "yesterday"], true],
-    [[".", "-newerat", "2026-06-01"], true],
-    [[".", "-newerBt", "2026-06-01"], true],
-    [[".", "-newerct", "2026-06-01"], true],
-    [[".", "-newermm", "ref.txt"], false],
-    [[".", "-newer", "ref.txt"], false],
-    [[".", "-mmin", "-5"], false],
-  ])("%j is %s", (args, expected) => {
-    expect(findComparesWithATime(args)).toBe(expected);
-  });
-});
-
 describe("splitPrefix", () => {
   it.each<[string[], string]>([
     [["-l", "2", "lines.txt"], "x"],
@@ -410,9 +394,10 @@ describe.skipIf(!vendored)("with the bundled uutils", () => {
     });
   });
 
-  it("answers find -newermt, which uutils find reads no date for", async () => {
+  // The builtin find reads no relative date.
+  it("answers find -newermt with a relative date", async () => {
     const result = await run(
-      "find . -maxdepth 1 -name 'a.txt' -newermt 2000-01-01",
+      "find . -maxdepth 1 -name 'a.txt' -newermt yesterday",
     );
     expect({ stdout: result.stdout, stderr: result.stderr }).toEqual({
       stdout: "./a.txt\n",

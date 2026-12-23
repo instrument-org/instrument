@@ -24,8 +24,6 @@ export type DarklineFailure = { reason: string };
 /** What an install says as it goes, a line at a time. */
 export type InstallProgress = (line: string) => void;
 
-const DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
-
 function programName(platform: NodeJS.Platform = process.platform) {
   return platform === "win32" ? "darkline.exe" : "darkline";
 }
@@ -117,7 +115,6 @@ export async function installArtifact({
     await downloadPinned({
       file: download,
       sha256: artifact.sha256,
-      timeoutMs: DOWNLOAD_TIMEOUT_MS,
       urls,
     });
     const downloaded = await fs.readFile(download);

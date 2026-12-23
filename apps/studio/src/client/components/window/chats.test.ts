@@ -15,6 +15,7 @@ import {
   type ChatFilters,
   chatTabMark,
   dayHeading,
+  draftName,
   draftTitle,
   emptyLineFor,
   type Filterable,
@@ -30,6 +31,7 @@ import {
   strongestMark,
   wordRanges,
 } from "./chats";
+import { type Draft } from "@/shared/drafts";
 import { chatHref } from "@/shared/window/window-href";
 
 function chat({
@@ -449,6 +451,89 @@ describe("a draft's title", () => {
     ],
   ])("is %s", (_, words, title) => {
     expect(draftTitle(words)).toBe(title);
+  });
+});
+
+describe("a draft's name", () => {
+  const file = (path: string) => ({ kind: "file" as const, path });
+  const attached = (path: string) => ({
+    ...file(path),
+    mediaType: "text/plain",
+    name: path,
+    size: 1,
+  });
+  const comment = (instruction: string) => ({
+    createdAt: 1,
+    id: instruction,
+    instruction,
+    path: "/work/launch-plan.md",
+    target: "line 5",
+  });
+  const PRICES = "/work/pricing.csv";
+  const FOLDER = { kind: "folder" as const, path: "/work/Launch" };
+
+  it.each<[string, Partial<Draft>, string | undefined]>([
+    [
+      "its words, whatever it holds",
+      {
+        asks: [comment("Cut this")],
+        attached: [attached(PRICES)],
+        words: "Hi",
+      },
+      "Hi",
+    ],
+    [
+      "its first comment with words, over its files",
+      {
+        asks: [comment(""), comment("Use the **yearly** price")],
+        attached: [attached(PRICES)],
+      },
+      "Use the yearly price",
+    ],
+    [
+      "the file a comment with no words is on",
+      { asks: [comment("")] },
+      "launch-plan.md",
+    ],
+    [
+      "one file by its whole name, as written",
+      { attached: [attached("/work/a b c d e f g h i j k l *m* _n_.csv")] },
+      "a b c d e f g h i j k l *m* _n_.csv",
+    ],
+    [
+      "two files, over a folder, one in the draft's folder counted once",
+      {
+        attached: [attached(PRICES)],
+        context: [FOLDER],
+        inFolder: [attached(PRICES), attached("/work/plan.md")],
+      },
+      "pricing.csv and plan.md",
+    ],
+    [
+      "the first of more files and how many more",
+      {
+        attached: [attached("/work/b.md"), attached("/work/c.md")],
+        context: [file(PRICES)],
+      },
+      "pricing.csv and 2 more",
+    ],
+    ["its folder", { context: [FOLDER] }, "Launch"],
+    [
+      "nothing for only a page",
+      { context: [{ kind: "link", url: "https://example.com/" }] },
+      undefined,
+    ],
+    ["nothing for an empty one", { words: " \n" }, undefined],
+  ])("is %s", (_, holding, name) => {
+    expect(
+      draftName({
+        createdAt: 1,
+        id: "draft-1",
+        updatedAt: 1,
+        words: "",
+        ...holding,
+      }),
+    ).toBe(name);
   });
 });
 

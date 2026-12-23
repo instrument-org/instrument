@@ -18,7 +18,7 @@ import {
   workingElsewhere,
 } from "../../lib/chat/tasks-elsewhere";
 import { latestStepIn } from "../../lib/chat/step-label";
-import { taskSlices } from "../../lib/chat/task-slices";
+import { readTaskSlices } from "../../lib/chat/read-task-slices";
 import { branchChat } from "../../lib/chat/branch-chat";
 import { ensureChat } from "../../lib/chat/chat-records";
 import {
@@ -112,15 +112,20 @@ const ChildTaskSchema = ChatTaskSchema.extend({
   }),
   /**
    * Its own log cut into the stretches its cards in the chat stand for, oldest
-   * first: from its start, and from each message the chat sent it after.
+   * first: from its start, and from each message the chat sent it after
+   * (`TaskSlice`).
    */
   slices: z.array(
     z.object({
+      apps: z.array(z.string()).optional(),
       endedAt: z.date(),
       failed: z.literal(true).optional(),
+      files: z.array(z.string()).optional(),
       from: StoreId.MessageSchema,
       handedOn: z.literal(true).optional(),
       line: z.string().optional(),
+      moreSites: z.number().optional(),
+      sites: z.array(z.string()).optional(),
       startedAt: z.date(),
     }),
   ),
@@ -174,7 +179,7 @@ async function childTaskRow(id: ChatId, task: ChatTask): Promise<ChildTask> {
   const step = latestStepIn(messages);
   return {
     ...task,
-    slices: taskSlices(messages),
+    slices: await readTaskSlices(ref, { messages, working }),
     status: await taskStatus({ ...ref, isRunning: working }),
     ...(step ? { step } : {}),
     stoppable: working || (await openAsksOf(id, task.id)).length > 0,

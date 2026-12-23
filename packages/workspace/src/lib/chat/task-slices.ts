@@ -1,21 +1,40 @@
 import { type SessionMessage } from "../../schemas/session/message";
 import { type StoreId } from "../../schemas/store-id";
 import { describeMessageError } from "../describe-message-error";
+import { type PersonFiles } from "../transcript/person-files";
+import {
+  isStepPart,
+  type StepPart,
+  transcriptMessage,
+} from "../transcript/transcript-message";
+import { placesReached } from "../transcript/turns-of";
 import { excerptOf, lastAssistantTextIn, LINE_MAX } from "./reply-excerpt";
 import { latestStepIn } from "./step-label";
+
+/**
+ * The most sites a stretch names, well past what a card has marks for. Every
+ * task's stretches go out again at each change to one, and a few searches
+ * reach a hundred sites.
+ */
+const SITES_NAMED = 24;
 
 /**
  * One stretch of a task's own log that a card in the chat stands for: from
  * the message that started it (the task's first, or one the chat sent it) up
  * to the next message from the chat, or the end. Read from the records alone,
  * and an earlier stretch reads only what was written before the next one
- * began, so it never changes once a later one has.
+ * began, so it never changes once a later one has, but for what a call still
+ * running at that send goes on to reach.
  */
 export interface TaskSlice {
+  /** The apps its calls reached, in the order they first did; absent for none. */
+  apps?: string[];
   /** When its last record was written, its work summary aside. */
   endedAt: Date;
   /** Whether a model error ended it. */
   failed?: true;
+  /** The names of the person's files its calls read or changed; absent for none. */
+  files?: string[];
   /**
    * The chat sent the next message while its last step was still running, so
    * it ended at that send with its work still going on in the next stretch.
@@ -28,12 +47,22 @@ export interface TaskSlice {
    * words, or its last step. Absent while it has none of them.
    */
   line?: string;
+  /** How many sites its calls reached past those `sites` names. */
+  moreSites?: number;
+  /** The first sites its calls reached, `SITES_NAMED` at most; absent for none. */
+  sites?: string[];
   /** When its first message was written. */
   startedAt: Date;
 }
 
-/** A task's own messages cut into the stretches its cards stand for, oldest first. */
-export function taskSlices(messages: SessionMessage.WithParts[]): TaskSlice[] {
+/**
+ * A task's own messages cut into the stretches its cards stand for, oldest
+ * first. No file shows without `personFiles`, which says whose each is.
+ */
+export function taskSlices(
+  messages: SessionMessage.WithParts[],
+  personFiles?: PersonFiles,
+): TaskSlice[] {
   const runs: SessionMessage.WithParts[][] = [];
   for (const message of messages) {
     const current = runs.at(-1);
@@ -43,6 +72,15 @@ export function taskSlices(messages: SessionMessage.WithParts[]): TaskSlice[] {
       runs.push([message]);
     }
   }
+  const light = messages.flatMap((message) => transcriptMessage(message) ?? []);
+  const runOf = new Map(
+    runs.flatMap((run, index) => run.map(({ id }) => [id, index] as const)),
+  );
+  const steps = light.flatMap(({ id, parts }) =>
+    parts
+      .filter(isStepPart)
+      .map((step) => ({ run: runOf.get(id) ?? 0, step, ...ranOver(step) })),
+  );
   return runs.flatMap((run, index) => {
     const [first] = run;
     if (!first) {
@@ -63,17 +101,50 @@ export function taskSlices(messages: SessionMessage.WithParts[]): TaskSlice[] {
     const finishedInIt = (finishedAtOf(last) ?? Infinity) <= cut;
     // An error the step in flight met after the send ended the next stretch.
     const ending = endingOf(kept, finishedInIt);
+    // A call still running at a send is of both stretches: the earlier keeps
+    // what it showed, and the work goes on in the later.
+    const from = first.metadata.createdAt.getTime();
+    const { apps, files, sites } = placesReached(
+      steps
+        .filter(
+          (each) =>
+            each.began <= cut &&
+            (each.run === index || (each.run < index && each.ended > from)),
+        )
+        .map(({ step }) => step),
+      light,
+      personFiles,
+    );
     return [
       {
+        ...(apps.length > 0 && { apps }),
         endedAt: new Date(Math.min(cut, Math.max(...kept.map(lastWrittenAt)))),
         ...(ending.failed && { failed: true as const }),
+        ...(files.length > 0 && {
+          files: files.map((path) => path.split(/[/\\]/).at(-1) ?? path),
+        }),
         from: first.id,
         ...(next !== undefined && !finishedInIt && { handedOn: true as const }),
         ...(ending.line !== undefined && { line: ending.line }),
+        ...(sites.length > SITES_NAMED && {
+          moreSites: sites.length - SITES_NAMED,
+        }),
+        ...(sites.length > 0 && { sites: sites.slice(0, SITES_NAMED) }),
         startedAt: first.metadata.createdAt,
       },
     ];
   });
+}
+
+/** When a call began and ended, which one still going has not. */
+function ranOver({ metadata, status }: StepPart) {
+  const began = metadata.createdAt.getTime();
+  const isGoing =
+    status === "queued" || status === "running" || status === "writing";
+  return {
+    began,
+    ended: isGoing ? Infinity : (metadata.endedAt?.getTime() ?? began),
+  };
 }
 
 /** A message the chat sent into the task after it started (`task send`). */

@@ -192,6 +192,9 @@ export function groupLines(
   ];
 }
 
+/** The line over the pages of a chat with no tab in any group (`tablessLines`). */
+export const NO_GROUP_PAGES_LINE: string = `This chat has no tab in any group. \`${WINDOW_COMMAND.name} list --all\` lists every group. Its open pages:`;
+
 /**
  * The chat's pages with no tab, each on a line as a tab is, by the id
  * `agent-browser tab` takes, and the task at work in it.

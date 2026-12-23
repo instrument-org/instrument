@@ -37,6 +37,7 @@ Each entry is the plan's title and the opening of its status.
 - [The agent can ask for the person's approximate location](approximate-location.md): The app side is built;
 - [Auto mode](auto-mode.md): Design only, nothing scheduled.
 - [Background shell processes](background-shell-processes.md): Active.
+- [Do a browser command's side checks without starting the CLI](browser-command-side-checks.md): Not started.
 - [Chrome extensions in the in-app browser, starting with 1Password](browser-extensions-and-1password.md): Phases 1, 3 and 4 are landed and extensions are on for everyone.
 - [Chat records as append-only logs, one per session per device](chat-records.md): Built and landed, but for the two parts named here.
 - [Chat stream turn-model refactor](chat-stream-turn-model-refactor.md): Proposed, not started.

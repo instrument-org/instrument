@@ -37,16 +37,21 @@ export interface ChatTabs {
   /** The tabs of the chat's group up on a side while the window shows the group. */
   onScreen: Set<string>;
   pages: ChatPageTab[];
-  /** Every tab of the chat's group, a tab on a file no page draws among them. */
-  standing: Set<string>;
+  /**
+   * Every tab of the chat's group, a tab on a file no page draws among them;
+   * absent while the chat is in no group, where no tab can be told to have
+   * left it.
+   */
+  standing?: Set<string>;
   /** The tab up on the side with the keyboard while the chat's group is on screen: the one the person is working in. */
   workedIn?: string;
 }
 
 /**
  * The chat's page tabs (`chatPageTabs`), and every tab in the chat's own tab
- * group, the one the pages are listed from. Undefined when no window
- * answered.
+ * group, the one the pages are listed from. A chat in no group (one the
+ * person drives from another computer, or whose tab they closed) has only
+ * its pages with no tab. Undefined when no window answered.
  */
 export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
   const answer = await askWindow({
@@ -54,10 +59,11 @@ export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
     askedBy: chatId,
     group: resolveChat(chatId),
   });
-  if (!answer?.pages) {
+  if (answer === undefined || answer.error !== undefined) {
     return undefined;
   }
-  const listed: ChatPageTab[] = answer.pages.flatMap((tab) => {
+  const isInGroup = answer.pages !== undefined;
+  const listed: ChatPageTab[] = (answer.pages ?? []).flatMap((tab) => {
     const targetId = parseBrowserTargetId(tab.targetId ?? tab.id);
     return targetId === null ? [] : [{ ...tab, targetId }];
   });
@@ -107,7 +113,7 @@ export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
     ...(layout ? { layout } : {}),
     onScreen,
     pages,
-    standing,
+    ...(isInGroup ? { standing } : {}),
     ...(workedIn === undefined ? {} : { workedIn }),
   };
 }

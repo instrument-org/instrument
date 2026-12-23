@@ -1,0 +1,46 @@
+name: Sync Simulation
+
+# Many more rounds of the test that has two computers sync chats through one
+# folder (packages/workspace/src/lib/local-records/simulation) than the test
+# suites run, when the code it covers changes. A workflow of its own because
+# landing waits for CI's whole run: this neither holds one up nor fails one,
+# and nothing needs it to pass. A failure names its seed and says how to play
+# that round alone.
+
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/sync-simulation.yml
+      - packages/workspace/src/lib/local-records/**
+      - packages/workspace/src/lib/records/**
+  push:
+    branches:
+      - main
+    paths: *paths
+  workflow_dispatch: ~
+
+concurrency:
+  cancel-in-progress: true
+  group: sync-simulation-${{ github.ref }}
+
+env:
+  CI: "true"
+  DO_NOT_TRACK: "1"
+
+jobs:
+  simulate:
+    name: 2,000 rounds
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: ./.github/actions/setup-binary-caches
+      - uses: ./.github/actions/prepare
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - env:
+          SYNC_SIMULATION_ROUNDS: "2000"
+        name: Play the rounds
+        run: pnpm --filter @instrument-org/workspace exec vitest run src/lib/local-records/simulation
+    timeout-minutes: 20

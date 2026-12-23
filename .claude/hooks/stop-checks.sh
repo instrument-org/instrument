@@ -4,8 +4,8 @@
 # waits past the limit skips this pass; its edits stay in the ledger, so its next
 # Stop checks them.
 set -uo pipefail
-common=$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null) || exit 0
-repo=$(dirname "$common")
+# From this file's own place: the session's folder may be a stranger's checkout.
+repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 # shellcheck source=/dev/null
 source "$repo/node_modules/@instrument-org/agent-hooks/check-slots.sh"
 take_check_slot stop-checks 2 "${STOP_CHECKS_WAIT_SECONDS:-420}" || {

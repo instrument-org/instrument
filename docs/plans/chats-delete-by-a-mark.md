@@ -123,7 +123,7 @@ Replaces `removed/` and the copier's following of absences. A chat this computer
 
 ## Removed with it
 
-`toTrash` for chats, `putBackChat`, `trashed/`, `trashed-from-folder/`, `removed/`, put-back asides and their merges, `finishInterruptedMoves`, and `chatTrashing`, `chatTrashed` and `chatPutBack` in the copier, its protocol and main's relay of them (`lib/workspace-host/main-contract/copier.ts`, host). Undo in the toast writes `putBack`. The Trash routes for working files and for folders that cannot be read stay.
+`toTrash` for chats, `putBackChat`, `trashed/`, `trashed-from-folder/`, `removed/`, put-back asides and their merges, `finishInterruptedMoves`, and `chatTrashing`, `chatTrashed` and `chatPutBack` in the copier, its protocol and main's relay of them (`lib/workspace-host/main-contract/copier.ts`, host). Undo in the toast writes `putBack`. The Trash routes for working files and for folders that cannot be read stay. The sync simulation's `known-trash-races.ts` goes too, so a round may then end with nothing wrong.
 
 ## Migration
 

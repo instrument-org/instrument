@@ -58,13 +58,15 @@ const InstallRecordSchema = z.object({
 
 const LOCK_FILE = "install.lock";
 const PROFILE_FOLDER = "profile";
+/** Starts the name of a checked download whose build did not start, kept for the next try. */
+const VERIFIED_PREFIX = `.verified-${OFFICE_VERSION}-`;
 /** The profile for a LibreOffice of the person's, beside the versions. */
 const OWN_PROFILE_FOLDER = "own-profile";
 
-const DOWNLOAD_TIMEOUT_MS = 30 * 60 * 1000;
-const WARM_UP_TIMEOUT_MS = 2 * 60 * 1000;
-/** How long a call waits on another process's install before giving up. */
-const WAIT_FOR_OTHER_MS = 40 * 60 * 1000;
+/** Past the first start on a slow disk with a virus scanner reading the whole app; only a start that hangs takes this long. */
+const WARM_UP_TIMEOUT_MS = 10 * 60 * 1000;
+/** How long another process's install may write nothing before a call gives up on it: past the longest quiet part, the first start. */
+const OTHER_IDLE_MS = 20 * 60 * 1000;
 
 function officeRoot(): string {
   return runtimeLayout(getWorkspaceConfig().runtimeDir).office;
@@ -306,7 +308,8 @@ async function installPinned(
 
 /**
  * Takes the machine's install lock, waiting while another live process
- * holds it. False when that one ran past the wait.
+ * holds it, however long its download takes. False when that one finished,
+ * or stopped writing ({@link OTHER_IDLE_MS}).
  */
 async function holdLock(
   root: string,
@@ -329,7 +332,10 @@ async function holdLock(
       await fs.rm(lock, { force: true });
       continue;
     }
-    if (Date.now() - started > WAIT_FOR_OTHER_MS) {
+    if (
+      Date.now() - Math.max(started, await lastWritten(root)) >
+      OTHER_IDLE_MS
+    ) {
       return false;
     }
     if (!told) {
@@ -345,6 +351,19 @@ async function holdLock(
   }
 }
 
+/** When an install last wrote to its download or build in `root`. */
+async function lastWritten(root: string): Promise<number> {
+  const times = await Promise.all(
+    (await fs.readdir(root).catch(() => [])).map((entry) =>
+      fs.stat(path.join(root, entry)).then(
+        (stats) => stats.mtimeMs,
+        () => 0,
+      ),
+    ),
+  );
+  return Math.max(0, ...times);
+}
+
 async function downloadAndUnpack(
   artifact: OfficeArtifact,
   root: string,
@@ -354,22 +373,26 @@ async function downloadAndUnpack(
   const tag = `${process.pid}-${randomUUID()}`;
   const download = path.join(root, `.download-${tag}-${artifact.file}`);
   const staging = path.join(root, `.${OFFICE_VERSION}.building-${tag}`);
+  const verified = path.join(root, `${VERIFIED_PREFIX}${artifact.file}`);
   try {
-    const megabytes = Math.round(artifact.bytes / 1e6);
-    progress(
-      `Downloading LibreOffice ${OFFICE_VERSION} (${megabytes} MB), once for this computer…`,
-    );
-    await downloadPinned({
-      file: download,
-      onTenth: (bytes) => {
-        progress(
-          `  ${Math.floor((bytes / artifact.bytes) * 100)}% of ${megabytes} MB`,
-        );
-      },
-      sha256: artifact.sha256,
-      timeoutMs: DOWNLOAD_TIMEOUT_MS,
-      urls: officeDownloadUrls(artifact),
-    });
+    if (existsSync(verified)) {
+      await fs.rename(verified, download);
+    } else {
+      const megabytes = Math.round(artifact.bytes / 1e6);
+      progress(
+        `Downloading LibreOffice ${OFFICE_VERSION} (${megabytes} MB), once for this computer…`,
+      );
+      await downloadPinned({
+        file: download,
+        onTenth: (bytes) => {
+          progress(
+            `  ${Math.floor((bytes / artifact.bytes) * 100)}% of ${megabytes} MB`,
+          );
+        },
+        sha256: artifact.sha256,
+        urls: officeDownloadUrls(artifact),
+      });
+    }
     progress("Unpacking…");
     if (artifact.file.endsWith(".dmg")) {
       await unpackDmg(download, staging);
@@ -378,7 +401,6 @@ async function downloadAndUnpack(
     } else {
       await unpackDebTarball(download, staging);
     }
-    await fs.rm(download, { force: true });
     const relative = await findSoffice(staging);
     if (!relative) {
       throw new Error("the unpacked build has no soffice");
@@ -393,7 +415,14 @@ async function downloadAndUnpack(
       }
     }
     const profile = path.join(staging, PROFILE_FOLDER);
-    await warmUp(path.join(staging, relative), profile, staging);
+    try {
+      await warmUp(path.join(staging, relative), profile, staging);
+    } catch (error) {
+      // The download is good and only the start failed, so the next try
+      // starts from it.
+      await fs.rename(download, verified);
+      throw error;
+    }
     await fs.writeFile(
       path.join(staging, INSTALL_RECORD),
       `${JSON.stringify({ soffice: relative, version: OFFICE_VERSION })}\n`,
@@ -490,13 +519,14 @@ async function removeLeftovers(root: string) {
 }
 
 /**
- * Every version but the pinned one: a call still running from an older
- * version holds its files open, which on Windows fails the removal, and it
- * is tried again at the next install.
+ * Every version but the pinned one, and any download kept for another try. A
+ * call still running from an older version holds its files open, which on
+ * Windows fails the removal, and it is tried again at the next install.
  */
 async function removeOtherVersions(root: string) {
   for (const entry of await fs.readdir(root).catch(() => [])) {
-    if (/^\d+(\.\d+)+$/.test(entry) && entry !== OFFICE_VERSION) {
+    const isOther = /^\d+(\.\d+)+$/.test(entry) && entry !== OFFICE_VERSION;
+    if (isOther || entry.startsWith(".verified-")) {
       await fs
         .rm(path.join(root, entry), { force: true, recursive: true })
         .catch(() => undefined);

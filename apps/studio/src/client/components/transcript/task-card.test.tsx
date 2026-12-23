@@ -11,7 +11,7 @@ import {
   ChatIdSchema,
   StoreId,
 } from "@instrument-org/workspace/client";
-import { fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TaskCardRow } from "./task-card";
@@ -103,6 +103,34 @@ describe("TaskCardRow for a task sent more work", () => {
       bottom: "Compared this year's tiers with last year'sTask · Pricing · 1m",
       first: "Noted every tier on three pricing pagesTask · Pricing · 3m",
     });
+  });
+
+  it("keeps the icons of what each card's run used, working and once it has finished", () => {
+    const using = (working: boolean): ChildTask => {
+      const task = resumed(working);
+      const files = ["orders.csv", "menu.pdf"];
+      return {
+        ...task,
+        slices: task.slices.map((slice, index) => ({
+          ...slice,
+          files: files.slice(index, index + 1),
+        })),
+      };
+    };
+    const icons = () =>
+      ["first", "bottom"].map((card) =>
+        within(screen.getByTestId(card))
+          .getAllByRole("img")
+          .map((icon) => icon.getAttribute("aria-label")),
+      );
+    renderBoth(using(true));
+    const working = icons();
+    cleanup();
+    renderBoth(using(false));
+    expect([working, icons()]).toStrictEqual([
+      [["orders.csv"], ["menu.pdf"]],
+      [["orders.csv"], ["menu.pdf"]],
+    ]);
   });
 
   it("shows the bottom card starting, timed from its call, while the list has not read the send yet", () => {

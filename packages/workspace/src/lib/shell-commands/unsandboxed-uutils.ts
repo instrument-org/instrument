@@ -72,6 +72,11 @@ interface UutilsRule {
   anyOption?: true;
   /** `-NUM` as the first argument: head's and tail's obsolete count. */
   leadingCount?: true;
+  /**
+   * First arguments the program reads as an obsolete form of its own, where
+   * the options below would read something else.
+   */
+  leadingObsolete?: readonly string[];
   /** Options that rule out tier B, because they print the input's name. */
   notInB?: readonly string[];
   /** Tier B only with exactly one of these (wc's counts). */
@@ -318,7 +323,9 @@ export const UNSANDBOXED_RULES: Readonly<Record<string, UutilsRule>> = {
     positionals: "files",
     tierB: "asStdin",
   },
-  tail: HEAD_TAIL,
+  // tail takes `-cf FILE` as the obsolete spelling of following the file,
+  // since `f` is no count for `-c`.
+  tail: { ...HEAD_TAIL, leadingObsolete: ["-cf"] },
   uname: ANY_VALUES,
   // A second operand is the file uniq writes.
   uniq: {
@@ -395,6 +402,9 @@ export function classifyUnsandboxed(
     }
     if (rule.anyOption) {
       continue;
+    }
+    if (index === 0 && rule.leadingObsolete?.includes(arg)) {
+      return SANDBOX;
     }
     if (index === 0 && rule.leadingCount && /^-\d+$/.test(arg)) {
       continue;
@@ -549,67 +559,67 @@ function readShortCluster(
  * the rules are read again against its sources.
  */
 export const REVIEWED = {
-  release: "2026.10.15",
+  release: "2026.12.23",
   targets: {
     "darwin-arm64": {
       archive:
-        "32097a0ba9c21af3b9da4de6a36f22278893f42cd0212c537596e72734dac08d",
+        "f5af2fc040bb3a33375a765278fc00372b03218e89b3d7936412575708022f43",
       files: {
         coreutils:
-          "14b6e2df87094f7e8e1044d31bae70e232d9bb4a9abd6eadb8bcb236f0808594",
-        grep: "1deb0d7185f5d0fc045e408cae914bf9e33b0e83418a88bc2863f76219b7a28d",
+          "3cf585d5916a2d36683233ccab734686979f586b6a8ed463becd8bcd1f1ff4ab",
+        grep: "532b793079ff927fcb6263835acb771c5c4eb49fcb97b894cf3afa2058ae0463",
       },
     },
     "darwin-x64": {
       archive:
-        "0d79cd8ac74fb842a77beeb99b54080bc6dc3488d23fe199c96be91a7e8b92ba",
+        "2acfaf4bdae2fbef0293800366d568a01c269914950da619f9cfe5aa9ab4da9c",
       files: {
         coreutils:
-          "11e57c189c8762efcb434d94fa1be4b2559f37d9d5d36fdba99a1745192eae4b",
-        grep: "4599ebb8a63c1504ce9957bcdb7d1d6a46f21e5950be3604916a636f23005fbc",
+          "4cc25ef5ce9409c419a415ed6bff80fd6df355a5e4029201735e37a110e29843",
+        grep: "9a4dd88726fb3aab64797f37042397ad08e34b573ffe48065322ea3e5325487a",
       },
     },
     "linux-arm64": {
       archive:
-        "93e26ee03055e9ed291b739a606a733a68f29b2e1d0a12d9df445d244b2dc9d5",
+        "798dd9ce4bb2c0bcbc276c68bd662ea5cffd95fff4cb87d984d9ca905864ff77",
       files: {
         coreutils:
-          "b46e3148cd36a8191f029d1dd28d52d85de7d4b55fc4378a031e5387f3a510ee",
-        grep: "3692cc5da8565f9df971bffea1b3511187b0575af396cc8cf7c6411f30dcb6e1",
+          "16bb0054e1b0dd88b5f320652853295ccbb75bf11a058763e15d50d4aeac310a",
+        grep: "fb5db598b6393e6e79c7c6bc449b0e3979a09033f3647c7376d9842b4caf09f1",
       },
     },
     "linux-x64": {
       archive:
-        "a98be7c295283bf443891daa7cd88149b66f3cdc544eb46e67a90c7633f3b295",
+        "7e02b763821f791714b1b1f2ffc5a92ab5223eb1f1bf4b6bfa1ad055ca819735",
       files: {
         coreutils:
-          "46eb370af3f8d28880827e9b9f6f38904d495d6c151509d6f7ed56cd67352840",
-        grep: "3ea6e8a36171f6083d916e7aaebb9dfb66e218d09abf00567d9eb9f7746982ca",
+          "f8c57eaaddaf2074f7f1760b55a215583334255ae794aecc02e4f24072402b10",
+        grep: "7e1df6b10aa0dac693cbaae8a1c8d5e2fd7fb413a5d00a666a421523399e9600",
       },
     },
     "win32-arm64": {
       archive:
-        "a60497f6e9e78cbba3479a676c54df59d12d8dfc4027515990d82aa4fa307a4b",
+        "566b0c381f5b8a05f5e4762e72d62e05c0c4f119e85762b442dc553e077e2264",
       files: {
         coreutils:
-          "ee5071e05303e4f78adc098190da32b82f5128f59bb1b22f620bb264c54d4dc8",
-        grep: "9c51786ef7cbf192f1d33c0343c9dccec0fa63288832672a18970904804e27f5",
+          "c8503485c4757b86936903a1ca0652b55484101368ac2942b2c0881d69ce78b4",
+        grep: "9061410fa172d0bd6fc80f8ba7cf46ca552f2ef46f6e12c2bfff2e97888d244d",
       },
     },
     "win32-x64": {
       archive:
-        "77812ad386bbe9175a9f9da6e529c3c86ee5ee110f005361426a0f1bc21727d5",
+        "44b8e0c6c1c35aae6e105bf551f5e1599c1b411e46df03998c4d54e288ea0055",
       files: {
         coreutils:
-          "3510f3cca330adc1a5e37687678960de73d861366dd28843493d81c43eed3c65",
-        grep: "5278dc3486436c7999277f1945c643fcacddc6cb7f24a07d8f98c115705a22eb",
+          "738c7438342499ee409d6e7b7a6a6e19727695e8a9858dc102bf32e36707fe08",
+        grep: "26878f784bfb53175fd182c006a2df644d0dafee852d7c07edd015a7a1dc17e0",
       },
     },
   },
   upstream: {
-    coreutils: "0.12.0",
-    diffutils: "0.5.0",
-    findutils: "0.10.0",
+    coreutils: "0.13.0",
+    diffutils: "0.6.0",
+    findutils: "0.11.0",
     grep: "0.2.0",
   },
 } as const;

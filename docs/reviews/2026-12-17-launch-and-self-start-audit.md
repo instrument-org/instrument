@@ -122,10 +122,10 @@ Five readers each took one lens: self-start and environment leaks, respawn and r
 
 ### O. A chat delete interrupted mid-trash leaves a note that drops the chat from sync
 
-- Status: open
+- Status: fixed
 - Impact: medium (the chat is passed over by the copier, or an hour later removed from the workspace folder with no Trash entry)
 - Where: [trash-chat.ts](/packages/workspace/src/lib/trash-chat.ts), [copier.ts](/packages/workspace/src/lib/local-records/copier.ts)
-- Verification: read end to end, not run; the window is the moment between writing the note and the Trash finishing.
+- Verification: reproduced by a test that ends the app between the note and the move. A launch drops the note of any chat still in the local copy, and the copier drops one an hour old in place of removing the chat.
 
 ### P. Disk use that only grows
 

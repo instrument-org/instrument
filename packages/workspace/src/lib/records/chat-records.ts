@@ -491,8 +491,9 @@ export class ChatRecords {
    * process folded it, for a chat held in memory: one that is not is folded
    * from its folder the next time it is read, so there is nothing to catch
    * up. A file of another device's that grew has only its new bytes folded.
-   * One that shrank, which a file its device only appends to does only when
-   * a sync engine replaces it, has the chat folded again from its folder.
+   * One replaced, which no longer has there the bytes last folded of it (its
+   * device settled what an older build wrote in its place, a sync engine put
+   * another version back), has the chat folded again from its folder.
    * One that went keeps what was folded of it: a sync engine evicting a file
    * to a placeholder takes it away until it is read again, and what it held
    * is still the chat's. This device's own files are its writes' to keep
@@ -532,7 +533,7 @@ export class ChatRecords {
       if (refold) {
         break;
       }
-      refold = (await grownInto(chat, name)) === "shrank";
+      refold = (await grownInto(chat, name)) === "replaced";
     }
     if (refold) {
       const fold = this.#newFold(chat.dir);
@@ -2022,15 +2023,17 @@ function wrote(
 /**
  * Reads another device's file into the fold from where the fold stopped:
  * `grew` when it had bytes past that, `kept` when it had none or is gone,
- * and `shrank` when it is shorter than what was folded.
+ * and `replaced` when the bytes last folded of it are no longer where they
+ * were, whatever its size.
  */
 function grownInto(
   chat: OpenChat,
   name: string,
-): Promise<"grew" | "kept" | "shrank"> {
+): Promise<"grew" | "kept" | "replaced"> {
   const previous = chat.catchingUp.get(name) ?? Promise.resolve();
   const next = previous.then(async () => {
     const start = chat.fold.cursor(name).offset;
+    const tail = chat.fold.tail(name);
     let handle: fs.FileHandle;
     try {
       handle = await fs.open(path.join(chat.dir, name), "r");
@@ -2047,14 +2050,18 @@ function grownInto(
     try {
       const { size } = await handle.stat();
       if (size < start) {
-        return "shrank";
+        return "replaced";
+      }
+      const from = start - tail.length;
+      const bytes = Buffer.alloc(size - from);
+      await handle.read(bytes, 0, bytes.length, from);
+      if (!bytes.subarray(0, tail.length).equals(tail)) {
+        return "replaced";
       }
       if (size === start) {
         return "kept";
       }
-      const bytes = Buffer.alloc(size - start);
-      await handle.read(bytes, 0, bytes.length, start);
-      chat.fold.add(name, bytes, start);
+      chat.fold.add(name, bytes, from);
       return "grew";
     } finally {
       await handle.close();

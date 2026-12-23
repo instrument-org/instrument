@@ -37,6 +37,8 @@ import * as _ from "radashi";
 
 import type { TurnShape } from "./harness";
 
+import { evalResultsDir, resultsDirIn } from "./lib/results-dir";
+
 const PACKAGE_DIR = path.resolve(import.meta.dirname, "..");
 
 /** Every case, with the kind of ask it stands for. */
@@ -275,7 +277,7 @@ async function run() {
   const stamp = new Date().toISOString().replaceAll(/[:.]/g, "-");
   const outDir = values.out
     ? path.resolve(values.out)
-    : path.join(PACKAGE_DIR, "eval-results.local", `handoff-${stamp}`);
+    : path.join(evalResultsDir(), `handoff-${stamp}`);
   for (const sub of ["runs", "logs", "homes"]) {
     fs.mkdirSync(path.join(outDir, sub), { recursive: true });
   }
@@ -469,7 +471,7 @@ async function runOne(
     guardRefusals: stderr.match(/^openrouter-guard refused/gm)?.length ?? 0,
     model,
     rateLimitWaits: stderr.match(/^rate-limit wait/gm)?.length ?? 0,
-    resultsDir: /Results\s*:\s*(\S+)/.exec(stderr)?.[1],
+    resultsDir: resultsDirIn(stderr),
     slug,
     trial,
   };

@@ -29,7 +29,8 @@ import { readLog, readSettings } from "./read-records";
  * - A look at every chat by the rule of `in-front.ts`, so a change a watch
  *   missed is late rather than lost.
  * - Each look stats a chat's files against what the last one saw and reads
- *   only the bytes a file gained, for which messages they name.
+ *   only the bytes a file gained, for which messages they name, or the whole
+ *   of one replaced.
  *
  * This device's own files are left to its writes, which keep its fold
  * current and say what they changed, but for one the copier took into a
@@ -95,6 +96,8 @@ type WatchFs = (
 
 /** What the last look saw of one file. */
 interface Seen {
+  /** Which file it was: one replaced whole takes its name with another. */
+  ino: number;
   mtimeMs: number;
   /** How far its records were read, for another device's log or settings file. */
   offset: number;
@@ -170,6 +173,7 @@ export class RecordArrivals {
         const stat = await this.#stat(chat, name);
         if (stat && this.#looksAt(name)) {
           files.set(name, {
+            ino: stat.ino,
             mtimeMs: stat.mtimeMs,
             offset: stat.size,
             size: stat.size,
@@ -326,7 +330,10 @@ export class RecordArrivals {
       const seen = files.get(name);
       if (
         !stat ||
-        (seen && seen.size === stat.size && seen.mtimeMs === stat.mtimeMs) ||
+        (seen &&
+          seen.ino === stat.ino &&
+          seen.size === stat.size &&
+          seen.mtimeMs === stat.mtimeMs) ||
         // A file whose new bytes are only in the cloud would hold the look
         // until it came down, which can be never; a look once it has reads it.
         (!arrival.new && stat.inCloud)
@@ -337,14 +344,19 @@ export class RecordArrivals {
       if (arrival.new) {
         // Folded whole when first read, so there is nothing to name.
         files.set(name, {
+          ino: stat.ino,
           mtimeMs: stat.mtimeMs,
           offset: stat.size,
           size: stat.size,
         });
         continue;
       }
-      const from = seen && stat.size >= seen.offset ? seen.offset : 0;
+      // Read whole where it was replaced, whatever its size: the messages it
+      // brought can be anywhere in it.
+      const from =
+        seen?.ino === stat.ino && stat.size >= seen.offset ? seen.offset : 0;
       files.set(name, {
+        ino: stat.ino,
         mtimeMs: stat.mtimeMs,
         offset: await this.#read(dir, name, from, arrival),
         size: stat.size,
@@ -431,17 +443,20 @@ export class RecordArrivals {
     return parsed !== undefined && parsed.device !== this.#device;
   }
 
-  /** A file's size and time, and whether its contents are only in the cloud (`keptByNameOnly`). */
+  /** Which file it is, its size and time, and whether its contents are only in the cloud (`keptByNameOnly`). */
   async #stat(
     chat: string,
     name: string,
-  ): Promise<{ inCloud: boolean; mtimeMs: number; size: number } | undefined> {
+  ): Promise<
+    { inCloud: boolean; ino: number; mtimeMs: number; size: number } | undefined
+  > {
     try {
       const stats = await fs.promises.stat(
         path.join(this.#chatsDir, chat, name),
       );
       return {
         inCloud: keptByNameOnly(stats),
+        ino: stats.ino,
         mtimeMs: stats.mtimeMs,
         size: stats.size,
       };

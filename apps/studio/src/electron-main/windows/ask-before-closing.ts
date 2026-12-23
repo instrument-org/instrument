@@ -5,11 +5,19 @@ import {
 import { ipcMain, type WebContents } from "electron";
 
 /**
- * How long a window has to answer before its close goes ahead anyway: a
- * page that is stuck, or loading afresh, must not hold the window open.
- * Once it says it is asking the person, the close waits on them instead.
+ * How long a window whose page is loading has to answer before its close
+ * goes ahead anyway: nothing in it may be listening yet.
  */
-const WINDOW_CLOSE_ANSWER_MS = 1500;
+const LOADING_ANSWER_MS = 1500;
+
+/**
+ * How long a window whose page is up has to answer. It always does once it
+ * gets a turn, so this is only for a page that is stuck for good, and is far
+ * past what a busy one takes: closing without the answer stops the window's
+ * chats unasked. Once it says it is asking the person, the close waits on
+ * them instead.
+ */
+const LOADED_ANSWER_MS = 10_000;
 
 let tokens = 0;
 
@@ -17,13 +25,10 @@ let tokens = 0;
  * Asks a window whether a close the person asked for may go ahead, which it
  * answers after asking about the chats the close would stop
  * (`shared/window-close.ts`). True to close: at once from a window with
- * nothing to ask, on its deadline from one that does not answer, and once
- * its page is gone.
+ * nothing to ask, on a deadline from one that does not answer, and once its
+ * page is gone.
  */
-export function askBeforeClosing(
-  contents: WebContents,
-  { answerMs = WINDOW_CLOSE_ANSWER_MS }: { answerMs?: number } = {},
-): Promise<boolean> {
+export function askBeforeClosing(contents: WebContents): Promise<boolean> {
   if (contents.isDestroyed()) {
     return Promise.resolve(true);
   }
@@ -59,8 +64,14 @@ export function askBeforeClosing(
     contents.once("destroyed", onGone);
     contents.once("render-process-gone", onGone);
     timer = setTimeout(() => {
-      settle(true);
-    }, answerMs);
+      if (contents.isLoadingMainFrame()) {
+        settle(true);
+        return;
+      }
+      timer = setTimeout(() => {
+        settle(true);
+      }, LOADED_ANSWER_MS - LOADING_ANSWER_MS);
+    }, LOADING_ANSWER_MS);
     contents.send(WINDOW_CLOSE_CHANNEL.ask, token);
   });
 }

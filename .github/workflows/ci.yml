@@ -317,5 +317,6 @@ on:
   push:
     branches:
       - main
-      # A landing's change, before it lands: scripts/land-checks.sh ci.
+      # A landing's change, before it lands (scripts/land-checks.sh ci), and the
+      # commit a release is about to tag (the monitored-release skill).
       - land/**

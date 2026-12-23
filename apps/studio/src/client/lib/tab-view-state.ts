@@ -4,6 +4,13 @@ import { type TabView } from "@/shared/tabs";
 export const RESTORE_LIMIT_MS = 1200;
 const RESTORE_EVERY_MS = 50;
 
+/**
+ * The longest a view is waited for where the person's own scroll, click or
+ * key ends the wait: past a slow load, and short of holding a page at its
+ * end that came back shorter than it was.
+ */
+export const RESTORE_LONGEST_MS = 15_000;
+
 /** What a tab draws into, in the window that holds it. */
 export function tabViewRoot(id: string) {
   return document.querySelector<HTMLElement>(`[data-app-tab-view="${id}"]`);
@@ -71,16 +78,20 @@ export function scrollsOf(
 
 /**
  * Puts a tab's keyboard and scrolling back as what they stand on comes in, and
- * says when that is done or no longer worth waiting for. Gives back how to stop.
+ * says when that is done or no longer worth waiting for: `RESTORE_LIMIT_MS`
+ * after the last change to what is drawn, once all it stood on is there, or
+ * `longestMs` after it started. Gives back how to stop.
  */
 export function restoreTabView(
   root: HTMLElement,
   view: TabView,
   onDone: () => void,
+  { longestMs = RESTORE_LIMIT_MS }: { longestMs?: number } = {},
 ) {
   let scrolls = view.scrolls;
   let focus = view.focus;
   const started = performance.now();
+  let changedAt = started;
   const step = () => {
     scrolls = scrolls.filter(({ left, path, top }) => {
       const element = elementAt(root, path);
@@ -99,22 +110,30 @@ export function restoreTabView(
     }
     return (
       (scrolls.length === 0 && focus === null) ||
-      performance.now() - started > RESTORE_LIMIT_MS
+      performance.now() - started > longestMs ||
+      (performance.now() - changedAt > RESTORE_LIMIT_MS &&
+        scrolls.every(({ path }) => elementAt(root, path)))
     );
   };
   if (step()) {
     onDone();
     return () => undefined;
   }
+  const changes = new MutationObserver(() => {
+    changedAt = performance.now();
+  });
+  changes.observe(root, { childList: true, subtree: true });
+  const stop = () => {
+    clearInterval(timer);
+    changes.disconnect();
+  };
   const timer = setInterval(() => {
     if (step()) {
-      clearInterval(timer);
+      stop();
       onDone();
     }
   }, RESTORE_EVERY_MS);
-  return () => {
-    clearInterval(timer);
-  };
+  return stop;
 }
 
 /** Resolves once what was just rendered is on screen, or soon anyway in a window not drawing. */

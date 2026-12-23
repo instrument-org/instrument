@@ -606,6 +606,53 @@ describe("layout marks", () => {
   });
 });
 
+describe("a registry lock another process made", () => {
+  const lockFile = () => path.join(userDataDir, "workspaces.json.lock");
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("takes over one whose process has ended without waiting for it to age", () => {
+    fs.writeFileSync(lockFile(), "999999");
+    updateRegistry(userDataDir, (registry) => {
+      // This process's own while it writes.
+      expect(fs.readFileSync(lockFile(), "utf8")).toBe(process.pid.toString());
+      return registry;
+    });
+    expect(fs.existsSync(lockFile())).toBe(false);
+  });
+
+  it("waits out a running copy of the app, however old its lock", () => {
+    const other = startLiveProcess();
+    try {
+      fs.writeFileSync(lockFile(), other.pid.toString());
+      const old = new Date(Date.now() - 60_000);
+      fs.utimesSync(lockFile(), old, old);
+      let clock = Date.now();
+      vi.spyOn(Date, "now").mockImplementation(() => (clock += 100));
+      // The other one finishes past what an unmade lock is waited for.
+      const finishesAt = clock + 5000;
+      const wait = vi.spyOn(Atomics, "wait").mockImplementation(() => {
+        if (clock > finishesAt) {
+          fs.rmSync(lockFile(), { force: true });
+        }
+        return "timed-out";
+      });
+      updateRegistry(userDataDir, (registry) => {
+        expect(clock).toBeGreaterThan(finishesAt);
+        expect(fs.readFileSync(lockFile(), "utf8")).toBe(
+          process.pid.toString(),
+        );
+        return registry;
+      });
+      expect(wait).toHaveBeenCalled();
+    } finally {
+      other.stop();
+    }
+  });
+});
+
 // A folder's mode keeps nothing from root, and means nothing on Windows.
 describe.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
   "the registry lock",

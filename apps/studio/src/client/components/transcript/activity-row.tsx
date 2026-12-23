@@ -192,6 +192,7 @@ export function Badges({
   apps,
   files = [],
   imageModels = [],
+  moreSites = 0,
   sites,
 }: {
   apps: readonly string[];
@@ -199,6 +200,8 @@ export function Badges({
   files?: readonly string[];
   /** The image models the work made images with, each wearing its maker's mark. */
   imageModels?: Turn["imageModels"];
+  /** How many sites the work reached past those named, which the count adds. */
+  moreSites?: number;
   sites: readonly string[];
 }) {
   const isReduced = useReducedMotion();
@@ -250,6 +253,7 @@ export function Badges({
   if (marks.length === 0) {
     return null;
   }
+  const unnamed = unread > 0 ? 0 : moreSites;
   return (
     <span className="flex shrink-0 items-center gap-0.5">
       <AnimatePresence initial={false}>
@@ -267,10 +271,15 @@ export function Badges({
           </motion.span>
         ))}
       </AnimatePresence>
-      <PastCount className="@max-[480px]/transcript:hidden" names={past.wide} />
+      <PastCount
+        className="@max-[480px]/transcript:hidden"
+        names={past.wide}
+        unnamed={unnamed}
+      />
       <PastCount
         className="hidden @max-[480px]/transcript:inline"
         names={past.narrow}
+        unnamed={unnamed}
       />
     </span>
   );
@@ -310,12 +319,16 @@ function FileKindMark({ names }: { names: readonly string[] }) {
 function PastCount({
   className,
   names,
+  unnamed,
 }: {
   className: string;
   names: readonly string[];
+  /** How many more there are than `names`. */
+  unnamed: number;
 }) {
+  const count = names.length + unnamed;
   return (
-    names.length > 0 && (
+    count > 0 && (
       <Tooltip>
         <TooltipTrigger asChild>
           <span
@@ -324,10 +337,10 @@ function PastCount({
               className,
             )}
           >
-            +{names.length}
+            +{count}
           </span>
         </TooltipTrigger>
-        <TooltipContent>{listed(names)}</TooltipContent>
+        <TooltipContent>{listed(names, unnamed)}</TooltipContent>
       </Tooltip>
     )
   );
@@ -336,8 +349,8 @@ function PastCount({
 /** The most names a tooltip lists before it counts the rest. */
 const NAMES_LISTED = 12;
 
-function listed(names: readonly string[]): string {
-  const rest = names.length - NAMES_LISTED;
+function listed(names: readonly string[], unnamed = 0): string {
+  const rest = Math.max(names.length - NAMES_LISTED, 0) + unnamed;
   return rest > 0
     ? `${names.slice(0, NAMES_LISTED).join(", ")} and ${rest} more`
     : names.join(", ");

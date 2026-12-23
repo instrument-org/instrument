@@ -165,7 +165,7 @@ type RatingCardPart = Extract<
   { type: "data-ratingCard" }
 >;
 
-/** A card to send the Instrument team what the person asked the agent to send. */
+/** A card that goes under the reply: what the person asked the agent to send the Instrument team, or an app to suggest. */
 type AskedOfferPart = Extract<
   SessionMessagePart.ToolPart,
   { state: "output-available"; type: "tool-offer_feedback" }
@@ -406,6 +406,29 @@ export function turnsOf(
     });
     return [turn];
   });
+}
+
+/**
+ * The apps, sites and person's files `steps` reached, in the order they first
+ * did, as one row of them all shows them. `body` holds what was measured
+ * about each.
+ */
+export function placesReached(
+  steps: readonly StepPart[],
+  body: readonly TranscriptMessage[],
+  personFiles: PersonFiles | undefined,
+): Pick<ActivityRow, "apps" | "files" | "sites"> {
+  const facts = factsByStep(body);
+  const fileOf = personFileOf(personFiles);
+  const [first] = steps;
+  if (!first) {
+    return { apps: [], files: [], sites: [] };
+  }
+  const row = newActivity(first);
+  for (const step of steps) {
+    addStep(row, step, facts.get(step.metadata.id), fileOf);
+  }
+  return { apps: row.apps, files: row.files, sites: row.sites };
 }
 
 /** The person's files the messages' calls named or changed. */
@@ -1599,16 +1622,17 @@ function isAsk(part: TranscriptPart): part is SessionMessagePart.ToolPart {
 }
 
 /**
- * A card the person asked for, to send what the agent answers. The agent puts
- * it up before its last words, so it is kept out of the rows and goes under
- * them, where it stays once sent or turned down.
+ * A card the person asked for, to send what the agent answers, or one to
+ * suggest an app that has done its work. The agent puts it up before its last
+ * words, so it is kept out of the rows and goes under them, where it stays
+ * once settled.
  */
 function isAskedOffer(part: TranscriptPart): part is AskedOfferPart {
   return (
     part.type === "tool-offer_feedback" &&
     part.state === "output-available" &&
     part.output.offered &&
-    part.output.asked === true
+    (part.output.asked === true || part.output.suggestion !== undefined)
   );
 }
 

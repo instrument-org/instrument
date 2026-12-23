@@ -917,9 +917,7 @@ describe("a move cut short", () => {
     fs.writeFileSync(path.join(temp, "bookmarks.jsonl"), text);
     const { copy } = computer({ trashedFromFolderDir: kept });
 
-    expect(
-      await copy.keepTakenInAfterTrash(DEVICE_A, path.join(dir.path, "gone")),
-    ).toBe(true);
+    await copy.keepTakenInAfterTrash(DEVICE_A, path.join(dir.path, "gone"));
     expect(
       fs.readFileSync(path.join(kept, DEVICE_A, "bookmarks.jsonl"), "utf8"),
     ).toBe(text);

@@ -2,7 +2,11 @@ import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 
 import { chatAskStates, thisDevice } from "../../lib/chat/asks";
-import { answerPrintAsk, cancelPrintAsk } from "../../lib/chat/drive-asks";
+import {
+  answerPrintAsk,
+  answerPrintedFile,
+  cancelPrintAsk,
+} from "../../lib/chat/drive-asks";
 import {
   printCardPdf,
   printCardPreview,
@@ -11,6 +15,7 @@ import {
 } from "../../lib/printing/print-card";
 import { reachedPrintFile } from "../../lib/printing/print-job";
 import { ChatIdSchema } from "../../schemas/chat-id";
+import { AbsolutePathSchema } from "../../schemas/paths";
 import { PrintSettingsSchema } from "../../schemas/print-settings";
 import { base } from "../base";
 
@@ -96,6 +101,14 @@ const answer = base
     );
   });
 
+/** The person printed a file from its own tab, which answers any card up for it. */
+const printedFile = base
+  .input(z.object({ file: AbsolutePathSchema }))
+  .output(z.void())
+  .handler(async ({ context, input }) => {
+    await answerPrintedFile(input.file, context.workspaceRef);
+  });
+
 /** Cancel Printing, while the card's job prints. */
 const cancel = base
   .input(CardInput)
@@ -104,4 +117,12 @@ const cancel = base
     await cancelPrintAsk(input.id, input.askId);
   });
 
-export const printing = { answer, cancel, pdf, preview, printer, printers };
+export const printing = {
+  answer,
+  cancel,
+  pdf,
+  preview,
+  printedFile,
+  printer,
+  printers,
+};

@@ -49,13 +49,20 @@ import { type GuestRole, guests } from "./guest-registry";
  */
 export function confineLocalPagesToTheirFolder(
   browserSession: Session,
-  otherRequests: (details: OnBeforeRequestListenerDetails) => CallbackResponse,
+  otherRequests: (
+    details: OnBeforeRequestListenerDetails,
+  ) => CallbackResponse | Promise<CallbackResponse>,
 ) {
   browserSession.webRequest.onBeforeRequest(
     { urls: ["<all_urls>"] },
     (details, callback) => {
       if (!details.url.startsWith("file:")) {
-        callback(otherRequests(details));
+        const response = otherRequests(details);
+        if (response instanceof Promise) {
+          void response.then(callback);
+        } else {
+          callback(response);
+        }
         return;
       }
       void localFileResponse(details).then(callback);

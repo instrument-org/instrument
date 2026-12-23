@@ -226,13 +226,14 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### AA. `RecordsCopy` multi-process race in `rewriteOwnFile` vs `#send` resurrects cleared activity, and `grownInto` misses equal/larger remote file replacements
 
-- Status: open
+- Status: fixed
 - Impact: medium-high (deleted activity items reappear; remote file replacements with `size >= offset` are missed or sliced mid-JSON line)
 - Fix size: small
 - Where: [records-copy.ts:2189-2231](/packages/workspace/src/lib/local-records/records-copy.ts#L2189-L2231), [records-copy.ts:2501-2527](/packages/workspace/src/lib/local-records/records-copy.ts#L2501-L2527), [chat-records.ts:1946-1984](/packages/workspace/src/lib/records/chat-records.ts#L1946-L1984), [arrivals.ts:326-331](/packages/workspace/src/lib/records/arrivals.ts#L326-L331)
 - What: `#send` unconditionally deletes `.cleared` after awaiting `replaceFile`, deleting a second `rewriteOwnFile`'s `.cleared` note so the next pass merges deleted activity lines back in. Separately, `grownInto` and `RecordArrivals.#lookAt` only trigger a refold when `size < start`, missing `#takeInOther` atomic replacements of equal/larger size and seeking into the middle of a JSON line.
 - Fix: unlink only the specific `.cleared` snapshot consumed when `local` has not changed; track `tailHash` (or `ino`) in `ChatFold` and `RecordArrivals` as `SyncedFold` already does.
-- Verification: traced statically.
+- Verification: both halves reproduced by a test. The cleared note is dropped only at the length it was read at; one more clear between that check and the drop, a moment apart in two processes, would still be missed.
+- Note: the fold keeps the last bytes it read of each file and compares them, and arrivals compare inodes.
 
 ### AB. Windows path and port bugs: `fileLinkOf` leading `/`, `files.rename` allowing `\`, `listenWithPortFallback` failing on `EACCES`, and lowercase drive letters breaking crash fingerprinting
 

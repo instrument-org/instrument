@@ -6,7 +6,7 @@ import { type ScreenName } from "@/shared/instrument-screens";
 
 import { type WindowTab } from "@/shared/window/window-tab";
 
-import { type Chat, draftTitle } from "./chats";
+import { type Chat } from "./chats";
 import { isNewChatTab } from "@/shared/window/tab-model";
 import { matchScreen } from "@/shared/window/window-href";
 import { withoutWww } from "@instrument-org/shared";
@@ -142,15 +142,16 @@ export function pageLines(
 
 /**
  * A new tab's one line: `title` (New Tab, or a project's page out of its
- * well, the project's name), or in its place the words typed in it so far.
+ * well, the project's name), or in its place what the draft written in it is
+ * called (`draftName`).
  */
 export function newTabLines(
-  words: string | undefined,
+  draft: string | undefined,
   title = "New Tab",
 ): RowLines {
-  return words === undefined || words.trim() === ""
+  return draft === undefined
     ? quiet(title, "")
-    : { ...quiet(draftTitle(words), ""), isDraft: true };
+    : { ...quiet(draft, ""), isDraft: true };
 }
 
 /**

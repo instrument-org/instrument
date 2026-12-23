@@ -102,14 +102,15 @@ let browserSession: Promise<void> | undefined;
 /**
  * Opens the in-app browser's session once, before any window's tab loads a
  * page: its extensions on, since a window's extension buttons ask for them
- * as soon as a tab's row is drawn, and the session cookies the last run
- * kept restored. Both are in the workspace's machine folder, so the launch
- * does this while the workspace starts.
+ * as soon as a tab's row is drawn, and the restore of the session cookies
+ * the last run kept begun, not waited for: a page's requests wait for the
+ * cookies on their own. Both are in the workspace's machine folder, so the
+ * launch does this while the workspace starts.
  */
 export function startBrowserSession(): Promise<void> {
   browserSession ??= (async () => {
     timeBootStepSync("startBrowserExtensions", startBrowserExtensions);
-    await timeBootStep("restoreSessionCookies", sessionCookiesRestored);
+    void timeBootStep("restoreSessionCookies", sessionCookiesRestored);
   })().catch((error: unknown) => {
     browserSession = undefined;
     throw error;

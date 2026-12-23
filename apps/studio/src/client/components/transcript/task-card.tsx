@@ -24,7 +24,7 @@ import {
   useIsCardAway,
   useIsTaskBeside,
   useTaskFacts,
-  useTaskFeed,
+  useTaskMessages,
 } from "./transcript-data";
 import { formatDuration, formatElapsed } from "@/client/lib/format-time";
 
@@ -49,8 +49,8 @@ function WorkingDots() {
  * A task the chat started or sent work to, where it did, standing for the
  * stretch of the task's log from there to the next message the chat sent it:
  * only the task's last stretch is ever live. Two lines, tinted while it
- * works and flat once it has finished, the sites and apps it reached after its
- * first line, the task's own Stop on hover, and while it works the task's own live
+ * works and flat once it has finished, the apps, sites and person's files that
+ * stretch reached after its first line however it stands, the task's own Stop on hover, and while it works the task's own live
  * card, since a chat's visual work is mostly its tasks', as long as nothing
  * comes after it in the chat: a card growing above words already there would
  * move them. It never folds.
@@ -149,7 +149,7 @@ function LiveTaskCard({
   const facts = useTaskFacts(sessionId, from);
   const isWorking = facts?.working !== false;
   // A task with no log here has no messages to read yet.
-  const { messages, personFiles } = useTaskFeed(
+  const messages = useTaskMessages(
     sessionId,
     isWorking && facts?.unstarted !== true,
   );
@@ -157,7 +157,6 @@ function LiveTaskCard({
   const turn = isWorking
     ? turnsOf(messages, {
         isRunning: true,
-        ...(personFiles && { personFiles }),
         sessionId,
       }).at(-1)
     : undefined;
@@ -192,8 +191,13 @@ function LiveTaskCard({
   return (
     <TaskCardFace
       badges={
-        turn && (
-          <Badges apps={turn.apps} files={turn.files} sites={turn.sites} />
+        facts && (
+          <Badges
+            apps={facts.apps ?? []}
+            files={facts.files}
+            moreSites={facts.moreSites}
+            sites={facts.sites ?? []}
+          />
         )
       }
       disabled={facts?.gone === true || facts?.unstarted === true}

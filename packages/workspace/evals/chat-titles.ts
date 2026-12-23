@@ -83,6 +83,7 @@ import { unavailableWebSearchClient } from "../src/schemas/web-search";
 import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
 import { type WorkspaceConfig } from "../src/types";
 import { removeClaudeAccountLeftovers } from "./lib/claude-account-leftovers";
+import { evalResultsDir } from "./lib/results-dir";
 import { EVAL_MACHINE_DIR_NAME } from "./lib/run-record";
 import {
   buildProviderConfigs,
@@ -870,7 +871,7 @@ async function main() {
   if (process.env.APP_CLAUDE_CODE_PATH) {
     await removeClaudeAccountLeftovers();
   }
-  const resultsDir = path.join(import.meta.dirname, "..", "eval-results.local");
+  const resultsDir = evalResultsDir();
   await fs.mkdir(resultsDir, { recursive: true });
   const file = path.join(resultsDir, `chat-titles-${ulid()}.json`);
   await fs.writeFile(file, JSON.stringify(results, null, 2));

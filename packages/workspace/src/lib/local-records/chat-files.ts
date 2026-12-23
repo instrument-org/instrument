@@ -204,14 +204,14 @@ export async function mergePutBackAside(
  * Finishes each put back the app ended in the middle of (of `only`, given
  * one): a folder `putBackAsideDir` named that is still there is merged
  * into its chat where the chat is in the local copy, and moved back as the
- * chat's folder where it is not. Answers the chats merged into, which are
- * back from the Trash.
+ * chat's folder where it is not. Answers the chats, each in the local copy
+ * again.
  */
 export async function finishPutBackAsides(
   chatsDir: string,
   only?: string,
 ): Promise<string[]> {
-  const merged: string[] = [];
+  const finished: string[] = [];
   const entries = await fs.promises
     .readdir(chatsDir, { withFileTypes: true })
     .catch(() => []);
@@ -228,12 +228,12 @@ export async function finishPutBackAsides(
     const aside = path.join(chatsDir, entry.name);
     if (await isDir(path.join(chatsDir, chat))) {
       await mergePutBackAside(chatsDir, chat, aside);
-      merged.push(chat);
     } else {
       await fs.promises.rename(aside, path.join(chatsDir, chat));
     }
+    finished.push(chat);
   }
-  return merged;
+  return finished;
 }
 
 const PUT_BACK_ASIDE = /^\.(.+)\.[0-9a-f]{8}\.tmp$/;

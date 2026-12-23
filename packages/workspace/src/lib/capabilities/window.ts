@@ -41,6 +41,7 @@ import {
   groupNamed,
   type ListFacts,
   otherGroupsLine,
+  NO_GROUP_PAGES_LINE,
   tablessLines,
   type WindowGroups,
 } from "../../model-text/notes/window-list-model-text";
@@ -480,6 +481,9 @@ export const windowList = defineCapability({
       return { all, layout: named.group, ...facts, windows };
     }
     if (!answer.read) {
+      if (facts.tabless.length > 0) {
+        return { all, ...facts, windows };
+      }
       throw new Error(
         `this chat has no tab in any group. \`${NAME} list --all\` lists every group.`,
       );
@@ -502,15 +506,21 @@ export const windowList = defineCapability({
     cli: { help: "", positional: ["group"], words: ["window", "list"] },
     script: { positional: ["group"] },
   },
-  text: ({ all, layout, windows, ...facts }) =>
-    all || layout === undefined
-      ? [...allWindowsLines(windows, facts), ...tablessLines(facts)].join("\n")
+  text: ({ all, layout, windows, ...facts }) => {
+    if (all) {
+      return [...allWindowsLines(windows, facts), ...tablessLines(facts)].join(
+        "\n",
+      );
+    }
+    return layout === undefined
+      ? [NO_GROUP_PAGES_LINE, ...tablessLines(facts)].join("\n")
       : [
           ...groupLines(layout, { facts }),
           ...tablessLines(facts),
           showingLine(layout),
           otherGroupsLine(windows, layout.group.id),
-        ].join("\n"),
+        ].join("\n");
+  },
 });
 
 export const windowRead = defineCapability({

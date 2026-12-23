@@ -153,6 +153,12 @@ export type Landing =
       isMiddle?: true;
       kind: "side";
       lit: Rect;
+      /**
+       * The side's tab bar, lit in place of its page where what is held
+       * opens as the side's last tab, and the line after that tab; no line
+       * for a side of one tab, whose page's top row stands in for the bar.
+       */
+      row?: { line?: Rect; lit: Rect };
       side: 0 | 1;
       split: boolean;
     }

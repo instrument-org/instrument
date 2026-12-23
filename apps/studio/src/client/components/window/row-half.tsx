@@ -24,7 +24,7 @@ import { createContext, type ReactNode, use, useEffect, useState } from "react";
 import { useAppsBySlug } from "./apps-by-slug";
 import { chatListOptions } from "./chat-list-query";
 import { chatStateIcon } from "./chat-mark";
-import { type Chat } from "./chats";
+import { type Chat, draftName } from "./chats";
 import { useTasksOf } from "./child-tasks-query";
 import { FadeTitle } from "./fade-title";
 import { useFileTabTitles } from "./file-tab-titles";
@@ -274,9 +274,10 @@ export function useRowLines(
           };
     }
     case "newChat": {
-      const draft = draftOfTab(tab);
+      const id = draftOfTab(tab);
+      const draft = drafts.find((each) => each.id === id);
       return newTabLines(
-        drafts.find((each) => each.id === draft)?.words,
+        draft && draftName(draft),
         isPageOfWell(tab, well) ? undefined : title,
       );
     }

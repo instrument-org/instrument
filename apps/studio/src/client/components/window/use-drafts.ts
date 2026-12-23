@@ -33,7 +33,7 @@ import { logger } from "@/client/lib/logger";
 import { toast } from "@/client/lib/toast";
 import { ulid } from "ulid";
 
-import { draftTitle, type Project } from "./chats";
+import { draftName, type Project } from "./chats";
 import { type BrowserTabsHandle } from "./browser-tabs";
 import { pageToChat, pagesForChat } from "./draft-band";
 import { draftLinksOf, withDraftLinks } from "@/shared/window/draft-links";
@@ -259,9 +259,9 @@ export function useDrafts({
       return undefined;
     };
     const leave = finishBeforeLeaving(() => settle(false));
-    const words = drafts.find((draft) => draft.id === id)?.words ?? "";
+    const discarded = drafts.find((draft) => draft.id === id);
     toast("Deleted the draft", {
-      ...aboutDraft(draftTitle(words)),
+      ...aboutDraft((discarded && draftName(discarded)) ?? "New chat"),
       action: {
         label: UNDO_LABEL,
         onClick: () => {

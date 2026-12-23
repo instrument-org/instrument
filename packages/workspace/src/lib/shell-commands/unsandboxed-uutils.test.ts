@@ -171,6 +171,7 @@ describe("classifyUnsandboxed", () => {
     "head notes.txt -5",
     "tail -f f",
     "tail -F f",
+    "tail -cf f",
     "tail --pid=1 f",
     "tail +5 f",
     "cut -d , -f 1 a b",

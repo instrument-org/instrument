@@ -375,11 +375,13 @@ function instructionsChangesOf(
 /**
  * Applies what the feed sent to what the reader holds. A message and part that
  * did not move stay the same objects, so what is drawn from them need not be
- * drawn again.
+ * drawn again. With `keepAbove`, a reset whose first message the reader holds
+ * keeps the messages held above it, the earlier pages it read.
  */
 export function applyFeedEvent(
   current: TranscriptFeed | undefined,
   event: TranscriptFeedEvent,
+  { keepAbove = false }: { keepAbove?: boolean } = {},
 ): TranscriptFeed {
   if (event.kind === "reset") {
     // Coming back to a chat draws what the query held, and then this arrives.
@@ -388,13 +390,21 @@ export function applyFeedEvent(
     const personFiles = isEqual(current?.personFiles, event.personFiles)
       ? current?.personFiles
       : event.personFiles;
+    const first = event.messages[0]?.id;
+    const at = keepAbove
+      ? (current?.messages.findIndex((one) => one.id === first) ?? -1)
+      : -1;
+    const above = current && at > 0 ? current : undefined;
     return {
-      hasOlder: event.hasOlder,
-      messages: event.messages.map((message) => {
-        const before = held.get(message.id);
-        return before && isEqual(before, message) ? before : message;
-      }),
-      olderTurns: event.olderTurns,
+      hasOlder: above ? above.hasOlder : event.hasOlder,
+      messages: [
+        ...(above ? above.messages.slice(0, at) : []),
+        ...event.messages.map((message) => {
+          const before = held.get(message.id);
+          return before && isEqual(before, message) ? before : message;
+        }),
+      ],
+      olderTurns: above ? above.olderTurns : event.olderTurns,
       ...(personFiles && { personFiles }),
     };
   }

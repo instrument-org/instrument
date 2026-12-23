@@ -18,6 +18,7 @@ const served = vi.hoisted(() => ({
   cloudFolders: [] as unknown[],
   extensions: [] as unknown[],
   mutations: [] as [string, unknown][],
+  steps: null as unknown,
 }));
 
 // Every call the page makes answers with nothing, but the apps and the
@@ -46,6 +47,8 @@ vi.mock("@/client/rpc/client", async () => ({
               invalid: [],
               toSetUp: [],
             };
+          case "apps.steps":
+            return served.steps;
           case "workspace.permissions.cloudFolders":
             return served.cloudFolders;
           case "browserExtensions.live.list":
@@ -166,6 +169,7 @@ beforeEach(() => {
   served.cloudFolders = [];
   served.commandLines = [];
   served.mutations = [];
+  served.steps = null;
 });
 
 describe("a service with several accounts", () => {
@@ -413,6 +417,50 @@ describe("adding an account", () => {
         { slug: "gmail-3" },
       ]);
     });
+  });
+});
+
+describe("another way into a connected service", () => {
+  const desktop = {
+    ...added,
+    endpoint: "http://127.0.0.1:3845/mcp",
+    home: undefined,
+    name: "Gmail desktop app",
+    signIn: undefined,
+    slug: "gmail-desktop",
+    type: "mcp",
+  };
+
+  it("goes by its own name and connects by a check, with no sign-in", async () => {
+    const { onToApps, wrap } = setUp([gmail, desktop]);
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+
+    expect(await screen.findByText("Gmail desktop app")).toBeTruthy();
+    expect(screen.queryByText("New account")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await waitFor(() => {
+      expect(served.mutations).toContainEqual([
+        "apps.test",
+        { slug: "gmail-desktop" },
+      ]);
+    });
+  });
+
+  it("asks for the step it waits on", async () => {
+    served.steps = [{ index: 0, state: "next", text: "Turn on its server." }];
+    const { onToApps, wrap } = setUp([
+      gmail,
+      { ...desktop, status: "needs-steps" },
+    ]);
+    renderWithProviders(
+      wrap(<AppFront onToApps={onToApps} reportsScreen={false} slug="gmail" />),
+    );
+
+    expect(await screen.findByText("Turn on its server.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
   });
 });
 

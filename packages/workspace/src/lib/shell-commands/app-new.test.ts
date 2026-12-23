@@ -1401,3 +1401,40 @@ describe("app rename", () => {
     expect((await appOf(slug)).name).toBe(before);
   });
 });
+
+describe("app new for a service already here", () => {
+  it.each([
+    { auth: "none", expected: "Notion desktop app" },
+    { auth: "bearer", expected: "Notion 2" },
+  ])(
+    "keeps the given name only for an app with no account (--auth $auth)",
+    async ({ auth, expected }) => {
+      await app(
+        "new",
+        "notion",
+        "--name",
+        "Notion",
+        "--web",
+        "https://notion.so",
+      );
+      const slug = `notion-${auth}`;
+      const result = await app(
+        "new",
+        slug,
+        "--name",
+        "Notion desktop app",
+        "--mcp",
+        "http://127.0.0.1:3845/mcp",
+        "--auth",
+        auth,
+        "--service",
+        "notion",
+      );
+      expect(result.stderr).toBe("");
+      expect((await appOf(slug)).name).toBe(expected);
+      expect(result.stdout.includes("another Notion account")).toBe(
+        auth === "bearer",
+      );
+    },
+  );
+});

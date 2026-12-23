@@ -366,6 +366,13 @@ export const WORKSPACE_MACHINE_ENTRIES = {
    * so a file card in a chat made from one opens it there.
    */
   movedOutputs: "moved-outputs.json",
+  /**
+   * The moves a launch step is about to make of folders the app stored paths
+   * into, kept until the paths are written where they went
+   * (`rewriteStoredPaths`), so a launch cut off between the two leaves them
+   * for the next one to write.
+   */
+  storedPathMoves: "stored-path-moves.json",
   /** The process that has the workspace open. */
   openMark: "open.pid",
   /**

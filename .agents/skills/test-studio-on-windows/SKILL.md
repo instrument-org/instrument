@@ -23,7 +23,7 @@ If the profile or either scheduled task is missing, read [references/host-enroll
 - Use `dev` to validate the source in the configured remote checkout. Electron Vite hot reloads renderer, preload, and main-process changes. `state`, `goto`, and `modal` work because this build exposes `window.__studioDrive`.
 - Use `dev-seeded` for that same build against a disposable workspace built from a committed fixture, so what the app shows is the fixture rather than whatever that machine did last. It has its own scheduled task, CDP port, and user data directory; everything downstream works unchanged.
 - Use `installed` to validate the installed packaged product. It uses the production user data and can mutate real local application state. Route helpers do not exist, so use generic `eval`, `click`, `press`, `wait`, and `shot` operations.
-- Use `preview` to test a branch's packaged app without touching the installed one. `gh workflow run preview.yml --ref <branch> -f os=windows` (or `all`) builds it; then:
+- Use `preview` to test a branch's packaged app without touching the installed one. Start a cloud build only when the person asked for one or their request clearly calls for one, since each takes a long time. Where only a packaged build can answer the question (signing, installing, updating, system permission prompts), say what it would answer and ask first. `gh workflow run preview.yml --ref <branch> -f os=windows` (or `all`) builds it; then:
 
   ```bash
   node "$WINDOWS_HOST" install-preview --host "$HOST" --run <run-id>

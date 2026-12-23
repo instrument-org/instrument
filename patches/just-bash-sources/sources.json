@@ -150,6 +150,10 @@
     {
       "name": "lost files",
       "diff": "lost-files-3.6.4.diff"
+    },
+    {
+      "name": "sed in place",
+      "diff": "sed-in-place-3.6.4.diff"
     }
   ]
 }

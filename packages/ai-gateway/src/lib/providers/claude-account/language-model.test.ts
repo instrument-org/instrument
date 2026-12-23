@@ -291,6 +291,42 @@ it("removes the transcript of a resume stopped on its first step", async () => {
   });
 });
 
+it.each([
+  {
+    how: "stopped",
+    stop: (_stream: ReadableStream, controller: AbortController) => {
+      controller.abort();
+      return Promise.resolve();
+    },
+  },
+  {
+    how: "canceled by its reader",
+    stop: (stream: ReadableStream) => stream.cancel(),
+  },
+])(
+  "starts no process for a step $how before it has one, and resumes on the next",
+  async ({ stop }) => {
+    const { claudeSessionId, configDir } = await afterFirstStep();
+    const model = await launch(configDir);
+    const started = cli.started.length;
+    const controller = new AbortController();
+    const { stream } = await model.doStream({
+      abortSignal: controller.signal,
+      prompt: SECOND_TURN,
+      providerOptions: { "claude-account": { sessionId: "ses_1" } },
+      tools: TOOLS,
+    });
+    await stop(stream, controller);
+
+    const next = await startStep(model, SECOND_TURN);
+    reply(next.process, "leaf-2");
+    await next.parts;
+
+    expect(next.process.options.resume).toBe(claudeSessionId);
+    expect(cli.started).toHaveLength(started + 1);
+  },
+);
+
 it("removes the transcript of a cold start that fails on its first step", async () => {
   const { claudeSessionId, configDir } = await afterFirstStep();
   const { parts, process } = await startStep(await launch(configDir), [

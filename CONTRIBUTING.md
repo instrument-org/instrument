@@ -36,7 +36,13 @@ Paste error text rather than screenshotting it, so it turns up in search later. 
 
 ## Pull requests
 
-Open a discussion before starting on anything substantial, so you do not spend time on a change we are already making or have decided against. A pull request that implements an accepted issue is on the safest ground. Small fixes are welcome without that step.
+Instrument is built by a small team, and reviewing a pull request often takes us longer than writing the change would. The pull requests we want come from people who use Instrument regularly and are fixing a specific bug they ran into themselves.
+
+- **Fix one bug per pull request.** Tell us how you ran into it, how you checked the fix, and what you saw. Passing tests are not enough on their own.
+- **Please don't send features, redesigns, or refactors.** Start a discussion instead.
+- **Please don't send bugs found by pointing an agent at the code.** If it never affected you, we would rather spend the time on something that did.
+
+We may close a pull request that doesn't fit, even a good one.
 
 Development setup is in the [README](README.md); prerequisites are in [.agents/setup.md](.agents/setup.md) and environment variables in [.agents/env.md](.agents/env.md).
 

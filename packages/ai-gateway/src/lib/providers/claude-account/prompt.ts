@@ -185,14 +185,14 @@ export function replayFrames(
     }
   };
   // Calls a replayed assistant message made, until a result answers each.
-  let unanswered: string[] = [...answering];
+  let unanswered: string[] = answering.map(claudeToolId);
   const answerUnanswered = () => {
     // An interrupted call has no result, which Claude refuses to read past.
     userSide(
       unanswered.map((id) => ({
         content: "The call did not finish.",
         is_error: true,
-        tool_use_id: claudeToolId(id),
+        tool_use_id: id,
         type: "tool_result" as const,
       })),
     );
@@ -306,13 +306,14 @@ export function replayFrames(
       }
       case "tool": {
         const results = message.content.flatMap((part) => {
-          if (
-            part.type !== "tool-result" ||
-            !unanswered.includes(part.toolCallId)
-          ) {
+          if (part.type !== "tool-result") {
             return [];
           }
-          unanswered = unanswered.filter((id) => id !== part.toolCallId);
+          const answered = claudeToolId(part.toolCallId);
+          if (!unanswered.includes(answered)) {
+            return [];
+          }
+          unanswered = unanswered.filter((id) => id !== answered);
           return [toolResultBlock(part.toolCallId, part.output)];
         });
         userSide(results);

@@ -156,7 +156,7 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### T. `claude-account` `streamStep` ignores aborts and cancels before `running` is assigned, spawning orphaned CLI processes and deleting resume records
 
-- Status: open
+- Status: fixed
 - Impact: high (wasted Claude subscription usage, orphaned CLI processes, deleted resume transcripts, and concurrent stream corruption)
 - Fix size: small
 - Where: [language-model.ts:238-364](/packages/ai-gateway/src/lib/providers/claude-account/language-model.ts#L238-L364)

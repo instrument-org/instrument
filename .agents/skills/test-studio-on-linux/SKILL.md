@@ -26,7 +26,7 @@ Two targets are enrolled, `installed` and `preview`. `installed` validates the i
 
 There is no `dev` target: enrolling one needs a checkout and a Node toolchain on the host, neither of which a bare desktop install has. The profile schema leaves room for it, and the enrollment reference describes the shape.
 
-`preview` tests a branch's packaged app without touching the installed one. `gh workflow run preview.yml --ref <branch> -f os=linux` (or `all`) builds both architectures; then:
+`preview` tests a branch's packaged app without touching the installed one. Start a cloud build only when the person asked for one or their request clearly calls for one, since each takes a long time. Where only a packaged build can answer the question (signing, installing, updating, system permission prompts), say what it would answer and ask first. `gh workflow run preview.yml --ref <branch> -f os=linux` (or `all`) builds both architectures; then:
 
 ```bash
 node "$LINUX_HOST" install-preview --host "$HOST" --run <run-id>

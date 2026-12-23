@@ -14,10 +14,10 @@ import { isDrivenByWorkingAgent } from "./workspace-browser";
  * The agent's pointer: a dart drawn in the page where an agent works, so the
  * person watching the tab sees where it moves, clicks, types and scrolls. It
  * comes in when an agent starts working in the page, stays at the last place
- * it acted for as long as an agent with a turn running has driven the tab,
- * floating while the agent thinks, and goes once none has. It ripples where it
- * presses, draws a caret where the agent's typing goes, and names the
- * shortcuts it presses.
+ * it acted for as long as an agent with a turn running has driven the tab, a
+ * light passing through it while the agent thinks, and goes once none has. It
+ * ripples where it presses, gives way to a caret where the agent's typing goes,
+ * and names the shortcuts it presses.
  *
  * It is drawn the way a browser extension's content script draws over a page:
  * from a world of its own, so the page's scripts cannot reach its state, into
@@ -215,8 +215,8 @@ const KEY_NAMES: Record<string, string> = {
  * What the pointer's tag shows for a key the agent presses: the shortcut as
  * the system the app runs on writes it (⌘A on a Mac, Ctrl+A elsewhere), or a
  * named key such as Return or Tab. Undefined for a key that only types its
- * character, which the tag calls typing, and for a modifier pressed on its
- * own, which leads the key that names the shortcut.
+ * character, which the caret shows, and for a modifier pressed on its own,
+ * which leads the key that names the shortcut.
  */
 export function keyWords(
   key: unknown,
@@ -466,6 +466,8 @@ async function runInPage(
 const POINTER_CONFIG = {
   /** The brand teal of the app, so the pointer reads as the app's agent rather than the page's own cursor. */
   color: "#0e7869",
+  /** The light that crosses it, a paler `--shimmer-glint` of the chat's working line. */
+  glint: "#a5ffe2",
 };
 
 // Runs in the page's document, in the pointer's own world, once per document:
@@ -477,26 +479,25 @@ const POINTER_CONFIG = {
 // `content`, so the page's find-in-page and `window.find` never match them.
 const POINTER_SOURCE = String.raw`function (config) {
   const COLOR = config.color;
+  const GLINT = config.glint;
   const SVG = "http://www.w3.org/2000/svg";
   // Where the dart's tip is in its box; the tag sits in its notch.
   const TIP = 2.78;
   const TAG_X = 16.9;
   const TAG_Y = 12.4;
-  // How long a verb stays on the tag after the act it names.
-  const VERB_MS = 1400;
-  // While the agent thinks, the dart sways, bobs and tilts on one slow loop
-  // whose clock never resets, as Cua Driver's cursor does. It is exactly still
-  // from each act until FLOAT_HOLD_MS after it, so the act lands on its
-  // point, then eases back in. Lengths are in the pointer's px, tilt in deg.
-  const FLOAT_MS = 4000;
-  const SWAY = 1.65;
-  const BOB = 1.95;
-  const LIFT = 1.65;
-  const TILT = 2.5;
-  const FLOAT_HOLD_MS = 500;
-  const FLOAT_IN_MS = 800;
-  const FLOAT_OUT_MS = 200;
-  // On its way the dart turns its tip toward where it is going, at most this
+  // How long a key's name stays on the tag after the press.
+  const KEY_NAME_MS = 1400;
+  // While the agent thinks, a band of light crosses the resting dart, as the
+  // glint crosses the chat's working line: from this long after an act, once
+  // each GLINT_MS, in as many steps as draw it at 30 fps.
+  const GLINT_AFTER_MS = 550;
+  const GLINT_MS = 1700;
+  const GLINT_PASS = 0.72;
+  const GLINT_STEPS = 36;
+  // A glide shorter than this goes straight, upright and stops where it lands;
+  // a longer one swoops, leans and overshoots. In the pointer's px.
+  const SHORT_HOP = 320;
+  // On a long glide the dart turns its tip toward where it is going, at most this
   // far (less in a drag), and is upright again as it lands.
   const LEAN_DEG = 30;
   const LEAN_DRAG_DEG = 15;
@@ -609,7 +610,7 @@ const POINTER_SOURCE = String.raw`function (config) {
   const sized = document.createElement("div");
   set(sized, { position: "absolute", left: "0", top: "0", "transform-origin": "0 0" });
   const pose = document.createElement("div");
-  set(pose, { position: "absolute", left: "0", top: "0", "transform-origin": "0 0" });
+  set(pose, { position: "absolute", left: "0", top: "0", "transform-origin": "0 0", transition: "opacity 140ms ease" });
   const svg = document.createElementNS(SVG, "svg");
   svg.setAttribute("width", "26");
   svg.setAttribute("height", "26");
@@ -627,6 +628,31 @@ const POINTER_SOURCE = String.raw`function (config) {
   dart.setAttribute("stroke-width", "1.5");
   dart.setAttribute("stroke-linejoin", "round");
   svg.append(dart);
+  // The glint: a bar of light at 45 degrees, cut to the dart, with the dart's
+  // outline over it so the bar stays inside the white edge.
+  const part = (name, attributes, ...children) => {
+    const element = document.createElementNS(SVG, name);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    element.append(...children);
+    return element;
+  };
+  const DART = dart.getAttribute("d");
+  const bar = part("rect", { x: "-7", y: "-14", width: "14", height: "54", fill: "url(#glint)" });
+  const glint = part(
+    "g",
+    { opacity: "0" },
+    part(
+      "linearGradient",
+      { id: "glint" },
+      part("stop", { offset: "0", "stop-color": GLINT, "stop-opacity": "0" }),
+      part("stop", { offset: "0.5", "stop-color": GLINT }),
+      part("stop", { offset: "1", "stop-color": GLINT, "stop-opacity": "0" }),
+    ),
+    part("clipPath", { id: "dart" }, part("path", { d: DART })),
+    part("g", { "clip-path": "url(#dart)" }, part("g", { transform: "rotate(45 13 13)" }, bar)),
+    part("path", { d: DART, fill: "none", stroke: "white", "stroke-width": "1.5", "stroke-linejoin": "round" }),
+  );
+  svg.append(glint);
   pose.append(svg);
   // Every inherited property is set, since the shadow tree inherits the
   // page's text styles through the host.
@@ -679,15 +705,14 @@ const POINTER_SOURCE = String.raw`function (config) {
     nudgeV: 0,
     raf: 0,
     last: 0,
-    // The float's strength, 0 to 1, and when and from what it last settled.
-    float: 0,
-    settledAt: 0,
-    settledFrom: 0,
+    // The wait before the glint, and the glint once it runs.
+    rest: 0,
+    glint: null,
     caretOn: false,
     caretUntil: 0,
     blink: null,
     words: "",
-    verb: 0,
+    unname: 0,
     tagW: 0,
     tagH: 0,
     flip: "",
@@ -700,8 +725,8 @@ const POINTER_SOURCE = String.raw`function (config) {
     } catch {}
   };
 
-  // The tag shows only while it names an act; between acts it fades out
-  // with its last words still on it, and the dart alone stays.
+  // The tag shows only while it names a key; it fades out with its last words
+  // still on it, and the dart alone stays.
   const label = (words) => {
     tag.style.opacity = words ? "1" : "0";
     if (!words || s.words === words) return;
@@ -711,10 +736,10 @@ const POINTER_SOURCE = String.raw`function (config) {
     s.tagH = tag.offsetHeight;
     s.flip = "";
   };
-  const verb = (words) => {
+  const nameKey = (words) => {
     label(words);
-    clearTimeout(s.verb);
-    s.verb = setTimeout(() => label(""), VERB_MS);
+    clearTimeout(s.unname);
+    s.unname = setTimeout(() => label(""), KEY_NAME_MS);
   };
 
   // Near the page's right or bottom edge the tag goes to the other side of
@@ -730,12 +755,31 @@ const POINTER_SOURCE = String.raw`function (config) {
     tag.style.top = (below ? -s.tagH - 4 : TAG_Y) + "px";
   };
 
-  // The float stops for an act and eases back in after it.
-  const settle = (from) => {
-    s.settledAt = performance.now();
-    s.settledFrom = from;
+  const stopGlint = () => {
+    clearTimeout(s.rest);
+    glint.setAttribute("opacity", "0");
+    if (s.glint) {
+      s.glint.cancel();
+      s.glint = null;
+    }
   };
-  const floats = () => s.shown && !s.leaving && !still();
+  // The dart is still from here, and the glint starts if nothing follows. It
+  // plays on the bar alone, so a resting pointer runs no script.
+  const rest = () => {
+    stopGlint();
+    s.rest = setTimeout(() => {
+      if (!s.shown || s.pressed || s.flight || s.caretOn || still()) return;
+      glint.setAttribute("opacity", "1");
+      s.glint = bar.animate(
+        [
+          { transform: "translateX(-8px)", easing: "steps(" + GLINT_STEPS + ")" },
+          { transform: "translateX(34px)", offset: GLINT_PASS },
+          { transform: "translateX(34px)" },
+        ],
+        { duration: GLINT_MS, iterations: Infinity },
+      );
+    }, GLINT_AFTER_MS);
+  };
 
   const frame = (now) => {
     s.raf = 0;
@@ -758,7 +802,8 @@ const POINTER_SOURCE = String.raw`function (config) {
         s.x = f.x1;
         s.y = f.y1;
         s.flight = null;
-        settle(0);
+        if (s.caretOn) s.caretUntil = now + CARET_FOLLOW_MS;
+        rest();
         f.resolve();
       }
     }
@@ -770,7 +815,7 @@ const POINTER_SOURCE = String.raw`function (config) {
     // upright as it sets off and as it lands. The chord fixes which way a
     // half turn goes, so a path that wobbles never flips it.
     let turn = 0;
-    if (f && into < f.dur && f.far >= 40 && !still()) {
+    if (f && into < f.dur && f.far >= SHORT_HOP && !still()) {
       const ins = smooth(0, Math.min(150, f.dur / 2), into);
       const outs = smooth(0, Math.min(250, f.dur / 2), f.dur - into);
       const travel = Math.hypot(vx, vy) > 0.02 * s.size ? Math.atan2(vy, vx) : f.chord;
@@ -778,28 +823,7 @@ const POINTER_SOURCE = String.raw`function (config) {
       const cap = s.pressed ? LEAN_DRAG_DEG : LEAN_DEG;
       turn = cap * Math.tanh(aim / (cap * Math.PI / 180)) * ins * outs;
     }
-    // The float: full mid-glide on a long one, none at either end of it, and
-    // at rest it eases out from what it was, holds still, then eases in.
-    let float = 0;
-    if (floats()) {
-      if (f && into < f.dur) {
-        const ins = smooth(0, Math.min(250, f.dur / 2), into);
-        const outs = smooth(0, Math.min(350, f.dur / 2), f.dur - into);
-        float = Math.min(1, f.float * (1 - ins) * outs + (f.far < 30 ? 0 : ins * outs));
-      } else {
-        const held = now - s.settledAt;
-        float = Math.max(
-          s.settledFrom * (1 - smooth(0, FLOAT_OUT_MS, held)),
-          smooth(FLOAT_HOLD_MS, FLOAT_HOLD_MS + FLOAT_IN_MS, held),
-        );
-      }
-    }
-    s.float = float;
-    const phase = ((now % FLOAT_MS) / FLOAT_MS) * Math.PI * 2;
-    const fx = SWAY * Math.sin(phase) * float * s.size;
-    const fy = (BOB * Math.cos(phase) - LIFT) * float * s.size;
-    const tilt = TILT * Math.cos(phase) * float;
-    if (s.caretOn) {
+    if (s.caretOn && !s.flight) {
       if (now < s.caretUntil) {
         placeCaret();
       } else if (!s.blink && !still()) {
@@ -822,14 +846,11 @@ const POINTER_SOURCE = String.raw`function (config) {
       s.nudgeV += (-300 * s.nudge - 21 * s.nudgeV) * t;
       s.nudge += s.nudgeV * t;
     }
-    body.style.transform = "translate(" + (s.x + fx) + "px, " + (s.y + fy + s.nudge * s.size) + "px)";
-    pose.style.transform = "rotate(" + (turn + tilt) + "deg) scale(" + s.scale + ")";
+    body.style.transform = "translate(" + s.x + "px, " + (s.y + s.nudge * s.size) + "px)";
+    pose.style.transform = "rotate(" + turn + "deg) scale(" + s.scale + ")";
     placeTag();
-    // A floating pointer draws every frame until it leaves; a page that is
-    // not on screen draws none.
     const settled =
       !s.flight &&
-      !floats() &&
       !(s.caretOn && now < s.caretUntil) &&
       Math.abs(s.scale - target) < 0.002 &&
       Math.abs(s.scaleV) < 0.02 &&
@@ -852,13 +873,15 @@ const POINTER_SOURCE = String.raw`function (config) {
     if (s.shown) wake();
   };
 
-  // Glides from where the dart is to a point on a curve that swoops to one
-  // side, alternating, in a time that grows with the distance as a hand's
-  // does, overshooting a little and settling back. Resolves on arrival. The
-  // time, the swoop and the overshoot go by the distance in the pointer's px.
+  // Glides from where the dart is to a point, in a time that grows with the
+  // distance as a hand's does: straight there on a short hop, and further off
+  // on a curve that swoops to one side, alternating, overshooting a little and
+  // settling back. Resolves on arrival. The time, the swoop and the overshoot
+  // go by the distance in the pointer's px.
   const fly = (x, y) =>
     new Promise((resolve) => {
       if (s.flight) s.flight.resolve();
+      stopGlint();
       const dx = x - s.x;
       const dy = y - s.y;
       const d = Math.hypot(dx, dy);
@@ -867,7 +890,7 @@ const POINTER_SOURCE = String.raw`function (config) {
         s.flight = null;
         s.x = x;
         s.y = y;
-        settle(0);
+        rest();
         wake();
         resolve();
         return;
@@ -876,8 +899,8 @@ const POINTER_SOURCE = String.raw`function (config) {
       s.side = -s.side;
       const nx = -dy / d;
       const ny = dx / d;
-      const bow = Math.min(0.16 * far, 80) * smooth(30, 160, far) * s.side * s.size;
-      const over = Math.min(0.03 * far, 4) * s.size;
+      const bow = Math.min(0.16 * far, 80) * smooth(SHORT_HOP, SHORT_HOP + 200, far) * s.side * s.size;
+      const over = far < SHORT_HOP ? 0 : 4 * s.size;
       const ox = x + (dx / d) * over;
       const oy = y + (dy / d) * over;
       const flight = {
@@ -895,7 +918,6 @@ const POINTER_SOURCE = String.raw`function (config) {
         dur,
         far,
         chord: Math.atan2(dy, dx),
-        float: s.float,
         mainEnds: over > 0 ? 0.8 : 1,
         fixStarts: 0.66,
         resolve,
@@ -921,7 +943,7 @@ const POINTER_SOURCE = String.raw`function (config) {
     s.flight = null;
     s.x = s.prevX = point.x;
     s.y = s.prevY = point.y;
-    settle(0);
+    rest();
     body.style.transition = "opacity 160ms ease-out";
     body.style.opacity = "1";
     if (pop && !still()) {
@@ -935,7 +957,8 @@ const POINTER_SOURCE = String.raw`function (config) {
     s.shown = false;
     s.leaving = true;
     s.pressed = false;
-    clearTimeout(s.verb);
+    clearTimeout(s.unname);
+    stopGlint();
     hideCaret();
     body.style.transition = "opacity 260ms ease-in";
     body.style.opacity = "0";
@@ -1027,8 +1050,8 @@ const POINTER_SOURCE = String.raw`function (config) {
       h: Math.min(parseFloat(style.lineHeight) || size * 1.2, size * 1.3),
     };
   };
-  // Puts the agent's caret where the focused field's is, or takes it away
-  // when there is none, or it is scrolled out of its field.
+  // Puts the agent's caret where the focused field's is, in place of the dart,
+  // or takes it away when there is none, or it is scrolled out of its field.
   const placeCaret = () => {
     const element = focusedElement();
     if (!element) return hideCaret();
@@ -1045,6 +1068,7 @@ const POINTER_SOURCE = String.raw`function (config) {
       height: at.h + "px",
       opacity: "1",
     });
+    pose.style.opacity = "0";
   };
   const followCaret = () => {
     s.caretOn = true;
@@ -1056,32 +1080,36 @@ const POINTER_SOURCE = String.raw`function (config) {
     wake();
   };
   const hideCaret = () => {
+    if (s.caretOn) rest();
     s.caretOn = false;
     if (s.blink) {
       s.blink.cancel();
       s.blink = null;
     }
     caret.style.opacity = "0";
+    pose.style.opacity = "1";
   };
   // A page that scrolls takes the field, and so the caret, with it.
   addEventListener("scroll", () => {
-    if (s.caretOn) placeCaret();
+    if (s.caretOn && !s.flight) placeCaret();
   }, { capture: true, passive: true });
 
   // Typing and keys both go where the focus is: the dart glides into the
-  // field if it is not on it, taps once per key, and the caret follows.
+  // field if it is not on it, and once it lands the caret takes its place.
+  // Where no caret can be read, the dart stays and taps once per key.
   const typed = (words) => {
     const element = focusedElement();
     const r = element ? element.getBoundingClientRect() : null;
     const box = r && (r.width || r.height) ? r : null;
     if (!s.shown || s.leaving) show(box ? { x: box.left + 16 * s.size, y: box.top + box.height / 2 } : center(), true);
-    verb(words);
+    if (words) nameKey(words);
     if (box && !(s.x >= box.left && s.x <= box.right && s.y >= box.top && s.y <= box.bottom)) {
       const x = box.left + Math.min(box.width / 2, Math.max(14 * s.size, box.width * 0.15));
       const y = box.top + Math.min(box.height / 2, 18 * s.size);
+      hideCaret();
       void fly(x, y);
     } else {
-      settle(s.float);
+      rest();
     }
     s.scaleV -= 1.4;
     followCaret();
@@ -1104,7 +1132,7 @@ const POINTER_SOURCE = String.raw`function (config) {
           // A pointer the agent never placed comes in mid-page and glides
           // to its first point, rather than appearing on it from nowhere.
           if (!s.shown || s.leaving) show(center(), true);
-          if (s.pressed) verb("Dragging");
+          hideCaret();
           return fly(act.x, act.y);
         case "press":
           if (!s.shown || s.leaving) show(act, true);
@@ -1112,17 +1140,17 @@ const POINTER_SOURCE = String.raw`function (config) {
           // A press away from the move before it, as one re-aimed into a
           // wrapped link's first line, takes the dart with it.
           if (Math.hypot(act.x - s.x, act.y - s.y) > 3 * s.size) void fly(act.x, act.y);
-          else settle(s.float);
+          else rest();
           raise();
           pulse(act.x, act.y);
           // The press may move the focus; the caret comes back with typing.
           hideCaret();
-          verb("Clicking");
           wake();
           return;
         case "release":
           if (!s.shown || s.leaving) show(act, false);
           s.pressed = false;
+          rest();
           raise();
           wake();
           return;
@@ -1130,15 +1158,15 @@ const POINTER_SOURCE = String.raw`function (config) {
           // A wheel with no point of its own scrolls where the pointer is.
           const at = typeof act.x === "number" ? act : null;
           if (!s.shown || s.leaving) show(at || center(), true);
-          verb("Scrolling");
+          hideCaret();
           if (at && Math.hypot(at.x - s.x, at.y - s.y) > 40 * s.size) void fly(at.x, at.y);
-          else settle(s.float);
+          else rest();
           s.nudgeV += Math.sign(act.dy) * 160;
           wake();
           return;
         }
         case "type":
-          typed("Typing");
+          typed("");
           return;
         case "key":
           typed(act.words);

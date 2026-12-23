@@ -22,7 +22,7 @@ import {
   withBrowserFollowUp,
 } from "../shell-commands/agent-browser-follow-up";
 import { CommandRuns, withCommandRuns } from "../shell-commands/command-runs";
-import { owePopup } from "../tab-activity";
+import { owePopup, takePopups } from "../tab-activity";
 import { openStepFacts, settleStepFacts } from "../transcript/step-facts";
 import { workDir } from "../work-dir";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -359,7 +359,7 @@ console.log(child.stdout.trim());`),
     },
   );
 
-  it("stops a script in the middle of its loop when the bash call is stopped", async () => {
+  it("stops a script in the middle of its loop when the bash call is stopped, keeping what it had to tell", async () => {
     cliMs = 20;
     const controller = new AbortController();
     const bash = await shell();
@@ -375,12 +375,20 @@ console.log(child.stdout.trim());`),
       expect(asked().length).toBeGreaterThanOrEqual(3);
     });
 
+    // Owed while a command runs, which ends after the stop.
+    const popup = {
+      from: browserTargetOf(StoreId.newTabId()),
+      tabId: "tab_01M5Q2CY3JB5G7KJVE1QA1HK0B",
+      url: "https://example.com/receipt",
+    };
+    owePopup(sessionId, popup);
     controller.abort();
     await running;
     const stoppedAt = asked().length;
     await sleep(100);
 
     expect(asked()).toHaveLength(stoppedAt);
+    expect(takePopups(sessionId)).toEqual([popup]);
   });
 
   it("leaves what the command adds for the model to the end of the bash call, once", async () => {

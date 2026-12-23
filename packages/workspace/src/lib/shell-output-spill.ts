@@ -12,7 +12,7 @@ import { type TruncateMiddleResult, truncateMiddle } from "./truncate-buffer";
  * the browser's snapshot folding and the scans for refusals and app guides
  * need.
  */
-export const SHELL_SPILL_OVER_BYTES = 1024 * 1024;
+const SHELL_SPILL_OVER_BYTES = 1024 * 1024;
 
 /**
  * The counts of a command's whole output, which the shell wrote to the spill

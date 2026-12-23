@@ -5,7 +5,9 @@ import { type WindowTab } from "@/shared/window/window-tab";
 import {
   FileSystemFolderGlyph,
   FileTypeIcon,
+  resolveFileTypeIcon,
 } from "@/client/components/extend/file-system-icons";
+import { fileExtension } from "@/client/components/extend/file-system-paths";
 import {
   Tooltip,
   TooltipContent,
@@ -45,6 +47,7 @@ import { contentOfAddress, useContentDrag } from "./drag/content-drag";
 import { pageTabTitle } from "@/shared/window/file-tabs";
 import { useVersionNamed } from "./file-versions";
 import { segmentsOf } from "@/shared/window/host-path";
+import { variedThree } from "./file-stack";
 import { screenIdentity, type ScreenNames } from "./screen-presentation";
 import { chatHref } from "@/shared/window/window-href";
 
@@ -152,18 +155,16 @@ export function SentChips({
               said={SENT_WITH_THIS_MESSAGE}
             />
           }
-          mark={
-            chip.kind === "chat" ? (
-              <ChatCircleIcon />
-            ) : chip.kind === "page" ? (
-              <TabIcon favicon={undefined} url={chip.url} />
-            ) : chip.kind === "screen" ? (
-              screenIdentity(chip.url, { appsBySlug }).icon
-            ) : chip.items.length === 1 && chip.items[0] ? (
-              <ItemMark item={chip.items[0]} />
-            ) : (
-              <FileSystemFolderGlyph className="h-3 w-auto" />
-            )
+          marks={
+            chip.kind === "chat"
+              ? [<ChatCircleIcon key="chat" />]
+              : chip.kind === "page"
+                ? [<TabIcon favicon={undefined} key="page" url={chip.url} />]
+                : chip.kind === "screen"
+                  ? [screenIdentity(chip.url, { appsBySlug }).icon]
+                  : iconItemsOf(chip.items).map((item) => (
+                      <ItemMark item={item} key={item.path} />
+                    ))
           }
           drags={
             chip.kind === "paths" && chip.items[0]
@@ -278,7 +279,7 @@ function ContextChip({
   holds,
   isSelected = false,
   label,
-  mark,
+  marks,
   name,
   onLeaveOut,
   onOpen,
@@ -296,7 +297,8 @@ function ContextChip({
   /** Whether the chip's tab is the one its band has up. */
   isSelected?: boolean;
   label: ReactNode;
-  mark: ReactNode;
+  /** The icons before the name: one, or for several files one for each kind. */
+  marks: ReactNode[];
   name: string;
   onLeaveOut?: () => void;
   /** Opens the thing the chip names; a chip that can be left out has none, since the x sits inside it. */
@@ -331,8 +333,15 @@ function ContextChip({
   const shownName = version?.name ?? name;
   const markAndName = (
     <>
-      <span className="grid size-4 shrink-0 place-items-center [&_img]:size-4 [&_svg]:size-4">
-        {mark}
+      <span className="flex shrink-0 items-center gap-1">
+        {marks.map((mark, at) => (
+          <span
+            className="grid size-4 shrink-0 place-items-center [&_img]:size-4 [&_svg]:size-4"
+            key={at}
+          >
+            {mark}
+          </span>
+        ))}
       </span>
       {cutsMiddle ? (
         <MiddleTruncate extension text={shownName} />
@@ -422,6 +431,32 @@ function ItemMark({ item }: { item: Pick<ChosenItem, "kind" | "path"> }) {
   ) : (
     <FileTypeIcon fileName={nameOfPath(item.path)} />
   );
+}
+
+/** What tells one icon from another: its name, or the extension of a file still without one of its own. */
+function iconKeyOf({ kind, path }: Pick<ChosenItem, "kind" | "path">) {
+  if (kind === "folder") {
+    return "folder";
+  }
+  const name = nameOfPath(path);
+  const icon = resolveFileTypeIcon(name);
+  return icon.token === "default" ? fileExtension(name) : icon.name;
+}
+
+/** The files and folders whose icons stand for all of a chip's: one for each icon, up to three. */
+function iconItemsOf(items: Pick<ChosenItem, "kind" | "path">[]) {
+  const byIcon = new Map<string, (typeof items)[number]>();
+  for (const item of items) {
+    const icon = iconKeyOf(item);
+    if (!byIcon.has(icon)) {
+      byIcon.set(icon, item);
+    }
+  }
+  return variedThree([...byIcon], ([icon, { kind, path }]) => ({
+    kind,
+    kindLabel: icon,
+    name: nameOfPath(path),
+  })).map(([, item]) => item);
 }
 
 /** Whether a chip names one file or folder, by its name. */

@@ -2287,7 +2287,13 @@ export class RecordsCopy implements DevicesCopy {
         this.#wroteFile(file, "cleared", mine.length);
         this.#keep(file, mine);
       }
-      await fs.promises.rm(local + CLEARED_SUFFIX, { force: true });
+      const note = await readIfThere(local + CLEARED_SUFFIX);
+      if (note?.length === cleared.length) {
+        await fs.promises.rm(local + CLEARED_SUFFIX, { force: true });
+      } else {
+        // More was cleared as this was sent, which the note says too.
+        this.wrote(file);
+      }
       return;
     }
 

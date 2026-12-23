@@ -1231,6 +1231,30 @@ describe("the copier, through main's client", () => {
     );
   });
 
+  it("keeps lines cleared while an earlier clear was being sent out of both copies", async () => {
+    const file = path.join(DEVICE_A, "activity", "2026-12.jsonl");
+    const own = path.join(local().devicesDir, file);
+    write(own, "one\ntwo\n");
+    const { client } = copierAndClient();
+    await client.settled();
+    expect(read(dataDir("devices", file))).toBe("one\ntwo\n");
+
+    rewriteOwnFile(own, "one\n");
+    // The rest is cleared as the copier puts the first clear in place.
+    const { rename } = fs.promises;
+    vi.spyOn(fs.promises, "rename").mockImplementationOnce(async (from, to) => {
+      await rename(from, to);
+      rewriteOwnFile(own, undefined);
+    });
+    await client.settled();
+    vi.restoreAllMocks();
+    client.look();
+    await client.settled();
+
+    expect(fs.existsSync(own)).toBe(false);
+    expect(fs.existsSync(dataDir("devices", file))).toBe(false);
+  });
+
   it("never brings back the lines a rewrite here took out of this device's file", async () => {
     const { client } = copierAndClient();
     const own = path.join(

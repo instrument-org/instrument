@@ -24,6 +24,7 @@ let reports: typeof import("./problem-reports");
 
 const {
   appAccounts,
+  appConnections,
   chats,
   electronApp,
   preferences,
@@ -35,6 +36,8 @@ const {
 } = vi.hoisted(() => ({
   // The accounts the workspace's apps are signed in as; apps are not ready while it is empty.
   appAccounts: [] as string[],
+  // This computer's sign-ins to apps, which main keeps, by slug.
+  appConnections: {} as Record<string, { account?: string }>,
   // The workspace's chats, and the record folder `chatDir` gives for any of them.
   chats: {
     dir: "",
@@ -116,6 +119,9 @@ function stoppedHost(): unknown {
 }
 
 // `now` is who is known without asking, `later` who asking adds.
+vi.mock("@/electron-main/stores/workspace/app-connections", () => ({
+  appConnectionStore: { list: () => Promise.resolve({ ...appConnections }) },
+}));
 vi.mock("@/electron-main/lib/apps", () => ({
   appsReady: () => appAccounts.length > 0,
 }));
@@ -232,6 +238,10 @@ describe("problem reports", () => {
     electronApp.isPackaged = true;
     return () => {
       appAccounts.length = 0;
+      for (const slug of Object.keys(appConnections)) {
+        delete appConnections[slug];
+      }
+      chats.stopped = false;
       signedIn.later = [];
       signedIn.unknownAccount = false;
       preferences.sendErrorReportsAutomatically = false;
@@ -718,6 +728,35 @@ describe("problem reports", () => {
     });
     expect(details).toContain(expected);
   });
+
+  it.each([
+    {
+      name: "this computer's sign-ins",
+      before: () => {
+        appConnections.slack = { account: "robin-handle" };
+        appConnections.gmail = { account: "ops@acme.example" };
+        return Promise.resolve();
+      },
+    },
+    {
+      name: "the accounts the host last named",
+      before: async () => {
+        await reports.reportAccounts();
+      },
+    },
+  ])(
+    "takes the apps' accounts out of an error report while chats are stopped, from $name",
+    async ({ before }) => {
+      appAccounts.push("ops@acme.example", "robin-handle");
+      await before();
+      chats.stopped = true;
+      const message = "Post as robin-handle for ops@acme.example failed";
+
+      expect(await reports.reportTitleAsSent(message)).toBe(
+        "Post as [account] for [email] failed",
+      );
+    },
+  );
 
   it("sends a waiting problem automatically as Help would show it", async () => {
     const send = vi.fn((_url: URL, _init: RequestInit) =>

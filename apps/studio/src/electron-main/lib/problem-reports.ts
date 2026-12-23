@@ -13,6 +13,7 @@ import { getMachinePreferences } from "@/electron-main/stores/machine/preference
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
 import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
 import { appsReady } from "@/electron-main/lib/apps";
+import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
 import {
   FEEDBACK_ACTIONS_MS,
   FEEDBACK_TOO_LARGE,
@@ -946,31 +947,44 @@ async function recentActions(): Promise<Action[]> {
   }
 }
 
+/** The accounts the host last named for the workspace's apps, this launch. */
+let lastNamedAppAccounts: string[] = [];
+
 /**
  * The accounts the workspace's apps are named with, on this computer and the
  * others, which the prompt names, for the redactor to take out with the person's own: an address as
  * one of `people`, any other account name (a handle, a workspace) in `names`.
+ * While no run of the host answers, as while chats are stopped, the ones it
+ * last named and this computer's own sign-ins, which main keeps.
  */
 async function appAccounts(): Promise<{
   names: string[];
   people: { email: string }[];
 }> {
-  const none = { names: [], people: [] };
   if (!appsReady()) {
-    return none;
+    return { names: [], people: [] };
   }
+  let accounts: string[];
   try {
-    const accounts =
-      await hostClient().internal.appConnections.namedAppAccounts();
-    return {
-      names: accounts.filter((account) => !account.includes("@")),
-      people: accounts
-        .filter((account) => account.includes("@"))
-        .map((email) => ({ email })),
-    };
+    accounts = await hostClient().internal.appConnections.namedAppAccounts();
+    lastNamedAppAccounts = accounts;
   } catch {
-    return none;
+    const here = await appConnectionStore.list().catch(() => ({}));
+    accounts = [
+      ...new Set([
+        ...lastNamedAppAccounts,
+        ...Object.values(here).flatMap(({ account }) =>
+          account === undefined ? [] : [account],
+        ),
+      ]),
+    ];
   }
+  return {
+    names: accounts.filter((account) => !account.includes("@")),
+    people: accounts
+      .filter((account) => account.includes("@"))
+      .map((email) => ({ email })),
+  };
 }
 
 /** The breadcrumb levels feedback's recent errors keep. */

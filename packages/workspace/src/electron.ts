@@ -476,7 +476,7 @@ export {
 } from "./schemas/web-search";
 export {
   type BrowserConfig,
-  type HumanCheckReason,
+  type HumanCheck,
   type PageLayout,
   type TabSound,
   type TabSoundNews,

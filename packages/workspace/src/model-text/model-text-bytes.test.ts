@@ -707,11 +707,6 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
         reason: "rate-limit",
         tab: "tab_1",
       }),
-      humanCheckAccountWarning: humanCheck.humanCheckModelNote({
-        host: "shop.example.com",
-        reason: "account-warning",
-        tab: "tab_1",
-      }),
       pageClosed: pageTakeover.pageTakeoverModelNote({
         page: { title: "Sign in", url: "https://example.com" },
         stage: "closed",

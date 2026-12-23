@@ -1617,6 +1617,28 @@ export async function driveOwedAsks(
 }
 
 /**
+ * Closes a page's card because the human check the page was has been passed
+ * (`watch-human-check.ts`), unless an answer to it is already on its way.
+ */
+export async function closePassedCheck(
+  chatId: ChatId,
+  ask: PermissionAskRecord,
+): Promise<void> {
+  const outcome = permissionOutcome({
+    answer: "allowed",
+    checkPassed: true,
+    kind: ask.on,
+    target: ask.target,
+    ...(await pageNow(chatId, ask)),
+  });
+  await write(chatId, ask.id, ({ ask: now, pending }) =>
+    now.stage.is === "open" && !pending
+      ? { ...now, stage: closedStage(outcome, undefined) }
+      : undefined,
+  );
+}
+
+/**
  * Where a waited-on page stands as the person answers: the chat's tab as the
  * window has it now, or as the card showed it when the window does not say.
  * A tab the window no longer lists is `closed`, as when a sign-in finished

@@ -3,9 +3,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { HUMAN_CHECK_SOURCE } from "./human-check-page-script";
 
 // The guest runs the script as source in an isolated world; here it runs as
-// source in the page's own world, which reads the same DOM.
-// oxlint-disable-next-line no-eval -- the script is source text by design
-const check = (): unknown => (0, eval)(`(${HUMAN_CHECK_SOURCE})()`);
+// source in the page's own world, which reads the same DOM, told the address.
+const check = (at = "https://shop.example.com/cart"): unknown =>
+  // oxlint-disable-next-line no-eval -- the script is source text by design
+  (0, eval)(`(location) => (${HUMAN_CHECK_SOURCE})()`)(new URL(at));
 
 const title = document.title;
 
@@ -24,28 +25,16 @@ const frame = (src: string, style = "width: 300px; height: 80px") =>
 describe("the human check page script", () => {
   it.each([
     [
-      "a Cloudflare challenge frame",
-      frame(
-        "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/h/b/turnstile/if/ov2/av0/rcv/abc",
-      ),
-    ],
-    [
-      "a reCAPTCHA challenge frame",
-      frame("https://www.google.com/recaptcha/api2/bframe?hl=en&v=abc&k=key"),
-    ],
-    [
-      "an hCaptcha challenge frame",
-      frame(
-        "https://newassets.hcaptcha.com/captcha/v1/abc/static/hcaptcha.html#frame=challenge&id=0",
-      ),
-    ],
-    [
       "a DataDome frame",
       frame("https://geo.captcha-delivery.com/captcha/?initialCid=abc"),
     ],
     [
       "a HUMAN press-and-hold box",
       `<div id="px-captcha" style="width: 300px; height: 100px"></div>`,
+    ],
+    [
+      "an Imperva frame alone on its page",
+      frame("/_Incapsula_Resource?SWUDNSAI=31&xinfo=1"),
     ],
   ])("finds %s", (_, html) => {
     document.body.innerHTML = html;
@@ -54,65 +43,60 @@ describe("the human check page script", () => {
   });
 
   it.each([
+    ["https://www.google.com/sorry/index?continue=x", "challenge"],
+    ["https://www.example.com/checkpoint/challenge/abc", "challenge"],
+    ["https://www.example.com/errors/validateCaptcha", "challenge"],
+    ["https://www.instagram.com/challenge/?next=x", "challenge"],
+    ["https://en.wikipedia.org/wiki/CAPTCHA", "content"],
+    ["https://www.example.com/challenge/two-sum", "content"],
+  ])("reads the address %s as %s", (address, shows) => {
+    document.body.innerHTML = "<h1>A page</h1>";
+
+    expect(check(address)).toBe(shows);
+  });
+
+  it.each([
     [
-      "a reCAPTCHA challenge frame hidden until it is needed",
+      "reCAPTCHA",
+      frame("https://www.google.com/recaptcha/api2/bframe?hl=en&v=abc&k=key"),
+    ],
+    [
+      "hCaptcha",
+      frame(
+        "https://newassets.hcaptcha.com/captcha/v1/abc/static/hcaptcha.html#frame=challenge&id=0",
+      ),
+    ],
+  ])(
+    "tells a puzzle of %s's over a page from a page that is a check",
+    (_, html) => {
+      document.body.innerHTML = `<h1>Sign in</h1>${html}`;
+
+      expect(check()).toBe("puzzle");
+    },
+  );
+
+  it.each([
+    [
+      "a puzzle kept hidden until it is needed",
       `<div style="visibility: hidden; position: absolute; top: -10000px">${frame("https://www.google.com/recaptcha/api2/bframe?k=key")}</div>`,
     ],
     [
-      "an hCaptcha checkbox",
+      "a captcha box waiting in a form",
       frame(
         "https://newassets.hcaptcha.com/captcha/v1/abc/static/hcaptcha.html#frame=checkbox&id=0",
       ),
     ],
-    [
-      "an invisible Turnstile frame",
-      frame(
-        "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/turnstile/if",
-        "width: 0; height: 0; border: 0",
-      ),
-    ],
   ])("passes over %s", (_, html) => {
-    document.body.innerHTML = html;
+    document.body.innerHTML = `<h1>Contact us</h1>${html}`;
 
-    expect(check()).toBeNull();
+    expect(check()).toBe("content");
   });
 
-  it("passes over an article about captchas", () => {
-    document.title = "Verify you are human: why sites ask";
-    document.body.innerHTML = `<main><article>
-      <h1>Verify you are human: why sites ask</h1>
-      <h2>Too many requests and other blocks</h2>
-      <p>Sites ask you to complete the captcha when they see unusual traffic from your computer.</p>
-      <div role="alert">Checking your browser before accessing the site is common.</div>
-    </article></main>`;
+  it("calls a page blank until it has words or a picture", () => {
+    document.body.innerHTML = `<div id="root"></div>`;
+    expect(check()).toBe("blank");
 
-    expect(check()).toBeNull();
-  });
-
-  it("reads a short Too many requests page", () => {
-    document.title = "429 Too Many Requests";
-    document.body.innerHTML = `<center><h1>429 Too Many Requests</h1></center><hr><center>nginx</center>`;
-
-    expect(check()).toBe("rate-limit");
-  });
-
-  it("passes over a long page of documentation that names a 429", () => {
-    document.title = "Errors | API reference";
-    document.body.innerHTML = `<h1>Errors</h1><h2>429 Too Many Requests</h2><p>${"Retry with backoff. ".repeat(200)}</p>`;
-
-    expect(check()).toBeNull();
-  });
-
-  it("reads a warning about the account in a dialog over a long page", () => {
-    document.body.innerHTML = `<p>${"A feed. ".repeat(500)}</p><div role="dialog"><h2>We suspect automated behavior on your account</h2></div>`;
-
-    expect(check()).toBe("account-warning");
-  });
-
-  it("reads a Cloudflare interstitial by its title", () => {
-    document.title = "Just a moment...";
-    document.body.innerHTML = `<div class="main-wrapper"><noscript>Enable JavaScript and cookies to continue</noscript></div>`;
-
-    expect(check()).toBe("challenge");
+    document.body.innerHTML = `<canvas width="300" height="200"></canvas>`;
+    expect(check()).toBe("content");
   });
 });

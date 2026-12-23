@@ -1600,8 +1600,6 @@ Some of these folders, or folders inside them, need the person's yes before you 
 Every command works on these folders in place, the native ones (\`python\`, \`node\`, \`ffmpeg\`) included, so reading a file, parsing it in a script, or putting one where it belongs takes no copy through your folder.
 A repository in a folder is read in place: \`git -C '<folder>' log\`, or \`cd\` there first. Where you may only read, git may only read (log, show, diff, blame, status); committing or changing files there asks the person for the repository's own folder.
 </folders>",
-  "humanCheckAccountWarning": "The page in tab tab_1 on shop.example.com shows a warning about the account. Only the user can get past it, in the tab: do not retry, solve or work around it. In a chat, hand them the tab with \`instrument window wait tab_1 --title '<what to do>' --reason '<why>'\`; a task ends saying what it needs.
-",
   "humanCheckChallenge": "The page in tab tab_1 on shop.example.com asks for a human-verification check. Only the user can get past it, in the tab: do not retry, solve or work around it. In a chat, hand them the tab with \`instrument window wait tab_1 --title '<what to do>' --reason '<why>'\`; a task ends saying what it needs.
 ",
   "humanCheckRateLimit": "The page in tab tab_1 on shop.example.com says too many requests were made. Only the user can get past it, in the tab: do not retry, solve or work around it. In a chat, hand them the tab with \`instrument window wait tab_1 --title '<what to do>' --reason '<why>'\`; a task ends saying what it needs.

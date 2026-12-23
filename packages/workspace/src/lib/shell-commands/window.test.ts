@@ -174,6 +174,15 @@ vi.mock(import("../chat/asks"), async (importOriginal) => ({
   },
 }));
 
+// The cards watched for their page's human check to pass, by the page.
+const watchedChecks: unknown[] = [];
+vi.mock(import("../chat/watch-human-check"), () => ({
+  closeOnceCheckPasses: (_ask, targetId, check) => {
+    watchedChecks.push({ check, targetId });
+    return Promise.resolve();
+  },
+}));
+
 // A tab of the user's own, outside the chat, which a note named.
 
 /** A task's tab whose task stopped, as its row says Stopped. */
@@ -2184,6 +2193,50 @@ describe("window group, move, history and restore", () => {
       "Left tab <file> ("Report") behind the tab the user is working in, with a card above the reply box titled "Log in", your reason, Show Page, Done and Skip. Tab <file>: hidden on the right side, beside you, behind zendesk.com/pricing, since the user is working on that side. Your turn ends here; their answer wakes you.
       "
     `);
+  });
+
+  it.each([
+    { check: "the page itself", documentId: 7 },
+    { check: "a puzzle over the page", documentId: undefined },
+  ])("watches a human check that is $check", async ({ documentId }) => {
+    watchedChecks.length = 0;
+    const url = "https://www.zendesk.com/pricing/";
+    const config = getWorkspaceConfig();
+    setWorkspaceConfig({
+      ...config,
+      browser: {
+        ...config.browser,
+        humanCheck: () =>
+          Promise.resolve({
+            ...(documentId !== undefined && { documentId }),
+            reason: "challenge",
+            url,
+          }),
+      },
+    });
+
+    const result = await run(
+      {},
+      "wait",
+      pageTab,
+      "--title",
+      "Confirm you're human",
+      "--reason",
+      "The site checks for a person.",
+    );
+    setWorkspaceConfig(config);
+
+    const isWatched = documentId !== undefined;
+    expect(watchedChecks).toEqual(
+      isWatched
+        ? [{ check: { documentId, url }, targetId: expect.any(String) }]
+        : [],
+    );
+    expect(result.stdout.trimEnd()).toMatch(
+      isWatched
+        ? /their answer wakes you, and so does the human check there being passed, which closes the card\.$/
+        : /their answer wakes you\.$/,
+    );
   });
 
   it("raises no card when the window would not show the page", async () => {

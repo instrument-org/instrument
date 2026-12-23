@@ -1,7 +1,4 @@
-import type {
-  BrowserTargetId,
-  HumanCheckReason,
-} from "@instrument-org/workspace/electron";
+import type { BrowserTargetId } from "@instrument-org/workspace/electron";
 
 import {
   app,
@@ -113,11 +110,22 @@ export interface GuestRecord {
    */
   userInputAt: number;
   /**
-   * What the latest main-frame response said that only a person can get past
-   * (`human-check.ts`), by that response's address, which the committed
-   * document has to match for it to count.
+   * The address of the latest main-frame response when it is a human check
+   * (`human-check.ts`), until a document commits: a response can also become
+   * a download, or nothing.
    */
-  responseCheck?: { reason: HumanCheckReason; url: string };
+  challengeResponse?: string;
+  /** The document the main frame shows, as of its last commit. */
+  mainDocument?: {
+    /** By `Date.now()`. */
+    committedAt: number;
+    /** Tells this document from any other a guest has shown, one at the same address included. */
+    id: number;
+    /** Its own response said it is a human check. */
+    isChallenge: boolean;
+    status: number;
+    url: string;
+  };
   /** The kind of input `userInputAt` is from, for the log line that says what counted as the person. */
   userInputType?: InputEvent["type"];
   /** A person has scrolled it, which leaves a place a reload can lose. It lets a page do nothing, unlike a click or a key. */
@@ -185,6 +193,7 @@ export function createGuestRegistry() {
   >();
   const unblockedTargets = new Set<BrowserTargetId>();
   let listening = false;
+  let documents = 0;
 
   function track(contents: WebContents, role: GuestRole): GuestRecord {
     const { id } = contents;
@@ -222,8 +231,17 @@ export function createGuestRegistry() {
     });
     contents.on(
       "did-frame-navigate",
-      (_event, url, _code, _status, isMainFrame, processId, routingId) => {
+      (_event, url, status, _text, isMainFrame, processId, routingId) => {
         if (isMainFrame) {
+          record.mainDocument = {
+            committedAt: Date.now(),
+            id: ++documents,
+            // A response carries no fragment; the committed address can.
+            isChallenge: record.challengeResponse === url.split("#")[0],
+            status,
+            url,
+          };
+          record.challengeResponse = undefined;
           record.committed = true;
           record.edited = false;
           record.pictureInPicture = false;

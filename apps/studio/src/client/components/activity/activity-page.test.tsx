@@ -79,6 +79,7 @@ beforeEach(() => {
     until: NOW,
   }));
   calls.set("workspace.activity.list", () => []);
+  calls.set("providerConfig.metadata.list", () => []);
 });
 
 function page(props: Partial<Parameters<typeof ActivityPage>[0]> = {}) {

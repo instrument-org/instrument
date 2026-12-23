@@ -75,6 +75,8 @@ export interface StepPart {
   /** The app closed on the call while it ran. */
   appClosed?: true;
   explanation?: string;
+  /** The file a file tool's call names, whoever's it is (`personFileOf`). */
+  file?: string;
   /** The images an image call made, by the model that made them. */
   imageModels?: SessionMessageDataPart.ImageModelCount[];
   metadata: {
@@ -316,12 +318,12 @@ function couldntOf(part: SessionMessagePart.ToolPart): string | undefined {
   }
   if (part.type === "tool-ask_permission" && blockedOf(part)) {
     return part.input.kind === "app"
-      ? `Couldn't use ${part.input.target}`
-      : `Couldn't open ${nameOf(part.input.target)}`;
+      ? `Couldn’t use ${part.input.target}`
+      : `Couldn’t open ${nameOf(part.input.target)}`;
   }
   return part.type === "tool-read_file" &&
     part.output.state === "does-not-exist"
-    ? `Couldn't find ${nameOf(part.output.filePath)}`
+    ? `Couldn’t find ${nameOf(part.output.filePath)}`
     : undefined;
 }
 
@@ -402,6 +404,7 @@ function toolStep(
       ? undefined
       : input.activity?.trim();
   const explanation = writesNotes ? undefined : input.explanation?.trim();
+  const file = stepFile(part, input, output);
   const startedTasks = (output.handOffs ?? []).flatMap((handOff) =>
     handOff.kind === "created" ? [handOff.sessionId as StoreId.Session] : [],
   );
@@ -438,6 +441,7 @@ function toolStep(
     ...(blocked && { blocked }),
     ...(couldnt !== undefined && { couldnt }),
     ...(explanation && { explanation }),
+    ...(file !== undefined && { file }),
     ...(imageModels && { imageModels }),
     metadata: part.metadata,
     ...(output.processId && { processId: output.processId }),
@@ -782,6 +786,37 @@ function stepSites(
         ? [input.url ?? output.url].filter((url) => url !== undefined)
         : [];
   return [...new Set(urls.flatMap((url) => siteOf(url) ?? []))];
+}
+
+/**
+ * The file a call to a file tool names, once its path has arrived whole. A
+ * call that failed reached none, and neither did one that listed a folder,
+ * which a name with no extension may be until the call says.
+ */
+function stepFile(
+  part: SessionMessagePart.ToolPart,
+  input: StepInput,
+  output: StepOutput,
+): string | undefined {
+  if (
+    (part.type !== "tool-edit_file" &&
+      part.type !== "tool-read_file" &&
+      part.type !== "tool-write_file") ||
+    part.state === "output-error" ||
+    didNotWork(output) ||
+    output.state === "is-directory" ||
+    isStillArriving(part, "filePath")
+  ) {
+    return undefined;
+  }
+  const { filePath } = input;
+  return (
+    output.filePath ??
+    (part.state === "output-available" ||
+    (filePath && /\.[^./\\]+$/.test(filePath))
+      ? filePath
+      : undefined)
+  );
 }
 
 /** The images a finished image call made, by the model that made them. */

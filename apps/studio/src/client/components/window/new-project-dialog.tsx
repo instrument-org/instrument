@@ -1,3 +1,4 @@
+import { pickNewChatProjectAtom } from "@/client/drafts/new-chat-box";
 import { updateDraftAtom } from "@/client/drafts/store";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
 import { type ChatId } from "@instrument-org/workspace/client";
@@ -18,6 +19,8 @@ export type NewProject = {
   chatId?: ChatId;
   draftId?: string;
   name?: string;
+  /** The tab whose new chat it files, which may have no draft yet. */
+  newChatTabId?: string;
   /** Whether it is pinned to the sidebar as it lands, as one made from there is. */
   pins?: boolean;
 };
@@ -50,7 +53,9 @@ export function NewProjectDialog({
   // The chat a new project is asked for from: filed under it as it lands.
   // One made from the sidebar is for no chat.
   const projectFor =
-    newProject?.pins === true ? undefined : (newProject?.chatId ?? chatUp);
+    newProject?.pins === true || newProject?.newChatTabId !== undefined
+      ? undefined
+      : (newProject?.chatId ?? chatUp);
   return (
     <ProjectDialog
       mode="create"
@@ -64,6 +69,12 @@ export function NewProjectDialog({
             ? projectFor
             : undefined;
         const created = await createProject.mutateAsync(project);
+        if (newProject?.newChatTabId !== undefined) {
+          store.set(pickNewChatProjectAtom, {
+            projectId: created.id,
+            tabId: newProject.newChatTabId,
+          });
+        }
         if (forDraft !== undefined) {
           updateDraft({
             id: forDraft,

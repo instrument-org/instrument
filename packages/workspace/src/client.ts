@@ -21,6 +21,7 @@ export {
   RESTARTED_TOOL_CALL_ERROR_TEXT,
   SKILLS_FOLDER_NAME,
   TOOL_EXPLANATION_PARAM_NAME,
+  UNTITLED_CHAT_TITLE,
 } from "./constants";
 export { adminOutcome, type AdminOutcome } from "./lib/admin-outcome";
 export { replyBlockExample } from "./model-text/reply-block-guides";
@@ -119,6 +120,10 @@ export {
   lastTurnsOf,
   type TranscriptFeed,
 } from "./lib/transcript/feed";
+export {
+  type PersonFiles,
+  PersonFilesReader,
+} from "./lib/transcript/person-files";
 export {
   countMatches,
   type TurnMatches,

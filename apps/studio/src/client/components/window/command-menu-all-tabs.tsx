@@ -235,7 +235,8 @@ function shapeOnScreen() {
  * along the picked group's tabs from the one that has the keyboard there,
  * and Return brings up the group with the tab picked showing. Words typed
  * keep the groups that have a tab they find, each coming up with that tab
- * picked. Backspace in the empty field goes back to the menu's own rows.
+ * picked. Backspace in the empty field goes back to the menu's own rows, as
+ * Escape does when they were opened from there (`commandMenuBackAtom`).
  * The window's close chords close the tab picked and its group, as they
  * close the ones on screen, and the menu stays up with the pick on what
  * took their place; Reopen Closed Tab's brings the last one back. The

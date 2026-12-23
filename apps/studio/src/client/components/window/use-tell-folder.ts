@@ -3,7 +3,6 @@ import { type FileSystemItem } from "@/client/components/extend/file-system-type
 import { type useRecentFiles } from "@/client/hooks/use-recent-files";
 import { useEffect, useEffectEvent } from "react";
 
-import { infoItemOf } from "./computer-page-rows";
 import { type FileInfoItem } from "./file-info";
 import { hostPathOfItem } from "./finder-actions";
 import { folderOf, homeRelative } from "@/shared/window/host-path";
@@ -138,15 +137,14 @@ export function useTellFolder({
 
 /** Tells the info card what is selected. */
 export function useTellInfo({
+  infoItems,
   onInfoSelection,
-  selectedItems,
 }: {
+  infoItems: FileInfoItem[];
   onInfoSelection: ((items: FileInfoItem[]) => void) | undefined;
-  selectedItems: readonly FileSystemItem[];
 }) {
   // The info card follows the selection, by what it says about each item:
   // the rows are rebuilt on every re-read.
-  const infoItems = selectedItems.flatMap(infoItemOf);
   const infoKey = JSON.stringify(infoItems);
   const tellInfo = useEffectEvent(() => {
     onInfoSelection?.(infoItems);

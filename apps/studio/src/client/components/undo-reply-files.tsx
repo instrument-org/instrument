@@ -1,6 +1,5 @@
-import { useTheme } from "@/client/components/theme-provider";
+import { FileRowPicture } from "@/client/components/file-row-picture";
 import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
-import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
 import { aboutFiles } from "@/client/components/toast-leads";
 import { displayLocale } from "@/client/lib/display-locale";
 import { toast } from "@/client/lib/toast";
@@ -28,7 +27,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "./ui/alert-dialog";
-import { FileMark } from "./window/file-mark";
 
 /** How many names the line about files Undo leaves spells out. */
 const MOST_NAMED = 3;
@@ -150,9 +148,12 @@ export function UndoReplyFiles({
               {back.map(({ copy, file }) => (
                 <li className="flex min-w-0 items-center gap-3" key={file}>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <Thumb hostPath={file} version={undoable.dataUpdatedAt} />
+                    <FileRowPicture
+                      hostPath={file}
+                      version={undoable.dataUpdatedAt}
+                    />
                     <ArrowRightIcon className="size-3 text-muted-foreground" />
-                    <Thumb hostPath={copy} />
+                    <FileRowPicture hostPath={copy} />
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-sm">{nameOfPath(file)}</p>
@@ -188,38 +189,5 @@ export function UndoReplyFiles({
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
-}
-
-/** A file drawn small, or its type's mark where there is no picture of it. */
-function Thumb({ hostPath, version }: { hostPath: string; version?: number }) {
-  const { resolvedTheme } = useTheme();
-  const src = getComputerThumbnailUrl({
-    hostPath,
-    size: 64,
-    theme: resolvedTheme,
-    version,
-  });
-  const [failed, setFailed] = useState<string>();
-  return (
-    <div className="flex size-10 items-center justify-center overflow-hidden rounded-md bg-muted ring-1 ring-border">
-      {src && failed !== src ? (
-        <img
-          alt=""
-          className="size-full object-contain"
-          draggable={false}
-          onError={() => {
-            setFailed(src);
-          }}
-          src={src}
-        />
-      ) : (
-        <FileMark
-          className="size-5"
-          hostPath={hostPath}
-          name={nameOfPath(hostPath)}
-        />
-      )}
-    </div>
   );
 }

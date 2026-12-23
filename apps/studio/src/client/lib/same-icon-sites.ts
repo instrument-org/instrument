@@ -34,15 +34,16 @@ export function useSameIconSites(urls: readonly string[]): SameIconSites[] {
   return groupSites(urls, useIdentities(urls));
 }
 
-/**
- * The first `shown` icons of `useSameIconSites`, and how many sites past them
- * a count after them stands for (`iconRow`).
- */
-export function useIconRow(
-  urls: readonly string[],
-  shown: number,
-): { icons: SameIconSites[]; more: number } {
-  return iconRow(urls, useIdentities(urls), shown);
+/** `useSameIconSites`, and how many of the sites it leaves out as not known yet. */
+export function useSiteIcons(urls: readonly string[]): {
+  icons: SameIconSites[];
+  unread: number;
+} {
+  const identityList = useIdentities(urls);
+  return {
+    icons: groupSites(urls, identityList),
+    unread: urls.filter((_, index) => !identityList[index]).length,
+  };
 }
 
 /**
@@ -59,25 +60,6 @@ function useIdentities(urls: readonly string[]): string[] {
     }
   }, [urls]);
   return known.split("\n");
-}
-
-/**
- * The first `shown` icons of `groupSites`, and the hosts past them as one
- * count. The count waits until every site's icon is known: a site still
- * being read may fold into an icon already drawn, and counting each as it is
- * read would tick the number up on screen as a row is opened.
- */
-export function iconRow(
-  urls: readonly string[],
-  identityList: readonly string[],
-  shown: number,
-): { icons: SameIconSites[]; more: number } {
-  const groups = groupSites(urls, identityList);
-  const isEveryIconKnown = urls.every((_, index) => identityList[index]);
-  const more = isEveryIconKnown
-    ? groups.slice(shown).reduce((sum, group) => sum + group.hosts.length, 0)
-    : 0;
-  return { icons: groups.slice(0, shown), more };
 }
 
 /**

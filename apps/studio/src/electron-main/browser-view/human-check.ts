@@ -1,18 +1,19 @@
-import { type HumanCheckReason } from "@instrument-org/workspace/workspace-host-protocol";
+import { type HumanCheck } from "@instrument-org/workspace/workspace-host-protocol";
 import {
   type OnHeadersReceivedListenerDetails,
   type WebContents,
 } from "electron";
 import { noop } from "radashi";
 
+import { registrableDomainOf } from "./group-sites";
 import { guests } from "./guest-registry";
-import { HUMAN_CHECK_SOURCE } from "./human-check-page-script";
+import { HUMAN_CHECK_SOURCE, PAGE_SHOWS } from "./human-check-page-script";
 import { loadSettled } from "./load-settled";
 
 /** The isolated world the page check runs in, apart from the page's and the other agent worlds. */
 const CHECK_WORLD = 1080;
 
-/** How long the page check may take before it counts as having found nothing. */
+/** How long the page check may take before it counts as not read. */
 const CHECK_TIMEOUT_MS = 1000;
 
 /**
@@ -21,91 +22,127 @@ const CHECK_TIMEOUT_MS = 1000;
  */
 const LOAD_WAIT_MS = 3000;
 
-const REASONS = new Set<unknown>([
-  "account-warning",
-  "challenge",
-  "rate-limit",
+/**
+ * How long a page has to have been up before it counts as what came after a
+ * check, which can go through a page or two of its own on the way.
+ */
+const PASSED_AFTER_MS = 2000;
+
+/** The statuses a site refuses with, whose page is no sign that it let anyone in. */
+const REFUSED = new Set([403, 429, 503]);
+
+/** The headers a service answers with when its response is a check, and what each says for one. */
+const CHALLENGE_HEADERS = new Map([
+  // Cloudflare
+  ["cf-mitigated", ["challenge"]],
+  // AWS WAF
+  ["x-amzn-waf-action", ["captcha", "challenge"]],
 ]);
 
-const isReason = (value: unknown): value is HumanCheckReason =>
-  REASONS.has(value);
-
 /**
- * What a main frame's response says before the page can say anything: a
- * Cloudflare challenge (`cf-mitigated: challenge`) or a 429. Read from the
+ * Whether a main frame's response says it is a human check. Read from the
  * headers the network gave, which no script in the page can set.
  */
-export function responseHumanCheck(
+export function isChallengeResponse(
   details: Pick<
     OnHeadersReceivedListenerDetails,
-    "resourceType" | "responseHeaders" | "statusCode"
+    "resourceType" | "responseHeaders"
   >,
-): HumanCheckReason | undefined {
-  if (details.resourceType !== "mainFrame") {
-    return undefined;
-  }
-  const mitigated = Object.entries(details.responseHeaders ?? {}).find(
-    ([name]) => name.toLowerCase() === "cf-mitigated",
-  )?.[1];
-  const values =
-    typeof mitigated === "string" ? [mitigated] : (mitigated ?? []);
-  if (values.some((value) => value.trim().toLowerCase() === "challenge")) {
-    return "challenge";
-  }
-  return details.statusCode === 429 ? "rate-limit" : undefined;
+): boolean {
+  return (
+    details.resourceType === "mainFrame" &&
+    Object.entries(details.responseHeaders ?? {}).some(([name, values]) => {
+      const says = CHALLENGE_HEADERS.get(name.toLowerCase());
+      return [values]
+        .flat()
+        .some((value) => says?.includes(value.trim().toLowerCase()));
+    })
+  );
 }
 
 /**
- * Keeps on the guest's record what its latest main-frame response said, by
- * that response's address, for `humanCheckOf` to read once the document
- * commits. Called from the session's one headers listener.
+ * Keeps on the guest's record whether its latest main-frame response is a
+ * human check, for the document that response becomes (`mainDocument`).
+ * Called from the session's one headers listener.
  */
 export function noteHumanCheckResponse(
   details: OnHeadersReceivedListenerDetails,
 ): void {
-  if (details.resourceType !== "mainFrame") {
-    return;
-  }
-  const record =
+  if (
+    details.resourceType !== "mainFrame" ||
     details.webContentsId === undefined
-      ? undefined
-      : guests.get(details.webContentsId);
-  if (!record) {
+  ) {
     return;
   }
-  const reason = responseHumanCheck(details);
-  record.responseCheck =
-    reason === undefined ? undefined : { reason, url: details.url };
+  const record = guests.get(details.webContentsId);
+  if (record) {
+    record.challengeResponse = isChallengeResponse(details)
+      ? details.url
+      : undefined;
+  }
 }
 
 /**
- * Whether the page in a guest asks for what only a person can do, and the
- * address of the document that does: the main frame's response first, then
- * the page check in an isolated world. Nothing for a guest with no document.
+ * Whether the page in a guest asks for what only a person can do. Nothing for
+ * a guest with no document, or a page that could not be read.
  */
 export async function humanCheckOf(
   wc: WebContents,
-): Promise<{ reason: HumanCheckReason; url: string } | undefined> {
+): Promise<HumanCheck | undefined> {
   await loadSettled(wc, LOAD_WAIT_MS);
   if (wc.isDestroyed()) {
     return undefined;
   }
-  const url = guests.documentOf(wc.id, wc.mainFrame);
-  if (url === undefined) {
+  const loaded = guests.get(wc.id)?.mainDocument;
+  if (loaded === undefined) {
     return undefined;
   }
-  const response = guests.get(wc.id)?.responseCheck;
-  // A response carries no fragment; the committed address can.
-  if (response !== undefined && response.url === url.split("#")[0]) {
-    return { reason: response.reason, url };
+  const { url } = loaded;
+  const shows = loaded.isChallenge ? "challenge" : await pageShows(wc);
+  if (shows === "challenge") {
+    return { documentId: loaded.id, reason: "challenge", url };
   }
-  const reason = await runCheck(wc);
-  return isReason(reason) ? { reason, url } : undefined;
+  if (shows === "puzzle") {
+    return { reason: "challenge", url };
+  }
+  return loaded.status === 429 ? { reason: "rate-limit", url } : undefined;
 }
 
-async function runCheck(wc: WebContents): Promise<unknown> {
+/**
+ * Whether a page that was a human check has given way to the site: another
+ * document of the same site's is up, loaded, with something on it, and is
+ * neither a check nor a refusal. A page that could not be read has not.
+ */
+export async function humanCheckPassed(
+  wc: WebContents,
+  check: { documentId: number; url: string },
+): Promise<boolean> {
+  const loaded = guests.get(wc.id)?.mainDocument;
+  if (
+    loaded === undefined ||
+    loaded.id === check.documentId ||
+    loaded.isChallenge ||
+    REFUSED.has(loaded.status) ||
+    Date.now() - loaded.committedAt < PASSED_AFTER_MS ||
+    siteOf(loaded.url) !== siteOf(check.url) ||
+    wc.isLoadingMainFrame()
+  ) {
+    return false;
+  }
+  const shows = await pageShows(wc);
+  // Read again: the page may have moved on while it was asked.
+  return shows === "content" && guests.get(wc.id)?.mainDocument === loaded;
+}
+
+const siteOf = (url: string) =>
+  registrableDomainOf(URL.parse(url)?.hostname ?? "");
+
+/** What the page shows, or undefined when it did not say in time. */
+async function pageShows(
+  wc: WebContents,
+): Promise<(typeof PAGE_SHOWS)[number] | undefined> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  return await Promise.race([
+  const said = await Promise.race([
     // Called inside the chain so a contents torn down meanwhile rejects
     // rather than throws.
     Promise.resolve()
@@ -125,4 +162,5 @@ async function runCheck(wc: WebContents): Promise<unknown> {
   ]).finally(() => {
     clearTimeout(timer);
   });
+  return PAGE_SHOWS.find((each) => each === said);
 }

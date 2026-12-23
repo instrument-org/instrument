@@ -12,7 +12,12 @@ import {
   ACTIONS_KEY,
   REQUESTS_KEY,
 } from "@/client/components/activity/activity-keys";
+import { firstAndMore } from "@/client/components/toast-leads";
 import { useModelName } from "@/client/components/activity/activity-requests";
+import {
+  type IconsByName,
+  useIconsByName,
+} from "@/client/components/activity/icons-by-name";
 import {
   acrossSeam,
   dayLabel,
@@ -250,6 +255,7 @@ export function ActivityPage({
   const view = viewOf(show);
   const queryClient = useQueryClient();
   const modelName = useModelName();
+  const iconsByName = useIconsByName();
   const words = { trash: osConventions().trash };
 
   const actions = useInfiniteQuery({
@@ -409,27 +415,35 @@ export function ActivityPage({
     setLiveSince(now);
   };
 
-  const remove = useMutation(
-    rpcClient.activity.remove.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t remove that from History", { cause: error });
-      },
-      onSuccess: ({ requestsKept }) => {
-        setChecked(new Set());
-        pick(undefined);
-        startOver();
-        if (requestsKept > 0) {
-          toast.info(
-            "AI usage from your other computers can only be removed there",
-          );
-        }
-      },
-    }),
-  );
+  const isMixed = show === undefined;
+  const remove = useMutation({
+    mutationFn: (taken: readonly TimelineEntry[]) =>
+      rpcClient.activity.remove.call(removalOf(taken)),
+    onError: (error, taken) => {
+      toast.error("Couldn’t remove that from History", {
+        cause: error,
+        line: firstAndMore(
+          taken.map(
+            (entry) => entryText(entry, { isMixed, modelName, words }).title,
+          ),
+        ),
+      });
+    },
+    onSuccess: ({ requestsKept }) => {
+      setChecked(new Set());
+      pick(undefined);
+      startOver();
+      if (requestsKept > 0) {
+        toast.info(
+          "AI usage from your other computers can only be removed there",
+        );
+      }
+    },
+  });
   const removeEntries = (removed: readonly TimelineEntry[]) => {
     const taken = removed.filter(isRemovable);
     if (taken.length > 0) {
-      remove.mutate(removalOf(taken));
+      remove.mutate(taken);
     } else {
       setChecked(new Set());
       pick(undefined);
@@ -449,7 +463,6 @@ export function ActivityPage({
   );
 
   const empty = shown.length === 0 && !isLoading;
-  const isMixed = show === undefined;
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
   const closedGroups = closed
     .filter(({ words: found }) => terms.every((term) => found.includes(term)))
@@ -469,6 +482,7 @@ export function ActivityPage({
   const details = picked ? (
     <ActivityDetails
       entry={picked}
+      iconsByName={iconsByName}
       key={picked.id}
       onClose={() => {
         pick(undefined);
@@ -624,6 +638,7 @@ export function ActivityPage({
               cards={cards}
               checked={checked}
               hasMore={isLoading}
+              iconsByName={iconsByName}
               isBottomCovered={isListNarrow && details !== null}
               isMixed={isMixed}
               isSelecting={checkedEntries.length > 0}
@@ -883,6 +898,7 @@ function ActivityList({
   checked,
   cards,
   hasMore,
+  iconsByName,
   isBottomCovered,
   isMixed,
   isSelecting,
@@ -898,6 +914,7 @@ function ActivityList({
   /** The closed groups over the rows, which scroll with them. */
   cards: React.ReactNode;
   hasMore: boolean;
+  iconsByName: IconsByName;
   /** Whether the details cover the list's lower part, which the rows then clear. */
   isBottomCovered: boolean;
   /** Whether the rows are of every kind. */
@@ -1178,6 +1195,7 @@ function ActivityList({
                           ? announcedIcons.get(item.action.url)
                           : undefined
                       }
+                      iconsByName={iconsByName}
                       isMixed={isMixed}
                     />
                   }

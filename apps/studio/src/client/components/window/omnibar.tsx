@@ -1130,7 +1130,7 @@ function useOmnibarRows({
       ...(isVisited && !openTab && !isBookmarked(row.page.url)
         ? {
             remove: () => {
-              removeFromHistory(row.page.url);
+              removeFromHistory(row.page);
             },
           }
         : {}),

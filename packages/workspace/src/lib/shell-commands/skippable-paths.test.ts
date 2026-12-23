@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { leavesAPath, skippablePaths } from "./skippable-paths";
+import { grepPaths, leavesAPath, skippablePaths } from "./skippable-paths";
 
 describe("skippablePaths", () => {
   it.each([
@@ -12,6 +12,18 @@ describe("skippablePaths", () => {
     ["nothing", [], []],
   ])("%s", (_name, args, expected) => {
     expect([...skippablePaths(args)]).toEqual(expected);
+  });
+});
+
+describe("grepPaths", () => {
+  it.each([
+    ["-rn /tmp/ a b", [2, 3]],
+    ["/tmp/x", []],
+    ["-e /tmp/x a", [2]],
+    ["-c --regexp=/tmp/x a", [2]],
+    ["-f pats a", [1, 2]],
+  ])("grep %s", (line, expected) => {
+    expect([...grepPaths(line.split(" "))]).toEqual(expected);
   });
 });
 

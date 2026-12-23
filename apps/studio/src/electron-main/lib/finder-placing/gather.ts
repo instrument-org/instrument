@@ -10,6 +10,7 @@ import {
 } from "./plan";
 import { copyName, osOf } from "@/shared/os-conventions";
 import { randomUUID } from "node:crypto";
+import { type Stats } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -38,21 +39,24 @@ async function chainOf(at: string): Promise<Identity[]> {
   }
 }
 
-async function kindOf(
+/** What a thing is, and what its own entry on the disk says of it. */
+function describedBy(
+  stats: Stats,
   at: string,
   packages: ReadonlySet<string>,
-): Promise<ItemKind | null> {
-  const stats = await fs.lstat(at).catch(() => null);
-  if (!stats) {
-    return null;
-  }
-  if (stats.isSymbolicLink()) {
-    return "link";
-  }
-  if (stats.isDirectory()) {
-    return packages.has(path.basename(at)) ? "package" : "folder";
-  }
-  return "file";
+): Pick<PlaceEntry, "kind" | "modifiedAt" | "size"> {
+  const kind: ItemKind = stats.isSymbolicLink()
+    ? "link"
+    : stats.isDirectory()
+      ? packages.has(path.basename(at))
+        ? "package"
+        : "folder"
+      : "file";
+  return {
+    kind,
+    modifiedAt: stats.mtimeMs,
+    ...(kind === "file" && { size: stats.size }),
+  };
 }
 
 async function finderPackages(folder: string): Promise<ReadonlySet<string>> {
@@ -171,12 +175,12 @@ export async function gatherPlaceRequest(
   const entries: PlaceEntry[] = [];
   for (const name of await fs.readdir(destination)) {
     const at = path.join(destination, name);
-    const [identity, kind] = await Promise.all([
+    const [identity, stats] = await Promise.all([
       identityOf(at),
-      kindOf(at, packages),
+      fs.lstat(at).catch(() => null),
     ]);
-    if (identity && kind) {
-      entries.push({ identity, kind, name });
+    if (identity && stats) {
+      entries.push({ ...describedBy(stats, at, packages), identity, name });
     }
   }
   const sources: PlaceRequest["sources"][number][] = [];
@@ -188,18 +192,17 @@ export async function gatherPlaceRequest(
       here = await packagesIn(parent);
       packagesByFolder.set(parent, here);
     }
-    const [identity, kind, stats] = await Promise.all([
+    const [identity, stats] = await Promise.all([
       identityOf(at),
-      kindOf(at, here),
       fs.lstat(at).catch(() => null),
     ]);
-    if (!identity || !kind || !stats) {
+    if (!identity || !stats) {
       continue;
     }
     sources.push({
+      ...describedBy(stats, at, here),
       above: await chainOf(await fs.realpath(parent).catch(() => parent)),
       identity,
-      kind,
       name: path.basename(at),
       onDestinationDisk: stats.dev === destinationStats.dev,
       path: at,

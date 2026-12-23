@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { groupSites, iconRow } from "./same-icon-sites";
+import { groupSites } from "./same-icon-sites";
 
 // The window's RPC client, which the store under the hooks reads, needs a
 // window; these cases take identities as given.
@@ -56,19 +56,5 @@ describe("groupSites", () => {
     ).toEqual([
       { hosts: ["www.geekwire.com"], url: "https://www.geekwire.com/a" },
     ]);
-  });
-});
-
-describe("iconRow", () => {
-  const urls = ["a", "b", "c", "d"].map((name) => `https://${name}.example`);
-
-  it("counts no sites past the icons while one of them is still being read", () => {
-    expect(iconRow(urls, ["icon:a", "icon:b", "icon:c", ""], 1).more).toBe(0);
-  });
-
-  it("counts every host past the icons once each icon is known", () => {
-    expect(
-      iconRow(urls, ["icon:a", "icon:b", "icon:b", "icon:d"], 1),
-    ).toMatchObject({ icons: [{ url: "https://a.example" }], more: 3 });
   });
 });

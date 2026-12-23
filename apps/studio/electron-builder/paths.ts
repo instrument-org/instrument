@@ -145,6 +145,21 @@ export function resolvePackagedSevenZipDir(
 }
 
 /**
+ * The packaged jq and sqlite3 folder within the unpacked tree, vendored into
+ * `resources/data-tools/` by scripts/download-data-tools.ts.
+ */
+export function resolvePackagedDataToolsDir(
+  appOutDir: string,
+  platformName: ElectronPlatform,
+) {
+  return path.join(
+    resolveUnpackedDir(appOutDir, platformName),
+    "resources",
+    "data-tools",
+  );
+}
+
+/**
  * The packaged uutils folder within the unpacked tree, vendored into
  * `resources/uutils/` by scripts/download-uutils.ts.
  */

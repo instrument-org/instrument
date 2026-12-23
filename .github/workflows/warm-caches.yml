@@ -15,6 +15,7 @@ on:
       - apps/studio/electron-builder/ffmpeg-release.ts
       - apps/studio/native/mac-helper/**
       - apps/studio/scripts/build-mac-helper.ts
+      - apps/studio/scripts/download-data-tools.ts
       - apps/studio/scripts/download-uutils.ts
       - pnpm-lock.yaml
       - pnpm-workspace.yaml

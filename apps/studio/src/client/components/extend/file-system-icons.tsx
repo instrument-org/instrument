@@ -271,24 +271,26 @@ export function FileTypeIcon({
   contentType,
   fallbackExtension,
   fileName,
+  unknown,
 }: {
   className?: string;
   /** The file's type where it was read from the file, which can overrule its extension. */
   contentType?: string;
   fallbackExtension?: string;
   fileName: string;
+  /** What to draw for a name of no type the set knows; a blank page otherwise. */
+  unknown?: React.ReactNode;
 }) {
   // Draws again once Material's icons arrive, for the types they fill in.
   useMaterialFileIconSprite();
-  return (
-    <FileTypeGlyph
-      className={className}
-      icon={
-        contentType === undefined
-          ? resolveFileTypeIcon(fileName, fallbackExtension)
-          : resolveEntryIcon(fileName, contentType)
-      }
-    />
+  const icon =
+    contentType === undefined
+      ? resolveFileTypeIcon(fileName, fallbackExtension)
+      : resolveEntryIcon(fileName, contentType);
+  return unknown !== undefined && icon.token === "default" ? (
+    unknown
+  ) : (
+    <FileTypeGlyph className={className} icon={icon} />
   );
 }
 export function FileTypeGlyph({

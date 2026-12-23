@@ -41,8 +41,8 @@ export function joinedOutput({
 /**
  * Where a command's output is over `overBytes`, writes it whole through
  * `write` and gives the result with stdout its head and tail
- * (`truncateMiddle`), stderr only the end a record keeps, and the counts of
- * the whole as `spilled`. One under it, or one `write` fails on, comes back
+ * (`truncateMiddle`), stderr and `joinedStderr` only the end a record
+ * keeps, and the counts of the whole as `spilled`. One under it, or one `write` fails on, comes back
  * as it was.
  */
 export async function spillLargeOutput(
@@ -72,6 +72,9 @@ export async function spillLargeOutput(
   } = truncateMiddle(output);
   return {
     ...result,
+    ...(result.joinedStderr !== undefined && {
+      joinedStderr: keptStderr(result.joinedStderr),
+    }),
     spilled: {
       keptHeadBytes,
       keptTailBytes,

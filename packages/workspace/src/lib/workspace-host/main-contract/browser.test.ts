@@ -108,6 +108,8 @@ function makeConfig() {
           ? { reason: "challenge", url: guest.url }
           : undefined,
       ),
+    humanCheckPassed: (target, check) =>
+      Promise.resolve(target === targetId && check.url === guest.url),
     isGuestAsleep: (target) => target === targetId,
     isGuestBusy: () => false,
     isGuestEdited: (target) => target === targetId,
@@ -206,7 +208,7 @@ async function heard(events: AsyncIterable<BrowserEvent>) {
 
 describe("the in-app browser across a port", () => {
   it("answers each call as main does", async () => {
-    const { browser, config, told } = makeConfig();
+    const { browser, config, guest, told } = makeConfig();
     const { host } = linked(config);
     const window = { take: "parked", webContentsId: 7 } as const;
 
@@ -226,6 +228,10 @@ describe("the in-app browser across a port", () => {
       ],
       [host.humanCheck?.(targetId), browser.humanCheck?.(targetId)],
       [host.humanCheck?.(otherTarget), browser.humanCheck?.(otherTarget)],
+      [
+        host.humanCheckPassed?.(targetId, { documentId: 3, url: guest.url }),
+        browser.humanCheckPassed?.(targetId, { documentId: 3, url: guest.url }),
+      ],
       [host.listTargets(), browser.listTargets()],
       [host.memoryLevel?.(), browser.memoryLevel?.()],
       [host.pageLayout?.(targetId), browser.pageLayout?.(targetId)],
@@ -445,6 +451,7 @@ describe("the in-app browser across a port", () => {
     expect(host.hasNoWindow).toBe(true);
     for (const member of [
       "humanCheck",
+      "humanCheckPassed",
       "memoryLevel",
       "noteRestore",
       "pageLayout",

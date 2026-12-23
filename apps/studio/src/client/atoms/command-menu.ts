@@ -14,6 +14,9 @@ const movingTabAtom = atom<string | undefined>(undefined);
 /** Whether the open command menu lists every tab group (`commandMenuAllTabsAtom`). */
 const allTabsAtom = atom(false);
 
+/** Whether the command menu came up already listing every tab group (`openCommandMenuOnAllTabs`). */
+const openedOnAllTabsAtom = atom(false);
+
 /** Whether that list shows the actions of the tab picked in it (`commandMenuTabActionsAtom`). */
 const tabActionsAtom = atom(false);
 
@@ -37,6 +40,7 @@ export const commandMenuOpenAtom = atom(
     // Left as it is on closing, so the menu goes away in the state it was in.
     if (open) {
       set(allTabsAtom, false);
+      set(openedOnAllTabsAtom, false);
       set(tabActionsAtom, false);
     }
     set(openAtom, open);
@@ -68,6 +72,7 @@ export const commandMenuAllTabsAtom = atom(
   (get) => get(allTabsAtom),
   (_get, set, allTabs: boolean) => {
     set(allTabsAtom, allTabs);
+    set(openedOnAllTabsAtom, false);
     set(tabActionsAtom, false);
   },
 );
@@ -83,6 +88,33 @@ export const commandMenuTabActionsAtom = atom(
     set(tabActionsAtom, actions);
   },
 );
+
+/**
+ * Whether the command menu has a list to go back to, which Escape and the
+ * field's Back button do: from a tab's actions to the tab groups, and from
+ * the tab groups to the menu's own rows when they were opened from there.
+ * Setting it goes back.
+ */
+export const commandMenuBackAtom = atom(
+  (get) =>
+    get(commandMenuTabActionsAtom) ||
+    (get(allTabsAtom) && !get(openedOnAllTabsAtom)),
+  (get, set) => {
+    if (get(commandMenuTabActionsAtom)) {
+      set(tabActionsAtom, false);
+    } else {
+      set(commandMenuAllTabsAtom, false);
+    }
+  },
+);
+
+/** Opens the command menu listing every tab group, with no rows of its own to go back to. */
+export function openCommandMenuOnAllTabs() {
+  const store = getDefaultStore();
+  store.set(commandMenuOpenAtom, true);
+  store.set(commandMenuAllTabsAtom, true);
+  store.set(openedOnAllTabsAtom, true);
+}
 
 /** Opens the command menu over the page its chord was pressed in. */
 export function openCommandMenuOverPage(page: CommandMenuPage) {

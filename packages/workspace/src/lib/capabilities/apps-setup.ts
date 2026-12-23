@@ -32,7 +32,11 @@ import {
   isServedByApp,
 } from "../apps/catalog";
 import { nameAppAccount, recordSiteSeen } from "../apps/connection";
-import { otherAppsOfService, unnamedToAsk } from "../apps/service-siblings";
+import {
+  otherAppsOfService,
+  serviceNamesAccount,
+  unnamedToAsk,
+} from "../apps/service-siblings";
 import { appFileOf } from "../apps/app-file";
 import {
   APP_MANIFEST_EXAMPLE,
@@ -566,8 +570,13 @@ async function runAccount(
   );
 }
 
+/** Whether an app is signed in to an account, on its site or by a sign-in or key. */
+function hasOwnAccount(manifest: AppManifest): boolean {
+  return manifest.type === "web" || serviceNamesAccount(manifest);
+}
+
 /**
- * Asks for the account of each app of the same service that names none:
+ * Asks for the account of each app of the same service that has one and names none:
  * two apps of one service are told apart only by their accounts, and the
  * first of them was set up alone, with nothing to tell apart. One whose
  * service can be asked is named `before` the next step; any other once its
@@ -581,7 +590,9 @@ async function nameUnnamedToo(
   const later = siblings
     .filter(
       (app) =>
-        app.manifest.account === undefined && !askable.includes(app.slug),
+        hasOwnAccount(app.manifest) &&
+        app.manifest.account === undefined &&
+        !askable.includes(app.slug),
     )
     .map((app) => app.slug);
   const named = ([only, ...more]: string[]) =>
@@ -798,7 +809,7 @@ async function runNew(input: z.output<typeof NewInput>) {
   const command = input.command?.trim();
   // The service it reaches, by slug, endpoint, or the site a web app is on,
   // and the apps already here for it: a second account of a service is
-  // another app of that service, under the service's name.
+  // another app of that service.
   const entry = newAppEntry({
     endpoint: mcp ?? api,
     service: input.service?.trim(),
@@ -807,7 +818,6 @@ async function runNew(input: z.output<typeof NewInput>) {
   });
   const siblings =
     entry === undefined ? [] : await otherAppsOfService(slug, entry.slug);
-  const name = siblings.length > 0 && entry ? entry.name : givenName;
   if (
     [mcp, api, local, web, command].filter(Boolean).length === 0 &&
     input.mac_app !== undefined
@@ -980,6 +990,11 @@ async function runNew(input: z.output<typeof NewInput>) {
       `"${slug}" is already set up, as ${existing.value.name}. Change its setup with \`${APP_COMMAND.name} setup ${slug}\`, or pass --force to replace it.`,
     );
   }
+  // Accounts of one service share its name and are told apart by whose they
+  // are. An app with no account of its own, such as a server on this
+  // computer, has only its name to tell it from them.
+  const isAnotherAccount = siblings.length > 0 && hasOwnAccount(manifest);
+  const name = isAnotherAccount && entry ? entry.name : givenName;
   await refuseWhatCannotConnect(slug, name, manifest, signInSupport);
   const guide = guideSkeleton(manifest, entry, slug);
   // A guide written for another way in describes tools this one does not have.
@@ -1036,12 +1051,15 @@ async function runNew(input: z.output<typeof NewInput>) {
           : ""
       }give it one with \`${APP_COMMAND.name} icon ${slug} <file>\`, the service's own icon or a square SVG of its initial in its colors.`
     : "";
-  const another =
+  const another = isAnotherAccount
+    ? ` It is another ${name} account beside ${siblings.map((app) => (app.manifest.account ? `${app.slug} (${app.manifest.account})` : app.slug)).join(", ")}, so it keeps the name ${name}${givenName === name ? "" : ` rather than "${givenName}"`}: its account is what tells them apart, named when the user has signed in.`
+    : "";
+  const unnamed =
     siblings.length > 0
-      ? ` It is another ${name} account beside ${siblings.map((app) => (app.manifest.account ? `${app.slug} (${app.manifest.account})` : app.slug)).join(", ")}, so it keeps the name ${name}${givenName === name ? "" : ` rather than "${givenName}"`}: its account is what tells them apart, named when the user has signed in.${await nameUnnamedToo(siblings, `before ${TOOL_NAMES.connectApp}`)}`
+      ? await nameUnnamedToo(siblings, `before ${TOOL_NAMES.connectApp}`)
       : "";
   return ok(
-    `Wrote ${slug} (${named}): its setup, ${existing.isOk() && !reachChanged ? "keeping the guide it had" : "and its guide"}.${signedOut}${another}${!existing.isOk() && prompts.length > 0 ? ` The guide has ${prompts.length} prompts to answer before it connects: read it with \`${APP_COMMAND.name} guide ${slug}\`, then write the whole guide back with \`${APP_COMMAND.name} guide ${slug} <<'EOF'\`, a few lines each from what you know about the service.` : ""}${iconLine} ${next}\n`,
+    `Wrote ${slug} (${named}): its setup, ${existing.isOk() && !reachChanged ? "keeping the guide it had" : "and its guide"}.${signedOut}${another}${unnamed}${!existing.isOk() && prompts.length > 0 ? ` The guide has ${prompts.length} prompts to answer before it connects: read it with \`${APP_COMMAND.name} guide ${slug}\`, then write the whole guide back with \`${APP_COMMAND.name} guide ${slug} <<'EOF'\`, a few lines each from what you know about the service.` : ""}${iconLine} ${next}\n`,
   );
 }
 

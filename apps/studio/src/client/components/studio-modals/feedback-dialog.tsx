@@ -39,6 +39,7 @@ import { Textarea } from "@/client/components/ui/textarea";
 import { isDictating } from "@/client/hooks/use-dictation";
 import { useModalBack } from "@/client/hooks/use-modal-back";
 import { ActionIcon } from "@/client/components/activity/activity-icons";
+import { useIconsByName } from "@/client/components/activity/icons-by-name";
 import { actionText, type ShownAction } from "@/shared/activity-timeline";
 import {
   aboutFields,
@@ -1403,6 +1404,7 @@ function ActionsReview({
   readAt: number;
 }) {
   const words = { trash: osConventions().trash };
+  const iconsByName = useIconsByName();
   const actions = sentActions(item.files[0]?.content ?? "");
   return (
     <div className="flex flex-col">
@@ -1420,7 +1422,7 @@ function ActionsReview({
               {timeOfDay(Date.parse(action.at))}
             </span>
             <span className="grid size-4 shrink-0 place-items-center">
-              <ActionIcon action={action} className="size-3.5" />
+              <ActionIcon action={action} iconsByName={iconsByName} size="sm" />
             </span>
             <span className="min-w-0 shrink truncate">{text.title}</span>
             <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">

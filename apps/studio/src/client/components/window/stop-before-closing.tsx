@@ -1,9 +1,11 @@
 import { visitIdOf } from "@/shared/window/tab-history";
 import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import { type WindowTab } from "@/shared/window/window-tab";
+import { GlyphLead, moreWords } from "@/client/components/toast-leads";
 import {
   AlertDialog,
   AlertDialogAction,
+  AlertDialogBody,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -14,12 +16,18 @@ import {
 import { toast } from "@/client/lib/toast";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { rpcClient } from "@/client/rpc/client";
-import { browserTargetOf } from "@instrument-org/workspace/client";
+import {
+  browserTargetOf,
+  UNTITLED_CHAT_TITLE,
+} from "@instrument-org/workspace/client";
+import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { unique } from "radashi";
 import { useRef, useState } from "react";
 
+import { ChatGlyph } from "./chat-glyph";
 import { chatListOptions } from "./chat-list-query";
+import { ChatMarkIcon, chatStateIcon, isAtWork } from "./chat-mark";
 import { type Chat } from "./chats";
 import {
   chatsStoppedByClose,
@@ -241,10 +249,15 @@ export function useStopBeforeClosing() {
           },
         })}
       >
-        <AlertDialogHeader>
+        <AlertDialogHeader
+          {...(shown?.chats.length === 1 && {
+            lead: <GlyphLead icon={ChatCircleIcon} />,
+          })}
+        >
           <AlertDialogTitle>{copy?.title}</AlertDialogTitle>
           <AlertDialogDescription>{copy?.description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {shown && shown.chats.length > 1 && <ChatList chats={shown.chats} />}
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
@@ -284,4 +297,41 @@ export function useStopBeforeClosing() {
     });
 
   return { ask, askForWindow, dialog };
+}
+
+/** How many chats the question lists before it counts the rest. */
+const MOST_LISTED = 5;
+
+/** The chats a close stops, each led by the mark it has in its tab, which is its spinner while it works. */
+function ChatList({ chats }: { chats: readonly Chat[] }) {
+  const more = chats.length - MOST_LISTED;
+  return (
+    <AlertDialogBody>
+      <ul className="overflow-hidden rounded-xl border py-1 text-sm">
+        {chats.slice(0, MOST_LISTED).map((chat) => (
+          <li className="flex h-9 items-center gap-2.5 px-3" key={chat.id}>
+            <span className="flex shrink-0 text-muted-foreground">
+              <ChatMarkIcon
+                isUnread={chat.unread}
+                isWorking={isAtWork(chat)}
+                icon={
+                  chatStateIcon(chat, "size-4") ?? (
+                    <ChatGlyph chat={chat.id} className="size-4" />
+                  )
+                }
+              />
+            </span>
+            <span className="min-w-0 truncate">
+              {chat.title.trim() || UNTITLED_CHAT_TITLE}
+            </span>
+          </li>
+        ))}
+        {more > 0 && (
+          <li className="flex h-9 items-center pr-3 pl-9.5 text-muted-foreground">
+            {moreWords(more)}
+          </li>
+        )}
+      </ul>
+    </AlertDialogBody>
+  );
 }

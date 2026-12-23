@@ -187,7 +187,7 @@ describe("TaskCardRow for a task asked of another computer", () => {
     if (line?.querySelector(".animate-pulse")) {
       return "working";
     }
-    if (line?.querySelector(".text-warning-600")) {
+    if (line?.querySelector(".text-warning-700")) {
       return "warning";
     }
     return line?.querySelector("svg") ? "check" : "none";

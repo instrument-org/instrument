@@ -92,6 +92,7 @@ export function ChildTranscript({
                       olderTurns={feed.data.olderTurns}
                       onLoadOlder={feed.loadOlder}
                       onRetry={noop}
+                      personFiles={feed.data.personFiles}
                       sessionId={sessionId}
                     />
                   </LiveTranscriptSurface>

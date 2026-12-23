@@ -386,6 +386,7 @@ it("leaves a folder renamed into a key folder's name there when asked to undo", 
   );
   await expect(call(files.undo, undefined, options)).rejects.toMatchObject({
     code: "CANNOT_UNDO",
+    data: { paths: [renamed] },
     message:
       "Instrument saves your memories in this folder, so you can’t rename or delete it.",
   });
@@ -590,14 +591,17 @@ async function journalTrash(
 // next undo takes back the action before it.
 it("drops a move to the Trash it can never put back once it has said why", async () => {
   const made = await call(files.newFolder, { parent: dir }, options);
-  await journalTrash(async (notes) => {
+  const trashed = await journalTrash(async (notes) => {
     await fs.rm(notes);
     return null;
   });
 
-  await expect(call(files.undo, undefined, options)).rejects.toThrow(
-    "Instrument couldn't find “notes.txt” in the",
-  );
+  await expect(call(files.undo, undefined, options)).rejects.toMatchObject({
+    data: { paths: [trashed] },
+    message: expect.stringContaining(
+      "Instrument couldn't find “notes.txt” in the",
+    ),
+  });
   expect(await call(files.undo, undefined, options)).toMatchObject({
     kind: "new-folder",
   });
@@ -743,6 +747,22 @@ it("finds the names a drop would land on, but not one going back into its own fo
       clash.with.kind,
     ]),
   ).toEqual([["pics", "folder", "entry", "folder"]]);
+  // Both, as the dialog shows them: a folder with its date and no size.
+  const there = path.join(await fs.realpath(into), "pics");
+  expect(clashes[0]).toMatchObject({
+    modifiedAt: (await fs.stat(path.join(from, "pics"))).mtimeMs,
+    with: { modifiedAt: (await fs.stat(there)).mtimeMs, path: there },
+  });
+  expect(clashes[0]?.size ?? clashes[0]?.with.size).toBeUndefined();
+  await fs.writeFile(path.join(into, "notes.txt"), "other notes");
+  const [file] = (
+    await call(
+      files.clashes,
+      { folder: into, op: "move", paths: sources },
+      options,
+    )
+  ).clashes;
+  expect([file?.size, file?.with.size]).toEqual([5, 11]);
   expect(
     await call(
       files.clashes,

@@ -87,6 +87,7 @@ export function browserFromMain(
       }),
     ...(main.start.hasWindow && {
       humanCheck: browser.humanCheck,
+      humanCheckPassed: browser.humanCheckPassed,
       memoryLevel: browser.memoryLevel,
       noteRestore: (...args) => {
         void browser.noteRestore(...args);

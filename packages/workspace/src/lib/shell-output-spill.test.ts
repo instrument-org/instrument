@@ -29,6 +29,15 @@ describe("a command's output spilled in the shell", () => {
     });
   });
 
+  it("keeps only the end of the stderr joined into stdout", async () => {
+    const sent = await spillLargeOutput(
+      { ...result, joinedStderr: "j".repeat(2000) },
+      () => Promise.resolve(),
+      { overBytes: 1024 },
+    );
+    expect(sent.joinedStderr).toBe("j".repeat(500));
+  });
+
   it("comes back as it was under the bound, or where the write fails", async () => {
     const write = () => Promise.reject(new Error("disk full"));
     expect({

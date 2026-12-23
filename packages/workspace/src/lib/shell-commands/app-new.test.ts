@@ -1401,3 +1401,67 @@ describe("app rename", () => {
     expect((await appOf(slug)).name).toBe(before);
   });
 });
+
+describe("app new for a service already here", () => {
+  it.each([
+    { auth: "none", expected: "Notion desktop app" },
+    { auth: "bearer", expected: "Notion 2" },
+  ])(
+    "keeps the given name only for an app with no account (--auth $auth)",
+    async ({ auth, expected }) => {
+      await app(
+        "new",
+        "notion",
+        "--name",
+        "Notion",
+        "--web",
+        "https://notion.so",
+      );
+      const slug = `notion-${auth}`;
+      const result = await app(
+        "new",
+        slug,
+        "--name",
+        "Notion desktop app",
+        "--mcp",
+        "http://127.0.0.1:3845/mcp",
+        "--auth",
+        auth,
+        "--service",
+        "notion",
+      );
+      expect(result.stderr).toBe("");
+      expect((await appOf(slug)).name).toBe(expected);
+      expect(result.stdout.includes("another Notion account")).toBe(
+        auth === "bearer",
+      );
+    },
+  );
+
+  it("asks for the account of the service's signed-in app, never of one with none", async () => {
+    await app(
+      "new",
+      "linear",
+      "--name",
+      "Linear",
+      "--web",
+      "https://linear.app",
+    );
+    const desktop = await app(
+      "new",
+      "linear-desktop",
+      "--name",
+      "Linear desktop app",
+      "--mcp",
+      "http://127.0.0.1:3846/mcp",
+      "--auth",
+      "none",
+      "--service",
+      "linear",
+    );
+    expect(desktop.stdout).toContain("linear names no account yet");
+    const named = await app("account", "linear", "Acme");
+    expect(named.stdout).toContain("linear is");
+    expect(named.stdout).not.toContain("names no account yet");
+  });
+});

@@ -1,5 +1,12 @@
 import {
+  formatByteSize,
+  formatListDate,
+} from "@/client/components/extend/file-system-format";
+import { FileRowPicture } from "@/client/components/file-row-picture";
+import { MiddleTruncate } from "@/client/components/middle-truncate";
+import {
   AlertDialog,
+  AlertDialogBody,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -8,7 +15,9 @@ import {
 } from "@/client/components/ui/alert-dialog";
 import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
+import { cn } from "@/client/lib/utils";
 import { type RPCOutput } from "@/client/rpc/client";
+import { folderOf, nameOf } from "@/shared/window/host-path";
 import { useId, useRef, useState } from "react";
 
 /** Something whose name is already taken in the folder it is going into. */
@@ -139,6 +148,7 @@ function ClashDialog({
       : clash.with.kind === "folder" && clash.kind !== "folder"
         ? `Do you want to replace the folder with the ${incoming} you’re ${verb}?`
         : `Do you want to replace it with the ${incoming} you’re ${verb}?`;
+  const newer = clash.replaceable ? newerOf(clash) : undefined;
   return (
     <AlertDialog
       onOpenChange={(open) => {
@@ -159,18 +169,39 @@ function ClashDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{body}</AlertDialogDescription>
         </AlertDialogHeader>
+        <AlertDialogBody>
+          <ul className="divide-y overflow-hidden rounded-xl border">
+            <ClashRow
+              isNewer={newer === "there"}
+              item={clash.with}
+              label={`In “${isSource ? nameOf(folderOf(clash.with.path)) : folder}”`}
+            />
+            <ClashRow
+              isNewer={newer === "incoming"}
+              item={clash}
+              label={
+                isSource
+                  ? `In “${nameOf(folderOf(clash.path))}”`
+                  : `The one you’re ${verb}`
+              }
+            />
+          </ul>
+        </AlertDialogBody>
         {several ? (
           <label
-            className="flex items-center gap-2 text-sm text-muted-foreground"
+            className="flex items-center text-sm text-muted-foreground"
             htmlFor={toAllId}
           >
-            <Checkbox
-              checked={toAll}
-              id={toAllId}
-              onCheckedChange={(checked) => {
-                setToAll(checked === true);
-              }}
-            />
+            {/* Under the rows' pictures, with its words under theirs. */}
+            <span className="flex w-16 shrink-0 justify-center">
+              <Checkbox
+                checked={toAll}
+                id={toAllId}
+                onCheckedChange={(checked) => {
+                  setToAll(checked === true);
+                }}
+              />
+            </span>
             Apply to all ({remaining})
           </label>
         ) : null}
@@ -209,5 +240,63 @@ function ClashDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+/** Which of the two was changed last; neither where a date is unknown or they are the same. */
+function newerOf(clash: Clash): "incoming" | "there" | undefined {
+  const incoming = clash.modifiedAt;
+  const there = clash.with.modifiedAt;
+  if (incoming === undefined || there === undefined || incoming === there) {
+    return undefined;
+  }
+  return incoming > there ? "incoming" : "there";
+}
+
+/**
+ * One of the two that share a name: its picture, which one it is over its
+ * size, and when it was last changed, dark on the newer one. What the disk
+ * did not say is left out. The date goes under the words where the dialog is
+ * too narrow for both.
+ */
+function ClashRow({
+  isNewer,
+  item,
+  label,
+}: {
+  isNewer: boolean;
+  item: Pick<Clash["with"], "kind" | "modifiedAt" | "path" | "size">;
+  label: string;
+}) {
+  const size = formatByteSize(item.size);
+  const modified =
+    item.modifiedAt === undefined ? undefined : new Date(item.modifiedAt);
+  return (
+    <li className="flex items-center gap-3 px-3 py-2.5">
+      <FileRowPicture
+        hostPath={item.path}
+        isFolder={item.kind === "folder"}
+        version={item.modifiedAt}
+      />
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
+        <div className="min-w-0 flex-1 basis-40">
+          <MiddleTruncate className="text-sm" text={label} />
+          {size !== null && (
+            <p className="text-xs text-muted-foreground">{size}</p>
+          )}
+        </div>
+        {/* A time past what a date can hold has no words, and would throw. */}
+        {modified && !Number.isNaN(modified.getTime()) && (
+          <p
+            className={cn(
+              "shrink-0 text-sm tabular-nums",
+              isNewer ? "font-medium" : "text-muted-foreground",
+            )}
+          >
+            {formatListDate(modified.toISOString())}
+          </p>
+        )}
+      </div>
+    </li>
   );
 }

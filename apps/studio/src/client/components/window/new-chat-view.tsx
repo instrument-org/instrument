@@ -426,14 +426,17 @@ export function NewChatView({
     rpcClient.workspace.projects.list.queryOptions(),
   ).isSuccess;
   const queryClient = useQueryClient();
-  const restoreProject = useMutation(
-    rpcClient.workspace.projects.restore.mutationOptions({
-      onError: (error: Error) => {
-        toast.error("Couldn’t put the project back", { cause: error });
-      },
-      onSuccess: () => void refreshProjects(queryClient),
-    }),
-  );
+  const restoreProject = useMutation({
+    mutationFn: (project: Project) =>
+      rpcClient.workspace.projects.restore.call({ projectId: project.id }),
+    onError: (error, project) => {
+      toast.error("Couldn’t put the project back", {
+        cause: error,
+        line: project.name,
+      });
+    },
+    onSuccess: () => void refreshProjects(queryClient),
+  });
   /**
    * A project deleted elsewhere (another window, another computer) while its
    * page is up, said as a delete here says it, with an Undo that puts the
@@ -445,7 +448,7 @@ export function NewChatView({
       action: {
         label: UNDO_LABEL,
         onClick: () => {
-          restoreProject.mutate({ projectId: project.id });
+          restoreProject.mutate(project);
         },
       },
     });
@@ -887,6 +890,9 @@ export function NewChatView({
   const projectButton = projectPage === undefined && (
     <NewChatProjectButton
       isOpen={isProjectListOpen}
+      onNew={(name) => {
+        shell.onNewChatProject({ draftId: draft?.id, tabId }, name);
+      }}
       onOpenChange={setProjectListOpen}
       onPick={fileUnder}
       onReturnFocus={() => {

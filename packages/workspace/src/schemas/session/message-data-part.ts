@@ -1754,6 +1754,12 @@ export namespace SessionMessageDataPart {
       "ran-by-hand",
       "without-admin",
     ]),
+    /**
+     * With `allowed` on a page: nobody pressed Done, and the app closed the
+     * card once the human check the page was had been passed. An older build
+     * reads it as Done.
+     */
+    checkPassed: z.literal(true).optional(),
     /** The folder ask was for one file directly in the home folder, which `target` names. */
     file: z.literal(true).optional(),
     /**

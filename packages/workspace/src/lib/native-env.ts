@@ -142,7 +142,7 @@ export function withSystemProxy(
   if (names.some((name) => PROXY_VARIABLES.has(name))) {
     return env;
   }
-  const proxy = proxyFor(PROXY_LOOKUP_URL);
+  const proxy = nativeCommandProxy(proxyFor);
   if (proxy === undefined) {
     return env;
   }
@@ -156,6 +156,13 @@ export function withSystemProxy(
       ? {}
       : { NO_PROXY: LOOPBACK, no_proxy: LOOPBACK }),
   };
+}
+
+/** The proxy `withSystemProxy` gives a native command, when there is one. */
+export function nativeCommandProxy(
+  proxyFor: (url: string) => string | undefined = lastKnownInstalledProxyFor,
+): string | undefined {
+  return proxyFor(PROXY_LOOKUP_URL);
 }
 
 /** Starts the lookup `withSystemProxy` reads, so the first command has an answer. */

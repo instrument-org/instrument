@@ -144,7 +144,7 @@ import {
   type TabRecorder,
 } from "./history-recorder";
 import { getHistoryStore } from "./history-store";
-import { humanCheckOf } from "./human-check";
+import { humanCheckOf, humanCheckPassed } from "./human-check";
 import { loadSettled } from "./load-settled";
 import { pageLayoutOf } from "./page-layout";
 import { pageIdentities } from "./page-identity";
@@ -2659,6 +2659,14 @@ function createBrowserViewManager(): BrowserViewManager {
       return guest && !guest.isDestroyed()
         ? await humanCheckOf(guest)
         : undefined;
+    },
+    humanCheckPassed: async (targetId, check) => {
+      const guest = entries.get(targetId)?.webContents;
+      return (
+        !!guest &&
+        !guest.isDestroyed() &&
+        (await humanCheckPassed(guest, check))
+      );
     },
     isGuestBusy: (targetId) => {
       const entry = entries.get(targetId);

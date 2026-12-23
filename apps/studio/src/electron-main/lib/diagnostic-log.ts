@@ -27,9 +27,9 @@ export interface LogTail {
   truncated: boolean;
 }
 
-export interface SaveLogResult {
-  status: "canceled" | "failed" | "no-log" | "saved";
-}
+export type SaveLogResult =
+  | { path: string; status: "saved" }
+  | { status: "canceled" | "failed" | "no-log" };
 
 /**
  * Read the end of the log, so someone can see what they are about to send.
@@ -103,7 +103,7 @@ export async function saveLogCopy(
     }
 
     await fsp.copyFile(filePath, result.filePath);
-    return { status: "saved" };
+    return { path: result.filePath, status: "saved" };
   } catch (error) {
     log.warn(new Error("Could not save a copy of the log", { cause: error }));
     return { status: "failed" };

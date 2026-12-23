@@ -11,7 +11,7 @@ import { keptInPlaceReason } from "@/shared/instrument-folders";
 import { expandHomePath } from "@instrument-org/shared";
 import { type ComputerRefusal } from "@instrument-org/workspace/client";
 import { ORPCError } from "@orpc/client";
-import { fileLine } from "@/client/components/toast-leads";
+import { fileLine, firstAndMore } from "@/client/components/toast-leads";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import type { ToastLine } from "@/client/lib/toast-list";
 import { nameOf } from "@/shared/window/host-path";
@@ -63,8 +63,30 @@ export function fileActionFailed(
   toast.error(title, {
     cause: error,
     description: spokenMessage(error, SPOKEN_FILE_ERRORS),
-    line,
+    line: line ?? undoLineOf(error),
   });
+}
+
+/** What an undo that was refused was about: the first thing, and how many more. */
+function undoLineOf(error: unknown): ToastLine | undefined {
+  if (!(error instanceof ORPCError) || error.code !== "CANNOT_UNDO") {
+    return undefined;
+  }
+  const data: unknown = error.data;
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    !("paths" in data) ||
+    !Array.isArray(data.paths)
+  ) {
+    return undefined;
+  }
+  const line = firstAndMore(
+    data.paths
+      .filter((path): path is string => typeof path === "string")
+      .map(nameOf),
+  );
+  return line && { ...line, isFile: true };
 }
 
 /**

@@ -62,7 +62,19 @@ export type PageLayout = {
 };
 
 /** What a page asks of a person that an agent must not try to get past. */
-export type HumanCheckReason = "account-warning" | "challenge" | "rate-limit";
+export type HumanCheckReason = "challenge" | "rate-limit";
+
+/** A page that asks for what only a person can do. */
+export type HumanCheck = {
+  /**
+   * The document that is the check from edge to edge, which another takes the
+   * place of once it is passed. Left out for a check laid over a page, whose
+   * going away may mean only that it was closed.
+   */
+  documentId?: number;
+  reason: HumanCheckReason;
+  url: string;
+};
 
 /** A tab's sound as the agent is told it. */
 export interface TabSound {
@@ -190,14 +202,19 @@ export interface BrowserConfig {
   personInputAt: (targetId: BrowserTargetId) => number | undefined;
   /**
    * Whether the page in the target asks for what only a person can do (a
-   * human-verification check, a rate limit, a warning about the account), and
-   * the address of the document that does: from the main frame's response
-   * and a script in an isolated world that answers a reason, never page
-   * text. Unset where there is no window to read, as in the eval harness.
+   * human-verification check, a rate limit), from the main frame's response
+   * and a script in an isolated world that answers a word of its own, never
+   * page text. Unset where there is no window to read, as in the eval harness.
    */
-  humanCheck?: (
+  humanCheck?: (targetId: BrowserTargetId) => Promise<HumanCheck | undefined>;
+  /**
+   * Whether a page `humanCheck` named by its document has given way to
+   * another of the site's that is loaded, readable and no check.
+   */
+  humanCheckPassed?: (
     targetId: BrowserTargetId,
-  ) => Promise<{ reason: HumanCheckReason; url: string } | undefined>;
+    check: { documentId: number; url: string },
+  ) => Promise<boolean>;
   /**
    * How the page in a target lays out (`PageLayout`), read from the page
    * when asked. Undefined for a target with no live page or one that zooms

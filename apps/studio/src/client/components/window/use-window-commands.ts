@@ -6,6 +6,7 @@ import {
   commandMenuOpenAtom,
   commandMenuPageAtom,
   commandMenuTabActionsAtom,
+  openCommandMenuOnAllTabs,
   openCommandMenuOverPage,
   toggleCommandMenu,
 } from "@/client/atoms/command-menu";
@@ -771,17 +772,14 @@ export function useWindowCommands(
 function openOrCloseCommandMenu() {
   const store = getDefaultStore();
   const page = store.get(commandMenuPageAtom);
-  if (store.get(commandMenuOpenAtom) && page) {
+  if (store.get(commandMenuOpenAtom) && store.get(commandMenuAllTabsAtom)) {
+    store.set(commandMenuTabActionsAtom, !store.get(commandMenuTabActionsAtom));
+  } else if (store.get(commandMenuOpenAtom) && page) {
     // Called up from a page: the chord again is the page's.
     store.set(commandMenuOpenAtom, false);
     void safe(
       rpcClient.browser.page.passCommandMenuChord.call({ pageId: page.pageId }),
     );
-  } else if (
-    store.get(commandMenuOpenAtom) &&
-    store.get(commandMenuAllTabsAtom)
-  ) {
-    store.set(commandMenuTabActionsAtom, !store.get(commandMenuTabActionsAtom));
   } else if (store.get(commandMenuOpenAtom) || !isWindowHeld(store)) {
     toggleCommandMenu();
   }
@@ -792,9 +790,11 @@ function openOrCloseAllTabs() {
   const store = getDefaultStore();
   if (store.get(commandMenuOpenAtom) && store.get(commandMenuAllTabsAtom)) {
     store.set(commandMenuOpenAtom, false);
-  } else if (store.get(commandMenuOpenAtom) || !isWindowHeld(store)) {
+  } else if (store.get(commandMenuOpenAtom)) {
     store.set(commandMenuOpenAtom, true);
     store.set(commandMenuAllTabsAtom, true);
+  } else if (!isWindowHeld(store)) {
+    openCommandMenuOnAllTabs();
   }
 }
 

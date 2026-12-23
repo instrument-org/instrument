@@ -108,6 +108,7 @@ import {
   createNativeTextCommand,
   nativeTextRoutes,
   routeProgram,
+  routeSource,
 } from "./shell-commands/native-text";
 import {
   hearSeatbeltRefusals,
@@ -465,7 +466,7 @@ const DESCRIBED_COMMANDS: Record<string, string> = {
   jq: "Parse and manipulate JSON",
   rg: RG_COMMAND.description,
   sqlite3:
-    "Query SQLite database files. Dot commands (`.tables`, `.schema`) are NOT implemented -- list tables with `select name from sqlite_master where type='table'`. `-box`/`-json`/`-csv -header` control output",
+    "Query and edit SQLite database files; `-box`/`-json`/`-csv -header` control output",
   xan: "Fast CSV processing, filtering, aggregation, and visualization",
   yq: "Parse and manipulate YAML (like jq but for YAML; e.g. `yq '.key' file.yaml`)",
 };
@@ -1135,7 +1136,7 @@ export async function createLocalBashEnv({
   const runSource = (name: string): CommandRun["source"] => {
     const route = routes.find((each) => each.name === name);
     if (route) {
-      return route.binary === "system" ? "system" : "bundled";
+      return routeSource(route);
     }
     return BUNDLED_PROGRAM_COMMANDS.has(name) ? "bundled" : "instrument";
   };
@@ -1193,9 +1194,10 @@ export async function createLocalBashEnv({
       maxTraversalEntries: SANDBOX_MAX_TRAVERSAL,
       maxTraversalWork: SANDBOX_MAX_TRAVERSAL,
     },
-    // `curl` reaches every address the native interpreters can, the local network and loopback
-    // included. The workspace server on loopback needs a per-launch key the
-    // sandbox never sees, so reaching it gets a 401 and nothing more.
+    // What the builtin `curl` reaches where the computer has none of its own: every address the
+    // native programs can, the local network and loopback included. The workspace server on
+    // loopback needs a per-launch key the sandbox never sees, so reaching it gets a 401 and
+    // nothing more.
     network: {
       dangerouslyAllowFullInternetAccess: true,
       // Defaults to on when NODE_ENV is production.
@@ -1320,12 +1322,13 @@ export async function createLocalBashEnv({
           (run) => run.sandbox === "seatbelt" || run.sandbox === "bwrap",
         ));
     if (heldBySandbox) {
+      const errors = `${result.joinedStderr ?? ""}${result.stderr}`;
       for (const note of seatbeltRefusalNotes(
-        [...(programRefusals?.refused ?? []), ...pathsNamedIn(result.stderr)],
+        [...(programRefusals?.refused ?? []), ...pathsNamedIn(errors)],
         layout.rules,
         shellPath,
       )) {
-        if (!result.stderr.includes(note)) {
+        if (!errors.includes(note)) {
           refusals.add(note);
         }
       }

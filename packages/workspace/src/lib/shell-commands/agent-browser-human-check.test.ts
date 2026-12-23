@@ -63,8 +63,8 @@ describe("humanCheckNote", () => {
     page.shows = { reason: "challenge", url: "https://example.com/" };
     await note();
 
-    page.shows = { reason: "account-warning", url: "https://example.com/" };
-    expect(await note()).toContain("warning about the account");
+    page.shows = { reason: "rate-limit", url: "https://example.com/" };
+    expect(await note()).toContain("too many requests");
   });
 
   it("says nothing for a page with no web host", async () => {

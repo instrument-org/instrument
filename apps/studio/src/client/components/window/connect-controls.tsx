@@ -199,7 +199,7 @@ export function ConnectControls({
   const startOAuth = useMutation(
     rpcClient.apps.startOAuth.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn’t start signing in", { cause: error });
+        toast.error("Couldn’t start signing in", { cause: error, line: name });
       },
     }),
   );

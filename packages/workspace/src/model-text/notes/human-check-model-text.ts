@@ -2,7 +2,6 @@ import { type HumanCheckReason } from "../../types";
 import { WINDOW_COMMAND } from "../commands/window-command";
 
 const SHOWS: Record<HumanCheckReason, string> = {
-  "account-warning": "shows a warning about the account",
   challenge: "asks for a human-verification check",
   "rate-limit": "says too many requests were made",
 };

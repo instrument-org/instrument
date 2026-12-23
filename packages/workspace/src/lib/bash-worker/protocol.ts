@@ -235,6 +235,7 @@ export type WireResult = Pick<
   ShellExecResult,
   | "env"
   | "exitCode"
+  | "joinedStderr"
   | "metadata"
   | "spilled"
   | "stderr"
@@ -283,6 +284,7 @@ export function toWireResult(result: ShellExecResult): WireResult {
   return {
     env: result.env,
     exitCode: result.exitCode,
+    joinedStderr: result.joinedStderr,
     metadata: result.metadata,
     ...(result.spilled && { spilled: result.spilled }),
     stderr: result.stderr,

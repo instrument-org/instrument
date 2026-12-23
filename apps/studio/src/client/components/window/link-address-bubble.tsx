@@ -1,18 +1,11 @@
 import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
-import { useGuest } from "@/client/hooks/use-browser-targets";
-import { usePortalContainer } from "@/client/hooks/use-portal-container";
-import { getGuestElement, pagePointInWindow } from "@/client/lib/browser-pool";
+import { useGuest, useGuestShown } from "@/client/hooks/use-browser-targets";
+import { OverPage } from "@/client/components/window/over-page";
+import { pagePointInWindow } from "@/client/lib/browser-pool";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
-import {
-  type CSSProperties,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getDomain } from "tldts";
 import { withoutWww } from "@instrument-org/shared";
 
@@ -22,9 +15,9 @@ const APPEAR_DELAY_MS = 80;
 /**
  * The address of the link under the pointer, at the page's bottom-left
  * corner as a browser's status bubble is, moving to the bottom-right while
- * the pointer is near it. Mounted inside the page's slot and drawn over the
- * guest; the page reports the link (`update-target-url`), so nothing runs in
- * it.
+ * the pointer is near it. Drawn in the page's own box (`OverPage`), so it
+ * moves, is cut and leaves the screen with the page; the page reports the
+ * link (`update-target-url`), so nothing runs in it.
  */
 export function LinkAddressBubble({
   pageUrl,
@@ -36,110 +29,81 @@ export function LinkAddressBubble({
   const href = useHoveredLink(targetId);
   const pointer = useLinkPointer(targetId, href);
   const zoomStyle = useAppZoomStyle();
-  const { zoom } = zoomStyle;
-  const portalContainer = usePortalContainer();
-  const placeRef = useRef<HTMLDivElement>(null);
+  const areaRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
-  const [frame, setFrame] = useState<null | CSSProperties>(null);
   const [right, setRight] = useState(false);
-
-  // The guest stands on the body above every layer of the window's own but
-  // the floating ones, so the bubble floats too: in a frame over the page's
-  // place, cut to the corners the guest is cut to, one layer above it.
-  useLayoutEffect(() => {
-    const place = placeRef.current;
-    if (href === null || !place) {
-      return;
-    }
-    const guest = getGuestElement(targetId);
-    const { height, left, top, width } = place.getBoundingClientRect();
-    setFrame({
-      borderRadius: guest?.style.borderRadius ?? "",
-      height,
-      left,
-      top,
-      width,
-      zIndex: Number(guest?.style.zIndex || 0) + 1,
-    });
-  }, [href, targetId, zoom]);
 
   useLayoutEffect(() => {
     const bubble = bubbleRef.current;
-    const place = placeRef.current;
+    const area = areaRef.current?.getBoundingClientRect();
     const at = pointer && pagePointInWindow(targetId, pointer);
-    if (!bubble || !place || !at) {
+    if (!bubble || !area || !at) {
       setRight(false);
       return;
     }
     const { x, y } = at;
-    const area = place.getBoundingClientRect();
     const own = bubble.getBoundingClientRect();
     // Near is within a bubble's height of where it stands at the left.
     setRight(
       x <= area.left + own.width + own.height &&
         y >= area.bottom - own.height * 2,
     );
-  }, [frame, pointer, targetId]);
+  }, [pointer, targetId]);
 
-  const place = (
-    <div
-      aria-hidden
-      className="pointer-events-none absolute inset-0"
-      ref={placeRef}
-    />
-  );
-  if (href === null || frame === null) {
-    return place;
+  if (href === null) {
+    return null;
   }
   const { host, offSite, path } = shownAddressOf(href, pageUrl);
   const tail = tailOf(path);
   const hostClass = offSite ? "text-foreground" : "text-muted-foreground";
   const pathClass = offSite ? "text-muted-foreground" : "text-foreground";
   return (
-    <>
-      {place}
-      {createPortal(
+    <OverPage target={targetId} waitsForPage>
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]"
+        ref={areaRef}
+      >
         <div
-          aria-hidden
-          className="pointer-events-none fixed overflow-hidden"
-          style={frame}
+          className={cn(
+            "absolute bottom-0 flex max-w-[min(100%,max(60%,20rem))] border-t bg-background px-2 py-0.5 text-xs leading-5 whitespace-pre",
+            right
+              ? "right-0 rounded-tl-md border-l"
+              : "left-0 rounded-tr-md border-r",
+          )}
+          data-link-address
+          ref={bubbleRef}
+          style={zoomStyle}
         >
-          <div
-            className={cn(
-              "absolute bottom-0 flex max-w-[min(100%,max(60%,20rem))] border-t bg-background px-2 py-0.5 text-xs leading-5 whitespace-pre",
-              right
-                ? "right-0 rounded-tl-md border-l"
-                : "left-0 rounded-tr-md border-r",
-            )}
-            data-link-address
-            ref={bubbleRef}
-            style={zoomStyle}
-          >
-            <span className="min-w-0 truncate">
-              <span className={hostClass}>{host}</span>
-              <span className={pathClass}>
-                {path.slice(0, path.length - tail.length)}
-              </span>
+          <span className="min-w-0 truncate">
+            <span className={hostClass}>{host}</span>
+            <span className={pathClass}>
+              {path.slice(0, path.length - tail.length)}
             </span>
-            {tail && <span className={cn("shrink-0", pathClass)}>{tail}</span>}
-          </div>
-        </div>,
-        portalContainer ?? document.body,
-      )}
-    </>
+          </span>
+          {tail && <span className={cn("shrink-0", pathClass)}>{tail}</span>}
+        </div>
+      </div>
+    </OverPage>
   );
 }
 
-/** The address of the link under the pointer in a target's page; null while there is none. */
+/**
+ * The address of the link under the pointer in a target's page; null while
+ * there is none, or while no slot shows the page. A page that leaves the
+ * screen under the pointer (its link opened another tab) never says the
+ * pointer left the link, which may not be under it when the page is back.
+ */
 function useHoveredLink(targetId: BrowserTargetId): null | string {
   const guest = useGuest(targetId);
+  const isShown = useGuestShown(targetId);
   const [hovered, setHovered] = useState<null | {
     href: string;
     targetId: BrowserTargetId;
   }>(null);
 
   useEffect(() => {
-    if (!guest) {
+    if (!guest || !isShown) {
       return;
     }
     let showing = false;
@@ -174,7 +138,7 @@ function useHoveredLink(targetId: BrowserTargetId): null | string {
       }
       hide();
     };
-  }, [guest]);
+  }, [guest, isShown]);
 
   return hovered?.targetId === targetId ? hovered.href : null;
 }

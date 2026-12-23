@@ -142,6 +142,10 @@
     {
       "name": "missing mount root",
       "diff": "missing-mount-root-3.6.4.diff"
+    },
+    {
+      "name": "call output",
+      "diff": "call-output-3.6.4.diff"
     }
   ]
 }

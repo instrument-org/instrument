@@ -3,7 +3,15 @@ import { call } from "@orpc/server";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { setChatModel } from "../../lib/chat-settings";
 import { publisher } from "../publisher";
@@ -15,10 +23,15 @@ import {
   closeAsksOf,
   openAdminCommands,
   openPermissionAsks,
+  chatAskStates,
   recordAsk,
   recordPick,
 } from "../../lib/chat/asks";
-import { driveAsks, driveOwedAsks } from "../../lib/chat/drive-asks";
+import {
+  closePassedCheck,
+  driveAsks,
+  driveOwedAsks,
+} from "../../lib/chat/drive-asks";
 import { thisDevice } from "../../lib/chat/asks";
 import { chatGrants } from "../../lib/chat/grants";
 import { openAsks } from "../../lib/chat/open-asks";
@@ -1701,6 +1714,57 @@ describe("permissions.answer", () => {
         stopWindow();
         stopWatcher();
       }
+    });
+
+    it("closes a page's card once its human check passes, unless it was answered first", async () => {
+      const { chatId, own } = await chatWithTask();
+      chatIdNow = chatId;
+      const stopWindow = publisher.subscribe("window.tab", (ask) => {
+        publisher.publish("window.tabDone", {
+          id: ask.id,
+          pages: [],
+          requestId: ask.requestId,
+        });
+      });
+      onTestFinished(stopWindow);
+      const raise = async () => {
+        const id = await recordAsk(
+          { chatId, sessionId: own, signal: undefined },
+          "page",
+          StoreId.newTabId(),
+          { page: { title: "Cart", url: "https://example.com/cart" } },
+        );
+        const ask = (await chatAskStates(chatId)).find(
+          (state) => state.ask.id === id,
+        )?.ask;
+        if (ask?.kind !== "permission") {
+          throw new Error("no card was raised");
+        }
+        return ask;
+      };
+      const outcomeOf = async (id: string) =>
+        (await chatAskStates(chatId)).find(({ ask }) => ask.id === id)?.ask
+          .stage;
+
+      const passed = await raise();
+      const sentBefore = sent.length;
+      await closePassedCheck(chatId, passed);
+      await driveAsks(chatId, context().workspaceRef);
+      expect(await openAsks(chatId)).toEqual([]);
+      expect(await outcomeOf(passed.id)).toMatchObject({
+        outcome: { data: { answer: "allowed", checkPassed: true } },
+        woken: true,
+      });
+      expect(wokenSince(sentBefore)).toEqual([
+        { answer: ["allowed"], sessionId: own },
+      ]);
+
+      const skipped = await raise();
+      await answer(chatId, skipped.id, "declined");
+      await closePassedCheck(chatId, skipped);
+      expect(await outcomeOf(skipped.id)).toMatchObject({
+        outcome: { data: { answer: "declined" } },
+      });
     });
 
     /** A clock as it read half an hour ago, past when an answer stays fresh. */

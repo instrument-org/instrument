@@ -162,6 +162,7 @@ export function useShellWays({
       | "newGroup"
       | "newProject"
       | "newTab"
+      | "onNewChatProject"
       | "onNewDraftProject"
       | "onNewProject"
       | "openProject"
@@ -193,6 +194,13 @@ export function useShellWays({
     },
     newTab: () => {
       groups.newTab();
+    },
+    onNewChatProject: ({ draftId, tabId }, name) => {
+      setNewProject({
+        newChatTabId: tabId,
+        ...(draftId === undefined ? {} : { draftId }),
+        ...(name ? { name } : {}),
+      });
     },
     onNewDraftProject: (draftId, name) => {
       setNewProject({ draftId, ...(name ? { name } : {}) });

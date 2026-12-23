@@ -59,6 +59,12 @@ beforeEach(() => {
   printer.sent = [];
 });
 
+/**
+ * How long a test waits for an answered card to be carried out: several record
+ * writes one after another, which take over a second on Windows CI's disk.
+ */
+const CARRIED_OUT = { timeout: 4000 };
+
 describe("the print card", () => {
   const sent: {
     type: string;
@@ -136,7 +142,7 @@ describe("the print card", () => {
 
     await vi.waitFor(() => {
       expect(printAnswersSince(before)).toHaveLength(1);
-    });
+    }, CARRIED_OUT);
     expect(printer.sent).toEqual([
       { copies: 1, pages: "1-3", printer: "Office_Laser", sides: "long" },
     ]);
@@ -164,7 +170,7 @@ describe("the print card", () => {
 
     await vi.waitFor(() => {
       expect(printAnswersSince(before)).toHaveLength(1);
-    });
+    }, CARRIED_OUT);
     expect(printer.sent).toEqual([]);
     expect(printAnswersSince(before)[0]?.result).toBe("declined");
   });
@@ -210,7 +216,7 @@ describe("the print card", () => {
       expect(card?.kind === "print" ? card.failed : undefined).toEqual({
         message: "Office Laser is not accepting jobs",
       });
-    });
+    }, CARRIED_OUT);
     // Answerable again: a second Print is taken.
     printer.sendFails = undefined;
     await call(
@@ -220,6 +226,6 @@ describe("the print card", () => {
     );
     await vi.waitFor(async () => {
       expect(await openAsks(chatId)).toEqual([]);
-    });
+    }, CARRIED_OUT);
   });
 });

@@ -1,7 +1,7 @@
 import path from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
-import { filterShellOutput } from "../filter-shell-output";
+import { shellSpelledOutput } from "../filter-shell-output";
 import { gitBinaryPath } from "../git";
 import { ruleRefusal } from "../permissions/rules-fs";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -273,7 +273,7 @@ export function createGitCommand({
       (result) => ({
         exitCode: result.exitCode ?? 1,
         ...mapStreams(shimOutput(result, GIT_COMMAND.name), (text) =>
-          filterShellOutput(withoutStatPadding(collapseProgress(text))),
+          shellSpelledOutput(withoutStatPadding(collapseProgress(text))),
         ),
         ...binaryStdout(result),
       }),

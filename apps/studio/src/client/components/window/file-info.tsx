@@ -28,13 +28,13 @@ import { rpcClient } from "@/client/rpc/client";
 import { macosAsksBeforeReading } from "@/shared/macos-guarded-folders";
 import { folderNameFromPath } from "@instrument-org/shared";
 import { CircleNotchIcon } from "@phosphor-icons/react/CircleNotch";
-import { StackIcon } from "@phosphor-icons/react/Stack";
 import { XIcon } from "@phosphor-icons/react/X";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useAtom, useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { parentFolderOf } from "@/shared/window/host-path";
+import { FileStack, stackOf } from "./file-stack";
 import { fileInfoAtAtom } from "./look-at";
 
 /** One file or folder the card can say something about, as its row has it. */
@@ -43,6 +43,8 @@ export type FileInfoItem = {
   createdAt?: string;
   glyphSrc?: string;
   hostPath: string;
+  /** The file's own icon, an app's, which stands in for a picture of it. */
+  iconImageUrl?: string;
   /** A folder the system shows as one file: an app, a Pages document. */
   isPackage?: boolean;
   kind: "file" | "folder";
@@ -719,13 +721,25 @@ function WalkedSize({
     : `More than ${shortSize(data.bytes)}`;
 }
 
-function SeveralInfo({ items }: { items: FileInfoItem[] }) {
+/** How large several are together, from what their rows say; nothing when none of them has a size. */
+export function sizeOfSeveral(items: readonly FileInfoItem[]) {
   // What takes a walk to size is said apart, rather than as nothing.
   const unsized = items.filter(({ size }) => size === undefined);
-  const unsizedNoun = unsized.every(({ kind }) => kind === "folder")
+  if (unsized.length === items.length) {
+    return undefined;
+  }
+  const bytes = shortSize(items.reduce((sum, { size = 0 }) => sum + size, 0));
+  if (unsized.length === 0) {
+    return `${bytes} in all`;
+  }
+  const noun = unsized.every(({ kind }) => kind === "folder")
     ? "folder"
     : "item";
-  const bytes = items.reduce((sum, { size = 0 }) => sum + size, 0);
+  return `${bytes}, plus ${unsized.length} ${noun}${unsized.length === 1 ? "" : "s"}`;
+}
+
+function SeveralInfo({ items }: { items: FileInfoItem[] }) {
+  const size = sizeOfSeveral(items);
   const kinds = new Map<string, number>();
   for (const { kindLabel } of items) {
     kinds.set(kindLabel, (kinds.get(kindLabel) ?? 0) + 1);
@@ -736,20 +750,14 @@ function SeveralInfo({ items }: { items: FileInfoItem[] }) {
   return (
     <InfoFrame
       name={`${items.length.toLocaleString(displayLocale)} items`}
-      picture={<StackIcon className="size-9 text-muted-foreground" />}
+      picture={<FileStack className="w-11" isSmall items={stackOf(items)} />}
       sub={
         place && places.size === 1
           ? `In ${folderNameFromPath(place)}`
           : "Selected"
       }
     >
-      {unsized.length === items.length ? null : (
-        <InfoRow label="Size">
-          {unsized.length === 0
-            ? `${shortSize(bytes)} in all`
-            : `${shortSize(bytes)}, plus ${unsized.length} ${unsizedNoun}${unsized.length === 1 ? "" : "s"}`}
-        </InfoRow>
-      )}
+      {size ? <InfoRow label="Size">{size}</InfoRow> : null}
       <InfoRow label="Kinds">
         {[...kinds]
           .map(([kind, count]) =>

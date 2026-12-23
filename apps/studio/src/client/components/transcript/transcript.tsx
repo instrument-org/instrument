@@ -14,6 +14,7 @@ import {
   cardFileVersions,
   linkedTabsOf,
   type ChatId,
+  type PersonFiles,
   type StoreId,
   type TranscriptMessage,
   type ImageCard,
@@ -109,6 +110,7 @@ export function Transcript({
   onRetry,
   onRunAgain,
   onUndoSend,
+  personFiles,
   sessionId,
   whenDone,
 }: {
@@ -149,6 +151,8 @@ export function Transcript({
   onRunAgain?: RunAgain;
   /** Takes a queued message back into the reply box; given only for a chat's own conversation. */
   onUndoSend?: (messageId: StoreId.Message) => void;
+  /** Which files are the person's, whose icons the work wears. */
+  personFiles?: PersonFiles;
   sessionId: StoreId.Session;
   /** The messages waiting for the agent to be done, drawn at the end, and what can be done to them. */
   whenDone?: {
@@ -163,6 +167,7 @@ export function Transcript({
     messages,
     {
       isRunning,
+      ...(personFiles && { personFiles }),
       sessionId,
       ...(videosInTheMaking && { videosInTheMaking }),
     },

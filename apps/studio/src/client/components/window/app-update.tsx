@@ -66,7 +66,10 @@ export function AppUpdateControls({
   const startUpdate = useMutation(
     rpcClient.apps.startUpdate.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn’t add the direct connection", { cause: error });
+        toast.error("Couldn’t add the direct connection", {
+          cause: error,
+          line: name,
+        });
       },
       onSettled: () => {
         setIsOpen(false);

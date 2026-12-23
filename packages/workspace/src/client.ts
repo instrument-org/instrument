@@ -21,6 +21,7 @@ export {
   PROJECTS_FOLDER_NAME,
   SKILLS_FOLDER_NAME,
   TOOL_EXPLANATION_PARAM_NAME,
+  UNTITLED_CHAT_TITLE,
 } from "./constants";
 export { adminOutcome, type AdminOutcome } from "./lib/admin-outcome";
 export { appEventModelNote } from "./model-text/notes/app-event-model-text";

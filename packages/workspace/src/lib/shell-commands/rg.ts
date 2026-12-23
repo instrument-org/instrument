@@ -22,7 +22,7 @@ import {
 import { recordRefusals } from "./command-runs";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
 import { defineNativeCommand } from "./pipe-stage";
-import { resolveCommandContext, subprocessStdin } from "./utils";
+import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
 
 export const RG_COMMAND = {
   description: "Search file contents and list files (ripgrep).",
@@ -279,7 +279,9 @@ function bridgePathArgs(
         refused.push(at);
         continue;
       }
-      bridged.push(arg);
+      // The shell's `/tmp` on Windows is no path of the program's. A word
+      // that may be the pattern stays as written.
+      bridged.push(...(skippable.has(at) ? hostPathArgs([arg]) : [arg]));
       continue;
     }
     const refusal = operandRefusal(layout, named);

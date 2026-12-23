@@ -1,4 +1,4 @@
-import { leavesAPath, skippablePaths } from "./skippable-paths";
+import { grepPaths, leavesAPath, skippablePaths } from "./skippable-paths";
 import { type Command, type CommandContext, getCommandNames } from "just-bash";
 import { execFileSync } from "node:child_process";
 import {
@@ -931,6 +931,28 @@ function operandRefusals(
 }
 
 /**
+ * The arguments with the paths among them spelled as this computer does. A
+ * search's pattern and the values jq binds can look like a path (`/tmp/`) and
+ * stay as written.
+ */
+function hostSpelledArgs(route: NativeTextRoute, args: string[]): string[] {
+  if (route.reads !== undefined) {
+    const files = new Set([
+      ...route.reads(args),
+      ...(route.writes?.(args) ?? []),
+    ]);
+    return args.flatMap((arg) => (files.has(arg) ? hostPathArgs([arg]) : arg));
+  }
+  if (route.name === "grep") {
+    const paths = grepPaths(args);
+    return args.flatMap((arg, at) =>
+      paths.has(at) || /^--(?!regexp=)/.test(arg) ? hostPathArgs([arg]) : arg,
+    );
+  }
+  return hostPathArgs(args);
+}
+
+/**
  * Where a refused path can be left out and the rest still searched, in what
  * `operandRefusals` was given: every start point of a `find`, and the paths at
  * the end of a `grep`. Nothing for any other command, where one refused file
@@ -1170,7 +1192,7 @@ export function createNativeTextCommand(
       windows && !outside && (route.name === "xargs" || route.name === "find")
         ? startingProgramsEnv(env)
         : undefined;
-    const hostArgs = hostPathArgs(programArgs);
+    const hostArgs = hostSpelledArgs(route, programArgs);
     const namingPrograms =
       route.name === "xargs" ? xargsNamingItsProgram : findNamingItsPrograms;
     const argv = [

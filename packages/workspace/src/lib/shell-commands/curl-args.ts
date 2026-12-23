@@ -4,6 +4,7 @@ import {
   proxiedOrigin,
   type ProxyRoute,
 } from "../system-proxy";
+import { hostPathOf } from "../workspace-fs-layout";
 
 /** curl's short options that take a value, joined or the next argument. */
 const SHORT_VALUES = "AbcCdDeEFHKmoPQrtTuUwxXyYz";
@@ -43,6 +44,7 @@ const WRITES = new Set([
 /** Long options whose value is a file curl reads. */
 const READS = new Set([
   "--cacert",
+  "--capath",
   "--cert",
   "--config",
   "--etag-compare",
@@ -76,7 +78,6 @@ const PROXIES = new Set([
 const OTHER_VALUES = new Set([
   "--abstract-unix-socket",
   "--aws-sigv4",
-  "--capath",
   "--cert-type",
   "--ciphers",
   "--connect-timeout",
@@ -224,6 +225,33 @@ export function curlReads(args: string[]): string[] {
   return [...named, ...files].filter((file) => isFile(file));
 }
 
+/** What comes before a file's path in the same argument: `-o`, `f=@`, `file://`. */
+const BEFORE_FILE = /^(?:-[A-Za-z#]+|file:\/\/(?:localhost)?|[^]*[@<])$/i;
+
+/**
+ * The arguments with the files named inside one spelled as Windows does
+ * (`-d @/c/x`, `-F f=@/tmp/a.png`, `-o/tmp/x`). A path that is an argument of
+ * its own is `hostPathArgs`' to spell.
+ */
+function namingHostFiles(args: string[]): string[] {
+  const files = [...curlReads(args), ...curlWrites(args)].filter((file) =>
+    /^\/(?:[A-Za-z]|tmp)\//.test(file),
+  );
+  return args.map((arg) => {
+    const file = files.find((name) =>
+      BEFORE_FILE.test(arg.slice(0, Math.max(0, arg.indexOf(name)))),
+    );
+    if (file === undefined) {
+      return arg;
+    }
+    const at = arg.indexOf(file);
+    const host = hostPathOf(file).replaceAll("\\", "/");
+    // A `file://` URL's path starts with a slash ahead of the drive.
+    const slash = /^file:/i.test(arg) && !host.startsWith("/") ? "/" : "";
+    return `${arg.slice(0, at)}${slash}${host}${arg.slice(at + file.length)}`;
+  });
+}
+
 /**
  * curl's arguments as the program gets them. `-q` keeps the person's own
  * `~/.curlrc` out of the agent's calls. curl draws a progress meter on stderr
@@ -245,7 +273,7 @@ export function curlProgramArgs(
     ? [
         ...quiet,
         "--ssl-revoke-best-effort",
-        ...args.map((arg) =>
+        ...namingHostFiles(args).map((arg) =>
           /^(?:-[A-Za-z#]*[oDc])?\/dev\/null$/.test(arg)
             ? arg.replace("/dev/null", "NUL")
             : arg,

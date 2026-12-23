@@ -196,9 +196,10 @@ setPythonBaseRefresher(() => {
   post({ type: "python-base-refresh" });
 });
 
-// The shell's `curl` goes through this thread's `fetch` (just-bash hands
-// guarded-fetch the global one while private ranges are allowed), so it
-// follows the system proxy as main's `fetch` does. The worker cannot call
+// The builtin `curl`, where the computer has none of its own, goes through
+// this thread's `fetch` (just-bash hands guarded-fetch the global one while
+// private ranges are allowed), so it follows the system proxy as main's
+// `fetch` does, and the computer's `curl` asks these routes for its own. The worker cannot call
 // Electron, so each origin's route is asked of main, which keeps them.
 const proxyRouteRequests = new Map<number, (route: ProxyRoute) => void>();
 let nextProxyRouteRequestId = 0;

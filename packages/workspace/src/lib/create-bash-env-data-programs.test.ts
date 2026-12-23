@@ -47,7 +47,11 @@ beforeAll(async () => {
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
   server = http.createServer((req, res) => {
     res.statusCode = req.url === "/missing" ? 404 : 200;
-    res.end(req.url);
+    if (req.method === "POST") {
+      req.pipe(res);
+    } else {
+      res.end(req.url);
+    }
   });
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
@@ -121,6 +125,24 @@ describe.skipIf(program("curl") === undefined)("curl", () => {
   it("fetches every URL, with no progress meter", async () => {
     const result = await run(`curl ${url}/a ${url}/b`);
     expect(result).toMatchObject({ stderr: "", stdout: "/a/b" });
+  });
+
+  // On Windows the shell spells the folder its own way (`/c/...`), and curl
+  // reads a path joined to an option or after `@` itself.
+  it("reads and writes files named inside its options by their full path", async () => {
+    const file = "$PWD/data";
+    const result = await run(
+      [
+        `printf '"sent"' > "${file}.in"`,
+        `curl -d @"${file}.in" -o "${file}.out" ${url}/`,
+        `jq -r . "${file}.out"`,
+        `curl -F f=@"${file}.in" "-o${file}.form" ${url}/`,
+        `grep -c sent "${file}.form"`,
+        `curl "file://${file}.in"`,
+        `rm "${file}.in" "${file}.out" "${file}.form"`,
+      ].join(" && "),
+    );
+    expect(result).toMatchObject({ stderr: "", stdout: 'sent\n1\n"sent"' });
   });
 
   it("says why a connection failed", async () => {

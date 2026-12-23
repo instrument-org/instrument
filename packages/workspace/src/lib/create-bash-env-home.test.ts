@@ -99,6 +99,33 @@ function inProgramTemp(name: string, body: string): string {
 }
 
 it(
+  "gives the programs it runs the files the shell keeps in its temp folder",
+  { timeout: 30_000 },
+  async () => {
+    const temp = process.platform === "win32" ? "/tmp" : "$TMPDIR";
+    const file = `${temp}/bash-home-fetched-${process.pid}`;
+    const result = await run(
+      [
+        `echo '{"a": "/tmp/x"}' > "${file}.in"`,
+        `curl -o "${file}.out" "file://${file}.in"`,
+        `jq -r .a "${file}.out"`,
+        `sort "${file}.out"`,
+        `head -c 4 "${file}.out"`,
+        // What only looks like a path is data.
+        `grep -c "/tmp/x" "${file}.out"`,
+        `rg -c "/tmp/x" "${file}.out"`,
+        `jq -rn --arg p /tmp/x '$p'`,
+        `rm "${file}.in" "${file}.out"`,
+      ].join(" && "),
+    );
+    expect(result).toMatchObject({
+      stderr: "",
+      stdout: '/tmp/x\n{"a": "/tmp/x"}\n{"a"1\n1\n/tmp/x\n',
+    });
+  },
+);
+
+it(
   "names by /tmp on Windows, and by $TMPDIR anywhere, the file a program finds in its temp folder",
   { timeout: 30_000 },
   async () => {

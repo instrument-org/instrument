@@ -18,6 +18,32 @@ export function skippablePaths(args: readonly string[]): Set<number> {
 }
 
 /**
+ * Where in a `grep`'s arguments are the files it opens: the words past its
+ * pattern, all of them where an option gives the pattern, and what `-f` names.
+ */
+export function grepPaths(args: readonly string[]): Set<number> {
+  const patternInOption = args.some((arg) =>
+    /^(?:-[A-Za-z]*[ef]|--(?:regexp|file)(?:=|$))/.test(arg),
+  );
+  const skippable = skippablePaths(args);
+  const paths = new Set<number>();
+  for (const [at, arg] of args.entries()) {
+    const before = args[at - 1] ?? "";
+    if (arg.startsWith("-") || /^(?:-[A-Za-z]*e|--regexp)$/.test(before)) {
+      continue;
+    }
+    if (
+      patternInOption ||
+      skippable.has(at) ||
+      /^(?:-[A-Za-z]*f|--file)$/.test(before)
+    ) {
+      paths.add(at);
+    }
+  }
+  return paths;
+}
+
+/**
  * Whether a search still has somewhere to look once its refused paths are out:
  * one of the other words it could go without names something on disk. A word
  * may instead be the pattern, in `rg -A 3 needle ~/.ssh`, where nothing is left

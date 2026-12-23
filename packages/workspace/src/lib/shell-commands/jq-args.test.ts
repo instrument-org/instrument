@@ -8,6 +8,7 @@ it.each<[string, string[]]>([
   ["--arg k v .x a.json", ["a.json"]],
   ["--indent 2 .x a.json", ["a.json"]],
   ["-n --slurpfile all a.json $all", ["a.json"]],
+  ["-L lib .x a.json", ["lib", "a.json"]],
   ["-f filter.jq a.json", ["filter.jq", "a.json"]],
   ["-rf filter.jq a.json", ["filter.jq", "a.json"]],
   ["-n $ARGS --args one two", []],

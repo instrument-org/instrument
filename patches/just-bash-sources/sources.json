@@ -146,6 +146,10 @@
     {
       "name": "call output",
       "diff": "call-output-3.6.4.diff"
+    },
+    {
+      "name": "lost files",
+      "diff": "lost-files-3.6.4.diff"
     }
   ]
 }

@@ -1699,6 +1699,43 @@ describe("sessionMachine", () => {
         },
       );
 
+      // Stored as it was sent, a message can be in the history the request is
+      // built from, as one sent while a summary was written is. The reply
+      // answers it, so it comes after it and is not asked for a second one.
+      it("is answered once when the request being built reads it", async () => {
+        answersAsChat();
+        const result = await createActorAndTask({
+          chunkSets: [finishChunks, replying("Done a second time.")],
+        });
+        const history = ChatReads.history.bind(ChatReads);
+        let isSent = false;
+        vi.spyOn(ChatReads, "history").mockImplementation((input) =>
+          ResultAsync.fromSafePromise(
+            (async () => {
+              const agent = result.actor.getSnapshot().context.agentRef;
+              if (!isSent && agent?.getSnapshot().matches("LLMStreaming")) {
+                isSent = true;
+                const message = userMessage("Buy the ground one");
+                await ChatWrites.saveMessageWithParts(message, result.chatId);
+                result.actor.send({
+                  model: createMockAIGatewayModel(),
+                  saved: true,
+                  type: "addMessage",
+                  value: message,
+                });
+              }
+            })(),
+          ).andThen(() => history(input)),
+        );
+
+        const shorthand = sessionToShorthand(await runTestMachine(result));
+        expect(isSent).toBe(true);
+        expect(shorthand).not.toContain("Done a second time.");
+        expect(shorthand.indexOf("I'm done.")).toBeGreaterThan(
+          shorthand.indexOf("Buy the ground one"),
+        );
+      });
+
       // Stop before the next step: the agent never read it, so it is stored
       // as sent, for Stop to take back, not as a message that joined the turn.
       it.each(["person", "agent"] as const)(

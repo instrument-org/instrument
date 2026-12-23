@@ -115,6 +115,8 @@ export const llmRequestLogic = fromPromise<
   {
     message: SessionMessage.Assistant;
     parts: SessionMessagePart.Type[];
+    /** The stored messages the request was built from. */
+    read?: ReadonlySet<StoreId.Message>;
   },
   LLMRequestInput
 >(async ({ input, signal: actorSignal }) => {
@@ -283,10 +285,20 @@ export const llmRequestLogic = fromPromise<
     });
   }
 
+  let read: ReadonlySet<StoreId.Message> | undefined;
+
   // A request that cannot be built fails the same way thrown or answered.
   const messagesResult = await prepareModelMessages({
     agent: input.agent,
     model: input.model,
+    // Messages are ordered by id, so the reply takes its own as the history is
+    // read: after every message it answers, and before any that arrives later.
+    // One minted earlier would leave a message sent while a summary was
+    // written standing after the reply that answered it.
+    onRead: (ids) => {
+      read = ids;
+      assistantMessage.id = StoreId.newMessageId();
+    },
     sessionId: input.sessionId,
     signal,
     chatId: input.chatId,
@@ -1413,7 +1425,7 @@ export const llmRequestLogic = fromPromise<
     }
   }
 
-  return { message: assistantMessage, parts };
+  return { message: assistantMessage, parts, read };
 });
 
 /**

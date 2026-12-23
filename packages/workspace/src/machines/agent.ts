@@ -743,16 +743,38 @@ export const agentMachine = setup({
         }),
         onDone: [
           {
-            // A reply the model finished: its calls run next.
-            actions: assign(({ event: { output } }) => ({
-              capacityWaitCount: 0,
-              refusedForSize: false,
-              retryCount: 0,
-              toolCallQueue: output.parts.filter(
-                (part): part is SessionMessagePart.ToolPartInputAvailable =>
-                  isToolPart(part) && part.state === "input-available",
-              ),
-            })),
+            // A reply the model finished: its calls run next. A message that
+            // was stored before the request read the history, as one sent
+            // while a summary was written is, has been answered by it, so it
+            // is not said again.
+            actions: [
+              ({ context, event: { output } }) => {
+                const messageIds = context.steeringMessages
+                  .map((message) => message.id)
+                  .filter((id) => output.read?.has(id));
+                if (messageIds.length > 0) {
+                  context.parentRef.send({
+                    type: "agent.consumedSteer",
+                    value: { messageIds },
+                  });
+                }
+              },
+              assign(({ context, event: { output } }) => ({
+                capacityWaitCount: 0,
+                refusedForSize: false,
+                retryCount: 0,
+                savedSteerIds: context.savedSteerIds.filter(
+                  (id) => !output.read?.has(id),
+                ),
+                steeringMessages: context.steeringMessages.filter(
+                  (message) => !output.read?.has(message.id),
+                ),
+                toolCallQueue: output.parts.filter(
+                  (part): part is SessionMessagePart.ToolPartInputAvailable =>
+                    isToolPart(part) && part.state === "input-available",
+                ),
+              })),
+            ],
             guard: ({ context, event: { output } }) =>
               context.requestStop?.signal.aborted !== true &&
               getErrorAction(output.message).type === "continue",

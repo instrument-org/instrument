@@ -6,7 +6,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AbsolutePathSchema } from "../schemas/paths";
-import { ensureBinPrograms } from "./bin-programs";
+import { ensureBinPrograms, NPM_PACKAGE } from "./bin-programs";
 import { pythonBaseDir } from "./python-base";
 import { runtimeLayout } from "./runtime-dir";
 import { runNative } from "./shell-commands/pipe-stage";
@@ -90,6 +90,11 @@ describe.skipIf(process.platform === "win32")("the programs in bin/", () => {
   it.each([
     ["npx", ["-y", "cowsay", "--yes", "hi"], ["dlx", "cowsay", "--yes", "hi"]],
     ["pnpx", ["-y", "cowsay"], ["dlx", "-y", "cowsay"]],
+    [
+      "npm",
+      ["run", "test", "--", "-y"],
+      ["dlx", NPM_PACKAGE, "run", "test", "--", "-y"],
+    ],
   ])(
     "%s runs the app's pnpm dlx with the chats' store",
     (name, args, expected) => {
@@ -159,6 +164,7 @@ describe.skipIf(process.platform === "win32")("the programs in bin/", () => {
     );
     expect(fs.readdirSync(bin).sort()).toEqual([
       ".programs.mjs",
+      "npm",
       "npx",
       "pip",
       "pip3",

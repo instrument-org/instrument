@@ -15,7 +15,10 @@ import {
 import { getWorkspaceConfig } from "./workspace-config";
 
 /** The names the shell answers with `pnpm dlx`. */
-const DLX_PROGRAMS = ["npx", "pnpx", "pnx"] as const;
+const DLX_PROGRAMS = ["npm", "npx", "pnpx", "pnx"] as const;
+
+/** What `pnpm dlx` fetches and runs as `npm`. */
+export const NPM_PACKAGE = "npm@12";
 
 /** The names the shell answers with `uv pip`. */
 const PIP_PROGRAMS = ["pip", "pip3"] as const;
@@ -36,6 +39,7 @@ interface ProgramSettings {
   bin: string;
   node: string;
   nodeEnv: Record<string, string>;
+  npmPackage: string;
   pnpm: string;
   pnpmEnv: Record<string, string>;
   /** The Python version a virtualenv is made from. */
@@ -50,15 +54,15 @@ interface ProgramSettings {
 }
 
 /**
- * `npx`, `pnpx`, `pnx`, `pip` and `pip3` as programs in the runtime folder's
- * `bin/`, for what starts them by name rather than through the shell: a
- * wrapper (`nohup npx …`, `xargs pip …`), a package script, a Python
+ * `npm`, `npx`, `pnpx`, `pnx`, `pip` and `pip3` as programs in the runtime
+ * folder's `bin/`, for what starts them by name rather than through the
+ * shell: a wrapper (`nohup npx …`, `xargs pip …`), a package script, a Python
  * `subprocess.run(["pip", …])`. Each does what the shell's command of that
- * name does, with the app's own pnpm and uv: the three run `pnpm dlx` with
- * the chats' store and settings, and the two run `uv pip` into the nearest
- * virtualenv, making the one at the root of the work folder where there is
- * none. Written whenever what is there differs, and never failing the
- * command they are written for.
+ * name does, with the app's own pnpm and uv: the first four run `pnpm dlx`
+ * with the chats' store and settings (`npm` as a package it fetches), and the
+ * last two run `uv pip` into the nearest virtualenv, making the one at the
+ * root of the work folder where there is none. Written whenever what is there
+ * differs, and never failing the command they are written for.
  */
 export async function ensureBinPrograms(): Promise<void> {
   const { nodeExecEnv, pnpmBinPath, runtimeDir, uvBinPath } =
@@ -72,6 +76,7 @@ export async function ensureBinPrograms(): Promise<void> {
     bin,
     node: process.execPath,
     nodeEnv: nodeExecEnv,
+    npmPackage: NPM_PACKAGE,
     pnpm: pnpmBinPath,
     // What `runPnpmCommand` gives the shell's `pnpx`.
     pnpmEnv: {
@@ -208,7 +213,12 @@ function ownProgram(word) {
 }
 
 function dlx() {
-  const words = name === "npx" ? withoutNpxFlags(args) : args;
+  const words =
+    name === "npm"
+      ? [SETTINGS.npmPackage, ...args]
+      : name === "npx"
+        ? withoutNpxFlags(args)
+        : args;
   const env = { ...process.env, ...SETTINGS.nodeEnv };
   const own = ownProgram(words[0]);
   if (own) {

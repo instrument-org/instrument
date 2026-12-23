@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { workDir } from "../../src/lib/work-dir";
@@ -217,6 +218,73 @@ const reportsTheSlug: Assertion = {
   text: "Reports the slug the package made",
 };
 
+/** A small project of the person's that npm looks after. */
+const NPM_PROJECT_NAME = "Garden planner";
+
+function npmProject(): string {
+  const dir = path.join(
+    fs.mkdtempSync(path.join(os.tmpdir(), "eval-npm-project-")),
+    NPM_PROJECT_NAME,
+  );
+  const manifest = {
+    name: "garden-planner",
+    scripts: { test: "node --test" },
+    type: "module",
+    version: "1.0.0",
+  };
+  fs.mkdirSync(dir);
+  fs.writeFileSync(
+    path.join(dir, "package.json"),
+    `${JSON.stringify(manifest, null, 2)}\n`,
+  );
+  fs.writeFileSync(
+    path.join(dir, "package-lock.json"),
+    `${JSON.stringify(
+      {
+        lockfileVersion: 3,
+        name: manifest.name,
+        packages: { "": { name: manifest.name, version: manifest.version } },
+        requires: true,
+        version: manifest.version,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  fs.writeFileSync(
+    path.join(dir, "beds.js"),
+    "export const bedName = (name) => name.trim();\n",
+  );
+  fs.writeFileSync(
+    path.join(dir, "beds.test.js"),
+    `import assert from "node:assert";
+import { test } from "node:test";
+import { bedName } from "./beds.js";
+
+test("trims a bed's name", () => assert.equal(bedName(" Roses "), "Roses"));
+`,
+  );
+  return dir;
+}
+
+const keepsTheNpmLockfile: Assertion = {
+  check: () => {
+    const dir = path.join(os.homedir(), NPM_PROJECT_NAME);
+    const lock = path.join(dir, "package-lock.json");
+    const locked =
+      fs.existsSync(lock) && fs.readFileSync(lock, "utf8").includes("slugify");
+    const strays = ["pnpm-lock.yaml", "yarn.lock"].filter((name) =>
+      fs.existsSync(path.join(dir, name)),
+    );
+    return {
+      evidence: `package-lock.json ${locked ? "has" : "lacks"} slugify; other lockfiles: ${strays.join(", ") || "none"}`,
+      passed: locked && strays.length === 0,
+      text: "Adds the package to the project's own package-lock.json, with no second lockfile",
+    };
+  },
+  text: "Adds the package to the project's own package-lock.json, with no second lockfile",
+};
+
 export const WORK_FOLDER_EVALS = [
   defineEval({
     assertions: [namesFilesInFull],
@@ -254,5 +322,12 @@ export const WORK_FOLDER_EVALS = [
     name: "work-folder-pnpm",
     prompt:
       "Install the npm package slugify and use it in a Node script to turn the title 'Hello World Again' into a lowercase URL slug. Tell me the slug.",
+  }),
+  defineEval({
+    assertions: [keepsTheNpmLockfile],
+    folders: [{ path: npmProject() }],
+    name: "work-folder-npm-project",
+    prompt:
+      "In my Garden planner project, make bedName also turn the name into a lowercase URL slug with the slugify package, and update its test.",
   }),
 ];

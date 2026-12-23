@@ -175,9 +175,13 @@ export function serveHostRuns<P extends SupportedMessagePort>({
         {
           interceptors: [
             // Named in the stall log under `host.`, apart from a window's
-            // calls of main's own routes.
+            // calls of main's own routes. `shell.exited` waits out the
+            // shell's whole life, so it would be in flight across every
+            // stall and is left out.
             ({ next, path }) =>
-              trackRPCForStalls({ next, path: ["host", ...path] }),
+              path.join(".") === "services.shell.exited"
+                ? next()
+                : trackRPCForStalls({ next, path: ["host", ...path] }),
             // Outside `throwWireErrors`, so an error is stamped as the
             // `ORPCError` that carries it.
             stampInboxSeq(() => postedInboxSeq(run.run)),

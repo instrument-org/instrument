@@ -23,6 +23,7 @@ import { setWorkspaceConfig } from "../../src/lib/workspace-config";
 import { type WorkspaceActorRef } from "../../src/machines/workspace";
 import { AbsolutePathSchema } from "../../src/schemas/paths";
 import { createStubWorkspaceConfig } from "./stub-workspace-config";
+import { installReporter } from "../../src/lib/reporter";
 
 export { seedWorkspace } from "./seed-workspace";
 export { listFixtureNames, loadWorkspaceFixture } from "./workspace-fixture";
@@ -87,6 +88,7 @@ export async function readWorkspace({
     tasksDir: path.join(rootDir, TASKS_DIR_NAME),
   });
   setWorkspaceConfig(config);
+  installReporter(config.captureException);
   setWorkspaceActorRef(idleWorkspace);
   // In place of the chats of another workspace this process read.
   await loadChatIndex();

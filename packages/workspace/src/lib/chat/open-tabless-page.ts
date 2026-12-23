@@ -16,6 +16,7 @@ import { getBrowserSessionDir } from "../chat-dir-utils";
 import { noteTabCommand } from "../tab-activity";
 import { getWorkspaceActorRef } from "../workspace-actor-ref";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { noteOpenedTab } from "./chat-tabs";
 import { closeTabsOverCap } from "./tab-cap";
 import { noteTabAskedFor } from "./tab-reuse";
@@ -102,7 +103,7 @@ export async function keepOpenedPage({
   noteBrowserAgentActivity(targetId);
   await noteOpenedTab(chatId, targetId, sessionId);
   // One more tab out of sight may put the chat past what it may keep.
-  void closeTabsOverCap(chatId).catch(getWorkspaceConfig().captureException);
+  void closeTabsOverCap(chatId).catch(report);
 }
 
 /**

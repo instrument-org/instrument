@@ -11,7 +11,7 @@ import {
 } from "../../tools/types";
 import { sessionRole } from "../chat/children";
 import { executeError } from "../execute-error";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { refusedForRole, unavailableReason } from "./admit";
 import { noteRoleRefusal } from "./role-refusals";
 import {
@@ -150,7 +150,7 @@ function withFileBytes(
   if (output.type !== "content" || !output.value.some(hasNoBytes)) {
     return output;
   }
-  getWorkspaceConfig().captureException(
+  report(
     new Error(`A ${toolName} result sent a file with no bytes to the model`),
     { area: "tool-output" },
   );

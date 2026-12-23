@@ -3,7 +3,7 @@ import { type SupportedMessagePort } from "@orpc/client/message-port";
 
 import { router as workspaceRouter } from "../../rpc";
 import { isReportableRPCError } from "../../rpc/report-policy";
-import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
+import { hasReporter, report } from "../reporter";
 import { hostCallContext } from "./host-context";
 import {
   breadcrumbCalls,
@@ -22,8 +22,8 @@ const windowRouter = { workspace: workspaceRouter };
 /**
  * Records an error a window's call failed with as main records one it
  * serves (`rpc/initialize.ts`): what the report policy calls a fault, sent
- * to main through the workspace's `captureException`, and never an abort
- * the window asked for. One thrown before the workspace has its config is
+ * to main through the host's reporter (`report`), and never an abort the
+ * window asked for. One thrown before the start installs the reporter is
  * only passed on.
  */
 const captureWindowCallErrors: ServedCallInterceptor = async ({
@@ -32,8 +32,8 @@ const captureWindowCallErrors: ServedCallInterceptor = async ({
   signal,
 }) => {
   const capture = (error: unknown) => {
-    if (isReportableRPCError(error) && hasWorkspaceConfig()) {
-      getWorkspaceConfig().captureException(error, {
+    if (isReportableRPCError(error) && hasReporter()) {
+      report(error, {
         mechanism: "rpc",
         rpcPath: path.join("."),
       });

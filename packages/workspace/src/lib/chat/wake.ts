@@ -32,6 +32,7 @@ import { isToolPart } from "../is-tool-part";
 import { closeAgentBrowserSessionsForSessions } from "../agent-browser-cleanup";
 import { processStopsSettled } from "../background-processes";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { isWorking, latestStep, leftRunning, ownMessages } from "./activity";
 import { latestStepIn } from "./step-label";
 import { appWakeNote } from "../chat-app-changes";
@@ -144,7 +145,7 @@ export function startChatWake(
     previous = previous
       .then(() => answerAsksHere(chatId, actions))
       .catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error);
+        report(error);
       });
   };
   answerAsksInTurn = answerAsks;
@@ -172,7 +173,7 @@ export function startChatWake(
     previous = previous
       .then(() => onSessionDone(payload, workspaceRef))
       .catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error);
+        report(error);
       })
       .finally(release);
   });
@@ -182,7 +183,7 @@ export function startChatWake(
     previous = previous
       .then(() => noteTasksCutOffByCrash(id, sessionIds))
       .catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error);
+        report(error);
       });
   });
   // Another computer's files bring news of the tasks this one asked it to
@@ -204,7 +205,7 @@ export function startChatWake(
         }
       })
       .catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error);
+        report(error);
       });
   });
   // What no arrival brings again is looked for at launch: this computer's
@@ -219,14 +220,14 @@ export function startChatWake(
       await answerAsksLeftHere(actions);
     })
     .catch((error: unknown) => {
-      getWorkspaceConfig().captureException(error);
+      report(error);
     });
   // A task that stops making progress wakes its chat with where it is, so
   // a hung model call or a task lost in the weeds is found by the agent
   // rather than by the person. One still calling tools never does.
   const timer = setInterval(() => {
     checkStalls(workspaceRef, callWaitMs).catch((error: unknown) => {
-      getWorkspaceConfig().captureException(error);
+      report(error);
     });
     // An ask another computer has not started is news only with time, so
     // the clock checks the asks this process has seen.
@@ -234,7 +235,7 @@ export function startChatWake(
       previous = previous
         .then(() => tellOfAsks(chatId, workspaceRef))
         .catch((error: unknown) => {
-          getWorkspaceConfig().captureException(error);
+          report(error);
         });
     }
     // A turn asked of another computer and not answered by the give-up
@@ -243,7 +244,7 @@ export function startChatWake(
       previous = previous
         .then(() => giveUpTurnAsks(chatId))
         .catch((error: unknown) => {
-          getWorkspaceConfig().captureException(error);
+          report(error);
         });
     }
     // A task this computer took and failed to start is tried again, and a
@@ -251,7 +252,7 @@ export function startChatWake(
     previous = previous
       .then(() => answerAsksAgain(actions))
       .catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error);
+        report(error);
       });
   }, STALL_CHECK_MS);
   timer.unref();
@@ -463,7 +464,7 @@ async function settleCutOffCalls(task: ChatTask, closedAt: Date) {
           : current,
     );
     if (written.isErr()) {
-      getWorkspaceConfig().captureException(written.error);
+      report(written.error);
     }
   }
 }
@@ -650,9 +651,7 @@ async function onSessionDone(
   const tabs = await openTabsOf(ref);
   // Its agent-browser daemons, which would otherwise idle out on their own
   // clock; a later `instrument task send` starts them again.
-  void closeAgentBrowserSessionsForSessions([sessionId]).catch(
-    getWorkspaceConfig().captureException,
-  );
+  void closeAgentBrowserSessionsForSessions([sessionId]).catch(report);
   if (stop && !stop.wakesChat) {
     return;
   }

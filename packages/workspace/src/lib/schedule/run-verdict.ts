@@ -19,6 +19,7 @@ import { videosInTheMaking } from "../chat/video-jobs";
 import { sessionOfChat } from "../record-folders";
 import { withoutInlineThinking } from "../without-inline-thinking";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 
 /**
  * How a scheduled run ended, read from its last reply: its work finished,
@@ -122,7 +123,7 @@ export async function scheduledRunVerdict(
   const workspaceConfig = getWorkspaceConfig();
   const configs = workspaceConfig.getAIProviderConfigs();
   const model = await fetchModel({
-    captureException: workspaceConfig.captureException,
+    captureException: report,
     configs,
     modelCache: workspaceConfig.modelCache,
     modelRoutes: workspaceConfig.modelRoutes,
@@ -132,7 +133,7 @@ export async function scheduledRunVerdict(
     return undefined;
   }
   const aiSDKModel = await fetchAISDKModel({
-    captureException: workspaceConfig.captureException,
+    captureException: report,
     configs,
     modelCache: workspaceConfig.modelCache,
     modelRoutes: workspaceConfig.modelRoutes,

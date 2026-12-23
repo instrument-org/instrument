@@ -3,6 +3,7 @@ import { startAskedTask } from "../capabilities/task/fork";
 import { type ChatId } from "../../schemas/chat-id";
 import { sessionOfChat } from "../record-folders";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { isWorking } from "./activity";
 import { closeAsksOf } from "./asks";
 import { listChildTasks, sessionRole } from "./children";
@@ -26,7 +27,7 @@ export async function stopTurnAndTasksHere(
   chatId: ChatId,
   workspaceRef: WorkspaceActorRef,
 ): Promise<void> {
-  const { captureException, deviceId } = getWorkspaceConfig();
+  const { deviceId } = getWorkspaceConfig();
   const asks = await taskAsks(chatId);
   const asked = new Map(asks.map((ask) => [ask.id, ask]));
   const tasks = [
@@ -38,7 +39,7 @@ export async function stopTurnAndTasksHere(
   for (const sessionId of [sessionOfChat(chatId), ...tasks]) {
     if (sessionId) {
       await stopChat(chatId, {
-        captureException,
+        captureException: report,
         onlyHere: true,
         sessionId,
         workspaceRef,
@@ -83,7 +84,7 @@ export function askActionsFor(workspaceRef: WorkspaceActorRef): AskActions {
         await (tasks
           ? stopTurnAndTasksHere(chatId, workspaceRef)
           : stopChat(chatId, {
-              captureException: getWorkspaceConfig().captureException,
+              captureException: report,
               onlyHere: true,
               sessionId,
               workspaceRef,

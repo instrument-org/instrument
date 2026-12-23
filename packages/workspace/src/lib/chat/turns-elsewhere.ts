@@ -42,6 +42,7 @@ import { standingStop } from "../records/standing-stop";
 import { isPhone } from "../records/device-file";
 import { updateSessionTitle } from "../update-session-title";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { isWorking } from "./activity";
 import { nameChat } from "./chat-name";
 import { chatTurnElsewhere } from "./chats";
@@ -635,7 +636,7 @@ export async function modelForListed(
       continue;
     }
     const found = await fetchModel({
-      captureException: config.captureException,
+      captureException: report,
       configs: config.getAIProviderConfigs(),
       modelCache: config.modelCache,
       modelRoutes: config.modelRoutes,
@@ -720,7 +721,7 @@ export async function runTurnForMessage({
         await updateSessionTitle({ chatId, sessionId, title: title.value });
       }
     })().catch((error: unknown) => {
-      getWorkspaceConfig().captureException(error);
+      report(error);
     });
   }
 }
@@ -901,7 +902,7 @@ async function modelHere(
   }
   const config = getWorkspaceConfig();
   const found = await fetchModel({
-    captureException: config.captureException,
+    captureException: report,
     configs: config.getAIProviderConfigs(),
     modelCache: config.modelCache,
     modelRoutes: config.modelRoutes,

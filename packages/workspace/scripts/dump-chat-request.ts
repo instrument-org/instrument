@@ -10,12 +10,14 @@ import * as z from "zod";
 import { buildReportWorkspaceConfig } from "../evals/utils";
 import { setWorkspaceConfig } from "../src/lib/workspace-config";
 import { instrumentAgent } from "../src/agents/instrument";
+import { installReporter } from "../src/lib/reporter";
 
 // The bash tool builds its description from the running workspace (mount paths,
 // which commands exist), so a config has to be in place before it is read.
 setWorkspaceConfig(
   buildReportWorkspaceConfig(path.join(os.tmpdir(), "chat-request-dump")),
 );
+installReporter(() => undefined);
 
 /**
  * The tool half of what the chat's first turn actually sends.

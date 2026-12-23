@@ -22,6 +22,7 @@ import { getChatState } from "./chat-record";
 import { chatDir } from "./record-folders";
 import { tabLifetime } from "../machines/window-browser";
 import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 import { listChildTasks } from "./chat/children";
 import { isWorkingNow } from "./chat/chat-tabs";
 import { actsIn } from "./tab-activity";
@@ -74,7 +75,7 @@ export async function createBrowserStatusPart({
       sessionId,
     });
   } catch (error) {
-    getWorkspaceConfig().captureException(error);
+    report(error);
     return undefined;
   }
 }

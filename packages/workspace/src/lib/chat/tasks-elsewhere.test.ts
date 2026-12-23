@@ -37,6 +37,7 @@ import {
   watchedAsks,
 } from "./tasks-elsewhere";
 import { taskStatus } from "./task-status";
+import { spyOnReports } from "../../test/helpers/report-spy";
 
 const ASKED_AT = new Date("2026-03-02T10:00:00Z");
 
@@ -481,7 +482,7 @@ describe("asks this computer made", () => {
         return await actions.startTask(...args);
       },
     };
-    setWorkspaceConfig({ ...getWorkspaceConfig(), captureException: () => {} });
+    spyOnReports();
 
     await answerAsksHere(chatId, failing);
     await answerAsksAgain(failing);
@@ -499,7 +500,7 @@ describe("asks this computer made", () => {
         return Promise.reject(error());
       },
     };
-    setWorkspaceConfig({ ...getWorkspaceConfig(), captureException: () => {} });
+    spyOnReports();
     return { actions, tries };
   }
 

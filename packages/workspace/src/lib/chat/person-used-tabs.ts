@@ -7,6 +7,7 @@ import { chatDir, resolveChat } from "../record-folders";
 import { namedTabOfPage } from "../tab-activity";
 import { chatPageTabs } from "./chat-page-tabs";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 
 /** How long after a failed write a tab's use is not tried again. */
 export const USE_MARK_RETRY_MS = ms("30 seconds");
@@ -65,7 +66,7 @@ export function notePersonUsedTab(
     .then(() => {
       noteUse(page, namedTabOfPage(page) ?? page, () => opener);
     })
-    .catch(getWorkspaceConfig().captureException)
+    .catch(report)
     .finally(() => {
       finding.delete(page);
     });
@@ -121,7 +122,7 @@ function noteUse(
       pending.delete(id);
       noted.delete(id);
       retryAt.set(id, Date.now() + USE_MARK_RETRY_MS);
-      getWorkspaceConfig().captureException(error);
+      report(error);
     })
     .finally(() => {
       writing.delete(id);

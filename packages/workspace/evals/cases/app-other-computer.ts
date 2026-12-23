@@ -33,6 +33,7 @@ import {
 } from "../../src/lib/workspace-config";
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
+import { report } from "../../src/lib/reporter";
 
 const SLUG = "tracker";
 const FOLLOW_UP =
@@ -237,7 +238,7 @@ async function moveToAnotherComputer() {
       app: config.appVersion,
       device: config.deviceId,
       dirOf: chatDir,
-      onError: config.captureException,
+      onError: report,
       workspaceRoot: config.rootDir,
     }),
   );

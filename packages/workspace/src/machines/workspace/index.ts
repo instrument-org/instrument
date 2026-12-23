@@ -48,6 +48,7 @@ import {
 import { windowBrowserLogic } from "../window-browser";
 import { isDrivenByWorkingAgent } from "../../lib/chat/driven-tabs";
 import { type WorkspaceContext } from "./types";
+import { report } from "../../lib/reporter";
 
 export type WorkspaceEvent =
   | SessionMachineParentEvent
@@ -346,7 +347,7 @@ export const workspaceMachine = setup({
         ...(input.launchedAt !== undefined && {
           launchedAt: new Date(input.launchedAt),
         }),
-        onError: workspaceConfig.captureException,
+        onError: report,
         workspaceRoot: workspaceConfig.rootDir,
       }),
     );
@@ -374,9 +375,9 @@ export const workspaceMachine = setup({
   initial: "Running",
   on: {
     "*": {
-      actions: ({ context, event, self }) => {
+      actions: ({ event, self }) => {
         logUnhandledEvent({
-          captureException: context.config.captureException,
+          captureException: report,
           event,
           self,
         });

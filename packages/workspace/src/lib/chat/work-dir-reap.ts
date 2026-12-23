@@ -8,6 +8,7 @@ import { listChatBackgroundProcesses } from "../background-processes";
 import { resolveChat } from "../record-folders";
 import { workDir } from "../work-dir";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 
 /**
  * What the system leaves in a folder it has shown, which leaves the folder
@@ -31,14 +32,14 @@ export function startWorkDirReap(workspaceRef: WorkspaceActorRef): void {
   try {
     reapWorkDirs(workspaceRef);
   } catch (error) {
-    getWorkspaceConfig().captureException(error);
+    report(error);
   }
   void (async () => {
     for await (const { id } of publisher.subscribe("session.done")) {
       try {
         reapWorkDir(id, workspaceRef);
       } catch (error) {
-        getWorkspaceConfig().captureException(error);
+        report(error);
       }
     }
   })();

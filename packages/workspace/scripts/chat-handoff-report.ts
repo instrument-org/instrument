@@ -13,6 +13,7 @@ import { loadChatIndex, sessionOfChat } from "../src/lib/record-folders";
 import { WAKE_SUMMARY_MAX_LENGTH } from "../src/lib/chat/wake-summary";
 import { getUsageSummary } from "../src/lib/usage-summary";
 import { setWorkspaceConfig } from "../src/lib/workspace-config";
+import { installReporter } from "../src/lib/reporter";
 
 /**
  * What each chat's conversation and each task it started handed back, and
@@ -32,6 +33,7 @@ if (!workspaceRootDir) {
 
 const absolute = path.resolve(workspaceRootDir);
 setWorkspaceConfig(buildReportWorkspaceConfig(absolute));
+installReporter(() => undefined);
 await loadChatIndex();
 
 const chats = await getChatInfos({

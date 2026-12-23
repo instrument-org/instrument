@@ -5,7 +5,7 @@ import { thisDevice } from "../chat/asks";
 import { listChatIds } from "../chat/chat-records";
 import { chatAskStatesOf } from "../chat/chats";
 import { driveAsks, refreshSignIn } from "../chat/drive-asks";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 
 type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
 
@@ -35,7 +35,7 @@ export function startAppEvents(workspaceRef: WorkspaceActorRef): void {
       try {
         await settleSignIns(event, workspaceRef);
       } catch (error) {
-        getWorkspaceConfig().captureException(error);
+        report(error);
       }
     }
   })();

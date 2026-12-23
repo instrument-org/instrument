@@ -3,7 +3,7 @@ import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId } from "../../schemas/chat-id";
 import { ChatWrites } from "../chat-writes";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { type FileTouch } from "./file-changes";
 import { addImageModels } from "./image-models";
 import { withoutWww } from "@instrument-org/shared";
@@ -261,7 +261,7 @@ function write(ledger: Ledger, settled: boolean) {
   void ChatWrites.savePart(part, ledger.chatId).match(
     () => undefined,
     (error) => {
-      getWorkspaceConfig().captureException(error);
+      report(error);
     },
   );
 }

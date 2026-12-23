@@ -3,6 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 
 /**
  * `workspace.db`, the one SQLite database this computer keeps for a
@@ -92,14 +93,12 @@ function workspaceDb(): DatabaseSync | undefined {
   try {
     const { database, movedAside } = openWorkspaceDb(file);
     if (movedAside) {
-      getWorkspaceConfig().captureException(
-        new Error(`Moved aside a workspace.db SQLite could not read`),
-      );
+      report(new Error(`Moved aside a workspace.db SQLite could not read`));
     }
     opened = { database, file };
     return database;
   } catch (error) {
-    report("The workspace's database could not be opened", error);
+    reportOnce("The workspace's database could not be opened", error);
     opened = null;
     failedFile = file;
     return undefined;
@@ -138,7 +137,7 @@ export function workspaceTables<T>(
       made.set(database, { value });
       return value;
     } catch (error) {
-      report("Tables in the workspace's database could not be made", error);
+      reportOnce("Tables in the workspace's database could not be made", error);
       made.set(database, null);
       return undefined;
     }
@@ -198,10 +197,10 @@ function isUnreadableFile(error: unknown): boolean {
   return primary === 11 || primary === 26;
 }
 
-function report(what: string, error: unknown): void {
+function reportOnce(what: string, error: unknown): void {
   if (reported) {
     return;
   }
   reported = true;
-  getWorkspaceConfig().captureException(new Error(what, { cause: error }));
+  report(new Error(what, { cause: error }));
 }

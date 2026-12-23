@@ -8,7 +8,7 @@ import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
 import { TypedError } from "./errors";
 import { updateSessionTitle } from "./update-session-title";
-import { getWorkspaceConfig } from "./workspace-config";
+import { spyOnReports } from "../test/helpers/report-spy";
 
 vi.mock("./chat-reads", () => ({ ChatReads: { session: vi.fn() } }));
 vi.mock("./chat-writes", () => ({ ChatWrites: { setting: vi.fn() } }));
@@ -106,9 +106,7 @@ describe("updateSessionTitle", () => {
   it("returns false and captures the error when the save fails", async () => {
     mockGetSession.mockReturnValue(okAsync(storedSession("Fix login bug")));
     mockSetting.mockReturnValue(errAsync(new TypedError.Storage("disk full")));
-    const captureException = vi
-      .spyOn(getWorkspaceConfig(), "captureException")
-      .mockReturnValue(undefined);
+    const captureException = spyOnReports();
 
     await expect(
       updateSessionTitle({

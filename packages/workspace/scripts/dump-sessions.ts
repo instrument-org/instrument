@@ -8,6 +8,7 @@ import { ChatReads } from "../src/lib/chat-reads";
 import { loadChatIndex } from "../src/lib/record-folders";
 import { setWorkspaceConfig } from "../src/lib/workspace-config";
 import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
+import { installReporter } from "../src/lib/reporter";
 
 const workspaceDir = process.argv[2];
 
@@ -23,6 +24,7 @@ setWorkspaceConfig(
     tasksDir: path.join(absoluteWorkspaceDir, TASKS_DIR_NAME),
   }),
 );
+installReporter(() => undefined);
 await loadChatIndex();
 
 const tasks = await getChatInfos({

@@ -30,7 +30,7 @@ import {
   MAX_OUTPUT_LIMIT_REPLIES,
   outputLimitRun,
 } from "../lib/output-limit-run";
-import { getWorkspaceConfig } from "../lib/workspace-config";
+import { report } from "../lib/reporter";
 import { llmRequestLogic } from "../logic/llm-request";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
@@ -511,7 +511,7 @@ export const agentMachine = setup({
     "*": {
       actions: ({ event, self }) => {
         logUnhandledEvent({
-          captureException: getWorkspaceConfig().captureException,
+          captureException: report,
           event,
           self,
         });

@@ -57,6 +57,7 @@ import { ChatWrites } from "../lib/chat-writes";
 import { turnNoteFor } from "../lib/turn-note";
 import { turnRequest } from "../lib/turn-request";
 import { getWorkspaceConfig } from "../lib/workspace-config";
+import { report } from "../lib/reporter";
 import { getWorkspaceServerURL } from "../logic/server/url";
 import { SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
@@ -141,7 +142,7 @@ export const llmRequestLogic = fromPromise<
       }
       storageFullError = error;
     }
-    getWorkspaceConfig().captureException(error, {
+    report(error, {
       area: "llm-request",
       chatId: input.chatId,
       sessionId: input.sessionId,
@@ -261,7 +262,7 @@ export const llmRequestLogic = fromPromise<
       sessionId: input.sessionId,
     });
     if (readBack.isErr()) {
-      getWorkspaceConfig().captureException(readBack.error, {
+      report(readBack.error, {
         area: "llm-request",
         chatId: input.chatId,
         sessionId: input.sessionId,
@@ -295,7 +296,7 @@ export const llmRequestLogic = fromPromise<
     summarize: async (messages) => {
       const workspaceConfig = getWorkspaceConfig();
       const fetched = await fetchAISDKModel({
-        captureException: workspaceConfig.captureException,
+        captureException: report,
         configs: workspaceConfig.getAIProviderConfigs(),
         modelCache: workspaceConfig.modelCache,
         modelRoutes: workspaceConfig.modelRoutes,
@@ -337,7 +338,7 @@ export const llmRequestLogic = fromPromise<
   if (messagesResult.isErr()) {
     const failure = messagesResult.error;
     const error = `Error preparing model messages: ${failure instanceof Error ? failure.message : JSON.stringify(failure)}`;
-    getWorkspaceConfig().captureException(failure, {
+    report(failure, {
       area: "llm-request",
       chatId: input.chatId,
       sessionId: input.sessionId,
@@ -514,7 +515,7 @@ export const llmRequestLogic = fromPromise<
     // Fetch AI SDK model at the last moment before making the LLM request
     const workspaceConfig = getWorkspaceConfig();
     const aiSDKModelResult = await fetchAISDKModel({
-      captureException: workspaceConfig.captureException,
+      captureException: report,
       configs: workspaceConfig.getAIProviderConfigs(),
       // Bytes arriving start the chunk timeout over, so a request a provider
       // holds in its queue, sending only keep-alive comments, is not aborted
@@ -899,27 +900,21 @@ export const llmRequestLogic = fromPromise<
           break;
         }
         case "steering-message": {
-          getWorkspaceConfig().captureException(
-            new Error("Unexpected steering message"),
-            {
-              area: "llm-request",
-              chatId: input.chatId,
-              data: { part },
-              sessionId: input.sessionId,
-            },
-          );
+          report(new Error("Unexpected steering message"), {
+            area: "llm-request",
+            chatId: input.chatId,
+            data: { part },
+            sessionId: input.sessionId,
+          });
           break;
         }
         case "tool-approval-response": {
-          getWorkspaceConfig().captureException(
-            new Error("Unexpected tool approval response"),
-            {
-              area: "llm-request",
-              chatId: input.chatId,
-              data: { part },
-              sessionId: input.sessionId,
-            },
-          );
+          report(new Error("Unexpected tool approval response"), {
+            area: "llm-request",
+            chatId: input.chatId,
+            data: { part },
+            sessionId: input.sessionId,
+          });
           break;
         }
         case "tool-call": {
@@ -950,16 +945,13 @@ export const llmRequestLogic = fromPromise<
             pendingInputParses.delete(existingPart.metadata.id);
           } else if (existingPart) {
             // Unexpected state, but don't throw - just log
-            getWorkspaceConfig().captureException(
-              new Error("Unexpected tool call state"),
-              {
-                area: "llm-request",
-                chatId: input.chatId,
-                data: { existingPartState: existingPart.state },
-                toolCallId: part.toolCallId,
-                toolName: part.toolName,
-              },
-            );
+            report(new Error("Unexpected tool call state"), {
+              area: "llm-request",
+              chatId: input.chatId,
+              data: { existingPartState: existingPart.state },
+              toolCallId: part.toolCallId,
+              toolName: part.toolName,
+            });
           } else {
             // Part never created - create it now to continue functioning
             // ai-sdk-ollama@3.3.0 is the only provider that seems to do this
@@ -1030,14 +1022,11 @@ export const llmRequestLogic = fromPromise<
               continue;
             } else {
               // Unexpected state, capture exception
-              getWorkspaceConfig().captureException(
-                new Error("Unexpected tool error state"),
-                {
-                  area: "llm-request",
-                  toolCallId: part.toolCallId,
-                  toolName: part.toolName,
-                },
-              );
+              report(new Error("Unexpected tool error state"), {
+                area: "llm-request",
+                toolCallId: part.toolCallId,
+                toolName: part.toolName,
+              });
             }
           } else {
             await writes.savePart({
@@ -1106,15 +1095,12 @@ export const llmRequestLogic = fromPromise<
           break;
         }
         case "tool-output-denied": {
-          getWorkspaceConfig().captureException(
-            new Error("Unexpected tool output denied"),
-            {
-              area: "llm-request",
-              chatId: input.chatId,
-              data: { part },
-              sessionId: input.sessionId,
-            },
-          );
+          report(new Error("Unexpected tool output denied"), {
+            area: "llm-request",
+            chatId: input.chatId,
+            data: { part },
+            sessionId: input.sessionId,
+          });
           break;
         }
         case "tool-result": {
@@ -1165,15 +1151,12 @@ export const llmRequestLogic = fromPromise<
           break;
         }
         case "tool-approval-request": {
-          getWorkspaceConfig().captureException(
-            new Error("Unexpected tool approval request"),
-            {
-              area: "llm-request",
-              chatId: input.chatId,
-              data: { part },
-              sessionId: input.sessionId,
-            },
-          );
+          report(new Error("Unexpected tool approval request"), {
+            area: "llm-request",
+            chatId: input.chatId,
+            data: { part },
+            sessionId: input.sessionId,
+          });
           break;
         }
         default: {
@@ -1257,7 +1240,7 @@ export const llmRequestLogic = fromPromise<
         // partway, or a body that would not parse. A provider's own refusal
         // carries no cause, and a request that never connected no status.
         if (error.statusCode !== undefined && cause !== undefined) {
-          getWorkspaceConfig().captureException(error, {
+          report(error, {
             area: "llm-request",
             chatId: input.chatId,
             data: { classification: classification.kind },
@@ -1299,7 +1282,7 @@ export const llmRequestLogic = fromPromise<
             error instanceof Error ? error.message : JSON.stringify(error),
         };
         if (classification.kind === "unknown") {
-          getWorkspaceConfig().captureException(error, {
+          report(error, {
             area: "llm-request",
             chatId: input.chatId,
             sessionId: input.sessionId,
@@ -1391,25 +1374,22 @@ export const llmRequestLogic = fromPromise<
   // here is a leftover the turn's own ending did not cover.
   for (const part of parts) {
     if (isToolPart(part) && part.state === "input-streaming") {
-      getWorkspaceConfig().captureException(
-        new Error("Unhandled tool input streaming part"),
-        {
-          area: "llm-request",
-          data: {
-            assistantErrorKind: assistantMessage.metadata.error?.kind,
-            inputStreamCharCount: toolCallInputText[part.toolCallId]?.length,
-            partHasInput: part.input !== undefined,
-            partId: part.metadata.id,
-            partType: part.type,
-            providerExecuted: part.providerExecuted,
-          },
-          messageId: assistantMessage.id,
-          modelId,
-          providerId,
-          sessionId: input.sessionId,
-          toolCallId: part.toolCallId,
+      report(new Error("Unhandled tool input streaming part"), {
+        area: "llm-request",
+        data: {
+          assistantErrorKind: assistantMessage.metadata.error?.kind,
+          inputStreamCharCount: toolCallInputText[part.toolCallId]?.length,
+          partHasInput: part.input !== undefined,
+          partId: part.metadata.id,
+          partType: part.type,
+          providerExecuted: part.providerExecuted,
         },
-      );
+        messageId: assistantMessage.id,
+        modelId,
+        providerId,
+        sessionId: input.sessionId,
+        toolCallId: part.toolCallId,
+      });
     }
   }
 

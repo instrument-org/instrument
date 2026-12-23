@@ -63,6 +63,7 @@ import { StoreId } from "../src/schemas/store-id";
 import { ChatIdSchema } from "../src/schemas/chat-id";
 import { CLT_SHIM_NAMES, SAFE_SHIM_INVOCATIONS } from "./lib/clt-shims";
 import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
+import { installReporter } from "../src/lib/reporter";
 
 const MODES = ["shadow", "sandboxed"] as const;
 type Mode = (typeof MODES)[number];
@@ -492,6 +493,7 @@ for (const mode of args.modes) {
     pnpmBinPath,
     uvBinPath,
   });
+  installReporter(() => undefined);
   await fs.mkdir(path.join(root, "tasks"), { recursive: true });
   await loadChatIndex();
 

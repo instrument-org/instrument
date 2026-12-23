@@ -10,6 +10,7 @@ import { type DeviceId } from "../records/device-id";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type Chat } from "./chats";
 import { liveChatList } from "./live-chat-list";
+import { report } from "../reporter";
 
 /**
  * Every chat's row as this device lists it, written whole into this device's
@@ -158,7 +159,7 @@ export function startChatListFile({
       written = contents.chats;
       onWrite?.();
     } catch (error) {
-      config.captureException(error);
+      report(error);
     }
   };
 
@@ -176,7 +177,7 @@ export function startChatListFile({
       }
     } catch (error) {
       if (!signal?.aborted) {
-        config.captureException(error);
+        report(error);
       }
     }
   };

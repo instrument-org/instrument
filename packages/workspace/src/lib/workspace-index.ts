@@ -8,7 +8,7 @@ import { cacheByChatGeneration } from "./chat-generation";
 import { chatDir } from "./record-folders";
 import { writingChatRecords } from "./records/chat-records";
 import { parseRecordFileName } from "./records/file-names";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 import { versionMatches, workspaceTables } from "./workspace-db";
 
 /**
@@ -202,7 +202,7 @@ function guarded<T>(operation: () => T): T | undefined {
   } catch (error) {
     if (!reported) {
       reported = true;
-      getWorkspaceConfig().captureException(error);
+      report(error);
     }
     return undefined;
   }

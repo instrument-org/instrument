@@ -43,6 +43,7 @@ import { sessionRole } from "../../lib/chat/children";
 import { base, toORPCError } from "../base";
 import { type WorkspaceConfig } from "../../types";
 import { distinct, liveRead } from "../live-read";
+import { report } from "../../lib/reporter";
 
 // Run the agent over the session as it stands, with nothing added to it. What
 // the agent answers is the request already in the transcript, so a turn that
@@ -73,7 +74,7 @@ const run = base
     }
 
     const modelResult = await fetchModel({
-      captureException: context.workspaceConfig.captureException,
+      captureException: report,
       configs: context.workspaceConfig.getAIProviderConfigs(),
       modelCache: context.workspaceConfig.modelCache,
       modelRoutes: context.workspaceConfig.modelRoutes,
@@ -143,7 +144,7 @@ const stop = base
   .output(type<{ takenBack?: TakenBack }>())
   .handler(async ({ context, input }) => {
     const { takenBack } = await stopChat(input.id, {
-      captureException: context.workspaceConfig.captureException,
+      captureException: report,
       workspaceRef: context.workspaceRef,
       ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
       ...(input.takeBack ? { takeBack: true } : {}),
@@ -462,7 +463,7 @@ function modelOf(
   modelURI: AIGatewayModelURI.Type,
 ) {
   return fetchModel({
-    captureException: context.workspaceConfig.captureException,
+    captureException: report,
     configs: context.workspaceConfig.getAIProviderConfigs(),
     modelCache: context.workspaceConfig.modelCache,
     modelRoutes: context.workspaceConfig.modelRoutes,

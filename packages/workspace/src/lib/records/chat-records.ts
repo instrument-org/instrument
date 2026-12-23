@@ -74,6 +74,7 @@ import { type Unsequenced } from "./record-writer";
 import { inRunOrder } from "./run-order";
 import { sessionOf } from "./session-of";
 import { newestTurnOf, type SessionStop, standingStop } from "./standing-stop";
+import { report } from "../reporter";
 
 /**
  * A chat's records as this process writes and reads them: one service per
@@ -1801,13 +1802,13 @@ export function chatRecords(): ChatRecords {
   }
   const config = getWorkspaceConfig();
   if (made?.device !== config.deviceId) {
-    made?.dispose().catch(config.captureException);
+    made?.dispose().catch(report);
     made = new ChatRecords({
       app: config.appVersion,
       device: config.deviceId,
       dirOf: chatDir,
       onError: (error) => {
-        config.captureException(error);
+        report(error);
       },
       workspaceRoot: config.rootDir,
     });

@@ -1,4 +1,5 @@
 import { noopModelCache } from "@instrument-org/ai-gateway/model-cache";
+import { type CaptureContext } from "@instrument-org/shared";
 import ms from "ms";
 import fs from "node:fs";
 import path from "node:path";
@@ -44,7 +45,8 @@ import { rethrowWireErrors, throwWireErrors } from "./wire-error";
  * trees and its shells, which it leaves alone; the records copier, which
  * installs main's copier client as it is rather than relaying to it; and
  * the config the host builds of main's services, answered whole for
- * `configFromMain`.
+ * `configFromMain` but for the telemetry rows, which cross the link to the
+ * test's main as the host's do.
  */
 const standIn = vi.hoisted(() => ({
   config: undefined as unknown,
@@ -76,14 +78,23 @@ vi.mock(import("./copier-from-main"), () => ({
     standIn.installCopier();
   },
 }));
-vi.mock(import("./main-contract"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  // The config this test made, as `standIn` holds it.
-  configFromMain: () => ({
-    ...(standIn.config as MainAsConfig),
-    webSearch: unavailableWebSearchClient,
-  }),
-}));
+vi.mock(import("./main-contract"), async (importOriginal) => {
+  const { telemetryFromMain } = await import("./main-contract/telemetry");
+  return {
+    ...(await importOriginal()),
+    // The config this test made, as `standIn` holds it.
+    configFromMain: ({ main, start, state }) => ({
+      ...(standIn.config as MainAsConfig),
+      ...telemetryFromMain({
+        client: main,
+        hold: () => undefined,
+        start,
+        state,
+      }),
+      webSearch: unavailableWebSearchClient,
+    }),
+  };
+});
 
 const dir = withTempDir("host-boot");
 
@@ -110,6 +121,8 @@ function makeMain() {
   fs.mkdirSync(machineDir, { recursive: true });
   const deviceId = newDeviceId();
   const folderDataDir = workspaceLayout(rootDir).dataDir;
+  /** What main captured of what the host reported. */
+  const captured: { context?: CaptureContext; error: unknown }[] = [];
 
   const copiers: Copier[] = [];
   const copier = new CopierClient({
@@ -164,7 +177,9 @@ function makeMain() {
   const fromMain = {
     apps: createMemoryAppsConfig(),
     browser: createStubBrowserConfig(),
-    captureException: () => undefined,
+    captureException: (error, context) => {
+      captured.push({ context, error });
+    },
     getAIProviderConfigs: () => [],
     modelCache: noopModelCache,
     trashItem: () => Promise.resolve(),
@@ -194,7 +209,7 @@ function makeMain() {
     processes: notServedYetGroup("services.processes"),
     shell: notServedYetGroup("services.shell"),
   };
-  return { config, copier, machineDir, rootDir, services };
+  return { captured, config, copier, machineDir, rootDir, services };
 }
 
 type Main = ReturnType<typeof makeMain>;
@@ -296,7 +311,7 @@ describe("the host's boot", () => {
     );
   });
 
-  it("starts once main's state arrives whole, then serves the workspace on the host port", async () => {
+  it("starts once main's state arrives whole, then serves the workspace on the host port and reports to main", async () => {
     const main = makeMain();
     const { host, sendMainState, start } = await bootHost(main, 1);
 
@@ -327,6 +342,20 @@ describe("the host's boot", () => {
         path.join(localRecordsLayout(main.machineDir).chatsDir, id),
       ),
     ).not.toEqual([]);
+
+    // A report in the host reaches main's `captureException` over the
+    // link, with the host's last calls as its breadcrumbs.
+    const { report } = await import("../reporter");
+    report(new Error("lost the turn"), { area: "chat", chatId: id });
+    await expect.poll(() => main.captured).toHaveLength(1);
+    expect(main.captured[0]?.error).toMatchObject({ message: "lost the turn" });
+    expect(main.captured[0]?.context).toMatchObject({
+      area: "chat",
+      breadcrumbs: expect.arrayContaining([
+        expect.objectContaining({ message: "workspace.chats.byId ok" }),
+      ]),
+      chatId: id,
+    });
   });
 
   it("starts where main's answers wait for batches main told before the start", async () => {

@@ -2,7 +2,15 @@ import { createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { publisher } from "../../rpc/publisher";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
@@ -29,6 +37,7 @@ import { notePageOpenedTab } from "../chat/popup-tabs";
 import { noteTabCommand, registerTabCloser } from "../tab-activity";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAgentBrowserCommand } from "./agent-browser";
+import { installReporter } from "../reporter";
 
 vi.mock("execa");
 // The pages the chat's records count each command as having been on.
@@ -787,8 +796,8 @@ describe("the sites a command's tabs were on", () => {
         ...config.browser,
         getLoadedDocumentUrl: fromMain.browser.getLoadedDocumentUrl,
       },
-      captureException: (error) => captured.push(error),
     });
+    onTestFinished(installReporter((error) => captured.push(error)));
     visited.length = 0;
 
     const result = await run(["snapshot", "-i"]);

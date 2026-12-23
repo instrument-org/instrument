@@ -24,6 +24,7 @@ import { ChatIdSchema } from "../src/schemas/chat-id";
 import { chatFolderInWorkspace } from "./lib/loose-chat-folder";
 import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
 import { workspaceOfRecord } from "./lib/workspace-of-record";
+import { installReporter } from "../src/lib/reporter";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -78,6 +79,7 @@ const workspaceConfig = createStubWorkspaceConfig({
   tasksDir: path.join(rootDir, TASKS_DIR_NAME),
 });
 setWorkspaceConfig(workspaceConfig);
+installReporter(workspaceConfig.captureException);
 // The index passes over a log still only in the cloud (iCloud Drive), and
 // would then know no chat by this id; reading the named chat's own session
 // brings its log down first.

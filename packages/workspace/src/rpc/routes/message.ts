@@ -65,6 +65,7 @@ import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { type DeviceId, DeviceIdSchema } from "../../schemas/device-id";
 import { base, toORPCError } from "../base";
+import { report } from "../../lib/reporter";
 
 /** How often a session's notes are worked out again while it moves. */
 const NOTES_AT_MOST_EVERY_MS = 400;
@@ -310,7 +311,7 @@ const create = base
                 messageId: message.id,
               });
             } catch (error) {
-              context.workspaceConfig.captureException(error);
+              report(error);
             }
           }
           await askTurnElsewhere({
@@ -328,7 +329,7 @@ const create = base
         }
 
         const modelResult = await fetchModel({
-          captureException: context.workspaceConfig.captureException,
+          captureException: report,
           configs: context.workspaceConfig.getAIProviderConfigs(),
           modelCache: context.workspaceConfig.modelCache,
           modelRoutes: context.workspaceConfig.modelRoutes,
@@ -411,7 +412,7 @@ const create = base
               : await context.workspaceConfig
                   .guideStepOf?.({ draftId: fromDraft, prompt: words })
                   .catch((error: unknown) => {
-                    context.workspaceConfig.captureException(error);
+                    report(error);
                     return undefined;
                   });
           const messageResult = await newMessage({
@@ -463,7 +464,7 @@ const create = base
                 });
               }
             })().catch((error: unknown) => {
-              context.workspaceConfig.captureException(error);
+              report(error);
             });
           }
 
@@ -516,7 +517,7 @@ const create = base
                 messageId: message.id,
               });
             } catch (error) {
-              context.workspaceConfig.captureException(error);
+              report(error);
             }
           }
           return message;

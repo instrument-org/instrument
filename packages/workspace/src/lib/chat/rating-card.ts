@@ -13,6 +13,7 @@ import { getCurrentDate } from "../get-current-date";
 import { isToolPart } from "../is-tool-part";
 import { readJsonRecord, updateJsonRecord } from "../json-record-file";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { openAsksUntil } from "./open-asks";
 
 /** The messages the person has to have written for a chat to get the card. */
@@ -171,12 +172,12 @@ export function startRatingCards(): void {
       try {
         const added = await addCardIfDue(settle.id, settle.sessionId);
         if (added.isErr()) {
-          getWorkspaceConfig().captureException(added.error, {
+          report(added.error, {
             area: "rating-card",
           });
         }
       } catch (error) {
-        getWorkspaceConfig().captureException(error, { area: "rating-card" });
+        report(error, { area: "rating-card" });
       }
     }
   })();

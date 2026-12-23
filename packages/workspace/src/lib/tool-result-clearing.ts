@@ -18,7 +18,7 @@ import { effectiveContextLength } from "./effective-context-length";
 import { isToolPart } from "./is-tool-part";
 import { TRUNCATE_HEAD_BYTES, truncateMiddle } from "./truncate-buffer";
 import { ownWorkFolder, workDir } from "./work-dir";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 
 /**
  * Old tool results sent as placeholders, once a request comes near its step:
@@ -754,8 +754,8 @@ export async function saveClearedResults({
   rendered: ReadonlyMap<string, RenderedResult>;
   results: readonly ClearableResult[];
 }): Promise<void> {
-  const report = (error: unknown) =>
-    getWorkspaceConfig().captureException(error, {
+  const reportClearingFailure = (error: unknown) =>
+    report(error, {
       area: "tool-result-clearing",
       chatId,
     });
@@ -765,7 +765,7 @@ export async function saveClearedResults({
     // agent ran can put a link in; `wx` below refuses one at the file's name.
     ownWorkFolder(folder, { make: true });
   } catch (error) {
-    report(error);
+    reportClearingFailure(error);
     return;
   }
   // One listing, so a request whose results are all saved writes nothing.
@@ -773,7 +773,7 @@ export async function saveClearedResults({
   try {
     saved = new Set(await fs.readdir(folder));
   } catch (error) {
-    report(error);
+    reportClearingFailure(error);
     return;
   }
   await Promise.all(
@@ -806,7 +806,7 @@ export async function saveClearedResults({
             error.code === "EEXIST"
           )
         ) {
-          report(error);
+          reportClearingFailure(error);
         }
       }
     }),

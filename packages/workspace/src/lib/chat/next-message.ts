@@ -26,6 +26,7 @@ import { prepareModelMessages, TRANSIENT } from "../prepare-model-messages";
 import { turnRequest } from "../turn-request";
 import { isAnthropic } from "../is-anthropic";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { chatIsWorking } from "./chats";
 import { withoutInlineThinking } from "../without-inline-thinking";
 import { openAsksUntil } from "./open-asks";
@@ -193,7 +194,7 @@ export function startNextMessageSuggestions(): void {
       }
       // Not awaited: one chat's call never holds another's.
       void suggestOnSettle(settle, token).catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error, { area: "next-message" });
+        report(error, { area: "next-message" });
       });
     }
   })();
@@ -244,7 +245,7 @@ async function suggestOnSettle(
   }
   const workspaceConfig = getWorkspaceConfig();
   const aiSDKModel = await fetchAISDKModel({
-    captureException: workspaceConfig.captureException,
+    captureException: report,
     configs: workspaceConfig.getAIProviderConfigs(),
     modelCache: workspaceConfig.modelCache,
     modelRoutes: workspaceConfig.modelRoutes,

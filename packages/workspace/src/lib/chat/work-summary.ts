@@ -23,6 +23,7 @@ import { imageModelName } from "../transcript/image-models";
 import { type ActivityRow, type Turn, turnsOf } from "../transcript/turns-of";
 import { withoutInlineThinking } from "../without-inline-thinking";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 
 const WORK_SUMMARY_INSTRUCTION = `This message is from ${APP_NAME}, not the person, and they will not see it. Don't reply to them or use any tool.
 
@@ -259,7 +260,7 @@ async function summarize({
   );
   const workspaceConfig = getWorkspaceConfig();
   const aiSDKModel = await fetchAISDKModel({
-    captureException: workspaceConfig.captureException,
+    captureException: report,
     configs: workspaceConfig.getAIProviderConfigs(),
     modelCache: workspaceConfig.modelCache,
     modelRoutes: workspaceConfig.modelRoutes,
@@ -324,7 +325,7 @@ export function startWorkSummaries(): void {
       return;
     }
     void summarize({ chatId: id, sessionId }).catch((error: unknown) => {
-      getWorkspaceConfig().captureException(error, { area: "work-summary" });
+      report(error, { area: "work-summary" });
     });
   });
 }

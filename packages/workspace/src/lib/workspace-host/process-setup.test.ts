@@ -17,7 +17,6 @@ import { installedAppsHereAmong } from "../apps/step-probes";
 import { loginShellAnswered, shellPathReady } from "../login-shell-path";
 import { programEnv } from "../program-search-path";
 import { type ProxyRoute } from "../system-proxy";
-import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { hostSetupInbox } from "./internal/inbox/host-setup";
 import { overPort, serveOnPort } from "./link";
 import { servicesOfConfig } from "../../test/helpers/services-of-config";
@@ -26,6 +25,7 @@ import { notServedYet, notServedYetGroup } from "./not-served-yet";
 import { reportProcessErrors, setUpHostProcess } from "./process-setup";
 import { rethrowWireErrors, throwWireErrors } from "./wire-error";
 import { type MainServices } from "./protocol";
+import { spyOnReports } from "../../test/helpers/report-spy";
 
 /** The proxy variables a developer's environment may carry, which would keep Claude Code's from being set. */
 const PROXY_VARIABLES = [
@@ -197,9 +197,7 @@ describe("the host process's setup", () => {
 
 describe("reportProcessErrors", () => {
   it("reports each error nothing caught through the workspace, and a network drop only to stderr", () => {
-    const config = getWorkspaceConfig();
-    const captureException = vi.fn();
-    setWorkspaceConfig({ ...config, captureException });
+    const captureException = spyOnReports();
     const stderr = vi
       .spyOn(process.stderr, "write")
       .mockImplementation(() => true);
@@ -225,17 +223,12 @@ describe("reportProcessErrors", () => {
       );
     } finally {
       stderr.mockRestore();
-      setWorkspaceConfig(config);
     }
   });
 
   it("writes an error the workspace could not take to stderr, and never throws from a listener", () => {
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({
-      ...config,
-      captureException: () => {
-        throw new Error("capture failed");
-      },
+    spyOnReports().mockImplementation(() => {
+      throw new Error("capture failed");
     });
     const stderr = vi
       .spyOn(process.stderr, "write")
@@ -258,7 +251,6 @@ describe("reportProcessErrors", () => {
       ).not.toThrow();
     } finally {
       stderr.mockRestore();
-      setWorkspaceConfig(config);
     }
   });
 });

@@ -9,6 +9,7 @@ import { ChatReads } from "../chat-reads";
 import { filesNamedIn } from "../parse-files-block";
 import { resolveWorkspaceFilePaths } from "../resolve-workspace-file-path";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { sessionRole } from "./children";
 import { askWindow, giveTablessPageItsTab, tablessPagesOf } from "./window-tab";
 
@@ -209,7 +210,7 @@ export function startHandedFileOpens(): void {
       ...(notice === undefined ? {} : { notice }),
       sessionId,
     }).catch((error: unknown) => {
-      getWorkspaceConfig().captureException(error, {
+      report(error, {
         area: "handed-file-open",
       });
     });

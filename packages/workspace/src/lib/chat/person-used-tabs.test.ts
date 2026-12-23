@@ -17,6 +17,7 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { noteOpenedTab } from "./chat-tabs";
 import { notePersonUsedTab, USE_MARK_RETRY_MS } from "./person-used-tabs";
 import { closeTabsOverCap } from "./tab-cap";
+import { installReporter } from "../reporter";
 
 /** The chat's page tabs as the window lists them, and the tabs it was asked to close. */
 const window = vi.hoisted(() => ({
@@ -66,9 +67,9 @@ beforeEach(async () => {
         partitionDir: AbsolutePathSchema.parse(path.join(root, "profile")),
       }),
     },
-    captureException: (error: unknown) => {
-      captured.push(error);
-    },
+  });
+  installReporter((error: unknown) => {
+    captured.push(error);
   });
   await fs.mkdir(chatDir(chatId), { recursive: true });
 });

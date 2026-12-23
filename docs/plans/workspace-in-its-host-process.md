@@ -158,7 +158,7 @@ The barrel main imports from, `@instrument-org/workspace/electron`, re-exports o
 
 ### The workspace config after the split
 
-`WorkspaceConfig` (`packages/workspace/src/types.ts`) is one object the workspace reads through `getWorkspaceConfig()`: 390 reads in 188 of the package's own files, and 17 `hasWorkspaceConfig()` branches in 16. The host builds it once from what main serves and its start values and starts the actor on it (`startInHost`, `startWorkspaceActor`); evals and scripts start the actor through the same `startWorkspaceActor`. What it holds, and who owns each part once the split is finished:
+`WorkspaceConfig` (`packages/workspace/src/types.ts`) is one object the workspace reads through `getWorkspaceConfig()`: 280 reads in 160 of the package's own files, and 15 `hasWorkspaceConfig()` branches in 14. The host builds it once from what main serves and its start values and starts the actor on it (`startInHost`, `startWorkspaceActor`); evals and scripts start the actor through the same `startWorkspaceActor`. What it holds, and who owns each part once the split is finished:
 
 | Part | What | Owner after the split |
 | --- | --- | --- |
@@ -166,20 +166,20 @@ The barrel main imports from, `@instrument-org/workspace/electron`, re-exports o
 | Derived places | The chats folder (local records where a copier runs), the legacy tasks folder, the paths parsed | The host, computed from the start values (`workspaceConfigOf`) |
 | Main's services (12 of `MainServices`) | The browser, credentials, drafts, files, the hosted limiter, models, person data, preferences, printing, the tab host, telemetry, the Trash | Main, which implements them (`apps/studio/src/electron-main/lib/main-services/`); the host holds a client of them (`MainClient`) and nothing of the config |
 | Main's state (`mirror` rows) | Provider connections, model caches and routes, preferences and flags, the browser's guests | Main; the host reads its copy (`MainState`) directly, not through the config |
-| The reporter (`captureException`) | Every error the workspace reports, 109 of the getter's reads | The host's process, installed once at its composition root with the call breadcrumbs, crossing to main as a notice |
+| The reporter (`report`) | Every error the workspace reports | The host's process, installed once by its boot with the call breadcrumbs, crossing to main as the telemetry service's `captureException` notice |
 | Host state (`programsWithoutSandbox`) | Whether the person let programs run outside the sandbox | The host, as a value of the sandbox's own |
 
 The order, each step landing alone with behavior unchanged:
 
 1. Built. Main serves only services: the 12 row groups are services in `MainServices`, keeping the config's member names, the host adapters take a `MainClient` and build the host's config of it, main's `*Input()` builders and `serveConfigAsMain` are gone (`serveMain` serves the services), `HOST_PROTOCOL_VERSION` is 3, and `CROSSINGS` still sorts the config's functions, through `ROWS_IN_CONFIG`. The workspace's tests keep a config-shaped stand-in for main, which `servicesOfConfig` maps to the services, until step 6.
-2. The reporter (53 files, 109 calls): `lib/` calls `report(error, context)` from a reporter the host installs at its root; the config keeps the field only for what crosses.
+2. Built. The reporter: the workspace reports an error with `report(error, context)` (`lib/reporter.ts`), a module value like the config, never by reading the config's `captureException`. `startInHost` installs the host's (`installReporter`), main's telemetry notice with the host's call breadcrumbs, before it starts the actor; the evals, `chat-titles`, `run-workspace`, the scripts that set a config, the bash worker and the test setup each install one beside their config, and a report before one is installed throws, as a read of a config not yet set did. A guard that asked whether a config was set before reporting asks `hasReporter()`. The config keeps `captureException` as the telemetry row main serves, which the host's reporter is made of; functions that take a capture function as an argument (`stopChat`, `logUnhandledEvent`, `sendTabGuest`, the model gateway's fetches) are handed `report`.
 3. Plain values by subsystem, biggest first (`chat/` 41 files, top-level `lib/` 57, `apps/` 17, `shell-commands/` 14, `capabilities/` 13): each subsystem takes the places it reads from an object its entry point is handed, starting where one already reaches it (a route's `context.workspaceConfig`, the session machine's context, the tool factories' options). The instructions and permissions routes take their config from the call; `computer.places`, which a window can ask for before the start, waits for step 4.
 4. The `hasWorkspaceConfig()` branches: each becomes an answer its caller gives, the bash worker getting functions of its own and a test passing what it needs.
 5. The bash worker's config as a parameter: `entry.ts` hands the worker's subset to the command it runs instead of installing it.
 6. Tests off the global (about 170 files): `src/test/setup.ts`'s config becomes a per-test fixture, folder by folder.
 7. Delete `getWorkspaceConfig`, `hasWorkspaceConfig`, `setWorkspaceConfig` and `refuseWorkspaceConfigHere`.
 
-Steps 2 to 7 together are about 430 files, most of them mechanical. Each is past what one change should carry beside other work in the package, so each lands on its own once the package is quiet.
+Steps 3 to 7 are mostly mechanical, and each is past what one change should carry beside other work in the package, so each lands on its own once the package is quiet.
 
 ### E. What the first measurements left
 

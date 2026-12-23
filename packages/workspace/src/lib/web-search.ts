@@ -28,6 +28,7 @@ import { TypedError } from "./errors";
 import { getCurrentDate } from "./get-current-date";
 import { cacheSessionFor } from "./fork-cache-session";
 import { searchKeyless } from "./keyless-web-search";
+import { report } from "./reporter";
 
 export interface WebSearchFailure {
   errorMessage: string;
@@ -603,7 +604,7 @@ async function* searchWithProviderModel({
     const responseBody = APICallError.isInstance(generationError)
       ? generationError.responseBody
       : undefined;
-    workspaceConfig.captureException(
+    report(
       new TypedError.APICall(message, {
         cause: generationError,
         responseBody,

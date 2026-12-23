@@ -26,7 +26,7 @@ import {
 import { chatDir, sessionOfChat } from "../record-folders";
 import { BLOBS_FOLDER_NAME, blobPath, isBlobName } from "../records/blobs";
 import { writingChatRecords } from "../records/chat-records";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { chatPlaces } from "./chat-for-agent";
 import { ensureChat } from "./chat-records";
 import { listChats, renameChat, setChatProject } from "./chats";
@@ -171,7 +171,7 @@ export async function branchChat({
     // so none of it stays, and what stopped it is what the caller hears
     // whether or not the removal went through.
     await removeBranch(branch).catch((unremoved: unknown) => {
-      getWorkspaceConfig().captureException(unremoved);
+      report(unremoved);
     });
     throw error;
   }

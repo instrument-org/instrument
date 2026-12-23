@@ -28,6 +28,7 @@ import { listChildTasks } from "./chat/children";
 import { closeChatTabs } from "./chat/tab-cap";
 import { forgetSessions } from "./tab-activity";
 import { STOP_FAILSAFE_MS } from "./chat/stop-failsafe";
+import { report } from "./reporter";
 
 /**
  * How long the trash waits for the chat's sessions to end once told to
@@ -91,7 +92,7 @@ export async function trashChat({
       // about to be deleted. A process that will not confirm it stopped is still
       // recorded rather than thrown, so it cannot make the chat undeletable.
       await backgroundCleanedUp.catch((error: unknown) => {
-        workspaceConfig.captureException(error);
+        report(error);
       });
       // A stopped session still writes how its turn ended and lets go of
       // what its commands had open, so the folders go once every session
@@ -105,14 +106,14 @@ export async function trashChat({
       ].filter((session) => session !== undefined);
       await closeAgentBrowserSessionsForSessions(sessions).catch(
         (error: unknown) => {
-          workspaceConfig.captureException(error);
+          report(error);
         },
       );
       // And every tab its agents opened, the ones the person used too, since
       // the chat they belong to is gone.
       await closeChatTabs(id, { trashed: true }).done.catch(
         (error: unknown) => {
-          workspaceConfig.captureException(error);
+          report(error);
         },
       );
       forgetSessions(sessions);
@@ -144,14 +145,14 @@ export async function trashChat({
         // rather than keeping the chat.
         if (ownWork && (await pathExists(nodeModulesPath))) {
           await rmrf(nodeModulesPath).catch((error: unknown) => {
-            workspaceConfig.captureException(error);
+            report(error);
           });
         }
 
         // What it was allowed and refused is let go with it below; the
         // answers go into the action log first, read while its title is.
         await keepAnswersOf([chatId]).catch((error: unknown) => {
-          workspaceConfig.captureException(error);
+          report(error);
         });
 
         // Its records let go once every session of it has stopped, and take
@@ -176,7 +177,7 @@ export async function trashChat({
         // What it was allowed and refused goes with it: its grants would
         // only pile up in the file, and a chat put back asks again.
         await forgetChatPermissions(chatId).catch((error: unknown) => {
-          workspaceConfig.captureException(error);
+          report(error);
         });
         await chatGone(chatId);
         // A chat whose agent never ran a command has no work folder.
@@ -184,7 +185,7 @@ export async function trashChat({
         if (ownWork) {
           workBack = await toTrash(workspaceConfig, work).catch(
             (error: unknown) => {
-              workspaceConfig.captureException(error);
+              report(error);
               return null;
             },
           );
@@ -256,7 +257,7 @@ export async function putBackChat({
   } catch (error) {
     if (cameBack !== undefined) {
       await fs.rename(cameBack, here).catch((cause: unknown) => {
-        workspaceConfig.captureException(cause);
+        report(cause);
       });
       copier?.chatPutBack(id);
     }
@@ -268,7 +269,7 @@ export async function putBackChat({
   copier?.chatPutBack(id);
   for (const each of rest) {
     await putBackFromTrash(each).catch((error: unknown) => {
-      workspaceConfig.captureException(error);
+      report(error);
     });
   }
   // Said changed, as a chat's folder arriving by sync is, so what follows

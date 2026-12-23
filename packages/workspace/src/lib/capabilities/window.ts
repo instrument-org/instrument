@@ -86,6 +86,7 @@ import {
 } from "../../model-text/commands/window-command";
 import { PROJECTS_COMMAND } from "../../model-text/commands/projects-command";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import {
   type CapabilityContext,
   CapabilityFailure,
@@ -734,7 +735,7 @@ async function noteShownPages(
       urls,
     });
     if (noted.isErr()) {
-      getWorkspaceConfig().captureException(noted.error);
+      report(noted.error);
     }
   }
   return outcomes;
@@ -940,12 +941,8 @@ async function keepTabForWork(
   const targetId = parseBrowserTargetId(page ?? "") ?? id;
   noteTabCommand({ tabId, targetId }, ctx);
   noteTabAskedFor(tabId, url);
-  await noteOpenedTab(ctx.chatId, id, ctx.sessionId).catch(
-    getWorkspaceConfig().captureException,
-  );
-  void closeTabsOverCap(ctx.chatId).catch(
-    getWorkspaceConfig().captureException,
-  );
+  await noteOpenedTab(ctx.chatId, id, ctx.sessionId).catch(report);
+  void closeTabsOverCap(ctx.chatId).catch(report);
 }
 
 /**
@@ -964,7 +961,7 @@ async function goToTabOnSite(
     sessionId: ctx.sessionId,
     url,
   }).catch((error: unknown) => {
-    getWorkspaceConfig().captureException(error);
+    report(error);
     return undefined;
   });
   if (reused === undefined) {

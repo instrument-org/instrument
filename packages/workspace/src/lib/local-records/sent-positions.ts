@@ -1,6 +1,7 @@
 import { type DatabaseSync } from "node:sqlite";
 
 import { getWorkspaceConfig } from "../workspace-config";
+import * as reporter from "../reporter";
 import {
   openWorkspaceDb,
   versionMatches,
@@ -254,7 +255,7 @@ function servedTable(which: "sent" | "takenIn") {
 }
 
 const reportToWorkspace = (error: Error) => {
-  getWorkspaceConfig().captureException(error);
+  reporter.report(error);
 };
 
 /** The served workspace's sent positions. */

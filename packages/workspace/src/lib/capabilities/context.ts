@@ -22,6 +22,7 @@ import {
   type ShellPath,
 } from "./define";
 import { recordWindowPicture } from "../shell-commands/window-pictures";
+import { report } from "../reporter";
 
 /** What a shell knows about the bash call it runs, from which each call's context is made. */
 export interface CapabilityScope {
@@ -182,7 +183,7 @@ async function chatsModel(chatId: ChatId): Promise<AIGatewayModel.Type> {
   }
   const config = getWorkspaceConfig();
   const result = await fetchModel({
-    captureException: config.captureException,
+    captureException: report,
     configs: config.getAIProviderConfigs(),
     modelCache: config.modelCache,
     modelRoutes: config.modelRoutes,

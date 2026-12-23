@@ -1,6 +1,6 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { versionMatches, workspaceTables } from "../workspace-db";
 import { type LogCursor } from "./record-writer";
 
@@ -103,7 +103,7 @@ function guarded<T>(operation: () => T): T | undefined {
   } catch (error) {
     if (!reported) {
       reported = true;
-      getWorkspaceConfig().captureException(
+      report(
         new Error("This device's log cursors could not be read or kept", {
           cause: error,
         }),

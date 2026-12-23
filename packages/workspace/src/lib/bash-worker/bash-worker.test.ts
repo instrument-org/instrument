@@ -45,6 +45,7 @@ import {
 } from "../setup-changes";
 import { createRemoteBash, setBashWorkerFactory } from "./client";
 import { fromWireError, type FromWorker, toWireError } from "./protocol";
+import { spyOnReports } from "../../test/helpers/report-spy";
 
 // The worker compiles from source under tsx, which takes seconds the first
 // time; the shared worker is warm for every test after the first.
@@ -499,23 +500,17 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
   });
 
   it("settles a run whose sink throws, and reports the failure", async () => {
-    const captureException = vi.fn();
-    const config = getWorkspaceConfig();
-    setWorkspaceConfig({ ...config, captureException });
-    try {
-      const result = await withShellOutputSink(
-        () => {
-          throw new Error("sink broke");
-        },
-        () => remoteBash().exec(`node -e 'console.log("x")'`),
-      );
-      expect(result.exitCode).toBe(0);
-      expect(captureException).toHaveBeenCalledWith(
-        expect.objectContaining({ message: "sink broke" }),
-      );
-    } finally {
-      setWorkspaceConfig(config);
-    }
+    const captureException = spyOnReports();
+    const result = await withShellOutputSink(
+      () => {
+        throw new Error("sink broke");
+      },
+      () => remoteBash().exec(`node -e 'console.log("x")'`),
+    );
+    expect(result.exitCode).toBe(0);
+    expect(captureException).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "sink broke" }),
+    );
   });
 
   it("stops a run when its signal aborts", async () => {

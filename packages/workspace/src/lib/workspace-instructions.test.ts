@@ -2,7 +2,16 @@ import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { type CaptureExceptionFunction } from "@instrument-org/shared";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  vi,
+} from "vitest";
 
 import { ChatIdSchema } from "../schemas/chat-id";
 import { SessionMessage } from "../schemas/session/message";
@@ -21,10 +30,12 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 import { placeholderOf } from "./workspace-files";
 import { readWorkspaceInstructions } from "./workspace-instructions";
+import { installReporter } from "./reporter";
 
 let root: string;
 let file: string;
 let sessionId: StoreId.Session;
+let captureException: Mock<CaptureExceptionFunction>;
 const chatId = ChatIdSchema.parse("workspace-instructions-test");
 const modelURI = AIGatewayModelURI.Schema.parse(
   "zai-org/glm-5.3-flash?provider=openrouter&providerConfigId=mock-provider-config-id",
@@ -39,8 +50,9 @@ beforeEach(async () => {
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
     rootDir: WorkspaceDirSchema.parse(root),
-    captureException: vi.fn(),
   });
+  captureException = vi.fn<CaptureExceptionFunction>();
+  installReporter(captureException);
   await initializeTestChat({ chatId });
   const own = sessionOfChat(chatId);
   if (!own) throw new Error("missing chat session");
@@ -214,6 +226,6 @@ describe("workspace AGENTS.md", () => {
     expect(
       message.parts.some((part) => part.type === "data-workspaceInstructions"),
     ).toBe(false);
-    expect(getWorkspaceConfig().captureException).toHaveBeenCalled();
+    expect(captureException).toHaveBeenCalled();
   });
 });

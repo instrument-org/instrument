@@ -16,6 +16,7 @@ import { type ChatId } from "../../src/schemas/chat-id";
 import { type WorkspaceConfig } from "../../src/types";
 import { noteWindowSend } from "../../src/lib/chat/window-sends";
 import { type StartsTask, startTaskForChat } from "./start-task";
+import { report } from "../../src/lib/reporter";
 
 /** The stand-in window's web contents, as a send from it names it. */
 const STAND_IN_WINDOW = 1;
@@ -83,7 +84,7 @@ export async function startRun(
 ): Promise<{ id: ChatId; sessionId: StoreId.Session }> {
   const uri = AIGatewayModelURI.Schema.parse(modelURI);
   const modelResult = await fetchModel({
-    captureException: workspaceConfig.captureException,
+    captureException: report,
     configs: workspaceConfig.getAIProviderConfigs(),
     modelCache: workspaceConfig.modelCache,
     modelURI: uri,

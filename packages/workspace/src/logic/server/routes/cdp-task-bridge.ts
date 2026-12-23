@@ -49,6 +49,7 @@ import {
   type TargetSession,
 } from "./cdp-bridge";
 import { isLivenessCheck, isPageWork } from "./cdp-page-commands";
+import { report } from "../../../lib/reporter";
 
 /** A tab of the chat's, by the id the agent and the conversation both name it by. */
 interface Tab {
@@ -328,9 +329,7 @@ export function handleTaskCdpClient(
           isMainFrame(params) &&
           frameUrl(params) !== "about:blank"
         ) {
-          queue = queue
-            .then(() => keep(tabId))
-            .catch(workspaceConfig.captureException);
+          queue = queue.then(() => keep(tabId)).catch(report);
         }
       },
     });
@@ -449,7 +448,7 @@ export function handleTaskCdpClient(
       }
     };
     const tell = () => {
-      queue = queue.then(told).catch(workspaceConfig.captureException);
+      queue = queue.then(told).catch(report);
     };
     const stop = watchBrowserEvents(browser, tab.targetId, {
       onEvent: (method, params, frame) => {
@@ -482,7 +481,7 @@ export function handleTaskCdpClient(
               await announce(tab);
             }
           })
-          .catch(workspaceConfig.captureException);
+          .catch(report);
       },
       readLayout: () => sessionLayout({ chatId, sessionId }),
       // A `find role` the wrapper armed a check for, which matched more
@@ -821,9 +820,7 @@ export function handleTaskCdpClient(
       message.method.startsWith("Target.") &&
       message.method !== "Target.setAutoAttach"
     ) {
-      queue = queue
-        .then(() => handleBrowserCommand(message))
-        .catch(workspaceConfig.captureException);
+      queue = queue.then(() => handleBrowserCommand(message)).catch(report);
       return;
     }
     if (on) {
@@ -851,9 +848,7 @@ export function handleTaskCdpClient(
         noteTabCommand(entry.tab, actor);
         // Work in another tab is the session having switched to it.
         if (startTab && entry.tab.tabId !== startTab.tabId) {
-          queue = queue
-            .then(closeStartTab)
-            .catch(workspaceConfig.captureException);
+          queue = queue.then(closeStartTab).catch(report);
         }
       }
       if (entry.session) {
@@ -884,9 +879,7 @@ export function handleTaskCdpClient(
       });
       return;
     }
-    queue = queue
-      .then(() => handleBrowserCommand(message))
-      .catch(workspaceConfig.captureException);
+    queue = queue.then(() => handleBrowserCommand(message)).catch(report);
   });
 
   /** Tells this connection's agent of a tab of the chat it has not heard of, in order with its other commands. */
@@ -902,7 +895,7 @@ export function handleTaskCdpClient(
         })
         .catch((error: unknown) => {
           resolve(false);
-          workspaceConfig.captureException(error);
+          report(error);
         });
     });
   const stopAnnouncing = registerTabAnnouncer(actor, announceOne);
@@ -936,7 +929,7 @@ export function handleTaskCdpClient(
         })
         .catch((error: unknown) => {
           resolve(false);
-          workspaceConfig.captureException(error);
+          report(error);
         });
     });
   const stopClosing = registerTabCloser(actor, closeOne);

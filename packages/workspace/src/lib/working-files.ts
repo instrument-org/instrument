@@ -17,6 +17,7 @@ import { resolveChat } from "./record-folders";
 import { rmrf, toTrash } from "./trash-chat";
 import { ownWorkFolder, workDir, workFoldersRoot } from "./work-dir";
 import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 
 /** Work folders sized at once. */
 const FOLDER_LIMIT = 4;
@@ -147,7 +148,7 @@ export function trashWorkingFiles({
       const packages = absolutePathJoin(aside, "node_modules");
       if (await pathExists(packages)) {
         await rmrf(packages).catch((error: unknown) => {
-          workspaceConfig.captureException(error);
+          report(error);
         });
       }
       try {
@@ -263,7 +264,7 @@ async function trashLeftovers(workspaceConfig: WorkspaceConfig) {
       }
       rmdirSync(dir);
     } catch (error) {
-      workspaceConfig.captureException(error);
+      report(error);
     }
   }
 }

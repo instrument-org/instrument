@@ -7,6 +7,7 @@ import {
   type LoggedAction,
   LoggedActionSchema,
 } from "./schema";
+import { report } from "../reporter";
 
 /**
  * The action log: what the person did in the app, one JSON line per action,
@@ -563,7 +564,7 @@ export function actionLog(): ActionLog {
   const config = getWorkspaceConfig();
   shared ??= new ActionLog(actionsDir(config.workspaceMachineDir), {
     onError: (error) =>
-      config.captureException(
+      report(
         new Error("The action log could not be written", { cause: error }),
       ),
   });

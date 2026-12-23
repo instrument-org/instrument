@@ -17,6 +17,7 @@ import { mainStateInbox } from "./inbox/main-state";
 import { schedulesInbox } from "./inbox/schedules";
 import { settingsInbox } from "./inbox/settings";
 import { tabHostInbox } from "./inbox/tab-host";
+import { report } from "../../reporter";
 
 /** Each message's handler, by the message's type. */
 const handlers = {
@@ -35,30 +36,26 @@ const handlers = {
   ) => Promise<void> | void;
 };
 
-/** Captures a message that failed through `context`'s config, with its type. */
-function captureIn(
-  context: WorkspaceRPCContext,
-): (error: unknown, messageType: string) => void {
-  return (error, messageType) => {
-    context.workspaceConfig.captureException(error, {
-      area: "inbox",
-      data: { type: messageType },
-    });
-  };
+/** Reports a message that failed, with its type. */
+function reportFailedMessage(error: unknown, messageType: string): void {
+  report(error, {
+    area: "inbox",
+    data: { type: messageType },
+  });
 }
 
 /**
  * Applies `messages` to the running workspace one at a time, in the order
  * main sent them, each after the one before it has finished. Each message
  * stands alone: one that fails, or that the host has no handler for, is
- * captured with its type (through `context` unless `capture` is given), and
+ * captured with its type (`report` unless `capture` is given), and
  * the rest still apply.
  */
 export async function applyInbox(
   messages: readonly { type: string }[],
   context: WorkspaceRPCContext,
   byType: InboxHandlers = handlers,
-  capture: (error: unknown, messageType: string) => void = captureIn(context),
+  capture: (error: unknown, messageType: string) => void = reportFailedMessage,
 ): Promise<void> {
   for (const message of messages) {
     try {
@@ -77,20 +74,19 @@ export async function applyInbox(
 
 /**
  * Applies a batch's `messages` as `applyInbox` does, in the host, where
- * they may arrive before the workspace has started and `context` cannot
- * capture yet: then the rest still apply, and the first failure it could
- * not capture is thrown once they have, so main captures it.
+ * they may arrive before the workspace has started and installed its
+ * reporter: then the rest still apply, and the first failure it could not
+ * report is thrown once they have, so main captures it.
  */
 async function applyBatchMessages(
   messages: readonly { type: string }[],
   context: WorkspaceRPCContext,
   byType: InboxHandlers,
 ): Promise<void> {
-  const capture = captureIn(context);
   let uncaptured: { error: unknown } | undefined;
   await applyInbox(messages, context, byType, (error, messageType) => {
     try {
-      capture(error, messageType);
+      reportFailedMessage(error, messageType);
     } catch {
       uncaptured ??= { error };
     }

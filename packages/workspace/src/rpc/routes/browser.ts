@@ -17,6 +17,7 @@ import { type BrowserTargetId, BrowserTargetIdSchema } from "../../types";
 import { base } from "../base";
 import { distinct, liveRead } from "../live-read";
 import { publisher } from "../publisher";
+import { report } from "../../lib/reporter";
 
 const PresenceSchema = z.object({ active: z.literal(true) });
 
@@ -71,7 +72,7 @@ const open = base
       },
       {
         browser: workspaceConfig.browser,
-        captureException: workspaceConfig.captureException,
+        captureException: report,
         register: (target) => {
           workspaceRef.send({
             type: "registerBrowserTarget",

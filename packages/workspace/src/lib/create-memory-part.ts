@@ -14,7 +14,7 @@ import {
   memoryHeadline,
 } from "./memory/store";
 import { type SetupChange } from "./setup-changes";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 
 /** How many memories a whole note lists before the rest are counted. */
 const MEMORIES_IN_NOTE = 64;
@@ -149,7 +149,7 @@ export async function createMemoryPart({
       type: "data-memory",
     };
   } catch (error) {
-    getWorkspaceConfig().captureException(error);
+    report(error);
     return undefined;
   }
 }

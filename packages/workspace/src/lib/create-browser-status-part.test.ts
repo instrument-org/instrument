@@ -7,6 +7,7 @@ import {
   createBrowserStatusPart,
   narrowLayout,
 } from "./create-browser-status-part";
+import { installReporter } from "./reporter";
 
 describe("narrowLayout", () => {
   it.each([
@@ -107,9 +108,6 @@ vi.mock("./workspace-config", () => ({
             [...loaded].map(([id, page]) => ({ id, type: "page", ...page })),
           ),
       },
-      captureException: (error: unknown) => {
-        throw error;
-      },
     }) as unknown as WorkspaceConfig,
 }));
 
@@ -129,6 +127,10 @@ async function tabsTold() {
 }
 
 beforeEach(() => {
+  // A report here is a failure of the test.
+  installReporter((error) => {
+    throw error;
+  });
   windowList = [];
   loaded = new Map();
   openedTabs = [];

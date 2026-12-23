@@ -19,6 +19,7 @@ import {
   setBashWorkerFactory,
   stopBashWorker,
 } from "./client";
+import { installReporter } from "../reporter";
 
 // What differs from the thread `bash-worker.test.ts` runs: the shell in a
 // process of its own, as Studio runs it. It compiles from source under tsx,
@@ -40,11 +41,11 @@ beforeAll(async () => {
   chatId = createMockChatConfigForDir(chatRoot);
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
-    captureException,
     rootDir: WorkspaceDirSchema.parse(root),
     workFoldersDir: AbsolutePathSchema.parse(path.join(root, "work")),
     workspaceMachineDir: AbsolutePathSchema.parse(path.join(root, "machine")),
   });
+  installReporter(captureException);
   await fs.mkdir(workDir(chatId), { recursive: true });
   setBashWorkerFactory(() => {
     const worker = createTsxBashProcess();

@@ -40,6 +40,7 @@ import { MOCK_WORKSPACE_ROOT } from "./mock-workspace-root";
 import { forgetChat, placeChat } from "../../lib/record-folders";
 import { StoreId } from "../../schemas/store-id";
 import { newDeviceId } from "../../lib/records/device-id";
+import { installReporter } from "../../lib/reporter";
 
 const MOCK_WORKSPACE_DIR = path.join(MOCK_WORKSPACE_ROOT, "workspace");
 // Outside the workspace, as this computer's folder for it is.
@@ -162,9 +163,10 @@ export function createMockChatConfig(
 
   // Register this model's provider config and mirror production, where the
   // process that runs the workspace publishes its config as the process
-  // singleton read by getWorkspaceConfig().
+  // singleton read by getWorkspaceConfig() and installs its reporter.
   mockProviderConfigs.set(config.id, config);
   setWorkspaceConfig(workspaceConfig);
+  installReporter(workspaceConfig.captureException);
   if (!options.unplaced) {
     knowChat(id);
   }

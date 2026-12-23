@@ -41,7 +41,7 @@ import { chatDir, resolveChat } from "./record-folders";
 import { setChatModel, setChatModelChoice } from "./chat-settings";
 import { grantFile, grantFolder } from "./chat/grants";
 import { sessionRole } from "./chat/children";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 import { shellPath } from "./workspace-fs-layout";
 import { TypedError } from "./errors";
 import {
@@ -123,7 +123,7 @@ export async function newMessage({
   const stored = await ChatReads.history({ chatId, sessionId });
   if (stored.isErr()) {
     // What to tell the agent is best-effort; never block sending.
-    getWorkspaceConfig().captureException(stored.error);
+    report(stored.error);
   }
   // What the session has been told, which the notes on this message are
   // worked out from.
@@ -421,7 +421,7 @@ export async function computerNotesMessage({
   const at = { createdAt, messageId, sessionId };
   const stored = await ChatReads.history({ chatId, sessionId });
   if (stored.isErr()) {
-    getWorkspaceConfig().captureException(stored.error);
+    report(stored.error);
   }
   const history = stored.unwrapOr(ownHistory([]));
   const prompt = asked.parts
@@ -778,7 +778,7 @@ async function createAdminAskOpenPart({
 }): Promise<SessionMessagePart.Type | undefined> {
   // What to tell the agent is best-effort; never block sending.
   const commands = await openAdminCommands(chatId).catch((error: unknown) => {
-    getWorkspaceConfig().captureException(error);
+    report(error);
     return [];
   });
   return commands.length === 0

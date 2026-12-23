@@ -17,7 +17,7 @@ import { startWorkDirReap } from "./work-dir-reap";
 import { startWorkSummaries } from "./work-summary";
 import { startAwakeClock } from "../awake-clock";
 import { getToolByType } from "../../tools/all";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 
 /**
  * Everything a chat needs from the process that owns the workspace
@@ -57,7 +57,7 @@ export function attachChats(workspaceRef: WorkspaceActorRef): void {
   startJobWake(workspaceRef);
   startAppEvents(workspaceRef);
   startSignInWake(workspaceRef);
-  startVideoJobs().catch(getWorkspaceConfig().captureException);
+  startVideoJobs().catch(report);
   startAskDriver(workspaceRef);
   startChatSettle();
   startChatRetitle();

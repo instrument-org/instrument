@@ -2,7 +2,15 @@ import fs from "node:fs/promises";
 import { omit } from "radashi";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
@@ -22,6 +30,7 @@ import { workDir } from "./work-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
+import { installReporter } from "./reporter";
 
 let rootDir: string;
 let trashed: string[];
@@ -227,11 +236,13 @@ describe("trashChat", () => {
     const work = workDir(chat);
     await fs.mkdir(path.join(work, "work"), { recursive: true });
     const reported: unknown[] = [];
+    onTestFinished(
+      installReporter((error: unknown) => {
+        reported.push(error);
+      }),
+    );
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      captureException: (error: unknown) => {
-        reported.push(error);
-      },
       trashItem: async (item: string) => {
         if (item === work) {
           throw new Error("A file in it is open");

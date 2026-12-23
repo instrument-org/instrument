@@ -5,6 +5,7 @@ import { type CloudService } from "../schemas/cloud-service";
 import { type WorkspaceConfig } from "../types";
 import { openOwnFileToRead } from "./own-file";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 
 /**
  * The way to read the contents of a file under the workspace root.
@@ -422,7 +423,7 @@ export function askForDownload(file: string): void {
   askedAt.set(file, { at: now, ino });
   requestDownload(file).catch((error: unknown) => {
     askedAt.delete(file);
-    getWorkspaceConfig().captureException(error);
+    report(error);
   });
 }
 

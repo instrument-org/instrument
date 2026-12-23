@@ -54,6 +54,7 @@ import {
   tabNewsNote,
 } from "./agent-browser-tab-news";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import {
   hostPathOf,
   type ReachedPath,
@@ -1427,7 +1428,7 @@ export function createAgentBrowserCommand({
         ? undefined
         : await tabToReuse({ chatId, sessionId, url: reuseUrl }).catch(
             (error: unknown) => {
-              workspaceConfig.captureException(error);
+              report(error);
               return undefined;
             },
           );
@@ -1500,7 +1501,7 @@ export function createAgentBrowserCommand({
           ? undefined
           : await placeForOpen({ chatId, from, sessionId, url: openUrl }).catch(
               (error: unknown) => {
-                workspaceConfig.captureException(error);
+                report(error);
                 return undefined;
               },
             );
@@ -1786,9 +1787,7 @@ export function createAgentBrowserCommand({
         ? tabsActedInBy(sessionId)[0]
         : undefined;
     if (actedIn !== undefined) {
-      await bringAcrossOnInput(chatId, actedIn).catch(
-        workspaceConfig.captureException,
-      );
+      await bringAcrossOnInput(chatId, actedIn).catch(report);
     }
 
     if (drivesPage && exitCode === 0 && readsLiveRegionsFirst(resolvedArgs)) {
@@ -2199,7 +2198,7 @@ async function recordDrivenTabHosts({
     );
     const urls = loaded.flatMap((read) => {
       if (read.status === "rejected") {
-        getWorkspaceConfig().captureException(read.reason);
+        report(read.reason);
         return [];
       }
       return read.value ? [read.value] : [];
@@ -2209,10 +2208,10 @@ async function recordDrivenTabHosts({
     }
     const result = await recordVisitedHosts({ sessionId, chatId, urls });
     if (result.isErr()) {
-      getWorkspaceConfig().captureException(result.error);
+      report(result.error);
     }
   } catch (error) {
-    getWorkspaceConfig().captureException(error);
+    report(error);
   }
 }
 

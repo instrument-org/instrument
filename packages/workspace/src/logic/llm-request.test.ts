@@ -47,7 +47,6 @@ import { turnNoteFor } from "../lib/turn-note";
 import { DEFAULT_MAX_OUTPUT_TOKENS } from "../lib/llm-token-limits";
 import { mediaDigest } from "../lib/refused-media";
 import { SESSION_CONTEXT_VERSION } from "../lib/session-baseline";
-import { getWorkspaceConfig } from "../lib/workspace-config";
 import { RelativePathSchema } from "../schemas/paths";
 import { type SessionMessage } from "../schemas/session/message";
 import { SessionMessagePart } from "../schemas/session/message-part";
@@ -58,6 +57,7 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { withRecordsInPlace } from "../test/helpers/with-test-records";
 import { TOOLS } from "../tools/all";
 import { llmRequestLogic } from "./llm-request";
+import { spyOnReports } from "../test/helpers/report-spy";
 
 vi.mock(import("ulid"));
 
@@ -718,9 +718,7 @@ describe("llmRequestLogic", () => {
         },
         chunks: [],
       });
-      const captureException = vi
-        .spyOn(getWorkspaceConfig(), "captureException")
-        .mockImplementation(() => {});
+      const captureException = spyOnReports();
 
       const { messages } = await runTestMachine(testMachine);
 
@@ -788,9 +786,7 @@ describe("llmRequestLogic", () => {
         },
         chunks: [],
       });
-      const captureException = vi
-        .spyOn(getWorkspaceConfig(), "captureException")
-        .mockImplementation(() => {});
+      const captureException = spyOnReports();
 
       await runTestMachine(testMachine);
 
@@ -1620,10 +1616,7 @@ describe("llmRequestLogic", () => {
           { id: "1", type: "text-end" },
         ],
       });
-      const captureException = vi.spyOn(
-        getWorkspaceConfig(),
-        "captureException",
-      );
+      const captureException = spyOnReports();
 
       const { messages } = await runTestMachine(testMachine);
 
@@ -2027,7 +2020,7 @@ describe("llmRequestLogic", () => {
       kind: "correction",
       text: "Check the links in your reply.",
     });
-    const captureException = vi.spyOn(getWorkspaceConfig(), "captureException");
+    const captureException = spyOnReports();
 
     const { messages } = await runTestMachine(testMachine);
     savePartSpy.mockRestore();
@@ -2162,7 +2155,7 @@ describe("llmRequestLogic", () => {
 
       const { error } = await failingRequest("answers", () => {
         vi.spyOn(ChatWrites, "savePart").mockImplementation(save);
-        captureException = vi.spyOn(getWorkspaceConfig(), "captureException");
+        captureException = spyOnReports();
       });
 
       expect(error).toEqual(unbroken);

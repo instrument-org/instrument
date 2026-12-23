@@ -10,6 +10,7 @@ import path from "node:path";
 import { afterAll, beforeAll } from "vitest";
 
 import { createMemoryAppsConfig } from "../lib/apps/memory-config";
+import { installReporter } from "../lib/reporter";
 import { createEventStream } from "../lib/event-stream";
 import { readChatIndexOnFirstUse } from "../lib/chat-index-first-use";
 import {
@@ -68,6 +69,8 @@ const rejectBrowserTarget = () => {
 // Each test points the config at chats folders of its own, which no launch
 // has read the chat index of.
 readChatIndexOnFirstUse();
+// Reports go nowhere until the hook below reports to main over a port.
+installReporter(noop);
 setWorkspaceConfig({
   apps: createMemoryAppsConfig(),
   appVersion: "0.0.0-test",
@@ -140,8 +143,10 @@ setWorkspaceConfig({
 let testRecords: import("../lib/records/chat-records").ChatRecords | undefined;
 
 // Every test reaches the config's functions as the workspace's host does:
-// served by a main over a port and read back (`config-through-main.ts`). Set
-// in a hook, as the records are, since what it imports reaches `store-id`.
+// served by a main over a port and read back (`config-through-main.ts`), and
+// reports through main's `captureException` there, as the host's reporter
+// does. Set in a hook, as the records are, since what it imports reaches
+// `store-id`.
 // The link is never closed: a call a test leaves waiting stays waiting,
 // where closing the link would fail it. A member a test sets itself
 // (`setWorkspaceConfig`) is reached in process.
@@ -156,6 +161,7 @@ beforeAll(async () => {
     },
   });
   setWorkspaceConfig({ ...config, ...fromMain.config });
+  installReporter(fromMain.config.captureException);
   const [{ ChatRecords, installChatRecords }, { chatDir }] = await Promise.all([
     import("../lib/records/chat-records"),
     import("../lib/record-folders"),

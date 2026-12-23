@@ -10,6 +10,7 @@ import { ChatReads } from "../chat-reads";
 import { chatModelURI } from "../chat-settings";
 import { updateSessionTitle } from "../update-session-title";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { nameChat } from "./chat-name";
 import { settleChatTitle } from "./chats";
 import { lastAssistantTextIn } from "./reply-excerpt";
@@ -94,7 +95,7 @@ export async function retitleChat({
     return undefined;
   }
   const model = await fetchModel({
-    captureException: workspaceConfig.captureException,
+    captureException: report,
     configs: workspaceConfig.getAIProviderConfigs(),
     modelCache: workspaceConfig.modelCache,
     modelRoutes: workspaceConfig.modelRoutes,
@@ -156,7 +157,7 @@ export function startChatRetitle(): void {
       try {
         await retitleOnSettle(payload);
       } catch (error) {
-        getWorkspaceConfig().captureException(error);
+        report(error);
       }
     }
   })();

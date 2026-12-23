@@ -11,6 +11,7 @@ import {
 } from "../local-records/records-copy";
 import { runningPlace } from "../synced-store/held-stores";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { versionMatches, workspaceTables } from "../workspace-db";
 import { tailHash } from "../records/record-writer";
 import { type LinesRead, readLinesFrom } from "../workspace-files";
@@ -292,7 +293,7 @@ async function catchUpActivity(database: DatabaseSync): Promise<void> {
       if (database.isTransaction) {
         database.exec("ROLLBACK");
       }
-      report(error);
+      reportOnce(error);
     }
   }
 }
@@ -324,14 +325,12 @@ async function readable(): Promise<DatabaseSync | undefined> {
   return db;
 }
 
-function report(error: unknown) {
+function reportOnce(error: unknown) {
   if (reported) {
     return;
   }
   reported = true;
-  getWorkspaceConfig().captureException(
-    new Error("The activity log could not be written", { cause: error }),
-  );
+  report(new Error("The activity log could not be written", { cause: error }));
 }
 
 function totalOf(entry: ActivityEntry): null | number {
@@ -394,7 +393,7 @@ export function insertActivity(entry: ActivityEntry): void {
     fs.appendFileSync(file, lineOf(row));
     db.prepare(INSERT_ROW).run(...KEYS.map((key) => row[key]));
   } catch (error) {
-    report(error);
+    reportOnce(error);
   }
 }
 

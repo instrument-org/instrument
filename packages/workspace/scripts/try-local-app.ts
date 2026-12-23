@@ -31,6 +31,7 @@ import { formatAppTestReport, runAppTest } from "../src/lib/apps/test-app";
 import { setWorkspaceConfig } from "../src/lib/workspace-config";
 import { AbsolutePathSchema } from "../src/schemas/paths";
 import { createStubWorkspaceConfig } from "./lib/stub-workspace-config";
+import { installReporter } from "../src/lib/reporter";
 
 const argv = process.argv.slice(2);
 
@@ -87,6 +88,7 @@ async function main(): Promise<number> {
     tasksDir: path.join(rootDir, "tasks"),
   });
   setWorkspaceConfig(config);
+  installReporter(config.captureException);
 
   await writeApp({
     guide: "A local MCP server, for checking that it runs.\n",

@@ -33,6 +33,7 @@ import {
 import { sessionToolFs, type ToolFs } from "../tool-fs";
 import { getWorkspaceActorRef } from "../workspace-actor-ref";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { enqueueWake, type WakePart } from "./wake-queue";
 
 /*
@@ -157,7 +158,7 @@ export async function startVideoJobs(
     return;
   }
   if (read.kind === "unreadable") {
-    getWorkspaceConfig().captureException(
+    report(
       new Error("The videos being made can't be read", { cause: read.cause }),
     );
     return;
@@ -590,8 +591,4 @@ async function forget(id: StoreId.Part) {
     publisher.publish("videoJobs.changed", { id: job.chatId });
   }
   await updateJsonRecord(jobsFile(), () => ({ [id]: undefined })).catch(report);
-}
-
-function report(error: unknown) {
-  getWorkspaceConfig().captureException(error);
 }

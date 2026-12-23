@@ -64,6 +64,7 @@ import {
 import { renderUserView } from "./lib/user-view";
 import { StoreId } from "../src/schemas/store-id";
 import { type ChatId } from "../src/schemas/chat-id";
+import { installReporter } from "../src/lib/reporter";
 
 export interface RollupSummary {
   /**
@@ -273,6 +274,7 @@ export async function generateReport({
   // so a report generated at the end of a run keeps the machine's own config.
   if (!hasWorkspaceConfig()) {
     setWorkspaceConfig(workspaceConfig);
+    installReporter(workspaceConfig.captureException);
     await loadChatIndex();
   }
   // Every read of a chat goes through the records a workspace puts in place

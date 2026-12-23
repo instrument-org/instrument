@@ -12,6 +12,7 @@ import {
   parseScriptRunnerArgs,
   resolveCommandContext,
 } from "./utils";
+import { spyOnReports } from "../../test/helpers/report-spy";
 
 vi.mock(import("../run-uv"), async (importOriginal) => ({
   ...(await importOriginal()),
@@ -108,7 +109,7 @@ const KNOWN_OPTIONS = { v: { type: "boolean" } } as const;
 
 describe("parseScriptRunnerArgs", () => {
   it("does not report unknown options that appear after the script file", () => {
-    const captureException = vi.spyOn(getWorkspaceConfig(), "captureException");
+    const captureException = spyOnReports();
 
     parseScriptRunnerArgs(
       "tsx",
@@ -117,11 +118,10 @@ describe("parseScriptRunnerArgs", () => {
     );
 
     expect(captureException).not.toHaveBeenCalled();
-    captureException.mockRestore();
   });
 
   it("reports unknown options that appear before the script file", () => {
-    const captureException = vi.spyOn(getWorkspaceConfig(), "captureException");
+    const captureException = spyOnReports();
 
     parseScriptRunnerArgs(
       "tsx",
@@ -145,6 +145,5 @@ describe("parseScriptRunnerArgs", () => {
       ]
     `,
     );
-    captureException.mockRestore();
   });
 });

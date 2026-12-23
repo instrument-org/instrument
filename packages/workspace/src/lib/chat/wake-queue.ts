@@ -17,6 +17,7 @@ import { recordChanged } from "../record-changes";
 import { resolveChat, sessionOfChat } from "../record-folders";
 import { ChatReads } from "../chat-reads";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { layoutParts } from "../group-layout-parts";
 import { layoutNow } from "./window-tab";
 import { isWorking } from "./activity";
@@ -277,7 +278,7 @@ function fire(key: string) {
   entry.release();
   delivered
     .catch((error: unknown) => {
-      getWorkspaceConfig().captureException(error);
+      report(error);
     })
     .finally(entry.settle);
 }
@@ -385,7 +386,7 @@ export async function saveNote(
             history: await ChatReads.history({ chatId, sessionId }).match(
               ({ messages }) => messages,
               (error) => {
-                getWorkspaceConfig().captureException(error);
+                report(error);
                 return [];
               },
             ),
@@ -453,7 +454,7 @@ export async function saveFailedTurn(
     chatId,
   );
   if (written.isErr()) {
-    getWorkspaceConfig().captureException(written.error);
+    report(written.error);
   }
 }
 
@@ -495,7 +496,7 @@ async function wakeModelURI(
   if (!ranOn) {
     return { error: new Error("The chat has no model chosen"), ok: false };
   }
-  getWorkspaceConfig().captureException(
+  report(
     new Error(
       `Chat ${chatId} read no model setting at a wake, though its session ran on one; woke it on that model`,
     ),
@@ -534,7 +535,7 @@ async function wakeModel(settled: Awaited<ReturnType<typeof wakeModelURI>>) {
   const workspaceConfig = getWorkspaceConfig();
   const lookUp = () =>
     fetchModel({
-      captureException: workspaceConfig.captureException,
+      captureException: report,
       configs: workspaceConfig.getAIProviderConfigs(),
       modelCache: workspaceConfig.modelCache,
       modelRoutes: workspaceConfig.modelRoutes,

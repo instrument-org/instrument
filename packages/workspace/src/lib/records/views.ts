@@ -11,7 +11,7 @@ import { isToolPart } from "../is-tool-part";
 import { type ChatRead } from "./chat-records";
 import { BlobNotAtHand } from "./blobs";
 import { historyOf, mapHistory, type SessionHistory } from "./fold";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import {
   type LoadBlob,
   partFromRecord,
@@ -448,7 +448,7 @@ async function inflated(
       throw error;
     }
     if (!isMissing(error) && !(error instanceof BlobNotAtHand)) {
-      getWorkspaceConfig().captureException(error, { area: "chat-blobs" });
+      report(error, { area: "chat-blobs" });
     }
     return (
       (await partFromRecordWithoutUnread(part, load)) ??

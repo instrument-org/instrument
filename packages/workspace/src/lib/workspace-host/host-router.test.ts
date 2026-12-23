@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { type WorkspaceRPCContext } from "../../rpc/base";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
@@ -6,6 +6,7 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { hostClientInProcess } from "../../test/helpers/host-client-in-process";
 import { applyInbox } from "./internal/inbox";
 import { ChatIdSchema } from "../../schemas/chat-id";
+import { spyOnReports } from "../../test/helpers/report-spy";
 
 function context(): WorkspaceRPCContext {
   return {
@@ -78,7 +79,7 @@ describe("applyInbox", () => {
 
   it("applies the rest of a batch past one that fails, capturing its type", async () => {
     const applied: number[] = [];
-    const captureException = vi.fn();
+    const captureException = spyOnReports();
     const byType = {
       fails: () => {
         throw new Error("no such tab");
@@ -93,14 +94,7 @@ describe("applyInbox", () => {
       { type: "gone" },
       { n: 2, type: "noted" },
     ];
-    await applyInbox(
-      messages,
-      {
-        ...context(),
-        workspaceConfig: { ...getWorkspaceConfig(), captureException },
-      },
-      byType,
-    );
+    await applyInbox(messages, context(), byType);
     expect(applied).toEqual([1, 2]);
     expect(captureException.mock.calls).toEqual([
       [new Error("no such tab"), { area: "inbox", data: { type: "fails" } }],

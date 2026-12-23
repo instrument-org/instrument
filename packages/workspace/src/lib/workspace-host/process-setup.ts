@@ -11,7 +11,7 @@ import {
   installProxyDispatcher,
   lastKnownInstalledProxyFor,
 } from "../system-proxy";
-import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
+import { hasReporter, report } from "../reporter";
 import { type MainClient } from "./main-contract";
 
 /**
@@ -70,9 +70,9 @@ interface ProcessEvents {
  * aborted fetch, an actor torn down mid-flight), and each one ending the
  * host would end every chat running in it.
  *
- * Each goes to main through the workspace's `captureException` once the
- * workspace has its config, and to this process's stderr, which main logs,
- * before then or when `captureException` throws. A network drop is the
+ * Each goes to main through the host's reporter (`report`) once the start
+ * has installed it, and to this process's stderr, which main logs, before
+ * then or when the reporter throws. A network drop is the
  * person's connection rather than a bug, so it is only written to stderr, as
  * main only logs it.
  */
@@ -92,8 +92,8 @@ function reportProcessError(
   let network = false;
   try {
     network = isExpectedNetworkError(error);
-    if (!network && hasWorkspaceConfig()) {
-      getWorkspaceConfig().captureException(error, {
+    if (!network && hasReporter()) {
+      report(error, {
         handled: false,
         mechanism: origin,
       });

@@ -1,5 +1,6 @@
 import { type BrowserTargetId } from "../../../../types";
 import { sendTabGuest } from "../../../open-tab-guest";
+import { report } from "../../../reporter";
 import { type InboxHandlers } from "./handlers";
 
 /** What main tells the host of the windows and tabs it keeps. */
@@ -20,7 +21,7 @@ export const tabHostInbox = {
     }: { restoreUrl?: string; targetId: BrowserTargetId; url?: string },
     { workspaceConfig, workspaceRef },
   ) => {
-    const { browser, captureException } = workspaceConfig;
+    const { browser } = workspaceConfig;
     sendTabGuest(
       {
         ...(restoreUrl === undefined ? {} : { restoreUrl }),
@@ -29,7 +30,7 @@ export const tabHostInbox = {
       },
       {
         browser,
-        captureException,
+        captureException: report,
         register: (target) => {
           workspaceRef.send({
             type: "registerBrowserTarget",
@@ -37,7 +38,7 @@ export const tabHostInbox = {
           });
         },
       },
-    ).catch(captureException);
+    ).catch(report);
   },
   /**
    * The guests main's browser has up as this run starts, spares aside:

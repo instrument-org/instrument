@@ -34,7 +34,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
-import { type WorkspaceConfig } from "../types";
 import { recordActivity } from "./activity/record";
 import { classifyProviderError } from "./classify-provider-error";
 import { TypedError } from "./errors";
@@ -44,6 +43,7 @@ import {
   retryDelayMs,
 } from "./provider-retry";
 import { type SelectedImageModel } from "./select-media-model";
+import { report } from "./reporter";
 
 /**
  * Our platform turned an image away for the account's plan: no plan that
@@ -176,7 +176,6 @@ export async function generateBufferedImage({
   sessionId,
   signal,
   sourceImages,
-  workspaceConfig,
 }: {
   count: number;
   parameters?: ImageGenerationParameters;
@@ -185,7 +184,6 @@ export async function generateBufferedImage({
   sessionId: StoreId.Session;
   signal: AbortSignal;
   sourceImages?: Buffer[];
-  workspaceConfig: WorkspaceConfig;
 }) {
   const { config, entry, model } = resolved;
 
@@ -291,7 +289,7 @@ export async function generateBufferedImage({
         !signal.aborted &&
         classifyProviderError(generationError).kind === "unknown"
       ) {
-        workspaceConfig.captureException(error);
+        report(error);
       }
       return error;
     },
@@ -355,7 +353,6 @@ type ImageStreamArgs = {
   sourceImages?: Buffer[];
   /** The chat asking, which its record of model requests files the image under. */
   chatId: ChatId;
-  workspaceConfig: WorkspaceConfig;
   workspaceServerURL: WorkspaceServerURL;
 };
 
@@ -445,7 +442,6 @@ async function* imagesFrom(
     sessionId: args.sessionId,
     signal: args.signal,
     sourceImages: args.sourceImages,
-    workspaceConfig: args.workspaceConfig,
   });
   if (result.isErr()) {
     yield err(result.error);
@@ -479,7 +475,6 @@ async function* streamViaOpenRouter(args: {
   prompt: string;
   sessionId: StoreId.Session;
   signal: AbortSignal;
-  workspaceConfig: WorkspaceConfig;
   workspaceServerURL: WorkspaceServerURL;
 }) {
   const modelId = args.model.id;
@@ -497,7 +492,7 @@ async function* streamViaOpenRouter(args: {
   const fail = (message: string, responseBody?: string) => {
     const error = new TypedError.APICall(message, { responseBody });
     if (!args.signal.aborted) {
-      args.workspaceConfig.captureException(error);
+      report(error);
     }
     return err(error);
   };

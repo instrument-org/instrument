@@ -4,7 +4,7 @@ import { type ModelMessage } from "ai";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { type SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
@@ -18,7 +18,7 @@ import {
   withRecordedClearing,
 } from "./tool-result-clearing";
 import { workDir } from "./work-dir";
-import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
+import { installReporter } from "./reporter";
 
 const messageId = (value: string) => value as StoreId.Message;
 const partId = (value: string) => value as StoreId.Part;
@@ -515,12 +515,11 @@ describe("saveClearedResults", () => {
       path.join(root, "work", "2026-11-30-clearing"),
     );
     const reported: unknown[] = [];
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      captureException: (error: unknown) => {
+    onTestFinished(
+      installReporter((error: unknown) => {
         reported.push(error);
-      },
-    });
+      }),
+    );
     const elsewhere = path.join(root, "elsewhere");
     await fs.mkdir(elsewhere);
     await fs.mkdir(workDir(chatId), { recursive: true });

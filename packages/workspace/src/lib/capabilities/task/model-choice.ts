@@ -3,6 +3,7 @@ import { fetchModel } from "@instrument-org/ai-gateway";
 import { chatModelURI } from "../../chat-settings";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { type ChatId } from "../../../schemas/chat-id";
+import { report } from "../../reporter";
 
 /**
  * The model this conversation's picker is on, which is the one every task it
@@ -19,7 +20,7 @@ export async function chatModel(command: string, context: { chatId: ChatId }) {
   }
   const workspaceConfig = getWorkspaceConfig();
   const result = await fetchModel({
-    captureException: workspaceConfig.captureException,
+    captureException: report,
     configs: workspaceConfig.getAIProviderConfigs(),
     modelCache: workspaceConfig.modelCache,
     modelRoutes: workspaceConfig.modelRoutes,

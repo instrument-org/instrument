@@ -15,6 +15,7 @@ import {
 import { err, ok, type Result } from "neverthrow";
 
 import { type WorkspaceConfig } from "../types";
+import { report } from "./reporter";
 
 /** Nothing connected makes this kind of media, so no model is set. */
 export class NoMediaProvider extends Error {
@@ -172,7 +173,7 @@ async function selected<Selected>(
     );
   }
   const found = await find({
-    captureException: workspaceConfig.captureException,
+    captureException: report,
     configs,
     uri,
   });

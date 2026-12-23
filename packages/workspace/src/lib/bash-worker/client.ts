@@ -30,6 +30,7 @@ import {
   terminateSubprocessTree,
 } from "../subprocess-tree";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import {
   noteMacosFolderAnswer,
   watchForMacosAsking,
@@ -339,7 +340,7 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
       return;
     }
     case "capture-exception": {
-      getWorkspaceConfig().captureException(
+      report(
         new ForwardedException(message.error, "bash-worker"),
         message.context,
       );
@@ -352,7 +353,7 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
         entry.sinkDone = entry.sinkDone
           .then(() => sink(message.text))
           .catch((error: unknown) => {
-            getWorkspaceConfig().captureException(error);
+            report(error);
           });
       }
       // Acknowledged once delivered, which is what holds a chatty process
@@ -499,7 +500,7 @@ function retire(instance: WorkerInstance, error: Error) {
   if (instance.retired) {
     return;
   }
-  getWorkspaceConfig().captureException(error);
+  report(error);
   settleOwed(instance, error);
 }
 

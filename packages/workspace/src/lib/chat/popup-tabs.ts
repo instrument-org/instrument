@@ -1,8 +1,8 @@
 import { type BrowserTargetId, parseBrowserTargetId } from "../../types";
 import { actsIn, owePopup, tabOfPage } from "../tab-activity";
-import { getWorkspaceConfig } from "../workspace-config";
 import { noteOpenedTab } from "./chat-tabs";
 import { closeTabsOverCap } from "./tab-cap";
+import { report } from "../reporter";
 
 /**
  * A page an agent drives asked for a window of its own (`window.open`), which
@@ -23,8 +23,7 @@ export function notePageOpenedTab(
     return;
   }
   owePopup(opener.sessionId, { from: fromTab, tabId, url });
-  const { captureException } = getWorkspaceConfig();
   void noteOpenedTab(opener.chatId, targetId, opener.sessionId)
     .then(() => closeTabsOverCap(opener.chatId))
-    .catch(captureException);
+    .catch(report);
 }

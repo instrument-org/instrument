@@ -28,6 +28,7 @@ import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
 import { startRun } from "../evals/lib/start-run";
 import { env } from "./lib/env";
 import { newDeviceId } from "../src/lib/records/device-id";
+import { installReporter } from "../src/lib/reporter";
 
 const PROVIDER_CONFIGS: AIGatewayProviderConfig.Type[] = [
   {
@@ -147,6 +148,7 @@ const config = workspaceConfigOf({
   ),
   webSearch: unavailableWebSearchClient,
 });
+installReporter(config.captureException);
 const { workspaceRef: actor } = await startWorkspaceActor(
   { aiGatewayApp, config },
   {

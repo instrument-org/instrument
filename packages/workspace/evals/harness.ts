@@ -149,6 +149,7 @@ import { BrowserTargetIdSchema, type WorkspaceConfig } from "../src/types";
 import { makeToolBinIn } from "../scripts/lib/tool-bin-dir";
 import { newDeviceId } from "../src/lib/records/device-id";
 import { askedOnCard } from "../src/tools/connect-app-output";
+import { installReporter } from "../src/lib/reporter";
 
 /** The Seatbelt launcher the same build makes, which native commands start through. */
 const SEATBELT_LAUNCHER = path.resolve(
@@ -1274,6 +1275,7 @@ export async function buildEvalWorkspace(
         : { uutilsDir: UUTILS_DIR, uutilsOutsideSandbox: true }),
       webSearch: platformSearchClient(),
     });
+    installReporter(input.captureException);
     const { workspaceRef: actor } = await startWorkspaceActor({
       aiGatewayApp,
       config: workspaceConfigOf(input),

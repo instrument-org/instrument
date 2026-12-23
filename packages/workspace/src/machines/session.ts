@@ -29,6 +29,7 @@ import {
   type WhenDoneSend,
 } from "../lib/chat/when-done";
 import { getWorkspaceConfig } from "../lib/workspace-config";
+import { report } from "../lib/reporter";
 import { publisher } from "../rpc/publisher";
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
@@ -416,7 +417,7 @@ export const sessionMachine = setup({
     "*": {
       actions: ({ event, self }) => {
         logUnhandledEvent({
-          captureException: getWorkspaceConfig().captureException,
+          captureException: report,
           event,
           self,
         });
@@ -571,7 +572,7 @@ export const sessionMachine = setup({
         "agent.done": {
           actions: ({ event }) => {
             if (event.value.error) {
-              getWorkspaceConfig().captureException(event.value.error);
+              report(event.value.error);
             }
           },
           target: ".AgentDone",

@@ -15,6 +15,7 @@ import {
 } from "../../schemas/window-tab";
 import { base } from "../base";
 import { publisher } from "../publisher";
+import { report } from "../../lib/reporter";
 
 /**
  * Makes what the window opens on, the workspace folder every chat reaches,
@@ -39,7 +40,7 @@ const ensure = base
       void context.workspaceConfig
         .ensureOutputFolderIcon?.(outputFolderPath())
         .catch((error: unknown) => {
-          context.workspaceConfig.captureException(error);
+          report(error);
         });
     }
     return { folders: await folderReach(WINDOW_ID) };

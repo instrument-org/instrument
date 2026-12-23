@@ -7,6 +7,7 @@ import { type WorkspaceConfig } from "../../types";
 import { cappedTitle, numberedName, safeName } from "../folder-name";
 import { generateTitleFromUserMessage } from "../generate-title-from-user-message";
 import { listChats } from "./chats";
+import { report } from "../reporter";
 
 /**
  * How many of the person's other chats the titler sees: enough to cover what
@@ -124,7 +125,7 @@ export async function nameChat({
   // with nothing to tell it apart from and no name taken.
   const { recent, taken } = await namesBeside(chatId).catch(
     (error: unknown): NamesBeside => {
-      workspaceConfig.captureException(error);
+      report(error);
       return { recent: [], taken: new Set() };
     },
   );

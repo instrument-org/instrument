@@ -6,6 +6,7 @@ import { readInstructionsFile } from "./instructions-file";
 import { instructionsInContext } from "./instructions-in-context";
 import { getWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
+import { report } from "./reporter";
 
 /**
  * Only the workspace root's instructions apply to every chat and task: its
@@ -35,7 +36,7 @@ export async function readWorkspaceInstructions(): Promise<
     return { file, ...(instructions ? { instructions } : {}) };
   } catch (error) {
     // Failure to read is not evidence that earlier instructions were removed.
-    config.captureException(error);
+    report(error);
     return undefined;
   }
 }

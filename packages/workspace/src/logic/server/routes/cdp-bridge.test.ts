@@ -351,7 +351,6 @@ describe("openTargetSession on a local page", () => {
           () => guest.url,
         ),
       },
-      captureException: vi.fn(),
     } as unknown as WorkspaceConfig;
     const session = openTargetSession({
       onDetach: vi.fn(),
@@ -1258,7 +1257,6 @@ describe("openTargetSession with a frame in a process of its own", () => {
           () => guest.url,
         ),
       },
-      captureException: vi.fn(),
     } as unknown as WorkspaceConfig;
     const session = openTargetSession({
       onDetach: vi.fn(),

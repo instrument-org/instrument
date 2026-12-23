@@ -36,6 +36,7 @@ import {
   noteSetting,
   undoLeftOnPage,
 } from "./cdp-page-commands";
+import { report } from "../../../lib/reporter";
 
 // CDP wire envelopes. Inbound is from agent-browser (untrusted JSON), outbound
 // either has `result` (typed by command) or `error`, plus async event frames.
@@ -523,7 +524,7 @@ export function openTargetSession({
   });
   let queue = Promise.all([readDocument(), fileGate.load()])
     .then(noop)
-    .catch(workspaceConfig.captureException);
+    .catch(report);
 
   connectionsByTarget.set(
     targetId,
@@ -957,7 +958,7 @@ export function openTargetSession({
     // process gone), so the agent hears the refusal rather than waiting.
     const judged = !PASSES_CLOSED_FILE_GATE.test(method);
     if (judged && closedTo(frame) !== undefined) {
-      await readDocument().catch(workspaceConfig.captureException);
+      await readDocument().catch(report);
     }
     const gateRefusal = judged ? closedTo(frame) : undefined;
     if (gateRefusal !== undefined) {
@@ -1126,7 +1127,7 @@ export function openTargetSession({
       connectionsByTarget.delete(targetId);
       void workspaceConfig.browser
         .setAgentFileRoots(targetId, null)
-        .catch(workspaceConfig.captureException);
+        .catch(report);
       // With no agent left, nothing is watching the page's frames.
       if (watchedForFrames.delete(targetId) && !isGone) {
         void workspaceConfig.browser
@@ -1140,9 +1141,7 @@ export function openTargetSession({
     end,
     owns: (id) => id === sessionId || frames.get(id)?.announced === true,
     run: (message) => {
-      queue = queue
-        .then(() => handleCommand(message))
-        .catch(workspaceConfig.captureException);
+      queue = queue.then(() => handleCommand(message)).catch(report);
     },
     sessionId,
     targetId,

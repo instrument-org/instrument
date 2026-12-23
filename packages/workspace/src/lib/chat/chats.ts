@@ -23,7 +23,7 @@ import { type AskState, askStates, movedPastOf } from "./ask-states";
 import { cardLine, sortAsks } from "./asks";
 import { sessionOfChat } from "../record-folders";
 import { askOfKind } from "../../schemas/device-ask";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { indexedByRecords, kept, unkept } from "../workspace-index";
 import {
   type ChatActivity,
@@ -358,7 +358,7 @@ export function startChatUnreadOnSettle(): void {
           await markChatUnread(settle.id, { byUser: false });
         }
       } catch (error) {
-        getWorkspaceConfig().captureException(error);
+        report(error);
       }
     }
   })();
@@ -482,7 +482,7 @@ function checkSettled(chatId: ChatId) {
       });
     })
     .catch((error: unknown) => {
-      getWorkspaceConfig().captureException(error);
+      report(error);
     });
   settleChecks.set(chatId, check);
   void check.finally(() => {

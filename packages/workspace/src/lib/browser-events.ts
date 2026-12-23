@@ -1,7 +1,7 @@
 import { noop } from "radashi";
 
 import { type BrowserConfig, type BrowserTargetId } from "../types";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 
 /**
  * Hears what a guest tells (`BrowserConfig.events`) until the answer is
@@ -53,7 +53,7 @@ export function watchBrowserEvents(
     }
   };
   hear().catch((error: unknown) => {
-    getWorkspaceConfig().captureException(error);
+    report(error);
   });
   return () => {
     stopped.abort();
@@ -82,7 +82,7 @@ export function onTargetDestroyed(
       }
     },
     (error: unknown) => {
-      getWorkspaceConfig().captureException(error);
+      report(error);
     },
   );
   return () => {

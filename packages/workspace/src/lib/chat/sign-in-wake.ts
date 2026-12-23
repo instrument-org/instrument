@@ -10,6 +10,7 @@ import { isTypedByUser } from "../typed-by-user";
 import { imageOfferKey, isUnmadeImage } from "../unmade-image";
 import { isUnmadeVideo, videoOfferKey } from "../unmade-video";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { enqueueWake } from "./wake-queue";
 
 /** The session an image or a video was asked for in. */
@@ -197,7 +198,7 @@ async function wakeWaiting(
           workspaceRef,
         });
       } catch (error) {
-        getWorkspaceConfig().captureException(error);
+        report(error);
       }
     }),
   );

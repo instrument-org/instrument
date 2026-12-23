@@ -35,6 +35,7 @@ import {
 } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
 import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import { ownMessages } from "./activity";
 import { addChildTask, type ChatTask } from "./children";
 import { openOwnFileToRead, ownFolder } from "../own-file";
@@ -979,7 +980,7 @@ export async function answerAsksHere(
       await actions.startTask(chatId, chatSessionId, task);
       startFailedAt.delete(task.id);
     } catch (error) {
-      getWorkspaceConfig().captureException(error);
+      report(error);
       const firstAt = startFailedAt.get(task.id) ?? now.getTime();
       // A start that wrote the task's log is never tried again, so it ends
       // here whatever failed.

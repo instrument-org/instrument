@@ -41,6 +41,7 @@ import {
 } from "../system-proxy";
 import { lookUpNativeCommandProxy } from "../native-env";
 import { setWorkspaceConfig } from "../workspace-config";
+import { installReporter } from "../reporter";
 import { setMacosForwarder } from "../permissions/macos";
 import { setProtectionForwarder } from "../permissions/windows-protection";
 import { setSetupTouchForwarder } from "../setup-changes";
@@ -452,6 +453,9 @@ async function runExec({
   });
   // One config per process on main, so the latest snapshot is the only one.
   setWorkspaceConfig(workerConfig(config));
+  // What the commands run here report goes to the client, as the config's
+  // `captureException` does.
+  installReporter(captureException);
   // A worker's environment is a copy of main's, whose PATH is the one the
   // app was launched with, so the PATH programs run with comes with each
   // command.

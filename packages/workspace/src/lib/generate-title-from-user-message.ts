@@ -34,6 +34,7 @@ import {
 import { TASK_NAME_MAX_OUTPUT_TOKENS } from "./llm-token-limits";
 import { truncateAtWordBoundary } from "./sanitize-model-text";
 import { textForMessage } from "./text-for-message";
+import { report } from "./reporter";
 
 /**
  * Where an answer past the words it was asked to keep to is cut. A title a
@@ -170,7 +171,7 @@ export function generateTitleFromUserMessage({
       const userMessage = sections.join("\n\n");
 
       const aiSDKModelResult = await fetchAISDKModel({
-        captureException: workspaceConfig.captureException,
+        captureException: report,
         configs: workspaceConfig.getAIProviderConfigs(),
         modelCache: workspaceConfig.modelCache,
         modelRoutes: workspaceConfig.modelRoutes,
@@ -305,7 +306,7 @@ export function generateTitleFromUserMessage({
     ) {
       return;
     }
-    workspaceConfig.captureException(originalError);
+    report(originalError);
   });
 }
 

@@ -14,7 +14,7 @@ import {
 } from "../model-text/request/summary-instruction";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type ActivityCall, activityTelemetry } from "./activity/record";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 
 /**
  * Room for the summary the instruction asks for and then some: measured on
@@ -146,7 +146,7 @@ export async function summarizeBeforePriceStep({
   } catch (error) {
     // A Stop aborts the summary with the turn, which is no failure.
     if (!signal.aborted) {
-      getWorkspaceConfig().captureException(error, {
+      report(error, {
         area: "price-step-summary",
       });
     }

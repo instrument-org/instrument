@@ -17,6 +17,7 @@ import { DEFAULT_APPS_SERVER_PORT, LOOPBACK_HOST } from "./constants";
 import { setupCdpWebSocketBridge } from "./routes/cdp-sockets";
 import { type WorkspaceServerParentRef } from "./types";
 import { setWorkspaceServerPort } from "./url";
+import { report } from "../../lib/reporter";
 
 /**
  * The hosted limiter's acquire as the model proxy takes it, whose answer is
@@ -67,7 +68,7 @@ export const workspaceServerLogic = fromCallback<
     c.set("getAIProviderConfigs", input.workspaceConfig.getAIProviderConfigs);
     // What the gateway captures is the gateway's, wherever it is mounted.
     c.set("captureException", (error, context) => {
-      input.workspaceConfig.captureException(error, {
+      report(error, {
         area: "ai-gateway",
         ...context,
       });
@@ -104,9 +105,7 @@ export const workspaceServerLogic = fromCallback<
       // exception, which ends a process with no listener for one and reaches
       // the host's listener (`reportProcessErrors`) with nothing naming the server.
       startedServer.on("error", (error) => {
-        input.workspaceConfig.captureException(
-          new Error("Workspace server error", { cause: error }),
-        );
+        report(new Error("Workspace server error", { cause: error }));
       });
 
       setupCdpWebSocketBridge(

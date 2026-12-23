@@ -6,7 +6,7 @@ import { type ToldDigests } from "../schemas/told";
 import { baselineRecorded, partsAfter } from "./last-told";
 import { type SetupChange } from "./setup-changes";
 import { type SetupSnapshot, snapshotSetup } from "./setup-snapshot";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 
 /**
  * The kinds the agent is told about here. Memories, projects and apps have
@@ -103,7 +103,7 @@ export async function createSetupNewsPart({
       type: "data-setupNews",
     };
   } catch (error) {
-    getWorkspaceConfig().captureException(error);
+    report(error);
     return undefined;
   }
 }

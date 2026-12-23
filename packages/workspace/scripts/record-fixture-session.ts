@@ -59,6 +59,7 @@ import {
   fixtureChatSessionPath,
   fixtureSessionPath,
 } from "./lib/workspace-fixture";
+import { installReporter } from "../src/lib/reporter";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -110,6 +111,7 @@ async function recordTask({
     ...createStubWorkspaceConfig({ tasksDir: path.dirname(chatDir) }),
     chatsDir: AbsolutePathSchema.parse(path.dirname(chatDir)),
   });
+  installReporter(() => undefined);
   await loadChatIndex();
   const id = ChatIdSchema.parse(path.basename(chatDir));
   if (resolveChat(id) === undefined) {
@@ -251,6 +253,7 @@ async function recordChat({
       tasksDir: AbsolutePathSchema.parse(path.join(rootDir, TASKS_DIR_NAME)),
     }),
   );
+  installReporter(() => undefined);
   // Brings a log still only in the cloud down, which the index passes over.
   await chatSessionIn(chatDir);
   await loadChatIndex();

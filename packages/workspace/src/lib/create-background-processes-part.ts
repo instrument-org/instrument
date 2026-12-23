@@ -4,7 +4,7 @@ import { StoreId } from "../schemas/store-id";
 import { jobHandedTo, listBackgroundProcesses } from "./background-processes";
 import { getCurrentDate } from "./get-current-date";
 import { partsAfter } from "./last-told";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 import { awakeMs } from "./awake-clock";
 
 /**
@@ -123,7 +123,7 @@ export async function createBackgroundProcessesPart({
       type: "data-backgroundProcesses",
     };
   } catch (error) {
-    getWorkspaceConfig().captureException(error);
+    report(error);
     return undefined;
   }
 }

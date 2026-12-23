@@ -2,7 +2,7 @@ import { MAX_TITLE_WORDS } from "@instrument-org/shared";
 import { APICallError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import os from "node:os";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
@@ -17,6 +17,7 @@ import {
 } from "./generate-title-from-user-message";
 import { TASK_NAME_MAX_OUTPUT_TOKENS } from "./llm-token-limits";
 import { getWorkspaceConfig } from "./workspace-config";
+import { installReporter } from "./reporter";
 
 function createMockLanguageModel(
   text: string,
@@ -92,12 +93,10 @@ function setupTest(
     model,
   });
 
-  const workspaceConfig = options.captureException
-    ? {
-        ...getWorkspaceConfig(),
-        captureException: options.captureException,
-      }
-    : getWorkspaceConfig();
+  if (options.captureException) {
+    onTestFinished(installReporter(options.captureException));
+  }
+  const workspaceConfig = getWorkspaceConfig();
 
   return {
     generate: (message: SessionMessage.UserWithParts = mockMessage) =>
@@ -121,12 +120,10 @@ function setupTestWithModel(
     model,
   });
 
-  const workspaceConfig = options.captureException
-    ? {
-        ...getWorkspaceConfig(),
-        captureException: options.captureException,
-      }
-    : getWorkspaceConfig();
+  if (options.captureException) {
+    onTestFinished(installReporter(options.captureException));
+  }
+  const workspaceConfig = getWorkspaceConfig();
 
   return {
     generate: (message: SessionMessage.UserWithParts = mockMessage) =>

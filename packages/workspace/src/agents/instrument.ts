@@ -24,7 +24,7 @@ import { currentEnvironment } from "../lib/environment";
 import { runningModelText } from "../model-text/notes/model-change-model-text";
 import { TypedError } from "../lib/errors";
 import { getCurrentDate } from "../lib/get-current-date";
-import { getWorkspaceConfig } from "../lib/workspace-config";
+import { report } from "../lib/reporter";
 import {
   beginBookmarkChangeTracking,
   consumeBookmarkChanges,
@@ -182,7 +182,7 @@ export const instrumentAgent = setupAgent({
           originals,
           sessionId,
         }).catch((error: unknown) => {
-          getWorkspaceConfig().captureException(error, {
+          report(error, {
             area: "file-versions",
           });
         });
@@ -272,7 +272,7 @@ export const instrumentAgent = setupAgent({
       return ok(undefined);
     });
     if (result.isErr()) {
-      getWorkspaceConfig().captureException(result.error);
+      report(result.error);
     }
   },
   onStart: async ({ sessionId, chatId }) => {
@@ -291,15 +291,15 @@ export const instrumentAgent = setupAgent({
       (await endOfTurnNote(options)) !== undefined;
     if (!goesOn) {
       await keepTurnFileVersions(options).catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error, {
+        report(error, {
           area: "file-versions",
         });
       });
       await keepTurnLinkedTabs(options).catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error, { area: "linked-tabs" });
+        report(error, { area: "linked-tabs" });
       });
       await keepTurnEndLayout(options).catch((error: unknown) => {
-        getWorkspaceConfig().captureException(error, {
+        report(error, {
           area: "turn-end-layout",
         });
       });

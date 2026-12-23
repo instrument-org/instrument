@@ -281,7 +281,6 @@ function connect(sessionId: StoreId.Session = SESSION_ID) {
     },
     answerTabAsk: ({ action }: { action: WindowTabAction }) =>
       Promise.resolve(windowAnswer(action) ?? { error: "no answer" }),
-    captureException: vi.fn(),
   } as unknown as WorkspaceConfig;
   bridgeConfig.config = config;
   handleTaskCdpClient(

@@ -70,6 +70,7 @@ import { unavailableWebSearchClient } from "../src/schemas/web-search";
 import { createStubBrowserConfig } from "../src/test/helpers/mock-chat-config";
 import { createTsxBashWorker } from "../src/test/helpers/tsx-bash-worker";
 import { newDeviceId } from "../src/lib/records/device-id";
+import { installReporter } from "../src/lib/reporter";
 
 function parseArgs(argv: string[]) {
   const attach: {
@@ -246,6 +247,7 @@ setWorkspaceConfig({
   userDataDir: AbsolutePathSchema.parse(machineDir),
   workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
 });
+installReporter(() => undefined);
 await loadChatIndex();
 // Every read of a chat goes through the records a workspace puts in place as
 // it opens, which `instrument chats` reads other chats by.

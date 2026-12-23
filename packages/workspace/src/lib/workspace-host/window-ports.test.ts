@@ -1,12 +1,11 @@
 import { type RouterClient } from "@orpc/server";
 import { MessageChannel } from "node:worker_threads";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { router as workspaceRouter } from "../../rpc";
 import { publisher } from "../../rpc/publisher";
 import { ChatIdSchema } from "../../schemas/chat-id";
-import { type WorkspaceConfig } from "../../types";
-import { setWorkspaceConfig } from "../workspace-config";
+import { installReporter } from "../reporter";
 import { overPort } from "./link";
 import { serveWindowPort } from "./window-ports";
 
@@ -95,11 +94,11 @@ describe("serveWindowPort", () => {
 
   it("sends main a window call's fault, named by its path", async () => {
     const captured: { error: unknown; rpcPath: unknown }[] = [];
-    setWorkspaceConfig({
-      captureException: (error: unknown, context?: { rpcPath?: unknown }) => {
+    onTestFinished(
+      installReporter((error, context) => {
         captured.push({ error, rpcPath: context?.rpcPath });
-      },
-    } as unknown as WorkspaceConfig);
+      }),
+    );
     const window = windowPort(7);
 
     await expect(

@@ -7,7 +7,7 @@ import { StoreId } from "../schemas/store-id";
 import { chatFolderSkills } from "./chat/chat-skills";
 import { renderSkillCatalog } from "./skill-catalog";
 import { type SkillInfo } from "./skills";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 import { shellPath } from "./workspace-fs-layout";
 
 /**
@@ -36,7 +36,7 @@ export async function createFolderSkillsPart({
       type: "data-folderSkills",
     };
   } catch (error) {
-    getWorkspaceConfig().captureException(error);
+    report(error);
     return undefined;
   }
 }

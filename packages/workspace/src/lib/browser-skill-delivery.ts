@@ -12,7 +12,7 @@ import { ChatReads } from "./chat-reads";
 import { modelWindow } from "./model-window";
 import { SKILL_ORIGINS } from "./skill-provenance";
 import { truncateSkillContent } from "./skills";
-import { getWorkspaceConfig } from "./workspace-config";
+import { report } from "./reporter";
 
 /**
  * The `agent-browser` skill's instructions as the bash tool hands them over
@@ -83,7 +83,7 @@ export async function browserSkillToDeliver({
       ? earlierBrowserSkill()
       : loadBrowserSkill();
   } catch (error) {
-    getWorkspaceConfig().captureException(error);
+    report(error);
     return undefined;
   }
 }

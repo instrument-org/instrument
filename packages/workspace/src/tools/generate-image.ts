@@ -463,7 +463,6 @@ async function* imageFrames({
     signal,
     sourceImages: sourceImageBuffers,
     chatId,
-    workspaceConfig: getWorkspaceConfig(),
     workspaceServerURL: getWorkspaceServerURL(),
   })) {
     if (chunk.isErr()) {

@@ -51,7 +51,7 @@ import {
   updatePermissionSettings,
 } from "../permissions/rules";
 import { sessionOfChat } from "../record-folders";
-import { getWorkspaceConfig } from "../workspace-config";
+import { report } from "../reporter";
 import {
   cancelPrint,
   changedOnCard,
@@ -145,7 +145,7 @@ function pass(
         try {
           moved = (await step(chatId, state, workspaceRef, started)) || moved;
         } catch (error) {
-          getWorkspaceConfig().captureException(error);
+          report(error);
         }
       }
       if (!moved) {
@@ -178,7 +178,7 @@ async function step(
     if (delivering) {
       // Written woken once it has been delivered or dropped; one that
       // failed is woken by a later pass.
-      delivering.then(markWoken).catch(getWorkspaceConfig().captureException);
+      delivering.then(markWoken).catch(report);
       return false;
     }
     return markWoken();
@@ -415,20 +415,16 @@ async function carryOut(
     // Kept before the close, so an asker that asks again meets it; one
     // that cannot be kept is reported, and the askers still hear the no.
     if (ask.on === "location") {
-      await answerLocationInChat(chatId, "declined").catch(
-        getWorkspaceConfig().captureException,
-      );
+      await answerLocationInChat(chatId, "declined").catch(report);
       if ("never" in answer && answer.never === true) {
-        await setLocationLevel("never").catch(
-          getWorkspaceConfig().captureException,
-        );
+        await setLocationLevel("never").catch(report);
       }
     }
     if (ask.on === "app" || ask.on === "folder") {
       const denied = await setDenied(chatId, ask.on, ask.target, true).then(
         () => true,
         (error: unknown) => {
-          getWorkspaceConfig().captureException(error);
+          report(error);
           return false;
         },
       );
@@ -439,9 +435,7 @@ async function carryOut(
         });
       }
       if ("never" in answer && answer.never === true) {
-        await setEveryChatLevel(ask, "never").catch(
-          getWorkspaceConfig().captureException,
-        );
+        await setEveryChatLevel(ask, "never").catch(report);
       }
     }
     await close(
@@ -1305,7 +1299,7 @@ export async function answerPrintAsk(
     });
   }
   await appendAnswer(chatId, askId, { kind: "print", ...given });
-  driveAsks(chatId, workspaceRef).catch(getWorkspaceConfig().captureException);
+  driveAsks(chatId, workspaceRef).catch(report);
 }
 
 /** Cancels the job a print card is printing; the card closes once the printer lets it go. */
@@ -1535,9 +1529,7 @@ export async function ownWaitingAsk(
  */
 export function startAskDriver(workspaceRef: WorkspaceActorRef): void {
   const drive = (chatId: ChatId) => {
-    driveAsks(chatId, workspaceRef).catch(
-      getWorkspaceConfig().captureException,
-    );
+    driveAsks(chatId, workspaceRef).catch(report);
   };
   publisher.subscribe("record.changed", ({ id, kind }) => {
     if (kind === "session") {
@@ -1546,11 +1538,9 @@ export function startAskDriver(workspaceRef: WorkspaceActorRef): void {
   });
   // The questions a turn asked go up once it is over.
   publisher.subscribe("session.done", ({ id, sessionId }) => {
-    releaseQuestions(id, sessionId).catch(
-      getWorkspaceConfig().captureException,
-    );
+    releaseQuestions(id, sessionId).catch(report);
   });
-  driveOwedAsks(workspaceRef).catch(getWorkspaceConfig().captureException);
+  driveOwedAsks(workspaceRef).catch(report);
 }
 
 /**
@@ -1611,7 +1601,7 @@ export async function driveOwedAsks(
         await driveAsks(chatId, workspaceRef);
       }
     } catch (error) {
-      getWorkspaceConfig().captureException(error);
+      report(error);
     }
   }
 }

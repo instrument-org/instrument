@@ -4,25 +4,25 @@ import { type WorkspaceRPCContext } from "../../../rpc/base";
 import { WorkspaceNotStartedError } from "../../workspace-not-started-error";
 import { type InboxHandlers } from "./inbox/handlers";
 
-/** The inbox module afresh, so each test's batches are numbered from 1. */
+/**
+ * The inbox module afresh, so each test's batches are numbered from 1, with
+ * the reporter it reports through, which no reporter is installed in yet.
+ */
 async function freshInbox() {
   vi.resetModules();
-  return { ...(await import("./inbox")), ...(await import("../crossing")) };
-}
-
-/** A context that captures into `captured`. */
-function capturingContext(captured: unknown[]): WorkspaceRPCContext {
   return {
-    // Only `captureException` is read where a message fails.
-    workspaceConfig: {
-      captureException: (error: unknown) => {
-        captured.push(error);
-      },
-    } as unknown as WorkspaceRPCContext["workspaceConfig"],
-    // Nothing here reads the actor.
-    workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+    ...(await import("./inbox")),
+    ...(await import("../crossing")),
+    ...(await import("../../reporter")),
   };
 }
+
+/** The context of a started workspace, whose config and actor nothing here reads. */
+const started: WorkspaceRPCContext = {
+  workspaceConfig:
+    undefined as unknown as WorkspaceRPCContext["workspaceConfig"],
+  workspaceRef: undefined as unknown as WorkspaceRPCContext["workspaceRef"],
+};
 
 /** What the host's context is before the workspace has started: reading it throws. */
 const notStarted: WorkspaceRPCContext = {
@@ -53,7 +53,7 @@ beforeEach(() => {
 describe("the host's inbox from main", () => {
   it("holds a batch that arrives after a gap until the one before it has applied", async () => {
     const { applyInboxBatch } = await freshInbox();
-    const context = capturingContext([]);
+    const context = started;
 
     await applyInboxBatch({ messages: [note("one")], seq: 1 }, context, noting);
     let thirdApplied = false;
@@ -83,7 +83,7 @@ describe("the host's inbox from main", () => {
     const { dropsBetween, resetConnectionDrops } =
       await import("../../connection-drops");
     resetConnectionDrops();
-    const context = capturingContext([]);
+    const context = started;
 
     const ended = call(
       inbox.post,
@@ -109,7 +109,7 @@ describe("the host's inbox from main", () => {
 
   it("lets a call a batch's own message makes past the barrier, which would wait on that batch", async () => {
     const { applyInboxBatch, whenInboxApplied } = await freshInbox();
-    const context = capturingContext([]);
+    const context = started;
     const asking: InboxHandlers = {
       ...noting,
       // As a handler that calls main, whose answer is stamped with a batch
@@ -136,7 +136,7 @@ describe("the host's inbox from main", () => {
 
   it("holds a call that work a batch started makes once that batch has applied", async () => {
     const { applyInboxBatch, whenInboxApplied } = await freshInbox();
-    const context = capturingContext([]);
+    const context = started;
     let later: Promise<void> | undefined;
     const starting: InboxHandlers = {
       ...noting,
@@ -166,7 +166,7 @@ describe("the host's inbox from main", () => {
 
   it("holds an answer outside the inbox until its batch has applied", async () => {
     const { applyInboxBatch, whenInboxApplied } = await freshInbox();
-    const context = capturingContext([]);
+    const context = started;
 
     const answered = whenInboxApplied(1).then(() => {
       applied.push("answered");
@@ -179,7 +179,7 @@ describe("the host's inbox from main", () => {
   });
 
   it("applies the rest of a batch that arrives before the workspace starts, then throws what it could not capture", async () => {
-    const { applyInboxBatch } = await freshInbox();
+    const { applyInboxBatch, installReporter } = await freshInbox();
     const failing: InboxHandlers = {
       ...noting,
       fails: () => {
@@ -201,12 +201,13 @@ describe("the host's inbox from main", () => {
 
     // Once it can, a failure is captured and the batch applies as usual.
     const captured: unknown[] = [];
+    installReporter((error) => captured.push(error));
     await applyInboxBatch(
       {
         messages: [{ type: "fails" }, note("later")],
         seq: 2,
       },
-      capturingContext(captured),
+      started,
       failing,
     );
     expect(applied).toEqual(["after", "later"]);

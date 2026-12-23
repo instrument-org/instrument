@@ -65,6 +65,7 @@ import {
   type FixtureTask,
   type WorkspaceFixture,
 } from "./workspace-fixture";
+import { installReporter } from "../../src/lib/reporter";
 
 /**
  * The local id the app gives the first workspace on a computer, which names
@@ -150,6 +151,7 @@ export async function seedWorkspace({
   // `chatDir()` and everything that writes a chat read the config from this
   // singleton rather than taking it as an argument.
   setWorkspaceConfig(workspaceConfig);
+  installReporter(workspaceConfig.captureException);
   await loadChatIndex();
 
   const seeded: SeededTask[] = [];

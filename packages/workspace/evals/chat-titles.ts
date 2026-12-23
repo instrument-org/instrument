@@ -92,6 +92,7 @@ import {
   resolveRegistryDir,
   write,
 } from "./utils";
+import { installReporter, report } from "../src/lib/reporter";
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
@@ -744,7 +745,7 @@ async function NAMER({
 
 async function modelFor(uri: string, workspaceConfig: WorkspaceConfig) {
   const model = await fetchModel({
-    captureException: workspaceConfig.captureException,
+    captureException: report,
     configs: workspaceConfig.getAIProviderConfigs(),
     modelCache: workspaceConfig.modelCache,
     modelURI: AIGatewayModelURI.Schema.parse(uri),
@@ -782,6 +783,7 @@ async function bootWorkspace(rootDir: string): Promise<WorkspaceConfig> {
     workFoldersDir: path.join(machineDir, "work"),
     workspaceMachineDir: machineDir,
   });
+  installReporter(report);
   const { workspaceConfig } = await startWorkspaceActor({
     aiGatewayApp,
     config,

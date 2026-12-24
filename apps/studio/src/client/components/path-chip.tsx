@@ -33,13 +33,12 @@ import {
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
-import { expandHomePath } from "@instrument-org/shared";
+import { folderNameFromPath, expandHomePath } from "@instrument-org/shared";
 import { type TypedPath, typedFileName } from "@/shared/typed-path";
 import { fileHref, folderHref, missingPathHref } from "@/shared/computer-href";
 import { type ReactElement, type ReactNode, useContext } from "react";
 
 import { OutsideHintTooltip } from "./outside-hint";
-import { segmentsOf } from "@/shared/window/host-path";
 
 /**
  * The icon a path written in someone's words is drawn with, read from its
@@ -195,7 +194,7 @@ export function PathChip({ path }: { path: TypedPath }) {
           throw new Error(missedPathNotice(located, path.shown));
         }
         return {
-          title: segmentsOf(located.path).at(-1) ?? located.path,
+          title: folderNameFromPath(located.path),
           url: fileAddressOf(located.path, {
             isFolder: located.kind === "folder",
           }),

@@ -13,7 +13,13 @@ import {
   windowTabsAtom,
 } from "@/client/components/window/window-tabs";
 import { TabIdSchema } from "@/shared/tabs";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  createEvent,
+  fireEvent,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { useEffect } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -770,11 +776,11 @@ describe("the card for one app", () => {
 });
 
 describe("a web app's row", () => {
-  it("has one button until its site is open, then Done and a way back to the page where that button was", async () => {
+  it("has one button until its site is open, then Done, and a way back to the page once that is out of sight", async () => {
     mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }, "web"));
     mocks.markWebSignedIn.mockResolvedValue(undefined);
     openPage.mockReturnValue("tab-1");
-    renderCard("chat-1", {
+    const { store } = renderCard("chat-1", {
       kind: "sign-in",
       name: "Outlook",
       slug: "outlook",
@@ -800,14 +806,35 @@ describe("a web app's row", () => {
         "Waiting for you",
         "[Not now]",
         "[Done signing in]",
-        "[Show page]",
       ]
     `);
-    // A second press shows the page that is open rather than opening another.
+    // Done came up where Sign in was pressed, so a double-click lands on it.
+    fireEvent.click(screen.getByRole("button", { name: "Done signing in" }));
+    // A press that is taken reaches main a few microtasks later.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(mocks.markWebSignedIn).not.toHaveBeenCalled();
+
+    act(() => {
+      store.set(seedWindowTabsAtom, {
+        ...store.get(windowTabsAtom),
+        activeByGroup: { g: "tab-other" },
+        tabs: [
+          ...store.get(windowTabsAtom).tabs,
+          { group: "g", id: "tab-other", kind: "page", openedAt: 2 },
+        ],
+      });
+    });
+    // Shows the page that is open rather than opening another.
     fireEvent.click(screen.getByRole("button", { name: "Show page" }));
     expect(showTab).toHaveBeenCalledWith("tab-1");
     expect(openPage).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Done signing in" }));
+
+    const done = screen.getByRole("button", { name: "Done signing in" });
+    const later = createEvent.click(done);
+    Object.defineProperty(later, "timeStamp", {
+      value: later.timeStamp + 1000,
+    });
+    fireEvent(done, later);
     await waitFor(
       () => {
         expect(mocks.markWebSignedIn.mock.calls[0]?.[0]).toEqual({

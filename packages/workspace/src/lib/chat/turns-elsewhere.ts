@@ -58,7 +58,7 @@ import {
   GIVE_UP_MS,
   type ListedModelRef,
 } from "./tasks-elsewhere";
-import { turnEndedAt } from "./turn-ended-at";
+import { restsOnCard, turnEndedAt } from "./turn-ended-at";
 
 /**
  * The chat's turn for a message, run on another of the person's computers:
@@ -418,6 +418,10 @@ async function askedTurnElsewhere(
       return undefined;
     }
     const wrote = after.filter(({ id }) => writtenBy.get(id) === ask.device);
+    const cards = await ChatReads.asks({ chatId, sessionId: chatSessionId });
+    if (cards.isOk() && restsOnCard(wrote, cards.value.asks)) {
+      return undefined;
+    }
     const notes = wrote.findIndex(
       (each) => each.role === "user" && each.metadata.turnAsk === ask.id,
     );

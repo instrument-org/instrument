@@ -1375,6 +1375,39 @@ describe("the copier, through main's client", () => {
     });
   });
 
+  it("says it runs well only once a copier has run a while", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const onRunsWell = vi.fn();
+      let exit: () => void = () => undefined;
+      const client = new CopierClient({
+        connect: () => ({
+          ...channelPair().main,
+          kill: () => undefined,
+          onExit: (listener) => {
+            exit = listener;
+          },
+        }),
+        device: DEVICE_A,
+        folderDataDir: dataDir(),
+        machineDir: machineDir(),
+        onRunsWell,
+        restartDelaysMs: [0],
+      });
+      client.start();
+      closing.push({ close: () => client.stop() });
+      vi.advanceTimersByTime(ms("1 minute"));
+      exit();
+      vi.advanceTimersByTime(ms("90 seconds"));
+      expect(onRunsWell).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(ms("1 minute"));
+      expect(onRunsWell).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // Main moves an unreadable workspace.db aside and makes it again; the
   // copier doing so too could move aside the file main just made.
   it("leaves an unreadable workspace.db where it is for main to move aside", () => {

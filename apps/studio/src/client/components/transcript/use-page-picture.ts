@@ -6,7 +6,8 @@ import { type BrowserTargetId } from "@instrument-org/workspace/client";
 import { safe } from "@orpc/client";
 import { useAtomValue, useStore } from "jotai";
 import { selectAtom } from "jotai/utils";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { isEqual } from "radashi";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { type WindowTab } from "@/shared/window/window-tab";
 
@@ -45,6 +46,54 @@ const isOf = (picture: TabPicture | undefined, page: string | undefined) =>
   picture !== undefined &&
   (page === undefined || sameAddress(picture.shows, page));
 
+/** The page picture on hand under `key`. */
+function usePictureOnHand(key: string): TabPicture | undefined {
+  return useAtomValue(
+    useMemo(() => selectAtom(tabPicturesAtom, (held) => held.get(key)), [key]),
+  );
+}
+
+/** How long a page a card has moved on to may go without a picture before the card shows it all the same. */
+const HOLD_MS = 3000;
+
+/**
+ * The page a card shows for the one a session is at: that page once there is
+ * a picture of it, and until then the last page the card had a picture of, as
+ * a browser keeps a page up until the next one draws. A run through many
+ * pages, each gone within a second or two, so goes from picture to picture
+ * with no blank card between. A page still without a picture after `HOLD_MS`
+ * is shown without one, and another tab's page at once.
+ */
+export function useHeldPage<Page extends { pictureOf: string; url?: string }>(
+  page: Page | undefined,
+): Page | undefined {
+  const picture = usePictureOnHand(pagePictureKey(page?.pictureOf ?? ""));
+  const isPictured = page !== undefined && isOf(picture, page.url);
+  const [last, setLast] = useState<Page>();
+  if (isPictured && !isEqual(last, page)) {
+    setLast(page);
+  }
+  const at = page?.url;
+  const [overdue, setOverdue] = useState<string>();
+  const isHeld =
+    !isPictured &&
+    last !== undefined &&
+    last.pictureOf === page?.pictureOf &&
+    overdue !== at;
+  useEffect(() => {
+    if (!isHeld) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setOverdue(at);
+    }, HOLD_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [at, isHeld]);
+  return isHeld ? last : page;
+}
+
 /** The page picture on hand under `key`, one of `page` read back from the main process as that page comes up here. */
 function useKeptPicture(
   key: string,
@@ -56,9 +105,7 @@ function useKeptPicture(
       void readPictures(store, [{ key, shows: page }]);
     }
   }, [key, page, store]);
-  return useAtomValue(
-    useMemo(() => selectAtom(tabPicturesAtom, (held) => held.get(key)), [key]),
-  );
+  return usePictureOnHand(key);
 }
 
 /**
@@ -77,23 +124,30 @@ export function useKeptPagePicture(
 }
 
 /**
- * A picture of the page at `page`, the tab's address, taken once its guest is
+ * A picture of the page at `page`, taken of the tab as it stands `at` its
+ * address, once its guest is
  * ready, again shortly after it loads, moves or renames itself and after each
  * agent command in it, and again a few times while none of this page could be
  * taken yet. Every picture the main process hands back is kept: it answers
  * nothing for a capture a newer one replaced, so a newer capture that fails
- * never hides an older one that worked. One kept of the address the tab has
- * just left is never shown, so a card never draws one page's picture under
- * another's name.
+ * never hides an older one that worked. A picture of any address but `page`
+ * is never shown, so a card never draws one page's picture under another's
+ * name.
  */
-export function usePagePicture(
-  tab: string,
-  targetId: BrowserTargetId,
-  page: string | undefined,
-): string | undefined {
+export function usePagePicture({
+  at,
+  page,
+  tab,
+  targetId,
+}: {
+  at: string | undefined;
+  page: string | undefined;
+  tab: string;
+  targetId: BrowserTargetId;
+}): string | undefined {
   const store = useStore();
   const key = pagePictureKey(tab);
-  const picture = useKeptPicture(key, page);
+  const picture = useKeptPicture(key, at);
   const guest = useGuest(targetId);
   // Captures asked for and not yet answered, failures in a row since the page
   // last changed, the one retry waiting, and whether the card is still up.
@@ -134,7 +188,7 @@ export function usePagePicture(
         misses.current += 1;
         if (
           misses.current <= RETRIES &&
-          !isOf(store.get(tabPicturesAtom).get(key), page)
+          !isOf(store.get(tabPicturesAtom).get(key), at)
         ) {
           clearTimeout(retry.current);
           retry.current = setTimeout(() => {

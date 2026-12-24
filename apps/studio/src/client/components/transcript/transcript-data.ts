@@ -297,6 +297,8 @@ export function useDrivenPage(sessionId: StoreId.Session | undefined):
   | {
       favicon?: string;
       loadStage?: LoadStage;
+      /** The tab its picture is kept under. */
+      pictureOf: string;
       /** The tab it is drawn in, which showing it brings up. */
       tabId: string;
       title?: string;
@@ -310,6 +312,7 @@ export function useDrivenPage(sessionId: StoreId.Session | undefined):
     tab && {
       ...(tab.favicon && { favicon: tab.favicon }),
       ...(nav.url !== null && { loadStage: nav.loadStage }),
+      pictureOf: tab.id,
       tabId: tabIdOfPage(tab),
       ...(tab.title && { title: tab.title }),
       ...(url && { url }),

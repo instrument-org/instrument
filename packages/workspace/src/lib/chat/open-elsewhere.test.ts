@@ -365,6 +365,64 @@ describe("a turn that computer's app crashed in", () => {
   });
 });
 
+describe("a turn at rest there on a card it put up", () => {
+  /** The other computer's turn ends on a question, `held` while it goes on. */
+  async function studioAsks({ held = false } = {}) {
+    await asStudio(chatId, async (records) => {
+      const createdAt = new Date();
+      const metadata = { createdAt, sessionId };
+      await records.appendMessage(chatId, {
+        id: StoreId.newMessageId(),
+        metadata,
+        role: "user",
+      });
+      const messageId = StoreId.newMessageId();
+      const partId = StoreId.newPartId();
+      await records.appendMessage(chatId, {
+        id: messageId,
+        metadata: {
+          ...metadata,
+          finishReason: "tool-calls",
+          finishedAt: createdAt,
+          modelId: "m",
+          providerId: "p",
+        },
+        role: "assistant",
+      });
+      await records.ask(chatId, sessionId, {
+        askedAt: createdAt,
+        askers: [{ at: createdAt, partId, sessionId }],
+        device: DEVICE_B,
+        ...(held && { held: true as const }),
+        id: partId,
+        kind: "question",
+        messageId,
+        partId,
+        questions: ["Which shelves?"],
+        stage: { is: "open" },
+      });
+    });
+  }
+
+  it("is not running there, and a message sent here starts a turn here", async () => {
+    await studioIs("awake");
+    await studioAsks();
+
+    expect(await turnElsewhere(chatId)).toBeUndefined();
+    await sends();
+
+    expect(startedHere()).toHaveLength(1);
+    expect(await asksMade()).toEqual([]);
+  });
+
+  it("is running there while the turn that asked goes on", async () => {
+    await studioIs("awake");
+    await studioAsks({ held: true });
+
+    expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
+  });
+});
+
 describe("the line at the chat's end", () => {
   afterEach(() => {
     vi.useRealTimers();

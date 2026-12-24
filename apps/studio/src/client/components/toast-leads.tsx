@@ -1,3 +1,4 @@
+import { folderNameFromPath } from "@instrument-org/shared";
 import { CircleDashedIcon } from "@phosphor-icons/react/CircleDashed";
 import {
   FileSystemFolderGlyph,
@@ -152,7 +153,7 @@ export function moreWords(more: number) {
 }
 
 function fileText({ isFolder = false, path }: FileSubject) {
-  return { isFile: !isFolder, text: nameOf(path) };
+  return { isFile: !isFolder, text: folderNameFromPath(path) };
 }
 
 /** The square a mark that doesn't fill it stands in. */

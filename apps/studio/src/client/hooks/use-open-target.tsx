@@ -1,3 +1,4 @@
+import { folderLabel } from "@/client/lib/path-utils";
 import { fileLine } from "@/client/components/toast-leads";
 import { useAddBookmark } from "@/client/bookmarks/actions";
 import { useBookmarkEdits } from "@/client/components/window/bookmark-edits";
@@ -50,7 +51,10 @@ import {
   linkMenuRows,
   type LinkSurface,
 } from "@/shared/link-menu";
-import { isInstrumentAddress } from "@instrument-org/shared";
+import {
+  folderNameFromPath,
+  isInstrumentAddress,
+} from "@instrument-org/shared";
 import { safe } from "@orpc/client";
 import { useStore } from "jotai";
 import { useContext } from "react";
@@ -619,7 +623,7 @@ export function useFileRowRuns() {
               store.set(
                 lookAtAtom,
                 kind === "folder"
-                  ? { folder: { hostPath, name: nameOf(hostPath) }, kind }
+                  ? { folder: { hostPath, name: folderLabel(hostPath) }, kind }
                   : { kind, tab: { hostPath, name: nameOf(hostPath) } },
               );
             }),
@@ -704,7 +708,7 @@ function useTargetBookmarkRow() {
           throw new Error(`No file on this computer at ${target.path}`);
         }
         return {
-          title: title ?? segmentsOf(hostPath).at(-1) ?? hostPath,
+          title: title ?? folderNameFromPath(hostPath),
           url: fileAddressOf(
             isFolder ? hostPath.replace(/[\\/]$/, "") : hostPath,
             {

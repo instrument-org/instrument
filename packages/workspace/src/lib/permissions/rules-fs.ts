@@ -1,4 +1,4 @@
-import { APP_NAME } from "@instrument-org/shared";
+import { folderNameFromPath, APP_NAME } from "@instrument-org/shared";
 import { DefenseInDepthBox, type IFileSystem } from "just-bash";
 import { existsSync, statSync } from "node:fs";
 import { readdir } from "node:fs/promises";
@@ -292,7 +292,7 @@ function closedWhy(reach: Reach): { inSettings?: true; why?: string } {
   }
   // The home folder's own name is the account's, which nobody calls it by.
   const name =
-    rule && rule.path !== homedir() ? nodePath.basename(rule.path) : "";
+    rule && rule.path !== homedir() ? folderNameFromPath(rule.path) : "";
   return {
     inSettings: true,
     why: `${name === "" ? "This folder" : name} is set to ${PERMISSION_LEVEL_WORDS.never} in Settings.`,

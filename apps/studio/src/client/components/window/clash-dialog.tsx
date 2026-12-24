@@ -1,3 +1,4 @@
+import { folderLabel } from "@/client/lib/path-utils";
 import {
   formatByteSize,
   formatListDate,
@@ -17,7 +18,7 @@ import { Button } from "@/client/components/ui/button";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import { cn } from "@/client/lib/utils";
 import { type RPCOutput } from "@/client/rpc/client";
-import { folderOf, nameOf } from "@/shared/window/host-path";
+import { folderOf } from "@/shared/window/host-path";
 import { useId, useRef, useState } from "react";
 
 /** Something whose name is already taken in the folder it is going into. */
@@ -174,14 +175,14 @@ function ClashDialog({
             <ClashRow
               isNewer={newer === "there"}
               item={clash.with}
-              label={`In “${isSource ? nameOf(folderOf(clash.with.path)) : folder}”`}
+              label={`In “${isSource ? folderLabel(folderOf(clash.with.path)) : folder}”`}
             />
             <ClashRow
               isNewer={newer === "incoming"}
               item={clash}
               label={
                 isSource
-                  ? `In “${nameOf(folderOf(clash.path))}”`
+                  ? `In “${folderLabel(folderOf(clash.path))}”`
                   : `The one you’re ${verb}`
               }
             />

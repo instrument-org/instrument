@@ -11,7 +11,11 @@ import { isWebPage, type OpenTarget } from "@/shared/open-target";
 import type { RPCOutput } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import { isListedAction, type Show, showOfAction } from "@/shared/history-show";
-import { withoutWww, APP_NAME } from "@instrument-org/shared";
+import {
+  folderNameFromPath,
+  withoutWww,
+  APP_NAME,
+} from "@instrument-org/shared";
 import { ChatIdSchema, gatherTurns } from "@instrument-org/workspace/client";
 
 /**
@@ -264,7 +268,7 @@ export function actionText(action: ShownAction, words: Words): RowText {
   switch (action.kind) {
     case "folder":
     case "file": {
-      return { context: "", title: nameOf(action.path) };
+      return { context: "", title: folderNameFromPath(action.path) };
     }
     case "open-with": {
       return {
@@ -278,7 +282,7 @@ export function actionText(action: ShownAction, words: Words): RowText {
     case "move":
     case "copy": {
       return {
-        context: `${action.kind === "move" ? "Moved" : "Copied"} to ${nameOf(action.to)}`,
+        context: `${action.kind === "move" ? "Moved" : "Copied"} to ${folderNameFromPath(action.to)}`,
         title: namesOf(action.names),
       };
     }
@@ -295,7 +299,7 @@ export function actionText(action: ShownAction, words: Words): RowText {
       };
     }
     case "new-folder": {
-      return { context: "New folder", title: nameOf(action.path) };
+      return { context: "New folder", title: folderNameFromPath(action.path) };
     }
     case "chat": {
       return { context: "Chat", title: action.title };
@@ -726,18 +730,18 @@ export function moreFromOf(
     case "new-folder":
     case "download": {
       const folder = folderOf(action.path);
-      return { label: nameOf(folder), q: folder };
+      return { label: folderNameFromPath(folder), q: folder };
     }
     case "folder": {
-      return { label: nameOf(action.path), q: action.path };
+      return { label: folderNameFromPath(action.path), q: action.path };
     }
     case "move":
     case "copy": {
-      return { label: nameOf(action.to), q: action.to };
+      return { label: folderNameFromPath(action.to), q: action.to };
     }
     case "rename": {
       const folder = folderOf(action.to);
-      return { label: nameOf(folder), q: folder };
+      return { label: folderNameFromPath(folder), q: folder };
     }
     case "chat": {
       return { label: action.title, q: action.title };

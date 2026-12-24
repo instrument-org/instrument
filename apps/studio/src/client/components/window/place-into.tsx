@@ -1,3 +1,4 @@
+import { folderLabel } from "@/client/lib/path-utils";
 import { aboutFiles, troubledFiles } from "@/client/components/toast-leads";
 import { toast } from "@/client/lib/toast";
 import { isMacOS } from "@/client/lib/utils";
@@ -13,7 +14,7 @@ import {
   undoInTurn,
   useKeptInPlace,
 } from "./finder-actions";
-import { nameOf } from "@/shared/window/host-path";
+
 import { toastWithUndo, withdrawUndoOffer } from "./undo-offers";
 
 /** A file or folder to put somewhere, by where it is on the computer. */
@@ -99,7 +100,7 @@ export function usePlaceInto({
       return;
     }
     const paths = sources.map((source) => source.hostPath);
-    const folderName = nameOf(into.hostPath);
+    const folderName = folderLabel(into.hostPath);
     // What was there already is asked about before anything is put there.
     const askAndPlace = async () => {
       const { clashes } = await rpcClient.files.clashes.call({

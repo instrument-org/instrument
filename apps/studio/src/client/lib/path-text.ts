@@ -1,3 +1,4 @@
+import { displayHostPath } from "@instrument-org/shared";
 import {
   type TypedPath,
   typedFileName,
@@ -275,7 +276,9 @@ export const MAX_PATH_LABEL_LENGTH = 40;
  * last two names, or the last one alone when two still run long. The end is
  * what is kept because the end is what names the thing.
  */
-export function shortPathLabel(path: string) {
+export function shortPathLabel(written: string) {
+  // A path in a cloud service's folder starts from the service.
+  const path = displayHostPath(written, undefined);
   if (path.length <= MAX_PATH_LABEL_LENGTH) {
     return path;
   }

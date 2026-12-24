@@ -1,3 +1,4 @@
+import { folderLabel } from "@/client/lib/path-utils";
 import { FolderTrail } from "@/client/components/folder-trail";
 import {
   AlertDialog,
@@ -59,7 +60,7 @@ function useFolderName(path: string) {
     { kind: "folder", path },
     { home: window.api.homeDir, iCloudApp, ...(volumes ? { volumes } : {}) },
   );
-  const name = crumbs.at(-1)?.label ?? nameOf(path);
+  const name = crumbs.at(-1)?.label ?? folderLabel(path);
   // A place the computer names (iCloud Drive, a disk) is said as it is; a
   // folder the person named is quoted.
   const isPlace = volumes?.some((volume) => volume.path === path) ?? false;

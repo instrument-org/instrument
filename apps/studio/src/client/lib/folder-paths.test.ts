@@ -41,6 +41,36 @@ describe("folderNameFromPath", () => {
       path: "/Users/mac-user/Library/Mobile Documents/iCloud~com~example~Ledger",
     },
     {
+      expected: "iCloud Drive",
+      label: "iCloud Drive itself",
+      path: "/Users/mac-user/Library/Mobile Documents/com~apple~CloudDocs",
+    },
+    {
+      expected: "Documents",
+      label: "iCloud Drive's own Documents",
+      path: "/Users/mac-user/Library/Mobile Documents/com~apple~CloudDocs/Documents",
+    },
+    {
+      expected: "Pages",
+      label: "an Apple app's folder in iCloud",
+      path: "/Users/mac-user/Library/Mobile Documents/com~apple~Pages",
+    },
+    {
+      expected: "Ledger",
+      label: "the Documents folder an app keeps in iCloud by the app",
+      path: "/Users/mac-user/Library/Mobile Documents/iCloud~com~example~Ledger/Documents",
+    },
+    {
+      expected: "Google Drive",
+      label: "a Google Drive folder without its account",
+      path: "/Users/mac-user/Library/CloudStorage/GoogleDrive-casey@example.com",
+    },
+    {
+      expected: "OneDrive",
+      label: "a cloud folder written from `~`",
+      path: "~/Library/CloudStorage/OneDrive-Personal",
+    },
+    {
       expected: "iCloud~com~example~Ledger",
       label: "a folder named like one elsewhere as it is",
       path: "/Users/mac-user/Downloads/iCloud~com~example~Ledger",
@@ -178,6 +208,24 @@ describe("displayHostPath", () => {
       home: "/Users/sam",
       label: "a sibling whose name holds a backslash",
       path: String.raw`/Users/sam\Documents`,
+    },
+    {
+      expected: "iCloud Drive/Taxes/2026",
+      home: "/Users/sam",
+      label: "a path in iCloud Drive",
+      path: "/Users/sam/Library/Mobile Documents/com~apple~CloudDocs/Taxes/2026",
+    },
+    {
+      expected: "iCloud Drive/Ledger/Notes",
+      home: "/Users/sam",
+      label: "a path in an app's iCloud folder",
+      path: "/Users/sam/Library/Mobile Documents/iCloud~com~example~Ledger/Documents/Notes",
+    },
+    {
+      expected: "Google Drive/My Drive",
+      home: "/Users/sam",
+      label: "a cloud path in another computer's home",
+      path: "/Users/casey/Library/CloudStorage/GoogleDrive-casey@example.com/My Drive",
     },
     {
       expected: String.raw`sam\Documents`,

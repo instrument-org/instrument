@@ -25,6 +25,8 @@ const sent = new Set<string>();
  * `shown` is what Help says of it, in the person's terms: what went wrong for
  * them, and what to do about it. It can name a chat, and is never sent.
  * Without it Help says nothing, for an error that cost the person nothing.
+ * One that went on its own is shown only where `evenIfSent` says that still
+ * helps them: something they can do, or would otherwise be caught out by.
  *
  * Keep it to what we did not expect and have to hear of to fix: as bad for
  * the person as a crash, and a bug of ours. A failure we know can happen (a
@@ -48,12 +50,12 @@ export async function reportUnseenError(
     title: error.message,
     version: app.getVersion(),
   };
-  if (sent.has(problem.fingerprint)) {
-    return;
-  }
-  if (await sendAutomatically(problem)) {
+  const isSent =
+    sent.has(problem.fingerprint) || (await sendAutomatically(problem));
+  if (isSent) {
     sent.add(problem.fingerprint);
-  } else if (shown) {
-    addPendingProblem(problem);
+  }
+  if (shown && (shown.evenIfSent || !isSent)) {
+    addPendingProblem({ ...problem, ...(isSent && { sent: true }) });
   }
 }

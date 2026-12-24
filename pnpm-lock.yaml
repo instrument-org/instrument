@@ -91,7 +91,7 @@ importers:
     devDependencies:
       '@instrument-org/agent-hooks':
         specifier: github:instrument-org/agent-hooks
-        version: https://codeload.github.com/instrument-org/agent-hooks/tar.gz/26d2ca36b0a364c004bb809a10cec88b9b0f4550
+        version: https://codeload.github.com/instrument-org/agent-hooks/tar.gz/a1f7968d4f40f5d4e4a92432c25f62aa5d5aa56d
       '@instrument-org/typescript-config':
         specifier: workspace:*
         version: link:packages/typescript-config
@@ -2247,9 +2247,9 @@ packages:
       '@types/node':
         optional: true
 
-  '@instrument-org/agent-hooks@https://codeload.github.com/instrument-org/agent-hooks/tar.gz/26d2ca36b0a364c004bb809a10cec88b9b0f4550':
-    resolution: {gitHosted: true, integrity: sha512-BL8lW8GlPC01aNmHyBiB1Btgc9ZAUY9TaKQaVt5goVmrzKqXwh45f5u+Pm3OGhHIIf9MEPRXpW6LW9UzKIZSAg==, tarball: https://codeload.github.com/instrument-org/agent-hooks/tar.gz/26d2ca36b0a364c004bb809a10cec88b9b0f4550}
-    version: 1.18.0
+  '@instrument-org/agent-hooks@https://codeload.github.com/instrument-org/agent-hooks/tar.gz/a1f7968d4f40f5d4e4a92432c25f62aa5d5aa56d':
+    resolution: {gitHosted: true, integrity: sha512-QXLexszhzl4LZrVdtstouJppsTL+kq04G1SYN0OdYLf0ziUhpNw6aW7IQQ6g3AHXJvPmrRLIGWS8PZhb6AbtrQ==, tarball: https://codeload.github.com/instrument-org/agent-hooks/tar.gz/a1f7968d4f40f5d4e4a92432c25f62aa5d5aa56d}
+    version: 1.19.0
     engines: {node: '>=22'}
 
   '@ioredis/commands@1.10.0':
@@ -11491,7 +11491,7 @@ snapshots:
       '@types/node': 24.13.1
     optional: true
 
-  '@instrument-org/agent-hooks@https://codeload.github.com/instrument-org/agent-hooks/tar.gz/26d2ca36b0a364c004bb809a10cec88b9b0f4550': {}
+  '@instrument-org/agent-hooks@https://codeload.github.com/instrument-org/agent-hooks/tar.gz/a1f7968d4f40f5d4e4a92432c25f62aa5d5aa56d': {}
 
   '@ioredis/commands@1.10.0':
     optional: true

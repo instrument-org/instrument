@@ -45,8 +45,10 @@ export interface CopierClientOptions {
   folderDataDir: string;
   machineDir: string;
   onError?: (error: unknown) => void;
-  /** Told once, when the copier has ended soon after each of several starts in a row: nothing is being copied. */
+  /** Told when the copier has ended soon after each of several starts in a row: nothing is being copied. */
   onKeepsEnding?: (error: Error) => void;
+  /** Told when a copier has run long enough to say it works, at every start that does. */
+  onRunsWell?: () => void;
   /** Told what the copier says of its work, for the log. */
   onNote?: (message: string) => void;
   /** How long after each end the copier is started again, the last repeated. */
@@ -129,7 +131,8 @@ export class CopierClient implements RecordsCopier {
   readonly #machineDir: string;
   #nextId = 0;
   readonly #onError: (error: unknown) => void;
-  #onKeepsEnding: ((error: Error) => void) | undefined;
+  readonly #onKeepsEnding: (error: Error) => void;
+  readonly #onRunsWell: () => void;
   readonly #onNote: (message: string) => void;
   readonly #pending = new Map<
     number,
@@ -137,6 +140,7 @@ export class CopierClient implements RecordsCopier {
   >();
   readonly #restartDelaysMs: readonly number[];
   #restartTimer: NodeJS.Timeout | undefined;
+  #runsWellTimer: NodeJS.Timeout | undefined;
   #status: CopyStatus | undefined;
   readonly #statusListeners = new Set<(status: CopyStatus) => void>();
   #stopped = false;
@@ -149,7 +153,8 @@ export class CopierClient implements RecordsCopier {
     this.#callWaitMs = options.callWaitMs ?? CALL_WAIT_MS;
     this.#connect = options.connect;
     this.#onError = options.onError ?? (() => undefined);
-    this.#onKeepsEnding = options.onKeepsEnding;
+    this.#onKeepsEnding = options.onKeepsEnding ?? (() => undefined);
+    this.#onRunsWell = options.onRunsWell ?? (() => undefined);
     this.#onNote = options.onNote ?? (() => undefined);
     this.#restartDelaysMs = options.restartDelaysMs ?? RESTART_DELAYS_MS;
   }
@@ -195,12 +200,14 @@ export class CopierClient implements RecordsCopier {
       return;
     }
     this.#connection = connection;
+    this.#runsWellTimer = setTimeout(this.#onRunsWell, RAN_WELL_MS).unref();
     connection.onMessage((message) => {
       this.#heard(message);
     });
     connection.onExit((exit) => {
       if (this.#connection === connection) {
         this.#connection = undefined;
+        clearTimeout(this.#runsWellTimer);
         const error = endedError(Date.now() - startedAt, exit);
         this.#onError(error);
         this.#ended(startedAt, error);
@@ -222,6 +229,7 @@ export class CopierClient implements RecordsCopier {
   stop(): void {
     this.#stopped = true;
     clearTimeout(this.#restartTimer);
+    clearTimeout(this.#runsWellTimer);
     const connection = this.#connection;
     this.#connection = undefined;
     this.#failPending();
@@ -497,10 +505,9 @@ export class CopierClient implements RecordsCopier {
     }
     this.#ends = Date.now() - startedAt >= RAN_WELL_MS ? 1 : this.#ends + 1;
     if (this.#ends === KEEPS_ENDING) {
-      this.#onKeepsEnding?.(
+      this.#onKeepsEnding(
         new Error("The records copier keeps ending", { cause: error }),
       );
-      this.#onKeepsEnding = undefined;
     }
     const delays = this.#restartDelaysMs;
     const delay = delays[Math.min(this.#ends - 1, delays.length - 1)] ?? 0;

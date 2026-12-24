@@ -166,6 +166,7 @@ describe("services past passes missed", () => {
     "Alamo",
     "Angi",
     "Anthropologie",
+    "Atmos Energy",
     "AutoZone",
     "Best Western",
     "Betterment",

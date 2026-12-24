@@ -108,6 +108,7 @@ export function useSiteSignIn({
   const started = useSiteSignIns().get(slug);
   const signInPage = app?.type === "web" ? app.signIn : app?.home;
   const readsCookies = app?.type === "web";
+  const startedTab = windowTabs.allTabs.find(({ id }) => id === started?.tab);
   const onSite =
     signInPage === undefined
       ? undefined
@@ -154,6 +155,13 @@ export function useSiteSignIn({
     hasPage: started !== undefined,
     /** Whether the site was opened from here and the app has not connected since. */
     isWaiting: started !== undefined && started.adopted !== true,
+    /** Whether the tab the site's sign-in is in is on screen: its group is, and its side has it up. */
+    isOnScreen:
+      startedTab?.group !== undefined &&
+      startedTab.group === windowTabs.groupOnScreen &&
+      windowTabs
+        .layoutOf(startedTab.group)
+        .sides.some((side) => side.up === startedTab.id),
     open: () => {
       if (started !== undefined && appWindow?.showTab?.(started.tab)) {
         if (started.adopted === true) {

@@ -1,6 +1,9 @@
 import { BLOCK_CLOSE, BLOCK_OPEN } from "@/client/lib/motion";
+import { isPressUnderWay } from "@/client/lib/keyboard-home";
+import { isLayerUp } from "@/client/lib/keyboard-place";
 import { cn } from "@/client/lib/utils";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 /**
@@ -20,6 +23,58 @@ function AttachmentsScroller({ children }: { children: React.ReactNode }) {
       {children}
     </div>
   );
+}
+
+/**
+ * Whether the box stays open though the keyboard left it: while the press
+ * that took the keyboard is down, and while a menu or dialog has it. Folding
+ * then moves the chat over the box, and what was pressed out from under the
+ * pointer: a menu just opened there lands under it and takes the release as
+ * a pick.
+ */
+function useStaysOpen() {
+  const [staysOpen, setStaysOpen] = useState(false);
+  useEffect(() => {
+    if (!staysOpen) {
+      return;
+    }
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      clearTimeout(timer);
+      // oxlint-disable-next-line studio/no-loose-timers -- the click a release sends, and the focus a layer gives back, come after the event looked at
+      timer = setTimeout(() => {
+        if (!isPressUnderWay() && !isLayerUp()) {
+          setStaysOpen(false);
+        }
+      });
+    };
+    const options = { capture: true, signal: controller.signal };
+    for (const type of ["blur", "pointerup", "pointercancel", "focusin"]) {
+      window.addEventListener(type, look, options);
+    }
+    // A layer that goes with the keyboard on nothing says so by going.
+    const layers = new MutationObserver(look);
+    layers.observe(document.body, {
+      attributeFilter: ["data-state"],
+      childList: true,
+      subtree: true,
+    });
+    look();
+    return () => {
+      controller.abort();
+      layers.disconnect();
+      clearTimeout(timer);
+    };
+  }, [staysOpen]);
+  return {
+    onBlur: () => {
+      if (isPressUnderWay() || isLayerUp()) {
+        setStaysOpen(true);
+      }
+    },
+    staysOpen,
+  };
 }
 
 /**
@@ -66,7 +121,7 @@ export function ComposerFrame({
   /**
    * Whether the box is only its editor's line while it has neither the
    * keyboard nor a menu of its own open: the button row comes back with
-   * either.
+   * either. It folds once a press or a layer that took the keyboard is over.
    */
   folds?: boolean;
   /** Layout px, or a CSS length in them: inside the zoom root, so the cap scales with the rest of the UI. Null for no cap but the host's layout. */
@@ -76,6 +131,7 @@ export function ComposerFrame({
   /** The box itself, for anything that has to be sized or placed against it. */
   ref?: React.Ref<HTMLDivElement>;
 }) {
+  const { onBlur, staysOpen } = useStaysOpen();
   // The row is drawn where the host asked for it, or along the box's foot; a
   // host that named an element the page has not made yet gets no row rather
   // than one along the foot in the meantime.
@@ -110,6 +166,7 @@ export function ComposerFrame({
         // Folded, it is one line with no row of controls until it has the
         // keyboard or a menu of its own open.
         folds &&
+          !staysOpen &&
           "[&:not(:focus-within):not(:has([data-state=open]))]:grid-rows-[auto_minmax(1.5rem,1fr)_auto] [&:not(:focus-within):not(:has([data-state=open]))]:pb-3 [&:not(:focus-within):not(:has([data-state=open]))_.prompt-editor]:min-h-6 [&:not(:focus-within):not(:has([data-state=open]))>[data-slot=composer-actions]]:hidden",
         // The box gives way to the host's layout: squeezed, its editor row
         // scrolls, since the host sets the floor and the room around it.
@@ -119,6 +176,7 @@ export function ComposerFrame({
         "rounded-[18px] bg-card shadow-[0_1px_2px_rgb(0_0_0/0.05),0_4px_12px_-4px_rgb(0_0_0/0.08)] ring-1 ring-black/6 select-text dark:ring-white/8",
       )}
       data-slot="composer-frame"
+      onBlur={onBlur}
       ref={ref}
       style={maxHeight === null ? undefined : { maxHeight }}
     >

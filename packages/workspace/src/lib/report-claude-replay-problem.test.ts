@@ -50,6 +50,8 @@ it("tells the person which chat a reply was written without all of", async () =>
         context,
         shown: {
           body: expect.stringContaining("“Plan the garden”"),
+          chatId: chat,
+          evenIfSent: true,
           title: expect.any(String),
         },
       },

@@ -8,7 +8,11 @@ import {
   type TabPicture,
   tabPicturesAtom,
 } from "../window/tab-pictures";
-import { useKeptPagePicture, usePagePicture } from "./use-page-picture";
+import {
+  useHeldPage,
+  useKeptPagePicture,
+  usePagePicture,
+} from "./use-page-picture";
 
 type Kept = Omit<TabPicture, "ratio"> & { key: string };
 
@@ -57,7 +61,12 @@ const nameOf = (url: string | undefined) => url?.split("#").at(-1) ?? "none";
 const GUEST = { on: () => () => undefined, webContentsId: 7 };
 
 function Picture({ page = ONE }: { page?: string }) {
-  const url = usePagePicture(TAB, BrowserTargetIdSchema.parse(TAB), page);
+  const url = usePagePicture({
+    at: page,
+    page,
+    tab: TAB,
+    targetId: BrowserTargetIdSchema.parse(TAB),
+  });
   return <output>{nameOf(url)}</output>;
 }
 
@@ -176,6 +185,51 @@ describe("usePagePicture", () => {
     first.resolve(null);
     await vi.advanceTimersByTimeAsync(10_000);
     expect(rpc.capture).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("useHeldPage", () => {
+  function Card({ page }: { page: string }) {
+    const held = useHeldPage({ pictureOf: TAB, title: page, url: page });
+    const url = usePagePicture({
+      at: page,
+      page: held?.url,
+      tab: TAB,
+      targetId: BrowserTargetIdSchema.parse(TAB),
+    });
+    return <output>{`${held?.title ?? ""} ${nameOf(url)}`}</output>;
+  }
+
+  it("keeps the last page's name and picture through pages gone before theirs is taken", async () => {
+    rpc.read.mockResolvedValue([pictured("one", 1)]);
+    const third = deferred<Kept | null>();
+    rpc.capture.mockReturnValue(third.promise);
+    pool.guest = GUEST;
+    const THREE = "https://three.example/";
+    const view = await renderInBrowser(<Card page={ONE} />);
+    const card = view.getByRole("status");
+    await expect.element(card).toHaveTextContent(`${ONE} one`);
+    await view.rerender(<Card page={TWO} />);
+    await vi.advanceTimersByTimeAsync(2000);
+    await expect.element(card).toHaveTextContent(`${ONE} one`);
+    // Each page has the whole wait to itself.
+    await view.rerender(<Card page={THREE} />);
+    await vi.advanceTimersByTimeAsync(2000);
+    await expect.element(card).toHaveTextContent(`${ONE} one`);
+    third.resolve(pictured("three", 2, THREE));
+    await expect.element(card).toHaveTextContent(`${THREE} three`);
+  });
+
+  it("goes on to a page whose picture is long in coming", async () => {
+    rpc.read.mockResolvedValue([pictured("one", 1)]);
+    rpc.capture.mockResolvedValue(null);
+    pool.guest = GUEST;
+    const view = await renderInBrowser(<Card page={ONE} />);
+    const card = view.getByRole("status");
+    await expect.element(card).toHaveTextContent(`${ONE} one`);
+    await view.rerender(<Card page={TWO} />);
+    await vi.advanceTimersByTimeAsync(3100);
+    await expect.element(card).toHaveTextContent(`${TWO} none`);
   });
 });
 

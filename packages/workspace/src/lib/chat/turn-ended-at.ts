@@ -1,4 +1,6 @@
+import { type AskRecord } from "../../schemas/ask";
 import { type SessionMessage } from "../../schemas/session/message";
+import { isToolPart } from "../is-tool-part";
 
 /**
  * When a session's latest turn ended, as its records say: its last message
@@ -31,4 +33,36 @@ export function turnEndedAt(
     return last.metadata.finishedAt;
   }
   return undefined;
+}
+
+/**
+ * Whether a session's latest turn is at rest on a card it put up (a question,
+ * a sign-in or files to choose): its last step is finished, every call of it answered, and
+ * the card's computer still has it open. Nothing runs until that computer
+ * hears the answer, though the records have no end of the turn. A permission
+ * card is not one: the call it is about is still under way.
+ */
+export function restsOnCard(
+  messages: readonly SessionMessage.WithParts[],
+  asks: readonly AskRecord[],
+): boolean {
+  const last = messages.findLast(({ role }) => role !== "session-context");
+  if (last?.role !== "assistant" || last.metadata.finishedAt === undefined) {
+    return false;
+  }
+  return (
+    last.parts
+      .filter(isToolPart)
+      .every(
+        ({ state }) => state === "output-available" || state === "output-error",
+      ) &&
+    asks.some(
+      (ask) =>
+        (ask.kind === "pick" ||
+          ask.kind === "sign-in" ||
+          (ask.kind === "question" && ask.held !== true)) &&
+        ask.stage.is === "open" &&
+        ask.messageId === last.id,
+    )
+  );
 }

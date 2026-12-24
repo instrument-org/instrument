@@ -39,6 +39,7 @@ import {
 import { describeErrorCause } from "../lib/describe-error-cause";
 import { extraUsageOf } from "../lib/extra-usage";
 import { getCurrentDate } from "../lib/get-current-date";
+import { onLeftHostedLine } from "../lib/hosted-line";
 import { isStorageFullError } from "../lib/is-storage-full-error";
 import { writingChatRecords } from "../lib/records/chat-records";
 import { isToolPart } from "../lib/is-tool-part";
@@ -521,6 +522,12 @@ export const llmRequestLogic = fromPromise<
   let reasoningPartsOpened = 0;
   const reasoningPartsWithWords = new Set<string>();
   let saidOrCalled = false;
+
+  // The chunk timeout measures a provider's silence, so it starts over as the
+  // request leaves the app's own line and is sent.
+  using _leftLine = onLeftHostedLine(input.sessionId, () => {
+    input.self.send({ type: "llmRequest.chunkReceived" });
+  });
 
   try {
     // Fetch AI SDK model at the last moment before making the LLM request

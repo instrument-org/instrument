@@ -20,6 +20,7 @@ import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
 import { getCurrentDate } from "../lib/get-current-date";
 import { getErrorAction } from "../lib/get-error-action";
+import { inHostedLineSince } from "../lib/hosted-line";
 import { MAX_RETRY_AFTER_MS, retryDelayMs } from "../lib/provider-retry";
 import { isToolPart } from "../lib/is-tool-part";
 import { logUnhandledEvent } from "../lib/log-unhandled-event";
@@ -858,15 +859,24 @@ export const agentMachine = setup({
         },
         Streaming: {
           after: {
-            llmRequestChunkTimeoutMs: {
-              actions: [
-                assign({ retryable: true }),
-                ({ context }) => {
-                  context.requestStop?.abort("timeout");
-                },
-              ],
-              target: "Aborting",
-            },
+            llmRequestChunkTimeoutMs: [
+              {
+                // Still in the app's own line, so no provider has gone quiet.
+                guard: ({ context }) =>
+                  inHostedLineSince(context.sessionId) !== undefined,
+                reenter: true,
+                target: "Streaming",
+              },
+              {
+                actions: [
+                  assign({ retryable: true }),
+                  ({ context }) => {
+                    context.requestStop?.abort("timeout");
+                  },
+                ],
+                target: "Aborting",
+              },
+            ],
           },
           on: {
             // Starts the chunk timeout over.

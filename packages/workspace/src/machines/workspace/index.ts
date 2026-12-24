@@ -441,8 +441,9 @@ export const workspaceMachine = setup({
             input: {
               agent: instrumentAgent,
               baseLLMRetryDelayMs: ms("1 second"),
-              // Includes the time a hosted request waits in the app's own
-              // queue for a slot (`HostedLimiter`) before it goes out.
+              // How long a provider may send nothing. The time a hosted
+              // request waits in the app's own line does not count
+              // (`lib/hosted-line.ts`).
               llmRequestChunkTimeoutMs: ms("5 minutes"),
               model,
               parentRef: self,

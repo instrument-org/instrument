@@ -10,6 +10,11 @@ export interface AIGatewayEnv {
     getAIProviderConfigs: GetProviderConfigs;
     /** Paces requests to our own platform under what it admits; see `HostedLimiter`. */
     hostedLimiter?: HostedLimiter;
+    /**
+     * Told that the session's request has joined the line for `hostedLimiter`;
+     * what it returns is called once the request has left it.
+     */
+    joinHostedLine?: (sessionId: string) => () => void;
     /** Told about each request our own platform refused; see `PlatformRefusal`. */
     reportPlatformRefusal?: ReportPlatformRefusal;
     /**

@@ -16,8 +16,9 @@
  * decisions) is for a person waiting on the answer: it goes ahead of every
  * queue, and agent work leaves one slot free for it.
  *
- * Time spent waiting here counts against the caller's own timeouts, such as
- * a turn's wait for its first chunk.
+ * Time spent waiting here counts against a caller's own timeouts, except a
+ * turn's wait for its first chunk, which starts over once its request goes
+ * out (workspace `lib/hosted-line.ts`).
  */
 
 /** What the platform admits for one account, from its billing status. */

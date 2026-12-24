@@ -3,7 +3,7 @@ import ms from "ms";
 import fs from "node:fs";
 import path from "node:path";
 import { MessageChannel } from "node:worker_threads";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createMemoryAppsConfig } from "../apps/memory-config";
 import { type Copier, runCopier } from "../local-records/copier";
@@ -87,6 +87,13 @@ vi.mock(import("./main-contract"), async (importOriginal) => ({
 }));
 
 const dir = withTempDir("host-boot");
+
+// Each test boots a fresh copy of the host's modules (`bootHost`); the first
+// transform of that graph takes seconds on a loaded machine, so it is paid
+// here rather than inside the first test's time limit.
+beforeAll(async () => {
+  await import("./boot");
+}, 60_000);
 
 const closing: (() => Promise<void> | void)[] = [];
 afterEach(async () => {

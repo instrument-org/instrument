@@ -43,7 +43,7 @@ $ office convert inbox/old-budget.xls --to xlsx
 ✓ work/old-budget.xlsx
 ```
 
-- `render` takes `.docx`, `.doc`, `.odt`, `.rtf`, `.pptx`, `.ppt`, `.odp`, `.xlsx`, `.xls`, `.ods`: a PDF beside the file, and with `--pages` (default all, capped) a PNG per page through `pypdfium2`, which the agent's Python is to carry preinstalled with the other document packages. For a workbook it prints each sheet's used range, which is the one render the browser path has no answer for.
+- `render` takes `.docx`, `.doc`, `.odt`, `.rtf`, `.pptx`, `.ppt`, `.odp`, `.xlsx`, `.xls`, `.ods`: a PDF beside the file, and with `--pages` (default all, capped) a PNG per page in the chat's work folder (or `--out`) through `pypdfium2`, which the agent's Python is to carry preinstalled with the other document packages. For a workbook it prints each sheet's used range, which is the one render the browser path has no answer for.
 - `recalc` takes `.xlsx` and `.xlsm`, and `--check` reports without writing; it exits 1 when any formula is an error. An `.ods` is LibreOffice's own format and recalculates on load, so it has no stale cache to fix.
 - `convert` wraps `--convert-to` with a target the agent names by extension, into the working folder or `--out`; `csv` writes one file per sheet with computed values (the CSV filter's sheet option `-1`, [csv_params](https://help.libreoffice.org/latest/en-US/text/shared/guide/csv_params.html)).
 - `soffice` itself is linked into the app's bin folder once installed, through a wrapper that adds a fresh profile when the call has none, the way Codex's does. That makes the powerpoint skill's `thumbnail.py`, which already looks for `soffice`, and any script a model writes from memory work as written.

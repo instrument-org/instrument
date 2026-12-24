@@ -1,4 +1,5 @@
 import { type CommandContext, defineCommand } from "just-bash";
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import nodePath from "node:path";
@@ -23,6 +24,7 @@ import { ZipPackage } from "../office/zip";
 import { askForPythonBaseRefresh, pythonBaseDir } from "../python-base";
 import { managedPythonInterpreter } from "../run-uv";
 import { shellPath } from "../shell-path";
+import { workDir } from "../work-dir";
 import { workspacePlaces } from "../workspace-places";
 import { hostPathOf } from "../workspace-fs-layout";
 import { recordError } from "./command-runs";
@@ -249,7 +251,7 @@ class OfficeRun {
   private readonly hostCwd: string;
 
   constructor(
-    chatId: ChatId,
+    private readonly chatId: ChatId,
     private readonly ctx: CommandContext,
     private readonly out: Output,
   ) {
@@ -455,7 +457,10 @@ class OfficeRun {
         `LibreOffice wrote no new PDF; ${this.display(pdfSpelled)} is from before.`,
       );
     }
-    const pagesDir = nodePath.posix.join(outDir.spelled, `${file.stem}-pages`);
+    const pagesDir =
+      out === undefined
+        ? this.pagesFolder(file)
+        : nodePath.posix.join(outDir.spelled, `${file.stem}-pages`);
     const drawn = pages
       ? await this.drawPages(
           hostPathOf(pdfSpelled),
@@ -490,6 +495,23 @@ class OfficeRun {
         this.out.lines.push(`  sheet ${name}: ${range ?? "empty"}`);
       }
     }
+  }
+
+  /**
+   * Where a file's page pictures go unless `--out` says: beside a file in the
+   * chat's work folder, and in the work folder itself for one anywhere else,
+   * so none are left among the person's own files. The folder a file is in
+   * is then part of the name, since `2024/budget.xlsx` and
+   * `2025/budget.xlsx` have pages of their own.
+   */
+  private pagesFolder({ spelled, stem }: { spelled: string; stem: string }) {
+    const work = shellPath(workDir(this.chatId));
+    const folder = nodePath.posix.dirname(spelled);
+    if (folder === work || folder.startsWith(`${work}/`)) {
+      return nodePath.posix.join(folder, `${stem}-pages`);
+    }
+    const from = createHash("sha256").update(folder).digest("hex").slice(0, 6);
+    return nodePath.posix.join(work, `${stem}-${from}-pages`);
   }
 
   /** A PNG per page through the managed Python's pypdfium2. */

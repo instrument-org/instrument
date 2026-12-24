@@ -2728,7 +2728,7 @@ exports[`the exported text constants > officeCommand 1`] = `
   },
   "OFFICE_USAGE": "Usage:
   office render <file>... [--pages <n|n-m|none>] [--out <dir>]
-      PDF beside the file, and <name>-pages/page-N.png (at most 30 pages).
+      PDF beside the file, and page-N.png in the work folder (at most 30 pages); both in --out if given.
       .docx .doc .odt .rtf .pptx .ppt .odp .xlsx .xls .ods
   office recalc <file.xlsx>... [--check]
       Computes every formula, writes the values into the file and nothing else, and lists

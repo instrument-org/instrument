@@ -98,13 +98,19 @@ async function load(
   const model = await TranscribeModel.load(modelPath, {
     backend: processorOnly ? "cpu" : "auto",
   });
-  const reads = model.createSession();
+  // With a graphics chip only the last step runs on the processor. Spread over
+  // several threads, that step waits for whichever one a busy computer holds
+  // up, now and then for seconds.
+  const session = model.backend.toLowerCase().includes("cpu")
+    ? {}
+    : { nThreads: 1 };
+  const reads = model.createSession(session);
   let streams: Session | undefined;
   return {
     device: model.backend,
     model: {
       openStream: async () => {
-        streams ??= model.createSession();
+        streams ??= model.createSession(session);
         const stream = await streams.stream({
           commitPolicy: "stable_prefix",
           family: { kind: "parakeet_buffered", ...STREAM_GEOMETRY },

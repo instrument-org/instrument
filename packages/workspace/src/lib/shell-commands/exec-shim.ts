@@ -5,7 +5,7 @@ import { statSync } from "node:fs";
 import path from "node:path";
 
 import { commandLineToolsNote } from "../command-line-tools-env";
-import { maskCredentials } from "../filter-shell-output";
+import { maskFor } from "../filter-shell-output";
 import {
   inheritedEnv,
   withSystemCertificates,
@@ -276,8 +276,11 @@ export async function execShim(
   const finishTreeTermination = sink
     ? watchSubprocessTree({ pid: subprocess.pid, signal: cancelSignal })
     : undefined;
+  const mask = maskFor(file);
   const streamed = sink
-    ? collectAndForward(subprocess.readable({ from: "all" }), sink)
+    ? collectAndForward(subprocess.readable({ from: "all" }), (text) =>
+        sink(mask(text)),
+      )
     : undefined;
   const result = await subprocess;
   scriptChannel?.close();
@@ -596,16 +599,19 @@ function runsAsOwner(file: string): boolean {
  * A finished shim's streams, each through a text transform, with credentials
  * masked where the agent reads them: in stderr here, and in stdout by the
  * shell (`shownAs`), once it knows the output is the call's own. A redirect,
- * a pipe and a substitution get stdout unmasked, so `grep -v DEBUG .env > new`
- * keeps the passwords in the file.
+ * a pipe and a substitution get stdout unmasked, so `git remote -v > remotes`
+ * keeps the tokens in the file. `program` is what printed it, where that is a
+ * name the masking knows (`maskFor`).
  */
 export function mapStreams(
   streams: ShimStreams,
   transform: (text: string) => string,
+  program = "",
 ): ShimStreams & Required<Pick<ExecResult, "shownAs">> {
+  const mask = maskFor(program);
   return {
-    shownAs: maskCredentials,
-    stderr: maskCredentials(transform(streams.stderr)),
+    shownAs: mask,
+    stderr: mask(transform(streams.stderr)),
     stdout: transform(streams.stdout),
   };
 }

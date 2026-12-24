@@ -1,5 +1,6 @@
 import { APP_ANSWER_FILES_EVALS } from "./app-answer-files";
 import { APP_RATE_LIMIT_EVALS } from "./app-rate-limit";
+import { APP_UPLOAD_EVALS } from "./app-upload";
 import { APP_WRITES_ONCE_EVALS } from "./app-writes-once";
 import { SHELL_FILES_EVALS } from "./shell-files";
 import { ADMIN_SETTINGS_EVALS } from "./admin-settings";
@@ -288,6 +289,7 @@ export const EVALS = [
   ...WORK_FOLDER_EVALS,
   ...APP_ANSWER_FILES_EVALS,
   ...APP_RATE_LIMIT_EVALS,
+  ...APP_UPLOAD_EVALS,
   ...APP_WRITES_ONCE_EVALS,
   ...SHELL_FILES_EVALS,
 ];

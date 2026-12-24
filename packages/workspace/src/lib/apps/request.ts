@@ -27,20 +27,42 @@ export interface AppRequestError {
 }
 
 export interface AppResponse {
-  /** Empty where the body is a `file`. */
+  /** Empty where the body is a `file`; its start where it is a longer text. */
   bodyText: string;
   contentType: string;
   /** The body as it came, where it is not text. */
   file?: Uint8Array;
+  /** The response's headers by their lowercase names, its cookies left out. */
+  headers: Record<string, string>;
   status: number;
   truncated: boolean;
   url: string;
+  /** All of a text longer than `bodyText` shows, where it was read to its end. */
+  wholeText?: string;
+}
+
+/** A name's value, or each of its values where the name is given several times. */
+export type Fields = Record<string, string | string[]>;
+
+/** A request's body: text, a file as it is, or a form. */
+export type AppRequestBody = Blob | FormData | string | URLSearchParams;
+
+/** Every name and value of `fields`, a name with several values once for each. */
+export function eachField(fields: Fields): [name: string, value: string][] {
+  return Object.entries(fields).flatMap(([name, value]) =>
+    (Array.isArray(value) ? value : [value]).map((each): [string, string] => [
+      name,
+      each,
+    ]),
+  );
 }
 
 /**
- * Build the request URL by joining `path` onto the manifest's base. The path
- * is never parsed as a full URL, so a request can only ever target the
- * app's configured origin; query params are appended separately.
+ * Build the request URL by joining `path` onto the manifest's base; query
+ * params are appended separately. A full URL is taken only on the app's own
+ * origin, which its credential is bound to: the next page, an upload address,
+ * or an endpoint beside the base that the service itself names. A relative
+ * path stays under the base.
  */
 export function buildAppUrl({
   params,
@@ -49,17 +71,27 @@ export function buildAppUrl({
 }: {
   /** The manifest's `url`, which every request starts from. */
   url: string;
-  params: Record<string, string>;
+  params: Fields;
   path: string;
 }): Result<URL, AppRequestError> {
+  const base = new URL(appUrl);
   if (/^[a-z][a-z0-9+.-]*:/i.test(path) || path.startsWith("//")) {
-    return err({
-      message: `The path must be relative to the app's base URL (got "${path}"). Do not pass a full URL.`,
-      reason: "invalid-path",
-    });
+    const full = URL.parse(path);
+    if (
+      full?.origin !== base.origin ||
+      full.username !== "" ||
+      full.password !== ""
+    ) {
+      return err({
+        message: `The app's key goes only to ${base.origin}, so give a path relative to the app's base URL, or a full URL there (got "${path}").`,
+        reason: "invalid-path",
+      });
+    }
+    full.hash = "";
+    addParams(full, params);
+    return ok(full);
   }
 
-  const base = new URL(appUrl);
   const basePath = base.pathname.replace(/\/$/, "");
   const requestPath = path.startsWith("/") ? path : `/${path}`;
 
@@ -100,11 +132,18 @@ export function buildAppUrl({
       url.searchParams.append(key, value);
     }
   }
-  for (const [key, value] of Object.entries(params)) {
-    url.searchParams.set(key, value);
-  }
-
+  addParams(url, params);
   return ok(url);
+}
+
+/** Sets each param on the URL, in place of what its own query says of that name. */
+function addParams(url: URL, params: Fields): void {
+  for (const name of Object.keys(params)) {
+    url.searchParams.delete(name);
+  }
+  for (const [name, value] of eachField(params)) {
+    url.searchParams.append(name, value);
+  }
 }
 
 /**
@@ -116,6 +155,7 @@ export function buildAppUrl({
  */
 export async function performAppRequest({
   body: requestBody,
+  headers: ownHeaders = {},
   keys,
   manifest,
   method: requestMethod,
@@ -124,16 +164,22 @@ export async function performAppRequest({
   path,
   signal,
 }: {
-  body: string | undefined;
+  body: AppRequestBody | undefined;
+  /** The caller's own, over the manifest's and never over a key's. */
+  headers?: Record<string, string>;
   keys: PlacedKey[];
   manifest: ApiAppManifest;
   method: string;
   /** The agent's call this is for, whose requests go at the app's pace. */
   paced?: PacedCall;
-  params: Record<string, string>;
+  params: Fields;
   path: string;
   signal: AbortSignal;
 }): Promise<Result<AppResponse, AppRequestError>> {
+  const own = checkedHeaders(ownHeaders, keys);
+  if (own.isErr()) {
+    return err(own.error);
+  }
   const urlResult = buildAppUrl({
     params,
     path,
@@ -160,17 +206,24 @@ export async function performAppRequest({
     }
 
     const headers = new Headers({ Accept: "application/json" });
-    if (body !== undefined) {
+    // A form or a file names its own type, a form's with the boundary its
+    // body is written with.
+    if (typeof body === "string") {
       headers.set("Content-Type", "application/json");
     }
     if (authenticated) {
       // Static manifest headers (e.g. Notion-Version) ride with the request;
       // like the credential, they are dropped once a redirect leaves the
-      // app's origin. The auth binding is applied last so a manifest
-      // header can never shadow it.
+      // app's origin. The auth binding is applied last so no other header
+      // can shadow it.
       // What `Headers` throws quotes the value it refused, so it goes no further.
       try {
         for (const [name, value] of Object.entries(manifest.headers ?? {})) {
+          if (typeof body === "string" || !isContentType(name)) {
+            headers.set(name, value);
+          }
+        }
+        for (const [name, value] of own.value) {
           headers.set(name, value);
         }
         for (const key of keys) {
@@ -183,6 +236,16 @@ export async function performAppRequest({
           reason: "invalid-headers",
         });
       }
+    } else {
+      for (const name of ["Accept", "Content-Type"]) {
+        const value = own.value.get(name);
+        if (value !== null) {
+          headers.set(name, value);
+        }
+      }
+    }
+    if (requestBody !== undefined && body === undefined) {
+      headers.delete("Content-Type");
     }
 
     const sent = { body, headers, method, redirect: "manual", signal } as const;
@@ -251,6 +314,9 @@ export async function performAppRequest({
       return ok({
         ...read,
         contentType,
+        headers: Object.fromEntries(
+          [...response.headers].filter(([name]) => name !== "set-cookie"),
+        ),
         status: response.status,
         truncated,
         // Strip the query-auth credential from the display URL at the source;
@@ -270,6 +336,43 @@ export async function performAppRequest({
     message: `Gave up after ${MAX_REDIRECTS} redirects.`,
     reason: "too-many-redirects",
   });
+}
+
+function isContentType(name: string): boolean {
+  return name.toLowerCase() === "content-type";
+}
+
+/** The caller's own headers, refused where one is not HTTP's or is where a key goes. */
+function checkedHeaders(
+  given: Record<string, string>,
+  keys: PlacedKey[],
+): Result<Headers, AppRequestError> {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(given)) {
+    try {
+      headers.set(name, value);
+    } catch {
+      return err({
+        message: `The header "${name}" can't be sent: its name or value has a character HTTP does not allow.`,
+        reason: "invalid-headers",
+      });
+    }
+  }
+  for (const { placement } of keys) {
+    const header =
+      placement.kind === "header"
+        ? placement.header
+        : placement.kind === "basic" || placement.kind === "bearer"
+          ? "Authorization"
+          : undefined;
+    if (header !== undefined && headers.has(header)) {
+      return err({
+        message: `Leave ${header} out: the app's own key is sent there.`,
+        reason: "invalid-headers",
+      });
+    }
+  }
+  return ok(headers);
 }
 
 /** What a request that changes something says where it went out and its answer was lost. */
@@ -434,20 +537,20 @@ const FILE_TYPES = /^(?:(?:audio|font|image|video)\/|application\/pdf\b)/i;
 async function readBody(
   response: Response,
   contentType: string,
-): Promise<Pick<AppResponse, "bodyText" | "file" | "truncated">> {
-  if (TEXT_TYPES.test(contentType)) {
-    return readBodyCapped(response, MAX_RESPONSE_BYTES);
-  }
+): Promise<Pick<AppResponse, "bodyText" | "file" | "truncated" | "wholeText">> {
   const { bytes, truncated } = await readBytesCapped(response, MAX_FILE_BYTES);
   if (
+    !TEXT_TYPES.test(contentType) &&
     bytes.byteLength > 0 &&
     (FILE_TYPES.test(contentType) || !(isUtf8(bytes) && !bytes.includes(0)))
   ) {
     return { bodyText: "", file: bytes, truncated };
   }
+  const long = bytes.byteLength > MAX_RESPONSE_BYTES;
   return {
     bodyText: new TextDecoder().decode(bytes.subarray(0, MAX_RESPONSE_BYTES)),
-    truncated: bytes.byteLength > MAX_RESPONSE_BYTES,
+    truncated: long,
+    ...(long && !truncated && { wholeText: new TextDecoder().decode(bytes) }),
   };
 }
 

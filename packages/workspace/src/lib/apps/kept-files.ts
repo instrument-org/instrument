@@ -58,7 +58,14 @@ export function recordFileAnswer(file: FileAnswer): void {
  * words the agent reads in its place. The name is the bytes' own, so the same
  * file sent twice is kept once.
  */
-export async function keepAppFile({
+export async function keepAppFile(
+  file: Parameters<typeof saveAppFile>[0],
+): Promise<string> {
+  return (await saveAppFile(file)).line;
+}
+
+/** `keepAppFile`, with where the file is: no `path` where it could not be saved. */
+export async function saveAppFile({
   bytes,
   chatId,
   mimeType,
@@ -71,7 +78,7 @@ export async function keepAppFile({
   slug: string;
   /** The app's own address for it. */
   uri?: string;
-}): Promise<string> {
+}): Promise<{ line: string; path?: string }> {
   const digest = crypto.createHash("sha256").update(bytes).digest("hex");
   const file = path.join(
     workDir(chatId),
@@ -87,9 +94,15 @@ export async function keepAppFile({
     await writeOwnWorkFile(file, bytes);
   } catch (error) {
     // The call has gone through by now, so it is not failed over this.
-    return `[${slug} sent a file that could not be saved here (${error instanceof Error ? error.message : String(error)}): ${about}]`;
+    return {
+      line: `[${slug} sent a file that could not be saved here (${error instanceof Error ? error.message : String(error)}): ${about}]`,
+    };
   }
-  return `[${slug} sent a file, saved to ${shellPath(file)}: ${about}]`;
+  const saved = shellPath(file);
+  return {
+    line: `[${slug} sent a file, saved to ${saved}: ${about}]`,
+    path: saved,
+  };
 }
 
 /** The address's own extension where it is a known one, else the type's. */

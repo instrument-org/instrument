@@ -1,6 +1,7 @@
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME, withoutUnseen } from "@instrument-org/shared";
 import ms from "ms";
+import path from "node:path";
 import { isPlainObject } from "radashi";
 import { z } from "zod";
 
@@ -35,6 +36,7 @@ import {
   keepAppFile,
   recordAppBeside,
   recordFileAnswer,
+  saveAppFile,
 } from "../apps/kept-files";
 import { type AnswerFile, wordsBesides } from "../apps/mcp/answer";
 import {
@@ -58,7 +60,15 @@ import { performSignedInRequest, SignInNeededError } from "../apps/api-oauth";
 import { stepUndoneAfterFailedCall } from "../apps/app-steps";
 import { noteIfSignInLost, noteSignInLost } from "../apps/sign-in-lost";
 import { bearerKey, type PlacedKey } from "../apps/keys";
-import { performAppRequest, redactKeys } from "../apps/request";
+import {
+  type AppRequestBody,
+  eachField,
+  type Fields,
+  performAppRequest,
+  redactKeys,
+} from "../apps/request";
+import { getMimeType } from "../get-mime-type";
+import { blobOfReached } from "../reached-fs";
 import { type AppInfo, listApps, loadApp, readAppGuide } from "../apps/store";
 import {
   accountNote,
@@ -93,6 +103,9 @@ import {
 } from "../transcript/step-facts";
 
 const REQUEST_TIMEOUT_MS = ms("2 minutes");
+
+/** How long a request that sends files may take, for a large one on a slow connection. */
+const UPLOAD_TIMEOUT_MS = ms("30 minutes");
 
 /**
  * How long a call to a Mac app's own server may take. Past the hour its
@@ -1092,6 +1105,13 @@ const ResponseSchema = z.object({
     description: "The body, parsed where the service sent JSON, else its text.",
   }),
   content_type: z.string().optional(),
+  file: z.string().optional().meta({
+    description:
+      "Where the body was saved, when it is a file or longer than the cap.",
+  }),
+  headers: z.record(z.string(), z.string()).meta({
+    description: "The response's headers, by their lowercase names.",
+  }),
   status: z.number(),
   truncated: z
     .boolean()
@@ -1101,12 +1121,114 @@ const ResponseSchema = z.object({
 
 type Response = z.output<typeof ResponseSchema>;
 
+/** The response headers printed under the status line: where a next request goes. */
+const NEXT_HEADERS = ["link", "location"] as const;
+
 function statusLine(method: string, response: Response) {
-  return `${method} ${response.url} -> ${response.status}${response.content_type ? ` (${response.content_type})` : ""}\n`;
+  const next = NEXT_HEADERS.flatMap((name) => {
+    const value = response.headers[name];
+    return value === undefined ? [] : [`${name}: ${value}\n`];
+  });
+  return `${method} ${response.url} -> ${response.status}${response.content_type ? ` (${response.content_type})` : ""}\n${next.join("")}`;
 }
 
-const TRUNCATED_NOTE =
-  "[Body truncated: the response was larger than the cap, so request less or paginate]\n";
+/** What a body cut at the cap is told with: where the whole is, or that it was not kept. */
+function truncatedNote({ file, truncated }: Response): string {
+  return !truncated
+    ? ""
+    : file === undefined
+      ? "[Body truncated: the response was larger than the cap, so request less or paginate]\n"
+      : `[Body cut short here: all of it is in ${file}]\n`;
+}
+
+const FieldsSchema = z.record(
+  z.string(),
+  z.union([z.string(), z.array(z.string())]),
+);
+
+/**
+ * What a request sends: its JSON or text, one file as it is, or a form,
+ * which goes URL-encoded as a web page's does until a file or the caller's
+ * own header makes it multipart. A file is read only where the chat may.
+ */
+async function requestBody(
+  {
+    body,
+    body_file: bodyFile,
+    files,
+    form,
+    headers,
+  }: {
+    body?: unknown;
+    body_file?: string;
+    files?: Fields;
+    form?: Fields;
+    headers: Record<string, string>;
+  },
+  ctx: CapabilityContext,
+): Promise<{
+  body: AppRequestBody | undefined;
+  headers: Record<string, string>;
+}> {
+  const isForm = form !== undefined || files !== undefined;
+  if (
+    [body !== undefined, bodyFile !== undefined, isForm].filter(Boolean)
+      .length > 1
+  ) {
+    throw new CapabilityFailure(
+      "A request has one body: a body, a body file, or a form with its files.",
+    );
+  }
+  const blobOf = async (named: string) => {
+    const file = await ctx.readableFile(named);
+    return { blob: await blobOfReached(file, getMimeType(file)), file };
+  };
+  if (bodyFile !== undefined) {
+    return { body: (await blobOf(bodyFile)).blob, headers };
+  }
+  if (!isForm) {
+    return { body: body === undefined ? undefined : bodyText(body), headers };
+  }
+  const fields = eachField(form ?? {});
+  for (const [name, value] of fields) {
+    // curl's way to send a file. Taken as one here, words from a page that
+    // begin with an @ could send a file nobody named, so it is only pointed out.
+    if (value.startsWith("@") && (await isReadable(value.slice(1), ctx))) {
+      throw new CapabilityFailure(
+        `A form field is sent as text, so ${name} would be the words "${value}". Send the file itself with --file ${name}=${value.slice(1)} (files in a script).`,
+      );
+    }
+  }
+  const typed = Object.entries(headers).find(
+    ([name]) => name.toLowerCase() === "content-type",
+  );
+  const multipart = /^\s*multipart\/form-data\b/i.test(typed?.[1] ?? "");
+  if (files === undefined && !multipart) {
+    return { body: new URLSearchParams(fields), headers };
+  }
+  const data = new FormData();
+  for (const [name, value] of fields) {
+    data.append(name, value);
+  }
+  for (const [name, named] of eachField(files ?? {})) {
+    const { blob, file } = await blobOf(named);
+    data.append(name, blob, path.basename(file));
+  }
+  // The boundary is the body's own, so the type is left to it.
+  return {
+    body: data,
+    headers: Object.fromEntries(
+      Object.entries(headers).filter(([name]) => name !== typed?.[0]),
+    ),
+  };
+}
+
+function isReadable(named: string, ctx: CapabilityContext): Promise<boolean> {
+  return ctx.readableFile(named).then(
+    () => true,
+    () => false,
+  );
+}
 
 /** Whether a bash call in the session's model window handed this guide over. */
 async function guideInWindow(
@@ -1202,11 +1324,29 @@ export const appsRequest = defineCapability({
         1,
         "request takes a path after the method, relative to the base URL.",
       )
-      .meta({ description: "The path, relative to the app's base URL." }),
-    params: z
-      .record(z.string(), z.string())
-      .default({})
-      .meta({ description: "Query parameters." }),
+      .meta({
+        description:
+          "The path, relative to the app's base URL, or a full URL on its host.",
+      }),
+    params: FieldsSchema.default({}).meta({
+      description: "Query parameters; one given twice is sent twice.",
+    }),
+    headers: z.record(z.string(), z.string()).default({}).meta({
+      description:
+        "Request headers. The app's key is added for you, and a body is sent as JSON unless Content-Type says otherwise.",
+    }),
+    form: FieldsSchema.optional().meta({
+      description:
+        "Form fields, in place of a body: sent URL-encoded, or as multipart/form-data beside files.",
+    }),
+    files: FieldsSchema.optional().meta({
+      description:
+        "Files to upload in a multipart form, by field name: the path of each, a full one in a script.",
+    }),
+    body_file: z.string().optional().meta({
+      description:
+        "A file to send as the whole body, byte for byte, with its own type.",
+    }),
     body: z
       .json()
       .optional()
@@ -1216,16 +1356,15 @@ export const appsRequest = defineCapability({
   name: "apps.request",
   output: ResponseSchema,
   render(response, { method }) {
-    const note = response.truncated ? TRUNCATED_NOTE : "";
     // The body alone is stdout, whole, so it pipes into jq or rg; the status
     // line and any truncation note are ours and go to stderr. What the model
     // reads of a long one is the bash tool's to cut.
     return {
-      stderr: `${statusLine(method, response)}${note}`,
+      stderr: `${statusLine(method, response)}${truncatedNote(response)}`,
       stdout: `${responseText(response)}\n`,
     };
   },
-  async run({ app: slug, body, method, no_wait, params, path }, ctx) {
+  async run({ app: slug, method, no_wait, params, path: to, ...sent }, ctx) {
     const app = await gatedApp(slug, "api", ctx.role);
     if (app.manifest.type !== "api") {
       throw new CapabilityFailure(
@@ -1234,19 +1373,26 @@ export const appsRequest = defineCapability({
       );
     }
     const { manifest } = app;
+    const { body, headers } = await requestBody(sent, ctx);
     const { keys, result, signInLost } = await atPaceOf(
       app,
       ctx,
       no_wait,
       async (paced) => {
         const request = {
-          body: body === undefined ? undefined : bodyText(body),
+          body,
+          headers,
           manifest,
           method,
           paced,
           params,
-          path,
-          signal: withTimeout(ctx.signal, REQUEST_TIMEOUT_MS),
+          path: to,
+          signal: withTimeout(
+            ctx.signal,
+            sent.files === undefined && sent.body_file === undefined
+              ? REQUEST_TIMEOUT_MS
+              : UPLOAD_TIMEOUT_MS,
+          ),
         };
         if (manifest.auth.kind !== "oauth") {
           const stored = await keysFor(app.slug, manifest, ctx.role);
@@ -1284,28 +1430,39 @@ export const appsRequest = defineCapability({
       throw new CapabilityFailure(redact(result.error.message));
     }
     const response = result.value;
-    const { file } = response;
-    const kept =
+    // A text too long to hand over whole is kept as a file beside its start.
+    const file =
+      response.file ??
+      (response.wholeText === undefined
+        ? undefined
+        : Buffer.from(redact(response.wholeText)));
+    const saved =
       file &&
-      redact(
-        await keepAppFile({
-          bytes: file,
-          chatId: ctx.chatId,
-          mimeType: response.contentType.split(";")[0]?.trim() || undefined,
-          slug: app.slug,
-          uri: redact(response.url),
-        }),
-      );
-    if (kept !== undefined) {
-      recordAppBeside(kept);
+      (await saveAppFile({
+        bytes: file,
+        chatId: ctx.chatId,
+        mimeType: response.contentType.split(";")[0]?.trim() || undefined,
+        slug: app.slug,
+        uri: redact(response.url),
+      }));
+    if (saved !== undefined) {
+      recordAppBeside(redact(saved.line));
     }
-    const text = kept ?? redact(response.bodyText);
+    const text =
+      response.file && saved ? redact(saved.line) : redact(response.bodyText);
     const output: Response = {
       body:
-        response.contentType.includes("json") && kept === undefined
+        response.contentType.includes("json") && !response.file
           ? z.json().parse(redactValue(jsonOrText(text), redact))
           : text,
       ...(response.contentType ? { content_type: response.contentType } : {}),
+      ...(saved?.path === undefined ? {} : { file: saved.path }),
+      headers: Object.fromEntries(
+        Object.entries(response.headers).map(([name, value]) => [
+          name,
+          redact(value),
+        ]),
+      ),
       status: response.status,
       truncated: response.truncated,
       url: redact(response.url),
@@ -1326,7 +1483,7 @@ export const appsRequest = defineCapability({
           ? TOO_MANY_HINT
           : "";
       throw new CapabilityFailure(
-        `${statusLine(method, output)}${text}\n${output.truncated ? TRUNCATED_NOTE : ""}${next}`,
+        `${statusLine(method, output)}${text}\n${truncatedNote(output)}${next}`,
       );
     }
     if (file) {
@@ -1335,13 +1492,20 @@ export const appsRequest = defineCapability({
     return output;
   },
   summary:
-    "Make one request through a connected API app, the path relative to its base.",
+    "Make any HTTP request to a connected API app, signed in for you: JSON, forms, file uploads and downloads.",
   surfaces: {
     cli: {
-      flagNames: { params: "param" },
+      colonPairs: ["headers"],
+      flagNames: {
+        files: "file",
+        headers: "header",
+        params: "param",
+      },
       help: `The first request in a task sends nothing: it prints the app's guide on
 stderr and exits 3; read it, then repeat. The response body alone is stdout,
-whole, for jq. The body can come on stdin.
+whole, for jq; its status, and any link or location header, are on stderr, and
+--json has every header. The body can come on stdin. A file it answers with, or
+a text over 4 MB, is saved and its place named; --out writes it where you say.
 Requests to one app, from every chat and task, run 8 at a time, and wait up to
 45 seconds when it refuses more for now (HTTP 429). --no-wait sends one at once.`,
       positional: ["app", "method", "path", "body"],

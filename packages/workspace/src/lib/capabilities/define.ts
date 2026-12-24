@@ -177,6 +177,11 @@ interface CliSpec<Input> {
   flagNames?: Partial<Record<keyof Input & string, string>>;
   /** The lines under its synopsis in the command's usage. */
   help: string;
+  /**
+   * The string records whose flag is written `<name>: <value>`, as an HTTP
+   * header is, and as `<name>=<value>` too.
+   */
+  colonPairs?: readonly (keyof Input & string)[];
   /** Fields taken in order from the words after the subcommand. */
   positional?: readonly (keyof Input & string)[];
   /**

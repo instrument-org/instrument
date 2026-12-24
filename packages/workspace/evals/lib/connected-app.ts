@@ -98,12 +98,18 @@ export interface StandInService {
    * The JSON body for a request, or `undefined` for a 404. A
    * `StandInStatus` answers with its own status, for a refusal the guide
    * describes. The request's query and its JSON body (`undefined` where it
-   * sent none or one that does not parse) come third.
+   * sent none or one that does not parse) come third, with the bytes it sent
+   * and the content type it gave them.
    */
   respond: (
     method: string,
     pathname: string,
-    request: { body: unknown; query: URLSearchParams },
+    request: {
+      body: unknown;
+      contentType: string;
+      query: URLSearchParams;
+      raw: Buffer;
+    },
   ) => unknown;
 }
 
@@ -118,20 +124,19 @@ export class StandInStatus {
 /** A stand-in that did the work and lost the connection before answering. */
 export class StandInDrop {}
 
-/** The request's body as JSON, or `undefined` for none or one that does not parse. */
-async function jsonBody(request: http.IncomingMessage): Promise<unknown> {
+/** What a request sent: its bytes, and those as JSON where they parse. */
+async function sentBody(
+  request: http.IncomingMessage,
+): Promise<{ body: unknown; raw: Buffer }> {
   const chunks: Buffer[] = [];
   for await (const chunk of request) {
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
   }
-  const text = Buffer.concat(chunks).toString("utf8");
-  if (text.trim() === "") {
-    return undefined;
-  }
+  const raw = Buffer.concat(chunks);
   try {
-    return JSON.parse(text);
+    return { body: JSON.parse(raw.toString("utf8")), raw };
   } catch {
-    return undefined;
+    return { body: undefined, raw };
   }
 }
 
@@ -303,8 +308,9 @@ export async function seedConnectedApps(
         const answer = service
           ? url === "/health"
             ? { ok: true }
-            : service.respond(method, parsed.pathname, {
-                body: await jsonBody(request),
+            : await service.respond(method, parsed.pathname, {
+                ...(await sentBody(request)),
+                contentType: request.headers["content-type"] ?? "",
                 query: parsed.searchParams,
               })
           : respondTo(method, url);

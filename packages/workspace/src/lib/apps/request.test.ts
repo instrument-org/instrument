@@ -115,8 +115,22 @@ describe("buildAppUrl", () => {
     expect(result.isErr()).toBe(true);
   });
 
+  it("takes a full URL on the app's own origin, beside its base path", () => {
+    const result = buildAppUrl({
+      url: "https://example.com/api",
+      params: { uploadType: "media" },
+      path: "https://example.com/upload/api/files?uploadType=x&a=1",
+    });
+    expect(result._unsafeUnwrap().toString()).toBe(
+      "https://example.com/upload/api/files?a=1&uploadType=media",
+    );
+  });
+
   it.each([
     { name: "rejects full URLs", path: "https://evil.example.com/steal" },
+    { name: "rejects another scheme", path: "http://example.com/api/pages" },
+    { name: "rejects another port", path: "https://example.com:8443/api" },
+    { name: "rejects a login in it", path: "https://me@example.com/api" },
     { name: "rejects protocol-relative URLs", path: "//evil.example.com" },
     { name: "rejects base-path escapes", path: "/../outside" },
   ])("$name", ({ path }) => {
@@ -266,6 +280,64 @@ describe("unsendableKey", () => {
 });
 
 describe("performAppRequest", () => {
+  const bearerApp: ApiAppManifest = {
+    auth: { kind: "bearer" },
+    headers: { "X-Version": "1" },
+    test: { path: "/" },
+    type: "api",
+    url: "https://api.example.com",
+  };
+
+  async function headersOfEachHop(
+    headers: Record<string, string>,
+    ...answers: Response[]
+  ) {
+    const fetched = vi.fn((_url: URL, _init: RequestInit) =>
+      Promise.resolve(answers.shift() ?? new Response("{}")),
+    );
+    vi.stubGlobal("fetch", fetched);
+    const result = await performAppRequest({
+      body: "a=1",
+      headers,
+      keys: [{ placement: { kind: "bearer" }, value: "sekret" }],
+      manifest: bearerApp,
+      method: "POST",
+      params: {},
+      path: "/x",
+      signal: AbortSignal.timeout(5000),
+    });
+    return {
+      result,
+      sent: fetched.mock.calls.map(([, init]) => new Headers(init.headers)),
+    };
+  }
+
+  it("sends the caller's headers over the app's, and none of them past its origin but how the body reads", async () => {
+    const { sent } = await headersOfEachHop(
+      { "Content-Type": "text/csv", "X-Extra": "1", "X-Version": "2" },
+      new Response(null, {
+        headers: { location: "https://files.example.net/up" },
+        status: 307,
+      }),
+    );
+    expect(sent.map((headers) => Object.fromEntries(headers))).toEqual([
+      {
+        accept: "application/json",
+        authorization: "Bearer sekret",
+        "content-type": "text/csv",
+        "x-extra": "1",
+        "x-version": "2",
+      },
+      { accept: "application/json", "content-type": "text/csv" },
+    ]);
+  });
+
+  it("refuses a header the key goes in, sending nothing", async () => {
+    const { result, sent } = await headersOfEachHop({ authorization: "mine" });
+    expect(sent).toEqual([]);
+    expect(result._unsafeUnwrapErr().reason).toBe("invalid-headers");
+  });
+
   it("answers a key no header takes without quoting it", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

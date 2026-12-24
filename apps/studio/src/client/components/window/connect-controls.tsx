@@ -50,6 +50,12 @@ import {
 import { toast } from "@/client/lib/toast";
 
 /**
+ * How long after the site is opened or shown the row's Done takes no press:
+ * it can come up under the pointer, where a double-click would press it.
+ */
+const DONE_WAITS_MS = 1000;
+
+/**
  * A web app's row buttons. In a narrow chat they go under the name at the
  * row's width, the last first, so the button that shows the site stays
  * where the one that opened it was pressed.
@@ -116,8 +122,8 @@ export function useUnlistedPackageLine(
  * goes straight to the encrypted store and is tested on arrival. A web app
  * signs in on its own site in the window's browser, and the user's word that
  * they did is what connects it: Done on the bar over the site
- * (`SiteSignInBar`), or here. The button that shows the site again stands
- * where the one that opened it stood.
+ * (`SiteSignInBar`), or here. With the site out of sight, the button that
+ * shows it again stands where the one that opened it stood.
  */
 export function ConnectControls({
   alongside,
@@ -170,6 +176,8 @@ export function ConnectControls({
   const inChat = askedIn === undefined ? {} : { chatId: askedIn };
   const openExternalLink = useOpenExternalLink();
   const site = useSiteSignIn({ askedIn, name, slug });
+  // When the site was last opened or shown from here, on the events' clock.
+  const siteOpenedAt = useRef(-Infinity);
   // Whether a sign-in started here is still waiting, kept by the window
   // so it outlives these controls (see `useSignInLanding`).
   const [signInsWaiting, setSignInsWaiting] = useAtom(signInsWaitingAtom);
@@ -368,22 +376,38 @@ export function ConnectControls({
     return (
       <div className={isCompact ? SITE_BOX_BUTTONS : SITE_ROW_BUTTONS}>
         {site.isWaiting ? (
-          <Button disabled={busy} onClick={site.done} size={size} {...unlit}>
+          <Button
+            disabled={busy}
+            onClick={(event) => {
+              if (event.timeStamp - siteOpenedAt.current >= DONE_WAITS_MS) {
+                site.done();
+              }
+            }}
+            size={size}
+            {...unlit}
+          >
             Done signing in
           </Button>
         ) : null}
-        <Button
-          className={cn(
-            isCompact ? "min-w-21" : "min-w-24",
-            (site.isWaiting || !primary) && unlit.className,
-          )}
-          disabled={!site.canOpen}
-          onClick={site.open}
-          size={size}
-          variant={!site.isWaiting && primary ? "brand" : unlit.variant}
-        >
-          {site.isWaiting ? "Show page" : (label ?? SITE_SIGN_IN_WORDS.signIn)}
-        </Button>
+        {site.isWaiting && site.isOnScreen ? null : (
+          <Button
+            className={cn(
+              isCompact ? "min-w-21" : "min-w-24",
+              (site.isWaiting || !primary) && unlit.className,
+            )}
+            disabled={!site.canOpen}
+            onClick={(event) => {
+              siteOpenedAt.current = event.timeStamp;
+              site.open();
+            }}
+            size={size}
+            variant={!site.isWaiting && primary ? "brand" : unlit.variant}
+          >
+            {site.isWaiting
+              ? "Show page"
+              : (label ?? SITE_SIGN_IN_WORDS.signIn)}
+          </Button>
+        )}
       </div>
     );
   }

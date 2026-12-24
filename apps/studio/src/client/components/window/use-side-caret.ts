@@ -3,6 +3,7 @@ import {
   focusOnceLayersClose,
   isKeyboardNowhere,
 } from "@/client/lib/keyboard-home";
+import { claimPageUpOn } from "@/client/lib/page-keyboard";
 import { type RefObject, useEffect, useEffectEvent } from "react";
 
 /**
@@ -10,7 +11,8 @@ import { type RefObject, useEffect, useEffectEvent } from "react";
  * another tab or group comes up on the side that has it: a side's card stays
  * as the group it draws changes, and what it showed goes with the caret.
  * A caret somewhere else on screen stays, and a press on the side places its
- * own. With a menu up, it waits for the caret the menu hands back as it goes.
+ * own. A page of the side's an agent already put the keyboard in becomes the
+ * person's. With a menu up, it waits for the caret the menu hands back as it goes.
  */
 export function useSideCaret({
   cardRef,
@@ -44,6 +46,8 @@ export function useSideCaret({
       (isKeyboardNowhere() && !isPressed.current)
     ) {
       focusHomeIn(card);
+    } else {
+      claimPageUpOn(card);
     }
   });
   useEffect(() => {

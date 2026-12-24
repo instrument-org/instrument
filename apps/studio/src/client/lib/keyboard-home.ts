@@ -207,6 +207,11 @@ export function notePersonInPage(guest: HTMLElement) {
   }
 }
 
+/** Whether a page is where a person last put the keyboard (`notePersonInPage`). */
+export function isPersonInPage(guest: HTMLElement) {
+  return lastPlace === guest;
+}
+
 /**
  * Puts the keyboard in a page. While another page has it, `focus()` alone
  * makes this one the window's focused element and leaves the keyboard where it

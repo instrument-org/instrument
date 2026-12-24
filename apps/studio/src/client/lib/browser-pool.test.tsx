@@ -27,6 +27,7 @@ import {
   showOverSlot,
   subscribeDrawnPages,
 } from "./browser-pool";
+import { returnKeyboardFromAgent } from "./keyboard-home";
 import {
   giveKeyboardTo,
   holdKeyboardFromPages,
@@ -843,7 +844,7 @@ describe("the keyboard between the window and a page", () => {
     }
     expect(document.activeElement).toBe(guest());
     expect(asks.pageFocus.synced).toEqual([
-      { focused: true, targetId: target },
+      { byPerson: true, focused: true, targetId: target },
     ]);
   });
 
@@ -854,8 +855,21 @@ describe("the keyboard between the window and a page", () => {
     await Promise.resolve();
     expect(document.activeElement).toBe(guest());
     expect(asks.pageFocus.synced).toEqual([
-      { focused: true, targetId: target },
+      { byPerson: true, focused: true, targetId: target },
     ]);
+  });
+
+  it("makes a page the person comes to theirs when an agent's press already put the keyboard in it", async () => {
+    showOverSlot(target, inlineBounds, slot);
+    guest().focus();
+    asks.pageFocus.synced.length = 0;
+    takeKeyboardOnArrival(target);
+    await Promise.resolve();
+    expect(asks.pageFocus.synced).toEqual([
+      { byPerson: true, focused: true, targetId: target },
+    ]);
+    returnKeyboardFromAgent();
+    expect(document.activeElement).toBe(guest());
   });
 
   it("stays out of a page opened in place of the view once the person focuses somewhere", async () => {

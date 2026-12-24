@@ -373,8 +373,14 @@ export interface BrowserViewManager {
   // which is what tells a person taking the guest from focus the agent's own
   // command caused. `webContents.isFocused()` is unreliable for `<webview>`
   // guests (it can get stuck `true` after focus moves to a plain host-page
-  // element).
-  setGuestFocus: (targetId: BrowserTargetId, focused: boolean) => void;
+  // element). `byPerson` is the window's word that it holds the page as the
+  // person's: they went to its tab or side, which it may be while an agent's
+  // command holds the page.
+  setGuestFocus: (
+    targetId: BrowserTargetId,
+    focused: boolean,
+    options?: { byPerson?: boolean },
+  ) => void;
   // A popup's page, for the window's handle on it, and its state; null for a
   // target that is not a popup.
   popupOf: (
@@ -2681,13 +2687,21 @@ function createBrowserViewManager(): BrowserViewManager {
     setDeviceEmulation({ device, ensureDebuggerAttached, entry });
   }
 
-  function setGuestFocus(targetId: BrowserTargetId, focused: boolean) {
+  function setGuestFocus(
+    targetId: BrowserTargetId,
+    focused: boolean,
+    { byPerson = false }: { byPerson?: boolean } = {},
+  ) {
     const entry = entries.get(targetId);
     log.info(
       `page keyboard ${focused ? "taken" : "left"} targetId=${targetId} shown=${String(entry?.shown ?? false)} asleep=${String(entry?.asleep ?? false)}`,
     );
     if (!focused) {
       keysForWindow.letGo(targetId);
+      return;
+    }
+    if (byPerson) {
+      focusGuard.personTookGuest(targetId);
       return;
     }
     if (focusGuard.bounceGuestFocus(targetId)) {

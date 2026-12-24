@@ -1,0 +1,18 @@
+{
+  "slug": "zayzoon",
+  "name": "ZayZoon",
+  "tagline": "Earned wage access through work.",
+  "benefit": "check your available pay and past payouts",
+  "description": "ZayZoon lets employees get wages they have already earned before payday, through their employer’s payroll. Reached on the web: the user signs in to zayzoon.com in Instrument's browser.",
+  "domain": "zayzoon.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.zayzoon.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How much can I get today?",
+    "What have I taken out this month?",
+    "What fees did I pay?"
+  ]
+}

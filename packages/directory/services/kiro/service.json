@@ -1,0 +1,18 @@
+{
+  "slug": "kiro",
+  "name": "Kiro",
+  "tagline": "An AI coding agent.",
+  "benefit": "check on your coding tasks",
+  "description": "Kiro is an AI coding agent that plans, builds, and reviews software on a computer or in the cloud. The web app runs tasks in the cloud. Reached on the web: the user signs in to kiro.dev in Instrument's browser.",
+  "domain": "kiro.dev",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.kiro.dev",
+  "category": "developer",
+  "tier": "listed",
+  "examples": [
+    "What tasks are running?",
+    "What did the last task change?",
+    "Start a task to fix this bug"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "mrpeasy",
+  "name": "MRPeasy",
+  "tagline": "Production planning for small factories.",
+  "benefit": "check production, stock and orders",
+  "description": "MRPeasy is manufacturing software for small producers: production planning, inventory, purchasing, and customer orders. Reached on the web: the user signs in to mrpeasy.com in Instrument's browser.",
+  "domain": "mrpeasy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.mrpeasy.com",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "Which orders are behind schedule?",
+    "Which parts do we need to buy?",
+    "What’s in production today?"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "workiz",
+  "name": "Workiz",
+  "tagline": "Scheduling for home service pros.",
+  "benefit": "check jobs, dispatch and invoices",
+  "description": "Workiz is field service software for home service companies: scheduling, dispatch, calls, estimates, and invoices. Reached on the web: the user signs in to workiz.com in Instrument's browser.",
+  "domain": "workiz.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.workiz.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which jobs are on the schedule today?",
+    "Which invoices are unpaid?",
+    "Which leads came in this week?"
+  ]
+}

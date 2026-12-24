@@ -1,0 +1,18 @@
+{
+  "slug": "schoox",
+  "name": "Schoox",
+  "tagline": "Training courses for your team.",
+  "benefit": "check courses and training progress",
+  "description": "Schoox is a learning platform for workplace training: courses, exams, learning paths, and progress reports. Reached on the web: the user signs in to schoox.com in Instrument's browser.",
+  "domain": "schoox.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.schoox.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which courses are due?",
+    "Who hasn’t finished their training?",
+    "Which certificates expire soon?"
+  ]
+}

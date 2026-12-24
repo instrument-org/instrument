@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://auth.limblecmms.com/apple-icon-180x180.73ae27a0.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.828,
+      "light": 0.656,
+      "solidity": 0.522,
+      "width": 0.844,
+      "x": 0.078,
+      "y": 0.094
+    },
+    "digest": "598994041b20f0a963b1552af7f61660b0d573ec4defbb1558686d4b7da85a68",
+    "ink": {
+      "height": 1,
+      "light": 0.891,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

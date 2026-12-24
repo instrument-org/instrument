@@ -1,0 +1,18 @@
+{
+  "slug": "bombbomb",
+  "name": "BombBomb",
+  "tagline": "Video messages in email.",
+  "benefit": "check who watched your videos",
+  "description": "BombBomb records and sends video messages by email and text, and shows who watched. Reached on the web: the user signs in to bombbomb.com in Instrument's browser.",
+  "domain": "bombbomb.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.bombbomb.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Who watched my last video?",
+    "Which contacts haven’t opened it?",
+    "Write a script for a quick intro video"
+  ]
+}

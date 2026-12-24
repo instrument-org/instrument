@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.magicschool.ai/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "3ddf935b9cc7333b822b3eb274a6620f73f3ffe1a070141ebd36effb49e6c86d",
+    "ink": {
+      "height": 1,
+      "light": 0.338,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

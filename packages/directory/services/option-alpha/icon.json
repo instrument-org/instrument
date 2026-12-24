@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://cdn.prod.website-files.com/5fba23ebc651c6d16f446fc4/5fe0c50d43589f69918aa620_256.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "a9351221c6dfc80eaac65b42a3a931d9fd7af51f654cb99264a1842beca9a570",
+    "ink": {
+      "height": 0.938,
+      "light": 1,
+      "solidity": 0.427,
+      "width": 1,
+      "x": 0,
+      "y": 0.031
+    }
+  }
+}

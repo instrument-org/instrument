@@ -1,0 +1,17 @@
+{
+  "source": "dashboard-icons",
+  "path": "svg/prolific.svg",
+  "version": "adca944175c9a3eb0471f78a4da87f237476d585",
+  "license": "Apache-2.0",
+  "look": {
+    "digest": "5b11f04e9ebf02fa92e658d21d7934d40caa22525e7c05567f2852b10690da83",
+    "ink": {
+      "height": 0.531,
+      "light": 0,
+      "solidity": 0.515,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0.234
+    }
+  }
+}

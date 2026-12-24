@@ -1,0 +1,19 @@
+{
+  "slug": "triplog",
+  "name": "TripLog",
+  "tagline": "Mileage log for work.",
+  "benefit": "check your trips and mileage",
+  "description": "TripLog tracks business mileage automatically and logs expenses, for one driver or a team. Reached on the web: the user signs in to triplog.net in Instrument's browser.",
+  "domain": "triplog.net",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.triplog.net",
+  "signIn": "https://app.triplog.net/web/security/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How many business miles did I drive this month?",
+    "Which trips aren’t categorized?",
+    "Make a mileage report for this year"
+  ]
+}

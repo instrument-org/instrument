@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://studio.tailorbrands.com/public-assets/favicons/apple-touch-icon-152x152.png",
+  "license": "trademark",
+  "look": {
+    "digest": "47b40c7daf149b73916e69eef45801f7164f1a090ac5e8f3df0cf814fdf7f1c5",
+    "ink": {
+      "height": 0.938,
+      "light": 0.059,
+      "solidity": 0.368,
+      "width": 0.906,
+      "x": 0.047,
+      "y": 0.031
+    }
+  }
+}

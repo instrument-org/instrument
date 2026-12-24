@@ -1,0 +1,17 @@
+{
+  "source": "logos",
+  "path": "smartling.svg",
+  "version": "37a6b807fd71c622efea27a9309b5d4edc792969",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "55757a67f66871ac596e7ad56083b145749d124147346503cd4da29c67e19931",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.439,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "dx",
+  "name": "DX",
+  "tagline": "Developer productivity metrics.",
+  "benefit": "check your engineering metrics",
+  "description": "DX measures developer productivity and experience with surveys and engineering data. Reached on the web: the user signs in to getdx.com in Instrument's browser.",
+  "domain": "getdx.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.getdx.com",
+  "category": "developer",
+  "tier": "listed",
+  "examples": [
+    "What slows our developers down most?",
+    "How did our scores change this quarter?",
+    "Which teams improved the most?"
+  ]
+}

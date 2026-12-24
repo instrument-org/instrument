@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.getweave.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "a19cfcbe93642c7da3805a6d4c2846aac8ca68d4a6763a3b7e4ec75dfd32ec25",
+    "ink": {
+      "height": 0.75,
+      "light": 0.075,
+      "solidity": 0.523,
+      "width": 1,
+      "x": 0,
+      "y": 0.125
+    }
+  }
+}

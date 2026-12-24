@@ -1,0 +1,32 @@
+{
+  "slug": "wodify",
+  "name": "Wodify",
+  "tagline": "Gym memberships, classes, and billing.",
+  "benefit": "check classes, members and payments",
+  "description": "Wodify is gym management software: classes, memberships, billing, leads, and workout tracking.",
+  "domain": "wodify.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Wodify MCP server",
+      "endpoint": "https://mcp.wodify.com/",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.wodify.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which classes are full today?",
+    "Which payments failed this month?",
+    "Which members haven’t come in lately?"
+  ],
+  "docsUrl": "https://help.wodify.com/hc/en-us/articles/40770982829335-Connect-an-AI-Assistant-with-the-Wodify-MCP-Server"
+}

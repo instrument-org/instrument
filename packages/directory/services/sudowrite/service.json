@@ -1,0 +1,18 @@
+{
+  "slug": "sudowrite",
+  "name": "Sudowrite",
+  "tagline": "AI for writing fiction.",
+  "benefit": "work on your story",
+  "description": "Sudowrite is an AI writing tool for novelists: drafts, rewrites, story outlines, and characters. Reached on the web: the user signs in to sudowrite.com in Instrument's browser.",
+  "domain": "sudowrite.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://editor.sudowrite.com",
+  "category": "notes",
+  "tier": "listed",
+  "examples": [
+    "Where did I leave off in my draft?",
+    "Summarize this chapter",
+    "Check my characters for inconsistencies"
+  ]
+}

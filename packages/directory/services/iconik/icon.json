@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.iconik.io/static/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "88f653f72340d2ded649574ac40fbfb32003232c696b59505dddca8dc2269065",
+    "ink": {
+      "height": 1,
+      "light": 0.137,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

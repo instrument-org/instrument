@@ -1,0 +1,18 @@
+{
+  "slug": "simplelogin",
+  "name": "SimpleLogin",
+  "tagline": "Email aliases that hide your address.",
+  "benefit": "find and make email aliases",
+  "description": "SimpleLogin makes email aliases that forward to a person’s inbox and can be turned off at any time. Reached on the web: the user signs in to simplelogin.io in Instrument's browser.",
+  "domain": "simplelogin.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.simplelogin.io",
+  "category": "mail",
+  "tier": "listed",
+  "examples": [
+    "Which aliases do I have?",
+    "Make an alias for this store",
+    "Which alias gets the most email?"
+  ]
+}

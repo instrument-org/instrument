@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.taxjar.com/wp-content/themes/TaxJar/assets/images/apple-icon-touch.png",
+  "license": "trademark",
+  "look": {
+    "digest": "bfb442f7928ab43c4eb02d4824210bf009559454d5e8259838422a38a573e100",
+    "ink": {
+      "height": 1,
+      "light": 0.904,
+      "solidity": 0.793,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

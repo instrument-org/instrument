@@ -1,0 +1,18 @@
+{
+  "slug": "scholarships-com",
+  "name": "Scholarships.com",
+  "tagline": "College scholarship search.",
+  "benefit": "check your scholarship matches",
+  "description": "Scholarships.com matches students with college scholarships and grants. Reached on the web: the user signs in to scholarships.com in Instrument's browser.",
+  "domain": "scholarships.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.scholarships.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which scholarships match me?",
+    "Which deadlines are this month?",
+    "Which ones have I applied to?"
+  ]
+}

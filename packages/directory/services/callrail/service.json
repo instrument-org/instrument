@@ -1,0 +1,32 @@
+{
+  "slug": "callrail",
+  "name": "CallRail",
+  "tagline": "Call tracking for your marketing.",
+  "benefit": "see which ads bring in calls",
+  "description": "CallRail tracks which marketing brings in calls, texts, and forms, and records and summarizes conversations with leads. Requests through its MCP server are billed like API use.",
+  "domain": "callrail.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "CallRail MCP server",
+      "endpoint": "https://mcp.callrail.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.callrail.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "Which campaigns brought in calls this week?",
+    "Summarize yesterday’s calls",
+    "Which leads haven’t heard back?"
+  ],
+  "docsUrl": "https://support.callrail.com/hc/en-us/articles/48582404381069-CallRails-MCP"
+}

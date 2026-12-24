@@ -1,0 +1,18 @@
+{
+  "slug": "us-mobile",
+  "name": "US Mobile",
+  "tagline": "Phone plans on several networks.",
+  "benefit": "check your plan and data use",
+  "description": "US Mobile is a wireless carrier with plans on more than one nationwide network. Reached on the web: the user signs in to usmobile.com in Instrument's browser.",
+  "domain": "usmobile.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.usmobile.com",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "How much data have I used?",
+    "When does my plan renew?",
+    "Which plan would save me money?"
+  ]
+}

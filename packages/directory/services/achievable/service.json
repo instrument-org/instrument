@@ -1,0 +1,19 @@
+{
+  "slug": "achievable",
+  "name": "Achievable",
+  "tagline": "Finance and other exam prep.",
+  "benefit": "check your progress and quizzes",
+  "description": "Achievable is preparation for exams such as FINRA licenses: online textbooks, quizzes, and practice exams. Reached on the web: the user signs in to achievable.me in Instrument's browser.",
+  "domain": "achievable.me",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.achievable.me",
+  "signIn": "https://app.achievable.me/auth/sign-in",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What’s due for review today?",
+    "Am I ready for my exam?",
+    "Which topics do I need to work on?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "justcall",
+  "name": "JustCall",
+  "tagline": "Calls and texts for sales and support.",
+  "benefit": "check your team’s calls and texts",
+  "description": "JustCall is a phone and texting platform for sales and support teams: calls, texts, call notes, and follow-ups. Reached on the web: the user signs in to justcall.io in Instrument's browser.",
+  "domain": "justcall.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.justcall.io",
+  "signIn": "https://app.justcall.io/login",
+  "category": "mail",
+  "tier": "listed",
+  "examples": [
+    "Which calls did we miss today?",
+    "Which texts are waiting for a reply?",
+    "Summarize yesterday’s sales calls"
+  ]
+}

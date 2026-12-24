@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://betterworld.org/assets/brand/favicon/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "51e5728d09f805edc19c4bfc15dc3b217c18ef734d3087ea740177e1c25cd208",
+    "ink": {
+      "height": 1,
+      "light": 0.089,
+      "solidity": 0.961,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

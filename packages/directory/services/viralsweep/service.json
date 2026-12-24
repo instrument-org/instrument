@@ -1,0 +1,18 @@
+{
+  "slug": "viralsweep",
+  "name": "ViralSweep",
+  "tagline": "Giveaways, contests, and sweepstakes.",
+  "benefit": "check entries for your giveaways",
+  "description": "ViralSweep runs sweepstakes, contests, and giveaways for brands, with entry forms, referrals, and winner picking. Reached on the web: the user signs in to viralsweep.com in Instrument's browser.",
+  "domain": "viralsweep.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.viralsweep.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "How many entries did we get today?",
+    "Which giveaway did best?",
+    "When does this contest end?"
+  ]
+}

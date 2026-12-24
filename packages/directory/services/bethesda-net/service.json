@@ -1,0 +1,18 @@
+{
+  "slug": "bethesda-net",
+  "name": "Bethesda.net",
+  "tagline": "Your Fallout and Skyrim account.",
+  "benefit": "check your Bethesda account",
+  "description": "Bethesda.net is the account for Bethesda games such as Fallout, The Elder Scrolls, and DOOM, with linked platforms and support. Reached on the web: the user signs in to bethesda.net in Instrument's browser.",
+  "domain": "bethesda.net",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://accounts.bethesda.net",
+  "category": "games",
+  "tier": "listed",
+  "examples": [
+    "Which platforms are linked to my account?",
+    "What’s new in Fallout 76?",
+    "Is there a server outage?"
+  ]
+}

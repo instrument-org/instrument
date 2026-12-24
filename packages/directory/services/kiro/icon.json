@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://kiro.dev/apple-icon.png?4cefa8c54a20b098",
+  "license": "trademark",
+  "look": {
+    "digest": "eaf4e3a56ad089982e2b06d1d7bcbded64b24b7df946a3991ad8fcc778ee46c6",
+    "ink": {
+      "height": 1,
+      "light": 0.286,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

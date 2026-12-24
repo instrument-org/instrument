@@ -1,0 +1,18 @@
+{
+  "slug": "flexport",
+  "name": "Flexport",
+  "tagline": "Freight and customs.",
+  "benefit": "check where your freight is",
+  "description": "Flexport is a freight forwarder and logistics platform: ocean, air, and truck shipments, customs, and fulfillment. Reached on the web: the user signs in to flexport.com in Instrument's browser.",
+  "domain": "flexport.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.flexport.com",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "Where are my shipments?",
+    "Which shipments are delayed?",
+    "What did freight cost last quarter?"
+  ]
+}

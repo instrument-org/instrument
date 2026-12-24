@@ -1,0 +1,32 @@
+{
+  "slug": "pylon",
+  "name": "Pylon",
+  "tagline": "Customer support in Slack and email.",
+  "benefit": "check open issues and customers",
+  "description": "Pylon is customer support software for business customers, with issues from Slack, Teams, email, and chat in one queue.",
+  "domain": "usepylon.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Pylon MCP server",
+      "endpoint": "https://mcp.usepylon.com/",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.usepylon.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which issues are waiting on us?",
+    "Which customers have the most open issues?",
+    "Summarize this issue"
+  ],
+  "docsUrl": "https://docs.usepylon.com/pylon-docs/integrations/pylon-mcp"
+}

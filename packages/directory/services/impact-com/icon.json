@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://impact.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "dff1f2d5bcd4bf76f21fff2945bd6549e360f98a253473ec1fb8467cc58919e2",
+    "ink": {
+      "height": 1,
+      "light": 0.862,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

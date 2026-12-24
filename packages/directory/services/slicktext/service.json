@@ -1,0 +1,18 @@
+{
+  "slug": "slicktext",
+  "name": "SlickText",
+  "tagline": "Text message marketing.",
+  "benefit": "check your campaigns and subscribers",
+  "description": "SlickText is text message marketing software: subscriber lists, campaigns, automated messages, and results. Reached on the web: the user signs in to slicktext.com in Instrument's browser.",
+  "domain": "slicktext.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.slicktext.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "How did our last campaign do?",
+    "How many subscribers did we gain this month?",
+    "Draft a text for our weekend sale"
+  ]
+}

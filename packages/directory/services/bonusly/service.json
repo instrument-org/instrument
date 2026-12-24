@@ -1,0 +1,32 @@
+{
+  "slug": "bonusly",
+  "name": "Bonusly",
+  "tagline": "Recognition and rewards at work.",
+  "benefit": "see recognition and give your own",
+  "description": "Bonusly is an employee recognition platform: coworkers give each other points with a message and redeem them for rewards.",
+  "domain": "bonus.ly",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Bonusly MCP server",
+      "endpoint": "https://bonus.ly/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.bonus.ly",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "How many points do I have left to give?",
+    "Who recognized me this month?",
+    "Write a note to thank a coworker"
+  ],
+  "docsUrl": "https://help.bonus.ly/en/articles/15533099-getting-started-with-bonusly-s-mcp-server"
+}

@@ -1,0 +1,32 @@
+{
+  "slug": "trainual",
+  "name": "Trainual",
+  "tagline": "Training and how-to guides for your team.",
+  "benefit": "find processes and check training progress",
+  "description": "Trainual documents how a company works and trains people on it: processes, policies, roles, and who has finished what.",
+  "domain": "trainual.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Trainual MCP server",
+      "endpoint": "https://mcp.trainual.com/",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.trainual.com",
+  "category": "notes",
+  "tier": "listed",
+  "examples": [
+    "How do we handle a refund?",
+    "Who hasn’t finished their training?",
+    "Which processes are out of date?"
+  ],
+  "docsUrl": "https://help.trainual.com/en/the-trainual-mcp-server"
+}

@@ -1,0 +1,33 @@
+{
+  "slug": "hubstaff",
+  "name": "Hubstaff",
+  "tagline": "Time tracking for remote and field teams.",
+  "benefit": "check hours, activity and timesheets",
+  "description": "Hubstaff tracks work time for teams, with timesheets, activity levels, projects, schedules, and payroll.",
+  "domain": "hubstaff.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Hubstaff MCP server",
+      "endpoint": "https://mcp.hubstaff.com/",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.hubstaff.com",
+  "signIn": "https://app.hubstaff.com/login",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "How many hours did we track this week?",
+    "Which project took the most time?",
+    "Which timesheets need approval?"
+  ],
+  "docsUrl": "https://support.hubstaff.com/hubstaff-mcp-server/"
+}

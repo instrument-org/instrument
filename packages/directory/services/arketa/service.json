@@ -1,0 +1,32 @@
+{
+  "slug": "arketa",
+  "name": "Arketa",
+  "tagline": "Studio classes and memberships.",
+  "benefit": "check classes, clients and revenue",
+  "description": "Arketa is software for fitness and wellness studios: class schedules, memberships, payments, and marketing. Its MCP server needs Arketa’s AI plan.",
+  "domain": "arketa.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Arketa MCP server",
+      "endpoint": "https://reporting-mcp.arketa.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://dashboard.arketa.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which classes are full this week?",
+    "Which clients haven’t been back lately?",
+    "How did revenue compare to last month?"
+  ],
+  "docsUrl": "https://help.arketa.com/reporting/claude-mcp"
+}

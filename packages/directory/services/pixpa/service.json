@@ -1,0 +1,18 @@
+{
+  "slug": "pixpa",
+  "name": "Pixpa",
+  "tagline": "Portfolio websites and galleries.",
+  "benefit": "check your site, galleries and orders",
+  "description": "Pixpa builds portfolio websites for photographers, artists, and designers, with client galleries and a store. Reached on the web: the user signs in to pixpa.com in Instrument's browser.",
+  "domain": "pixpa.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://studio.pixpa.com",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Which galleries did clients visit?",
+    "Do I have any new orders?",
+    "Add these photos to a gallery"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "my-music-staff",
+  "name": "My Music Staff",
+  "tagline": "Schedules and billing for music teachers.",
+  "benefit": "check lessons, students and invoices",
+  "description": "My Music Staff is software for private music teachers and studios: lesson schedules, students, invoices, and practice logs. Reached on the web: the user signs in to mymusicstaff.com in Instrument's browser.",
+  "domain": "mymusicstaff.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.mymusicstaff.com",
+  "category": "calendar",
+  "tier": "listed",
+  "examples": [
+    "Which lessons do I have today?",
+    "Which invoices are unpaid?",
+    "Draft lesson notes for this student"
+  ]
+}

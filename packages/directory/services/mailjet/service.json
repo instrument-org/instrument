@@ -1,0 +1,18 @@
+{
+  "slug": "mailjet",
+  "name": "Mailjet",
+  "tagline": "Marketing and transactional email.",
+  "benefit": "check your email campaigns and delivery",
+  "description": "Mailjet, from Sinch, designs and sends marketing and transactional email, with contact lists and delivery statistics. Reached on the web: the user signs in to mailjet.com in Instrument's browser.",
+  "domain": "mailjet.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.mailjet.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "How did our last campaign do?",
+    "How many emails bounced this week?",
+    "Which contact lists do we have?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "hcp-terraform",
+  "name": "HCP Terraform",
+  "tagline": "Shared Terraform runs and state.",
+  "benefit": "check your workspaces and runs",
+  "description": "HCP Terraform, from HashiCorp, runs Terraform for teams: workspaces, runs, state, variables, and policies. Reached on the web: the user signs in to terraform.io in Instrument's browser.",
+  "domain": "terraform.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.terraform.io",
+  "category": "developer",
+  "aliases": ["Terraform", "Terraform Cloud"],
+  "tier": "listed",
+  "examples": [
+    "Which runs need approval?",
+    "What will this plan change?",
+    "Which workspaces failed last?"
+  ]
+}

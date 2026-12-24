@@ -1,0 +1,18 @@
+{
+  "slug": "efax",
+  "name": "eFax",
+  "tagline": "Send and receive faxes online.",
+  "benefit": "read your faxes and send new ones",
+  "description": "eFax sends and receives faxes online through a fax number of the person’s own. Reached on the web: the user signs in to efax.com in Instrument's browser.",
+  "domain": "efax.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://portal.efax.com",
+  "category": "mail",
+  "tier": "listed",
+  "examples": [
+    "Do I have any new faxes?",
+    "Fax this PDF to my doctor’s office",
+    "Did my last fax go through?"
+  ]
+}

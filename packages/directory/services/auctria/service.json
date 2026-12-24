@@ -1,0 +1,19 @@
+{
+  "slug": "auctria",
+  "name": "Auctria",
+  "tagline": "Charity auctions and event tickets.",
+  "benefit": "check your auction, bids and guests",
+  "description": "Auctria runs fundraising auctions and events for schools and charities: items, bids, tickets, and payments. Reached on the web: the user signs in to auctria.com in Instrument's browser.",
+  "domain": "auctria.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.auctria.com/Home",
+  "signIn": "https://app.auctria.com/Az/Account/SignIn",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "How much have we raised?",
+    "Which items have no bids?",
+    "Who still needs to pay?"
+  ]
+}

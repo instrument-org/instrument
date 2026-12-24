@@ -1,0 +1,32 @@
+{
+  "slug": "composio",
+  "name": "Composio",
+  "tagline": "Tools that connect AI to other apps.",
+  "benefit": "use the apps you’ve connected to Composio",
+  "description": "Composio connects AI to many other apps: a person links their accounts, and an assistant can search and act in them.",
+  "domain": "composio.dev",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Composio MCP server",
+      "endpoint": "https://connect.composio.dev/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://dashboard.composio.dev",
+  "category": "ai",
+  "tier": "listed",
+  "examples": [
+    "Which apps have I connected?",
+    "Which tools can I use with this app?",
+    "Which connections need to be renewed?"
+  ],
+  "docsUrl": "https://composio.dev/mcp"
+}

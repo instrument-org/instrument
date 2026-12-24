@@ -1,0 +1,18 @@
+{
+  "slug": "checkr",
+  "name": "Checkr",
+  "tagline": "Background checks for hiring.",
+  "benefit": "check the status of background checks",
+  "description": "Checkr runs background checks for employers: candidates, reports, and where each check stands. Reached on the web: the user signs in to checkr.com in Instrument's browser.",
+  "domain": "checkr.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.checkr.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which background checks are still pending?",
+    "Which reports came back this week?",
+    "Which candidates haven’t finished their forms?"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "wildgrain",
+  "name": "Wildgrain",
+  "tagline": "A bread and pasta subscription.",
+  "benefit": "check your next box",
+  "description": "Wildgrain delivers frozen sourdough bread, pasta, and pastries by subscription. Reached on the web: the user signs in to wildgrain.com in Instrument's browser.",
+  "domain": "wildgrain.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.wildgrain.com",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "When does my next box come?",
+    "What’s in it?",
+    "Skip next month’s delivery"
+  ]
+}

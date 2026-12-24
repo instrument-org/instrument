@@ -1,0 +1,18 @@
+{
+  "slug": "partstech",
+  "name": "PartsTech",
+  "tagline": "Auto parts from every supplier.",
+  "benefit": "compare parts and check orders",
+  "description": "PartsTech lets auto repair shops search, compare, and order parts from their suppliers in one place. Reached on the web: the user signs in to partstech.com in Instrument's browser.",
+  "domain": "partstech.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.partstech.com",
+  "category": "cars",
+  "tier": "listed",
+  "examples": [
+    "Which supplier has this part today?",
+    "Compare prices for these brake pads",
+    "Has my order shipped?"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "allstate-identity-protection",
+  "name": "Allstate Identity Protection",
+  "tagline": "Identity and credit monitoring.",
+  "benefit": "check alerts on your identity",
+  "description": "Allstate Identity Protection watches for identity theft: credit changes, dark web alerts, and help recovering. Reached on the web: the user signs in to allstateidentityprotection.com in Instrument's browser.",
+  "domain": "allstateidentityprotection.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.allstateidentityprotection.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Do I have any new alerts?",
+    "Has my credit score changed?",
+    "Which of my details were exposed?"
+  ]
+}

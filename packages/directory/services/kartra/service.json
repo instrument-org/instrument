@@ -1,0 +1,19 @@
+{
+  "slug": "kartra",
+  "name": "Kartra",
+  "tagline": "Courses, funnels, and email in one.",
+  "benefit": "check leads, sales and campaigns",
+  "description": "Kartra is an all-in-one marketing platform for selling online: pages, funnels, email, memberships, courses, and checkouts. Reached on the web: the user signs in to kartra.com in Instrument's browser.",
+  "domain": "kartra.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.kartra.com",
+  "signIn": "https://app.kartra.com/login",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "How many leads came in this week?",
+    "Which funnel sells the most?",
+    "How did my last email do?"
+  ]
+}

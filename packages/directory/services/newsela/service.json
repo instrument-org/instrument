@@ -1,0 +1,18 @@
+{
+  "slug": "newsela",
+  "name": "Newsela",
+  "tagline": "Articles at each reading level.",
+  "benefit": "find articles and check assignments",
+  "description": "Newsela has news and other readings at several reading levels, with quizzes and assignments for classes. Reached on the web: the user signs in to newsela.com in Instrument's browser.",
+  "domain": "newsela.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.newsela.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Find an article about volcanoes for fifth grade",
+    "How did my class do on the quiz?",
+    "Which assignments are still open?"
+  ]
+}

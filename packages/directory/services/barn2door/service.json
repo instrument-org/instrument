@@ -1,0 +1,18 @@
+{
+  "slug": "barn2door",
+  "name": "Barn2Door",
+  "tagline": "Online sales for farms.",
+  "benefit": "check your farm’s orders",
+  "description": "Barn2Door runs online stores for farms: orders, subscriptions, pickup and delivery, and customer email. Reached on the web: the user signs in to barn2door.com in Instrument's browser.",
+  "domain": "barn2door.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.barn2door.com",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "Which orders are for this week’s pickup?",
+    "Which products are sold out?",
+    "Draft an email about this week’s harvest"
+  ]
+}

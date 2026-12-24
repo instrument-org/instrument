@@ -1,0 +1,32 @@
+{
+  "slug": "smartlead",
+  "name": "Smartlead",
+  "tagline": "Cold email at volume.",
+  "benefit": "check your campaigns and replies",
+  "description": "Smartlead sends cold email campaigns from many mailboxes, with warmup and one inbox for replies.",
+  "domain": "smartlead.ai",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Smartlead MCP server",
+      "endpoint": "https://mcp.smartlead.ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.smartlead.ai",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which leads replied today?",
+    "How are my campaigns doing?",
+    "Which mailboxes have delivery problems?"
+  ],
+  "docsUrl": "https://www.smartlead.ai/blog/smartlead-mcp-setup-guide"
+}

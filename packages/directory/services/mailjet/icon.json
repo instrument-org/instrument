@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.mailjet.com/wp-content/themes/simpletexting-theme-blank/assets/favicon/apple-touch-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "c28ad3bc201adcef1e69acbd3529d7f794afe1a84057717ea44e8f3af37d1365",
+    "ink": {
+      "height": 1,
+      "light": 0.834,
+      "solidity": 0.97,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "airdroid",
+  "name": "AirDroid",
+  "tagline": "Your Android phone, from a computer.",
+  "benefit": "reach the files and photos on your phone",
+  "description": "AirDroid Web manages an Android phone from a computer: files, photos, messages, and notifications. Reached on the web: the user signs in to airdroid.com in Instrument's browser.",
+  "domain": "airdroid.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.airdroid.com",
+  "category": "files",
+  "tier": "listed",
+  "examples": [
+    "Copy my latest photos from my phone",
+    "What files are in my phone’s Downloads?",
+    "Which new messages came in?"
+  ]
+}

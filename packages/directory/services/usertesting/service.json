@@ -1,0 +1,32 @@
+{
+  "slug": "usertesting",
+  "name": "UserTesting",
+  "tagline": "Feedback from people using your product.",
+  "benefit": "check your tests and what people said",
+  "description": "UserTesting records people using websites, apps, and prototypes and answering questions, so teams can learn from them.",
+  "domain": "usertesting.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "UserTesting MCP server",
+      "endpoint": "https://ai.usertesting.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.usertesting.com",
+  "category": "research",
+  "tier": "listed",
+  "examples": [
+    "What did people struggle with?",
+    "Which tests finished this week?",
+    "Find clips about checkout"
+  ],
+  "docsUrl": "https://help.usertesting.com/hc/en-us/articles/38351894323229-Connect-the-UserTesting-MCP-to-your-AI-client-Open-beta"
+}

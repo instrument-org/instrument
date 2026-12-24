@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.workiz.com/icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "4a2d17c94b4c5110a8d90821db5f92b7dda1854914a0fbb4f471f8cace473f60",
+    "ink": {
+      "height": 1,
+      "light": 0.586,
+      "solidity": 0.796,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

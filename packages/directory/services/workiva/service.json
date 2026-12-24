@@ -1,0 +1,19 @@
+{
+  "slug": "workiva",
+  "name": "Workiva",
+  "tagline": "Financial and compliance reports.",
+  "benefit": "check your reports and tasks",
+  "description": "Workiva is where finance, audit, and sustainability teams write reports and filings together with linked data. Reached on the web: the user signs in to wdesk.com in Instrument's browser.",
+  "domain": "wdesk.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.wdesk.com",
+  "category": "notes",
+  "aliases": ["Wdesk"],
+  "tier": "listed",
+  "examples": [
+    "Which sections are assigned to me?",
+    "What changed in this report since yesterday?",
+    "Which comments are unresolved?"
+  ]
+}

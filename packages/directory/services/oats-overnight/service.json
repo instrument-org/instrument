@@ -1,0 +1,18 @@
+{
+  "slug": "oats-overnight",
+  "name": "Oats Overnight",
+  "tagline": "An oatmeal subscription.",
+  "benefit": "check your next delivery",
+  "description": "Oats Overnight sells high-protein overnight oatmeal, one time or by subscription. Reached on the web: the user signs in to oatsovernight.com in Instrument's browser.",
+  "domain": "oatsovernight.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.oatsovernight.com",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "When does my next order ship?",
+    "Which flavors am I getting?",
+    "Skip my next delivery"
+  ]
+}

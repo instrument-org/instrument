@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/roll20/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "bed208193a15c5ecad57cf2d117a2ebb14b458b3d2c0a3723536a1a6b75a4379",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.639,
+      "width": 0.906,
+      "x": 0.047,
+      "y": 0
+    }
+  }
+}

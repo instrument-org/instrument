@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://lfxstatic.com/Site/Static/Navbar/latest/img/favicon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "2b4584bf5587e8c35c17358ba570b8b2d839a3bb59a32ad1c57f37a076349d5c",
+    "ink": {
+      "height": 0.5,
+      "light": 0,
+      "solidity": 0.414,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0.25
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "novo",
+  "name": "Novo",
+  "tagline": "Business checking for small companies.",
+  "benefit": "check your balance and transactions",
+  "description": "Novo is an online business checking account for small business owners, with invoices and expense tracking. Reached on the web: the user signs in to novo.co in Instrument's browser.",
+  "domain": "novo.co",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.novo.co",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What’s my balance?",
+    "What did we spend the most on this month?",
+    "Which invoices are unpaid?"
+  ]
+}

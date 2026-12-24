@@ -1,0 +1,18 @@
+{
+  "slug": "spark-hire",
+  "name": "Spark Hire",
+  "tagline": "Video interviews and applicant tracking.",
+  "benefit": "review candidates and interviews",
+  "description": "Spark Hire is hiring software with applicant tracking, one-way and live video interviews, and assessments. Reached on the web: the user signs in to sparkhire.com in Instrument's browser.",
+  "domain": "sparkhire.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.sparkhire.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which interviews are ready to review?",
+    "Who applied this week?",
+    "Which candidates are waiting to hear back?"
+  ]
+}

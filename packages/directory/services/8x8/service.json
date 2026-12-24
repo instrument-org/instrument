@@ -1,0 +1,18 @@
+{
+  "slug": "8x8",
+  "name": "8x8",
+  "tagline": "Business calls, chat, and video.",
+  "benefit": "check your calls and messages",
+  "description": "8x8 combines business phone, video meetings, team chat, and a contact center. Reached on the web: the user signs in to 8x8.com in Instrument's browser.",
+  "domain": "8x8.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://apps.8x8.com",
+  "category": "mail",
+  "tier": "listed",
+  "examples": [
+    "Which calls did I miss today?",
+    "Do I have any new voicemails?",
+    "What meetings do I have scheduled?"
+  ]
+}

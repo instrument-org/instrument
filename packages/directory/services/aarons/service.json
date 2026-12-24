@@ -1,0 +1,18 @@
+{
+  "slug": "aarons",
+  "name": "Aaron's",
+  "tagline": "Rent-to-own furniture and electronics.",
+  "benefit": "check your leases and payments",
+  "description": "Aaron’s offers furniture, appliances, and electronics on lease-to-own payments. Reached on the web: the user signs in to aarons.com in Instrument's browser.",
+  "domain": "aarons.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.aarons.com",
+  "category": "shopping",
+  "tier": "listed",
+  "examples": [
+    "When is my next payment due?",
+    "How much is left on my lease?",
+    "What would it cost to pay it off early?"
+  ]
+}

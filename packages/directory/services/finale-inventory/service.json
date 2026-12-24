@@ -1,0 +1,19 @@
+{
+  "slug": "finale-inventory",
+  "name": "Finale Inventory",
+  "tagline": "Inventory for growing online sellers.",
+  "benefit": "check stock across your warehouses",
+  "description": "Finale Inventory, from Descartes, tracks stock, purchasing, and shipping for online sellers with more than one channel or warehouse. Reached on the web: the user signs in to finaleinventory.com in Instrument's browser.",
+  "domain": "finaleinventory.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.finaleinventory.com",
+  "signIn": "https://app.finaleinventory.com/account-login",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "Which products need reordering?",
+    "How much of this item do we have?",
+    "Which orders are ready to ship?"
+  ]
+}

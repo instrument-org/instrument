@@ -1,0 +1,32 @@
+{
+  "slug": "zite",
+  "name": "Zite",
+  "tagline": "Custom business apps built with AI.",
+  "benefit": "check and change your team’s apps",
+  "description": "Zite builds custom business apps, databases, and automations with AI.",
+  "domain": "zite.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Zite MCP server",
+      "endpoint": "https://mcp.zite.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.zite.com",
+  "category": "ai",
+  "tier": "listed",
+  "examples": [
+    "Which apps does our team have?",
+    "Add a status field to this app",
+    "Build a simple request form"
+  ],
+  "docsUrl": "https://developers.zite.com/api/mcp/overview"
+}

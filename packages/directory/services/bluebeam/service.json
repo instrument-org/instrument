@@ -1,0 +1,18 @@
+{
+  "slug": "bluebeam",
+  "name": "Bluebeam",
+  "tagline": "Markups on construction drawings.",
+  "benefit": "find your drawings and markups",
+  "description": "Bluebeam is software for reviewing and marking up construction drawings and documents with a team. Reached on the web: the user signs in to bluebeam.com in Instrument's browser.",
+  "domain": "bluebeam.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.bluebeam.com",
+  "category": "files",
+  "tier": "listed",
+  "examples": [
+    "Which files did I open recently?",
+    "Summarize the markups on this drawing",
+    "Who’s in this review session?"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://static.pushd.com/assets/favicon/apple-icon-180x180-1e4660215156e9c754dda305e70ed4e2d0ac5b2c07326e3536435a1e110a0c7b.png",
+  "license": "trademark",
+  "look": {
+    "digest": "1e4660215156e9c754dda305e70ed4e2d0ac5b2c07326e3536435a1e110a0c7b",
+    "ink": {
+      "height": 0.609,
+      "light": 0,
+      "solidity": 0.381,
+      "width": 0.688,
+      "x": 0.156,
+      "y": 0.203
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "boxcast",
+  "name": "BoxCast",
+  "tagline": "Live streaming for churches and schools.",
+  "benefit": "check your broadcasts and viewers",
+  "description": "BoxCast streams live events such as church services, school events, and sports, with scheduling and viewer statistics. Reached on the web: the user signs in to boxcast.com in Instrument's browser.",
+  "domain": "boxcast.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.boxcast.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Which broadcasts are scheduled?",
+    "How many people watched on Sunday?",
+    "Schedule next week’s service"
+  ]
+}

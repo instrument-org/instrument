@@ -1,0 +1,18 @@
+{
+  "slug": "betterworld",
+  "name": "BetterWorld",
+  "tagline": "Auctions, raffles, and donations.",
+  "benefit": "check donations and campaigns",
+  "description": "BetterWorld is a fundraising platform for nonprofits: auctions, raffles, events, and donation pages. Reached on the web: the user signs in to betterworld.org in Instrument's browser.",
+  "domain": "betterworld.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.betterworld.org",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "How much have we raised?",
+    "Which auction items have no bids?",
+    "Who are our newest donors?"
+  ]
+}

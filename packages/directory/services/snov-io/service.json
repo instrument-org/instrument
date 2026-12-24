@@ -1,0 +1,32 @@
+{
+  "slug": "snov-io",
+  "name": "Snov.io",
+  "tagline": "Email finder and sales outreach.",
+  "benefit": "find leads and check your campaigns",
+  "description": "Snov.io finds and verifies business email addresses and runs outreach campaigns.",
+  "domain": "snov.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Snov.io MCP server",
+      "endpoint": "https://mcp.snov.io/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.snov.io",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Find the email for this person",
+    "Which prospects replied this week?",
+    "Check whether these addresses are valid"
+  ],
+  "docsUrl": "https://snov.io/mcp"
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "onpay",
+  "name": "OnPay",
+  "tagline": "Payroll, benefits, and HR.",
+  "benefit": "check pay runs and employee details",
+  "description": "OnPay runs payroll, payroll taxes, benefits, and HR for small businesses. Employees see pay stubs and tax forms. Reached on the web: the user signs in to onpay.com in Instrument's browser.",
+  "domain": "onpay.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.onpay.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "When is the next payroll due?",
+    "What did our last pay run cost?",
+    "Find my latest pay stub"
+  ]
+}

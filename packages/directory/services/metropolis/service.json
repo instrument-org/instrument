@@ -1,0 +1,18 @@
+{
+  "slug": "metropolis",
+  "name": "Metropolis",
+  "tagline": "Parking paid by license plate.",
+  "benefit": "check your parking and receipts",
+  "description": "Metropolis is parking that recognizes a license plate and charges the account automatically, with visits and receipts. Reached on the web: the user signs in to metropolis.io in Instrument's browser.",
+  "domain": "metropolis.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.metropolis.io",
+  "category": "cars",
+  "tier": "listed",
+  "examples": [
+    "What did I pay for parking this month?",
+    "Find my last parking receipt",
+    "Which cars are on my account?"
+  ]
+}

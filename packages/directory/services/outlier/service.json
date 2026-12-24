@@ -1,0 +1,18 @@
+{
+  "slug": "outlier",
+  "name": "Outlier",
+  "tagline": "Paid work training AI.",
+  "benefit": "check your projects and pay",
+  "description": "Outlier pays experts to write, review, and rate answers that train AI models. Reached on the web: the user signs in to outlier.ai in Instrument's browser.",
+  "domain": "outlier.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.outlier.ai",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "Which projects can I work on?",
+    "How much did I earn this week?",
+    "When is my next payout?"
+  ]
+}

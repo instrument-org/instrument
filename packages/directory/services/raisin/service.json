@@ -1,0 +1,18 @@
+{
+  "slug": "raisin",
+  "name": "Raisin",
+  "tagline": "Savings rates across banks.",
+  "benefit": "check your savings and compare rates",
+  "description": "Raisin offers savings accounts and CDs from many banks through one account. Reached on the web: the user signs in to raisin.com in Instrument's browser.",
+  "domain": "raisin.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.raisin.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How much interest did I earn?",
+    "Which bank has the best rate?",
+    "When does my CD mature?"
+  ]
+}

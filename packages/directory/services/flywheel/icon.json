@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.getflywheel.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "e1d972eaa70de0580a94a95db567abccc9f5da3394532ce713c646fa4c291f85",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

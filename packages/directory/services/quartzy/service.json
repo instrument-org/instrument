@@ -1,0 +1,18 @@
+{
+  "slug": "quartzy",
+  "name": "Quartzy",
+  "tagline": "Lab supplies and inventory.",
+  "benefit": "check lab orders and inventory",
+  "description": "Quartzy manages lab supplies: order requests, inventory, vendors, and spending. Reached on the web: the user signs in to quartzy.com in Instrument's browser.",
+  "domain": "quartzy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.quartzy.com",
+  "category": "research",
+  "tier": "listed",
+  "examples": [
+    "Has my order shipped?",
+    "Do we have this reagent in stock?",
+    "Which requests need approval?"
+  ]
+}

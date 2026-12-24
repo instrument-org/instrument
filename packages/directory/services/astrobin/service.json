@@ -1,0 +1,18 @@
+{
+  "slug": "astrobin",
+  "name": "AstroBin",
+  "tagline": "Astrophotography by its community.",
+  "benefit": "find your astrophotos and others like them",
+  "description": "AstroBin is a community for astrophotography where people share images with the equipment and settings they used. Reached on the web: the user signs in to astrobin.com in Instrument's browser.",
+  "domain": "astrobin.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.astrobin.com",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Which of my images got the most likes?",
+    "Find photos of this nebula taken with my telescope",
+    "Which equipment do I have listed?"
+  ]
+}

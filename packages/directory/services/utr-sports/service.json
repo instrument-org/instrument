@@ -1,0 +1,18 @@
+{
+  "slug": "utr-sports",
+  "name": "UTR Sports",
+  "tagline": "Tennis and pickleball ratings.",
+  "benefit": "check your rating and results",
+  "description": "UTR Sports rates tennis and pickleball players and lists events, leagues, and clubs. Reached on the web: the user signs in to utrsports.net in Instrument's browser.",
+  "domain": "utrsports.net",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.utrsports.net",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What’s my UTR?",
+    "Which tournaments are near me?",
+    "Show my recent results"
+  ]
+}

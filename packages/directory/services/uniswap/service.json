@@ -1,0 +1,18 @@
+{
+  "slug": "uniswap",
+  "name": "Uniswap",
+  "tagline": "Crypto swaps.",
+  "benefit": "check token prices and swap rates",
+  "description": "Uniswap is a decentralized exchange for swapping crypto tokens on Ethereum and other networks. It connects to a crypto wallet instead of an account. Reached on the web at app.uniswap.org in Instrument's browser.",
+  "domain": "uniswap.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.uniswap.org",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What’s the current rate for this swap?",
+    "Which pools hold this token?",
+    "How has this token’s price moved?"
+  ]
+}

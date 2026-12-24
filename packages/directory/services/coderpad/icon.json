@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://coderpad.io/assets/images/favicons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "8e11f846cffb03f297e580031b69f770b04d58e2092f2a83a9d7e4b2fb74920f",
+    "ink": {
+      "height": 1,
+      "light": 0.111,
+      "solidity": 0.975,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

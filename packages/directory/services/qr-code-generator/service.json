@@ -1,0 +1,18 @@
+{
+  "slug": "qr-code-generator",
+  "name": "QR Code Generator",
+  "tagline": "QR codes you can edit and track.",
+  "benefit": "find your QR codes and check scans",
+  "description": "QR Code Generator, from Bitly, makes QR codes for links, contact cards, and files, with editable destinations and scan statistics. Reached on the web: the user signs in to qr-code-generator.com in Instrument's browser.",
+  "domain": "qr-code-generator.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://login.qr-code-generator.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "How many scans did my codes get this month?",
+    "Change where this code points",
+    "Make a QR code for our menu"
+  ]
+}

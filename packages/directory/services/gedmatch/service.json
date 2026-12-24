@@ -1,0 +1,18 @@
+{
+  "slug": "gedmatch",
+  "name": "GEDmatch",
+  "tagline": "DNA matches from any testing company.",
+  "benefit": "check your DNA matches",
+  "description": "GEDmatch compares DNA files uploaded from different testing companies to find relatives and research family trees. Reached on the web: the user signs in to gedmatch.com in Instrument's browser.",
+  "domain": "gedmatch.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.gedmatch.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Who are my closest matches?",
+    "Which matches are new?",
+    "How might this person be related to me?"
+  ]
+}

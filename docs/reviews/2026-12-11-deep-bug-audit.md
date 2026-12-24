@@ -274,13 +274,14 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### AE. `fetchModelsForVercel` caches mapped `AIGatewayModel` objects keyed only by `apiKey`, breaking all Vercel models for 1 hour after re-adding the provider
 
-- Status: open
+- Status: fixed
 - Impact: high for Vercel AI Gateway users (all Vercel models fail with missing provider config for up to 1 hour)
 - Fix size: tiny
 - Where: [vercel.ts:23-100](/packages/ai-gateway/src/lib/fetch-models/vercel.ts#L23-L100)
 - What: `modelsCache` (1h TTL, never cleared in production) keys on `vercel-models-${config.apiKey}` while storing mapped models containing `providerConfigId: config.id` and `displayName`. Removing and re-adding a Vercel provider with the same key returns models referencing the deleted `config.id`, breaking routing and execution until restart. Additionally, any single model ID lacking `/` fails the entire catalog instead of skipping that entry.
 - Fix: cache the raw gateway response (or include `config.id` and `config.displayName` in the cache key), and `continue` on an unsplit model ID.
-- Verification: traced statically.
+- Verification: both halves reproduced by a test.
+- Note: the cache keeps the gateway's list as it came, by key, and the models are made from it for the connection asking each time.
 
 ### AF. `dropRetriedFailedMessages` keeps chunk-timeout aborted retries, permanently corrupting subsequent conversation history
 

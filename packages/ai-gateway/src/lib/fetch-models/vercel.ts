@@ -1,3 +1,4 @@
+import type { GatewayModelEntry } from "@ai-sdk/gateway";
 import ms from "ms";
 import { unique } from "radashi";
 import { Result } from "typescript-result";
@@ -17,33 +18,16 @@ import { getProviderMetadata } from "../providers/metadata";
 // to the disk cache instead of blocking startup.
 const MODELS_FETCH_TIMEOUT = ms("15 seconds");
 
-const modelsCache = createResultCache<AIGatewayModel.Type[]>();
+// The gateway's list as it sent it, by key: what is made of it names the
+// connection, which a key removed and added again is a new one of.
+const listsCache = createResultCache<{ models: GatewayModelEntry[] }>();
 
 export function fetchModelsForVercel(config: AIGatewayProviderConfig.Type) {
   return Result.gen(function* () {
     const metadata = getProviderMetadata(config.type);
     const cacheKey = `vercel-models-${config.apiKey}`;
-    const cachedModels = modelsCache.get(cacheKey);
-
-    if (cachedModels !== undefined) {
-      return cachedModels;
-    }
-
-    const { models } = yield* Result.try(
-      async () => {
-        // Loaded here, so main, which lists models without calling one,
-        // loads none of the AI SDK at startup.
-        const { createGateway } = await import("@ai-sdk/gateway");
-        return await withTimeout(
-          createGateway({ apiKey: config.apiKey }).getAvailableModels(),
-          "Fetching models from Vercel AI Gateway timed out",
-        );
-      },
-      (error) =>
-        new TypedError.Fetch("Fetching models from Vercel AI Gateway failed", {
-          cause: error,
-        }),
-    );
+    const { models } =
+      listsCache.get(cacheKey) ?? (yield* fetchList(config, cacheKey));
 
     const validModels: AIGatewayModel.Type[] = [];
 
@@ -58,10 +42,9 @@ export function fetchModelsForVercel(config: AIGatewayProviderConfig.Type) {
 
       const providerId = AIGatewayModel.ProviderIdSchema.parse(model.id);
       const [author, modelId] = providerId.split("/");
+      // One the list names oddly is left out, and the rest still listed.
       if (!author || !modelId) {
-        return Result.error(
-          new TypedError.Parse(`Invalid model ID for vercel: ${model.id}`),
-        );
+        continue;
       }
 
       const canonicalModelId = AIGatewayModel.CanonicalIdSchema.parse(modelId);
@@ -97,8 +80,28 @@ export function fetchModelsForVercel(config: AIGatewayProviderConfig.Type) {
       );
     }
 
-    modelsCache.set(cacheKey, validModels);
     return validModels;
+  });
+}
+
+/** The gateway's list for the connection's key, kept under `cacheKey`. */
+function fetchList(config: AIGatewayProviderConfig.Type, cacheKey: string) {
+  return Result.try(
+    async () => {
+      // Loaded here, so main, which lists models without calling one,
+      // loads none of the AI SDK at startup.
+      const { createGateway } = await import("@ai-sdk/gateway");
+      return await withTimeout(
+        createGateway({ apiKey: config.apiKey }).getAvailableModels(),
+        "Fetching models from Vercel AI Gateway timed out",
+      );
+    },
+    (error) =>
+      new TypedError.Fetch("Fetching models from Vercel AI Gateway failed", {
+        cause: error,
+      }),
+  ).onSuccess((listed) => {
+    listsCache.set(cacheKey, listed);
   });
 }
 

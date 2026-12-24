@@ -31,7 +31,7 @@ afterEach(() => {
   clearCachedResults();
 });
 
-it.fails("lists its models under the connection a key was added again as", async () => {
+it("lists its models under the connection a key was added again as", async () => {
   listed.models = [GPT];
   (await fetchModelsForVercel(configOf("first"))).getOrThrow();
 
@@ -40,7 +40,7 @@ it.fails("lists its models under the connection a key was added again as", async
   expect(model?.params.providerConfigId).toBe("second");
 });
 
-it.fails("lists the other models beside one whose id names no author", async () => {
+it("lists the other models beside one whose id names no author", async () => {
   listed.models = [{ ...GPT, id: "unsplit" }, GPT];
 
   const models = (await fetchModelsForVercel(configOf("first"))).getOrThrow();

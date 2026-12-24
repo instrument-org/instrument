@@ -48,8 +48,11 @@ describe("suggestableSite", () => {
   });
 
   it("takes any address on a listed app's site as listed", () => {
-    // Every address of the whole directory takes seconds; a spread of it does.
-    const some = getAppCatalog().filter((_, index) => index % 25 === 0);
+    // Each address is checked against the whole directory, so a set number of
+    // entries keeps the time from growing with its square.
+    const catalog = getAppCatalog();
+    const step = Math.floor(catalog.length / 25);
+    const some = catalog.filter((_, index) => index % step === 0);
     const suggested = some.flatMap(({ domain }) =>
       ["", "www.", "app.", "api.", "acme."].filter(
         (prefix) =>

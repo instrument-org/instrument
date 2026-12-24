@@ -45,14 +45,16 @@ import {
 } from "./children";
 import { stepInFlight } from "./in-flight";
 import { taskBoxOf } from "./task-box-line";
-import { cutForNote, lastAssistantText } from "./latest-session";
+import { lastAssistantText } from "./latest-session";
 import { appClosedLine, cutShort, endedWithoutWords } from "./task-status";
 import { trajectorySince } from "./steps";
 import { type CallWaitMs, lastProgressAt, stallWatch } from "./stall";
 import { replacesPendingEvent } from "./wake-event";
 import { enqueueWake, holdWake, saveNote, type WakePart } from "./wake-queue";
 import { WAKE_SUMMARY_MAX_LENGTH } from "./wake-summary";
+import { TASK_COMMAND } from "../../model-text/commands/task-command";
 import { type ChatId } from "../../schemas/chat-id";
+import { cutText } from "../cut-note";
 import { sleepsBetween } from "../awake-clock";
 import { onChatArrival } from "../records/take-arrivals";
 import {
@@ -668,9 +670,10 @@ async function onSessionDone(
   const summary =
     receipt === undefined
       ? undefined
-      : cutForNote(
+      : cutText(
           needs.length > 0 ? withoutNeedsFences(receipt) : receipt,
           WAKE_SUMMARY_MAX_LENGTH,
+          `\`${TASK_COMMAND.name} log ${task.handle}\` has the rest`,
         );
   const event: TaskEvent = {
     activeMs: usage.activeMs,

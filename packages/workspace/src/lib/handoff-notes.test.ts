@@ -238,7 +238,7 @@ describe("readHandoffNotes", () => {
     const notes = await readHandoffNotes(chatId, session);
 
     expect(notes).toBeDefined();
-    expect(notes).toContain("[Notes truncated");
+    expect(notes).toContain("the notes file has the rest]");
     expect(sanitizeSurrogates(notes ?? "")).toBe(notes);
   });
 

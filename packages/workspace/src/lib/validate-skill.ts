@@ -265,7 +265,7 @@ export async function validateSkill({
     add(
       "warning",
       "file-list-truncated",
-      `The skill has at least ${FILE_LIST_LIMIT} files, which is where the list the agent is shown stops. Files past that point are invisible to it.`,
+      `The skill has more than ${FILE_LIST_LIMIT} files, which is where the list the agent is shown stops, so it sees the others only when it lists the folder itself.`,
     );
   }
 

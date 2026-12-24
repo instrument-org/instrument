@@ -2107,19 +2107,29 @@ describe("window group, move, history and restore", () => {
   });
 
   it("lists History newest first, the closed entries by the id restore takes", async () => {
-    const result = await run({}, "history", "--limit", "5");
+    const result = await run({}, "history", "--limit", "2");
 
     expect(result.exitCode).toBe(0);
     expect(asked[0]?.action).toEqual({
       closedOnly: false,
       kind: "history",
-      limit: 5,
+      limit: 3,
     });
+    expect(result.stderr).toBe("");
     expect(result.stdout).toMatchInlineSnapshot(`
       "tab_closed1  2026-11-15T09:30:00.000Z  closed tab group: Trip planning (3 tabs)
       2026-11-15T09:20:00.000Z  visited: Example Domain (example.com)  https://example.com/
       "
     `);
+  });
+
+  it("says when History has more rows than the limit", async () => {
+    const result = await run({}, "history", "--limit", "1");
+
+    expect(result.stdout.trim().split("\n")).toHaveLength(1);
+    expect(result.stderr).toBe(
+      "Showing the first 1 rows; there are more. --limit 5 shows more of them.\n",
+    );
   });
 
   it("lists only what was closed while the user keeps their history from chats", async () => {
@@ -2625,9 +2635,7 @@ describe("history --site", () => {
     );
 
     expect(result.stdout.trim().split("\n")).toHaveLength(2);
-    expect(limits).toEqual([
-      30, 60, 120, 240, 480, 960, 1920, 3840, 7680, 10_000,
-    ]);
+    expect(limits).toEqual([40, 80, 160, 320, 640, 1280, 2560, 5120, 10_000]);
   });
 });
 

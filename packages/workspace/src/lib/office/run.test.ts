@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { pageRange } from "../shell-commands/office";
+import { pageRange, pagesLeftLine } from "../shell-commands/office";
 import { writeProfileTemplate } from "./profile";
 import { namesProfile, sofficeWrapper } from "./run";
 
@@ -112,11 +112,11 @@ describe("the Windows soffice wrapper", () => {
 
 describe("pageRange", () => {
   it.each([
-    [undefined, [1, 30]],
-    ["all", [1, 30]],
-    ["3", [3, 3]],
-    ["2-5", [2, 5]],
-    ["10-100", [10, 39]],
+    [undefined, { first: 1, last: 30, wanted: Infinity }],
+    ["all", { first: 1, last: 30, wanted: Infinity }],
+    ["3", { first: 3, last: 3, wanted: 3 }],
+    ["2-5", { first: 2, last: 5, wanted: 5 }],
+    ["10-100", { first: 10, last: 39, wanted: 100 }],
     ["none", null],
   ])("%s → %j", (spec, expected) => {
     expect(pageRange(spec)).toEqual(expected);
@@ -124,5 +124,25 @@ describe("pageRange", () => {
 
   it("refuses a range it cannot read", () => {
     expect(() => pageRange("5-2")).toThrow("--pages takes");
+  });
+});
+
+describe("pagesLeftLine", () => {
+  it.each([
+    [
+      undefined,
+      80,
+      "  drew 30 of the 80 pages; --pages 31-80 goes on from there",
+    ],
+    [
+      "31-90",
+      72,
+      "  drew 30 of the 42 pages; --pages 61-72 goes on from there",
+    ],
+    ["31-90", 60, undefined],
+    ["2-5", 80, undefined],
+  ])("of %s in %i pages", (spec, count, expected) => {
+    const range = pageRange(spec);
+    expect(range && pagesLeftLine(range, count)).toBe(expected);
   });
 });

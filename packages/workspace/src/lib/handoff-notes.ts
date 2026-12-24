@@ -12,7 +12,7 @@ import {
 } from "./chat-dir-utils";
 import { chatDir, sessionOfChat } from "./record-folders";
 import { DeviceIdSchema } from "./records/device-id";
-import { truncateWithoutSplitting } from "./sanitize-model-text";
+import { cutText } from "./cut-note";
 import { noFollowFlag, nonBlockFlag } from "./open-flags";
 import { getWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
@@ -99,12 +99,10 @@ export async function readHandoffNotes(
     return undefined;
   }
 
-  // Truncated with the character-aware cut rather than a plain slice: the
-  // notice this feeds is appended after the outgoing sanitize pass, so half
-  // an emoji left here would reach the provider on every later request.
-  return trimmed.length > MAX_NOTES_CHARACTERS
-    ? `${truncateWithoutSplitting(trimmed, MAX_NOTES_CHARACTERS)}\n\n[Notes truncated at ${MAX_NOTES_CHARACTERS.toLocaleString("en-US")} characters.]`
-    : trimmed;
+  // `cutText` never leaves half an emoji, which matters here: the notice this
+  // feeds is appended after the outgoing sanitize pass, so one would reach
+  // the provider on every later request.
+  return cutText(trimmed, MAX_NOTES_CHARACTERS, "the notes file has the rest");
 }
 
 /**

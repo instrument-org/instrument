@@ -12,7 +12,8 @@ import {
 } from "../../chat/tasks-elsewhere";
 import { type ChatTask, listChildTasks } from "../../chat/children";
 import { describeLeftRunning } from "../../chat/left-running";
-import { cutForNote, lastAssistantText } from "../../chat/latest-session";
+import { lastAssistantText } from "../../chat/latest-session";
+import { cutText } from "../../cut-note";
 import {
   noteTaskStoppedOnCard,
   openTabsOf,
@@ -295,7 +296,11 @@ async function leftBehind(task: ChatTask): Promise<string> {
     openTabsOf(ref),
   ]);
   const words = said?.trim()
-    ? `It last said:\n${cutForNote(said.trim(), LAST_WORDS_MAX_LENGTH)
+    ? `It last said:\n${cutText(
+        said.trim(),
+        LAST_WORDS_MAX_LENGTH,
+        `\`${TASK_COMMAND.name} log ${task.handle}\` has the rest`,
+      )
         .split("\n")
         .map((line) => (line === "" ? line : `    ${line}`))
         .join("\n")}\n`

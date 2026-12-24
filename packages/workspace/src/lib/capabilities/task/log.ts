@@ -11,7 +11,6 @@ import { requireChild } from "./children";
 import { TASKS_ARE_THE_CHATS } from "./roles";
 
 const DEFAULT_LOG_TAIL_LINES = 120;
-const LOG_MAX_BYTES = 24 * 1024;
 
 export const taskLog = defineCapability({
   input: z.object({
@@ -32,7 +31,20 @@ export const taskLog = defineCapability({
       }),
   }),
   name: "task.log",
-  output: z.string(),
+  output: z.object({
+    /** The last lines asked for, and what a working task is doing as they end. */
+    log: z.string(),
+    /** How many lines came before them. */
+    omitted: z.number().int(),
+  }),
+  // The notice goes to stderr, so a pipe reads the log's lines alone and the
+  // agent still sees that they are not all of them.
+  render: ({ log, omitted }, { tail }) => ({
+    ...(omitted > 0 && {
+      stderr: `${omittedNote(omitted, tail)}\n`,
+    }),
+    stdout: log,
+  }),
   async run({ steps, tail, task: named }, ctx) {
     const task = await requireChild(named, ctx);
     const ref = { sessionId: task.id, chatId: task.chatId };
@@ -45,21 +57,17 @@ export const taskLog = defineCapability({
       : await renderTranscript(ref);
     const lines = rendered.trimEnd().split("\n");
     const omitted = Math.max(0, lines.length - tail);
-    let text = lines.slice(-tail).join("\n");
-    if (text.length > LOG_MAX_BYTES) {
-      text = `[...${text.length - LOG_MAX_BYTES} earlier characters omitted]\n${text.slice(-LOG_MAX_BYTES)}`;
-    }
-    const header =
-      omitted > 0
-        ? `[${omitted} earlier lines omitted; raise --tail to see more]\n`
-        : "";
+    const text = lines.slice(-tail).join("\n");
     // The outline's lines are steps that happened; a working task's last line
     // is the one still happening, which no step line measures.
     const inFlight =
       steps && isWorking(task.chatId, task.id)
         ? await stepInFlight(ref)
         : undefined;
-    return `${header}${text}\n${inFlight ? `now: ${inFlight}\n` : ""}`;
+    return {
+      log: `${text}\n${inFlight ? `now: ${inFlight}\n` : ""}`,
+      omitted,
+    };
   },
   summary: `A task's transcript, last ${DEFAULT_LOG_TAIL_LINES} lines by default.`,
   surfaces: {
@@ -69,9 +77,15 @@ export const taskLog = defineCapability({
       words: ["task", "log"],
     },
   },
-  text: (log) => log,
+  text: ({ log }) => log,
   where: TASKS_ARE_THE_CHATS,
 });
+
+/** The tail's own note: the lines shown are the last, not the first. */
+function omittedNote(omitted: number, tail: number): string {
+  const total = omitted + tail;
+  return `Showing the last ${tail} of ${total} lines. --tail ${total} shows them all.`;
+}
 
 async function renderTranscript({
   sessionId,

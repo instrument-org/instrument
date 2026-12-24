@@ -48,6 +48,7 @@ import {
 } from "../../model-text/notes/window-list-model-text";
 import { parseBrowserTargetId } from "../../types";
 import { personPagesOn, SITE_HISTORY_LIMIT } from "../actions/read";
+import { cutNote } from "../cut-note";
 import { ACTIONS_NOT_SHARED, mayShareActions } from "../actions/sharing";
 import { noteBrowserAgentActivity } from "../browser-agent-activity";
 import { recordVisitedHosts } from "../browser-state";
@@ -2263,6 +2264,11 @@ function historyText(rows: readonly HistoryRow[]): string {
         .join("\n");
 }
 
+/** The rows a list was asked for, of one more than that many read. */
+function upTo(read: readonly HistoryRow[], limit: number) {
+  return { more: read.length > limit, rows: read.slice(0, limit) };
+}
+
 export const windowHistory = defineCapability({
   input: z.object({
     closed: z.boolean().default(false).meta({
@@ -2279,8 +2285,15 @@ export const windowHistory = defineCapability({
       }),
   }),
   name: "window.history",
-  output: z.array(HistoryRowSchema),
-  render: (rows, { site }) => ({
+  output: z.object({
+    /** Whether there were more rows than the limit. */
+    more: z.boolean(),
+    rows: z.array(HistoryRowSchema),
+  }),
+  render: ({ more, rows }, { limit, site }) => ({
+    ...(more && {
+      stderr: `${cutNote({ rest: `--limit ${limit * 5} shows more of them.`, shown: rows.length, what: "rows" })}\n`,
+    }),
     stdout: `${rows.length === 0 && site !== undefined ? `No page on ${siteNamed(site)} in History.` : historyText(rows)}\n`,
   }),
   async run({ closed, limit, site }, ctx) {
@@ -2297,10 +2310,10 @@ export const windowHistory = defineCapability({
           `history takes --closed or --site, not both: ${NAME} history --site <site>.`,
         );
       }
-      return siteRows(siteNamed(site), limit);
+      return upTo(siteRows(siteNamed(site), limit + 1), limit);
     }
     const answer = await ask(
-      { closedOnly: closed, kind: "history", limit },
+      { closedOnly: closed, kind: "history", limit: limit + 1 },
       ctx,
     );
     if (!answer) {
@@ -2309,14 +2322,14 @@ export const windowHistory = defineCapability({
     if (answer.error !== undefined) {
       throw new Error(answer.error);
     }
-    return answer.history ?? [];
+    return upTo(answer.history ?? [], limit);
   },
   summary:
     "The window's History, newest first, as its History list shows it: the tabs, sides and tab groups closed, each by the id `restore` takes, and the places visited. --closed lists only what was closed; --site <site> only the pages the user visited on a site and every host under it.",
   surfaces: {
     cli: { help: "", words: ["window", "history"] },
   },
-  text: historyText,
+  text: ({ rows }) => historyText(rows),
 });
 
 /** The words a time is printed in: to the minute, in UTC. */

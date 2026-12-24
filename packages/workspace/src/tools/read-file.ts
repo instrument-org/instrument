@@ -8,6 +8,7 @@ import { dedent, fork } from "radashi";
 import { z } from "zod";
 
 import { addLineNumbers } from "../lib/add-line-numbers";
+import { cutNote } from "../lib/cut-note";
 import { executeError } from "../lib/execute-error";
 import { askForDownload, filePresence } from "../lib/workspace-files";
 import { hostPathOf } from "../lib/workspace-fs-layout";
@@ -50,6 +51,7 @@ import {
 } from "../lib/tool-fs";
 import { defineCapability } from "../lib/capabilities/define";
 import { modelTool } from "../lib/capabilities/tool";
+import { TOOL_NAMES } from "./name";
 
 const DEFAULT_READ_LIMIT = 2000;
 const DIRECTORY_LISTING_LIMIT = 200;
@@ -609,7 +611,7 @@ const readFileCapability = defineCapability({
         const stats = await files.fs.stat(target).catch(() => undefined);
         if (stats?.isDirectory) {
           try {
-            const { entries, truncated } = await files.list(
+            const { entries, total } = await files.list(
               target,
               DIRECTORY_LISTING_LIMIT,
             );
@@ -617,7 +619,8 @@ const readFileCapability = defineCapability({
               entries,
               filePath: displayPath,
               state: "is-directory" as const,
-              truncated,
+              total,
+              truncated: total > entries.length,
             });
           } catch (error) {
             return files.failure(error, target);
@@ -727,7 +730,12 @@ const readFileCapability = defineCapability({
           const listing =
             output.entries.length > 0 ? output.entries.join("\n") : "(empty)";
           const truncationNote = output.truncated
-            ? `\n\n(Results truncated: showing first ${DIRECTORY_LISTING_LIMIT} entries)`
+            ? `\n\n(${cutNote({
+                rest: `\`ls\` in ${TOOL_NAMES.bash} lists them all.`,
+                shown: output.entries.length,
+                total: output.total,
+                what: "entries",
+              })})`
             : "";
           return {
             type: "text",
@@ -1024,6 +1032,8 @@ const readFileCapability = defineCapability({
           entries: z.array(z.string()),
           filePath: z.string(),
           state: z.literal("is-directory"),
+          // How many the folder has, which a result from an earlier build lacks.
+          total: z.number().optional(),
           truncated: z.boolean(),
         }),
       ]),

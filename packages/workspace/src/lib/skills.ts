@@ -517,11 +517,11 @@ export async function listSkillFiles(
       if (entry.isDirectory()) {
         await walk(path.join(dir, entry.name), relPath);
       } else {
-        results.push(relPath);
-        if (results.length >= FILE_LIST_LIMIT) {
+        if (results.length === FILE_LIST_LIMIT) {
           truncated = true;
           return;
         }
+        results.push(relPath);
       }
     }
   }

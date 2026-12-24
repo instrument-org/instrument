@@ -8,14 +8,24 @@ import { addHeuristicTags } from "../add-heuristic-tags";
 import { TypedError } from "../errors";
 import { fetchJson } from "../fetch-json";
 import { generateModelName } from "../generate-model-name";
-import { getModelFeatures } from "../get-model-features";
+import { featuresByModelId } from "../get-model-features";
 import { isModelNew } from "../is-model-new";
+import { fetchLocalImageInput } from "./local-image-input";
 import { modelReleaseDate } from "../parse-model-date";
+import { isLocalConnection } from "../providers/is-local-connection";
 import { getProviderMetadata } from "../providers/metadata";
 import { openAICompatibleURL } from "../providers/openai-compatible-url";
 import { setProviderAuthHeaders } from "../providers/set-auth-headers";
 
 const ModelSchema = z.object({
+  // How lists in OpenRouter's shape declare what a model reads, llama.cpp's
+  // `llama-server` among them.
+  architecture: z
+    .object({ input_modalities: z.array(z.string()) })
+    .optional()
+    .catch(undefined),
+  // Mistral's list.
+  capabilities: z.object({ vision: z.boolean() }).optional().catch(undefined),
   created: z.number().optional(),
   id: z.string(),
   object: z.string().optional(),
@@ -42,6 +52,9 @@ export function fetchAndParseOpenAICompatibleModels(
     );
 
     const metadata = getProviderMetadata(config.type);
+    const localImageInput = isLocalConnection(config)
+      ? yield* Result.fromAsync(fetchLocalImageInput(config))
+      : new Map<string, boolean>();
     return modelsResult.data.map((model) => {
       const providerId = AIGatewayModel.ProviderIdSchema.parse(model.id);
 
@@ -104,7 +117,6 @@ export function fetchAndParseOpenAICompatibleModels(
 
       modelName ||= generateModelName(canonicalId);
 
-      const features = getModelFeatures(canonicalId);
       const tags: AIGatewayModel.ModelTag[] = [];
       const isNew = isModelNew(model.created);
       if (isNew) {
@@ -119,7 +131,12 @@ export function fetchAndParseOpenAICompatibleModels(
         {
           author,
           canonicalId,
-          features,
+          ...featuresByModelId(canonicalId, {
+            declaresImages:
+              model.architecture?.input_modalities.includes("image") ??
+              model.capabilities?.vision ??
+              localImageInput.get(model.id),
+          }),
           name: modelName,
           params,
           providerId,

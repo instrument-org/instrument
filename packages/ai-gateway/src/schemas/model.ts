@@ -149,6 +149,12 @@ export namespace AIGatewayModel {
   export const Schema = z.object({
     /** The maker's page for one of our own models, as our gateway gives it. */
     aboutUrl: z.string().optional(),
+    /**
+     * Set where nothing says whether the model reads images, and `features`
+     * has it reading them on a guess: a refusal that could be about its images
+     * is taken to be, and the picker does not claim it reads them.
+     */
+    assumesImageInput: z.boolean().optional(),
     author: z.string(),
     /**
      * Tokens of conversation at which the provider's own harness compacts

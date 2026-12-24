@@ -164,6 +164,7 @@ describe("llmRequestLogic", () => {
     finishReason = "stop",
     getMessages = () => Promise.resolve(mockMessages),
     modelContextLength,
+    assumesImageInput,
     modelFeatures,
     modelProvider,
     onChunkReceived,
@@ -177,6 +178,7 @@ describe("llmRequestLogic", () => {
     finishReason?: "length" | "stop";
     getMessages?: () => Promise<SessionMessage.ContextWithParts[]>;
     modelContextLength?: number;
+    assumesImageInput?: boolean;
     modelFeatures?: AIGatewayModel.ModelFeatures[];
     /** The connection the chat's model is on, where it differs from `provider`'s. */
     modelProvider?: AIProviderType;
@@ -226,6 +228,7 @@ describe("llmRequestLogic", () => {
       ...(modelContextLength !== undefined && {
         contextLength: modelContextLength,
       }),
+      assumesImageInput,
       features: modelFeatures,
       provider:
         modelProvider ??
@@ -2601,7 +2604,10 @@ describe("llmRequestLogic", () => {
     }
 
     /** A request per answer, refused where the answer is an error. */
-    async function chatAnswering(answers: (Error | "accept")[]) {
+    async function chatAnswering(
+      answers: (Error | "accept")[],
+      { assumesImageInput }: { assumesImageInput?: boolean } = {},
+    ) {
       const sent: string[] = [];
       const testMachine = await createTestMachine({
         beforeStream: (prompt) => {
@@ -2617,6 +2623,7 @@ describe("llmRequestLogic", () => {
           { delta: "Done.", id: "1", type: "text-delta" },
           { id: "1", type: "text-end" },
         ],
+        assumesImageInput,
         modelFeatures: ["inputImage", "inputText", "outputText", "tools"],
       });
       const step = async () => {
@@ -2713,6 +2720,63 @@ describe("llmRequestLogic", () => {
       await chat.step();
       expect(chat.sent[2]).toContain(older);
       expect(chat.sent[2]).toContain(newer);
+    });
+
+    it("sends a model no more images once it says it takes none", async () => {
+      const [first, second, later] = [64, 65, 66].map(poisonedPng);
+      const chat = await chatAnswering([
+        // LM Studio's words.
+        new APICallError({
+          message:
+            "Model does not support images. Please use a model that does.",
+          requestBodyValues: {},
+          statusCode: 400,
+          url: "http://localhost:1234/v1/chat/completions",
+        }),
+        "accept",
+        "accept",
+      ]);
+      const { chatId } = chat.testMachine;
+      await seedReads({
+        chatId,
+        images: [first ?? "", second ?? ""],
+        modelId: "another-model-id",
+      });
+
+      const refusal = await chat.step();
+      expect(refusal.metadata.refusedMedia).toBeUndefined();
+      expect(getErrorAction(refusal)).toEqual({ type: "retry" });
+
+      // Not one of them goes again, one read since included.
+      expect((await chat.step()).metadata.error).toBeUndefined();
+      await seedReads({
+        callPrefix: "later-",
+        chatId,
+        images: [later ?? ""],
+      });
+      expect((await chat.step()).metadata.error).toBeUndefined();
+      for (const prompt of chat.sent.slice(1)) {
+        expect(prompt).not.toMatch(
+          new RegExp([first, second, later].join("|").replaceAll("+", "\\+")),
+        );
+        expect(prompt).toContain("your model lacks image input capability");
+      }
+    });
+
+    it("blames every image for a 400 nothing names from a model only taken to read them", async () => {
+      const images = [poisonedPng(64), poisonedPng(65)];
+      const chat = await chatAnswering([unnamedRefusal(), "accept"], {
+        assumesImageInput: true,
+      });
+      await seedReads({
+        chatId: chat.testMachine.chatId,
+        images,
+        modelId: "another-model-id",
+      });
+
+      const refusal = await chat.step();
+      expect(refusal.metadata.refusedMedia).toEqual(images.map(digestOf));
+      expect((await chat.step()).metadata.error).toBeUndefined();
     });
 
     it("blames nothing for a limit on the request's images as a whole", async () => {

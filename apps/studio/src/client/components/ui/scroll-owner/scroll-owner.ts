@@ -1,3 +1,4 @@
+import { scrollTopOf } from "./layout-top";
 import {
   type ScrollGeometry,
   type ScrollMode,
@@ -11,6 +12,11 @@ import {
   settle,
   showsEnd,
 } from "./policy";
+import {
+  type ReadingPlace,
+  readingPlaceIn,
+  scrollTopOfPlace,
+} from "./reading-place";
 
 /** What the edges show: whether there is more to scroll to at each. */
 export interface Scrollable {
@@ -48,7 +54,7 @@ const BRING_BACK_ROOM = 24;
 const INPUT_SCROLL_MS = 300;
 /** How long the content may go without growing before an arrival counts as settled. */
 const SETTLE_MS = 250;
-/** How long the end is held after arriving, at most, however long the content keeps growing. */
+/** How long the end, or the place a reader is brought back to, is held after arriving, at most, however long the content keeps growing. */
 const SETTLE_MAX_MS = 4000;
 
 /**
@@ -123,10 +129,27 @@ export class ScrollOwner {
 
   /** Where a transcript opens: at its end, or at its start. */
   private readonly opensAt: "end" | "start";
+  /** Where the reader is, for the next time the transcript is drawn. */
+  private readonly kept: { place: ReadingPlace | undefined };
+  /**
+   * The place the reader left, while they are being brought back to it: until
+   * its turn is drawn, and then for as long as what is around it may still lay
+   * out (`until`), unless they or a command move first.
+   */
+  private returning: { place: ReadingPlace; until?: number } | null;
 
-  constructor(settings: ScrollSettings, opensAt: "end" | "start" = "end") {
+  constructor(
+    settings: ScrollSettings,
+    opensAt: "end" | "start" = "end",
+    kept: { place: ReadingPlace | undefined } = { place: undefined },
+  ) {
     this.settings = settings;
     this.opensAt = opensAt;
+    this.kept = kept;
+    this.returning = kept.place ? { place: kept.place } : null;
+    if (this.returning) {
+      this.mode = { kind: "keep" };
+    }
   }
 
   // -- wiring ---------------------------------------------------------------
@@ -252,6 +275,24 @@ export class ScrollOwner {
 
   // -- commands ---------------------------------------------------------------
 
+  /**
+   * Where a transcript shows as it is come to: the place its reader left it at,
+   * else where it opens.
+   */
+  open = () => {
+    const at = this.returnTop();
+    if (at === "waiting") {
+      return;
+    }
+    if (at !== undefined) {
+      this.reconcile();
+    } else if (this.opensAt === "start") {
+      this.scrollToStart();
+    } else {
+      this.scrollToEnd();
+    }
+  };
+
   /** To the end, following it from there while anything can arrive. */
   scrollToEnd = (options?: { behavior?: ScrollBehavior }) => {
     const viewport = this.viewport;
@@ -261,6 +302,7 @@ export class ScrollOwner {
     this.stopSlide();
     this.unpin();
     this.mode = { kind: "follow" };
+    this.kept.place = undefined;
     if (!this.isTakingEnd) {
       this.isTakingEnd = true;
       requestAnimationFrame(() => {
@@ -347,6 +389,7 @@ export class ScrollOwner {
 
   /** Animates the move to the next message the person sends, called before it is drawn. */
   armSlide = () => {
+    this.returning = null;
     this.slideArmed = !window.matchMedia("(prefers-reduced-motion: reduce)")
       .matches;
     window.clearTimeout(this.slideArmedTimer);
@@ -398,6 +441,14 @@ export class ScrollOwner {
     if (isEndKept) {
       write = endKept(write, geometry);
     }
+    const back = this.returnTop(now);
+    if (typeof back === "number") {
+      write = {
+        mode: { kind: "keep" },
+        scrollTop: Math.min(back, endOf(geometry)),
+        spacer: 0,
+      };
+    }
     if (size) {
       this.seen = { ...size, showedEnd: showsEnd(write, geometry) };
     }
@@ -420,6 +471,45 @@ export class ScrollOwner {
     }
     this.publish(geometry);
   };
+
+  /**
+   * The position that brings the reader back to where they left, while that is
+   * being done: `waiting` until any turn is drawn, none once it is over or
+   * where the turn they were at is gone.
+   */
+  private returnTop(now = performance.now()): number | "waiting" | undefined {
+    const { content, returning, viewport } = this;
+    if (!returning) {
+      return undefined;
+    }
+    const at =
+      content && viewport
+        ? scrollTopOfPlace(returning.place, content, viewport)
+        : "waiting";
+    if (at === "waiting") {
+      return at;
+    }
+    returning.until ??= now + SETTLE_MAX_MS;
+    if (at === "gone" || now > returning.until) {
+      this.returning = null;
+      return undefined;
+    }
+    return at;
+  }
+
+  /** Notes where the reader is, or that they are at the end. */
+  private notePlace() {
+    const { content, viewport } = this;
+    // On the way back to a place, it stands; out of sight, nothing is known.
+    if (this.returning || !content || !viewport?.clientHeight) {
+      return;
+    }
+    const geometry = this.mode.kind === "follow" ? null : this.measure();
+    this.kept.place =
+      geometry && !isAtEnd(geometry)
+        ? readingPlaceIn(content, viewport)
+        : undefined;
+  }
 
   /** The settings, with the end held while an arrival settles. */
   private effectiveSettings(now = performance.now()): ScrollSettings {
@@ -453,21 +543,17 @@ export class ScrollOwner {
     for (const anchor of fresh) {
       this.anchorsSeen.add(anchor);
     }
-    // The first rows a scroller gets are a chat opening, not a send: it opens
-    // at its end.
+    // The first rows a scroller gets are a chat opening, not a send.
     if (!this.hasOpened) {
       const hasRows = [...content.children].some((row) => row !== this.spacer);
       if (this.viewport && hasRows) {
         this.hasOpened = true;
-        if (this.opensAt === "start") {
-          this.scrollToStart();
-        } else {
-          this.scrollToEnd();
-        }
+        this.open();
       }
       return;
     }
-    if (this.isTakingEnd) {
+    // Nor are those that come while the reader is brought back to their place.
+    if (this.isTakingEnd || this.returning) {
       this.reconcile();
       return;
     }
@@ -605,12 +691,14 @@ export class ScrollOwner {
   };
 
   private onKey = (event: KeyboardEvent) => {
+    this.returning = null;
     if (SCROLL_KEYS.has(event.key) && event.target === this.viewport) {
       this.takeOver();
     }
   };
 
   private onPointer = (event: PointerEvent) => {
+    this.returning = null;
     // A press on the viewport itself is its scrollbar. One on a row is not scrolling.
     if (event.target === this.viewport) {
       this.takeOver();
@@ -619,6 +707,7 @@ export class ScrollOwner {
 
   private takeOver() {
     this.lastInputAt = performance.now();
+    this.returning = null;
     if (this.pin) {
       this.pin.isRetaken = true;
     }
@@ -761,8 +850,9 @@ export class ScrollOwner {
     }
   };
 
-  /** Stops holding the marked row still, for a move the reader or the app asked for. */
+  /** Stops holding a row or a place still, for a move the reader or the app asked for. */
   private unpin() {
+    this.returning = null;
     if (this.pin) {
       this.pin.isHeld = false;
     }
@@ -846,6 +936,9 @@ export class ScrollOwner {
     if (!geometry) {
       return;
     }
+    // Before the edges are told, so who hears the end was reached finds no
+    // place kept above it.
+    this.notePlace();
     const settings = this.effectiveSettings();
     const next = scrollableOf(this.mode, geometry, settings);
     // Following an end that is still growing scrolls once per line, and an
@@ -908,11 +1001,6 @@ export class ScrollOwner {
   }
 }
 
-/** An element's top in the viewport's scroll coordinates, in layout px. */
-export function scrollTopOf(element: HTMLElement, viewport: HTMLElement) {
-  return layoutTop(element) - layoutTop(viewport) - viewport.clientTop;
-}
-
 /**
  * An element's border-box height in layout px, fractions kept. `offsetHeight`
  * rounds it, and a spacer sized from a content height rounded up leaves the
@@ -935,18 +1023,6 @@ function layoutHeight(element: HTMLElement, style: CSSStyleDeclaration) {
     (Number.parseFloat(style.borderTopWidth) || 0) +
     (Number.parseFloat(style.borderBottomWidth) || 0)
   );
-}
-
-function layoutTop(element: HTMLElement) {
-  let top = 0;
-  for (
-    let at: Element | null = element;
-    at instanceof HTMLElement;
-    at = at.offsetParent
-  ) {
-    top += at.offsetTop;
-  }
-  return top;
 }
 
 /** Whether an element between `target` and the viewport scrolls by `deltaY` itself. */

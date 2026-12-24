@@ -8,6 +8,7 @@ import {
 } from "@/client/components/ui/message-scroller";
 import { StoppedLine } from "@/client/components/stopped-line";
 import { LiveTranscriptSurface } from "@/client/components/transcript/live-surface";
+import { useKeptTranscript } from "@/client/components/transcript/kept-transcripts";
 import { Transcript } from "@/client/components/transcript/transcript";
 import { useTranscriptFeed } from "@/client/components/transcript/use-transcript-feed";
 import { Spinner } from "@/client/components/ui/spinner";
@@ -54,6 +55,7 @@ export function ChildTranscript({
 }) {
   const isDeveloperMode = useTabDeveloperMode();
   const feed = useTranscriptFeed({ id: chat, sessionId });
+  const kept = useKeptTranscript(sessionId);
 
   const openFile = useOpenFileNamedByTask(chat);
 
@@ -66,7 +68,11 @@ export function ChildTranscript({
   }
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <MessageScrollerProvider autoScroll={isWorking} key={sessionId}>
+      <MessageScrollerProvider
+        autoScroll={isWorking}
+        kept={kept}
+        key={sessionId}
+      >
         <MessageScroller className="min-h-0 flex-1">
           <MessageScrollerViewport
             className="@container/transcript"
@@ -88,6 +94,7 @@ export function ChildTranscript({
                       isDeveloperMode={isDeveloperMode}
                       isLoadingOlder={feed.isLoadingOlder}
                       isRunning={isWorking}
+                      keptOpen={kept.open}
                       messages={feed.data.messages}
                       olderTurns={feed.data.olderTurns}
                       onLoadOlder={feed.loadOlder}

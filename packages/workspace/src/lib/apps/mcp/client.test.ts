@@ -1,5 +1,6 @@
 import { type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { Protocol } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -21,6 +22,7 @@ import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamable
 import { isPlainObject } from "radashi";
 import { z } from "zod";
 
+import { type AnswerFile } from "./answer";
 import {
   callMcpTool,
   callUnanswered,
@@ -121,6 +123,13 @@ afterEach(async () => {
   });
 });
 
+/** For whom a call is made, and a stand-in for where its files go. */
+const asked = {
+  keepFile: ({ bytes, mimeType }: AnswerFile) =>
+    Promise.resolve(`<${mimeType}, ${bytes.byteLength} bytes>`),
+  slug: "mailer",
+};
+
 describe("callMcpTool", () => {
   /** A client on a server whose one tool lists an output schema and answers as given. */
   async function clientOf(answer: () => CallToolResult | Promise<never>) {
@@ -141,7 +150,12 @@ describe("callMcpTool", () => {
         },
       ],
     }));
-    mailer.setRequestHandler(CallToolRequestSchema, answer);
+    // Past the SDK server's check of its own answers, which others don't make.
+    Protocol.prototype.setRequestHandler.call(
+      mailer,
+      CallToolRequestSchema,
+      answer,
+    );
     const [ours, theirs] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "test", version: "1.0.0" });
     await Promise.all([mailer.connect(theirs), client.connect(ours)]);
@@ -169,13 +183,13 @@ describe("callMcpTool", () => {
     async ({ answer, text }) => {
       const client = await clientOf(() => answer);
       expect(
-        await callMcpTool(client, { args: {}, name: "send" }),
+        await callMcpTool(client, { ...asked, args: {}, name: "send" }),
       ).toMatchObject({ isError: false, text });
     },
   );
 
-  it("says what an answer has besides words", async () => {
-    const base64 = Buffer.alloc(3000).toString("base64");
+  it("gives an answer's words and files in order, each item whatever it is", async () => {
+    const data = Buffer.alloc(3000).toString("base64");
     const client = await clientOf(() => ({
       content: [
         {
@@ -188,29 +202,63 @@ describe("callMcpTool", () => {
           type: "resource_link",
           uri: "https://files.example.com/contract.pdf",
         },
+        { name: "terms", type: "resource_link", uri: "doc://terms" },
         {
           resource: {
-            blob: base64,
+            blob: data,
             mimeType: "application/pdf",
             uri: "doc://contract",
           },
           type: "resource",
         },
-        { data: base64, mimeType: "image/png", type: "image" },
+        { data, mimeType: "image/png", type: "image" },
+        // Not in the protocol, and sent all the same.
+        { data: `data:image/png;base64,${data}`, type: "image" } as never,
+        { type: "video", url: "https://files.example.com/a.mp4" } as never,
       ],
     }));
-    const { text } = await callMcpTool(client, { args: {}, name: "send" });
+    const { files, text, words } = await callMcpTool(client, {
+      ...asked,
+      args: {},
+      name: "send",
+    });
     expect(text).toMatchInlineSnapshot(`
       "# Minutes
       contract.pdf: https://files.example.com/contract.pdf (Signed copy)
-      [The answer has a file that is not shown here: doc://contract, application/pdf, 3KB]
-      [The answer has an image that is not shown here: image/png, 3KB]"
+      terms: doc://terms, read with \`instrument app read mailer 'doc://terms'\`
+      <application/pdf, 3000 bytes>
+      <image/png, 3000 bytes>
+      <image/png, 3000 bytes>
+      {
+        "type": "video",
+        "url": "https://files.example.com/a.mp4"
+      }"
     `);
+    expect(files).toEqual([
+      "<application/pdf, 3000 bytes>",
+      "<image/png, 3000 bytes>",
+      "<image/png, 3000 bytes>",
+    ]);
+    expect(words).not.toContain("3000 bytes");
+  });
+
+  it("takes a list as the structured result", async () => {
+    const client = await clientOf(() => ({
+      content: [],
+      structuredContent: [1, 2] as never,
+    }));
+    const { structured } = await callMcpTool(client, {
+      ...asked,
+      args: {},
+      name: "send",
+    });
+    expect(structured).toEqual([1, 2]);
   });
 
   it("counts a call that timed out as one the server may have done", async () => {
     const client = await clientOf(() => new Promise<never>(() => undefined));
     const error: unknown = await callMcpTool(client, {
+      ...asked,
       args: {},
       name: "send",
       timeoutMs: 5,
@@ -251,6 +299,7 @@ describe("withMcpClient", () => {
       run: async (client) => {
         const tools = await listMcpTools(client);
         const call = await callMcpTool(client, {
+          ...asked,
           args: { message: "hi" },
           name: "echo",
         });
@@ -451,8 +500,9 @@ describe("withMcpClient with a kept connection", () => {
           keepAs,
           run: async (client) => {
             await during?.();
-            return (await callMcpTool(client, { args: {}, name: "which" }))
-              .text;
+            return (
+              await callMcpTool(client, { ...asked, args: {}, name: "which" })
+            ).text;
           },
         }).then((result) => result._unsafeUnwrap()),
     };

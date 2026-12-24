@@ -12,6 +12,7 @@ import {
 } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
+import { useSystemTemp } from "../test/helpers/system-temp";
 import { changedFileNote } from "../model-text/notes/changed-file-model-text";
 import { beginTurnFileVersions, takeOriginals } from "./chat/turn-originals";
 import { keptReader } from "./chat/version-records";
@@ -28,6 +29,7 @@ import { shellPath } from "./workspace-fs-layout";
 let tmpDir: string;
 /** A folder the person granted the chat, where its writes keep originals. */
 let docs: string;
+let restoreTemp: () => void;
 let chatId: ChatId;
 let notes: string;
 let sessionId: StoreId.Session;
@@ -73,6 +75,8 @@ beforeAll(async () => {
     ...getWorkspaceConfig(),
     rootDir: WorkspaceDirSchema.parse(tmpDir),
   });
+  // Where `sed -i` edits copies of its files.
+  restoreTemp = await useSystemTemp(path.join(tmpDir, "system-temp"));
   notes = shellPath(path.join(docs, "notes.md"));
 });
 
@@ -82,6 +86,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
+  restoreTemp();
   await fs.rm(tmpDir, { force: true, recursive: true });
 });
 

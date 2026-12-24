@@ -20,7 +20,11 @@ export const KEPT_SCREENS = 10;
 /** The tabs whose screens are drawn, the one last brought up first: those up, then those kept behind them. */
 export const keptScreensAtom = atom<readonly string[]>([]);
 
-/** The screens that open at their end or start empty each time, which are drawn afresh as they come up. */
+/**
+ * The screens drawn afresh as they come up: a new chat, which starts empty, and
+ * a chat, which would go on drawing its replies out of sight, and which goes
+ * back to where its reader was by itself (`kept-transcripts.ts`).
+ */
 const DRAWN_AFRESH = new Set(["chat", "chatLink", "chatOfSession", "inbox"]);
 
 /** Whether a tab's screen is one to keep drawn: any but a page, a chat, or a new chat. */

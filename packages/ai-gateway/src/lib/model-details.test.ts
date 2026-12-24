@@ -7,6 +7,7 @@ import {
   modelDetailsFor,
   servedContextLength,
   servedPriceStep,
+  withServedImageInput,
 } from "./model-details";
 
 function model(
@@ -99,6 +100,35 @@ describe("modelDetailsFor", () => {
     expect(modelDetailsFor(model("anthropic")).description).toBe(
       SONNET.description,
     );
+  });
+});
+
+describe("withServedImageInput", () => {
+  const assumed = {
+    assumesImageInput: true,
+    features: ["inputText", "outputText", "inputImage"],
+  };
+
+  it("settles a guess by the inputs our API serves", () => {
+    applyServedModelDetails({
+      details: {
+        deepseek: { reader: { inputs: [] }, seer: { inputs: ["image"] } },
+      },
+    });
+    const settle = (providerId: string) =>
+      withServedImageInput(model("deepseek", { ...assumed, providerId }));
+
+    expect(settle("reader").features).toEqual(["inputText", "outputText"]);
+    expect(settle("seer").features).toContain("inputImage");
+    expect(settle("seer")).not.toHaveProperty("assumesImageInput");
+    // Nothing is served for it, so the guess is still one, and not claimed.
+    expect(settle("unheard-of")).toMatchObject(assumed);
+    expect(modelDetailsFor(settle("unheard-of")).inputs).toEqual([]);
+  });
+
+  it("leaves what a list itself says", () => {
+    const listed = model("anthropic", { features: ["inputText"] });
+    expect(withServedImageInput(listed)).toEqual(listed);
   });
 });
 

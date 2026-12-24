@@ -377,6 +377,47 @@ describe("performAppRequest", () => {
     });
   });
 
+  // 0xff is in no UTF-8 text, so read as text these bytes would not come back.
+  const PICTURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00]);
+
+  it.each([
+    { body: PICTURE, file: true, type: "image/png" },
+    { body: PICTURE, file: true, type: "application/octet-stream" },
+    { body: Buffer.from("%PDF-1.4"), file: true, type: "application/pdf" },
+    { body: Buffer.from("a,b\n1,é\n"), file: false, type: "" },
+    {
+      body: Buffer.from('{"a":"\xff"}', "latin1"),
+      file: false,
+      type: "application/json",
+    },
+  ])("reads $type as a file: $file", async ({ body, file, type }) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(new Uint8Array(body), {
+            headers: { "content-type": type },
+          }),
+        ),
+      ),
+    );
+    const result = await performAppRequest({
+      body: undefined,
+      keys: [],
+      manifest: publicManifest(),
+      method: "GET",
+      params: {},
+      path: "/export",
+      signal: AbortSignal.timeout(1000),
+    });
+
+    const answer = result._unsafeUnwrap();
+    expect(answer.file && Buffer.from(answer.file)).toEqual(
+      file ? body : undefined,
+    );
+    expect(answer.bodyText).toBe(file ? "" : new TextDecoder().decode(body));
+  });
+
   // A self-hosted service on the user's network is as reachable here as it is
   // from `curl` or `web_fetch`, whatever the name resolves to.
   it.each([

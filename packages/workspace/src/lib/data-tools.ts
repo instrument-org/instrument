@@ -1,7 +1,7 @@
 import path from "node:path";
 
 /**
- * The folder holding `gawk`, `jq`, and on Windows `sqlite3`, as
+ * The folder holding `gawk`, `jq`, `sed`, and on Windows `sqlite3`, as
  * apps/studio/scripts/download-data-tools.ts vendors them into Studio's
  * `resources/data-tools/`. Dev, tests and scripts bake in its absolute path.
  * A packaged build bakes in null: electron-builder unpacks `resources/**`
@@ -23,7 +23,7 @@ function electronResourcesPath(): string {
   const value: unknown = Reflect.get(process, "resourcesPath");
   if (typeof value !== "string") {
     throw new TypeError(
-      "gawk, jq and sqlite3 are resolved from Electron's resources path, and this process has none",
+      "gawk, jq, sed and sqlite3 are resolved from Electron's resources path, and this process has none",
     );
   }
   return value;

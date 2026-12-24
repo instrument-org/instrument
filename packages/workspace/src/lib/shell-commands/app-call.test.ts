@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import http from "node:http";
 import {
   afterAll,
@@ -17,11 +17,13 @@ import { z } from "zod";
 
 import { StoreId } from "../../schemas/store-id";
 import { ChatIdSchema } from "../../schemas/chat-id";
+import { withAppBesides } from "../apps/kept-files";
 import { resetAppPace } from "../apps/app-pace";
 import { loadApp } from "../apps/store";
 import { createLocalBashEnv } from "../create-bash-env";
 import { chatDir } from "../record-folders";
 import { getWorkspaceConfig } from "../workspace-config";
+import { hostPathOf } from "../workspace-fs-layout";
 import { createAppCommand } from "./app";
 import { knowChat } from "../../test/helpers/mock-chat-config";
 
@@ -49,6 +51,10 @@ vi.mock("../apps/preflight", () => ({
 
 const chatId = ChatIdSchema.parse("app-call-task");
 const slug = "tracker";
+// Bytes no text holds, so a picture passed through as text shows.
+const PICTURE = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0xff, 0x00, 0xfe,
+]).toString("base64");
 let server: http.Server;
 let fs = new InMemoryFs();
 /** Whether the server drops the connection on a tool call, as one that did the work and went away. */
@@ -95,6 +101,33 @@ beforeAll(async () => {
       mcp.registerTool("json_text", { description: "JSON as text" }, () => ({
         content: [{ text: '[{"id":1},{"id":2},{"id":3}]', type: "text" }],
       }));
+      mcp.registerTool("photo", { description: "One picture" }, () => ({
+        content: [
+          { data: PICTURE, mimeType: "image/png", type: "image" as const },
+        ],
+      }));
+      mcp.registerTool(
+        "shot",
+        { description: "Data, words and a picture" },
+        () => ({
+          content: [
+            {
+              text: "Edit it at https://edit.example/9",
+              type: "text" as const,
+            },
+            { data: PICTURE, mimeType: "image/png", type: "image" as const },
+          ],
+          structuredContent: { id: "9" },
+        }),
+      );
+      mcp.registerResource(
+        "logo",
+        "tracker://logo.png",
+        { mimeType: "image/png" },
+        (uri) => ({
+          contents: [{ blob: PICTURE, mimeType: "image/png", uri: uri.href }],
+        }),
+      );
       mcp.registerTool("prose", { description: "Plain text" }, () => ({
         content: [{ text: "line one\nline two", type: "text" }],
       }));
@@ -283,6 +316,46 @@ describe("app call --out", () => {
   });
 });
 
+describe("a file an app sends", () => {
+  const savedIn = (text: string) =>
+    /saved to (\S+\.png):/.exec(text)?.[1] ?? "";
+
+  it.each([
+    ["call", "photo"],
+    ["read", "tracker://logo.png"],
+  ])("is saved, and named where it was sent by app %s", async (verb, what) => {
+    const { stdout } = await app(verb, slug, what);
+    expect(await readFile(hostPathOf(savedIn(stdout)), "base64")).toBe(PICTURE);
+  });
+
+  it.each([
+    ["call", "photo"],
+    ["read", "tracker://logo.png"],
+  ])("is what --out of app %s writes", async (verb, what) => {
+    const { stdout } = await app(verb, slug, what, "--out", "it.png");
+    expect(stdout).toBe("Wrote it.png: image/png, 7 bytes.\n");
+    expect(
+      Buffer.from(await fs.readFileBuffer("/Users/sam/chat/it.png")).toString(
+        "base64",
+      ),
+    ).toBe(PICTURE);
+  });
+
+  it("leaves a structured result as data, and is told beside it with the words", async () => {
+    const lines: string[] = [];
+    const { stdout } = await withAppBesides(lines, () =>
+      app("call", slug, "shot"),
+    );
+    expect(JSON.parse(stdout)).toEqual({ id: "9" });
+    expect(await readFile(hostPathOf(savedIn(lines[0] ?? "")), "base64")).toBe(
+      PICTURE,
+    );
+    expect(lines.slice(1)).toEqual([
+      "tracker shot also said: Edit it at https://edit.example/9",
+    ]);
+  });
+});
+
 describe("app call tool names", () => {
   // Python can only write a hyphenated tool with underscores as a method.
   it("runs a tool named with underscores for its hyphens", async () => {
@@ -391,9 +464,11 @@ describe("the app's guide", () => {
 
       The server also offers documents: \`instrument app resources tracker\` lists them, \`instrument app read tracker <uri>\` reads one.
 
-      8 tools on tracker. \`instrument app tool tracker <name>\` shows one with the JSON it takes; \`instrument app call tracker <name> '<json>'\` runs it, and in a script \`await instrument.apps["tracker"].<name>({...})\` (Node) or \`instrument.app("tracker").<name>(...)\` (Python) returns it as a value. [read-only] and [destructive] are the server's own marks.
+      10 tools on tracker. \`instrument app tool tracker <name>\` shows one with the JSON it takes; \`instrument app call tracker <name> '<json>'\` runs it, and in a script \`await instrument.apps["tracker"].<name>({...})\` (Node) or \`instrument.app("tracker").<name>(...)\` (Python) returns it as a value. [read-only] and [destructive] are the server's own marks.
       - issues [read-only]: List issues
       - json_text: JSON as text
+      - photo: One picture
+      - shot: Data, words and a picture
       - prose: Plain text
       - list-labels: List labels
       - add-to_list: Add to a list
@@ -435,8 +510,9 @@ describe("app resources and read", () => {
     const result = await app("resources", slug);
     expect(result.stderr).toBe("");
     expect(result.stdout).toMatchInlineSnapshot(`
-      "1 document on tracker. \`instrument app read tracker <uri>\` reads one.
+      "2 documents on tracker. \`instrument app read tracker <uri>\` reads one.
       - tracker://docs/conventions (conventions, text/markdown): How issues are named.
+      - tracker://logo.png (logo, image/png)
       "
     `);
   });
@@ -506,10 +582,10 @@ ${use}`,
     );
     expect(result.stderr).toBe("");
     expect(result.stdout).toMatchInlineSnapshot(`
-  "InstrumentError project is required
-  The tool refused the call. If the arguments were the problem, \`instrument app tool tracker broken\` shows the JSON it takes.
-  "
-`);
+      "InstrumentError project is required
+      The tool refused the call. If the arguments were the problem, \`instrument app tool tracker broken\` shows the JSON it takes.
+      "
+    `);
   });
 });
 

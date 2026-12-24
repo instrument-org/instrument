@@ -1,7 +1,8 @@
-// Vendors `gawk`, `jq`, and on Windows `sqlite3`, into `resources/data-tools/`
+// Vendors `gawk`, `jq`, `sed`, and on Windows `sqlite3`, into `resources/data-tools/`
 // so they ship in the signed `app.asar.unpacked` tree beside 7-Zip and uutils:
-// the agent's shell runs them by those names, and gawk as `awk` too. gawk is
-// our own build (instrument-org/gawk-build), since GNU publishes source only.
+// the agent's shell runs them by those names, and gawk as `awk` too. gawk
+// and sed are our own builds (instrument-org/gawk-build, instrument-org/sed-build),
+// since GNU publishes source only.
 // The others are the projects' own, from jq's GitHub release and sqlite.org's
 // download page. All are checked
 // against the hashes pinned here (sqlite.org publishes SHA3-256). Elsewhere
@@ -28,6 +29,7 @@ import {
   GAWK_RELEASE,
   GAWK_VERSION,
 } from "../electron-builder/gawk-release.ts";
+import { SED_RELEASE, SED_VERSION } from "../electron-builder/sed-release.ts";
 
 const DATA_TOOLS_DIR = path.resolve(
   import.meta.dirname,
@@ -50,17 +52,22 @@ const JQ_LICENSE = {
   url: `https://raw.githubusercontent.com/jqlang/jq/jq-${JQ_VERSION}/COPYING`,
 };
 
+const SED_URL = `https://github.com/instrument-org/sed-build/releases/download/${SED_RELEASE}`;
+const SED_LICENSE_HASH =
+  "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986";
+
 const SQLITE_VERSION = "3.55.0";
 /** The year sqlite.org files the release under, and its version as spelled in file names. */
 const SQLITE_URL = "https://sqlite.org/2026/sqlite-tools";
 const SQLITE_NUMBER = "3550000";
 
-/** Each target's gawk and jq assets with their sha256, and the sqlite-tools zip with its SHA3-256 where one is taken. */
+/** Each target's gawk, jq and sed assets with their sha256, and the sqlite-tools zip with its SHA3-256 where one is taken. */
 const DOWNLOADS: Record<
   Target,
   {
     gawk: { asset: string; hash: string };
     jq: { asset: string; hash: string };
+    sed: { asset: string; hash: string };
     sqlite?: { hash: string; target: string };
   }
 > = {
@@ -73,6 +80,10 @@ const DOWNLOADS: Record<
       asset: "jq-macos-arm64",
       hash: "2d75340ba57a4b4b4c8708a21c2dc8e958a48aaa8bba13b27f77f6e4c0eca07e",
     },
+    sed: {
+      asset: "sed-aarch64-apple-darwin",
+      hash: "7b30ac185f5a5a2f5bdc2818fd65ebdc6dbc67c3c383ac11f31e30bfbc435a78",
+    },
   },
   "darwin-x64": {
     gawk: {
@@ -82,6 +93,10 @@ const DOWNLOADS: Record<
     jq: {
       asset: "jq-macos-amd64",
       hash: "e94b266e3c26690550006abe63152b782280f4e14374accdf04cbde844f00bc0",
+    },
+    sed: {
+      asset: "sed-x86_64-apple-darwin",
+      hash: "dd0c81f0a0c4e0339e41a44c2c66bb89641aa8c5b0527955380a53f531ad8866",
     },
   },
   "linux-arm64": {
@@ -93,6 +108,10 @@ const DOWNLOADS: Record<
       asset: "jq-linux-arm64",
       hash: "8b85c817833814ddca00a144c33705546355afccf0cf39b188f3cdb48b852309",
     },
+    sed: {
+      asset: "sed-aarch64-unknown-linux-musl",
+      hash: "8cccb66cd27c3cdf6f0680ccb4a20b3168fff62a5d8ad00f174433d1283a1db7",
+    },
   },
   "linux-x64": {
     gawk: {
@@ -103,6 +122,10 @@ const DOWNLOADS: Record<
       asset: "jq-linux-amd64",
       hash: "b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f",
     },
+    sed: {
+      asset: "sed-x86_64-unknown-linux-musl",
+      hash: "3fcd9135ada00cd767c4ff4a61439024ca662915fde92ba19bfdbb16f5158911",
+    },
   },
   "win32-arm64": {
     gawk: {
@@ -112,6 +135,10 @@ const DOWNLOADS: Record<
     jq: {
       asset: "jq-windows-arm64.exe",
       hash: "083b5377392bc57cf27052b6d20a2d927770683bca844632901ff38b4b7b0ac7",
+    },
+    sed: {
+      asset: "sed-aarch64-pc-windows-gnu.exe",
+      hash: "0619ae4e1537a8703ec9f623d912ca2a3bdc43fe271251e5625dbd1da85f5fa4",
     },
     sqlite: {
       hash: "2975f8510c4ec9c4e121a38b3c830dd858031a571ee2aa33aa34f2de82eb0436",
@@ -126,6 +153,10 @@ const DOWNLOADS: Record<
     jq: {
       asset: "jq-windows-amd64.exe",
       hash: "a6fc67fedaf9128a3309a1e2ebb8b986aeccf70122ee46d2cb4849e423f0c627",
+    },
+    sed: {
+      asset: "sed-x86_64-pc-windows-gnu.exe",
+      hash: "6ef75c0dff10fc012f22557d10b3eb26607ca0fbc23a72ab84d869d88d7a53b4",
     },
     sqlite: {
       hash: "44f171f4e6a60b71f07863c30047862cf0a0d0dc980e9db2c11bb14ed447d890",
@@ -194,7 +225,9 @@ function resolveArch(): NodeArch {
   if (arch === "arm64" || arch === "x64") {
     return arch;
   }
-  throw new Error(`Unsupported architecture for gawk, jq and sqlite3: ${arch}`);
+  throw new Error(
+    `Unsupported architecture for gawk, jq, sed and sqlite3: ${arch}`,
+  );
 }
 
 // Honor a TARGET_PLATFORM override, as download-uv.ts does.
@@ -203,29 +236,34 @@ function resolvePlatform(): NodePlatform {
   if (platform === "darwin" || platform === "linux" || platform === "win32") {
     return platform;
   }
-  throw new Error(`Unsupported platform for gawk, jq and sqlite3: ${platform}`);
+  throw new Error(
+    `Unsupported platform for gawk, jq, sed and sqlite3: ${platform}`,
+  );
 }
 
 async function main() {
   const target: Target = `${resolvePlatform()}-${resolveArch()}`;
-  const { gawk, jq, sqlite } = DOWNLOADS[target];
+  const { gawk, jq, sed, sqlite } = DOWNLOADS[target];
   const exe = target.startsWith("win32") ? ".exe" : "";
   const names = [
     `gawk${exe}`,
     `jq${exe}`,
+    `sed${exe}`,
     ...(sqlite ? [`sqlite3${exe}`] : []),
   ];
   const marker = path.join(DATA_TOOLS_DIR, ".version");
   // The versions first, which the licenses folder names.
-  const version = `${JQ_VERSION} ${SQLITE_VERSION} ${target} ${gawk.hash.slice(0, 12)} ${jq.hash.slice(0, 12)} ${sqlite?.hash.slice(0, 12) ?? "none"}`;
+  const version = `${JQ_VERSION} ${SQLITE_VERSION} ${target} ${gawk.hash.slice(0, 12)} ${jq.hash.slice(0, 12)} ${sed.hash.slice(0, 12)} ${sqlite?.hash.slice(0, 12) ?? "none"}`;
   const vendored =
     existsSync(marker) &&
     readFileSync(marker, "utf8").trim() === version &&
-    [...names, "COPYING.gawk", "COPYING.jq"].every((name) =>
+    [...names, "COPYING.gawk", "COPYING.jq", "COPYING.sed"].every((name) =>
       existsSync(path.join(DATA_TOOLS_DIR, name)),
     );
   if (vendored) {
-    console.log(`gawk, jq and sqlite3 (${target}) already vendored, skipping.`);
+    console.log(
+      `gawk, jq, sed and sqlite3 (${target}) already vendored, skipping.`,
+    );
     return;
   }
   rmSync(DATA_TOOLS_DIR, { force: true, recursive: true });
@@ -245,6 +283,14 @@ async function main() {
   writeFileSync(
     path.join(DATA_TOOLS_DIR, "COPYING.jq"),
     await fetchVerified(JQ_LICENSE.url, JQ_LICENSE.hash),
+  );
+  writeFileSync(
+    path.join(DATA_TOOLS_DIR, `sed${exe}`),
+    await fetchVerified(`${SED_URL}/${sed.asset}`, sed.hash),
+  );
+  writeFileSync(
+    path.join(DATA_TOOLS_DIR, "COPYING.sed"),
+    await fetchVerified(`${SED_URL}/COPYING`, SED_LICENSE_HASH),
   );
   if (sqlite) {
     // The zip also holds sqldiff, sqlite3_analyzer and sqlite3_rsync.
@@ -272,7 +318,7 @@ async function main() {
     .map((name) => statSync(path.join(DATA_TOOLS_DIR, name)).size)
     .reduce((sum, size) => sum + size, 0);
   console.log(
-    `Vendored gawk ${GAWK_VERSION}, jq ${JQ_VERSION}${sqlite ? ` and sqlite3 ${SQLITE_VERSION}` : ""} (${target}) to ${DATA_TOOLS_DIR}, ${(total / 1024 / 1024).toFixed(1)} MB`,
+    `Vendored gawk ${GAWK_VERSION}, jq ${JQ_VERSION}, sed ${SED_VERSION}${sqlite ? ` and sqlite3 ${SQLITE_VERSION}` : ""} (${target}) to ${DATA_TOOLS_DIR}, ${(total / 1024 / 1024).toFixed(1)} MB`,
   );
 }
 

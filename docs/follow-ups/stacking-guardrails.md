@@ -1,6 +1,6 @@
 # Whether the stacking guardrails help agents or get in their way
 
-**Status:** open · **Check after:** 2026-12-24, two weeks after the guardrails reach main · **Last checked:** never
+**Status:** open · **Check after:** 2027-01-07, the one extension; close it if it is still quiet · **Last checked:** 2026-12-24
 
 ## What we're waiting to learn
 
@@ -33,4 +33,4 @@ The repo itself (`rg`, `git log` since the landing commit), and the archived age
 
 ## Result
 
-Not checked yet.
+Two weeks from 2026-12-10. `float-outside-tab` has fired only in the session that built it, its disables are still the four it landed with, no bare layer has been added, and no commit fixes a float drawn under a page. The lint hook was working throughout: it reported other `studio/` rules 57 times.

@@ -29,6 +29,7 @@ import type { ElectronPlatform } from "./paths";
 
 import { FFMPEG_RELEASE, FFMPEG_VERSION } from "./ffmpeg-release";
 import { GAWK_RELEASE, GAWK_VERSION } from "./gawk-release";
+import { SED_RELEASE, SED_VERSION } from "./sed-release";
 import { THIRD_PARTY_NOTICES_FILE_NAME } from "./third-party-notices";
 
 const STUDIO_DIR = path.resolve(import.meta.dirname, "..");
@@ -164,6 +165,22 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
       `gawk ${GAWK_VERSION} source: https://ftp.gnu.org/gnu/gawk/gawk-${GAWK_VERSION}.tar.xz`,
     ],
     version: () => `${GAWK_VERSION}, from gawk-build ${GAWK_RELEASE}`,
+  },
+  {
+    // Vendored by scripts/download-data-tools.ts, which writes sed's license
+    // text beside the program.
+    files: ["COPYING.sed"],
+    id: "sed",
+    license: () => "GPL-3.0-or-later",
+    name: "GNU sed",
+    origin: { dir: path.join(STUDIO_DIR, "resources", "data-tools") },
+    ships: ["resources/data-tools/sed"],
+    source: () => [
+      `Binaries: the instrument-org/sed-build ${SED_RELEASE} release, https://github.com/instrument-org/sed-build/releases/tag/${SED_RELEASE}`,
+      `Build recipe and patches: https://github.com/instrument-org/sed-build/tree/${SED_RELEASE}`,
+      `sed ${SED_VERSION} source: https://ftp.gnu.org/gnu/sed/sed-${SED_VERSION}.tar.xz`,
+    ],
+    version: () => `${SED_VERSION}, from sed-build ${SED_RELEASE}`,
   },
   {
     // Vendored by scripts/download-data-tools.ts, which writes jq's license

@@ -37,11 +37,11 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether calls to an app wait longer than they need to](app-call-waits.md): open · Check after: 2027-01-21 · Last checked: never
 - [How often the app restarts itself to install an update, and whether anyone notices](automatic-update-restarts.md): closed as answered: automatic installs reached their requested builds on all three computers · Last checked: 2026-11-08
 - [When the beta-only workspace migrations can be deleted](beta-workspace-migrations.md): resolved 2026-12-20: every tester is past the release, and the beta-only migrations are deleted (see Result) · Last checked: 2026-12-20
-- [Whether the chat list reads rows again it did not need to](chat-list-rereads.md): open · Check after: 2026-12-10, after a week on a beta that times reads without the time the computer slept · Last checked: 2026-11-26
+- [Whether the chat list reads rows again it did not need to](chat-list-rereads.md): closed 2026-12-24: one chat's change never reads every row, and an apps change costs 15 ms or less · Last checked: 2026-12-24
 - [Whether ChatGPT citation markers have become common enough to strip](chatgpt-citation-marker-rate.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
-- [Whether CI stays near four minutes a run](ci-wall-clock.md): open · Check after: 2026-12-23 · Last checked: 2026-12-16
+- [Whether CI stays near four minutes a run](ci-wall-clock.md): open: about six minutes a run, because every shard grew · Check after: 2027-01-15 · Last checked: 2026-12-24
 - [Why Claude account sessions cold-start, counted over real use](claude-account-cold-starts.md): closed 2026-12-24: rare per request, and nearly all from making room in a long chat, not a lost session · Last checked: 2026-12-24
-- [Whether copy marks stop agents rewriting a person's words](copy-marks.md): open · Check after: 2026-12-21
+- [Whether copy marks stop agents rewriting a person's words](copy-marks.md): open · Check after: 2027-01-21, after four weeks with the check comparing words · Last checked: 2026-12-24
 - [Whether Darkline has earned a place in the app's own screens](darkline-in-the-app.md): open · Check after: 2027-03-01 · Last checked: never
 - [Why reply streams drop partway](dropped-reply-streams.md): closed 2026-12-20: no production source exists to check, and neither the reports nor local logs show one · Last checked: 2026-12-20
 - [Whether Electron fixes a cold `<webview>` stalling another window](electron-cold-webview-stall.md): open · Check after: 2027-01-15, or at the next Electron upgrade · Last checked: 2026-12-08
@@ -58,13 +58,13 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [What still moves by itself in the app's window on slower computers](layout-shifts.md): open · Check after: 2027-01-11, after two weeks on a release that logs the line · Last checked: never
 - [Which parts of the app write their log too fast](log-volume.md): resolved 2026-12-16: the warnings caught one flood in three weeks, and its cause is fixed (see Result) · Last checked: 2026-12-16
 - [Whether work with no step limit ends when it should](long-running-work.md): open · Check after: 2027-01-31 · Last checked: never
-- [How late the main thread runs under a quarter second](main-thread-delay.md): open · Check after: 2026-12-19, after a week on a beta that logs the line · Last checked: never
+- [How late the main thread runs under a quarter second](main-thread-delay.md): open · Check after: when the laptop's main log can next be read · Last checked: 2026-12-24, on the primary Mac only
 - [How often the main thread freezes in real use, and whether the watchdog tells the truth](main-thread-freezes.md): closed 2026-12-10 · Check after: 2026-12-05 · Last checked: 2026-12-10
-- [How often and how long the main thread stalls in real use](main-thread-stalls.md): open · Check after: 2026-12-24, or the first update installed on the Windows test host after that, whichever is later · Last checked: 2026-12-09
+- [How often and how long the main thread stalls in real use](main-thread-stalls.md): open · Check after: the first update installed on the Windows test host after 2026-12-24 · Last checked: 2026-12-24, on the primary Mac only
 - [What a second computer shows of a chat whose task waits on a card](multi-computer-sync-audit.md): open (cards resolved, see Result) · Check after: when using one workspace from more than one computer is taken on · Last checked: 2026-10-30
-- [Whether a first send can leave its tab on New Tab](new-tab-stays-after-first-send.md): open · Check after: 2026-12-19 · Last checked: 2026-11-28
+- [Whether a first send can leave its tab on New Tab](new-tab-stays-after-first-send.md): open: not seen, over only six days that count · Check after: 2027-01-11, after three weeks on 3.1.7 or later · Last checked: 2026-12-24
 - [How often a discarded page is come back to, and how many tabs people keep](page-discards-and-returns.md): open · Check after: 2027-01-12, after about three weeks on builds that leave discarded and sleeping pages alone when an agent's browser connects · Last check...
-- [Whether a page off screen still takes the keyboard](page-keyboard-and-tab-chords.md): open · Check after: 2026-12-24, on every computer running a beta: this Mac, the MacBook and the Windows PC · Last checked: 2026-12-17
+- [Whether a page off screen still takes the keyboard](page-keyboard-and-tab-chords.md): open · Check after: 2027-01-02, after two weeks on 3.1.6 or later on this Mac, the MacBook and the Windows PC · Last checked: 2026-12-24, on this Mac only
 - [Whether page links without a link token can stop opening](page-links-without-a-token.md): closed 2026-12-17: no page without a link token is left, and the app opens only links that carry one · Last checked: 2026-12-17
 - [Pages that stop taking the wheel](pages-that-stop-taking-the-wheel.md): open · Check after: 2027-01-08, or the next report of a page that will not scroll · Last checked: 2026-12-15
 - [Whether a second computer's projects fold cleanly after 3.0](projects-mixed-version-duplicates.md): resolved 2026-12-20: the fold worked on a synced workspace · Check after: 2026-12-16, or once a workspace synced across two computers has run 3.0 on both for...
@@ -78,21 +78,21 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether the bundled 7-Zip needs a newer release](seven-zip-security-releases.md): open · Check after: 2027-03-15 · Last checked: 2026-12-14
 - [How many skills the agent saves on its own, and how many get used](skills-the-agent-saves.md): closed 2026-12-11, the note removed (finding) · Check after: 2026-12-12 · Last checked: 2026-12-11
 - [Why Slack's MCP sign-in lapses within a day](slack-sign-in-lapses.md): open · Check after: the first lapse of a sign-in made with the Marketplace-approved Slack app · Last checked: 2026-12-11
-- [Which work makes the app's own window drop frames or answer input late](slow-frames.md): open · Check after: 2026-12-23 for the `sampled:` names from a developer's few days with Frame Profiler on, and 2027-01-06 for the rest after two weeks on a...
-- [Whether the stacking guardrails help agents or get in their way](stacking-guardrails.md): open · Check after: 2026-12-24, two weeks after the guardrails reach main · Last checked: never
+- [Which work makes the app's own window drop frames or answer input late](slow-frames.md): open: the first name to lead is fixed and long frames remain · Check after: 2027-01-06, counting only builds from 3.1.13 on, the laptop included · Last check...
+- [Whether the stacking guardrails help agents or get in their way](stacking-guardrails.md): open · Check after: 2027-01-07, the one extension;
 - [Whether the unattended-step and output-limit caps ever trip](step-and-output-caps.md): closed 2026-12-10, the step cap since removed · Check after: 2026-11-21 · Last checked: 2026-12-22
 - [Why the stopped-reply test fails on Linux CI](stopped-reply-words-on-disk.md): closed 2026-10-26 · Check after: 2026-11-08, or the next CI failure of the test · Last checked: 2026-10-26
 - [Pages that keep playing after their tab steps away](stray-sound.md): closed 2026-12-10 · Check after: 2026-12-03, after a week or more on a beta that closes put-away pages for their sound · Last checked: 2026-12-10
 - [Why an agent-browser command sometimes never comes back](stuck-agent-browser-commands.md): open · Check after: the next time the Linux or Windows test host is up, or 2027-01-15 to close it as not recurring · Last checked: 2026-12-19
-- [Whether Studio's own lint rules still pay for themselves](studio-lint-rule-health.md): open · Check after: 2026-12-24 · Last checked: never
+- [Whether Studio's own lint rules still pay for themselves](studio-lint-rule-health.md): open: two rules mostly collect exceptions · Check after: 2027-01-24 · Last checked: 2026-12-24
 - [Why finished replies show no suggestions](suggestion-skips.md): open · Check after: a week of daily use on a build that suggests for every chat once a phone uses the workspace · Last checked: 2026-12-23
 - [Which processes stay busy in real use, and whether tab sleep ended the hidden-tab cost](sustained-cpu-and-tab-sleep.md): closed as answered: no sustained-CPU episode in about two weeks of daily use, and tab sleep holds (see Result) · Last checked: 2026-11-08
 - [Whether a task's page card still shows only the site's icon](task-card-page-pictures.md): closed 2026-12-10 · Check after: 2026-11-22, after a week on a beta carrying the fix below · Last checked: 2026-12-10
 - [Whether chats use instrument window look, and whether its pictures help](window-look-use.md): open · Check after: 2027-01-06 · Last checked: never
-- [Whether the app's own windows or its pages grow renderer memory](window-renderer-memory.md): open · Check after: 2026-12-22, after two weeks on a beta whose load line carries `windowRenderersMB` · Last checked: never
+- [Whether the app's own windows or its pages grow renderer memory](window-renderer-memory.md): open: one window passed a gigabyte on 10 of 16 days and gave the memory back · Check after: when a heap snapshot has been taken on a disposable instance with...
 - [Why some Windows differential updates fail](windows-differential-update-failures.md): closed 2026-10-24: the failures are a stale base, every one recovered with a full download, and nothing needs changing · Last checked: 2026-10-24
 - [Whether tests still go red only on Windows after they land](windows-only-test-failures.md): closed 2026-12-20: no Windows-only red streak longer than two runs since 2026-12-10 · Check after: 2026-11-24 · Last checked: 2026-12-19
-- [Whether a release can be withdrawn](withdrawing-a-release.md): open · Check after: 2026-12-24, or the first release whose publish job has the "Keep the feeds this release replaces" step · Last checked: never
+- [Whether a release can be withdrawn](withdrawing-a-release.md): closed 2026-12-24: every release since 3.1.8-beta.0 kept its feeds, and the workflow lists them going back · Last checked: 2026-12-24
 - [Whether react-docx saves an edited Word document without losing parts of it](word-editing-save-fidelity.md): open · Check after: 2027-01-19, or at the next react-docx release whose notes mention editing or export · Last checked: 2026-12-19
 - [Whether the Worked row's line earns its model call](work-summary-line.md): closed 2026-12-10 · Check after: 2026-11-26 · Last checked: 2026-12-10
 - [How the workspace's host process does in real use](workspace-host-in-real-use.md): open · Check after: 2027-01-13, once beta builds with the host have run on the team's computers for three weeks · Last checked: 2026-12-24

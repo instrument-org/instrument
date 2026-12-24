@@ -1,7 +1,9 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import fs from "node:fs/promises";
 import http from "node:http";
+import { join } from "node:path";
 import {
   afterAll,
   afterEach,
@@ -13,6 +15,10 @@ import {
 } from "vitest";
 
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
+import { AbsolutePathSchema } from "../../schemas/paths";
+import { type WorkspaceConfig } from "../../types";
+import { settleRecordsCopies } from "../local-records/held-copies";
+import { closeHeldStores } from "../synced-store/held-stores";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { appEventOf } from "./changed";
 import { forgetAccount, nameAppAccount, recordSiteSeen } from "./connection";
@@ -22,7 +28,7 @@ import { AppSlugSchema } from "./manifest";
 import { beginMcpOAuth, completeMcpOAuth } from "./mcp/oauth-flow";
 import { type McpOAuthStore } from "./mcp/oauth-provider";
 import { createMemoryAppsConfig } from "./memory-config";
-import { loadApp } from "./store";
+import { appsStore, loadApp } from "./store";
 import { newDeviceId } from "../records/device-id";
 
 const slug = AppSlugSchema.parse("teamchat");
@@ -144,13 +150,28 @@ function memoryStore(): McpOAuthStore {
   };
 }
 
-/** Another computer: its own connection records and tokens, over the workspace's one synced apps store. */
-function onComputer() {
+/** Goes on as the computer `config` is of, once it has what the last one wrote. */
+async function goOnAs(config: WorkspaceConfig) {
+  await settleRecordsCopies();
+  setWorkspaceConfig(config);
+  await (await appsStore()).caughtUp();
+}
+
+/**
+ * Another computer: its own machine folder, connection records and tokens, over
+ * the workspace's one synced apps store. Two in one machine folder would each
+ * take the other's files there for copies to bring up to date.
+ */
+async function onComputer() {
+  const deviceId = newDeviceId();
+  const machineDir = join(previous.workspaceMachineDir, "computers", deviceId);
+  await fs.mkdir(machineDir, { recursive: true });
   const store = memoryStore();
   const relay = (service: string) => `https://api.example/${service}`;
-  setWorkspaceConfig({
+  await goOnAs({
     ...previous,
-    deviceId: newDeviceId(),
+    deviceId,
+    workspaceMachineDir: AbsolutePathSchema.parse(machineDir),
     apps: {
       ...createMemoryAppsConfig(),
       oauth: {
@@ -202,13 +223,15 @@ beforeEach(async () => {
   });
 });
 afterEach(async () => {
-  setWorkspaceConfig(previous);
+  await settleRecordsCopies();
+  await closeHeldStores();
+  await goOnAs(previous);
   await forgetApps();
 });
 
 describe("the account an app is signed in as", () => {
   it("is not the last one's after signing in again, until it is named", async () => {
-    const store = onComputer();
+    const store = await onComputer();
     await signIn(store, "work");
     await nameAppAccount(slug, "Acme workspace");
     expect(await toldOnConnect()).toBe("Acme workspace");
@@ -227,11 +250,11 @@ describe("the account an app is signed in as", () => {
   });
 
   it("is each computer's own", async () => {
-    await signIn(onComputer(), "work");
+    await signIn(await onComputer(), "work");
     const first = getWorkspaceConfig();
     await nameAppAccount(slug, "Acme workspace");
 
-    const second = onComputer();
+    const second = await onComputer();
     await signIn(second, "club");
     expect(await toldOnConnect()).toBeUndefined();
     await nameAppAccount(slug, "Book club");
@@ -242,19 +265,19 @@ describe("the account an app is signed in as", () => {
       "Book club",
     ]);
 
-    setWorkspaceConfig(first);
+    await goOnAs(first);
     expect(await toldOnConnect()).toBe("Acme workspace");
   });
 
   it("is not known after a new key", async () => {
-    await signIn(onComputer(), "work");
+    await signIn(await onComputer(), "work");
     await nameAppAccount(slug, "Acme workspace");
     await forgetAccount(slug);
     expect(await toldOnConnect()).toBeUndefined();
   });
 
   it("is a site's until it is seen signed out", async () => {
-    onComputer();
+    await onComputer();
     const etsy = AppSlugSchema.parse("etsy");
     await seedApp(etsy, {
       name: "Etsy",
@@ -277,7 +300,7 @@ describe("the account an app is signed in as", () => {
   });
 
   it("is the one a web app's address opens, on every computer", async () => {
-    onComputer();
+    await onComputer();
     const gmail = AppSlugSchema.parse("gmail");
     await seedApp(gmail, {
       name: "Gmail",
@@ -285,7 +308,7 @@ describe("the account an app is signed in as", () => {
     });
     await nameAppAccount(gmail, "sam@example.com");
 
-    onComputer();
+    await onComputer();
     const { manifest, manifestHash } = (await loadApp(gmail))._unsafeUnwrap();
     await recordSiteSeen(gmail, {
       by: "chat",

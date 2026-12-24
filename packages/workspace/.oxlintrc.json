@@ -82,6 +82,7 @@
         "src/lib/shell-commands/agent-browser-cli-recording.ts",
         "src/lib/shell-commands/agent-browser.ts",
         "src/lib/shell-commands/exec-shim.ts",
+        "src/lib/shell-commands/in-place-copies.ts",
         "src/lib/shell-commands/office.ts",
         "src/lib/shell-commands/path-program.ts",
         "src/lib/shell-commands/unsandboxed-process-list.ts",

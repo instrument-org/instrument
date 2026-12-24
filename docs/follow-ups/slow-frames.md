@@ -1,6 +1,6 @@
 # Which work makes the app's own window drop frames or answer input late
 
-**Status:** open · **Check after:** 2026-12-23 for the `sampled:` names from a developer's few days with Frame Profiler on, and 2027-01-06 for the rest after two weeks on a beta that logs the line · **Last checked:** never
+**Status:** open: the first name to lead is fixed and long frames remain · **Check after:** 2027-01-06, counting only builds from 3.1.13 on, the laptop included · **Last checked:** 2026-12-24
 
 ## What we're waiting to learn
 
@@ -35,3 +35,9 @@ The installed app's main log on the primary Mac, the laptop and the test hosts, 
 - **`sampled:` leads with a layout or style read (`getBoundingClientRect < fit`, `getAnimationName`, `checkVisibility`):** that reader paid for laying out whatever was just mounted or changed, which the frame would have paid anyway. Taking one reader out moves the cost to the next; what shrinks it is drawing less (a chat coming back drew every page read before, 6.6 s on a Mac) or something no longer dirtying the whole window between reads (the theme class on every tab mount).
 - **A script that is not React's leads:** it is one of the app's own timers or listeners, named by the line. Fix it directly.
 - **Slow only in the minutes whose delay line is late too:** the whole computer was short of CPU or memory. Read the load line before blaming the window.
+
+## Result
+
+One Mac in daily use, 2026-12-17 to 2026-12-24, builds 3.1.4 to 3.1.16: 358 lines, 1,595 frames over 100 ms, roughly 80 to 110 an hour with the app in front, so the window does not keep up.
+
+`parseHref < matchScreen` led, in 79 of 138 sampled lines before 3.1.13. `9ea33b02de` remembers each parsed address, and it is in none of the 98 since. What leads now is spread out: mounting and unmounting webviews (32 of the 98, mostly 3.1.13 and 3.1.14), and on 3.1.16 `measurePoint < triggerCallback`, framer-motion measuring an item as it leaves a list (6 lines, 3.7 s).

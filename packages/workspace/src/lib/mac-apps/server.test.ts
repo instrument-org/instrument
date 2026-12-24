@@ -822,6 +822,8 @@ describe("a stopped call", () => {
     const client = await connect("apple-calendar", backend);
     const controller = new AbortController();
     const call = callMcpTool(client, {
+      keepFile: () => Promise.resolve(""),
+      slug: "contacts",
       args: {},
       name: "list_events",
       signal: controller.signal,

@@ -81,7 +81,10 @@ export function getErrorAction(message: SessionMessage.Assistant): ErrorAction {
   // leaves that media out (`lib/refused-media.ts`), and a retry is how the
   // blame is put to the test. Ahead of the provider's "no retry", which
   // Anthropic and OpenAI send on these, because the next request differs.
-  if (message.metadata.refusedMedia?.length) {
+  if (
+    message.metadata.refusedMedia?.length ||
+    message.metadata.refusedImageInput
+  ) {
     return { type: "retry" };
   }
 

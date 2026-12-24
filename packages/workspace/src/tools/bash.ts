@@ -21,6 +21,8 @@ import {
 import { ampersandUse } from "../lib/background-ampersand";
 import { disksAfterFailure } from "../lib/chat-disk-space";
 import { appWaitLines } from "../model-text/notes/app-wait-line";
+import { appBesideLines } from "../model-text/notes/app-beside-line";
+import { withAppBesides } from "../lib/apps/kept-files";
 import { connectionDropLine } from "../model-text/notes/connection-drop-line";
 import { UNSHOWN_REFUSALS_LEAD } from "../model-text/notes/unshown-refusals-model-text";
 import { diskSpaceLine } from "../model-text/notes/disk-space-model-text";
@@ -299,6 +301,12 @@ const bashOutputSchema = z.object({
    */
   unshownRefusals: z.array(z.string()).optional(),
   /**
+   * What the call's apps sent besides the data they answered with, where its
+   * output does not show it: files saved here, and words beside a structured
+   * result.
+   */
+  appBesides: z.array(z.string()).optional(),
+  /**
    * The call's agent-browser commands that failed where its output does not
    * show their error, and how many more failed past those.
    */
@@ -570,6 +578,7 @@ const bashCapability = defineCapability({
         const handOffs: HandOff[] = [];
         const asks: string[] = [];
         const appGuides: RecordedAppGuide[] = [];
+        const appBesides: string[] = [];
         const commandRuns = new CommandRuns();
         const windowPictures: WindowPictures = {};
         let stderr = "";
@@ -595,13 +604,15 @@ const bashCapability = defineCapability({
                 withHandOffs(handOffs, () =>
                   withRaisedAsks(asks, () =>
                     withAppGuideHandOffs(appGuides, () =>
-                      withBrowserFollowUp(browserFollowUp, () =>
-                        withWindowPictures(windowPictures, () =>
-                          bash.exec(input.command, {
-                            joinOutput: true,
-                            signal: runSignal,
-                            spillTo,
-                          }),
+                      withAppBesides(appBesides, () =>
+                        withBrowserFollowUp(browserFollowUp, () =>
+                          withWindowPictures(windowPictures, () =>
+                            bash.exec(input.command, {
+                              joinOutput: true,
+                              signal: runSignal,
+                              spillTo,
+                            }),
+                          ),
                         ),
                       ),
                     ),
@@ -818,6 +829,9 @@ const bashCapability = defineCapability({
             ? []
             : dropsBetween(startedOnClock, Date.now());
         const appWaits = appWaitsSince(sessionId, startedOnClock);
+        const unshownBesides = [...new Set(appBesides)].filter(
+          (line) => !outcome.output.includes(line),
+        );
 
         return ok({
           ...(guidesShown.length > 0 ? { appGuides: guidesShown } : {}),
@@ -829,6 +843,7 @@ const bashCapability = defineCapability({
           ...(diskSpace.length > 0 ? { diskSpace } : {}),
           ...(connectionDrops.length > 0 ? { connectionDrops } : {}),
           ...(appWaits.length > 0 ? { appWaits } : {}),
+          ...(unshownBesides.length > 0 ? { appBesides: unshownBesides } : {}),
           durationMs,
           exitCode: outcome.exitCode,
           ...(handOffs.length > 0 ? { handOffs } : {}),
@@ -1020,6 +1035,7 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       ...(output.connectionDrops
         ? ["", connectionDropLine(output.connectionDrops)]
         : []),
+      ...(output.appBesides ? ["", ...appBesideLines(output.appBesides)] : []),
       ...(output.appWaits ? ["", ...appWaitLines(output.appWaits)] : []),
     ];
     // Ahead of the page, since whether the user sees it is what a reply

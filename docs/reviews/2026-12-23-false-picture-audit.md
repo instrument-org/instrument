@@ -121,7 +121,7 @@ Every finding marked *test* was reproduced by a test that was run again by a sec
 
 ### P. `sed -i` damages a text file that is not UTF-8
 
-- Status: fixed `18fb6a2ba`, by refusing the file; the `-i.bak` suffix is still ignored
+- Status: fixed `18fb6a2ba`, by refusing the file, and since by running GNU sed, which edits the bytes and makes the `-i.bak` backup
 - Impact: serious, rare
 - Where: just-bash's `sed`
 - What: every byte that is not UTF-8 is replaced, and the suffix in `-i.bak` is ignored. The file's earlier contents are kept in the chat's versions. *Test.*

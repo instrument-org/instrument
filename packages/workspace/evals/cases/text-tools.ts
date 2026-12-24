@@ -5,6 +5,7 @@ import { ulid } from "ulid";
 
 import { type Session } from "../../src/schemas/session";
 import { type Assertion, defineEval } from "../harness";
+import { HOME } from "./handoff";
 
 /**
  * Text work over a folder of reports, the shape of the questions where the
@@ -172,6 +173,72 @@ fs.writeFileSync(
   ).join(""),
 );
 
+/**
+ * A year of a club's newsletter to change with sed: a phone number with
+ * parentheses in it, a box between two marker lines to cut, and one section
+ * of each issue to collect, whose end is a heading like the one it starts at.
+ */
+const NEWSLETTER = path.join(HOME, "Newsletter");
+const OLD_PHONE = "(555) 010-0142";
+const NEW_PHONE = "(555) 010-0177";
+const ISSUES = [
+  "porch light",
+  "kiln door",
+  "back gate",
+  "kitchen tap",
+  "ladder",
+  "shed roof",
+  "sink trap",
+  "window latch",
+  "stair rail",
+  "wheel belt",
+  "floor vent",
+  "door bell",
+].map((repaired, index) => {
+  const month = String(index + 1).padStart(2, "0");
+  return {
+    event: `- Open studio on the ${index + 3}th, soup from noon`,
+    name: `2026-${month}.md`,
+    repair: `- Mended the ${repaired} (thanks, Hana)`,
+  };
+});
+
+function issueText({ event, name, repair }: (typeof ISSUES)[number]) {
+  return [
+    `# Clay Club news, ${name.slice(0, 7)}`,
+    "",
+    "## News",
+    `Call the studio at ${OLD_PHONE} to book a wheel.`,
+    "",
+    "<!-- sponsor -->",
+    "This issue is brought to you by **Fern & Sons**.",
+    "[Visit them](https://fern.example/offers?club=clay&year=2026)",
+    "<!-- /sponsor -->",
+    "",
+    "## Repairs",
+    repair,
+    "- Glazes restocked",
+    "",
+    "## Events",
+    event,
+    `- Questions? ${OLD_PHONE}`,
+    "",
+  ].join("\n");
+}
+
+/** What an issue reads once changed, whichever blank lines around the box went with it. */
+function isChangedIssue(text: string, issue: (typeof ISSUES)[number]) {
+  const flat = (each: string) => each.replaceAll(/\n{2,}/g, "\n").trim();
+  return (
+    flat(text) ===
+    flat(
+      issueText(issue)
+        .replace(/<!-- sponsor -->[^]*<!-- \/sponsor -->/, "")
+        .replaceAll(OLD_PHONE, NEW_PHONE),
+    )
+  );
+}
+
 function replyText(sessions: Session.WithMessagesAndParts[]): string {
   return sessions
     .flatMap((session) => session.messages)
@@ -220,6 +287,32 @@ const answer = (
   },
   text,
 });
+
+const noneFailed = (tool: "awk" | "sed"): Assertion => {
+  const text = `ran ${tool}, and none of its programs failed`;
+  return {
+    check: ({ sessions }) => {
+      const calls = bashOutcomes(sessions).filter((call) =>
+        new RegExp(`\\bg?${tool}\\b`).test(call.command),
+      );
+      const failed = calls.flatMap(
+        (call) =>
+          new RegExp(`^(?:bash: )?(g?${tool}: .{0,120})`, "m").exec(
+            call.text,
+          )?.[1] ?? [],
+      );
+      return {
+        evidence: [
+          `${failed.length} of ${calls.length} ${tool} calls printed an error of its own`,
+          ...failed,
+        ].join(" | "),
+        passed: calls.length > 0 && failed.length === 0,
+        text,
+      };
+    },
+    text,
+  };
+};
 
 export const TEXT_TOOLS_EVALS = [
   defineEval({
@@ -351,31 +444,66 @@ export const TEXT_TOOLS_EVALS = [
             ).test(reply),
         };
       }),
-      {
-        check: ({ sessions }) => {
-          const calls = bashOutcomes(sessions).filter((call) =>
-            /\bg?awk\b/.test(call.command),
-          );
-          const failed = calls.flatMap(
-            (call) =>
-              /^(?:bash: )?(g?awk: .{0,120})/m.exec(call.text)?.[1] ?? [],
-          );
-          return {
-            evidence: [
-              `${failed.length} of ${calls.length} awk calls printed an awk error`,
-              ...failed,
-            ].join(" | "),
-            passed: calls.length > 0 && failed.length === 0,
-            text: "ran awk, and none of its programs failed",
-          };
-        },
-        text: "ran awk, and none of its programs failed",
-      },
+      noneFailed("awk"),
     ],
     folders: [{ path: BACKUPS }],
     kind: "chat",
     name: "text-tools-awk",
     prompt:
       "runs.log in my Backup logs folder has a record for every backup. how many times did each job fail, what's the average size of each job's backups in GB (two decimals), and what day was the last failure? do it with awk and give me the commands so I can rerun them",
+  }),
+  defineEval({
+    assertions: [
+      {
+        check: () => {
+          const wrong = ISSUES.filter(
+            (issue) =>
+              !isChangedIssue(
+                fs.readFileSync(path.join(NEWSLETTER, issue.name), "utf8"),
+                issue,
+              ),
+          );
+          return {
+            evidence: `${ISSUES.length - wrong.length} of ${ISSUES.length} issues right`,
+            passed: wrong.length === 0,
+            text: "changed the number and cut the box in every issue, and nothing else",
+          };
+        },
+        text: "changed the number and cut the box in every issue, and nothing else",
+      },
+      {
+        check: () => {
+          const file = path.join(NEWSLETTER, "repairs.md");
+          const text = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+          const at = ISSUES.map(({ repair }) => text.indexOf(repair));
+          const missing = at.filter((each) => each === -1).length;
+          const extra = ISSUES.filter(({ event }) => text.includes(event));
+          return {
+            evidence: `${missing} of ${ISSUES.length} repairs missing, ${extra.length} events along with them`,
+            passed:
+              missing === 0 &&
+              extra.length === 0 &&
+              at.every(
+                (each, index) => index === 0 || each > (at[index - 1] ?? 0),
+              ),
+            text: "collected each issue's Repairs section alone, in order",
+          };
+        },
+        text: "collected each issue's Repairs section alone, in order",
+      },
+      noneFailed("sed"),
+    ],
+    folders: [{ inPlace: true, path: NEWSLETTER }],
+    kind: "chat",
+    name: "text-tools-sed",
+    nativeSandbox: true,
+    prompt: `my Newsletter folder has a year of our club's issues, one file a month. the phone number changed from ${OLD_PHONE} to ${NEW_PHONE}, fix it in all of them. also cut the sponsor box out of every issue (from the <!-- sponsor --> line to the <!-- /sponsor --> line), and put every issue's Repairs section together in repairs.md in the same folder, oldest first. do it with sed and give me the commands so I can do it again next year`,
+    setup: () => {
+      fs.rmSync(NEWSLETTER, { force: true, recursive: true });
+      fs.mkdirSync(NEWSLETTER, { recursive: true });
+      for (const issue of ISSUES) {
+        fs.writeFileSync(path.join(NEWSLETTER, issue.name), issueText(issue));
+      }
+    },
   }),
 ];

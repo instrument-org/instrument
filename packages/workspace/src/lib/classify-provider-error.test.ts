@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   classifyProviderError,
   type ProviderErrorClassification,
+  refusesImageInput,
   refusesOneFile,
 } from "./classify-provider-error";
 
@@ -831,6 +832,31 @@ function geminiUndecodableImage() {
     statusCode: 400,
   });
 }
+
+describe("refusesImageInput", () => {
+  it.each([
+    ["Model does not support images. Please use a model that does.", 400],
+    ["image input is not supported - hint: provide the mmproj", 500],
+    ["this model is missing data required for image input", 500],
+    ["No endpoints found that support image input", 404],
+    ["messages[1]: unknown variant `image_url`, expected `text`", 400],
+    ["image_url is only supported by certain models.", 400],
+    ["messages[1].content must be a string", 400],
+    ["At most 0 image(s) may be provided in one request.", 400],
+  ])("reads %j as taking none", (message, statusCode) => {
+    expect(refusesImageInput(apiCallError({ message, statusCode }))).toBe(true);
+  });
+
+  // One format or one image is refused, and others may be taken.
+  it.each([
+    "This model does not support image/heic files.",
+    "messages.0.content.1.image.source.base64: Could not process image",
+  ])("does not read %j so", (message) => {
+    expect(refusesImageInput(apiCallError({ message, statusCode: 400 }))).toBe(
+      false,
+    );
+  });
+});
 
 describe("refusesOneFile", () => {
   it.each([

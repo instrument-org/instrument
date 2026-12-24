@@ -18,6 +18,7 @@ import { StoreId } from "../schemas/store-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { createBashEnv } from "./create-bash-env";
 import { wrapNativeCommand } from "./native-sandbox";
+import { nativeTextRoutes } from "./shell-commands/native-text";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
 vi.mock(import("./native-sandbox"), async (importOriginal) => {
@@ -26,7 +27,7 @@ vi.mock(import("./native-sandbox"), async (importOriginal) => {
 });
 
 /**
- * uutils calls the reviewed rules let run outside the native sandbox
+ * uutils and sed calls the reviewed rules let run outside the native sandbox
  * (`shell-commands/unsandboxed-uutils.ts`): each corpus command prints the
  * same bytes, exit code and stderr with the rules on as fully sandboxed.
  * The binaries are the ones Studio's postinstall vendors; a checkout without
@@ -227,5 +228,38 @@ describe.runIf(vendored)("uutils outside the sandbox", () => {
       stdout: "one\n1970\ntwo\n",
     });
     expect(unwrapped()).toBe(4);
+  });
+});
+
+const isGnuSed = nativeTextRoutes().some((route) => route.name === "sed");
+
+describe.runIf(vendored && isGnuSed)("sed outside the sandbox", () => {
+  it.each([
+    ["sed -n 2p a.txt", 1],
+    ["sed 's/w1/X/g;3q' words.txt", 1],
+    ["sed -n '$=' < words.txt", 1],
+    ["cat a.txt | sed -E 's/(o)(n)?/<\\1>/' | sed '$!N;P;D'", 2],
+    ['for f in a.txt b.txt; do sed -n 1p "$f"; done', 2],
+    ["sed '2q5' a.txt; echo $?", 1],
+    ["sed 's/a/é/;s/\\x00/0/' bin.dat | od -c", 2],
+    ["LC_ALL=C sed 's/./x/' a.txt", 1],
+    ["export LC_CTYPE=C; printf 'é\\n' | sed 's/./x/g'", 1],
+    ["sed 1d a.txt -n", 1],
+    // sed's own complaint about a script the reader lets through.
+    ["sed 's/\\(/x/' a.txt; echo $?", 1],
+    ["sed '1,2{p' a.txt; echo $?", 1],
+    // The rest reach a file, name one, or read their options another way.
+    ["sed -n F a.txt", 0],
+    ["sed -n p a.txt b.txt", 0],
+    ["sed p missing.txt; echo $?", 0],
+    ["sed 'r b.txt' a.txt", 0],
+    ["sed -n 'w out.txt' a.txt; cat out.txt", 0],
+    ["sed 's/one/echo ran/e' a.txt", 0],
+    ["export POSIXLY_CORRECT=1; sed 1d a.txt -n; echo $?", 0],
+  ])("%s prints the same, with %i unwrapped", async (command, count) => {
+    const sandboxed = await run(command, false);
+    expect(unwrapped()).toBe(0);
+    expect(await run(command, true)).toEqual(sandboxed);
+    expect(unwrapped()).toBe(count);
   });
 });

@@ -10,6 +10,7 @@ import {
 
 export function createMockAIGatewayModel(
   options: {
+    assumesImageInput?: boolean;
     author?: string;
     /** Set it to tell two models apart, as a session that switches must. */
     canonicalId?: string;
@@ -39,6 +40,7 @@ export function createMockAIGatewayModel(
   );
 
   return AIGatewayModel.Schema.parse({
+    assumesImageInput: options.assumesImageInput,
     author,
     canonicalId,
     contextLength,

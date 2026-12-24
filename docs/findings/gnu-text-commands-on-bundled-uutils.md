@@ -38,7 +38,7 @@ Neither uutils project is far enough along to replace a builtin, and neither bui
 
 **diff.** The builtin passes 5 of 11 and uutils diffutils 0.5.0 passes 3. Both refuse `-r` and `-w`, which GNU passes; uutils also refuses `-i`, and prints `4a5,5` for an append where GNU prints `4a5`, so its plain and stdin cases fail too. The builtin's `diff -u` leaves out the timestamps on the `---`/`+++` lines, which is why uutils wins that one. diffutils is the quietest of the uutils projects: 26 commits from 5 people in the last 90 days, with no directory diff, and a `-y` that exits 0 when the files differ. Its `cmp` passes every case.
 
-**sed.** A tie, 12 of 14 each, failing different cases. uutils sed 0.1.1 misses `0,/re/` and `-z`; the builtin misses `-z` and GNU's one-line `2a\text`. sed is busier (92 commits from 13 people in 90 days) and `main` has `-z`, unreleased since 0.1.1 in December 2025. Neither is worth switching for now; sed is worth checking again at its next release.
+**sed.** A tie, 12 of 14 each, failing different cases. uutils sed 0.1.1 misses `0,/re/` and `-z`; the builtin misses `-z` and GNU's one-line `2a\text`. sed is busier (92 commits from 13 people in 90 days) and `main` has `-z`, unreleased since 0.1.1 in December 2025. Neither is what the shell runs: over the 28,776 distinct sed programs in recorded agent commands, uutils sed 0.3.0 answered 236 differently from GNU's at exit 0 and the builtin 643, so the build carries [GNU sed itself](../architecture/native-and-builtin-commands.md#native-commands-uutils-bundled-programs-and-the-systems).
 
 For scale: coreutils had 1,518 commits from 141 people in the same 90 days, findutils 95 from 20, grep 58 from 9.
 
@@ -92,7 +92,7 @@ C loses six cases B passes because trying the builtin first keeps its silent div
 
 - **Native everywhere:** `sort`, `uniq`, `comm`, `join`, `cut`, `wc`, `head`, `tail`, `date`, `seq`, `od`, `sha256sum`, `md5sum`, `numfmt`, `realpath`, `shuf`, `dd`, `cmp`, and `xargs`. xargs starts its programs from the PATH, and Windows has no `echo` or `printf` (`xargs -I{} echo` printed `Error: Command not found` in the Windows preview), so there its PATH starts with a folder of hard links to the coreutils binary, one per utility, leaving out `expand`, `hostname`, `more`, `timeout` and `whoami`, which System32 also has.
 - **Native on macOS and Linux:** `find` (below), `stat` (uutils builds it for Unix only), `grep` (a recursive grep on Windows prints relative paths with backslashes).
-- **Builtins:** `tr` (ties the builtin and runs in 139 loops), `diff`, `sed`, `cat`, `ls`, `cp`, `mv`.
+- **Builtins:** `tr` (ties the builtin and runs in 139 loops), `diff`, `cat`, `ls`, `cp`, `mv`.
 
 There is no condition left. An earlier version of the table sent a recursive `grep` from the home folder to the builtin on macOS, to stop macOS's privacy dialogs; [the next section](#macos-privacy-dialogs) found their cause and closed it in the rules, and a 6 ms start removed the reason for C.
 
@@ -276,7 +276,6 @@ It deserves a spike for macOS and Linux, where the OS sandbox already holds ever
 
 - findutils fixing Windows separators: `find` joins the Windows column and the `find` patches go.
 - Streaming pipelines in just-bash (#453), adjacent native stages run as one OS pipeline, or brush: the pipeline row above becomes the terminal's.
-- uutils sed's next release with `-z`: worth scoring against the builtin again.
 - A Windows OS sandbox. MXC measured about 45 ms a spawn on top of process creation, so a sandboxed native command there costs roughly 70 ms against 25 ms today, which favors keeping more of the Windows column on the builtins. Windows timings taken over plain SSH run in a non-interactive logon session and are not comparable; take them in the interactive session the test-host scripts use.
 - The builtin `find` gaining `readdirWithFileTypes` on `MountableFs` (just-bash#597) cuts a 21,000-file `find -type f` from 734 to 135 ms on macOS and from 8.4 s to 0.38 s on Windows, which widens the margin `find` stays a builtin on Windows.
 - A builtin `realpath` patch that answers with `/` separators on every host stops applying once `realpath` is routed to uutils; when both land, the Windows respelling of the native `realpath` is the one that holds.

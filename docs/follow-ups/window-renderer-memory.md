@@ -1,6 +1,6 @@
 # Whether the app's own windows or its pages grow renderer memory
 
-**Status:** open · **Check after:** 2026-12-22, after two weeks on a beta whose load line carries `windowRenderersMB` · **Last checked:** never
+**Status:** open: one window passed a gigabyte on 10 of 16 days and gave the memory back · **Check after:** when a heap snapshot has been taken on a disposable instance with a large workspace · **Last checked:** 2026-12-24
 
 ## What we're waiting to learn
 
@@ -22,3 +22,9 @@ The installed app's main log on the primary Mac and on the test hosts, and probl
 - **`R - W` climbs with `guestsLive`:** pages, not the app. Page discards and sleep ([page-discards-and-returns.md](page-discards-and-returns.md)) are where to look.
 - **`W` stays under a gigabyte on large workspaces:** close this as not recurring.
 - **No line in the minutes that matter:** the line only logs when counts change or the main thread stalls, so memory growing with nothing else moving goes unlogged; then add a memory-only trigger past a growth threshold.
+
+## Result
+
+One Mac in daily use, 2026-12-09 to 2026-12-24, 2,405 lines: the app windows' median is 540 MB, the 95th percentile 1,350 MB, the highest 2,262 MB. Most readings over a gigabyte had several windows open, but one window alone passed it on 10 days. With one window and the same live pages it gained 300 MB or more within a few readings 54 times, then gave it back, as from 1,335 MB to 211 MB in two minutes. That is churn rather than a steady leak.
+
+Of 11 `RPC payload` warnings, two fell near such a reading: `history.live.recent`, and `workspace.chats.live.tasks`, which sent a window 10 MB in a minute, 18 seconds before a reading of 1,073 MB. Whether that caused the climb is not shown, so the snapshot starts there.

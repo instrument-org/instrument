@@ -4,6 +4,7 @@ import {
   encodeUtf8ToBytes,
   InMemoryFs,
 } from "just-bash";
+import { readFile } from "node:fs/promises";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Session } from "../../schemas/session";
@@ -22,6 +23,7 @@ import { loadApp, writeAppGuide } from "../apps/store";
 import { addChildTask } from "../chat/children";
 import { ChatWrites } from "../chat-writes";
 import { getWorkspaceConfig } from "../workspace-config";
+import { hostPathOf } from "../workspace-fs-layout";
 import { capabilityContexts } from "../capabilities/context";
 import { dispatch } from "../capabilities/dispatch";
 import { createAppCommand } from "./app";
@@ -61,8 +63,10 @@ describe("app request and the app's guide", () => {
     {
       session = sessionId,
       model,
+      fs = new InMemoryFs(),
       stdin = EMPTY_BYTES,
     }: {
+      fs?: InMemoryFs;
       /** The canonical id of the model the call answers to. */
       model?: string;
       session?: StoreId.Session;
@@ -81,7 +85,7 @@ describe("app request and the app's guide", () => {
         createCommandContext({
           cwd: "/Users/me/chat",
           env: new Map<string, string>(),
-          fs: new InMemoryFs(),
+          fs,
           stdin,
         }),
       ),
@@ -228,6 +232,52 @@ describe("app request and the app's guide", () => {
       "POST https://api.unknown.invalid/v1/presentations -> 200 (application/json)
       "
     `);
+  });
+
+  it("saves a file a service answers with, and writes its own bytes to --out", async () => {
+    const slug = `guide-${chats}`;
+    await connectedApiApp(slug);
+    expect(await handsOver(slug)).toBe(true);
+    const picture = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(new Uint8Array(picture), {
+            headers: { "content-type": "image/png" },
+          }),
+        ),
+      ),
+    );
+
+    const { stdout } = await app(["request", slug, "GET", "/export"]);
+    const saved = /saved to (\S+\.png):/.exec(stdout)?.[1] ?? "";
+    expect(await readFile(hostPathOf(saved))).toEqual(picture);
+
+    const fs = new InMemoryFs();
+    await app(["request", slug, "GET", "/export", "--out", "it.png"], { fs });
+    expect(
+      Buffer.from(await fs.readFileBuffer("/Users/me/chat/it.png")),
+    ).toEqual(picture);
+  });
+
+  it("says a body written to --out was cut short", async () => {
+    const slug = `guide-${chats}`;
+    await connectedApiApp(slug);
+    expect(await handsOver(slug)).toBe(true);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response("x".repeat(4 * 1024 * 1024 + 1), {
+            headers: { "content-type": "text/plain" },
+          }),
+        ),
+      ),
+    );
+
+    const cut = await app(["request", slug, "GET", "/log", "--out", "log.txt"]);
+    expect(cut.stderr).toContain("truncated");
   });
 
   it("sends a quoted JSON string with its quotes and prints one back with them", async () => {

@@ -81,62 +81,110 @@ export function standingRefusals(
 type StandingRefusals = Map<string, ReadonlySet<string>>;
 
 /**
- * Whether a failed request's error is worth blaming on the media it newly
- * carried.
+ * The media a failed request's error is worth blaming on, by digest.
  *
- * A refusal naming one file the provider could not take is. So is a 400 the
- * classifier cannot name, when the model is the one whose reply last
- * accepted this conversation: its wording is one we have not matched, and
- * what changed since is what the request newly carried. A wrong guess is
- * one extra request, since the blame needs the next request accepted to
- * stand. A limit on the request's media as a whole names no one file, and a
- * 400 right after a model switch may be the older history the new model
- * refuses, so neither is.
+ * A refusal naming one file the provider could not take blames what the
+ * request newly carried. So does a 400 the classifier cannot name, when the
+ * model is the one whose reply last accepted this conversation: its wording
+ * is one we have not matched, and what changed since is what the request
+ * newly carried. A wrong guess is one extra request, since the blame needs
+ * the next request accepted to stand.
+ *
+ * A limit on the request's media as a whole names no one file. A 400 right
+ * after a model switch may be the older history the new model refuses, so it
+ * blames nothing either, unless the model was only taken to read images: then
+ * any of them may be what it refuses.
  */
-export function suspectsRefusedMedia({
+export async function blamedMedia({
   error,
   history,
+  messages,
   model,
 }: {
   error: unknown;
   history: readonly SessionMessage.WithParts[];
+  messages: ModelMessage[];
   model: AIGatewayModel.Type;
-}) {
+}): Promise<string[]> {
   if (refusesOneFile(error)) {
-    return true;
+    return newlyCarried(messages);
   }
+  const refusals = model.assumesImageInput ? [400, 422] : [400];
   if (
     !APICallError.isInstance(error) ||
-    error.statusCode !== 400 ||
+    !refusals.includes(error.statusCode ?? 0) ||
     classifyProviderError(error).kind !== "unknown"
   ) {
-    return false;
+    return [];
   }
   const accepted = alphabetical(
     history.filter(isAccepted),
     (message) => message.id,
   ).at(-1);
-  if (accepted?.role !== "assistant") {
-    return false;
+  if (accepted !== undefined && isFrom(accepted, model)) {
+    return newlyCarried(messages);
   }
-  const asked = accepted.metadata.aiGatewayModel;
-  return asked === undefined
-    ? accepted.metadata.modelId === model.canonicalId
-    : asked.canonicalId === model.canonicalId &&
-        asked.params.provider === model.params.provider;
+  return model.assumesImageInput ? digestsIn(messages) : [];
 }
 
 /**
- * The media a refused request newly carried: past its last assistant message,
- * which is the reply to the latest request accepted, so the result of the
- * call that reply made or the user's new message. Media left out with a note
- * is no longer media, so a retry refused again names nothing.
+ * The media a request newly carried: past its last assistant message, which
+ * is the reply to the latest request accepted, so the result of the call that
+ * reply made or the user's new message. Media left out with a note is no
+ * longer media, so a retry refused again names nothing.
  */
-export function refusalCandidates(messages: ModelMessage[]) {
+function newlyCarried(messages: ModelMessage[]) {
   const lastReply = messages.findLastIndex(
     (message) => message.role === "assistant",
   );
   return digestsIn(messages.slice(lastReply + 1));
+}
+
+/** Whether a request carried an image a model could refuse to take. */
+export async function carriesImage(messages: ModelMessage[]) {
+  let found = false;
+  await mapModelMessageParts(messages, {
+    media: ({ mediaType }) => {
+      found ||= mediaType?.startsWith("image/") ?? false;
+      return { state: "unchanged" };
+    },
+  });
+  return found;
+}
+
+/**
+ * The model as this chat knows it: without image input once it has answered
+ * here that it takes none (`refusedImageInput`), whatever its list said. It
+ * keeps to that model, so the images are there again for another.
+ */
+export function modelAsRefused(
+  model: AIGatewayModel.Type,
+  messages: readonly SessionMessage.WithParts[],
+): AIGatewayModel.Type {
+  const refused = messages.some(
+    (message) =>
+      message.role === "assistant" &&
+      message.metadata.refusedImageInput === true &&
+      isFrom(message, model),
+  );
+  return refused
+    ? {
+        ...model,
+        features: model.features.filter((feature) => feature !== "inputImage"),
+      }
+    : model;
+}
+
+/** Whether a reply is from this model, through the same provider. */
+function isFrom(message: SessionMessage.WithParts, model: AIGatewayModel.Type) {
+  if (message.role !== "assistant") {
+    return false;
+  }
+  const asked = message.metadata.aiGatewayModel;
+  return asked === undefined
+    ? message.metadata.modelId === model.canonicalId
+    : asked.canonicalId === model.canonicalId &&
+        asked.params.provider === model.params.provider;
 }
 
 /** Leave out the media a provider refused, everywhere it was before it was read again. */

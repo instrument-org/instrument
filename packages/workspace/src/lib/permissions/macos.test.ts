@@ -1,10 +1,14 @@
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
+  lookAsTheApp,
   macAppStatus,
   macosGuardedRoot,
   macosRefusalStatus,
@@ -13,6 +17,13 @@ import {
   watchForMacosAsking,
   watchMacosPrompt,
 } from "./macos";
+
+// The folders macOS refuses the app, which no fixture can make.
+const refused = vi.hoisted(() => new Set<string>());
+vi.mock(import("../chat/folder-look"), () => ({
+  listFolder: (folder: string) =>
+    Promise.resolve(refused.has(folder) ? "system" : "open"),
+}));
 
 vi.mock(import("../workspace-config"), () => ({
   getWorkspaceConfig: vi.fn(),
@@ -169,5 +180,22 @@ describe.runIf(process.platform === "darwin")("macosRefusalStatus", () => {
     [".Trash", "macos-private"],
   ])("%s is %s", (folder, status) => {
     expect(macosRefusalStatus(`/Users/mac-user/${folder}`)).toBe(status);
+  });
+});
+
+describe.skipIf(process.platform === "win32")("lookAsTheApp", () => {
+  it("is refused a container whose Data folder macOS guards", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "look-"));
+    onTestFinished(() => {
+      rmSync(root, { force: true, recursive: true });
+    });
+    const container = path.join(root, "Library/Containers/com.example.recipes");
+    const data = path.join(container, "Data");
+    mkdirSync(data, { recursive: true });
+    refused.add(data);
+
+    expect(await lookAsTheApp(container, () => Promise.resolve())).toBe(
+      "system",
+    );
   });
 });

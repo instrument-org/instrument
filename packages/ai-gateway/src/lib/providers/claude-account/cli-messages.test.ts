@@ -4,11 +4,7 @@ import {
 } from "@anthropic-ai/claude-agent-sdk";
 import { describe, expect, it } from "vitest";
 
-import {
-  endTurnOnResults,
-  historyFrameTaken,
-  nextMessage,
-} from "./cli-messages";
+import { endTurnOnResults, nextMessage } from "./cli-messages";
 
 /** A process whose CLI reports `messages`, then exits. */
 function source(messages: Partial<SDKMessage>[]) {
@@ -132,28 +128,6 @@ describe("nextMessage", () => {
     await expect(nextMessage(source([]))).rejects.toThrow(
       /the CLI's last words/,
     );
-  });
-});
-
-describe("historyFrameTaken", () => {
-  it("returns on a result of no turns", async () => {
-    await expect(
-      historyFrameTaken(
-        source([
-          { is_error: false, num_turns: 0, subtype: "success", type: "result" },
-        ]),
-      ),
-    ).resolves.toBeUndefined();
-  });
-
-  it("fails when the frame ran a turn", async () => {
-    await expect(
-      historyFrameTaken(
-        source([
-          { is_error: false, num_turns: 1, subtype: "success", type: "result" },
-        ]),
-      ),
-    ).rejects.toThrow(/ran a turn on a frame of history/);
   });
 });
 

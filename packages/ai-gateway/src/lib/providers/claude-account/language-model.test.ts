@@ -29,8 +29,8 @@ interface FakeProcess {
   /** Whether it was told to stop what it was doing while it still ran. */
   interrupted: () => boolean;
   options: Options;
-  /** How many messages the process has been sent. */
-  received: () => number;
+  /** Every message the process has been sent. */
+  received: unknown[];
 }
 
 /** Every process started, in order, and the child each was spawned as. */
@@ -82,10 +82,10 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
       child?.emit("close");
     };
     let interrupted = false;
-    let received = 0;
+    const received: unknown[] = [];
     void (async () => {
-      for await (const _ of prompt) {
-        received += 1;
+      for await (const message of prompt) {
+        received.push(message);
       }
     })();
     cli.started.push({
@@ -96,7 +96,7 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
       exit,
       interrupted: () => interrupted,
       options,
-      received: () => received,
+      received,
     });
     return {
       close: exit,
@@ -360,7 +360,7 @@ it("keeps the transcript its record names when a live process is stopped on its 
   const claudeSessionId = await startTranscript(configDir, first.process);
   reply(first.process, "leaf-1");
   await first.parts;
-  const sent = first.process.received();
+  const sent = first.process.received.length;
   const started = cli.started.length;
 
   const stop = new AbortController();
@@ -372,7 +372,7 @@ it("keeps the transcript its record names when a live process is stopped on its 
   });
   const reader = stream.getReader();
   await vi.waitFor(() => {
-    expect(first.process.received()).toBeGreaterThan(sent);
+    expect(first.process.received.length).toBeGreaterThan(sent);
   });
   stop.abort();
   const types: string[] = [];
@@ -481,3 +481,144 @@ it.each([
     );
   },
 );
+
+/** The transcript entries `process` was started on, up to the one it named. */
+async function entriesStartedOn(configDir: string, process: FakeProcess) {
+  const { resume = "", resumeSessionAt } = process.options;
+  const entries = (await readFile(transcriptFile(configDir, resume), "utf8"))
+    .trimEnd()
+    .split("\n")
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+  expect(entries.at(-1)?.uuid).toBe(resumeSessionAt);
+  return entries.map(({ message }) => message);
+}
+
+const HELLO = { content: [{ text: "hello", type: "text" }], role: "assistant" };
+
+/** `SECOND_TURN` answered by another provider, and a third turn. */
+const THIRD_TURN: LanguageModelV4Message[] = [
+  ...SECOND_TURN,
+  { content: [{ text: "from elsewhere", type: "text" }], role: "assistant" },
+  { content: [{ text: "third", type: "text" }], role: "user" },
+];
+
+it.each([
+  {
+    how: "cold start",
+    prompt: SECOND_TURN,
+    sends: "again",
+    startsOn: [
+      { content: [{ text: "hi", type: "text" }], role: "user" },
+      expect.objectContaining(HELLO),
+    ],
+    under: async () => ({
+      claudeSessionId: "none",
+      configDir: await mkdtemp(join(tmpdir(), "language-model-")),
+    }),
+  },
+  {
+    how: "resume",
+    prompt: THIRD_TURN,
+    sends: "third",
+    startsOn: [
+      { content: [{ text: "hi", type: "text" }], role: "user" },
+      HELLO,
+      { content: [{ text: "again", type: "text" }], role: "user" },
+      expect.objectContaining({
+        content: [{ text: "from elsewhere", type: "text" }],
+        role: "assistant",
+      }),
+    ],
+    under: afterFirstStep,
+  },
+])(
+  "gives a $how its history as a transcript and sends only the last message",
+  async ({ prompt, sends, startsOn, under }) => {
+    const { claudeSessionId, configDir } = await under();
+    const { parts, process } = await startStep(await launch(configDir), prompt);
+    const { forkSession, resume = "" } = process.options;
+
+    expect(forkSession).toBe(true);
+    expect(resume).not.toBe(claudeSessionId);
+    expect(await entriesStartedOn(configDir, process)).toEqual(startsOn);
+
+    reply(process, "leaf-2");
+    await parts;
+
+    expect(process.received).toEqual([
+      expect.objectContaining({
+        message: { content: [{ text: sends, type: "text" }], role: "user" },
+        type: "user",
+      }),
+    ]);
+    await vi.waitFor(() => {
+      expect(existsSync(transcriptFile(configDir, resume))).toBe(false);
+    });
+  },
+);
+
+/** A step on a transcript of ours, whose process `fail`s before any reply. */
+async function failedReplay(
+  fail: (process: FakeProcess, stop: AbortController) => void,
+) {
+  const configDir = await mkdtemp(join(tmpdir(), "language-model-"));
+  const stop = new AbortController();
+  const { parts, process } = await startStep(
+    await launch(configDir),
+    SECOND_TURN,
+    stop.signal,
+  );
+  const started = cli.started.length;
+  fail(process, stop);
+  return { parts, process, started };
+}
+
+it("goes on as text in the same step when Claude Code does not read the transcript written for it", async () => {
+  const { parts, started } = await failedReplay((process) => {
+    process.emit({
+      errors: ["No message found with message.uuid of: x"],
+      is_error: true,
+      num_turns: 0,
+      subtype: "error_during_execution",
+      type: "result",
+    });
+  });
+  await vi.waitFor(() => {
+    expect(cli.started).toHaveLength(started + 1);
+  });
+  const text = cli.started.at(-1);
+  if (text === undefined) {
+    throw new Error("No process started.");
+  }
+  reply(text, "leaf-1");
+
+  expect((await parts).map((part) => part.type)).not.toContain("error");
+  expect(text.options.resume).toBeUndefined();
+  expect(JSON.stringify(text.received)).toMatch(/hi.*hello.*again/);
+});
+
+it.each([
+  {
+    fail: (process: FakeProcess) => {
+      process.emit({
+        error: "authentication_failed",
+        message: { content: [{ text: "Please run /login", type: "text" }] },
+        parent_tool_use_id: null,
+        type: "assistant",
+        uuid: "leaf-2",
+      });
+    },
+    how: "refused for its sign-in",
+  },
+  {
+    fail: (_process: FakeProcess, stop: AbortController) => {
+      stop.abort();
+    },
+    how: "stopped",
+  },
+])("does not ask again as text when a replay is $how", async ({ fail }) => {
+  const { parts, started } = await failedReplay(fail);
+
+  expect((await parts).map((part) => part.type)).toContain("error");
+  expect(cli.started).toHaveLength(started);
+});

@@ -62,7 +62,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A ChatGPT account cannot generate images, so a plan-only user has no image tool](chatgpt-account-cannot-generate-images.md): known, by design upstream.
 - [OpenAI models cite our search results in ChatGPT's private-use encoding, and the fix costs more than the bug](chatgpt-citation-markers-in-model-output.md): known, deliberately not fixed.
 - [A ChatGPT account's default thinking level is its own](chatgpt-default-reasoning-level-differs-by-account.md): working as designed, measured 2026-12-16 on 3.1.3;
-- [The Claude Agent SDK is going to refuse the history a Claude account chat replays](claude-agent-sdk-will-refuse-assistant-history.md): open, checked 2026-12-23.
+- [The Claude Agent SDK is going to refuse the history a Claude account chat replays](claude-agent-sdk-will-refuse-assistant-history.md): contained, checked 2026-12-23 against Agent SDK 0.3.354, which we pin, and 0.3.357.
 - [The tab groups introduction shows over setup's notifications step](coach-marks-show-over-setup.md): resolved: the window counts a page setup holds on screen as setup being up, and the introduction waits under setup.
 - [Command-drag never drops in Electron on the Mac](command-drag-never-drops-in-electron-on-mac.md)
 - [Connector authentication: technical notes](connector-authentication-technical-notes.md): reference, partly overtaken.

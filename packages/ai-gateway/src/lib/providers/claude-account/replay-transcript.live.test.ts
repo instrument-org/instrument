@@ -1,0 +1,440 @@
+import {
+  type LanguageModelV4FunctionTool,
+  type LanguageModelV4Message,
+} from "@ai-sdk/provider";
+import { chmodSync, readdirSync, readFileSync } from "node:fs";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+import {
+  closeClaudeAccountSessions,
+  createClaudeAccountLanguageModel,
+} from "./language-model";
+import { TOOL_PREFIX } from "./session";
+import { shippedClaudeCode } from "./shipped-claude-code";
+
+// What the Claude Code the app ships sends the model for a conversation it
+// was given as a transcript of ours: every message, in order, whole. The
+// transcript's format is Claude Code's own and undocumented, so this runs on
+// each Agent SDK or Claude Code bump, with the suites that spend a plan's
+// usage (CLAUDE_ACCOUNT_LIVE=1), though it needs no account: Claude Code asks
+// a server here in place of Claude's API. CLAUDE_CODE_CLI names another build.
+const live =
+  process.env.CLAUDE_ACCOUNT_LIVE === "1" && process.platform !== "win32";
+
+const BlockSchema = z.looseObject({ type: z.string() });
+const RequestSchema = z.object({
+  messages: z.array(
+    z.object({
+      content: z.union([z.string(), z.array(BlockSchema)]),
+      role: z.string(),
+    }),
+  ),
+  model: z.string(),
+});
+
+/** What the model answers next, and every request it was sent. */
+const api = {
+  replies: [] as Record<string, unknown>[][],
+  requests: [] as z.output<typeof RequestSchema>[],
+};
+
+/** Claude's API, as far as one streamed reply goes. */
+const server = createServer((request, response) => {
+  let body = "";
+  request.on("data", (chunk: Buffer) => {
+    body += chunk.toString();
+  });
+  request.on("end", () => {
+    if (new URL(request.url ?? "", "http://api").pathname !== "/v1/messages") {
+      response.writeHead(404).end();
+      return;
+    }
+    const parsed = RequestSchema.parse(JSON.parse(body));
+    api.requests.push(parsed);
+    const blocks = api.replies.shift() ?? [{ text: "OK", type: "text" }];
+    const send = (type: string, fields: object) =>
+      response.write(
+        `event: ${type}\ndata: ${JSON.stringify({ type, ...fields })}\n\n`,
+      );
+    response.writeHead(200, { "content-type": "text/event-stream" });
+    send("message_start", {
+      message: {
+        content: [],
+        id: `msg_${api.requests.length}`,
+        model: parsed.model,
+        role: "assistant",
+        stop_reason: null,
+        stop_sequence: null,
+        type: "message",
+        usage: { input_tokens: 1, output_tokens: 1 },
+      },
+    });
+    for (const [index, block] of blocks.entries()) {
+      const called = block.type === "tool_use";
+      send("content_block_start", {
+        content_block: called
+          ? { ...block, input: {} }
+          : { ...block, text: "" },
+        index,
+      });
+      send("content_block_delta", {
+        delta: called
+          ? {
+              partial_json: JSON.stringify(block.input),
+              type: "input_json_delta",
+            }
+          : { text: block.text, type: "text_delta" },
+        index,
+      });
+      send("content_block_stop", { index });
+    }
+    send("message_delta", {
+      delta: {
+        stop_reason: blocks.some((block) => block.type === "tool_use")
+          ? "tool_use"
+          : "end_turn",
+        stop_sequence: null,
+      },
+      usage: { output_tokens: 1 },
+    });
+    send("message_stop", {});
+    response.end();
+  });
+});
+
+let configDir = "";
+let executablePath = "";
+const logged: string[] = [];
+
+beforeAll(async () => {
+  if (!live) {
+    return;
+  }
+  const log = (line: unknown) => {
+    logged.push(String(line));
+  };
+  vi.spyOn(console, "info").mockImplementation(log);
+  vi.spyOn(console, "warn").mockImplementation(log);
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  const port = typeof address === "object" ? address?.port : undefined;
+  configDir = await mkdtemp(join(tmpdir(), "replay-transcript-"));
+  // The provider keeps a key and an endpoint of the environment's from Claude
+  // Code, so they are set past it.
+  executablePath = join(configDir, "claude");
+  await writeFile(
+    executablePath,
+    `#!/bin/sh
+export ANTHROPIC_API_KEY=none ANTHROPIC_BASE_URL=http://127.0.0.1:${port}
+export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+exec "${shippedClaudeCode()}" "$@"
+`,
+  );
+  chmodSync(executablePath, 0o755);
+}, 300_000);
+
+afterAll(async () => {
+  await closeClaudeAccountSessions();
+  server.close();
+  vi.restoreAllMocks();
+});
+
+const PICTURE =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+const tools: LanguageModelV4FunctionTool[] = [
+  {
+    description: "Take a picture",
+    inputSchema: {
+      properties: { view: { type: "string" } },
+      type: "object",
+    },
+    name: "shot",
+    type: "function",
+  },
+];
+
+const user = (text: string): LanguageModelV4Message => ({
+  content: [{ text, type: "text" }],
+  role: "user",
+});
+const said = (text: string): LanguageModelV4Message => ({
+  content: [{ text, type: "text" }],
+  role: "assistant",
+});
+const called = (...ids: string[]): LanguageModelV4Message => ({
+  content: ids.map((toolCallId) => ({
+    input: { view: toolCallId },
+    toolCallId,
+    toolName: "shot",
+    type: "tool-call",
+  })),
+  role: "assistant",
+});
+const answered = (...ids: string[]): LanguageModelV4Message => ({
+  content: ids.map((toolCallId) => ({
+    output: {
+      type: "content",
+      value: [
+        { text: `picture of ${toolCallId}`, type: "text" },
+        {
+          data: { data: PICTURE, type: "data" },
+          mediaType: "image/png",
+          type: "file",
+        },
+      ],
+    },
+    toolCallId,
+    toolName: "shot",
+    type: "tool-result",
+  })),
+  role: "tool",
+});
+/** A block of the model's calling the tool, as Claude Code offers it. */
+const calling = (id: string) => ({
+  id,
+  input: { view: id },
+  name: `${TOOL_PREFIX}shot`,
+  type: "tool_use",
+});
+const signed = (signature: string) => ({
+  "claude-account": { model: "claude-haiku-5-5", signature },
+});
+
+/** One step on a slot of its own, or of `sessionId`'s. */
+async function step(
+  prompt: LanguageModelV4Message[],
+  claudeAccount: Record<string, string>,
+  offered = tools,
+) {
+  const { stream } = await createClaudeAccountLanguageModel({
+    configDir,
+    executablePath,
+    providerConfigId: "claude-account",
+  })("claude-haiku-5-5").doStream({
+    prompt,
+    providerOptions: { "claude-account": claudeAccount },
+    tools: offered,
+  });
+  for await (const part of stream) {
+    if (part.type === "error") {
+      throw part.error;
+    }
+  }
+}
+
+/** The text of every transcript in the config folder. */
+function transcripts() {
+  const projects = join(configDir, "projects");
+  return readdirSync(projects).flatMap((name) =>
+    readdirSync(join(projects, name))
+      .filter((file) => file.endsWith(".jsonl"))
+      .map((file) => readFileSync(join(projects, name, file), "utf8")),
+  );
+}
+
+/**
+ * The conversation in the last request, a line per block, without what Claude
+ * Code says of its own (`system` messages).
+ */
+function sent() {
+  const line = (block: z.output<typeof BlockSchema>): string => {
+    switch (block.type) {
+      case "text": {
+        return String(block.text);
+      }
+      case "thinking": {
+        return `thinking ${String(block.thinking)} (${String(block.signature)})`;
+      }
+      case "tool_use": {
+        return `${String(block.name)} ${String(block.id)} ${JSON.stringify(block.input)}`;
+      }
+      case "tool_result": {
+        const content = z
+          .array(BlockSchema)
+          .or(z.string())
+          .parse(block.content);
+        return `result ${String(block.tool_use_id)}: ${typeof content === "string" ? content : content.map(line).join(", ")}`;
+      }
+      default: {
+        return JSON.stringify(block).includes(PICTURE)
+          ? `[${block.type}]`
+          : JSON.stringify(block);
+      }
+    }
+  };
+  return api.requests
+    .at(-1)
+    ?.messages.filter((message) => message.role !== "system")
+    .flatMap(({ content, role }) =>
+      (typeof content === "string"
+        ? [{ text: content, type: "text" }]
+        : content
+      ).map((block) => `${role}: ${line(block)}`),
+    );
+}
+
+const FIRST: LanguageModelV4Message[] = [
+  { content: "You are a test.", role: "system" },
+  user("The word is OTTER."),
+  { content: "Keep it short.", role: "system" },
+  {
+    content: [
+      { providerOptions: signed("c2ln"), text: "Hm.", type: "reasoning" },
+      { providerOptions: signed("bmFy"), text: "Looking.", type: "text" },
+      {
+        input: { view: "a" },
+        toolCallId: "functions.shot:0",
+        toolName: "shot",
+        type: "tool-call",
+      },
+      {
+        input: { view: "b" },
+        toolCallId: "stopped",
+        toolName: "shot",
+        type: "tool-call",
+      },
+    ],
+    role: "assistant",
+  },
+  answered("functions.shot:0"),
+  said("One came back."),
+  {
+    content: [
+      { text: "Compare it.", type: "text" },
+      {
+        data: { data: PICTURE, type: "data" },
+        mediaType: "image/png",
+        type: "file",
+      },
+    ],
+    role: "user",
+  },
+  said("The same."),
+  user("Now two more."),
+];
+
+it.skipIf(!live)(
+  "sends the model every message of a conversation it did not write",
+  { timeout: 120_000 },
+  async () => {
+    const prompt = [...FIRST];
+
+    // A chat from another computer. Its reply calls two tools at once, which
+    // Claude Code writes as entries of its own.
+    api.replies.push([calling("toolu_1"), calling("toolu_2")]);
+    await step(prompt, { sessionId: "chat" });
+    const cold = sent();
+    expect(cold).toMatchInlineSnapshot(`
+      [
+        "user: The word is OTTER.",
+        "user: Keep it short.",
+        "assistant: thinking Hm. (c2ln)",
+        "assistant: thinking Looking. (bmFy)",
+        "assistant: mcp__instrument__shot toolu_c74300f9e92a9ec83b46a4de2ccb769105b2c68f {"view":"a"}",
+        "assistant: mcp__instrument__shot stopped {"view":"b"}",
+        "user: result toolu_c74300f9e92a9ec83b46a4de2ccb769105b2c68f: picture of functions.shot:0, [image]",
+        "user: result stopped: The call did not finish.",
+        "assistant: One came back.",
+        "user: Compare it.",
+        "user: [image]",
+        "assistant: The same.",
+        "user: Now two more.",
+      ]
+    `);
+
+    // The process goes while it waits on those, and another provider reads
+    // their results and answers.
+    await closeClaudeAccountSessions();
+    prompt.push(
+      called("toolu_1", "toolu_2"),
+      answered("toolu_1", "toolu_2"),
+      said("Both are blue."),
+      user("Count."),
+      // Stopped by the person.
+      said("one two"),
+      user("Which was the last?"),
+    );
+    api.replies.push([calling("toolu_3")]);
+    await step(prompt, { sessionId: "chat" });
+    const resumed = sent();
+    expect(resumed?.slice(0, cold?.length)).toEqual(cold);
+    expect(resumed?.slice(cold?.length)).toMatchInlineSnapshot(`
+      [
+        "assistant: mcp__instrument__shot toolu_1 {"view":"toolu_1"}",
+        "assistant: mcp__instrument__shot toolu_2 {"view":"toolu_2"}",
+        "user: result toolu_1: picture of toolu_1, [image]",
+        "user: result toolu_2: picture of toolu_2, [image]",
+        "assistant: Both are blue.",
+        "user: Count.",
+        "assistant: one two",
+        "user: Which was the last?",
+      ]
+    `);
+
+    // A task started by that step, carrying the step and its call's result.
+    // Claude Code writes the step's input a moment after it takes it, which a
+    // model's reply outlasts.
+    await vi.waitFor(() => {
+      expect(transcripts().some((text) => text.includes("Which was"))).toBe(
+        true,
+      );
+    });
+    await step(
+      [
+        ...prompt,
+        called("toolu_3"),
+        answered("toolu_3"),
+        said("Handing off."),
+        user("You are the task."),
+      ],
+      { parentSessionId: "chat", sessionId: "task" },
+    );
+    const forked = sent();
+    expect(forked?.slice(0, resumed?.length)).toEqual(resumed);
+    expect(forked?.slice(resumed?.length)).toMatchInlineSnapshot(`
+      [
+        "assistant: mcp__instrument__shot toolu_3 {"view":"toolu_3"}",
+        "user: result toolu_3: picture of toolu_3, [image]",
+        "assistant: Handing off.",
+        "user: You are the task.",
+      ]
+    `);
+
+    // A title, which keeps no transcript.
+    await step([...FIRST, said("Bye."), user("Name this chat.")], {}, []);
+    expect(sent()?.slice(-3)).toMatchInlineSnapshot(`
+      [
+        "user: Now two more.",
+        "assistant: Bye.",
+        "user: Name this chat.",
+      ]
+    `);
+
+    expect(
+      logged
+        .filter((line) => line.startsWith("[claude-account]"))
+        .map((line) => line.replace(/session \S+/, "session")),
+    ).toMatchInlineSnapshot(`
+      [
+        "[claude-account] session cold start (no-record), native replay of 8 messages: no live process and no resume record",
+        "[claude-account] session resumed its Claude Code transcript at its last finished step, replaying 5 messages after it",
+        "[claude-account] session forked its parent's Claude Code transcript",
+      ]
+    `);
+
+    // The transcripts written for a step go with it: what is left is the
+    // chat's and the task's.
+    await closeClaudeAccountSessions();
+    await vi.waitFor(() => {
+      expect(transcripts()).toHaveLength(2);
+    });
+  },
+);

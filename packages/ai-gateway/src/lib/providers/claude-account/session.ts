@@ -18,18 +18,14 @@ import {
   type CallToolResult,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import {
-  endTurnOnResults,
-  historyFrameTaken,
-  type MessageSource,
-} from "./cli-messages";
+import { endTurnOnResults, type MessageSource } from "./cli-messages";
 import {
   type Continuation,
   isTransient,
   transientPrintsOf,
 } from "./continuation";
 import { claudeCodeEnvironment } from "./environment";
-import { type ReplayFrame, toolResultToMCP, turnContent } from "./prompt";
+import { toolResultToMCP, turnContent } from "./prompt";
 import { SESSION_CWD } from "./resume-record";
 
 /** The MCP server name our tools are served under, and so their prefix. */
@@ -148,7 +144,7 @@ export class ClaudeCodeSession implements MessageSource {
    */
   private besideTools: string | undefined;
   private idleTimer: NodeJS.Timeout | undefined;
-  private readonly input = new Pushable<SDKUserMessage | AssistantFrame>();
+  private readonly input = new Pushable<SDKUserMessage>();
   private readonly query: Query;
   private readonly results = new Map<string, Deferred<CallToolResult>>();
   private readonly stderrTail: string[] = [];
@@ -291,11 +287,7 @@ export class ClaudeCodeSession implements MessageSource {
         systemPrompt: shape.systemPrompt,
         tools: shape.builtInTools,
       },
-      // Assistant messages of history go in on the same input as the user's.
-      // The SDK types that input as user messages only, but writes each one
-      // to Claude Code as it is, and Claude Code reads an assistant message
-      // there as one of its own.
-      prompt: this.input as AsyncIterable<SDKUserMessage>,
+      prompt: this.input,
     });
     const output = this.query[Symbol.asyncIterator]();
     this.messages = {
@@ -490,44 +482,6 @@ export class ClaudeCodeSession implements MessageSource {
   }
 
   /**
-   * Gives a process that has seen nothing our history as its own, then sends
-   * the last frame, which starts the step. Each earlier user-side frame is
-   * appended without a turn, and Claude Code acknowledges it with a result of
-   * no turns before the next goes in: sent together, a user frame would be
-   * merged into the next one that asks for a turn, out of order.
-   */
-  async replay(frames: ReplayFrame[]) {
-    for (const [index, frame] of frames.entries()) {
-      const last = index === frames.length - 1;
-      if (frame.role === "assistant") {
-        this.input.push({
-          message: {
-            content: frame.content,
-            role: "assistant",
-            ...(frame.model && { model: frame.model }),
-          },
-          parent_tool_use_id: null,
-          type: "assistant",
-        });
-        continue;
-      }
-      if (last) {
-        this.send(frame.content);
-        return;
-      }
-      this.input.push({
-        client_composed: true,
-        message: { content: frame.content, role: "user" },
-        parent_tool_use_id: null,
-        shouldQuery: false,
-        type: "user",
-        uuid: randomUUID(),
-      });
-      await historyFrameTaken(this);
-    }
-  }
-
-  /**
    * One of the CLI's control requests the SDK carries without typing, reached
    * by name. Its answer is the caller's to check.
    */
@@ -679,17 +633,6 @@ class Deferred<T> {
       this.resolve = resolve;
     });
   }
-}
-
-/** An assistant message of history, written to Claude Code's input as is. */
-interface AssistantFrame {
-  message: {
-    content: ContentBlockParam[];
-    model?: string;
-    role: "assistant";
-  };
-  parent_tool_use_id: null;
-  type: "assistant";
 }
 
 /** An async iterable fed by `push`, which the CLI reads its turns from. */

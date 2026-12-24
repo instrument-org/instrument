@@ -1,3 +1,4 @@
+import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -1225,6 +1226,12 @@ export async function createLocalBashEnv({
       USER: os.userInfo().username,
     },
     fs,
+    // `jq . <(…)` hands a program on this computer a path to open, so what is
+    // behind it is a file on the disk, in a folder only this account reads.
+    makeProcessSubstitutionDir: async () =>
+      shellPath(
+        await mkdtemp(path.join(os.tmpdir(), "instrument-substitution-")),
+      ),
     // The shell's filesystem is the real disk, so each of our commands is
     // described by the program it runs, or as part of the shell.
     // The shell asks this as each of our commands and its builtins starts,

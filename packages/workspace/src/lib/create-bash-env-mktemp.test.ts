@@ -70,6 +70,28 @@ afterAll(async () => {
 });
 
 describe("temp files in the agent's shells", () => {
+  it("gives a program on this computer the files behind <(…), gone after the call", async () => {
+    const result = await run(
+      `node -e 'for (const file of process.argv.slice(1)) console.log(file, require("fs").readFileSync(file, "utf8").trim())' <(echo one) <(echo two) | cat`,
+    );
+    expect(result).toMatchObject({ exitCode: 0, stderr: "" });
+    const read = result.stdout
+      .trim()
+      .split("\n")
+      .map((line) => [
+        path.dirname(path.dirname(line.split(" ")[0] ?? "")),
+        line.split(" ")[1],
+      ]);
+    expect(read).toEqual([
+      [systemTemp, "one"],
+      [systemTemp, "two"],
+    ]);
+    const left = await fs.readdir(systemTemp);
+    expect(
+      left.filter((name) => name.startsWith("instrument-substitution-")),
+    ).toEqual([]);
+  });
+
   it.each([false, true])(
     "mktemp names a file in the system's temp folder (chat: %s)",
     async (chat) => {

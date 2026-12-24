@@ -813,6 +813,40 @@ describe("seeding", () => {
     expect(read(local(OWN))).toBe(read(folder(OWN)));
   });
 
+  it("lists the folders kept by name only above this device's file before it says none is there", async () => {
+    fs.mkdirSync(folder(DEVICE_B), { recursive: true });
+    // As macOS fails a read under a folder with no listing yet.
+    let listed = false;
+    const realStat = fs.promises.stat;
+    vi.spyOn(fs.promises, "stat").mockImplementation((async (
+      file: string,
+      ...rest: []
+    ) => {
+      if (!listed && String(file).startsWith(folder() + path.sep)) {
+        throw Object.assign(new Error("Resource deadlock avoided"), {
+          code: "EDEADLK",
+          path: file,
+        });
+      }
+      return realStat(file, ...rest);
+    }) as typeof fs.promises.stat);
+    const copy = new RecordsCopy({
+      device: DEVICE_A,
+      downloadListing: (asked) => {
+        listed ||= asked === folder();
+        return Promise.resolve();
+      },
+      folderDir: folder(),
+      kinds: [BOOKMARKS],
+      localDir: local(),
+      positions: rowsInMemory(),
+    });
+    opened.push(copy);
+
+    await copy.ownReady(OWN, 5000);
+    expect(read(local(OWN))).toBe("");
+  });
+
   it("sets aside, rather than clones in, this device's file an older build wrote after a store opened over none", async () => {
     const { copy } = computer();
     const store = await openStore(copy);

@@ -117,7 +117,7 @@ Use product language like:
 - Apps home, or a named app
 - Files page
 - Skills page
-- Settings modal
+- Settings page
 - Welcome or onboarding flow
 - Provider/model picker
 - File viewer

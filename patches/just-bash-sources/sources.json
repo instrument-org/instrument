@@ -154,6 +154,18 @@
     {
       "name": "sed in place",
       "diff": "sed-in-place-3.6.4.diff"
+    },
+    {
+      "name": "read text",
+      "diff": "read-text-3.6.4.diff"
+    },
+    {
+      "name": "awk separators",
+      "diff": "awk-separators-3.6.4.diff"
+    },
+    {
+      "name": "process substitution folder",
+      "diff": "process-substitution-dir-3.6.4.diff"
     }
   ]
 }

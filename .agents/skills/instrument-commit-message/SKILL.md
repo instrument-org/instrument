@@ -72,4 +72,4 @@ Use comma-separated package/app scopes only when changes genuinely span both are
 ## What the message describes
 
 - If conversation context describes recent work, use that as the primary signal -- don't let unrelated staged or unstaged changes dilute the subject.
-- Otherwise, prefer staged changes (`git diff --cached`). If nothing is staged, assume the user wants to commit everything (`git diff HEAD`).
+- Describe only the paths this commit names, the ones this session changed. Other sessions' edits, and whatever the shared index holds, are not yours to describe or commit.

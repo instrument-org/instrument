@@ -7,6 +7,7 @@ pnpm monorepo for the Instrument desktop app platform. The public website is htt
 - `packages/ai-gateway`: Model proxy (Hono app the workspace server mounts) plus the model discovery/identity library
 - `packages/shared`: Types, constants, and utilities used everywhere
 - `packages/directory`: The app directory's data (one folder per service) and the script that assembles it into the document the app ships and the API serves
+- `packages/electron-chrome-extensions`, `packages/electron-chrome-web-store`: Our copies of the libraries that run Chrome extensions in the in-app browser; edit them here, not through a patch
 - `packages/typescript-config`: Shared tool config
 
 ## Instrument Discord
@@ -132,7 +133,7 @@ Plans, pricing, and usage limits belong to the API, which enforces them and reco
 
 ## Registry Submodule
 
-**NEVER edit `registry/`.** It is the `instrument-org/skills` git submodule. Read freely; do not create, edit, or delete files there.
+`registry/` is the `instrument-org/skills` git submodule. Read it freely, but never create, edit or delete files there: an edit is lost when the pin moves. Make the change in the skills repo (`agent-reference status` shows a checkout of it where there is one).
 
 Move its pin with `pnpm scripts:update-registry`, which takes the skills repo's pushed `main`. A pin to a skills commit that is not pushed yet breaks every checkout, CI's included, so the `pre-push` hook in `.githooks/` (set up by `pnpm install`) refuses a push carrying one.
 
@@ -166,7 +167,7 @@ Run lint/types from **repo root** through Turbo for caching. Avoid package-loop 
 - `pnpm check-and-test` — full local check (includes spelling, format, etc.)
 - `pnpm check-and-test:ci` — what CI runs (drops format/spelling and adds the startup budget, so it is not a strict subset; CI reports spelling and `check:packages:dedupe` without failing on them). Formatting is deliberately not a merge gate: `pnpm fix` applies it unattended, so holding types, lint, build, and tests red behind a blank line costs more than the blank line does
 - `pnpm turbo:fix:lint` — fix lint
-- `pnpm fix` — regenerates derived files a test pins (the product guide reference), then format over the whole repo and a list of spelling suggestions it leaves for you (`pnpm fix:spelling` writes them), in ~7s. Run it after editing settings, screens or shortcuts; it is also how a file the hook never saw gets formatted. `pnpm fix --lint` adds a type-aware oxlint fix across every package at full CPU, so run that one deliberately rather than in a checkout other agents are working in
+- `pnpm fix` — regenerates derived files a test pins (the product guide reference), then format over the whole repo and a list of spelling suggestions it leaves for you (`pnpm fix:spelling` writes them), in ~7s. The Stop hook regenerates those for files you edited, so run it after a script or generator writes files the hook never saw. `pnpm fix --lint` adds a type-aware oxlint fix across every package at full CPU, so run that one deliberately rather than in a checkout other agents are working in
 
 `check:lint` / `fix:lint` run `oxlint --type-aware` alone, with no ESLint. The rules are deliberately few: oxlint's correctness category, the type-aware rules that catch real bugs (floating and misused promises, the `no-unsafe-*` family that keeps `any` out), import cycles, the React hook and React Compiler checks, Tailwind's unknown and conflicting classes, and the repo's own guardrails as a local plugin (`apps/studio/oxlint-rules.ts`). Nothing checks ordering or naming style; do not add rules that only ask for a different spelling of working code.
 
@@ -193,7 +194,7 @@ It does not cover type errors, tests in another package that import what you edi
 
 ## Worktrees
 
-- After a manual `git worktree add`, run `.claude/hooks/worktree-setup.sh <path>` (env files Studio needs, `registry/`, deps). Hooks do it only for sessions started inside a worktree or via EnterWorktree.
+- After a manual `git worktree add`, run `.claude/hooks/worktree-setup.sh <path>` (env files Studio needs, `registry/`, deps). Hooks do it for a session or subagent that starts inside a worktree and for EnterWorktree; a worktree made by hand gets nothing until you run it.
 - An agent isolated in a worktree starts inside it. Run commands there with relative paths, git ones plain and one per call; keep scratch files in its gitignored `.tmp/`. Claude Code refuses a command it can't prove stays in the worktree: a `cd` to the worktree's absolute path chained to more, a path held in a shell variable, `git -C`, a heredoc writing outside it, or the word `eval`.
 - A worktree Claude Code makes starts from the local `HEAD`, main's unpushed commits included. Land it with `scripts/land.sh` from inside it; its header covers the checks, how landings waiting together go in as one batch, and `--onto`. It checks the change on this Mac, a few minutes, so start it in the background. CI (Linux, Windows, browser tests) runs after its push: it prints a command to start in the background, which reports what that run turned red, yours to fix right away. For a change most likely to break on another platform (Windows paths and processes, permissions, the sandbox, the agent's shell), `LAND_CI=1 scripts/land.sh` runs CI on the change merged onto main first and lands only once it passes, 5 to 10 minutes more. A failure main has too stops neither kind of landing: name it in your report. After pushing main any other way, start `scripts/land-checks.sh after-push main <sha>` the same way. Never push a worktree's commits straight to a shared branch on origin, which leaves the local one behind, and never discard or stash another session's uncommitted edits to get a landing through.
 - A branch pushed for a pull request carries those unpushed commits too, and the repo is public: check `git rev-list --count origin/main..main` before its first push, and when main is ahead, push main first or base the branch on `origin/main`.
@@ -213,7 +214,7 @@ A test earns its place by the break it catches, so before keeping one you write:
 - **Behavior, not a copy of the source.** No test whose only check is a constant, a class name, a copy string or a table the code reads, which fails only when that line is edited. A snapshot kept so review shows a change to the exact text a model or person reads says so in a comment, and stays.
 - **One layer per behavior.** A route, wiring or browser test checks what its layer adds (forwarding, error mapping, layout). Before a browser or `renderAppWindow` test, look for a node or dom test that catches the same break.
 - **No real-time waits.** Fake timers, or a product timeout the test passes in, in place of a sleep sized to a product constant. A seeded sweep runs a small count by default and takes an env var for more.
-- **Windows runs it too.** Node tests also run on Windows CI, which no local run or landing sees. A path the code resolves is built from a real folder (`path.join` on a temp dir or the chat's work folder), never a POSIX literal like `/work/a.pdf`; a test of one OS's code skips the others (`describe.skipIf(process.platform === "win32")`); and a test that starts file work faster than it finishes bounds what is in flight, since on Windows' slower disk the queue never drains.
+- **Windows runs it too.** The workspace package's tests also run on Windows CI, which a local run or an ordinary landing doesn't see; Studio's never run there. A path the code resolves is built from a real folder (`path.join` on a temp dir or the chat's work folder), never a POSIX literal like `/work/a.pdf`; a test of one OS's code skips the others (`describe.skipIf(process.platform === "win32")`); and a test that starts file work faster than it finishes bounds what is in flight, since on Windows' slower disk the queue never drains.
 - **A test that reads source as text says so.** `vitest related` can't trace it to the edit that breaks it, so it opens with `// land: every landing` and `// turn end: <glob>` naming the files it reads (`scripts/turn-end.ts` has the syntax). Without them it runs only in CI.
 - **Landing runs no browser tests.** A change to how a drag, pointer or key is read runs the browser tests that drive it (`vitest run --project browser <files>`) before landing.
 

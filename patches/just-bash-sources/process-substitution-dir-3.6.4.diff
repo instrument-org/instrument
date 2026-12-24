@@ -1,0 +1,228 @@
+diff --git a/packages/just-bash/src/Bash.ts b/packages/just-bash/src/Bash.ts
+index cb30419..25bb017 100644
+--- a/packages/just-bash/src/Bash.ts
++++ b/packages/just-bash/src/Bash.ts
+@@ -255,6 +255,14 @@ export interface BashOptions {
+    * trusted host code; what it throws is ignored.
+    */
+   onCommandStart?: CommandStartListener;
++  /**
++   * Makes the folder `<(cmd)` and `>(cmd)` keep their files in, private to one
++   * run of the shell and named as the shell spells it. Asked once per run, by
++   * the first substitution, and removed when the run ends. For a filesystem
++   * that is a real disk whose commands are real programs, which cannot open
++   * the `/dev/fd` paths the shell otherwise keeps to itself.
++   */
++  makeProcessSubstitutionDir?: () => Promise<string>;
+   /**
+    * Optional logger for execution tracing.
+    * When provided, logs exec commands (info), stdout (debug), stderr (info), and exit codes (info).
+@@ -403,6 +411,7 @@ export class Bash {
+   private resolveExternalCommand?: ExternalCommandResolver;
+   private registeredCommandPath?: RegisteredCommandPath;
+   private onCommandStart?: CommandStartListener;
++  private makeProcessSubstitutionDir?: () => Promise<string>;
+   private invokeToolFn?: (
+     path: string,
+     argsJson: string,
+@@ -474,6 +483,7 @@ export class Bash {
+     this.resolveExternalCommand = options.resolveExternalCommand;
+     this.registeredCommandPath = options.registeredCommandPath;
+     this.onCommandStart = options.onCommandStart;
++    this.makeProcessSubstitutionDir = options.makeProcessSubstitutionDir;
+ 
+     // Preserve the historical enabled default. Older supported Nodes use the
+     // strongest scoped controls they expose and report loader-hook capability.
+@@ -972,6 +982,7 @@ export class Bash {
+             resolveExternalCommand: this.resolveExternalCommand,
+             registeredCommandPath: this.registeredCommandPath,
+             onCommandStart: this.onCommandStart,
++            makeProcessSubstitutionDir: this.makeProcessSubstitutionDir,
+             limits: this.limits,
+             executionScope,
+             exec: (script, childOptions, childStdinAlreadyAccounted = false) =>
+@@ -996,7 +1007,9 @@ export class Bash {
+           };
+ 
+           const interpreter = new Interpreter(interpreterOptions, execState);
+-          const result = await interpreter.executeScript(ast);
++          const result = await interpreter
++            .executeScript(ast)
++            .finally(() => interpreter.removeProcessSubstitutionDir());
+           // Interpreter always sets env, assert it for type safety
+           const execResult = result as BashExecResult;
+           if (metadata) {
+diff --git a/packages/just-bash/src/interpreter/interpreter.ts b/packages/just-bash/src/interpreter/interpreter.ts
+index 6fe8596..4074eee 100644
+--- a/packages/just-bash/src/interpreter/interpreter.ts
++++ b/packages/just-bash/src/interpreter/interpreter.ts
+@@ -135,6 +135,7 @@ const SHELL_DISPATCHED = new Set([
+ import {
+   markProcessSubstitutions,
+   releaseProcessSubstitutions,
++  removeProcessSubstitutionDir,
+ } from "./process-substitution.js";
+ import {
+   applyRedirections,
+@@ -174,6 +175,8 @@ export interface InterpreterOptions {
+   registeredCommandPath?: RegisteredCommandPath;
+   /** Told each command the shell runs; see `BashOptions`. */
+   onCommandStart?: CommandStartListener;
++  /** Makes the folder process substitutions keep files in; see `BashOptions`. */
++  makeProcessSubstitutionDir?: () => Promise<string>;
+   limits: Required<ExecutionLimits>;
+   executionScope: ExecutionScope;
+   exec: (
+@@ -216,6 +219,10 @@ export class Interpreter {
+       resolveExternalCommand: options.resolveExternalCommand,
+       registeredCommandPath: options.registeredCommandPath,
+       onCommandStart: options.onCommandStart,
++      processSubstitutionDir: options.makeProcessSubstitutionDir && {
++        files: 0,
++        make: options.makeProcessSubstitutionDir,
++      },
+       limits: options.limits,
+       executionScope: options.executionScope,
+       execFn: options.exec,
+@@ -233,6 +240,11 @@ export class Interpreter {
+     };
+   }
+ 
++  /** Ends what a run's process substitutions left on a real disk. */
++  removeProcessSubstitutionDir(): Promise<void> {
++    return removeProcessSubstitutionDir(this.ctx);
++  }
++
+   /**
+    * Fail closed if defense is expected but async context is missing.
+    */
+diff --git a/packages/just-bash/src/interpreter/process-substitution.test.ts b/packages/just-bash/src/interpreter/process-substitution.test.ts
+index 633a4c6..8b7735f 100644
+--- a/packages/just-bash/src/interpreter/process-substitution.test.ts
++++ b/packages/just-bash/src/interpreter/process-substitution.test.ts
+@@ -264,3 +264,48 @@ describe("process substitution - limits", () => {
+     expect(result.exitCode).toBe(126);
+   });
+ });
++
++describe("process substitution - in the embedder's folder", () => {
++  async function shell() {
++    let made = 0;
++    const env: Bash = new Bash({
++      makeProcessSubstitutionDir: async () => {
++        const dir = `/tmp/subst-${++made}`;
++        await env.fs.mkdir(dir, { recursive: true });
++        return dir;
++      },
++    });
++    return { env, made: () => made };
++  }
++
++  it("names files there, never reusing a name, until the run ends", async () => {
++    const { env, made } = await shell();
++    const result = await env.exec(
++      "echo <(echo a) <(echo b); (echo <(echo c)); ls /tmp/subst-1; diff <(echo x) <(echo x) && echo same",
++    );
++    expect(result.stdout).toBe(
++      "/tmp/subst-1/1 /tmp/subst-1/2\n/tmp/subst-1/3\n1\n2\n3\nsame\n",
++    );
++    expect(result.stderr).toBe("");
++    expect(made()).toBe(1);
++    expect(await env.fs.readdir("/tmp")).toEqual([]);
++  });
++
++  it("removes the folder when the run fails", async () => {
++    const { env } = await shell();
++    await env.exec("set -e; cat <(echo a); exit 3");
++    expect(await env.fs.readdir("/tmp")).toEqual([]);
++  });
++
++  it("makes no folder for a run without a substitution", async () => {
++    const { env, made } = await shell();
++    await env.exec("echo hi");
++    expect(made()).toBe(0);
++  });
++
++  it("gives the body of >(cmd) what was written", async () => {
++    const { env } = await shell();
++    const result = await env.exec("echo hi | tee >(tr a-z A-Z) >/dev/null");
++    expect(result.stdout).toBe("HI\n");
++  });
++});
+diff --git a/packages/just-bash/src/interpreter/process-substitution.ts b/packages/just-bash/src/interpreter/process-substitution.ts
+index e4be267..cfb9436 100644
+--- a/packages/just-bash/src/interpreter/process-substitution.ts
++++ b/packages/just-bash/src/interpreter/process-substitution.ts
+@@ -213,11 +213,43 @@ async function writeBackingFile(
+   await ctx.fs.writeFile(path, bytes, "binary");
+ }
+ 
++/**
++ * Where a descriptor's file goes: under `/dev/fd`, or in the embedder's real
++ * folder, under a name no other in this run has. A program there can still be
++ * reading a file after the command that opened it returned, as the left side
++ * of a pipe between two programs does, so those stay until the run ends.
++ */
++async function backingPath(
++  ctx: InterpreterContext,
++  fd: number,
++): Promise<string> {
++  const dir = ctx.processSubstitutionDir;
++  if (!dir) return `${PROC_SUB_DIR}/${fd}`;
++  dir.path ??= dir.make();
++  const path = await dir.path;
++  dir.files += 1;
++  return `${path}/${dir.files}`;
++}
++
++/** Remove the real folder, when this run made one. */
++export async function removeProcessSubstitutionDir(
++  ctx: InterpreterContext,
++): Promise<void> {
++  const made = ctx.processSubstitutionDir?.path;
++  if (!made) return;
++  try {
++    await ctx.fs.rm(await made, { force: true, recursive: true });
++  } catch {
++    // Left for the system to clear with the rest of its temp folder.
++  }
++}
++
+ /** Drop a descriptor's backing file. */
+ async function dropBackingFile(
+   ctx: InterpreterContext,
+   path: string,
+ ): Promise<void> {
++  if (ctx.processSubstitutionDir) return;
+   try {
+     await ctx.fs.rm(path, { force: true });
+   } catch {
+@@ -370,7 +402,7 @@ export async function openProcessSubstitution(
+   // entry before the write is what makes the backing path writable on the
+   // guarded /dev/fd mount; a failed write must not leave it registered.
+   const fd = FIRST_FD - entries.length;
+-  const path = `${PROC_SUB_DIR}/${fd}`;
++  const path = await backingPath(ctx, fd);
+   entries.push({ fd, path, direction: part.direction, body: part.body });
+   try {
+     await writeBackingFile(ctx, path, bytes);
+diff --git a/packages/just-bash/src/interpreter/types.ts b/packages/just-bash/src/interpreter/types.ts
+index dd9a62e..e06bc83 100644
+--- a/packages/just-bash/src/interpreter/types.ts
++++ b/packages/just-bash/src/interpreter/types.ts
+@@ -520,6 +520,15 @@ export interface InterpreterContext {
+   registeredCommandPath?: RegisteredCommandPath;
+   /** Told each command the shell runs; see `BashOptions`. */
+   onCommandStart?: CommandStartListener;
++  /**
++   * The real folder this run's process substitutions keep files in, once one
++   * has made it, and how many it has held. Shared by every subshell.
++   */
++  processSubstitutionDir?: {
++    files: number;
++    make: () => Promise<string>;
++    path?: Promise<string>;
++  };
+   /** Execution limits configuration */
+   limits: Required<ExecutionLimits>;
+   /** Shared security accounting for this top-level execution and descendants. */

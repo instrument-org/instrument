@@ -519,7 +519,7 @@ export class RecordsCopy implements DevicesCopy {
       return;
     }
     const seeded = async () => {
-      if (await this.#seedOwn(file)) {
+      if (await this.#seedOwnListed(file)) {
         return true;
       }
       await this.#fetch(file);
@@ -2042,6 +2042,32 @@ export class RecordsCopy implements DevicesCopy {
       this.#seeding.set(file, seeding);
     }
     return seeding;
+  }
+
+  /**
+   * `#seedOwn`, listing the folder above the file first where the service
+   * keeps it by name only: on a computer new to the workspace it arrives
+   * so, and whether the file is there cannot be read until then.
+   */
+  async #seedOwnListed(file: string): Promise<boolean> {
+    try {
+      return await this.#seedOwn(file);
+    } catch (error) {
+      if (!isKeptError(error)) {
+        throw error;
+      }
+    }
+    // The nearest folder that can be read is the one without its listing.
+    let dir = path.dirname(this.folderPath(file));
+    while (dir !== this.folderDir && !(await this.#folderHas(dir))) {
+      dir = path.dirname(dir);
+    }
+    await this.#inFolder(
+      dir,
+      () => this.#downloadListing(dir),
+      this.#downloadMs,
+    );
+    return this.#seedOwn(file);
   }
 
   /**

@@ -334,6 +334,12 @@ export class ClaudeCodeSession implements MessageSource {
     }
     this.closed = true;
     clearTimeout(this.idleTimer);
+    if (this.busy || this.awaitingToolCallIds.length > 0) {
+      // The SDK gives a process two seconds to end by itself once closed,
+      // and Claude Code goes on with a turn until it is told to stop, to
+      // answering the results below included.
+      void this.query.interrupt().catch(() => undefined);
+    }
     for (const deferred of this.results.values()) {
       deferred.resolve({
         content: [{ text: "The session ended.", type: "text" }],

@@ -1170,7 +1170,10 @@ function FileWatch({
   const modifiedAt = useQuery(
     rpcClient.files.live.info.experimental_liveOptions({ input: { path } }),
   ).data?.modifiedAt;
-  useEffect(() => {
+  // In a layout effect, so the state it sets renders before the next file's
+  // first look is told. A passive effect's waits for React's scheduler, and
+  // over 50 looks told ahead of that count as one endless update (error #185).
+  useLayoutEffect(() => {
     if (modifiedAt !== undefined) {
       onModified(modifiedAt);
     }

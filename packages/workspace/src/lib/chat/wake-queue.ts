@@ -429,11 +429,11 @@ export async function saveNote(
 
   // Written now, so the note shows in the conversation the moment it fires,
   // whatever the chat is in the middle of.
-  const written = await ChatWrites.saveMessageWithParts(message, chatId);
+  const written = await ChatWrites.sendMessage(message, chatId);
   if (written.isErr()) {
     throw new Error(written.error.message);
   }
-  return message;
+  return written.value;
 }
 
 /**

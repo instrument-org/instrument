@@ -10,6 +10,7 @@ import ms from "ms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  HOST_HELLO_WAIT_MS,
   HOST_RESTART_LIMIT,
   HOST_START_WAIT_MS,
   type HostEnd,
@@ -277,7 +278,7 @@ describe("the workspace host's supervisor", () => {
     const { last, runs, started, supervisor } = fakeHosts();
     supervisor.start();
     // A host that never answers hello is a run with no start to tell.
-    vi.advanceTimersByTime(ms("10 seconds"));
+    vi.advanceTimersByTime(HOST_HELLO_WAIT_MS);
     last().end({ exitCode: null, reason: "killed" });
     vi.advanceTimersToNextTimer();
     last().answerHello();
@@ -391,7 +392,7 @@ describe("the workspace host's supervisor", () => {
     const { last, sleep, startWorkspace, supervisor } = fakeHosts();
     supervisor.start();
     sleep();
-    vi.advanceTimersByTime(ms("10 seconds"));
+    vi.advanceTimersByTime(HOST_HELLO_WAIT_MS);
     expect(last().killed).toBe(false);
     last().answerHello();
     const starting = startWorkspace();
@@ -610,7 +611,7 @@ describe("the workspace host's supervisor", () => {
   it("kills a host that does not answer hello, and starts another", () => {
     const { last, started, supervisor } = fakeHosts();
     supervisor.start();
-    vi.advanceTimersByTime(ms("10 seconds"));
+    vi.advanceTimersByTime(HOST_HELLO_WAIT_MS);
     expect(last().killed).toBe(true);
     last().end({ exitCode: null, reason: "killed" });
     vi.advanceTimersByTime(PAST_EVERY_DELAY);

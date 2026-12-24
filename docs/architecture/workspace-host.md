@@ -35,7 +35,7 @@ Every oRPC port posts structured clones: bytes cross as themselves, a stream as 
 
 The launch puts its windows up while this goes on (`bootstrapPrimaryInstance` in [`index.ts`](../../apps/studio/src/electron-main/index.ts)). No window reads the workspace before the launch's upgrades are done: main serves the windows' routes once the workspace's start in main is done, a window's changes to the drafts and bookmarks wait for it, kept in the machine folder until those open, so a quit during the upgrades leaves them to the next launch ([drafts.md](drafts.md#one-writer-ops-in-snapshots-out)), and a call through `hostClient` made once main forked the host waits for the first run, however long it takes to start, or fails once no run follows. A start retried after it failed (setup's folder step) runs only what it left undone, and forks a host afresh only where the last one stopped for good (`createWorkspaceActor`).
 
-A run that does not answer `hello` in 10 seconds, or `start` in 2 minutes, is killed. Where no run links in a minute, main gives up on the host, and Help says Instrument needs to restart.
+A run that does not answer `hello` in a minute, or `start` in 2 minutes, is killed. The wait for `hello` is a slow computer's load of the host's script, which Defender on Windows can stretch well past the few seconds it usually takes, since a killed run starts the next one's load over. Where no run links in 2 minutes, main gives up on the host, and Help says Instrument needs to restart.
 
 ## Main's state and the inbox
 

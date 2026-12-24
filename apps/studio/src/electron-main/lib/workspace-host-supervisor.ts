@@ -63,8 +63,14 @@ export const LONGEST_RESTART_DELAY_MS = Math.max(...RESTART_DELAYS_MS);
  * again even when each run lasted a while.
  */
 const RESTART_WINDOW_MS = ms("1 hour");
-/** How long a started host has to answer `hello` before it is killed. */
-const HELLO_WAIT_MS = ms("10 seconds");
+/**
+ * How long a started host has to answer `hello` before it is killed: its
+ * script's load, which on a slow Windows computer, where Defender scans
+ * a build it has not seen, can take several times the few seconds it
+ * takes elsewhere. A host killed for a slow load starts the next one from
+ * nothing, so a wait shorter than the load never starts the workspace.
+ */
+export const HOST_HELLO_WAIT_MS = ms("1 minute");
 /**
  * How a host that ended on purpose, by a development seam, is told
  * (`markSeam`): crashed by the crash seam, or killed by the heartbeat while
@@ -452,9 +458,12 @@ export class HostSupervisor<C extends HostConnection = HostConnection> {
     });
     this.#helloTimer = awakeTimeout(
       () => {
-        refuse("hello-timeout", `did not answer hello in ${ms(HELLO_WAIT_MS)}`);
+        refuse(
+          "hello-timeout",
+          `did not answer hello in ${ms(HOST_HELLO_WAIT_MS)}`,
+        );
       },
-      HELLO_WAIT_MS,
+      HOST_HELLO_WAIT_MS,
       this.#sleeps,
     );
     connection.send({

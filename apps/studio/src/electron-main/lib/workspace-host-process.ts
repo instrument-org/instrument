@@ -67,7 +67,7 @@ export function prepareMainForHostProcess({
  * and from each run's end, before it gives up on the host: longer than the
  * supervisor's own restarts take to answer `hello` or give up.
  */
-export const HOST_LINK_WAIT_MS = ms("1 minute");
+export const HOST_LINK_WAIT_MS = ms("2 minutes");
 
 /**
  * The calls a run makes of main that wait for as long as what they watch

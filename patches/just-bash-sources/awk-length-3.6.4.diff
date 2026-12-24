@@ -1,0 +1,43 @@
+diff --git a/packages/just-bash/src/commands/awk/awk.strings.test.ts b/packages/just-bash/src/commands/awk/awk.strings.test.ts
+index 2210380..331f6de 100644
+--- a/packages/just-bash/src/commands/awk/awk.strings.test.ts
++++ b/packages/just-bash/src/commands/awk/awk.strings.test.ts
+@@ -471,3 +471,16 @@ describe("awk string functions", () => {
+     });
+   });
+ });
++
++describe("awk length without parentheses", () => {
++  it.each([
++    ["length > 3", "abcd e\n"],
++    ['{ n = length; print n ":" length ":" $1 }', "2:2:ab\n6:6:abcd\n"],
++    ["NR == 1 { print $length }", "x\n"],
++  ])("reads %s as the length of the record", async (program, stdout) => {
++    const input = program.includes("$length") ? "x\n" : "ab\nabcd e\n";
++    const env = new Bash({ files: { "/in.txt": input } });
++    const result = await env.exec(`awk '${program}' /in.txt`);
++    expect(result).toMatchObject({ exitCode: 0, stderr: "", stdout });
++  });
++});
+diff --git a/packages/just-bash/src/commands/awk/parser2.ts b/packages/just-bash/src/commands/awk/parser2.ts
+index 7c9453c..cd02122 100644
+--- a/packages/just-bash/src/commands/awk/parser2.ts
++++ b/packages/just-bash/src/commands/awk/parser2.ts
+@@ -1108,6 +1108,8 @@ export class AwkParser {
+         this.expect(TokenType.RBRACKET);
+         return { type: "array_access", array: name, key };
+       }
++      // `length` without parentheses is the length of the record.
++      if (name === "length") return { type: "call", name, args: [] };
+       return { type: "variable", name };
+     }
+ 
+@@ -1244,6 +1246,8 @@ export class AwkParser {
+         return { type: "array_access", array: name, key };
+       }
+ 
++      // `length` without parentheses is the length of the record.
++      if (name === "length") return { type: "call", name, args: [] };
+       // Simple variable
+       return { type: "variable", name };
+     }

@@ -1081,9 +1081,11 @@ function layoutRules(
     ...[
       runtime.bin,
       runtime.environments,
+      runtime.installCaches,
       runtime.office,
       runtime.preload,
       runtime.python,
+      runtime.pythonBase,
       runtime.sites,
       runtime.skills,
     ].map((path) => system("readOnly", path)),

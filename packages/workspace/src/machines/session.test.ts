@@ -73,6 +73,12 @@ import { type WorkspaceActorRef } from "./workspace";
 vi.mock(import("ulid"));
 vi.mock(import("../lib/get-current-date"));
 vi.mock(import("dugite"));
+// Shorter than the product's, so a command a message moves to the background
+// goes there without a real wait.
+vi.mock(import("../lib/wait-interrupts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  MESSAGE_GRACE_MS: 100,
+}));
 vi.mock(import("execa"), () => ({
   execa: vi.fn(),
 }));

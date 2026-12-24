@@ -172,7 +172,7 @@ function AskBox() {
   const createDraft = useSetAtom(createDraftAtom);
   const ask = (sending: Parameters<typeof shell.startChat>[1]) => {
     if (!groupTab) {
-      appWindow?.ask(sending.prompt);
+      appWindow?.ask(sending.prompt, { isTyped: true });
       return;
     }
     const now = Date.now();

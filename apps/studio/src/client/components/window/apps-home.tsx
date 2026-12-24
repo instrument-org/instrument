@@ -275,7 +275,7 @@ export function AppsHome({
     ? (byMeaning.data ?? []).filter((entry) => !shownSlugs.has(entry.slug))
     : [];
   const connectTyped = () => {
-    ask(`Connect ${typed}`, { from });
+    ask(`Connect ${typed}`, { from, isTyped: true });
     setQuery("");
   };
   const connectOnPage = useConnectOnPage();

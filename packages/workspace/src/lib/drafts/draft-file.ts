@@ -32,6 +32,7 @@ const OWN_KEYS = new Set([
   "context",
   "created",
   "id",
+  "prefilled",
   "send",
   "sender",
   "sending",
@@ -79,6 +80,13 @@ export interface DraftFile {
    * silently, so what comes in unrecognized goes back out.
    */
   others?: Record<string, unknown>;
+  /**
+   * The words the app put in the draft as it made it (a link's, a button's),
+   * kept until the person makes the draft theirs. While they and the words
+   * are the same nobody has written in it; kept whole, so an edit by a
+   * program that does not know the key shows too.
+   */
+  prefilled?: string;
   /**
    * The device asked to send the reply as soon as it has it, by its id: what
    * a phone's Send writes, naming the computer that last worked in the chat,
@@ -169,6 +177,7 @@ export function parseDraftFile(
   const send = typeof front.send === "string" ? front.send.trim() : "";
   const sender = typeof front.sender === "string" ? front.sender.trim() : "";
   const sent = typeof front.sent === "string" ? front.sent.trim() : "";
+  const prefilled = typeof front.prefilled === "string" ? front.prefilled : "";
   const context = linesOf(front.context);
   const asks = asksOf(front.asks);
   const body = split.body.replaceAll("\r\n", "\n");
@@ -179,6 +188,7 @@ export function parseDraftFile(
     created,
     id,
     ...(Object.keys(others).length > 0 ? { others } : {}),
+    ...(prefilled === "" ? {} : { prefilled }),
     ...(send === "" ? {} : { send }),
     ...(sender === "" ? {} : { sender }),
     ...(sending === undefined ? {} : { sending }),
@@ -219,6 +229,9 @@ export function renderDraftFile(draft: DraftFile): string {
   }
   if (draft.project !== undefined) {
     lines.push(`project: ${JSON.stringify(draft.project)}`);
+  }
+  if (draft.prefilled !== undefined) {
+    lines.push(`prefilled: ${JSON.stringify(draft.prefilled)}`);
   }
   if (draft.context && draft.context.length > 0) {
     lines.push("context:");

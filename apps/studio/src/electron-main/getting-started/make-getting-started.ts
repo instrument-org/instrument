@@ -208,6 +208,7 @@ async function make(
         draft: {
           createdAt: now,
           id: draft,
+          prefilled: group.words,
           projectId: project,
           updatedAt: now,
           words: group.words,

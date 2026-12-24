@@ -79,13 +79,13 @@ export function useScreenWays({
     // asked, adds to it, and sends it themselves. Beside a chat or a new
     // chat, it goes on the end of that box, which takes the caret; else a
     // draft opens with the line in it.
-    ask: (prompt, { from } = {}) => {
+    ask: (prompt, { from, isTyped = false } = {}) => {
       const box =
         from === undefined
           ? undefined
           : composerBeside(store.get(windowTabsAtom), from);
       if (box === undefined) {
-        draftWith(prompt, showDraftFrom(from));
+        draftWith(prompt, { isTyped, show: showDraftFrom(from) });
         return;
       }
       store.get(promptDraftRefAtom(box))?.moveCaretToEnd();
@@ -94,7 +94,7 @@ export function useScreenWays({
     // With no chat beside the file, a new draft takes what was marked.
     moveAsksToDraft: (askIds, { from } = {}) => {
       moveAsks(askIds, {
-        draftId: draftWith("", showDraftFrom(from)),
+        draftId: draftWith("", { show: showDraftFrom(from) }),
         kind: "draft",
       });
     },

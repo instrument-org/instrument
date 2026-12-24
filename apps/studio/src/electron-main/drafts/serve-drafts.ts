@@ -131,7 +131,7 @@ export function applyDraftOpsInMain(ops: DraftOp[]): void {
  * their history: clearing what can be reopened is not throwing a draft away.
  */
 export function keepDraftsNamedIn(value: unknown): void {
-  NEW_TAB_DRAFTS?.keepNamedIn(value);
+  NEW_TAB_DRAFTS?.keepNamedIn(value, getStore().snapshot().drafts);
 }
 
 function tell(snapshot: DraftsSnapshot) {

@@ -42,6 +42,7 @@ import {
 import { timeBootStep, timeBootStepSync } from "./boot-timing";
 import { createWorkspaceActor } from "./create-workspace-actor";
 import { startDeviceStatus, whenPhoneUsesWorkspace } from "./device-status";
+import { startPhoneRequestTiming } from "./phone-request-timing";
 import { captureServerException } from "./capture-server-exception";
 import { logger } from "./electron-logger";
 import { checkDisks } from "./notices";
@@ -240,6 +241,7 @@ export function startWorkspace(): Promise<void> {
         workspaceRef,
       }),
     );
+    void startPhoneRequestTiming({ whenPhone: whenPhoneUsesWorkspace });
     timeBootStepSync("startAppIconAttention", () => {
       startAppIconAttention({ appWindow: getAppWindow });
     });

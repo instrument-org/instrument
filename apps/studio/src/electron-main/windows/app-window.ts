@@ -918,6 +918,12 @@ export function restoreAppWindows({
   // whatever the person is doing.
   const takesFocus = !isComingBackAsLeft();
   expectRestoredWindows(ids.length);
+  // Each comes up as its page is ready, in no particular order, so the one
+  // that was in front goes back there once they all have (`settle`). One
+  // that closes first is done waiting for, and the early window came up
+  // before boot. On Linux a window is put on screen as it is made.
+  let waiting = ids.length;
+  let settle: (() => void) | null = null;
   // Ready to show is the window's first paint: past here a slow launch is
   // the renderer's.
   const windows = ids.map((id) => {
@@ -927,13 +933,29 @@ export function restoreAppWindows({
     if (early && personAsked && !isHeldOffScreen(early)) {
       early.focus();
     }
+    let up = false;
+    const cameUp = () => {
+      if (up) {
+        return;
+      }
+      up = true;
+      waiting -= 1;
+      if (waiting === 0) {
+        settle?.();
+      }
+    };
     const window = createAppWindow(id, {
       early,
       // When it comes up, or would: a driven instance holds it off screen.
       onScreen: () => {
         logBootMark(`window ${id} on screen`);
+        cameUp();
       },
     });
+    if (early) {
+      cameUp();
+    }
+    window.once("closed", cameUp);
     window.once("ready-to-show", () => {
       logBootMark(`window ${id} ready-to-show`);
     });
@@ -950,17 +972,10 @@ export function restoreAppWindows({
     return window;
   });
   dropEarlyWindow();
-  // Each comes up as its page is ready, in no particular order, so the one
-  // that was in front goes back there once they all have.
   const front = windows.at(-1);
   if (front && windows.length > 1) {
     comingToFront = front;
-    let waiting = windows.length;
-    const onUp = () => {
-      waiting -= 1;
-      if (waiting > 0) {
-        return;
-      }
+    settle = () => {
       comingToFront = null;
       if (takesFocus && !front.isDestroyed() && !isHeldOffScreen(front)) {
         front.moveTop();
@@ -973,8 +988,8 @@ export function restoreAppWindows({
         goBackToFullScreen(focused);
       }
     };
-    for (const window of windows) {
-      window.once("ready-to-show", onUp);
+    if (waiting === 0) {
+      settle();
     }
   } else if (front) {
     // Focused since before boot, where it came up early.

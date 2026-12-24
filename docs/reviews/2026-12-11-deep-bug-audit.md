@@ -169,7 +169,7 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### U. Multi-window packaged launch stalls `restoreAppWindows` on `ready-to-show`, breaking front-window restoration and stranding `comingToFront`
 
-- Status: open
+- Status: fixed, from the code alone: no test covers it, and it is not yet checked on a packaged multi-window launch.
 - Impact: high (background windows steal focus on every multi-window packaged launch; `comingToFront` remains stuck until `front` closes)
 - Fix size: small
 - Where: [app-window.ts:739-788](/apps/studio/src/electron-main/windows/app-window.ts#L739-L788), [early-window.ts:58-86](/apps/studio/src/electron-main/windows/early-window.ts#L58-L86)

@@ -20,12 +20,14 @@ import {
   type CallToolResult,
   ErrorCode,
   McpError,
+  type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
 import { type JsonSchemaType } from "@modelcontextprotocol/sdk/validation";
 import { err, ok, type Result } from "neverthrow";
 import { isPlainObject, noop } from "radashi";
 
+import { formatBytes } from "../../format-bytes";
 import { AppPausedError, type PacedCall } from "../app-pace";
 import { checkAppUrl } from "../safe-url";
 import { fetchForMcp } from "./fetch";
@@ -147,11 +149,7 @@ export async function callMcpTool(
   } finally {
     signal?.removeEventListener("abort", stop);
   }
-  const text = result.content
-    .map((item) =>
-      item.type === "text" ? item.text : `[${item.type} content]`,
-    )
-    .join("\n");
+  const text = result.content.map(contentText).join("\n");
   const structured = isPlainObject(result.structuredContent)
     ? result.structuredContent
     : undefined;
@@ -164,6 +162,47 @@ export async function callMcpTool(
     text:
       text === "" && structured ? JSON.stringify(structured, null, 2) : text,
   };
+}
+
+/**
+ * One item of a tool's answer as text: words as they are, a link by its name
+ * and address, and what is not text by what it is, so an answer the agent
+ * can't see in full says so.
+ */
+function contentText(item: CallToolResult["content"][number]): string {
+  switch (item.type) {
+    case "text": {
+      return item.text;
+    }
+    case "resource": {
+      const { resource } = item;
+      return "text" in resource
+        ? resource.text
+        : notShown("file", resource.blob, resource.mimeType, resource.uri);
+    }
+    case "resource_link": {
+      const about = item.description ? ` (${item.description})` : "";
+      return `${item.title ?? item.name}: ${item.uri}${about}`;
+    }
+    case "audio":
+    case "image": {
+      return notShown(item.type, item.data, item.mimeType);
+    }
+  }
+}
+
+function notShown(
+  what: string,
+  base64: string,
+  mimeType: string | undefined,
+  uri?: string,
+): string {
+  const about = [
+    ...(uri === undefined ? [] : [uri]),
+    ...(mimeType === undefined ? [] : [mimeType]),
+    formatBytes(Buffer.byteLength(base64, "base64")),
+  ].join(", ");
+  return `[The answer has ${what === "file" ? "a" : "an"} ${what} that is not shown here: ${about}]`;
 }
 
 /**
@@ -196,8 +235,9 @@ export async function mcpToolSpelledLike(
   client: Client,
   name: string,
 ): Promise<string | undefined> {
-  const listed = await client.listTools().catch(() => undefined);
-  const names = (listed?.tools ?? []).map((tool) => tool.name);
+  const names = (await everyTool(client).catch(() => [])).map(
+    (tool) => tool.name,
+  );
   if (names.includes(name)) {
     return undefined;
   }
@@ -219,8 +259,8 @@ export async function mcpArgumentProblem(
   client: Client,
   { args, name }: { args: Record<string, unknown>; name: string },
 ): Promise<{ problem: string; schema: unknown } | undefined> {
-  const listed = await client.listTools().catch(() => undefined);
-  const tool = listed?.tools.find((candidate) => candidate.name === name);
+  const listed = await everyTool(client).catch(() => []);
+  const tool = listed.find((candidate) => candidate.name === name);
   if (!tool) {
     return undefined;
   }
@@ -333,10 +373,30 @@ export async function readMcpResource(
   );
 }
 
+/** Past any server's listing: what stops one whose pages never end. */
+const TOOL_PAGES_MAX = 100;
+
+/** Every tool a server lists, across its pages. */
+async function everyTool(client: Client): Promise<Tool[]> {
+  const tools: Tool[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < TOOL_PAGES_MAX; page++) {
+    const result = await client.listTools(cursor ? { cursor } : {});
+    tools.push(...result.tools);
+    cursor = result.nextCursor;
+    if (!cursor) {
+      return tools;
+    }
+  }
+  throw new Error(
+    `The server's list of tools has more than ${TOOL_PAGES_MAX} pages.`,
+  );
+}
+
 /** List the tools an MCP server exposes (name, description, input schema). */
 export async function listMcpTools(client: Client): Promise<McpToolSummary[]> {
-  const result = await client.listTools();
-  return result.tools.map((tool) => ({
+  const tools = await everyTool(client);
+  return tools.map((tool) => ({
     annotations: tool.annotations,
     description: tool.description ?? "",
     inputSchema: tool.inputSchema,

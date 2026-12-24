@@ -172,6 +172,40 @@ describe("callMcpTool", () => {
     },
   );
 
+  it("says what an answer has besides words", async () => {
+    const base64 = Buffer.alloc(3000).toString("base64");
+    const client = await clientOf(() => ({
+      content: [
+        {
+          resource: { text: "# Minutes", uri: "doc://minutes" },
+          type: "resource",
+        },
+        {
+          description: "Signed copy",
+          name: "contract.pdf",
+          type: "resource_link",
+          uri: "https://files.example.com/contract.pdf",
+        },
+        {
+          resource: {
+            blob: base64,
+            mimeType: "application/pdf",
+            uri: "doc://contract",
+          },
+          type: "resource",
+        },
+        { data: base64, mimeType: "image/png", type: "image" },
+      ],
+    }));
+    const { text } = await callMcpTool(client, { args: {}, name: "send" });
+    expect(text).toMatchInlineSnapshot(`
+      "# Minutes
+      contract.pdf: https://files.example.com/contract.pdf (Signed copy)
+      [The answer has a file that is not shown here: doc://contract, application/pdf, 3KB]
+      [The answer has an image that is not shown here: image/png, 3KB]"
+    `);
+  });
+
   it("counts a call that timed out as one the server may have done", async () => {
     const client = await clientOf(() => new Promise<never>(() => undefined));
     const error: unknown = await callMcpTool(client, {
@@ -180,6 +214,31 @@ describe("callMcpTool", () => {
       timeoutMs: 5,
     }).catch((each: unknown) => each);
     expect(callUnanswered(error)).toBe(true);
+  });
+});
+
+describe("listMcpTools", () => {
+  it("reads every page of a server's tools", async () => {
+    const paged = new Server(
+      { name: "paged", version: "1.0.0" },
+      { capabilities: { tools: {} } },
+    );
+    paged.setRequestHandler(ListToolsRequestSchema, ({ params }) => {
+      const page = Number(params?.cursor ?? 0);
+      return {
+        ...(page < 2 && { nextCursor: String(page + 1) }),
+        tools: [{ inputSchema: { type: "object" as const }, name: `t${page}` }],
+      };
+    });
+    const [ours, theirs] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await Promise.all([paged.connect(theirs), client.connect(ours)]);
+
+    expect((await listMcpTools(client)).map(({ name }) => name)).toEqual([
+      "t0",
+      "t1",
+      "t2",
+    ]);
   });
 });
 

@@ -21,6 +21,7 @@ import {
   withReadableFiles,
   withWritableFolders,
 } from "../apps/mac-app";
+import { cutText } from "../cut-note";
 import { macosRefusalIn } from "../mac-apps/refusal";
 import { macosAppCard } from "../permissions/macos";
 import { redactorFor, requireAppKeys } from "../apps/credential-origin";
@@ -314,10 +315,11 @@ function mcpGuide({
   const parts = guide?.trim() ? [guide.trim()] : [];
   if (guidance.instructions !== undefined) {
     const instructions = withoutUnseen(guidance.instructions);
-    const shown =
-      instructions.length > SERVER_INSTRUCTIONS_LIMIT
-        ? `${instructions.slice(0, SERVER_INSTRUCTIONS_LIMIT)}\n[cut at ${SERVER_INSTRUCTIONS_LIMIT} characters]`
-        : instructions;
+    const shown = cutText(
+      instructions,
+      SERVER_INSTRUCTIONS_LIMIT,
+      `nothing here shows the rest, and \`${APP_COMMAND.name} tool ${app.slug} <tool>\` shows what one tool takes`,
+    );
     parts.push(
       `What the ${app.name} server says about using it:\n<server_instructions>\n${shown}\n</server_instructions>`,
     );
@@ -727,10 +729,10 @@ export const appsCall = defineCapability({
         run: async (client) => {
           noteServerGuidance(app.slug, app.manifestHash, client);
           if (!knowsReadOnlyTools(app.slug)) {
-            const listed = await client.listTools().catch(() => undefined);
+            const listed = await listMcpTools(client).catch(() => []);
             noteReadOnlyTools(
               app.slug,
-              (listed?.tools ?? [])
+              listed
                 .filter((each) => each.annotations?.readOnlyHint === true)
                 .map((each) => each.name),
             );

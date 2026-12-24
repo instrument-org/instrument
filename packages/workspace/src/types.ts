@@ -293,7 +293,8 @@ export interface BrowserConfig {
   takeTabSoundNews: (targetId: BrowserTargetId) => Promise<TabSoundNews[]>;
   /**
    * Resolves once the target's guest is destroyed, and at once for a target
-   * with none. Never settles once `signal` aborts first.
+   * with none. Never resolves once `signal` aborts first: main's rejects,
+   * so the call it serves ends, and the host's never settles.
    */
   whenTargetDestroyed: (
     targetId: BrowserTargetId,

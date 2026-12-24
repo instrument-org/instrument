@@ -29,9 +29,10 @@ Six readers took one dimension each of the `workspace-host` branch's changes aga
 
 ### D. A target's watch never settles in main once it is stopped
 
-- Status: open
+- Status: fixed
 - Where: [manager.ts:2736](/apps/studio/src/electron-main/browser-view/manager.ts#L2736)
 - What: main's `config.browser.whenTargetDestroyed` stopped watching on abort without settling, so the served call and its interceptors stayed pending, and every main stall line named it as in flight, after a host restart for the rest of the app's run.
+- Note: the watch now rejects once stopped, which the host's side already reads as never settling, and the row is left out of the stall log beside `services.shell.exited`, since a live watch waits for as long as its tab lives.
 
 ## Not covered
 

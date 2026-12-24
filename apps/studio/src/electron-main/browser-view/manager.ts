@@ -2734,9 +2734,21 @@ function createBrowserViewManager(): BrowserViewManager {
     },
     noteRestore: noteRestored,
     whenTargetDestroyed: (targetId, signal) =>
-      new Promise((resolve) => {
+      new Promise((resolve, reject) => {
         const stop = onTargetDestroyed(targetId, resolve);
-        signal.addEventListener("abort", stop, { once: true });
+        // Ended, so the call the host made of it and what wraps it end too.
+        signal.addEventListener(
+          "abort",
+          () => {
+            stop();
+            reject(
+              new Error("The watch for the target's end was stopped", {
+                cause: signal.reason,
+              }),
+            );
+          },
+          { once: true },
+        );
       }),
     sendCommand: ((
       targetId: BrowserTargetId,

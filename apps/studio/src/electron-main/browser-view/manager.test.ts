@@ -897,6 +897,30 @@ describe("getBrowserViewManager", () => {
       expect(gone).toHaveBeenCalledTimes(1);
     });
 
+    it("ends a watch for its end once the watch is stopped, so the call the host made of it ends too", async () => {
+      hostWith(641);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 641 })
+        .catch(() => undefined);
+      const stop = new AbortController();
+      let ended: unknown;
+      manager.browser.whenTargetDestroyed(targetId, stop.signal).then(
+        () => {
+          ended = "destroyed";
+        },
+        (error: unknown) => {
+          ended = error;
+        },
+      );
+
+      stop.abort();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ended).toMatchObject({ cause: stop.signal.reason });
+    });
+
     it("sends nothing to a page as it closes, so what its watchers send as they hear it go wakes nothing", async () => {
       const host = hostWith(621);
       const manager = getBrowserViewManager();

@@ -69,6 +69,15 @@ export function prepareMainForHostProcess({
  */
 export const HOST_LINK_WAIT_MS = ms("1 minute");
 
+/**
+ * The calls a run makes of main that wait for as long as what they watch
+ * lives: the shell's whole life, a tab's until it is gone.
+ */
+const UNTRACKED_FOR_STALLS = new Set([
+  "config.browser.whenTargetDestroyed",
+  "services.shell.exited",
+]);
+
 /** A run of the host process (`HostRun`), granted ports of the kind `P`. */
 type ServedRun<P> = Pick<HostRun, "run" | "start"> & {
   grant(grant: HostPortGrant, port: P): void;
@@ -175,11 +184,11 @@ export function serveHostRuns<P extends SupportedMessagePort>({
         {
           interceptors: [
             // Named in the stall log under `host.`, apart from a window's
-            // calls of main's own routes. `shell.exited` waits out the
-            // shell's whole life, so it would be in flight across every
-            // stall and is left out.
+            // calls of main's own routes. A call that waits out the whole
+            // life of what it watches would be in flight across every
+            // stall, so those are left out.
             ({ next, path }) =>
-              path.join(".") === "services.shell.exited"
+              UNTRACKED_FOR_STALLS.has(path.join("."))
                 ? next()
                 : trackRPCForStalls({ next, path: ["host", ...path] }),
             // Outside `throwWireErrors`, so an error is stamped as the

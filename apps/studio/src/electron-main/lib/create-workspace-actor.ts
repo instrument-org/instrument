@@ -30,7 +30,10 @@ import {
 } from "@/electron-main/browser-view/page-dialogs";
 import { personHistory } from "@/electron-main/browser-view/person-history";
 import { lookUpSentLinkTitles } from "@/electron-main/browser-view/link-titles";
-import { applyDraftOpsInMain } from "@/electron-main/drafts/serve-drafts";
+import {
+  applyDraftOpsInMain,
+  saveUnsavedDrafts,
+} from "@/electron-main/drafts/serve-drafts";
 import { startAppSignInChecks } from "@/electron-main/lib/app-sign-in-check";
 import { guideStepOf } from "@/electron-main/browser-view/page-guides";
 import { hostedLimiter } from "@/electron-main/lib/hosted-limiter";
@@ -572,6 +575,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           // the last moments goes to disk here: the tab groups and status
           // too, where the teardown ran out before the copier's last send.
           flushKeptState();
+          saveUnsavedDrafts();
           writeTabGroupsFileNow();
           writeSessionCookiesNow();
           writeDeviceStatusClosed();

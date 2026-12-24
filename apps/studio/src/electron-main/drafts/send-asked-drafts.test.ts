@@ -45,6 +45,7 @@ function run(
   carries: () => Promise<AskedDraftCarries | undefined> = () =>
     Promise.resolve({}),
   showChat: (chatId: ChatId) => void = () => undefined,
+  storedAnyway: () => Promise<boolean> = () => Promise.resolve(false),
 ) {
   const applied: DraftOp[] = [];
   let listener: ((snapshot: DraftsSnapshot) => void) | undefined;
@@ -61,6 +62,7 @@ function run(
     send,
     showChat,
     startChat,
+    storedAnyway,
     watch: (heard) => {
       listener = heard;
       heard({ acks: {}, drafts: held });
@@ -233,6 +235,25 @@ describe("startSendingAskedDrafts", () => {
       () => Promise.resolve(CHAT),
       undefined,
       showChat,
+    );
+    await vi.waitFor(() => {
+      expect(shown).toEqual([CHAT]);
+    });
+    expect(applied.map((op) => op.type)).toEqual(["claim"]);
+  });
+
+  it("keeps a new chat's draft on its way, and shows the chat, where the failed send stored its message first", async () => {
+    const shown: ChatId[] = [];
+    const storedAnyway = vi.fn(() => Promise.resolve(true));
+    const applied = run(
+      [newChat()],
+      () => Promise.reject(new Error("The workspace's process ended")),
+      () => Promise.resolve(CHAT),
+      undefined,
+      (chatId) => {
+        shown.push(chatId);
+      },
+      storedAnyway,
     );
     await vi.waitFor(() => {
       expect(shown).toEqual([CHAT]);

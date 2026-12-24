@@ -52,7 +52,7 @@ import { quitsWithLastWindow } from "./quit";
 import { adoptFinderViewOnce } from "./finder-view";
 import { logWorkspacePlace } from "./workspace-cloud";
 import { noteStarting, startRun } from "./workspace-run";
-import { hostClient } from "./workspace-host-client";
+import { hostClient, runEndedUnder } from "./workspace-host-client";
 import { startSchedules } from "../schedules/start-schedules";
 import { startTray } from "../tray/tray";
 
@@ -231,6 +231,18 @@ export function startWorkspace(): Promise<void> {
             sessionId: StoreId.newSessionId(),
           });
           return id;
+        },
+        // A run of the host that ended under the send may have stored the
+        // message first: the chat, read from the next run, says which.
+        storedAnyway: async ({ chatId, draftId, error }) => {
+          if (!runEndedUnder(error)) {
+            return false;
+          }
+          try {
+            return (await draftMessagesInChat(chatId)).has(draftId);
+          } catch {
+            return false;
+          }
         },
         watch: watchDrafts,
       }),

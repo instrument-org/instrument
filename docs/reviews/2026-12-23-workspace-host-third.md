@@ -15,9 +15,10 @@ Six readers took one dimension each of the `workspace-host` branch's changes aga
 
 ### B. A phone-asked send whose host run ends after storing the message gives the draft back
 
-- Status: open
+- Status: fixed
 - Where: [send-asked-drafts.ts:127](/apps/studio/src/electron-main/drafts/send-asked-drafts.ts#L127)
 - What: main released a draft another device asked this computer to send whenever the send failed, so a run that stored the message and ended before it answered left the words back in the draft beside the message. A new chat's draft had no chat to be settled against later, so sending it again made a second chat.
+- Note: on a run's end under the send, main asks the next run whether the chat has a message from the draft (`internal.chats.draftMessagesIn`) and, where it does, leaves the draft on its way for that run's settling. A run that ends under `startChat` itself stores no message, so its draft is still given back, beside the empty chat it may have made.
 
 ### C. Main folds whole chats' records on its own thread after a host restart
 

@@ -33,11 +33,12 @@ export function loadWindowURL(
   );
 
   webContents.loadURL(url).catch((error: unknown) => {
-    // The rejection carries Chromium's error name in `code`.
+    // The rejection carries Chromium's code in `errno`, and its name in
+    // `code`, which is empty for a load another one replaced before it began.
     if (
       error instanceof Error &&
-      "code" in error &&
-      error.code === "ERR_ABORTED"
+      "errno" in error &&
+      error.errno === ERR_ABORTED
     ) {
       return;
     }

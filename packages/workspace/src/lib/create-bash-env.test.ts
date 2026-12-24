@@ -156,6 +156,7 @@ describe("instrument", () => {
         memory     What you keep about the user for every chat.
         message    Mark a message card sent once you sent it for the user.
         projects   The user's projects: list, create, rename, mark, give folders and instructions to, and delete them.
+        question   Take down a question of yours that no longer needs an answer.
         settings   Instrument's own settings: read them, and change them.
         task       Start, message, stop and read your tasks.
         window     What the user sees: list, show, read and close the tabs and tab groups in their windows, or ask for one of theirs.

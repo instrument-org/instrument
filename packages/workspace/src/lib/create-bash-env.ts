@@ -39,7 +39,9 @@ import { BOOKMARKS_COMMAND } from "../model-text/commands/bookmarks-command";
 import { SETTINGS_COMMAND } from "../model-text/commands/settings-command";
 import { createSettingsCommand } from "./shell-commands/settings";
 import { MESSAGE_COMMAND } from "../model-text/commands/message-command";
+import { QUESTION_COMMAND } from "../model-text/commands/question-command";
 import { createMessageCommand } from "./shell-commands/message";
+import { createQuestionCommand } from "./shell-commands/question";
 import { createBookmarksCommand } from "./shell-commands/bookmarks";
 import { CHATS_COMMAND, createChatsCommand } from "./shell-commands/chats";
 import {
@@ -1109,6 +1111,7 @@ export async function createLocalBashEnv({
       { ...LOCATION_COMMAND, command: createLocationCommand(scope) },
       { ...SETTINGS_COMMAND, command: createSettingsCommand(scope) },
       { ...MESSAGE_COMMAND, command: createMessageCommand(scope) },
+      { ...QUESTION_COMMAND, command: createQuestionCommand(scope) },
       { ...CHATS_COMMAND, command: createChatsCommand(scope) },
       { ...PROJECTS_COMMAND, command: createProjectsCommand(scope) },
       {

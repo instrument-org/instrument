@@ -670,18 +670,9 @@ async function onSessionDone(
           needs.length > 0 ? withoutNeedsFences(receipt) : receipt,
           WAKE_SUMMARY_MAX_LENGTH,
         );
-  // The chat's own questions still up, which a task's words may misstate.
-  const chatSessionOf = sessionOfChat(chatId);
-  const chatQuestions =
-    chatSessionOf === undefined
-      ? []
-      : (await openAsksOf(chatId, chatSessionOf)).flatMap((ask) =>
-          ask.kind === "question" ? [ask.question] : [],
-        );
   const event: TaskEvent = {
     activeMs: usage.activeMs,
     cachedTokens: usage.inputTokenDetails.cacheReadTokens,
-    ...(chatQuestions.length > 0 ? { chatQuestions } : {}),
     ...(ending
       ? {
           ended:

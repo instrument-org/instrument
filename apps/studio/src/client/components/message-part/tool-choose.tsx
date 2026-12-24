@@ -3,6 +3,7 @@ import {
   type ChatId,
   chooseAnswer,
   chooseInReply,
+  chooseWithdrawn,
   type ChooseQuestion,
   chooseQuestions,
   type SessionMessageDataPart,
@@ -134,9 +135,9 @@ function isSettled(draft: Draft) {
  * narrow chat, for the choice the keyboard is on or the pointer rests on.
  *
  * `ended` is a card nothing is listening to any more; `closed` is one that
- * was answered or failed, and `inReply` one the person answered by writing
- * in the chat instead. Anything but open draws whole, each question over its
- * answer.
+ * was answered or failed, `inReply` one the person answered by writing in
+ * the chat instead, and `withdrawn` one the agent took down. Anything but
+ * open draws whole, each question over its answer.
  *
  * `askId` keeps where the person is with the card until its answer is taken;
  * a card with none keeps it only while it is drawn.
@@ -163,6 +164,7 @@ export function QuestionCard({
   questions,
   sending,
   status,
+  withdrawn = false,
 }: {
   askId?: string;
   inReply?: boolean;
@@ -174,6 +176,7 @@ export function QuestionCard({
   questions: ChooseQuestion[];
   sending?: ChooseOutput;
   status: "closed" | "ended" | "open";
+  withdrawn?: boolean;
 }) {
   const [shownDrafts, setShownDrafts] = useState<Draft[]>([]);
   const [keptDrafts, keepDrafts] = useKeptById(questionCardDraftsAtom, askId);
@@ -268,6 +271,7 @@ export function QuestionCard({
         inReply={inReply && (output ?? sending) === undefined}
         isWide={isWide}
         questions={questions}
+        withdrawn={withdrawn && (output ?? sending) === undefined}
       />
     );
   }
@@ -849,12 +853,14 @@ function AnsweredCard({
   inReply,
   isWide,
   questions,
+  withdrawn,
 }: {
   answer: ChooseOutput | undefined;
   ended: boolean;
   inReply: boolean;
   isWide: boolean;
   questions: ChooseQuestion[];
+  withdrawn: boolean;
 }) {
   return (
     <ChatBox className="flex flex-col gap-3" isWide={isWide}>
@@ -865,11 +871,13 @@ function AnsweredCard({
         const own = picked.filter((each) => !labels.has(each));
         const status = inReply
           ? undefined
-          : reply && "skipped" in reply
-            ? "Skipped"
-            : !reply && ended
-              ? "No answer"
-              : undefined;
+          : withdrawn
+            ? "No longer needed"
+            : reply && "skipped" in reply
+              ? "Skipped"
+              : !reply && ended
+                ? "No answer"
+                : undefined;
         return (
           <div
             className={cn(index > 0 && "border-t border-border pt-3")}
@@ -1004,6 +1012,8 @@ export function ToolChoose({
     part.state === "output-available" ? chooseAnswer(part.output) : undefined;
   const inReply =
     part.state === "output-available" && chooseInReply(part.output);
+  const withdrawn =
+    part.state === "output-available" && chooseWithdrawn(part.output);
   // Answered on any device and not taken yet by the computer that asked,
   // which writes it onto the call: drawn as given meanwhile.
   const given = output === undefined ? ask?.answered : undefined;
@@ -1014,11 +1024,13 @@ export function ToolChoose({
     ask.answerable &&
     output === undefined &&
     !inReply &&
+    !withdrawn &&
     part.state === "output-available";
   if (
     ask?.card !== undefined &&
     output === undefined &&
     !inReply &&
+    !withdrawn &&
     given === undefined &&
     sending === undefined
   ) {
@@ -1065,12 +1077,13 @@ export function ToolChoose({
       status={
         // Closed with no answer drawn while the chat's asks load, so the card
         // neither offers buttons nor says it ended before it knows.
-        output !== undefined || inReply || asks === undefined
+        output !== undefined || inReply || withdrawn || asks === undefined
           ? "closed"
           : isOpen || sending !== undefined || given !== undefined
             ? "open"
             : "ended"
       }
+      withdrawn={withdrawn}
     />
   );
   return line === undefined ? (

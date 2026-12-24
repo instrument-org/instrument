@@ -254,6 +254,7 @@ export { readWebSearchResults } from "./lib/web-search-results";
 export {
   chooseAnswer,
   chooseInReply,
+  chooseWithdrawn,
   type ChooseQuestion,
   chooseQuestions,
 } from "./lib/choose-call";

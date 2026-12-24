@@ -115,6 +115,7 @@ const MARK_OF_PART: Record<
 > = {
   "data-actions": "screen",
   "data-adminAskOpen": "permission",
+  "data-openQuestions": "chats",
   "data-appEvent": "apps",
   "data-asks": "files",
   "data-attachments": "files",
@@ -363,6 +364,12 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     }
     case "data-adminAskOpen": {
       return named("Admin card up", someOf(part.data.commands));
+    }
+    case "data-openQuestions": {
+      return named(
+        "Questions open",
+        someOf(part.data.questions.map(({ question }) => question)),
+      );
     }
     case "data-movedFrom": {
       return named("Moved from", part.data.computer);

@@ -1045,6 +1045,13 @@ export async function createLocalBashEnv({
     projectFolders: projects.folders,
   });
 
+  // Read here because a running script blocks the variables `os.tmpdir()`
+  // reads on Windows.
+  const substitutionDirPrefix = path.join(
+    os.tmpdir(),
+    "instrument-substitution-",
+  );
+
   const allowedCommands = [
     ...getCommandNames(),
     ...getNetworkCommandNames(),
@@ -1219,9 +1226,7 @@ export async function createLocalBashEnv({
     // `jq . <(…)` hands a program on this computer a path to open, so what is
     // behind it is a file on the disk, in a folder only this account reads.
     makeProcessSubstitutionDir: async () =>
-      shellPath(
-        await mkdtemp(path.join(os.tmpdir(), "instrument-substitution-")),
-      ),
+      shellPath(await mkdtemp(substitutionDirPrefix)),
     // The shell's filesystem is the real disk, so each of our commands is
     // described by the program it runs, or as part of the shell.
     // The shell asks this as each of our commands and its builtins starts,

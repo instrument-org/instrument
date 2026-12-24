@@ -22,7 +22,9 @@ The engine is [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp)
 
 ## The model's file
 
-`<userData>/runtime/dictation/` holds it, so it belongs to the computer and not to a workspace. Its revision, size and SHA-256 are pinned in [`model-download.ts`](../../apps/studio/src/electron-main/dictation/model-download.ts). A download checks for space first, goes to a `.part` file, resumes from what is there by a Range request, and takes the final name only once its checksum is right. The transfer lives in main, so it goes on with Settings or its window closed. Remove waits for the recordings under way to have their words, then ends the engine, which has the file open.
+`<userData>/runtime/dictation/` holds it, so it belongs to the computer and not to a workspace. Its revision, size and SHA-256 are pinned in [`speech-model.ts`](../../packages/workspace/src/lib/speech-model.ts). It comes from Instrument's download mirror first and Hugging Face second, signed in or not. The second host goes on from the bytes the first gave, since the file is the same at both. When the finished file's checksum is wrong nobody can say whose bytes were bad, so it is deleted and the next host, or Hugging Face again when it only sent the end, sends the whole of it. The log says which host failed and why. The model's license and notice are on the mirror beside it.
+
+[`ModelDownload`](../../apps/studio/src/electron-main/dictation/model-download.ts) checks for space first, goes to a `.part` file, resumes from what is there by a Range request, and takes the final name only once its checksum is right. The transfer lives in main, so it goes on with Settings or its window closed. Remove waits for the recordings under way to have their words, then ends the engine, which has the file open.
 
 ## A take
 

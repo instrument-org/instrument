@@ -4,22 +4,30 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { type DictationModelStatus } from "@/shared/dictation";
+import {
+  SPEECH_MODEL,
+  speechModelDownloadUrls,
+} from "@instrument-org/workspace/speech-model";
 import ms from "ms";
 
 /** The speech model, pinned: only a file with this size and sum is ever used. */
 const MODEL = {
-  bytes: 731_357_568,
+  bytes: SPEECH_MODEL.bytes,
   // The sum is in the name, so a build that pins another file never takes
   // this one for its own, and removes it.
-  name: "parakeet-unified-en-0.6b-Q8_0-4b50b6dd.gguf",
-  sha256: "4b50b6dd862bf6e346929aaf4f5eaacec003bfa3f56462d6c874b41ef2f38795",
-  url: "https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf/resolve/843b1b175ace04f5a89d379c79e2518c0d065b25/parakeet-unified-en-0.6b-Q8_0.gguf",
+  name: SPEECH_MODEL.file.replace(
+    /(?=\.gguf$)/,
+    `-${SPEECH_MODEL.sha256.slice(0, 8)}`,
+  ),
+  sha256: SPEECH_MODEL.sha256,
+  /** Tried in turn: Instrument's mirror, then the publisher. */
+  urls: speechModelDownloadUrls(),
 };
 
 const MB = 1_000_000;
 /** Room left on the disk past the download, so it never fills the last of it. */
 const ROOM_TO_SPARE_BYTES = 200 * MB;
-/** How long the host may send nothing before the download counts as stopped. */
+/** How long a host may send nothing before it is given up on. */
 const STALL_MS = ms("30 seconds");
 
 type Options = {
@@ -194,42 +202,82 @@ export class ModelDownload {
         reason: "space",
       };
     }
-    let hash = createHash("sha256");
+    const part: Part = { hash: createHash("sha256"), received };
     if (received > 0) {
-      await addFile(hash, this.#part, signal);
+      await addFile(part.hash, this.#part, signal);
     }
-    if (received < model.bytes) {
-      this.#set({
-        kind: "downloading",
-        receivedMb: Math.floor(received / MB),
-      });
-      hash = await this.#receive(hash, received, signal);
-    }
-    const sum = hash.digest("hex");
-    if (sum !== model.sha256) {
-      // Picking these up again could never come right.
-      await fs.rm(this.#part, { force: true });
-      throw new Error(`its SHA-256 is ${sum}, not the pinned ${model.sha256}`);
+    this.#set({ kind: "downloading", receivedMb: Math.floor(received / MB) });
+    if (
+      received < model.bytes ||
+      !(await this.#isWhole(part, "an earlier download"))
+    ) {
+      await this.#receive(part, signal);
     }
     signal.throwIfAborted();
     await fs.rename(this.#part, this.path);
     return { kind: "ready" };
   }
 
-  /** Adds the rest of the file to what is there, and gives the sum of the whole. */
-  async #receive(
-    soFar: Hash,
-    from: number,
+  /**
+   * Gets the rest of the file from the first host that gives it. The next one
+   * goes on from what the last left, since it is the same file at each.
+   */
+  async #receive(part: Part, signal: AbortSignal): Promise<void> {
+    const hosts = [...this.#options.model.urls];
+    for (let url = hosts.shift(); url !== undefined; url = hosts.shift()) {
+      const { host } = new URL(url);
+      const from = part.received;
+      try {
+        await this.#receiveFrom(url, part, signal);
+        if (await this.#isWhole(part, host)) {
+          return;
+        }
+        // The wrong bytes may be what was here before. The publisher, last,
+        // gets to send the whole file before the download is given up on.
+        if (from > 0 && hosts.length === 0) {
+          hosts.push(url);
+        }
+      } catch (error) {
+        if (signal.aborted || isOutOfSpace(error)) {
+          throw error;
+        }
+        this.#options.log(
+          `Dictation download: ${host} failed: ${messageOf(error)}`,
+        );
+      }
+    }
+    throw new Error("no host gave the model");
+  }
+
+  /** Whether the file is the pinned one; anything else is deleted, since picking it up again could never come right. */
+  async #isWhole(part: Part, lastFrom: string): Promise<boolean> {
+    const { sha256 } = this.#options.model;
+    const sum = part.hash.digest("hex");
+    if (sum === sha256) {
+      return true;
+    }
+    this.#options.log(
+      `Dictation download: ${lastFrom} left a file whose SHA-256 is ${sum}, not the pinned ${sha256}`,
+    );
+    await fs.rm(this.#part, { force: true });
+    startOver(part);
+    return false;
+  }
+
+  /** Adds the rest of the file from `url` to what is there. */
+  async #receiveFrom(
+    url: string,
+    part: Part,
     signal: AbortSignal,
-  ): Promise<Hash> {
+  ): Promise<void> {
     const { model, stallMs } = this.#options;
     const stalled = new AbortController();
     const timer = setTimeout(() => {
       stalled.abort(new Error(`nothing arrived for ${ms(stallMs)}`));
     }, stallMs);
     try {
-      const response = await fetch(model.url, {
-        headers: from > 0 ? { Range: `bytes=${from}-` } : {},
+      const response = await fetch(url, {
+        headers: part.received > 0 ? { Range: `bytes=${part.received}-` } : {},
         signal: AbortSignal.any([signal, stalled.signal]),
       });
       if (!response.ok || !response.body) {
@@ -237,24 +285,25 @@ export class ModelDownload {
         throw new Error(`HTTP ${response.status}`);
       }
       // A host that sends the whole file again starts it over.
-      const continues = from > 0 && response.status === 206;
-      const hash = continues ? soFar : createHash("sha256");
-      let received = continues ? from : 0;
-      const file = await fs.open(this.#part, continues ? "a" : "w");
+      if (response.status !== 206) {
+        startOver(part);
+      }
+      const file = await fs.open(this.#part, part.received > 0 ? "a" : "w");
       try {
         // `as`: the body's type comes from the DOM library, which gives it no
         // iterator; Node's has one.
         const body = response.body as unknown as AsyncIterable<Uint8Array>;
         for await (const chunk of body) {
           timer.refresh();
-          received += chunk.length;
-          if (received > model.bytes) {
+          if (part.received + chunk.length > model.bytes) {
             await file.truncate(0);
-            throw new Error("the host sent more than the model");
+            startOver(part);
+            throw new Error("it sent more than the model");
           }
           await file.writeFile(chunk);
-          hash.update(chunk);
-          const receivedMb = Math.floor(received / MB);
+          part.hash.update(chunk);
+          part.received += chunk.length;
+          const receivedMb = Math.floor(part.received / MB);
           if (
             this.#status.kind !== "downloading" ||
             this.#status.receivedMb !== receivedMb
@@ -265,14 +314,21 @@ export class ModelDownload {
       } finally {
         await file.close();
       }
-      if (received < model.bytes) {
-        throw new Error(`the host sent ${received} of ${model.bytes} bytes`);
+      if (part.received < model.bytes) {
+        throw new Error(`it ended at ${part.received} of ${model.bytes} bytes`);
       }
-      return hash;
     } finally {
       clearTimeout(timer);
     }
   }
+}
+
+/** What has arrived so far: how much, and its sum up to there. */
+type Part = { hash: Hash; received: number };
+
+function startOver(part: Part): void {
+  part.hash = createHash("sha256");
+  part.received = 0;
 }
 
 async function addFile(

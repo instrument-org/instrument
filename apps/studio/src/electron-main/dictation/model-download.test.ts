@@ -18,9 +18,14 @@ const MODEL = {
 let dir: string;
 let server: http.Server;
 let url: string;
-/** What the host does with a request; the ranges it was asked for. */
-let answer: (response: http.ServerResponse, from: number) => void;
+/** What a host does with a request. */
+type Answer = (response: http.ServerResponse, from: number) => void;
+/** The publisher's, the only host unless a test asks for the mirror too. */
+let answer: Answer;
+let mirrorAnswer: Answer;
+/** The ranges the publisher was asked for. */
 let ranges: (string | undefined)[];
+let logged: string[];
 
 const sendAll = (response: http.ServerResponse, from: number) => {
   response.writeHead(from > 0 ? 206 : 200);
@@ -37,14 +42,31 @@ const goQuietAt = (end: number) => (response: http.ServerResponse) => {
   response.write(CONTENT.subarray(0, end));
 };
 
+const notThere: Answer = (response) => {
+  response.writeHead(404);
+  response.end();
+};
+/** The right size and the wrong bytes. */
+const sendWrong: Answer = (response, from) => {
+  response.writeHead(from > 0 ? 206 : 200);
+  response.end(Buffer.alloc(CONTENT.length - from));
+};
+
 beforeEach(async () => {
   dir = await fs.mkdtemp(path.join(os.tmpdir(), "dictation-model-"));
   ranges = [];
+  logged = [];
   answer = sendAll;
+  mirrorAnswer = notThere;
   server = http.createServer((request, response) => {
     const { range } = request.headers;
-    ranges.push(range);
-    answer(response, Number(/^bytes=(\d+)-$/.exec(range ?? "")?.[1] ?? 0));
+    const from = Number(/^bytes=(\d+)-$/.exec(range ?? "")?.[1] ?? 0);
+    if (request.url === "/mirror") {
+      mirrorAnswer(response, from);
+    } else {
+      ranges.push(range);
+      answer(response, from);
+    }
   });
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
@@ -65,12 +87,17 @@ function open(
   return new ModelDownload({
     dir,
     freeBytes: () => Promise.resolve(10_000_000_000),
-    log: () => undefined,
-    model: { ...MODEL, url },
+    log: (line) => {
+      logged.push(line);
+    },
+    model: { ...MODEL, urls: [url] },
     onChange: () => undefined,
     ...options,
   });
 }
+
+const openWithMirror = () =>
+  open({ model: { ...MODEL, urls: [`${url}mirror`, url] } });
 
 const files = async () => (await fs.readdir(dir)).toSorted();
 
@@ -176,5 +203,93 @@ describe("ModelDownload", () => {
     expect(await files()).toEqual([]);
     release();
     await removed;
+  });
+});
+
+describe("ModelDownload with a mirror", () => {
+  it("goes to the publisher when the mirror lacks the file", async () => {
+    expect(await openWithMirror().download()).toBe(true);
+    expect(logged).toEqual([expect.stringContaining("failed: HTTP 404")]);
+  });
+
+  it("goes on at the publisher from where the mirror was cut off", async () => {
+    mirrorAnswer = sendUpTo(2_000_000);
+    expect(await openWithMirror().download()).toBe(true);
+    expect(ranges).toEqual(["bytes=2000000-"]);
+  });
+
+  it("starts over at the publisher when the mirror's bytes are wrong", async () => {
+    mirrorAnswer = sendWrong;
+    expect(await openWithMirror().download()).toBe(true);
+    expect(ranges).toEqual([undefined]);
+    expect(await files()).toEqual(["model.gguf"]);
+  });
+
+  it("asks the publisher for the whole file when the mirror's part of it was wrong", async () => {
+    mirrorAnswer = (response) => {
+      response.writeHead(200);
+      response.end(Buffer.alloc(2_000_000));
+    };
+    expect(await openWithMirror().download()).toBe(true);
+    expect(ranges).toEqual(["bytes=2000000-", undefined]);
+  });
+
+  it("stops when neither host gives the file, keeping what arrived", async () => {
+    mirrorAnswer = sendUpTo(1_000_000);
+    answer = notThere;
+    const model = openWithMirror();
+    expect(await model.download()).toBe(false);
+    expect(await model.status()).toEqual({
+      kind: "stopped",
+      reason: "connection",
+    });
+    expect(await files()).toEqual(["model.gguf.part"]);
+    // The mirror's cut-off, the publisher's 404 and the end of it.
+    expect(logged).toHaveLength(3);
+  });
+
+  it("stops when both hosts send wrong bytes, asking each once", async () => {
+    mirrorAnswer = sendWrong;
+    answer = sendWrong;
+    expect(await openWithMirror().download()).toBe(false);
+    expect(ranges).toEqual([undefined]);
+    expect(await files()).toEqual([]);
+  });
+
+  it("can be canceled at the publisher", async () => {
+    mirrorAnswer = sendUpTo(1_000_000);
+    answer = (response) => {
+      response.writeHead(206);
+      response.write(CONTENT.subarray(1_000_000, 2_000_000));
+    };
+    const model = openWithMirror();
+    const download = model.download();
+    await vi.waitFor(async () => {
+      expect(await model.status()).toEqual({
+        kind: "downloading",
+        receivedMb: 2,
+      });
+    });
+    await model.cancel();
+    expect(await download).toBe(false);
+    expect(await model.status()).toEqual({ kind: "absent" });
+    expect(await files()).toEqual([]);
+  });
+
+  it("tries no other host once canceled at the mirror", async () => {
+    mirrorAnswer = goQuietAt(1_000_000);
+    const model = openWithMirror();
+    const download = model.download();
+    await vi.waitFor(async () => {
+      expect(await model.status()).toEqual({
+        kind: "downloading",
+        receivedMb: 1,
+      });
+    });
+    await model.cancel();
+    expect(await download).toBe(false);
+    expect(ranges).toEqual([]);
+    // Only that the download stopped: no host failed.
+    expect(logged).toHaveLength(1);
   });
 });

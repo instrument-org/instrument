@@ -32,6 +32,7 @@
     "./record-file-names": "./src/lib/records/file-names.ts",
     "./report-outline": "./src/lib/report-outline.ts",
     "./shell-path-probe": "./src/lib/shell-path-probe.ts",
+    "./speech-model": "./src/lib/speech-model.ts",
     "./system-proxy": "./src/lib/system-proxy.ts",
     "./test-copy": "./src/lib/test-copy.ts",
     "./work-folders": "./src/lib/work-folders.ts",

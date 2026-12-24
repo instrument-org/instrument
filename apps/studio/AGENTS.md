@@ -73,7 +73,7 @@ Quote a name the user chose — a folder, project, skill, or their own search te
 
 A file's or folder's name on screen comes from `shownName` (`@instrument-org/shared`), and a whole path from `displayPath` or `FolderTrail`: iCloud Drive is `com~apple~CloudDocs` on disk, and Google Drive's folder has the person's email address in it. `nameOnDisk` is for joining, comparing and selecting. The `studio/shown-name` lint rule refuses a name taken off a path by hand, or the one on disk put in words; a name held in a variable first gets past it. A new kind of folder with a name of its own goes in `cloudFolderOf`.
 
-A date or number on screen is written in `displayLocale` (`client/lib/display-locale.ts`; `systemDisplayLocale()` in main), English with the computer's region, and shared code takes the locale as an argument. `studio/display-locale` refuses a formatter given none or a fixed one.
+A date or number on screen is written in `displayLocale` (`client/lib/display-locale.ts`; `systemDisplayLocale()` in main), English with the computer's region, and shared code takes the locale as an argument. `studio/display-locale` refuses a formatter given none or a fixed one, and date-fns' `format`; `client/lib/date-words.ts` has the common forms.
 
 A toast's title says what happened, and its `line` names what it happened to, without quotes, beside a picture of it: `toast("Moved to Trash", aboutFile({ path }))`. The pictures and lines are in `components/toast-leads.tsx`; an error takes only the line (`fileLine`) and keeps its red mark. A sentence goes in `description`.
 

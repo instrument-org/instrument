@@ -1126,8 +1126,16 @@ new RuleTester({
     `const at = date.toLocaleTimeString("en-US", { hour: "numeric" });`,
     `const day = new Intl.DateTimeFormat(undefined, { day: "numeric" });`,
     `const count = Intl.NumberFormat("en-US");`,
-  ].map((code) => ({ code, errors: [{ messageId: "ignoresRegion" }] })),
+  ]
+    .map((code) => ({ code, errors: [{ messageId: "ignoresRegion" }] }))
+    .concat(
+      [
+        `import { format } from "date-fns/format";`,
+        `import { addDays, format } from "date-fns";`,
+      ].map((code) => ({ code, errors: [{ messageId: "fixedPattern" }] })),
+    ),
   valid: [
+    `import { formatDistance } from "date-fns/formatDistance";`,
     "const line = count.toLocaleString(displayLocale);",
     "const at = date.toLocaleTimeString(locale, { timeStyle: 'short' });",
     "const day = new Intl.DateTimeFormat(displayLocale, { day: 'numeric' });",

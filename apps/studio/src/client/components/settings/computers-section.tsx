@@ -29,7 +29,7 @@ import { MonitorIcon } from "@phosphor-icons/react/Monitor";
 import { TrayArrowDownIcon } from "@phosphor-icons/react/TrayArrowDown";
 import { useQuery } from "@tanstack/react-query";
 import { differenceInCalendarDays } from "date-fns/differenceInCalendarDays";
-import { format } from "date-fns/format";
+import { dayOfYear, timeOfDay, weekday } from "@/client/lib/date-words";
 import { useAtomValue } from "jotai";
 import { useState } from "react";
 import semver from "semver";
@@ -157,7 +157,7 @@ export function deviceLine(
   // the week says no more than this.
   return now - device.seenAt < WEEK_MS
     ? "Seen this week"
-    : `Last seen ${format(device.seenAt, "MMM d")}`;
+    : `Last seen ${dayOfYear(device.seenAt, now)}`;
 }
 
 /**
@@ -180,12 +180,12 @@ export function computerRowLine(
 function sinceWords(date: Date, now: number): string {
   const days = differenceInCalendarDays(now, date);
   if (days <= 0) {
-    return format(date, "p");
+    return timeOfDay(date);
   }
   if (days === 1) {
     return "yesterday";
   }
-  return days < 7 ? format(date, "EEEE") : format(date, "MMM d");
+  return days < 7 ? weekday(date, "long") : dayOfYear(date, now);
 }
 
 type App = RPCOutput["apps"]["list"]["apps"][number];

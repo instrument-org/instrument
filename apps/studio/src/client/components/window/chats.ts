@@ -6,7 +6,8 @@ import { noResultsFor } from "@/client/lib/no-results";
 import { shownName, placeholderTitle } from "@instrument-org/shared";
 import { renderSkillMentionsAsText } from "@instrument-org/shared/skill-mention";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
-import { format } from "date-fns/format";
+import { dayOfYear, timeOfDay, weekday } from "@/client/lib/date-words";
+import { displayLocale } from "@/client/lib/display-locale";
 import { isSameYear } from "date-fns/isSameYear";
 import { unique } from "radashi";
 
@@ -297,9 +298,9 @@ export function activityLabel(date: Date, now: Date): string {
   const startOfToday = new Date(now).setHours(0, 0, 0, 0);
   const days = Math.floor((startOfToday - date.getTime()) / DAY_MS);
   if (days < 0) {
-    return format(date, "h:mm a");
+    return timeOfDay(date);
   }
-  return format(date, isSameYear(date, now) ? "MMM d" : "MMM d, yyyy");
+  return dayOfYear(date, now);
 }
 
 /**
@@ -320,9 +321,15 @@ export function shortActivityLabel(date: Date, now: Date): string {
     return `${Math.floor(minutes / 60).toString()}h`;
   }
   if (date.getTime() >= startOfToday - 6 * DAY_MS) {
-    return format(date, "EEE");
+    return weekday(date, "short");
   }
-  return format(date, isSameYear(date, now) ? "MMM d" : "M/d/yy");
+  return isSameYear(date, now)
+    ? dayOfYear(date, now)
+    : date.toLocaleDateString(displayLocale, {
+        day: "numeric",
+        month: "numeric",
+        year: "2-digit",
+      });
 }
 
 /** Items by when something last happened in each, newest first. */
@@ -521,9 +528,9 @@ export function dayHeading(date: Date, now: Date): string {
     return "Yesterday";
   }
   if (days < 7) {
-    return format(date, "EEEE");
+    return weekday(date, "long");
   }
-  return format(date, isSameYear(date, now) ? "MMMM d" : "MMMM d, yyyy");
+  return dayOfYear(date, now, { month: "long" });
 }
 
 /** What the search field reads while empty, naming the place the column stands in. */

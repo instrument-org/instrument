@@ -3101,11 +3101,28 @@ const displayLocaleRule = defineRule({
         }
         checkFormatter(node);
       },
+      ImportDeclaration(node) {
+        const from = node.source.value;
+        if (
+          from === "date-fns/format" ||
+          (from === "date-fns" &&
+            node.specifiers.some(
+              (specifier) =>
+                specifier.type === "ImportSpecifier" &&
+                specifier.imported.type === "Identifier" &&
+                specifier.imported.name === "format",
+            ))
+        ) {
+          context.report({ messageId: "fixedPattern", node });
+        }
+      },
       NewExpression: checkFormatter,
     };
   },
   meta: {
     messages: {
+      fixedPattern:
+        "date-fns' format writes a date in one fixed order and a 12-hour clock whatever region the computer is set to. Use client/lib/date-words, or toLocaleDateString and its siblings with displayLocale. Text no person reads takes `// oxlint-disable-next-line studio/display-locale -- <who reads it>`.",
       ignoresRegion:
         "This date or number ignores the region the computer is set to. Pass displayLocale (client/lib/display-locale) in a window, systemDisplayLocale() in main, or take the locale as an argument in shared code. Text no person reads, or whose format is fixed, takes `// oxlint-disable-next-line studio/display-locale -- <who reads it>`.",
     },

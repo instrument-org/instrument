@@ -55,9 +55,8 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { ExportIcon } from "@phosphor-icons/react/Export";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns/format";
+import { dayOfYear, timeOfDay } from "@/client/lib/date-words";
 import { isSameDay } from "date-fns/isSameDay";
-import { isSameYear } from "date-fns/isSameYear";
 import {
   type ReactNode,
   type Ref,
@@ -1398,9 +1397,9 @@ function modifiersOf(event: ClickModifiers): ClickModifiers {
 function sentTime(at: Date): string {
   const now = new Date();
   if (isSameDay(at, now)) {
-    return format(at, "p");
+    return timeOfDay(at);
   }
-  return format(at, isSameYear(at, now) ? "MMM d" : "MMM d, yyyy");
+  return dayOfYear(at, now);
 }
 
 /** The icon of the app a Send row opens, or a glyph where there is none. */

@@ -142,7 +142,7 @@ import { folderHref } from "@/shared/computer-href";
 import { is } from "@electron-toolkit/utils";
 import {
   type BrowserTargetId,
-  browserTargetOf,
+  browserTargetOrNull,
   type ChatId,
 } from "@instrument-org/workspace/electron";
 import { app, BrowserWindow, powerMonitor } from "electron";
@@ -521,7 +521,7 @@ export function hostedPagesOf(id: string): BrowserTargetId[] {
         KeptTabGroupSchema.safeParse(
           getWindowKeptState(id, key),
         ).data?.sides.flatMap((side) =>
-          side.tabs.map((tab) => browserTargetOf(visitIdOf(tab))),
+          side.tabs.flatMap((tab) => browserTargetOrNull(visitIdOf(tab)) ?? []),
         ) ?? [],
     );
 }

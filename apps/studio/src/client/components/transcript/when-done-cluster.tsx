@@ -14,6 +14,7 @@ import { isEqual } from "radashi";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
+import { ClippedText } from "../clipped-text";
 import { Button } from "../ui/button";
 import {
   DropdownMenu,
@@ -68,7 +69,8 @@ const keptEditIdsAtom = selectAtom(
  * The messages the person sent to go once the agent is done, at the chat's
  * end: outlined and unfilled, their words in the outline's teal, since
  * nothing has read them, packed together
- * under one Sends when done, since they go to the agent together.
+ * under one Sends when done, since they go to the agent together. A long one
+ * is cut, so the work it waits on stays in view.
  */
 export function WhenDoneCluster({
   actions,
@@ -214,7 +216,7 @@ function WhenDoneBubble({
       </div>
       <div
         className={cn(
-          "max-w-[80%] rounded-2xl rounded-br-md border-[1.5px] border-dashed bg-background px-[12.5px] py-[6.5px] text-[15px] leading-5.5 break-words whitespace-pre-wrap text-brand-500 dark:text-brand-300",
+          "max-w-[80%] rounded-2xl rounded-br-md border-[1.5px] border-dashed bg-background px-[12.5px] py-[6.5px] text-[15px] leading-5.5 text-brand-500 dark:text-brand-300",
           OUTLINE,
         )}
         // The bubble's own menu, as its ⋯ opens it, unless words in it are
@@ -232,7 +234,13 @@ function WhenDoneBubble({
           setMenuOpen(true);
         }}
       >
-        {message.prompt}
+        <ClippedText
+          isCentered
+          keptAs={`when-done:${message.id}`}
+          linePx={22}
+          lines={4}
+          text={message.prompt}
+        />
       </div>
     </div>
   );

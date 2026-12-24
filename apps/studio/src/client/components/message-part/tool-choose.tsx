@@ -42,6 +42,7 @@ import {
   ChatBoxLine,
 } from "../chat-box";
 import { ChatLine } from "../chat-line";
+import { ClippedText } from "../clipped-text";
 import { Button } from "../ui/button";
 import {
   DictationControls,
@@ -842,7 +843,8 @@ function revealTypedRow(list: HTMLElement) {
  * choice in its place with its number, so a reply that goes on to discuss
  * the answers (grading a quiz) reads against what was there to pick. A
  * picked choice keeps its filled mark and its description, and words the
- * person typed sit whole in a row of their own under the pencil. The rest
+ * person typed sit in a row of their own under the pencil, long ones cut
+ * with Show more. The rest
  * are bare gray numbers with nothing to press. A question skipped, or left
  * when the card ended, says so beside it; a card answered by a reply in the
  * chat says so once, under its questions.
@@ -929,9 +931,14 @@ function AnsweredCard({
                   <NumberKey isPicked>
                     <PencilSimpleIcon className="size-3" />
                   </NumberKey>
-                  <span className="min-w-0 flex-1 text-pretty whitespace-pre-wrap">
+                  <span className="min-w-0 flex-1 text-pretty">
                     <span className="sr-only">Your own answer: </span>
-                    {words}
+                    <ClippedText
+                      keptAs={`answer:${question.question}:${String(at)}`}
+                      linePx={20}
+                      lines={5}
+                      text={words}
+                    />
                   </span>
                 </li>
               ))}

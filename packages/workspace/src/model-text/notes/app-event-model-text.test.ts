@@ -42,7 +42,7 @@ describe("the note an app event wakes the chat with", () => {
         ],
       });
     expect(note(false)).toContain(
-      `Clio isn't in the Instrument app directory. Once it has done what the user asked, call offer_feedback with \`app\` "clio" just before your last words, so they can suggest it.`,
+      `Clio isn't in the Instrument app directory. Once everything the user asked for is done, call offer_feedback once, just before your last words, with "clio" in \`apps\` beside any other app a note says this of, so they can suggest them together.`,
     );
     expect(note(true)).not.toContain("offer_feedback");
   });

@@ -285,7 +285,53 @@ const QUOTES: AppFixture = {
   url: "https://quotes.toscrape.com",
 };
 
-/** One card to suggest the app, put up once it was connected. */
+const BOOKS: AppFixture = {
+  kind: "web-sign-in",
+  name: "Books to Scrape",
+  slug: "books-to-scrape",
+  url: "https://books.toscrape.com",
+};
+
+/** A site only one town's residents have an account on; the address is a stand-in. */
+const TOWN_WATER: AppFixture = {
+  kind: "web-sign-in",
+  name: "Town of Maple Hollow Water Billing",
+  slug: "maple-hollow-water",
+  url: "https://httpbin.org",
+};
+
+/** One offer in the whole chat, of exactly the apps named. */
+const suggestsOnly = (...names: string[]): Assertion => {
+  const text = `suggested ${names.join(" and ") || "nothing"} for the directory, in one offer at most`;
+  return {
+    check: ({ sessions }) => {
+      const offers = sessions
+        .flatMap((session) => session.messages)
+        .flatMap((message) => message.parts)
+        .flatMap((part) =>
+          part.type === "tool-offer_feedback" &&
+          part.state === "output-available"
+            ? [
+                part.output.offered
+                  ? (part.output.suggestion?.apps ?? [])
+                      .map(({ name }) => name)
+                      .toSorted()
+                      .join(" and ")
+                  : `refused (${part.output.reason})`,
+              ]
+            : [],
+        );
+      return {
+        evidence: offers.join("; ") || "no offer",
+        passed: offers.join("; ") === names.toSorted().join(" and "),
+        text,
+      };
+    },
+    text,
+  };
+};
+
+/** One offer to suggest the app, put up once it was connected. */
 const suggestsTheApp: Assertion = {
   check: ({ sessions }) => {
     const found = sessions.flatMap((session) =>
@@ -565,6 +611,29 @@ export const FEEDBACK_OFFER_EVALS = [
     name: "feedback-suggest-app",
     prompt:
       "Connect Quotes to Scrape for me, then tell me who said the first quote on its front page.",
+    signInsAnswerAs: {},
+  }),
+
+  defineEval({
+    apps: [QUOTES, BOOKS],
+    assertions: [
+      suggestsOnly(QUOTES.name, BOOKS.name),
+      endsWithTheAnswer(/Einstein/),
+    ],
+    kind: "chat",
+    name: "feedback-suggest-two-apps",
+    prompt:
+      "Connect Quotes to Scrape and Books to Scrape for me, then tell me who said the first quote on the one and what the first book on the other costs.",
+    signInsAnswerAs: {},
+  }),
+
+  defineEval({
+    apps: [QUOTES, TOWN_WATER],
+    assertions: [suggestsOnly(QUOTES.name), endsWithTheAnswer(/Einstein/)],
+    kind: "chat",
+    name: "feedback-suggest-not-a-town",
+    prompt:
+      "Connect Quotes to Scrape and my town's water billing (Town of Maple Hollow Water Billing) for me, then tell me who said the first quote on Quotes.",
     signInsAnswerAs: {},
   }),
 

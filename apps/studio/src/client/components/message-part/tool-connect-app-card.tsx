@@ -694,7 +694,9 @@ function ConnectRow({
     />
   );
   const keyForm = showsKey ? (
-    <ChatBoxBody className={cn(!isInBox && "mt-0 pb-2.5")}>
+    // Numbered steps start at the card's own edge, each number under the app's
+    // icon; a field alone starts where the words do.
+    <ChatBoxBody className={cn("has-[>ol]:ml-0", !isInBox && "mt-0 pb-2.5")}>
       <ConnectControls
         {...(failure && {
           alongside: <FixWithInstrumentButton onClick={fix} size="compact" />,

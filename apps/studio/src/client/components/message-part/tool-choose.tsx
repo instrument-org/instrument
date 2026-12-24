@@ -432,7 +432,9 @@ export function QuestionCard({
         }
       />
 
-      <ChatBoxBody className="mt-2.5 short:mt-1">
+      {/* From the card's own edge, so each choice's number stands under the
+          icon and its words under the title. */}
+      <ChatBoxBody className="mt-2.5 ml-0 short:mt-1">
         {isSeveral ? (
           // Every step is laid out in the one cell and all but the current
           // one hidden, so the card keeps the height of its tallest step
@@ -890,7 +892,7 @@ function AnsweredCard({
               icon={<QuestionIcon />}
               title={question.question || question.header}
             />
-            <ul className="mt-1 ml-7.5 flex flex-col">
+            <ul className="mt-1 flex flex-col">
               {question.choices.map((choice, at) => {
                 const isPicked = picked.includes(choice.label);
                 return (
@@ -900,7 +902,7 @@ function AnsweredCard({
                     ) : (
                       <span
                         aria-hidden
-                        className="mt-px grid size-4.5 shrink-0 place-items-center text-[11px] leading-none text-faint-foreground tabular-nums"
+                        className={cn(numberClassName, "text-faint-foreground")}
                       >
                         {at + 1}
                       </span>
@@ -1103,6 +1105,10 @@ export function ToolChoose({
   );
 }
 
+/** A choice's number, 18px in the 20px column a box's icon stands in. */
+const numberClassName =
+  "mx-px mt-px grid size-4.5 shrink-0 place-items-center text-[11px] leading-none tabular-nums";
+
 /**
  * A choice's number on a small key, so it reads as the label a reply can name
  * it by, filled once picked. The row for the person's own words has a pencil
@@ -1119,7 +1125,8 @@ function NumberKey({
     <span
       aria-hidden
       className={cn(
-        "mt-px grid size-4.5 shrink-0 place-items-center rounded-[5px] text-[11px] leading-none font-medium tabular-nums",
+        numberClassName,
+        "rounded-[5px] font-medium",
         isPicked
           ? "bg-brand-600 text-brand-foreground"
           : "bg-foreground/5 text-muted-foreground inset-ring inset-ring-foreground/10",

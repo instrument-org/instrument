@@ -18,6 +18,8 @@ const here = vi.hoisted(() => new Set<string>());
 const engine = vi.hoisted(() => ({
   end: (_code: number): void => undefined,
   say: (_event: unknown): void => undefined,
+  /** What the last one was started with. */
+  start: "",
 }));
 
 vi.mock("./model-download", () => ({
@@ -63,16 +65,19 @@ vi.mock("electron", () => ({
     getVersion: () => "1.0.0",
   },
   utilityProcess: {
-    fork: () => ({
-      kill: vi.fn(),
-      on: (_name: "message", listener: (event: unknown) => void) => {
-        engine.say = listener;
-      },
-      once: (_name: "exit", listener: (code: number) => void) => {
-        engine.end = listener;
-      },
-      postMessage: vi.fn(),
-    }),
+    fork: (_path: string, [argument = ""]: string[]) => {
+      engine.start = argument;
+      return {
+        kill: vi.fn(),
+        on: (_name: "message", listener: (event: unknown) => void) => {
+          engine.say = listener;
+        },
+        once: (_name: "exit", listener: (code: number) => void) => {
+          engine.end = listener;
+        },
+        postMessage: vi.fn(),
+      };
+    },
   },
 }));
 
@@ -227,10 +232,19 @@ describe("a graphics chip that failed", () => {
     pretend({ arch, platform });
   });
 
-  const multilingual = async () => {
+  /** Where Auto-detect is read, and whether its engine keeps off the chip. */
+  const autoDetect = async () => {
     vi.resetModules();
-    const { dictationHereState } = await import("./dictation-here");
-    return (await dictationHereState()).models.multilingual;
+    const { dictateHere, dictationPress } = await import("./dictation-here");
+    const { place } = await dictationPress();
+    const events = dictateHere(undefined, undefined);
+    await events.next();
+    await events.return(undefined);
+    // `as`: JSON.parse gives any.
+    const { processorOnly } = JSON.parse(engine.start) as {
+      processorOnly: boolean;
+    };
+    return { place, processorOnly };
   };
   const learnedOn = `1.0.0 ${os.cpus()[0]?.model ?? ""}`;
 
@@ -242,19 +256,22 @@ describe("a graphics chip that failed", () => {
       { learnedOn, processorOnly: true },
     ],
     ["in another build", { chipFailures: { multilingual: 2 }, learnedOn: "0" }],
-  ])("%s leaves Auto-detect here", async (_, stored) => {
+  ])("%s leaves Auto-detect on the chip", async (_, stored) => {
     machine.set("dictationEngine", stored);
-    expect(await multilingual()).toEqual({ kind: "ready" });
+    expect(await autoDetect()).toEqual({
+      place: "here",
+      processorOnly: false,
+    });
   });
 
-  it("twice puts Auto-detect with the account, and its download can still be removed", async () => {
+  it("twice moves Auto-detect to the processor, never to the account", async () => {
     machine.set("dictationEngine", {
       chipFailures: { multilingual: 2 },
       learnedOn,
     });
-    expect(await multilingual()).toEqual({
-      isDownloaded: true,
-      kind: "unavailable",
+    expect(await autoDetect()).toEqual({
+      place: "here",
+      processorOnly: true,
     });
   });
 

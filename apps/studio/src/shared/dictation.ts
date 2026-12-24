@@ -106,8 +106,8 @@ export type DictationModelStatus =
   /** `needsMb` is how much more room the disk has to have. */
   | { kind: "stopped"; needsMb: number; reason: "space" }
   | { kind: "stopped"; reason: "interrupted" }
-  /** This computer would take too long over a recording with it, one that was downloaded included. */
-  | { isDownloaded: boolean; kind: "unavailable" };
+  /** This computer would take too long over a recording with it. */
+  | { kind: "unavailable" };
 
 export type DictationModels = Record<SpeechModelId, DictationModelStatus>;
 

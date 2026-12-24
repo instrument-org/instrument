@@ -120,7 +120,6 @@ function writeMemory(model: SpeechModelId, memory: EngineMemory): void {
     ),
     learnedOn: learnedOn(),
   });
-  publisher.publish("dictation.model-changed", null);
 }
 
 function chipFailures(): Record<string, number | undefined> {
@@ -191,13 +190,9 @@ export async function dictationHereState(): Promise<DictationHereState> {
     models: {
       ...statuses,
       // Whisper reads 30 seconds however short the recording: 24 seconds of
-      // processor time on a fast Mac.
-      ...(!getEngine("multilingual").usesChip && {
-        multilingual: {
-          isDownloaded: multilingual.kind === "ready",
-          kind: "unavailable",
-        },
-      }),
+      // processor time on a fast Mac. A chip that fails later doesn't count:
+      // slow is better than sending what stayed here to the account.
+      ...(!HAS_CHIP && { multilingual: { kind: "unavailable" } }),
     },
     systemLanguage: dictationLanguageOf(
       app.getPreferredSystemLanguages()[0] ?? app.getLocale(),

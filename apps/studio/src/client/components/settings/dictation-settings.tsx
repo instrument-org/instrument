@@ -325,19 +325,9 @@ function DictationHereRows() {
       )}
       {SPEECH_MODEL_IDS.map((id) => {
         const status = models?.[id];
-        if (status?.kind === "unavailable") {
-          return status.isDownloaded ? (
-            <SettingsRow
-              description={`${dictationModelMb(id)} MB · Doesn’t work on this computer.`}
-              key={id}
-              title={MODEL_TITLES[id]}
-            >
-              <RemoveButton model={id} />
-            </SettingsRow>
-          ) : null;
-        }
         return status === undefined ||
           status.kind === "absent" ||
+          status.kind === "unavailable" ||
           id === offered?.model ? null : (
           <DownloadRow
             key={id}

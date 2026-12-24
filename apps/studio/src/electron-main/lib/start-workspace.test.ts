@@ -1,10 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Each of main's starters of the workspace, counted as it runs. */
-const { calls, startTray, workspaceActor } = vi.hoisted(() => {
+const { calls, settling, startTray, workspaceActor } = vi.hoisted(() => {
   const started: string[] = [];
   return {
     calls: started,
+    /** What the drafts' settling was handed, as it was. */
+    settling: {
+      atLaunch: [] as {
+        settle: (drafts: never[]) => Promise<unknown>;
+      }[],
+      host: undefined as unknown,
+      onLaterRuns: undefined as
+        | ((updatedBefore: number) => Promise<unknown>)
+        | undefined,
+      rule: [] as { messagesIn?: (chatId: string) => Promise<unknown> }[],
+    },
     startTray: { fails: false },
     workspaceActor: {
       next: undefined as undefined | Promise<unknown>,
@@ -28,7 +39,10 @@ vi.mock("../bookmarks/serve-bookmarks", () => ({
 }));
 vi.mock("@instrument-org/workspace/electron", () => ({
   localRecordsLayout: () => ({ chatsDir: "chats" }),
-  settleSentDrafts: vi.fn(),
+  settleSentDrafts: (options: (typeof settling.rule)[number]) => {
+    settling.rule.push(options);
+    return Promise.resolve({ finished: [], left: [], released: [] });
+  },
   StoreId: { newSessionId: () => "ses_1" },
 }));
 vi.mock("@instrument-org/workspace/layout", () => ({
@@ -51,10 +65,17 @@ vi.mock("../drafts/send-asked-drafts", () => ({
   startSendingAskedDrafts: counted("startSendingAskedDrafts"),
 }));
 vi.mock("../drafts/settle-sent-drafts", () => ({
-  settleSentDraftsAtLaunch: counted("settleSentDraftsAtLaunch", () =>
-    Promise.resolve({ finished: [], released: [] }),
-  ),
-  settleSentDraftsOnLaterRuns: counted("settleSentDraftsOnLaterRuns"),
+  settleSentDraftsAtLaunch: (options: (typeof settling.atLaunch)[number]) => {
+    calls.push("settleSentDraftsAtLaunch");
+    settling.atLaunch.push(options);
+    return Promise.resolve({ finished: [], released: [] });
+  },
+  settleSentDraftsOnLaterRuns: (
+    settle: NonNullable<typeof settling.onLaterRuns>,
+  ) => {
+    calls.push("settleSentDraftsOnLaterRuns");
+    settling.onLaterRuns = settle;
+  },
 }));
 vi.mock("../drafts/serve-drafts", () => ({
   applyDraftOpsInMain: vi.fn(),
@@ -129,7 +150,10 @@ vi.mock("./workspace-run", () => ({
   noteStarting: vi.fn(),
   startRun: counted("startRun"),
 }));
-vi.mock("./workspace-host-client", () => ({ hostClient: vi.fn() }));
+vi.mock("./workspace-host-client", () => ({
+  hostClient: () => settling.host,
+  runEndedUnder: vi.fn(),
+}));
 vi.mock("../schedules/start-schedules", () => ({
   startSchedules: counted("startSchedules"),
 }));
@@ -159,6 +183,9 @@ function counts() {
 
 beforeEach(() => {
   calls.length = 0;
+  settling.atLaunch.length = 0;
+  settling.rule.length = 0;
+  settling.onLaterRuns = undefined;
   startTray.fails = false;
   workspaceActor.next = undefined;
 });
@@ -199,6 +226,24 @@ describe("the workspace's start in main", () => {
       startTabGroupsFile: 1,
       startTray: 2,
       writeGuidesAs: 1,
+    });
+  });
+
+  it("settles the drafts on a later run of the host by asking that run for each chat's messages, and at launch from the records here", async () => {
+    const draftMessagesIn = vi.fn(() => Promise.resolve(new Map()));
+    settling.host = { internal: { chats: { draftMessagesIn } } };
+    const { startWorkspace } = await load();
+    await startWorkspace();
+    await settling.onLaterRuns?.(Date.parse("2026-10-14T18:22:04.000Z"));
+    for (const { settle } of settling.atLaunch) {
+      await settle([]);
+    }
+
+    const [atLaunch, onLaterRun] = settling.rule;
+    expect(atLaunch?.messagesIn).toBeUndefined();
+    await onLaterRun?.messagesIn?.("2026-10-14-quiet-dishwashers");
+    expect(draftMessagesIn).toHaveBeenCalledExactlyOnceWith({
+      chatId: "2026-10-14-quiet-dishwashers",
     });
   });
 

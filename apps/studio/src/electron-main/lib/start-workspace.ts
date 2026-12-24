@@ -433,7 +433,10 @@ function draftMessagesInChat(chatId: ChatId) {
  * chat's records say, once the drafts are read and the copier's first look
  * has taken in what the workspace folder had. In the background: until
  * then a draft on its way is in no window's list or box. Where
- * `updatedBefore` is given, only the drafts last updated before it.
+ * `updatedBefore` is given, for a run of the host after the first, only the
+ * drafts last updated before it, each chat's messages asked of that run,
+ * which folds the chat's records on its own thread. The launch's own
+ * settling reads them here, since it runs whether or not a run starts.
  */
 async function settleLaunchSends(
   deviceId: DeviceId,
@@ -451,6 +454,9 @@ async function settleLaunchSends(
           deviceId,
           drafts,
           folderChatsDir: workspaceLayout(rootDir).chatsDir,
+          ...(updatedBefore === undefined
+            ? {}
+            : { messagesIn: draftMessagesInChat }),
         }),
       ...(updatedBefore === undefined ? {} : { updatedBefore }),
       watch: watchDrafts,

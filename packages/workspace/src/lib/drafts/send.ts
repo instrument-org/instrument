@@ -59,16 +59,17 @@ export interface SentDraftsSettled {
  * is the person's again, as the kind of draft it was. A reply naming its
  * chat but not on its way is finished only where its chat holds its message.
  *
- * Reads the chats' record folders and decides; the drafts' writer applies
- * what it says. The local copy has to have taken in what the workspace
- * folder had first: one behind it would read a message another computer
- * wrote as never sent.
+ * Reads the chats' record folders, or asks `messagesIn` of each chat, and
+ * decides; the drafts' writer applies what it says. The local copy has to
+ * have taken in what the workspace folder had first: one behind it would
+ * read a message another computer wrote as never sent.
  */
 export async function settleSentDrafts({
   chatsDir,
   deviceId,
   drafts,
   folderChatsDir,
+  messagesIn,
   now = Date.now(),
 }: {
   /** The chats' record folders: the local copy in the app. */
@@ -82,6 +83,12 @@ export async function settleSentDrafts({
    * way, and its drafts are left for a later launch.
    */
   folderChatsDir?: string;
+  /**
+   * The messages in a chat that name their drafts (`draftMessagesIn`), as
+   * a process that holds the chat's records answers them, where given in
+   * place of folding the chat's records folder in `chatsDir` here.
+   */
+  messagesIn?: (chatId: ChatId) => Promise<Map<string, DraftMessage>>;
   now?: number;
 }): Promise<SentDraftsSettled> {
   const settled: SentDraftsSettled = { finished: [], left: [], released: [] };
@@ -90,9 +97,11 @@ export async function settleSentDrafts({
     const chat = draft.chatId;
     let read = sentInto.get(chat);
     if (read === undefined) {
+      const dir = path.join(chatsDir, chat);
       read = draftsSentInto(
-        path.join(chatsDir, chat),
+        dir,
         folderChatsDir && path.join(folderChatsDir, chat),
+        () => (messagesIn ? messagesIn(chat) : draftMessagesInFolder(dir)),
       );
       sentInto.set(chat, read);
     }
@@ -131,21 +140,22 @@ export async function settleSentDrafts({
 }
 
 /**
- * The drafts a chat's records say were sent into it, by id, or why they could
- * not be read. A chat with no record folder at all reads as holding nothing,
+ * The drafts a chat's records say were sent into it, by id, as `messagesIn`
+ * reads them, or why they could not be read. A chat with no record folder at all reads as holding nothing,
  * which is what a draft pointed at a chat whose send never reached the
  * records looks like: it is left to be sent again.
  */
 async function draftsSentInto(
   dir: string,
   inFolder: string | undefined,
+  messagesIn: () => Promise<Map<string, DraftMessage>>,
 ): Promise<Set<string> | string> {
   // A folder's entry is looked at, never a file in it.
   if (inFolder && !(await exists(dir)) && (await exists(inFolder))) {
     return "its chat is not on this computer yet";
   }
   try {
-    return new Set((await draftMessagesInFolder(dir)).keys());
+    return new Set((await messagesIn()).keys());
   } catch (error) {
     return `its chat's records could not be read (${String(error)})`;
   }

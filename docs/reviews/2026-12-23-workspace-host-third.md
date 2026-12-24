@@ -22,9 +22,10 @@ Six readers took one dimension each of the `workspace-host` branch's changes aga
 
 ### C. Main folds whole chats' records on its own thread after a host restart
 
-- Status: open
+- Status: fixed
 - Where: [settle-sent-drafts.ts:136](/apps/studio/src/electron-main/drafts/settle-sent-drafts.ts#L136)
 - What: on every run after the first, main read and folded the records of each chat a draft points at, on its own thread, to finish the drafts the ended run had sent; a long chat holds main up for that time.
+- Note: a later run now answers each chat's messages itself (`internal.chats.draftMessagesIn`). The launch's settling still folds in main, as it did on main before the branch: it runs whether or not a run of the host starts, and a draft on its way stays out of every list until it is settled, so asking the host there would tie the drafts to the host's start.
 
 ### D. A target's watch never settles in main once it is stopped
 

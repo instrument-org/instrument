@@ -426,6 +426,8 @@ export type FileSystemHandle = {
    * last of them, or null when they were the last.
    */
   rowAfter: (paths: readonly string[]) => null | string;
+  /** These paths in the order their rows are listed, any with no row last. */
+  inRowOrder: (paths: readonly string[]) => string[];
   /** The rows just after and before one, by path, in the order the arrows walk them. */
   rowsBeside: (path: string) => readonly FileSystemEntry[];
   /** The keyboard onto the row it is on, as a click on it would put it. */

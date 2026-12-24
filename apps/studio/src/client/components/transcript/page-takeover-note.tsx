@@ -12,6 +12,7 @@ import { useMutation } from "@tanstack/react-query";
 import { use } from "react";
 
 import { TranscriptActionsContext } from "./transcript-actions";
+import { ChatLine } from "../chat-line";
 import { withoutWww } from "@instrument-org/shared";
 
 /** A page's site as the line names it. */
@@ -63,44 +64,47 @@ export function PageTakeoverNote({
   const site = siteOf(data.page.url);
   if (!isNewest || isRunning) {
     return (
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <PageFavicon
-          className="size-3.5"
-          hasTooltip={false}
-          url={data.page.url}
-        />
-        <span>{`You ${isClosed ? "closed" : "took over"} ${site}.`}</span>
-      </p>
+      <ChatLine
+        icon={
+          <PageFavicon
+            className="size-4"
+            hasTooltip={false}
+            url={data.page.url}
+          />
+        }
+      >
+        {`You ${isClosed ? "closed" : "took over"} ${site}.`}
+      </ChatLine>
     );
   }
   return (
-    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-      <span className="flex size-5 items-center justify-center rounded-md bg-muted">
-        <PauseIcon className="size-3" weight="fill" />
-      </span>
-      <span>
-        {isClosed
-          ? `Stopped when you closed ${site}`
-          : `Paused while you use ${site}`}
-      </span>
-      <Button
-        className="h-6 rounded-md px-2 text-xs"
-        disabled={resuming.isPending || resuming.isSuccess}
-        onClick={() => {
-          if (isClosed) {
-            continueAfterClose.mutate({
-              id: chatId,
-              page: data.page,
-              tab: data.tab,
-            });
-          } else {
-            giveBack.mutate({ id: chatId, tab: data.tab });
-          }
-        }}
-        size="sm"
-      >
-        {TAKEOVER_WORDS.giveBack}
-      </Button>
-    </div>
+    <ChatLine icon={<PauseIcon />}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <span>
+          {isClosed
+            ? `Stopped when you closed ${site}`
+            : `Paused while you use ${site}`}
+        </span>
+        <Button
+          className="-my-0.5"
+          disabled={resuming.isPending || resuming.isSuccess}
+          onClick={() => {
+            if (isClosed) {
+              continueAfterClose.mutate({
+                id: chatId,
+                page: data.page,
+                tab: data.tab,
+              });
+            } else {
+              giveBack.mutate({ id: chatId, tab: data.tab });
+            }
+          }}
+          size="xs"
+          variant="secondary"
+        >
+          {TAKEOVER_WORDS.giveBack}
+        </Button>
+      </div>
+    </ChatLine>
   );
 }

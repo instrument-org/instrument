@@ -47,6 +47,7 @@ export function permissionAnswerModelNote(
 /** What the person did on a page of the chat's the agent waited on them in. */
 function pageAnswer({
   answer,
+  checkPassed,
   closed,
   page,
   target,
@@ -62,8 +63,11 @@ function pageAnswer({
   const look = closed
     ? "Look at the chat's open tabs before going on"
     : "Look at the page before going on";
-  return answer === "declined"
-    ? `The user skipped what you waited on them for in tab ${target}.${now} Carry on without it, and say in a line what that left out.`
+  if (answer === "declined") {
+    return `The user skipped what you waited on them for in tab ${target}.${now} Carry on without it, and say in a line what that left out.`;
+  }
+  return checkPassed
+    ? `The human check in tab ${target} is gone, so the card closed by itself.${now} ${look}.`
     : `The user pressed ${WAIT_CARD_WORDS.done} on tab ${target}.${now} ${look}, since ${WAIT_CARD_WORDS.done} says only that they finished.`;
 }
 

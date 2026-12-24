@@ -5,6 +5,7 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 
 import { openSourcePopover } from "./html-render";
+import { closeFloatsOf } from "./placement";
 
 // See openMarkdownEditor: the session's file goes through the main process.
 vi.mock("@/client/rpc/client", async () => ({
@@ -105,4 +106,36 @@ it("draws the HTML source popover at its anchor's zoom, inside the window", asyn
     ?.getBoundingClientRect();
   expect(box?.width).toBe(560 * ZOOM);
   expect(box?.bottom).toBeLessThanOrEqual(window.innerHeight - 8);
+});
+
+it("closes an editor's floats as it leaves the screen, saving the source being edited", async () => {
+  const view = await openZoomed("```js\nconst a = 1;\n```\n\nPears.\n");
+  await expect
+    .poll(() => view.dom.querySelector(".language-button"))
+    .not.toBeNull();
+  view.dom.querySelector<HTMLElement>(".language-button")?.click();
+  await expect
+    .poll(() => document.querySelector(".md-lang-picker"))
+    .not.toBeNull();
+  const save = vi.fn();
+  const anchor = view.dom.querySelector("p");
+  if (!anchor) {
+    throw new Error("no paragraph");
+  }
+  openSourcePopover(anchor, "<b>one</b>", save);
+  const area = document.querySelector<HTMLTextAreaElement>(
+    ".md-html-popover textarea",
+  );
+  if (!area) {
+    throw new Error("no source field");
+  }
+  area.value = "<b>two</b>";
+
+  // Another editor leaving the screen takes nothing of this one's.
+  closeFloatsOf(document.createElement("div"));
+  expect(document.querySelectorAll(".md-float")).toHaveLength(2);
+
+  closeFloatsOf(view.dom);
+  expect(document.querySelectorAll(".md-float")).toHaveLength(0);
+  expect(save).toHaveBeenCalledExactlyOnceWith("<b>two</b>");
 });

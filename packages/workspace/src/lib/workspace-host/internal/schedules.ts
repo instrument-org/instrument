@@ -10,6 +10,7 @@ import {
   scheduledRunEvents,
   startScheduler,
 } from "../../schedule/run-schedules";
+import { type RunUnderWay } from "../../schedule/scheduler";
 
 /** This computer's scheduled chats, which the workspace runs, as main starts and follows them. */
 export const schedules = {
@@ -29,17 +30,17 @@ export const schedules = {
     .handler(({ input }) => runScheduledChatNow(input.chatId)),
   /**
    * The scheduled runs as main hears of them (`scheduledRunEvents`): the
-   * chats with one under way, whole first and at each change, and each run
+   * runs under way, whole first and at each change, and each run
    * that ended on the person.
    */
   runs: base.handler(({ signal }) => scheduledRunEvents(signal)),
   /**
    * Starts running this computer's scheduled chats as `deviceId`
    * (`startScheduler`), once in each run of the workspace, taking up the
-   * runs of `cutOff`, the chats a run that ended had a run under way in.
+   * runs of `cutOff`, the runs under way in a run that ended.
    */
   start: base
-    .input(type<{ cutOff: ChatId[]; deviceId: DeviceId }>())
+    .input(type<{ cutOff: RunUnderWay[]; deviceId: DeviceId }>())
     .handler(({ context, input }) => {
       startScheduler({
         cutOff: input.cutOff,

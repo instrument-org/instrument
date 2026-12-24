@@ -1,3 +1,4 @@
+import { ProjectLead } from "@/client/components/toast-leads";
 import { draftSnapshotsAtom } from "@/client/atoms/prompt-value";
 import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
 import { useChatNote } from "@/client/components/billing/chat-note";
@@ -56,7 +57,7 @@ import { omit } from "radashi";
 import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
 import {
   locateTypedPath,
-  missedPathNotice,
+  toastMissedPath,
   typedPathHere,
 } from "@/client/lib/locate-typed-path";
 import { type TypedPath } from "@/shared/typed-path";
@@ -347,7 +348,7 @@ export function NewChatView({
       );
     }
     if (isSentElsewhere) {
-      toast("Draft sent from another device");
+      toast.info("Draft sent from another device");
     }
   });
   useEffect(() => {
@@ -425,14 +426,17 @@ export function NewChatView({
     rpcClient.workspace.projects.list.queryOptions(),
   ).isSuccess;
   const queryClient = useQueryClient();
-  const restoreProject = useMutation(
-    rpcClient.workspace.projects.restore.mutationOptions({
-      onError: (error: Error) => {
-        toast.error("Couldn’t put the project back", { cause: error });
-      },
-      onSuccess: () => void refreshProjects(queryClient),
-    }),
-  );
+  const restoreProject = useMutation({
+    mutationFn: (project: Project) =>
+      rpcClient.workspace.projects.restore.call({ projectId: project.id }),
+    onError: (error, project) => {
+      toast.error("Couldn’t put the project back", {
+        cause: error,
+        line: project.name,
+      });
+    },
+    onSuccess: () => void refreshProjects(queryClient),
+  });
   /**
    * A project deleted elsewhere (another window, another computer) while its
    * page is up, said as a delete here says it, with an Undo that puts the
@@ -440,10 +444,11 @@ export function NewChatView({
    */
   const sayDeletedElsewhere = (project: Project) => {
     toast(`“${project.name}” was deleted`, {
+      lead: <ProjectLead project={project} />,
       action: {
         label: UNDO_LABEL,
         onClick: () => {
-          restoreProject.mutate({ projectId: project.id });
+          restoreProject.mutate(project);
         },
       },
     });
@@ -794,7 +799,7 @@ export function NewChatView({
   const openPath = async (path: TypedPath) => {
     const located = await locateTypedPath(path);
     if (located.kind === "failed") {
-      toast.error(missedPathNotice(located, path.shown));
+      toastMissedPath(located, path.shown);
       return;
     }
     takeBackWords();
@@ -885,6 +890,9 @@ export function NewChatView({
   const projectButton = projectPage === undefined && (
     <NewChatProjectButton
       isOpen={isProjectListOpen}
+      onNew={(name) => {
+        shell.onNewChatProject({ draftId: draft?.id, tabId }, name);
+      }}
       onOpenChange={setProjectListOpen}
       onPick={fileUnder}
       onReturnFocus={() => {
@@ -949,7 +957,7 @@ export function NewChatView({
         )}
       </div>
       {/* The composer, where files let go on a new tab nobody has written
-          in attach to the first message; anywhere else on the tab they
+          in attach to the first message; anywhere else on that tab they
           open in it (`useSidePagesTarget`). */}
       <div
         className={cn(

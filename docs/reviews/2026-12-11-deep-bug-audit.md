@@ -143,6 +143,8 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 - Fix: resolve the current host window dynamically in the disposer with `try/finally` around `popup.close()`, destroy popup entries on host close, move/close `popupOverlays` in `movePopup`, guard `view.webContents?.isDestroyed()`, and treat bound popup entries as tab guests in focus and permission policies.
 - Verification: traced statically.
 - Note: `4efc6ad4f` (`closePagesOfWindow`) mitigates normal window-close popup leaks when the page closes within `PAGE_CLOSE_MS`; the stale `window` closure in `adoptPopup`'s disposer, `host.once("destroyed")`, `movePopup` overlays, `placePopup` optional chaining, and popup focus/permissions are still open as of `732bd9318`.
+- Decision (2026-12-23): refusing popup tabs was an oversight, not a policy to keep. A popup shown as a tab gets the microphone, camera, screen sharing, full screen and links to other apps under the rules any tab has: shown, in the focused window, just used by the person. One left a window of its own stays refused. The policy tests that refuse every popup (`media-capture-policy.test.ts`, `full-screen-policy.test.ts`) and `docs/architecture/in-app-browser.md` change with it.
+- What the permission fix needs: checking `role` is half of it. `guest-session.ts`, `page-capture.ts` and `external-app-prompt.ts` find the window through `hostWebContents`, which a popup lacks, so the window has to come from its entry. Check full screen in the running app, since the view has to fill the window and go back to its slot after.
 
 ### S. `streamOpenRouterImage` never cancels its `ReadableStream` reader on early return, leaking `HostedLimiter` concurrency slots
 
@@ -156,7 +158,7 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### T. `claude-account` `streamStep` ignores aborts and cancels before `running` is assigned, spawning orphaned CLI processes and deleting resume records
 
-- Status: open
+- Status: fixed
 - Impact: high (wasted Claude subscription usage, orphaned CLI processes, deleted resume transcripts, and concurrent stream corruption)
 - Fix size: small
 - Where: [language-model.ts:238-364](/packages/ai-gateway/src/lib/providers/claude-account/language-model.ts#L238-L364)
@@ -226,13 +228,14 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### AA. `RecordsCopy` multi-process race in `rewriteOwnFile` vs `#send` resurrects cleared activity, and `grownInto` misses equal/larger remote file replacements
 
-- Status: open
+- Status: fixed
 - Impact: medium-high (deleted activity items reappear; remote file replacements with `size >= offset` are missed or sliced mid-JSON line)
 - Fix size: small
 - Where: [records-copy.ts:2189-2231](/packages/workspace/src/lib/local-records/records-copy.ts#L2189-L2231), [records-copy.ts:2501-2527](/packages/workspace/src/lib/local-records/records-copy.ts#L2501-L2527), [chat-records.ts:1946-1984](/packages/workspace/src/lib/records/chat-records.ts#L1946-L1984), [arrivals.ts:326-331](/packages/workspace/src/lib/records/arrivals.ts#L326-L331)
 - What: `#send` unconditionally deletes `.cleared` after awaiting `replaceFile`, deleting a second `rewriteOwnFile`'s `.cleared` note so the next pass merges deleted activity lines back in. Separately, `grownInto` and `RecordArrivals.#lookAt` only trigger a refold when `size < start`, missing `#takeInOther` atomic replacements of equal/larger size and seeking into the middle of a JSON line.
 - Fix: unlink only the specific `.cleared` snapshot consumed when `local` has not changed; track `tailHash` (or `ino`) in `ChatFold` and `RecordArrivals` as `SyncedFold` already does.
-- Verification: traced statically.
+- Verification: both halves reproduced by a test. The cleared note is dropped only at the length it was read at; one more clear between that check and the drop, a moment apart in two processes, would still be missed.
+- Note: the fold keeps the last bytes it read of each file and compares them, and arrivals compare inodes.
 
 ### AB. Windows path and port bugs: `fileLinkOf` leading `/`, `files.rename` allowing `\`, `listenWithPortFallback` failing on `EACCES`, and lowercase drive letters breaking crash fingerprinting
 

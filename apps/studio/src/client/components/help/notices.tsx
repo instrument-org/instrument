@@ -176,7 +176,7 @@ export function showNoticeToast(notice: BellNotice, onAction: () => void) {
       },
     },
     // Narrower than a toast's full width.
-    classNames: { toast: NOTICE_TOAST_WIDTH },
+    classNames: { toast: "max-w-85" },
     description: notice.body,
     duration: notice.severity === "critical" ? Infinity : undefined,
     icon: <NoticeToastIcon {...noticeLook(notice)} />,
@@ -289,9 +289,6 @@ export function noticeLook(notice: BellNotice): NoticeLook {
           : "neutral",
   };
 }
-
-const NOTICE_TOAST_WIDTH =
-  "max-w-85 has-[[data-description],[data-button]]:w-85";
 
 /** A toast is the theme's inverse, so its tones are its own colors. */
 const TOAST_TONE_CLASS = {

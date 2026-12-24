@@ -1,3 +1,8 @@
+import {
+  aboutFile,
+  fileLine,
+  FolderLead,
+} from "@/client/components/toast-leads";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import { copyFolderPath, FolderRow } from "@/client/components/folder-row";
 import { ShowInFolderIcon } from "@/client/components/icons/reveal-in-folder";
@@ -105,9 +110,9 @@ function OfficeDownload() {
       if (removed) {
         toast.success("Removed LibreOffice");
       } else {
-        toast.info(
-          "LibreOffice is still downloading. Try again when it’s done.",
-        );
+        toast.info("LibreOffice is still downloading", {
+          description: "Try again when it’s done.",
+        });
       }
     } catch (error) {
       toast.error("Couldn’t remove LibreOffice", { cause: error });
@@ -247,14 +252,15 @@ function UnrecognizedFolders() {
       await queryClient.invalidateQueries({
         queryKey: rpcClient.workspace.storage.invalidFolders.list.key(),
       });
-      toast.success(`Moved “${folder.name}” to the ${osConventions().trash}`);
-    } catch (error) {
-      toast.error(
-        `Couldn’t move “${folder.name}” to the ${osConventions().trash}`,
-        {
-          cause: error,
-        },
+      toast(
+        `Moved to ${osConventions().trash}`,
+        aboutFile({ isFolder: true, path: folder.name }),
       );
+    } catch (error) {
+      toast.error(`Couldn’t move the folder to the ${osConventions().trash}`, {
+        cause: error,
+        line: fileLine({ isFolder: true, path: folder.name }),
+      });
     }
   };
 
@@ -286,7 +292,7 @@ function UnrecognizedFolders() {
         open={folderToTrash !== null}
       >
         <AlertDialogContent>
-          <AlertDialogHeader>
+          <AlertDialogHeader lead={<FolderLead />}>
             <AlertDialogTitle>
               {folderToTrash
                 ? `Move “${folderToTrash.name}” to the ${osConventions().trash}?`
@@ -369,8 +375,9 @@ function InstrumentFolder() {
     } else if (verdict.kind === "refused" && verdict.reason !== "missing") {
       showRefusal(verdict.reason, { current: folder.path, path: choice.path });
     } else {
-      toast.error(`“${folderLabel(choice.path)}” isn’t an Instrument folder`, {
+      toast.error("That isn’t an Instrument folder", {
         description: "Choose the folder that has your chats in it.",
+        line: fileLine({ isFolder: true, path: choice.path }),
       });
     }
   };
@@ -392,7 +399,7 @@ function InstrumentFolder() {
           path: destination.path,
         });
       } else if (moved.kind === "on-next-launch") {
-        toast.info(`Quit ${APP_NAME} and open it again to move your folder.`);
+        toast.info(`Quit ${APP_NAME} and open it again to move your folder`);
       }
       if (moved.kind !== "relaunching") {
         setTo(null);
@@ -412,10 +419,11 @@ function InstrumentFolder() {
       if (opened.outcome === "refused") {
         toast.error(`${APP_NAME} can’t open that folder`, {
           description: folderRefusalSentence(opened.reason),
+          line: fileLine({ isFolder: true, path }),
         });
       } else if (opened.outcome === "unsupported") {
         toast.info(
-          `Quit ${APP_NAME} and open it again to switch to that folder.`,
+          `Quit ${APP_NAME} and open it again to switch to that folder`,
         );
       }
       if (opened.outcome !== "relaunching") {
@@ -423,7 +431,10 @@ function InstrumentFolder() {
         setRestarting(false);
       }
     } catch (error) {
-      toast.error(`${APP_NAME} couldn’t open that folder`, { cause: error });
+      toast.error(`${APP_NAME} couldn’t open that folder`, {
+        cause: error,
+        line: fileLine({ isFolder: true, path }),
+      });
       setOpening(null);
       setRestarting(false);
     }

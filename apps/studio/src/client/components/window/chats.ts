@@ -8,7 +8,9 @@ import { renderSkillMentionsAsText } from "@instrument-org/shared/skill-mention"
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { format } from "date-fns/format";
 import { isSameYear } from "date-fns/isSameYear";
+import { unique } from "radashi";
 
+import { type Draft } from "@/shared/drafts";
 import { nameOf } from "@/shared/window/host-path";
 import { matchScreen } from "@/shared/window/window-href";
 
@@ -335,10 +337,42 @@ export function byActivity<T extends { updatedAt: number }>(chats: T[]): T[] {
 }
 
 /**
- * What a draft's row calls it: the first line of its words that says
+ * What a draft is called wherever one is named: by its words, or with none
+ * by what it holds, which is the first comment typed on a file, else its
+ * files (a commented file among them), else its folders. Nothing for one that
+ * is empty or holds only a chat or a page, which it has by address alone:
+ * each place has its own words for that.
+ */
+export function draftName(draft: Draft): string | undefined {
+  const asks = draft.asks ?? [];
+  const words = [draft.words, ...asks.map((ask) => ask.instruction)].find(
+    (text) => text.trim() !== "",
+  );
+  if (words !== undefined) {
+    return draftTitle(words);
+  }
+  const items = [
+    ...(draft.context ?? []),
+    ...(draft.attached ?? []),
+    ...(draft.inFolder ?? []),
+  ];
+  const pathsOf = (kind: "file" | "folder") =>
+    items.flatMap((item) => (item.kind === kind ? [item.path] : []));
+  const files = unique([...pathsOf("file"), ...asks.map((ask) => ask.path)]);
+  const paths = files.length > 0 ? files : unique(pathsOf("folder"));
+  const [first, second] = paths.map(nameOf);
+  if (first === undefined || second === undefined) {
+    return first;
+  }
+  return paths.length === 2
+    ? `${first} and ${second}`
+    : `${first} and ${paths.length - 1} more`;
+}
+
+/**
+ * What words are called as a title: the first line of them that says
  * anything, read as a person reads it (a skill as `/name`, an app or a page
- * by the name it was given, no Markdown marks), or a name for one with no
- * words yet.
+ * by the name it was given, no Markdown marks), or a name for none.
  */
 export function draftTitle(words: string): string {
   return placeholderTitle(

@@ -2,6 +2,7 @@ import {
   AIGatewayModel,
   type AIGatewayProviderConfig,
 } from "@instrument-org/ai-gateway";
+import { noteReportedContextLength } from "@instrument-org/ai-gateway/context-windows";
 import { CLAUDE_ACCOUNT_PROVIDER_CONFIG } from "@instrument-org/shared";
 import { call } from "@orpc/server";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -144,6 +145,35 @@ it("streams the models as last listed, then the fresh list, and lists again when
 
   const again = stream.next();
   publisher.publish("models.changed", null);
+  await again;
+  expect(mocks.fetchModels).toHaveBeenCalledTimes(2);
+  abort.abort();
+  await stream.return?.();
+});
+
+it("lists again when a provider reports a new window for a model", async () => {
+  const context = contextWith({
+    configs: () => [claude],
+    modelCache: () => [cachedModel],
+  });
+  mocks.fetchModels.mockResolvedValue([{ ok: true, value: [cachedModel] }]);
+  const abort = new AbortController();
+  const stream = await call(models.live.list, undefined, {
+    context,
+    signal: abort.signal,
+  });
+  await stream.next();
+  await stream.next();
+  expect(mocks.fetchModels).toHaveBeenCalledTimes(1);
+
+  const again = stream.next();
+  noteReportedContextLength(
+    {
+      params: { providerConfigId: "claude-account" },
+      providerId: "claude-opus-5-5",
+    },
+    1_000_000,
+  );
   await again;
   expect(mocks.fetchModels).toHaveBeenCalledTimes(2);
   abort.abort();

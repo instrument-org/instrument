@@ -21,25 +21,30 @@ export type WaitInterrupt = { from: "other" | "user" };
 
 /**
  * A signal that fires, with a `WaitInterrupt` as its reason, when a message
- * arrives for the session; release when the wait ends.
+ * arrives for the session; release when the wait ends. A wait that starts
+ * inside one a message has already ended (an `fg` in a command still starting
+ * when the message came) is ended from the start.
  */
 export function interruptibleWait(sessionId: StoreId.Session): {
+  [Symbol.dispose]: () => void;
   release: () => void;
   signal: AbortSignal;
 } {
   const controller = new AbortController();
   const waits = waitsBySession.get(sessionId) ?? new Set();
+  const ended = [...waits].find((wait) => wait.signal.aborted);
+  if (ended) {
+    controller.abort(ended.signal.reason);
+  }
   waits.add(controller);
   waitsBySession.set(sessionId, waits);
-  return {
-    release: () => {
-      waits.delete(controller);
-      if (waits.size === 0) {
-        waitsBySession.delete(sessionId);
-      }
-    },
-    signal: controller.signal,
+  const release = () => {
+    waits.delete(controller);
+    if (waits.size === 0) {
+      waitsBySession.delete(sessionId);
+    }
   };
+  return { [Symbol.dispose]: release, release, signal: controller.signal };
 }
 
 /** Ends every wait the session's agent is in; called when a message arrives for it. */
@@ -54,7 +59,6 @@ export function interruptWaits(
   for (const controller of waits) {
     controller.abort(interrupt);
   }
-  waitsBySession.delete(sessionId);
 }
 
 /** Whether the person typed the message that ended a wait. */

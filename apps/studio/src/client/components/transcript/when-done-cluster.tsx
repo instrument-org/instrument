@@ -66,7 +66,8 @@ const keptEditIdsAtom = selectAtom(
 
 /**
  * The messages the person sent to go once the agent is done, at the chat's
- * end: outlined and unfilled, since nothing has read them, packed together
+ * end: outlined and unfilled, their words in the outline's teal, since
+ * nothing has read them, packed together
  * under one Sends when done, since they go to the agent together.
  */
 export function WhenDoneCluster({
@@ -114,7 +115,7 @@ export function WhenDoneCluster({
           />
         ),
       )}
-      <p className="flex items-center justify-end gap-1.5 pt-1.5 pr-1 text-xs text-muted-foreground select-none">
+      <p className="flex items-center justify-end gap-1.5 pt-1.5 pr-1 text-xs text-faint-foreground select-none">
         <ClockIcon className="size-3.5" />
         Sends when done
       </p>
@@ -136,7 +137,7 @@ function WhenDoneBubble({
     <div className="group/bubble-row flex w-full items-end justify-end gap-1 pb-0.5">
       <div
         className={cn(
-          "flex shrink-0 items-center pb-1.75 opacity-0 group-hover/bubble-row:opacity-100 focus-within:opacity-100",
+          "flex shrink-0 items-center pb-2 opacity-0 group-hover/bubble-row:opacity-100 focus-within:opacity-100",
           isMenuOpen && "opacity-100",
         )}
       >
@@ -213,7 +214,7 @@ function WhenDoneBubble({
       </div>
       <div
         className={cn(
-          "max-w-[80%] rounded-2xl rounded-br-md border-[1.5px] border-dashed bg-background px-3.5 py-2 text-sm break-words whitespace-pre-wrap text-foreground/75",
+          "max-w-[80%] rounded-2xl rounded-br-md border-[1.5px] border-dashed bg-background px-[12.5px] py-[6.5px] text-[15px] leading-5.5 break-words whitespace-pre-wrap text-brand-500 dark:text-brand-300",
           OUTLINE,
         )}
         // The bubble's own menu, as its ⋯ opens it, unless words in it are
@@ -270,7 +271,7 @@ function EditWhenDone({
   return (
     <div className="flex w-full flex-col items-end gap-2 pb-2">
       <Textarea
-        className="max-w-[80%]"
+        className="max-w-[80%] px-3.5 text-[15px] leading-5.5 md:text-[15px]"
         onChange={(event) => {
           setWords(event.target.value);
           keep(event.target.value);

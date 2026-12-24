@@ -4,6 +4,8 @@ import { FOLDER_VARIABLES } from "../constants";
 import { AbsolutePathSchema } from "../schemas/paths";
 import { appExecPath } from "./app-exec-path";
 import { writeRuntimeFile } from "./capabilities/runtime-file";
+import { dlxFolder } from "./dlx-folder";
+import { mxcState } from "./native-sandbox/mxc";
 import { PYTHON_BASE_PTH_FILE, pythonBaseDir } from "./python-base";
 import { runtimeLayout } from "./runtime-dir";
 import { nodeToolsEnv } from "./tool-isolation";
@@ -16,7 +18,13 @@ import {
 import { getWorkspaceConfig } from "./workspace-config";
 
 /** The names the shell answers with `pnpm dlx`. */
-const DLX_PROGRAMS = ["npx", "pnpx", "pnx"] as const;
+const DLX_PROGRAMS = ["npm", "npx", "pnpx", "pnx"] as const;
+
+/** What `pnpm dlx` fetches and runs as `npm`. */
+export const NPM_PACKAGE = "npm@12";
+
+/** npm's program in a folder it is installed in, its own package's or a Node's. */
+const NPM_CLI = path.join("node_modules", "npm", "bin", "npm-cli.js");
 
 /** The names the shell answers with `uv pip`. */
 const PIP_PROGRAMS = ["pip", "pip3"] as const;
@@ -37,6 +45,13 @@ interface ProgramSettings {
   bin: string;
   node: string;
   nodeEnv: Record<string, string>;
+  npmCli: string;
+  /**
+   * Where the shell's `npm` was installed outside the sandbox, on a computer
+   * whose sandbox refuses the links `pnpm dlx` makes; undefined elsewhere.
+   */
+  npmInstalled: string | undefined;
+  npmPackage: string;
   pnpm: string;
   pnpmEnv: Record<string, string>;
   /** The Python version a virtualenv is made from. */
@@ -51,15 +66,16 @@ interface ProgramSettings {
 }
 
 /**
- * `npx`, `pnpx`, `pnx`, `pip` and `pip3` as programs in the runtime folder's
- * `bin/`, for what starts them by name rather than through the shell: a
- * wrapper (`nohup npx …`, `xargs pip …`), a package script, a Python
+ * `npm`, `npx`, `pnpx`, `pnx`, `pip` and `pip3` as programs in the runtime
+ * folder's `bin/`, for what starts them by name rather than through the
+ * shell: a wrapper (`nohup npx …`, `xargs pip …`), a package script, a Python
  * `subprocess.run(["pip", …])`. Each does what the shell's command of that
- * name does, with the app's own pnpm and uv: the three run `pnpm dlx` with
- * the chats' store and settings, and the two run `uv pip` into the nearest
- * virtualenv, making the one at the root of the work folder where there is
- * none. Written whenever what is there differs, and never failing the
- * command they are written for.
+ * name does, with the app's own pnpm and uv: the first four run `pnpm dlx`
+ * with the chats' store and settings (`npm` as a package it fetches, or one
+ * already installed where the sandbox refuses the links dlx makes), and the
+ * last two run `uv pip` into the nearest virtualenv, making the one at the
+ * root of the work folder where there is none. Written whenever what is there
+ * differs, and never failing the command they are written for.
  */
 export async function ensureBinPrograms(): Promise<void> {
   const { nodeExecEnv, pnpmBinPath, runtimeDir, uvBinPath } =
@@ -73,6 +89,9 @@ export async function ensureBinPrograms(): Promise<void> {
     bin,
     node: appExecPath(),
     nodeEnv: nodeExecEnv,
+    npmCli: NPM_CLI,
+    npmInstalled: mxcState() === "works" ? dlxFolder([NPM_PACKAGE]) : undefined,
+    npmPackage: NPM_PACKAGE,
     pnpm: pnpmBinPath,
     // What `runPnpmCommand` gives the shell's `pnpx`.
     pnpmEnv: {
@@ -208,8 +227,42 @@ function ownProgram(word) {
   return existsSync(file) ? file : undefined;
 }
 
+/**
+ * npm without \`pnpm dlx\`: the one the shell's own npm runs, else the
+ * person's, the first on the PATH, with the Node it came with.
+ */
+function installedNpm() {
+  const folders = (process.env.PATH ?? "").split(path.delimiter);
+  const env = { ...process.env, ...SETTINGS.nodeEnv };
+  const own = path.join(SETTINGS.npmInstalled, SETTINGS.npmCli);
+  if (existsSync(own)) {
+    return run(SETTINGS.node, [own, ...args], { env });
+  }
+  for (const folder of folders) {
+    const cli = path.join(folder, SETTINGS.npmCli);
+    const node = path.join(folder, isWindows ? "node.exe" : "node");
+    if (path.isAbsolute(folder) && existsSync(cli)) {
+      return existsSync(node)
+        ? run(node, [cli, ...args])
+        : run(SETTINGS.node, [cli, ...args], { env });
+    }
+  }
+  process.stderr.write(
+    "npm: not installed yet for a script to use. Run \`npm --version\` once as a command of its own, which installs it, then run this again.\\n",
+  );
+  return 1;
+}
+
 function dlx() {
-  const words = name === "npx" ? withoutNpxFlags(args) : args;
+  if (name === "npm" && SETTINGS.npmInstalled) {
+    return installedNpm();
+  }
+  const words =
+    name === "npm"
+      ? [SETTINGS.npmPackage, ...args]
+      : name === "npx"
+        ? withoutNpxFlags(args)
+        : args;
   const env = { ...process.env, ...SETTINGS.nodeEnv };
   const own = ownProgram(words[0]);
   if (own) {

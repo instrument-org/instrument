@@ -1,4 +1,4 @@
-import { displayLocale } from "@/client/lib/display-locale";
+import { aboutFiles, troubledFiles } from "@/client/components/toast-leads";
 import { toast } from "@/client/lib/toast";
 import { isMacOS } from "@/client/lib/utils";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
@@ -8,7 +8,7 @@ import { useClashQuestions } from "./clash-dialog";
 import {
   fileActionFailed,
   keptInPlaceToast,
-  placedMessage,
+  placedWords,
   protectionBlocked,
   undoInTurn,
   useKeptInPlace,
@@ -86,10 +86,16 @@ export function usePlaceInto({
     }
     const kept =
       mode === "move"
-        ? sources.map((source) => keptInPlace(source.hostPath)).find(Boolean)
+        ? sources
+            .map((source) => ({
+              reason: keptInPlace(source.hostPath),
+              source: { isFolder: source.isFolder, path: source.hostPath },
+            }))
+            .find(isKept)
         : undefined;
     if (kept) {
-      keptInPlaceToast("Couldn’t move that", kept);
+      const { line, what } = troubledFiles([kept.source]);
+      keptInPlaceToast(`Couldn’t move ${what}`, kept.reason, line);
       return;
     }
     const paths = sources.map((source) => source.hostPath);
@@ -131,9 +137,16 @@ export function usePlaceInto({
     try {
       outcome = await askAndPlace();
     } catch (error) {
+      const { line, what } = troubledFiles(
+        sources.map((source) => ({
+          isFolder: source.isFolder,
+          path: source.hostPath,
+        })),
+      );
       fileActionFailed(
-        mode === "move" ? "Couldn’t move that" : "Couldn’t copy that",
+        mode === "move" ? `Couldn’t move ${what}` : `Couldn’t copy ${what}`,
         error,
+        line,
       );
       reread();
       return;
@@ -145,81 +158,93 @@ export function usePlaceInto({
     }
     const { failure, journalId, placed, protection, skipped, trashed } =
       outcome;
+    const folders = new Set(
+      sources.flatMap((source) => (source.isFolder ? [source.hostPath] : [])),
+    );
     if (placed.length > 0) {
       onPlaced?.({
-        folders: new Set(
-          sources.flatMap((source) =>
-            source.isFolder ? [source.hostPath] : [],
-          ),
-        ),
+        folders,
         into,
         placed,
       });
     }
     focus?.();
-    const message = placedMessage({
+    const skippedFor = (why: (typeof skipped)[number]["why"]) =>
+      skipped.flatMap((each) => (each.why === why ? [each.source] : []));
+    const there = skippedFor("already-there");
+    const words = placedWords({
+      changed: skippedFor("changed"),
       folderName,
+      mode,
       placed,
-      skipped: skipped.filter((each) => each.why === "answered").length,
+      skipped: skippedFor("answered").length,
+      there,
     });
-    // What a Replace put in the Trash cannot be put back from here, so
-    // that toast shows where it went instead of offering Undo. Showing it
-    // is the Mac's: the Finder reveals it, or opens the Trash.
-    const [firstTrashed] = trashed;
-    if (message && firstTrashed) {
-      toast(message, {
-        action: isMacOS()
-          ? {
-              label: "Show in Trash",
-              onClick: () => {
-                void rpcClient.files.showInTrash
-                  .call({
-                    inTrash: firstTrashed.inTrash,
-                  })
-                  .catch((error: unknown) => {
-                    toast.error("Couldn’t show the Trash", { cause: error });
-                  });
+    if (words) {
+      const { description, named, title } = words;
+      const { lead, line } = aboutFiles(
+        named === "placed"
+          ? placed.map((each) => ({
+              isFolder: folders.has(each.from),
+              isThere: true,
+              path: each.path,
+            }))
+          : there.map((path) => ({ isFolder: folders.has(path), path })),
+      );
+      // The sentence says the rest where there is one, and a lone file's
+      // name stays unless the title has it.
+      const isNamed =
+        description === undefined ||
+        (placed.length === 1 && placed[0]?.replaced === false);
+      const about = {
+        description,
+        lead,
+        ...(isNamed && { line }),
+      };
+      // What a Replace put in the Trash cannot be put back from here, so
+      // that toast shows where it went instead of offering Undo. Showing it
+      // is the Mac's: the Finder reveals it, or opens the Trash.
+      const [firstTrashed] = trashed;
+      if (named === "nothing") {
+        toast.info(title, { description });
+      } else if (firstTrashed) {
+        toast(title, {
+          ...about,
+          action: isMacOS()
+            ? {
+                label: "Show in Trash",
+                onClick: () => {
+                  void rpcClient.files.showInTrash
+                    .call({
+                      inTrash: firstTrashed.inTrash,
+                    })
+                    .catch((error: unknown) => {
+                      toast.error("Couldn’t show the Trash", { cause: error });
+                    });
+                },
+              }
+            : undefined,
+        });
+      } else {
+        toastWithUndo(
+          title,
+          journalId === null || named === "there"
+            ? null
+            : {
+                journalIds: [journalId],
+                undo: () => {
+                  if (undo) {
+                    undo([journalId]);
+                  } else {
+                    void undoPlaced([journalId]);
+                  }
+                },
               },
-            }
-          : undefined,
-      });
-    } else if (message) {
-      toastWithUndo(
-        message,
-        journalId === null
-          ? null
-          : {
-              journalIds: [journalId],
-              undo: () => {
-                if (undo) {
-                  undo([journalId]);
-                } else {
-                  void undoPlaced([journalId]);
-                }
-              },
-            },
-      );
+          about,
+        );
+      }
     }
-    // Said apart from what was done, so nothing that stopped short or was
-    // passed over goes unmentioned.
-    const changed = skipped.filter((each) => each.why === "changed");
-    const [first] = changed;
-    if (first) {
-      toast(
-        changed.length === 1
-          ? `“${nameOf(first.source)}” changed before it could be put there, so it was left where it was.`
-          : `${changed.length.toLocaleString(displayLocale)} items changed before they could be put there, so they were left where they were.`,
-      );
-    }
-    const there = skipped.filter((each) => each.why === "already-there");
-    const [firstThere] = there;
-    if (firstThere) {
-      toast(
-        there.length === 1
-          ? `“${nameOf(firstThere.source)}” is already in “${folderName}”.`
-          : `${there.length.toString()} of these are already in “${folderName}”.`,
-      );
-    }
+    // Said apart from what was done: it is a trouble, and may need a fix.
     if (protection) {
       protectionBlocked(protection);
     } else if (failure) {
@@ -231,4 +256,10 @@ export function usePlaceInto({
     reread();
   };
   return { dialog: clashQuestions.dialog, placeInto };
+}
+
+function isKept<T extends { reason: string | undefined }>(
+  each: T,
+): each is T & { reason: string } {
+  return each.reason !== undefined;
 }

@@ -4,7 +4,7 @@ import {
   resolveThroughAliases,
   serveStaticFile,
 } from "@instrument-org/workspace/electron";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -16,6 +16,7 @@ import { PICTURE_SIZE_HEADER } from "@/shared/picture-size-header";
 import { downloadFromCloud } from "./cloud-download";
 import { isDataless } from "./dataless";
 import { iCloudFileState } from "./icloud-file";
+import { listedThumbnail } from "./listed-thumbnail";
 import { resolveAlias } from "./mac-native";
 import { pictureSize } from "./picture-size";
 import { remoteImageResponse } from "./remote-images";
@@ -27,6 +28,7 @@ import {
 import {
   fileThumbnail,
   fileThumbnailDeps,
+  type Thumbnail,
   THUMBNAIL_SIZES,
 } from "./file-thumbnails";
 import { storyboardSheet, videoStoryboardDeps } from "./video-storyboard";
@@ -145,6 +147,39 @@ export function isComputerFileHost(hostname: string) {
   return hostname.startsWith(HOST_PREFIX);
 }
 
+function thumbnailSizeOf(asked: string | undefined) {
+  return THUMBNAIL_SIZES.find((entry) => String(entry) === asked);
+}
+
+/** `&theme=dark`: the app's theme, which a page or a document is drawn in. */
+function themeOf(asked: string | undefined) {
+  return asked === "dark" ? "dark" : "light";
+}
+
+/**
+ * A thumbnail, drawn from the file as it is now, so only a caller naming the
+ * mtime it listed is told to keep it. A page photographed before it finished
+ * loading is kept by nobody, so the next ask draws it again.
+ */
+function thumbnailResponse(
+  c: Context,
+  drawn: Thumbnail,
+  modifiedAt: number | undefined,
+) {
+  const versionMatches =
+    modifiedAt !== undefined && c.req.query("version") === String(modifiedAt);
+  c.header(
+    "Cache-Control",
+    !drawn.complete
+      ? "no-store"
+      : versionMatches
+        ? `public, max-age=${IMMUTABLE_CACHE_SECONDS}, immutable`
+        : "no-cache",
+  );
+  c.header("Content-Type", drawn.format === "jpg" ? "image/jpeg" : "image/png");
+  return c.body(new Uint8Array(drawn.bytes));
+}
+
 const app = new Hono();
 
 app.all("/*", async (c) => {
@@ -154,6 +189,20 @@ app.all("/*", async (c) => {
   const asked = hostPathOfComputerFileUrl(new URL(c.req.url));
   if (asked === undefined) {
     return c.notFound();
+  }
+  // `?thumbnail=64&listed`: a picture for a file a tab or a list names, whose
+  // folder nobody has opened. Answered before anything below touches the
+  // file, since following an alias or reading it may put macOS's folder
+  // prompt up (`listed-thumbnail.ts`).
+  if (c.req.query("listed") !== undefined) {
+    const size = thumbnailSizeOf(c.req.query("thumbnail"));
+    const listed =
+      size === undefined
+        ? null
+        : await listedThumbnail(asked, size, themeOf(c.req.query("theme")));
+    return listed
+      ? thumbnailResponse(c, listed.drawn, listed.modifiedAt)
+      : c.notFound();
   }
   const hostPath = await resolveThroughAliases(asked, resolveAlias);
   // The renderer's own origin is never this scheme, so every read is
@@ -205,39 +254,21 @@ app.all("/*", async (c) => {
   // picture of it, which the renderer answers with the file's type icon.
   const thumbnail = c.req.query("thumbnail");
   if (thumbnail !== undefined) {
-    const size = THUMBNAIL_SIZES.find((entry) => String(entry) === thumbnail);
+    const size = thumbnailSizeOf(thumbnail);
     if (size === undefined) {
       return c.notFound();
     }
-    // `&theme=dark`: the app's theme, which a page or a document is drawn in.
-    const theme = c.req.query("theme") === "dark" ? "dark" : "light";
     const drawn = await fileThumbnail(
       hostPath,
       size,
       fileThumbnailDeps(),
-      theme,
+      themeOf(c.req.query("theme")),
     ).catch(() => null);
     if (!drawn) {
       return c.notFound();
     }
-    // Drawn from the file as it is now, so only a caller naming the mtime it
-    // listed is told to keep it. A page photographed before it finished
-    // loading is kept by nobody, so the next ask draws it again.
     const stats = await fs.stat(hostPath).catch(() => null);
-    const versionMatches =
-      stats !== null && c.req.query("version") === String(stats.mtimeMs);
-    let cacheControl = "no-store";
-    if (drawn.complete) {
-      cacheControl = versionMatches
-        ? `public, max-age=${IMMUTABLE_CACHE_SECONDS}, immutable`
-        : "no-cache";
-    }
-    c.header("Cache-Control", cacheControl);
-    c.header(
-      "Content-Type",
-      drawn.format === "jpg" ? "image/jpeg" : "image/png",
-    );
-    return c.body(new Uint8Array(drawn.bytes));
+    return thumbnailResponse(c, drawn, stats?.mtimeMs);
   }
   // A folder is there but is not a file this serves. A 404 would tell a file
   // card or a path chip it is gone, so it gets a 409 of its own.

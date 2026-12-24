@@ -33,7 +33,8 @@ import {
 } from "./activity";
 import { listChatIds } from "./chat-records";
 import { listChildTasks } from "./children";
-import { deviceAskStates, turnEndedAt } from "./tasks-elsewhere";
+import { deviceAskStates } from "./tasks-elsewhere";
+import { turnEndedAt } from "./turn-ended-at";
 import { latestStepIn } from "./step-label";
 import { shownTitleFrom } from "./shown-title";
 import { excerptOf } from "./reply-excerpt";

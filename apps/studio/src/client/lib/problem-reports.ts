@@ -60,6 +60,7 @@ const UnsentFeedbackSchema = z.object({
   note: z.string(),
   sendActions: z.boolean(),
   sendChat: z.boolean(),
+  suggestedApp: z.string().optional(),
   surface: z.string(),
   tag: FeedbackTagSchema.optional(),
   writeups: z.array(z.object({ text: z.string(), title: z.string() })),
@@ -80,6 +81,7 @@ function keptOf(draft: FeedbackDraft): z.input<typeof UnsentFeedbackSchema> {
     note: draft.note,
     sendActions: draft.sendActions,
     sendChat: draft.sendChat,
+    suggestedApp: draft.suggestedApp,
     surface: draft.request.surface,
     tag: draft.tag,
     writeups: draft.writeups,
@@ -134,7 +136,7 @@ export function restoreUnsentFeedback() {
   const { draft, request } = draftOf(kept.data);
   store.set(feedbackDraftAtom, draft);
   keepUnsentFeedback(draft);
-  toast("Your feedback didn’t finish sending.", {
+  toast("Your feedback didn’t finish sending", {
     action: {
       label: "Open",
       onClick: () => {
@@ -152,11 +154,18 @@ function draftOf({
   note,
   sendActions,
   sendChat,
+  suggestedApp,
   surface,
   tag,
   writeups,
 }: z.output<typeof UnsentFeedbackSchema>) {
-  const request = feedbackReport({ answerTo, chatId, surface, tag });
+  const request = feedbackReport({
+    answerTo,
+    chatId,
+    suggestedApp,
+    surface,
+    tag,
+  });
   return {
     draft: {
       ...newFeedbackDraft(request),

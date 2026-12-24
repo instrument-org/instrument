@@ -19,6 +19,13 @@ export interface HostRun {
 
 /** How one run of the host process ended. */
 export interface HostRunEnd {
+  /**
+   * Set where the run's end cut off what it was doing without the app
+   * asking (`CUT_OFF`: a crash, running out of memory, the heartbeat's kill
+   * of a host that stopped answering, a kill from outside the app) rather
+   * than the quit or a development seam.
+   */
+  cutOff?: true;
   pid: number;
   /** Why it ended, as the supervisor tells it (`HostEnd`'s reason, or `unresponsive`). */
   reason: string;

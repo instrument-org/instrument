@@ -25,6 +25,7 @@ import { driveAsks, driveOwedAsks, openSignInsOf } from "../chat/drive-asks";
 import { chatDir } from "../record-folders";
 import { ChatRecords, writingChatRecords } from "../records/chat-records";
 import { newDeviceId } from "../records/device-id";
+import { appEventOf } from "./changed";
 import { type AppConnectionStatus, readConnection } from "./connection";
 import { startAppEvents } from "./events";
 import { AppSlugSchema } from "./manifest";
@@ -213,7 +214,7 @@ async function chatWithCard({
   ]);
   // What the call's own run records.
   await recordSignIn(
-    { chatId, messageId, partId, sessionId },
+    { chatId, messageId, partId, sessionId, signal: undefined },
     apps.map(([slug, name]) => ({ name, slug })),
     notAsked.length === 0
       ? undefined
@@ -238,7 +239,7 @@ async function answerRow(
   event: "connected" | "declined" | "failed",
 ) {
   await setStatus(slug, event);
-  publisher.publish("app.event", { event, name: slug, slug });
+  publisher.publish("app.event", await appEventOf(slug, { event }));
   await new Promise((resolve) => setTimeout(resolve, 20));
 }
 
@@ -643,6 +644,7 @@ describe("a card's row asking for X's Grok plan", () => {
         messageId: StoreId.newMessageId(),
         partId: StoreId.newPartId(),
         sessionId,
+        signal: undefined,
       },
       [{ name: "X", plan: "grok", slug: "x" }],
       undefined,

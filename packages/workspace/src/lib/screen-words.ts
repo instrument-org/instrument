@@ -8,7 +8,7 @@
 /** The card `instrument window wait` raises: the page is done with, or skipped, or brought up while it is out of sight. */
 export const WAIT_CARD_WORDS = {
   done: "Done",
-  show: "Show Page",
+  show: "Show page",
   skip: "Skip",
 } as const;
 

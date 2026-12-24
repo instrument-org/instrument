@@ -24,11 +24,8 @@ import {
   undoInTurn,
   type useKeptInPlace,
 } from "./finder-actions";
-import {
-  nameOf,
-  relativeHostPath,
-  segmentsOf,
-} from "@/shared/window/host-path";
+import { nameOf, relativeHostPath } from "@/shared/window/host-path";
+import { aboutFiles, troubledFiles } from "@/client/components/toast-leads";
 import { usePlaceInto } from "./place-into";
 import { toastWithUndo, withdrawUndoOffer } from "./undo-offers";
 import { type GoFiles } from "./use-files-step";
@@ -86,6 +83,21 @@ export function useFinderFileActions({
     // opens on the row as soon as the re-read puts the folder there.
     fileSystemRef.current?.startRename(`${parent.prefix}${nameOf(made.path)}/`);
   };
+  /** Says why the first of the picked items that has to stay does; whether one did. */
+  const saysKept = (
+    picked: readonly FileSystemItem[],
+    couldNot: (what: string) => string,
+  ) => {
+    for (const item of picked) {
+      const reason = keptInPlace(item);
+      if (reason !== undefined) {
+        const { line, what } = troubledFiles([subjectOf(item)]);
+        keptInPlaceToast(couldNot(what), reason, line);
+        return true;
+      }
+    }
+    return false;
+  };
   // A failure is said and thrown on, so the browser opens the name field
   // again with what was typed.
   const rename = async (item: FileSystemItem, name: string) => {
@@ -93,7 +105,6 @@ export function useFinderFileActions({
     if (!hostPath) {
       throw new Error("Nothing on this computer to rename");
     }
-    const shownName = item.name ?? item.path;
     let renamed: string;
     try {
       ({ path: renamed } = await rpcClient.files.rename.call({
@@ -101,7 +112,8 @@ export function useFinderFileActions({
         path: hostPath,
       }));
     } catch (error) {
-      fileActionFailed(`Couldn’t rename “${shownName}”`, error);
+      const { line, what } = troubledFiles([subjectOf(item)]);
+      fileActionFailed(`Couldn’t rename ${what}`, error, line);
       throw error;
     }
     // The thing renamed stays selected under its new name, so the column it
@@ -118,9 +130,7 @@ export function useFinderFileActions({
   };
   const duplicate = async (selected: FileSystemItem[]) => {
     const picked = outermostOf(selected);
-    const kept = picked.map(keptInPlace).find(Boolean);
-    if (kept) {
-      keptInPlaceToast("Couldn’t make a copy", kept);
+    if (saysKept(picked, (what) => `Couldn’t copy ${what}`)) {
       return;
     }
     const copyEach = async () => {
@@ -141,7 +151,8 @@ export function useFinderFileActions({
       await copyEach();
       focusBrowser();
     } catch (error) {
-      fileActionFailed("Couldn’t make a copy", error);
+      const { line, what } = troubledFiles(picked.map(subjectOf));
+      fileActionFailed(`Couldn’t copy ${what}`, error, line);
     }
     reread();
   };
@@ -153,7 +164,8 @@ export function useFinderFileActions({
   // inside a selected folder goes with the folder (`outermostOf`).
   const store = useStore();
   const copyFiles = async (selected: FileSystemItem[]) => {
-    const hostPaths = outermostOf(selected).map(hostPathOfItem).filter(Boolean);
+    const picked = outermostOf(selected);
+    const hostPaths = picked.map(hostPathOfItem).filter(Boolean);
     if (hostPaths.length === 0) {
       return;
     }
@@ -162,17 +174,17 @@ export function useFinderFileActions({
       store.set(filesCutAtom, []);
       focusBrowser();
     } catch (error) {
-      fileActionFailed("Couldn’t copy that", error);
+      const { line, what } = troubledFiles(picked.map(subjectOf));
+      fileActionFailed(`Couldn’t copy ${what}`, error, line);
     }
   };
   const cutFiles = async (selected: FileSystemItem[]) => {
-    const hostPaths = outermostOf(selected).map(hostPathOfItem).filter(Boolean);
+    const picked = outermostOf(selected);
+    const hostPaths = picked.map(hostPathOfItem).filter(Boolean);
     if (hostPaths.length === 0) {
       return;
     }
-    const kept = hostPaths.map(keptInPlace).find(Boolean);
-    if (kept) {
-      keptInPlaceToast("Couldn’t move that", kept);
+    if (saysKept(picked, (what) => `Couldn’t move ${what}`)) {
       return;
     }
     try {
@@ -180,7 +192,8 @@ export function useFinderFileActions({
       store.set(filesCutAtom, hostPaths);
       focusBrowser();
     } catch (error) {
-      fileActionFailed("Couldn’t cut that", error);
+      const { line, what } = troubledFiles(picked.map(subjectOf));
+      fileActionFailed(`Couldn’t cut ${what}`, error, line);
     }
   };
   const copyPaths = async (picked: FileSystemItem[]) => {
@@ -201,25 +214,22 @@ export function useFinderFileActions({
     if (hostPaths.length === 0) {
       return;
     }
-    const kept = hostPaths.map(keptInPlace).find(Boolean);
-    if (kept) {
-      keptInPlaceToast(
-        `Couldn’t move that to the ${osConventions().trash}`,
-        kept,
-      );
+    const couldNot = (what: string) =>
+      `Couldn’t move ${what} to the ${osConventions().trash}`;
+    if (saysKept(picked, couldNot)) {
       return;
     }
     // Read before they go, while their rows still say what follows them.
     const next =
       fileSystemRef.current?.rowAfter(picked.map((item) => item.path)) ?? null;
-    const toTrash = hostPaths;
+    const toTrash = picked.map(subjectOf).filter(({ path }) => path !== "");
     // What went, by the journal entries that bring each back: the toast's
     // Undo is about these whatever is done after them.
     const undoable: string[] = [];
     let moved = 0;
     let failed = false;
     try {
-      await trashInTurn(toTrash, (journalId) => {
+      await trashInTurn(hostPaths, (journalId) => {
         moved += 1;
         if (journalId !== null) {
           undoable.push(journalId);
@@ -227,10 +237,9 @@ export function useFinderFileActions({
       });
     } catch (error) {
       failed = true;
-      fileActionFailed(
-        `Couldn’t move that to the ${osConventions().trash}`,
-        error,
-      );
+      // The one it stopped at.
+      const { line, what } = troubledFiles(toTrash.slice(moved, moved + 1));
+      fileActionFailed(couldNot(what), error, line);
     }
     if (!failed) {
       // The row after what went is selected, the way the Finder leaves it,
@@ -253,13 +262,12 @@ export function useFinderFileActions({
     }
     reread();
     if (moved > 0) {
-      const [only] = toTrash;
       // Offered only when the app found every one of them in the Trash
       // and so can put them all back.
       toastWithUndo(
-        moved === 1 && only
-          ? `Moved “${segmentsOf(only).at(-1) ?? only}” to the ${osConventions().trash}`
-          : `Moved ${moved.toLocaleString(displayLocale)} items to the ${osConventions().trash}`,
+        moved === 1
+          ? `Moved to ${osConventions().trash}`
+          : `Moved ${moved.toLocaleString(displayLocale)} items to ${osConventions().trash}`,
         undoable.length === moved
           ? {
               journalIds: undoable,
@@ -268,6 +276,7 @@ export function useFinderFileActions({
               },
             }
           : null,
+        aboutFiles(toTrash.slice(0, moved)),
       );
     }
   };
@@ -427,4 +436,12 @@ async function trashInTurn(
     const { journalId } = await rpcClient.files.trash.call({ path });
     onTrashed(journalId);
   }
+}
+
+/** An item as a toast names one. */
+function subjectOf(item: FileSystemItem) {
+  return {
+    isFolder: item.kind === "folder",
+    path: hostPathOfItem(item),
+  };
 }

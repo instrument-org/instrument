@@ -1,6 +1,7 @@
 import { displayLocale } from "@/client/lib/display-locale";
 import { deleteProjectModalAtom } from "@/client/atoms/delete-project-modal";
 import { FolderTrail } from "@/client/components/folder-trail";
+import { ProjectLead } from "@/client/components/toast-leads";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,10 +13,12 @@ import {
 } from "@/client/components/ui/alert-dialog";
 import { Checkbox } from "@/client/components/ui/checkbox";
 import { chatListOptions } from "@/client/components/window/chat-list-query";
-import { type Project } from "@/client/components/window/chats";
 import { isTurnRunning } from "@/client/components/window/delete-chat";
 import { projectReadAs } from "@/client/components/window/project-wells";
-import { useDeleteProjectNow } from "@/client/components/window/use-delete-project";
+import {
+  type ProjectToDelete,
+  useDeleteProjectNow,
+} from "@/client/components/window/use-delete-project";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -84,7 +87,7 @@ function DeleteProjectSheet({
   project,
 }: {
   onClose: () => void;
-  project: Pick<Project, "id" | "name">;
+  project: ProjectToDelete;
 }) {
   const deleteNow = useDeleteProjectNow();
   const [isFolderChecked, setFolderChecked] = useState(false);
@@ -129,7 +132,7 @@ function DeleteProjectSheet({
       open
     >
       <AlertDialogContent aria-describedby={undefined} maxWidth="28rem">
-        <AlertDialogHeader>
+        <AlertDialogHeader lead={<ProjectLead project={project} />}>
           <AlertDialogTitle>{`Delete “${project.name}”?`}</AlertDialogTitle>
         </AlertDialogHeader>
         {(folder !== undefined || chats.length > 0) && (
@@ -175,7 +178,9 @@ function DeleteProjectSheet({
             onClick={() => {
               onClose();
               deleteNow(project, {
-                chats: isChatsGoing ? chats.map((chat) => chat.id) : [],
+                chats: isChatsGoing
+                  ? chats.map(({ id, title }) => ({ id, title }))
+                  : [],
                 folderName: isFolderGoing ? folderName : undefined,
               });
             }}
@@ -193,7 +198,7 @@ function DeleteProjectSheet({
   );
 }
 
-/** One more thing to delete with the project, with where it is under it. */
+/** One more thing to delete with the project, with where it is under it: its box under the project's mark, its words under the title. */
 function AlsoBox({
   checked,
   detail,
@@ -207,15 +212,17 @@ function AlsoBox({
 }) {
   const id = useId();
   return (
-    <label className="flex cursor-default items-start gap-3 rounded-lg px-1 py-1.5">
-      <Checkbox
-        aria-labelledby={`${id}-label`}
-        checked={checked}
-        className="mt-0.5"
-        onCheckedChange={(value) => {
-          onCheckedChange(value === true);
-        }}
-      />
+    <label className="flex cursor-default items-start gap-4 py-1.5">
+      <span className="flex w-12 shrink-0 justify-center">
+        <Checkbox
+          aria-labelledby={`${id}-label`}
+          checked={checked}
+          className="mt-0.5"
+          onCheckedChange={(value) => {
+            onCheckedChange(value === true);
+          }}
+        />
+      </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-sm" id={`${id}-label`}>
           {label}

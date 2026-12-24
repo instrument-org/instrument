@@ -122,7 +122,9 @@ function UndoLabel() {
       {isKeyFree && (
         <span
           aria-hidden
-          className="text-xs font-normal text-muted-foreground"
+          // On the toast in front alone, the one ⌘Z undoes; one on its way
+          // out keeps them, so it holds its width.
+          className="text-xs font-normal text-(--toast-fg)/90 in-[[data-front=false]:not([data-removed=true])]:hidden"
           data-undo-keys
         >
           {/* As text (`⌘Z`, `Ctrl+Z`): caps would be a box in the button's box. */}

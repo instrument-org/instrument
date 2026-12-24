@@ -3,10 +3,7 @@ import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import nodePath from "node:path";
 
 import { type ChatId } from "../../schemas/chat-id";
-import {
-  filterShellOutput,
-  shellSpelledSlashedPaths,
-} from "../filter-shell-output";
+import { shellSpelledSlashedPaths } from "../filter-shell-output";
 import { hostPathWithin, realHostPath } from "../host-path";
 import { nativeCommandsSandboxed } from "../native-sandbox";
 import { isAtOrUnder } from "../path-containment";
@@ -25,7 +22,7 @@ import {
 import { recordRefusals } from "./command-runs";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
 import { defineNativeCommand } from "./pipe-stage";
-import { resolveCommandContext, subprocessStdin } from "./utils";
+import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
 
 export const RG_COMMAND = {
   description: "Search file contents and list files (ripgrep).",
@@ -35,11 +32,12 @@ export const RG_COMMAND = {
 /**
  * The most stdout `rg` may write before it is stopped, in characters.
  *
- * Every byte of it is collected, rewritten, and filtered on the main thread,
- * then handed whole to the next pipeline stage, since just-bash pipelines do not
- * stream (vercel-labs/just-bash#415). `rg --files` over a few large attached
- * folders prints about 50 MB of paths, and piping that into `rg -i` or `head`
- * froze the window for eight seconds and grew the heap by 2 GB; the same search
+ * Every byte of it is collected, rewritten, and filtered on the shell's
+ * thread, then handed whole to the next pipeline stage, since just-bash
+ * pipelines do not stream (vercel-labs/just-bash#415). `rg --files` over a few
+ * large attached folders prints about 50 MB of paths, and piping that into
+ * `rg -i` or `head` held the thread for eight seconds and grew the heap by
+ * 2 GB; the same search
  * filtered inside ripgrep with `--iglob` took 26 ms. A later stage cannot stop
  * the producer, so the cap is on the producer.
  */
@@ -194,15 +192,11 @@ export function createRgCommand({
         }
         const streams = mapStreams(
           shimOutput(result, RG_COMMAND.name),
-          (text) =>
-            filterShellOutput(
-              // `--path-separator=/` makes ripgrep print its paths with `/`,
-              // so only the drive on them is left to respell. The separator
-              // rewrite would take the backslashes inside a matched line and
-              // a `--json` escape with it.
-              shellSpelledSlashedPaths(text),
-              { rewriteSeparators: false },
-            ),
+          // `--path-separator=/` makes ripgrep print its paths with `/`, so
+          // only the drive on them is left to respell. The separator rewrite
+          // would take the backslashes inside a matched line and a `--json`
+          // escape with it.
+          (text) => shellSpelledSlashedPaths(text),
         );
         return {
           exitCode: leftOut === "" ? (result.exitCode ?? 1) : 2,
@@ -286,7 +280,9 @@ function bridgePathArgs(
         refused.push(at);
         continue;
       }
-      bridged.push(arg);
+      // The shell's `/tmp` on Windows is no path of the program's. A word
+      // that may be the pattern stays as written.
+      bridged.push(...(skippable.has(at) ? hostPathArgs([arg]) : [arg]));
       continue;
     }
     const refusal = operandRefusal(layout, named);

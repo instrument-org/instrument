@@ -11,7 +11,7 @@ import {
 import { drawPiece, joinPieces, type PiecesToJoin } from "./join-pieces";
 import { type Bitmap, encodePng } from "./png";
 
-const VIEWPORT = { clientHeight: 800, clientWidth: 1280 };
+const VIEWPORT = { clientHeight: 800, clientWidth: 1280, pageX: 0, pageY: 0 };
 
 /** A bitmap of one value per pixel, so a joined image reads as a grid of names. */
 function filled(width: number, height: number, value: number): Bitmap {
@@ -102,11 +102,15 @@ describe("cappedClip", () => {
 });
 
 describe("viewportPiecesOf", () => {
-  it("leaves a clip the viewport has room for whole, wherever it lies", () => {
-    const clip = { height: 800, scale: 1, width: 300, x: 20, y: 2869.875 };
-    expect(viewportPiecesOf(clip, VIEWPORT)).toEqual([
-      [{ clip, skip: { x: 0, y: 0 } }],
-    ]);
+  it("takes a clip the viewport has room for as one piece the viewport's size, wherever it lies", () => {
+    expect(
+      placed(
+        viewportPiecesOf(
+          { height: 80, scale: 1, width: 300, x: 20, y: 2869.875 },
+          VIEWPORT,
+        ),
+      ),
+    ).toEqual([[{ at: [20, 2869.875], size: [1280, 800], skip: [0, 0] }]]);
   });
 
   it("cuts a taller clip into viewport heights, the last reaching back over the one before", () => {
@@ -118,9 +122,9 @@ describe("viewportPiecesOf", () => {
         ),
       ),
     ).toEqual([
-      [{ at: [20, 2969.875], size: [512, 800], skip: [0, 0] }],
-      [{ at: [20, 3769.875], size: [512, 800], skip: [0, 0] }],
-      [{ at: [20, 3981.875], size: [512, 800], skip: [0, 588] }],
+      [{ at: [20, 2969.875], size: [1280, 800], skip: [0, 0] }],
+      [{ at: [20, 3769.875], size: [1280, 800], skip: [0, 0] }],
+      [{ at: [20, 3981.875], size: [1280, 800], skip: [0, 588] }],
     ]);
   });
 
@@ -153,8 +157,8 @@ describe("viewportPiecesOf", () => {
         ),
       ),
     ).toEqual([
-      [{ at: [0, 0], size: [100, 400], skip: [0, 0] }],
-      [{ at: [0, 100], size: [100, 400], skip: [0, 300] }],
+      [{ at: [0, 0], size: [640, 400], skip: [0, 0] }],
+      [{ at: [0, 100], size: [640, 400], skip: [0, 300] }],
     ]);
   });
 });
@@ -252,18 +256,26 @@ describe("captureClip", () => {
     };
   }
 
-  it("sends a clip the viewport has room for as asked", async () => {
-    const request = {
-      captureBeyondViewport: true,
-      clip: { height: 80, scale: 1, width: 300, x: 20, y: 2869.875 },
-      format: "png" as const,
-    };
-    const send = vi.fn().mockResolvedValue({ data: "AS-TAKEN" });
+  it("takes a clip the viewport has room for as one piece the viewport's size, and cuts the clip out of it", async () => {
+    const send = guest(20);
 
-    await expect(
-      captureClip({ join, request, send, viewport: VIEWPORT }),
-    ).resolves.toEqual({ data: "AS-TAKEN" });
-    expect(send.mock.calls).toEqual([[request]]);
+    const result = await gridOf(
+      captureClip({
+        join,
+        request: {
+          captureBeyondViewport: true,
+          clip: { height: 80, scale: 1, width: 300, x: 20, y: 2000 },
+          format: "png",
+        },
+        send,
+        viewport: VIEWPORT,
+      }),
+    );
+
+    expect(send.mock.calls.map(([request]) => request.clip)).toEqual([
+      { height: 800, scale: 1, width: 1280, x: 20, y: 2000 },
+    ]);
+    expect(result.grid).toEqual(["100", "101", "102", "103"]);
   });
 
   it("takes a clip taller than the viewport a viewport at a time, each row of the page once", async () => {
@@ -287,19 +299,19 @@ describe("captureClip", () => {
     expect(send.mock.calls.map(([request]) => request)).toEqual([
       {
         captureBeyondViewport: true,
-        clip: { height: 800, scale: 1, width: 512, x: 20, y: 1000 },
+        clip: { height: 800, scale: 1, width: 1280, x: 20, y: 1000 },
         format: "png",
         fromSurface: true,
       },
       {
         captureBeyondViewport: true,
-        clip: { height: 800, scale: 1, width: 512, x: 20, y: 1800 },
+        clip: { height: 800, scale: 1, width: 1280, x: 20, y: 1800 },
         format: "png",
         fromSurface: true,
       },
       {
         captureBeyondViewport: true,
-        clip: { height: 800, scale: 1, width: 512, x: 20, y: 2200 },
+        clip: { height: 800, scale: 1, width: 1280, x: 20, y: 2200 },
         format: "png",
         fromSurface: true,
       },
@@ -328,14 +340,14 @@ describe("captureClip", () => {
           format: "png",
         },
         send,
-        viewport: { clientHeight: 1600, clientWidth: 2560 },
+        viewport: { clientHeight: 1600, clientWidth: 2560, pageX: 0, pageY: 0 },
       }),
     );
 
     expect(send.mock.calls.map(([request]) => request.clip)).toEqual([
-      { height: 800, scale: 1, width: 512, x: 20, y: 1000 },
-      { height: 800, scale: 1, width: 512, x: 20, y: 1800 },
-      { height: 800, scale: 1, width: 512, x: 20, y: 2200 },
+      { height: 800, scale: 1, width: 1280, x: 20, y: 1000 },
+      { height: 800, scale: 1, width: 1280, x: 20, y: 1800 },
+      { height: 800, scale: 1, width: 1280, x: 20, y: 2200 },
     ]);
     expect(result.grid).toEqual([
       "5",
@@ -349,6 +361,73 @@ describe("captureClip", () => {
       "13",
       "14",
     ]);
+  });
+
+  it("takes pieces the viewport's whole size where the zoomed page measures it in fractions of a pixel", async () => {
+    const send = guest(200);
+
+    // At 110% the guest's 1280 by 800 viewport measures 1163.6 by 727.3 in
+    // the page's own pixels.
+    await captureClip({
+      join,
+      pageZoom: 1.1,
+      request: {
+        captureBeyondViewport: true,
+        clip: { height: 1000, scale: 1, width: 1163, x: 0, y: 0 },
+        format: "png",
+      },
+      send,
+      viewport: {
+        clientHeight: 727.272_705_078_125,
+        clientWidth: 1163.636_352_539_062_5,
+        pageX: 0,
+        pageY: 0,
+      },
+    });
+
+    expect(
+      send.mock.calls.map(([request]) => [
+        request.clip?.width,
+        request.clip?.height,
+      ]),
+    ).toEqual([
+      [1280, 800],
+      [1280, 800],
+    ]);
+  });
+
+  it("sizes a zoomed clip by the whole pixels it comes out as", async () => {
+    const asJoined = vi.fn((_pieces: PiecesToJoin) =>
+      Promise.resolve(new Uint8Array()),
+    );
+    // Two pixels to a unit.
+    const send = vi.fn((request: Protocol.Page.CaptureScreenshotRequest) =>
+      Promise.resolve({
+        data: encodePng(
+          filled(
+            Math.round((request.clip?.width ?? 0) * 2),
+            Math.round((request.clip?.height ?? 0) * 2),
+            0,
+          ),
+        ).toString("base64"),
+      }),
+    );
+
+    // 200 by 120 at 110% is 220.00000000000003 by 132.00000000000003.
+    await captureClip({
+      join: asJoined,
+      pageZoom: 1.1,
+      request: {
+        captureBeyondViewport: true,
+        clip: { height: 120, scale: 1, width: 200, x: 0, y: 2000 },
+        format: "png",
+      },
+      send,
+      viewport: { ...VIEWPORT, clientHeight: 727.27, clientWidth: 1163.64 },
+    });
+
+    const joined = asJoined.mock.calls[0]?.[0];
+    expect([joined?.width, joined?.height]).toEqual([440, 264]);
   });
 
   it("cuts a capture that would come out larger than the cap to the cap exactly", async () => {

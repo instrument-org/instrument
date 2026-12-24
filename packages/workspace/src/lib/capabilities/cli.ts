@@ -183,6 +183,18 @@ function flaggedFields(capability: Capability): Field[] {
 }
 
 /**
+ * The positional word that stdin can give instead, which the command line also
+ * takes as a flag: models write a request's body as `--body`.
+ */
+function wordOrStdinField(capability: Capability): Field | undefined {
+  const cli = capability.surfaces.cli;
+  const positional: readonly string[] = cli?.positional ?? [];
+  return fieldsOf(capability).find(
+    (field) => field.name === cli?.stdin && positional.includes(field.name),
+  );
+}
+
+/**
  * Whether the last positional field takes every word left: joined by spaces
  * where the capability says `rest`, or one item each for a list.
  */
@@ -298,6 +310,16 @@ function rawInput(
       raw[name] = read(field, word);
     }
   });
+  const wordOrStdin = wordOrStdinField(capability);
+  if (wordOrStdin && input.has(wordOrStdin.flag)) {
+    const words = given.get(wordOrStdin.name) ?? [];
+    if (words.length > 0) {
+      throw new Error(
+        `the ${wordOrStdin.name} was given twice, as ${words.map((word) => `"${word}"`).join(" ")} and as --${wordOrStdin.flag}.`,
+      );
+    }
+    given.set(wordOrStdin.name, input.all(wordOrStdin.flag));
+  }
   for (const field of fields) {
     if (!input.has(field.flag)) {
       continue;
@@ -415,7 +437,10 @@ function cliSubcommand(
 ): GeneratedSubcommand {
   const positional = capability.surfaces.cli?.positional ?? [];
   const flagged = flaggedFields(capability);
-  const valued = flagged.filter((field) => field.kind !== "boolean");
+  const wordOrStdin = wordOrStdinField(capability);
+  const valued = [...flagged, ...(wordOrStdin ? [wordOrStdin] : [])].filter(
+    (field) => field.kind !== "boolean",
+  );
   return {
     argv: {
       booleans: [
@@ -612,8 +637,8 @@ export function generatedCommand(
         ),
       ).usage,
     );
-  // `--help`, `-h` and `help`, alone or anywhere after the subcommand, print
-  // the usage; an unknown subcommand is refused with it.
+  // `--help`, `-h` and `help`, alone, print the usage, and after a subcommand
+  // print that one's; an unknown subcommand is refused with the whole.
   return defineCommand(name, async (args, ctx) => {
     const words =
       bare !== undefined &&
@@ -623,6 +648,10 @@ export function generatedCommand(
         : args;
     const [given, ...rest] = words;
     const chosen = given ?? bare;
+    const subcommand =
+      chosen !== undefined && Object.hasOwn(generated.subcommands, chosen)
+        ? generated.subcommands[chosen]
+        : undefined;
     if (
       chosen === undefined ||
       chosen === "help" ||
@@ -631,11 +660,12 @@ export function generatedCommand(
       rest.includes("--help") ||
       rest.includes("-h")
     ) {
-      return { exitCode: 0, stderr: "", stdout: whole() };
+      return {
+        exitCode: 0,
+        stderr: "",
+        stdout: subcommand ? withNewline(subcommand.usage) : whole(),
+      };
     }
-    const subcommand = Object.hasOwn(generated.subcommands, chosen)
-      ? generated.subcommands[chosen]
-      : undefined;
     if (!subcommand) {
       return failure(`${name}: unknown subcommand "${chosen}".\n\n${whole()}`);
     }

@@ -1,3 +1,4 @@
+import { fileLine } from "@/client/components/toast-leads";
 import { FolderTrail } from "@/client/components/folder-trail";
 import { hasFilesView, showInFolder } from "@/client/lib/show-in-files";
 import { cn } from "@/client/lib/utils";
@@ -43,6 +44,7 @@ export function RevealPath({
           toast.error("Couldn’t show the folder", {
             cause: error,
             description: "It may have been moved or deleted.",
+            line: fileLine({ isFolder: true, path }),
           });
         }
       }}

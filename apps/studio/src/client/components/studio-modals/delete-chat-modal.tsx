@@ -1,4 +1,5 @@
 import { deleteChatModalAtom } from "@/client/atoms/delete-chat-modal";
+import { GlyphLead } from "@/client/components/toast-leads";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,6 +11,7 @@ import {
   AlertDialogTitle,
 } from "@/client/components/ui/alert-dialog";
 import { deleteChat } from "@/client/components/window/delete-chat";
+import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAtom } from "jotai";
 
@@ -35,7 +37,7 @@ export function DeleteChatModal() {
       open
     >
       <AlertDialogContent>
-        <AlertDialogHeader>
+        <AlertDialogHeader lead={<GlyphLead icon={ChatCircleIcon} />}>
           <AlertDialogTitle>Stop and delete the chat?</AlertDialogTitle>
           <AlertDialogDescription>
             {`Deleting ${named} stops what it’s working on.`}

@@ -15,6 +15,7 @@ import {
   isWebsiteEntry,
   resetServedAppCatalog,
   isOfferedOn,
+  isPackageInDirectory,
   searchAppCatalog,
   applyServedAppCatalog,
   searchAppCatalogByMeaning,
@@ -900,5 +901,19 @@ describe("what the directory offers on each platform", () => {
     expect(
       searchAppCatalog("apple reminders").map(({ slug }) => slug),
     ).toContain("apple-reminders");
+  });
+});
+
+describe("isPackageInDirectory", () => {
+  it("knows the directory's package at any version, and no other registry's of that name", () => {
+    expect(
+      isPackageInDirectory({ package: "airmail-mcp@1.0.0", runtime: "node" }),
+    ).toBe(true);
+    expect(
+      isPackageInDirectory({ package: "airmail-mcp", runtime: "python" }),
+    ).toBe(false);
+    expect(
+      isPackageInDirectory({ package: "airmail-mcps", runtime: "node" }),
+    ).toBe(false);
   });
 });

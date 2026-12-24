@@ -18,7 +18,12 @@ vi.mock("@/electron-main/platform-api/base-url", () => ({
 }));
 vi.mock("@/electron-main/lib/directory-icons", () => ({
   directoryIconDataUri: vi.fn(),
+  directoryIconFor: vi.fn(),
   iconDataUri: vi.fn(),
+}));
+vi.mock("@/electron-main/lib/icon-looks", () => ({
+  lookOfIcon: vi.fn(),
+  measureIconLooks: vi.fn(),
 }));
 vi.mock("@/electron-main/stores/workspace/app-connections", () => ({
   appConnectionStore: { get: () => Promise.resolve(undefined) },
@@ -358,6 +363,35 @@ describe("receiveAppCallback when the browser comes back twice", () => {
       "cancelMcpOAuth",
       "appUpdateEnded",
     ]);
+  });
+});
+
+describe("receiveAppCallback when the browser brings back one sign-in twice at once", () => {
+  it("connects the app once and answers the other callback that its sign-in expired", async () => {
+    const query = "state=waiting&code=code";
+    // As the host answers: the first to finish the sign-in takes it, and
+    // the other finds no sign-in waiting.
+    mocks.complete
+      .mockResolvedValueOnce({ connected: { opensIn: "app", slug: "linear" } })
+      .mockResolvedValueOnce({ expired: true });
+    let second: Awaited<ReturnType<typeof receiveAppCallback>> | undefined;
+    // The second callback arrives while the first one's read of the sign-in
+    // is on its way back, and reads it still waiting too.
+    mocks.whileAnswering = async () => {
+      second = await receiveAppCallback(new URLSearchParams(query));
+    };
+
+    const first = await receiveAppCallback(new URLSearchParams(query));
+
+    expect([second, first]).toEqual([
+      { opensIn: "app", outcome: "connected", slug: "linear" },
+      { outcome: "expired" },
+    ]);
+    expect(
+      mocks.calls.filter(
+        (made) => (made as unknown[])[0] === "settleConnection",
+      ),
+    ).toEqual([]);
   });
 });
 

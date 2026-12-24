@@ -1,6 +1,6 @@
 ---
 name: session-transcript
-description: Export a chat's or task's session as a markdown transcript from its folder. Use when asked to dump, export, or read a session/task as markdown, or review an agent run offline.
+description: Export a chat's or task's session as Markdown. Use when asked to dump or export a session, or for the full text of one. To review how a run went, use transcript-digest, which exports it for you.
 ---
 
 # Session Transcript
@@ -38,4 +38,4 @@ pnpm --filter @instrument-org/workspace run script:dump-session-transcript <work
 ## Notes
 
 - Reads only; never mutates the chat. Output is stdout unless `--output` is set.
-- To explore raw session JSON interactively instead, use `script:dump-sessions <workspace-dir>` (prompts for a task, copies JSON to the clipboard).
+- For single records, use `jq` on the chat's logs (`chat-database-query` skill).

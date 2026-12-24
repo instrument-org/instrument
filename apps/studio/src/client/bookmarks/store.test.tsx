@@ -5,7 +5,9 @@ import {
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 const { toastSaid } = vi.hoisted(() => ({ toastSaid: vi.fn() }));
-vi.mock("@/client/lib/toast", () => ({ toast: toastSaid }));
+vi.mock("@/client/lib/toast", () => ({
+  toast: Object.assign(toastSaid, { info: toastSaid }),
+}));
 
 const KEPT = {
   id: "kept",
@@ -143,18 +145,20 @@ describe("bookmarks main has not read yet", () => {
     const { result } = view.testing.renderHook(() => view.useAddBookmark());
 
     result.current({ title: "Trip", url: KEPT.url });
-    expect(toastSaid).toHaveBeenCalledWith("Bookmarks are still loading", {
-      description: "Trip",
-    });
+    expect(toastSaid).toHaveBeenCalledWith(
+      "Bookmarks are still loading",
+      expect.objectContaining({ line: "Trip" }),
+    );
     expect(view.sent).toEqual([]);
 
     view.testing.act(() => {
       view.read({ bookmarks: [KEPT], folders: [] });
     });
     result.current({ title: "Trip", url: KEPT.url });
-    expect(toastSaid).toHaveBeenLastCalledWith("Already in Bookmarks", {
-      description: "Trip plans",
-    });
+    expect(toastSaid).toHaveBeenLastCalledWith(
+      "Already in Bookmarks",
+      expect.objectContaining({ line: "Trip plans" }),
+    );
     expect(view.sent).toEqual([]);
   });
 

@@ -1,4 +1,5 @@
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
+import { thisDevice } from "./chat/asks";
 import { type ModelMessage } from "ai";
 import { err, ok, type Result } from "neverthrow";
 import { alphabetical, sift } from "radashi";
@@ -13,6 +14,8 @@ import { type ChatId } from "../schemas/chat-id";
 import { TOOLS_FOR_MODEL_OUTPUT } from "../tools/all";
 import { addCacheControlToMessages } from "./add-cache-control";
 import { ChatReads } from "./chat-reads";
+import { listComputers } from "./computers";
+import { isToolPart } from "./is-tool-part";
 import { chatAttachmentsDir } from "./chat-dir-utils";
 import { sessionRole } from "./chat/children";
 import {
@@ -471,6 +474,7 @@ export async function prepareModelMessages({
   agent,
   model,
   onNote,
+  onRead,
   sessionId,
   signal,
   chatId,
@@ -481,6 +485,12 @@ export async function prepareModelMessages({
   model: AIGatewayModel.Type;
   /** Called with each note a user turn of the request carries. */
   onNote?: SessionMessage.ModelNoteOptions["onNote"];
+  /**
+   * Called as the history is read, with the messages the request is built
+   * from, and again each time it is built over from a later reading, such as
+   * after a summary that took a while to write.
+   */
+  onRead?: (ids: ReadonlySet<StoreId.Message>) => void;
   sessionId: StoreId.Session;
   signal: AbortSignal;
   chatId: ChatId;
@@ -541,6 +551,7 @@ export async function prepareModelMessages({
   }
   const history = messageResults.value;
   const { messages } = history;
+  onRead?.(new Set(messages.map((message) => message.id)));
   // Read before failed replies are dropped below, since a refusal is recorded
   // on the reply that failed.
   const refusedMedia = standingRefusals(messages);
@@ -779,6 +790,7 @@ export async function prepareModelMessages({
       attachmentsDir: shellPath(chatAttachmentsDir(chatDir(chatId))),
       chatsCopy: shellChatsCopy(),
       ...(onNote && { onNote }),
+      onOtherComputer: await callsLeftElsewhere(chatId, nonContextMessages),
       shellPath,
       workspaceRoot: getWorkspaceConfig().rootDir,
     },
@@ -809,6 +821,7 @@ export async function prepareModelMessages({
       chatId,
       model,
       onNote,
+      onRead,
       sessionId,
       signal,
       summarize,
@@ -954,6 +967,7 @@ export async function prepareModelMessages({
         chatId,
         model,
         onNote,
+        onRead,
         sessionId,
         signal,
       });
@@ -998,4 +1012,41 @@ export async function prepareModelMessages({
   }
 
   return ok(preparedMessages);
+}
+
+/**
+ * The computer each message with a call left unanswered was written on, by
+ * its name, for those another computer wrote.
+ */
+async function callsLeftElsewhere(
+  chatId: ChatId,
+  messages: readonly SessionMessage.WithParts[],
+): Promise<ReadonlyMap<StoreId.Message, string>> {
+  const left = messages.filter((message) =>
+    message.parts.some(
+      (part) =>
+        isToolPart(part) &&
+        (part.state === "input-available" || part.state === "input-streaming"),
+    ),
+  );
+  if (left.length === 0) {
+    return new Map();
+  }
+  const writers = await ChatReads.writers({ chatId });
+  const here = thisDevice();
+  const elsewhere = left.flatMap(({ id }) => {
+    const device = writers.isOk() ? writers.value.get(id) : undefined;
+    return device === undefined || device === here ? [] : [{ device, id }];
+  });
+  if (elsewhere.length === 0) {
+    return new Map();
+  }
+  const computers = await listComputers();
+  return new Map(
+    elsewhere.map(({ device, id }) => [
+      id,
+      computers.find((each) => each.device === device)?.name ??
+        "another computer",
+    ]),
+  );
 }

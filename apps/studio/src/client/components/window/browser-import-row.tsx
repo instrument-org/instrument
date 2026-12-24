@@ -1,3 +1,5 @@
+import { displayLocale } from "@/client/lib/display-locale";
+import { AppLead } from "@/client/components/toast-leads";
 import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenu,
@@ -51,6 +53,9 @@ export function BrowserImportRow() {
     return null;
   }
   const { browser } = offer;
+  const lead = (
+    <AppLead icon={browser.iconUrl ?? undefined} name={browser.name} />
+  );
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: offerOptions.queryKey });
   const importOne = (profile: Profile) => {
@@ -59,12 +64,27 @@ export function BrowserImportRow() {
       {
         onError: (error) => {
           toast.error(`Couldn’t import bookmarks from ${browser.name}`, {
+            action: {
+              label: "Try again",
+              onClick: () => {
+                importOne(profile);
+              },
+            },
             cause: error,
           });
           void refresh();
         },
         onSuccess: ({ added }) => {
-          toast.success(importedWords(added, browser.name));
+          if (added === 0) {
+            toast(`No new bookmarks in ${browser.name}`, { lead });
+          } else {
+            toast.success(
+              added === 1
+                ? "Imported 1 bookmark"
+                : `Imported ${added.toLocaleString(displayLocale)} bookmarks`,
+              { lead, line: `From ${browser.name}` },
+            );
+          }
           void refresh();
         },
       },
@@ -98,7 +118,7 @@ export function BrowserImportRow() {
     } else if (only) {
       importOne(only);
     } else {
-      toast(`No bookmarks in ${browser.name}`);
+      toast(`No bookmarks in ${browser.name}`, { lead });
     }
   };
   return (
@@ -166,12 +186,4 @@ export function BrowserImportRow() {
       </Button>
     </div>
   );
-}
-
-/** What the toast after an import says. */
-function importedWords(added: number, browser: string): string {
-  if (added === 0) {
-    return `No new bookmarks in ${browser}`;
-  }
-  return `Imported ${added} ${added === 1 ? "bookmark" : "bookmarks"} from ${browser}`;
 }

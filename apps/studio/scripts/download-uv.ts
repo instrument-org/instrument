@@ -21,7 +21,9 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-// Pin the uv release. Bump deliberately; the binary is checksum-verified below.
+// Bump deliberately, together with every checksum in TARGETS: they are kept here
+// because the ones beside the archives can be replaced along with them. For a new
+// release, download each archive, hash it, and compare with its `.sha256`.
 const UV_VERSION = "0.12.4";
 
 const RESOURCES_UV_DIR = path.resolve(import.meta.dirname, "../resources/uv");
@@ -35,19 +37,46 @@ type NodeArch = "arm64" | "x64";
 type NodePlatform = "darwin" | "linux" | "win32";
 
 // uv publishes binaries keyed by rust target triple. We only ship the targets
-// Studio builds for.
-const TARGET_TRIPLES: Record<NodePlatform, Record<NodeArch, string>> = {
+// Studio builds for, each with its archive's sha256.
+const TARGETS: Record<
+  NodePlatform,
+  Record<NodeArch, { checksum: string; target: string }>
+> = {
   darwin: {
-    arm64: "aarch64-apple-darwin",
-    x64: "x86_64-apple-darwin",
+    arm64: {
+      checksum:
+        "99a913b606194867b43086404412c1afe079547fee72ecfb6af7e7b0dd54b0c6",
+      target: "aarch64-apple-darwin",
+    },
+    x64: {
+      checksum:
+        "e603f1eb634ca97a2a125539b983891f53235e901511ed10c32c08c86e253ecd",
+      target: "x86_64-apple-darwin",
+    },
   },
   linux: {
-    arm64: "aarch64-unknown-linux-gnu",
-    x64: "x86_64-unknown-linux-gnu",
+    arm64: {
+      checksum:
+        "49d881b3403187e1f1789720881e77e4251ad4259d86c4844862657d2a35d13f",
+      target: "aarch64-unknown-linux-gnu",
+    },
+    x64: {
+      checksum:
+        "c8c60f47e6f88d18dbf6f33d7279fb1fbf7ae76631768152cf5578c3d65729b4",
+      target: "x86_64-unknown-linux-gnu",
+    },
   },
   win32: {
-    arm64: "aarch64-pc-windows-msvc",
-    x64: "x86_64-pc-windows-msvc",
+    arm64: {
+      checksum:
+        "3290abffee78c30e3113f5113e26684fd057287e89124a588dcdcdd6ceec0fea",
+      target: "aarch64-pc-windows-msvc",
+    },
+    x64: {
+      checksum:
+        "4f3b7d63cd81fca0da5a655d973d20affca89ce6e5f9a29fd0183cc4204a7639",
+      target: "x86_64-pc-windows-msvc",
+    },
   },
 };
 
@@ -115,7 +144,7 @@ function findUvBinary(extractDir: string, binaryName: string): string {
 async function main() {
   const platform = resolvePlatform();
   const arch = resolveArch();
-  const target = TARGET_TRIPLES[platform][arch];
+  const { checksum, target } = TARGETS[platform][arch];
   const binaryName = platform === "win32" ? "uv.exe" : "uv";
   const destPath = path.join(RESOURCES_UV_DIR, binaryName);
   const versionMarker = path.join(RESOURCES_UV_DIR, ".version");
@@ -140,9 +169,8 @@ async function main() {
   const baseUrl = `https://github.com/astral-sh/uv/releases/download/${UV_VERSION}`;
 
   console.log(`Downloading ${asset} (uv ${UV_VERSION})...`);
-  const [archive, checksumText, licenses] = await Promise.all([
+  const [archive, licenses] = await Promise.all([
     fetchBuffer(`${baseUrl}/${asset}`),
-    fetchBuffer(`${baseUrl}/${asset}.sha256`).then((b) => b.toString("utf8")),
     Promise.all(
       UV_LICENSE_FILES.map((name) =>
         fetchBuffer(
@@ -152,11 +180,10 @@ async function main() {
     ),
   ]);
 
-  const expected = parseChecksum(checksumText);
   const actual = sha256(archive);
-  if (actual !== expected) {
+  if (actual !== checksum) {
     throw new Error(
-      `Checksum mismatch for ${asset}: expected ${expected}, got ${actual}`,
+      `Checksum mismatch for ${asset}: expected ${checksum}, got ${actual}`,
     );
   }
 
@@ -180,15 +207,6 @@ async function main() {
   } finally {
     rmSync(extractDir, { force: true, recursive: true });
   }
-}
-
-// The `.sha256` sidecar is `"<hex>  <filename>"`; take the first token.
-function parseChecksum(text: string): string {
-  const hex = text.trim().split(/\s+/)[0];
-  if (!hex || !/^[0-9a-f]{64}$/i.test(hex)) {
-    throw new Error(`Unexpected .sha256 contents: ${text.slice(0, 80)}`);
-  }
-  return hex.toLowerCase();
 }
 
 // Honor electron-builder's ARCH convention so a cross-arch package build (e.g. mac x64 on an arm runner) vendors the right

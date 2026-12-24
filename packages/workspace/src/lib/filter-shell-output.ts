@@ -36,6 +36,31 @@ const CREDENTIAL_FIELD_PATTERN = /^(password|username)=.*$/gim;
 const DRIVE_PATH_PATTERN =
   /(?<![\w/\\])([A-Za-z]):((?:[\\/]+[^\\/"'<>|*?:;\r\n\t]+(?=[\\/]))*[\\/]+[^\s\\/"'<>|*?:;]*)/g;
 
+/** What a program printed, as the agent reads it: spelled as the shell spells it, credentials masked. */
+export function filterShellOutput(
+  output: string,
+  options: { rewriteSeparators?: boolean } = {},
+): string {
+  return maskCredentials(shellSpelledOutput(output, options));
+}
+
+/**
+ * `output` with the credentials in it masked: those in a URL's userinfo
+ * (`https://user:token@host`, `https://token@host`), the form a token reaches
+ * git, curl, and package managers in, and git's credential fields. Without
+ * this a token the agent put in a remote or a fetch URL echoes back through
+ * progress output, `git remote -v`, and auth errors. For what the agent
+ * reads: a file, a pipe or a variable keeps what the program printed.
+ */
+export function maskCredentials(output: string): string {
+  // The pattern cannot match without `://`, and a scan for that literal is
+  // several times cheaper than the regex on output of tens of megabytes.
+  const masked = output.includes("://")
+    ? output.replaceAll(URL_USERINFO_PATTERN, "$1***@")
+    : output;
+  return masked.replaceAll(CREDENTIAL_FIELD_PATTERN, "$1=***");
+}
+
 /**
  * `rewriteSeparators` respells the drive-absolute paths a Windows-native tool
  * prints the way the shell spells them (`/c/Users/sam/a.txt`), so they stay
@@ -44,24 +69,13 @@ const DRIVE_PATH_PATTERN =
  * and arrives as it was written. On by default only where those paths exist;
  * callers whose output is already POSIX pass false.
  */
-export function filterShellOutput(
+export function shellSpelledOutput(
   output: string,
   {
     rewriteSeparators = process.platform === "win32",
   }: { rewriteSeparators?: boolean } = {},
 ): string {
   let filtered = output;
-
-  // Redact credentials embedded in a URL's userinfo (`https://user:token@host`,
-  // `https://token@host`), the form a token reaches git, curl, and package
-  // managers in. Without this a token the agent put in a remote or a fetch URL
-  // echoes back through progress output, `git remote -v`, and auth errors.
-  // The pattern cannot match without `://`, and a scan for that literal is
-  // several times cheaper than the regex on output of tens of megabytes.
-  if (filtered.includes("://")) {
-    filtered = filtered.replaceAll(URL_USERINFO_PATTERN, "$1***@");
-  }
-  filtered = filtered.replaceAll(CREDENTIAL_FIELD_PATTERN, "$1=***");
 
   if (rewriteSeparators && /[A-Za-z]:[\\/]/.test(filtered)) {
     filtered = filtered.replaceAll(

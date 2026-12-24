@@ -839,6 +839,18 @@ describe("project folders", () => {
     ]);
   });
 
+  it("says a project's instructions were not read, never that it has none", async () => {
+    const made = await createProject({ name: "Site" });
+    const file = path.join(projectsDir(), "Site", PROJECT_FILE_NAME);
+    // A folder at the file's path is there and cannot be read.
+    await fs.mkdir(file);
+    expect(await listProjects()).toEqual([
+      { ...made, instructionsNotRead: true },
+    ]);
+    await fs.rmdir(file);
+    expect(await listProjects()).toEqual([made]);
+  });
+
   it("makes a project of a folder of the user's anywhere, writing nothing into it", async () => {
     homeApartFromTemp();
     const elsewhere = await fs.mkdtemp(

@@ -3,7 +3,11 @@ import path from "node:path";
 
 import { numberedName } from "../folder-name";
 import { entryExists, moveEntrySync } from "../move-entry";
-import { type PathMove, rewriteStoredPaths } from "../rewrite-stored-paths";
+import {
+  noteMovesAhead,
+  type PathMove,
+  rewriteStoredPaths,
+} from "../rewrite-stored-paths";
 import { removeFolderLeftEmpty } from "../system-clutter";
 import { type DraftsMigration } from "./migrate";
 import { isDraftFileName } from "./draft-file";
@@ -27,8 +31,10 @@ const TOP_LEVEL_DRAFTS_FOLDER_NAME = "Drafts";
  *
  * Runs at every launch, since another device, a sync engine or an older
  * build can still put a draft there. Paths the app stored into a folder
- * that moved are written where it went (`rewriteStoredPaths`). Synchronous:
- * renames, with no file read.
+ * that moved are written where it went (`rewriteStoredPaths`), each move
+ * said ahead first (`noteMovesAhead`), so a launch cut off between a move
+ * and that rewrite leaves it for the next. Synchronous: renames, with no
+ * file read.
  */
 export function moveTopLevelDrafts({
   machineDir,
@@ -50,6 +56,9 @@ export function moveTopLevelDrafts({
       .map((entry) => entry.name)
       .toSorted();
   } catch {
+    // A launch cut off after its moves, before their paths were written,
+    // left them said ahead for this one.
+    moved.done.push(...rewriteStoredPaths({ machineDir, moves: [], rootDir }));
     return moved;
   }
   const into = draftsFolderDir(rootDir);
@@ -59,6 +68,7 @@ export function moveTopLevelDrafts({
     try {
       fs.mkdirSync(into, { recursive: true });
       const to = path.join(into, freeFolderName(into, name));
+      moved.done.push(...noteMovesAhead(machineDir, [{ from: was, to }]));
       moveEntrySync(was, to);
       moves.push({ from: was, to });
       moved.done.push(`moved ${was} to ${to}`);

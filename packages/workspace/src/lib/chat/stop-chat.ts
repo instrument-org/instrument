@@ -11,7 +11,11 @@ import { markChatStopped } from "./chats";
 import { listChildTasks } from "./children";
 import { openAsks, openAsksOf, openQuestions } from "./open-asks";
 import { type TakenBack, takeBackUnanswered } from "./take-back";
-import { askStopElsewhere, runsElsewhere, taskAsks } from "./tasks-elsewhere";
+import {
+  askStopElsewhere,
+  taskAsks,
+  taskComputerElsewhere,
+} from "./tasks-elsewhere";
 import { askTurnStopElsewhere } from "./turns-elsewhere";
 import { noteTaskStoppedOnCard } from "./wake";
 import { takeWhenDone } from "./when-done-sends";
@@ -100,7 +104,7 @@ export async function stopChat(
       await Promise.all(
         stopsTasks.map(async (task) =>
           (await elsewhereRead(
-            runsElsewhere(chatId, task),
+            taskComputerElsewhere(chatId, task),
             undefined,
             captureException,
           ))

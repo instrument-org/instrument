@@ -4,7 +4,7 @@ import { type ChatId } from "@instrument-org/workspace/client";
 import { useAtomValue } from "jotai";
 
 import { useAppsBySlug } from "./apps-by-slug";
-import { draftTitle } from "./chats";
+import { draftName } from "./chats";
 import { useComputerVolumes, useKnownICloudApps } from "./computer-volumes";
 import { useFileTabTitles } from "./file-tab-titles";
 import { leadTabOf, type RowSides, rowSidesOf } from "./group-leads";
@@ -27,7 +27,7 @@ export interface OpenGroupRow {
   isElsewhere: boolean;
   /** The tab it goes by (`leadTabOf`). */
   lead: WindowTab;
-  /** What it is found by: its row's title, or the words of a new chat not sent yet, which its row says in place of "New Tab" (a project's page, under the project's name). */
+  /** What it is found by: its row's title, or the name of a new chat's draft, which its row says in place of "New Tab" or the project's name. */
   name: string;
   sides: RowSides;
   /** Its row's title. */
@@ -90,8 +90,8 @@ export function useOpenGroupRows({
       : [],
   );
   return listed.map((row) => {
-    const draft = draftOfTab(row.lead);
-    const words = drafts.find((each) => each.id === draft)?.words.trim() ?? "";
+    const id = draftOfTab(row.lead);
+    const draft = drafts.find((each) => each.id === id);
     const title = tabTitle(row.lead, {
       appsBySlug,
       chatTitles,
@@ -105,7 +105,7 @@ export function useOpenGroupRows({
       ...row,
       chat: chatOfTab(row.lead),
       isBlank: row.sides.every((side) => side.tabs.every(isHomeTab)),
-      name: words === "" ? title : draftTitle(words),
+      name: (draft && draftName(draft)) ?? title,
       title,
     };
   });

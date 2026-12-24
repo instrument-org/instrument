@@ -32,27 +32,31 @@ function namedList(lead: string, names: string[]): string {
 
 /**
  * The quit alert's words and its button, or nothing when quitting stops
- * nothing: the chats with an agent at work, counted, every job a chat left
- * running and every download still running, named so the person knows what
- * goes with the app, and the scheduled chats this computer runs, counted,
- * which wait for the next launch.
+ * nothing: the chats with an agent at work, counted, an upgrade of the
+ * workspace folder running (`updating`), which the next launch finishes,
+ * every job a chat left running and every download still running, named so
+ * the person knows what goes with the app, and the scheduled chats this
+ * computer runs, counted, which wait for the next launch.
  */
 export function quitPrompt({
   chatCount,
   downloadNames,
   jobNames,
   scheduledCount = 0,
+  updating = false,
 }: {
   chatCount: number;
   downloadNames: string[];
   jobNames: string[];
   scheduledCount?: number;
+  updating?: boolean;
 }): { confirm: string; detail: string; message: string } | undefined {
   if (
     chatCount === 0 &&
     jobNames.length === 0 &&
     downloadNames.length === 0 &&
-    scheduledCount === 0
+    scheduledCount === 0 &&
+    !updating
   ) {
     return undefined;
   }
@@ -64,8 +68,16 @@ export function quitPrompt({
         : "Quitting stops what they’re working on.",
     );
   }
+  if (updating) {
+    const finishes = `If you quit, the update finishes the next time you open ${APP_NAME}.`;
+    parts.push(
+      chatCount > 0
+        ? `Your ${APP_NAME} folder is also being updated. ${finishes}`
+        : finishes,
+    );
+  }
   if (jobNames.length > 0) {
-    const also = chatCount > 0 ? " also" : "";
+    const also = parts.length > 0 ? " also" : "";
     const lead =
       jobNames.length === 1
         ? `Quitting${also} stops this command, which is still running:`
@@ -91,9 +103,15 @@ export function quitPrompt({
         detail: parts.join("\n\n"),
         message: `Stop ${chatCount.toString()} ${chatCount === 1 ? "chat" : "chats"} and quit?`,
       }
-    : {
-        confirm: "Quit",
-        detail: parts.join("\n\n"),
-        message: `Quit ${APP_NAME}?`,
-      };
+    : updating
+      ? {
+          confirm: "Quit Anyway",
+          detail: parts.join("\n\n"),
+          message: `${APP_NAME} is updating your ${APP_NAME} folder`,
+        }
+      : {
+          confirm: "Quit",
+          detail: parts.join("\n\n"),
+          message: `Quit ${APP_NAME}?`,
+        };
 }

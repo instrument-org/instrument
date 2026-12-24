@@ -68,7 +68,7 @@ it("starts the scheduler, whose runs main hears of from before the start", async
       signal: stop.signal,
     });
     expect((await runs.next()).value).toEqual({
-      chatIds: [],
+      runs: [],
       type: "underWay",
     });
 
@@ -76,7 +76,7 @@ it("starts the scheduler, whose runs main hears of from before the start", async
     const started = schedules(workspaceRef).runNow({ chatId });
 
     expect((await runs.next()).value).toEqual({
-      chatIds: [chatId],
+      runs: [{ chatId }],
       type: "underWay",
     });
     expect(await started).toBe(true);

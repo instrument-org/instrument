@@ -3,12 +3,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   hasScheduledChats: false,
   keepRunning: true,
+  openAtLoginStopped: false,
   openedAtLogin: false,
   opensAtLogin: false,
 }));
 
 vi.mock("@/electron-main/stores/machine/preferences", () => ({
-  getMachinePreferences: () => ({ get: () => state.keepRunning }),
+  getMachinePreferences: () => ({
+    get: (key: "keepRunning" | "openAtLoginStopped") => state[key],
+    set: (key: "openAtLoginStopped", value: boolean) => {
+      state[key] = value;
+    },
+  }),
 }));
 vi.mock("@/electron-main/stores/workspace/state", () => ({
   onHasScheduledChatsChange: vi.fn(),
@@ -29,13 +35,19 @@ vi.mock("./login-item", () => ({
   wasOpenedAtLogin: () => state.openedAtLogin,
 }));
 
-const { keepsRunning, mayRunInBackground, noteScheduledChats, waitsFromLogin } =
-  await import("./keeps-running");
+const {
+  chooseOpenAtLogin,
+  keepsRunning,
+  mayRunInBackground,
+  noteScheduledChats,
+  waitsFromLogin,
+} = await import("./keeps-running");
 
 beforeEach(() => {
   Object.assign(state, {
     hasScheduledChats: false,
     keepRunning: true,
+    openAtLoginStopped: false,
     openedAtLogin: true,
     opensAtLogin: false,
   });
@@ -73,6 +85,19 @@ describe("running in the background", () => {
     expect(state.opensAtLogin).toBe(true);
 
     noteScheduledChats(false);
+    expect(state.opensAtLogin).toBe(false);
+  });
+
+  it("opens at login again as a chat is scheduled again, unless the person chose since", async () => {
+    state.opensAtLogin = true;
+    noteScheduledChats(true);
+    noteScheduledChats(false);
+    noteScheduledChats(true);
+    expect(state.opensAtLogin).toBe(true);
+
+    noteScheduledChats(false);
+    await chooseOpenAtLogin(false);
+    noteScheduledChats(true);
     expect(state.opensAtLogin).toBe(false);
   });
 });

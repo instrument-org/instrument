@@ -183,7 +183,7 @@ export async function performAppRequest({
       });
     } catch (error) {
       return err({
-        message: `Request to ${url.origin} failed: ${error instanceof Error ? error.message : String(error)}`,
+        message: `Request to ${url.origin} failed: ${error instanceof Error ? error.message : String(error)}${neverConnected(error) ? "" : mayHaveGone(method)}`,
         reason: "network",
       });
     }
@@ -237,7 +237,7 @@ export async function performAppRequest({
       });
     } catch (error) {
       return err({
-        message: `Reading the response body failed: ${error instanceof Error ? error.message : String(error)}`,
+        message: `Reading the response body failed: ${error instanceof Error ? error.message : String(error)}${mayHaveGone(method)}`,
         reason: "network",
       });
     }
@@ -247,6 +247,33 @@ export async function performAppRequest({
     message: `Gave up after ${MAX_REDIRECTS} redirects.`,
     reason: "too-many-redirects",
   });
+}
+
+/** What a request that changes something says where it went out and its answer was lost. */
+function mayHaveGone(method: string): string {
+  return method === "GET" || method === "HEAD"
+    ? ""
+    : `. No whole answer came back, so the ${method} may have gone through all the same: check whether it did before sending it again.`;
+}
+
+/** The codes a request that never reached its server fails with. */
+const NEVER_CONNECTED = new Set([
+  "EAI_AGAIN",
+  "ECONNREFUSED",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "ENOTFOUND",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+
+function neverConnected(error: unknown): boolean {
+  const cause = error instanceof Error ? error.cause : undefined;
+  return (
+    cause instanceof Error &&
+    "code" in cause &&
+    typeof cause.code === "string" &&
+    NEVER_CONNECTED.has(cause.code)
+  );
 }
 
 /**
@@ -370,7 +397,11 @@ function displayUrl(url: URL, queryParams: string[]): string {
   return copy.toString();
 }
 
-async function readBodyCapped(response: Response): Promise<{
+/** A response's text up to a size, reading no more of it than that. */
+export async function readBodyCapped(
+  response: Response,
+  maxBytes = MAX_RESPONSE_BYTES,
+): Promise<{
   bodyText: string;
   truncated: boolean;
 }> {
@@ -387,10 +418,8 @@ async function readBodyCapped(response: Response): Promise<{
       break;
     }
     total += value.byteLength;
-    if (total > MAX_RESPONSE_BYTES) {
-      chunks.push(
-        value.slice(0, value.byteLength - (total - MAX_RESPONSE_BYTES)),
-      );
+    if (total > maxBytes) {
+      chunks.push(value.slice(0, value.byteLength - (total - maxBytes)));
       truncated = true;
       await reader.cancel();
       break;

@@ -90,6 +90,11 @@ export const ListedProjectSchema = ProjectSchema.extend({
    * `CLAUDE.md`, in a folder with no `AGENTS.md`.
    */
   instructionsFile: z.string().optional(),
+  /**
+   * Its instructions file could not be read just now, as one a cloud service
+   * hasn't brought down yet, so what it says is not known.
+   */
+  instructionsNotRead: z.literal(true).optional(),
 });
 
 export type ListedProject = z.output<typeof ListedProjectSchema>;
@@ -399,6 +404,7 @@ async function listedProject(
     ...(file?.instructions && file.file !== PROJECT_FILE_NAME
       ? { instructionsFile: file.file }
       : {}),
+    ...(file?.notRead ? { instructionsNotRead: true as const } : {}),
     ...(record.legacyId ? { legacyId: record.legacyId } : {}),
     name: record.name,
     ...(file?.others ? { others: file.others } : {}),
@@ -409,12 +415,14 @@ async function listedProject(
 /**
  * What a folder's instructions file says (`readInstructionsFile`), front
  * matter of anyone else's included, and that file's name; nothing where it
- * has none, the folder is not there, or the file cannot be read just now,
- * and only its name where a cloud service hasn't brought it down yet.
+ * has none or the folder is not there. `notRead` where the file cannot be
+ * read just now, with its name where a cloud service hasn't brought it down
+ * yet.
  */
 async function readWords(folder: string): Promise<{
   file?: string;
   instructions?: string;
+  notRead?: true;
   others?: Record<string, unknown>;
 }> {
   try {
@@ -424,7 +432,7 @@ async function readWords(folder: string): Promise<{
     }
     // Still in the cloud: listed without what it says, never waited for.
     if ("notAtHand" in found) {
-      return { file: path.basename(found.file) };
+      return { file: path.basename(found.file), notRead: true };
     }
     const stat = await fs.promises.stat(found.file);
     const read = parseProjectFile(found.text, { at: stat.mtime });
@@ -434,7 +442,7 @@ async function readWords(folder: string): Promise<{
       ...(read.others ? { others: read.others } : {}),
     };
   } catch {
-    return {};
+    return { notRead: true };
   }
 }
 

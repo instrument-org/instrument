@@ -1,12 +1,20 @@
+import { LOCAL_RPC_DEFAULTS } from "@/client/lib/local-rpc-defaults";
 import { createORPCClient } from "@orpc/client";
 import { os, type RouterClient } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/message-port";
-import { afterEach, describe, expect, it } from "vitest";
+import { createTanstackQueryUtils } from "@orpc/tanstack-query";
+import {
+  MutationObserver,
+  QueryClient,
+  QueryObserver,
+} from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   HostLink,
   hostPortOf,
   LinkClosedError,
+  refetchCutOffQueries,
   routeWorkspaceToHost,
   WorkspaceStoppedError,
 } from "./host-link";
@@ -31,6 +39,18 @@ const router = {
         });
       });
     }),
+    /** Never answers on the first run, and answers which run it reached on any after. */
+    places: base.handler(({ context: { run }, signal }) => {
+      run.calls.push("places");
+      if (run.number > 1) {
+        return { run: run.number };
+      }
+      return new Promise<{ run: number }>((_, reject) => {
+        signal?.addEventListener("abort", () => {
+          reject(signal.reason as Error);
+        });
+      });
+    }),
     /** A subscription: the run it reached, whole, then nothing more until it is stopped. */
     live: base.handler(async function* ({ context: { run }, signal }) {
       run.calls.push("live");
@@ -43,7 +63,11 @@ const router = {
 };
 
 const channels: MessageChannel[] = [];
+const stops: (() => void)[] = [];
 afterEach(() => {
+  for (const stop of stops.splice(0)) {
+    stop();
+  }
   for (const { port1, port2 } of channels.splice(0)) {
     port1.close();
     port2.close();
@@ -210,6 +234,93 @@ describe("HostLink", () => {
       input: "now",
       run: 2,
     });
+  });
+});
+
+describe("refetchCutOffQueries", () => {
+  it("fetches a query again that failed as a run ended, once the next run's port arrives", async () => {
+    const link = new HostLink();
+    const queryClient = new QueryClient({ defaultOptions: LOCAL_RPC_DEFAULTS });
+    stops.push(refetchCutOffQueries(link, queryClient), () => {
+      queryClient.clear();
+    });
+    const utils = createTanstackQueryUtils(clientOver(link));
+    const sidebar = new QueryObserver(
+      queryClient,
+      utils.workspace.places.queryOptions(),
+    );
+    stops.push(sidebar.subscribe(() => undefined));
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    await expect.poll(() => first.run.calls).toEqual(["places"]);
+
+    first.end();
+    await vi.waitFor(() => {
+      expect(sidebar.getCurrentResult().error).toBeInstanceOf(LinkClosedError);
+    });
+    const second = hostRun(2);
+    link.usePort(second.pagePort);
+
+    await vi.waitFor(() => {
+      expect(sidebar.getCurrentResult().data).toEqual({ run: 2 });
+    });
+  });
+
+  /** A query client following `link`, and a places read on screen over it. */
+  function placesOnScreen(link: HostLink) {
+    const queryClient = new QueryClient({ defaultOptions: LOCAL_RPC_DEFAULTS });
+    stops.push(refetchCutOffQueries(link, queryClient), () => {
+      queryClient.clear();
+    });
+    const utils = createTanstackQueryUtils(clientOver(link));
+    const sidebar = new QueryObserver(
+      queryClient,
+      utils.workspace.places.queryOptions(),
+    );
+    stops.push(sidebar.subscribe(() => undefined));
+    return { queryClient, sidebar, utils };
+  }
+
+  it("fetches a query again whose run's port closed just before the next run's port arrived", async () => {
+    const link = new HostLink();
+    const { sidebar } = placesOnScreen(link);
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    await expect.poll(() => first.run.calls).toEqual(["places"]);
+    const second = hostRun(2);
+    // Heard after the link's own listener, so the next port arrives before
+    // the read's failure reaches the cache.
+    first.pagePort.addEventListener("close", () => {
+      link.usePort(second.pagePort);
+    });
+
+    first.end();
+
+    await vi.waitFor(() => {
+      expect(sidebar.getCurrentResult().data).toEqual({ run: 2 });
+    });
+  });
+
+  it("fetches a query again, and no mutation, cut off by a port that takes the place of one still open", async () => {
+    const link = new HostLink();
+    const { queryClient, sidebar, utils } = placesOnScreen(link);
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    const write = new MutationObserver(
+      queryClient,
+      utils.workspace.hang.mutationOptions(),
+    );
+    const written = write.mutate(undefined);
+    await expect.poll(() => first.run.calls).toEqual(["places", "hang"]);
+    const second = hostRun(2);
+
+    link.usePort(second.pagePort);
+
+    await expect(written).rejects.toBeInstanceOf(LinkClosedError);
+    await vi.waitFor(() => {
+      expect(sidebar.getCurrentResult().data).toEqual({ run: 2 });
+    });
+    expect(second.run.calls).toEqual(["places"]);
   });
 });
 

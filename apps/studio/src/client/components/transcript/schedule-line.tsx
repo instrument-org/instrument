@@ -30,7 +30,7 @@ import { useSetAtom } from "jotai";
 import { ScheduleBubble } from "../schedule-bubble";
 import { MessageScrollerItem } from "../ui/message-scroller";
 import { chatListOptions } from "../window/chat-list-query";
-import { ROW_GAP, TURN_GAP } from "./card-motion";
+import { gapBetween, TURN_GAP } from "./row-gaps";
 
 /** How many coming run times the menu lists. */
 const RUNS_LISTED = 3;
@@ -90,9 +90,11 @@ export function ScheduleLine({ chatId }: { chatId: ChatId }) {
   return (
     <MessageScrollerItem
       className="flex flex-col items-end gap-1"
-      style={{ marginTop: ROW_GAP - TURN_GAP }}
+      // It belongs to the reply it waits under, so it stands as close as
+      // anything else under that reply's footer.
+      style={{ marginTop: gapBetween("foot", "line") - TURN_GAP }}
     >
-      <div className="pr-1 text-xs text-muted-foreground">{caption}</div>
+      <div className="pr-1 text-xs text-faint-foreground">{caption}</div>
       <div className="flex max-w-full items-center justify-end gap-2">
         {schedule.paused && (
           <Button

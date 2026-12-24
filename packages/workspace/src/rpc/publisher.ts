@@ -106,8 +106,9 @@ export const publisher = new EventPublisherWithDropAlarm<{
     id: ChatId;
   };
   /**
-   * This computer has a suggestion for the chat's person's next message
-   * (`startNextMessageSuggestions`). Kept in memory, so no record changes.
+   * What this computer suggests the chat's person send next came or went, or
+   * the setting for it changed (`next-message.ts`). Kept in memory, so no
+   * record changes.
    */
   "chat.nextMessage": {
     id: ChatId;

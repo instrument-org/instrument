@@ -1,5 +1,5 @@
 import { studioModalAtom } from "@/client/atoms/studio-modal";
-import { type Project } from "@/client/components/window/chats";
+import { type ProjectToDelete } from "@/client/components/window/use-delete-project";
 
 /**
  * The project whose Delete Project… sheet is up (`null` when none).
@@ -7,5 +7,5 @@ import { type Project } from "@/client/components/window/chats";
  * opens it.
  */
 export const deleteProjectModalAtom = studioModalAtom<{
-  project: Pick<Project, "id" | "name">;
+  project: ProjectToDelete;
 }>();

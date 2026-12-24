@@ -590,6 +590,8 @@ describe("PromptEditor in a browser", () => {
       { length: 30 },
       (_, index) => `row ${index},échoué`,
     ).join("\n");
+    const token = () =>
+      page.getByRole("button", { name: /^Pasted text: “row 0/u });
 
     it("folds into one token at the caret, its words never drawn", async () => {
       typeWithoutPauses();
@@ -605,7 +607,7 @@ describe("PromptEditor in a browser", () => {
       );
       await expect
         .element(editor())
-        .toMatchTextContent("Pasted text · 30 lines");
+        .toMatchTextContent("“row 0,échoué row 1,échoué row…” · 30 lines");
       await expect.element(editor()).not.toMatchTextContent("row 12");
       expect(ref.current?.pastedBytes()).toBe(log.length + 60);
     });
@@ -622,18 +624,14 @@ describe("PromptEditor in a browser", () => {
     it("comes back from a draft as its token", async () => {
       const { ref } = renderEditor(`Why ${pastedTextToken(log)}`);
 
-      await expect
-        .element(page.getByRole("button", { name: "Pasted text · 30 lines" }))
-        .toBeInTheDocument();
+      await expect.element(token()).toBeInTheDocument();
       expect(ref.current?.getValue()).toBe(`Why ${pastedTextToken(log)}`);
     });
 
     it("goes in as words on Insert, and folds back on undo", async () => {
       const { ref } = renderEditor(`Why ${pastedTextToken(log)} again?`);
 
-      await userEvent.click(
-        page.getByRole("button", { name: "Pasted text · 30 lines" }),
-      );
+      await userEvent.click(token());
       await userEvent.click(page.getByRole("button", { name: "Insert" }));
 
       expect(ref.current?.getValue()).toBe(`Why ${log} again?`);

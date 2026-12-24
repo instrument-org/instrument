@@ -33,6 +33,7 @@ import {
   ensureInstrumentStub,
   INSTRUMENT_STUB_MESSAGE,
 } from "./stub";
+import { openStepFacts, recordAppCall } from "../transcript/step-facts";
 import { getWorkspaceConfig } from "../workspace-config";
 
 const scope: CapabilityScope = {
@@ -292,14 +293,36 @@ describe("the generated command line", () => {
     expect(result).toMatchObject({ exitCode, stderr, stdout: "" });
   });
 
-  it.each([[[]], [["help"]], [["echo", "--help"]], [["-h"]]])(
+  it.each([[[]], [["help"]], [["-h"]]])(
     "prints the usage for %j",
     async (args) => {
       const result = await cli(args);
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toMatch(/^ {2}instrument test echo /);
+      expect(result.stdout).toContain("instrument test cli-only");
     },
   );
+
+  it("prints one subcommand's usage for --help after it", async () => {
+    const result = await cli(["cli-only", "--help"]);
+    expect(result).toMatchObject({
+      exitCode: 0,
+      stdout: "  instrument test cli-only\n      Never in a script.\n",
+    });
+  });
+
+  it("takes the word stdin can give as a flag too, and only once", async () => {
+    const flagged = await cli(["echo", "beacon", "--data", '{"from":"flag"}']);
+    expect(JSON.parse(flagged.stdout)).toMatchObject({
+      data: { from: "flag" },
+    });
+    const twice = await cli(["echo", "beacon", "{}", "--data", "{}"]);
+    expect(twice).toMatchObject({
+      exitCode: 1,
+      stderr:
+        'instrument test: the data was given twice, as "{}" and as --data.\n',
+    });
+  });
 
   it("refuses a subcommand it does not have, with the usage", async () => {
     const result = await cli(["frob"]);
@@ -402,6 +425,37 @@ describe("dispatch", () => {
         message: expect.stringMatching(/^Not sent: .* run the script again\./),
       },
     });
+  });
+
+  // The exact words the model reads, kept so review shows a change to them.
+  it("says what a script had already sent when a later call stops for a guide", async () => {
+    const partId = StoreId.newPartId();
+    openStepFacts({
+      chatId: scope.chatId,
+      label: undefined,
+      messageId: StoreId.newMessageId(),
+      sessionId: scope.sessionId,
+      step: partId,
+    });
+    for (const [tool, failed] of [
+      ["POST", false],
+      ["POST", false],
+      ["GET", false],
+      ["DELETE", true],
+    ] as const) {
+      recordAppCall(partId, { app: "mail", failed, ms: 1, tool });
+    }
+    const answer = await dispatch(
+      "test.echo",
+      { app: "guided" },
+      capabilityContexts({ ...scope, partId }, "script")(),
+      REGISTRY,
+    );
+    expect(
+      "error" in answer && answer.error.message.split("\n")[0],
+    ).toMatchInlineSnapshot(
+      `"Not sent: before the first request to "guided", its guide. Read it, then run only the rest of the script: what it did before this went through (mail POST ×2), and running it whole does that again. A guide counts as read only where its output is shown: this one, or \`instrument app guide <slug>\` printed whole. One sent to /dev/null or cut with head does not count, and the next request stops here again."`,
+    );
   });
 
   it("hands every guide in the error over in one, each recorded", async () => {

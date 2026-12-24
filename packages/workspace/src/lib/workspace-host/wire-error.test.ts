@@ -113,6 +113,23 @@ describe("an error crossing a link", () => {
     },
   );
 
+  it.each([
+    ["missing", undefined],
+    [
+      "past the normalized length",
+      `https://example.com/?q=${"a".repeat(20_000)}`,
+    ],
+  ])(
+    "arrives as a DocumentChangedError with its address as it was where that is %s",
+    async (_, documentUrl) => {
+      const arrived = await thrownAcross(
+        linked({ thrown: new DocumentChangedError(documentUrl) }),
+      );
+      expect(arrived).toBeInstanceOf(DocumentChangedError);
+      expect((arrived as DocumentChangedError).documentUrl).toBe(documentUrl);
+    },
+  );
+
   it("keeps the class of each error in its cause chain and an AggregateError's errors", async () => {
     const thrown = new AggregateError(
       [

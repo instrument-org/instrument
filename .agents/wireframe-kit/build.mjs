@@ -286,9 +286,9 @@ const raw = writeRaw(states);
 for (const [i, st] of states.entries())
   for (const what of retiredLooks(st.body))
     console.log(`WARN ${partPath}: state ${i + 1} draws ${what}.`);
-for (const { commits, file, since } of filesBehindApp())
+for (const { commits, file, pieces, since } of await filesBehindApp())
   console.log(
-    `WARN kit/${file}: ${commits} commits changed the components it draws since it last changed (${since}); capture and compare before trusting it (MAINTAINING.md).`,
+    `WARN kit/${file}: ${commits} commit${commits === 1 ? "" : "s"} changed the components it draws since it last changed (${since})${pieces.length ? `; by piece, since its own lines did: ${pieces.join(", ")}` : ""}; capture and compare before trusting it (MAINTAINING.md).`,
   );
 console.log(
   `${outPath}: ${PROTOTYPE ? "a prototype" : `${states.length} frames`}, ${Math.round(html.length / 1024)} KB${snapNote}${raw ? `; frames at true size: ${raw}` : ""}`,

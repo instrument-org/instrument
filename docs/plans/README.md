@@ -31,13 +31,13 @@ Each entry is the plan's title and the opening of its status.
 - [An agent pointer in the in-app browser](agent-browser-cursor.md): The pointer is built;
 - [Cut the harness cost of an agent driving Studio](agent-driving-studio-friction.md): Proposal, largely addressed.
 - [The agent prints for the person](agent-printing.md): Steps 1 to 5 are built on macOS and Windows: `printers print` puts up a print card (page strip, printer, pages, copies and sides set in place, Print, Don’t p...
-- [Move the agent turn off the Electron main thread](agent-turn-off-the-main-thread.md): Active.
 - [The app directory, made connectable and drawn well](app-directory-uplift.md): In progress.
 - [App-state scenarios](app-state-scenarios.md): Started.
 - [An app has ways to connect, and a way is a list of steps](app-ways-and-steps.md): Phases 1 and 2 are built, and of 3 and 4 the part a command needs: a `cli` app, its `needs-steps` status, `setUpFromDirectory` taking `token` and `site` as w...
 - [The agent can ask for the person's approximate location](approximate-location.md): The app side is built;
 - [Auto mode](auto-mode.md): Design only, nothing scheduled.
 - [Background shell processes](background-shell-processes.md): Active.
+- [Do a browser command's side checks without starting the CLI](browser-command-side-checks.md): Not started.
 - [Chrome extensions in the in-app browser, starting with 1Password](browser-extensions-and-1password.md): Phases 1, 3 and 4 are landed and extensions are on for everyone.
 - [Chat records as append-only logs, one per session per device](chat-records.md): Built and landed, but for the two parts named here.
 - [Chat stream turn-model refactor](chat-stream-turn-model-refactor.md): Proposed, not started.
@@ -66,7 +66,6 @@ Each entry is the plan's title and the opening of its status.
 - [The onboarding setup assistant](onboarding-setup-assistant.md): Building.
 - [One tab for a local file](one-tab-for-a-local-file.md): Steps 1 to 5 built and checked in the app through the agent's own commands;
 - [Plugins](plugins.md): Phase 1 landed under another shape, phase 2 not adopted, phase 3 overtaken, phase 4 not started.
-- [A page's popup is a tab of its group](popups-as-tabs.md): open
 - [How the agent presents files, data, and artifacts](presentation-syntax.md): The file group is built and measured;
 - [Privacy-first diagnostics and feedback](privacy-first-diagnostics-and-feedback.md): In progress.
 - [Radashi → es-toolkit migration (Instrument monorepo)](radashi-to-es-toolkit-migration.md): Planned, not started (checked 2026-10-29: radashi is imported in 148 files, es-toolkit in none).
@@ -100,6 +99,7 @@ Each entry is the plan's title and the opening of its status.
 - [Agent browsing across several tabs](agent-browser-multiple-tabs.md): Landed.
 - [One agent-browser Command via an Instrument Browser Provider Plugin](agent-browser-provider-unification.md): Complete.
 - [Agent `chats` command](agent-chats-command.md): The note was built without the wireframe the plan asks for;
+- [Move the agent turn off the Electron main thread](agent-turn-off-the-main-thread.md): The agent's shell runs in a process of its own (first as a worker thread in `57faeef2c`, below), and main is watched by the freeze watchdog and stall monitor...
 - [An AI usage panel in Settings](ai-usage-panel.md): Landed in full (`427559098` and the commits after it).
 - [Anchor the turn you just sent at the top of the transcript](anchor-the-submitted-turn.md): Landed.
 - [App-level tabs in the 2.0 window](app-level-tabs.md): Landed in `7e84c5a88` (v2.0.0-beta.33);
@@ -152,6 +152,7 @@ Each entry is the plan's title and the opening of its status.
 - [Oxlint / oxfmt migration](oxlint-oxfmt-migration.md): Completed.
 - [A tabbed pane the agent can open into](pane-tabs-and-the-show-command.md): Landed.
 - [Pnpm 10 -> 11 migration](pnpm-11-migration.md): Completed.
+- [A page's popup is a tab of its group](popups-as-tabs.md): Popups open as tabs of their group (cfe11ee33d), and so do an extension's windows (9ea8dbea05).
 - [Projects 3.0](projects-3-0.md): Neil's question on unpinning below is settled (the third option);
 - [Radix upgrade, and whether to move to Base UI](radix-upgrade-and-base-ui-migration.md): Phase 0 landed (`fa27ad0e2` took the July 2026 Radix releases, `894c2cdd6` the 2026-10-05 ones, `a00b6fa98` the 2026-10-12 ones);
 - [Real host paths, held to the Permissions rules](real-host-paths.md): Completed.

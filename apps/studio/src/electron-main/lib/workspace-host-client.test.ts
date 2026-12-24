@@ -111,10 +111,7 @@ const page = BrowserTargetIdSchema.parse("tab_01ARZ3NDEKTSV4RRFFQ69G5FAV");
 const ONE_OF_EACH = {
   accountSignedIn: { type: "accountSignedIn" },
   applyServedAppCatalog: { document: {}, type: "applyServedAppCatalog" },
-  applyServedModelSettings: {
-    document: {},
-    type: "applyServedModelSettings",
-  },
+  applyServedModelSettings: { document: {}, type: "applyServedModelSettings" },
   lookAgainAtBundledMacApps: { type: "lookAgainAtBundledMacApps" },
   mainState: { state: fullState, type: "mainState" },
   mainStateChanged: { changed: {}, type: "mainStateChanged" },

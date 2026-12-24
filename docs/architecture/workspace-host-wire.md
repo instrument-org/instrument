@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-114 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+115 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -48,6 +48,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.browser.events` | stream | electron |
 | `services.browser.getLoadedDocumentUrl` | call | electron |
 | `services.browser.humanCheck` | call | electron |
+| `services.browser.humanCheckPassed` | call | electron |
 | `services.browser.listTargets` | call | electron |
 | `services.browser.loadPage` | call | electron |
 | `services.browser.memoryLevel` | call | electron |
@@ -190,7 +191,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-129 procedures only main may call, and the 202 of the window port below.
+133 procedures only main may call, and the 204 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -213,8 +214,10 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.activity.removeOwnActivity` | call |
 | `internal.appConnections.checkAppSignIns` | call |
 | `internal.appConnections.completeMcpOAuth` | call |
+| `internal.appConnections.forgetAccount` | call |
 | `internal.appConnections.grokPlanSignedInHere` | call |
 | `internal.appConnections.grokPlanSwitchedOnHere` | call |
+| `internal.appConnections.namedAppAccounts` | call |
 | `internal.appConnections.publishAppSignIns` | call |
 | `internal.appConnections.recordConnection` | call |
 | `internal.appSignIns.appUpdateEnded` | call |
@@ -259,9 +262,11 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.chatInfo.chatStartedWithApp` | call |
 | `internal.chatInfo.waitInChat` | call |
 | `internal.chats.asksRaisedSince` | call |
+| `internal.chats.atWork` | stream |
 | `internal.chats.chatPlaces` | call |
 | `internal.chats.chatTitle` | call |
 | `internal.chats.draftMessagesIn` | call |
+| `internal.chats.latestTurnReplies` | call |
 | `internal.chats.latestTurnText` | call |
 | `internal.chats.listProjects` | call |
 | `internal.chats.openAsks` | call |
@@ -350,7 +355,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-202 procedures, served to each window on a port of its own and to main on the host port.
+204 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -475,6 +480,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.message.live.feed` | stream |
 | `workspace.message.live.whole` | stream |
 | `workspace.message.older` | call |
+| `workspace.message.sentFromDraft` | call |
 | `workspace.message.version` | call |
 | `workspace.models.list` | call |
 | `workspace.models.live.defaultModelURI` | stream |
@@ -500,6 +506,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.printing.cancel` | call |
 | `workspace.printing.pdf` | call |
 | `workspace.printing.preview` | call |
+| `workspace.printing.printedFile` | call |
 | `workspace.printing.printer` | call |
 | `workspace.printing.printers` | call |
 | `workspace.projects.create` | call |

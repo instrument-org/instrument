@@ -1,3 +1,9 @@
+import {
+  ChatBox,
+  ChatBoxActions,
+  ChatBoxHead,
+  ChatBoxLine,
+} from "@/client/components/chat-box";
 import { Button } from "@/client/components/ui/button";
 import { useBillingStatus } from "@/client/hooks/use-billing-status";
 import { useInstrumentConnect } from "@/client/hooks/use-connect";
@@ -13,7 +19,6 @@ import { showConnectToast } from "@/client/lib/connect-toast";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import { takePlanStep } from "@/client/lib/take-plan-step";
-import { cn } from "@/client/lib/utils";
 import {
   type ChatId,
   type ImageCard,
@@ -26,7 +31,6 @@ import { FcGoogle } from "react-icons/fc";
 
 import { TranscriptActionsContext } from "../transcript/transcript-actions";
 import { usePassed } from "../transcript/time";
-import { ToolCard } from "./tool-card";
 
 /**
  * The card under a reply whose image nothing connected could make, or that
@@ -71,7 +75,7 @@ function SignedInCard() {
   const { data: user } = useLiveUser();
   return (
     <CardFrame
-      icon={<CheckIcon className="size-3.75 text-brand-600" weight="bold" />}
+      icon={<CheckIcon className="size-4.5 text-brand-600" />}
       isSettled
       name="signed-in"
       title={user?.email ? `Signed in as ${user.email}` : "Signed in"}
@@ -204,40 +208,34 @@ function NoticeCard({
       buttons={
         action && (
           <>
+            {!isSettled && (
+              <Button
+                onClick={() => {
+                  dismiss(key);
+                }}
+                size="compact"
+                variant="ghost-muted"
+              >
+                Not now
+              </Button>
+            )}
             <Button
               disabled={action.kind === "sign-in" && signIn.waiting}
               onClick={() => {
                 act(action);
               }}
-              size="sm"
-              variant={isSettled ? "outline" : "brand"}
+              size="compact"
+              variant={isSettled ? "secondary" : "brand"}
             >
               {action.kind === "sign-in" && (
                 <FcGoogle className="size-3.5 rounded-full bg-white p-px" />
               )}
               {action.label}
             </Button>
-            {!isSettled && (
-              <Button
-                onClick={() => {
-                  dismiss(key);
-                }}
-                size="sm"
-                variant="outline"
-              >
-                Not now
-              </Button>
-            )}
           </>
         )
       }
-      icon={
-        isReady ? (
-          <CheckIcon className="size-3.75" weight="bold" />
-        ) : (
-          <ImageIcon className="size-3.75" weight="bold" />
-        )
-      }
+      icon={isReady ? <CheckIcon /> : <ImageIcon />}
       isSettled={isSettled}
       line={isSettled ? undefined : line}
       name={noticeName(notice)}
@@ -264,54 +262,24 @@ function CardFrame({
   title: string;
 }) {
   return (
-    <ToolCard
-      className={cn(
-        "p-3.5",
-        isSettled ? "border-transparent bg-foreground/4" : "shadow-xs",
+    <ChatBox data-image-card={name}>
+      {isSettled ? (
+        <ChatBoxHead
+          end={buttons}
+          icon={icon}
+          isCentered
+          title={
+            <span className="font-normal text-muted-foreground">{title}</span>
+          }
+        />
+      ) : (
+        <>
+          <ChatBoxHead icon={icon} title={title}>
+            {line && <ChatBoxLine>{line}</ChatBoxLine>}
+          </ChatBoxHead>
+          {buttons && <ChatBoxActions>{buttons}</ChatBoxActions>}
+        </>
       )}
-    >
-      <div
-        className={cn("flex gap-2.5", isSettled && "items-center")}
-        data-image-card={name}
-      >
-        <span className="grid size-6.5 shrink-0 place-items-center rounded-lg bg-foreground/5 text-foreground/60">
-          {icon}
-        </span>
-        <div
-          className={cn(
-            "min-w-0 flex-1",
-            isSettled
-              ? "flex flex-wrap items-center gap-x-3 gap-y-2"
-              : "pt-0.75",
-          )}
-        >
-          <p
-            className={cn(
-              "text-sm text-pretty",
-              isSettled
-                ? "min-w-0 flex-1 text-muted-foreground"
-                : "font-medium",
-            )}
-          >
-            {title}
-          </p>
-          {line && (
-            <p className="mt-1 text-[13px] text-pretty text-muted-foreground">
-              {line}
-            </p>
-          )}
-          {buttons && (
-            <div
-              className={cn(
-                "flex flex-wrap items-center gap-2",
-                !isSettled && "mt-2.5",
-              )}
-            >
-              {buttons}
-            </div>
-          )}
-        </div>
-      </div>
-    </ToolCard>
+    </ChatBox>
   );
 }

@@ -33,7 +33,9 @@ import {
   transcriptMessage,
   type WrittenOn,
 } from "../../lib/transcript/transcript-message";
+import { instructionsChanges } from "../../lib/transcript/instructions-changes";
 import {
+  type InstructionsChangesByMessage,
   lastTurnsOf,
   type TranscriptFeed,
   type TranscriptFeedEvent,
@@ -43,9 +45,12 @@ import {
 import { withDraftFolder } from "../../lib/drafts/send-from-folder";
 import { newMessage } from "../../lib/new-message";
 import {
+  askBegunTurnsToStop,
   askTurnElsewhere,
-  turnElsewhere,
+  computerOnTurn,
 } from "../../lib/chat/turns-elsewhere";
+import { listedOn } from "../../lib/chat/listed-on";
+import { cutOffElsewhereNote } from "../../model-text/notes/cut-off-elsewhere-model-text";
 import { type ListedModelRef } from "../../lib/chat/tasks-elsewhere";
 import { pathIsWithin } from "../../lib/path-is-within";
 import { attendChatArrivals } from "../../lib/records/take-arrivals";
@@ -93,6 +98,35 @@ const listWithParts = base
     }
 
     return messages.value;
+  });
+
+/**
+ * Whether the session has a message of its own sent from the draft
+ * (`fromDraft`): for a window whose send met the end of the host's run, which
+ * may have stored the message before it ended. Read from the stored history,
+ * with no part or blob read back.
+ */
+const sentFromDraft = base
+  .input(
+    z.object({
+      draftId: z.string(),
+      id: ChatIdSchema,
+      sessionId: StoreId.SessionSchema,
+    }),
+  )
+  .output(z.boolean())
+  .handler(async ({ errors, input }) => {
+    const history = await ChatReads.history({
+      chatId: input.id,
+      sessionId: input.sessionId,
+    });
+    if (history.isErr()) {
+      throw toORPCError(history.error, errors);
+    }
+    return history.value.own.some(
+      (each) =>
+        each.role === "user" && each.metadata.fromDraft === input.draftId,
+    );
   });
 
 /**
@@ -205,20 +239,18 @@ const create = base
 
         // One turn at a time: while the chat's own turn waits for or runs
         // on another computer, a message goes only to that computer, which
-        // takes it after the turn it runs.
-        if (sessionId === undefined || sessionId === sessionOfChat(chatId)) {
-          const open = await turnElsewhere(chatId);
-          if (
-            open &&
-            (open.status === "waiting" ||
-              open.status === "running" ||
-              open.status === "stopping") &&
-            open.device !== runOn?.device
-          ) {
-            throw errors.INVALID_INPUT({
-              message: "The chat’s turn runs on another computer",
-            });
-          }
+        // reads it as one sent there: in the turn it runs, or after it.
+        const toChat =
+          sessionId === undefined || sessionId === sessionOfChat(chatId);
+        const onTurn = toChat ? await computerOnTurn(chatId) : undefined;
+        if (
+          onTurn !== undefined &&
+          (edits !== undefined ||
+            (runOn !== undefined && runOn.device !== onTurn))
+        ) {
+          throw errors.INVALID_INPUT({
+            message: "The chat’s turn runs on another computer",
+          });
         }
 
         /**
@@ -327,6 +359,14 @@ const create = base
         if (runOn) {
           return await sendElsewhere(runOn);
         }
+        if (onTurn !== undefined) {
+          const model = await listedOn(onTurn, modelURI);
+          return await sendElsewhere({
+            ...(model && modelChoice ? { choice: modelChoice } : {}),
+            device: onTurn,
+            model,
+          });
+        }
 
         const modelResult = await fetchModel({
           captureException: report,
@@ -382,6 +422,15 @@ const create = base
         }
         const isFirstMessageInSession =
           messageIdsBeforeResult.value.length === 0;
+
+        // A computer asleep partway through the chat's turn would go on with
+        // it as it wakes, beside the one this message starts here.
+        const cutOff = toChat
+          ? await askBegunTurnsToStop(chatId, {
+              by: "person",
+              only: ({ computer }) => computer.state.kind === "asleep",
+            })
+          : [];
 
         /**
          * Makes the message and writes it, with everything its send does
@@ -441,24 +490,40 @@ const create = base
           const made = edit
             ? asNewVersion(messageResult.value, edit)
             : messageResult.value;
-          const message =
-            sentWith === undefined
-              ? made
-              : { ...made, metadata: { ...made.metadata, sentWith } };
+          const ready: SessionMessage.UserWithParts = {
+            ...made,
+            metadata: {
+              ...made.metadata,
+              ...(sentWith === undefined ? {} : { sentWith }),
+            },
+            parts: [
+              ...made.parts,
+              ...cutOff.map(({ computer }) => ({
+                data: { text: cutOffElsewhereNote(computer.name) },
+                metadata: {
+                  createdAt: made.metadata.createdAt,
+                  id: StoreId.newPartId(),
+                  messageId: made.id,
+                  sessionId: made.metadata.sessionId,
+                },
+                type: "data-intent" as const,
+              })),
+            ],
+          };
 
           if (isFirstMessageInSession) {
             // Titling is deliberately non-blocking, so the agent's turn never
             // waits behind it on the first message of a session.
             void (async () => {
               const title = await nameChat({
-                message,
+                message: ready,
                 model,
                 chatId,
                 workspaceConfig: context.workspaceConfig,
               });
               if (title.isOk()) {
                 await updateSessionTitle({
-                  sessionId: message.metadata.sessionId,
+                  sessionId: ready.metadata.sessionId,
                   chatId,
                   title: title.value,
                 });
@@ -472,8 +537,8 @@ const create = base
           // session runs it when its turn comes and never writes it again.
           // An edit's message goes in as the ones it replaces go out, so the
           // words are never in neither.
-          const written = await Promise.all([
-            ChatWrites.saveMessageWithParts(message, chatId),
+          const [written, retracted] = await Promise.all([
+            ChatWrites.sendMessage(ready, chatId),
             edit
               ? ChatWrites.retract(
                   chatId,
@@ -483,11 +548,13 @@ const create = base
                 )
               : undefined,
           ]);
-          for (const result of written) {
-            if (result?.isErr()) {
-              throw toORPCError(result.error, errors);
-            }
+          if (written.isErr()) {
+            throw toORPCError(written.error, errors);
           }
+          if (retracted?.isErr()) {
+            throw toORPCError(retracted.error, errors);
+          }
+          const message = written.value;
           // Files chosen on a folder's card answer it in place of the folder:
           // the card goes as a Stop would take it, waking nobody, since this
           // message is what the agent reads next. A pick card is moved past by
@@ -596,6 +663,24 @@ async function writtenOnFor(
 }
 
 /**
+ * What each message of a session brought of changed instructions, by the
+ * whole of its history. Nothing when that cannot be read, since the card
+ * only adds to the chat.
+ */
+async function instructionsIn({
+  id,
+  sessionId,
+}: {
+  id: ChatId;
+  sessionId: StoreId.Session;
+}): Promise<InstructionsChangesByMessage | undefined> {
+  const history = await ChatReads.history({ chatId: id, sessionId });
+  return history.isOk()
+    ? instructionsChanges(history.value.messages)
+    : undefined;
+}
+
+/**
  * What the transcript draws of a session (`transcript/feed.ts`), as it changes:
  * the end of the session, then only what moved. A reader that scrolls up asks
  * `older` for the turns before.
@@ -622,7 +707,7 @@ const liveFeed = base
         })
           .map(withCopiesHere)
           .map((messages) => withVersionNumbers(input.id, messages));
-      const projection = new TranscriptProjection(input.sessionId);
+      const projection = new TranscriptProjection(input.sessionId, input.id);
       const initial = await read();
       if (initial.isErr()) {
         throw toORPCError(initial.error, errors);
@@ -655,13 +740,19 @@ const liveFeed = base
               sessionId: input.sessionId,
             })
           : undefined;
+        const removed = [
+          ...batch.removed,
+          ...[...batch.updated].filter((id) => !found.has(id)),
+        ];
         const event = projection.update({
           changed: messages,
           ...(ids?.isOk() ? { ids: ids.value } : {}),
-          removed: [
-            ...batch.removed,
-            ...[...batch.updated].filter((id) => !found.has(id)),
-          ],
+          instructions:
+            removed.length > 0 ||
+            messages.some((message) => message.role === "user")
+              ? await instructionsIn(input)
+              : undefined,
+          removed,
           writtenOn: await writtenOnFor(input.id, messages),
         });
         if (event) {
@@ -722,8 +813,19 @@ const version = base
     if (messages.isErr()) {
       throw toORPCError(messages.error, errors);
     }
+    // Those messages are the version's end, and a change is read from its start.
+    const history = await ChatReads.versionHistory({
+      chatId: input.id,
+      edited: input.edited,
+      sessionId: input.sessionId,
+    });
+    const instructions = history.isOk()
+      ? instructionsChanges(history.value)
+      : undefined;
     return messages.value.flatMap((message) => {
-      const light = transcriptMessage(message);
+      const light = transcriptMessage(message, {
+        instructionsChanges: instructions?.get(message.id),
+      });
       return light ? [light] : [];
     });
   });
@@ -881,5 +983,6 @@ export const message = {
     whole: liveWhole,
   },
   older,
+  sentFromDraft,
   version,
 };

@@ -633,7 +633,14 @@ export function openSourcePopover(
   ok.type = "button";
   foot.append(cancel, ok);
   box.append(head, area, foot);
-  const float = mountFloat(box, anchor);
+  const commit = () => {
+    const next = area.value;
+    closeSourcePopover();
+    if (next !== value) {
+      save(next);
+    }
+  };
+  const float = mountFloat(box, anchor, commit);
   const zoom = cssZoomOf(box);
   const fit = () => {
     area.style.height = "auto";
@@ -662,13 +669,6 @@ export function openSourcePopover(
     });
   };
   const stopPlacing = autoUpdate(anchor, float, place);
-  const commit = () => {
-    const next = area.value;
-    closeSourcePopover();
-    if (next !== value) {
-      save(next);
-    }
-  };
   const outside = (e: MouseEvent) => {
     if (!(e.target instanceof Node) || !box.contains(e.target)) {
       commit();

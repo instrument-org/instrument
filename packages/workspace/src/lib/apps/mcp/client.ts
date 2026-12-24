@@ -1,4 +1,4 @@
-import { APP_NAME } from "@instrument-org/shared";
+import { APP_NAME, isExpectedNetworkError } from "@instrument-org/shared";
 import {
   type OAuthClientProvider,
   UnauthorizedError,
@@ -16,7 +16,8 @@ import {
 } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import { type Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import {
-  type ContentBlock,
+  CallToolResultSchema,
+  type CallToolResult,
   ErrorCode,
   McpError,
 } from "@modelcontextprotocol/sdk/types.js";
@@ -93,14 +94,26 @@ export async function callMcpTool(
     args,
     name,
     signal,
-  }: { args: Record<string, unknown>; name: string; signal?: AbortSignal },
+    timeoutMs,
+  }: {
+    args: Record<string, unknown>;
+    name: string;
+    signal?: AbortSignal;
+    /** How long to wait for the answer, where the SDK's own minute is not it. */
+    timeoutMs?: number;
+  },
 ): Promise<McpCallResult> {
-  let result: Awaited<ReturnType<Client["callTool"]>>;
+  let result: CallToolResult;
   try {
+    // A plain request, since the SDK's `callTool` throws where the answer
+    // does not fit the output schema the server lists for the tool: the tool
+    // has run by then, and a send reported as failed is sent again.
     // An abort tells the server the call is canceled, so it stops the work too.
-    result = await client.callTool({ arguments: args, name }, undefined, {
-      signal,
-    });
+    result = await client.request(
+      { method: "tools/call", params: { arguments: args, name } },
+      CallToolResultSchema,
+      { signal, timeout: timeoutMs },
+    );
   } catch (error) {
     // Some servers check arguments at the protocol level, answering with
     // InvalidParams where the SDK's own servers send a refused result.
@@ -116,10 +129,7 @@ export async function callMcpTool(
     }
     throw error;
   }
-  const content: ContentBlock[] = Array.isArray(result.content)
-    ? (result.content as ContentBlock[])
-    : [];
-  const text = content
+  const text = result.content
     .map((item) =>
       item.type === "text" ? item.text : `[${item.type} content]`,
     )
@@ -136,6 +146,24 @@ export async function callMcpTool(
     text:
       text === "" && structured ? JSON.stringify(structured, null, 2) : text,
   };
+}
+
+/**
+ * Whether a call ended with no answer to it, so the server may have done it
+ * all the same: it timed out, the connection dropped, or a gateway in front
+ * of the server gave up on it.
+ */
+export function callUnanswered(error: unknown): boolean {
+  if (error instanceof McpError) {
+    return (
+      error.code === Number(ErrorCode.RequestTimeout) ||
+      error.code === Number(ErrorCode.ConnectionClosed)
+    );
+  }
+  if (error instanceof StreamableHTTPError) {
+    return error.code !== undefined && error.code >= 500;
+  }
+  return isExpectedNetworkError(error);
 }
 
 const schemaValidator = new AjvJsonSchemaValidator();

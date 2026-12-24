@@ -110,8 +110,8 @@ const DOWNLOAD_POLL_MS = ms("500 milliseconds");
 const TRASHED_KEPT_MS = ms("30 days");
 /**
  * How long after a chat's trash here began its local copy may still be on
- * its way to the Trash. A chat folder in the local copy with an older note
- * is one an earlier build made again by taking files into it.
+ * its way to the Trash. A chat still in the local copy past that never went,
+ * and is copied again.
  */
 const TRASHING_MS = ms("1 hour");
 /** How many times in a row taking a trashed chat out of the folder fails before Storage lists it. */
@@ -290,10 +290,10 @@ export function runCopier(
   /**
    * Takes out of the workspace folder each chat with a note whose local
    * copy is gone; answers whether one stays there, waiting on a download.
-   * What was taken in of the chat after its local copy went is kept with
-   * what the removal keeps, for Put Back: its folder in `arriving/`, and a
-   * folder in the local copy an earlier build made again by taking files
-   * into it, where the workspace folder has every line of it.
+   * What was taken in of the chat after its local copy went, its folder in
+   * `arriving/`, is kept with what the removal keeps, for Put Back. A chat
+   * whose local copy never went to the Trash (`TRASHING_MS`) loses its note
+   * instead.
    */
   const removeTrashed = async (): Promise<boolean> => {
     await chats.finishInterruptedMoves();
@@ -302,21 +302,13 @@ export function runCopier(
     for (const chat of await fs.promises
       .readdir(local.trashedDir)
       .catch(() => [])) {
-      const placed = path.join(local.chatsDir, chat);
-      if (fs.existsSync(placed)) {
-        const noted = await fs.promises
-          .stat(path.join(local.trashedDir, chat))
-          .catch(() => undefined);
-        if (
-          !noted ||
-          Date.now() - noted.mtimeMs < TRASHING_MS ||
-          !(await chats
-            .keepTakenInAfterTrash(chat, placed, true)
-            .catch(() => false))
-        ) {
-          // Its local copy is still going to the Trash, or would not go.
-          continue;
+      const note = path.join(local.trashedDir, chat);
+      if (fs.existsSync(path.join(local.chatsDir, chat))) {
+        const noted = await fs.promises.stat(note).catch(() => undefined);
+        if (noted && Date.now() - noted.mtimeMs >= TRASHING_MS) {
+          await fs.promises.rm(note, { force: true });
         }
+        continue;
       }
       try {
         await chats.keepTakenInAfterTrash(
@@ -327,9 +319,7 @@ export function runCopier(
           waiting = true;
           continue;
         }
-        await fs.promises.rm(path.join(local.trashedDir, chat), {
-          force: true,
-        });
+        await fs.promises.rm(note, { force: true });
         removalsFailed.delete(chat);
         failed.delete(chat);
       } catch (error) {
@@ -584,8 +574,8 @@ export function runCopier(
   started = rows.ready
     .then(async () => {
       rowsRead = true;
-      // What a put back the app ended in the middle of moved aside; a chat
-      // already back loses the note that put back left.
+      // What a put back the app ended in the middle of moved aside; the
+      // chat, in the local copy again, loses the note that put back left.
       for (const chat of await finishPutBackAsides(local.chatsDir)) {
         await fs.promises.rm(path.join(local.trashedDir, chat), {
           force: true,

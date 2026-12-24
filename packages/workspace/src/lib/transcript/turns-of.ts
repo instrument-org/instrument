@@ -16,6 +16,12 @@ import { isUnmadeVideo, type UnmadeVideoPart } from "../unmade-video";
 import { type ErrorOutcome, errorOutcomeOf } from "./error-outcome";
 import { addImageModels } from "./image-models";
 import {
+  onlyPersonFiles,
+  type PersonFileOf,
+  personFileOf,
+  type PersonFiles,
+} from "./person-files";
+import {
   isStepPart,
   type StepPart,
   type StepShows,
@@ -26,6 +32,8 @@ import {
 /** A step and the facts measured about it. */
 export interface TurnStep extends StepPart {
   facts?: SessionMessageDataPart.StepFactsDataPart;
+  /** The person's files it read or changed. */
+  files?: string[];
 }
 
 /**
@@ -41,6 +49,8 @@ export interface ActivityRow {
   endedAt?: Date;
   /** The turn ended in words straight after a blocked step: a dead end, which opens by itself. */
   endsBlocked?: true;
+  /** The person's files its calls read or changed, in the order they first did. */
+  files: string[];
   id: StoreId.Part;
   /** The images its calls made, by the model that made them. */
   imageModels: SessionMessageDataPart.ImageModelCount[];
@@ -155,7 +165,7 @@ type RatingCardPart = Extract<
   { type: "data-ratingCard" }
 >;
 
-/** A card to send the Instrument team what the person asked the agent to send. */
+/** A card that goes under the reply: what the person asked the agent to send the Instrument team, or an app to suggest. */
 type AskedOfferPart = Extract<
   SessionMessagePart.ToolPart,
   { state: "output-available"; type: "tool-offer_feedback" }
@@ -205,6 +215,8 @@ export interface Turn {
   branchedFrom?: BranchedFromPart;
   /** When it stopped working and writing; absent while it works. */
   endedAt?: Date;
+  /** The person's files its work read or changed. */
+  files: string[];
   /** The rows the Worked row stands for. Empty when the turn does not fold. */
   foldedRowIds: ReadonlySet<string>;
   /** The folded row the Worked row draws at: where the work starts, under what was said before it. */
@@ -259,6 +271,8 @@ export const FOLD_WAIT_MS = 4000;
 
 export interface TurnsOfOptions {
   isRunning: boolean;
+  /** Which files are the person's; without it no row shows one. */
+  personFiles?: PersonFiles;
   /** The session being read; a task's history begins with its chat's messages. */
   sessionId?: StoreId.Session;
   /**
@@ -282,6 +296,8 @@ export type TurnsCache = Map<
     /** No message the person typed comes after it, which its open questions read. */
     holdsLast: boolean;
     isLive: boolean;
+    /** What said which of its files are the person's. */
+    personFiles: PersonFiles | undefined;
     queued: boolean;
     slice: TranscriptMessage[];
     turn: Turn;
@@ -299,7 +315,7 @@ export type TurnsCache = Map<
  */
 export function turnsOf(
   messages: readonly TranscriptMessage[],
-  { isRunning, sessionId, videosInTheMaking = [] }: TurnsOfOptions,
+  { isRunning, personFiles, sessionId, videosInTheMaking = [] }: TurnsOfOptions,
   cache?: TurnsCache,
 ): Turn[] {
   const slices = turnSlices(messages);
@@ -315,6 +331,7 @@ export function turnsOf(
     ...videosInTheMaking,
     ...videoOutcomesIn(messages).map(({ id }) => id),
   ]);
+  const fileOf = personFileOf(personFiles);
   return slices.flatMap((slice, index) => {
     const [first] = slice;
     if (!first) {
@@ -352,8 +369,11 @@ export function turnsOf(
         ({ hasAsked, id }) => askedVideos.has(id) === hasAsked,
       ) &&
       kept.slice.length === slice.length &&
-      kept.slice.every((message, at) => message === slice[at])
+      kept.slice.every((message, at) => message === slice[at]) &&
+      (kept.personFiles === personFiles ||
+        isEqual(kept.turn.files, personFilesIn(slice, fileOf)))
     ) {
+      kept.personFiles = personFiles;
       return [kept.turn];
     }
     const built = buildTurn(first, slice, {
@@ -361,6 +381,7 @@ export function turnsOf(
       continuesAt,
       cutAcross,
       isLive,
+      fileOf,
       lastMessage,
       queued,
       sessionId,
@@ -378,12 +399,71 @@ export function turnsOf(
       endsSession,
       holdsLast,
       isLive,
+      personFiles,
       queued,
       slice,
       turn,
     });
     return [turn];
   });
+}
+
+/**
+ * The apps, sites and person's files `steps` reached, in the order they first
+ * did, as one row of them all shows them. `body` holds what was measured
+ * about each.
+ */
+export function placesReached(
+  steps: readonly StepPart[],
+  body: readonly TranscriptMessage[],
+  personFiles: PersonFiles | undefined,
+): Pick<ActivityRow, "apps" | "files" | "sites"> {
+  const facts = factsByStep(body);
+  const fileOf = personFileOf(personFiles);
+  const [first] = steps;
+  if (!first) {
+    return { apps: [], files: [], sites: [] };
+  }
+  const row = newActivity(first);
+  for (const step of steps) {
+    addStep(row, step, facts.get(step.metadata.id), fileOf);
+  }
+  return { apps: row.apps, files: row.files, sites: row.sites };
+}
+
+/** The person's files the messages' calls named or changed. */
+function personFilesIn(
+  slice: readonly TranscriptMessage[],
+  fileOf: PersonFileOf,
+): string[] {
+  const facts = factsByStep(slice);
+  return onlyPersonFiles(
+    slice
+      .flatMap((message) => message.parts)
+      .filter(isStepPart)
+      .flatMap((step) => filesOf(step, facts.get(step.metadata.id))),
+    fileOf,
+  );
+}
+
+/**
+ * The files a call reached: the one a file tool's call names, and those the
+ * disk says a shell call made or changed. What the call's words alone say it
+ * read is a guess (`via: "command"`), and one it deleted is not there to name.
+ */
+function filesOf(
+  step: StepPart,
+  facts: SessionMessageDataPart.StepFactsDataPart | undefined,
+): string[] {
+  return [
+    ...(step.file === undefined ? [] : [step.file]),
+    ...(facts?.files ?? [])
+      .filter(
+        ({ change, via }) =>
+          via === "disk" && (change === "changed" || change === "created"),
+      )
+      .map(({ path }) => path),
+  ];
 }
 
 /**
@@ -777,6 +857,7 @@ interface BuildOptions {
   /** A message the person typed comes after this turn. */
   writtenPast: boolean;
   isLive: boolean;
+  fileOf: PersonFileOf;
   /** The last message of the conversation (`lastBeforeClosing`). */
   lastMessage: TranscriptMessage | undefined;
   sessionId: StoreId.Session | undefined;
@@ -850,6 +931,10 @@ function buildTurn(
     ...(askedOffers.length > 0 && { askedOffers }),
     ...(branchedFrom && { branchedFrom }),
     ...(endedAt && { endedAt }),
+    files: onlyPersonFiles(
+      activities.flatMap((row) => row.files),
+      options.fileOf,
+    ),
     foldedRowIds: folded.ids,
     ...(folded.lineAt !== undefined && { foldLineAt: folded.lineAt }),
     id: first.id,
@@ -1004,7 +1089,14 @@ function foldedTurnRows(
 
 function rowsOf(
   body: readonly TranscriptMessage[],
-  { askedVideos, continuesAt, isLive, lastMessage, writtenPast }: BuildOptions,
+  {
+    askedVideos,
+    continuesAt,
+    isLive,
+    fileOf,
+    lastMessage,
+    writtenPast,
+  }: BuildOptions,
   { tucksWords }: { tucksWords: boolean },
 ): TurnRow[] {
   const rows: TurnRow[] = [];
@@ -1042,7 +1134,7 @@ function rowsOf(
       open = newActivity(step);
       rows.push(open);
     }
-    addStep(open, step, facts.get(step.metadata.id));
+    addStep(open, step, facts.get(step.metadata.id), fileOf);
   };
 
   // The videos calls asked for and the clips that came, until something is
@@ -1364,6 +1456,7 @@ function newActivity(step: StepPart): ActivityRow {
   return {
     apps: [],
     counts: [],
+    files: [],
     id: step.metadata.id,
     imageModels: [],
     kind: "activity",
@@ -1379,16 +1472,22 @@ function addStep(
   row: ActivityRow,
   step: StepPart,
   facts: SessionMessageDataPart.StepFactsDataPart | undefined,
+  fileOf: PersonFileOf,
 ) {
   const page = facts?.page && stepShowsPage(facts.page);
+  const files = onlyPersonFiles(filesOf(step, facts), fileOf);
   row.steps.push({
     ...step,
     ...(facts && { facts }),
+    ...(files.length > 0 && { files }),
     ...(page && { shows: page }),
   });
   const endedAt = step.metadata.endedAt;
   if (endedAt && (!row.endedAt || endedAt > row.endedAt)) {
     row.endedAt = endedAt;
+  }
+  if (files.length > 0) {
+    row.files = onlyPersonFiles([...row.files, ...files], fileOf);
   }
   if (step.sites) {
     row.sites = unique([...row.sites, ...step.sites]);
@@ -1523,16 +1622,17 @@ function isAsk(part: TranscriptPart): part is SessionMessagePart.ToolPart {
 }
 
 /**
- * A card the person asked for, to send what the agent answers. The agent puts
- * it up before its last words, so it is kept out of the rows and goes under
- * them, where it stays once sent or turned down.
+ * A card the person asked for, to send what the agent answers, or one to
+ * suggest an app that has done its work. The agent puts it up before its last
+ * words, so it is kept out of the rows and goes under them, where it stays
+ * once settled.
  */
 function isAskedOffer(part: TranscriptPart): part is AskedOfferPart {
   return (
     part.type === "tool-offer_feedback" &&
     part.state === "output-available" &&
     part.output.offered &&
-    part.output.asked === true
+    (part.output.asked === true || part.output.suggestion !== undefined)
   );
 }
 

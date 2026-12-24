@@ -26,6 +26,7 @@ import {
 import { earlierRun, MOVE_WAIT_MS, runRecords } from "./moved-turn";
 import {
   askTurnAgain,
+  askBegunTurnsToStop,
   askTurnElsewhere,
   askTurnStopElsewhere,
   moveTurn,
@@ -61,10 +62,13 @@ vi.mock(import("../computers"), async (importOriginal) => ({
         return {
           device,
           here: false,
+          launchedAt: new Date(0),
           name: device,
           platform: "darwin",
           state: kind === "awake" ? { kind } : { kind, since: new Date() },
+          stopsTurns: true,
           takesTasks: true,
+          takesTurns: true,
         };
       }),
     ),
@@ -73,7 +77,7 @@ vi.mock(import("../computers"), async (importOriginal) => ({
 // No agent runs in this process but the turns `running` says.
 vi.mock(import("./activity"), async (importOriginal) => ({
   ...(await importOriginal()),
-  isWorking: () => running.has(ME),
+  isWorking: () => running.has(getWorkspaceConfig().deviceId),
 }));
 
 let root: string;
@@ -586,6 +590,103 @@ describe("a message moved to a second computer", () => {
       device: SECOND,
       status: "switching",
     });
+  });
+});
+
+/** A turn the first computer began from a message sent there, one step in, as the person's device reads it. */
+async function begunOnFirst(): Promise<Sent> {
+  const chat = await on(FIRST, async () => {
+    const sessionId = StoreId.newSessionId();
+    const chatId = await chatFor(sessionId);
+    const message = await writes(chatId, "Order the shelves.");
+    pass(10);
+    await replies(chatId, "tool-calls");
+    return { ask: "", chatId, message, sessionId };
+  });
+  running.add(FIRST);
+  await carry(FIRST, ME, chat);
+  return chat;
+}
+
+describe("a turn the first computer began by itself", () => {
+  it("runs there until it ends, as the person's device reads it", async () => {
+    const chat = await begunOnFirst();
+    expect(await standing(chat)).toEqual({
+      at: expect.any(Date),
+      device: FIRST,
+      message: chat.message,
+      status: "running",
+    });
+
+    await on(FIRST, () => replies(chat.chatId, "stop"));
+    await carry(FIRST, ME, chat);
+
+    expect(await standing(chat)).toBeUndefined();
+  });
+
+  it.each(["asleep", "closed"] as const)(
+    "leaves the chat free to go on here when that computer is %s",
+    async (state) => {
+      const chat = await begunOnFirst();
+      says(FIRST, state);
+
+      expect(await standing(chat)).toBeUndefined();
+    },
+  );
+
+  it("still runs while a message asked of it waits and it writes on", async () => {
+    const chat = await begunOnFirst();
+    const message = await on(ME, async () => {
+      const id = await writes(chat.chatId, "Only the oak ones.");
+      await askTurnElsewhere({
+        chatId: chat.chatId,
+        device: FIRST,
+        message: id,
+      });
+      return id;
+    });
+    await on(FIRST, () => replies(chat.chatId, "tool-calls"));
+    await carry(FIRST, ME, chat);
+
+    expect(await standing(chat)).toMatchObject({ message, status: "waiting" });
+  });
+
+  it("stops from here, this computer running one of its own beside it", async () => {
+    const chat = await begunOnFirst();
+    await on(ME, async () => {
+      await writes(chat.chatId, "Is it ordered yet?");
+      await replies(chat.chatId, "tool-calls");
+    });
+    running.add(ME);
+
+    await on(ME, () => askTurnStopElsewhere(chat.chatId, "person"));
+    await carry(ME, FIRST, chat);
+    await look(FIRST, chat);
+
+    expect(running).toEqual(new Set([ME]));
+  });
+
+  it("stops as that computer wakes, the chat having gone on and finished here", async () => {
+    const chat = await begunOnFirst();
+    says(FIRST, "asleep");
+    const asked = await on(ME, () =>
+      askBegunTurnsToStop(chat.chatId, { by: "person" }),
+    );
+    expect(asked).toHaveLength(1);
+    await on(ME, async () => {
+      await writes(chat.chatId, "Is it ordered yet?");
+      await replies(chat.chatId, "stop");
+    });
+    pass(5 * 60 * 60 * 1000);
+
+    await carry(ME, FIRST, chat);
+    await look(FIRST, chat);
+
+    expect(running).toEqual(new Set());
+    // Asked once, however often the chat goes on here.
+    expect(
+      await on(ME, () => askBegunTurnsToStop(chat.chatId, { by: "person" })),
+    ).toEqual([]);
   });
 });
 

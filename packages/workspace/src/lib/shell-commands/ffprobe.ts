@@ -1,6 +1,6 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { FFPROBE_PATH } from "../ffmpeg";
-import { filterShellOutput } from "../filter-shell-output";
+import { shellSpelledOutput } from "../filter-shell-output";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
 import { getWorkspaceConfig } from "../workspace-config";
 import { mapStreams, shimOutput } from "./exec-shim";
@@ -33,7 +33,7 @@ export function createFfprobeCommand(
       (result) => {
         const streams = mapStreams(
           shimOutput(result, FFPROBE_COMMAND.name),
-          (text) => filterShellOutput(text),
+          (text) => shellSpelledOutput(text),
         );
         return {
           exitCode: result.exitCode ?? 1,

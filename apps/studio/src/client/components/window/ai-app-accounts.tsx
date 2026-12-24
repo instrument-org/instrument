@@ -2,6 +2,7 @@ import {
   claudeWaitingLine,
   grokWaitingLine,
 } from "@/client/components/connect-button";
+import { ProviderLead } from "@/client/components/toast-brand-leads";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -352,7 +353,9 @@ function usePlan({
         open={signingOut !== undefined}
       >
         <AlertDialogContent>
-          <AlertDialogHeader>
+          <AlertDialogHeader
+            lead={<ProviderLead type={`${provider}-account`} />}
+          >
             <AlertDialogTitle>
               Sign out of {signingOut?.label}?
             </AlertDialogTitle>

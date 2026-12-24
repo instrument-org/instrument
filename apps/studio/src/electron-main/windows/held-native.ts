@@ -288,23 +288,32 @@ export function pressKeyIn(
   const contents =
     (guestId === undefined ? undefined : webContents.fromId(guestId)) ??
     window.webContents;
-  let isTaken = false;
+  const heard = { isTaken: false };
   const hear = (event: { defaultPrevented: boolean }) => {
-    isTaken = event.defaultPrevented;
+    heard.isTaken = event.defaultPrevented;
   };
   actingIn = window;
   contents.once("before-input-event", hear);
   try {
     contents.sendInputEvent({ keyCode, modifiers, type: "keyDown" });
+    const text = TYPED_BY[keyCode] ?? (keyCode.length === 1 ? keyCode : "");
+    // What types a character and sends a form on Enter. Chromium drops it
+    // where the page took the key down.
+    if (text && !heard.isTaken && modifiers.every((each) => each === "shift")) {
+      contents.sendInputEvent({ keyCode: text, modifiers, type: "char" });
+    }
     contents.sendInputEvent({ keyCode, modifiers, type: "keyUp" });
   } finally {
     contents.off("before-input-event", hear);
     actingIn = undefined;
   }
-  return isTaken;
+  return heard.isTaken;
 }
 
 type InputModifier = "alt" | "control" | "meta" | "shift";
+
+/** What a named key types, by its name in `sendInputEvent`. */
+const TYPED_BY: Partial<Record<string, string>> = { Enter: "\r", Space: " " };
 
 /** Runs the menu bar's row for a key the page left alone, and which it was. */
 export function pressMenuKey(

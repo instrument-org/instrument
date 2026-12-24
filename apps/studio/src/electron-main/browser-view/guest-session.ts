@@ -42,6 +42,7 @@ import { watchPageMedia } from "./page-media";
 import { watchBusyPage } from "./busy-pages";
 import { listenForPictureInPicture } from "./page-picture-in-picture";
 import { listenForPageSize } from "./page-size";
+import { holdUntil } from "./hold-requests";
 import { refusePasskeys } from "./passkey-policy";
 import { withCallStacksOn } from "./page-stack";
 import {
@@ -271,10 +272,15 @@ export function configureGuestSession(profileDir: string): Session {
     originOf: resentFormOrigin,
   });
   applySpellCheckerLanguages(guestSession);
-  confineLocalPagesToTheirFolder(guestSession, (details) => {
-    noteMainFrameRequest(details);
-    return blockedRequestResponse(details);
-  });
+  // A page asked for before its cookies are back would load signed out, and
+  // could be given a new session in place of the one being restored.
+  confineLocalPagesToTheirFolder(
+    guestSession,
+    holdUntil(configured.cookiesRestored, (details) => {
+      noteMainFrameRequest(details);
+      return blockedRequestResponse(details);
+    }),
+  );
   enableContentBlocking(guestSession, (id) => guests.isAdBlockExempt(id));
   refusePasskeys(guestSession, (details) => {
     noteHumanCheckResponse(details);
@@ -300,23 +306,13 @@ export function configureGuestSession(profileDir: string): Session {
   return guestSession;
 }
 
-/** The longest launch waits for the kept session cookies before pages load without them. */
-const COOKIE_RESTORE_WAIT_MS = 2000;
-
 /**
- * Resolves once the session cookies the last run kept are set back, or after
- * `COOKIE_RESTORE_WAIT_MS`, so the workspace starts, and its windows' pages
- * load, signed in. At once when no page has opened the session.
+ * Resolves once the session cookies the last run kept are set back. At once
+ * when no page has opened the session. Pages need not be held for it: their
+ * requests wait on their own (`holdUntil`).
  */
 export async function sessionCookiesRestored(): Promise<void> {
-  let timer: NodeJS.Timeout | undefined;
-  await Promise.race([
-    configured?.cookiesRestored,
-    new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, COOKIE_RESTORE_WAIT_MS);
-    }),
-  ]);
-  clearTimeout(timer);
+  await configured?.cookiesRestored;
 }
 
 /**

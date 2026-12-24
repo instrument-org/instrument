@@ -13,6 +13,17 @@ export const FeaturesSchema = z.record(FeatureNameSchema, z.boolean());
 export type Features = z.output<typeof FeaturesSchema>;
 
 /**
+ * Flags this build no longer has that an earlier build still reads: kept in
+ * a workspace's preferences as they were stored, so a person who goes back
+ * to that build finds them as they left them.
+ */
+export const RETIRED_FEATURE_NAMES = [
+  "scheduled_chats",
+  "workspace_process",
+] as const;
+export type RetiredFeatureName = (typeof RETIRED_FEATURE_NAMES)[number];
+
+/**
  * Each flag's name and line on Developer. A flag with `labs` is also on
  * Settings › Labs, where anyone can turn it on, under those words; one
  * without is reached only in developer mode.

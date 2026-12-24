@@ -4,6 +4,7 @@ import { renderAppWindow } from "@/tests/app-window";
 import { deleteProjectModalAtom } from "@/client/atoms/delete-project-modal";
 import { chatListOptions } from "@/client/components/window/chat-list-query";
 import { type Chat, type Project } from "@/client/components/window/chats";
+import { type ProjectDeleteChoice } from "@/client/components/window/use-delete-project";
 import { sharedQueryClient } from "@/client/lib/tab-router";
 import { osConventions } from "@/client/lib/utils";
 import { type RPCOutput, rpcClient } from "@/client/rpc/client";
@@ -17,7 +18,7 @@ const { deleteNow } = vi.hoisted(() => ({
     vi.fn<
       (
         project: Pick<Project, "id" | "name">,
-        choice: { chats: readonly string[]; folderName?: string | undefined },
+        choice: ProjectDeleteChoice,
       ) => void
     >(),
 }));
@@ -243,7 +244,10 @@ it("hands the chats at work to the delete with the rest, which stops them as it 
   expect(deleteNow).toHaveBeenCalledExactlyOnceWith(
     { created: TRAVEL.created, id: "travel", name: "Travel" },
     {
-      chats: ["2026-12-03-lisbon", "2026-12-03-tokyo"],
+      chats: [
+        { id: "2026-12-03-lisbon", title: "lisbon" },
+        { id: "2026-12-03-tokyo", title: "tokyo" },
+      ],
       folderName: undefined,
     },
   );

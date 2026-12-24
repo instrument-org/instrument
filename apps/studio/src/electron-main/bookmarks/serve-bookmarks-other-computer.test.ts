@@ -39,6 +39,7 @@ vi.mock("electron", () => ({
 }));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   getWorkspaceFolder: () => main.folder,
+  workspaceMachineDir: () => path.join(main.folder, "machine"),
 }));
 vi.mock("../lib/electron-logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },

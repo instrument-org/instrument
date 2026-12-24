@@ -14,7 +14,7 @@ import {
 } from "../apps/command-sign-ins";
 import { type Asker } from "../chat/asks";
 import { appRefusal, type MacApp, REACHABLE_APPS } from "../permissions/apps";
-import { filterShellOutput } from "../filter-shell-output";
+import { shellSpelledOutput } from "../filter-shell-output";
 import {
   isProgramOnDisk,
   pathExtensions,
@@ -336,7 +336,7 @@ function createPathProgramCommand(
             await rm(signedIn.configFolder, { force: true, recursive: true });
           }
           const streams = mapStreams(shimOutput(result, name), (text) => {
-            const shown = filterShellOutput(collapseProgress(text));
+            const shown = shellSpelledOutput(collapseProgress(text));
             return token === undefined
               ? shown
               : shown.replaceAll(token, "<token>");

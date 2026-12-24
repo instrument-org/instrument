@@ -251,17 +251,10 @@ async function renderCapped() {
     </div>,
   );
   const list = screen.getByRole("radiogroup").element();
-  const fades = () => {
-    const shown = [
-      ...(list.parentElement?.querySelectorAll<HTMLElement>(
-        ":scope > [aria-hidden]",
-      ) ?? []),
-    ];
-    return {
-      above: shown.some((fade) => fade.classList.contains("top-0")),
-      below: shown.some((fade) => fade.classList.contains("bottom-0")),
-    };
-  };
+  const fades = () => ({
+    above: list.hasAttribute("data-more-above"),
+    below: list.hasAttribute("data-more-below"),
+  });
   return { fades, list, screen };
 }
 
@@ -319,7 +312,7 @@ const LAYOUT: ChooseQuestion = {
 async function renderDetail(width: number) {
   const screen = await renderInBrowser(
     <div style={{ width }}>
-      <QuestionCard onAnswer={noop} questions={[LAYOUT]} status="open" />
+      <QuestionCard isWide onAnswer={noop} questions={[LAYOUT]} status="open" />
     </div>,
   );
   const area = () => {
@@ -492,10 +485,7 @@ it("keeps the answered card inline and whole, each question over its choices", a
   );
   const top = (element: Element) =>
     Math.round(element.getBoundingClientRect().top);
-  const questions = [...screen.container.querySelectorAll("p")].filter(
-    (line) =>
-      line.closest("li") === null && line.className.includes("font-medium"),
-  );
+  const questions = [...screen.container.querySelectorAll("div.font-medium")];
   const rows = [...screen.container.querySelectorAll("li")];
 
   expect(questions.map((line) => line.textContent)).toEqual([

@@ -1,3 +1,9 @@
+import {
+  aboutFile,
+  fileLine,
+  GlyphLead,
+} from "@/client/components/toast-leads";
+import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { FolderRow } from "@/client/components/folder-row";
 import { settingAnchor } from "@/client/components/settings/settings-index";
 import {
@@ -188,18 +194,21 @@ function SkippedSkillFolders() {
     return null;
   }
   const loadFolder = async (folder: string) => {
-    const name = folder.split("/").at(-1) ?? folder;
     try {
       const { loaded } = await load.mutateAsync({ folder });
       await refreshSkills(queryClient);
       if (!loaded) {
-        toast(`Your Mac didn’t let Instrument read “${name}”`, {
+        toast("Your Mac didn’t let Instrument read the folder", {
+          ...aboutFile({ isFolder: true, path: folder }),
           description:
             "You can allow it under Files and Folders in System Settings.",
         });
       }
     } catch (error) {
-      toast.error(`Couldn’t load “${name}”`, { cause: error });
+      toast.error("Couldn’t load the folder", {
+        cause: error,
+        line: fileLine({ isFolder: true, path: folder }),
+      });
     }
   };
   return (
@@ -358,12 +367,15 @@ function useTrashSkill() {
   const trash = useMutation(rpcClient.files.trash.mutationOptions());
   const trashName = osConventions().trash;
 
-  const putBack = async (journalId: string) => {
+  const putBack = async (skill: Skill, journalId: string) => {
     try {
       const undone = await rpcClient.files.undo.call({ journalId });
       withdrawUndoOffer(undone.journalId);
     } catch (error) {
-      toast.error("Couldn’t put that back", { cause: error });
+      toast.error("Couldn’t put the skill back", {
+        cause: error,
+        line: skill.title,
+      });
     }
     await refreshSkills(queryClient);
   };
@@ -374,21 +386,23 @@ function useTrashSkill() {
       ({ journalId } = await trash.mutateAsync({ path: skill.path }));
       await refreshSkills(queryClient);
     } catch (error) {
-      toast.error(`Couldn’t move “${skill.title}” to the ${trashName}`, {
+      toast.error(`Couldn’t move the skill to the ${trashName}`, {
         cause: error,
+        line: skill.title,
       });
       return;
     }
     toastWithUndo(
-      `Moved “${skill.title}” to the ${trashName}`,
+      `Moved to ${trashName}`,
       journalId === null
         ? null
         : {
             journalIds: [journalId],
             undo: () => {
-              void putBack(journalId);
+              void putBack(skill, journalId);
             },
           },
+      { lead: <GlyphLead icon={CubeIcon} />, line: skill.title },
     );
   };
 }

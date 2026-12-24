@@ -21,6 +21,7 @@ import { report } from "../reporter";
 import { layoutParts } from "../group-layout-parts";
 import { layoutNow } from "./window-tab";
 import { isWorking } from "./activity";
+import { turnsElsewhereOver } from "./open-elsewhere";
 
 /**
  * The parts the app writes that start a session's turn: all it authors but
@@ -342,6 +343,12 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
       await saveFailedTurn(chatId, sessionId, error);
       throw error;
     });
+    // The note is in the chat for a computer already on its turn to read,
+    // which this one's turn follows rather than runs beside.
+    await turnsElsewhereOver(chatId, sessionId);
+    if (await stoppedSince(message, chatId, sessionId)) {
+      return;
+    }
     wake.workspaceRef.addMessage({
       id: chatId,
       message,
@@ -352,6 +359,19 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
   } finally {
     release();
   }
+}
+
+/** Whether the session was stopped after a message was written to it. */
+async function stoppedSince(
+  message: SessionMessage.WithParts,
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<boolean> {
+  const stops = await ChatReads.stops({ chatId, sessionId });
+  return (
+    stops.isOk() &&
+    stops.value.some(({ at }) => at >= message.metadata.createdAt)
+  );
 }
 
 /** How long a wake waits for the window to read the chat's tab group: a window answers in milliseconds. */
@@ -413,11 +433,11 @@ export async function saveNote(
 
   // Written now, so the note shows in the conversation the moment it fires,
   // whatever the chat is in the middle of.
-  const written = await ChatWrites.saveMessageWithParts(message, chatId);
+  const written = await ChatWrites.sendMessage(message, chatId);
   if (written.isErr()) {
     throw new Error(written.error.message);
   }
-  return message;
+  return written.value;
 }
 
 /**

@@ -1,23 +1,37 @@
 // ---- controls -------------------------------------------------------------------
 // Studio's buttons and form controls (components/ui), for dialogs, Settings and cards,
 // so a frame never hand-rolls a switch or a checkbox again. Measured 2026-12-17 from
-// button.tsx, field-surface.ts (one fill for every field), input.tsx, select.tsx,
-// switch.tsx, checkbox.tsx, radio-group.tsx, textarea.tsx, badge.tsx, theme-toggle.tsx
-// (the segmented look) and spinner.tsx: switches, checks and picked radios in the brand
-// teal, fields white with the shadow's ring as their edge.
+// field-surface.ts (one fill for every field), input.tsx, select.tsx, switch.tsx,
+// checkbox.tsx, radio-group.tsx, textarea.tsx, badge.tsx, theme-toggle.tsx (the segmented
+// look) and spinner.tsx, and 2026-12-23 from button.tsx and button-group.tsx: switches,
+// checks and picked radios in the brand teal, fields white with the shadow's ring as their
+// edge.
+
+/** What a raised button casts, which joined ones cast as one: in the dark theme a secondary one has a ring inside its edge in place of it. */
+const BUTTON_SHADOWS = {
+  default: "shadow-sm",
+  brand: "shadow-xs",
+  secondary:
+    "shadow-[0_1px_2px_light-dark(rgb(0_0_0/0.05),transparent),0_0_0_1px_light-dark(rgb(10_13_18/0.05),transparent),inset_0_0_0_1px_light-dark(transparent,rgb(255_255_255/0.08))]",
+};
 
 /**
  * A button as ui/button.tsx draws it. `tone`: default (white, raised), brand (the teal
  * fill), secondary, outline, ghost, ghost-muted (ghost in gray words, the lesser of two),
  * ghost-destructive (red words, as Reset permissions… is), destructive or link; `size`:
- * default (36), sm (32), xs (24) or lg (40). `icon` is a Phosphor name that leads the
- * label, at the size's icon size and with the size's tighter padding; `round` makes it a pill.
+ * default (36), sm (32), compact (28, the size in a chat's boxes), xs (24) or lg (40).
+ * `icon` leads the label, a Phosphor name at the size's icon size and with the size's
+ * tighter padding, or a mark's HTML; `round` makes it a pill; `caret` ends it in a second
+ * part with a caret, for a menu of other ways to do the same thing. `part` is its place in
+ * a buttonGroup ("first", "middle" or "last"), which leaves the shadow to the group.
  */
-const button = (label, { tone = "default", size = "default", icon = "", cls = "", round = false } = {}) => {
+const button = (label, { tone = "default", size = "default", icon = "", cls = "", round = false, caret = false, part = "" } = {}) => {
+  if (caret) return buttonGroup([[label, icon], ["", `<i class="ph ph-caret-down text-[12px]"></i>`]], { tone, size, cls });
   const tones = {
-    default: "bg-card text-card-foreground shadow-sm",
-    brand: "bg-brand-600 text-white shadow-xs",
-    secondary: "bg-secondary text-secondary-foreground shadow-xs",
+    default: "bg-card text-card-foreground",
+    brand: "bg-brand-600 text-white",
+    secondary:
+      "bg-[light-dark(var(--color-secondary),rgb(255_255_255/0.09))] text-[light-dark(var(--color-secondary-foreground),rgb(250_250_249/0.75))]",
     outline: "border border-[light-dark(#0000000d,#ffffff1a)] text-muted-foreground",
     ghost: "text-foreground",
     "ghost-muted": "text-muted-foreground",
@@ -29,12 +43,21 @@ const button = (label, { tone = "default", size = "default", icon = "", cls = ""
   const sizes = {
     default: ["h-9 gap-2 text-sm", "px-4", "px-3", 16],
     sm: ["h-8 gap-1.5 text-sm", "px-3", "px-2.5", 14],
+    compact: ["h-7 gap-1.5 text-[13px]", "px-2.5", "px-2.5", 14],
     xs: ["h-6 gap-1.5 text-xs", "px-2.5", "px-2", 12],
     lg: ["h-10 gap-2 text-sm", "px-6", "px-4", 18],
   };
   const [box, pad, iconPad, iconPx] = sizes[size];
-  return `<span class="inline-flex shrink-0 items-center justify-center ${round ? "rounded-full" : "rounded-lg"} font-medium whitespace-nowrap ${box} ${icon ? iconPad : pad} ${tones[tone]} ${cls}">${icon ? `<i class="ph ph-${icon} text-[${iconPx}px]"></i>` : ""}${label}</span>`;
+  const corners = round ? "rounded-full" : size === "compact" ? "rounded-[7px]" : "rounded-lg";
+  const joins = { first: "rounded-r-none", middle: "rounded-none", last: "rounded-l-none" }[part] ?? BUTTON_SHADOWS[tone] ?? "";
+  const mark = !icon ? "" : icon.startsWith("<") ? icon : `<i class="ph ph-${icon} text-[${iconPx}px]"></i>`;
+  const divider = part === "middle" || part === "last" ? `<span class="absolute inset-y-1/4 left-0 w-px ${tone === "brand" ? "bg-white/40" : "bg-current/20"}"></span>` : "";
+  return `<span class="relative inline-flex shrink-0 items-center justify-center ${corners} font-medium whitespace-nowrap ${box} ${!label ? "px-2" : icon ? iconPad : pad} ${tones[tone]} ${joins} ${cls}">${mark}${label}${divider}</span>`;
 };
+
+/** Buttons joined into one control (ui/button-group.tsx), a short line between them: `parts` are [label, icon]. */
+const buttonGroup = (parts, { tone = "secondary", size = "default", cls = "" } = {}) =>
+  `<span class="inline-flex shrink-0 ${size === "compact" ? "rounded-[7px]" : "rounded-lg"} ${BUTTON_SHADOWS[tone] ?? ""} ${cls}">${parts.map(([label, icon = ""], i) => button(label, { tone, size, icon, part: i === 0 ? "first" : i === parts.length - 1 ? "last" : "middle" })).join("")}</span>`;
 
 /** A square icon button: `ring` for the ringed toolbar kind Files uses, `on` for pressed. */
 const iconButton = (icon, { size = 8, ring = false, on = false, cls = "" } = {}) =>
@@ -48,7 +71,7 @@ const toggle = (on = false) =>
 const checkbox = (on = false) =>
   on
     ? `<span class="grid size-4 shrink-0 place-items-center rounded-[4px] bg-brand-500 text-white"><i class="ph ph-${on === "mixed" ? "minus" : "check"} text-[14px]"></i></span>`
-    : `<span class="block size-4 shrink-0 rounded-[4px] border border-input shadow-xs"></span>`;
+    : `<span class="block size-4 shrink-0 rounded-[4px] border border-[light-dark(var(--color-input),rgb(255_255_255/0.1))] bg-[light-dark(transparent,rgb(255_255_255/0.03))] shadow-xs"></span>`;
 
 /** A radio dot (ui/radio-group.tsx): picked, a teal ring around a 10px teal dot. */
 const radio = (on = false) =>

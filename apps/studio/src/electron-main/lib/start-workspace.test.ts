@@ -1,10 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Each of main's starters of the workspace, counted as it runs. */
-const { calls, startTray, workspaceActor } = vi.hoisted(() => {
+const { calls, settling, startTray, workspaceActor } = vi.hoisted(() => {
   const started: string[] = [];
   return {
     calls: started,
+    /** What the drafts' settling was handed, as it was. */
+    settling: {
+      atLaunch: [] as {
+        settle: (drafts: never[]) => Promise<unknown>;
+      }[],
+      host: undefined as unknown,
+      onLaterRuns: undefined as
+        | ((updatedBefore: number) => Promise<unknown>)
+        | undefined,
+      rule: [] as { messagesIn?: (chatId: string) => Promise<unknown> }[],
+    },
     startTray: { fails: false },
     workspaceActor: {
       next: undefined as undefined | Promise<unknown>,
@@ -28,7 +39,10 @@ vi.mock("../bookmarks/serve-bookmarks", () => ({
 }));
 vi.mock("@instrument-org/workspace/electron", () => ({
   localRecordsLayout: () => ({ chatsDir: "chats" }),
-  settleSentDrafts: vi.fn(),
+  settleSentDrafts: (options: (typeof settling.rule)[number]) => {
+    settling.rule.push(options);
+    return Promise.resolve({ finished: [], left: [], released: [] });
+  },
   StoreId: { newSessionId: () => "ses_1" },
 }));
 vi.mock("@instrument-org/workspace/layout", () => ({
@@ -37,6 +51,9 @@ vi.mock("@instrument-org/workspace/layout", () => ({
 vi.mock("../browser-view/guest-session", () => ({
   sessionCookiesRestored: () => Promise.resolve(),
   startBrowserExtensions: counted("startBrowserExtensions"),
+}));
+vi.mock("../browser-view/link-titles", () => ({
+  startReplyLinkTitles: counted("startReplyLinkTitles"),
 }));
 vi.mock("../drafts/asked-draft-carries", () => ({
   askedDraftCarries: vi.fn(),
@@ -48,10 +65,17 @@ vi.mock("../drafts/send-asked-drafts", () => ({
   startSendingAskedDrafts: counted("startSendingAskedDrafts"),
 }));
 vi.mock("../drafts/settle-sent-drafts", () => ({
-  settleSentDraftsAtLaunch: counted("settleSentDraftsAtLaunch", () =>
-    Promise.resolve({ finished: [], released: [] }),
-  ),
-  settleSentDraftsOnLaterRuns: counted("settleSentDraftsOnLaterRuns"),
+  settleSentDraftsAtLaunch: (options: (typeof settling.atLaunch)[number]) => {
+    calls.push("settleSentDraftsAtLaunch");
+    settling.atLaunch.push(options);
+    return Promise.resolve({ finished: [], released: [] });
+  },
+  settleSentDraftsOnLaterRuns: (
+    settle: NonNullable<typeof settling.onLaterRuns>,
+  ) => {
+    calls.push("settleSentDraftsOnLaterRuns");
+    settling.onLaterRuns = settle;
+  },
 }));
 vi.mock("../drafts/serve-drafts", () => ({
   applyDraftOpsInMain: vi.fn(),
@@ -132,7 +156,10 @@ vi.mock("./workspace-run", () => ({
   noteStarting: vi.fn(),
   startRun: counted("startRun"),
 }));
-vi.mock("./workspace-host-client", () => ({ hostClient: vi.fn() }));
+vi.mock("./workspace-host-client", () => ({
+  hostClient: () => settling.host,
+  runEndedUnder: vi.fn(),
+}));
 vi.mock("../schedules/start-schedules", () => ({
   startSchedules: counted("startSchedules"),
 }));
@@ -162,6 +189,9 @@ function counts() {
 
 beforeEach(() => {
   calls.length = 0;
+  settling.atLaunch.length = 0;
+  settling.rule.length = 0;
+  settling.onLaterRuns = undefined;
   startTray.fails = false;
   workspaceActor.next = undefined;
 });
@@ -195,12 +225,31 @@ describe("the workspace's start in main", () => {
       startBrowserExtensions: 1,
       startDeviceStatus: 1,
       startFinishingAnsweredDrafts: 2,
+      startReplyLinkTitles: 2,
       startRun: 1,
       startSchedules: 1,
       startSendingAskedDrafts: 1,
       startTabGroupsFile: 1,
       startTray: 2,
       writeGuidesAs: 1,
+    });
+  });
+
+  it("settles the drafts on a later run of the host by asking that run for each chat's messages, and at launch from the records here", async () => {
+    const draftMessagesIn = vi.fn(() => Promise.resolve(new Map()));
+    settling.host = { internal: { chats: { draftMessagesIn } } };
+    const { startWorkspace } = await load();
+    await startWorkspace();
+    await settling.onLaterRuns?.(Date.parse("2026-10-14T18:22:04.000Z"));
+    for (const { settle } of settling.atLaunch) {
+      await settle([]);
+    }
+
+    const [atLaunch, onLaterRun] = settling.rule;
+    expect(atLaunch?.messagesIn).toBeUndefined();
+    await onLaterRun?.messagesIn?.("2026-10-14-quiet-dishwashers");
+    expect(draftMessagesIn).toHaveBeenCalledExactlyOnceWith({
+      chatId: "2026-10-14-quiet-dishwashers",
     });
   });
 
@@ -285,10 +334,35 @@ describe("the workspace's start in main", () => {
     expect(quits.ask()).toBe(false);
   });
 
+  it("asks a held quit again once the workspace's own quit is set up, with the upgrades still not answered", async () => {
+    const { openWindowsWhileStarting, startWorkspace } = await load();
+    // The launch's upgrades, which never answer.
+    workspaceActor.next = new Promise(() => undefined);
+    const quits = quitsAt();
+    const serveRoutes = vi.fn(() => Promise.resolve());
+    void openWindowsWhileStarting({
+      openWindows: () => undefined,
+      quits,
+      serveRoutes,
+      started: startWorkspace(),
+    });
+    await vi.waitFor(() => {
+      expect(calls).toContain("createWorkspaceActor");
+    });
+    expect(quits.ask()).toBe(true);
+
+    quits.handle();
+    await vi.waitFor(() => {
+      expect(quits.app.quit).toHaveBeenCalledTimes(1);
+    });
+    expect(quits.ask()).toBe(false);
+    expect(serveRoutes).not.toHaveBeenCalled();
+  });
+
   it("leaves a quit to the workspace's own quit once that is set up", async () => {
     const { openWindowsWhileStarting } = await load();
     const quits = quitsAt();
-    quits.handled = true;
+    quits.handle();
     let started: () => void = () => undefined;
     const launched = openWindowsWhileStarting({
       openWindows: () => undefined,
@@ -308,6 +382,7 @@ describe("the workspace's start in main", () => {
 
 /** The app's quits as a launch sees them: `ask` sends a quit through every listener and answers whether one held it. */
 function quitsAt() {
+  let markHandled: () => void = () => undefined;
   const listeners = new Set<(event: { preventDefault: () => void }) => void>();
   const quits = {
     app: {
@@ -336,8 +411,16 @@ function quitsAt() {
       }
       return held;
     },
-    handled: false,
-    isHandled: () => quits.handled,
+    /** Sets up the workspace's own quit, as its start does before the upgrades. */
+    handle: () => {
+      quits.handledNow = true;
+      markHandled();
+    },
+    handled: new Promise<void>((resolve) => {
+      markHandled = resolve;
+    }),
+    handledNow: false,
+    isHandled: () => quits.handledNow,
   };
   return quits;
 }

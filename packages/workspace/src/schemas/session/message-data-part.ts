@@ -435,6 +435,20 @@ export namespace SessionMessageDataPart {
    * exists rather than the part simply going absent.
    */
   const BackgroundProcessesDataPartSchema = z.object({
+    /**
+     * Ones another of the person's computers said it had running, which this
+     * one can neither read nor stop.
+     */
+    elsewhere: z
+      .array(
+        z.object({
+          command: z.string(),
+          computer: z.string(),
+          device: z.string(),
+          id: z.string(),
+        }),
+      )
+      .optional(),
     /** Ids the session was told about that are no longer there. */
     ended: z.array(z.object({ command: z.string(), id: z.string() })),
     running: z.array(
@@ -1064,6 +1078,11 @@ export namespace SessionMessageDataPart {
     folder: z.string().optional(),
     /** The file its instructions were read from where that is not `AGENTS.md`. */
     instructionsFile: z.string().optional(),
+    /**
+     * Its instructions file was there and could not be read for the message,
+     * as one still downloading from the cloud.
+     */
+    instructionsNotRead: z.literal(true).optional(),
     /** Set where its primary folder was not on the computer that sent the message. */
     missing: z.literal(true).optional(),
   };
@@ -1691,6 +1710,11 @@ export namespace SessionMessageDataPart {
            * as, by slug: only their accounts tell them apart.
            */
           unnamedSiblings: z.array(z.string()).optional(),
+          /**
+           * For an app that connected and the directory doesn't list, that
+           * the chat may offer to suggest it.
+           */
+          suggest: z.literal(true).optional(),
           /** For a web app, the site the work happens on. */
           web: z.string().optional(),
         }),
@@ -1754,6 +1778,12 @@ export namespace SessionMessageDataPart {
       "ran-by-hand",
       "without-admin",
     ]),
+    /**
+     * With `allowed` on a page: nobody pressed Done, and the app closed the
+     * card once the human check the page was had been passed. An older build
+     * reads it as Done.
+     */
+    checkPassed: z.literal(true).optional(),
     /** The folder ask was for one file directly in the home folder, which `target` names. */
     file: z.literal(true).optional(),
     /**

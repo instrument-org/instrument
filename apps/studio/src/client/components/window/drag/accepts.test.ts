@@ -114,6 +114,10 @@ describe("pageLandingOf", () => {
     { expected: "side", held: FILES, under: "text" },
     // A folder in Files takes files.
     { expected: "native", held: FILES, under: "folder" },
+    // Files on the ground of a page with a message box go to the box, but on
+    // a new tab nobody has written in.
+    { expected: "native", held: FILES, under: "message" },
+    { expected: "newTab", held: FILES, shows: "newTab", under: "message" },
     // Anything standing over the page hears the drag itself.
     { expected: "native", held: FILES, under: "over" },
     // A new tab turns into content let go on its ground.

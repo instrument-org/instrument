@@ -175,6 +175,15 @@ vi.mock(import("../chat/asks"), async (importOriginal) => ({
   },
 }));
 
+// The cards watched for their page's human check to pass, by the page.
+const watchedChecks: unknown[] = [];
+vi.mock(import("../chat/watch-human-check"), () => ({
+  closeOnceCheckPasses: (_ask, targetId, check) => {
+    watchedChecks.push({ check, targetId });
+    return Promise.resolve();
+  },
+}));
+
 // A tab of the user's own, outside the chat, which a note named.
 
 /** A task's tab whose task stopped, as its row says Stopped. */
@@ -1513,6 +1522,68 @@ describe("window list", () => {
     `);
   });
 
+  it("names the chat's pages while the chat has no tab in any group, and fails only with none", async () => {
+    const config = getWorkspaceConfig();
+    setWorkspaceConfig({
+      ...config,
+      answerTabAsk: () => Promise.resolve({ windows: [{ groups: [] }] }),
+    });
+    const none = await run({}, "list");
+    tabless.tablessPages.keep({
+      chatId,
+      tabId: StoreId.TabSchema.parse("tab_01M8FKN7EM04DCR24XDM65DP1H"),
+      url: "about:blank",
+    });
+
+    setWorkspaceConfig({
+      ...config,
+      answerTabAsk: () =>
+        Promise.resolve({
+          opened: [
+            {
+              id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
+              title: "Draft",
+              url: "https://example.com/draft",
+            },
+          ],
+          windows: [
+            {
+              groups: [
+                {
+                  focused: 0,
+                  group: { id: "group_a" },
+                  sides: [
+                    {
+                      tabs: [
+                        {
+                          address: "https://example.com/draft",
+                          id: "tab_01M8FKN7EM04DCR24XDM65DP1K",
+                          kind: "website",
+                          title: "Draft",
+                        },
+                      ],
+                    },
+                  ],
+                  title: "Draft",
+                },
+              ],
+            },
+          ],
+        }),
+    });
+    const result = await run({}, "list");
+    setWorkspaceConfig(config);
+
+    expect(none.exitCode).toBe(1);
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toMatchInlineSnapshot(`
+      "This chat has no tab in any group. \`instrument window list --all\` lists every group. Its open pages:
+        tab_01M8FKN7EM04DCR24XDM65DP1K  in group_a   Draft · https://example.com/draft
+        tab_01M8FKN7EM04DCR24XDM65DP1H  no tab   about:blank
+      "
+    `);
+  });
+
   it("tells a task the tab it is working in is its own", async () => {
     const session = StoreId.newSessionId();
     holders.set(pageTab, { id: "t2", session, title: "Checkout details" });
@@ -2208,9 +2279,53 @@ describe("window group, move, history and restore", () => {
     expect(raised).toHaveLength(1);
     // The exact words the model reads, so review shows a change to them.
     expect(result.stdout.replaceAll(fileTab, "<file>")).toMatchInlineSnapshot(`
-      "Left tab <file> ("Report") behind the tab the user is working in, with a card above the reply box titled "Log in", your reason, Show Page, Done and Skip. Tab <file>: hidden on the right side, beside you, behind zendesk.com/pricing, since the user is working on that side. Your turn ends here; their answer wakes you.
+      "Left tab <file> ("Report") behind the tab the user is working in, with a card above the reply box titled "Log in", your reason, Show page, Done and Skip. Tab <file>: hidden on the right side, beside you, behind zendesk.com/pricing, since the user is working on that side. Your turn ends here; their answer wakes you.
       "
     `);
+  });
+
+  it.each([
+    { check: "the page itself", documentId: 7 },
+    { check: "a puzzle over the page", documentId: undefined },
+  ])("watches a human check that is $check", async ({ documentId }) => {
+    watchedChecks.length = 0;
+    const url = "https://www.zendesk.com/pricing/";
+    const config = getWorkspaceConfig();
+    setWorkspaceConfig({
+      ...config,
+      browser: {
+        ...config.browser,
+        humanCheck: () =>
+          Promise.resolve({
+            ...(documentId !== undefined && { documentId }),
+            reason: "challenge",
+            url,
+          }),
+      },
+    });
+
+    const result = await run(
+      {},
+      "wait",
+      pageTab,
+      "--title",
+      "Confirm you're human",
+      "--reason",
+      "The site checks for a person.",
+    );
+    setWorkspaceConfig(config);
+
+    const isWatched = documentId !== undefined;
+    expect(watchedChecks).toEqual(
+      isWatched
+        ? [{ check: { documentId, url }, targetId: expect.any(String) }]
+        : [],
+    );
+    expect(result.stdout.trimEnd()).toMatch(
+      isWatched
+        ? /their answer wakes you, and so does the human check there being passed, which closes the card\.$/
+        : /their answer wakes you\.$/,
+    );
   });
 
   it("raises no card when the window would not show the page", async () => {

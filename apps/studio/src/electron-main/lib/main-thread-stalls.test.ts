@@ -7,10 +7,8 @@ vi.mock("./electron-logger", () => ({
 }));
 
 const {
-  collectedBetween,
   createStallTally,
   describeMeasures,
-  describeStall,
   noteAppInFront,
   stallsSinceLaunch,
   trackRPCForStalls,
@@ -49,23 +47,6 @@ function fakeThread() {
   noteAppInFront(false);
   return thread;
 }
-
-it.each([
-  [[], [], "outside RPC"],
-  [["utils.prepareDrag"], [], "during utils.prepareDrag"],
-  [
-    ["utils.prepareDrag"],
-    ["billing.status", "utils.prepareDrag"],
-    "during utils.prepareDrag (in flight: billing.status)",
-  ],
-  [
-    [],
-    ["billing.status", "billing.status"],
-    "outside RPC (in flight: billing.status)",
-  ],
-])("describes ran %j with %j in flight", (ran, inFlight, expected) => {
-  expect(describeStall(new Set(ran), inFlight)).toBe(expected);
-});
 
 it("names a call that ran during a stall, and one only waiting across it apart", async () => {
   const thread = fakeThread();
@@ -204,24 +185,6 @@ it("keeps the longest stall of a tally", () => {
   tally.add(2_000);
   tally.add(300);
   expect(tally.read()).toEqual({ count: 3, longestMs: 2_000, totalMs: 2_900 });
-});
-
-it("adds up the garbage collection inside a stall, major collections apart", () => {
-  expect(
-    collectedBetween(
-      [
-        // Before the stall, and one that began before it.
-        { end: 90, major: true, start: 50 },
-        { end: 130, major: false, start: 95 },
-        { end: 400, major: true, start: 200 },
-        // One still running when the stall ended, and one after it.
-        { end: 1_050, major: false, start: 980 },
-        { end: 1_200, major: true, start: 1_100 },
-      ],
-      100,
-      1_000,
-    ),
-  ).toEqual({ majorMs: 200, ms: 250 });
 });
 
 it.each([

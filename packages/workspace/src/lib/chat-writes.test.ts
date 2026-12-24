@@ -84,7 +84,7 @@ async function startChat(): Promise<{
 function userMessage(
   sessionId: StoreId.Session,
   text: string,
-): SessionMessage.WithParts {
+): SessionMessage.UserWithParts {
   const id = StoreId.newMessageId();
   const metadata = { createdAt: new Date(), sessionId };
   return {
@@ -217,6 +217,24 @@ describe("a chat written through its records", () => {
         parts: [ran, said],
       },
     ]);
+  });
+
+  it("puts a message sent behind a reply that began while it was made ready", async () => {
+    const { chatId, sessionId } = await startChat();
+    const ready = userMessage(sessionId, "And 6 times 7?");
+    const replying = assistantMessage(sessionId);
+    (await ChatWrites.saveMessage(replying, chatId))._unsafeUnwrap();
+
+    const sent = (await ChatWrites.sendMessage(ready, chatId))._unsafeUnwrap();
+
+    const history = (
+      await ChatReads.history({ chatId, sessionId })
+    )._unsafeUnwrap();
+    expect(history.messages.map(({ id }) => id)).toEqual([
+      replying.id,
+      sent.id,
+    ]);
+    expect(history.messages[1]).toEqual(sent);
   });
 
   it("takes a message retracted out of the conversation", async () => {

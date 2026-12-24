@@ -112,6 +112,44 @@ describe("another device's records reaching a running app", () => {
     expect(await messageIds(reader)).toEqual([messageId(1), messageId(2)]);
   });
 
+  it.each([
+    ["longer", assistantMessage(SESSION, messageId(3), at(3))],
+    ["as long", userMessage(SESSION, messageId(3), at(3))],
+  ])(
+    "folds another device's log again once it is replaced by one %s, and names the message it brought",
+    async (_size, theirs) => {
+      await otherDeviceStarted();
+      const log = path.join(recordsDir(), logFileName(SESSION, DEVICE_B));
+      const start = await fs.readFile(log, "utf8");
+      // An older build there wrote this in the workspace folder, in place.
+      await fs.appendFile(
+        log,
+        lines(messageRecord(2, userMessage(SESSION, messageId(2), at(2)))),
+      );
+      // Both written at one time, as a coarse file clock can have it.
+      const written = new Date(at(2));
+      await fs.utimes(log, written, written);
+      await reader.read(CHAT);
+      await arrivals.start();
+
+      // The current build there set that aside and sent its own log, which
+      // the copier here takes in as it replaces a file.
+      const replaced = `${log}.tmp`;
+      await fs.writeFile(replaced, start + lines(messageRecord(2, theirs)));
+      await fs.utimes(replaced, written, written);
+      await fs.rename(replaced, log);
+      await arrivals.look();
+      await reader.catchUp(CHAT);
+
+      expect(await messageIds(reader)).toEqual([messageId(1), messageId(3)]);
+      expect(arrived.flatMap(({ messages }) => messages)).toContainEqual({
+        id: messageId(3),
+        removed: false,
+        sessionId: SESSION,
+      });
+    },
+  );
+
   it("folds a log of this device's that the copier took into a chat already here, and only once it says so", async () => {
     await otherDeviceStarted();
     await reader.read(CHAT);
@@ -160,7 +198,6 @@ describe("another device's records reaching a running app", () => {
         messageRecord(1, userMessage(SESSION, messageId(1), at(1))),
         messageRecord(2, assistantMessage(SESSION, messageId(2), at(2))),
       );
-      await fs.rm(log);
       await fs.writeFile(log, "");
       await fs.truncate(log, Buffer.byteLength(grown));
       const open = vi.spyOn(fs, "open");

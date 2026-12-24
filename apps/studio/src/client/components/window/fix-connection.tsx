@@ -78,18 +78,21 @@ export function FixWithInstrumentButton({
   className,
   onClick,
   ref,
+  size = "sm",
 }: {
   className?: string;
   onClick: () => void;
   ref?: React.Ref<HTMLButtonElement>;
+  /** `compact` in a chat's box (`ChatBoxActions`). */
+  size?: "compact" | "sm";
 }) {
   return (
     <Button
-      className={cn("text-foreground", className)}
+      className={cn(size === "sm" && "text-foreground", className)}
       onClick={onClick}
       ref={ref}
-      size="sm"
-      variant="outline"
+      size={size}
+      variant={size === "compact" ? "secondary" : "outline"}
     >
       {FAILED_SIGN_IN_LABELS.fix}
     </Button>

@@ -30,13 +30,16 @@ function makeRun() {
   let ended = false;
   let wake: (() => void) | undefined;
   const calls: ChatId[][] = [];
-  return {
+  const run = {
     calls,
     client: {
       internal: {
         chats: {
           asksRaisedSince: ({ chatIds }: { chatIds: ChatId[] }) => {
             calls.push(chatIds);
+            if (run.dying) {
+              return Promise.reject(new LinkClosedError());
+            }
             return Promise.resolve(
               chatIds.map((chatId) => {
                 const card = cards.get(chatId);
@@ -67,6 +70,8 @@ function makeRun() {
         },
       },
     },
+    /** Whether a call to the run fails, as one made as it dies does. */
+    dying: false,
     /** Ends the run, as its closed link does. */
     end() {
       ended = true;
@@ -77,6 +82,7 @@ function makeRun() {
       wake?.();
     },
   };
+  return run;
 }
 
 let started: ReturnType<typeof makeRun> | undefined;
@@ -164,6 +170,41 @@ describe("the app icon across runs of the workspace's host process", () => {
 
     expect(setBadgeCount).toHaveBeenLastCalledWith(0);
     started.end();
+  });
+
+  it("badges a card whose batch of changes could not be read as the run died, once the next run starts", async () => {
+    const settle = () => vi.advanceTimersByTimeAsync(0);
+    const other = "2026-12-07-rename-photos" as ChatId;
+    const first = makeRun();
+    started = first;
+    startAppIconAttention({ appWindow: () => null });
+    await settle();
+    cards.set(other, { askedAt: new Date(Date.now() + 1000), id: "card-4" });
+    first.push([{ id: other, kind: "session" }]);
+    await settle();
+    expect(setBadgeCount).toHaveBeenLastCalledWith(1);
+
+    cards.set(chat, { askedAt: new Date(Date.now() + 1000), id: "card-5" });
+    first.dying = true;
+    first.push([
+      { id: other, kind: "messages" },
+      { id: chat, kind: "session" },
+    ]);
+    await settle();
+    expect(setBadgeCount).toHaveBeenLastCalledWith(1);
+    started = undefined;
+    first.end();
+    await settle();
+
+    started = makeRun();
+    for (const wake of startWaiters.splice(0)) {
+      wake();
+    }
+    await settle();
+
+    expect(setBadgeCount).toHaveBeenLastCalledWith(2);
+    started.end();
+    cards.clear();
   });
 
   it("reads every chat a batch of changes moved in one call to the host", async () => {

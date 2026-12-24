@@ -1,3 +1,4 @@
+import { aboutFile, fileLine } from "@/client/components/toast-leads";
 import "@excalidraw/excalidraw/index.css";
 
 import { FileLoading } from "@/client/components/file-loading";
@@ -102,16 +103,19 @@ function LiveCanvas({
       onExternalChange: ({ conflicts }) => {
         onUpdated();
         if (conflicts > 0) {
-          toast.message("Merged the agent’s edit with yours", {
-            description:
-              "You and the agent changed the same shapes, and your changes were kept.",
+          toast("Kept your version", {
+            ...aboutFile({ path: hostPath }),
+            description: "Instrument also changed shapes you edited.",
           });
         }
       },
       onStatus: (next, detail) => {
         setStatus(next);
         if (next === "error") {
-          toast.error("Couldn’t save your changes", { cause: detail });
+          toast.error("Couldn’t save your changes", {
+            cause: detail,
+            line: fileLine({ path: hostPath }),
+          });
         }
       },
     });

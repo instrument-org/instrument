@@ -681,7 +681,7 @@ function open(items: MenuItem[], anchor: Anchor, beside: Element) {
     window.removeEventListener("scroll", close, true);
   }
   current = close;
-  const box = mountFloat(menu, beside);
+  const box = mountFloat(menu, beside, close);
   // Opens below the anchor (the gripper).
   void computePosition(anchor, box, {
     middleware: [offset(4), flip(), shift({ padding: 8 })],

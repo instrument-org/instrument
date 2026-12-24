@@ -517,6 +517,15 @@ export function changesWhatPageShows(args: string[]): boolean {
   }
 }
 
+/** Whether a command goes to another page: a navigation, or anything about tabs. */
+export function opensAnotherPage(args: string[]): boolean {
+  const { subcommand } = parseAgentBrowserArgs(args);
+  return (
+    subcommand !== undefined &&
+    (NAVIGATIONS.has(subcommand) || subcommand === "tab")
+  );
+}
+
 /**
  * Whether a command is input a person would want to watch: a click, typing,
  * a key, a pick in a form, a drag or an upload, alone or on what a locator
@@ -661,10 +670,22 @@ export class BrowserFollowUp {
     }
   }
 
+  /** What the last read of the page went ahead without, where it did. */
+  #stillLoading: string | undefined;
+
+  /** Keeps the line saying what a read of the page went ahead without, or that the latest read lacked nothing. */
+  noteStillLoading(line: string | undefined) {
+    this.#stillLoading = line?.trimEnd();
+  }
+
   /** The kept lines, once. */
   takeNews(): string[] {
-    const news = this.#news;
+    const news =
+      this.#stillLoading === undefined
+        ? this.#news
+        : [...this.#news, this.#stillLoading];
     this.#news = [];
+    this.#stillLoading = undefined;
     return news;
   }
 

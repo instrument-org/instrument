@@ -870,6 +870,7 @@ describe("openTargetSession on a local page", () => {
   it("puts back only what the agent changed about the page when it leaves", async () => {
     const { close, command, sendCommand } = connect();
     await command("Page.enable");
+    await command("Accessibility.enable");
     await command("Fetch.enable");
     await command("Network.setBlockedURLs", { urls: ["*.png"] });
     await command("Runtime.evaluate", { expression: "document.title" });
@@ -878,6 +879,7 @@ describe("openTargetSession on a local page", () => {
     expect(
       sendCommand.mock.calls.map(([, method, params]) => [method, params]),
     ).toEqual([
+      ["Accessibility.disable", {}],
       ["Fetch.disable", {}],
       ["Network.setBlockedURLs", { urls: [] }],
     ]);

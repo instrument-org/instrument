@@ -20,6 +20,7 @@ import type { HostedState } from "./main-state/hosted";
 import type { ModelsState } from "./main-state/models";
 import type { PreferencesState } from "./main-state/preferences";
 import type { TabHostState } from "./main-state/tab-host";
+import type { TimeZoneState } from "./main-state/time-zone";
 import { z } from "zod";
 
 /**
@@ -51,7 +52,7 @@ export type {
   BrowserConfig,
   BrowserEvent,
   BrowserTarget,
-  HumanCheckReason,
+  HumanCheck,
   JudgedDocument,
   KeyFileName,
   KeyFileRead,
@@ -73,6 +74,7 @@ export type {
   ModelsState,
   PreferencesState,
   TabHostState,
+  TimeZoneState,
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
@@ -247,6 +249,10 @@ export const HOST_PING_EVERY_MS = 5_000;
  * and never less after the host's thread was last free. Counted by the
  * pings' timer rather than the clock, so a computer that slept, or a main
  * thread that was held, adds one late tick and not the whole time away.
+ *
+ * That is the budget for any synchronous work on the host's thread: a hold
+ * past 30 s ends every chat's turn, so each one stays well under it, behind
+ * a worker's time limit or a cap on what it walks where it can grow.
  */
 export const HOST_UNANSWERED_PINGS_LIMIT = 6;
 
@@ -271,7 +277,6 @@ const HostThreadStackSchema = z.union([
   }),
   z.object({ failed: z.string() }),
 ]);
-export type HostThreadStack = z.output<typeof HostThreadStackSchema>;
 
 /**
  * What the host's watchdog tells main about a held thread: written once the
@@ -373,7 +378,8 @@ export type MainState = BrowserState &
   HostedState &
   ModelsState &
   PreferencesState &
-  TabHostState;
+  TabHostState &
+  TimeZoneState;
 
 /*
  * The rows: each function main serves the host, by its place in one of
@@ -508,6 +514,7 @@ const browserRows = {
   events: "stream",
   getLoadedDocumentUrl: "call",
   humanCheck: "call",
+  humanCheckPassed: "call",
   listTargets: "call",
   loadPage: "call",
   memoryLevel: "call",
@@ -987,6 +994,7 @@ export const WHY_IN_MAIN = {
   "services.browser.events": "electron",
   "services.browser.getLoadedDocumentUrl": "electron",
   "services.browser.humanCheck": "electron",
+  "services.browser.humanCheckPassed": "electron",
   "services.browser.listTargets": "electron",
   "services.browser.loadPage": "electron",
   "services.browser.memoryLevel": "electron",
@@ -1373,6 +1381,7 @@ export interface Notice {
  */
 export const HOST_STREAMS = [
   "internal.apps.appListChanges",
+  "internal.chats.atWork",
   "internal.control.start.startRecordArrivals",
   "internal.schedules.liveHasScheduledChats",
   "internal.schedules.runs",

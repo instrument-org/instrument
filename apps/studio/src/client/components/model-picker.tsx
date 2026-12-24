@@ -258,7 +258,7 @@ export function ModelPicker({
     !errors?.length &&
     !notice?.connection;
   const placeholderText = isLoading
-    ? "Loading models..."
+    ? "Loading models…"
     : isError
       ? "Couldn’t load models"
       : models?.length

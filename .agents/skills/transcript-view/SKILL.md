@@ -16,7 +16,7 @@ node .agents/skills/transcript-view/scripts/render.mjs <transcript.md> [--out pa
 - Pass `--children` for a chat (`instrument task new` / `instrument task send` in its calls): it reads the tasks the chat started from its records (each a session whose header names the chat's as its parent) and exports each, the same way `transcript-digest --children` does.
 - The page is one self-contained file with no network dependencies and follows the system's light or dark theme.
 
-Hand back the path. Do not also summarize the transcript unless asked; this skill is the view, and analysis is `transcript-digest`'s job.
+Hand back the page, as the user's own instructions say to. Do not also summarize the transcript unless asked; this skill is the view, and analysis is `transcript-digest`'s job.
 
 ## What the page relies on
 

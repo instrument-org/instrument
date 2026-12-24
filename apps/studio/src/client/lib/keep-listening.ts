@@ -11,8 +11,9 @@ const RECONNECT_DELAY_MS = 500;
  * stops it. A stream that fails or ends is opened again, and a thing that
  * could not be handled costs only itself: both are reported and the
  * listening goes on. A stream of the workspace's that fails because no run
- * of its host process follows (`WorkspaceStoppedError`) ends the listening:
- * opening it again would fail the same way.
+ * of its host process follows (`WorkspaceStoppedError`) is opened again
+ * only once a fresh host's port arrives: until then it would fail the same
+ * way.
  */
 export async function keepListening<T>({
   onEach,
@@ -34,7 +35,8 @@ export async function keepListening<T>({
       }
     } catch (error) {
       if (error instanceof WorkspaceStoppedError) {
-        return;
+        await untilAborted(error.portArrives, signal);
+        continue;
       }
       // An aborted stream throws as it goes.
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- aborts while the stream is awaited
@@ -47,4 +49,16 @@ export async function keepListening<T>({
       await sleep(RECONNECT_DELAY_MS);
     }
   }
+}
+
+/** Settles once `promise` does or `signal` aborts, whichever is first. */
+function untilAborted(promise: Promise<void>, signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    const settle = () => {
+      signal.removeEventListener("abort", settle);
+      resolve();
+    };
+    signal.addEventListener("abort", settle, { once: true });
+    void promise.then(settle);
+  });
 }

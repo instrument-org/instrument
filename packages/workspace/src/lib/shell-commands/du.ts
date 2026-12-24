@@ -24,7 +24,7 @@ import {
 
 const DU_COMMAND = {
   description:
-    "Estimate disk usage of files and directories (-s, -h, -a, -c, -d N, -k, -m, -b, --apparent-size). Runs off the app's main thread, so it is safe over a large folder.",
+    "Estimate disk usage of files and directories (-s, -h, -a, -c, -d N, -k, -m, -b, --apparent-size). Safe over a large folder.",
   name: "du",
 } as const;
 

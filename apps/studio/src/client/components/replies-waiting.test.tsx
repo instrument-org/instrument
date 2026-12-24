@@ -109,6 +109,30 @@ describe("a chat's other replies waiting", () => {
     );
   });
 
+  it("offers a reply with no words by the file it holds, and says one with nothing is empty", () => {
+    show([
+      reply("empty", 3, ""),
+      {
+        ...reply("files", 2, ""),
+        attached: [
+          {
+            kind: "file",
+            mediaType: "application/pdf",
+            name: "renewal-quote.pdf",
+            path: "/work/renewal-quote.pdf",
+            size: 1,
+          },
+        ],
+      },
+      reply("boxed", 1, "two"),
+    ]);
+    openMenu();
+
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["renewal-quote.pdf2 days ago", "Nothing written yet3 days ago"]);
+  });
+
   it("counts no reply of another chat's", () => {
     show([
       reply("first", 2, "one"),

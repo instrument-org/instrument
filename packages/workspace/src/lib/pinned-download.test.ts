@@ -29,6 +29,26 @@ describe("downloadPinned", () => {
           response.end(Buffer.from("something else"));
           return;
         }
+        case "/stalls": {
+          response.writeHead(200, { "content-length": PINNED.length });
+          response.write(PINNED.subarray(0, 1000));
+          return;
+        }
+        case "/slow": {
+          // Longer in all than a host may be quiet, in pieces closer together.
+          response.writeHead(200, { "content-length": PINNED.length });
+          const piece = Math.ceil(PINNED.length / 10);
+          const send = (from: number) => {
+            if (from >= PINNED.length) {
+              response.end();
+              return;
+            }
+            response.write(PINNED.subarray(from, from + piece));
+            setTimeout(send, 100, from + piece);
+          };
+          send(0);
+          return;
+        }
         case "/cut-off": {
           response.writeHead(200, { "content-length": PINNED.length });
           response.write(PINNED.subarray(0, 1000), () => {
@@ -50,6 +70,7 @@ describe("downloadPinned", () => {
   });
 
   afterAll(async () => {
+    server.closeAllConnections();
     server.close();
     await fs.rm(dir, { force: true, recursive: true });
   });
@@ -77,19 +98,30 @@ describe("downloadPinned", () => {
       await downloadPinned({
         file,
         sha256: SHA256,
-        timeoutMs: 10_000,
         urls: [await mirror(), `${base}/pinned`],
       });
       expect((await fs.readFile(file)).equals(PINNED)).toBe(true);
     },
   );
 
+  it("keeps on with a slow host and leaves one that goes quiet", async () => {
+    const file = path.join(dir, "slow");
+    requested.length = 0;
+    await downloadPinned({
+      file,
+      sha256: SHA256,
+      stallMs: 700,
+      urls: [`${base}/stalls`, `${base}/slow`, `${base}/pinned`],
+    });
+    expect((await fs.readFile(file)).equals(PINNED)).toBe(true);
+    expect(requested).toEqual(["/stalls", "/slow"]);
+  });
+
   it("asks nothing of the next host when the mirror serves the file", async () => {
     requested.length = 0;
     await downloadPinned({
       file: path.join(dir, "from-mirror"),
       sha256: SHA256,
-      timeoutMs: 10_000,
       urls: [`${base}/pinned`, `${base}/origin`],
     });
     expect(requested).toEqual(["/pinned"]);
@@ -100,7 +132,6 @@ describe("downloadPinned", () => {
       downloadPinned({
         file: path.join(dir, "refused"),
         sha256: SHA256,
-        timeoutMs: 10_000,
         urls: [`${base}/missing`, `${base}/other-bytes`],
       }),
     ).rejects.toThrow(

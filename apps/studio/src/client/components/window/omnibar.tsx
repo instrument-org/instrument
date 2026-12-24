@@ -106,6 +106,7 @@ import {
 
 import { AddressMark } from "./app-chip";
 import { AppIcon } from "./app-icon";
+import { FilePicture } from "./file-picture";
 import { useAppsBySlug } from "./apps-by-slug";
 import {
   isKnownSite,
@@ -977,7 +978,7 @@ function useOmnibarRows({
         entry.kind === "folder" ? (
           <FileSystemFolderGlyph className="h-3 w-auto" />
         ) : (
-          <FileTypeIcon className="size-4" fileName={entry.name} />
+          <FilePicture hostPath={entry.path} name={entry.name} />
         ),
       id: `entry:${entry.path}`,
       name: entry.name,
@@ -1130,7 +1131,7 @@ function useOmnibarRows({
       ...(isVisited && !openTab && !isBookmarked(row.page.url)
         ? {
             remove: () => {
-              removeFromHistory(row.page.url);
+              removeFromHistory(row.page);
             },
           }
         : {}),

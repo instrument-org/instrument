@@ -1,5 +1,5 @@
 import { type Chat } from "../chat/chats";
-import { liveChatList } from "../chat/live-chat-list";
+import { liveChatListAsRead } from "../chat/live-chat-list";
 import { nextRunTimes } from "./run-times";
 
 /**
@@ -17,16 +17,18 @@ function isScheduled(chat: Chat, now: number): boolean {
 
 /**
  * Whether the workspace has a scheduled chat, paused ones included: first
- * as the chat list is read, then each time that changes.
+ * as the chat list is read, then each time that changes. None is said only
+ * once every chat has been read, since one still being read may be the
+ * scheduled one.
  */
 export async function* liveHasScheduledChats(
   signal: AbortSignal | undefined,
 ): AsyncGenerator<boolean> {
   let last: boolean | undefined;
-  for await (const chats of liveChatList(signal)) {
+  for await (const { allRead, chats } of liveChatListAsRead(signal)) {
     const now = Date.now();
     const has = chats.some((chat) => isScheduled(chat, now));
-    if (has !== last) {
+    if (has !== last && (has || allRead)) {
       last = has;
       yield has;
     }

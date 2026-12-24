@@ -1,5 +1,6 @@
+import { aboutFiles, fileLine } from "@/client/components/toast-leads";
 import { WindowContext } from "@/client/components/window/context";
-import { folderOf, segmentsOf } from "@/shared/window/host-path";
+import { folderOf, nameOf, segmentsOf } from "@/shared/window/host-path";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";
@@ -28,6 +29,7 @@ export async function revealInFileManager(hostPath: string) {
   if (error) {
     toast.error(`Couldn’t show it in ${osConventions().inFileManager}`, {
       cause: error,
+      line: nameOf(hostPath),
     });
   }
 }
@@ -60,7 +62,10 @@ export async function showInFolder(
       rpcClient.utils.openFolder.call({ folderPath: hostPath }),
     );
     if (error) {
-      toast.error("Couldn’t open the folder", { cause: error });
+      toast.error("Couldn’t open the folder", {
+        cause: error,
+        line: fileLine({ isFolder: true, path: hostPath }),
+      });
     }
     return;
   }
@@ -127,7 +132,10 @@ export async function openFileInApp(hostPath: string) {
     rpcClient.utils.openPath.call({ filepath: hostPath }),
   );
   if (error) {
-    toast.error("Couldn’t open the file", { cause: error });
+    toast.error("Couldn’t open the file", {
+      cause: error,
+      line: fileLine({ path: hostPath }),
+    });
   }
 }
 
@@ -153,16 +161,24 @@ export function openFolderLabel() {
  * Shows a project's primary folder, as `showInFolder` shows any folder,
  * saying so where the project has none on this computer.
  */
-export async function showProjectInFiles(project: { id: string }) {
+export async function showProjectInFiles(project: {
+  id: string;
+  name: string;
+}) {
   const [error, found] = await safe(
     rpcClient.workspace.projects.get.call({ projectId: project.id }),
   );
   if (error) {
-    toast.error("Couldn’t find the project’s folder", { cause: error });
+    toast.error("Couldn’t find the project’s folder", {
+      cause: error,
+      line: project.name,
+    });
     return;
   }
   if (found?.folder === undefined || found.missing) {
-    toast("This project’s folder isn’t on this computer.");
+    toast.info("This project’s folder isn’t on this computer", {
+      line: project.name,
+    });
     return;
   }
   await showInFolder(found.folder, { kind: "folder" });
@@ -176,14 +192,17 @@ export async function showProjectInFiles(project: { id: string }) {
 export async function showSkillFolder(name: string) {
   const [error, skills] = await safe(rpcClient.workspace.skill.list.call());
   if (error) {
-    toast.error("Couldn’t find the skill’s folder", { cause: error });
+    toast.error("Couldn’t find the skill’s folder", {
+      cause: error,
+      line: name,
+    });
     return;
   }
   const skill =
     skills.find((entry) => entry.aliases.includes(name)) ??
     skills.find((entry) => entry.qualifiedName === name);
   if (!skill) {
-    toast("No skill by that name is installed on this computer.");
+    toast.info("That skill isn’t installed on this computer", { line: name });
     return;
   }
   await showInFolder(skill.path, { kind: "folder" });
@@ -212,6 +231,9 @@ export async function shareFiles(paths: readonly string[]) {
     rpcClient.utils.shareFiles.call({ paths: [...paths] }),
   );
   if (error) {
-    toast.error("Couldn’t share that", { cause: error });
+    toast.error("Couldn’t share that", {
+      cause: error,
+      line: aboutFiles(paths.map((path) => ({ path }))).line,
+    });
   }
 }

@@ -32,7 +32,7 @@ One engine ([player/engine.js](player/engine.js)) serves every cut at a differen
 - Targets are found by the name a person sees, the way `studio-drive snapshot` prints it, and one covered by something else is refused rather than clicked through.
 - The pointer is a real CDP pointer, so the app's own hover states happen. It moves on an eased arc taking `clamp(300 + 0.75 × distance, 340, 820)` ms. Typing jitter comes from a fixed seed, so a take types the same way each time.
 - Presentation mode hides the development pills, swaps the signed-in account's photo, and trims the address bar to the workspace (`rootCrumb`).
-- Native menu shortcuts (⌘I and the like) are handled by the menu bar, which CDP cannot reach: walk through the context menu instead.
+- A chord the menu bar answers (⌘T, ⌘N) never arrives as a CDP key, so `act.chord` presses it through studio-drive's `press`.
 - Files loads pictures over `instrument-local://`, which a shared page cannot fetch, so `in-page.js` keeps each one as data while recording. A `<video>` is recorded as its element (its address and where it is in its time), and the replay plays the file from that address. The in-app browser's pages, which run in their own processes, are not in a DOM recording at all.
 
 ## The window's pixels

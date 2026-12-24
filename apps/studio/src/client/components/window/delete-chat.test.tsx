@@ -1,3 +1,4 @@
+import type { ToastLine } from "@/client/lib/toast-list";
 import { DeleteChatModal } from "@/client/components/studio-modals/delete-chat-modal";
 import { renderWithProviders } from "@/tests/render";
 import { type ChatId } from "@instrument-org/workspace/client";
@@ -6,7 +7,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Chat } from "./chats";
-import { deleteChat, tasksGoneLine, useDeleteChat } from "./delete-chat";
+import { deleteChat, useDeleteChat } from "./delete-chat";
 
 const { putBack, running, tasks, toastWithUndo, trash } = vi.hoisted(() => ({
   putBack: vi.fn<(input: { id: string; putBack: string[] }) => Promise<null>>(),
@@ -17,7 +18,7 @@ const { putBack, running, tasks, toastWithUndo, trash } = vi.hoisted(() => ({
       (
         message: string,
         offer: null | { journalIds: readonly string[]; undo: () => void },
-        options: { description?: string },
+        about: { line?: ToastLine },
       ) => void
     >(),
   trash:
@@ -62,13 +63,14 @@ describe("deleting a chat", () => {
 
     expect(trash).toHaveBeenCalledWith({ id: CHAT.id });
     expect(onDeleted).toHaveBeenCalled();
-    const [message, offer, options] = toastWithUndo.mock.calls[0] ?? [];
-    expect({ message, options }).toMatchInlineSnapshot(`
+    const [message, offer, about] = toastWithUndo.mock.calls[0] ?? [];
+    expect({ line: about?.line, message }).toMatchInlineSnapshot(`
       {
-        "message": "Moved “Quiet dishwashers under $900” to the Trash",
-        "options": {
-          "description": "The task it started went too.",
+        "line": {
+          "after": "and 1 task",
+          "text": "Quiet dishwashers under $900",
         },
+        "message": "Moved to Trash",
       }
     `);
     expect(offer?.journalIds).toEqual(["records", "work"]);
@@ -131,15 +133,15 @@ describe("deleting a chat", () => {
     expect(screen.queryByText("Stop and delete the chat?")).toBeNull();
   });
 
-  it("says what went of the chat's tasks", () => {
-    expect([0, 1, 3].map(tasksGoneLine)).toMatchInlineSnapshot(`
-      [
-        undefined,
-        "The task it started went too.",
-        "The 3 tasks it started went too.",
-      ]
-    `);
-  });
+  it.each([0, 1, 3])(
+    "names the chat and counts its %i tasks",
+    async (count) => {
+      tasks.mockResolvedValue(Array.from({ length: count }, () => ({})));
+      await deleteChat(new QueryClient(), CHAT);
+
+      expect(toastWithUndo.mock.calls[0]?.[2].line).toMatchSnapshot();
+    },
+  );
 });
 
 function DeleteButton({ chat }: { chat: Chat }) {

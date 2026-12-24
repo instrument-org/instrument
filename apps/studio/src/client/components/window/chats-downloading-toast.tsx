@@ -1,3 +1,5 @@
+import { GlyphLead } from "@/client/components/toast-leads";
+import { ChatsCircleIcon } from "@phosphor-icons/react/ChatsCircle";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
@@ -27,7 +29,7 @@ export function ChatsDownloadingToast() {
 
   const show = useEffectEvent(() => {
     shown.current = true;
-    toast.loading(`Syncing chats · ${total - arriving} of ${total}`, {
+    toast.loading("Syncing chats", {
       action: {
         label: "Details",
         onClick: () => {
@@ -36,6 +38,9 @@ export function ChatsDownloadingToast() {
       },
       duration: Number.POSITIVE_INFINITY,
       id: TOAST_ID,
+      lead: <GlyphLead icon={ChatsCircleIcon} />,
+      line: `${total - arriving} of ${total}`,
+      progress: ((total - arriving) / total) * 100,
     });
   });
 
@@ -52,7 +57,12 @@ export function ChatsDownloadingToast() {
         shown.current = false;
         toast.success(
           `${lastTotal.current} chat${lastTotal.current === 1 ? "" : "s"} synced`,
-          { action: undefined, id: TOAST_ID },
+          {
+            action: undefined,
+            id: TOAST_ID,
+            line: undefined,
+            progress: undefined,
+          },
         );
       }
       return undefined;

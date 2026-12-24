@@ -370,6 +370,10 @@ export function AppFront({
             (each) => each.slug !== slug || isConnected || asksForSignIn(each),
           )
         : otherAccounts;
+  // Rows with nothing to sign in to: what each needs is a card under the rows.
+  const toConnect = rows.filter(
+    (each) => isNewAccount(each) && !takesSignIn(each),
+  );
   const isRow = rows.some((each) => each.slug === slug);
   // The one account, connected, with no ways in of its own to show: its
   // standing is the line under the name, and its upkeep is the head's menu.
@@ -404,7 +408,10 @@ export function AppFront({
     isOnAiSite || xApp ? [] : accounts.filter((each) => !isNewAccount(each));
   const isSeveral = added.length > 1;
   const boxAccounts = isSeveral
-    ? added.map((each) => ({ label: accountTitle(each), slug: each.slug }))
+    ? added.map((each) => ({
+        label: accountTitle(each, entry?.name),
+        slug: each.slug,
+      }))
     : undefined;
   // Remove leaves the page only with the service's last account.
   const onLastRemoved = accounts.length > 1 ? undefined : onToApps;
@@ -604,7 +611,7 @@ export function AppFront({
         {(rows.length > 0 && !isOnlyAccount) || command !== undefined ? (
           <AccountsCard>
             {rows.map((each) =>
-              isNewAccount(each) ? (
+              isNewAccount(each) && takesSignIn(each) ? (
                 <NewAccountRow
                   app={each}
                   hasAvatar={rows.length > 1}
@@ -617,6 +624,7 @@ export function AppFront({
                   hasAvatar={rows.length > 1}
                   key={each.slug}
                   name={name}
+                  serviceName={entry?.name}
                   onOpen={
                     isSeveral && each.home !== undefined && browser
                       ? () => {
@@ -643,6 +651,32 @@ export function AppFront({
             ) : null}
           </AccountsCard>
         ) : null}
+
+        {toConnect.map((each) => {
+          const title = accountTitle(each, entry?.name);
+          return each.type === "cli" || each.status === "needs-steps" ? (
+            <AppStepsCard
+              key={each.slug}
+              name={title}
+              onAskInstrument={() => {
+                askAgent(
+                  `Connect ${appMentionToken({ name: title, slug: each.slug })}`,
+                );
+              }}
+              slug={each.slug}
+            />
+          ) : (
+            <AppSetUp
+              app={each}
+              cloudFolders={[]}
+              entry={entry}
+              isConnectingHere={false}
+              key={each.slug}
+              name={title}
+              slug={each.slug}
+            />
+          );
+        })}
 
         {/* Before anything is set up, the card itself offers the folder. */}
         {cloudFolders.length > 0 && app ? (
@@ -803,9 +837,20 @@ function isNewAccount(app: App): boolean {
   return app.neverConnected === true && app.status !== "connected";
 }
 
-/** What an account's row is titled: whose it is, else its app's name or slug. */
-function accountTitle(app: App): string {
-  return app.account ?? (app.slug === app.service ? app.name : app.slug);
+/** Whether an app connects by a sign-in, on its site or through OAuth. */
+function takesSignIn(app: App): boolean {
+  return app.type === "web" || (app.type !== "cli" && app.authKind === "oauth");
+}
+
+/**
+ * What an account's row is titled: whose it is, else its app's name, or its
+ * slug where the name is only the service's and another account has it too.
+ */
+function accountTitle(app: App, serviceName: string | undefined): string {
+  return (
+    app.account ??
+    (app.slug === app.service || app.name !== serviceName ? app.name : app.slug)
+  );
 }
 
 /**
@@ -849,6 +894,7 @@ function AppAccountRow({
   name,
   onOpen,
   onRemoved,
+  serviceName,
 }: {
   app: App;
   hasAvatar: boolean;
@@ -856,6 +902,8 @@ function AppAccountRow({
   /** Opens the account's own address, for a service with several. */
   onOpen: (() => void) | undefined;
   onRemoved: (() => void) | undefined;
+  /** What the directory calls the service. */
+  serviceName: string | undefined;
 }) {
   const waitingIn = useAtomValue(signInsWaitingAtom).get(app.slug)?.where;
   const isConnected = app.status === "connected";
@@ -864,7 +912,7 @@ function AppAccountRow({
     app.slug,
     isSignedOut && !hasWaysIn(app),
   );
-  const title = accountTitle(app);
+  const title = accountTitle(app, serviceName);
   const lead = hasAvatar ? <AccountAvatar title={title} /> : undefined;
   const open = onOpen ? (
     <Button

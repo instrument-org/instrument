@@ -1,8 +1,8 @@
 // ---- composing ------------------------------------------------------------------
 // The pieces around the composer (chat.js replyBox). Measured 2026-12-17 off
-// chat-plus-menu; the notes over the box and the problem row are from components. The
+// chat-plus-menu, and the notes over the box 2026-12-23 beside the notices debug page. The
 // model control (model-chip.tsx, model-notice.tsx), the note over the box
-// (reply-note.tsx, billing/chat-note.tsx), a chip over its words (context-chip.tsx,
+// (reply-note.tsx, chat-box.tsx, billing/chat-note.tsx), a chip over its words (context-chip.tsx,
 // attached-item-preview.tsx) and the + menu (composer-add-menu.tsx).
 // A draft is written in a new tab's composer (chat.js newTabSide).
 
@@ -13,27 +13,33 @@ const modelTrigger = (name, { mark = "instrumentglyph", warn = false, empty = fa
     : `<span class="flex h-6 min-w-0 items-center gap-2 rounded-lg px-1.5 text-xs font-medium ${warn ? "text-yellow-700" : "text-gray-400"}">${warn ? `<i class="ph ph-warning text-[16px]"></i>` : brand(mark, "size-4 grayscale opacity-60")}<span class="truncate">${name}</span><i class="ph ph-caret-down text-[11px]"></i></span>`;
 
 /**
- * The note over a chat's reply box (reply-note.tsx), as wide as the box, 18px corners,
- * 8px above it: the icon, the words with `line` under them, then its buttons in a row
- * under both. "warn" is the yellow of something in the way of the next reply; "neutral"
- * is white with its icon held back (`brandIcon` tints it, as the offers do). `action` is
- * one 28px light button, `emphasis` makes it the brand's, `buttons` replaces the row,
- * `dismiss` adds the × at the top right. Pass it as chatSide's or newTabSide's `foot`.
+ * The note over a chat's reply box (reply-note.tsx), one of the chat's boxes as wide as
+ * the reply box and 8px above it: the icon, the words with `line` under them, × at the
+ * right with `dismiss`, then its buttons at the right under both. "warn", something in
+ * the way of the next reply, has an amber icon; "neutral" a gray one, or `brandIcon` in
+ * the brand's ink, as the offers do. `action` is one button, `emphasis` fills it,
+ * `buttons` replaces the row (the filled one last). Pass it as chatSide's or newTabSide's
+ * `foot`.
  */
-const replyNote = (text, { line = "", action = "Add a provider", emphasis = false, buttons, tone = "warn", icon = "warning", brandIcon = false, dismiss = false } = {}) => {
-  const warn = tone === "warn";
-  const row = buttons ?? (action ? replyNoteButton(action, { emphasis }) : "");
-  return `<div class="mb-2 min-w-0 rounded-[18px] py-3 pr-2 pl-3.5 text-[13px] leading-5 shadow-xs ring-1 ring-inset ${warn ? "bg-yellow-50 text-yellow-900 ring-yellow-300" : "bg-white text-foreground/70 ring-black/[0.06]"}"><div class="flex items-start gap-2.5"><i class="ph ph-${icon} mt-0.5 text-[16px] ${warn ? "text-yellow-700" : brandIcon ? "text-brand-700" : "text-foreground/45"}"></i><div class="min-w-0 flex-1 pr-1.5"><p>${text}</p>${line ? `<p class="opacity-75">${line}</p>` : ""}${row ? `<div class="mt-2.5 flex flex-wrap items-center gap-2">${row}</div>` : ""}</div>${dismiss ? `<span class="-my-1 grid size-7 shrink-0 place-items-center text-muted-foreground"><i class="ph ph-x text-[14px]"></i></span>` : ""}</div></div>`;
-};
+const replyNote = (text, { line = "", action = "Add a provider", emphasis = false, buttons, tone = "warn", icon = "warning", brandIcon = false, dismiss = false } = {}) =>
+  cardBox({
+    dock: true,
+    icon,
+    warn: tone === "warn",
+    brandIcon,
+    title: text,
+    line,
+    end: dismiss ? `<span class="-my-1 -mr-1.5 grid size-7 place-items-center text-muted-foreground"><i class="ph ph-x text-[14px]"></i></span>` : "",
+    buttons: buttons ?? (action ? replyNoteButton(action, { emphasis }) : ""),
+  });
 
-/** One of the note's buttons (reply-note.tsx ReplyNoteButton): 28px, white with a hairline, or the brand's fill with `emphasis`. */
-const replyNoteButton = (label, { emphasis = false } = {}) =>
-  `<span class="inline-flex h-7 shrink-0 items-center rounded-lg px-3 font-medium shadow-xs ${emphasis ? "bg-brand-600 text-white" : "bg-white text-foreground ring-1 ring-black/10"}">${label}</span>`;
+/** One of the note's buttons (reply-note.tsx ReplyNoteButton): gray, or the brand's fill with `emphasis` for the one way forward that leads. */
+const replyNoteButton = (label, { emphasis = false } = {}) => button(label, { tone: emphasis ? "brand" : "secondary", size: "compact" });
 
-/** The note while no AI provider is connected (model-notice.tsx, model-status.ts): quiet, the providers' cpu mark in the brand's ink, and Add a provider. */
-const noProviderNote = () => replyNote("No AI provider yet", { tone: "neutral", icon: "cpu", brandIcon: true });
+/** The note while no AI provider is connected (model-notice.tsx, model-status.ts): the providers' cpu mark in the brand's ink, and Add a provider. */
+const noProviderNote = () => replyNote("No AI provider yet", { tone: "neutral", icon: "cpu", brandIcon: true, emphasis: true });
 
-/** The note once a trial is spent (billing.ts, billing/chat-note.tsx): yellow, with Change model while another model could answer (`changeModel`), then Choose a plan in the brand's fill. */
+/** The note once a trial is spent (billing.ts, billing/chat-note.tsx): amber, with Change model while another model could answer (`changeModel`), then Choose a plan filled. */
 const trialEndedNote = ({ changeModel = true } = {}) =>
   replyNote("Your free trial has ended.", { buttons: (changeModel ? replyNoteButton("Change model") : "") + replyNoteButton("Choose a plan", { emphasis: true }) });
 

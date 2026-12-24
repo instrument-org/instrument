@@ -1,3 +1,5 @@
+import { InstrumentLead } from "@/client/components/toast-brand-leads";
+import { downloadLine } from "@/client/lib/update-progress";
 import { useRestartToUpdate } from "@/client/components/update-status-indicator";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
@@ -15,17 +17,25 @@ import { useEffect, useEffectEvent, useRef } from "react";
  * restart's, which says what it needs to itself.
  */
 export function UpdateCheckToast() {
-  // Without the download's progress, so a tick draws nothing.
   const { data: status } = useQuery({
     ...rpcClient.updates.live.status.experimental_liveOptions(),
     select: (full) =>
       full && {
         askedHere: full.askedHere,
+        download: full.type === "downloading" ? full : undefined,
         notifyUser: full.notifyUser,
         type: full.type,
-        version: "updateInfo" in full ? full.updateInfo?.version : undefined,
+        version:
+          full.type === "downloading"
+            ? full.version
+            : "updateInfo" in full
+              ? full.updateInfo?.version
+              : undefined,
       },
   });
+  const { data: installed } = useQuery(
+    rpcClient.preferences.getAppVersion.queryOptions(),
+  );
   const { restart } = useRestartToUpdate(status?.type);
   const check = useMutation(
     rpcClient.preferences.checkForUpdates.mutationOptions(),
@@ -59,9 +69,14 @@ export function UpdateCheckToast() {
       case "downloading": {
         toast.loading(
           next.version
-            ? `Downloading version ${next.version}…`
-            : "Downloading the update…",
-          { id },
+            ? `Downloading version ${next.version}`
+            : "Downloading the update",
+          {
+            id,
+            lead: <InstrumentLead />,
+            line: next.download && downloadLine(next.download),
+            progress: next.download?.progress.percent ?? 0,
+          },
         );
         return;
       }
@@ -79,6 +94,9 @@ export function UpdateCheckToast() {
               },
             },
             id,
+            lead: <InstrumentLead />,
+            line: undefined,
+            progress: undefined,
           },
         );
         return;
@@ -97,13 +115,18 @@ export function UpdateCheckToast() {
               },
             },
             id,
+            lead: <InstrumentLead />,
           },
         );
         return;
       }
       case "not-available": {
         toastId.current = null;
-        toast.success(`${APP_NAME} is up to date`, { id });
+        toast.success(`${APP_NAME} is up to date`, {
+          id,
+          lead: <InstrumentLead />,
+          line: installed && `Version ${installed.version}`,
+        });
         return;
       }
       case "error": {
@@ -120,6 +143,10 @@ export function UpdateCheckToast() {
               },
             },
             id,
+            // Its red mark takes the lead's place.
+            lead: undefined,
+            line: undefined,
+            progress: undefined,
           },
         );
         return;

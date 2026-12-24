@@ -324,7 +324,7 @@ describe("a card asking for one file in the home folder", () => {
     ).toBeDefined();
     expect(
       screen.getAllByRole("button").map((button) => button.textContent),
-    ).toEqual(["Allow", "Don’t allow"]);
+    ).toEqual(["Don’t allow", "Allow"]);
 
     fireEvent.click(
       screen.getByRole("checkbox", { name: "Allow the whole home folder" }),

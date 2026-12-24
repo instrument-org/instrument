@@ -175,11 +175,11 @@ function isUnused(tab: OpenedTab, window: ChatTabs | undefined): boolean {
 
 /**
  * Whether an opened tab is gone from the chat's tab group, closed or moved
- * out: false with no window to ask.
+ * out: false with no window to ask, or while the chat is in no group.
  */
 function isGone(window: ChatTabs | undefined, tab: OpenedTab): boolean {
   return (
-    window !== undefined &&
+    window?.standing !== undefined &&
     !isListed(window.pages, tab) &&
     !window.standing.has(openedTabId(window.pages, tab.id))
   );

@@ -291,6 +291,27 @@ describe("finishing the sends a launch finds", () => {
     });
   });
 
+  it("reads each chat's messages through `messagesIn` where given, folding no record here", async () => {
+    waitingDraft();
+    await pointAtChat("d1");
+    const read: ChatId[] = [];
+
+    const settled = await settleSentDrafts({
+      chatsDir: chatsDir(),
+      deviceId: DEVICE_A,
+      drafts: (await readDrafts(rootDir)).flatMap(toSettle),
+      messagesIn: (chatId) => {
+        read.push(chatId);
+        return Promise.resolve(
+          new Map([["d1", { isUnanswered: true, sessionId: sessionId(1) }]]),
+        );
+      },
+    });
+
+    expect(settled.finished).toEqual(["d1"]);
+    expect(read).toEqual([CHAT]);
+  });
+
   it("leaves a draft another computer is sending to it, its message maybe still syncing", async () => {
     waitingDraft();
     await pointAtChat("d1", { sender: DEVICE_B });

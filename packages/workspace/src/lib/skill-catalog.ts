@@ -1,4 +1,4 @@
-import { APP_NAME_SLUG } from "@instrument-org/shared";
+import { APP_NAME_SLUG, withoutUnseen } from "@instrument-org/shared";
 import { sum } from "radashi";
 
 import { truncateAtWordBoundary } from "./sanitize-model-text";
@@ -127,7 +127,7 @@ export function renderSkillCatalog(
     .map((skill) => {
       const description = skill.notDownloaded
         ? NOT_DOWNLOADED_DESCRIPTION
-        : skill.description;
+        : withoutUnseen(skill.description);
       return {
         description,
         descriptionCost: escapedLength(description),

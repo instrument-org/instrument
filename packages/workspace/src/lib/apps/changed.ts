@@ -1,6 +1,7 @@
 import { publisher } from "../../rpc/publisher";
 import { recordAction } from "../actions/log";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { accountHere, accountLabel } from "./account";
 import { type SignInEnd } from "./connection";
 import { catalogEntryForApp } from "./catalog";
 import {
@@ -9,6 +10,7 @@ import {
   unnamedToAsk,
 } from "./service-siblings";
 import { loadApp } from "./store";
+import { maySuggestApp } from "./suggestion";
 import { getWorkspaceConfig } from "../workspace-config";
 import { signsInDirectly, webInsteadUrl } from "./site";
 
@@ -77,10 +79,19 @@ export async function appEventOf(
   const loaded = await loadApp(slug);
   const app = loaded.isOk() ? loaded.value : undefined;
   const manifest = app?.manifest;
-  const connection =
-    happened.event === "connected" && manifest !== undefined
-      ? await getWorkspaceConfig().apps.connections.get(slug)
-      : undefined;
+  const recorded =
+    manifest === undefined
+      ? undefined
+      : await getWorkspaceConfig().apps.connections.get(slug);
+  const connection = happened.event === "connected" ? recorded : undefined;
+  // A connected app is told as whom it is signed in, any other by the name
+  // it goes by.
+  const account =
+    app === undefined
+      ? undefined
+      : happened.event === "connected"
+        ? accountHere(app, connection)
+        : accountLabel(app, recorded);
   const signedInFrom =
     manifest !== undefined && signsInDirectly(manifest)
       ? connection?.signedInFrom
@@ -95,7 +106,7 @@ export async function appEventOf(
       ? []
       : await unnamedToAsk(await otherAppsOfService(slug, service));
   return {
-    ...(manifest?.account === undefined ? {} : { account: manifest.account }),
+    ...(account === undefined ? {} : { account }),
     ...(manifest?.type === "api" ? { api: true as const } : {}),
     ...(happened.detail === undefined ? {} : { detail: happened.detail }),
     event: happened.event,
@@ -110,6 +121,12 @@ export async function appEventOf(
     ...(signedInFrom === undefined ? {} : { signedInFrom }),
     ...(cookieSites.length === 0 ? {} : { signInCookieSites: cookieSites }),
     slug,
+    ...(happened.event === "connected" &&
+    happened.plan === undefined &&
+    app !== undefined &&
+    (await maySuggestApp(app))
+      ? { suggest: true as const }
+      : {}),
     ...(unnamedSiblings.length === 0 ? {} : { unnamedSiblings }),
     // A web app is worked on its own site, which the chat is told.
     ...(manifest?.type === "web" ? { web: manifest.url } : {}),

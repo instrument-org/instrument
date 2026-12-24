@@ -111,7 +111,7 @@ import { type WindowTab } from "@/shared/window/window-tab";
 import { osConventions } from "@/client/lib/utils";
 import { draftsAtom } from "@/client/drafts/store";
 import { appTabsAtom } from "./app-tabs";
-import { draftTitle } from "./chats";
+import { draftName } from "./chats";
 import { type ScreenNames } from "./screen-presentation";
 import { closedText } from "./closed-groups";
 import { draftOfTab } from "@/shared/window/tab-model";
@@ -883,10 +883,11 @@ export function useOpeners({
     );
     const hostPath = hostPaths?.[filePath];
     if (error || !hostPath) {
-      toast(`Nothing at “${path}”`, {
+      toast.info("Nothing at that path", {
         description: isFolder
           ? "Not a folder Instrument can reach."
           : "Not a file Instrument can reach.",
+        line: path,
       });
       return;
     }
@@ -1304,9 +1305,10 @@ export function useOpeners({
     const unsentIn = (group: string): Record<string, string> =>
       Object.fromEntries(
         windowTabs.allTabs.flatMap((tab) => {
-          const draft = tab.group === group ? draftOfTab(tab) : undefined;
-          const words = drafts.find((each) => each.id === draft)?.words ?? "";
-          return words.trim() === "" ? [] : [[tab.id, draftTitle(words)]];
+          const id = tab.group === group ? draftOfTab(tab) : undefined;
+          const draft = drafts.find((each) => each.id === id);
+          const name = draft && draftName(draft);
+          return name === undefined ? [] : [[tab.id, name]];
         }),
       );
     const heldIn = (group: string) => windowTabs.groupOwn[group]?.lead;
@@ -1820,16 +1822,14 @@ export function useOpeners({
       const own = askedChatTab(request);
       const group = action.group ?? own?.group;
       const windows = await windowsRead(own?.id);
-      if (group === undefined) {
-        return { windows };
-      }
-      return {
-        windows,
-        // A tab on a page's file is listed with its page, by the tab's own
-        // id and the page's id it is driven by, so the tab an agent
-        // drives is the one the person sees.
-        pages: windowTabs.allTabs.flatMap((entry) => {
-          if (entry.group !== group) {
+      // A tab on a page's file is listed with its page, by the tab's own
+      // id and the page's id it is driven by, so the tab an agent
+      // drives is the one the person sees.
+      const pagesOf = (
+        isWanted: (entry: (typeof windowTabs.allTabs)[number]) => boolean,
+      ) =>
+        windowTabs.allTabs.flatMap((entry) => {
+          if (!isWanted(entry)) {
             return [];
           }
           const pageId = agentPageOf(entry);
@@ -1849,7 +1849,24 @@ export function useOpeners({
                     (file === undefined ? "about:blank" : fileUrlOf(file)),
                 },
               ];
-        }),
+        });
+      if (group === undefined) {
+        return {
+          windows,
+          ...(request.chatId === undefined
+            ? {}
+            : {
+                opened: pagesOf(
+                  (entry) =>
+                    entry.group !== undefined &&
+                    entry.openedBy === request.chatId,
+                ),
+              }),
+        };
+      }
+      return {
+        windows,
+        pages: pagesOf((entry) => entry.group === group),
         read: withOutOfSight(
           groupReadOf(
             { titleOf, windowTabs },

@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+
+import { getAppCatalog } from "./catalog";
+import { type AppManifest, AppSlugSchema } from "./manifest";
+import { suggestableSite } from "./suggestion";
+
+const web = (url: string): AppManifest => ({ type: "web", url });
+const site = (slug: string, manifest: AppManifest, name = "Our app") =>
+  suggestableSite({ manifest, name, slug: AppSlugSchema.parse(slug) });
+
+describe("suggestableSite", () => {
+  it.each([
+    ["clio", web("https://app.clio.com/nc/"), "app.clio.com"],
+    [
+      "clio",
+      {
+        auth: { kind: "oauth" },
+        type: "mcp",
+        url: "https://mcp.clio.com/mcp",
+      } satisfies AppManifest,
+      "clio.com",
+    ],
+    // Listed, by its slug or by its address.
+    ["linear", web("https://linear.app"), undefined],
+    ["our-issues", web("https://linear.app"), undefined],
+    ["twitter", web("https://twitter.com"), undefined],
+    // Only this computer or its network reaches it.
+    ["wiki", web("https://wiki/home"), undefined],
+    ["nas", web("https://nas.local"), undefined],
+    ["router", web("https://192.168.1.1"), undefined],
+    ["box", web("https://203.0.113.7"), undefined],
+    ["six", web("https://[2001:db8::1]"), undefined],
+  ])("%s at %o: %s", (slug, manifest, host) => {
+    expect(site(slug, manifest)).toBe(host);
+  });
+
+  it("takes an app by a listed one's name as listed, wherever it is", () => {
+    const elsewhere = web("https://linear-login.example.com");
+    expect(site("our-issues", elsewhere, "linear")).toBeUndefined();
+    expect(site("our-issues", elsewhere)).toBe("linear-login.example.com");
+  });
+
+  it("takes any address on a listed app's site as listed", () => {
+    // Every address of the whole directory takes seconds; a spread of it does.
+    const some = getAppCatalog().filter((_, index) => index % 25 === 0);
+    const suggested = some.flatMap(({ domain }) =>
+      ["", "www.", "app.", "api.", "acme."].filter(
+        (prefix) =>
+          site("our-app", web(`https://${prefix}${domain}`)) !== undefined,
+      ),
+    );
+    expect(some.length).toBeGreaterThan(20);
+    expect(suggested).toEqual([]);
+  });
+});

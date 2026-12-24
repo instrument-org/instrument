@@ -1,3 +1,4 @@
+import { fileLine } from "@/client/components/toast-leads";
 import { APP_PROTOCOL } from "@instrument-org/shared";
 import { isDefinedError, safe } from "@orpc/client";
 import { toast } from "@/client/lib/toast";
@@ -21,9 +22,16 @@ export async function copyFileToClipboard({
     }),
   );
   if (error) {
-    toast.error("Couldn’t copy the file", { cause: error });
+    copyFailed(hostPath, error);
     throw error;
   }
+}
+
+function copyFailed(hostPath: string, error: unknown) {
+  toast.error("Couldn’t copy the file", {
+    cause: error,
+    line: fileLine({ path: hostPath }),
+  });
 }
 
 // Whether the file's bytes are text a user could paste somewhere, so Copy puts
@@ -77,7 +85,7 @@ export async function copyFile(file: ViewerFile) {
       return;
     }
     if (!(isDefinedError(error) && error.code === "UNSUPPORTED_TYPE")) {
-      toast.error("Couldn’t copy the file", { cause: error });
+      copyFailed(file.hostPath, error);
       throw error;
     }
   }
@@ -85,7 +93,7 @@ export async function copyFile(file: ViewerFile) {
     rpcClient.files.copyToClipboard.call({ paths: [file.hostPath] }),
   );
   if (error) {
-    toast.error("Couldn’t copy the file", { cause: error });
+    copyFailed(file.hostPath, error);
     throw error;
   }
 }
@@ -102,7 +110,10 @@ export async function downloadFile(file: ViewerFile) {
       blob,
     });
   } catch (error) {
-    toast.error("Couldn’t save the file", { cause: error });
+    toast.error("Couldn’t save the file", {
+      cause: error,
+      line: fileLine({ path: file.filename }),
+    });
     throw error;
   }
 }

@@ -1195,6 +1195,13 @@ export function FileSystem({
           listingNavRef.current?.rows.map((entry) => entry.path) ?? [],
           paths,
         ),
+      inRowOrder: (paths) => {
+        const unlisted = new Set(paths);
+        const listed = (listingNavRef.current?.rows ?? []).flatMap((row) =>
+          unlisted.delete(row.path) ? [row.path] : [],
+        );
+        return [...listed, ...unlisted];
+      },
       rowsBeside: (path) => {
         const rows = listingNavRef.current?.rows ?? [];
         const at = rows.findIndex((row) => row.path === path);

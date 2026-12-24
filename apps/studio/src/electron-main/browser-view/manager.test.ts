@@ -897,6 +897,30 @@ describe("getBrowserViewManager", () => {
       expect(gone).toHaveBeenCalledTimes(1);
     });
 
+    it("ends a watch for its end once the watch is stopped, so the call the host made of it ends too", async () => {
+      hostWith(641);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 641 })
+        .catch(() => undefined);
+      const stop = new AbortController();
+      let ended: unknown;
+      manager.browser.whenTargetDestroyed(targetId, stop.signal).then(
+        () => {
+          ended = "destroyed";
+        },
+        (error: unknown) => {
+          ended = error;
+        },
+      );
+
+      stop.abort();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ended).toMatchObject({ cause: stop.signal.reason });
+    });
+
     it("sends nothing to a page as it closes, so what its watchers send as they hear it go wakes nothing", async () => {
       const host = hostWith(621);
       const manager = getBrowserViewManager();
@@ -1223,7 +1247,7 @@ describe("getBrowserViewManager", () => {
       }).toEqual({ asleep: true, mayLeave: true });
     });
 
-    it("keeps a page asleep as its frames stop being watched, and wakes it for a command the page answers", async () => {
+    it("keeps a page asleep for what is sent as an agent leaves it, and wakes it for a command that needs it drawing", async () => {
       const host = hostWith(1482);
       const manager = getBrowserViewManager();
       const targetId = browserTargetOf(StoreId.newTabId());
@@ -1236,6 +1260,9 @@ describe("getBrowserViewManager", () => {
 
       void manager.browser
         .sendCommand(targetId, "Target.setAutoAttach", { autoAttach: false })
+        .catch(() => undefined);
+      void manager.browser
+        .sendCommand(targetId, "Accessibility.disable", {})
         .catch(() => undefined);
       expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
 

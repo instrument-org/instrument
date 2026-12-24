@@ -1,3 +1,4 @@
+import { ProviderLead } from "@/client/components/toast-brand-leads";
 import { type MediaKind } from "@/client/lib/media-kind";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import {
@@ -228,9 +229,7 @@ export function AddProviderSheet({
       }
       toast.success(addedTitle, {
         description,
-        icon: (
-          <AIProviderIcon className="size-4" colored type={connection.type} />
-        ),
+        lead: <ProviderLead type={connection.type} />,
       });
     } catch (error) {
       sayMediaModelNotSaved(kind, error);

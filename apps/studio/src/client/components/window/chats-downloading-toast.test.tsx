@@ -68,13 +68,18 @@ it("counts chats syncing 5 seconds after they begin, as they come, then says how
     });
   }
   expect(mocks.toast.loading).toHaveBeenLastCalledWith(
-    "Syncing chats · 32 of 84",
-    expect.anything(),
+    "Syncing chats",
+    expect.objectContaining({ line: "32 of 84", progress: (32 / 84) * 100 }),
   );
 
   arriving(0);
   expect(mocks.toast.success).toHaveBeenCalledWith(
     "84 chats synced",
-    expect.anything(),
+    // The toast keeps what it isn't told to drop.
+    expect.objectContaining({
+      action: undefined,
+      line: undefined,
+      progress: undefined,
+    }),
   );
 });

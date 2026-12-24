@@ -578,7 +578,7 @@ describe("turnsOf", () => {
       0,
       {
         blocked: { inSettings: true, why: "Can't." },
-        couldnt: "Couldn't open Mobile Documents",
+        couldnt: "Couldn’t open Mobile Documents",
         status: "failed",
       },
     ],
@@ -950,6 +950,9 @@ describe("turnsOf", () => {
       const [end] = repliesOf(turns(output)).ends.values();
       return end?.askedOffers?.at(-1)?.output;
     };
+    expect(endsWith({ suggestion: { name: "Clio" } })).toMatchObject({
+      suggestion: { name: "Clio" },
+    });
     const [turn] = turns({ asked: true });
     expect(turn?.rows.map((row) => row.kind)).toEqual(["activity", "text"]);
     expect(turn?.foldedRowIds.size).toBe(1);

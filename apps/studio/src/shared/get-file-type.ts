@@ -558,40 +558,68 @@ export function getFileType({
   return "unknown";
 }
 
-// Extensions whose default app runs the file the moment it opens, with no
-// window of its own to say so first. A file an agent wrote carries no
-// quarantine flag, so Gatekeeper never asks either.
+// Extensions whose default app runs the file, or goes to the address inside
+// it, the moment it opens, with no window of its own to say so first; and the
+// Windows ones that carry scripts, an install or registry changes behind an
+// ordinary icon. A file an agent wrote carries no quarantine flag, so
+// Gatekeeper never asks either.
 const RUNS_WHEN_OPENED = new Set([
+  "afploc",
   "app",
+  "appcontent-ms",
   "appimage",
+  "appinstaller",
   "application",
   "appref-ms",
+  "atloc",
   "bat",
+  "chm",
   "cmd",
   "com",
   "command",
   "cpl",
   "desktop",
+  "diagcab",
   "exe",
   "fileloc",
+  "ftploc",
   "hta",
+  "inetloc",
   "jar",
+  "jnlp",
   "jse",
+  "library-ms",
   "lnk",
+  "msc",
   "pif",
+  "pyc",
+  "pyw",
+  "pyz",
+  "pyzw",
+  "reg",
   "run",
   "scf",
   "scr",
+  "sct",
+  "search-ms",
+  "searchconnector-ms",
   "settingcontent-ms",
+  "term",
   "terminal",
   "tool",
   "url",
   "vbe",
   "vbs",
+  "vncloc",
+  "webloc",
+  "website",
+  "wll",
   "workflow",
   "ws",
+  "wsc",
   "wsf",
   "wsh",
+  "xll",
 ]);
 
 /**

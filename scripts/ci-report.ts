@@ -1,19 +1,28 @@
-// Says what a CI run on main changed against the run before it, job by job:
+// Says what a CI run on main changed against the run before it, or against its
+// own last attempt when it was run again, job by job:
 // the tests that fail now and did not then, with the commits between the two
 // runs, and the jobs green again. A run failing exactly as the one before it
 // says nothing, so a red main reads as one report at the commit range that
 // broke it rather than one per push. Writes the job summary.
 //
-// When SLACK_CHANNEL and SLACK_BOT_TOKEN are both set, each breakage is one
-// Slack card: posted when main turns red, edited in place as failures come
-// and go, with each change as a reply in its thread, and shrunk to one green
-// line once every job passes. The card's message metadata (`ci_breakage`)
-// marks it open or fixed, which is how the next run finds it in the channel's
-// history, so the bot needs `channels:history` as well as `chat:write`. The
-// first post mentions whoever pushed the breaking commits, so the card reaches
-// them in a muted channel; edits and thread replies mention no one. Authors are
-// matched by GitHub login (`slackIdsByLogin`), else by commit email with
-// `users:read.email`.
+// When SLACK_CHANNEL and SLACK_BOT_TOKEN are both set, main failing for an
+// hour is one Slack card. The run that breaks main schedules the card with
+// Slack for an hour later, each run that still fails schedules it again with
+// how many pushes haven't fixed it, and one that passes cancels it, so a break
+// fixed within the hour is never posted. A card due between 9 PM and 8 AM in
+// Chicago waits for 8 AM. Once posted it is edited in place, each change to
+// what fails is a reply in its thread, and it shrinks to one green line when
+// every job passes.
+//
+// How long main has failed is read from its runs, never kept. A card still
+// open is found in the channel's history by its first block's id
+// (`tests_failing`), which the reports worker in the internal repository also
+// reads, so the bot needs `channels:history` as well as `chat:write`. It isn't
+// marked with message metadata because Slack never posts a scheduled message
+// that has any. The card mentions whoever pushed the breaking commits, so it
+// reaches them in a muted channel; edits and thread replies mention no one.
+// Authors are matched by GitHub login (`slackIdsByLogin`), else by commit email
+// with `users:read.email`.
 //
 //   node scripts/ci-report.ts    in a job that runs after the others in its run
 import { appendFileSync } from "node:fs";
@@ -24,6 +33,9 @@ type Run = {
   head_sha: string;
   html_url: string;
   id: number;
+  run_attempt: number;
+  /** When this attempt started: `created_at`, unless the run was run again. */
+  run_started_at: string;
 };
 type Commit = {
   author: null | { login: string };
@@ -66,9 +78,11 @@ async function api(pathname: string): Promise<Response> {
 const json = async <T>(pathname: string) =>
   (await (await api(pathname)).json()) as T;
 
-const jobsOf = async (run: number) =>
+const jobsOf = async ({ id, run_attempt }: Run) =>
   (
-    await json<{ jobs: Job[] }>(`/actions/runs/${run}/jobs?per_page=100`)
+    await json<{ jobs: Job[] }>(
+      `/actions/runs/${id}/attempts/${run_attempt}/jobs?per_page=100`,
+    )
   ).jobs.filter((job) => job.name !== reportJob && job.name !== "Report");
 
 /** What a failed job failed on: vitest's FAIL lines, else the steps that failed. */
@@ -97,14 +111,22 @@ async function failuresOf(job: Job): Promise<Set<string>> {
 
 const current = await json<Run>(`/actions/runs/${runId}`);
 const workflow = await json<{ workflow_runs: Run[] }>(
-  `/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=20&created=<${current.created_at}`,
+  `/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=100&created=<${current.created_at}`,
 );
-const previous = workflow.workflow_runs.find(
+/** The finished runs before this one, newest first. */
+const earlier = workflow.workflow_runs.filter(
   (run) =>
     run.id !== runId &&
     run.created_at < current.created_at &&
     run.conclusion !== "cancelled",
 );
+/** What this run is compared with: its last attempt when it was run again, else the run before it. */
+const previous =
+  current.run_attempt > 1
+    ? await json<Run>(
+        `/actions/runs/${runId}/attempts/${current.run_attempt - 1}`,
+      )
+    : earlier[0];
 if (!previous) {
   console.log("No earlier finished run on main to compare with.");
   process.exit(0);
@@ -112,9 +134,7 @@ if (!previous) {
 // The run compared with, for the Slack card's functions below.
 const lastRun: Run = previous;
 
-const before = new Map(
-  (await jobsOf(previous.id)).map((job) => [job.name, job]),
-);
+const before = new Map((await jobsOf(previous)).map((job) => [job.name, job]));
 const lines: string[] = [];
 /** Every job failing in this run, with everything it fails on. */
 const failing: { failures: string[]; job: Job }[] = [];
@@ -125,7 +145,7 @@ const changes: {
   job: Job;
   kind: "green" | "new" | "red";
 }[] = [];
-for (const job of await jobsOf(runId)) {
+for (const job of await jobsOf(current)) {
   const now = await failuresOf(job);
   if (job.conclusion === "failure") failing.push({ failures: [...now], job });
   const was = before.get(job.name);
@@ -168,40 +188,23 @@ for (const job of await jobsOf(runId)) {
 
 if (lines.length === 0) {
   console.log(`Nothing changed against ${previous.html_url}.`);
-  process.exit(0);
+} else {
+  const range = `${previous.head_sha.slice(0, 9)}...${current.head_sha.slice(0, 9)}`;
+  const text = [
+    `*<${current.html_url}|CI on main>* changed since <https://github.com/${repo}/compare/${range}|${range}>`,
+    ...lines,
+  ].join("\n");
+  console.log(text);
+  if (process.env.GITHUB_STEP_SUMMARY)
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
 }
 
-const range = `${previous.head_sha.slice(0, 9)}...${current.head_sha.slice(0, 9)}`;
-const text = [
-  `*<${current.html_url}|CI on main>* changed since <https://github.com/${repo}/compare/${range}|${range}>`,
-  ...lines,
-].join("\n");
-console.log(text);
-if (process.env.GITHUB_STEP_SUMMARY)
-  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
-
-/** The open card's metadata: what the breakage started from, and who. */
-type Breakage = {
-  /** First names of the authors of the commits that broke main. */
-  authors: string;
-  /** The last green run's commit. */
-  base: string;
-  /** Each job family that failed during the breakage, comma-separated. */
-  jobs: string;
-  repo: string;
-  /** When the run that turned main red started. */
-  since: string;
-  state: "fixed" | "open";
-};
 type Rich =
   | { style?: { bold: true }; text: string; type: "text" }
   | { color: "green" | "red"; text: string; type: "tag" }
   | { text: string; type: "link"; url: string }
   | { style?: { bold: true }; type: "user"; user_id: string };
-type Message = {
-  metadata?: { event_payload?: unknown; event_type?: string };
-  ts: string;
-};
+type Message = { blocks?: { block_id?: string }[]; ts: string };
 
 async function slack(bot: string, method: string, body: object) {
   const answer = await fetch(`https://slack.com/api/${method}`, {
@@ -222,20 +225,22 @@ async function slack(bot: string, method: string, body: object) {
   return parsed;
 }
 
+/** The first block's id on a card for main still failing. */
+const OPEN_BLOCK = "tests_failing";
+
 /**
- * The newest breakage card for this repo in the channel's last 30 days, if it
- * is still open. Paged newest first from now: given `oldest` alone,
- * conversations.history answers the page just after `oldest`, the window's
- * earliest messages, so a busy channel would hide every recent card.
+ * The card still open in the channel's last 30 days, by its `ts`. Paged newest
+ * first from now: given `oldest` alone, conversations.history answers the page
+ * just after `oldest`, the window's earliest messages, so a busy channel would
+ * hide every recent card.
  */
 async function openCard(bot: string, channel: string) {
   const oldest = Date.now() / 1000 - 30 * 86_400;
   let cursor = "";
-  for (let page = 0; page < 10; page++) {
+  for (let page = 0; page < 20; page++) {
     const response = await fetch(
       `https://slack.com/api/conversations.history?${new URLSearchParams({
         channel,
-        include_all_metadata: "true",
         limit: "200",
         ...(cursor ? { cursor } : {}),
       })}`,
@@ -254,16 +259,39 @@ async function openCard(bot: string, channel: string) {
       );
     for (const message of answer.messages ?? []) {
       if (Number(message.ts) < oldest) return undefined;
-      if (message.metadata?.event_type !== "ci_breakage") continue;
-      // `as`: this script wrote the payload, in the Breakage shape.
-      const payload = message.metadata.event_payload as Breakage;
-      if (payload.repo !== repo) continue;
-      return payload.state === "open" ? { payload, ts: message.ts } : undefined;
+      if (message.blocks?.some((block) => block.block_id === OPEN_BLOCK))
+        return message.ts;
     }
     cursor = answer.response_metadata?.next_cursor ?? "";
     if (!cursor) return undefined;
   }
   return undefined;
+}
+
+/**
+ * Cancels the card waiting to be posted, if there is one. Answers false when
+ * Slack won't, which it says of one due within a minute.
+ */
+async function cancelScheduled(bot: string, channel: string) {
+  const answer = await slack(bot, "chat.scheduledMessages.list", { channel });
+  // `as`: Slack's untyped JSON; these are the fields read.
+  const waiting = (answer.scheduled_messages ?? []) as {
+    id: string;
+    text?: string;
+  }[];
+  for (const { id, text } of waiting) {
+    if (!text?.includes(FAILED_ON_MAIN)) continue;
+    try {
+      await slack(bot, "chat.deleteScheduledMessage", {
+        channel,
+        scheduled_message_id: id,
+      });
+    } catch (error) {
+      console.log(String(error));
+      return false;
+    }
+  }
+  return true;
 }
 
 const plural = (count: number, one: string, many: string) =>
@@ -305,35 +333,14 @@ const authorsOf = (commits: Commit[]) => [
     ),
   ),
 ];
-/** A run of text with some authors as Slack user ids, to mention them. */
-type Part = string | { user: string };
-const partsText = (parts: Part[]) =>
-  parts
-    .map((part) => (typeof part === "string" ? part : `<@${part.user}>`))
-    .join("");
-/** "Jeremy's push", "pushes by Jeremy and Neil", each author mentioned where `ids` has their Slack id. */
-function pushedByParts(
-  authors: string[],
-  ids = new Map<string, string>(),
-): Part[] {
-  if (authors.length === 0) return ["the last green run"];
-  const named: Part[] = (
-    authors.length > 3 ? [...authors.slice(0, 3), "others"] : authors
-  ).map((author) => {
-    const id = ids.get(author);
-    return id ? { user: id } : author;
-  });
-  const [first = "", second = ""] = named;
-  if (named.length === 1) return [first, "'s push"];
-  if (named.length === 2) return ["pushes by ", first, " and ", second];
-  return [
-    "pushes by ",
-    ...named.slice(0, -1).flatMap((part) => [part, ", "]),
-    "and ",
-    named.at(-1) ?? "",
-  ];
+/** "Jeremy's push", "pushes by Jeremy and Neil". */
+function pushedBy(authors: string[]) {
+  const [only] = authors;
+  if (!only) return "the last run";
+  return authors.length === 1
+    ? `${only}'s push`
+    : `pushes by ${listed(authors.length > 3 ? [...authors.slice(0, 3), "others"] : authors)}`;
 }
-const pushedBy = (authors: string[]) => partsText(pushedByParts(authors));
 
 /**
  * Slack ids by GitHub login, for authors whose commit email Slack can't match
@@ -376,111 +383,197 @@ async function slackIdsOf(bot: string, commits: Commit[]) {
 const subjectOf = (commit: Commit) =>
   commit.commit.message.split("\n")[0] ?? "";
 
+/** Main's current or just ended run of failures, from its CI runs. */
+type Breakage = {
+  /** GitHub's page of those commits. */
+  compare: string;
+  /** The commits between the last passing run and the first failing one. */
+  commits: Commit[];
+  /** How many runs after the first have failed too. */
+  retries: number;
+  /** When the run that turned main red started. */
+  since: number;
+};
+
+/** Whether a run newer than this one has finished. */
+async function newerFinished() {
+  const { workflow_runs } = await json<{ workflow_runs: Run[] }>(
+    `/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=20&created=>${current.created_at}`,
+  );
+  return workflow_runs.some(
+    (run) => run.id !== runId && run.conclusion !== "cancelled",
+  );
+}
+
+async function breakageBefore(): Promise<Breakage> {
+  const green = earlier.findIndex((run) => run.conclusion === "success");
+  const red = green === -1 ? earlier : earlier.slice(0, green);
+  const first = red.at(-1) ?? current;
+  const base = earlier[green];
+  return {
+    commits: base ? await commitsBetween(base.head_sha, first.head_sha) : [],
+    compare: base
+      ? `https://github.com/${repo}/compare/${base.head_sha.slice(0, 9)}...${first.head_sha.slice(0, 9)}`
+      : first.html_url,
+    // This run is one more, unless it is the first.
+    retries: red.length,
+    since: Date.parse(first.created_at),
+  };
+}
+
+const FAILED_ON_MAIN = " failed on main for ";
+const HOUR = 3_600_000;
+
+/** How long main failed: "an hour", "16 hours", "2 days". */
+function lasted(ms: number) {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  if (minutes < 55) return plural(minutes, "minute", "minutes");
+  if (minutes < 90) return "an hour";
+  return minutes < 48 * 60
+    ? plural(Math.round(minutes / 60), "hour", "hours")
+    : plural(Math.round(minutes / 1440), "day", "days");
+}
+
+const chicago = (at: number, options: Intl.DateTimeFormatOptions) =>
+  new Intl.DateTimeFormat("en-US", {
+    ...options,
+    timeZone: "America/Chicago",
+  }).format(at);
+
+/** `at`, or 8 AM in Chicago when it falls between 9 PM and then. */
+function inTheDay(at: number) {
+  const minute = 60_000;
+  const hourOf = (time: number) =>
+    Number(chicago(time, { hour: "numeric", hourCycle: "h23" }));
+  if (hourOf(at) >= 8 && hourOf(at) < 21) return at;
+  let morning = Math.ceil(at / (15 * minute)) * 15 * minute;
+  while (hourOf(morning) !== 8) morning += 15 * minute;
+  return morning;
+}
+
+/** "Tests" when any failing job runs them, else "Checks". */
+const subjectOfJobs = (jobs: Job[]) =>
+  jobs.some((job) => /tests/i.test(job.name)) ? "Tests" : "Checks";
+
+const small = (count: number) =>
+  [
+    "No",
+    "One",
+    "Two",
+    "Three",
+    "Four",
+    "Five",
+    "Six",
+    "Seven",
+    "Eight",
+    "Nine",
+  ][count] ?? String(count);
+
+/** What fails, as mrkdwn: the test files, or the job where none is named, each with the systems it fails on. */
+function failingFiles() {
+  const systems = new Map<string, Set<string>>();
+  for (const { failures, job } of failing) {
+    const system = /\((\w+)/.exec(job.name)?.[1];
+    for (const name of failures) {
+      const file = name.startsWith("step: ")
+        ? family(job.name)
+        : `\`${(name.split(" > ")[0] ?? name).split("/").at(-1) ?? name}\``;
+      const on = systems.get(file) ?? new Set();
+      if (system && /[a-z]/i.test(system)) on.add(system);
+      systems.set(file, on);
+    }
+  }
+  const named = [...systems].map(([file, on]) =>
+    on.size > 0 ? `${file} on ${listed([...on])}` : file,
+  );
+  return named.length > 3
+    ? [...named.slice(0, 2), `${named.length - 2} more`]
+    : named;
+}
+
+/** What the "Fix it in Instrument" button types into a new chat. */
+function fixWords(breakage: Breakage) {
+  return `${subjectOfJobs(failing.map(({ job }) => job))} are failing on main in the ${repo} repo. The failing run is ${current.html_url}, and it started with ${breakage.compare}. Find the repo on this computer, update it to the latest main if it has no local changes, check that main still fails, then find the cause and fix it.`;
+}
+const newChatUrl = (words: string) =>
+  `https://instrument.work/open#new?text=${encodeURIComponent(words).replace(
+    /[()'!*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  )}`;
+
 /**
- * The card for main while it is red: what fails, since whose push, and links
- * to the run and the commits. Authors in `ids` are mentioned, which only the
- * first post passes, so an edit notifies no one.
+ * The card for main while it fails, as it reads at `at`. Authors in `ids` are
+ * mentioned, which only the first post passes, so an edit notifies no one.
  */
-function breakageCard(breakage: Breakage, ids?: Map<string, string>) {
-  const all = failing.flatMap(({ failures }) => failures);
-  const tests = all.filter((name) => !name.startsWith("step: "));
-  const jobs = failing.map(({ job }) => job.name);
-  const parts: Part[] = [
-    `${tests.length > 0 ? plural(tests.length, "test", "tests") : listed(jobs)} on main since `,
-    ...pushedByParts(breakage.authors ? breakage.authors.split(",") : [], ids),
-    ".",
-  ];
-  const files = new Set(tests.map((name) => name.split(" > ")[0]));
-  const subtitle =
-    tests.length > 0
-      ? files.size === 1
-        ? `${tests.length} in ${[...files][0]?.split("/").at(-1) ?? ""}`
-        : `${tests.length} in ${files.size} files`
-      : plural(all.length, "failed step", "failed steps");
-  const compare = `https://github.com/${repo}/compare/${breakage.base.slice(0, 9)}...${current.head_sha.slice(0, 9)}`;
+function breakageCard(
+  breakage: Breakage,
+  at: number,
+  ids = new Map<string, string>(),
+) {
+  const sentence = `${subjectOfJobs(failing.map(({ job }) => job))} have${FAILED_ON_MAIN}${lasted(at - breakage.since)}.`;
+  const { retries } = breakage;
+  const since =
+    retries > 0
+      ? ` ${small(retries)} ${retries === 1 ? "push since then hasn’t" : "pushes since then haven’t"} fixed it.`
+      : "";
+  const mentions = [...new Set(ids.values())];
+  const day: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" };
+  const time: Intl.DateTimeFormatOptions = {
+    hour: "numeric",
+    minute: "2-digit",
+  };
+  const sameDay = chicago(at, day) === chicago(breakage.since, day);
+  const fallback = chicago(
+    breakage.since,
+    sameDay ? time : { ...day, ...time },
+  );
+  const started = `<!date^${Math.floor(breakage.since / 1000)}^since ${sameDay ? "{time}" : "{date_short_pretty} at {time}"}|since ${fallback}>`;
   return {
     blocks: [
-      line(
-        { color: "red", text: "Failing", type: "tag" },
-        { text: " ", type: "text" },
-        ...parts.map(
-          (part): Rich =>
-            typeof part === "string"
-              ? { style: { bold: true }, text: part, type: "text" }
-              : { style: { bold: true }, type: "user", user_id: part.user },
+      {
+        ...line(
+          ...mentions.flatMap((user_id): Rich[] => [
+            { type: "user", user_id },
+            { text: " ", type: "text" },
+          ]),
+          { style: { bold: true }, text: sentence, type: "text" },
+          ...(since ? [{ text: since, type: "text" } satisfies Rich] : []),
         ),
-      ),
+        block_id: OPEN_BLOCK,
+      },
       {
         elements: [
-          {
-            text: failing
-              .map(({ job }) => `<${job.html_url}|${job.name}>`)
-              .join(" · "),
-            type: "mrkdwn",
-          },
+          { text: [...failingFiles(), started].join(" · "), type: "mrkdwn" },
         ],
         type: "context",
       },
       {
-        child_blocks: [
-          {
-            elements: [
-              bullets(
-                capped(
-                  all.map((name) =>
-                    name.replace(/^step: /, "Step: ").replaceAll(" > ", " › "),
-                  ),
-                  40,
-                ),
-              ),
-            ],
-            type: "rich_text",
-          },
-        ],
-        default_collapsed: true,
-        is_collapsible: true,
-        subtitle: { text: subtitle, type: "plain_text" },
-        title: {
-          text: tests.length > 0 ? "Failing tests" : "Failing steps",
-          type: "plain_text",
-        },
-        type: "container",
-      },
-      {
         elements: [
+          {
+            style: "primary",
+            text: { text: "Fix it in Instrument", type: "plain_text" },
+            type: "button",
+            url: newChatUrl(fixWords(breakage)),
+          },
           {
             text: { text: "Open the run", type: "plain_text" },
             type: "button",
             url: current.html_url,
           },
-          {
-            text: { text: "Compare commits", type: "plain_text" },
-            type: "button",
-            url: compare,
-          },
         ],
         type: "actions",
       },
     ],
-    text: `Failing: ${partsText(parts)}`,
+    text: `${mentions.map((id) => `<@${id}> `).join("")}${sentence}${since}`,
   };
 }
 
 /** The card once every job passes again: one green line. */
 function fixedLine(breakage: Breakage) {
-  const minutes = Math.max(
-    1,
-    Math.round(
-      (Date.parse(current.created_at) - Date.parse(breakage.since)) / 60_000,
-    ),
+  const jobs = [...before.values()].filter(
+    (job) => job.conclusion === "failure",
   );
-  const how =
-    minutes < 90
-      ? plural(minutes, "minute", "minutes")
-      : minutes < 48 * 60
-        ? plural(Math.round(minutes / 60), "hour", "hours")
-        : plural(Math.round(minutes / 1440), "day", "days");
-  const sentence = `${listed(breakage.jobs.split(","))} failed on main for ${how}.`;
+  const sentence = `${subjectOfJobs(jobs)}${FAILED_ON_MAIN}${lasted(Date.parse(current.run_started_at) - breakage.since)}.`;
   return {
     blocks: [
       line(
@@ -573,56 +666,51 @@ function changeReply(commits: Commit[], fixedAll: boolean) {
 }
 
 async function reportToSlack(bot: string, channel: string) {
+  const failingNow = failing.length > 0;
+  if (!failingNow && lastRun.conclusion === "success") return;
+  // Once a newer run has finished, this one no longer says how main is.
+  if (await newerFinished()) return;
+  const breakage = await breakageBefore();
+  const canceled = await cancelScheduled(bot, channel);
+  // One Slack would not cancel is about to be posted, and is edited then.
+  if (!canceled) await new Promise((resolve) => setTimeout(resolve, 90_000));
   const open = await openCard(bot, channel);
-  const metadata = (payload: Breakage) => ({
-    event_payload: payload,
-    event_type: "ci_breakage",
-  });
   if (!open) {
-    // Only a run that turns something red starts a card.
-    if (!changes.some((change) => change.kind !== "green")) return;
-    const commits = await commitsBetween(lastRun.head_sha, current.head_sha);
-    const breakage: Breakage = {
-      authors: authorsOf(commits).join(","),
-      base: lastRun.head_sha,
-      jobs: [...new Set(failing.map(({ job }) => family(job.name)))].join(","),
-      repo,
-      since: current.created_at,
-      state: "open",
-    };
-    await slack(bot, "chat.postMessage", {
-      ...breakageCard(breakage, await slackIdsOf(bot, commits)),
+    if (!failingNow) return;
+    // Slack takes no time in the past, and won't cancel within a minute.
+    const at = inTheDay(
+      Math.max(breakage.since + HOUR, Date.now() + 2 * 60_000),
+    );
+    const card = breakageCard(
+      breakage,
+      at,
+      await slackIdsOf(bot, breakage.commits),
+    );
+    await slack(bot, "chat.scheduleMessage", {
+      ...card,
       channel,
-      metadata: metadata(breakage),
+      post_at: Math.floor(at / 1000),
       unfurl_links: false,
       unfurl_media: false,
     });
+    console.log(`Scheduled for ${new Date(at).toISOString()}: ${card.text}`);
     return;
   }
-  const fixedAll = failing.length === 0;
-  const breakage: Breakage = {
-    ...open.payload,
-    jobs: [
-      ...new Set([
-        ...open.payload.jobs.split(","),
-        ...failing.map(({ job }) => family(job.name)),
-      ]),
-    ].join(","),
-    state: fixedAll ? "fixed" : "open",
-  };
   await slack(bot, "chat.update", {
-    ...(fixedAll ? fixedLine(breakage) : breakageCard(breakage)),
+    ...(failingNow ? breakageCard(breakage, Date.now()) : fixedLine(breakage)),
     channel,
-    metadata: metadata(breakage),
-    ts: open.ts,
+    ts: open,
   });
+  if (changes.length === 0) return;
   await slack(bot, "chat.postMessage", {
     ...changeReply(
-      fixedAll ? await commitsBetween(lastRun.head_sha, current.head_sha) : [],
-      fixedAll,
+      failingNow
+        ? []
+        : await commitsBetween(lastRun.head_sha, current.head_sha),
+      !failingNow,
     ),
     channel,
-    thread_ts: open.ts,
+    thread_ts: open,
     unfurl_links: false,
     unfurl_media: false,
   });

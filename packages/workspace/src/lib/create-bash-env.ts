@@ -1,3 +1,4 @@
+import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -6,6 +7,7 @@ import {
   type CommandName,
   type CommandNode,
   defineCommand,
+  type ExecOptions,
   getCommandNames,
   getNetworkCommandNames,
   type ScriptNode,
@@ -107,6 +109,7 @@ import {
   createNativeTextCommand,
   nativeTextRoutes,
   routeProgram,
+  routeSource,
 } from "./shell-commands/native-text";
 import {
   hearSeatbeltRefusals,
@@ -137,10 +140,12 @@ import {
   PIP_COMMAND,
 } from "./shell-commands/pip";
 import {
+  createNpmCommand,
   createNpxCommand,
   createPnpmCommand,
   createPnpxCommand,
   createPnxCommand,
+  NPM_COMMAND,
   NPX_COMMAND,
   PNPM_COMMAND,
   PNPX_COMMAND,
@@ -191,6 +196,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { type WalkBudget } from "./walk-budget";
 import { roleLayout } from "./session-layout";
 import { SANDBOX_MAX_BYTES, shellFs } from "./shell-fs";
+import { type ShellExecResult } from "./shell-output-spill";
 import { keepOriginal } from "./chat/turn-originals";
 import { type KeepOriginal } from "./original-keeping-fs";
 import { appExecPath } from "./app-exec-path";
@@ -288,13 +294,6 @@ export const SCHEDULING_PLATFORMS: Partial<Record<string, NodeJS.Platform[]>> =
 function schedulingRefusal(name: string): string {
   return `${name} doesn't run here: a job it schedules would run later, outside this conversation's sandbox. Do the work in this turn instead, and if something genuinely needs to run on a schedule, tell the person to set it up themselves.`;
 }
-
-const STATIC_STUB_COMMANDS = [
-  stubCommand(
-    "npm",
-    "npm is not available in this environment. Use 'pnpm' instead (e.g. 'pnpm add <package>').",
-  ),
-];
 
 /**
  * Visits the name of every simple command in a script, including the ones inside
@@ -463,7 +462,7 @@ const DESCRIBED_COMMANDS: Record<string, string> = {
   jq: "Parse and manipulate JSON",
   rg: RG_COMMAND.description,
   sqlite3:
-    "Query SQLite database files. Dot commands (`.tables`, `.schema`) are NOT implemented -- list tables with `select name from sqlite_master where type='table'`. `-box`/`-json`/`-csv -header` control output",
+    "Query and edit SQLite database files; `-box`/`-json`/`-csv -header` control output",
   xan: "Fast CSV processing, filtering, aggregation, and visualization",
   yq: "Parse and manipulate YAML (like jq but for YAML; e.g. `yq '.key' file.yaml`)",
 };
@@ -617,6 +616,12 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
     name: PNPM_COMMAND.name,
   },
   {
+    description: NPM_COMMAND.description,
+    factory: ({ layout, chatId }) => createNpmCommand(chatId, layout),
+    listInDescription: false,
+    name: NPM_COMMAND.name,
+  },
+  {
     description: NPX_COMMAND.description,
     factory: ({ layout, chatId }) => createNpxCommand(chatId, layout),
     listInDescription: false,
@@ -678,7 +683,7 @@ const ALL_CUSTOM_COMMAND_DEFS: CustomCommandDef[] = [
   },
   {
     description: VALIDATE_SKILL_COMMAND.description,
-    factory: () => createValidateSkillCommand(),
+    factory: ({ layout }) => createValidateSkillCommand(layout),
     listInDescription: true,
     name: VALIDATE_SKILL_COMMAND.name,
   },
@@ -727,6 +732,7 @@ function pythonProgram(chatId: ChatId): string | undefined {
  */
 const BUNDLED_PROGRAM_COMMANDS: ReadonlySet<string> = new Set([
   ...Object.keys(COMMAND_PROGRAMS),
+  NPM_COMMAND.name,
   NPX_COMMAND.name,
   PIP_COMMAND.name,
   PIP3_COMMAND.name,
@@ -802,8 +808,17 @@ export interface BashEnvOptions {
   model?: string;
 }
 
-/** What callers of `createBashEnv` get, wherever the interpreter runs. */
-export type BashRunner = Pick<Bash, "exec">;
+/**
+ * What callers of `createBashEnv` get, wherever the interpreter runs. A
+ * shell in a process of its own writes output too large to send whole to
+ * `spillTo` (`spillLargeOutput`); one on the calling thread ignores it.
+ */
+export interface BashRunner {
+  exec(
+    command: string,
+    options?: ExecOptions & { spillTo?: string },
+  ): Promise<ShellExecResult>;
+}
 
 /**
  * The chat's own commands, listed in every shell's description: it is the
@@ -909,7 +924,7 @@ export function createBashDescription() {
 
     There is no terminal: a command waiting at a prompt waits forever, so pass \`-y\`, \`--yes\` or \`--no-input\`.
 
-    \`${PYTHON_COMMAND.name}\` (alias \`${PYTHON3_COMMAND.name}\`) and \`${NODE_COMMAND.name}\` are real programs; packages come from \`${PIP_COMMAND.name}\`/\`${UV_COMMAND.name}\` and \`${PNPM_COMMAND.name}\` (no \`npm\`). When a command is missing, a short script usually does the job; don't keep probing for equivalents.
+    \`${PYTHON_COMMAND.name}\` (alias \`${PYTHON3_COMMAND.name}\`) and \`${NODE_COMMAND.name}\` are real programs; packages come from \`${PIP_COMMAND.name}\`/\`${UV_COMMAND.name}\` and \`${PNPM_COMMAND.name}\`, which the app ships. \`${NPM_COMMAND.name}\` runs too: use it in a project that has a \`package-lock.json\`, so its lockfile stays the one in use. When a command is missing, a short script usually does the job; don't keep probing for equivalents.
 
     A command that outlives \`yieldMs\`, or a call ending in \`&\` (\`pnpm dev &\`; \`&\` anywhere else is refused), keeps running in the background and returns its id for \`${JOBS_COMMAND.name}\`, \`${FG_COMMAND.name}\` (or \`wait\`) and \`${KILL_COMMAND.name}\`. One that ends on its own after your turn wakes you, and costs nothing while it runs. So when the user wants to hear once something outside you happens (a deploy lands, a page or file changes, a build finishes), end the call with a command that exits when it happens, as in \`until curl -s <url> | grep -q <text>; do sleep 30; done &\`, end your turn saying what you're waiting for, and act when woken. A wait held inside a call keeps the chat busy, and a single check leaves the user to ask again.
 
@@ -958,11 +973,11 @@ function folderVariables(
 }
 
 /**
- * Commands that act on state only the main thread holds: the background
+ * Commands that act on state only the host's thread holds: the background
  * process registry, the task store and its events, the browser, and app
- * credentials. When the interpreter runs in the bash worker, these are
- * stand-ins that send the call back to the main thread; every other command
- * runs where the interpreter does.
+ * credentials. When the interpreter runs in the shell's process, these are
+ * stand-ins that send the call back to the host's thread; every other
+ * command runs where the interpreter does.
  */
 const MAIN_THREAD_COMMANDS: ReadonlySet<string> = new Set([
   AGENT_BROWSER_COMMAND.name,
@@ -1039,6 +1054,13 @@ export async function createLocalBashEnv({
     },
     projectFolders: projects.folders,
   });
+
+  // Read here because a running script blocks the variables `os.tmpdir()`
+  // reads on Windows.
+  const substitutionDirPrefix = path.join(
+    os.tmpdir(),
+    "instrument-substitution-",
+  );
 
   const allowedCommands = [
     ...getCommandNames(),
@@ -1124,7 +1146,7 @@ export async function createLocalBashEnv({
   const runSource = (name: string): CommandRun["source"] => {
     const route = routes.find((each) => each.name === name);
     if (route) {
-      return route.binary === "system" ? "system" : "bundled";
+      return routeSource(route);
     }
     return BUNDLED_PROGRAM_COMMANDS.has(name) ? "bundled" : "instrument";
   };
@@ -1162,7 +1184,6 @@ export async function createLocalBashEnv({
         cmd.factory({ remainingYieldMs, sessionId }),
       ),
       createWhichCommand(chatId),
-      ...STATIC_STUB_COMMANDS,
     ].map((command) =>
       // A stand-in's run is recorded on the main thread, where it runs.
       standIn && MAIN_THREAD_COMMANDS.has(command.name)
@@ -1182,9 +1203,10 @@ export async function createLocalBashEnv({
       maxTraversalEntries: SANDBOX_MAX_TRAVERSAL,
       maxTraversalWork: SANDBOX_MAX_TRAVERSAL,
     },
-    // `curl` reaches every address the native interpreters can, the local network and loopback
-    // included. The workspace server on loopback needs a per-launch key the
-    // sandbox never sees, so reaching it gets a 401 and nothing more.
+    // What the builtin `curl` reaches where the computer has none of its own: every address the
+    // native programs can, the local network and loopback included. The workspace server on
+    // loopback needs a per-launch key the sandbox never sees, so reaching it gets a 401 and
+    // nothing more.
     network: {
       dangerouslyAllowFullInternetAccess: true,
       // Defaults to on when NODE_ENV is production.
@@ -1211,6 +1233,10 @@ export async function createLocalBashEnv({
       USER: os.userInfo().username,
     },
     fs,
+    // `jq . <(…)` hands a program on this computer a path to open, so what is
+    // behind it is a file on the disk, in a folder only this account reads.
+    makeProcessSubstitutionDir: async () =>
+      shellPath(await mkdtemp(substitutionDirPrefix)),
     // The shell's filesystem is the real disk, so each of our commands is
     // described by the program it runs, or as part of the shell.
     // The shell asks this as each of our commands and its builtins starts,
@@ -1309,12 +1335,13 @@ export async function createLocalBashEnv({
           (run) => run.sandbox === "seatbelt" || run.sandbox === "bwrap",
         ));
     if (heldBySandbox) {
+      const errors = `${result.joinedStderr ?? ""}${result.stderr}`;
       for (const note of seatbeltRefusalNotes(
-        [...(programRefusals?.refused ?? []), ...pathsNamedIn(result.stderr)],
+        [...(programRefusals?.refused ?? []), ...pathsNamedIn(errors)],
         layout.rules,
         shellPath,
       )) {
-        if (!result.stderr.includes(note)) {
+        if (!errors.includes(note)) {
           refusals.add(note);
         }
       }
@@ -1328,7 +1355,16 @@ export async function createLocalBashEnv({
       );
       const blocks = await awaitOurBlocks({ ran, since: startedAt });
       if (blocks.length > 0) {
-        refusals.add(await reportBlocks(blocks, layout.rules.asker, shellPath));
+        refusals.add(
+          await reportBlocks(
+            blocks,
+            layout.rules.asker && {
+              ...layout.rules.asker,
+              signal: execArgs[1]?.signal,
+            },
+            shellPath,
+          ),
+        );
       }
     }
     if (refusals.size === 0 && changedNotes.size === 0) {

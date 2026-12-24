@@ -171,16 +171,10 @@ describe("pageLines", () => {
 describe("newTabLines", () => {
   it.each<[string | undefined, string | undefined, RowLines]>([
     [undefined, undefined, quiet("New Tab", "")],
-    ["  ", undefined, quiet("New Tab", "")],
     [
       "Line up Intercom’s seats",
       undefined,
       { ...quiet("Line up Intercom’s seats", ""), isDraft: true },
-    ],
-    [
-      "[Notion](instrument://app/notion) didn’t connect.",
-      undefined,
-      { ...quiet("Notion didn’t connect.", ""), isDraft: true },
     ],
     [undefined, "Kitchen", quiet("Kitchen", "")],
     [
@@ -188,8 +182,8 @@ describe("newTabLines", () => {
       "Kitchen",
       { ...quiet("Line up Intercom’s seats", ""), isDraft: true },
     ],
-  ])("says what is typed in %j, titled %j", (words, title, expected) => {
-    expect(newTabLines(words, title)).toEqual(expected);
+  ])("says the draft named %j, titled %j", (draft, title, expected) => {
+    expect(newTabLines(draft, title)).toEqual(expected);
   });
 });
 

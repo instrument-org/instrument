@@ -12,13 +12,15 @@ import {
  *
  * - `box`: a box a message is written in (`data-file-drop-region`), which
  *   attaches files and takes a link's words;
+ * - `message`: the ground of a page with such a box on it, for files, which
+ *   the box attaches from anywhere on the page (`data-message-box`);
  * - `text`: any other field that takes words, which takes a link;
  * - `folder`: a folder in Files, which takes files over the whole page;
  * - `over`: something standing over the page there, as a dialog does, or a
  *   page in a frame of its own, which hears the drag itself;
  * - nothing for the page's own ground.
  */
-export type UnderPoint = "box" | "folder" | "over" | "text";
+export type UnderPoint = "box" | "folder" | "message" | "over" | "text";
 
 /** What a side shows up: a web page, which takes content itself; a new tab nobody has written in; anything else. */
 export type SideShows = "newTab" | "other" | "site";
@@ -32,8 +34,10 @@ export type SideShows = "newTab" | "other" | "site";
  *    side's end, or joins the side there of two.
  * 2. Content (files or a link held by the system's drag) goes to whatever
  *    in the page takes it: a box, a field, a web page, a folder, or
- *    anything standing over the page.
- * 3. A new tab nobody has written in turns into files or a link.
+ *    anything standing over the page; and files over the rest of a page
+ *    with a message box go to that box.
+ * 3. A new tab nobody has written in turns into files or a link, its box
+ *    taking only what is let go on the box itself.
  * 4. Anything else does what the side under the pointer does with it
  *    (`sideZoneAt`): content joins it, and a tab or a whole group lands
  *    nowhere.
@@ -120,5 +124,7 @@ function takesItself(
   if (under === "box" || under === "over" || shows === "site") {
     return true;
   }
-  return kind === "files" ? under === "folder" : under === "text";
+  return kind === "files"
+    ? under === "folder" || (under === "message" && shows !== "newTab")
+    : under === "text";
 }

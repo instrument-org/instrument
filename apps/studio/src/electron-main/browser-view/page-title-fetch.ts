@@ -1,3 +1,4 @@
+import { publicAddressOf } from "@/electron-main/lib/private-address";
 import { pageTitle } from "@instrument-org/workspace/page-title";
 
 /** How long a page has to answer with its title. */
@@ -57,16 +58,28 @@ export function isPublicPage(url: string): boolean {
  * The title a page gives itself (`pageTitle`), read from the top of the
  * page with no cookies, so a page behind a sign-in answers with its sign-in
  * page's. Undefined when the page is not HTML, does not answer in time, or
- * names itself nothing.
+ * names itself nothing, and when a host on the way stands for an address on
+ * this computer or its network, whatever its name looks like.
  */
 export async function fetchPageTitle(
   url: string,
   userAgent: string,
+  {
+    fetch = globalThis.fetch,
+    resolve,
+  }: {
+    fetch?: typeof globalThis.fetch;
+    /** The addresses a host name stands for. */
+    resolve?: (host: string) => Promise<string[]>;
+  } = {},
 ): Promise<string | undefined> {
   const signal = AbortSignal.timeout(TIMEOUT_MS);
   let at = url;
   let response: Response | undefined;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (!(await publicAddressOf(new URL(at).hostname, resolve))) {
+      return undefined;
+    }
     response = await fetch(at, {
       headers: { accept: "text/html", "user-agent": userAgent },
       redirect: "manual",

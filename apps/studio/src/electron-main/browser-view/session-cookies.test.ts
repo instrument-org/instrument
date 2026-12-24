@@ -147,6 +147,22 @@ describe("keepSessionCookies", () => {
     `);
   });
 
+  it("leaves the last run's file as it is in a quit before its cookies are back", async () => {
+    const first = fakeSession();
+    await keepSessionCookies(first.session, dir);
+    first.change(signIn);
+    writeSessionCookiesNow();
+    const before = fs.readFileSync(fileIn(dir), "utf8");
+    first.change(signIn, true);
+
+    const next = fakeSession();
+    const restoring = keepSessionCookies(next.session, dir);
+    writeSessionCookiesNow();
+    expect(fs.readFileSync(fileIn(dir), "utf8")).toBe(before);
+    await restoring;
+    expect(next.set).toHaveLength(1);
+  });
+
   it("forgets a cookie the site removed or made persistent", async () => {
     const run = fakeSession();
     await keepSessionCookies(run.session, dir);

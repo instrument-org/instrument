@@ -331,3 +331,72 @@ test("ignores a drag this app started from inside the region", async () => {
   fire(region, "drop", fileDrag());
   expect(onFilesDropped).not.toHaveBeenCalled();
 });
+
+/** A chat's side: its messages, and the box that takes files let go on them. */
+async function drawChatSide(takesPageFiles: boolean) {
+  const onFilesDropped = vi.fn();
+  const screen = await renderInBrowser(
+    <div data-side-page={0}>
+      <p>messages</p>
+      <FileDropRegion
+        note={NOTE}
+        onFilesDropped={onFilesDropped}
+        takesPageFiles={takesPageFiles}
+      >
+        <p>box</p>
+      </FileDropRegion>
+    </div>,
+  );
+  return {
+    box: screen.getByText("box").element(),
+    isRingUp: () => screen.container.textContent.includes(NOTE),
+    messages: screen.getByText("messages").element(),
+    onFilesDropped,
+  };
+}
+
+test("attaches files let go on the messages, under the box's ring, and leaves a link there alone", async () => {
+  const { isRingUp, messages, onFilesDropped } = await drawChatSide(true);
+
+  fire(messages, "dragenter", textDrag());
+  const over = new DragEvent("dragover", {
+    bubbles: true,
+    cancelable: true,
+    dataTransfer: textDrag(),
+  });
+  messages.dispatchEvent(over);
+  expect(over.defaultPrevented).toBe(false);
+
+  fire(messages, "dragenter", fileDrag());
+  await vi.waitFor(() => {
+    expect(isRingUp()).toBe(true);
+  });
+  fire(messages, "drop", fileDrag());
+  expect(onFilesDropped).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() => {
+    expect(isRingUp()).toBe(false);
+  });
+});
+
+test("leaves the messages alone for a box that takes only what is let go on it", async () => {
+  const { messages, onFilesDropped } = await drawChatSide(false);
+
+  fire(messages, "drop", fileDrag());
+
+  expect(onFilesDropped).not.toHaveBeenCalled();
+});
+
+test("takes a file of the messages' own on the box, and not where a click on it slipped", async () => {
+  const { box, messages, onFilesDropped } = await drawChatSide(true);
+
+  trackSelfFileDrag([], { from: messages });
+  fire(messages, "dragenter", fileDrag());
+  fire(messages, "drop", fileDrag());
+  expect(onFilesDropped).not.toHaveBeenCalled();
+
+  trackSelfFileDrag([], { from: messages });
+  fire(messages, "dragenter", fileDrag());
+  fire(box, "dragenter", fileDrag());
+  fire(box, "drop", fileDrag());
+  expect(onFilesDropped).toHaveBeenCalledTimes(1);
+});

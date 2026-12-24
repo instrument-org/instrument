@@ -16,6 +16,8 @@ import { XCircleIcon } from "@phosphor-icons/react/XCircle";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useRef, useState } from "react";
 
+import { ChatBox, ChatBoxActions, ChatBoxHead, ChatBoxLine } from "./chat-box";
+import { ChatLine } from "./chat-line";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
@@ -189,7 +191,7 @@ function PrintStatus({
   title: string;
 }) {
   return (
-    <div className="mt-3 px-1 text-caption">
+    <div className="mt-3 ml-7.5 text-caption">
       {bar ? (
         <div className="mt-1 mb-2 h-1.5 overflow-hidden rounded-full bg-foreground/8">
           <div
@@ -358,7 +360,8 @@ export function PrintAskCard({
       onClick={() => {
         cancel.mutate({ askId: ask.id, id: chatId });
       }}
-      size="sm"
+      size="compact"
+      variant="secondary"
     >
       Cancel Printing
     </Button>
@@ -408,84 +411,79 @@ export function PrintAskCard({
     change({ pages: pagesRange(next, pageCount) });
   };
   return (
-    <div
-      className={cn(
-        "relative animate-in rounded-2xl border border-border bg-card p-3 shadow-xs duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none",
-      )}
+    <ChatBox
+      className="relative animate-in duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none"
       data-print-ask={ask.id}
+      isWide
     >
-      <div className="flex items-start gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-background">
-          <PrinterIcon className="size-4.5 text-muted-foreground" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex min-h-7 items-center justify-between gap-3">
-            <p className="min-w-0 truncate text-sm font-medium">
-              {`Print “${printFileName(ask.file)}”?`}
-            </p>
-            {stackControls}
+      <ChatBoxHead
+        end={stackControls ?? undefined}
+        icon={<PrinterIcon />}
+        title={
+          <span className="block truncate">
+            {`Print “${printFileName(ask.file)}”?`}
+          </span>
+        }
+      >
+        {ask.here ? (
+          <div className="-ml-2.5 flex min-w-0 items-center gap-1 text-caption text-muted-foreground">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild disabled={locked}>
+                <span className="min-w-0">
+                  <SettingButton disabled={locked}>{label}</SettingButton>
+                </span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-56">
+                <DropdownMenuRadioGroup
+                  onValueChange={(name) => {
+                    change({ printer: name, sides: undefined });
+                  }}
+                  value={settings.printer}
+                >
+                  {(printers.data ?? []).map((each) => (
+                    <DropdownMenuRadioItem key={each.name} value={each.name}>
+                      <span className="flex-1">{each.label}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {isOffline(each)
+                          ? "Offline"
+                          : each.state === "printing"
+                            ? "Printing"
+                            : "Ready"}
+                      </span>
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {printerState ? (
+              <>
+                <span aria-hidden>·</span>
+                <span className="shrink-0">{printerState}</span>
+              </>
+            ) : null}
           </div>
-          {ask.here ? (
-            <div className="-mt-0.5 -ml-1.5 flex min-w-0 items-center gap-1 text-caption text-muted-foreground">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild disabled={locked}>
-                  <span className="min-w-0">
-                    <SettingButton disabled={locked}>{label}</SettingButton>
-                  </span>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="min-w-56">
-                  <DropdownMenuRadioGroup
-                    onValueChange={(name) => {
-                      change({ printer: name, sides: undefined });
-                    }}
-                    value={settings.printer}
-                  >
-                    {(printers.data ?? []).map((each) => (
-                      <DropdownMenuRadioItem key={each.name} value={each.name}>
-                        <span className="flex-1">{each.label}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {isOffline(each)
-                            ? "Offline"
-                            : each.state === "printing"
-                              ? "Printing"
-                              : "Ready"}
-                        </span>
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              {printerState ? (
-                <>
-                  <span aria-hidden>·</span>
-                  <span className="shrink-0">{printerState}</span>
-                </>
-              ) : null}
-            </div>
-          ) : (
-            <p className="text-caption text-muted-foreground">
-              {`You can print this on ${ask.computer}.`}
-            </p>
-          )}
-        </div>
-        {ask.here ? null : (
+        ) : (
+          <ChatBoxLine>{`You can print this on ${ask.computer}.`}</ChatBoxLine>
+        )}
+      </ChatBoxHead>
+      {ask.here ? null : (
+        <ChatBoxActions>
           <Button
-            className="self-center"
             disabled={dismiss.isPending}
             onClick={() => {
               dismiss.mutate({ askId: ask.id, id: chatId });
             }}
-            size="sm"
+            size="compact"
             variant="ghost-muted"
           >
             Dismiss
           </Button>
-        )}
-      </div>
+        </ChatBoxActions>
+      )}
       {ask.here ? (
         <div
           className={cn(
-            "mt-3 rounded-xl bg-muted/50",
+            "mt-3 ml-7.5 rounded-lg border border-border",
             printing && "opacity-70",
           )}
         >
@@ -557,7 +555,117 @@ export function PrintAskCard({
       ) : null}
       {status}
       {ask.here && !printing ? (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <ChatBoxActions
+          start={
+            <div className="-ml-2.5 flex flex-wrap items-center gap-0.5">
+              <PagesSetting
+                disabled={locked}
+                onChange={(pages) => {
+                  change({ pages });
+                }}
+                pages={sent.pages}
+              />
+              <SettingsDot />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild disabled={locked}>
+                  <span>
+                    <SettingButton disabled={locked}>
+                      {copiesLabel(sent.copies)}
+                    </SettingButton>
+                  </span>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuRadioGroup
+                    onValueChange={(copies) => {
+                      change({ copies: Number(copies) });
+                    }}
+                    value={String(settings.copies)}
+                  >
+                    {Array.from({ length: MAX_COPIES }, (_, index) => (
+                      <DropdownMenuRadioItem
+                        key={index}
+                        value={String(index + 1)}
+                      >
+                        {copiesLabel(index + 1)}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {printer && printer.sides.length > 1 ? (
+                <>
+                  <SettingsDot />
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild disabled={locked}>
+                      <span>
+                        <SettingButton disabled={locked}>
+                          {sent.sides
+                            ? SIDES_LABELS[sent.sides]
+                            : "Printer’s default sides"}
+                        </SettingButton>
+                      </span>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuRadioGroup
+                        onValueChange={(sides) => {
+                          if (
+                            sides === "one" ||
+                            sides === "long" ||
+                            sides === "short"
+                          ) {
+                            change({ sides });
+                          }
+                        }}
+                        value={settings.sides ?? ""}
+                      >
+                        {printer.sides.flatMap((sides) =>
+                          sides === "one" ||
+                          sides === "long" ||
+                          sides === "short"
+                            ? [
+                                <DropdownMenuRadioItem
+                                  key={sides}
+                                  value={sides}
+                                >
+                                  {SIDES_LABELS[sides]}
+                                </DropdownMenuRadioItem>,
+                              ]
+                            : [],
+                        )}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </>
+              ) : null}
+              <SettingsDot />
+              <Button
+                className="h-7 px-1.5 text-caption font-normal"
+                disabled={busy}
+                onClick={() => {
+                  options.mutate();
+                }}
+                size="sm"
+                variant="ghost-muted"
+              >
+                Options…
+              </Button>
+            </div>
+          }
+        >
+          <Button
+            disabled={busy}
+            onClick={() => {
+              answer.mutate({
+                askId: ask.id,
+                decision: "declined",
+                id: chatId,
+              });
+            }}
+            size="compact"
+            variant="secondary"
+          >
+            Don’t print
+          </Button>
           <Button
             disabled={offline || busy || preview.isPending}
             onClick={() => {
@@ -571,116 +679,14 @@ export function PrintAskCard({
                 },
               });
             }}
-            size="sm"
+            size="compact"
             variant="brand"
           >
             {`Print ${pageCountLabel(pickedCount)}`}
           </Button>
-          <Button
-            disabled={busy}
-            onClick={() => {
-              answer.mutate({
-                askId: ask.id,
-                decision: "declined",
-                id: chatId,
-              });
-            }}
-            size="sm"
-            variant="ghost-muted"
-          >
-            Don’t print
-          </Button>
-          <div className="ml-auto flex flex-wrap items-center gap-0.5">
-            <PagesSetting
-              disabled={locked}
-              onChange={(pages) => {
-                change({ pages });
-              }}
-              pages={sent.pages}
-            />
-            <SettingsDot />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild disabled={locked}>
-                <span>
-                  <SettingButton disabled={locked}>
-                    {copiesLabel(sent.copies)}
-                  </SettingButton>
-                </span>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuRadioGroup
-                  onValueChange={(copies) => {
-                    change({ copies: Number(copies) });
-                  }}
-                  value={String(settings.copies)}
-                >
-                  {Array.from({ length: MAX_COPIES }, (_, index) => (
-                    <DropdownMenuRadioItem
-                      key={index}
-                      value={String(index + 1)}
-                    >
-                      {copiesLabel(index + 1)}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            {printer && printer.sides.length > 1 ? (
-              <>
-                <SettingsDot />
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild disabled={locked}>
-                    <span>
-                      <SettingButton disabled={locked}>
-                        {sent.sides
-                          ? SIDES_LABELS[sent.sides]
-                          : "Printer’s default sides"}
-                      </SettingButton>
-                    </span>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuRadioGroup
-                      onValueChange={(sides) => {
-                        if (
-                          sides === "one" ||
-                          sides === "long" ||
-                          sides === "short"
-                        ) {
-                          change({ sides });
-                        }
-                      }}
-                      value={settings.sides ?? ""}
-                    >
-                      {printer.sides.flatMap((sides) =>
-                        sides === "one" || sides === "long" || sides === "short"
-                          ? [
-                              <DropdownMenuRadioItem key={sides} value={sides}>
-                                {SIDES_LABELS[sides]}
-                              </DropdownMenuRadioItem>,
-                            ]
-                          : [],
-                      )}
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </>
-            ) : null}
-            <SettingsDot />
-            <Button
-              className="h-7 px-1.5 text-caption font-normal"
-              disabled={busy}
-              onClick={() => {
-                options.mutate();
-              }}
-              size="sm"
-              variant="ghost-muted"
-            >
-              Options…
-            </Button>
-          </div>
-        </div>
+        </ChatBoxActions>
       ) : null}
-    </div>
+    </ChatBox>
   );
 }
 
@@ -770,16 +776,9 @@ export function PrintAnswerNote({
     printed: `Printed ${name}`,
   }[data.result];
   return (
-    <p className="flex min-h-7 min-w-0 items-center gap-2 text-sm text-muted-foreground">
-      <span className="flex size-5 shrink-0 items-center justify-center">
-        <PrinterIcon className="size-3.5" />
-      </span>
-      <span className="min-w-0 truncate">
-        {line}
-        {data.result === "printed" && data.settings
-          ? ` · ${data.settings}`
-          : ""}
-      </span>
-    </p>
+    <ChatLine icon={<PrinterIcon />}>
+      {line}
+      {data.result === "printed" && data.settings ? ` · ${data.settings}` : ""}
+    </ChatLine>
   );
 }

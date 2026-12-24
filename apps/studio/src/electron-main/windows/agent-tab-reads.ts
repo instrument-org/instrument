@@ -98,17 +98,9 @@ export async function readInMain(
         ? undefined
         : workingTabOf(state.tabs, chat, isWorkedIn);
     const group = action.group ?? own?.group;
-    if (group === undefined) {
-      return { windows: [] };
-    }
-    const read = groupReadOf(
-      reading,
-      group,
-      own?.group === group ? own.id : undefined,
-    );
-    return {
-      pages: state.tabs.flatMap((tab) =>
-        tab.group === group && tab.kind === "page"
+    const pagesOf = (isWanted: (tab: (typeof state.tabs)[number]) => boolean) =>
+      state.tabs.flatMap((tab) =>
+        tab.kind === "page" && isWanted(tab)
           ? [
               {
                 id: tab.id,
@@ -118,7 +110,26 @@ export async function readInMain(
               },
             ]
           : [],
-      ),
+      );
+    if (group === undefined) {
+      return {
+        ...(chat === undefined
+          ? {}
+          : {
+              opened: pagesOf(
+                (tab) => tab.group !== undefined && tab.openedBy === chat,
+              ),
+            }),
+        windows: [],
+      };
+    }
+    const read = groupReadOf(
+      reading,
+      group,
+      own?.group === group ? own.id : undefined,
+    );
+    return {
+      pages: pagesOf((tab) => tab.group === group),
       read: {
         ...read,
         layout: { ...read.layout, outOfSight: "noWindow" },

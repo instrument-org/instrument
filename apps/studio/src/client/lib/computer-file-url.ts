@@ -47,14 +47,20 @@ export function getComputerFileUrl({
  * The file drawn small by the system, on the same channel: a picture, a PDF's
  * first page, a page's file as a page, a text file as its text. `size` is the
  * longer side in px; a 404 means there is no picture of it.
+ *
+ * `isListed` is for a file only named somewhere (a tab, a recent file), whose
+ * folder the person has not opened: main then draws nothing macOS might ask
+ * about, and answers with a picture it already kept or with none.
  */
 export function getComputerThumbnailUrl({
   hostPath,
+  isListed = false,
   size,
   theme,
   version,
 }: {
   hostPath: string;
+  isListed?: boolean;
   size: 64 | 512 | 1024;
   /** The app's theme, which a page, Markdown or code file is drawn in. */
   theme: "dark" | "light";
@@ -64,7 +70,7 @@ export function getComputerThumbnailUrl({
   if (!url) {
     return "";
   }
-  return `${url}${url.includes("?") ? "&" : "?"}thumbnail=${size}&theme=${theme}`;
+  return `${url}${url.includes("?") ? "&" : "?"}thumbnail=${size}&theme=${theme}${isListed ? "&listed" : ""}`;
 }
 
 /**

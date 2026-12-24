@@ -133,13 +133,16 @@ async function chatAsking() {
     throw saved.error;
   }
   // What the call's own run records: the question, named by its call.
-  await recordQuestion({ chatId, messageId, partId, sessionId }, [
-    {
-      choices: [{ label: "Tea" }, { label: "Coffee" }],
-      header: "Pick",
-      question: "Which one?",
-    },
-  ]);
+  await recordQuestion(
+    { chatId, messageId, partId, sessionId, signal: undefined },
+    [
+      {
+        choices: [{ label: "Tea" }, { label: "Coffee" }],
+        header: "Pick",
+        question: "Which one?",
+      },
+    ],
+  );
   return { askId: partId, chatId, messageId, partId, sessionId };
 }
 
@@ -211,9 +214,13 @@ it("keeps a permission answer from closing a question", async () => {
 
 it("closes the chat's questions and permission cards when the person writes instead, and leaves one a command waits on", async () => {
   const { chatId, sessionId } = await chatAsking();
-  await recordAsk({ chatId, sessionId }, "folder", "/Users/me/Pantry");
   await recordAsk(
-    { chatId, sessionId, waits: true },
+    { chatId, sessionId, signal: undefined },
+    "folder",
+    "/Users/me/Pantry",
+  );
+  await recordAsk(
+    { chatId, sessionId, waits: true, signal: undefined },
     "folder",
     "/Users/me/Cellar",
   );
@@ -370,9 +377,13 @@ async function asksInTurn(
       chatId,
     )
   )._unsafeUnwrap();
-  await recordQuestion({ chatId, messageId, partId, sessionId }, card, {
-    held: true,
-  });
+  await recordQuestion(
+    { chatId, messageId, partId, sessionId, signal: undefined },
+    card,
+    {
+      held: true,
+    },
+  );
   return partId;
 }
 

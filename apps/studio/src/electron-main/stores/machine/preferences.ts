@@ -58,6 +58,10 @@ export const MachinePreferencesSchema = z.object({
   // Set once the person answered the offer under a scheduled chat's next run
   // to open the app at login, either way, so it is offered only once.
   openAtLoginOffered: z.boolean().catch(false).default(false),
+  // Set when the app stopped opening at login as the workspace's last
+  // scheduled chat went, so it opens at login again as one comes back.
+  // Cleared when the person sets Open at login themselves.
+  openAtLoginStopped: z.boolean().catch(false).default(false),
   // Set in Settings › Permissions where no sandbox can hold the programs the
   // agent runs: they run anyway, reaching any file the person can. Off, they
   // don't run. A choice about this computer, so it never travels with a

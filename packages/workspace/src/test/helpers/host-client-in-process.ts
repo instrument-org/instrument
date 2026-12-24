@@ -16,6 +16,8 @@ import { crossPort } from "./crosses-port";
  * would to another process (`crossPort`), checked to be what the RPC
  * serializer carries, then copied, so a procedure that would not cross a
  * port, or that leans on sharing a value with its caller, fails here first.
+ * Each call has a signal, as a call over a port always does, so a procedure
+ * that falls back on something for a call with none fails here too.
  */
 export function hostClientInProcess(context: WorkspaceRPCContext): HostClient {
   return createRouterClient(hostRouter, {
@@ -26,6 +28,7 @@ export function hostClientInProcess(context: WorkspaceRPCContext): HostClient {
         const output = await options.next({
           ...options,
           input: crossPort(options.input, `The input of ${where}`),
+          signal: options.signal ?? new AbortController().signal,
         });
         if (!isStream(output)) {
           return crossPort(output, `The answer of ${where}`);

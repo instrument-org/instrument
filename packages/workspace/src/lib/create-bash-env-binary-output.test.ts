@@ -91,57 +91,63 @@ afterAll(async () => {
   await fs.rm(tmpDir, { force: true, recursive: true });
 });
 
-describe.each(paths)("a native program's binary stdout, %s", (name, exec) => {
-  it("reaches a file through a redirect", async () => {
-    const result = await exec(`${writes(BINARY)} > ${name}-redirect.bin`);
-    expect(result.exitCode).toBe(0);
-    expect(await read(`${name}-redirect.bin`)).toEqual(BINARY);
-  });
+// Each command starts node, which can outlast vitest's 5 seconds on a busy
+// computer; `run` gives up at 30.
+describe.each(paths)(
+  "a native program's binary stdout, %s",
+  { timeout: 35_000 },
+  (name, exec) => {
+    it("reaches a file through a redirect", async () => {
+      const result = await exec(`${writes(BINARY)} > ${name}-redirect.bin`);
+      expect(result.exitCode).toBe(0);
+      expect(await read(`${name}-redirect.bin`)).toEqual(BINARY);
+    });
 
-  it("reaches a builtin through a pipe", async () => {
-    const result = await exec(`${writes(BINARY)} | base64 -w0`);
-    expect(result.stdout).toBe(BINARY.toString("base64"));
-  });
+    it("reaches a builtin through a pipe", async () => {
+      const result = await exec(`${writes(BINARY)} | base64 -w0`);
+      expect(result.stdout).toBe(BINARY.toString("base64"));
+    });
 
-  it("reaches sha256sum through a pipe", async () => {
-    const result = await exec(`${writes(BINARY)} | sha256sum`);
-    expect(result.stdout).toBe(
-      `${createHash("sha256").update(BINARY).digest("hex")}  -\n`,
-    );
-  });
-
-  it("carries a builtin's bytes through a program to a file", async () => {
-    const result = await exec(
-      `cat binary.bin | node -e 'process.stdin.pipe(process.stdout)' > ${name}-cat.bin`,
-    );
-    expect(result.exitCode).toBe(0);
-    expect(await read(`${name}-cat.bin`)).toEqual(BINARY);
-  });
-
-  it.runIf(vendored)("comes from uutils head -c into a file", async () => {
-    const result = await exec(`head -c 260 binary.bin > ${name}-head.bin`);
-    expect(result.exitCode).toBe(0);
-    expect(await read(`${name}-head.bin`)).toEqual(BINARY.subarray(0, 260));
-  });
-
-  it.runIf(vendored).each([
-    ["gzip", "czf", "binary.bin"],
-    // An uncompressed ustar archive of text is UTF-8 (macOS' default pax
-    // format adds binary attributes), which the shell would otherwise take as
-    // text and redact the URL inside the archive.
-    ["ustar", "--format=ustar -cf", "secret.txt"],
-  ])(
-    "comes from the system's tar into a file: %s",
-    async (kind, flags, file) => {
-      const dir = `${name}-${kind}`;
-      const result = await exec(
-        `tar ${flags} - ${file} > ${dir}.tar && mkdir ${dir} && tar xf ${dir}.tar -C ${dir}`,
+    it("reaches sha256sum through a pipe", async () => {
+      const result = await exec(`${writes(BINARY)} | sha256sum`);
+      expect(result.stdout).toBe(
+        `${createHash("sha256").update(BINARY).digest("hex")}  -\n`,
       );
-      expect(result).toMatchObject({ exitCode: 0, stderr: "" });
-      expect(await read(path.join(dir, file))).toEqual(await read(file));
-    },
-  );
-});
+    });
+
+    it("carries a builtin's bytes through a program to a file", async () => {
+      const result = await exec(
+        `cat binary.bin | node -e 'process.stdin.pipe(process.stdout)' > ${name}-cat.bin`,
+      );
+      expect(result.exitCode).toBe(0);
+      expect(await read(`${name}-cat.bin`)).toEqual(BINARY);
+    });
+
+    it.runIf(vendored)("comes from uutils head -c into a file", async () => {
+      const result = await exec(`head -c 260 binary.bin > ${name}-head.bin`);
+      expect(result.exitCode).toBe(0);
+      expect(await read(`${name}-head.bin`)).toEqual(BINARY.subarray(0, 260));
+    });
+
+    it.runIf(vendored).each([
+      ["gzip", "czf", "binary.bin"],
+      // An uncompressed ustar archive of text is UTF-8 (macOS' default pax
+      // format adds binary attributes), which the shell would otherwise take as
+      // text and redact the URL inside the archive.
+      ["ustar", "--format=ustar -cf", "secret.txt"],
+    ])(
+      "comes from the system's tar into a file: %s",
+      async (kind, flags, file) => {
+        const dir = `${name}-${kind}`;
+        const result = await exec(
+          `tar ${flags} - ${file} > ${dir}.tar && mkdir ${dir} && tar xf ${dir}.tar -C ${dir}`,
+        );
+        expect(result).toMatchObject({ exitCode: 0, stderr: "" });
+        expect(await read(path.join(dir, file))).toEqual(await read(file));
+      },
+    );
+  },
+);
 
 describe("a native program's stdout shown as the shell's output", () => {
   it("shows UTF-8 text as written", async () => {
@@ -154,6 +160,23 @@ describe("a native program's stdout shown as the shell's output", () => {
       `node -e 'console.log("https://user:secret@example.com")'`,
     );
     expect(result.stdout).toBe("https://***@example.com\n");
+  });
+
+  it.each([
+    ["a redirect", "node secret.js > out.txt"],
+    ["grep", "grep -v user secret.txt > out.txt"],
+    ["sort", "sort secret.txt > out.txt"],
+    ["a pipe into tee", "node secret.js | tee out.txt"],
+    ["a variable", 'x=$(node secret.js); echo "$x" > out.txt'],
+  ])("writes credentials to a file as they are: %s", async (_, command) => {
+    await fs.writeFile(
+      path.join(chatRoot, "secret.js"),
+      'console.log("password=hunter2")',
+    );
+    const result = await run(command);
+    expect(result.exitCode).toBe(0);
+    expect((await read("out.txt")).toString()).toContain("password=hunter2");
+    expect(result.stdout).not.toContain("hunter2");
   });
 
   // A file it reaches holds the bytes themselves; the shell's output shows

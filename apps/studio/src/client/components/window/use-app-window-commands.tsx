@@ -1,3 +1,6 @@
+import type { ScreenNames } from "./screen-presentation";
+import { groupTitleOf } from "./group-leads";
+import { InstrumentLead } from "@/client/components/toast-brand-leads";
 import { showScreenFieldWithKeyboard } from "@/client/lib/screen-fields";
 import { keyboardSide } from "@/client/lib/keyboard-place";
 import {
@@ -137,6 +140,7 @@ export function useAppWindowCommands({
   groupUp,
   groups,
   isReady,
+  names,
   openScreen,
   projects,
   reopenClosed,
@@ -159,6 +163,7 @@ export function useAppWindowCommands({
   groupUp: string | undefined;
   groups: ReturnType<typeof useTabGroupActions>;
   isReady: boolean;
+  names: ScreenNames;
   openScreen: ReturnType<typeof useOpeners>["openScreen"];
   projects: Parameters<typeof sidebarRows>[0]["projects"];
   reopenClosed: Reopens["reopenClosed"];
@@ -253,7 +258,14 @@ export function useAppWindowCommands({
           others.length === 0 &&
           !pinnedCloses(group, Date.now())
         ) {
-          askForSecondClose();
+          askForSecondClose(
+            state.groups[group].name ??
+              groupTitleOf(
+                windowTabs.layoutOf(group),
+                windowTabs.groupOwn[group]?.lead,
+                names,
+              ),
+          );
           return undefined;
         }
         if (up === undefined) {
@@ -362,12 +374,9 @@ export function useAppWindowCommands({
               if (result === undefined || version === undefined) {
                 return;
               }
-              if (result.installed === version) {
-                toast.success(`You already have version ${version}`);
-                return;
-              }
               toast.success(`${APP_NAME} is up to date`, {
-                description: `You have version ${result.installed}, which includes everything in ${version}.`,
+                lead: <InstrumentLead />,
+                line: `Version ${result.installed}`,
               });
             },
           },

@@ -82,6 +82,9 @@ if (!port || !start.success) {
 
 runHost<MessagePort>({
   asHostPort: (granted) => new NodeHostPort(granted),
+  endWithoutMain: (why) => {
+    exitWith(0, why);
+  },
   exit: exitWith,
   grants: (listener) => {
     port.on("message", (message: unknown) => {

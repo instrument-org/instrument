@@ -5,7 +5,7 @@ import { connectLine } from "@/client/lib/connect-copy";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
 import { useQuery } from "@tanstack/react-query";
-import { useContext } from "react";
+import { type ComponentProps, useContext } from "react";
 
 import { DisconnectSite } from "./ai-app-accounts";
 import { AccountRow, AccountsCard } from "./app-page-parts";
@@ -46,15 +46,22 @@ export function useGrokPlan({ enabled = true }: { enabled?: boolean } = {}) {
 }
 
 /** Enables a Grok account disabled in Settings, which X's search runs on again. */
-function EnableGrokAccount({ id }: { id: string }) {
+function EnableGrokAccount({
+  id,
+  size = "sm",
+  variant = "outline",
+}: { id: string } & Pick<
+  ComponentProps<typeof SignInButton>,
+  "size" | "variant"
+>) {
   const providerSwitch = useProviderSwitch();
   return (
     <Button
       onClick={() => {
         providerSwitch.setEnabled(AIProviderConfigIdSchema.parse(id), true);
       }}
-      size="sm"
-      variant="outline"
+      size={size}
+      variant={variant}
     >
       Enable
     </Button>
@@ -66,14 +73,17 @@ function EnableGrokAccount({ id }: { id: string }) {
  * tab of the window where it can. The chat it was asked in hears how it went,
  * the card folded or not. An account disabled in Settings is enabled instead.
  */
-export function GrokPlanSignIn(
-  asked: Pick<PlanSignInAttempt, "askedIn" | "forApp" | "forVideo">,
-) {
+export function GrokPlanSignIn({
+  size,
+  variant,
+  ...asked
+}: Pick<PlanSignInAttempt, "askedIn" | "forApp" | "forVideo"> &
+  Pick<ComponentProps<typeof SignInButton>, "size" | "variant">) {
   const shell = useContext(WindowContext);
   const signIn = useOptionalPlanSignIns()?.grok;
   const { disabled } = useGrokPlan();
   if (disabled !== undefined) {
-    return <EnableGrokAccount id={disabled.id} />;
+    return <EnableGrokAccount id={disabled.id} size={size} variant={variant} />;
   }
   if (shell === null || signIn === undefined) {
     return null;
@@ -97,6 +107,8 @@ export function GrokPlanSignIn(
         start("link");
       }}
       onStart={start}
+      size={size}
+      variant={variant}
       waiting={isBusy}
     />
   );

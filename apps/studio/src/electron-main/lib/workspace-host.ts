@@ -7,6 +7,7 @@ import {
 } from "@instrument-org/workspace/workspace-host-protocol";
 import { APP_FLAVOR } from "@instrument-org/shared";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { threadPoolEnv } from "@/electron-main/thread-pool";
 import {
   app,
   MessageChannelMain,
@@ -59,6 +60,14 @@ const FAULTS: ReadonlySet<string> = new Set([
   "oom",
   "unresponsive",
 ]);
+
+/**
+ * Ends that cut off what the host was doing without the app asking: the
+ * faults, and a kill from outside the app (Force Quit, or the system ending
+ * it for memory). The app's own kills are told as `unresponsive`, as a
+ * seam's, or come with the quit.
+ */
+const CUT_OFF: ReadonlySet<string> = new Set([...FAULTS, "killed"]);
 
 /**
  * The host's JavaScript heap limit, in MB: past it V8 ends the host as out
@@ -163,7 +172,12 @@ export function startWorkspaceHost(): HostSupervisor<ForkedHost> {
     const pid = told.get(end.run);
     if (pid !== undefined) {
       told.delete(end.run);
-      emitHostEnd({ pid, reason: end.reason, run: end.run });
+      emitHostEnd({
+        ...(CUT_OFF.has(end.reason) && end.next !== "quit" && { cutOff: true }),
+        pid,
+        reason: end.reason,
+        run: end.run,
+      });
     }
     if (FAULTS.has(end.reason) || end.next === "none") {
       recordFault(end);
@@ -309,12 +323,13 @@ function forkHost({
     workspaceHostPath(),
     [JSON.stringify(start)],
     {
+      env: threadPoolEnv("host"),
       execArgv,
       serviceName,
       // A utility process takes no stdin: only stdout and stderr can be set,
       // and stdin as anything but `ignore` fails the fork. Stderr is read
-      // into main's log (`followHostStderr`), since a V8 fatal error is
-      // written there and nowhere else.
+      // into main's log (`followHostStderr`), since V8 running out of
+      // memory is written there and nowhere else.
       stdio: ["ignore", "inherit", "pipe"],
       // Never `disclaim`: the folders the agent reaches are reachable through
       // what macOS granted this app, and a disclaimed process is a separate
@@ -381,6 +396,14 @@ function forkHost({
     }
   };
   app.on("child-process-gone", onGone);
+  // A V8 fatal error in the host, just before it crashes, which then ends
+  // it as any crash does. An `error` with no listener is thrown from the
+  // emit, as an uncaught throw in main. The report, a Node diagnostic
+  // report, carries the host's environment, so only where it failed is
+  // logged.
+  child.on("error", (type, location) => {
+    hostLog.error(`${type} at ${location}`);
+  });
   child.once("exit", (code) => {
     exitCode = code;
     if (code === 0) {

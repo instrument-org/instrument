@@ -188,10 +188,12 @@ function fileIconColorVariables(mode: 0 | 1) {
 }
 // The variables live on :root rather than the component root because the
 // filter menus and dialogs portal outside it; the --fs-file-icon-*
-// namespace keeps them collision-free.
+// namespace keeps them collision-free. A toast is the theme's inverse, so its
+// icons take the other theme's colors.
 const FILE_ICON_COLOR_CSS = `
 :root { ${fileIconColorVariables(0)} }
-.dark { ${fileIconColorVariables(1)} }
+.dark, .toast-hud { ${fileIconColorVariables(1)} }
+.dark .toast-hud { ${fileIconColorVariables(0)} }
 `;
 export function FileSystemIconSpriteSheet() {
   const materialSprite = useMaterialFileIconSprite();
@@ -269,24 +271,26 @@ export function FileTypeIcon({
   contentType,
   fallbackExtension,
   fileName,
+  unknown,
 }: {
   className?: string;
   /** The file's type where it was read from the file, which can overrule its extension. */
   contentType?: string;
   fallbackExtension?: string;
   fileName: string;
+  /** What to draw for a name of no type the set knows; a blank page otherwise. */
+  unknown?: React.ReactNode;
 }) {
   // Draws again once Material's icons arrive, for the types they fill in.
   useMaterialFileIconSprite();
-  return (
-    <FileTypeGlyph
-      className={className}
-      icon={
-        contentType === undefined
-          ? resolveFileTypeIcon(fileName, fallbackExtension)
-          : resolveEntryIcon(fileName, contentType)
-      }
-    />
+  const icon =
+    contentType === undefined
+      ? resolveFileTypeIcon(fileName, fallbackExtension)
+      : resolveEntryIcon(fileName, contentType);
+  return unknown !== undefined && icon.token === "default" ? (
+    unknown
+  ) : (
+    <FileTypeGlyph className={className} icon={icon} />
   );
 }
 export function FileTypeGlyph({

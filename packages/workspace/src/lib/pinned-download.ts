@@ -14,31 +14,36 @@ export function mirrorUrl(tool: string, version: string, file: string): string {
   return `${DOWNLOAD_MIRROR_URL}/${tool}/${version}/${encodeURIComponent(file)}`;
 }
 
+/** How long a host may send nothing before it is given up on. */
+const STALL_MS = 60_000;
+
 /**
  * Downloads a pinned artifact to `file` from the first of `urls` that serves
  * the bytes `sha256` names: the mirror first, then where it was published.
  * Any failure at one (unreachable, an HTTP error, a cut-off stream, other
  * bytes) moves on to the next, so a mirror without the file never fails a
  * download its publisher still serves. Throws, naming each host's failure,
- * when none does; `file` is then left with whatever the last one sent.
+ * when none does; `file` is then left with whatever the last one sent. A host
+ * is given up on once it sends nothing for `stallMs`, never for how long the
+ * whole takes, so a slow connection still finishes.
  */
 export async function downloadPinned({
   file,
   onTenth = () => undefined,
   sha256,
-  timeoutMs,
+  stallMs = STALL_MS,
   urls,
 }: {
   file: string;
   /** Called as each further tenth of the download arrives, with the bytes so far. */
   onTenth?: (bytes: number) => void;
   sha256: string;
-  timeoutMs: number;
+  stallMs?: number;
   urls: readonly string[];
 }): Promise<void> {
   const failures: string[] = [];
   for (const url of urls) {
-    const failure = await downloadOnce(url, file, sha256, timeoutMs, onTenth);
+    const failure = await downloadOnce(url, file, sha256, stallMs, onTenth);
     if (failure === undefined) {
       return;
     }
@@ -52,13 +57,28 @@ async function downloadOnce(
   url: string,
   file: string,
   sha256: string,
-  timeoutMs: number,
+  stallMs: number,
   onTenth: (bytes: number) => void,
 ): Promise<string | undefined> {
+  const stalled = new AbortController();
+  let timer: NodeJS.Timeout | undefined;
+  /** `answer`, or a failure once the host has sent nothing for `stallMs`. */
+  const withinStall = async <T>(answer: Promise<T>): Promise<T> => {
+    timer = setTimeout(() => {
+      stalled.abort(
+        new Error(`nothing arrived for ${Math.round(stallMs / 1000)}s`),
+      );
+    }, stallMs);
+    try {
+      return await answer;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   try {
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(timeoutMs),
-    }).catch((error: unknown) => {
+    const response = await withinStall(
+      fetch(url, { signal: stalled.signal }),
+    ).catch((error: unknown) => {
       throw new Error(`could not be reached (${reason(error)})`);
     });
     if (!response.ok || !response.body) {
@@ -73,7 +93,7 @@ async function downloadOnce(
     const handle = await fs.open(file, "w");
     try {
       for (;;) {
-        const { done, value } = await reader.read();
+        const { done, value } = await withinStall(reader.read());
         if (done) {
           break;
         }

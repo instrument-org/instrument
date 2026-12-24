@@ -6,7 +6,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { APP_NAME } from "@instrument-org/shared";
 import { DefenseInDepthBox } from "just-bash";
 
-import { type Asker, recordAsk } from "../chat/asks";
+import { type Asker, type AskingCall, recordAsk } from "../chat/asks";
 import { listFolder } from "../chat/folder-look";
 import { scriptedApps } from "../mac-apps/bundled-apps";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -130,8 +130,14 @@ export async function watchMacosPrompt(
  * Watches, while a command's look into `root` waits, for macOS's prompt
  * about it, and raises the chat's card saying macOS is asking the person
  * once the prompt shows. The returned stop is called when the look settles.
+ * `command` is the command's own signal, which ends the watch too, where the
+ * caller has it.
  */
-export function watchForMacosAsking(asker: Asker, root: string): () => void {
+export function watchForMacosAsking(
+  asker: Asker,
+  root: string,
+  command?: AbortSignal,
+): () => void {
   if (forward) {
     const id = randomUUID();
     forward.watch(id, asker, root);
@@ -139,21 +145,35 @@ export function watchForMacosAsking(asker: Asker, root: string): () => void {
       forward?.unwatch(id);
     };
   }
-  let stop = () => {};
+  const look = new AbortController();
+  const signal = command
+    ? AbortSignal.any([look.signal, command])
+    : look.signal;
+  if (signal.aborted) {
+    return () => {};
+  }
   const pending = new Promise<void>((resolve) => {
-    stop = resolve;
+    signal.addEventListener(
+      "abort",
+      () => {
+        resolve();
+      },
+      { once: true },
+    );
   });
   // A command's look runs where just-bash keeps timers from being set, and
   // the watch sets the app's own.
   void DefenseInDepthBox.runTrustedAsync(() =>
     watchMacosPrompt(pending, async () => {
-      await recordAsk({ ...asker, waits: true }, "folder", root, {
+      await recordAsk({ ...asker, signal, waits: true }, "folder", root, {
         allowed: "allowed",
         status: "macos-asking",
       });
     }),
   ).catch(() => {});
-  return stop;
+  return () => {
+    look.abort();
+  };
 }
 
 /** Records what a look or read inside `hostPath` learned of macOS's answer. */
@@ -256,7 +276,7 @@ function reachedByPermission(app: MacApp): boolean {
  * the app in or can't say.
  */
 export async function macosAppCard(
-  asker: Asker,
+  asker: AskingCall,
   app: MacApp,
   { automation, known }: { automation?: true; known?: "denied" } = {},
 ): Promise<{ askId: string; message: string } | undefined> {

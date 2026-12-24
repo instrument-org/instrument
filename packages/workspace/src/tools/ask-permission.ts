@@ -38,6 +38,16 @@ import { defineCapability, type Role } from "../lib/capabilities/define";
 import { modelTool } from "../lib/capabilities/tool";
 import { ABOVE_REPLY_BOX, PERMISSION_LEVEL_WORDS } from "../lib/screen-words";
 
+const TIMEOUT_MS = ms("10 seconds");
+
+/**
+ * How long a look inside a folder is waited for with no macOS prompt on
+ * screen, after which the folder counts as not kept out by macOS (a slow
+ * disk), and the call goes on while the look does. Within the call's own
+ * limit, so the agent hears what came of it rather than a timeout.
+ */
+const LOOK_PATIENCE_MS = TIMEOUT_MS / 2;
+
 /**
  * Ask the person to let this chat use a folder or a Mac app, the one way a
  * permission card goes up. The call records the ask and returns at once,
@@ -69,7 +79,7 @@ const askPermissionCapability = defineCapability({
     tool: {
       description:
         "Ask the user to let you use a folder or a Mac app that needs their yes: a card shows them what you asked for and your reason. Your turn ends with this call, and their answer wakes you. Ask for each thing the work needs in one step.",
-      execute: async ({ chatId, input, partId, sessionId }) => {
+      execute: async ({ chatId, input, partId, sessionId, signal }) => {
         if (chatId === WINDOW_ID) {
           return ok({
             message: "Nobody can answer a card here.",
@@ -84,12 +94,18 @@ const askPermissionCapability = defineCapability({
                 input.target,
                 sessionRole(chatId, sessionId),
               );
+        const asker = {
+          chatId,
+          partId,
+          reason: input.reason,
+          sessionId,
+          signal,
+        };
         if (decided.state === "allowed" && decided.macos !== undefined) {
           // The person's rules let it in, so whatever refused it was macOS,
           // which is asking the person, refusing, or keeping it to its own app:
           // the card for that goes up instead of an "allowed" the agent can only
           // run into again.
-          const asker = { chatId, partId, reason: input.reason, sessionId };
           const macos = await decided.macos(asker);
           if (macos !== undefined) {
             return ok(askedFor(input.kind, macos));
@@ -103,7 +119,7 @@ const askPermissionCapability = defineCapability({
           );
         }
         await recordAsk(
-          { chatId, partId, reason: input.reason, sessionId },
+          asker,
           input.kind,
           decided.target,
           decided.file && { file: true },
@@ -111,7 +127,7 @@ const askPermissionCapability = defineCapability({
         return ok(askedFor(input.kind, decided.target));
       },
       readOnly: true,
-      timeoutMs: () => ms("10 seconds"),
+      timeoutMs: () => TIMEOUT_MS,
       toModelOutput: ({ output }) => {
         switch (output.state) {
           case "asked": {
@@ -184,13 +200,6 @@ type Decided =
       target: string;
     }
   | { file?: true; state: "ask"; target: string };
-
-/**
- * How long the look inside a folder is waited for with no macOS prompt on
- * screen, after which the folder counts as not kept out by macOS (a slow
- * disk), and the call returns while the look goes on.
- */
-const LOOK_PATIENCE_MS = 5000;
 
 /**
  * The card for a folder the rules allow that macOS keeps the app out of,
@@ -296,7 +305,10 @@ async function macosKeepsPrivate(folder: string): Promise<boolean> {
   return (
     process.platform === "darwin" &&
     macosGuardedRoot(folder) === undefined &&
-    (await listFolder(folder)) === "system"
+    (await Promise.race([
+      listFolder(folder),
+      sleep(LOOK_PATIENCE_MS).then(() => "slow" as const),
+    ])) === "system"
   );
 }
 

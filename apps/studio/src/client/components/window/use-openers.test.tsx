@@ -845,6 +845,24 @@ describe("an agent and the window's other tab groups", () => {
     ]);
   });
 
+  it("answers a chat in no group with the page tabs its agents opened, and no pages of a group", async () => {
+    windowOnTwoSides({
+      noGroup: [{ id: "tab_no_tab", openedBy: ELSEWHERE_CHAT }],
+      up: {
+        id: CHAT_TAB,
+        kind: "page",
+        openedAt: 0,
+        openedBy: ELSEWHERE_CHAT,
+      },
+    });
+    const answer = (await answerTo({ kind: "list" }, "l5", ELSEWHERE_CHAT)) as {
+      opened?: { id: string }[];
+      pages?: unknown;
+    };
+    expect(answer.opened?.map(({ id }) => id)).toEqual([CHAT_TAB]);
+    expect(answer.pages).toBeUndefined();
+  });
+
   it("titles each group as its sidebar row does, by the tab held for it", async () => {
     const { result } = windowOnTwoSides();
     act(() => {

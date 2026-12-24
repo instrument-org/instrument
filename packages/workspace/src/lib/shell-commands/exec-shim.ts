@@ -1,10 +1,11 @@
 import { execa, type Options } from "execa";
-import { bytesOutput, unsafeBytesFromLatin1 } from "just-bash";
+import { bytesOutput, type ExecResult, unsafeBytesFromLatin1 } from "just-bash";
 import { isUtf8 } from "node:buffer";
 import { statSync } from "node:fs";
 import path from "node:path";
 
 import { commandLineToolsNote } from "../command-line-tools-env";
+import { maskCredentials } from "../filter-shell-output";
 import {
   inheritedEnv,
   withSystemCertificates,
@@ -351,10 +352,11 @@ function asBuffer(output: unknown): Buffer {
  * exact bytes, marked as bytes, so a redirect writes them and the next
  * command reads them unchanged. Only the shell's final output decodes them,
  * for display. Text gives nothing here and keeps the string the command
- * rendered from it (redacted, progress collapsed), which the shell encodes
- * as UTF-8; the rendering's line handling would corrupt bytes. A program
- * that writes `data` (an archive) gets its bytes passed on even where they
- * happen to decode as UTF-8, as an uncompressed tar of text files does.
+ * rendered from it (progress collapsed, credentials masked where it is
+ * shown), which the shell encodes as UTF-8; the rendering's line handling
+ * would corrupt bytes. A program that writes `data` (an archive) gets its
+ * bytes passed on even where they happen to decode as UTF-8, as an
+ * uncompressed tar of text files does.
  */
 export function binaryStdout(
   result: { stdoutBytes: Buffer },
@@ -363,7 +365,10 @@ export function binaryStdout(
   const bytes = result.stdoutBytes;
   return bytes.length === 0 || (!data && isUtf8(bytes))
     ? {}
-    : bytesOutput(unsafeBytesFromLatin1(bytes.toString("latin1")));
+    : {
+        ...bytesOutput(unsafeBytesFromLatin1(bytes.toString("latin1"))),
+        shownAs: undefined,
+      };
 }
 
 /**
@@ -588,13 +593,20 @@ function runsAsOwner(file: string): boolean {
   }
 }
 
-/** Apply a text transform to both streams of a finished shim. */
+/**
+ * A finished shim's streams, each through a text transform, with credentials
+ * masked where the agent reads them: in stderr here, and in stdout by the
+ * shell (`shownAs`), once it knows the output is the call's own. A redirect,
+ * a pipe and a substitution get stdout unmasked, so `grep -v DEBUG .env > new`
+ * keeps the passwords in the file.
+ */
 export function mapStreams(
   streams: ShimStreams,
   transform: (text: string) => string,
-): ShimStreams {
+): ShimStreams & Required<Pick<ExecResult, "shownAs">> {
   return {
-    stderr: transform(streams.stderr),
+    shownAs: maskCredentials,
+    stderr: maskCredentials(transform(streams.stderr)),
     stdout: transform(streams.stdout),
   };
 }

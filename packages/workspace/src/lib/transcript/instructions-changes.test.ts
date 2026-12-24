@@ -1,0 +1,245 @@
+import { describe, expect, it } from "vitest";
+
+import { type SessionMessage } from "../../schemas/session/message";
+import { type SessionMessagePart } from "../../schemas/session/message-part";
+import { StoreId } from "../../schemas/store-id";
+import { instructionsChanges } from "./instructions-changes";
+
+const sessionId = StoreId.newSessionId();
+
+type Picture = {
+  /** The computer the message says the chat has moved to. */
+  computer?: string;
+  notAtHand?: true;
+  project?: {
+    folders?: string[];
+    id?: string;
+    instructions?: string;
+    instructionsNotRead?: true;
+    missing?: true;
+    name: string;
+  } | null;
+  sentWith?: StoreId.Message;
+  /** No words of its own: what the app writes after a message. */
+  wordless?: true;
+  workspace?: string;
+};
+
+const sent = (picture: Picture = {}): SessionMessage.WithParts => {
+  const id = StoreId.newMessageId();
+  const metadata = () => ({
+    createdAt: new Date("2026-11-08T12:00:00Z"),
+    id: StoreId.newPartId(),
+    messageId: id,
+    sessionId,
+  });
+  const parts: SessionMessagePart.Type[] = [
+    ...(picture.wordless
+      ? []
+      : [{ metadata: metadata(), text: "hi", type: "text" as const }]),
+    ...(picture.computer === undefined
+      ? []
+      : [
+          {
+            data: { computer: picture.computer },
+            metadata: metadata(),
+            type: "data-environmentChange" as const,
+          },
+        ]),
+    ...(picture.project === undefined
+      ? []
+      : [
+          {
+            data: { project: picture.project },
+            metadata: metadata(),
+            type: "data-project" as const,
+          },
+        ]),
+    ...("workspace" in picture || picture.notAtHand
+      ? [
+          {
+            data: {
+              file: "AGENTS.md",
+              ...(picture.workspace && { instructions: picture.workspace }),
+              ...(picture.notAtHand && { notAtHand: true as const }),
+            },
+            metadata: metadata(),
+            type: "data-workspaceInstructions" as const,
+          },
+        ]
+      : []),
+  ];
+  return {
+    id,
+    metadata: {
+      createdAt: new Date("2026-11-08T12:00:00Z"),
+      ...(picture.sentWith && { sentWith: picture.sentWith }),
+      sessionId,
+    },
+    parts,
+    role: "user",
+  };
+};
+
+const changesOf = (pictures: Picture[]) => {
+  const messages = pictures.map(sent);
+  const changes = instructionsChanges(messages);
+  return messages.map((message) => changes.get(message.id) ?? []);
+};
+
+const gaming = { id: "p1", name: "Gaming" };
+
+describe("instructionsChanges", () => {
+  it("says nothing of the picture a chat starts with", () => {
+    expect(
+      changesOf([
+        { project: { ...gaming, instructions: "WoW" }, workspace: "Be brief" },
+        { project: { ...gaming, instructions: "WoW" }, workspace: "Be brief" },
+      ]),
+    ).toEqual([[], []]);
+  });
+
+  it("names instructions updated and cleared in the same project", () => {
+    expect(
+      changesOf([
+        { project: gaming },
+        { project: { ...gaming, instructions: "WoW" } },
+        { project: gaming },
+      ]),
+    ).toMatchInlineSnapshot(`
+      [
+        [],
+        [
+          {
+            "foldersAdded": 0,
+            "foldersRemoved": 0,
+            "instructions": "updated",
+            "kind": "project",
+            "project": {
+              "id": "p1",
+              "name": "Gaming",
+            },
+          },
+        ],
+        [
+          {
+            "foldersAdded": 0,
+            "foldersRemoved": 0,
+            "instructions": "cleared",
+            "kind": "project",
+            "project": {
+              "id": "p1",
+              "name": "Gaming",
+            },
+          },
+        ],
+      ]
+    `);
+  });
+
+  it("counts folders added and removed", () => {
+    expect(
+      changesOf([
+        { project: { ...gaming, folders: ["/a", "/b"] } },
+        { project: { ...gaming, folders: ["/b", "/c", "/d"] } },
+      ])[1],
+    ).toMatchInlineSnapshot(`
+      [
+        {
+          "foldersAdded": 2,
+          "foldersRemoved": 1,
+          "kind": "project",
+          "project": {
+            "id": "p1",
+            "name": "Gaming",
+          },
+        },
+      ]
+    `);
+  });
+
+  it("reads a move, a removal, and a filing after the chat began", () => {
+    expect(
+      changesOf([
+        {},
+        { project: gaming },
+        { project: { id: "p2", name: "Work" } },
+        { project: null },
+      ]).map((found) => found.map((change) => change.kind)),
+    ).toEqual([[], ["filed"], ["filed"], ["unfiled"]]);
+  });
+
+  it("keeps a renamed project the same one by its id", () => {
+    expect(
+      changesOf([
+        { project: gaming },
+        { project: { id: "p1", name: "Games" } },
+      ]),
+    ).toEqual([[], []]);
+  });
+
+  it("reads a rename as a move on parts stored without an id", () => {
+    expect(
+      changesOf([
+        { project: { name: "Gaming" } },
+        { project: { name: "Games" } },
+      ]).map((found) => found.map((change) => change.kind)),
+    ).toEqual([[], ["filed"]]);
+  });
+
+  it("names the workspace's instructions written after the chat began, and cleared", () => {
+    expect(
+      changesOf([{}, { workspace: "Be brief" }, { workspace: "" }]),
+    ).toEqual([
+      [],
+      [{ instructions: "updated", kind: "workspace" }],
+      [{ instructions: "cleared", kind: "workspace" }],
+    ]);
+  });
+
+  it("takes instructions that could not be read for the ones before them", () => {
+    const written = { ...gaming, instructions: "WoW" };
+    const elsewhere = { ...gaming, missing: true as const };
+    expect(
+      changesOf([
+        { project: written, workspace: "Be brief" },
+        { notAtHand: true, project: elsewhere },
+        { project: written, workspace: "Be brief" },
+      ]),
+    ).toEqual([[], [], []]);
+    const downloading = { ...gaming, instructionsNotRead: true as const };
+    expect(
+      changesOf([
+        { project: written },
+        { project: downloading },
+        { project: { ...gaming, instructions: "Raids" } },
+      ]).map((found) => found.length),
+    ).toEqual([0, 0, 1]);
+    // Never read before, so what they said then is not known.
+    expect(changesOf([{ project: elsewhere }, { project: written }])).toEqual([
+      [],
+      [],
+    ]);
+  });
+
+  it("compares no folders where the chat moved to another computer", () => {
+    const at = (folder: string) => ({ ...gaming, folders: [folder] });
+    expect(
+      changesOf([
+        { project: at("/Users/a/raids") },
+        { computer: "Laptop", project: at("/home/a/raids") },
+      ]),
+    ).toEqual([[], []]);
+  });
+
+  it("gives a message what the app and the messages sent with it brought", () => {
+    const first = sent({ workspace: "Be brief" });
+    const second = sent();
+    const notes = sent({ wordless: true, workspace: "Be kind" });
+    const third = sent({ workspace: "Be brief" });
+    const withThird = sent({ sentWith: third.id, workspace: "Be quick" });
+    expect([
+      ...instructionsChanges([first, second, notes, third, withThird]).keys(),
+    ]).toEqual([second.id, third.id]);
+  });
+});

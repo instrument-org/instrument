@@ -1,4 +1,10 @@
 import { providerMetadataAtom } from "@/client/atoms/provider-metadata";
+import {
+  ChatBox,
+  ChatBoxActions,
+  ChatBoxHead,
+  ChatBoxLine,
+} from "@/client/components/chat-box";
 import { useOptionalPlanSignIns } from "@/client/components/window/plan-sign-in";
 import { SignInWaitingLine } from "@/client/components/window/sign-in-button";
 import {
@@ -18,7 +24,6 @@ import { useAtomValue } from "jotai";
 import { useEffect, useEffectEvent } from "react";
 
 import { AIProviderIcon } from "../ai-provider-icon";
-import { ToolCard } from "./tool-card";
 
 /**
  * The card under a reply whose video nothing connected could make
@@ -52,7 +57,7 @@ export function UnmadeVideoCard({
       providerMetadataMap.get(connected.type)?.name ?? connected.displayName;
     return (
       <CardRow
-        icon={<CheckIcon className="size-4 text-brand-600" weight="bold" />}
+        icon={<CheckIcon className="size-4.5 text-brand-600" />}
         title={name ? `${name} is connected` : "Connected"}
       />
     );
@@ -65,12 +70,14 @@ export function UnmadeVideoCard({
       : connectLine(signIn.outcome, "grok");
   return (
     <CardRow
-      end={
+      button={
         <GrokPlanSignIn
           forVideo={{ chatId, sessionId: part.metadata.sessionId }}
+          size="compact"
+          variant="brand"
         />
       }
-      icon={<AIProviderIcon className="size-5" type="grok-account" />}
+      icon={<AIProviderIcon className="size-4.5" type="grok-account" />}
       line={
         isBusy ? (
           <SignInWaitingLine where={signIn.waitingIn ?? "app"} />
@@ -86,34 +93,22 @@ export function UnmadeVideoCard({
 }
 
 function CardRow({
-  end,
+  button,
   icon,
   line,
   title,
 }: {
-  end?: React.ReactNode;
+  button?: React.ReactNode;
   icon: React.ReactNode;
   line?: React.ReactNode;
   title: string;
 }) {
   return (
-    <ToolCard className="max-w-130 px-4 shadow-xs">
-      <div className="flex min-h-13 items-center gap-3 py-2.5 @max-md/transcript:flex-wrap">
-        <span className="flex size-5 shrink-0 items-center justify-center">
-          {icon}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">{title}</p>
-          {line !== undefined && (
-            <p className="text-xs text-pretty text-muted-foreground">{line}</p>
-          )}
-        </div>
-        {end && (
-          <div className="flex shrink-0 items-center gap-1.5 @max-md/transcript:ml-auto">
-            {end}
-          </div>
-        )}
-      </div>
-    </ToolCard>
+    <ChatBox>
+      <ChatBoxHead icon={icon} title={title}>
+        {line !== undefined && <ChatBoxLine>{line}</ChatBoxLine>}
+      </ChatBoxHead>
+      {button && <ChatBoxActions>{button}</ChatBoxActions>}
+    </ChatBox>
   );
 }

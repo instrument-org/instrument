@@ -24,6 +24,7 @@ import {
   runEvals,
 } from "./harness";
 import { removeClaudeAccountLeftovers } from "./lib/claude-account-leftovers";
+import { evalResultsDir, printedPath } from "./lib/results-dir";
 import { describeCost } from "./lib/run-cost";
 import { sweepOldRuns } from "./lib/sweep-old-runs";
 import {
@@ -315,7 +316,7 @@ if (
 const timestamp = `${new Date().toISOString().replaceAll(/[:.]/gu, "-")}-${process.pid}`;
 const outputDir =
   process.env.INSTRUMENT_EVAL_OUTPUT_DIR ??
-  path.resolve(import.meta.dirname, "..", "eval-results.local", timestamp);
+  path.join(evalResultsDir(), timestamp);
 /** This process's trial of a `--repeat` run, which numbers its results. */
 const trialOfProcess = Number.parseInt(
   process.env.INSTRUMENT_EVAL_TRIAL ?? "1",
@@ -384,7 +385,6 @@ function printSummary({
   rollup: Rollup;
   workspaceRootDir: string;
 }) {
-  const relativeOutputDir = `./${path.relative(process.cwd(), out)}`;
   const { assertions } = rollup;
   const passRate =
     assertions.total > 0 ? `${Math.round(assertions.pass_rate * 100)}%` : "n/a";
@@ -394,7 +394,7 @@ function printSummary({
       `${c.dim}┌─ Eval Results ──────────────────────────────────────${c.reset}`,
       ...erroredLines(rollup),
       `${c.dim}│${c.reset}  ${c.dim}Workspace  :${c.reset} ${workspaceRootDir}`,
-      `${c.dim}│${c.reset}  ${c.dim}Results    :${c.reset} ${relativeOutputDir}`,
+      `${c.dim}│${c.reset}  ${c.dim}Results    :${c.reset} ${printedPath(out)}`,
       ...(rollup.modelURIs.length > 0
         ? rollup.modelURIs.map(
             (m, i) =>
@@ -447,7 +447,7 @@ function printTranscripts({
       `${c.dim}Transcripts:${c.reset}`,
       ...rollup.results.map(
         (result) =>
-          `  ${c.cyan}${result.label}${c.reset}  ${path.relative(process.cwd(), path.join(out, result.outputDir, "session.md"))}`,
+          `  ${c.cyan}${result.label}${c.reset}  ${printedPath(path.join(out, result.outputDir, "session.md"))}`,
       ),
       "",
     ].join("\n"),
@@ -880,7 +880,7 @@ async function runCasesApart(caseNames: readonly string[]): Promise<number> {
           `${c.dim}│${c.reset}  ${c.cyan}${one.caseName}${c.reset} ${c.dim}(${one.trials} trials, ${one.assertions.passed}/${one.assertions.total} passed)${c.reset}${unscoredNote(one.assertions.unscored)}${one.errored > 0 ? `, ${c.red}${one.errored} errored${c.reset}` : ""}\n${c.dim}│${c.reset}    cost ${range(one.costUSD, formatCost)}   tokens ${range(one.tokens, formatNumber)}`,
       ),
       `${c.dim}└─────────────────────────────────────────────────────${c.reset}`,
-      `${c.dim}Results:${c.reset} ./${path.relative(process.cwd(), outputDir)}`,
+      `${c.dim}Results:${c.reset} ${printedPath(outputDir)}`,
       "",
     ].join("\n"),
   );

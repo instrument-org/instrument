@@ -182,6 +182,37 @@ describe("a quit from outside the app, such as the Dock's Quit", () => {
   });
 });
 
+// A logout in the launch's first moments: the start holds its `before-quit`
+// and asks it again once the quit is started.
+describe("an unattended quit reported before the quit is started", () => {
+  const platform = process.platform;
+
+  afterEach(() => {
+    Object.defineProperty(process, "platform", { value: platform });
+  });
+
+  it("tears down without asking or putting the windows away", async () => {
+    const quit = await loadQuit();
+    const trayUp = await import("@/electron-main/tray/tray-up");
+    const putAway = vi.fn<() => void>();
+    trayUp.setAppMenuQuit(putAway);
+    trayUp.setTrayUp(true);
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    const approve = vi.fn(() => Promise.resolve(false));
+
+    quit.requestUnattendedQuit();
+    quit.startQuit(
+      quitMachine.provide({ actors: { approve: fromPromise(approve) } }),
+      { runningWork },
+    );
+    quit.requestQuit();
+
+    expect(putAway).not.toHaveBeenCalled();
+    expect(approve).not.toHaveBeenCalled();
+    expect(quit.isQuitUnderWay()).toBe(true);
+  });
+});
+
 describe("a quit the app decides on alone", () => {
   let quit: Awaited<ReturnType<typeof loadQuit>>;
 

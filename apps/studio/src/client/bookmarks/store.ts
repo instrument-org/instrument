@@ -90,7 +90,7 @@ export const applyBookmarkOpsAtom = atom(
     { logged = true }: { logged?: boolean } = {},
   ): Promise<void> => {
     if (!get(bookmarksLoadedAtom)) {
-      toast(BOOKMARKS_LOADING);
+      toast.info(BOOKMARKS_LOADING);
       const refused = Promise.reject(
         new Error("The bookmarks are still being read."),
       );

@@ -1,6 +1,11 @@
+import {
+  askThreadForStack,
+  shortenFrames,
+} from "@instrument-org/shared/thread-stacks";
 import fs from "node:fs";
 
-import type { HostThreadStack, HostWatchdogNote } from "./protocol";
+import type { HostWatchdogNote } from "./protocol";
+import { watchParent } from "./watch-parent.ts";
 
 /**
  * The host's watchdog, which runs in a worker thread of the host process
@@ -17,6 +22,11 @@ import type { HostThreadStack, HostWatchdogNote } from "./protocol";
  * main's heartbeat would kill the host, the worker asks the thread for its
  * stack and notes it, which main logs and puts in the report of the kill.
  *
+ * Main's heartbeat kills the host after six unanswered pings, 30 s
+ * (`HOST_UNANSWERED_PINGS_LIMIT`), and every chat's turn ends with it. That
+ * is the budget for any synchronous work on the host's thread, and each
+ * stretch of it stays well under 30 s.
+ *
  * A check that came late was the whole process held (the computer asleep),
  * and that time counts toward no hold of the thread. The worker adds it up
  * for the host to read as `heldMs` (`@instrument-org/shared/process-holds`).
@@ -25,12 +35,25 @@ import type { HostThreadStack, HostWatchdogNote } from "./protocol";
  * thread: main reads the host's stderr, and the host's ports are served by
  * the thread that is held.
  *
- * Runs in the worker as plain Node, so it imports nothing but Node and the
- * protocol's types.
+ * The same worker takes the stack of each shorter stall for the host's stall
+ * line (`runStackSampler`, which `host-watchdog-worker.ts` starts beside this).
+ *
+ * It also ends the host once main is gone and the host's thread has not
+ * ended it within `parentGoneGraceMs`. The host's thread watches for that
+ * itself (`watchParent` in `host-main.ts`), its exit handlers run, but a
+ * thread held in a loop never gets to it, and on Windows nothing else ends
+ * the process: Chromium ends a child whose channel to the browser closed
+ * from its IO thread on macOS and Linux only. A host left running would
+ * still have `workspace.db` and the chats open when the app is opened again.
+ *
+ * Runs in the worker as plain Node, so it imports nothing but Node, the
+ * shared stack sampler, `watch-parent.ts` and the protocol's types.
  */
 
 /** What the host's thread hands the worker. The buffers are shared, the rest copied. */
 export type HostWatchdogData = {
+  /** One `BigInt64Array` slot the host's thread keeps `process.hrtime.bigint()` of its last beat in. */
+  beatAt: SharedArrayBuffer;
   /**
    * Two `Int32Array` slots: the count the host's thread adds one to from its
    * timer, then 1 while its inspector is open and 0 while not.
@@ -46,6 +69,10 @@ export type HostWatchdogData = {
   noteAfterMs: number;
   /** What opens each note's line (`HOST_WATCHDOG_NOTE`). */
   notePrefix: string;
+  /** How long after main is gone the worker ends the host, where the host's thread has not. */
+  parentGoneGraceMs: number;
+  /** The main process, whose end the worker watches for (`watchParent`). */
+  parentPid: number;
   /** How long the thread is held before its stack is taken. */
   stackAfterMs: number;
 };
@@ -126,105 +153,10 @@ export function createHostWatch({
   };
 }
 
-// oxlint-disable-next-line studio/no-word-matching -- V8's stack text, which `Runtime.evaluate` hands back with no structured form
-const FRAME = /^\s*at (?:async )?(?:(.+?) \()?(.+?)(?::(\d+):(\d+))?\)?$/;
-
-/**
- * The frames of a V8 stack, innermost first, each as `name (file:line:column)`
- * with the file's folders left out: a path names the person's home folder,
- * and the bundle's file names are enough to resolve a frame.
- */
-export function framesOfStack(stack: string): string[] {
-  const frames: string[] = [];
-  for (const line of stack.split("\n")) {
-    const match = FRAME.exec(line);
-    if (!match) {
-      continue;
-    }
-    const [, name, place = "", row, column] = match;
-    const where =
-      row && column ? `${fileOf(place)}:${row}:${column}` : fileOf(place);
-    frames.push(name ? `${name} (${where})` : where);
-  }
-  return frames;
-}
-
-/** A frame's file without its folders: Node's own by name, a package's from the package down. */
-function fileOf(place: string) {
-  if (place.startsWith("node:")) {
-    return place;
-  }
-  const slashed = place.replaceAll("\\", "/");
-  const packageAt = slashed.lastIndexOf("/node_modules/");
-  return packageAt === -1
-    ? slashed.slice(slashed.lastIndexOf("/") + 1)
-    : slashed.slice(packageAt + "/node_modules/".length);
-}
-
-/** The frame the question itself adds on top of the stack it asks for. */
-const QUESTION_FRAME = "<anonymous>:1:1";
-
-/**
- * How many frames a note names, the innermost and then the outermost, so a
- * note stays one short line on a pipe main reads line by line.
- */
-const INNER_FRAMES = 8;
-const OUTER_FRAMES = 3;
-
-/** `frames` with the middle of a deep stack left out, marked `…`. */
-function shortened(frames: string[]): string[] {
-  return frames.length > INNER_FRAMES + OUTER_FRAMES
-    ? [...frames.slice(0, INNER_FRAMES), "…", ...frames.slice(-OUTER_FRAMES)]
-    : frames;
-}
-
 type Inspector = typeof import("node:inspector");
 
 /**
- * Asks the host's thread for its stack once: `new Error().stack`, evaluated
- * on that thread through an inspector session connected for the one
- * question. V8 answers at its next interrupt check, in the middle of a loop
- * that never yields, so the stack is the code that was running; a thread
- * inside a native call answers only once it is back in JavaScript. Nothing
- * is paused or left enabled, and no debugger port opens.
- */
-function askThreadForStack(
-  inspector: Inspector,
-  done: (stack: HostThreadStack) => void,
-) {
-  const asked = performance.now();
-  try {
-    const session = new inspector.Session();
-    session.connectToMainThread();
-    session.post(
-      "Runtime.evaluate",
-      { expression: "new Error().stack", returnByValue: true, silent: true },
-      (error, reply) => {
-        const waitedMs = Math.round(performance.now() - asked);
-        session.disconnect();
-        // Whatever the expression gave, which a stack formatter the app
-        // replaced could make something other than text.
-        const stack: unknown = error ? undefined : reply.result.value;
-        if (typeof stack !== "string") {
-          done({ failed: error ? error.message : "the stack was not text" });
-          return;
-        }
-        const frames = framesOfStack(stack);
-        done({
-          frames: shortened(
-            frames[0] === QUESTION_FRAME ? frames.slice(1) : frames,
-          ),
-          waitedMs,
-        });
-      },
-    );
-  } catch (error) {
-    done({ failed: error instanceof Error ? error.message : String(error) });
-  }
-}
-
-/**
- * The worker's loop: checks the host thread's counter every
+ * The worker's loop: checks the host thread's counter and main's pid every
  * `checkEveryMs`, keeps the held total, and writes each note on its own
  * line to `fd`. Runs until the process ends.
  */
@@ -239,6 +171,15 @@ export function runHostWatchdog(data: HostWatchdogData): void {
       // Nowhere to say so: the host's thread is held.
     }
   };
+  watchParent({
+    exit: () => {
+      setTimeout(() => {
+        process.kill(process.pid, "SIGKILL");
+      }, data.parentGoneGraceMs);
+    },
+    intervalMs: data.checkEveryMs,
+    parentPid: data.parentPid,
+  });
   let inspector: Inspector | undefined;
   let noInspector = "";
   try {
@@ -265,7 +206,16 @@ export function runHostWatchdog(data: HostWatchdogData): void {
       return;
     }
     askThreadForStack(inspector, (taken) => {
-      write({ ...stack, stack: taken });
+      write({
+        ...stack,
+        stack:
+          "failed" in taken
+            ? taken
+            : {
+                frames: shortenFrames(taken.frames),
+                waitedMs: Math.round(taken.waitedMs),
+              },
+      });
     });
   }, data.checkEveryMs);
 }

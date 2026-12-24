@@ -229,10 +229,12 @@ function hostConfigOverPort(reached: Set<string>) {
 }
 
 /**
- * The arguments of the functions the host reads its arguments in, to hold
- * the write over its copy of main's state until main applies the notice.
+ * The arguments of the functions the host reads its arguments in: a write
+ * over its copy of main's state, held until main applies the notice, and an
+ * acquire, which names its lease in the request.
  */
 const ARGUMENTS: Partial<Record<keyof typeof CROSSINGS, unknown[]>> = {
+  "hostedLimiter.acquire": [{ key: "" }],
   "storedDefaultModel.save": ["model", {}],
   "tablessPages.keep": [{ chatId: "chat", tabId: StoreId.newTabId() }],
 };

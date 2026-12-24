@@ -272,8 +272,9 @@ one or the other. It no longer does, and a promoted command's redirections behav
 the same as a foreground one's.
 
 What stays true is that the live copy and the final one can differ. The streamed
-copy is in arrival order; the shell renders stdout and then stderr. A command
-writing to both will not match, and `appendFinalOutput` reports the difference
+copy is in arrival order; the shell orders a call's output by statement, each
+pipeline's stdout and then its stderr. A command writing to both by turns will
+not match, and `appendFinalOutput` reports the difference
 under `[final shell output]` rather than silently preferring one. That is the case
 it was written for -- redirects and pipelines make the shell's answer differ from
 what the subprocess below it printed -- and the ordering difference is one more

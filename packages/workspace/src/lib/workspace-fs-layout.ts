@@ -1319,10 +1319,12 @@ export function outsideFolderRefusal(
     return undefined;
   }
   // On Windows a path names its drive (`/c/...`) or a share
-  // (`//server/...`); one that does neither is on no disk.
+  // (`//server/...`); one that does neither is on no disk, but for `/tmp`,
+  // which the shell mounts.
   if (
     process.platform === "win32" &&
-    !/^\/(?:[A-Za-z](?:\/|$)|\/)/.test(path)
+    !/^\/(?:[A-Za-z](?:\/|$)|\/)/.test(path) &&
+    resolveHostPath(layout, path) === null
   ) {
     return `${path} is on no drive. On Windows a path starts with its drive, like /c/Users.`;
   }

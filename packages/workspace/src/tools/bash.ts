@@ -105,6 +105,7 @@ import { WINDOW_ID } from "../schemas/window-id";
 import { systemNote } from "../model-text/notes/system-note";
 import { sessionToolFs } from "../lib/tool-fs";
 import { truncateMiddle } from "../lib/truncate-buffer";
+import { joinedOutput } from "../lib/shell-output-spill";
 import { RelativePathSchema } from "../schemas/paths";
 import { defineCapability } from "../lib/capabilities/define";
 import { modelTool } from "../lib/capabilities/tool";
@@ -198,6 +199,9 @@ async function raceYield<T>(
         onInterrupt = () => {
           resolve("interrupted");
         };
+        if (interrupt?.aborted) {
+          onInterrupt();
+        }
         interrupt?.addEventListener("abort", onInterrupt, { once: true });
       }),
     ]);
@@ -356,6 +360,20 @@ const bashOutputSchema = z.object({
   /** Set when the command outlived `yieldMs` and is still running. */
   processId: z.string().optional(),
   spillFilePath: RelativePathSchema.optional(),
+  /**
+   * Set where the shell wrote the output to `spillFilePath` itself, it being
+   * too large to send whole: the counts of the whole output, of which
+   * `output` is the head and tail.
+   */
+  spilled: z
+    .object({
+      keptHeadBytes: z.number(),
+      keptTailBytes: z.number(),
+      omittedLines: z.number(),
+      totalBytes: z.number(),
+      totalLines: z.number(),
+    })
+    .optional(),
 });
 
 /** Starts a look at the folders a chat's programs write in. */
@@ -385,12 +403,14 @@ async function askToRunAsAdmin({
   partId,
   reason,
   sessionId,
+  signal,
 }: {
   chatId: ChatId;
   command: string;
   partId: StoreId.Part;
   reason: string | undefined;
   sessionId: StoreId.Session;
+  signal: AbortSignal;
 }): Promise<z.output<typeof bashOutputSchema>> {
   const result = (
     admin: "asked" | "refused",
@@ -423,7 +443,7 @@ async function askToRunAsAdmin({
     return result("refused", refusal);
   }
   const askId = await recordAsk(
-    { chatId, partId, ...(reason && { reason }), sessionId },
+    { chatId, partId, ...(reason && { reason }), sessionId, signal },
     "admin",
     command,
   );
@@ -484,6 +504,7 @@ const bashCapability = defineCapability({
               partId,
               reason: input.reason?.trim() || undefined,
               sessionId,
+              signal,
             }),
           );
         }
@@ -498,6 +519,12 @@ const bashCapability = defineCapability({
             output: AMPERSAND_REFUSAL,
           });
         }
+        // A message for the session is heard at the agent's next step, which a
+        // foreground command would hold back for the rest of its window. It never
+        // ends the command: the command moves to the background and keeps
+        // running, and the call returns so the message is heard now. Listened for
+        // from here, so one that comes while the command is being set up counts.
+        using interrupt = interruptibleWait(sessionId);
         const folders = await folderReach(chatId);
         const yieldMs = clampYieldMs(input.yieldMs);
         const watch = await watchChatFolders(chatId, sessionId, input.command);
@@ -552,6 +579,13 @@ const bashCapability = defineCapability({
           return rows.length > 0 ? { ran: rows } : {};
         };
 
+        // Where output too long to show whole is kept. The shell writes it
+        // there itself where it is too large to send (`spillLargeOutput`).
+        const toolOutputFile = RelativePathSchema.parse(
+          path.posix.join(CHAT_FOLDER_NAMES.toolOutput, `${partId}.log`),
+        );
+        const spillTo = absolutePathJoin(workDir(chatId), toolOutputFile);
+
         const handle = startBackgroundRun({
           callerSignal: signal,
           command: input.command,
@@ -564,7 +598,11 @@ const bashCapability = defineCapability({
                     withAppGuideHandOffs(appGuides, () =>
                       withBrowserFollowUp(browserFollowUp, () =>
                         withWindowPictures(windowPictures, () =>
-                          bash.exec(input.command, { signal: runSignal }),
+                          bash.exec(input.command, {
+                            joinOutput: true,
+                            signal: runSignal,
+                            spillTo,
+                          }),
                         ),
                       ),
                     ),
@@ -576,12 +614,16 @@ const bashCapability = defineCapability({
                     (command): command is string => typeof command === "string",
                   )
                 : [];
-              stderr = keptStderr(result.stderr);
+              stderr = keptStderr(
+                `${result.joinedStderr ?? ""}${result.stderr}`,
+              );
               return {
                 exitCode: result.exitCode,
-                output: [result.stdout, result.stderr]
-                  .filter(Boolean)
-                  .join("\n"),
+                output: result.spilled ? result.stdout : joinedOutput(result),
+                ...(result.spilled && {
+                  spilled: result.spilled,
+                  spillFile: { absolute: spillTo, path: toolOutputFile },
+                }),
               };
             } catch (error) {
               if (runSignal.aborted) {
@@ -652,21 +694,11 @@ const bashCapability = defineCapability({
           }
         }
 
-        // A message for the session is heard at the agent's next step, which a
-        // foreground command would hold back for the rest of its window. It never
-        // ends the command: the command moves to the background and keeps
-        // running, and the call returns so the message is heard now.
-        const interrupt = interruptibleWait(sessionId);
-        let outcome;
-        try {
-          outcome = await raceYield(
-            handle.completion,
-            yieldMs,
-            interrupt.signal,
-          );
-        } finally {
-          interrupt.release();
-        }
+        let outcome = await raceYield(
+          handle.completion,
+          yieldMs,
+          interrupt.signal,
+        );
         if (outcome === "interrupted") {
           outcome = await raceYield(handle.completion, MESSAGE_GRACE_MS);
           if (outcome === "still-running") {
@@ -721,18 +753,19 @@ const bashCapability = defineCapability({
         await settleFacts(outcome.output);
 
         // What the model reads of a snapshot the call printed whole has its
-        // closed selects folded, as the snapshot a call ends with does.
-        const output = browserFollowUp.foldOwnSnapshots(outcome.output);
-
-        const { truncated } = truncateMiddle(output);
+        // closed selects folded, as the snapshot a call ends with does. Output
+        // the shell spilled is already in its file, as it was printed.
+        const { spilled } = outcome;
+        const output = spilled
+          ? outcome.output
+          : browserFollowUp.foldOwnSnapshots(outcome.output);
 
         let spillFilePath: undefined | z.output<typeof RelativePathSchema>;
-        if (truncated) {
-          spillFilePath = RelativePathSchema.parse(
-            path.posix.join(CHAT_FOLDER_NAMES.toolOutput, `${partId}.log`),
-          );
-          const absPath = absolutePathJoin(workDir(chatId), spillFilePath);
-          await writeOwnWorkFile(absPath, output, { signal });
+        if (spilled) {
+          spillFilePath = toolOutputFile;
+        } else if (truncateMiddle(output).truncated) {
+          spillFilePath = toolOutputFile;
+          await writeOwnWorkFile(spillTo, output, { signal });
         }
 
         const browserFailures = browserFollowUp.takeFailures(outcome.output);
@@ -747,7 +780,12 @@ const bashCapability = defineCapability({
         const screenshot =
           screenshotPath !== undefined && model.features.includes("inputImage")
             ? await browserScreenshot({
-                files: await sessionToolFs({ chatId, partId, sessionId }),
+                files: await sessionToolFs({
+                  chatId,
+                  partId,
+                  sessionId,
+                  signal,
+                }),
                 hostPath: screenshotPath,
                 signal,
               })
@@ -802,6 +840,7 @@ const bashCapability = defineCapability({
           ...(unshownRefusals.length > 0 ? { unshownRefusals } : {}),
           ...(screenshot ? { screenshot } : {}),
           spillFilePath,
+          ...(spilled ? { spilled } : {}),
           ...(tabPlace ? { tabPlace } : {}),
           ...(windowPicture ? { windowPicture } : {}),
         });
@@ -882,7 +921,9 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       totalBytes,
       totalLines,
       truncated,
-    } = truncateMiddle(output.output);
+    } = output.spilled
+      ? { content: output.output, truncated: true, ...output.spilled }
+      : truncateMiddle(output.output);
 
     const displayOutput = truncated ? content : output.output;
 

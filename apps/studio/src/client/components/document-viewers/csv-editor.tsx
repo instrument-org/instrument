@@ -1,3 +1,4 @@
+import { aboutFile, fileLine } from "@/client/components/toast-leads";
 import { displayLocale } from "@/client/lib/display-locale";
 import {
   ReadOnlyNote,
@@ -425,14 +426,19 @@ function LiveTable({
           }, AGENT_FLASH_MS);
         }
       },
-      onNotes: reportNotes,
+      onNotes: (notes) => {
+        reportNotes(notes, hostPath);
+      },
       onUnsaveable: () => {
         setUnsaveable(true);
       },
       onStatus: (saveStatus, detail) => {
         setStatus(saveStatus);
         if (saveStatus === "error") {
-          toast.error("Couldn’t save your changes", { cause: detail });
+          toast.error("Couldn’t save your changes", {
+            cause: detail,
+            line: fileLine({ path: hostPath }),
+          });
         }
       },
     });
@@ -637,9 +643,11 @@ function readOnlyReason(doc: CsvDocument) {
   return null;
 }
 
-function reportNotes(notes: ReplayNotes) {
+function reportNotes(notes: ReplayNotes, hostPath: string) {
+  const about = aboutFile({ path: hostPath });
   if (notes.keptYours > 0) {
-    toast.message("Kept your version", {
+    toast("Kept your version", {
+      ...about,
       description:
         notes.keptYours === 1
           ? "Instrument also changed a cell you edited, and your version was kept."
@@ -647,12 +655,14 @@ function reportNotes(notes: ReplayNotes) {
     });
   }
   if (notes.byPosition > 0) {
-    toast.message("Please check your edits", {
+    toast("Please check your edits", {
+      ...about,
       description: "Instrument changed the rows or columns you edited.",
     });
   }
   if (notes.lost > 0) {
-    toast.message("Some edits were not applied", {
+    toast("Some edits were not applied", {
+      ...about,
       description:
         "Instrument removed or changed rows you edited or deleted before your change was saved.",
     });

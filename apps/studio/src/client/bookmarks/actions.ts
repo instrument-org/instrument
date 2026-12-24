@@ -1,3 +1,4 @@
+import { aboutPage } from "@/client/components/toast-leads";
 import { type Bookmark, OTHER_ROOT_TITLE } from "@/shared/bookmarks";
 import { toast } from "@/client/lib/toast";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
@@ -102,14 +103,14 @@ export function useAddBookmark() {
   const isLoaded = useAtomValue(bookmarksLoadedAtom);
   return ({ title, url }: { title: string; url: string }) => {
     if (!isLoaded) {
-      toast(BOOKMARKS_LOADING, { description: title || url });
+      toast(BOOKMARKS_LOADING, aboutPage({ title, url }));
       return;
     }
     const { bookmark, isNew } = addToAllBookmarks(store, { title, url });
     if (!isNew) {
-      toast("Already in Bookmarks", { description: bookmark.title || url });
+      toast("Already in Bookmarks", aboutPage({ title: bookmark.title, url }));
       return;
     }
-    toast(`Added to ${OTHER_ROOT_TITLE}`, { description: title || url });
+    toast(`Added to ${OTHER_ROOT_TITLE}`, aboutPage({ title, url }));
   };
 }

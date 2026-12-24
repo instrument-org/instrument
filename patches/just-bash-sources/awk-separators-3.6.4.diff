@@ -1,0 +1,176 @@
+diff --git a/packages/just-bash/src/commands/awk/awk.fields.test.ts b/packages/just-bash/src/commands/awk/awk.fields.test.ts
+index 9ac3807..37486f8 100644
+--- a/packages/just-bash/src/commands/awk/awk.fields.test.ts
++++ b/packages/just-bash/src/commands/awk/awk.fields.test.ts
+@@ -409,3 +409,42 @@ describe("awk field handling", () => {
+     });
+   });
+ });
++
++describe("awk field separator given as an option", () => {
++  it.each([
++    ["-F'|'", "a|b.c"],
++    ["-F.", "a.b|c"],
++    ["-F '*'", "a*b|c"],
++    [`-F'\\'`, "a\\b|c"],
++    ["-v 'FS=|'", "a|b.c"],
++    ["-v FS=,", "a,b|c"],
++  ])("takes %s as the character itself", async (option, line) => {
++    const env = new Bash({ files: { "/in.txt": `${line}\n` } });
++    const result = await env.exec(`awk ${option} '{print NF, $1}' /in.txt`);
++    expect(result).toMatchObject({ exitCode: 0, stderr: "", stdout: "2 a\n" });
++  });
++
++  it("takes a longer separator as a pattern", async () => {
++    const env = new Bash();
++    const result = await env.exec(
++      `echo 'a1b22c' | awk -F'[0-9]+' '{print $1 $2 $3}'`,
++    );
++    expect(result.stdout).toBe("abc\n");
++  });
++
++  it("sets the output separators from -v", async () => {
++    const env = new Bash();
++    const result = await env.exec(
++      `echo 'a b' | awk -v OFS=- -v ORS=';' '{print $1, $2}'`,
++    );
++    expect(result.stdout).toBe("a-b;");
++  });
++
++  it("takes the character FS is set to in the program", async () => {
++    const env = new Bash();
++    const result = await env.exec(
++      `echo 'a|b' | awk 'BEGIN{FS="|"} {print $2}'`,
++    );
++    expect(result.stdout).toBe("b\n");
++  });
++});
+diff --git a/packages/just-bash/src/commands/awk/awk2.ts b/packages/just-bash/src/commands/awk/awk2.ts
+index 2a26147..05b050d 100644
+--- a/packages/just-bash/src/commands/awk/awk2.ts
++++ b/packages/just-bash/src/commands/awk/awk2.ts
+@@ -8,7 +8,6 @@ import { decodeBytesToUtf8 } from "../../encoding.js";
+ import { rethrowFatalExecutionError } from "../../fatal-execution-error.js";
+ import { mapToRecord } from "../../helpers/env.js";
+ import { ExecutionLimitError } from "../../interpreter/errors.js";
+-import { ConstantRegex, createUserRegex } from "../../regex/index.js";
+ import {
+   assertDefenseContext,
+   awaitWithDefenseContext,
+@@ -22,11 +21,13 @@ import type {
+ import { hasHelpFlag, showHelp, unknownOption } from "../help.js";
+ import { utf8ByteLength } from "../printf/escapes.js";
+ import type { AwkProgram } from "./ast.js";
++import { setFieldSeparator } from "./interpreter/fields.js";
+ import {
+   type AwkFileSystem,
+   AwkInterpreter,
+   createRuntimeContext,
+ } from "./interpreter/index.js";
++import { setVariable } from "./interpreter/variables.js";
+ import { AwkParser } from "./parser2.js";
+ 
+ const awkHelp = {
+@@ -58,9 +59,6 @@ export const awkCommand2: RuntimeCommand = {
+       return showHelp(awkHelp);
+     }
+ 
+-    let fieldSep: import("../../regex/index.js").RegexLike = new ConstantRegex(
+-      /\s+/,
+-    );
+     let fieldSepStr = " ";
+     // Use null-prototype to prevent prototype pollution with user-controlled -v names
+     const vars: Record<string, string | number> = Object.create(null);
+@@ -71,11 +69,9 @@ export const awkCommand2: RuntimeCommand = {
+       const arg = args[i];
+       if (arg === "-F" && i + 1 < args.length) {
+         fieldSepStr = processEscapes(args[++i]);
+-        fieldSep = createFieldSepRegex(fieldSepStr);
+         programIdx = i + 1;
+       } else if (arg.startsWith("-F")) {
+         fieldSepStr = processEscapes(arg.slice(2));
+-        fieldSep = createFieldSepRegex(fieldSepStr);
+         programIdx = i + 1;
+       } else if (arg === "-v" && i + 1 < args.length) {
+         const assignment = args[++i];
+@@ -152,7 +148,6 @@ export const awkCommand2: RuntimeCommand = {
+     // Create runtime context
+     const execFn = ctx.exec;
+     const runtimeCtx = createRuntimeContext({
+-      fieldSep,
+       maxIterations: ctx.limits.maxAwkIterations,
+       maxOutputSize: Math.min(
+         ctx.limits.maxStringLength,
+@@ -171,9 +166,13 @@ export const awkCommand2: RuntimeCommand = {
+       coverage: ctx.coverage,
+       requireDefenseContext: ctx.requireDefenseContext,
+     });
+-    runtimeCtx.FS = fieldSepStr;
+-    // Use Object.assign with null-prototype to preserve safety
+-    runtimeCtx.vars = Object.assign(Object.create(null), vars);
++    setFieldSeparator(runtimeCtx, fieldSepStr);
++    // Null-prototype to preserve safety; a built-in name such as FS or OFS
++    // sets the built-in.
++    runtimeCtx.vars = Object.create(null);
++    for (const name of Object.keys(vars)) {
++      setVariable(runtimeCtx, name, vars[name]);
++    }
+ 
+     // Set up ARGC/ARGV
+     // ARGV[0] is "awk", ARGV[1..n] are the input files
+@@ -369,30 +368,6 @@ function processEscapes(str: string): string {
+     .replace(/\\\\/g, "\\");
+ }
+ 
+-function createFieldSepRegex(
+-  sep: string,
+-): import("../../regex/index.js").UserRegex {
+-  if (sep === " ") {
+-    return createUserRegex("\\s+");
+-  }
+-
+-  const regexMetachars = /[[\](){}.*+?^$|\\]/;
+-  if (regexMetachars.test(sep)) {
+-    try {
+-      return createUserRegex(sep);
+-    } catch (error) {
+-      rethrowFatalExecutionError(error);
+-      return createUserRegex(escapeForRegex(sep));
+-    }
+-  }
+-
+-  return createUserRegex(escapeForRegex(sep));
+-}
+-
+-function escapeForRegex(str: string): string {
+-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+-}
+-
+ import type { CommandFuzzInfo } from "../fuzz-flags-types.js";
+ 
+ export const flagsForFuzzing: CommandFuzzInfo = {
+diff --git a/packages/just-bash/src/commands/awk/interpreter/fields.ts b/packages/just-bash/src/commands/awk/interpreter/fields.ts
+index 4a0a829..4385660 100644
+--- a/packages/just-bash/src/commands/awk/interpreter/fields.ts
++++ b/packages/just-bash/src/commands/awk/interpreter/fields.ts
+@@ -147,12 +147,19 @@ export function setFieldSeparator(ctx: AwkRuntimeContext, fs: string): void {
+   ctx.FS = fs;
+   if (fs === " ") {
+     ctx.fieldSep = new ConstantRegex(/\s+/);
++  } else if (fs.length === 1) {
++    // POSIX: any other single character is itself, not a pattern.
++    ctx.fieldSep = createUserRegex(escapeForRegex(fs));
+   } else {
+     try {
+       ctx.fieldSep = createUserRegex(fs);
+     } catch (error) {
+       rethrowFatalExecutionError(error);
+-      ctx.fieldSep = createUserRegex(fs.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
++      ctx.fieldSep = createUserRegex(escapeForRegex(fs));
+     }
+   }
+ }
++
++function escapeForRegex(str: string): string {
++  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
++}

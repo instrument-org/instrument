@@ -102,7 +102,10 @@ function launch(): LaunchUpgrades {
       calls.push("main: noteStartedOver");
     },
     openedWithoutRecords: rootDir,
+    quitUnderWay: () => false,
+    rewriteStoredPaths: () => [],
     rootDir,
+    runEndedUnder: () => false,
     settleDrafts: () => {
       calls.push("main: settleDrafts");
       return Promise.resolve({
@@ -115,6 +118,7 @@ function launch(): LaunchUpgrades {
       return step();
     },
     userDataDir: base,
+    whileUpdating: (step) => step(),
     withholdChats: () => {
       calls.push("main: withholdChats");
       return Promise.resolve();

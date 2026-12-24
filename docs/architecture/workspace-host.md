@@ -33,13 +33,15 @@ Every oRPC port posts structured clones: bytes cross as themselves, a stream as 
 5. Main calls `start` on the control port, the first run once the launch's upgrades are done, a later one at once, told first the chats main keeps out of the list. The host installs its reporter, through which every error the workspace reports (`report` in [`reporter.ts`](../../packages/workspace/src/lib/reporter.ts)) goes to main as a notice of the telemetry service, with the host's last calls as its breadcrumbs. It builds the workspace config of main's services, through its client of them (`MainClient`), and the start values, publishes it as the one `getWorkspaceConfig()` reads, and starts the workspace on that same object (`startInHost` in [`boot.ts`](../../packages/workspace/src/lib/workspace-host/boot.ts)).
 6. Main notes the run started: its calls reach it from then (`hostClient`), the guests main's browser has up are told to it (`registerTabGuests`), and each window gets a port to it.
 
-The launch puts its windows up while this goes on (`bootstrapPrimaryInstance` in [`index.ts`](../../apps/studio/src/electron-main/index.ts)). No window reads the workspace before the launch's upgrades are done: main serves the windows' routes once the workspace's start in main is done, a window's changes to the drafts and bookmarks wait for it (`whenStartSettled`), and a call through `hostClient` made once main forked the host waits for the first run, however long it takes to start, or fails once no run follows. A start retried after it failed (setup's folder step) runs only what it left undone, and forks a host afresh only where the last one stopped for good (`createWorkspaceActor`).
+The launch puts its windows up while this goes on (`bootstrapPrimaryInstance` in [`index.ts`](../../apps/studio/src/electron-main/index.ts)). No window reads the workspace before the launch's upgrades are done: main serves the windows' routes once the workspace's start in main is done, a window's changes to the drafts and bookmarks wait for it, kept in the machine folder until those open, so a quit during the upgrades leaves them to the next launch ([drafts.md](drafts.md#one-writer-ops-in-snapshots-out)), and a call through `hostClient` made once main forked the host waits for the first run, however long it takes to start, or fails once no run follows. A start retried after it failed (setup's folder step) runs only what it left undone, and forks a host afresh only where the last one stopped for good (`createWorkspaceActor`).
 
 A run that does not answer `hello` in 10 seconds, or `start` in 2 minutes, is killed. Where no run links in a minute, main gives up on the host, and Help says Instrument needs to restart.
 
 ## Main's state and the inbox
 
 The workspace reads some of main's state synchronously: the connections main signs in to (Instrument's, with the sign-in's token, and Claude Code's accounts) and the accounts signed out, preferences and flags, which chat drives which tab, the browser's guests. The host keeps a copy (`MainState`): main sends each run all of it first and then each change (`mainStateChanged`), and the config the host runs on answers those reads from the copy (`mirror` in `CROSSINGS`).
+
+Main's time zone goes the same way. Chromium follows a change of the system's zone in main and not in a utility process, so main reads its zone again as the computer wakes, as a window comes to the front and once a minute, and the host, told a zone other than its own, reads its zone again by setting `TZ` and deleting it (`followTimeZone` in [`time-zone.ts`](../../packages/workspace/src/lib/workspace-host/main-state/time-zone.ts)).
 
 What main tells the host one way goes through the inbox: the messages told in one tick go as one batch, numbered from 1 in each run, and the host applies them in that order, each after the one before has finished. Each message's rule is in `INBOX`: whether one told before the workspace started is dropped or waits, and how a later run hears of it.
 
@@ -49,16 +51,17 @@ What main tells the host one way goes through the inbox: the messages told in on
 
 ## Restart
 
-The supervisor ([`workspace-host-supervisor.ts`](../../apps/studio/src/electron-main/lib/workspace-host-supervisor.ts)) pings a started host every 5 seconds and kills one that leaves six pings in a row unanswered, counting none while its inspector is open. A watchdog thread in the host takes the held thread's stack first, for the log and Help. The host starts with a 2 GB heap limit (`HOST_HEAP_LIMIT_MB`, through `--js-flags`), so a runaway ends as `oom` and is started again; a development run opens its inspector on the port `INSTRUMENT_INSPECT_HOST` names (`studio-drive boot --inspect-host`).
+The supervisor ([`workspace-host-supervisor.ts`](../../apps/studio/src/electron-main/lib/workspace-host-supervisor.ts)) pings a started host every 5 seconds and kills one that leaves six pings in a row unanswered, counting none while its inspector is open. A kill ends every chat's turn, so 30 seconds is the budget for any synchronous work on the host's thread: each stretch of it stays well under that, behind a worker's time limit (web_fetch's HTML conversion has 15 seconds) or a cap on what it walks where it can grow. The whole-chat rework per record has none ([host-redoes-whole-chat-work-per-record.md](../findings/host-redoes-whole-chat-work-per-record.md)). A watchdog thread in the host takes the held thread's stack first, for the log and Help. The same thread ends the host where main is gone and the host's own thread has not ended it within 2 seconds (`watchParent` on each): on Windows nothing else ends a host held in a loop, since Chromium ends a child whose channel to the browser closed from its IO thread on macOS and Linux only. The same thread takes the stack of each shorter stall, the way main's freeze watchdog does ([what a stall line says](crashes-and-freezes.md#what-a-stall-line-says)), so a `Host thread stalled for <N>ms <calls>; <measures>; <stack>` line in main's log names the JavaScript that held the host. The host starts with a 2 GB heap limit (`HOST_HEAP_LIMIT_MB`, through `--js-flags`), so a runaway ends as `oom` and is started again; a development run opens its inspector on the port `INSTRUMENT_INSPECT_HOST` names (`studio-drive boot --inspect-host`).
 
-A run that ends is followed by the next after 1, 5 and then 15 seconds, up to three ends an hour. An end that a new run would repeat (another build, a start that failed or timed out, a start the host could not read) is never followed. When no run follows, main tells every window (`workspace-stopped`), and Help says Instrument needs to restart and offers a restart.
+A run that ends is followed by the next after 1, 5 and then 15 seconds, up to three ends an hour. An end that a new run would repeat (another build, a start that failed or timed out, a start the host could not read) is never followed. When no run follows, main tells every window (`workspace-stopped`), and Help says Instrument needs to restart and offers a restart. With no window up and a chat scheduled on this computer, a system notification says so too (`noteChatsStopped` in [`tray.ts`](../../apps/studio/src/electron-main/tray/tray.ts)), since the scheduled runs stop with the host.
 
 When a run ends:
 
-- A call in flight on it fails with `LinkClosedError` and is never made again, since calls are not idempotent. A call made between runs waits for the next run (`HOST_RUN_WAIT_MS`).
+- A call in flight on it fails with `LinkClosedError` and is never made again, since calls are not idempotent. The launch's upgrades, each step idempotent, are the exception: a step the run ended under throws that on, and the upgrades are made again, once, on the next run (`againOnNextRun`), so a chat on its database alone stays out of the list. A call made between runs waits for the next run (`HOST_RUN_WAIT_MS`).
 - Each stream main follows is opened again on the next run and read again whole ([`follow-host.ts`](../../apps/studio/src/electron-main/lib/follow-host.ts)). A window gets a new port and calls each of its streams again.
 - Main ends the process trees the run started (`processes.treeStarted`) and its shells.
 - The next run reads the turns it cut off as interrupted, and takes up the scheduled runs it had under way.
+- After an end that cut off its run (`CUT_OFF`: a crash, or a kill from outside the app such as Force Quit or the system ending it for memory, outside the quit), each chat the host last said was at work (`internal.chats.atWork`, by `Chat.working`, so a chat waiting on a question while a task of its works counts) gets the notification its settling would have, saying it was interrupted (`notifyTurnsCutOff`): no settle comes for a turn cut off, and the run that could be asked has ended.
 
 ## Quit
 
@@ -70,7 +73,9 @@ The quit stops the host stage by stage, each stage bounded by its own deadline, 
 4. The records copier sends what was just written.
 5. The host is asked to `shutdown`, and killed if it has not exited in a second.
 
-The host ignores a stop of the app's process group, so only these stages end it.
+The host ignores a stop of the app's process group, so only these stages end it, or main going. Where main is gone (its port closes, or its pid no longer answers), the host writes why to stderr, runs its exit handlers and ends itself with SIGKILL ([`end-at-once.ts`](../../packages/workspace/src/lib/workspace-host/end-at-once.ts)), since `process.exit` waits for every file read under way and one of a file iCloud evicted may never end.
+
+The quit's question reads main's one list of what quitting now would cost ([`quit-reasons.ts`](../../apps/studio/src/electron-main/lib/quit-reasons.ts)): the chats at work and the jobs they left running, asked of the host at each quit, the downloads, the scheduled chats, and an upgrade of the workspace folder while a step with work runs (a step that only looks and finds its work done, as on most launches, adds nothing). The quit is set up as the start forks the host, before the launch's upgrades, so a quit asked while a step with work runs, or hangs, asks whether to quit anyway, and Quit Anyway stops the host mid-step, which the next launch finishes, each step being safe to cut off as a Force Quit would; no step after it runs, and the one it cut off is not reported (`isQuitUnderWay` in `upgrade-workspace.ts`). A quit asked before then waits and is asked again once the quit is set up (`openWindowsWhileStarting`), and one a logout or shutdown reported meanwhile stays unattended (`requestUnattendedQuit`).
 
 ## What crosses, and why it lives where it does
 
@@ -78,7 +83,7 @@ Every function of the workspace config is sorted once in `CROSSINGS`, and `proto
 
 | How it crosses | Direction | What it is |
 | --- | --- | --- |
-| `call` | host to main | Answered once by main (88 rows). |
+| `call` | host to main | Answered once by main (89 rows). |
 | `json` | host to main | Answered once by main as JSON text, which costs main one `JSON.stringify` where a large object would cost it oRPC's walk and a structured clone (1 row: the browser's CDP commands). |
 | `stream` | host to main | Items main yields until the call's signal aborts (4 rows: the browser's events and three of the copier's). |
 | `notice` | host to main | Told one way through the notice lane (21 rows). |
@@ -88,11 +93,11 @@ Every function of the workspace config is sorted once in `CROSSINGS`, and `proto
 | Host procedure | main or a window to host | A call or stream of the host's router (`HOST_STREAMS` names the streams outside a `live` or `events` group). |
 | Granted port | main to host | A `main`, `host`, `shell` or `window` port, over the control port. |
 
-Why each of the 114 rows main serves lives in main (`WHY_IN_MAIN`):
+Why each of the 115 rows main serves lives in main (`WHY_IN_MAIN`):
 
 | Reason | Rows | What holds it in main |
 | --- | --- | --- |
-| `electron` | 46 | Only Electron's main process has it: the in-app browser's views and sessions (25 rows), printing, the window camera, the Trash, forking a utility process (the shell), the proxy settings and app paths, the crash reporter, the keychain that seals the host's key files, and a ChatGPT or Grok sign-in's callback server, page and window. |
+| `electron` | 47 | Only Electron's main process has it: the in-app browser's views and sessions (26 rows), printing, the window camera, the Trash, forking a utility process (the shell), the proxy settings and app paths, the crash reporter, the keychain that seals the host's key files, and a ChatGPT or Grok sign-in's callback server, page and window. |
 | `secret` | 20 | A credential main keeps encrypted: the apps' credentials and OAuth sign-ins (13 rows), the Instrument account, its state and the connection made of its token, what a web search is sent with, signed with the account's token, a request signed with it (location), and the platform's refusals (refusal reports, a search refused for the plan). |
 | `main-store` | 23 | A store main writes and its windows read: the agent's settings, the apps' connections, the default models, the model routes the host keeps in the workspace's state, the connections and signed-out accounts the host tells main of, the drafts, the tabless pages and setup guides, the person's history, the workspace's layout marks, main's log. |
 | `shared-limit` | 16 | One thing the whole app keeps across runs: the hosted limiter's leases, the records copier, this device's one sender (12 rows), and the process trees main ends when a run does. |

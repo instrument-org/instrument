@@ -31,7 +31,7 @@ import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { createWriteQueue } from "../create-write-queue";
 import { getCurrentDate } from "../get-current-date";
-import { hostPathWithin } from "../host-path";
+import { canonicalizeThroughMissing, hostPathWithin } from "../host-path";
 import { appBundleId, grantApp } from "../permissions/apps";
 import { setDenied } from "../permissions/denials";
 import {
@@ -77,7 +77,7 @@ import { grantFile, grantFolder } from "./grants";
 import { askedFromElsewhere } from "./tasks-elsewhere";
 import { wakeChatForApp } from "./wake";
 import { enqueueWake, saveNote, type WakePart } from "./wake-queue";
-import { askWindow } from "./window-tab";
+import { chatTabs } from "./chat-page-tabs";
 
 /**
  * The driver: on the computer an ask belongs to, and only there, moves
@@ -1127,7 +1127,7 @@ export async function refreshSignIn(
     return wrote;
   }
   const others = progress.filter((app) => app.slug !== event?.slug);
-  const told = [
+  const events = [
     ...(event ? [event] : []),
     ...(await Promise.all(
       others.map((app) =>
@@ -1140,20 +1140,6 @@ export async function refreshSignIn(
       ),
     )),
   ];
-  // The account a sign-in learned is on the connection, where the event,
-  // read from the manifest, does not look; told per app, so the note does
-  // not ask the agent to name an account it already has.
-  const accounts = new Map(
-    progress.flatMap((app) =>
-      app.account === undefined ? [] : [[app.slug, app.account] as const],
-    ),
-  );
-  const events = told.map((each) => {
-    const account = each.account ?? accounts.get(each.slug);
-    return account === undefined || each.event !== "connected"
-      ? each
-      : { ...each, account };
-  });
   return write(chatId, ask.id, ({ ask: now }) =>
     now.kind === "sign-in" && now.stage.is !== "closed"
       ? {
@@ -1300,6 +1286,42 @@ export async function answerPrintAsk(
   }
   await appendAnswer(chatId, askId, { kind: "print", ...given });
   driveAsks(chatId, workspaceRef).catch(report);
+}
+
+/**
+ * Answers this computer's open cards for a file the person printed from its
+ * own tab, in every chat, as printed from the system Print dialog: the card
+ * would otherwise go on asking to print what is already on paper.
+ */
+export async function answerPrintedFile(
+  file: AbsolutePath,
+  workspaceRef: Workspace,
+): Promise<void> {
+  // As a card's file is kept: with every link on its way followed.
+  const printed = canonicalizeThroughMissing(file) ?? file;
+  for (const chatId of listChatIds()) {
+    try {
+      for (const { ask, live, pending } of await chatAskStatesOf(chatId)) {
+        if (
+          live &&
+          pending === undefined &&
+          ask.kind === "print" &&
+          ask.stage.is === "open" &&
+          ask.device === thisDevice() &&
+          hostPathWithin(ask.file, printed) === "/"
+        ) {
+          await answerPrintAsk(
+            chatId,
+            ask.id,
+            { decision: "in-dialog" },
+            workspaceRef,
+          );
+        }
+      }
+    } catch (error) {
+      report(error);
+    }
+  }
 }
 
 /** Cancels the job a print card is printing; the card closes once the printer lets it go. */
@@ -1605,9 +1627,31 @@ export async function driveOwedAsks(workspaceRef: Workspace): Promise<void> {
 }
 
 /**
+ * Closes a page's card because the human check the page was has been passed
+ * (`watch-human-check.ts`), unless an answer to it is already on its way.
+ */
+export async function closePassedCheck(
+  chatId: ChatId,
+  ask: PermissionAskRecord,
+): Promise<void> {
+  const outcome = permissionOutcome({
+    answer: "allowed",
+    checkPassed: true,
+    kind: ask.on,
+    target: ask.target,
+    ...(await pageNow(chatId, ask)),
+  });
+  await write(chatId, ask.id, ({ ask: now, pending }) =>
+    now.stage.is === "open" && !pending
+      ? { ...now, stage: closedStage(outcome, undefined) }
+      : undefined,
+  );
+}
+
+/**
  * Where a waited-on page stands as the person answers: the chat's tab as the
  * window has it now, or as the card showed it when the window does not say.
- * A tab the window no longer lists is `closed`, as when a sign-in finished
+ * A tab gone from the chat's group is `closed`, as when a sign-in finished
  * in a tab of its own.
  */
 async function pageNow(
@@ -1617,19 +1661,15 @@ async function pageNow(
   closed?: true;
   page?: { title: string; url: string };
 }> {
-  const listed = await askWindow({
-    action: { kind: "list" },
-    askedBy: chatId,
-    group: chatId,
-  }).catch(() => undefined);
-  if (listed?.pages === undefined) {
-    return ask.page ? { page: ask.page } : {};
-  }
-  const tab = listed.pages.find((each) => each.id === ask.target);
+  const listed = await chatTabs(chatId).catch(() => undefined);
+  const tab = listed?.pages.find((each) => each.id === ask.target);
   if (tab) {
     return { page: { title: tab.title, url: tab.url } };
   }
-  return { closed: true, ...(ask.page && { page: ask.page }) };
+  return {
+    ...(listed?.standing !== undefined && { closed: true }),
+    ...(ask.page && { page: ask.page }),
+  };
 }
 
 /**

@@ -1,3 +1,4 @@
+import { InstrumentLead } from "@/client/components/toast-brand-leads";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { Button } from "@/client/components/ui/button";
@@ -473,6 +474,7 @@ export function useRestartToUpdate(status: string | undefined) {
       toast.info(`Getting version ${result.version} instead`, {
         description:
           "A newer version was just released. You can install it once the download finishes.",
+        lead: <InstrumentLead />,
       });
     }
   };

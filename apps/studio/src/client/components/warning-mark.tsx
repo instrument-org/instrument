@@ -1,10 +1,14 @@
+import { cn } from "@/client/lib/utils";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 
-/** The amber mark a step or a turn that went wrong wears. */
-export function WarningMark() {
+/** The amber mark a step, a task or a box that went wrong wears. */
+export function WarningMark({ className }: { className?: string }) {
   return (
-    <span className="flex size-5 shrink-0 items-center justify-center rounded-lg bg-warning-500/15">
-      <WarningIcon className="size-3 text-warning-700 dark:text-warning-300" />
-    </span>
+    <WarningIcon
+      className={cn(
+        "size-4 shrink-0 text-warning-700 dark:text-warning-300",
+        className,
+      )}
+    />
   );
 }

@@ -66,7 +66,15 @@ export type ItemKind = "file" | "folder" | "link" | "package";
 /** The person's answer for a clash. */
 export type Answer = "keepBoth" | "replace" | "skip";
 
-type PlaceSource = {
+/** What a clash says of a thing beside its kind, as the disk gave it with the kind. */
+type Facts = {
+  /** When it was last changed, in ms. */
+  modifiedAt?: number;
+  /** A file's bytes; left out for anything else, whose own size says nothing of what is in it. */
+  size?: number;
+};
+
+type PlaceSource = Facts & {
   /** Above it, nearest first: the folder it is in, then each folder above that. */
   above: readonly Identity[];
   identity: Identity;
@@ -78,7 +86,11 @@ type PlaceSource = {
 };
 
 /** Something already in the destination. */
-export type PlaceEntry = { identity: Identity; kind: ItemKind; name: string };
+export type PlaceEntry = Facts & {
+  identity: Identity;
+  kind: ItemKind;
+  name: string;
+};
 
 /** How the destination's disk tells names apart. */
 export type NameRules = {
@@ -116,14 +128,19 @@ export type PlaceRequest = {
   token: string;
 };
 
-export type Clash = {
+export type Clash = Facts & {
   kind: ItemKind;
   name: string;
   path: string;
   /** Whether Replace may be answered: not for an earlier source, one of the sources, or a folder holding one. */
   replaceable: boolean;
-  /** What it clashes with: what kind of thing, and which, for a Replace to name what it replaces. */
-  with: { by: "entry" | "source"; identity: Identity; kind: ItemKind };
+  /** What it clashes with: what kind of thing, where it is, and which, for a Replace to name what it replaces. */
+  with: Facts & {
+    by: "entry" | "source";
+    identity: Identity;
+    kind: ItemKind;
+    path: string;
+  };
 };
 
 export type Step =
@@ -196,12 +213,15 @@ const isAlreadyThere = (source: PlaceSource, request: PlaceRequest) => {
  * Finder does.
  */
 export function clashesOf(request: PlaceRequest): Clash[] {
-  const taken = new Map<
-    string,
-    { by: "entry" | "source"; identity: Identity; kind: ItemKind }
-  >();
+  const taken = new Map<string, Clash["with"]>();
   for (const entry of request.entries) {
-    taken.set(nameKey(entry.name, request.names), { ...entry, by: "entry" });
+    taken.set(nameKey(entry.name, request.names), {
+      ...factsOf(entry),
+      by: "entry",
+      identity: entry.identity,
+      kind: entry.kind,
+      path: request.join(request.folder.path, entry.name),
+    });
   }
   const clashes: Clash[] = [];
   for (const source of request.sources) {
@@ -212,21 +232,31 @@ export function clashesOf(request: PlaceRequest): Clash[] {
     const there = taken.get(key);
     if (there) {
       clashes.push({
+        ...factsOf(source),
         kind: source.kind,
         name: source.name,
         path: source.path,
         replaceable:
           there.by === "entry" && !isGuarded(there.identity, request),
-        with: { by: there.by, identity: there.identity, kind: there.kind },
+        with: there,
       });
     }
     taken.set(key, {
+      ...factsOf(source),
       by: "source",
       identity: source.identity,
       kind: source.kind,
+      path: source.path,
     });
   }
   return clashes;
+}
+
+function factsOf({ modifiedAt, size }: Facts): Facts {
+  return {
+    ...(modifiedAt !== undefined && { modifiedAt }),
+    ...(size !== undefined && { size }),
+  };
 }
 
 /** Whether something in the destination is one of the sources, or holds one. */

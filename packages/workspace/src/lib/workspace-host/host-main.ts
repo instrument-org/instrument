@@ -5,7 +5,8 @@ import createHtmlToMarkdownWorker from "../html-to-markdown/worker?nodeWorker";
 import { setPictureWorkerFactory } from "../pictures/run-job";
 import createPictureWorker from "../pictures/worker?nodeWorker";
 import { installWatcherWorker } from "../watcher-worker/install";
-import { type HostPort, watchParent } from "./host";
+import { endAtOnce } from "./end-at-once";
+import { type HostPort } from "./host";
 import { startHostWatchdog } from "./host-watchdog";
 import createWatchdogWorker from "./host-watchdog-worker?nodeWorker";
 import {
@@ -14,6 +15,7 @@ import {
   HostStartSchema,
 } from "./protocol";
 import { runHost } from "./run-host";
+import { watchParent } from "./watch-parent";
 
 /**
  * The workspace's host process: an Electron utility process the main
@@ -76,7 +78,7 @@ const parentPort = process.parentPort as ParentPort;
 
 watchParent({
   exit: () => {
-    exitWith(0, `its main process ${start.parentPid} is gone`);
+    endAtOnce(`its main process ${start.parentPid} is gone`);
   },
   intervalMs: PARENT_CHECK_MS,
   parentPid: start.parentPid,
@@ -92,11 +94,12 @@ setPictureWorkerFactory(createPictureWorker);
 installWatcherWorker();
 
 // A held thread told to main and its stack taken from a worker before
-// main's heartbeat kills the host.
-const watchdog = startHostWatchdog(createWatchdogWorker);
+// main's heartbeat kills the host, and a stalled one's for its stall line.
+const watchdog = startHostWatchdog(createWatchdogWorker, start.parentPid);
 
 runHost<HostPort>({
   asHostPort: (port) => port,
+  endWithoutMain: endAtOnce,
   exit: exitWith,
   grants: (listener) => {
     parentPort.on("message", ({ data, ports }) => {
@@ -104,6 +107,6 @@ runHost<HostPort>({
     });
   },
   loadedAt,
-  onTick: watchdog.beat,
   start,
+  watchdog,
 });

@@ -94,6 +94,16 @@ async function freshMain(
 
 /** What the host calls of main here, as it crosses: a row's arguments in, its answer as main stamped it out. */
 type MainOverPort = {
+  config: {
+    browser: {
+      whenTargetDestroyed: Client<
+        Record<never, never>,
+        { args: unknown[]; signals: unknown[] },
+        unknown,
+        Error
+      >;
+    };
+  };
   services: {
     hostSetup: {
       startValues: Client<
@@ -321,6 +331,23 @@ describe("main's side of each run of the host process", () => {
       ?.services.hostSetup.startValues({ args: [], signals: [] });
 
     expect(tracked).toEqual(["host.services.hostSetup.startValues"]);
+  });
+
+  it("leaves a watch for a tab's end out of main's stall log, since it waits for as long as the tab lives", async () => {
+    const main = await freshMain();
+    const { runs } = serveRuns(main);
+    const first = hostRun(1);
+    void runs.linked(first.served);
+    await settle();
+    tracked.length = 0;
+
+    // No browser is in this config, so the call fails once it is in.
+    await first
+      .main()
+      ?.config.browser.whenTargetDestroyed({ args: ["tab_1"], signals: [] })
+      .catch(() => undefined);
+
+    expect(tracked).toEqual([]);
   });
 
   it("ends what a run's link held once the run ends, or a port to it closes", async () => {

@@ -49,6 +49,7 @@ export function useFolderMenus({
   focusBrowser,
   folderOnScreenPath,
   hasPreviewSpace,
+  infoItems,
   isApp,
   keptInPlace,
   moveClipboardInto,
@@ -81,6 +82,8 @@ export function useFolderMenus({
   focusBrowser: () => void;
   folderOnScreenPath: string | undefined;
   hasPreviewSpace: boolean;
+  /** What the info card says of everything selected. */
+  infoItems: FileInfoItem[];
   isApp: OpenItems["isApp"];
   keptInPlace: ReturnType<typeof useKeptInPlace>;
   moveClipboardInto: ReturnType<typeof useFolderPaste>["moveClipboardInto"];
@@ -140,7 +143,7 @@ export function useFolderMenus({
       onInfo:
         onInfoShow && picked.length > 0
           ? () => {
-              onInfoShow(picked.flatMap(infoItemOf));
+              onInfoShow(group ? infoItems : picked.flatMap(infoItemOf));
             }
           : undefined,
       onTrash: () => void trash(picked),

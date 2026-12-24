@@ -230,7 +230,13 @@ async function agentAsks(
   expect(saved.isOk()).toBe(true);
   // What the call's own run records.
   await recordQuestion(
-    { chatId, messageId, partId: part.metadata.id, sessionId },
+    {
+      chatId,
+      messageId,
+      partId: part.metadata.id,
+      sessionId,
+      signal: undefined,
+    },
     part.input.questions,
     { held },
   );
@@ -1495,7 +1501,13 @@ describe("listChats", () => {
     // What the call's own run records.
     const reminders = [{ name: "Reminders", slug: "apple-reminders" }];
     await recordSignIn(
-      { chatId: await chatFor(sessionId), messageId, partId, sessionId },
+      {
+        chatId: await chatFor(sessionId),
+        messageId,
+        partId,
+        sessionId,
+        signal: undefined,
+      },
       reminders,
       undefined,
     );
@@ -1527,7 +1539,13 @@ describe("listChats", () => {
       updatedAt: 1,
     });
     await recordSignIn(
-      { chatId: await chatFor(sessionId), messageId, partId, sessionId },
+      {
+        chatId: await chatFor(sessionId),
+        messageId,
+        partId,
+        sessionId,
+        signal: undefined,
+      },
       reminders,
       undefined,
       { id: StoreId.newPartId() },
@@ -1597,7 +1615,13 @@ describe("listChats", () => {
       await chatFor(sessionId),
     );
     await recordSignIn(
-      { chatId: await chatFor(sessionId), messageId, partId, sessionId },
+      {
+        chatId: await chatFor(sessionId),
+        messageId,
+        partId,
+        sessionId,
+        signal: undefined,
+      },
       [{ name: "Reminders", slug: "apple-reminders" }],
       undefined,
     );
@@ -1627,7 +1651,7 @@ describe("listChats", () => {
       });
       vi.setSystemTime(at(3));
       await recordAsk(
-        { chatId: await chatFor(sessionId), sessionId },
+        { chatId: await chatFor(sessionId), sessionId, signal: undefined },
         "folder",
         path.join(os.homedir(), "Pantry"),
       );
@@ -1695,7 +1719,7 @@ describe("listChats", () => {
       // not the user speaking past it.
       vi.setSystemTime(at(2).getTime() + 30_000);
       await recordAsk(
-        { chatId: await chatFor(sessionId), sessionId },
+        { chatId: await chatFor(sessionId), sessionId, signal: undefined },
         "folder",
         path.join(os.homedir(), "Pantry"),
       );

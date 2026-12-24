@@ -7,11 +7,12 @@ import { WarningIcon } from "@phosphor-icons/react/Warning";
 /**
  * The note that says what is going on with the chosen model, docked over the
  * reply box like every other note there. An offer (a newer release, or a first
- * provider to add) is quiet, and a newer release can be set aside; a problem
- * is the app's yellow and goes only when it is fixed.
+ * provider to add) is quiet, and a newer release can be set aside; a problem's
+ * icon is amber and it goes only when it is fixed.
  *
- * Its first button does the thing (switches, retries) rather than opening something
- * that does, so the note that reports a problem is also the way out of it.
+ * Its last button does the thing (switches, retries) rather than opening something
+ * that does, so the note that reports a problem is also the way out of it. It
+ * is filled, save on an offer the person can set aside.
  *
  * `nudge` counts the sends it refused: each new count flashes the note, so a
  * blocked send points at the reason already on screen.
@@ -38,8 +39,10 @@ export function ModelNoticeRow({
             (action) =>
               action && (
                 <ReplyNoteButton
-                  emphasis={
-                    action === notice.action && notice.secondary !== undefined
+                  kind={
+                    action === notice.action && !notice.dismissible
+                      ? "filled"
+                      : "outlined"
                   }
                   key={action.label}
                   onClick={() => {

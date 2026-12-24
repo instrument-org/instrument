@@ -48,12 +48,14 @@ import * as movedFrom from "./notes/moved-from-model-text";
 import * as modelChange from "./notes/model-change-model-text";
 import * as nativeSandboxRefusals from "./commands/package-scope-note";
 import * as outputLimit from "./notes/output-limit-model-text";
+import * as pageRequests from "./notes/page-requests-model-text";
 import * as pageTakeover from "./notes/page-takeover-model-text";
 import * as permissionAnswer from "./notes/permission-answer-model-text";
 import * as pickedFiles from "./notes/picked-files-model-text";
 import * as project from "./notes/project-model-text";
 import * as questionAnswer from "./notes/question-answer-model-text";
 import { ChatWrites } from "../lib/chat-writes";
+import { cutOffElsewhereNote } from "./notes/cut-off-elsewhere-model-text";
 import { contextRolloverNotice } from "./request/context-rollover-notice";
 import { sessionOfChat } from "../lib/record-folders";
 import { turnNoteFor } from "../lib/turn-note";
@@ -253,6 +255,7 @@ const MODULES = {
   nativeSandboxRefusals,
   officeCommand,
   outputLimit,
+  pageRequests,
   pageTakeover,
   permissionAnswer,
   project,
@@ -707,11 +710,15 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
         reason: "rate-limit",
         tab: "tab_1",
       }),
-      humanCheckAccountWarning: humanCheck.humanCheckModelNote({
-        host: "shop.example.com",
-        reason: "account-warning",
-        tab: "tab_1",
-      }),
+      pageRequestsFailed: pageRequests.failedRequestsModelNote([
+        { name: "POST /save", status: 500 },
+        { name: "GET api.example.com/rates", status: undefined },
+        { name: "GET /cart", status: 404 },
+        { name: "GET /offers", status: 404 },
+      ]),
+      pageRequestsLoading: pageRequests.loadingRequestsModelNote([
+        "GET /search",
+      ]),
       pageClosed: pageTakeover.pageTakeoverModelNote({
         page: { title: "Sign in", url: "https://example.com" },
         stage: "closed",
@@ -827,6 +834,19 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
           },
         ],
         undone: { at: "2026-11-10T10:00:00Z", skipped: 1 },
+      }),
+      cutOffElsewhere: cutOffElsewhereNote("Laptop"),
+      processesElsewhere: backgroundProcesses.backgroundProcessesModelNote({
+        elsewhere: [
+          {
+            command: "pnpm dev",
+            computer: "Laptop",
+            device: "dev_0000000A",
+            id: "bg_1",
+          },
+        ],
+        ended: [],
+        running: [],
       }),
       changedFile: changedFile.changedFileNote(
         "/Users/mac-user/Documents/Trips/checklist.md",

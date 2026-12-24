@@ -89,9 +89,10 @@ describe("ClearBrowsingDataModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear data" }));
 
     await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith(
-        "Cleared your browsing history from the last hour, cookies, site data, and cached files.",
-      );
+      expect(toast.success).toHaveBeenCalledWith("Cleared browsing data", {
+        description:
+          "History from the last hour, cookies, site data and cached files",
+      });
     });
     expect(clearSiteData).toHaveBeenCalledWith({ cache: true, siteData: true });
     const after = Date.now();

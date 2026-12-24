@@ -57,7 +57,7 @@ node "$MAC_HOST" reset-vm --base macos-signup-base --vm macos-run --host macos-v
 
 Install and start as in tier 1, walk steps 1 and 2, then:
 
-1. Sign in to try Instrument AI free. Safari opens; finish Continue with Google there (`drive-host-desktop` on Safari), then `desk.mjs macos-vm bring_to_front` the app. The app shows the account signed in, on a trial.
+1. Sign in to try Instrument’s AI free. Safari opens; finish Continue with Google there (`drive-host-desktop` on Safari), then `desk.mjs macos-vm bring_to_front` the app. The app shows the account signed in, on a trial.
 2. The apps step: pick Calendar, and one web app such as Gmail. Allow the macOS prompt for Calendar.
 3. It lands on a New Tab with a prompt typed. Send it: the agent replies, and the side panel lists the apps to set up.
 4. In a new tab (⌘T), on Auto: "Make me a packing list for a weekend in the mountains as a Markdown file." The reply streams, a file is made, and opening it shows it.

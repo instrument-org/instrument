@@ -1,3 +1,4 @@
+import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 
 /**
@@ -39,4 +40,35 @@ export function isPrivateAddress(address: string): boolean {
     return PRIVATE_RANGES.check(bare, "ipv6");
   }
   return true;
+}
+
+/** Every address a host name stands for. */
+export async function addressesOf(host: string): Promise<string[]> {
+  const found = await lookup(host, { all: true, verbatim: true });
+  return found.map(({ address }) => address);
+}
+
+/**
+ * The address to connect to for a host, or nothing when it is private or
+ * stands for any private address: a name with one public and one private
+ * answer is refused, so which one a connection would pick never matters.
+ */
+export async function publicAddressOf(
+  hostname: string,
+  resolve: (host: string) => Promise<string[]> = addressesOf,
+): Promise<string | undefined> {
+  const host = hostname.replace(/^\[|\]$/g, "");
+  if (isIP(host)) {
+    return isPrivateAddress(host) ? undefined : host;
+  }
+  let addresses: string[];
+  try {
+    addresses = await resolve(host);
+  } catch {
+    return undefined;
+  }
+  if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
+    return undefined;
+  }
+  return addresses[0];
 }

@@ -1,5 +1,6 @@
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { toast } from "@/client/lib/toast";
+import type { ToastOptions } from "@/client/lib/toast-list";
 
 /**
  * The toast offering Undo for each journal entry it would take back. An undo
@@ -11,16 +12,16 @@ const offers = new Map<string, number | string>();
 
 /**
  * Raises a toast saying `message`, with an Undo that runs `offer.undo` when
- * there is an offer, held until the toast goes or each of its entries is
+ * there is an offer and `about` under it, held until the toast goes or each of its entries is
  * undone another way.
  */
 export function toastWithUndo(
   message: string,
   offer: null | { journalIds: readonly string[]; undo: () => void },
-  { description }: { description?: string } = {},
+  about: Pick<ToastOptions, "description" | "lead" | "line"> = {},
 ) {
   const toastId = toast(message, {
-    description,
+    ...about,
     action:
       offer === null
         ? undefined

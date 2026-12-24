@@ -257,8 +257,8 @@ describe("ConnectBanner", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.toast).toHaveBeenCalledWith(
-        "Costco added to your apps",
-        expect.objectContaining({ action: expect.anything() }),
+        "Added to your apps",
+        expect.objectContaining({ action: expect.anything(), line: "Costco" }),
       );
     });
     expect(
@@ -279,7 +279,7 @@ describe("ConnectBanner", () => {
     expect(mocks.startOAuth).not.toHaveBeenCalled();
     expect(mocks.connectBannerFailed).not.toHaveBeenCalled();
 
-    undoOfToast("Costco added to your apps");
+    undoOfToast("Added to your apps");
     expect(mocks.remove).toHaveBeenCalledWith({ slug: "costco" });
     // The strip stays gone on this tab; the site's chip still offers Add.
     expect(
@@ -332,8 +332,8 @@ describe("ConnectBanner", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add" }));
     await waitFor(() => {
       expect(mocks.toast).toHaveBeenCalledWith(
-        "Intercom added to your apps",
-        expect.anything(),
+        "Added to your apps",
+        expect.objectContaining({ line: "Intercom" }),
       );
     });
     expect(mocks.setUp).toHaveBeenCalledWith(

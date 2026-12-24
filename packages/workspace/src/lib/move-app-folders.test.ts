@@ -1,9 +1,11 @@
+import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { withTempDir } from "../test/helpers/temp-dir";
 import { moveAppFoldersIntoDataDir } from "./move-app-folders";
+import { noteMovesAhead } from "./rewrite-stored-paths";
 
 const workspace = withTempDir("move-app-folders-workspace");
 const machine = withTempDir("move-app-folders-machine");
@@ -173,6 +175,42 @@ describe("moveAppFoldersIntoDataDir", () => {
         },
       },
     });
+  });
+
+  it("writes a chat's grant where a launch cut off after its move took it", () => {
+    write(at("chats", "c", "attachments", "a.png"));
+    const permissions = path.join(
+      machine.path,
+      WORKSPACE_MACHINE_ENTRIES.permissions,
+    );
+    write(
+      permissions,
+      JSON.stringify({
+        chats: { c: { grants: [{ path: at("chats", "c", "attachments") }] } },
+      }),
+    );
+    // What a launch did before it was cut off: said the move ahead and made
+    // it, and wrote no path.
+    noteMovesAhead(machine.path, [
+      { from: at("chats"), to: at(".instrument", "chats") },
+    ]);
+    fs.mkdirSync(at(".instrument"));
+    fs.renameSync(at("chats"), at(".instrument", "chats"));
+
+    move();
+
+    expect(JSON.parse(fs.readFileSync(permissions, "utf8"))).toEqual({
+      chats: {
+        c: {
+          grants: [{ path: at(".instrument", "chats", "c", "attachments") }],
+        },
+      },
+    });
+    expect(
+      fs.existsSync(
+        path.join(machine.path, WORKSPACE_MACHINE_ENTRIES.storedPathMoves),
+      ),
+    ).toBe(false);
   });
 
   it("leaves the person's Skills/ and Projects/ where the old lowercase names would find them", () => {

@@ -6,6 +6,7 @@ import {
   DynamicLink,
 } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
+import type { Query, QueryClient, QueryKey } from "@tanstack/react-query";
 
 /** What a call in flight on a port to the host meets when the port closes, as when the host's run ends. */
 export class LinkClosedError extends Error {
@@ -18,12 +19,16 @@ export class LinkClosedError extends Error {
 /**
  * What a call to the workspace meets once main said no run of its host
  * process follows (`HostLink.stop`): it fails at once, and nothing gains
- * from making it again.
+ * from making it again until a fresh host's port arrives, as after setup's
+ * retried start, which settles `portArrives`.
  */
 export class WorkspaceStoppedError extends Error {
-  constructor() {
+  readonly portArrives: Promise<void>;
+
+  constructor(portArrives: Promise<void>) {
     super("No run of the workspace’s process follows");
     this.name = "WorkspaceStoppedError";
+    this.portArrives = portArrives;
   }
 }
 
@@ -68,8 +73,10 @@ function isStream(value: unknown): value is AsyncIterator<unknown, unknown> {
 export class HostLink implements ClientLink<ClientContext> {
   #current: Connection | undefined;
   readonly #interceptors: HostLinkInterceptor[];
-  /** Whether main said no run follows, and no port has arrived since. */
-  #stopped = false;
+  /** Who hears of each port that arrives (`onPort`). */
+  readonly #portListeners = new Set<() => void>();
+  /** Set once main said no run follows, and settled by the port that arrives after. */
+  #stopped: { portArrives: Promise<void>; settle: () => void } | undefined;
   /** Who waits for a port, or for word that none follows. */
   readonly #waiters = new Set<() => void>();
 
@@ -87,7 +94,8 @@ export class HostLink implements ClientLink<ClientContext> {
     });
     const before = this.#current;
     this.#current = { closed, link: new RPCLink({ port }), port };
-    this.#stopped = false;
+    this.#stopped?.settle();
+    this.#stopped = undefined;
     port.start();
     if (before) {
       // Aborted here as well as on its `close` event: Chromium fires that
@@ -96,11 +104,42 @@ export class HostLink implements ClientLink<ClientContext> {
       before.port.close();
     }
     this.#wakeWaiters();
+    for (const listener of this.#portListeners) {
+      listener();
+    }
+  }
+
+  /** Calls `listener` each time a port arrives, once calls go over it; returns what stops that. */
+  onPort(listener: () => void): () => void {
+    this.#portListeners.add(listener);
+    return () => {
+      this.#portListeners.delete(listener);
+    };
+  }
+
+  /**
+   * Whether `error` is what a call met as its port closed or none followed
+   * (`LinkClosedError`, `WorkspaceStoppedError`), and a port that arrived
+   * since is open, so the call made again goes over that one.
+   */
+  hasOpenPortAfter(error: unknown): boolean {
+    return (
+      (error instanceof LinkClosedError ||
+        error instanceof WorkspaceStoppedError) &&
+      this.#current !== undefined &&
+      !this.#current.closed.signal.aborted
+    );
   }
 
   /** Main said no run of the host process follows: every call waiting for a port, and each one after, fails. */
   stop(): void {
-    this.#stopped = true;
+    if (!this.#stopped) {
+      let settle: () => void = () => undefined;
+      const portArrives = new Promise<void>((resolve) => {
+        settle = resolve;
+      });
+      this.#stopped = { portArrives, settle };
+    }
     this.#wakeWaiters();
   }
 
@@ -149,7 +188,7 @@ export class HostLink implements ClientLink<ClientContext> {
       }
       signal?.throwIfAborted();
       if (this.#stopped) {
-        throw new WorkspaceStoppedError();
+        throw new WorkspaceStoppedError(this.#stopped.portArrives);
       }
       await new Promise<void>((resolve) => {
         const settle = () => {
@@ -256,6 +295,67 @@ export class HostLink implements ClientLink<ClientContext> {
       }
     }
   }
+}
+
+/**
+ * Fetches again every workspace query on screen whose last read failed
+ * because a run of the host ended under it (`LinkClosedError`) or none
+ * followed (`WorkspaceStoppedError`), once a port to a later run is open:
+ * the query's call was never made again, and a one-shot read would
+ * otherwise stay failed until its next mount. That is each time a port
+ * arrives, for the reads that failed before it, and each time a read's
+ * failure is recorded after one did, as when the port that took the place
+ * of an open one cut off a read whose error reaches the cache later. A
+ * failure is followed once per query, and a mutation never again. Returns
+ * what stops that.
+ */
+export function refetchCutOffQueries(
+  link: HostLink,
+  queryClient: QueryClient,
+): () => void {
+  const isWorkspaceRead = (queryKey: QueryKey) => {
+    const [path] = queryKey;
+    return Array.isArray(path) && path[0] === "workspace";
+  };
+  /** The failure each query was last fetched again after. */
+  const followed = new WeakMap<Query, unknown>();
+  const refetch = (query: Query) => {
+    followed.set(query, query.state.error);
+    void queryClient.refetchQueries({
+      exact: true,
+      queryKey: query.queryKey,
+      type: "active",
+    });
+  };
+  const stopPorts = link.onPort(() => {
+    for (const query of queryClient.getQueryCache().findAll({
+      predicate: ({ queryKey, state }) =>
+        isWorkspaceRead(queryKey) &&
+        state.status === "error" &&
+        link.hasOpenPortAfter(state.error),
+      type: "active",
+    })) {
+      refetch(query);
+    }
+  });
+  const stopCache = queryClient.getQueryCache().subscribe((event) => {
+    if (event.type !== "updated" || event.action.type !== "error") {
+      return;
+    }
+    const query = queryClient.getQueryCache().get(event.query.queryHash);
+    if (
+      query?.isActive() &&
+      isWorkspaceRead(query.queryKey) &&
+      followed.get(query) !== query.state.error &&
+      link.hasOpenPortAfter(query.state.error)
+    ) {
+      refetch(query);
+    }
+  });
+  return () => {
+    stopPorts();
+    stopCache();
+  };
 }
 
 /**

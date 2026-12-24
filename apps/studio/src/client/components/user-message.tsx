@@ -28,14 +28,14 @@ import {
 } from "./ui/collapsible";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
-// The height a collapsed message clamps to: fifteen and a half of `text-sm`'s
-// 20px lines, so the cut lands in the middle of a line rather than between two,
+// The height a collapsed message clamps to: fifteen and a half of its
+// 22px lines, so the cut lands in the middle of a line rather than between two,
 // where a clipped message would read as one that simply ended. One constant
 // rather than a class and a number, because the height the bubble clamps at and
 // the height the overflow check measures against have to be the same: a
 // message taller than one and shorter than the other gets a fade and a
 // click-to-expand target over text that was never cut off.
-const COLLAPSED_MAX_HEIGHT_PX = 310;
+const COLLAPSED_MAX_HEIGHT_PX = 341;
 
 // The row under the message that opens or closes it, the same in both states so
 // the control stays where the reader last found it.
@@ -77,7 +77,7 @@ export const UserMessage = memo(function UserMessage({
         tone="you"
       />
       {isAllDictated(part.text) && (
-        <div className="mt-1 flex items-center gap-1 pr-1 text-xs text-muted-foreground">
+        <div className="mt-1 flex items-center gap-1 pr-1 text-xs text-faint-foreground">
           <MicrophoneIcon className="size-3.5" />
           <span>Dictated</span>
         </div>
@@ -161,7 +161,7 @@ export function MessageBubble({
           with Copy in the room beside it, showing while the pointer is on the
           row and holding its place either way, so the bubble never moves. */}
       <div className="group/bubble-row flex w-full items-end justify-end gap-1">
-        <div className="flex shrink-0 items-center pb-1.75 opacity-0 group-hover/bubble-row:opacity-100 focus-within:opacity-100">
+        <div className="flex shrink-0 items-center pb-2 opacity-0 group-hover/bubble-row:opacity-100 focus-within:opacity-100">
           {onEdit && (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -238,7 +238,8 @@ export function MessageBubble({
                     : { maxHeight: COLLAPSED_MAX_HEIGHT_PX }
                 }
               >
-                <div className="text-sm break-words whitespace-pre-wrap">
+                {/* Code at the size the reply box draws it, whose words are smaller. */}
+                <div className="text-[15px] leading-5.5 break-words whitespace-pre-wrap [&_.message-code]:text-[12.6px]!">
                   {parts.map((part, index) =>
                     "quote" in part ? (
                       <div

@@ -2,7 +2,7 @@
 
 Use when Electron fails to start or when setting up from scratch in a VM (Cursor Cloud, CI).
 
-pnpm manages Node via `devEngines.runtime` (`onFail: "download"`). Bootstrap: `corepack enable && corepack prepare pnpm@11.10.0 --activate`.
+pnpm manages Node via `devEngines.runtime` (`onFail: "download"`). Bootstrap: `corepack enable`, which takes the pnpm that `packageManager` in the root `package.json` names.
 
 ## Electron as root
 

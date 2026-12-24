@@ -58,6 +58,19 @@ export interface Asker {
 }
 
 /**
+ * An asker with the signal of the call or command it asks from. Once that is
+ * aborted the agent has been told it failed or was stopped, so every function
+ * here that puts up a card throws rather than put up one nobody waits on.
+ */
+export interface AskingCall extends Asker {
+  /**
+   * Undefined only where nothing can stop what asks: a shell run with no
+   * signal, or something the person did themselves.
+   */
+  signal: AbortSignal | undefined;
+}
+
+/**
  * The chat's asks and the answers to them, as its records have them with
  * this device's writes still on their way. Read through the records this
  * process has in place rather than `ChatReads`, which the permission rules
@@ -197,7 +210,7 @@ export type MacosAskStatus = SystemWait;
  * Answers its id.
  */
 export async function recordAsk(
-  asker: Asker & { reason?: string; title?: string },
+  asker: AskingCall & { reason?: string; title?: string },
   kind: PermissionAskRecord["on"],
   target: string,
   extra?:
@@ -236,6 +249,7 @@ export async function recordAsk(
         ask.target === target &&
         ask.automation === system?.automation,
     );
+    asker.signal?.throwIfAborted();
     const waiting = system && {
       allowed: system.allowed,
       is: "waiting" as const,
@@ -302,7 +316,7 @@ export async function recordAsk(
  * behind (`askStates`), so only the newest set waits on the person.
  */
 export async function recordQuestion(
-  asker: Asker & { messageId: StoreId.Message; partId: StoreId.Part },
+  asker: AskingCall & { messageId: StoreId.Message; partId: StoreId.Part },
   card: ChooseQuestion[],
   { held = false }: { held?: boolean } = {},
 ): Promise<void> {
@@ -324,6 +338,7 @@ export async function recordQuestion(
     const set =
       (heldSet?.kind === "question" ? heldSet.set : undefined) ?? asker.partId;
     const at = getCurrentDate();
+    asker.signal?.throwIfAborted();
     await askWriter(asker.chatId).ask(asker.chatId, asker.sessionId, {
       askedAt: at,
       askers: [{ at, partId: asker.partId, sessionId: asker.sessionId }],
@@ -349,11 +364,12 @@ export async function recordQuestion(
  * does; no answer record settles it.
  */
 export async function recordPick(
-  asker: Asker & { messageId: StoreId.Message; partId: StoreId.Part },
+  asker: AskingCall & { messageId: StoreId.Message; partId: StoreId.Part },
   { of, what, why }: { of: "files" | "photos"; what: string; why: string },
 ): Promise<void> {
   await askWrites(asker.chatId, async () => {
     const at = getCurrentDate();
+    asker.signal?.throwIfAborted();
     await askWriter(asker.chatId).ask(asker.chatId, asker.sessionId, {
       askedAt: at,
       askers: [{ at, partId: asker.partId, sessionId: asker.sessionId }],
@@ -377,7 +393,7 @@ export async function recordPick(
  * (`drive-asks.ts`), and the answer wakes the agent.
  */
 export async function recordPrint(
-  asker: Asker,
+  asker: AskingCall,
   print: { file: string; pageCount: number; settings: PrintSettings },
 ): Promise<string> {
   const sessionId = sessionOfChat(asker.chatId);
@@ -387,6 +403,7 @@ export async function recordPrint(
   }
   await askWrites(asker.chatId, async () => {
     const at = getCurrentDate();
+    asker.signal?.throwIfAborted();
     await askWriter(asker.chatId).ask(asker.chatId, sessionId, {
       askedAt: at,
       askers: [
@@ -448,7 +465,7 @@ export async function releaseQuestions(
  * closes, waking nobody.
  */
 export async function recordSignIn(
-  asker: Asker & { messageId: StoreId.Message; partId: StoreId.Part },
+  asker: AskingCall & { messageId: StoreId.Message; partId: StoreId.Part },
   apps: { name: string; plan?: "grok"; slug: string }[],
   notOnCard: SessionMessageDataPart.NotOnCard | undefined,
   { id = asker.partId, since }: { id?: string; since?: StoreId.Message } = {},
@@ -459,7 +476,12 @@ export async function recordSignIn(
   const slugs = new Set(apps.map((app) => app.slug));
   await askWrites(asker.chatId, async () => {
     const writer = askWriter(asker.chatId);
-    for (const { ask, live } of await chatAskStates(asker.chatId)) {
+    const states = await chatAskStates(asker.chatId);
+    asker.signal?.throwIfAborted();
+    // Handed over together, so a call stopped meanwhile leaves no app off
+    // both its earlier card and the new one.
+    const writes: Promise<void>[] = [];
+    for (const { ask, live } of states) {
       if (
         !live ||
         ask.kind !== "sign-in" ||
@@ -470,40 +492,45 @@ export async function recordSignIn(
       }
       const left = ask.apps.filter((app) => !slugs.has(app.slug));
       const notAsked = ask.notOnCard?.filter((app) => !slugs.has(app.slug));
-      await writer.ask(asker.chatId, asker.sessionId, {
-        ...ask,
-        // A card left with no row keeps its rows as they were, closed.
-        apps: left.length > 0 ? left : ask.apps,
-        notOnCard: notAsked?.length ? notAsked : undefined,
-        ...(left.length === 0 && {
-          stage: {
-            closedAt: getCurrentDate(),
-            is: "closed",
-            outcome: { kind: "left" },
-            woken: true,
-          },
+      writes.push(
+        writer.ask(asker.chatId, asker.sessionId, {
+          ...ask,
+          // A card left with no row keeps its rows as they were, closed.
+          apps: left.length > 0 ? left : ask.apps,
+          notOnCard: notAsked?.length ? notAsked : undefined,
+          ...(left.length === 0 && {
+            stage: {
+              closedAt: getCurrentDate(),
+              is: "closed",
+              outcome: { kind: "left" },
+              woken: true,
+            },
+          }),
         }),
-      });
+      );
     }
     const at = getCurrentDate();
-    await writer.ask(asker.chatId, asker.sessionId, {
-      apps: apps.map(({ name, plan, slug }) => ({
-        name,
-        ...(plan && { plan }),
-        slug,
-        standing: "waiting",
-      })),
-      askedAt: at,
-      askers: [{ at, partId: asker.partId, sessionId: asker.sessionId }],
-      device: thisDevice(),
-      id,
-      kind: "sign-in",
-      messageId: asker.messageId,
-      ...(notOnCard && { notOnCard }),
-      partId: asker.partId,
-      ...(since && { since }),
-      stage: { is: "open" },
-    });
+    writes.push(
+      writer.ask(asker.chatId, asker.sessionId, {
+        apps: apps.map(({ name, plan, slug }) => ({
+          name,
+          ...(plan && { plan }),
+          slug,
+          standing: "waiting",
+        })),
+        askedAt: at,
+        askers: [{ at, partId: asker.partId, sessionId: asker.sessionId }],
+        device: thisDevice(),
+        id,
+        kind: "sign-in",
+        messageId: asker.messageId,
+        ...(notOnCard && { notOnCard }),
+        partId: asker.partId,
+        ...(since && { since }),
+        stage: { is: "open" },
+      }),
+    );
+    await Promise.all(writes);
   });
 }
 
@@ -546,6 +573,8 @@ export async function waitInChat(
       messageId: asked.messageId,
       partId: asked.partId,
       sessionId: asker.sessionId,
+      // The person's own press, with no call to stop.
+      signal: undefined,
     },
     [{ name: app.name, ...(app.plan && { plan: app.plan }), slug }],
     undefined,

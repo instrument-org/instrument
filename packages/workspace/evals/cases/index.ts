@@ -1,3 +1,5 @@
+import { APP_WRITES_ONCE_EVALS } from "./app-writes-once";
+import { SHELL_FILES_EVALS } from "./shell-files";
 import { ADMIN_SETTINGS_EVALS } from "./admin-settings";
 import { SETTINGS_LINKS_EVALS } from "./settings-links";
 import { FILES_FOLDER_EVALS } from "./files-folder";
@@ -135,6 +137,7 @@ import { WAIT_ON_OUTSIDE_EVENT_EVALS } from "./wait-on-outside-event";
 import { WORKER_EVALS } from "./worker";
 import { WORK_FOLDER_EVALS } from "./work-folder";
 import { WORKSPACE_HYGIENE_EVALS } from "./workspace-hygiene";
+import { SKILL_INSTALL_EVALS } from "./skill-install";
 import { WORKSPACE_PARTS_EVALS } from "./workspace-parts";
 import { WHITEBOARD_EVALS } from "./whiteboard";
 
@@ -217,6 +220,7 @@ export const EVALS = [
   ...INTERRUPTION_EVALS,
   ...INSTRUMENT_GUIDE_EVALS,
   ...MEMORY_EVALS,
+  ...SKILL_INSTALL_EVALS,
   ...WORKSPACE_PARTS_EVALS,
   ...WORKSPACE_HYGIENE_EVALS,
   ...MESSAGE_BLOCK_EVALS,
@@ -274,4 +278,6 @@ export const EVALS = [
   ...WINDOW_WORKED_IN_EVALS,
   ...WORKER_EVALS,
   ...WORK_FOLDER_EVALS,
+  ...APP_WRITES_ONCE_EVALS,
+  ...SHELL_FILES_EVALS,
 ];

@@ -2,13 +2,17 @@ import { APP_NAME, APP_PROTOCOL, SUPPORT_URL } from "@instrument-org/shared";
 import { html, raw } from "hono/html";
 import { randomBytes } from "node:crypto";
 
-import type { MarkShape } from "./mark-shape";
+import { type IconInk, iconShapeOf, plateFit } from "@/shared/icon-fit";
 
-/** Who the user signed in to or connected: the name it goes by, and its mark as an image address when there is one. */
+/** A service's mark: its image as a data address, and its ink as drawn in a light scheme, null where it is not known. */
+export interface ServiceMark {
+  ink: IconInk | null;
+  src: string;
+}
+
+/** Who the user signed in to or connected: the name it goes by, and its mark when there is one. */
 interface AuthService {
-  mark?: string;
-  /** How the mark is drawn; a glyph on a white plate when unsaid. */
-  markShape?: MarkShape;
+  mark?: ServiceMark | undefined;
   name: string;
 }
 
@@ -46,18 +50,21 @@ export function newAuthReference() {
   return `AUTH-${randomBytes(3).toString("hex").toUpperCase()}`;
 }
 
-const svgDataUri = (svg: string) =>
-  `data:image/svg+xml,${encodeURIComponent(svg)}`;
+/** A mark drawn here, a glyph the plate's own padding fits. */
+const glyphMark = (svg: string): ServiceMark => ({
+  ink: null,
+  src: `data:image/svg+xml,${encodeURIComponent(svg)}`,
+});
 
-export const GOOGLE_MARK = svgDataUri(
+export const GOOGLE_MARK = glyphMark(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/><path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"/><path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"/><path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571c0.001-0.001,0.002-0.001,0.003-0.002l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z"/></svg>`,
 );
 
-export const OPENAI_MARK = svgDataUri(
+export const OPENAI_MARK = glyphMark(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#0d0d0d" d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></svg>`,
 );
 
-export const OPENROUTER_MARK = svgDataUri(
+export const OPENROUTER_MARK = glyphMark(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#0d0d0d" fill-rule="evenodd" d="M18.654 3.87a5.087 5.087 0 110 10.174L23.7 19.09c.64.641.187 1.737-.72 1.737H8.48a8.479 8.479 0 010-16.958h10.175zM8.479 7.26a5.087 5.087 0 100 10.176 5.087 5.087 0 000-10.175z"/></svg>`,
 );
 
@@ -145,23 +152,35 @@ const markOnWhite = (mark: string) =>
       ).toString("base64")
     : mark;
 
-// A glyph on a white plate; a tile is its own plate, rounded as the plate
-// is; a Mac app's squircle stands bare in its own margin and shadow, drawn
-// larger by that margin so the squircle itself is the plate's size.
-const MARK_CLASS = {
-  glyph: "size-16 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5",
-  squircle: "-m-2 size-20 max-w-none",
-  tile: "size-16 rounded-2xl shadow-sm ring-1 ring-black/5",
-} satisfies Record<MarkShape, string>;
+// Drawn as the app draws an icon on a plate (`AppIcon`): a full square is the
+// plate, clipped to its corners, a square with corners of its own fills the
+// box as it is, and any other sits on white, fitted to its ink.
+const PLATE_CLASS = {
+  own: "size-16 shrink-0",
+  square:
+    "size-16 shrink-0 overflow-hidden rounded-[22.37%] shadow-sm ring-1 ring-black/5",
+  white:
+    "size-16 shrink-0 overflow-hidden rounded-[22.37%] bg-white shadow-sm ring-1 ring-black/5",
+};
 
-const serviceMark = (service: AuthService, extra = "") =>
-  service.mark
-    ? html`<img
-        src="${markOnWhite(service.mark)}"
-        alt="${service.name}"
-        class="${MARK_CLASS[service.markShape ?? "glyph"]} ${extra}"
-      />`
-    : "";
+const serviceMark = ({ mark, name }: AuthService, extra = "") => {
+  if (!mark) return "";
+  const shape = mark.ink ? iconShapeOf(mark.ink) : undefined;
+  const fit = mark.ink ? plateFit(mark.ink) : undefined;
+  const plate =
+    shape === "square" ? "square" : shape === "rounded" ? "own" : "white";
+  return html`<span class="${PLATE_CLASS[plate]} ${extra}"
+    ><img
+      src="${markOnWhite(mark.src)}"
+      alt="${name}"
+      class="size-full object-contain ${fit ? "" : "p-3"}"
+      style="${
+        fit
+          ? `transform: translate(${fit.x * 100}%, ${fit.y * 100}%) scale(${fit.scale})`
+          : ""
+      }"
+  /></span>`;
+};
 
 // Instrument and the service side by side, for a connection between them.
 const pairedMarks = (service: AuthService) =>
@@ -180,7 +199,7 @@ const accountChip = (email: string, service: AuthService) =>
     ${
       service.mark
         ? html`<img
-            src="${markOnWhite(service.mark)}"
+            src="${markOnWhite(service.mark.src)}"
             alt=""
             class="size-7 rounded-full bg-white p-1.5 ring-1 ring-black/10"
           />`
@@ -324,13 +343,14 @@ function renderOutcome(outcome: AuthOutcome, inApp: boolean) {
 }
 
 /**
- * Sample outcomes, for previewing each page without signing in. `sampleMark`
- * is the sample app's mark and `tileSample` an app whose mark is App Store
- * art, which the caller looks up the way a real sign-in does.
+ * Sample outcomes, for previewing each page without signing in, with the marks
+ * of three apps, which the caller looks up the way a real sign-in does: a
+ * glyph, App Store art, and an SVG drawn as a full tile.
  */
 export const previewOutcomes = (
-  sampleMark?: string,
-  tileSample: AuthService = { name: "Mercury" },
+  marks: Partial<
+    Record<"art" | "glyph" | "tile", ServiceMark | undefined>
+  > = {},
 ): { label: string; outcome: AuthOutcome }[] => [
   {
     label: "Signed in",
@@ -352,18 +372,28 @@ export const previewOutcomes = (
     label: "App connected",
     outcome: {
       kind: "connected",
-      service: { mark: sampleMark, name: "Linear" },
+      service: { mark: marks.glyph, name: "Linear" },
     },
   },
   {
     label: "App connected (App Store icon)",
-    outcome: { kind: "connected", service: tileSample },
+    outcome: {
+      kind: "connected",
+      service: { mark: marks.art, name: "Mercury" },
+    },
+  },
+  {
+    label: "App connected (SVG tile)",
+    outcome: {
+      kind: "connected",
+      service: { mark: marks.tile, name: "Dropbox" },
+    },
   },
   {
     label: "Declined",
     outcome: {
       kind: "declined",
-      service: { mark: sampleMark, name: "Linear" },
+      service: { mark: marks.glyph, name: "Linear" },
     },
   },
   { label: "Expired", outcome: { kind: "expired" } },

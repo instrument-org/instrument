@@ -51,7 +51,14 @@ const chooseCapability = defineCapability({
   surfaces: {
     tool: {
       description: `Put one to four questions with multiple choice options to the user on one card in the chat. The card shows them one question at a time, each with your choices numbered from 1, a row for an answer in their own words, and ${QUESTION_SKIP}, so the card is the whole of the ask and never needs an 'Other' or '${QUESTION_SKIP}' choice of yours. They send every answer together, or reply in the chat instead, which may name a choice by its number. When the choices differ in a way easier seen than read (a layout, code, a mockup, a few facts side by side), give every choice a \`detail\` showing it; leave \`detail\` out for plain preferences and yes/no. Questions you need answered before going on go on one card, never a card each; ask a later card only for a question that depends on an earlier answer. Your turn ends on this call, and their answers reach you later as a message of their own, so do what does not depend on them first. Only the chat's card reaches the user: in a task, name the choice in your needs fence instead.`,
-      execute: async ({ chatId, input, messageId, partId, sessionId }) => {
+      execute: async ({
+        chatId,
+        input,
+        messageId,
+        partId,
+        sessionId,
+        signal,
+      }) => {
         // Checked here and never in the schema, which also reads cards
         // already asked, longer ones included.
         const isLong = input.questions.some(
@@ -65,7 +72,7 @@ const chooseCapability = defineCapability({
         }
         // Asked during the turn, so held until the session is at rest.
         await recordQuestion(
-          { chatId, messageId, partId, sessionId },
+          { chatId, messageId, partId, sessionId, signal },
           chooseQuestions(input),
           { held: true },
         );

@@ -44,6 +44,8 @@ const WRITE_DELAY_MS = 2000;
 
 const kept = new Map<string, SavedCookie>();
 let file: string | undefined;
+/** Whether the last run's cookies are still being set back, when `kept` is short of them and the file on disk is the whole of them. */
+let isRestoring = false;
 let writeTimer: NodeJS.Timeout | undefined;
 let writing: Promise<void> = Promise.resolve();
 
@@ -91,8 +93,8 @@ export function cookieToSet(cookie: SavedCookie): CookiesSetDetails {
 
 /**
  * Starts keeping `session`'s session cookies in `dir`, setting back the ones
- * the last run kept. Resolves once they are set, which a tab waits for before
- * its first page loads. A cookie already in the profile (a persistent one by
+ * the last run kept. Resolves once they are set, which every page's requests
+ * wait for (`holdUntil`). A cookie already in the profile (a persistent one by
  * the same name) is left as it is.
  */
 export async function keepSessionCookies(
@@ -111,7 +113,16 @@ export async function keepSessionCookies(
     }
     writeLater();
   });
-  const saved = await readSaved(file);
+  isRestoring = true;
+  try {
+    await restoreSaved(session, file);
+  } finally {
+    isRestoring = false;
+  }
+}
+
+async function restoreSaved(session: Session, from: string): Promise<void> {
+  const saved = await readSaved(from);
   if (saved.length === 0) {
     return;
   }
@@ -133,11 +144,21 @@ export async function keepSessionCookies(
 /** Forgets every kept session cookie, for clearing the browser's site data. */
 export function forgetSessionCookies(): void {
   kept.clear();
-  writeSessionCookiesNow();
+  writeKeptNow();
 }
 
-/** Writes what is kept before the process goes, for the quit's last step. */
+/**
+ * Writes what is kept before the process goes, for the quit's last step. A
+ * quit before the last run's cookies are all set back leaves their file as
+ * it is.
+ */
 export function writeSessionCookiesNow(): void {
+  if (!isRestoring) {
+    writeKeptNow();
+  }
+}
+
+function writeKeptNow(): void {
   clearTimeout(writeTimer);
   writeTimer = undefined;
   const contents = encodedKept();
@@ -162,6 +183,10 @@ function writeLater(): void {
   clearTimeout(writeTimer);
   writeTimer = setTimeout(() => {
     writeTimer = undefined;
+    if (isRestoring) {
+      writeLater();
+      return;
+    }
     writing = writing.then(writeKept, writeKept);
   }, WRITE_DELAY_MS);
 }

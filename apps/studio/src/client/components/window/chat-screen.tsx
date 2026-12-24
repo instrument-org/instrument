@@ -1,3 +1,4 @@
+import { aboutChat } from "@/client/components/toast-leads";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
@@ -129,9 +130,8 @@ export function ChatScreen(props: ChatScreenProps) {
     }
     wasHere.current = undefined;
     toast(
-      was.title === undefined
-        ? "The chat was deleted"
-        : `“${stripMarkdown(was.title)}” was deleted`,
+      "The chat was deleted",
+      aboutChat(was.title && stripMarkdown(was.title)),
     );
     props.onGone();
   });

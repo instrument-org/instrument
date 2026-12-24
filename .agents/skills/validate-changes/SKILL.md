@@ -123,24 +123,16 @@ a browser eval either way.
 ## Rung 4: the running app
 
 ```bash
-scripts/studio-drive boot --purpose "change check"
+scripts/studio-drive boot --purpose "change check" --workspace documents --as <name>
 ```
 
-Start it this way and no other, replacing the purpose with one or two short
-words that identify what you are checking. `boot` reuses the instance already
-running for this checkout instead of adding a second one, takes a debug port
-derived from the checkout path so two checkouts never contend for one, and
-records what it started so it can be stopped again. It runs the same
-`electron-vite dev` underneath with main held at the bytes it booted with, so
-a main-process edit needs a fresh boot, and renderer edits still hot reload:
-an edit landing mid-run resets the state you navigated to.
+Start it this way and no other, with a purpose of one or two words for what you are checking and a name of your own, and pass the same `--workspace` and `--as` to every later command. The fixture is disposable, so nothing you do reaches the developer's own workspace. `boot` reuses an instance only when it carries the same purpose and options, and refuses otherwise. The debug port comes from the checkout path and the name. Main is held at the bytes it booted with, so a main-process edit needs a stop and a fresh boot; renderer edits hot reload, and one landing mid-run resets the state you navigated to.
 
-- Drive it in the product's words (`studio-drive.mjs run -e '…'`), inspect
+- Drive it in the product's words (`scripts/studio-drive run -e '…'`), inspect
   it, or call an RPC route: `studio-chrome-devtools` skill.
 - Read main-process logs: `studio-dev-logs` skill.
 - Headless or in a VM: `.agents/cloud-dev.md`.
-- `studio-drive.mjs stop` when the check is done, unless you booted it for
-  someone to look at.
+- `scripts/studio-drive stop --workspace documents --as <name>` when the check is done, unless you booted it for someone to look at.
 
 A scripted drag holds still and moves in clean steps, so it passes drags a hand cannot hit (a target that arms after a rest, say). Run it again with no rests and a jittered path, and report drag and hover behavior from a script as a scripted pass, not as working.
 
@@ -158,9 +150,7 @@ Three things not to do, each of which costs someone else their session:
 
 ## Inspecting a run afterwards
 
-- `session-transcript` skill — render any task's session as markdown, including
-  one from an exported `.zip`. This is also how you read a real user's run.
-- `chat-database-query` skill — read a chat's records, or run read-only SQL
-  against a database an unconverted or set-aside chat still has, when the
-  transcript is not enough.
-- `find-ui-changes` skill — which recent commits changed user-visible surfaces.
+- `transcript-digest` skill: how a run went, from a chat's records folder or a transcript. Start here.
+- `session-transcript` skill: the whole session as Markdown, a task's included.
+- `problem-reports` skill: fetch a real user's run (`reports files <id>`), then digest it.
+- `chat-database-query` skill: single records, when the transcript is not enough.

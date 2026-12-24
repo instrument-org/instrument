@@ -17,18 +17,41 @@ interface ServedModel {
 }
 
 const reported = new Map<string, number>();
+const listeners = new Set<(model: ServedModel, tokens: number) => void>();
 
 function keyOf(model: ServedModel) {
   return JSON.stringify([model.params.providerConfigId, model.providerId]);
 }
 
 export function noteReportedContextLength(model: ServedModel, tokens: number) {
-  if (Number.isInteger(tokens) && tokens > 0) {
-    reported.set(keyOf(model), tokens);
+  if (!Number.isInteger(tokens) || tokens <= 0) {
+    return;
+  }
+  const key = keyOf(model);
+  if (reported.get(key) === tokens) {
+    return;
+  }
+  reported.set(key, tokens);
+  const { params, providerId } = model;
+  for (const listener of listeners) {
+    listener(
+      { params: { providerConfigId: params.providerConfigId }, providerId },
+      tokens,
+    );
   }
 }
 
 /** The window the provider last reported for `model`, if it has reported one. */
 export function reportedContextLength(model: ServedModel): number | undefined {
   return reported.get(keyOf(model));
+}
+
+/** Calls `listener` with a model and its window whenever the window reported for it changes. */
+export function onReportedContextLength(
+  listener: (model: ServedModel, tokens: number) => void,
+) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }

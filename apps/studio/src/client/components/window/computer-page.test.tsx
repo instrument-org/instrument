@@ -3,7 +3,8 @@ import type { ToastKind, ToastOptions } from "@/client/lib/toast-list";
 import { describe, expect, it, vi } from "vitest";
 
 const shown: { title: unknown; data: ToastOptions | undefined }[] = [];
-vi.mock("@/client/lib/toast-list", () => ({
+vi.mock("@/client/lib/toast-list", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/client/lib/toast-list")>()),
   toastList: {
     dismiss: vi.fn(),
     show: (kind: ToastKind, title: unknown, data?: ToastOptions) => {
@@ -16,12 +17,13 @@ vi.mock("@/client/lib/toast-list", () => ({
 }));
 
 const { setToastDeveloperMode } = await import("@/client/lib/toast");
+const { lineText } = await import("@/client/lib/toast-list");
 const { rootParentSearch } = await import("./computer-folder-paths");
 const {
   fileActionFailed,
   dropEffectOf,
   filesToPaste,
-  placedMessage,
+  placedWords,
   rowPress,
   undoFailed,
 } = await import("./finder-actions");
@@ -98,6 +100,19 @@ it("says nothing when ⌘Z has nothing to undo, and why when an undo fails", () 
   expect(shown.map((each) => each.title)).toEqual(["Couldn’t undo that"]);
 });
 
+it.each([
+  { line: "beach.jpg", paths: ["/Photos/beach.jpg"] },
+  {
+    line: "beach.jpg and 2 more",
+    paths: ["/Photos/beach.jpg", "/Photos/dunes.jpg", "/Photos/pier.jpg"],
+  },
+])("names $line when an undo is refused", ({ line, paths }) => {
+  shown.length = 0;
+  undoFailed(new ORPCError("CANNOT_UNDO", { data: { paths } }));
+  const said = shown[0]?.data?.line;
+  expect(said && lineText(said)).toBe(line);
+});
+
 // The Finder's Copy leaves each file on an item of its own, which the page's
 // paste event reads only the first of, so the computer's list wins; text on
 // the clipboard is never anything a paste here copies.
@@ -115,26 +130,93 @@ it("pastes the computer's list of files over the paste's own, and nothing for te
   expect(filesToPaste([], [])).toEqual([]);
 });
 
-// What the toast says a drop or paste did; skipped ones only when nothing
-// else was done.
-it.each([
-  [[{ how: "moved", path: "/r/a.txt", replaced: false }], 0],
-  [[{ how: "moved", path: "/r/a.txt", replaced: true }], 0],
-  [
-    [
-      { how: "moved", path: "/r/a.txt", replaced: true },
-      { how: "copied", path: "/r/b", replaced: false },
-      { how: "moved", path: "/r/c", replaced: true },
-    ],
-    1,
-  ],
-  [[{ how: "copied", path: "/r/a.txt", replaced: false }], 2],
-  [[], 2],
-  [[], 1],
-] as const)("words what a drop did: %j, %i skipped", (placed, skipped) => {
-  expect(
-    placedMessage({ folderName: "Reports", placed, skipped }),
-  ).toMatchSnapshot();
+// What the one toast says a drop or paste did. Whatever stopped short is in
+// it, since no other toast says so; skipped ones only when nothing else was
+// done.
+describe("what the toast says a drop did", () => {
+  const words = (over: Partial<Parameters<typeof placedWords>[0]>) =>
+    placedWords({
+      changed: [],
+      folderName: "Reports",
+      mode: "move",
+      placed: [],
+      skipped: 0,
+      there: [],
+      ...over,
+    });
+  const moved = { how: "moved", path: "/r/a.txt", replaced: false } as const;
+  const copied = { how: "copied", path: "/r/b", replaced: false } as const;
+
+  it("names the folder for what went there", () => {
+    expect(words({ placed: [moved], skipped: 2 })).toMatchInlineSnapshot(`
+      {
+        "named": "placed",
+        "title": "Moved to “Reports”",
+      }
+    `);
+  });
+
+  it("says where the replaced ones are", () => {
+    const replaced = { ...moved, replaced: true };
+    expect(words({ placed: [replaced] })).toMatchInlineSnapshot(`
+      {
+        "description": "The old one is in the Trash.",
+        "named": "placed",
+        "title": "Replaced “a.txt”",
+      }
+    `);
+    expect(words({ placed: [replaced, copied, { ...replaced, path: "/r/c" }] }))
+      .toMatchInlineSnapshot(`
+      {
+        "description": "The 2 items they replaced are in the Trash.",
+        "named": "placed",
+        "title": "Moved and copied 3 items to “Reports”",
+      }
+    `);
+  });
+
+  it("says what stayed behind beside what went", () => {
+    expect(
+      words({ changed: ["/d/plan.md"], placed: [moved], there: ["/d/x.txt"] }),
+    ).toMatchInlineSnapshot(`
+      {
+        "description": "x.txt was already there. plan.md changed before it could be moved, so it was left where it was.",
+        "named": "placed",
+        "title": "Moved to “Reports”",
+      }
+    `);
+    expect(words({ placed: [moved], there: ["/d/x.txt", "/d/y.txt"] }))
+      .toMatchInlineSnapshot(`
+      {
+        "description": "2 items were already there.",
+        "named": "placed",
+        "title": "Moved to “Reports”",
+      }
+    `);
+  });
+
+  it("says when nothing went", () => {
+    expect(words({ there: ["/d/x.txt"] })).toMatchInlineSnapshot(`
+      {
+        "named": "there",
+        "title": "Already in “Reports”",
+      }
+    `);
+    expect(words({ changed: ["/d/plan.md"] })).toMatchInlineSnapshot(`
+      {
+        "description": "plan.md changed before it could be moved, so it was left where it was.",
+        "named": "nothing",
+        "title": "Nothing was moved",
+      }
+    `);
+    expect(words({ skipped: 1 })).toMatchInlineSnapshot(`
+      {
+        "named": "nothing",
+        "title": "You skipped it, so nothing changed",
+      }
+    `);
+    expect(words({})).toBeNull();
+  });
 });
 
 describe("what the pointer says a drop will do", () => {

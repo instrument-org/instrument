@@ -131,7 +131,7 @@ export function NotificationsStep({
           <NotificationPreview />
         </div>
       }
-      subtitle="Get a heads-up when a task is done or needs you"
+      subtitle="Get a heads-up when a task is done or needs you."
       title={`Allow ${APP_NAME} to notify you`}
     >
       <div className="mt-8">

@@ -4,7 +4,7 @@ import { type Result } from "neverthrow";
 import { type z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
-import { type Asker } from "../chat/asks";
+import { type AskingCall } from "../chat/asks";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type StoreId } from "../../schemas/store-id";
 import { type BaseInputSchema } from "../../tools/base";
@@ -30,8 +30,8 @@ export type Role = "chat" | "task";
  * shell's own `instrument` reaches in the same bash call.
  */
 export interface CapabilityContext {
-  /** Who a card the call raises is from: the bash call's chat, session and part. */
-  asker: Asker;
+  /** Who a card the call raises is from: the bash call's chat, session and part, and the call's `signal`. */
+  asker: AskingCall;
   /**
    * One `agent-browser` command, run by a shell of the bash call's own as it
    * runs one typed there, from the folder the script was started in; absent

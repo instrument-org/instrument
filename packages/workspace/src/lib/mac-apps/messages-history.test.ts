@@ -722,6 +722,7 @@ describe("a message just sent", () => {
     const result = await send({ delivered: 1, sent: 1 });
     expect(result.structuredContent).toEqual({
       inHistory: true,
+      note: `Delivered to ${ROBIN} by iMessage.`,
       sms: false,
       status: "delivered",
       to: ROBIN,
@@ -755,8 +756,11 @@ describe("a message just sent", () => {
       const sent = send(false);
       await vi.advanceTimersByTimeAsync(10_000);
       const result = await sent;
-      expect(result.structuredContent).toMatchObject({ inHistory: false });
-      expect(JSON.stringify(result.content)).toContain("may not have gone");
+      // A call hands the agent the data alone where there is some.
+      expect(result.structuredContent).toMatchObject({
+        inHistory: false,
+        note: expect.stringContaining("may not have gone"),
+      });
     } finally {
       vi.useRealTimers();
     }

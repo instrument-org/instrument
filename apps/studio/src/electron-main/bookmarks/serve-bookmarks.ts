@@ -1,8 +1,12 @@
 import { isOpBatch } from "@/shared/op-batch";
-import { getWorkspaceFolder } from "@/electron-main/lib/get-workspace-folder";
+import {
+  getWorkspaceFolder,
+  workspaceMachineDir,
+} from "@/electron-main/lib/get-workspace-folder";
 import {
   BOOKMARKS_CHANNEL,
   type BookmarkOp,
+  type BookmarkOpBatch,
   type Bookmarks,
   type BookmarksSnapshot,
 } from "@/shared/bookmarks";
@@ -18,6 +22,8 @@ import {
   mainStoreFolders,
 } from "@/electron-main/lib/main-place";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
+import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
+import { waitingBatches } from "@/electron-main/lib/waiting-batches";
 import { whenStartSettled } from "@/electron-main/lib/workspace-run";
 import { BrowserWindow, ipcMain } from "electron";
 import os from "node:os";
@@ -35,6 +41,22 @@ let store: null | ReturnType<typeof createBookmarkStore> = null;
 /** The read of the workspace's bookmarks under way, which a change waits for. */
 let opening: Promise<void> | undefined;
 let isReading = false;
+
+/** The windows' batches sent before the bookmarks were open, kept until applied. */
+const WAITING = waitingBatches<BookmarkOp>(() =>
+  path.join(
+    workspaceMachineDir(),
+    WORKSPACE_MACHINE_ENTRIES.waitingOps,
+    "bookmarks",
+  ),
+);
+
+/**
+ * Whether the kept batches are being read to apply, after which a batch is
+ * no longer kept: one written to the file after the read would be deleted
+ * with it unapplied. It waits for the read of the bookmarks instead.
+ */
+let isTakingWaiting = false;
 
 /** Main's own readers of every change (`watchBookmarks`). */
 const mainListeners = new Set<Parameters<typeof watchBookmarks>[0]>();
@@ -117,13 +139,17 @@ export function serveBookmarks(): void {
     }
     // A window opens before the bookmarks are read, and while the
     // workspace starts, before they are opened: one changed that soon is
-    // applied once they are.
+    // kept in the machine folder and applied once they are, since a quit
+    // during the launch's upgrades ends the app with them never opened.
+    const isHeld = store === null && !isTakingWaiting && WAITING.hold(batch);
     await whenStartSettled();
     await opening;
     if (!store) {
       throw new Error("The bookmarks were changed before the workspace opened");
     }
-    return store.apply(batch);
+    if (!isHeld) {
+      await store.apply(batch);
+    }
   });
 }
 
@@ -192,9 +218,65 @@ async function open(device: DeviceId): Promise<void> {
   } catch (error) {
     logger.error("Bookmarks: could not take in bookmarks.json", error);
   }
+  isTakingWaiting = true;
+  const waiting = await readWaiting(opened).catch((error: unknown) => {
+    logger.error("Bookmarks: could not read the kept changes", error);
+  });
   store = opened;
   // A window that loaded before the workspace opened read none.
   tellWindows(opened.snapshot());
+  if (waiting !== undefined) {
+    // Queued before any batch sent from now on, which the store applies after.
+    await Promise.all(waiting.batches.map((batch) => opened.apply(batch))).then(
+      () => {
+        WAITING.remove(waiting.files);
+      },
+      (error: unknown) => {
+        logger.error("Bookmarks: could not apply the kept changes", error);
+      },
+    );
+  }
+}
+
+/**
+ * The batches windows sent before the bookmarks were open, this launch's and
+ * those an earlier launch quit before applying, in the order they came, to
+ * apply and then delete. Each is applied as the window sent it, so its acks
+ * reach a window of this launch that is waiting on one. An op on a bookmark
+ * or folder changed since the batch came, on another device or by a build
+ * that reads no such file, is passed over, as the newer change wins, which also makes
+ * a batch applied twice change nothing the second time.
+ */
+async function readWaiting(
+  opened: ReturnType<typeof createBookmarkStore>,
+): Promise<{ batches: BookmarkOpBatch[]; files: string[] }> {
+  const { files, held } = await WAITING.read();
+  return {
+    batches: held.map(({ at, batch }) => ({
+      ...batch,
+      ops: batch.ops.filter(
+        (op) => (opened.changedAt(bookmarkOpTarget(op)) ?? 0) <= at,
+      ),
+    })),
+    files,
+  };
+}
+
+function bookmarkOpTarget(op: BookmarkOp): string {
+  switch (op.type) {
+    case "add": {
+      return op.bookmark.id;
+    }
+    case "addFolder": {
+      return op.folder.id;
+    }
+    case "move":
+    case "remove":
+    case "rename":
+    case "setUrl": {
+      return op.id;
+    }
+  }
 }
 
 function tellWindows(stored: BookmarksSnapshot) {

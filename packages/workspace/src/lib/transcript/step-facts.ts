@@ -109,6 +109,22 @@ export function recordAppCall(
   soon(ledger);
 }
 
+/**
+ * What a shell call has already changed through its apps: each tool that is
+ * not known to only read, with how many of its calls went through.
+ */
+export function appChangesMade(
+  step: StoreId.Part,
+): { app: string; calls: number; tool: string }[] {
+  return [...(ledgers.get(step)?.apps.values() ?? [])]
+    .map(({ app, calls, failed, tool }) => ({
+      app,
+      calls: calls - failed,
+      tool,
+    }))
+    .filter((row) => row.calls > 0 && !onlyReads(row));
+}
+
 /** Images a script's call made, by the model that made them. */
 export function recordImagesMade(
   step: StoreId.Part,
@@ -278,7 +294,13 @@ export function noteReadOnlyTools(app: string, tools: readonly string[]): void {
 }
 
 /** Whether a call only read: a server's own mark, or a GET. */
-function onlyReads({ app, tool }: { app: string; tool: string }): boolean {
+export function onlyReads({
+  app,
+  tool,
+}: {
+  app: string;
+  tool: string;
+}): boolean {
   return tool === "GET" || (readOnlyTools.get(app)?.has(tool) ?? false);
 }
 

@@ -28,7 +28,9 @@ export {
   appCatalogChanges,
   applyServedAppCatalog,
   getAppCatalog,
+  isPackageInDirectory,
 } from "./lib/apps/catalog";
+export { packageFirstPublished } from "./lib/apps/preflight";
 export {
   catalogEntriesFromBrowser,
   catalogEntryOfferedAt,
@@ -59,6 +61,7 @@ export {
   isConnected,
   type SignInEnd,
 } from "./lib/apps/connection";
+export { accountLabel } from "./lib/apps/account";
 export { isWebAppAddress } from "./lib/apps/app-address";
 export {
   commandSignInFor,
@@ -144,9 +147,13 @@ export {
 } from "./lib/permissions/windows-protection";
 export { settleWorkspaceDb } from "./lib/settle-workspace-db";
 export { BROWSER_FOLDER_NAMES, TASKS_DIR_NAME } from "./constants";
-export { convertWorkspaceChats } from "./lib/records/convert/convert-chat";
+export {
+  chatsOnDatabaseAlone,
+  convertWorkspaceChats,
+} from "./lib/records/convert/convert-chat";
 export { convertChatSettingsFiles } from "./lib/records/convert/convert-chat-settings";
 export { nextRunTimes } from "./lib/schedule/run-times";
+export { type RunUnderWay } from "./lib/schedule/scheduler";
 export { type Schedule } from "./schemas/schedule";
 export { settleDrafts } from "./lib/drafts/boot";
 export {
@@ -225,6 +232,7 @@ export { type BrowserSite } from "./schemas/browser-site";
 export { type Chat } from "./lib/chat/chats";
 export { settleIsNews } from "./lib/chat/settle-is-news";
 export { type TrayChat, trayChatsOf } from "./lib/chat/tray-chats";
+export { type ChatAtWork, chatsAtWorkOf } from "./lib/chat/chats-at-work";
 export { notificationLine } from "./lib/chat/notification-text";
 
 export { setOutputFolderHere } from "./lib/chat/output-folder";
@@ -253,6 +261,7 @@ export { hostedStateOf } from "./lib/workspace-host/main-state/hosted";
 export { modelsStateOf } from "./lib/workspace-host/main-state/models";
 export { preferencesStateOf } from "./lib/workspace-host/main-state/preferences";
 export { tabHostReads } from "./lib/workspace-host/main-state/tab-host";
+export { timeZoneStateOf } from "./lib/workspace-host/main-state/time-zone";
 export {
   rethrowWireErrors,
   throwWireErrors,

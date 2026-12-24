@@ -35,6 +35,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
   captureEditorAtom,
   capturesChanged,
+  captureLead,
   copyCaptureText,
   captureThumbnailAtom,
   trashCapture,
@@ -387,7 +388,7 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
     const picture =
       image && changed ? exportPicture(image, marks, crop) : undefined;
     await copyCaptureImage(capture, picture).then(
-      () => toast.success("Copied the capture"),
+      () => toast.success("Copied the capture", { lead: captureLead(capture) }),
       (error: unknown) => {
         toast.error("Couldn’t copy the capture", { cause: error });
       },
@@ -415,7 +416,7 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
             })
         : Promise.resolve();
     await saving.then(
-      () => copyCaptureText(capture.name, kind),
+      () => copyCaptureText(capture, kind),
       (error: unknown) => {
         toast.error("Couldn’t copy the capture", { cause: error });
       },
@@ -585,7 +586,7 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
             aria-label={`Move to ${osConventions().trash}`}
             className="ml-1"
             onClick={() => {
-              void trashCapture(capture.name);
+              void trashCapture(capture);
             }}
             size="icon-sm"
             title={`Move to ${osConventions().trash}`}

@@ -25,7 +25,7 @@ export function useReleaseAutoScroll() {
 
 // The room left above a turn brought to the top, on top of the content's own
 // 16px of padding, so the last few rows of what came before stay in sight and a
-// send does not read as arriving in a new chat. That is 96px in all, of which a
-// finished reply's footer and the gap under it take about 55px, leaving its last
+// send does not read as arriving in a new chat. That is 116px in all, of which a
+// finished reply's footer and the gaps around it take about 68px, leaving its last
 // two lines with the upper one in the transcript's 24px top fade.
-export const TRANSCRIPT_PREVIOUS_TURN_PEEK = 80;
+export const TRANSCRIPT_PREVIOUS_TURN_PEEK = 100;

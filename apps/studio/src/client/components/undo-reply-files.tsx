@@ -1,6 +1,7 @@
-import { useTheme } from "@/client/components/theme-provider";
+import { FileRowPicture } from "@/client/components/file-row-picture";
 import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
-import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
+import { aboutFiles } from "@/client/components/toast-leads";
+import { displayLocale } from "@/client/lib/display-locale";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -26,7 +27,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "./ui/alert-dialog";
-import { FileMark } from "./window/file-mark";
 
 /** How many names the line about files Undo leaves spells out. */
 const MOST_NAMED = 3;
@@ -80,6 +80,22 @@ export function UndoReplyFiles({
     return null;
   }
   const { back, stay } = reply;
+  // Every file was edited, or put back, since the button last showed.
+  const sayChanged = () => {
+    toast.info(
+      back.length === 1
+        ? "That file has changed since this reply"
+        : "Those files have changed since this reply",
+    );
+  };
+  const ask = async () => {
+    const { data } = await undoable.refetch({ cancelRefetch: false });
+    if (data?.some((each) => each.messageId === messageId)) {
+      setOpen(true);
+    } else {
+      sayChanged();
+    }
+  };
   const undo = async () => {
     setUndoing(true);
     const done = await rpcClient.workspace.chats.undoReplyFiles
@@ -101,10 +117,16 @@ export function UndoReplyFiles({
       return;
     }
     setOpen(false);
+    const { restored } = done;
+    if (restored.length === 0) {
+      sayChanged();
+      return;
+    }
     toast(
-      done.restored.length === 0
-        ? "Those files already match how they were before this reply."
-        : `Put back ${done.restored.join(", ")}`,
+      restored.length === 1
+        ? "Put back the file"
+        : `Put back ${restored.length.toLocaleString(displayLocale)} files`,
+      aboutFiles(restored.map((path) => ({ path }))),
     );
   };
   const named = stay.slice(0, MOST_NAMED).join(", ");
@@ -118,8 +140,7 @@ export function UndoReplyFiles({
         )}
         aria-label="Undo changes"
         onClick={() => {
-          setOpen(true);
-          void undoable.refetch({ cancelRefetch: false });
+          void ask();
         }}
         type="button"
       >
@@ -142,9 +163,12 @@ export function UndoReplyFiles({
               {back.map(({ copy, file }) => (
                 <li className="flex min-w-0 items-center gap-3" key={file}>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <Thumb hostPath={file} version={undoable.dataUpdatedAt} />
+                    <FileRowPicture
+                      hostPath={file}
+                      version={undoable.dataUpdatedAt}
+                    />
                     <ArrowRightIcon className="size-3 text-muted-foreground" />
-                    <Thumb hostPath={copy} />
+                    <FileRowPicture hostPath={copy} />
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-sm">{nameOfPath(file)}</p>
@@ -180,38 +204,5 @@ export function UndoReplyFiles({
         </AlertDialogContent>
       </AlertDialog>
     </>
-  );
-}
-
-/** A file drawn small, or its type's mark where there is no picture of it. */
-function Thumb({ hostPath, version }: { hostPath: string; version?: number }) {
-  const { resolvedTheme } = useTheme();
-  const src = getComputerThumbnailUrl({
-    hostPath,
-    size: 64,
-    theme: resolvedTheme,
-    version,
-  });
-  const [failed, setFailed] = useState<string>();
-  return (
-    <div className="flex size-10 items-center justify-center overflow-hidden rounded-md bg-muted ring-1 ring-border">
-      {src && failed !== src ? (
-        <img
-          alt=""
-          className="size-full object-contain"
-          draggable={false}
-          onError={() => {
-            setFailed(src);
-          }}
-          src={src}
-        />
-      ) : (
-        <FileMark
-          className="size-5"
-          hostPath={hostPath}
-          name={nameOfPath(hostPath)}
-        />
-      )}
-    </div>
   );
 }

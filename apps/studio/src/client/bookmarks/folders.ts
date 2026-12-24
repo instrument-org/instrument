@@ -1,3 +1,6 @@
+import { GlyphLead } from "@/client/components/toast-leads";
+import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
+import { createElement } from "react";
 import { displayLocale } from "@/client/lib/display-locale";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { toast } from "@/client/lib/toast";
@@ -74,6 +77,7 @@ export function useBookmarkFolders() {
       const restore = restoreOps(state, { bookmarks: [], folders: [folder] });
       void apply([{ id: folder.id, type: "remove" }]);
       toast(`Deleted “${folder.title}”`, {
+        lead: createElement(GlyphLead, { icon: FolderSimpleIcon }),
         action: {
           label: UNDO_LABEL,
           onClick: () => {

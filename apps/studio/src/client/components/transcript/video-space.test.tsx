@@ -115,17 +115,17 @@ function renderChat(acts: Act[], given: Shown = {}, later: Act[] = []) {
     count: number | undefined,
     { hasFile = true, videos = [], writtenOn }: Shown,
   ) => {
-    const messages = all
-      .slice(0, count)
-      .flatMap(
-        (message) =>
-          transcriptMessage(
-            message,
-            writtenOn === undefined
-              ? undefined
-              : { device: "other", here: false, name: writtenOn },
-          ) ?? [],
-      );
+    const messages = all.slice(0, count).flatMap(
+      (message) =>
+        transcriptMessage(
+          message,
+          writtenOn === undefined
+            ? undefined
+            : {
+                writtenOn: { device: "other", here: false, name: writtenOn },
+              },
+        ) ?? [],
+    );
     const sessionId = messages[0]?.metadata.sessionId;
     if (!sessionId) {
       throw new Error("no session");

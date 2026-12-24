@@ -42,20 +42,17 @@ export async function deliver({
     throw message.error;
   }
   const running = isWorking(task.chatId, sessionId);
-  const written = await ChatWrites.saveMessageWithParts(
-    message.value,
-    task.chatId,
-  );
+  const written = await ChatWrites.sendMessage(message.value, task.chatId);
   if (written.isErr()) {
     throw written.error;
   }
   getWorkspaceRef().addMessage({
     id: task.chatId,
     interrupt,
-    message: message.value,
+    message: written.value,
     model,
     saved: true,
     sessionId,
   });
-  return { message: message.value, running };
+  return { message: written.value, running };
 }

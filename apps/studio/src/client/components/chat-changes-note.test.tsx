@@ -81,7 +81,7 @@ describe("ChatChangesNote", () => {
 
     expect(await screen.findByText("Organized 2 chats")).toBeDefined();
     expect(screen.getByText("Douro Valley day trip")).toBeDefined();
-    expect(screen.getByText("“Porto trip”")).toBeDefined();
+    expect(screen.getByText("Renamed from “Porto trip”")).toBeDefined();
     expect(await screen.findByText("Travel")).toBeDefined();
     expect(screen.getByText("Archived")).toBeDefined();
   });

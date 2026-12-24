@@ -165,7 +165,7 @@ export function MediaModelPicker(props: MediaModelsProps) {
                 ? "None"
                 : isError
                   ? "Couldn’t load models"
-                  : "Loading models..."}
+                  : "Loading models…"}
             </span>
           )}
           <CaretDownIcon className="size-4 opacity-50" />

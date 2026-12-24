@@ -24,27 +24,27 @@ What shows over the reply box when the chat's model can't be used. A problem kee
 
 For a subscription, Sign in opens its sign-in in the browser, and its row in Settings › Providers signs in again too; for Instrument, it opens Instrument's own sign-in. A chat on Instrument's models while signed out usually shows the Reply box notice instead.
 
-- Subscription signed out: **Signed out of <provider>** Sign in again to keep using your <provider> subscription, or switch to another model. [Sign in, Try again, Change model, Details]
-- Instrument account signed out, on a reply to Instrument's models that failed: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [Sign in, Try again, Change model]
-- Own key refused: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [Replace key, Try again, Change model, Details]
-- No key: **No API key** No usable API key was found for this model. Check the model's provider settings. <the provider's words> [[Edit AI providers](instrument://settings/providers), Try again, Change model, Details]
+- Subscription signed out: **Signed out of <provider>** Sign in again to keep using your <provider> subscription, or switch to another model. [Details, Change model, Try again, Sign in]
+- Instrument account signed out, on a reply to Instrument's models that failed: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [Change model, Try again, Sign in]
+- Own key refused: **Provider rejected the request** The provider would not accept the request. Check the model's provider settings, or switch to another model. [Details, Change model, Try again, Replace key]
+- No key: **No API key** No usable API key was found for this model. Check the model's provider settings. <the provider's words> [Details, Change model, Try again, [Edit AI providers](instrument://settings/providers)]
 
 ## Usage limits
 
 A ChatGPT, Claude or Grok subscription's own limit, said by that provider. Usage bought on the provider's site counts at once, so Try again can work before the reset. The note says when the limit resets only where the provider said.
 
-- Limit reached (ChatGPT): “Stopped: ChatGPT usage limit reached.” Over the reply box: **You’ve reached your ChatGPT usage limit.** It resets at 3:40 PM. [Change model, Manage usage, Try again]
-- Limit reached (Claude): “Stopped: Claude usage limit reached.” Over the reply box: **You’ve reached your Claude usage limit.** It resets at 3:40 PM. [Change model, [See usage](instrument://settings/claude-account), Try again]
-- Limit reached (Grok): “Stopped: Grok usage limit reached.” Over the reply box: **You’ve reached your Grok usage limit.** It resets at 3:40 PM. [Change model, [See usage](instrument://settings/grok-account), Try again]
+- Limit reached (ChatGPT): “Stopped: ChatGPT usage limit reached.” Over the reply box: **You’ve reached your ChatGPT usage limit.** It resets at 3:40 PM. [Try again, Manage usage, Change model]
+- Limit reached (Claude): “Stopped: Claude usage limit reached.” Over the reply box: **You’ve reached your Claude usage limit.** It resets at 3:40 PM. [Try again, [See usage](instrument://settings/claude-account), Change model]
+- Limit reached (Grok): “Stopped: Grok usage limit reached.” Over the reply box: **You’ve reached your Grok usage limit.** It resets at 3:40 PM. [Try again, [See usage](instrument://settings/grok-account), Change model]
 - No reset time, hours later: “Stopped: <provider> usage limit reached.” Over the reply box: **<provider> stopped this chat at your usage limit earlier today.** [Change model, Try again]
 - Once the reset time has passed: “Stopped: <provider> usage limit reached.” Over the reply box: **Your <provider> usage limit has reset.** [Continue]
-- Out of usage credits (Claude): “Stopped: out of Claude usage credits.” Over the reply box: **You’re out of Claude usage credits.** Your usage limit resets at 3:40 PM. [Change model, Add credits, Try again]
+- Out of usage credits (Claude): “Stopped: out of Claude usage credits.” Over the reply box: **You’re out of Claude usage credits.** Your usage limit resets at 3:40 PM. [Try again, Add credits, Change model]
 - Running on Claude extra usage, no error: **You’re using Claude extra usage.** Your usage limit resets at 3:40 PM. [Manage usage]
-- Account has no plan that works here (ChatGPT): “Stopped: this ChatGPT account needs a paid plan.” Over the reply box: **Your ChatGPT account doesn’t have a paid plan.** [Change model, [Use another account](instrument://settings/chatgpt-account)]
-- Account has no plan that works here (Claude): “Stopped: this Claude account needs a paid plan.” Over the reply box: **Your Claude account doesn’t have a paid plan.** [Change model, [Use another account](instrument://settings/claude-account)]
-- Account has no plan that works here (Grok): “Stopped: this Grok account needs a plan with Grok API access.” Over the reply box: **Your Grok account doesn’t have a paid plan.** [Change model, [Use another account](instrument://settings/grok-account)]
-- Own key's limit: **Usage limit reached** Check your account with the provider, or switch to another model. <the provider's words> [Change model, Try again, [Edit AI providers](instrument://settings/providers), Details]
-- Own key's balance: **Payment required** Check the billing on your account with the provider, or switch to another model. <the provider's words> [Try again, Change model, Details]
+- Account has no plan that works here (ChatGPT): “Stopped: this ChatGPT account needs a paid plan.” Over the reply box: **Your ChatGPT account doesn’t have a paid plan.** [[Use another account](instrument://settings/chatgpt-account), Change model]
+- Account has no plan that works here (Claude): “Stopped: this Claude account needs a paid plan.” Over the reply box: **Your Claude account doesn’t have a paid plan.** [[Use another account](instrument://settings/claude-account), Change model]
+- Account has no plan that works here (Grok): “Stopped: this Grok account needs a plan with Grok API access.” Over the reply box: **Your Grok account doesn’t have a paid plan.** [[Use another account](instrument://settings/grok-account), Change model]
+- Own key's limit: **Usage limit reached** Check your account with the provider, or switch to another model. <the provider's words> [Details, [Edit AI providers](instrument://settings/providers), Try again, Change model]
+- Own key's balance: **Payment required** Check the billing on your account with the provider, or switch to another model. <the provider's words> [Details, Change model, Try again]
 - A subscription's stop above, or one from Instrument's plan, once the chat's model is changed to another account's: **Ready to continue on <another model>** [Continue]
 
 ## Instrument plan
@@ -55,7 +55,7 @@ Instrument's own plan, on Instrument's models only. Change model takes the place
 - No plan, trial on offer: “Stopped: start your free trial to keep going.” Over the reply box: **Start your free trial to use Instrument’s AI models.** [Add a provider, Start free trial]
 - Trial over: “Stopped: your free trial has ended.” Over the reply box: **Your free trial has ended.** [Add a provider, Choose a plan]
 - Card declined: “Stopped: your payment didn’t go through.” Over the reply box: **Your payment didn’t go through.** Update your card to keep going. [Update card]
-- Access taken away: “Stopped: Instrument isn’t available on this account.” Over the reply box: **Instrument isn’t available on this account.** [Add a provider, Contact support]
+- Access taken away: “Stopped: Instrument isn’t available on this account.” Over the reply box: **Instrument isn’t available on this account.** [Contact support, Add a provider]
 - No trials now: “Stopped: free trials aren’t available right now.” Over the reply box: **Free trials aren’t available right now.** [Add a provider, Choose a plan]
 - Plan's usage limit: “Stopped: usage limit reached.” Over the reply box: **You’ve reached your plan’s limit for now.** It resets at 3:40 PM. [Add a provider, Upgrade]
 - Too many tasks at once: “Stopped: too many of your tasks were running at once.”
@@ -73,34 +73,34 @@ Instrument's own plan, on Instrument's models only. Change model takes the place
 
 On Instrument's models, as shown here, a card offers Send a report; on any other provider's, a subscription's included, it has Details with the provider's own words instead, and an unclassified error shows those words under the card's.
 
-- `content-policy`: **Blocked by the provider's content rules** The model's provider stopped this reply under its content rules. Rewording your message, or switching to another model, can get past it. [Change model, Try again, Send a report]
-- `context-overflow`: **Too long for this model** This chat is longer than the model accepts. Start a new chat or switch models. For a model running on this computer, raising its context length also works. [Try again, Change model, Send a report]
-- `rate-limit`: **Model is busy** The model is busy right now. Trying again in a moment usually clears it. [Try again, Change model, Send a report]
-- `transient`: **Provider problem** The model provider had a temporary problem. Try again. [Try again, Change model, Send a report]
-- `unknown`: **Something went wrong** Try again, or start a new task. [Try again, Change model, Send a report]
-- `unsendable-content`: **Content the model refused** The model wouldn't accept something in this chat, like an attached file. Starting a new chat leaves it behind. [Try again, Change model, Send a report]
-- Model went quiet: **Model stopped responding** The model stopped sending anything, so this reply didn't finish. You can try again. [Try again, Change model, Send a report]
-- Stream ended early: **Reply was cut off** The model stopped partway through its reply. Try again. [Try again, Change model, Send a report]
-- Empty reply: **Empty reply** The model sent back an empty reply. Try again. [Try again, Change model, Send a report]
-- Repeating: **Model got stuck repeating itself** The model got stuck saying the same thing over and over, so Instrument stopped it. Try again, or switch to another model. [Try again, Change model, Send a report]
-- Repeating a step: **Model got stuck repeating itself** The model got stuck repeating the same step, so Instrument stopped it. Try again, or switch to another model. [Try again, Change model, Send a report]
-- Thinking with no reply: **Model got stuck thinking** The model kept thinking without replying, so Instrument stopped it. Try again, or switch to another model. [Try again, Change model, Send a report]
-- Bad tool call: **Invalid model request** The model asked for a tool that does not exist. Try again. [Try again, Change model, Send a report]
-- Disk full: **Disk is full** Your disk is full, so Instrument can't save its work. Free up some space, then try again. [Try again, Send a report]
-- Model no longer offered: **<model> isn’t available** Instrument doesn’t offer <model> anymore. [Switch to Auto, Send a report]
-- Model not on the plan: **<model> isn’t available** Your plan doesn’t include <model>. [Switch to Auto, Send a report]
-- Usage check down: **Usage check unavailable** Instrument couldn’t check your usage just now. Try again in a moment. [Try again, Change model, Send a report]
+- `content-policy`: **Blocked by the provider's content rules** The model's provider stopped this reply under its content rules. Rewording your message, or switching to another model, can get past it. [Send a report, Try again, Change model]
+- `context-overflow`: **Too long for this model** This chat is longer than the model accepts. Start a new chat or switch models. For a model running on this computer, raising its context length also works. [Send a report, Change model, Try again]
+- `rate-limit`: **Model is busy** The model is busy right now. Trying again in a moment usually clears it. [Send a report, Change model, Try again]
+- `transient`: **Provider problem** The model provider had a temporary problem. Try again. [Send a report, Change model, Try again]
+- `unknown`: **Something went wrong** Try again, or start a new task. [Send a report, Change model, Try again]
+- `unsendable-content`: **Content the model refused** The model wouldn't accept something in this chat, like an attached file. Starting a new chat leaves it behind. [Send a report, Change model, Try again]
+- Model went quiet: **Model stopped responding** The model stopped sending anything, so this reply didn't finish. You can try again. [Send a report, Change model, Try again]
+- Stream ended early: **Reply was cut off** The model stopped partway through its reply. Try again. [Send a report, Change model, Try again]
+- Empty reply: **Empty reply** The model sent back an empty reply. Try again. [Send a report, Change model, Try again]
+- Repeating: **Model got stuck repeating itself** The model got stuck saying the same thing over and over, so Instrument stopped it. Try again, or switch to another model. [Send a report, Change model, Try again]
+- Repeating a step: **Model got stuck repeating itself** The model got stuck repeating the same step, so Instrument stopped it. Try again, or switch to another model. [Send a report, Change model, Try again]
+- Thinking with no reply: **Model got stuck thinking** The model kept thinking without replying, so Instrument stopped it. Try again, or switch to another model. [Send a report, Change model, Try again]
+- Bad tool call: **Invalid model request** The model asked for a tool that does not exist. Try again. [Send a report, Change model, Try again]
+- Disk full: **Disk is full** Your disk is full, so Instrument can't save its work. Free up some space, then try again. [Send a report, Try again]
+- Model no longer offered: **<model> isn’t available** Instrument doesn’t offer <model> anymore. [Send a report, Switch to Auto]
+- Model not on the plan: **<model> isn’t available** Your plan doesn’t include <model>. [Send a report, Switch to Auto]
+- Usage check down: **Usage check unavailable** Instrument couldn’t check your usage just now. Try again in a moment. [Send a report, Change model, Try again]
 - Instrument quit or crashed mid-reply: “Instrument closed before this reply finished.” [Continue]
 - The process that runs chats crashed and restarted mid-reply, the window open throughout: “Instrument ran into a problem before this reply finished.” [Continue]
-- Instrument quit or crashed while a task was running: **Interrupted when the app closed: <task>** [Continue]
-- The process that runs chats crashed and restarted while a task was running, the window open throughout: **Interrupted when Instrument ran into a problem: <task>** [Continue]
+- Instrument quit or crashed while a task was running: “Interrupted when the app closed: <task>” [Continue]
+- The process that runs chats crashed and restarted while a task was running, the window open throughout: “Interrupted when Instrument ran into a problem: <task>” [Continue]
 
 ## Offline
 
 - Computer offline: an icon beside Search at the top of the sidebar, named “Offline”, opens **You’re offline** Instrument can’t reach AI providers until your computer is back online. Your local files and folders still work.
 - Instrument's servers not answering: an icon beside Search at the top of the sidebar, named “Can’t reach Instrument”, opens **Can’t reach Instrument models** Chats on Instrument models, web search, and dictation aren’t available right now.
 - A reply that failed while offline: **Couldn’t connect** You’re offline. Instrument will try again when you’re back online. [Try now]
-- The same while online: **Couldn't connect** Instrument couldn't reach the model. Check your connection, then try again. [Try again, Change model, Send a report]
+- The same while online: **Couldn't connect** Instrument couldn't reach the model. Check your connection, then try again. [Send a report, Change model, Try again]
 
 ## Pages
 

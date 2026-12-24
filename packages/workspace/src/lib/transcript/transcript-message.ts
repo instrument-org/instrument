@@ -17,6 +17,7 @@ import { isToolPart } from "../is-tool-part";
 import { isUnmadeImage } from "../unmade-image";
 import { isUnmadeVideo } from "../unmade-video";
 import { imageModelOf } from "./image-models";
+import { type InstructionsChange } from "./instructions-changes";
 
 /** Where a tool call has got to. */
 type StepStatus = "done" | "failed" | "queued" | "running" | "writing";
@@ -75,6 +76,8 @@ export interface StepPart {
   /** The app closed on the call while it ran. */
   appClosed?: true;
   explanation?: string;
+  /** The file a file tool's call names, whoever's it is (`personFileOf`). */
+  file?: string;
   /** The images an image call made, by the model that made them. */
   imageModels?: SessionMessageDataPart.ImageModelCount[];
   metadata: {
@@ -155,6 +158,11 @@ export interface WrittenOn {
 export type TranscriptMessage =
   | (SessionMessage.Assistant & { parts: TranscriptPart[] })
   | (SessionMessage.User & {
+      /**
+       * What it brought of changes to the project's and the workspace's
+       * instructions (`instructionsChanges`), whose texts stay behind.
+       */
+      instructionsChanges?: InstructionsChange[];
       parts: TranscriptPart[];
       /**
        * Where the person sent it, once its records are read: a chat picked up
@@ -198,11 +206,18 @@ const THOUGHT_CHARS = 200;
 
 /**
  * A stored message as the transcript draws it, or nothing for one it does not
- * draw. `writtenOn` says which computer the person sent a message on.
+ * draw. What the person sent has beside it what the rest of the records say of
+ * it: the computer it was sent on, and the changed instructions it brought.
  */
 export function transcriptMessage(
   message: SessionMessage.WithParts,
-  writtenOn?: WrittenOn,
+  {
+    instructionsChanges,
+    writtenOn,
+  }: {
+    instructionsChanges?: InstructionsChange[] | undefined;
+    writtenOn?: undefined | WrittenOn;
+  } = {},
 ): TranscriptMessage | undefined {
   if (message.role !== "assistant" && message.role !== "user") {
     return undefined;
@@ -210,8 +225,13 @@ export function transcriptMessage(
   const parts = message.parts.flatMap((part) =>
     transcriptParts(part, message.parts),
   );
-  return message.role === "user" && writtenOn !== undefined
-    ? { ...message, parts, writtenOn }
+  return message.role === "user"
+    ? {
+        ...message,
+        ...(instructionsChanges && { instructionsChanges }),
+        parts,
+        ...(writtenOn && { writtenOn }),
+      }
     : { ...message, parts };
 }
 
@@ -280,7 +300,12 @@ function answeredByAPerson(part: SessionMessagePart.ToolPart): boolean {
       );
     }
     case "tool-offer_feedback": {
-      return part.state === "output-available" && part.output.offered;
+      return (
+        part.state === "output-available" &&
+        part.output.offered &&
+        // A suggestion turned down leaves nothing behind.
+        !(part.output.suggestion && part.output.outcome === "dismissed")
+      );
     }
     default: {
       return false;
@@ -316,12 +341,12 @@ function couldntOf(part: SessionMessagePart.ToolPart): string | undefined {
   }
   if (part.type === "tool-ask_permission" && blockedOf(part)) {
     return part.input.kind === "app"
-      ? `Couldn't use ${part.input.target}`
-      : `Couldn't open ${nameOf(part.input.target)}`;
+      ? `Couldn’t use ${part.input.target}`
+      : `Couldn’t open ${nameOf(part.input.target)}`;
   }
   return part.type === "tool-read_file" &&
     part.output.state === "does-not-exist"
-    ? `Couldn't find ${nameOf(part.output.filePath)}`
+    ? `Couldn’t find ${nameOf(part.output.filePath)}`
     : undefined;
 }
 
@@ -402,6 +427,7 @@ function toolStep(
       ? undefined
       : input.activity?.trim();
   const explanation = writesNotes ? undefined : input.explanation?.trim();
+  const file = stepFile(part, input, output);
   const startedTasks = (output.handOffs ?? []).flatMap((handOff) =>
     handOff.kind === "created" ? [handOff.sessionId as StoreId.Session] : [],
   );
@@ -438,6 +464,7 @@ function toolStep(
     ...(blocked && { blocked }),
     ...(couldnt !== undefined && { couldnt }),
     ...(explanation && { explanation }),
+    ...(file !== undefined && { file }),
     ...(imageModels && { imageModels }),
     metadata: part.metadata,
     ...(output.processId && { processId: output.processId }),
@@ -782,6 +809,37 @@ function stepSites(
         ? [input.url ?? output.url].filter((url) => url !== undefined)
         : [];
   return [...new Set(urls.flatMap((url) => siteOf(url) ?? []))];
+}
+
+/**
+ * The file a call to a file tool names, once its path has arrived whole. A
+ * call that failed reached none, and neither did one that listed a folder,
+ * which a name with no extension may be until the call says.
+ */
+function stepFile(
+  part: SessionMessagePart.ToolPart,
+  input: StepInput,
+  output: StepOutput,
+): string | undefined {
+  if (
+    (part.type !== "tool-edit_file" &&
+      part.type !== "tool-read_file" &&
+      part.type !== "tool-write_file") ||
+    part.state === "output-error" ||
+    didNotWork(output) ||
+    output.state === "is-directory" ||
+    isStillArriving(part, "filePath")
+  ) {
+    return undefined;
+  }
+  const { filePath } = input;
+  return (
+    output.filePath ??
+    (part.state === "output-available" ||
+    (filePath && /\.[^./\\]+$/.test(filePath))
+      ? filePath
+      : undefined)
+  );
 }
 
 /** The images a finished image call made, by the model that made them. */

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { publisher } from "../../rpc/publisher";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { type LayoutRead } from "../../schemas/group-layout";
+import { StoreId } from "../../schemas/store-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { ensureChatSession } from "../create-session";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -59,7 +60,18 @@ async function wake(
   const message = await saveNote(
     chatId,
     sessionId,
-    { data: { events: [] }, type: "data-taskEvent" },
+    {
+      data: {
+        events: [
+          {
+            sessionId: StoreId.newSessionId(),
+            status: "done",
+            title: "Prices",
+          },
+        ],
+      },
+      type: "data-taskEvent",
+    },
     { layoutTimeoutMs, withLayout: true },
   );
   return {

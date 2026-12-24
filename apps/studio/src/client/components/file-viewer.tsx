@@ -1,3 +1,4 @@
+import { copiedFile } from "@/client/components/toast-leads";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { useFoldedRowItems } from "@/client/components/window/folded-row-items";
 import { fileViewerWrapLinesAtom } from "@/client/atoms/file-viewer-wrap-lines";
@@ -1136,7 +1137,7 @@ export function FileViewer({
     try {
       await copyFile(file);
       // The menu is gone by now, so the toast says what was copied.
-      toast.success(`Copied ${filename}`);
+      toast.success("Copied", copiedFile(file.hostPath));
     } catch {
       // copyFile already toasts on error
     }

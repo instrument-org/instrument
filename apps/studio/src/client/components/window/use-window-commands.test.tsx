@@ -1,7 +1,9 @@
 import {
   commandMenuAllTabsAtom,
+  commandMenuBackAtom,
   commandMenuOpenAtom,
   commandMenuTabActionsAtom,
+  openCommandMenuOverPage,
 } from "@/client/atoms/command-menu";
 import { windowHoldsAtom } from "@/client/atoms/tab-navigation-block";
 import { renderWithDefaultStore } from "@/tests/render";
@@ -415,6 +417,40 @@ describe("useWindowCommands", () => {
     press();
     expect(store.get(commandMenuTabActionsAtom)).toBe(false);
     expect(store.get(commandMenuOpenAtom)).toBe(true);
+  });
+
+  it("lists the picked tab's actions over All Tabs in a menu called up from a page", () => {
+    renderWithDefaultStore(<Window />);
+    const store = getDefaultStore();
+    openCommandMenuOverPage({ host: "example.com", pageId: 1 });
+    store.set(commandMenuAllTabsAtom, true);
+
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "k", metaKey: true }),
+    );
+    expect(store.get(commandMenuOpenAtom)).toBe(true);
+    expect(store.get(commandMenuTabActionsAtom)).toBe(true);
+  });
+
+  it("has the menu's rows to go back to only when All Tabs' chord was pressed over them", () => {
+    renderWithDefaultStore(<Window />);
+    const store = getDefaultStore();
+    const press = () =>
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "a",
+          metaKey: true,
+          shiftKey: true,
+        }),
+      );
+    press();
+    expect(store.get(commandMenuAllTabsAtom)).toBe(true);
+    expect(store.get(commandMenuBackAtom)).toBe(false);
+
+    store.set(commandMenuOpenAtom, true);
+    press();
+    expect(store.get(commandMenuAllTabsAtom)).toBe(true);
+    expect(store.get(commandMenuBackAtom)).toBe(true);
   });
 
   // The tests run as a Mac, where Ctrl+K and Ctrl+L are the text system's

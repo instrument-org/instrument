@@ -1,3 +1,4 @@
+import { cn } from "@/client/lib/utils";
 import * as React from "react";
 
 import type {
@@ -19,11 +20,36 @@ import { InlineScrollArea2 } from "./file-system-scroll-area";
  * almost square, each under it turned a little the other way and nudged
  * aside, the way the Finder's preview piles a selection.
  */
-const STACK_POSES = [
-  { rotate: 9, x: 1.5, y: -0.75 },
-  { rotate: -8, x: -1.25, y: -0.25 },
-  { rotate: -1, x: 0, y: 0.25 },
+const STACK_POSES: PilePose[] = [
+  { rotate: 9, x: "1.5rem", y: "-0.75rem" },
+  { rotate: -8, x: "-1.25rem", y: "-0.25rem" },
+  { rotate: -1, x: "0rem", y: "0.25rem" },
 ];
+/** How one card lies in a pile: its turn in degrees, and how far it is nudged from the middle, a percentage being of the pile's own size. */
+export type PilePose = { rotate: number; x: string; y: string };
+/** One file or folder in a pile of them, turned and nudged from the pile's middle. The pile is the positioned box it is in. */
+export function PileCard({
+  className,
+  pose,
+  ...props
+}: React.ComponentProps<"div"> & { pose: PilePose | undefined }) {
+  return (
+    <div
+      className={cn(
+        "absolute inset-0 flex items-center justify-center drop-shadow-md",
+        className,
+      )}
+      style={
+        pose
+          ? {
+              transform: `translate(${pose.x}, ${pose.y}) rotate(${pose.rotate}deg)`,
+            }
+          : undefined
+      }
+      {...props}
+    />
+  );
+}
 /**
  * Several selected, where one file's preview stands and laid out as it is,
  * so nothing moves between picking one and picking more: the last few picked
@@ -71,45 +97,35 @@ export function FileSystemSelectionStack({
       <div className="mx-auto flex w-full max-w-xl flex-col items-stretch gap-3">
         {/* The picture's own room: as tall as one file's is let grow. */}
         <div className="relative mx-auto h-96 w-full max-w-sm shrink-0">
-          {shown.map((entry, at) => {
-            const pose = poses[at];
-            return (
-              // Each card drags the whole selection out, as a selected row
-              // does.
-              <div
-                className="absolute inset-0 flex items-center justify-center drop-shadow-md"
-                data-file-system-item={entry.path}
-                draggable={draggable}
-                key={entry.path}
-                style={
-                  pose
-                    ? {
-                        transform: `translate(${pose.x}rem, ${pose.y}rem) rotate(${pose.rotate}deg)`,
-                      }
-                    : undefined
-                }
-              >
-                {entry.kind === "folder" ? (
-                  <FileSystemFolderGlyph
-                    className="h-48 w-auto"
-                    src={entry.glyphSrc}
-                  />
-                ) : (
-                  // Short of the pane's width, for the corners the turn swings
-                  // out.
-                  <div className="flex w-60 max-w-4/5 justify-center">
-                    {renderFileStage?.(entry) ?? (
-                      <FittedFileVisual
-                        box={{ height: 20, width: 15 }}
-                        file={entry}
-                        pageClassName="w-60"
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          {shown.map((entry, at) => (
+            // Each card drags the whole selection out, as a selected row
+            // does.
+            <PileCard
+              data-file-system-item={entry.path}
+              draggable={draggable}
+              key={entry.path}
+              pose={poses[at]}
+            >
+              {entry.kind === "folder" ? (
+                <FileSystemFolderGlyph
+                  className="h-48 w-auto"
+                  src={entry.glyphSrc}
+                />
+              ) : (
+                // Short of the pane's width, for the corners the turn swings
+                // out.
+                <div className="flex w-60 max-w-4/5 justify-center">
+                  {renderFileStage?.(entry) ?? (
+                    <FittedFileVisual
+                      box={{ height: 20, width: 15 }}
+                      file={entry}
+                      pageClassName="w-60"
+                    />
+                  )}
+                </div>
+              )}
+            </PileCard>
+          ))}
         </div>
         <div className="text-center">
           <div className="text-sm font-semibold">{entries.length} items</div>

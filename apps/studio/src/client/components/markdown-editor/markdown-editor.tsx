@@ -1,3 +1,4 @@
+import { aboutFile, fileLine } from "@/client/components/toast-leads";
 import { AgentFilesBlock } from "@/client/components/agent-files-block";
 import "@milkdown/crepe/theme/common/style.css";
 
@@ -59,6 +60,8 @@ import { FrontMatter } from "../front-matter";
 import { splitFences } from "./front-matter";
 import { FrontMatterCard } from "./front-matter-card";
 import { openSourcePopover } from "./html-render";
+import { closeFloatsOf } from "./placement";
+import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { scrollParentOf } from "./toolbar-fit";
 
 /** The headings that are the document's, not the editor's own menus. */
@@ -309,13 +312,26 @@ function LiveDocument({
     gesturesRef.current = gesturesFor;
   });
 
+  const isShown = useIsActiveTab();
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root || !isShown) {
+      return;
+    }
+    return () => {
+      closeFloatsOf(root);
+    };
+  }, [isShown]);
   const modifiedAt = usePullOnDiskChange(hostPath, session);
 
   /** Which way a change the agent made lies, when it is out of view. */
   const noteChange = (change: ExternalChange) => {
     changedRef.current = change.element;
     if (change.keptYours) {
-      toast.message("Kept your version", { description: change.result });
+      toast("Kept your version", {
+        ...aboutFile({ path: hostPath }),
+        description: change.result,
+      });
     }
     const element = change.element;
     const scroller = rootRef.current ? scrollParentOf(rootRef.current) : null;
@@ -384,7 +400,10 @@ function LiveDocument({
       onStatus: (next, detail) => {
         setStatus(next);
         if (next === "error") {
-          toast.error("Couldn’t save your changes", { cause: detail });
+          toast.error("Couldn’t save your changes", {
+            cause: detail,
+            line: fileLine({ path: hostPath }),
+          });
         }
       },
       renderFence: (language, content) => {

@@ -13,7 +13,7 @@ import { askDecisionModel } from "../decision-model";
 import { APP_SCRIPTS_FORMAT, AppScriptsSchema } from "../mac-apps/app-scripts";
 import { AppConnectionStatusSchema } from "./connection-status";
 import { isLoopbackHost } from "./app-address";
-import { APP_PROGRAM_PATH } from "./manifest";
+import { APP_PROGRAM_PATH, packageName } from "./manifest";
 
 import catalogSeed from "@instrument-org/directory/catalog-seed.json";
 
@@ -1296,6 +1296,25 @@ export function catalogEntryForApp(
     (manifest.type === "web" && manifest.url !== undefined
       ? catalogEntryAt(manifest.url)
       : undefined)
+  );
+}
+
+/** Whether the directory names the package a server on this computer is installed from. */
+export function isPackageInDirectory({
+  package: spec,
+  runtime,
+}: {
+  package: string;
+  runtime: "node" | "python";
+}): boolean {
+  const name = packageName(spec, runtime);
+  return getAppCatalog().some((entry) =>
+    entry.interfaces.some(
+      (surface) =>
+        surface.package !== undefined &&
+        (surface.runtime ?? "node") === runtime &&
+        packageName(surface.package, runtime) === name,
+    ),
   );
 }
 

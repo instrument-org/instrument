@@ -1,9 +1,14 @@
 import { openReportDialog } from "@/client/atoms/report-dialog";
+import {
+  ChatBox,
+  ChatBoxActions,
+  ChatBoxHead,
+  ChatBoxLine,
+} from "@/client/components/chat-box";
 import { Button } from "@/client/components/ui/button";
 import { ButtonGroup } from "@/client/components/ui/button-group";
 import { feedbackReport } from "@/client/lib/problem-reports";
 import { toast } from "@/client/lib/toast";
-import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { type FeedbackTag } from "@/shared/problem-reports";
 import { APP_NAME } from "@instrument-org/shared";
@@ -11,7 +16,6 @@ import {
   type ChatId,
   type SessionMessagePart,
 } from "@instrument-org/workspace/client";
-import { CheckIcon } from "@phosphor-icons/react/Check";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { SmileyIcon } from "@phosphor-icons/react/Smiley";
 import { SmileyMehIcon } from "@phosphor-icons/react/SmileyMeh";
@@ -19,7 +23,7 @@ import { SmileySadIcon } from "@phosphor-icons/react/SmileySad";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation } from "@tanstack/react-query";
 
-import { ToolCard } from "./tool-card";
+import { SentLine } from "./tool-offer-feedback";
 
 const ANSWERS: readonly {
   Icon: typeof SmileyIcon;
@@ -33,7 +37,7 @@ const ANSWERS: readonly {
 
 /**
  * The card asking how the chat went, in the transcript under the footer of the
- * turn it came after. It stays there until the person closes it or sends. An
+ * turn it came after. It stays there until the person closes it or sends, which leaves a line. An
  * answer opens the feedback dialog with its tag picked, and canceling the
  * dialog leaves the card waiting.
  */
@@ -60,73 +64,60 @@ export function RatingCard({
       sessionId: part.metadata.sessionId,
     });
   };
-  const sent = part.data.outcome === "sent";
+  if (part.data.outcome === "sent") {
+    return <SentLine>Sent to the {APP_NAME} team</SentLine>;
+  }
 
   return (
-    <ToolCard
-      className={cn(
-        "relative my-0 max-w-130 p-3.5",
-        sent ? "border-transparent bg-foreground/4" : "shadow-xs",
-      )}
-    >
-      {!sent && (
-        <Button
-          aria-label="Close"
-          className="absolute top-1.5 right-1.5"
-          disabled={settle.isPending}
-          onClick={() => {
-            settleAs("dismissed");
-          }}
-          size="icon-sm"
-          variant="ghost-muted"
-        >
-          <XIcon />
-        </Button>
-      )}
-      <div className="flex gap-2.5">
-        <span className="grid size-6.5 shrink-0 place-items-center rounded-lg bg-foreground/5 text-foreground/60">
-          <ChatTeardropTextIcon className="size-3.75" weight="bold" />
-        </span>
-        <div className="min-w-0 flex-1 pt-0.75">
-          <p className="text-sm font-medium">How did {APP_NAME} do here?</p>
-          {sent ? (
-            <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
-              <CheckIcon className="size-3.5 text-brand-600" />
-              Sent to the {APP_NAME} team
-            </p>
-          ) : (
-            <>
-              <p className="mt-1 text-[13px] text-pretty text-muted-foreground">
-                The {APP_NAME} team reads every note you send.
-              </p>
-              <ButtonGroup aria-label="Your answer" className="mt-2.5">
-                {ANSWERS.map(({ Icon, label, tag }) => (
-                  <Button
-                    key={tag}
-                    onClick={() => {
-                      openReportDialog(
-                        feedbackReport({
-                          chatId,
-                          onSent: () => {
-                            settleAs("sent");
-                          },
-                          surface: "rating-card",
-                          tag,
-                        }),
-                      );
-                    }}
-                    size="sm"
-                    variant="outline"
-                  >
-                    <Icon />
-                    {label}
-                  </Button>
-                ))}
-              </ButtonGroup>
-            </>
-          )}
-        </div>
-      </div>
-    </ToolCard>
+    <ChatBox>
+      <ChatBoxHead
+        end={
+          <Button
+            aria-label="Close"
+            className="-my-0.5 -mr-1.5 size-6"
+            disabled={settle.isPending}
+            onClick={() => {
+              settleAs("dismissed");
+            }}
+            size="icon"
+            variant="ghost-muted"
+          >
+            <XIcon className="size-3.5" />
+          </Button>
+        }
+        icon={<ChatTeardropTextIcon />}
+        title={`How did ${APP_NAME} do here?`}
+      >
+        <ChatBoxLine>
+          The {APP_NAME} team reads every note you send.
+        </ChatBoxLine>
+      </ChatBoxHead>
+      <ChatBoxActions>
+        <ButtonGroup aria-label="Your answer" className="rounded-[7px]">
+          {ANSWERS.map(({ Icon, label, tag }) => (
+            <Button
+              key={tag}
+              onClick={() => {
+                openReportDialog(
+                  feedbackReport({
+                    chatId,
+                    onSent: () => {
+                      settleAs("sent");
+                    },
+                    surface: "rating-card",
+                    tag,
+                  }),
+                );
+              }}
+              size="compact"
+              variant="secondary"
+            >
+              <Icon />
+              {label}
+            </Button>
+          ))}
+        </ButtonGroup>
+      </ChatBoxActions>
+    </ChatBox>
   );
 }

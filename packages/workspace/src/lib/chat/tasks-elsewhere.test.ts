@@ -29,13 +29,13 @@ import {
   newsOfAsks,
   START_RETRY_MS,
   TAKE_MS,
-  turnEndedAt,
   UNSTARTED_WAKE_MS,
   unstartedTasks,
   unwatchAsks,
   watchAsksLeftOpen,
   watchedAsks,
 } from "./tasks-elsewhere";
+import { turnEndedAt } from "./turn-ended-at";
 import { taskStatus } from "./task-status";
 import { spyOnReports } from "../../test/helpers/report-spy";
 

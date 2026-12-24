@@ -1,4 +1,10 @@
 import { useModelList } from "@/client/hooks/use-model-list";
+import {
+  aboutFiles,
+  aboutFile,
+  FileLead,
+  fileLine,
+} from "@/client/components/toast-leads";
 import { focusAfterPress } from "@/client/lib/keyboard-home";
 import { displayLocale } from "@/client/lib/display-locale";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
@@ -300,6 +306,8 @@ interface PromptInputProps {
    * note that says it holds sends, holds a send and flashes the note.
    */
   note?: ChatNote;
+  /** Something offered above the box, in the notes' place, while there is no note. */
+  offer?: React.ReactNode;
   /**
    * Opens what the box holds, while Return opens it and sends nothing: Send
    * then points right, is named Go, and does this.
@@ -371,6 +379,8 @@ interface PromptInputProps {
   onWordsChange?: (words: string) => void;
   /** Shows where a quote's words are, when its card is pressed. */
   onShowQuote?: (words: string) => void;
+  /** Whether files let go anywhere on the box's page attach to it, as the page's one message box; off for a box among a chat's messages. */
+  takesPageFiles?: boolean;
 }
 
 /** Shift with the command key and Return: sends once the agent is done. */
@@ -407,6 +417,7 @@ export const PromptInput = ({
   modelChoice,
   modelURI,
   note,
+  offer,
   goSearches = false,
   onGo,
   onStop,
@@ -431,6 +442,7 @@ export const PromptInput = ({
   onEmptyChange,
   onWordsChange,
   onShowQuote,
+  takesPageFiles = true,
 }: PromptInputProps) => {
   const features = useAtomValue(featuresAtom);
   const isActiveTab = useIsActiveTab();
@@ -832,6 +844,9 @@ export const PromptInput = ({
           pickModel: changeModel,
         })
       : undefined;
+  const hasNote = Boolean(
+    chatNote || noticeRow || imageNoticeRow || choiceNote,
+  );
   // Having no provider yet is a quiet note, yet a send has nothing to run on
   // until one is added, so it is held like a problem's.
   const holdsSend =
@@ -922,7 +937,10 @@ export const PromptInput = ({
         ]);
       });
       reader.addEventListener("error", () => {
-        toast.error(`Couldn’t attach “${file.name}”`, { cause: reader.error });
+        toast.error("Couldn’t attach the file", {
+          cause: reader.error,
+          line: fileLine({ path: file.name }),
+        });
       });
       reader.readAsDataURL(file);
     }
@@ -940,7 +958,7 @@ export const PromptInput = ({
 
     for (const folder of folders) {
       if (existingPaths.has(folder.path)) {
-        duplicates.push(folderLabel(folder.path));
+        duplicates.push(folder.path);
       } else {
         newFolders.push({
           id: ulid(),
@@ -951,14 +969,12 @@ export const PromptInput = ({
     }
 
     if (duplicates.length > 0) {
-      const names = duplicates.join(", ");
-      if (duplicates.length === 1) {
-        toast.info(`“${names}” is already added`);
-      } else {
-        toast.info("Some folders are already added", {
-          description: `${names} are already attached.`,
-        });
-      }
+      toast.info(
+        duplicates.length === 1
+          ? "That folder is already added"
+          : `${duplicates.length.toLocaleString(displayLocale)} folders are already added`,
+        aboutFiles(duplicates.map((path) => ({ isFolder: true, path }))),
+      );
     }
 
     if (newFolders.length === 0) {
@@ -1042,8 +1058,9 @@ export const PromptInput = ({
       rpcClient.utils.fileToAttach.call({ path: filePath }),
     );
     if (error || !file) {
-      toast.error(`Couldn’t attach “${filenameFromFilePath(filePath)}”`, {
+      toast.error("Couldn’t attach the file", {
         cause: error ?? undefined,
+        line: fileLine({ path: filePath }),
       });
       return;
     }
@@ -1082,7 +1099,10 @@ export const PromptInput = ({
     if (
       attachedItems.some((i) => i.type === "folder" && i.path === folderPath)
     ) {
-      toast.info(`“${folderLabel(folderPath)}” is already added`);
+      toast.info(
+        "That folder is already added",
+        aboutFile({ isFolder: true, path: folderPath }),
+      );
       return;
     }
 
@@ -1521,9 +1541,10 @@ export const PromptInput = ({
       });
       reader.readAsDataURL(blob);
 
-      toast.info(
-        `Attached your long text (${text.length.toLocaleString(displayLocale)} characters) as a file`,
-      );
+      toast.info("Attached your text as a file", {
+        lead: <FileLead path={filename} />,
+        line: `${text.length.toLocaleString(displayLocale)} characters`,
+      });
       return true;
     }
     return false;
@@ -1538,7 +1559,7 @@ export const PromptInput = ({
           model's, nearest the words it holds back. They fade at their full
           height, as the box's attachments row does (`composer-frame.tsx`). */}
       <AnimatePresence initial={false}>
-        {(chatNote || noticeRow || imageNoticeRow || choiceNote) && (
+        {hasNote && (
           <motion.div
             animate={{ opacity: 1 }}
             className="shrink-0 overflow-hidden"
@@ -1559,8 +1580,7 @@ export const PromptInput = ({
           </motion.div>
         )}
       </AnimatePresence>
-      {/* The box itself takes files, so the page around it still takes them
-          as a page does. */}
+      {!hasNote && offer}
       <FileDropRegion
         enabled={isActiveTab}
         note="Drop to attach to your message"
@@ -1570,6 +1590,7 @@ export const PromptInput = ({
         onFoldersDropped={attachFolders}
         onLinkDropped={(url) => promptEditorRef.current?.insertText(url)}
         ownChat={id}
+        takesPageFiles={takesPageFiles}
       >
         <ComposerFrame
           actions={

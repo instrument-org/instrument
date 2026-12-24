@@ -1,3 +1,4 @@
+import { useIsActiveTab } from "@/client/hooks/use-active-tab";
 import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import {
   autoUpdate,
@@ -39,9 +40,21 @@ export function AskPopover({
   // The field takes the caret once the card is placed and visible, since
   // a hidden element cannot hold focus.
   const zoomStyle = useAppZoomStyle();
-  const floating = useFloatingCard<HTMLDivElement>(reference, onCancel, () => {
-    field.current?.focus({ preventScroll: true });
-  });
+  // On the body, so out of sight only when it says so; what was typed is
+  // still there when the tab is back.
+  const isShown = useIsActiveTab();
+  const floating = useFloatingCard<HTMLDivElement>(
+    reference,
+    isShown,
+    onCancel,
+    () => {
+      field.current?.focus({ preventScroll: true });
+    },
+  );
+
+  if (!isShown) {
+    return null;
+  }
 
   return createPortal(
     // Placed in on-screen px by the outer box, and zoomed by the card in it.
@@ -116,6 +129,7 @@ export function AskPopover({
  */
 function useFloatingCard<T extends HTMLElement>(
   reference: ReferenceElement,
+  isShown: boolean,
   onDismiss: () => void,
   onPlaced?: () => void,
 ) {
@@ -171,6 +185,6 @@ function useFloatingCard<T extends HTMLElement>(
       document.removeEventListener("pointerdown", onDown, true);
       element.removeEventListener("keydown", onKey);
     };
-  }, [reference]);
+  }, [isShown, reference]);
   return floating;
 }

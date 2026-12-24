@@ -16,10 +16,10 @@ import { unified } from "unified";
  *   sentence is an escaped bracket and stays one.
  *
  * Code of every kind (fenced or indented, in a list item or a quote, inline)
- * and raw HTML, a `$` escaped with a backslash and a display block's own lines
- * are left as written. A text with nothing to rewrite is returned without
- * being parsed; one with something is parsed once to find its code, which is
- * held out of the rewrite.
+ * and raw HTML, web addresses, a `$` escaped with a backslash and a display
+ * block's own lines are left as written. A text with nothing to rewrite is
+ * returned without being parsed; one with something is parsed once to find its
+ * code and addresses, which are held out of the rewrite.
  */
 export function normalizeMathDelimiters(markdown: string): string {
   if (!markdown.includes("$") && !markdown.includes("\\")) {
@@ -29,21 +29,21 @@ export function normalizeMathDelimiters(markdown: string): string {
   if (rewritten === markdown) {
     return markdown;
   }
-  const code = codeRangesOf(markdown);
-  if (code.length === 0) {
+  const held = heldRangesOf(markdown);
+  if (held.length === 0) {
     return rewritten;
   }
-  // Each run of code stands in as a token with no `$`, `\` or space in it,
+  // Each held range stands in as a token with no `$`, `\` or space in it,
   // and goes back once the rest is rewritten.
   let masked = "";
   let last = 0;
-  for (const [index, [start, end]] of code.entries()) {
+  for (const [index, [start, end]] of held.entries()) {
     masked += `${markdown.slice(last, start)}${TOKEN_START}${index.toString(36)}${TOKEN_END}`;
     last = end;
   }
   masked += markdown.slice(last);
   return rewriteMath(masked).replaceAll(TOKEN, (_whole, index: string) => {
-    const [start, end] = code[Number.parseInt(index, 36)] ?? [0, 0];
+    const [start, end] = held[Number.parseInt(index, 36)] ?? [0, 0];
     return markdown.slice(start, end);
   });
 }
@@ -54,8 +54,14 @@ const TOKEN = /\uE000([0-9a-z]+)\uE001/g;
 
 const parser = unified().use(remarkParse);
 
-/** Where code and raw HTML are in a Markdown text, as source offsets in order. */
-const codeRangesOf = (markdown: string) => {
+// An address written bare in the text, which the parser here reads as text.
+const BARE_ADDRESS = /\b(?:https?:\/\/|www\.)[^\s<]+/gi;
+
+/**
+ * Where code, raw HTML and web addresses are in a Markdown text, as source
+ * offsets in order.
+ */
+const heldRangesOf = (markdown: string) => {
   const ranges: [number, number][] = [];
   const visit = (node: MdastNode) => {
     const start = node.position?.start.offset;
@@ -63,15 +69,29 @@ const codeRangesOf = (markdown: string) => {
     if (
       (node.type === "code" ||
         node.type === "inlineCode" ||
-        node.type === "html") &&
+        node.type === "html" ||
+        node.type === "image" ||
+        node.type === "definition" ||
+        (node.type === "link" && markdown[start ?? 0] === "<")) &&
       start !== undefined &&
       end !== undefined
     ) {
       ranges.push([start, end]);
       return;
     }
+    if (node.type === "text" && start !== undefined) {
+      for (const match of markdown.slice(start, end).matchAll(BARE_ADDRESS)) {
+        const at = start + match.index;
+        ranges.push([at, at + match[0].length]);
+      }
+    }
     for (const child of node.children ?? []) {
       visit(child);
+    }
+    // A link's words may hold math; what follows them is its address.
+    const words = node.children?.at(-1)?.position?.end.offset;
+    if (node.type === "link" && words !== undefined && end !== undefined) {
+      ranges.push([words, end]);
     }
   };
   visit(parser.parse(markdown));
@@ -89,7 +109,7 @@ interface MdastNode {
  * The rewrite itself, line by line. It knows a fence only at the start of a
  * line and inline code only within one, which is enough to tell whether a
  * text has anything to rewrite at all; `normalizeMathDelimiters` holds out
- * the rest of the code before the rewrite that counts.
+ * the rest of the code and the addresses before the rewrite that counts.
  */
 function rewriteMath(markdown: string): string {
   const out: string[] = [];

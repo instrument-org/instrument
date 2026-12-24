@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   fetchHostedPage,
+  hostedPageOf,
   hostedPageStem,
   hostedPageUrl,
   keepHostedPage,
@@ -38,6 +39,40 @@ function host(answers: Answers) {
 
 const page = () =>
   new Response(PAGE, { headers: { "content-type": "text/html" }, status: 200 });
+
+describe("hostedPageOf", () => {
+  const ADDRESS = "https://abcdefghijkl.instrument.page/abcdefghijklmnop/";
+
+  it.each([
+    ["words after the token", `${ADDRESS.slice(0, -1)}-weekly-plan/`],
+    [
+      "words before the id",
+      "https://weekly-plan-abcdefghijkl.instrument.page/abcdefghijklmnop",
+    ],
+  ])("leaves out %s", (_case, link) => {
+    expect(hostedPageOf(link)).toBe(ADDRESS);
+  });
+
+  it.each([
+    [
+      "a host that is no page's",
+      "https://share.instrument.page/abcdefghijklmnop/",
+    ],
+    [
+      "a host under a page's",
+      "https://secret.abcdefghijkl.instrument.page/abcdefghijklmnop/",
+    ],
+    [
+      "another domain",
+      "https://abcdefghijkl.instrument.page.evil.test/abcdefghijklmnop/",
+    ],
+    ["no token", "https://abcdefghijkl.instrument.page/weekly-plan/"],
+    ["a path past the page", `${ADDRESS}comments`],
+    ["a query", `${ADDRESS}?q=1`],
+  ])("is nothing for %s", (_case, link) => {
+    expect(hostedPageOf(link)).toBeUndefined();
+  });
+});
 
 describe("fetchHostedPage", () => {
   it("asks the page's own host for HTML under its link token, following no redirect on its own", async () => {

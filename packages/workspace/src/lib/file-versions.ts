@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { ownFolder } from "./own-file";
+import { cloudFileChecksHere } from "./workspace-files";
 
 /** The largest file a version is copied for; a bigger one is recorded without a copy. */
 export const MOST_COPIED_BYTES = 10 * 1024 * 1024;
@@ -153,9 +154,7 @@ export async function keepVersion({
   if (read && bytes === undefined) {
     return undefined;
   }
-  const hash = bytes
-    ? createHash("sha256").update(bytes).digest("hex")
-    : await hashOf(file);
+  const hash = bytes ? bytesHash(bytes) : await hashOf(file);
   const same = !fresh && newest?.hash === hash ? newest.number : undefined;
   if (same !== undefined) {
     for (const version of kept.toReversed()) {
@@ -226,6 +225,32 @@ export async function contentsOf(
     return { hash: statHash(stats), isTooBig: true, size: stats.size };
   }
   return { hash: await hashOf(file), isTooBig: false, size: stats.size };
+}
+
+/** The hash `contentsOf` gives a file holding these bytes, when it is small enough to copy. */
+export function bytesHash(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+/**
+ * Whether a file small enough to copy holds other contents than the version
+ * of it recorded `at` a time with `hash`. Read only when it was touched
+ * since, so an untouched one costs a stat: by its change time too, since a
+ * file moved in over another keeps its own modified time. One whose contents
+ * are only in the cloud says no, since reading it would download it.
+ */
+export async function isChangedSince(
+  file: string,
+  { at, hash }: { at: Date; hash: string },
+): Promise<boolean> {
+  const stats = await fs.stat(file).catch(() => undefined);
+  return (
+    stats?.isFile() === true &&
+    stats.size <= MOST_COPIED_BYTES &&
+    Math.max(stats.mtimeMs, stats.ctimeMs) >= at.getTime() &&
+    !cloudFileChecksHere().isDataless(file, stats) &&
+    (await hashOf(file)) !== hash
+  );
 }
 
 /**

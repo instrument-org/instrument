@@ -57,7 +57,7 @@ export async function chatTaskFor(
     sessionId = StoreId.newSessionId(),
     title = "Task",
     ...rest
-  }: Partial<Omit<Session.Type, "handle" | "id" | "parentId">> & {
+  }: Partial<Omit<Session.Task, "handle" | "id" | "parentId">> & {
     sessionId?: StoreId.Session;
   } = {},
 ): Promise<StoreId.Session> {

@@ -442,6 +442,10 @@ describe("the log in the workspace", () => {
       `${OTHER}:01THEIRS0000000000000000B`,
     ]);
 
+    // As at a relaunch: a look's take-in left running would open the
+    // database again while it is being removed, and fail that open.
+    await settleRecordsCopies();
+    closeRecordsCopies();
     closeWorkspaceDb();
     await fs.rm(path.join(dir, "workspace.db"));
 

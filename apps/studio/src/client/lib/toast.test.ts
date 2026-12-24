@@ -4,7 +4,8 @@ import type { ToastKind, ToastOptions } from "./toast-list";
 
 const calls: { kind: ToastKind; data: ToastOptions | undefined }[] = [];
 
-vi.mock("./toast-list", () => ({
+vi.mock("./toast-list", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   toastList: {
     dismiss: vi.fn(),
     show: (kind: ToastKind, _: unknown, data?: ToastOptions) => {
@@ -17,6 +18,11 @@ vi.mock("./toast-list", () => ({
 const logged: unknown[][] = [];
 vi.mock("./logger", () => ({
   logger: { error: (...args: unknown[]) => logged.push(args) },
+}));
+
+const recorded: unknown[] = [];
+vi.mock("./actions", () => ({
+  recordWindowAction: (action: unknown) => recorded.push(action),
 }));
 
 const { setToastDeveloperMode, spokenMessage, toast } = await import("./toast");
@@ -72,6 +78,23 @@ it("replaces an error showing with the same title rather than stacking it", () =
     "Couldn't save your changes",
     "Couldn't save your changes",
     "log",
+  ]);
+});
+
+it("keeps the same error about two files apart, each recorded by name", () => {
+  recorded.length = 0;
+  toast.error("Couldn’t copy the file", { line: { text: "a.pdf" } });
+  toast.error("Couldn’t copy the file", {
+    description: "The disk is full.",
+    line: { after: "and 2 more", text: "b.pdf" },
+  });
+  expect(new Set(calls.map((c) => c.data?.id)).size).toBe(2);
+  expect(recorded).toEqual([
+    { kind: "error", message: "Couldn’t copy the file: a.pdf" },
+    {
+      kind: "error",
+      message: "Couldn’t copy the file: b.pdf and 2 more. The disk is full.",
+    },
   ]);
 });
 

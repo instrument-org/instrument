@@ -16,6 +16,7 @@ import {
   useState,
 } from "react";
 
+import { FileStack, type StackItem } from "./file-stack";
 import { type LookTarget, lookPathOf } from "./look-at";
 import {
   FolderCard,
@@ -72,7 +73,14 @@ export function hasPreviewRoom(view: string, width: number | undefined) {
 /** What the preview shows: nothing picked, several, or the one picked. */
 export type PreviewPick =
   | { kind: "none" }
-  | { count: number; kind: "several" }
+  | {
+      count: number;
+      kind: "several";
+      /** How large they are together, when any says. */
+      size: string | undefined;
+      /** The few of them drawn, the front one first. */
+      stack: StackItem[];
+    }
   | { kind: "look"; target: LookTarget };
 
 function pickKey(pick: PreviewPick) {
@@ -217,7 +225,22 @@ export function FilesPreviewBody({
   }
   if (shown.kind === "several") {
     return (
-      <PreviewNote>{`${shown.count.toLocaleString(displayLocale)} items`}</PreviewNote>
+      <div className="[container-type:size] flex h-full flex-col items-center justify-center gap-5 overflow-hidden px-6 text-center">
+        <FileStack
+          // As wide as the pane has room for up to 32rem, and short enough to
+          // leave the words their place in a low window.
+          className="w-[min(32rem,81cqw,(100cqh-8rem)*1.14)]"
+          items={shown.stack}
+        />
+        <div className="space-y-1">
+          <div className="text-base font-semibold">
+            {`${shown.count.toLocaleString(displayLocale)} items`}
+          </div>
+          {shown.size ? (
+            <div className="text-sm text-muted-foreground">{shown.size}</div>
+          ) : null}
+        </div>
+      </div>
     );
   }
   const { target } = shown;

@@ -42,7 +42,7 @@ The other trigger is a message for the session arriving mid-call: the person typ
 
 Management is **commands, not tools**, which buys two things a tool could not:
 
-- **Composition.** `fg bg_1 | rg error` filters before the output is paid for in context. `fg bg_1 && pnpm test` works because `fg` exits with the process's own code.
+- **Composition.** `fg bg_1 | rg error` filters before the output is paid for in context. `fg bg_1 && pnpm test` works because `fg` exits with the process's own code, and with 124 while the process is still running, since its wait can run out or be ended by a message first.
 - **No replay lie.** A tool result is re-rendered by `toModelOutput` every turn, so a tool that said "bg_1 running 5s" would keep saying it forever. Command stdout is captured once, so a `jobs` listing is frozen at the moment it ran.
 
 ## Lifecycle
@@ -109,6 +109,7 @@ Ownership moves in one case: when the chat hands work to a task partway, `instru
 
 - The 2-hour cap is **absolute age, not idle time**, counted in awake time ([`awake-clock.ts`](../../packages/workspace/src/lib/awake-clock.ts)), so a sleep of the computer does not count toward it. A dev server the user is actively using dies at two hours. The browser subsystem solved the same problem with idle-based reaping; this has not been changed to match.
 - Nothing survives an app restart, and nothing tries to. A record describes a live child process; after a restart there is no process to describe.
+- A process is one computer's. When a chat goes on from another computer, the turn's `data-backgroundProcesses` note lists what the first left running as on that computer, by name (`elsewhere`), rather than as ended; what a closed or unknown computer ran is told as ended (`toldProcesses` in [`create-background-processes-part.ts`](../../packages/workspace/src/lib/create-background-processes-part.ts)).
 
 ## What the agent may stop
 

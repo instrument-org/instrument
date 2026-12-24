@@ -9,7 +9,6 @@ import {
   type BookmarkChange,
   type BookmarkSide,
 } from "@instrument-org/workspace/client";
-import { BookmarkSimpleIcon } from "@phosphor-icons/react/BookmarkSimple";
 import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { useAtomValue, useStore } from "jotai";
 import { useState } from "react";
@@ -17,7 +16,6 @@ import { useState } from "react";
 import {
   ChangeCard,
   ChangeRow,
-  RowGlyph,
   SHOWN_ROWS,
   useChangeCardUndo,
 } from "./change-card";
@@ -63,8 +61,8 @@ export function BookmarkChangesNote({
       return { skipped, undone: count };
     },
     said: {
-      all: "Your bookmarks are back the way they were.",
-      some: "Your bookmarks are back the way they were, except any that changed since.",
+      kept: "Any that changed since were left as they are.",
+      title: "Your bookmarks are back the way they were",
     },
     undoneBefore,
   });
@@ -95,14 +93,12 @@ export function BookmarkChangesNote({
         return (
           <ChangeRow
             key={change.id}
+            // The heading's icon stands for the bookmarks, so only a folder
+            // among them wears a mark.
             lead={
-              <RowGlyph
-                icon={
-                  side?.kind === "folder"
-                    ? FolderSimpleIcon
-                    : BookmarkSimpleIcon
-                }
-              />
+              side?.kind === "folder" && (
+                <FolderSimpleIcon className="size-4 text-faint-foreground" />
+              )
             }
             lines={linesOf(change)}
             name={nameOf(side)}

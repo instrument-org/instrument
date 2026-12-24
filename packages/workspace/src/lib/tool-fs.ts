@@ -100,8 +100,10 @@ export async function sessionToolFs(options: {
   maxFileReadSize?: number;
   partId?: StoreId.Part;
   sessionId?: StoreId.Session;
+  /** The tool call's own, which a card a failed write raises needs; undefined outside one. */
+  signal: AbortSignal | undefined;
 }): Promise<ToolFs> {
-  const { chatId, maxFileReadSize, sessionId } = options;
+  const { chatId, maxFileReadSize, sessionId, signal } = options;
   return toolFs(await sessionLayout(options), {
     // A session's writes keep what they replace for its turn's Undo.
     ...(sessionId && {
@@ -109,6 +111,7 @@ export async function sessionToolFs(options: {
     }),
     ...(maxFileReadSize !== undefined && { maxFileReadSize }),
     projectFolders: await projectPrimaryFolders(),
+    signal,
   });
 }
 
@@ -118,12 +121,14 @@ export async function toolFs(
     keep,
     maxFileReadSize,
     projectFolders,
+    signal,
   }: {
     keep?: KeepOriginal;
     /** The largest file `fs` reads whole (`shellFs`). */
     maxFileReadSize?: number;
     /** Each project's own folder on this computer, by its id (`buildBashFs`). */
     projectFolders?: ReadonlyMap<string, string>;
+    signal?: AbortSignal;
   } = {},
 ): Promise<ToolFs> {
   const changedNotes: string[] = [];
@@ -167,7 +172,9 @@ export async function toolFs(
       const notes = [...refusals].join("\n");
       refusals.clear();
       const message = notes || errnoMessage(error, shown(resolved));
-      const blocked = notes ? "" : await protectionNote(layout, resolved);
+      const blocked = notes
+        ? ""
+        : await protectionNote(layout, resolved, signal);
       return executeError(blocked ? `${message}\n${blocked}` : message);
     },
     fs,
@@ -271,6 +278,7 @@ export function nameVariants(resolved: string): string[] {
 async function protectionNote(
   layout: WorkspaceFsLayout,
   resolved: string,
+  signal: AbortSignal | undefined,
 ): Promise<string> {
   if (!(await protectionBlocks())) {
     return "";
@@ -281,7 +289,11 @@ async function protectionNote(
   });
   return blocks.length === 0
     ? ""
-    : reportBlocks(blocks, layout.rules.asker, shellPath);
+    : reportBlocks(
+        blocks,
+        layout.rules.asker && { ...layout.rules.asker, signal },
+        shellPath,
+      );
 }
 
 /** Whether an operation failed because nothing is at the path. */

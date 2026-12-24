@@ -8,8 +8,7 @@ import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { useRef, useState } from "react";
 
 import { WorkingMark } from "../icons/working-mark";
-import { MidDot, RowLine } from "./activity-row";
-import { ROW_GAP } from "./card-motion";
+import { RowLine } from "./activity-row";
 import {
   type RunningItem,
   runningWorkLabel,
@@ -21,10 +20,11 @@ import { useShowRow } from "./use-show-row";
 import { boxSelector } from "./video-space";
 
 /**
- * The room the line takes under the chat's last turn: its row (`RowLine`'s
- * `h-7`) and the row gap above it, where that turn's Thinking stood.
+ * The room the line takes under the chat's last turn, where that turn's
+ * Thinking stood: its row (`RowLine`'s `h-7`). The gap over it is the turn's
+ * own (`TurnView`'s `followedBy`).
  */
-export const RUNNING_LINE_ROOM = 28 + ROW_GAP;
+export const RUNNING_LINE_ROOM = 28;
 
 /** How long the oldest of what still runs has been going. */
 function longestRun(items: readonly RunningItem[], now: number): number {
@@ -78,7 +78,7 @@ export function RunningLine({
               isWorking ? (
                 <WorkingMark />
               ) : (
-                <TerminalWindowIcon className="size-4 text-muted-foreground" />
+                <TerminalWindowIcon className="size-4" />
               )
             }
             onClick={() => {
@@ -91,13 +91,9 @@ export function RunningLine({
             right={
               <>
                 {only?.kind === "video" && (
-                  <>
-                    <MidDot />
-                    <span className="mr-1 max-w-60 truncate">{only.title}</span>
-                  </>
+                  <span className="max-w-60 truncate">{only.title}</span>
                 )}
-                <MidDot />
-                {formatElapsed(longestRun(items, now))}
+                <span>{formatElapsed(longestRun(items, now))}</span>
               </>
             }
           />

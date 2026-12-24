@@ -58,13 +58,15 @@ export function withStoppedToolCallModelText(
  * reads it: a request needs every call answered, and leaving the call out
  * would lose the model's record of having made it. Only a turn that ended
  * without settling its calls leaves one (stopped outright, or a process
- * that is gone), and the answer says so. A call the output limit cut off is
- * never one of these: the request answers it as it ends. A call the
- * provider ran is the provider's to answer, so it passes through, as does
- * every other part.
+ * that is gone), and the answer says so; or one still under way on another
+ * computer, `computer` by its name, whose result has not arrived. A call the
+ * output limit cut off is never one of these: the request answers it as it
+ * ends. A call the provider ran is the provider's to answer, so it passes
+ * through, as does every other part.
  */
 export function withUnansweredToolCallResult(
   part: SessionMessagePart.Type,
+  computer?: string,
 ): SessionMessagePart.Type {
   if (
     !isToolPart(part) ||
@@ -76,7 +78,9 @@ export function withUnansweredToolCallResult(
   return SessionMessagePart.coerce({
     ...part,
     errorText:
-      "This call was stopped before it returned: it never ran, or was interrupted while it ran.",
+      computer === undefined
+        ? "This call was stopped before it returned: it never ran, or was interrupted while it ran."
+        : `This call was made on ${computer}, another of the user's computers, and its result has not reached this one. It may have finished there, or still be running. Do not make it again without checking whether it took effect.`,
     state: "output-error",
   });
 }

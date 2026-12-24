@@ -1,6 +1,6 @@
 # Plan: a page's popup is a tab of its group
 
-Status: open.
+Status: done. Popups open as tabs of their group (cfe11ee33d), and so do an extension's windows (9ea8dbea05). What is left is under Known gaps.
 
 A page that opens a popup (`window.open` with a size, a sign-in, a support chat) got a window of its own on the desktop: outside the group the page is in, reachable by no agent, and able to take the person's focus or move them to another Space. An agent's click got a tab at the popup's address instead, with the page's link to it cut, so a flow that reports back to its page (a sign-in, a chat widget) never finished. A whole class of the web was out of an agent's reach.
 

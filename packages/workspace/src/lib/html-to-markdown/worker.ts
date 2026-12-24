@@ -9,8 +9,10 @@ export type HtmlToMarkdownAnswer =
   | { error: string; ok: false };
 
 // Converts one page and answers. The converter reads a page in one pass, but
-// a page it handles badly would freeze every window if it ran on main; here
-// `htmlToMarkdown` stops the worker when it runs too long. Imports only the
+// a page it handles badly would hold the workspace host's thread, and every
+// chat with it, if it ran there; here `htmlToMarkdown` stops the worker when
+// it runs too long, well inside the host's 30 s budget
+// (`HOST_UNANSWERED_PINGS_LIMIT`). Imports only the
 // converter, so a test starts it as it is. Outside a worker (a module
 // importing it plainly) it does nothing.
 if (parentPort) {

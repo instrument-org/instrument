@@ -472,15 +472,28 @@ export function hostControl(): HostClient["internal"]["control"] {
 }
 
 /**
- * Makes `call`, idempotent and through `hostControl()`, and once more where
- * the run it reached ended under it (`LinkClosedError`), which then reaches
- * the next run to link.
+ * Whether `error` is a call's run ending under it (`LinkClosedError`), or
+ * was thrown for one (its `cause`, as `timeBootStep` gives it).
+ */
+export function runEndedUnder(error: unknown): boolean {
+  for (let at = error; at instanceof Error; at = at.cause) {
+    if (at instanceof LinkClosedError) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Makes `call`, idempotent and through `hostControl()` or `hostClient()`,
+ * and once more where the run it reached ended under it (`runEndedUnder`),
+ * which then reaches the next run to link or to start.
  */
 export async function againOnNextRun<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
   } catch (error) {
-    if (!(error instanceof LinkClosedError)) {
+    if (!runEndedUnder(error)) {
       throw error;
     }
     return call();
@@ -499,6 +512,15 @@ let withheld: string[] = [];
 export function withholdChats(folders: string[]): Promise<void> {
   withheld = folders;
   return hostControl().bootMigrations.withholdChats({ folders });
+}
+
+/**
+ * Keeps the chat folders named out of the chat list of the runs to come,
+ * each told them before its start, without asking a run now: for when the
+ * run the launch's upgrades asked ended under them.
+ */
+export function withholdChatsFromNextRuns(folders: string[]): void {
+  withheld = folders;
 }
 
 /** The chat folders the workspace keeps out of its chat list, as main last asked (`withholdChats`). */

@@ -23,10 +23,11 @@ const LOOKS: Record<WorkingMarkPiece["kind"], CSSProperties> = {
 };
 
 /**
- * The agent at work, in the same 20px box a tool call's icon takes, so a row
- * swapping one for the other changes what the indicator is and not where the
- * label beside it starts. The rings and the bloom reach past the box, over the
- * row and its neighbors, and take no layout or pointer from either.
+ * The agent at work, in a 20px box centered over the 16px place a tool call's
+ * icon takes, so a row swapping one for the other changes what the indicator is
+ * and not where the label beside it starts. The rings and the bloom reach past
+ * the box, over the row and its neighbors, and take no layout or pointer from
+ * either.
  *
  * Its motion is in `working-mark-motion.ts`, played by Web Animations on
  * `transform` and `opacity`, on plain elements, so the compositor runs all of it

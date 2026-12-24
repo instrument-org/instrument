@@ -3,6 +3,7 @@ import { keptByTab } from "@/client/lib/kept-by-tab";
 import { type TabRouter } from "@/client/lib/tab-router";
 import {
   RESTORE_LIMIT_MS,
+  RESTORE_LONGEST_MS,
   restoreTabView,
   scrollsOf,
 } from "@/client/lib/tab-view-state";
@@ -119,6 +120,7 @@ export function KeptScrolls({
             () => {
               isRestoring = false;
             },
+            { longestMs: RESTORE_LONGEST_MS },
           );
         }
       });

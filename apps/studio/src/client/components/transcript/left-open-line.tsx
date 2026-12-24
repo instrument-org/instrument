@@ -131,7 +131,7 @@ export function LeftOpenLine({ chatId }: { chatId: ChatId }) {
   };
   const [only] = counted;
   return (
-    <div className="flex items-center gap-3 pt-2">
+    <div className="flex items-center gap-3">
       <span aria-hidden className="h-px min-w-6 flex-1 bg-foreground/8" />
       <button
         className="flex h-8 min-w-0 items-center gap-2 rounded-full bg-linear-to-b from-card to-muted/25 pr-2.5 pl-2.5 text-[13px] text-foreground shadow-[inset_0_0_0_0.5px_rgb(0_0_0/0.1),inset_0_1px_0_rgb(255_255_255/0.9),0_1px_2px_rgb(0_0_0/0.06)] outline-none hover:to-muted focus-visible:ring-2 focus-visible:ring-ring dark:from-white/6 dark:to-white/4 dark:shadow-[inset_0_0_0_0.5px_rgb(255_255_255/0.1),inset_0_1px_0_rgb(255_255_255/0.05),0_1px_2px_rgb(0_0_0/0.3)] dark:hover:from-white/8 dark:hover:to-white/6 dark:active:from-white/5 dark:active:to-white/5"

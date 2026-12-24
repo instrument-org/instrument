@@ -298,6 +298,7 @@ export function AIProviderEditDialog({
         onOpenChange={setConfirmingRemove}
         onRemoved={onSuccess}
         open={confirmingRemove}
+        type={config.type}
       />
     </Dialog>
   );

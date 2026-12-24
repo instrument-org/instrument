@@ -1,18 +1,15 @@
 import ms from "ms";
 
-import { type ChatId } from "../../schemas/chat-id";
-import { ChatReads } from "../chat-reads";
-import { chatRecords } from "../records/chat-records";
-import { sessionOfChat } from "../record-folders";
-import { startsTurn } from "./starts-turn";
+import { otherDeviceUsesWorkspace } from "../computers";
 
 /**
- * After this computer slept, a turn another device asked of it holds its
- * next step a short while: the person may have stopped the turn or moved it
- * to another computer meanwhile, and those records reach the workspace
- * folder only once its sync engine is back. A computer that is offline goes
- * on once the hold is over. What was already under way as it slept (a
- * command running, a request the provider took) is not held.
+ * After this computer slept, a turn holds its next step a short while where
+ * another device uses the workspace: the person may have stopped the turn,
+ * moved it to another computer or gone on with the chat there meanwhile,
+ * and those records reach the workspace folder only once its sync engine is
+ * back. A computer that is offline goes on once the hold is over. What was
+ * already under way as it slept (a command running, a request the provider
+ * took) is not held.
  */
 export const WAKE_HOLD_MS = ms("10 seconds");
 
@@ -45,17 +42,14 @@ export function watchForSleep(): () => void {
   };
 }
 
-/** Resolves once a step of the chat may start: at once, but just after a sleep. */
-export async function heldAfterWake(
-  chatId: ChatId,
-  signal: AbortSignal,
-): Promise<void> {
+/** Resolves once a step may start: at once, but just after a sleep. */
+export async function heldAfterWake(signal: AbortSignal): Promise<void> {
   // The step can come before the first beat after the sleep does.
   if (lastBeat !== undefined) {
     beat();
   }
   const left = holdsUntil - Date.now();
-  if (left <= 0 || signal.aborted || !(await isAskedTurn(chatId))) {
+  if (left <= 0 || signal.aborted || !(await otherDeviceUsesWorkspace())) {
     return;
   }
   await new Promise<void>((resolve) => {
@@ -67,27 +61,4 @@ export async function heldAfterWake(
     const timer = setTimeout(over, left);
     signal.addEventListener("abort", over);
   });
-}
-
-/** Whether the chat's newest turn on this computer is one another device asked for. */
-async function isAskedTurn(chatId: ChatId): Promise<boolean> {
-  const sessionId = sessionOfChat(chatId);
-  if (sessionId === undefined) {
-    return false;
-  }
-  const here = chatRecords().device;
-  const history = await ChatReads.history({ chatId, sessionId });
-  const writers = await ChatReads.writers({ chatId });
-  const asks = await ChatReads.deviceAsks({ chatId, sessionId });
-  if (history.isErr() || writers.isErr() || asks.isErr()) {
-    return false;
-  }
-  const opener = history.value.messages.findLast(
-    (message) => writers.value.get(message.id) === here && startsTurn(message),
-  );
-  const turnAsk = opener?.role === "user" ? opener.metadata.turnAsk : undefined;
-  return (
-    turnAsk !== undefined &&
-    asks.value.some(({ ask }) => ask.id === turnAsk && ask.from !== here)
-  );
 }

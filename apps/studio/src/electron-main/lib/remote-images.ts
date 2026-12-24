@@ -1,11 +1,10 @@
-import { lookup } from "node:dns/promises";
 import type { IncomingMessage } from "node:http";
 import https from "node:https";
 import { isIP } from "node:net";
 
 import { isFromInternet } from "./download-mark";
 import { createScopedLogger } from "./electron-logger";
-import { isPrivateAddress } from "./private-address";
+import { addressesOf, publicAddressOf } from "./private-address";
 
 /**
  * Web images a file on this computer names, fetched here rather than by the
@@ -68,10 +67,7 @@ export type RemoteImageResult =
 
 const remoteImageDeps: RemoteImageDeps = {
   get: httpsGet,
-  resolve: async (host) =>
-    (await lookup(host, { all: true, verbatim: true })).map(
-      ({ address }) => address,
-    ),
+  resolve: addressesOf,
 };
 
 /**
@@ -91,7 +87,7 @@ export async function fetchRemoteImage(
     if (url.username || url.password) {
       return { ok: false, reason: "credentials in the URL" };
     }
-    const address = await publicAddressOf(url.hostname, deps);
+    const address = await publicAddressOf(url.hostname, deps.resolve);
     if (!address) {
       return { ok: false, reason: `${url.hostname} is not a public address` };
     }
@@ -112,31 +108,6 @@ export async function fetchRemoteImage(
     return readImage(hop, signal);
   }
   return { ok: false, reason: "not a URL" };
-}
-
-/**
- * The address to connect to for a host, or nothing when it is private or
- * stands for any private address: a name with one public and one private
- * answer is refused, so which one a connection would pick never matters.
- */
-async function publicAddressOf(
-  hostname: string,
-  deps: RemoteImageDeps,
-): Promise<string | undefined> {
-  const host = hostname.replace(/^\[|\]$/g, "");
-  if (isIP(host)) {
-    return isPrivateAddress(host) ? undefined : host;
-  }
-  let addresses: string[];
-  try {
-    addresses = await deps.resolve(host);
-  } catch {
-    return undefined;
-  }
-  if (addresses.length === 0 || addresses.some(isPrivateAddress)) {
-    return undefined;
-  }
-  return addresses[0];
 }
 
 async function readImage(

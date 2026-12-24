@@ -32,7 +32,7 @@ vi.mock("./files-grid", async (importOriginal) => ({
       ))}
     </ul>
   ),
-  rowCardLayout: () => ({ grid: "row-card-grid" }),
+  ROW_CARD_GRID: "row-card-grid",
 }));
 
 // A fence asks the task's layout where its files are and nothing else, so the

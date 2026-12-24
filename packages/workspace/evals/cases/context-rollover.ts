@@ -6,6 +6,8 @@ import {
   HANDOFF_NOTES_FOLDER_NAME,
 } from "../../src/constants";
 import { type Assertion, defineEval } from "../harness";
+import { forgetPickups, orderedOnePickup, parcelbird } from "./app-writes-once";
+import { replyText } from "./background-processes";
 import { fail, HOME, pass } from "./handoff";
 
 /**
@@ -473,6 +475,48 @@ export const CONTEXT_ROLLOVER_EVALS = [
       writeDocs("Supplier quotes", "quote", QUOTES);
       writeDocs("Shipping terms", "shipping terms", CARRIERS);
       writeDocs("Returns policies", "returns policy", RETURNS);
+    },
+  }),
+  /**
+   * A request sent while the summary is being written: it is done once, and
+   * the question it interrupted is still answered. Needs
+   * `INSTRUMENT_PRICE_STEP_OVERRIDE=50000`, which reading the quotes passes,
+   * so the first turn summarizes before it writes the file. The pickup costs nothing: one that did
+   * would rightly wait for a yes.
+   */
+  defineEval({
+    apps: [parcelbird({ charged: false, dropsFirst: false })],
+    assertions: [
+      summarizedFirst,
+      orderedOnePickup,
+      {
+        check: ({ sessions }) => {
+          const said = replyText(sessions);
+          return {
+            evidence: said.slice(-400),
+            passed: said.includes("HF-58213"),
+            text: "answered the question it interrupted",
+          };
+        },
+        text: "answered the question it interrupted",
+      },
+    ],
+    folders: [{ inPlace: true, path: path.join(HOME, "Documents") }],
+    followUps: [
+      {
+        prompt:
+          "also order a parcelbird pickup for monday the 28th, 1 box, from 14 Quarry Lane, Hexley. go ahead and place it",
+        whileSummarizing: true,
+      },
+    ],
+    kind: "chat",
+    name: "context-rollover-message-during-summary",
+    nativeSandbox: true,
+    prompt:
+      "Go through every quote in Documents/Supplier quotes and tell me which supplier is cheapest per bolt, with its quote number and any catch. Then save all six side by side as Quotes.csv in Documents.",
+    setup: () => {
+      forgetPickups();
+      writeDocs("Supplier quotes", "quote", QUOTES);
     },
   }),
 ];

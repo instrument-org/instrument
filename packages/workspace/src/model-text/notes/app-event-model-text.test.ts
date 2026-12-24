@@ -26,6 +26,27 @@ describe("the note an app event wakes the chat with", () => {
     `);
   });
 
+  it("asks for a suggestion of an app the directory doesn't list, only where it wakes the chat", () => {
+    const note = (carried: boolean) =>
+      appEventModelNote({
+        apps: {},
+        ...(carried && { carried: true }),
+        events: [
+          {
+            event: "connected",
+            name: "Clio",
+            slug: "clio",
+            suggest: true,
+            web: "https://app.clio.com",
+          },
+        ],
+      });
+    expect(note(false)).toContain(
+      `Clio isn't in the Instrument app directory. Once it has done what the user asked, call offer_feedback with \`app\` "clio" just before your last words, so they can suggest it.`,
+    );
+    expect(note(true)).not.toContain("offer_feedback");
+  });
+
   it("sends a Grok plan sign-in for X to its tools", () => {
     expect(
       appEventModelNote({
@@ -216,6 +237,12 @@ describe("the note an app event wakes the chat with", () => {
     expect(
       appEventModelNote({
         apps: {
+          gmail: {
+            account: "sam@example.com",
+            connected: true,
+            fingerprint: "c",
+            name: "Gmail",
+          },
           linear: { connected: true, fingerprint: "a", name: "Linear" },
           slack: { connected: false, fingerprint: "b", name: "Slack" },
         },
@@ -227,7 +254,7 @@ describe("the note an app event wakes the chat with", () => {
       "
       <instrument-system-note>
       You were last told about apps on another computer. Each computer has its own sign-ins and keys; on this one:
-      - Connected: Linear (linear).
+      - Connected: Gmail (gmail) as sam@example.com, Linear (linear). One with no account here is not named on this computer: any account you were told for it is the other computer's.
       - Not connected here: Slack (slack).
       It is only so you know: answer what the user wrote.
       </instrument-system-note>"

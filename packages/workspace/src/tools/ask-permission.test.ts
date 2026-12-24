@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { openAsks } from "../lib/chat/open-asks";
 import { grantFolder } from "../lib/chat/grants";
@@ -27,6 +27,8 @@ vi.spyOn(os, "homedir").mockReturnValue(home);
 // The folders macOS keeps to their own app, which a look inside as the app
 // is refused.
 const macosPrivate = vi.hoisted(() => new Set<string>());
+// What a look inside a folder waits on, by the folder.
+const looks = vi.hoisted(() => new Map<string, () => Promise<"open">>());
 vi.mock(import("../lib/chat/folder-look"), async (importOriginal) => {
   const original = await importOriginal();
   return {
@@ -34,9 +36,22 @@ vi.mock(import("../lib/chat/folder-look"), async (importOriginal) => {
     listFolder: (folderPath: string) =>
       macosPrivate.has(folderPath)
         ? Promise.resolve("system" as const)
-        : original.listFolder(folderPath),
+        : (looks.get(folderPath)?.() ?? original.listFolder(folderPath)),
   };
 });
+
+// Vitest's fake timers leave this module's own alone, so its wait goes through
+// the global one, which a test can move along.
+vi.mock(import("node:timers/promises"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  setTimeout: <T>(delay?: number, value?: T) =>
+    new Promise<T>((resolve) => {
+      // oxlint-disable-next-line studio/no-real-wait -- the product's own wait, passed through
+      setTimeout(() => {
+        resolve(value as T);
+      }, delay);
+    }),
+}));
 
 /** `value` with the home folder written `~`, as the host or the shell spells it. */
 function inHome(value: unknown): unknown {
@@ -241,6 +256,90 @@ describe("ask_permission", () => {
         state: "refused",
       });
       expect(await openAsks(chatId)).toEqual([]);
+    },
+  );
+
+  // Music asks first and macOS guards nothing there, so the app looks inside
+  // for macOS's own refusal before the card goes up.
+  describe.runIf(process.platform === "darwin")(
+    "while the look inside the folder waits",
+    () => {
+      const MUSIC = {
+        activity: "Asking for Music",
+        explanation: "To sort the loops",
+        kind: "folder" as const,
+        reason: "So I can sort the loops.",
+        target: "~/Music",
+      };
+
+      /** Asks for Music, whose look waits on `answer`, once the look began. */
+      async function askWhileLooking(name: string, signal: AbortSignal) {
+        const chatId = await chatNamed(name);
+        let answer = (_: "open") => {};
+        let began = () => {};
+        const looking = new Promise<void>((resolve) => {
+          began = resolve;
+        });
+        const music = path.join(home, "Music");
+        looks.set(music, () => {
+          began();
+          return new Promise((resolve) => {
+            answer = resolve;
+          });
+        });
+        onTestFinished(() => {
+          looks.delete(music);
+        });
+        const asked = runTool(AskPermission, {
+          chatId,
+          input: MUSIC,
+          model,
+          signal,
+        });
+        await looking;
+        return {
+          answer: () => {
+            answer("open");
+          },
+          asked,
+          chatId,
+        };
+      }
+
+      it("puts no card up once the call is stopped", async () => {
+        const stopped = new AbortController();
+        const { answer, asked, chatId } = await askWhileLooking(
+          "ask-permission-stopped",
+          stopped.signal,
+        );
+        stopped.abort();
+        answer();
+        await expect(asked).rejects.toBe(stopped.signal.reason);
+        expect(await openAsks(chatId)).toEqual([]);
+      });
+
+      it("puts the card up within the call's limit when the look never answers", async () => {
+        vi.useFakeTimers({
+          toFake: ["setTimeout", "clearTimeout"],
+        });
+        onTestFinished(() => {
+          vi.useRealTimers();
+        });
+        const { asked, chatId } = await askWhileLooking(
+          "ask-permission-slow-look",
+          new AbortController().signal,
+        );
+        let output: unknown;
+        const settled = asked.then((result) => {
+          output = result._unsafeUnwrap();
+        });
+        await vi.advanceTimersByTimeAsync(
+          AskPermission.timeoutMs({ chatId, input: MUSIC }) - 1,
+        );
+        await settled;
+        expect(output).toMatchObject({ kind: "folder", state: "asked" });
+        expect(await openAsks(chatId)).toHaveLength(1);
+      });
     },
   );
 

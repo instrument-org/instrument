@@ -99,23 +99,36 @@ function makeEnv() {
   async function read(processId: string, waitMs: number) {
     return bash(`fg ${processId} --timeout ${waitMs}`, 30_000);
   }
+  /**
+   * What a command moved to the background has printed, once `text` is in it.
+   * On a busy computer a program can be moved there before it has started.
+   */
+  async function printed(
+    started: { output: string; processId?: string },
+    text: string,
+  ) {
+    let { output } = started;
+    for (let tries = 0; tries < 100 && !output.includes(text); tries++) {
+      output += (await read(started.processId ?? "", 200)).output;
+    }
+    return output;
+  }
   async function kill(processId: string) {
     return bash(`kill ${processId}`, 30_000);
   }
-  /**
-   * Follows a running process until it has printed `text`, with what it
-   * printed until then: a loaded machine can take longer than any yield to
-   * start `node`, so a test waits on the line rather than a time.
-   */
-  async function readUntil(processId: string, text: string, since = "") {
-    let output = since;
-    for (let tries = 0; !output.includes(text); tries++) {
-      if (tries === 40) {
-        throw new Error(`${processId} never printed ${text}: ${output}`);
-      }
-      output += (await read(processId, 400)).output;
-    }
-    return output;
+  /** The pid a program writes to a file in the work folder as it starts. */
+  async function writtenPid(name: string) {
+    return vi.waitFor(
+      async () => {
+        const pid = await fs.readFile(
+          path.join(chatRoot, "work", `${name}.pid`),
+          "utf8",
+        );
+        expect(pid).not.toBe("");
+        return Number(pid);
+      },
+      { timeout: 20_000 },
+    );
   }
   return {
     bash,
@@ -124,11 +137,12 @@ function makeEnv() {
     },
     chatRoot,
     kill,
+    printed,
     read,
-    readUntil,
     sessionId,
     setup,
     toolOptions,
+    writtenPid,
   };
 }
 
@@ -149,7 +163,7 @@ describe(
   { concurrent: process.platform !== "win32" },
   () => {
     it("promotes a command that outlives its yield and streams its output", async ({
-      env: { bash, chatRoot, kill, read, readUntil },
+      env: { bash, chatRoot, kill, printed, read },
     }) => {
       await fs.writeFile(
         path.join(chatRoot, "work", "tick.js"),
@@ -162,16 +176,37 @@ describe(
       // Still running, so it has an id and no exit code.
       expect(started.processId).toBeDefined();
       expect(started.exitCode).toBeUndefined();
-      const processId = started.processId ?? "";
       // Streamed while it ran, which is the part a doubled test cannot prove.
-      await readUntil(processId, "tick", started.output);
+      expect(await printed(started, "tick")).toContain("tick");
+
+      const processId = started.processId ?? "";
       const readOutput = await read(processId, 400);
       expect(readOutput.output).toContain("is still running");
-      // Only what arrived since the last read, not the whole log again.
+      // Only what arrived since the promoting call, not the whole log again.
       expect(readOutput.output).toContain("tick");
 
       const killed = await kill(processId);
       expect(killed.output).toContain(`Stopped ${processId}`);
+    }, 30_000);
+
+    it("shows each error where it happened", async ({ env: { bash } }) => {
+      const result = await bash(
+        'for f in a b; do echo "== $f"; node -e \'console.error(process.argv[1])\' "lost $f"; done; echo end',
+        30_000,
+      );
+      expect(result.output).toBe("== a\nlost a\n== b\nlost b\nend\n");
+    }, 30_000);
+
+    it("keeps a redirected error out of the output", async ({
+      env: { bash },
+    }) => {
+      const result = await bash(
+        "cat missing 2>/dev/null; cat missing 2> err.txt; echo a; cat err.txt",
+        30_000,
+      );
+      expect(result.output).toBe(
+        "a\ncat: missing: No such file or directory\n",
+      );
     }, 30_000);
 
     // The whole path the header list reads: the model's own `explanation` on the
@@ -210,7 +245,7 @@ describe(
     // Windows has no SIGTERM: a kill there ends the process before any handler runs.
     it.skipIf(process.platform === "win32")(
       "captures output a killed process writes while shutting down",
-      async ({ env: { bash, chatRoot, kill, read, readUntil } }) => {
+      async ({ env: { bash, chatRoot, kill, printed, read } }) => {
         await fs.writeFile(
           path.join(chatRoot, "work", "graceful.js"),
           [
@@ -226,8 +261,8 @@ describe(
 
         const started = await bash("node work/graceful.js", 500);
         const processId = started.processId ?? "";
-        // Its handler is in place once it beats.
-        await readUntil(processId, "beat", started.output);
+        // Its handler is in place once it prints.
+        await printed(started, "beat");
 
         await kill(processId);
 
@@ -242,8 +277,7 @@ describe(
 
     it.runIf(process.platform !== "win32")(
       "does not return from a kill until descendants are gone",
-      async ({ env: { bash, chatRoot, kill, readUntil } }) => {
-        const childPidPath = path.join(chatRoot, "work", "child.pid");
+      async ({ env: { bash, chatRoot, kill, writtenPid } }) => {
         await fs.writeFile(
           path.join(chatRoot, "work", "parent.js"),
           [
@@ -251,7 +285,6 @@ describe(
             'const fs = require("node:fs");',
             "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
             'fs.writeFileSync("work/child.pid", String(child.pid));',
-            'console.log("ready");',
             "setInterval(() => {}, 1000);",
             "",
           ].join("\n"),
@@ -260,8 +293,7 @@ describe(
 
         const started = await bash("node work/parent.js", 500);
         const processId = started.processId ?? "";
-        await readUntil(processId, "ready", started.output);
-        const childPid = Number(await fs.readFile(childPidPath, "utf8"));
+        const childPid = await writtenPid("child");
 
         try {
           const killed = await kill(processId);
@@ -398,7 +430,7 @@ describe(
     }, 30_000);
 
     it("redacts credentials from streamed output", async ({
-      env: { bash, chatId, chatRoot, kill },
+      env: { bash, chatId, chatRoot, kill, printed },
     }) => {
       // A shim redacts the value it returns, which is what a foreground call
       // reports. A promoted call reports the streamed copy instead, so redaction
@@ -420,10 +452,11 @@ describe(
       const processId = started.processId ?? "";
       expect(processId).not.toBe("");
 
-      expect(started.output).toContain("https://***@example.com");
-      expect(started.output).not.toContain("tok3n");
-      expect(started.output).toContain("password=***");
-      expect(started.output).not.toContain("hunter2");
+      const output = await printed(started, "password=");
+      expect(output).toContain("https://***@example.com");
+      expect(output).not.toContain("tok3n");
+      expect(output).toContain("password=***");
+      expect(output).not.toContain("hunter2");
 
       // The log file on disk is the other copy the streamed bytes reach. Read it
       // after the kill, which waits for the log to close, so this sees the whole
@@ -440,46 +473,58 @@ describe(
     // A message for the session is heard at the agent's next step. It never ends
     // the command that step is running: the command moves to the background
     // and runs to its end, which wakes the session if the turn is over by then.
-    it("moves a foreground command to the background when a message arrives, and lets it finish", async ({
-      env: { bash, chatId, read, sessionId },
-    }) => {
-      const published = vi.spyOn(publisher, "publish");
-      const running = bash("sleep 2; echo slept", 60_000);
-      setTimeout(() => {
-        interruptWaits(sessionId, { from: "user" });
-      }, 300);
-      const moved = await running;
+    for (const [when, arrivesMs] of [
+      ["while it is being set up", 0],
+      ["while it runs", 300],
+    ] as const) {
+      it(`moves a foreground command to the background when a message arrives ${when}, and lets it finish`, async ({
+        env: { bash, chatId, chatRoot, read, sessionId },
+        onTestFinished,
+      }) => {
+        const settled: unknown[] = [];
+        const unsubscribe = publisher.subscribe(
+          "backgroundProcess.settled",
+          (event) => settled.push(event),
+        );
+        onTestFinished(unsubscribe);
+        const running = bash(
+          "until [ -e work/go ]; do sleep 0.05; done; echo went",
+          60_000,
+        );
+        setTimeout(() => {
+          interruptWaits(sessionId, { from: "user" });
+        }, arrivesMs);
+        const moved = await running;
 
-      // No exit code: the call returned before the command ended.
-      expect(moved.exitCode).toBeUndefined();
-      expect(moved.processId).toBeDefined();
-      expect(moved.movedForMessageFrom).toBe("user");
-      const processId = moved.processId ?? "";
-      expect(
-        listChatBackgroundProcesses(chatId).find(
-          (process) => process.id === processId,
-        )?.status,
-      ).toBe("running");
+        // No exit code: the call returned before the command ended.
+        expect(moved.exitCode).toBeUndefined();
+        expect(moved.processId).toBeDefined();
+        expect(moved.movedForMessageFrom).toBe("user");
+        const processId = moved.processId ?? "";
+        expect(
+          listChatBackgroundProcesses(chatId).find(
+            (process) => process.id === processId,
+          )?.status,
+        ).toBe("running");
 
-      await vi.waitFor(
-        () => {
-          expect(
-            listChatBackgroundProcesses(chatId).find(
-              (process) => process.id === processId,
-            )?.status,
-          ).toBe("exited");
-        },
-        { timeout: 10_000 },
-      );
-      // Ended on its own, so the session's wake hears of it.
-      expect(published).toHaveBeenCalledWith("backgroundProcess.settled", {
-        id: chatId,
-        sessionId,
-      });
-      const readOutput = await read(processId, 0);
-      expect(readOutput.output).toContain("finished with exit code 0");
-      expect(readOutput.output).toContain("slept");
-    }, 30_000);
+        await fs.writeFile(path.join(chatRoot, "work", "go"), "", "utf8");
+        // Ended on its own, so the session's wake hears of it.
+        await vi.waitFor(
+          () => {
+            expect(settled).toContainEqual({ id: chatId, sessionId });
+          },
+          { timeout: 10_000 },
+        );
+        expect(
+          listChatBackgroundProcesses(chatId).find(
+            (process) => process.id === processId,
+          )?.status,
+        ).toBe("exited");
+        const readOutput = await read(processId, 0);
+        expect(readOutput.output).toContain("finished with exit code 0");
+        expect(readOutput.output).toContain("went");
+      }, 30_000);
+    }
 
     it("leaves a command that ends within the grace to answer for itself", async ({
       env: { bash, sessionId },
@@ -541,7 +586,7 @@ describe(
       async (
         [, command, names],
         {
-          env: { bash, chatRoot, kill },
+          env: { bash, chatRoot, kill, writtenPid },
           // expect.poll in a concurrent test needs the test's own expect.
           // oxlint-disable-next-line no-shadow -- expect.poll in a concurrent test needs the test's own expect
           expect,
@@ -558,12 +603,7 @@ describe(
         expect(processId).not.toBe("");
         const pids = await Promise.all(
           names.map(async (name) => {
-            const written = Number(
-              await fs.readFile(
-                path.join(chatRoot, "work", `${name}.pid`),
-                "utf8",
-              ),
-            );
+            const written = await writtenPid(name);
             return process.platform === "linux"
               ? await hostPidOf(`work/linger.js\0${name}\0`)
               : written;

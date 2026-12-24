@@ -459,7 +459,7 @@ describe.skipIf(process.platform === "win32")("a browser screenshot", () => {
 
   async function screenshotAt(hostPath: string) {
     return browserScreenshot({
-      files: await sessionToolFs({ chatId, sessionId }),
+      files: await sessionToolFs({ chatId, sessionId, signal: undefined }),
       hostPath,
       signal: AbortSignal.timeout(30_000),
     });

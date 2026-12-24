@@ -7,10 +7,13 @@ import {
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LinkClosedError } from "../rpc/host-link";
 import { computerFolderOptions } from "./live-computer-folder";
 
 /** The streams the stand-in main process opened, in order. */
-const { opened } = vi.hoisted(() => ({
+const { opened, refusals } = vi.hoisted(() => ({
+  /** Errors the next calls fail with before any stream opens, in order. */
+  refusals: [] as Error[],
   opened: [] as {
     fail: (error: Error) => void;
     send: (event: unknown) => void;
@@ -33,6 +36,10 @@ vi.mock("@/client/rpc/client", async () => ({
         live: {
           list: {
             call: (_input: unknown, { signal }: { signal: AbortSignal }) => {
+              const refusal = refusals.shift();
+              if (refusal) {
+                return Promise.reject(refusal);
+              }
               const queue: unknown[] = [];
               let failure: Error | undefined;
               let wake: (() => void) | undefined;
@@ -99,6 +106,7 @@ let stops: (() => void)[] = [];
 
 beforeEach(() => {
   opened.length = 0;
+  refusals.length = 0;
   client = new QueryClient();
 });
 
@@ -203,6 +211,15 @@ describe("computerFolderOptions", () => {
     await vi.waitFor(() => expect(opened).toHaveLength(2));
     opened[1]?.fail(new Error("NOT_FOUND"));
     await vi.waitFor(() => expect(tab.getCurrentResult().isError).toBe(true));
+  });
+
+  it("reads a folder again whose first read a run of the host cut off, rather than failing it as gone", async () => {
+    refusals.push(new LinkClosedError());
+    const tab = reader(true);
+    await vi.waitFor(() => expect(opened).toHaveLength(1));
+    opened[0]?.send(snapshot(listing("a.txt")));
+    await vi.waitFor(() => expect(names(tab)).toEqual(["a.txt"]));
+    expect(tab.getCurrentResult().isError).toBe(false);
   });
 
   it("follows the folder again after its stream breaks, whichever reader of it set its options last", async () => {

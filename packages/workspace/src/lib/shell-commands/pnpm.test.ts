@@ -7,6 +7,7 @@ import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
 import { getWorkspaceConfig } from "../workspace-config";
 import { shellPath } from "../workspace-fs-layout";
 import {
+  createNpmCommand,
   createNpxCommand,
   createPnpmCommand,
   createPnpxCommand,
@@ -14,6 +15,7 @@ import {
   PNPM_COMMAND,
 } from "./pnpm";
 import { chatLayout } from "../../test/helpers/chat-layout";
+import { NPM_PACKAGE } from "../bin-programs";
 import { execaNodeForChat } from "../execa-node-for-chat";
 import {
   installedProjectConfig,
@@ -200,6 +202,16 @@ describe("createPnpmCommand", () => {
     },
   );
 
+  it("refuses a global npm install, which no program would find", async () => {
+    vi.mocked(execaNodeForChat).mockClear();
+    const npm = createNpmCommand(chatId, chatLayout(chatId));
+    const result = await npm.execute(["install", "-g", "cowsay"], mockCtx);
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain("npx <package>");
+    expect(execaNodeForChat).not.toHaveBeenCalled();
+  });
+
   it("aliases npx registered commands to the bash command registry", async () => {
     const exec = vi.fn().mockResolvedValue({
       exitCode: 0,
@@ -248,6 +260,12 @@ describe("createPnpmCommand", () => {
       createCommand: createNpxCommand,
       expectedArgs: ["dlx", "cowsay", "hello"],
       name: "npx --yes",
+    },
+    {
+      args: ["ci", "--ignore-scripts"],
+      createCommand: createNpmCommand,
+      expectedArgs: ["dlx", NPM_PACKAGE, "ci", "--ignore-scripts"],
+      name: "npm",
     },
   ])(
     "runs $name through pnpm dlx",

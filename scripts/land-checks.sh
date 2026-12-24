@@ -8,7 +8,7 @@
 #   scripts/land-checks.sh moved <target> <file>...
 #                                            # after the target moved and changed these
 #                                            # files the change changes too
-#   scripts/land-checks.sh ci <target>      # CI on the change, before it queues
+#   scripts/land-checks.sh ci <target>      # with LAND_CI=1, CI on the change, before it queues
 #   scripts/land-checks.sh after-push <target> <sha>
 #                                            # once CI on a pushed landing finishes, what
 #                                            # it turned red (scripts/ci-state.ts --after)
@@ -21,15 +21,16 @@
 # logged as flaky either way.
 # Exits nonzero on the first failing check.
 #
-# `ci` runs CI on the change before it lands, since a landing's own checks run
-# on this Mac alone and with no browser tests, so Linux, Windows and browser
-# failures used to show up only after the push. It pushes the change merged
-# onto the target as a commit of its own to `land/<branch>`, which ci.yml runs
-# on, and waits for that run (scripts/ci-state.ts --candidate): it lands
-# unless the run fails what the target's last few runs did not. A change to
-# docs/ alone, a target other than main, and LAND_SKIP_CI=1 (for when Actions
-# is down) skip it. A branch that waits in the queue and goes into another's
-# batch is not checked by CI together with it.
+# A landing's own checks run on this Mac alone and with no browser tests, so
+# what only Linux, Windows or a browser test shows comes from CI after the
+# push, which `after-push` reports for the landing's session to fix.
+# `LAND_CI=1 scripts/land.sh` runs CI first, for a change most likely to break
+# on another platform: `ci` pushes the change merged onto the target as a
+# commit of its own to `land/<branch>`, which ci.yml runs on, and waits for
+# that run (scripts/ci-state.ts --candidate). It lands unless the run fails
+# what the target's last few runs did not. A change to docs/ alone and a
+# target other than main skip it. A branch that waits in the queue and goes
+# into another's batch is not checked by CI together with it.
 #
 # instrument-org/internal and instrument-org/skills land through the same
 # agent-hooks land.sh with a land-checks.sh of their own. A change here to
@@ -245,17 +246,14 @@ moved_checks() {
   related_tests "$files"
 }
 
-# CI on the change merged onto the target, before it queues. The merge commit
-# carries fixed dates, so the same change on the same target is the same
-# commit, and a rerun reads the run it already had.
+# With LAND_CI=1, CI on the change merged onto the target, before it queues.
+# The merge commit carries fixed dates, so the same change on the same target
+# is the same commit, and a rerun reads the run it already had.
 ci_checks() {
   local branch tree sha pushed status=0 unpushed
+  [[ -n "${LAND_CI:-}" ]] || return 0
   if [[ "$target" != main ]]; then
     echo "land: CI runs before landing only onto main; not running it for $target"
-    return 0
-  fi
-  if [[ -n "${LAND_SKIP_CI:-}" ]]; then
-    echo "land: LAND_SKIP_CI is set; landing without CI on the change"
     return 0
   fi
   if ! grep -qv '^docs/' <<< "$changed"; then
@@ -271,9 +269,9 @@ ci_checks() {
   # opens one.
   if ! pushed=$(git push --quiet --force origin "$sha:refs/heads/land/$branch" 2>&1); then
     grep -v '^remote:' <<< "$pushed" >&2 || true
-    fail "could not push the change to land/$branch for CI; LAND_SKIP_CI=1 lands without it"
+    fail "could not push the change to land/$branch for CI; landing without LAND_CI=1 skips it"
   fi
-  echo "land: running CI on this change (usually 8 to 15 minutes): land/$branch"
+  echo "land: running CI on this change (usually 5 to 10 minutes): land/$branch"
   node scripts/ci-state.ts "$target" --candidate "land/$branch" "$sha" || status=$?
   git push --quiet origin --delete "land/$branch" 2> /dev/null || true
   # The run checked local main as it stands, other sessions' unpushed commits

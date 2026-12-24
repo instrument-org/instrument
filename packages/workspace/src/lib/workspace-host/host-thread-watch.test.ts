@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -5,11 +6,7 @@ import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  createHostWatch,
-  framesOfStack,
-  type HostWatchdogData,
-} from "./host-thread-watch";
+import { createHostWatch, type HostWatchdogData } from "./host-thread-watch";
 import { type HostWatchdogNote } from "./protocol";
 
 const TIMES = { checkEveryMs: 1_000, noteAfterMs: 5_000, stackAfterMs: 20_000 };
@@ -99,25 +96,6 @@ describe("createHostWatch", () => {
   });
 });
 
-describe("framesOfStack", () => {
-  it("names each frame by its file alone", () => {
-    expect(
-      framesOfStack(
-        [
-          "Error",
-          "    at hold (/Applications/Instrument.app/Contents/Resources/app.asar/out/main/workspace-host.js:12:3)",
-          "    at async run (/Users/someone/app/node_modules/@orpc/server/dist/index.mjs:4:5)",
-          "    at node:internal/timers:5:7",
-        ].join("\n"),
-      ),
-    ).toEqual([
-      "hold (workspace-host.js:12:3)",
-      "run (@orpc/server/dist/index.mjs:4:5)",
-      "node:internal/timers:5:7",
-    ]);
-  });
-});
-
 describe("runHostWatchdog", () => {
   const folders: string[] = [];
   const workers: Worker[] = [];
@@ -135,12 +113,16 @@ describe("runHostWatchdog", () => {
     const notesPath = path.join(folder, "stderr");
     const beats = new SharedArrayBuffer(2 * Int32Array.BYTES_PER_ELEMENT);
     const data: HostWatchdogData = {
+      beatAt: new SharedArrayBuffer(BigInt64Array.BYTES_PER_ELEMENT),
       beats,
       checkEveryMs: 50,
       fd: fs.openSync(notesPath, "a"),
       held: new SharedArrayBuffer(BigInt64Array.BYTES_PER_ELEMENT),
       noteAfterMs: 100,
       notePrefix: "note ",
+      // This process's own parent, which outlives the test.
+      parentGoneGraceMs: 60_000,
+      parentPid: process.ppid,
       stackAfterMs: 250,
     };
     // As plain Node, as it runs in the host: the module imports nothing
@@ -223,4 +205,90 @@ describe("runHostWatchdog", () => {
       true,
     );
   });
+});
+
+describe("the host's watchdog where main is gone", () => {
+  const ended: number[] = [];
+  afterEach(() => {
+    for (const pid of ended.splice(0)) {
+      if (answers(pid)) {
+        process.kill(pid, "SIGKILL");
+      }
+    }
+  });
+
+  function answers(pid: number): boolean {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  it("ends a host whose thread is held in a loop", async () => {
+    const moduleUrl = pathToFileURL(
+      path.join(import.meta.dirname, "host-thread-watch.ts"),
+    ).href;
+    const data = {
+      beatAt: "new SharedArrayBuffer(8)",
+      beats: "new SharedArrayBuffer(8)",
+      checkEveryMs: 50,
+      fd: 2,
+      held: "new SharedArrayBuffer(8)",
+      noteAfterMs: 60_000,
+      notePrefix: JSON.stringify("note "),
+      parentGoneGraceMs: 200,
+      parentPid: "process.ppid",
+      stackAfterMs: 60_000,
+    } satisfies Record<keyof HostWatchdogData, number | string>;
+    // A host stand-in: the watchdog in a worker, then its own thread held
+    // for good once the worker watches.
+    const host = `
+      const { Worker } = require("node:worker_threads");
+      const worker = new Worker(
+        ${JSON.stringify(`import(${JSON.stringify(moduleUrl)}).then(({ runHostWatchdog }) => { const { parentPort, workerData } = require("node:worker_threads"); runHostWatchdog(workerData); parentPort.postMessage("watching"); });`)},
+        { eval: true, workerData: { ${Object.entries(data)
+          .map(([key, value]) => `${key}: ${value}`)
+          .join(", ")} } },
+      );
+      worker.on("message", () => {
+        require("node:fs").writeSync(1, "held\\n");
+        for (;;) {}
+      });
+    `;
+    // Main's stand-in: starts the host, says its pid, and waits to be killed.
+    const main = spawn(
+      process.execPath,
+      [
+        "-e",
+        `const host = require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(host)}], { stdio: ["ignore", "inherit", "inherit"] });
+         require("node:fs").writeSync(1, "host " + host.pid + "\\n");
+         setInterval(() => {}, 1000);`,
+      ],
+      { stdio: ["ignore", "pipe", "inherit"] },
+    );
+    ended.push(main.pid ?? 0);
+    let out = "";
+    main.stdout.on("data", (chunk: Buffer) => {
+      out += chunk.toString();
+    });
+    await vi.waitFor(
+      () => {
+        expect(out).toContain("held\n");
+      },
+      { timeout: 10_000 },
+    );
+    const hostPid = Number(/host (\d+)/.exec(out)?.[1]);
+    ended.push(hostPid);
+
+    main.kill("SIGKILL");
+
+    await vi.waitFor(
+      () => {
+        expect(answers(hostPid)).toBe(false);
+      },
+      { timeout: 10_000 },
+    );
+  }, 30_000);
 });

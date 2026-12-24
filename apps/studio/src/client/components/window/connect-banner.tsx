@@ -1,3 +1,4 @@
+import { AppLead } from "@/client/components/toast-leads";
 import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { Button } from "@/client/components/ui/button";
 import {
@@ -432,7 +433,9 @@ function Banner({
   // doesn't come back on this tab, and the chip's card still offers Add.
   const leave = (slug: string) => {
     const said = () => {
-      toast(`${offer.name} added to your apps`, {
+      toast("Added to your apps", {
+        lead: <AppLead icon={offer.icon} name={offer.name} site={offer.site} />,
+        line: offer.name,
         action: {
           label: UNDO_LABEL,
           onClick: () => {

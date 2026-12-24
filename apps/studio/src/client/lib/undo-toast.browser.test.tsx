@@ -121,6 +121,28 @@ it("does nothing under a newer toast that has no undo", async () => {
 
 const keys = () => document.querySelector("[data-undo-keys]");
 
+it("shows its keys on the toast in front alone, which they undo", async () => {
+  const { archive, screen } = await draw();
+  archive();
+  await vi.waitFor(() => {
+    expect(keys()).toBeVisible();
+  });
+  toast("Moved to Trash", {
+    action: { label: UNDO_LABEL, onClick: noop },
+  });
+  await expect.element(screen.getByText("Moved to Trash")).toBeVisible();
+  const shownOn = [
+    ...document.querySelectorAll("[data-removed=false] [data-undo-keys]"),
+  ]
+    .filter((each) => each.checkVisibility())
+    .map(
+      (each) =>
+        each.closest("[data-toast]")?.querySelector("[data-title]")
+          ?.textContent,
+    );
+  expect(shownOn).toEqual(["Moved to Trash"]);
+});
+
 it("undoes from a composer nothing was written in, and not once something was", async () => {
   const { archive, undo } = await draw();
   document.querySelector<HTMLElement>(".prompt-editor")?.focus();

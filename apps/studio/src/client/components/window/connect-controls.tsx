@@ -26,6 +26,7 @@ import {
 } from "@/client/components/window/sign-in-button";
 import { useSiteSignIn } from "@/client/components/window/site-sign-in";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
+import { useRelativeTime } from "@/client/hooks/use-relative-time";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type ChatId,
@@ -35,7 +36,7 @@ import {
   SITE_SIGN_IN_WORDS,
 } from "@instrument-org/workspace/client";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useAtom, useSetAtom } from "jotai";
 import { signInsDueAtom } from "@/client/components/window/use-connect-from-directory";
 import {
@@ -56,6 +57,10 @@ import { toast } from "@/client/lib/toast";
 const SITE_ROW_BUTTONS =
   "flex shrink-0 items-center gap-1.5 @max-md/transcript:w-full @max-md/transcript:flex-col-reverse @max-md/transcript:items-stretch";
 
+/** The same in a chat's box, where the last button keeps its place at the right edge and the other goes under it. */
+const SITE_BOX_BUTTONS =
+  "flex shrink-0 items-center gap-1.5 @max-md/transcript:flex-col-reverse @max-md/transcript:items-end";
+
 /**
  * What allowing an app's server on this computer does, as the card asking
  * for the go-ahead says it: `runs` names the server, and one inside the
@@ -69,6 +74,32 @@ export function localServerLine({
   runs: string;
 }): string {
   return `Instrument will ${inApp ? "run" : "install and run"} ${runs} on ${osConventions().thisComputer}.`;
+}
+
+/**
+ * What the go-ahead says after {@link localServerLine} for a package the app
+ * directory does not name: that it isn't there, and when it was first
+ * published once its registry has said. Undefined for one the directory names.
+ */
+export function useUnlistedPackageLine(
+  slug: string,
+  asksToRun: boolean,
+): string | undefined {
+  const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
+  const app = findApp(apps.data, slug);
+  const isUnlisted = asksToRun && app?.type === "mcp-local" && !app.inDirectory;
+  const { data: published } = useQuery(
+    rpcClient.apps.packagePublished.queryOptions({
+      input: isUnlisted ? { slug } : skipToken,
+    }),
+  );
+  const when = useRelativeTime(new Date(published ?? 0));
+  if (!isUnlisted) {
+    return undefined;
+  }
+  return typeof published === "number"
+    ? `Not in the app directory. First published ${when}.`
+    : "Not in the app directory.";
 }
 
 /**
@@ -100,6 +131,7 @@ export function ConnectControls({
   primary = true,
   onStarted,
   runs,
+  size = "sm",
   slug,
   startsIn,
 }: {
@@ -117,7 +149,7 @@ export function ConnectControls({
   name: string;
   /** Shows the other ways to connect, from a sign-in's or a server's menu. */
   onOtherWays?: (() => void) | undefined;
-  /** Whether a sign-in's or a server's button is lit as the one to press next. */
+  /** Whether a sign-in's or a server's button, or a `compact` key form's Save, is lit as the one to press next. */
   primary?: boolean;
   /** Called once `startsIn` has been acted on. */
   onStarted?: () => void;
@@ -125,8 +157,14 @@ export function ConnectControls({
   startsIn?: SignInDestinationOrLink | undefined;
   /** For a local app, what would run on this machine, in words. */
   runs?: string;
+  /** `compact` in a chat's box (`ChatBoxActions`), whose lit button is filled and the rest outlined. */
+  size?: "compact" | "sm";
   slug: string;
 }) {
+  const isCompact = size === "compact";
+  const unlit = isCompact
+    ? ({ variant: "secondary" } as const)
+    : ({ className: "text-foreground", variant: "outline" } as const);
   const appWindow = useContext(WindowContext);
   const groupTabId = useGroupTab()?.id;
   const inChat = askedIn === undefined ? {} : { chatId: askedIn };
@@ -156,6 +194,7 @@ export function ConnectControls({
   const [fixInMenu, setFixInMenu] = useState(false);
   const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
   const listed = findApp(apps.data, slug);
+  const unlistedLine = useUnlistedPackageLine(slug, kind === "run");
   // Where a key or sign-in given here goes. It is shown, and sent back with
   // the key or the sign-in, so main refuses if the app was pointed elsewhere
   // after the user read it.
@@ -171,7 +210,7 @@ export function ConnectControls({
   const startOAuth = useMutation(
     rpcClient.apps.startOAuth.mutationOptions({
       onError: (error) => {
-        toast.error("Couldn’t start signing in", { cause: error });
+        toast.error("Couldn’t start signing in", { cause: error, line: name });
       },
     }),
   );
@@ -266,20 +305,25 @@ export function ConnectControls({
               inApp: listed?.type === "mcp-local" && listed.inApp,
               runs,
             })}
+            {unlistedLine === undefined ? null : ` ${unlistedLine}`}
           </p>
         ) : null}
         <div className="flex flex-wrap items-center gap-2">
-          <ButtonGroup>
+          <ButtonGroup className={cn(isCompact && "rounded-[7px]")}>
             <Button
               disabled={busy}
               onClick={() => {
-                allow.mutate({ ...inChat, slug });
+                allow.mutate({
+                  ...inChat,
+                  ...(listed?.type === "mcp-local" &&
+                    !listed.bundled && { allowedToRun: listed.runs }),
+                  slug,
+                });
               }}
-              size="sm"
-              {...(!primary && {
-                className: "text-foreground",
-                variant: "outline",
-              })}
+              size={size}
+              {...(!primary
+                ? unlit
+                : isCompact && ({ variant: "brand" } as const))}
             >
               {allow.isPending
                 ? "Setting it up…"
@@ -292,11 +336,13 @@ export function ConnectControls({
                     aria-label="Other ways to connect"
                     className={cn(
                       "w-auto rounded-l-none px-2 has-[>svg]:px-2",
-                      !primary && "text-foreground",
+                      !primary && unlit.className,
                     )}
                     disabled={busy}
-                    size="sm"
-                    {...(!primary && { variant: "outline" })}
+                    size={size}
+                    variant={
+                      !primary ? unlit.variant : isCompact ? "brand" : "default"
+                    }
                   >
                     <CaretDownIcon className="size-3" />
                   </Button>
@@ -320,27 +366,21 @@ export function ConnectControls({
   // when they are done there.
   if (kind === "web") {
     return (
-      <div className={SITE_ROW_BUTTONS}>
+      <div className={isCompact ? SITE_BOX_BUTTONS : SITE_ROW_BUTTONS}>
         {site.isWaiting ? (
-          <Button
-            className="text-foreground"
-            disabled={busy}
-            onClick={site.done}
-            size="sm"
-            variant="outline"
-          >
+          <Button disabled={busy} onClick={site.done} size={size} {...unlit}>
             Done signing in
           </Button>
         ) : null}
         <Button
           className={cn(
-            "min-w-24",
-            (site.isWaiting || !primary) && "text-foreground",
+            isCompact ? "min-w-21" : "min-w-24",
+            (site.isWaiting || !primary) && unlit.className,
           )}
           disabled={!site.canOpen}
           onClick={site.open}
-          size="sm"
-          variant={!site.isWaiting && primary ? "brand" : "outline"}
+          size={size}
+          variant={!site.isWaiting && primary ? "brand" : unlit.variant}
         >
           {site.isWaiting ? "Show page" : (label ?? SITE_SIGN_IN_WORDS.signIn)}
         </Button>
@@ -356,7 +396,7 @@ export function ConnectControls({
     const offers =
       failure === undefined ? undefined : FAILED_SIGN_IN_OFFERS[failure];
     if (offers && !offers.includes("retry")) {
-      return fix ? <FixWithInstrumentButton onClick={fix} /> : null;
+      return fix ? <FixWithInstrumentButton onClick={fix} size={size} /> : null;
     }
     const offersFix = offers?.includes("fix") && waitingIn === undefined;
     return (
@@ -366,6 +406,7 @@ export function ConnectControls({
             className="@max-md/transcript:hidden"
             onClick={fix}
             ref={fixRef}
+            size={size}
           />
         ) : null}
         <SignInButton
@@ -391,7 +432,8 @@ export function ConnectControls({
           }}
           onOtherWays={onOtherWays}
           onStart={signIn}
-          variant={primary ? "brand" : "outline"}
+          size={size}
+          variant={primary ? "brand" : unlit.variant}
           waiting={waitingIn !== undefined}
         />
       </div>
@@ -413,6 +455,8 @@ export function ConnectControls({
       keys={listed?.keys ?? []}
       name={name}
       origin={origin}
+      primary={primary}
+      size={size}
       slug={slug}
     />
   );
@@ -448,8 +492,8 @@ export function ConnectControls({
                 openExternalLink(keyPage, { addReferral: false });
               }
             }}
-            size="sm"
-            variant="outline"
+            size={size}
+            variant={isCompact ? "secondary" : "outline"}
           >
             Create {keyName}
           </Button>

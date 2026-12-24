@@ -5,6 +5,7 @@ import {
   ModelListSchema,
   onReportedFastMode,
 } from "@instrument-org/ai-gateway";
+import { onReportedContextLength } from "@instrument-org/ai-gateway/context-windows";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
 import { eventIterator } from "@orpc/server";
 
@@ -24,18 +25,22 @@ import { base } from "../base";
 import { liveRead } from "../live-read";
 import { publisher } from "../publisher";
 
-let followsFastMode = false;
+let followsReports = false;
 
 /**
- * Says the models changed whenever a Claude account's Claude Code says
- * whether it runs fast, which the models' choices read.
+ * Says the models changed whenever a provider reports what the models'
+ * choices and details read: a Claude account's Claude Code saying whether
+ * it runs fast, or the window a provider says it ran a model in.
  */
-function followFastMode() {
-  if (followsFastMode) {
+function followReports() {
+  if (followsReports) {
     return;
   }
-  followsFastMode = true;
+  followsReports = true;
   onReportedFastMode(() => {
+    publisher.publish("models.changed", null);
+  });
+  onReportedContextLength(() => {
     publisher.publish("models.changed", null);
   });
 }
@@ -71,7 +76,7 @@ const live = {
     context,
     signal,
   }) {
-    followFastMode();
+    followReports();
     // Subscribed before anything is read, so a change that lands while the
     // cached or fresh list is on its way is read again rather than lost.
     const changes = [publisher.subscribe("models.changed", { signal })];

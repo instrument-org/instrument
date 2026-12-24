@@ -16,7 +16,7 @@ import { UNSENT_ASK_WORDS, useIsUnsentAsk } from "../unsent-ask-note";
 import { useAppsBySlug } from "./apps-by-slug";
 
 import { ProjectWords } from "./chat-row";
-import { activityLabel, draftTitle, type Project } from "./chats";
+import { activityLabel, draftName, type Project } from "./chats";
 import { screenIdentity } from "./screen-presentation";
 import { RowActionBar } from "./row-action-bar";
 import { type RowAction, rowClassName } from "./row-shell";
@@ -25,7 +25,7 @@ import { type RowAction, rowClassName } from "./row-shell";
  * One draft in the Drafts place, laid out the way a chat's row is so the
  * list reads the same whichever it holds: a dashed circle in the gutter
  * where a chat wears its state, the project it will be filed under as a pill,
- * the first line of its words as the title, "Draft" in muted where a chat's
+ * its name (`draftName`) as the title, "Draft" in muted where a chat's
  * latest line goes with the marks of what it holds beside it, and when it
  * was last touched at the far right. A plain
  * click, or Enter, opens the draft to go on writing; deleting it is the one
@@ -58,7 +58,7 @@ export function DraftRow({
   const pill = project && <ProjectWords foldsToMark project={project} />;
   const title = (
     <span className="min-w-0 flex-1 truncate text-[13px] text-foreground/90">
-      {draftTitle(draft.words)}
+      {draftName(draft) ?? "New chat"}
     </span>
   );
   const isUnsentAsk = useIsUnsentAsk(draft.id);

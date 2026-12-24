@@ -1,4 +1,3 @@
-import { featuresAtom } from "@/client/atoms/features";
 import { type ChatNote } from "@/client/components/billing/chat-note";
 import { ReplyNote, ReplyNoteButton } from "@/client/components/reply-note";
 import { type WorkspaceDevice } from "@/client/components/settings/computers-section";
@@ -23,13 +22,13 @@ import { LaptopIcon } from "@phosphor-icons/react/Laptop";
 import { MoonIcon } from "@phosphor-icons/react/Moon";
 import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useAtomValue } from "jotai";
 import { type ReactNode } from "react";
 
 import { ArrivingWords } from "../arriving-words";
+import { ChatLineIcon } from "../chat-line";
 import { WorkingMark } from "../icons/working-mark";
 import { ShimmerSweep } from "../shimmer-sweep";
-import { MidDot, RowLine } from "./activity-row";
+import { RowLine } from "./activity-row";
 import { useTicking } from "./time";
 
 /** Where the chat's turn asked of another computer stands, as the workspace reads it. */
@@ -45,17 +44,16 @@ export type TurnElsewhere = NonNullable<
 const ASLEEP_OFFER_MS = 2 * 60 * 1000;
 
 /**
- * The newest turn this computer asked another one to run in a chat, while it
- * has something to say; read only with the Other Computers flag, which is
- * the only way this computer asks one.
+ * The chat's turn on another computer, while it has something to say:
+ * whether or not this computer offers to run chats on others, since one
+ * begun there is the chat's all the same.
  */
 export function useTurnElsewhere(
   chatId: ChatId | undefined,
 ): TurnElsewhere | undefined {
-  const isOn = useAtomValue(featuresAtom).other_computers === true;
   const { data } = useQuery(
     rpcClient.workspace.chats.live.turnElsewhere.experimental_liveOptions({
-      input: isOn && chatId !== undefined ? { id: chatId } : skipToken,
+      input: chatId === undefined ? skipToken : { id: chatId },
     }),
   );
   return data ?? undefined;
@@ -102,14 +100,11 @@ export function TurnElsewhereLine({
 }) {
   const now = useTicking(true);
   const clock = (
-    <span className="flex shrink-0 translate-y-px items-center text-xs text-muted-foreground tabular-nums">
-      <MidDot />
+    <span className="flex shrink-0 translate-y-px items-center text-xs text-faint-foreground tabular-nums">
       {formatElapsed(now - turn.at)}
     </span>
   );
-  const quietMark = (Icon: typeof LaptopIcon) => (
-    <Icon className="size-4 text-muted-foreground" />
-  );
+  const quietMark = (Icon: typeof LaptopIcon) => <Icon className="size-4" />;
   const named = menu ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -191,9 +186,7 @@ function ElsewhereRow({
 }) {
   return (
     <div className="flex h-7 min-w-0 items-center gap-2 text-sm text-muted-foreground select-none">
-      <span className="flex size-5 shrink-0 items-center justify-center">
-        {mark}
-      </span>
+      <ChatLineIcon>{mark}</ChatLineIcon>
       {children}
     </div>
   );
@@ -273,8 +266,17 @@ export function turnElsewhereNote({
   onTryAgain: () => void;
   turn: TurnElsewhere;
 }): ChatNote | undefined {
+  // The one way on where the other computer has no model and none can be
+  // chosen for it from here.
+  const isRunHereLead =
+    turn.status === "refused" && turn.reason === "no-model" && !canChooseModel;
   const runHere = isRunningHere ? undefined : (
-    <ReplyNoteButton onClick={onRunHere}>Run here</ReplyNoteButton>
+    <ReplyNoteButton
+      kind={isRunHereLead ? "filled" : "outlined"}
+      onClick={onRunHere}
+    >
+      Run here
+    </ReplyNoteButton>
   );
   if (turn.status === "waiting" && asleep) {
     return {
@@ -333,12 +335,12 @@ export function turnElsewhereNote({
         <ReplyNote
           action={
             <>
+              {runHere}
               {canChooseModel && (
-                <ReplyNoteButton onClick={onChooseModel}>
+                <ReplyNoteButton kind="filled" onClick={onChooseModel}>
                   Choose model
                 </ReplyNoteButton>
               )}
-              {runHere}
             </>
           }
           icon={WarningIcon}
@@ -358,7 +360,9 @@ export function turnElsewhereNote({
           action={
             <>
               {runHere}
-              <ReplyNoteButton onClick={onTryAgain}>Try again</ReplyNoteButton>
+              <ReplyNoteButton kind="filled" onClick={onTryAgain}>
+                Try again
+              </ReplyNoteButton>
             </>
           }
           icon={LaptopIcon}
@@ -451,7 +455,11 @@ export function onlyHereNote({
     rank: "stop",
     render: ({ nudge }) => (
       <ReplyNote
-        action={<ReplyNoteButton onClick={onRunHere}>Run here</ReplyNoteButton>}
+        action={
+          <ReplyNoteButton kind="filled" onClick={onRunHere}>
+            Run here
+          </ReplyNoteButton>
+        }
         icon={WarningIcon}
         line={`Move it into your Instrument folder to send this to ${name}.`}
         nudge={nudge}

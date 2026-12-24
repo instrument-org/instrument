@@ -53,7 +53,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 - Reply box: Add to this prompt, Model, Dictate, Send; Stop while it works
 - Reply box's +: Browser, <this computer>; Attach files, Attach photos (Mac only), Add a folder; Apps (@), Skills (/)
 - Reply box's + › Skills: Skills, <skill>; New skill…
-- A command that needs an administrator, a card over the reply box: Copy command, Run as administrator, Don’t allow, What does this do?, Try without administrator, I’ll run it myself
+- A command that needs an administrator, a card over the reply box: Copy command, Don’t allow, Run as administrator, What does this do?, Try without administrator, I’ll run it myself
 
 ## Side panel
 

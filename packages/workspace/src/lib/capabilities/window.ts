@@ -41,6 +41,8 @@ import {
   groupNamed,
   type ListFacts,
   otherGroupsLine,
+  NO_GROUP_PAGES_LINE,
+  openedLines,
   tablessLines,
   type WindowGroups,
 } from "../../model-text/notes/window-list-model-text";
@@ -52,6 +54,7 @@ import { recordVisitedHosts } from "../browser-state";
 import { ChatStateSchema, chatStateOf } from "../chat/chat-state";
 import { listChats } from "../chat/chats";
 import { recordAsk } from "../chat/asks";
+import { closeOnceCheckPasses } from "../chat/watch-human-check";
 import {
   askWindow,
   tablessPageNamed,
@@ -72,7 +75,7 @@ import { chatTabs } from "../chat/chat-page-tabs";
 import { openTablessPage } from "../chat/open-tabless-page";
 import { liveTabTitles } from "../chat/tab-page";
 import { noteTabAskedFor, shownBefore, tabToReuse } from "../chat/tab-reuse";
-import { noteTabCommand } from "../tab-activity";
+import { noteTabCommand, pageOfTab } from "../tab-activity";
 import { agentPathOfFileUrl, isLocalAddress } from "../local-page-address";
 import { recordRaisedAsk } from "../shell-commands/raised-asks";
 import { windowJustSentFrom } from "../chat/window-sends";
@@ -357,6 +360,10 @@ const ListedSchema = z.object({
   /** Where each chat's tab's chat stands, by the tab's id. */
   chats: z.record(z.string(), ChatStateSchema),
   layout: ListedGroupSchema.optional(),
+  /** For a chat with no tab in any group: the page tabs its agents opened. */
+  opened: z
+    .array(z.object({ id: z.string(), title: z.string(), url: z.string() }))
+    .optional(),
   /** The projects in use, their names by the ids the groups have. */
   projects: z.record(z.string(), z.string()),
   /** The step of the task whose page a tab shows, by the tab's id, while it works. */
@@ -480,6 +487,14 @@ export const windowList = defineCapability({
       return { all, layout: named.group, ...facts, windows };
     }
     if (!answer.read) {
+      const opened = (answer.opened ?? []).map(({ id, title, url }) => ({
+        id,
+        title,
+        url,
+      }));
+      if (facts.tabless.length > 0 || opened.length > 0) {
+        return { all, ...facts, opened, windows };
+      }
       throw new Error(
         `this chat has no tab in any group. \`${NAME} list --all\` lists every group.`,
       );
@@ -502,15 +517,25 @@ export const windowList = defineCapability({
     cli: { help: "", positional: ["group"], words: ["window", "list"] },
     script: { positional: ["group"] },
   },
-  text: ({ all, layout, windows, ...facts }) =>
-    all || layout === undefined
-      ? [...allWindowsLines(windows, facts), ...tablessLines(facts)].join("\n")
+  text: ({ all, layout, opened = [], windows, ...facts }) => {
+    if (all) {
+      return [...allWindowsLines(windows, facts), ...tablessLines(facts)].join(
+        "\n",
+      );
+    }
+    return layout === undefined
+      ? [
+          NO_GROUP_PAGES_LINE,
+          ...openedLines({ opened, tasks: facts.tasks, windows }),
+          ...tablessLines(facts),
+        ].join("\n")
       : [
           ...groupLines(layout, { facts }),
           ...tablessLines(facts),
           showingLine(layout),
           otherGroupsLine(windows, layout.group.id),
-        ].join("\n"),
+        ].join("\n");
+  },
 });
 
 export const windowRead = defineCapability({
@@ -1467,8 +1492,9 @@ const WAIT_REASON =
  * Hands the user a page of the chat's to do there what only they can (a
  * sign-in, a check that they are a person) and waits on them: a card says
  * why, with Done and Skip, the page shows that it waits on them, and the
- * turn ends. Nothing watches the page for them finishing, since no signal
- * says so for every site; Done is how the agent hears it.
+ * turn ends. Done is how the agent hears they finished, since no signal says
+ * so for every site; the one the app can see for itself is a page that was a
+ * human check giving way to the site, which closes the card too.
  */
 export const windowWait = defineCapability({
   input: z.object({
@@ -1534,7 +1560,8 @@ export const windowWait = defineCapability({
       { page: { title: page.title, url: page.url } },
     );
     recordRaisedAsk(askId);
-    return `${isLeftBehind ? "Left" : "Brought up"} tab ${page.id} ("${page.title || page.url}") ${isLeftBehind ? "behind the tab the user is working in, " : ""}with a card ${ABOVE_REPLY_BOX} titled "${title.trim()}", your reason, ${isLeftBehind ? `${WAIT_CARD_WORDS.show}, ` : ""}${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}.${place ? ` Tab ${page.id}: ${place}.` : ""} Your turn ends here; their answer wakes you.`;
+    const closesItself = await watchHumanCheck(page.id, askId, ctx.chatId);
+    return `${isLeftBehind ? "Left" : "Brought up"} tab ${page.id} ("${page.title || page.url}") ${isLeftBehind ? "behind the tab the user is working in, " : ""}with a card ${ABOVE_REPLY_BOX} titled "${title.trim()}", your reason, ${isLeftBehind ? `${WAIT_CARD_WORDS.show}, ` : ""}${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}.${place ? ` Tab ${page.id}: ${place}.` : ""} Your turn ends here; their answer wakes you${closesItself ? ", and so does the human check there being passed, which closes the card" : ""}.`;
   },
   summary: `Hand the user a page of this chat's for what only they can do there (sign in, prove they are a person) and wait: a card shows your title and reason with ${WAIT_CARD_WORDS.done} and ${WAIT_CARD_WORDS.skip}, your turn ends, and their answer wakes you.`,
   surfaces: {
@@ -1543,6 +1570,28 @@ export const windowWait = defineCapability({
   text: (said) => said,
   where: { roleRefusal: WAITING_IS_THE_CHATS, roles: ["chat"] },
 });
+
+/** Has a card close once its page's human check passes, answering whether the page is one that can be seen to. */
+async function watchHumanCheck(
+  tabId: string,
+  askId: string,
+  chatId: ChatId,
+): Promise<boolean> {
+  const { browser } = getWorkspaceConfig();
+  const targetId = pageOfTab(tabId) ?? parseBrowserTargetId(tabId);
+  if (targetId === null) {
+    return false;
+  }
+  const check = await browser.humanCheck?.(targetId).catch(() => undefined);
+  if (check?.documentId === undefined) {
+    return false;
+  }
+  const { documentId, url } = check;
+  closeOnceCheckPasses({ askId, chatId }, targetId, { documentId, url }).catch(
+    report,
+  );
+  return true;
+}
 
 /** A group's layout as every window's list has it, by its id; undefined for one none has. */
 async function groupById(group: string, ctx: CapabilityContext) {

@@ -4,7 +4,7 @@ import {
 } from "../../model-text/commands/darkline-command";
 import { type ChatId } from "../../schemas/chat-id";
 import { ensureDarkline, linkDarkline } from "../darkline/install";
-import { filterShellOutput } from "../filter-shell-output";
+import { shellSpelledOutput } from "../filter-shell-output";
 import { getWorkspaceConfig } from "../workspace-config";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
 import { currentShellOutputSink } from "./output-sink";
@@ -40,7 +40,7 @@ export function createDarklineCommand(chatId: ChatId) {
       (result) => ({
         exitCode: result.exitCode ?? 1,
         ...mapStreams(shimOutput(result, DARKLINE_COMMAND.name), (text) =>
-          filterShellOutput(text),
+          shellSpelledOutput(text),
         ),
         // `-o -` writes a PDF or an image to stdout as it is.
         ...binaryStdout(result),

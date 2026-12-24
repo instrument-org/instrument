@@ -101,8 +101,14 @@ export function noteHttpsByDefault(url: string) {
 }
 
 /** Takes a page off the person's history. */
-export function removeFromHistory(url: string) {
+export function removeFromHistory({
+  title,
+  url,
+}: Pick<HistoryPage, "title" | "url">) {
   void rpcClient.history.remove.call({ url }).catch((error: unknown) => {
-    toast.error("Couldn’t remove that from History", { cause: error });
+    toast.error("Couldn’t remove that from History", {
+      cause: error,
+      line: title || url,
+    });
   });
 }

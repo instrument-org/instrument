@@ -50,9 +50,10 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether agents choose from a closed select's folded options as well as from option lines](folded-select-options.md): closed 2026-12-22: agents choose from the folded line and rarely look for more · Check after: 2026-12-15, or at the next agent-browser upgrade · Last checked...
 - [How often drawing falls back to software, and what ends the GPU process](gpu-fallbacks.md): open · Check after: 2027-01-11, once a build that records causes has been out for two weeks · Last checked: never
 - [What the workspace process's calls cost main](host-calls-on-main.md): open · Check after: 2027-01-12, or once a beta with the workspace process has run on the team's computers for a week · Last checked: never
+- [Whether the bundled jq and sqlite3 need newer releases](jq-sqlite-security-releases.md): open · Check after: 2027-03-15 · Last checked: 2026-12-23
 - [Keys that go nowhere](keys-that-go-nowhere.md): open · Check after: 2027-01-05, or the next report of keys that stop working · Last checked: 2026-12-15
-- [Whether batched landings save more than their failures cost](landing-batches.md): open · Check after: 2027-01-05, after two weeks of landings that wait on CI · Last checked: 2026-12-19
-- [Whether CI before landing keeps main green for what it costs a landing](landing-ci.md): open · Check after: 2027-01-08, after three weeks of landings through it · Last checked: never
+- [Whether batched landings save more than their failures cost](landing-batches.md): open · Check after: 2027-01-05, after two more weeks of landings · Last checked: 2026-12-19
+- [Whether main stays green enough when CI runs after a landing](landing-ci.md): open · Check after: 2026-12-30, after a week of landings that don't wait for CI · Last checked: 2026-12-23
 - [What still moves by itself in the app's window on slower computers](layout-shifts.md): open · Check after: 2027-01-11, after two weeks on a release that logs the line · Last checked: never
 - [Which parts of the app write their log too fast](log-volume.md): resolved 2026-12-16: the warnings caught one flood in three weeks, and its cause is fixed (see Result) · Last checked: 2026-12-16
 - [Whether work with no step limit ends when it should](long-running-work.md): open · Check after: 2027-01-31 · Last checked: never
@@ -83,7 +84,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Pages that keep playing after their tab steps away](stray-sound.md): closed 2026-12-10 · Check after: 2026-12-03, after a week or more on a beta that closes put-away pages for their sound · Last checked: 2026-12-10
 - [Why an agent-browser command sometimes never comes back](stuck-agent-browser-commands.md): open · Check after: the next time the Linux or Windows test host is up, or 2027-01-15 to close it as not recurring · Last checked: 2026-12-19
 - [Whether Studio's own lint rules still pay for themselves](studio-lint-rule-health.md): open · Check after: 2026-12-24 · Last checked: never
-- [Why finished replies show no suggestions](suggestion-skips.md): open · Check after: 2026-12-30 · Last checked: never
+- [Why finished replies show no suggestions](suggestion-skips.md): open · Check after: a week of daily use on a build that suggests for every chat once a phone uses the workspace · Last checked: 2026-12-23
 - [Which processes stay busy in real use, and whether tab sleep ended the hidden-tab cost](sustained-cpu-and-tab-sleep.md): closed as answered: no sustained-CPU episode in about two weeks of daily use, and tab sleep holds (see Result) · Last checked: 2026-11-08
 - [Whether a task's page card still shows only the site's icon](task-card-page-pictures.md): closed 2026-12-10 · Check after: 2026-11-22, after a week on a beta carrying the fix below · Last checked: 2026-12-10
 - [Whether chats use instrument window look, and whether its pictures help](window-look-use.md): open · Check after: 2027-01-06 · Last checked: never

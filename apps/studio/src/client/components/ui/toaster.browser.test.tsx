@@ -1,3 +1,4 @@
+import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -92,6 +93,74 @@ it("announces a toast as it comes up, leaving out the keys it hides", async () =
   await expect
     .element(page.getByRole("status").filter({ hasText: "Notification" }))
     .toHaveTextContent("Notification Moved the file to the Trash Undo");
+});
+
+it("stands Undo beside the words, and any other button under a sentence", async () => {
+  await drawToaster();
+  const boxOf = (words: string, part: string) =>
+    toastOf(words).querySelector(part)!.getBoundingClientRect();
+  const description = "Something else has the folder open right now.";
+  toast("Moved to Trash", {
+    action: { label: UNDO_LABEL, onClick() {} },
+    description,
+    line: "notes.md",
+  });
+  toast.error("Couldn’t delete the chat", {
+    action: { label: "Try again", onClick() {} },
+    description,
+    line: "Trip plans",
+  });
+  await expect.element(page.getByText("Try again")).toBeVisible();
+
+  expect(boxOf("Moved to Trash", "[data-action]").left).toBeGreaterThanOrEqual(
+    boxOf("Moved to Trash", "[data-content]").right,
+  );
+  expect(
+    boxOf("Couldn’t delete the chat", "[data-action]").top,
+  ).toBeGreaterThanOrEqual(
+    boxOf("Couldn’t delete the chat", "[data-description]").bottom,
+  );
+});
+
+it("cuts a long name in its middle, keeps what follows it, and reads it out whole", async () => {
+  await drawToaster();
+  const name = `${"quarterly planning notes and figures ".repeat(4)}final.xlsx`;
+  toast("Moved 14 items to Trash", {
+    action: { label: UNDO_LABEL, onClick() {} },
+    line: { after: "and 13 more", isFile: true, text: name },
+  });
+  await expect
+    .element(page.getByRole("status").filter({ hasText: "Notification" }))
+    .toMatchTextContent(name);
+
+  const shown = toastOf("Moved 14 items to Trash");
+  const line = shown.querySelector<HTMLElement>("[data-line]")!;
+  expect(line.querySelector("[aria-hidden]")).toMatchTextContent(/….*\.xlsx$/u);
+  expect(line.lastElementChild).toHaveTextContent("and 13 more");
+  expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
+  expect(line.offsetHeight).toBe(18);
+  expect(shown.offsetWidth).toBe(380);
+});
+
+it("reads out a transfer once, not at each step of its progress", async () => {
+  await drawToaster();
+  const sync = (done: number) => {
+    toast.loading("Syncing chats", {
+      id: "sync",
+      line: `${done} of 40`,
+      progress: (done / 40) * 100,
+    });
+  };
+  sync(1);
+  const announced = page
+    .getByRole("status")
+    .filter({ hasText: "Notification" });
+  await expect.element(announced).toMatchTextContent("1 of 40");
+  sync(20);
+  await expect
+    .element(page.getByRole("progressbar"))
+    .toHaveAttribute("aria-valuenow", "50");
+  await expect.element(announced).not.toMatchTextContent("20 of 40");
 });
 
 it("leaves Escape to an open dialog, keeping the toast", async () => {

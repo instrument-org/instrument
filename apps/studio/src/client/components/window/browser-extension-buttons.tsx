@@ -251,7 +251,7 @@ export function BrowserExtensionButtons({
     if (connectedName) {
       // oxlint-disable-next-line react/set-state-in-effect -- a connection arrives in the live extension list, and is toasted as the notice goes
       setNoticeId(null);
-      toast.success(`${connectedName} is connected to ${APP_NAME}.`);
+      toast.success(`${connectedName} is connected to ${APP_NAME}`);
     }
   }, [connectedName]);
 

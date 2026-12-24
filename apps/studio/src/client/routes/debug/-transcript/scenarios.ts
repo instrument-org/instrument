@@ -53,6 +53,8 @@ import {
 interface DebugTask {
   /** The line its card ends on. */
   ended: string;
+  /** How it ended, where it did not finish. */
+  endedAs?: "failed" | "stopped" | "waiting";
   script: Act[];
   title: string;
 }
@@ -176,11 +178,86 @@ const startsTask = (sessionId: string, name: string) =>
 
 const SHOPIFY_TASK = "ses_01M0000000000000000000TASK";
 
+/** A project's folder, whose files the work wears the icons of. */
+const HARBOR = "/Users/mac-user/Harbor";
+const HARBOR_TASK = "ses_01M0000000000000000000HRBR";
+
 const assignment = (text: string): Act =>
   user("", {
     data: { kind: "assignment", text },
     type: "data-fromChat",
   });
+
+/** A task's work: a page read on each site, then the project's price list. */
+const pricesFrom = (sites: string[], { list = false } = {}): Act[] => [
+  assignment("Look up what they charge by the year."),
+  activity("Reading their plans"),
+  ...sites.map((site) =>
+    fetched({
+      explanation: `Reading ${site}`,
+      text: "# Pricing",
+      url: `https://www.${site}/pricing`,
+    }),
+  ),
+  ...(list
+    ? [
+        read({
+          explanation: "Reading the price list",
+          filePath: `${HARBOR}/price-list-2027.csv`,
+        }),
+      ]
+    : []),
+  pause(),
+];
+
+const HELP_DESKS = [
+  "zendesk.com",
+  "intercom.com",
+  "freshworks.com",
+  "front.com",
+  "hubspot.com",
+  "g2.com",
+  "zoho.com",
+  "gorgias.com",
+  "helpscout.com",
+];
+
+/** Tasks that ended each way one can, by session. */
+const ENDED_TASKS: Record<string, DebugTask> = {
+  ses_01M0000000000000000000PRCA: {
+    ended: "Filled in the price list",
+    script: pricesFrom(HELP_DESKS.slice(0, 3), { list: true }),
+    title: "Update the price list",
+  },
+  ses_01M0000000000000000000PRCB: {
+    ended: "Timed out while reading reviews",
+    endedAs: "failed",
+    script: pricesFrom(["g2.com"]),
+    title: "Read the reviews",
+  },
+  ses_01M0000000000000000000PRCC: {
+    ended: "Stopped while reading HubSpot’s plans",
+    endedAs: "stopped",
+    script: pricesFrom(["hubspot.com"]),
+    title: "HubSpot’s plans",
+  },
+  ses_01M0000000000000000000PRCD: {
+    ended: "Waiting for you on front.com",
+    endedAs: "waiting",
+    script: pricesFrom(["front.com"]),
+    title: "Front’s plans",
+  },
+  ses_01M0000000000000000000PRCE: {
+    ended: "Compared yearly prices across nine help desks and updated the list",
+    script: pricesFrom(HELP_DESKS, { list: true }),
+    title: "Compare every help desk",
+  },
+  ses_01M0000000000000000000PRCF: {
+    ended: "Worked out the yearly totals",
+    script: pricesFrom([]),
+    title: "Add up the yearly prices",
+  },
+};
 
 /** The work the Shopify task does while the chat waits. */
 const shopifyWork: Act[] = [
@@ -825,6 +902,130 @@ export const scenarios: DebugScenario[] = [
         type: "data-workSummary",
       }),
     ],
+  },
+  {
+    id: "person-files",
+    name: "The person’s files beside sites",
+    script: [
+      user(
+        "Compare our prices with Zendesk and Intercom, then update our sheet.",
+        {
+          data: {
+            files: [
+              {
+                ...file({
+                  filePath: "supplier-prices.pdf",
+                  mimeType: "application/pdf",
+                }),
+                agentPath: `${HARBOR}/supplier-prices.pdf`,
+              },
+            ],
+          },
+          type: "data-attachments",
+        },
+        {
+          data: { project: { folder: HARBOR, id: "harbor", name: "Harbor" } },
+          type: "data-project",
+        },
+      ),
+      activity("Reading the prices in your PDF and online"),
+      read({
+        explanation: "Reading the supplier’s prices",
+        filePath: `${HARBOR}/supplier-prices.pdf`,
+      }),
+      fetched({
+        explanation: "Reading Zendesk’s plans",
+        text: "# Suite plans",
+        url: "https://www.zendesk.com/pricing",
+      }),
+      fetched({
+        explanation: "Reading Intercom’s plans",
+        text: "# Pricing",
+        url: "https://www.intercom.com/pricing",
+      }),
+      activity("Working out the difference"),
+      wrote({
+        content: "print('compare')\n",
+        explanation: "Writing a script to compare them",
+        filePath: "./compare.py",
+      }),
+      ran({
+        command: "python3 compare.py",
+        explanation: "Comparing the prices",
+      }),
+      activity("Looking at the shelf photos"),
+      ...["front", "left", "right"].map((side) =>
+        readImage({
+          explanation: `Looking at the ${side} shelf`,
+          filePath: `${HARBOR}/photos/${side}.jpg`,
+        }),
+      ),
+      activity("Updating your price list and the letter that goes with it"),
+      ran({
+        command: "python3 update.py",
+        explanation: "Updating the price list",
+      }),
+      facts({
+        files: [
+          {
+            change: "changed",
+            path: `${HARBOR}/price-list-2027.xlsx`,
+            via: "disk",
+          },
+        ],
+        hosts: ["zendesk.com", "intercom.com", "notion.so"],
+      }),
+      edited({
+        explanation: "Updating the letter",
+        filePath: `${HARBOR}/letter.docx`,
+        newString: "$49",
+        oldString: "$47",
+      }),
+      read({
+        explanation: "Checking the menu",
+        filePath: `${HARBOR}/menu.md`,
+      }),
+      startsTask(HARBOR_TASK, "Check last year’s orders"),
+      prose("Your sheet is up to date. You’re the cheapest of the three."),
+    ],
+    tasks: {
+      [HARBOR_TASK]: {
+        ended: "Checked last year’s orders",
+        script: [
+          assignment("Check last year’s orders against the new prices."),
+          activity("Reading last year’s orders"),
+          read({
+            explanation: "Reading the orders",
+            filePath: `${HARBOR}/orders-2026.csv`,
+          }),
+          fetched({
+            explanation: "Reading Zendesk’s plans",
+            text: "# Suite plans",
+            url: "https://www.zendesk.com/pricing",
+          }),
+          facts({ hosts: ["zendesk.com"] }),
+          activity("Adding them up"),
+          pause(),
+        ],
+        title: "Check last year’s orders",
+      },
+    },
+  },
+  {
+    id: "ended-tasks",
+    name: "Tasks that ended each way, with what they used",
+    script: [
+      user("Get everyone’s yearly prices and fill in our list.", {
+        data: { project: { folder: HARBOR, id: "harbor", name: "Harbor" } },
+        type: "data-project",
+      }),
+      activity("Starting the look-ups"),
+      ...Object.entries(ENDED_TASKS).map(([id, { title }]) =>
+        startsTask(id, title),
+      ),
+      prose("I’ve started a task for each of them."),
+    ],
+    tasks: ENDED_TASKS,
   },
   {
     id: "rating-card",

@@ -28,7 +28,7 @@ import { type CardVersion } from "./card-version";
 import { ClipsDrawnContext } from "./clips-drawn-context";
 import { FileTypeIcon } from "./extend/file-system-icons";
 import { FolderRowCard, UnreachableFileRowCard } from "./file-preview-card";
-import { FilesGrid, reservesRoom, rowCardLayout } from "./files-grid";
+import { FilesGrid, reservesRoom, ROW_CARD_GRID } from "./files-grid";
 import { FilesLayoutContext } from "./files-layout-context";
 import { CardFileVersionsContext } from "./transcript/card-file-versions-context";
 import { useTranscriptHostPaths } from "./transcript/transcript-data";
@@ -302,20 +302,16 @@ export function FilePathsGrid({
               showChatFile(copy);
             },
             restore: () => {
-              void restore({ copy, file, said: `Restored v${String(number)}` });
+              void restore({
+                copy,
+                file,
+                said: `Restored version ${String(number)}`,
+              });
             },
           },
     );
   }
-  const folderCards = rowCardLayout({
-    chatColumn,
-    count: folderPaths.length,
-  });
   const unreachablePaths = filePaths.filter(isUnreachable);
-  const unreachableCards = rowCardLayout({
-    chatColumn,
-    count: unreachablePaths.length,
-  });
   return (
     <div
       className={cn(
@@ -329,13 +325,9 @@ export function FilePathsGrid({
     >
       {folderPaths.length > 0 && (
         <div className="@container">
-          <div className={folderCards.grid} data-slot="files-grid-cards">
+          <div className={ROW_CARD_GRID} data-slot="files-grid-cards">
             {folderPaths.map((path) => (
-              <div
-                className={folderCards.cell}
-                data-slot="files-grid-card"
-                key={path}
-              >
+              <div data-slot="files-grid-card" key={path}>
                 <MiddleOrOptionClickOpens
                   target={{ chatId, kind: "path", path }}
                 >
@@ -371,13 +363,9 @@ export function FilePathsGrid({
       )}
       {unreachablePaths.length > 0 && (
         <div className="@container">
-          <div className={unreachableCards.grid} data-slot="files-grid-cards">
+          <div className={ROW_CARD_GRID} data-slot="files-grid-cards">
             {unreachablePaths.map((path) => (
-              <div
-                className={unreachableCards.cell}
-                data-slot="files-grid-card"
-                key={path}
-              >
+              <div data-slot="files-grid-card" key={path}>
                 <UnreachableFileRowCard
                   label={missingLabel(path)}
                   path={path}

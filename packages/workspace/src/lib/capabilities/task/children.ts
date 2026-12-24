@@ -1,5 +1,9 @@
 import { type ChatTask, listChildTasks } from "../../chat/children";
-import { runsElsewhere, taskAsks } from "../../chat/tasks-elsewhere";
+import {
+  runsElsewhere,
+  taskAsks,
+  taskComputerElsewhere,
+} from "../../chat/tasks-elsewhere";
 import { listComputers } from "../../computers";
 import { type ChatId } from "../../../schemas/chat-id";
 
@@ -52,11 +56,12 @@ export async function requireHere(
   task: ChatTask,
   command: string,
 ): Promise<void> {
-  const ask = await runsElsewhere(task.chatId, task.id);
-  if (ask) {
-    const name = await computerName(ask.device);
+  const device = await taskComputerElsewhere(task.chatId, task.id);
+  if (device !== undefined) {
+    const name = await computerName(device);
+    const hears = (await runsElsewhere(task.chatId, task.id)) !== undefined;
     throw new Error(
-      `${command}: ${task.handle} runs on ${name}, so only ${name} can ${command} it. You will be told when it finishes.`,
+      `${command}: ${task.handle} runs on ${name}, so only ${name} can ${command} it. ${hears ? "You will be told when it finishes." : `${name} started it, and \`instrument task list\` says when it has finished.`}`,
     );
   }
 }

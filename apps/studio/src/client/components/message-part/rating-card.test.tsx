@@ -83,9 +83,9 @@ describe("RatingCard", () => {
     });
   });
 
-  it("says it was sent, with nothing left to press", () => {
+  it("is one line once it was sent", () => {
     renderWithDefaultStore(<RatingCard chatId={chatId} part={part("sent")} />);
     expect(screen.getByText("Sent to the Instrument team")).toBeTruthy();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(document.querySelector(".chat-box")).toBeNull();
   });
 });

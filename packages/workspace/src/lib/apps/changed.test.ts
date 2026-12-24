@@ -134,6 +134,7 @@ describe("appChanged", () => {
     for (const slug of ["notion", "notion-2", "notion-3"]) {
       const loaded = (await loadApp(slug))._unsafeUnwrap();
       await getWorkspaceConfig().apps.connections.set(slug, {
+        account: loaded.manifest.account,
         manifestHash: loaded.manifestHash,
         status: "connected",
         updatedAt: 0,

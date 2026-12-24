@@ -266,7 +266,7 @@ function openLanguagePicker(
       close();
     }
   };
-  const box = mountFloat(pop, anchor);
+  const box = mountFloat(pop, anchor, close);
   function close() {
     if (openPicker !== close) {
       return;

@@ -242,6 +242,24 @@ describe("appEventsBetween", () => {
       { a: { connected: true, fingerprint: "a", name: "A" } },
       [],
     ],
+    [
+      "an app disconnected and signed in again, by its account",
+      {
+        a: { account: "Work", connected: true, fingerprint: "a", name: "A" },
+        b: { account: "Work", connected: true, fingerprint: "b", name: "B" },
+        // Named since, with the same sign-in.
+        c: { connected: true, fingerprint: "c", name: "C" },
+      },
+      {
+        a: { connected: true, fingerprint: "a", name: "A" },
+        b: { account: "Club", connected: true, fingerprint: "B", name: "B" },
+        c: { account: "Work", connected: true, fingerprint: "c", name: "C" },
+      },
+      [
+        { event: "connected", name: "A", slug: "a" },
+        { account: "Club", event: "connected", name: "B", slug: "b" },
+      ],
+    ],
     // Connections are each computer's own, so one computer's against
     // another's is no change.
     [

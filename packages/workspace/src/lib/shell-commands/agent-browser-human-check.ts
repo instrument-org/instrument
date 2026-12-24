@@ -16,8 +16,8 @@ const told = new Map<string, string>();
 
 /**
  * The line an `agent-browser` result ends with when the page in the tab the
- * session last drove asks for a human-verification check, says it is rate
- * limited, or warns about the account: once per page state. Nothing for a
+ * session last drove asks for a human-verification check or says it is rate
+ * limited: once per page state. Nothing for a
  * page with no web host, or where there is no window to ask.
  */
 export async function humanCheckNote({

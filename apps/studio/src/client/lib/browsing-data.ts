@@ -126,8 +126,8 @@ export function allTimeNote({
   return `${what} cleared from all time, whatever range you pick.`;
 }
 
-/** The toast after clearing: what went, as one sentence. */
-export function clearedMessage({
+/** What the toast after clearing lists under its title: each thing that went. */
+export function clearedWords({
   cache,
   history,
   range,
@@ -140,11 +140,18 @@ export function clearedMessage({
 }): string {
   const { phrase } = timeRangeOf(range);
   const parts = [
-    ...(history
-      ? [phrase ? `your browsing history ${phrase}` : "your browsing history"]
-      : []),
+    ...(history ? [phrase ? `history ${phrase}` : "history"] : []),
     ...(siteData ? ["cookies", "site data"] : []),
     ...(cache ? ["cached files"] : []),
   ];
-  return `Cleared ${new Intl.ListFormat("en", { type: "conjunction" }).format(parts)}.`;
+  return listWords(parts);
+}
+
+/** Things a toast lists on a line of their own: "History, cookies and cached files". */
+export function listWords(parts: string[]): string {
+  // British English leaves out the comma before "and".
+  const words = new Intl.ListFormat("en-GB", { type: "conjunction" }).format(
+    parts,
+  );
+  return `${words.slice(0, 1).toUpperCase()}${words.slice(1)}`;
 }

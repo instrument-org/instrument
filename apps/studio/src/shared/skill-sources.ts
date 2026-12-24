@@ -67,7 +67,14 @@ const GITHUB_PAGES = new Set([
 ]);
 
 /** The first segments of skills.sh's own pages, which name no repository. */
-const SKILLS_SH_PAGES = new Set(["agent", "docs", "package", "site", "topic"]);
+const SKILLS_SH_PAGES = new Set([
+  "agent",
+  "docs",
+  "p",
+  "package",
+  "site",
+  "topic",
+]);
 
 /** The folder a path names, `""` for the top. */
 function folderOf(path: string): string {

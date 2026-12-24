@@ -1,3 +1,4 @@
+import { aboutPage } from "@/client/components/toast-leads";
 import { studioModalAtom } from "@/client/atoms/studio-modal";
 import { sameAddress } from "@/shared/bookmark-address";
 import {
@@ -34,7 +35,7 @@ export function openAddBookmark({
 }) {
   const store = getDefaultStore();
   if (!store.get(bookmarksLoadedAtom)) {
-    toast(BOOKMARKS_LOADING, { description: title || url });
+    toast(BOOKMARKS_LOADING, aboutPage({ title, url }));
     return;
   }
   const kept = store

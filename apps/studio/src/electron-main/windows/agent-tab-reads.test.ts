@@ -146,6 +146,32 @@ describe("an agent's list with no window open", () => {
     expect(answer?.read?.layout.outOfSight).toBe("noWindow");
   });
 
+  it("answers a chat in no group with the page tabs its agents opened", async () => {
+    const chatId = ChatIdSchema.parse("read-the-menu");
+    const opened = StoreId.newTabId();
+    const answer = await readInMain(
+      {
+        ...state,
+        tabs: [
+          ...state.tabs,
+          {
+            group: "group:a",
+            id: opened,
+            kind: "page",
+            openedAt: 0,
+            openedBy: chatId,
+            url: "https://example.com/menu",
+          },
+        ],
+      },
+      () => true,
+      { action: { kind: "list" }, chatId },
+      { isWindowOpen: false },
+    );
+    expect(answer?.pages).toBeUndefined();
+    expect(answer?.opened?.map(({ id }) => id)).toEqual([opened]);
+  });
+
   // A page typed into a new tab goes on under the tab's id, with a guest of
   // its own, which is what the agent's browser drives.
   it("pairs each page tab with its page's guest", async () => {

@@ -50,7 +50,8 @@ const END_TURN_REASON =
 
 /**
  * The Agent SDK's `query`, loaded the first time a session starts rather
- * than with the gateway, which the app loads before its first window.
+ * than with the gateway, which the workspace's host loads as it starts: the
+ * host's start is held to a budget, and the first turn waits on it.
  */
 let query: typeof import("@anthropic-ai/claude-agent-sdk").query | undefined;
 
@@ -333,6 +334,12 @@ export class ClaudeCodeSession implements MessageSource {
     }
     this.closed = true;
     clearTimeout(this.idleTimer);
+    if (this.busy || this.awaitingToolCallIds.length > 0) {
+      // The SDK gives a process two seconds to end by itself once closed,
+      // and Claude Code goes on with a turn until it is told to stop, to
+      // answering the results below included.
+      void this.query.interrupt().catch(() => undefined);
+    }
     for (const deferred of this.results.values()) {
       deferred.resolve({
         content: [{ text: "The session ended.", type: "text" }],

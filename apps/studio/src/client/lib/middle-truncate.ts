@@ -78,7 +78,8 @@ export function forgetTextWidths() {
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
-function graphemes(text: string) {
+/** The text as the characters a person counts: an emoji or a combined letter is one. */
+export function graphemes(text: string) {
   return Array.from(segmenter.segment(text), (part) => part.segment);
 }
 

@@ -9,6 +9,7 @@ import { getFileType } from "@/shared/get-file-type";
 import { createScopedLogger } from "./electron-logger";
 import { isDataless } from "./dataless";
 import { fileIcon } from "./mac-native";
+import { pictureSize } from "./picture-size";
 import { isInMacosAppContainer } from "@/shared/macos-guarded-folders";
 import { renderedKindOf } from "@/shared/rendered-kinds";
 
@@ -47,7 +48,7 @@ const log = createScopedLogger("FileThumbnails");
  * than a frame, and says nothing of it. A frame is opaque and the icon is
  * not, so a video whose picture shows through gets a frame from the bundled
  * ffmpeg instead. It does the same with some large JPEGs, which are scaled
- * here instead.
+ * here instead, and with a broken picture, which has none.
  */
 
 /** The sizes asked for, in px along the longer side: a row's, a tile's and a preview pane's. */
@@ -84,6 +85,8 @@ export interface Deps {
   dir: string;
   /** The ffmpeg a video's frame is taken with where the system has none. */
   ffmpeg?: string;
+  /** How long ffmpeg has, where a test cannot wait for it. */
+  frameTimeoutMs?: number;
 }
 
 /** A picture encoded, and the format it is in, which is also its file's extension. */
@@ -94,7 +97,8 @@ interface Encoded {
 
 /**
  * A thumbnail encoded. An incomplete one is a page photographed before it
- * finished loading: shown, but kept nowhere, so the next ask draws it again.
+ * finished loading, or a video's stock icon where taking its frame ran out of
+ * time: shown, but kept nowhere, so the next ask draws it again.
  */
 export interface Thumbnail extends Encoded {
   complete: boolean;
@@ -113,12 +117,17 @@ let running = 0;
 const waiting: (() => void)[] = [];
 let written = 0;
 
-/** The file's thumbnail, or null where there is no picture of it. */
+/**
+ * The file's thumbnail, or null where there is no picture of it. With
+ * `keptOnly`, only one already kept (at this size or scaled from a larger
+ * one) or being drawn: the file itself is `stat`-ed and never read.
+ */
 export async function fileThumbnail(
   hostPath: string,
   size: ThumbnailSize,
   deps: Deps,
   theme: ThumbnailTheme = "light",
+  { keptOnly = false }: { keptOnly?: boolean } = {},
 ): Promise<null | Thumbnail> {
   // A picture is not worth macOS's dialog about other apps' data, which the
   // system's thumbnailer raises there and any other read of the file may.
@@ -138,11 +147,16 @@ export async function fileThumbnail(
     return null;
   }
   const isRendered = !isFolder && renderedKindOf(hostPath) !== undefined;
-  const key = createHash("sha256")
-    .update(
-      `${hostPath}\0${stats.mtimeMs}\0${size}\0${DRAWING}${isRendered ? `\0${theme}` : ""}`,
-    )
-    .digest("hex");
+  const keyAt = (at: ThumbnailSize) =>
+    createHash("sha256")
+      .update(
+        `${hostPath}\0${stats.mtimeMs}\0${at}\0${DRAWING}${isRendered ? `\0${theme}` : ""}`,
+      )
+      .digest("hex");
+  if (keptOnly) {
+    return keptThumbnail(size, keyAt, deps);
+  }
+  const key = keyAt(size);
   const pending = inFlight.get(key);
   if (pending) {
     return pending;
@@ -164,13 +178,10 @@ export async function fileThumbnail(
     const rendered = isRendered
       ? await renderedAt(hostPath, stats.mtimeMs, size, theme, deps)
       : null;
-    const complete = rendered?.complete ?? true;
-    const image = isFolder
-      ? await withTurn(() => iconOf(hostPath, size))
-      : (rendered?.image ??
-        pageShaped(
-          hostPath,
-          await withTurn(() =>
+    const drawn =
+      isFolder || rendered
+        ? null
+        : await withTurn(() =>
             draw(
               hostPath,
               PAGE_SHAPED.test(hostPath)
@@ -178,8 +189,11 @@ export async function fileThumbnail(
                 : { height: size, width: size },
               deps,
             ),
-          ),
-        ));
+          );
+    const complete = (rendered ?? drawn)?.complete ?? true;
+    const image = isFolder
+      ? await withTurn(() => iconOf(hostPath, size))
+      : (rendered?.image ?? pageShaped(hostPath, drawn?.image ?? null));
     await fs.mkdir(deps.dir, { recursive: true });
     if (!image || image.isEmpty()) {
       // A file macOS refuses the app has a picture once the person lets the
@@ -214,6 +228,38 @@ export async function fileThumbnail(
   });
   inFlight.set(key, request);
   return request;
+}
+
+/** A picture kept, or being drawn, at `size` or larger, at `size`; one scaled down is kept in turn. */
+async function keptThumbnail(
+  size: ThumbnailSize,
+  keyAt: (size: ThumbnailSize) => string,
+  deps: Deps,
+): Promise<null | Thumbnail> {
+  for (const at of THUMBNAIL_SIZES) {
+    if (at < size) {
+      continue;
+    }
+    const key = keyAt(at);
+    const kept =
+      (await inFlight.get(key)?.catch(() => null)) ??
+      (await readKept(deps.dir, key));
+    if (!kept) {
+      continue;
+    }
+    if (at === size) {
+      return { complete: true, ...kept };
+    }
+    const scaled = encode(
+      scaledTo(size, nativeImage.createFromBuffer(kept.bytes)),
+    );
+    await fs.writeFile(
+      path.join(deps.dir, `${keyAt(size)}.${scaled.format}`),
+      scaled.bytes,
+    );
+    return { complete: true, ...scaled };
+  }
+  return null;
 }
 
 /**
@@ -276,7 +322,7 @@ async function draw(
   hostPath: string,
   box: { height: number; width: number },
   deps: Deps,
-): Promise<NativeImage | null> {
+): Promise<null | { complete: boolean; image: NativeImage }> {
   const size = Math.max(box.height, box.width);
   if (process.platform === "darwin" || process.platform === "win32") {
     try {
@@ -284,7 +330,7 @@ async function draw(
       const isVideo =
         getFileType({ filename: path.basename(hostPath) }) === "video";
       if (isOpaque(drawn) || (isVideo && !deps.ffmpeg)) {
-        return drawn;
+        return { complete: true, image: drawn };
       }
       if (isVideo && deps.ffmpeg) {
         // The system's stock icon for a video it drew no frame of. The frame
@@ -297,14 +343,26 @@ async function draw(
             width: Math.round(box.width * scale),
           },
           deps.ffmpeg,
+          deps.frameTimeoutMs,
         );
-        return frame ?? drawn;
+        return frame === "timed-out"
+          ? { complete: false, image: drawn }
+          : { complete: true, image: frame ?? drawn };
+      }
+      // These can show through, so the stock icon is told by a file with no
+      // picture's size in its head: broken, or no picture at all. Its type's
+      // icon is drawn by the window instead.
+      if (
+        /\.(?:gif|png|webp)$/i.test(hostPath) &&
+        (await pictureSize(hostPath)) === null
+      ) {
+        return null;
       }
       // A JPEG shows nothing through, so this is the system's stock icon for
       // one it drew no picture of (a large one, at the largest size); it is
       // scaled here instead.
       if (!/\.jpe?g$/i.test(hostPath)) {
-        return drawn;
+        return { complete: true, image: drawn };
       }
     } catch {
       // No system picture of it; a PNG or JPEG can still be scaled here.
@@ -320,11 +378,14 @@ async function draw(
   }
   const { height, width } = image.getSize();
   const scale = Math.min(1, size / Math.max(width, height));
-  return image.resize({
-    height: Math.max(1, Math.round(height * scale)),
-    quality: "good",
-    width: Math.max(1, Math.round(width * scale)),
-  });
+  return {
+    complete: true,
+    image: image.resize({
+      height: Math.max(1, Math.round(height * scale)),
+      quality: "good",
+      width: Math.max(1, Math.round(width * scale)),
+    }),
+  };
 }
 
 /** How long ffmpeg has to take a video's frame. */
@@ -333,15 +394,17 @@ const FRAME_TIMEOUT_MS = 20_000;
 /**
  * A frame of the video inside `box` px, never larger than the video: a
  * second in, past a recording's first blank frame, or the first frame of a
- * video shorter than that. Null where ffmpeg takes none.
+ * video shorter than that. Null where ffmpeg takes none, and `timed-out`
+ * where it was stopped before it could say, which tells nothing of the video.
  */
 async function videoFrame(
   hostPath: string,
   box: { height: number; width: number },
   ffmpeg: string,
-): Promise<NativeImage | null> {
+  timeoutMs = FRAME_TIMEOUT_MS,
+): Promise<"timed-out" | NativeImage | null> {
   for (const seconds of ["1", "0"]) {
-    const png = await new Promise<Buffer | null>((resolve) => {
+    const png = await new Promise<"timed-out" | Buffer | null>((resolve) => {
       execFile(
         ffmpeg,
         [
@@ -366,14 +429,23 @@ async function videoFrame(
           encoding: "buffer",
           killSignal: "SIGKILL",
           maxBuffer: 64 * 1024 * 1024,
-          timeout: FRAME_TIMEOUT_MS,
+          timeout: timeoutMs,
           windowsHide: true,
         },
         (error, stdout) => {
+          // `killed` is also set on output past `maxBuffer`, which has a code.
+          if (error?.killed && typeof error.code !== "string") {
+            resolve("timed-out");
+            return;
+          }
           resolve(error || stdout.length === 0 ? null : stdout);
         },
       );
     });
+    if (png === "timed-out") {
+      log.warn(`No frame of a video within ${timeoutMs} ms`);
+      return png;
+    }
     const image = png && nativeImage.createFromBuffer(png);
     if (image && !image.isEmpty()) {
       return image;
@@ -536,20 +608,20 @@ async function renderedAt(
   if (!drawn || drawn.image.isEmpty()) {
     return null;
   }
-  const { complete, image: full } = drawn;
-  const { height, width } = full.getSize();
+  return { complete: drawn.complete, image: scaledTo(size, drawn.image) };
+}
+
+/** The picture no longer than `size` along its longer side. */
+function scaledTo(size: ThumbnailSize, image: NativeImage): NativeImage {
+  const { height, width } = image.getSize();
   const longer = Math.max(height, width);
-  if (longer <= size) {
-    return drawn;
-  }
-  return {
-    complete,
-    image: full.resize({
-      height: Math.max(1, Math.round((height * size) / longer)),
-      quality: "good",
-      width: Math.max(1, Math.round((width * size) / longer)),
-    }),
-  };
+  return longer <= size
+    ? image
+    : image.resize({
+        height: Math.max(1, Math.round((height * size) / longer)),
+        quality: "good",
+        width: Math.max(1, Math.round((width * size) / longer)),
+      });
 }
 
 async function withTurn<T>(work: () => Promise<T>): Promise<T> {

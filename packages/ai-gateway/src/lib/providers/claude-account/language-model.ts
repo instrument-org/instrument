@@ -236,11 +236,21 @@ function streamStep({
     ),
   };
   let running: ClaudeCodeSession | undefined;
+  let canceled = false;
+  // A step stopped before it has a process has nothing to close, so each
+  // wait on the way to starting one ends by asking.
+  const throwIfStopped = () => {
+    options.abortSignal?.throwIfAborted();
+    if (canceled) {
+      throw new DOMException("The step was canceled.", "AbortError");
+    }
+  };
 
   return new ReadableStream<LanguageModelV4StreamPart>({
     // The reader went away mid-step: its process cannot finish the step for
     // anyone, so it ends here.
     cancel: () => {
+      canceled = true;
       running?.close();
     },
     start: async (controller) => {
@@ -287,6 +297,7 @@ function streamStep({
           ),
           loadAgentSdk(),
         ]);
+        throwIfStopped();
         // A live process for this slot, or else the transcript its last one
         // left, resumed at its last finished step, or else for a branch's
         // first step, its parent's transcript forked where it branched off.
@@ -321,6 +332,7 @@ function streamStep({
             prompt,
           ),
         );
+        throwIfStopped();
         if (aside && plan.kind !== "resume") {
           // Asked again from nothing, an aside would cost what the whole
           // conversation does, for an answer its caller can go without.
@@ -358,6 +370,7 @@ function streamStep({
           // finished step.
           existing?.close();
         }
+        throwIfStopped();
         const session = startOn(plan, persistent, slot, shape);
         running = session;
         session.beginStep(prompt.keptPrints);

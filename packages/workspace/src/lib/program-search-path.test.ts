@@ -33,11 +33,14 @@ const BARE_NAMES_ALLOWED = new Set<string>([]);
 /**
  * Where the package may read or write `process.env.PATH`, by path under
  * `src/`. The shell's worker entry sets its own thread's PATH from each
- * command (`bash-worker/entry.ts`), which every reader there then reads.
+ * command (`bash-worker/entry.ts`), which every reader there then reads, and
+ * the script `bin-programs.ts` writes runs as a program of the agent's
+ * command, reading that command's PATH.
  */
 const ALLOWED = new Set([
   "lib/program-search-path.ts",
   "lib/bash-worker/entry.ts",
+  "lib/bin-programs.ts",
 ]);
 
 /**

@@ -23,6 +23,9 @@ vi.mock("./main-state/preferences", () => ({
   preferencesState: source("preferences"),
 }));
 vi.mock("./main-state/tab-host", () => ({ tabHostState: source("tab host") }));
+vi.mock("./main-state/time-zone", () => ({
+  timeZoneState: source("time zone"),
+}));
 
 const { fullMainState, pushMainStateChanges } =
   await import("./main-state-sources");

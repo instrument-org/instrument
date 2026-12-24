@@ -410,7 +410,7 @@ describe("llmRequestLogic", () => {
       [
         "session-context: You are a helpful assistant.",
         {
-          "id": "msg_00000000Z88888888888888888",
+          "id": "msg_00000000Z88888888888888889",
           "metadata": {
             "completionTokensPerSecond": 1.4285714285714286,
             "finishReason": "stop",
@@ -420,8 +420,8 @@ describe("llmRequestLogic", () => {
             {
               "metadata": {
                 "createdAt": 2013-08-31T12:00:08.000Z,
-                "id": "prt_00000000Z88888888888888889",
-                "messageId": "msg_00000000Z88888888888888888",
+                "id": "prt_00000000Z8888888888888888A",
+                "messageId": "msg_00000000Z88888888888888889",
                 "sessionId": "ses_00000000018888888888888888",
                 "stepCount": 1,
               },
@@ -431,8 +431,8 @@ describe("llmRequestLogic", () => {
               "metadata": {
                 "createdAt": 2013-08-31T12:00:11.000Z,
                 "endedAt": 2013-08-31T12:00:12.000Z,
-                "id": "prt_00000000Z8888888888888888A",
-                "messageId": "msg_00000000Z88888888888888888",
+                "id": "prt_00000000Z8888888888888888B",
+                "messageId": "msg_00000000Z88888888888888889",
                 "sessionId": "ses_00000000018888888888888888",
               },
               "state": "done",

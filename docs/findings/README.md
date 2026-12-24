@@ -41,7 +41,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Agent-browser snapshot refs die on the daemon idle timeout](agent-browser-ref-map-idle-ttl.md): fixed in 20647086c by raising the daemon idle timeout to five minutes;
 - [Agent-browser's `type` presses Enter for every line break](agent-browser-type-presses-enter-for-line-breaks.md): worked around in the wrapper (`agent-browser-typed-text.ts`), which types text with a line break inside it as one insertion;
 - [Agent clicks land where the element was, not where it is](agent-clicks-land-where-the-element-was.md): fixed in agent-browser for the reflow, and for a wrapped link clicked by ref: from 0.44.0 it waits in the page for an element to hold still, and a ref click...
-- [The agent's filesystem work stalls the window, and not by blocking it](agent-filesystem-work-stalls-the-window.md): contained: every agent shell runs off main's thread since 57faeef2c (`packages/workspace/src/lib/bash-worker/`), in a process of its own in the app, which ta...
+- [The agent's filesystem work stalls the window, and not by blocking it](agent-filesystem-work-stalls-the-window.md): contained: every agent shell runs in a process of its own (`packages/workspace/src/lib/bash-worker/`, off main's thread since 57faeef2c), and the agent turn...
 - [Agent prompt surface: what we measured, and what is still open](agent-prompt-surface-review.md): open items, measured once.
 - [Agent tool surface: gaps against three reference harnesses](agent-tool-surface-review.md): partly overtaken, not re-audited in full.
 - [An app's command line runs code outside the sandbox](an-app-cli-runs-code-outside-the-sandbox.md): accepted as outside the threat model ("What another app does for the agent"), found 2026-12-07 on Obsidian 1.15.1 (macOS 27).
@@ -79,8 +79,9 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [The file-open cache is sized for a cost that no longer exists](file-open-cache-is-sized-for-a-vanished-cost.md): open.
 - [Focusing a page while another page has the keyboard leaves the keyboard where it was](focusing-a-page-while-another-has-the-keyboard.md): fixed: no key of an agent's goes by the window's focus (CDP keyboard input goes to the focused widget), and the window takes the keyboard from one page befor...
 - [The folder trail's test cuts nothing on CI](folding-trail-test-cuts-nothing-on-ci.md): closed by deleting the browser test, checked 2026-11-29.
-- [GNU text commands on bundled uutils](gnu-text-commands-on-bundled-uutils.md): resolved, measured 2026-10-15: the GNU text commands answer from bundled uutils by a fixed table (native-and-builtin-commands.md has the table as it runs), n...
+- [GNU text commands on bundled uutils](gnu-text-commands-on-bundled-uutils.md): resolved, measured 2026-10-15 and scored again on the next release 2026-12-23: the GNU text commands answer from bundled uutils by a fixed table (native-and-...
 - [Haiku narrates between tool calls while a turn note asks for its first line](haiku-narrates-between-calls.md)
+- [The workspace's host redoes whole-chat work for every record a turn writes](host-redoes-whole-chat-work-per-record.md): open.
 - [HTML file artifacts: in-iframe link navigation can't be tracked or driven](html-artifact-iframe-navigation.md): moot: the sandboxed iframe was removed in 15dae28cb (checked 2026-10-02).
 - [A workspace in a backed-up iCloud Drive makes the whole app stop loading](icloud-backlog-freezes-the-app.md): open, cause found in macOS's hang reports.
 - [In-app browser: device/viewport emulation isn't safe for agent-browser](in-app-browser-device-emulation.md): superseded: the request is honored again, by a different mechanism.
@@ -88,13 +89,13 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [What the in-app browser reports about itself](in-app-browser-self-report.md): current, except that the identity the guest presents has changed since.
 - [Leaking z-index stacks in the renderer](leaking-z-index-stacks.md): resolved for the surfaces listed below;
 - [The Linux keyring check always said yes](linux-keyring-check-always-says-yes.md): fixed, checked on Ubuntu 26.04 GNOME 50 (Wayland) and Kubuntu-style Plasma 5.27 (X11) on aarch64.
+- [Local models on common hardware cannot run the product](local-models-on-common-hardware-cannot-run-the-product.md): closed, measured 2026-12-22 and 2026-12-23 on seven of the product's own evals, three runs each.
 - [Local transcription: engine choice](local-transcription-engine.md): the engine comparison is deliberately left unresolved, because the measurement that would settle it has not been run.
 - [The loopback block stops curl, not native interpreters](loopback-block-is-curl-only.md): resolved by lifting the block rather than enforcing it: `curl` and `web_fetch` reach the whole local network and refuse only Instrument's own workspace serve...
 - [Loading a Python skill popped the macOS Command Line Tools installer](macos-command-line-tools-dialog.md): resolved by the native sandbox closing the installer service, with `DEVELOPER_DIR` kept only for local MCP servers;
 - [The macOS folder ask holds a listing and a read, not a write](macos-folder-ask-holds-listings-not-writes.md): observed on macOS 27 with installed signed builds, first with a beta and since with a preview probed as the app itself (its binary run as Node from a launchd...
 - [A folder opened from the panel is not a Files & Folders grant](macos-folder-grants-open-panel-vs-prompt.md): open, working as macOS designs it.
 - [The main log is sized for today's volume, not the volume we are about to add](main-log-retention-and-transport.md): partly addressed.
-- [The main process redoes whole-chat work for every record a turn writes](main-process-redoes-whole-chat-work-per-record.md): open.
 - [Markdown that is mostly tables](markdown-that-is-mostly-tables.md): fixed for the two quadratic costs, checked 2026-10-02.
 - [Splitting media out of tool results](multipart-tool-results-and-the-split.md): partly retired.
 - [Non-Anthropic models get no cache breakpoints](non-anthropic-models-get-no-cache-breakpoints.md): resolved 2026-09-10, no code change: the gate is right and stays.
@@ -111,7 +112,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Reasoning effort was never connected](reasoning-effort-was-never-connected.md): fixed 2026-09-06 across `llm-request.ts`, `reasoning-effort.ts` and `parse-workers-ai-models.ts`;
 - [Root causes of three weeks of fixes](root-causes-of-three-weeks-of-fixes.md): measured on 2026-10-12 over the commits from 2026-09-21 to then;
 - [Preloading a route's code does not pay in a desktop app](route-preloading-does-not-pay.md): closed as working-as-designed, measured 2026-10-10.
-- [Sandboxd deadlocks at 64 approvals in flight, and the app could send 64](sandboxd-deadlocks-at-64-approvals.md): contained: Node's file thread pool is 16 (`apps/studio/src/electron-main/thread-pool.ts`) and reads of workspace files are capped at 8 open at once (`package...
+- [Sandboxd deadlocks at 64 approvals in flight, and the app could send 64](sandboxd-deadlocks-at-64-approvals.md): contained: Node's file thread pools add up to 36 over the app's processes (`apps/studio/src/electron-main/thread-pool.ts`) and reads of workspace files are c...
 - [The search backend returns more per result than we forwarded](search-result-fields-we-discard.md): fixed for what was fixable.
 - [A site recipe saved as a skill carries over, without a budget](site-recipes-carry-over-as-skills.md): measured 2026-11-28 on Claude Haiku 5.5, three runs an arm on a stand-in site and one pair on a real one.
 - [Small runtime costs that were measured and left](small-runtime-costs-measured-and-left.md): open.

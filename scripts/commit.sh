@@ -10,6 +10,7 @@
 # in, and the shared index comes out matching the commit for those paths.
 # Files go in formatted, as the pre-commit hook formats them for `git commit`
 # (scripts/format-staged.sh).
+# A lint error in one of them refuses the commit (scripts/lint-staged.sh).
 #
 # The commit is built on a private index from the branch tip and the branch
 # moves only if it is still at that tip, so a commit another session lands in
@@ -98,6 +99,7 @@ if [[ -n "$amend" ]]; then
       fi
     done <<< "$specs"
   fi
+  "$top/scripts/lint-staged.sh" "$parent"
   "$top/scripts/format-staged.sh" "$parent"
   node "$top/scripts/copy-marks.ts" "$message" "$parent"
   commit=$(git commit-tree ${sign[@]+"${sign[@]}"} "$(git write-tree)" -p "$parent" -F "$message")
@@ -137,6 +139,7 @@ for attempt in 1 2 3 4 5; do
   [[ -n "$staged" ]] || fail "none of the named paths differ from HEAD"
   unchanged=$(LC_ALL=C comm -23 <(echo "$paths") <(echo "$staged"))
   [[ -z "$unchanged" ]] || fail "these named paths do not differ from HEAD: $unchanged"
+  "$top/scripts/lint-staged.sh" "$base"
   "$top/scripts/format-staged.sh" "$base"
   node "$top/scripts/copy-marks.ts" "$message" "$base"
   commit=$(git commit-tree ${sign[@]+"${sign[@]}"} "$(git write-tree)" -p "$base" -F "$message")

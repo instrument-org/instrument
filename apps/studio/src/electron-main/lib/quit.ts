@@ -8,6 +8,8 @@ let quit: Actor<typeof quitMachine> | null = null;
 let forcedInDev = false;
 let countRunningWork: (() => Promise<RunningWork>) | undefined;
 let byPerson = false;
+/** Whether an unattended quit was reported before the quit was started (`requestUnattendedQuit`). */
+let unattendedBeforeStart = false;
 
 /** What quitting now would stop. */
 export type RunningWork = {
@@ -159,11 +161,17 @@ export function withdrawQuitApproval() {
  * scheduled chats it stops, and on a Mac with the icon up it puts the
  * windows away as Cmd+Q does (`quitFromAppMenu`), leaving the app running.
  * A logout or shutdown is unattended before it gets here
- * (`unattended-quit.ts`), so it is never put away.
+ * (`unattended-quit.ts`), so it is never put away, and so is one reported
+ * before the quit was started, whose `before-quit` the start held and asks
+ * again here.
  */
 export function requestQuit() {
   if (!quit?.getSnapshot().matches("idle")) {
     quit?.send({ type: "quitRequested" });
+    return;
+  }
+  if (unattendedBeforeStart) {
+    quit.send({ type: "unattendedQuitRequested" });
     return;
   }
   if (process.platform === "darwin" && isTrayUp()) {
@@ -180,9 +188,15 @@ export function requestQuit() {
 /**
  * Reports a quit no one asked for in the app (`unattended-quit.ts`), which
  * tears down without asking. The `before-quit` that follows is a repeat.
+ * Reported before the quit is started, it is kept for the `before-quit`
+ * that reaches the quit once it is (`requestQuit`).
  */
 export function requestUnattendedQuit() {
-  quit?.send({ type: "unattendedQuitRequested" });
+  if (!quit) {
+    unattendedBeforeStart = true;
+    return;
+  }
+  quit.send({ type: "unattendedQuitRequested" });
 }
 
 /**
@@ -195,8 +209,9 @@ export function setQuitGuardForcedInDev(forced: boolean) {
 }
 
 /**
- * Start the quit with this app's prompt and teardown steps. Called once during
- * boot, before any window exists, so every close and quit path reaches it.
+ * Start the quit with this app's prompt and teardown steps. Called once, as
+ * the workspace starts and before the launch's upgrades of its folder, so
+ * every close and quit path from then on reaches it.
  */
 export function startQuit(
   machine: typeof quitMachine,

@@ -4,19 +4,28 @@
 // its unit tests use Node's MessageChannel: binary data and a Blob arrive
 // as themselves, a stream's items arrive, an aborted call fails with its
 // signal's reason and aborts the far side, and a call in flight when the far
-// process is killed fails at once. CI runs it on Linux with the first
-// browser shard; run it after changing the link:
+// process is killed fails at once. A hidden window's port to a utility
+// process, as a window's port to the host is, has to see `close` once that
+// process dies (HostLink fails its calls by it), and the process its end
+// once the window reloads. CI runs it on Linux with the first browser
+// shard; run it after changing the link:
 //
 //   pnpm --filter @instrument-org/studio check:host-link
 //
-// Opens no window; exits 0 when every check passes.
+// Shows no window; exits 0 when every check passes.
 
 import {
   LinkClosedError,
   overPort,
 } from "@instrument-org/workspace/workspace-host-link";
 import { type RouterClient } from "@orpc/server";
-import { app, MessageChannelMain, utilityProcess } from "electron";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  MessageChannelMain,
+  utilityProcess,
+} from "electron";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -135,9 +144,100 @@ async function main() {
     true,
   );
 
-  fs.rmSync(userData, { force: true, recursive: true });
+  await checkWindowPort();
+
+  // The window's profile may still be closing its files.
+  fs.rmSync(userData, { force: true, maxRetries: 10, recursive: true });
   console.log(failed === 0 ? "Every check passed" : `${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
+}
+
+/**
+ * A page that takes the port main sends it, and tells main once that port
+ * closes. Node in the page only to talk to main; the app's own windows
+ * take their port through the preload.
+ */
+const WINDOW_PAGE = `data:text/html,<script>
+const { ipcRenderer } = require("electron");
+ipcRenderer.on("port", (event) => {
+  const [port] = event.ports;
+  port.addEventListener("close", () => ipcRenderer.send("port-closed"));
+  port.start();
+  ipcRenderer.send("port-taken");
+});
+ipcRenderer.send("page-ready");
+</script>`;
+
+/** Resolves with true once main hears `channel` from the window, or false after `ms`. */
+function heard(channel: string, ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      ipcMain.removeAllListeners(channel);
+      resolve(false);
+    }, ms);
+    ipcMain.once(channel, () => {
+      clearTimeout(timer);
+      resolve(true);
+    });
+  });
+}
+
+async function checkWindowPort() {
+  const child = utilityProcess.fork(
+    path.join(import.meta.dirname, "host-link-fixture", "far-side.ts"),
+    [],
+    { serviceName: "Host link check", stdio: "inherit" },
+  );
+  const control = new MessageChannelMain();
+  child.postMessage(null, [control.port2]);
+  const { client } = overPort<RouterClient<FarSideRouter>>(control.port1);
+  const window = new BrowserWindow({
+    show: false,
+    webPreferences: { contextIsolation: false, nodeIntegration: true },
+  });
+  /** Loads the page, or loads it again, and hands it a port to `child`. */
+  const grantPort = async (load: () => Promise<void>) => {
+    const ready = heard("page-ready", 10_000);
+    await load();
+    await ready;
+    const { port1, port2 } = new MessageChannelMain();
+    child.postMessage("watch", [port2]);
+    const taken = heard("port-taken", 10_000);
+    window.webContents.postMessage("port", null, [port1]);
+    return taken;
+  };
+
+  check(
+    "a window takes a port to a utility process",
+    await grantPort(() => window.loadURL(WINDOW_PAGE)),
+    true,
+  );
+  await grantPort(() => {
+    window.webContents.reload();
+    return Promise.resolve();
+  });
+  let closedThere = 0;
+  for (
+    const until = performance.now() + PROMPT_MS;
+    closedThere < 1 && performance.now() < until;
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    closedThere = await client.watchedClosed();
+  }
+  check(
+    "the utility process sees a window's port close once the window reloads",
+    closedThere,
+    1,
+  );
+
+  const closed = heard("port-closed", PROMPT_MS);
+  child.kill();
+  check(
+    `a window's port sees close within ${PROMPT_MS} ms of its utility process dying`,
+    await closed,
+    true,
+  );
+  window.destroy();
 }
 
 void app.whenReady().then(main);

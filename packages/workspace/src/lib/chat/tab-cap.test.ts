@@ -21,6 +21,8 @@ const listed = vi.hoisted(() => ({
   /** The tab each page draws, by the page's id, where the tab's own id is another: a tab on an HTML file. */
   drawnFor: new Map<string, string>(),
   ids: undefined as string[] | undefined,
+  /** Whether the chat is in none of the window's tab groups. */
+  inNoGroup: false,
   /** Tabs of the chat's group with no page: a file tab on a file of another kind than HTML. */
   pageless: [] as string[],
   /** Tabs up on their side of the chat's group while the window shows it. */
@@ -38,6 +40,9 @@ vi.mock(import("./window-tab"), async (importOriginal) => ({
   askWindow: ({ action }: { action: { kind: string; tabId?: string } }) => {
     if (action.kind === "close" && action.tabId) {
       closes.push(action.tabId);
+    }
+    if (action.kind === "list" && listed.inNoGroup) {
+      return Promise.resolve({ requestId: "list", windows: [{ groups: [] }] });
     }
     if (action.kind === "list" && listed.ids) {
       return Promise.resolve({
@@ -112,6 +117,7 @@ beforeEach(async () => {
   lifetimes.clear();
   closes.length = 0;
   listed.ids = undefined;
+  listed.inNoGroup = false;
   listed.drawnFor.clear();
   listed.pageless = [];
   listed.up.clear();
@@ -522,4 +528,14 @@ describe("an agent's tab the person moved to a tab group of their own", () => {
     expect(closes).toEqual([]);
     expect((await getChatState(chatDir(chatId))).openedTabs).toEqual([]);
   });
+});
+
+it("closes a tab an agent opened as its chat, in no tab group, is put in the trash", async () => {
+  const tab = openedTab(5);
+  listed.inNoGroup = true;
+  await setChatState(chatDir(chatId), { openedTabs: [tab] });
+
+  await closeChatTabs(chatId, { trashed: true }).done;
+
+  expect(closes).toEqual([tab.id]);
 });

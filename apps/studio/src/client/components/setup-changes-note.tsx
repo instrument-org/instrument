@@ -4,9 +4,11 @@ import {
   type SessionMessageDataPart,
   setupChangeSentence,
 } from "@instrument-org/workspace/client";
+import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode } from "react";
 
+import { ChatLine } from "./chat-line";
 import { type ChangesCard, ProjectChangesCard } from "./project-changes-card";
 import { MemoryChangesCard, SkillChangesCard } from "./setup-change-cards";
 import { ProjectPill } from "./window/chat-row";
@@ -52,38 +54,43 @@ export function SetupChangesNote({
     changes.filter((change) => change.kind === kind);
   const memories = of("memory");
   const skills = of("skill");
+  const hasCards =
+    projects.length > 0 || memories.length > 0 || skills.length > 0;
+  // An app's change alone leaves the row empty, which takes no room.
+  if (lines.length === 0 && !hasCards) {
+    return null;
+  }
   return (
-    <>
+    <div className="flex flex-col gap-4.5">
       {lines.length > 0 && (
-        <div className="mt-2 flex flex-col gap-1">
+        <div>
           {lines.map((change) => (
-            <p
-              className="flex items-center gap-1.5 text-xs text-muted-foreground"
-              key={change.name}
-            >
-              <span className="min-w-0">
-                <ProjectSentence change={change} />
-              </span>
-            </p>
+            <ChatLine icon={<CardsThreeIcon />} key={change.name}>
+              <ProjectSentence change={change} />
+            </ChatLine>
           ))}
         </div>
       )}
-      {projects.length > 0 && (
-        <ProjectChangesCard
-          changes={projects}
-          {...(card && { card })}
-          undone={undone}
-        />
+      {hasCards && (
+        <div className="flex flex-col gap-2">
+          {projects.length > 0 && (
+            <ProjectChangesCard
+              changes={projects}
+              {...(card && { card })}
+              undone={undone}
+            />
+          )}
+          {memories.length > 0 && (
+            <MemoryChangesCard
+              changes={memories}
+              {...(card && { card })}
+              undone={memoryUndone}
+            />
+          )}
+          {skills.length > 0 && <SkillChangesCard changes={skills} />}
+        </div>
       )}
-      {memories.length > 0 && (
-        <MemoryChangesCard
-          changes={memories}
-          {...(card && { card })}
-          undone={memoryUndone}
-        />
-      )}
-      {skills.length > 0 && <SkillChangesCard changes={skills} />}
-    </>
+    </div>
   );
 }
 

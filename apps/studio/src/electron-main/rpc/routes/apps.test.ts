@@ -39,6 +39,7 @@ const mocks = vi.hoisted(() => ({
   oauthState: undefined as string | undefined,
   pending: new Map<string, string>(),
   updates: new Set<string>(),
+  forgetAccount: vi.fn(),
   /** Runs once while the next read of a sign-in is answered, after the host took its answer. */
   whileAnswering: undefined as undefined | (() => Promise<void>),
   recordConnection: vi.fn(),
@@ -87,6 +88,7 @@ vi.mock("@/electron-main/browser-view/sign-in-cookies", () => ({
 }));
 vi.mock("../../lib/apps", () => ({
   announceConnected: vi.fn(),
+  appOAuthRedirectUrl: () => "http://127.0.0.1:49200/auth/callback/app",
   disconnectApp: vi.fn(),
 }));
 // The browser's profile, which opens Electron's session.
@@ -149,6 +151,7 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
   }
   const internal = {
     appConnections: {
+      forgetAccount: ({ slug }: { slug: string }) => mocks.forgetAccount(slug),
       recordConnection: ({ patch, slug }: { patch: object; slug: string }) =>
         mocks.recordConnection(slug, patch),
     },
@@ -280,6 +283,8 @@ describe("setCredential", () => {
         value: "k3y",
       },
     ]);
+    // It may be another account's than the last key.
+    expect(mocks.forgetAccount).toHaveBeenCalledWith("keyed");
   });
 
   it("refuses the key when the manifest points elsewhere than the card showed", async () => {
@@ -389,6 +394,7 @@ describe("replaceCredential", () => {
       expect.objectContaining({ trying: [{ value: "n3w" }] }),
     );
     expect(mocks.setAppCredentials).toHaveBeenCalledOnce();
+    expect(mocks.forgetAccount).toHaveBeenCalledWith("keyed");
   });
 });
 
@@ -401,7 +407,7 @@ describe("startOAuth", () => {
     });
   });
 
-  it("starts the sign-in at the origin the card showed", async () => {
+  it("starts the sign-in at the origin the card showed, back to the port the callback server bound", async () => {
     await expect(
       call(
         apps.startOAuth,
@@ -409,6 +415,11 @@ describe("startOAuth", () => {
         options,
       ),
     ).resolves.toEqual({ status: "connected" });
+    expect(mocks.beginMcpOAuth).toHaveBeenCalledWith(
+      expect.objectContaining({
+        redirectUrl: "http://127.0.0.1:49200/auth/callback/app",
+      }),
+    );
   });
 
   it("refuses to start when the manifest points elsewhere than the card showed", async () => {
@@ -864,6 +875,42 @@ describe("setUp", () => {
       expect(mocks.runAppTest).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("allow", () => {
+  const SERVER = {
+    auth: { kind: "none" },
+    package: "timer-mcp",
+    runtime: "node",
+    type: "mcp-local",
+  } as const;
+  const RUNS = describeLocalLaunch(SERVER, "Timer");
+
+  it("runs the server the card named", async () => {
+    await writeApp("Timer", "timer", SERVER);
+    await call(apps.allow, { allowedToRun: RUNS, slug: "timer" }, options);
+    expect(mocks.recordConnection.mock.calls[0]).toEqual([
+      "timer",
+      expect.objectContaining({ approvedManifestHash: "hash-of-timer" }),
+    ]);
+    expect(mocks.runAppTest).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the card named another server", RUNS],
+    ["the card named none", undefined],
+  ])("approves and runs nothing when %s", async (_what, allowedToRun) => {
+    await writeApp("Timer", "timer", { ...SERVER, package: "clock-mcp" });
+    await expect(
+      call(
+        apps.allow,
+        { ...(allowedToRun && { allowedToRun }), slug: "timer" },
+        options,
+      ),
+    ).rejects.toThrow(/clock-mcp/);
+    expect(mocks.recordConnection).not.toHaveBeenCalled();
+    expect(mocks.runAppTest).not.toHaveBeenCalled();
+  });
 });
 
 describe("live.catalog", () => {

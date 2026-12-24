@@ -46,7 +46,7 @@ it("tells the agent a card to run a command as administrator is still up", async
 
   expect(await send()).not.toContain("is still up");
   await recordAsk(
-    { chatId, reason: "Changes the time zone.", sessionId },
+    { chatId, reason: "Changes the time zone.", sessionId, signal: undefined },
     "admin",
     command,
   );

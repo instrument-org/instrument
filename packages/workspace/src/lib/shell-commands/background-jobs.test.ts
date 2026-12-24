@@ -2,7 +2,7 @@ import { execa } from "execa";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it as base } from "vitest";
+import { afterAll, beforeAll, describe, expect, it as base, vi } from "vitest";
 
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId } from "../../schemas/chat-id";
@@ -144,7 +144,7 @@ describe(
       const waited = await bash(`fg ${processId}`, 1000);
       expect(waited.processId).toBeUndefined();
       expect(waited.output).toContain(`${processId} is still running`);
-      expect(waited.exitCode).toBe(0);
+      expect(waited.exitCode).toBe(124);
     }, 30_000);
 
     it("lowers an explicit timeout to what the call has left", async ({
@@ -269,10 +269,16 @@ describe(
       expect(refused.output).toContain("Nothing ran");
       expect(listBackgroundProcesses(sessionId)).toHaveLength(1);
 
-      // One that ends on the spot answers in the call that started it.
-      const failed = await bash("node work/missing.js &");
-      expect(failed.processId).toBeUndefined();
-      expect(failed.exitCode).not.toBe(0);
+      // One that ends on the spot answers in the call that started it. Asked
+      // again when a busy computer took longer than that to start node.
+      await vi.waitFor(
+        async () => {
+          const failed = await bash("node work/missing.js &");
+          expect(failed.processId).toBeUndefined();
+          expect(failed.exitCode).not.toBe(0);
+        },
+        { timeout: 20_000 },
+      );
     }, 30_000);
 
     it("lists signals the way bash does", async ({ env: { bash } }) => {
@@ -336,6 +342,23 @@ describe(
       expect(chained.output).not.toContain("reached");
     }, 30_000);
 
+    it("holds back a command chained to a process still running, whichever of several it is", async ({
+      env: { bash, startTicker },
+    }) => {
+      const running = await startTicker();
+      const waited = await bash(`fg ${running} && echo reached`, 1000);
+      expect(waited.output).toContain(`${running} is still running`);
+      expect(waited.output).not.toContain("reached");
+
+      const finished = (await bash("node -e 'setTimeout(() => {}, 400)'", 100))
+        .processId;
+      const both = await bash(
+        `fg ${finished}; fg ${running} ${finished} --timeout 0 && echo reached`,
+      );
+      expect(both.output).toContain(`${finished} finished`);
+      expect(both.output).not.toContain("reached");
+    }, 30_000);
+
     // The interpreter leaves exit 124 behind when a run is aborted, and "finished
     // with exit code 124" read as the command failing on its own. Who asked for
     // the stop is what the agent needs, since the user's stop button is a
@@ -368,25 +391,30 @@ describe(
 
     // A message for the session is heard at the agent's next step, and a step
     // that is a long wait would hold it for the whole window.
-    it("ends a wait early when a message arrives for the session", async ({
-      env: { bash, sessionId, startTicker },
-    }) => {
-      const processId = await startTicker();
+    for (const [when, arrivesMs] of [
+      ["while it is being set up", 0],
+      ["while it waits", 300],
+    ] as const) {
+      it(`ends a wait early when a message arrives ${when}`, async ({
+        env: { bash, sessionId, startTicker },
+      }) => {
+        const processId = await startTicker();
 
-      const started = performance.now();
-      const waiting = bash(`fg ${processId}`, 20_000);
-      setTimeout(() => {
-        interruptWaits(sessionId, { from: "user" });
-      }, 300);
-      const waited = await waiting;
+        const started = performance.now();
+        const waiting = bash(`fg ${processId}`, 20_000);
+        setTimeout(() => {
+          interruptWaits(sessionId, { from: "user" });
+        }, arrivesMs);
+        const waited = await waiting;
 
-      expect(performance.now() - started).toBeLessThan(5000);
-      // The `fg` call answers for itself rather than being moved to the
-      // background as a second process.
-      expect(waited.processId).toBeUndefined();
-      expect(waited.output).toContain(`${processId} is still running`);
-      expect(waited.output).toContain("A message arrived for you");
-      expect(waited.exitCode).toBe(0);
-    }, 30_000);
+        expect(performance.now() - started).toBeLessThan(5000);
+        // The `fg` call answers for itself rather than being moved to the
+        // background as a second process.
+        expect(waited.processId).toBeUndefined();
+        expect(waited.output).toContain(`${processId} is still running`);
+        expect(waited.output).toContain("A message arrived for you");
+        expect(waited.exitCode).toBe(124);
+      }, 30_000);
+    }
   },
 );

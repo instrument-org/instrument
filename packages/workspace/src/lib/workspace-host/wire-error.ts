@@ -96,12 +96,43 @@ function linkedError(parent: unknown, source: string): unknown {
   return Reflect.get(parent, source);
 }
 
+/**
+ * `data`, made from `error`, with each of `error`'s own fields that is a
+ * string, number, boolean, null or undefined as it is: `toWireError` writes
+ * undefined as `"[undefined]"` and cuts a long string short, and the code
+ * that catches a crossing class reads its fields (a `DocumentChangedError`'s
+ * address).
+ */
+function withOwnValues(
+  error: unknown,
+  data: WireError["data"],
+): WireError["data"] {
+  if (data === undefined || typeof error !== "object" || error === null) {
+    return data;
+  }
+  return Object.fromEntries(
+    Object.entries(data).map(([field, normalized]) => {
+      const own: unknown = Reflect.get(error, field);
+      const asItIs =
+        Object.hasOwn(error, field) &&
+        (own === null ||
+          ["boolean", "number", "string", "undefined"].includes(typeof own));
+      return [field, asItIs ? own : normalized];
+    }),
+  );
+}
+
 /** `wire`, made from `error`, with the crossing class of it and of each error it links named. */
 function withCrossingClasses(error: unknown, wire: WireError): WireError {
   const key = crossingClassOf(error);
   return {
     ...wire,
-    ...(key !== undefined && { data: { ...wire.data, [CROSSING_CLASS]: key } }),
+    ...(key !== undefined && {
+      data: {
+        ...withOwnValues(error, wire.data),
+        [CROSSING_CLASS]: key,
+      },
+    }),
     ...(wire.links && {
       links: wire.links.map((link) => ({
         error: withCrossingClasses(linkedError(error, link.source), link.error),

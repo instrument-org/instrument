@@ -18,6 +18,7 @@ import {
   resolvePackagedFfmpegDir,
   resolvePackagedPnpm,
   resolvePackagedRipgrep,
+  resolvePackagedDataToolsDir,
   resolvePackagedSevenZipDir,
   resolvePackagedUutilsDir,
   resolvePackagedUv,
@@ -44,6 +45,7 @@ import {
 } from "./verify-licenses";
 import { verifyRipgrepBinary } from "./verify-ripgrep";
 import { verifySeatbeltHelper } from "./verify-seatbelt-helper";
+import { expectedDataTools, verifyDataToolsDir } from "./verify-data-tools";
 import { expectedSevenZip, verifySevenZipDir } from "./verify-seven-zip";
 import { expectedUutils, verifyUutilsDir } from "./verify-uutils";
 import { verifyUvBinary } from "./verify-uv";
@@ -57,6 +59,7 @@ export function runAfterPack(context: AfterPackContext) {
   verifyPackagedUv(context);
   verifyPackagedUutils(context);
   verifyPackagedSevenZip(context);
+  verifyPackagedDataTools(context);
   verifyPackagedPnpm(context);
   verifyPackagedFfmpeg(context);
   verifyPackagedMacBridge(context);
@@ -453,6 +456,20 @@ function verifyPackagedUutils(context: AfterPackContext) {
     execute: canExecuteForTarget({ arch: context.arch, platformName }),
   });
   console.log(`afterPack: verified uutils at ${dir} (${verified.join(", ")})`);
+}
+
+function verifyPackagedDataTools(context: AfterPackContext) {
+  const platformName = context.electronPlatformName;
+  if (!isElectronPlatform(platformName)) {
+    throw new Error(`Unsupported electron platform: ${platformName}`);
+  }
+  const dir = resolvePackagedDataToolsDir(context.appOutDir, platformName);
+  const verified = verifyDataToolsDir(dir, expectedDataTools(platformName), {
+    execute: canExecuteForTarget({ arch: context.arch, platformName }),
+  });
+  console.log(
+    `afterPack: verified data tools at ${dir} (${verified.join(", ")})`,
+  );
 }
 
 function verifyPackagedSevenZip(context: AfterPackContext) {

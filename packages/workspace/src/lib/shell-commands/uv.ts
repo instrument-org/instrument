@@ -6,7 +6,7 @@ import { type AbsolutePath } from "../../schemas/paths";
 import { type ChatId } from "../../schemas/chat-id";
 import { chatMayMake, keepOutOfSync } from "../dependency-folder-sync";
 import { reachOf } from "../permissions/rules";
-import { filterShellOutput } from "../filter-shell-output";
+import { shellSpelledOutput } from "../filter-shell-output";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
 import { ensureManagedPython } from "../run-uv";
 import {
@@ -308,7 +308,7 @@ export async function runUv({
     (result) => ({
       exitCode: result.exitCode ?? 1,
       ...mapStreams(shimOutput(result, name), (text) =>
-        withPythonVersionNote(filterShellOutput(text)),
+        withPythonVersionNote(shellSpelledOutput(text)),
       ),
       ...binaryStdout(result),
     }),

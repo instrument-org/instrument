@@ -64,7 +64,7 @@ import { DROP_LOOK } from "./drag/tone";
 import { useGroupTab } from "./group-tab";
 import { type GoFiles } from "./use-files-step";
 import { ComputerOverview } from "./computer-overview";
-import { cutRowsStyle } from "./computer-page-rows";
+import { cutRowsStyle, infoItemOf } from "./computer-page-rows";
 import { macosAsksFirst, prefixesOf } from "./computer-folder-paths";
 import { type FileInfoItem, TITLED_NAME } from "./file-info";
 import { renderFileStage } from "./file-stage";
@@ -279,6 +279,8 @@ export function ComputerPage({
   // while it holds `selectedPath`, the one the keyboard is on: the page moving
   // the selection itself, onto a thing just made or renamed, moves it to one.
   const [selectedPaths, setSelectedPaths] = useState<readonly string[]>([]);
+  // The same paths in the order their rows are listed.
+  const [selectedRows, setSelectedRows] = useState<readonly string[]>([]);
   const allSelectedPaths =
     selectedPath === null
       ? []
@@ -366,6 +368,13 @@ export function ComputerPage({
     const item = itemsByPath.get(selected);
     return item ? [item] : [];
   });
+  // What the preview and the info card say of the selection: several are
+  // stacked with the first listed in front.
+  const infoItems = (
+    selectedItems.length > 1
+      ? selectedRows.flatMap((selected) => itemsByPath.get(selected) ?? [])
+      : selectedItems
+  ).flatMap(infoItemOf);
   // The recent file the selection is on, which is what stands for a folder on
   // a list of files from all over: it is the only place there is to be.
   const selectedRecent =
@@ -662,16 +671,16 @@ export function ComputerPage({
   } = useFolderPreview({
     browserRef,
     fileSystemRef,
+    infoItems,
     isRecents,
     onOpenFile,
     onQuickLook,
     onQuickLookFollow,
     quickLookOpen,
     selectedItem,
-    selectedItems,
     view,
   });
-  useTellInfo({ onInfoSelection, selectedItems });
+  useTellInfo({ infoItems, onInfoSelection });
   const {
     isNarrow,
     isPlacesOpen,
@@ -716,6 +725,7 @@ export function ComputerPage({
     focusBrowser,
     folderOnScreenPath,
     hasPreviewSpace,
+    infoItems,
     isApp,
     keptInPlace,
     moveClipboardInto,
@@ -1145,7 +1155,11 @@ export function ComputerPage({
                         go({ query: next, type: "search" });
                       }}
                       onSelectionChange={(item, all) => {
-                        setSelectedPaths(all.map((each) => each.path));
+                        const paths = all.map((each) => each.path);
+                        setSelectedPaths(paths);
+                        setSelectedRows(
+                          fileSystemRef.current?.inRowOrder(paths) ?? paths,
+                        );
                         go({
                           path: item?.path ?? null,
                           several: all.length > 1,

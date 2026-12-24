@@ -251,6 +251,37 @@ describe("the workspace's host process", () => {
     supervisor.kill();
   });
 
+  it("tells an end as cutting off the run where the host failed or something outside the app killed it, and not where a development seam or the quit ended it", async () => {
+    const { markHostSeam, onHostEnd, startWorkspaceHost } = await load();
+    const heard: string[] = [];
+    onHostEnd(({ cutOff, reason }) => heard.push(`${reason} ${cutOff ?? "-"}`));
+    const supervisor = startWorkspaceHost();
+    const crashRun = async (reason = "crashed") => {
+      const { answerHello, child, crash } = lastHost();
+      answerHello();
+      crash(reason);
+      child.stderr.end();
+      await vi.advanceTimersByTimeAsync(0);
+      // To the next start.
+      await vi.advanceTimersToNextTimerAsync();
+    };
+
+    await crashRun();
+    await crashRun("killed");
+    markHostSeam("crashed-by-seam");
+    await crashRun();
+    supervisor.quitting();
+    await crashRun();
+
+    expect(heard).toEqual([
+      "crashed true",
+      "killed true",
+      "crashed-by-seam -",
+      "crashed -",
+    ]);
+    supervisor.kill();
+  });
+
   it("starts a host that stopped for good afresh, once its process has ended, and takes Help's notice back", async () => {
     const {
       startWorkspaceHost,
@@ -292,6 +323,28 @@ describe("the workspace's host process", () => {
     expect(workspaceProcessStoppedAt()).toBeDefined();
     expect(crashes.map(({ reason }) => reason)).toEqual(["build-mismatch"]);
     expect(children).toHaveLength(1);
+    supervisor.kill();
+  });
+
+  it("logs a V8 fatal error in the host as the host's, which main would otherwise throw as its own", async () => {
+    const { startWorkspaceHost } = await load();
+    const { createScopedLogger } = await import("./electron-logger");
+    const supervisor = startWorkspaceHost();
+    const { answerHello, child, crash } = lastHost();
+    answerHello();
+
+    // Electron's utility process is an EventEmitter: an `error` no
+    // listener takes is thrown from the emit, an uncaught throw in main.
+    expect(() =>
+      child.emit("error", "FatalError", "v8::Isolate::Enter", "{}"),
+    ).not.toThrow();
+    crash("crashed");
+    await vi.advanceTimersByTimeAsync(ms("1 second"));
+
+    expect(createScopedLogger("workspaceHost").error).toHaveBeenCalledWith(
+      expect.stringContaining("v8::Isolate::Enter"),
+    );
+    expect(crashes.map(({ reason }) => reason)).toEqual(["crashed"]);
     supervisor.kill();
   });
 

@@ -9,6 +9,7 @@ import { setChatModel } from "../../lib/chat-settings";
 import { changeAsk, recordPrint, thisDevice } from "../../lib/chat/asks";
 import { driveAsks } from "../../lib/chat/drive-asks";
 import { openAsks } from "../../lib/chat/open-asks";
+import { canonicalizeThroughMissing } from "../../lib/host-path";
 import { sessionOfChat } from "../../lib/record-folders";
 import { workDir } from "../../lib/work-dir";
 import {
@@ -61,6 +62,12 @@ beforeEach(() => {
   printer.sent = [];
 });
 
+/**
+ * How long a test waits for an answered card to be carried out: several record
+ * writes one after another, which take over a second on Windows CI's disk.
+ */
+const CARRIED_OUT = { timeout: 4000 };
+
 describe("the print card", () => {
   const sent: WorkspaceCall[] = [];
   const context = () => ({
@@ -100,10 +107,16 @@ describe("the print card", () => {
     if (!own) {
       throw new Error("expected the chat's session");
     }
-    // In the chat's work folder, which its rules let it read on every OS.
-    const file = path.join(workDir(chatId), "labels.pdf");
+    // In the chat's work folder, which its rules let it read on every OS,
+    // with links followed, as `reachedPath` hands a card its file.
+    const file = canonicalizeThroughMissing(
+      path.join(workDir(chatId), "labels.pdf"),
+    );
+    if (file === null) {
+      throw new Error("expected the work folder's path to resolve");
+    }
     const askId = await recordPrint(
-      { chatId, sessionId: own },
+      { chatId, sessionId: own, signal: undefined },
       {
         file,
         pageCount: 3,
@@ -135,7 +148,7 @@ describe("the print card", () => {
 
     await vi.waitFor(() => {
       expect(printAnswersSince(before)).toHaveLength(1);
-    });
+    }, CARRIED_OUT);
     expect(printer.sent).toEqual([
       { copies: 1, pages: "1-3", printer: "Office_Laser", sides: "long" },
     ]);
@@ -163,9 +176,36 @@ describe("the print card", () => {
 
     await vi.waitFor(() => {
       expect(printAnswersSince(before)).toHaveLength(1);
-    });
+    }, CARRIED_OUT);
     expect(printer.sent).toEqual([]);
     expect(printAnswersSince(before)[0]?.result).toBe("declined");
+  });
+
+  it("answers only the cards for a file printed from its own tab", async () => {
+    const printed = await chatWithCard();
+    const other = await chatWithCard();
+    const before = sent.length;
+
+    await call(
+      printing.printedFile,
+      {
+        file: AbsolutePathSchema.parse(
+          path.join(workDir(printed.chatId), "labels.pdf"),
+        ),
+      },
+      { context: context() },
+    );
+
+    await vi.waitFor(() => {
+      expect(printAnswersSince(before)).toHaveLength(1);
+    }, CARRIED_OUT);
+    expect(printAnswersSince(before)[0]).toMatchObject({
+      ask: printed.askId,
+      result: "in-dialog",
+    });
+    expect(printer.sent).toEqual([]);
+    expect(await openAsks(printed.chatId)).toEqual([]);
+    expect(await openAsks(other.chatId)).toHaveLength(1);
   });
 
   it("never sends again a Print an earlier run took and may have sent", async () => {
@@ -209,7 +249,7 @@ describe("the print card", () => {
       expect(card?.kind === "print" ? card.failed : undefined).toEqual({
         message: "Office Laser is not accepting jobs",
       });
-    });
+    }, CARRIED_OUT);
     // Answerable again: a second Print is taken.
     printer.sendFails = undefined;
     await call(
@@ -219,6 +259,6 @@ describe("the print card", () => {
     );
     await vi.waitFor(async () => {
       expect(await openAsks(chatId)).toEqual([]);
-    });
+    }, CARRIED_OUT);
   });
 });

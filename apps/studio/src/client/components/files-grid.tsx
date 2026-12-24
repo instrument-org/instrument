@@ -25,49 +25,18 @@ import { VIDEO_PLACEHOLDER_RATIO } from "./video-skim";
 import { Skeleton } from "./ui/skeleton";
 
 /**
- * The columns row cards stand in, the same the media tiles above take, so a
- * lone tile's edge lands on one of these. Three only once there is room for a
- * filename beside a thumbnail in a third of the column. Shared with the
- * folders a reply names, which stand as row cards of their own.
+ * The columns row cards stand in: one, and two where each has room for a
+ * name to be read beside its thumbnail, none wider than a card gets. Shared
+ * with the folders a reply names, which stand as row cards of their own.
  */
-const ROW_CARD_GRID = "grid grid-cols-1 gap-2 @sm:grid-cols-2 @xl:grid-cols-3";
-
-/**
- * The row card grid in the conversation's column, where the cards sit under
- * bubbles rather than in a pane: columns of at least 11rem, two across a chat
- * of the usual width, so the edges of a set line up.
- */
-const CHAT_ROW_CARD_GRID =
-  "grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2";
-
-/**
- * The grid a set of row cards stands in, and the cell each takes. In the
- * conversation's column a card alone in its set is as wide as its name needs,
- * up to the column, keeping the room for its menu so it does not grow under
- * the pointer. Shared with the folders a reply names.
- */
-export function rowCardLayout({
-  chatColumn,
-  count,
-}: {
-  chatColumn: boolean;
-  count: number;
-}) {
-  const isLoneInChat = chatColumn && count === 1;
-  return {
-    keepsActionsRoom: isLoneInChat,
-    cell: isLoneInChat
-      ? "col-span-full max-w-full justify-self-start"
-      : undefined,
-    grid: chatColumn ? CHAT_ROW_CARD_GRID : ROW_CARD_GRID,
-  };
-}
+export const ROW_CARD_GRID =
+  "grid grid-cols-[minmax(0,20rem)] gap-2 @lg:grid-cols-[repeat(2,minmax(0,20rem))]";
 
 interface FilesGridProps {
   alignEnd?: boolean;
   /**
-   * Lays the cards out for the conversation's column rather than a pane: see
-   * `rowCardLayout`, and a lone media tile takes the whole width.
+   * Lays the media tiles out for the conversation's column rather than a
+   * pane: a lone one takes the whole width.
    */
   chatColumn?: boolean;
   compact?: boolean;
@@ -146,11 +115,9 @@ export function FilesGrid({
 
   // How wide one tile is, as a share of the row.
   //
-  // Every section below is laid out on the same columns -- two of them, three
-  // once the column is wide enough to read a row card at -- so that the edges
-  // line up down the whole grid. A tile in a set takes one column; one on its
-  // own is the reply's subject and takes all but the last, which is what gives
-  // it an edge to line up on rather than a width of its own.
+  // The tiles are laid out on columns of their own, two of them and three once
+  // there is room. A tile in a set takes one column; one on its own is the
+  // reply's subject and takes all but the last.
   //
   // Container queries, not viewport ones: the same grid is drawn in a message
   // column, a pane, and a card.
@@ -162,10 +129,6 @@ export function FilesGrid({
         : "w-full @xl:w-[calc((100%/3*2)-(0.5rem/3))]"
       : "w-[calc((100%/2)-(0.5rem/2))] @xl:w-[calc((100%/3)-(0.5rem*2/3))]",
   );
-  const rowCards = rowCardLayout({
-    chatColumn,
-    count: rowCardFiles.length + pendingRowCards.length,
-  });
 
   // And what shape it takes at that width. A tile in a set is square, so that
   // the row's height is settled before the slowest card in it arrives; a lone
@@ -269,19 +232,14 @@ export function FilesGrid({
       {(rowCardFiles.length > 0 || pendingRowCards.length > 0) && (
         <div className="@container">
           <div
-            className={cn(rowCards.grid, alignEnd && "justify-items-end")}
+            className={cn(ROW_CARD_GRID, alignEnd && "justify-items-end")}
             data-slot="files-grid-cards"
           >
             {rowCardFiles.map((file) => (
-              <div
-                className={rowCards.cell}
-                data-slot="files-grid-card"
-                key={file.hostPath}
-              >
+              <div data-slot="files-grid-card" key={file.hostPath}>
                 <CardVersionContext value={versions?.get(file.hostPath)}>
                   <MiddleOrOptionClickOpens target={targetOf(file)}>
                     <FilePreviewCard
-                      keepsActionsRoom={rowCards.keepsActionsRoom}
                       file={file}
                       onClick={() => {
                         handleFileClick(file);
@@ -292,15 +250,10 @@ export function FilesGrid({
               </div>
             ))}
             {pendingRowCards.map((file) => (
-              <div
-                className={rowCards.cell}
-                data-slot="files-grid-card"
-                key={pendingKey(file)}
-              >
-                {/* A row card's height without its contents: its padding
-                    around the thumbnail, which is the tallest thing in it, and
-                    the border it takes in dark mode. */}
-                <Skeleton className="w-56 max-w-full rounded-2xl py-3 dark:border dark:border-transparent">
+              <div data-slot="files-grid-card" key={pendingKey(file)}>
+                {/* A row card's box without its contents: its edge and its
+                    padding around the thumbnail, the tallest thing in it. */}
+                <Skeleton className="rounded-xl border border-transparent py-2.5">
                   <div className="h-11.5" />
                 </Skeleton>
               </div>

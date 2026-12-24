@@ -31,11 +31,11 @@ const MOST_LINES = 4;
  */
 const LINE_OFFSET: Record<DeveloperNote["rowKind"], number> = {
   activity: 6.5,
-  ask: 19,
+  ask: 14.5,
   bubble: 2.5,
-  error: 1.5,
+  error: 6.5,
   note: 6.5,
-  task: 13.5,
+  task: 14.5,
   text: 4,
   "video-spaces": 6.5,
   videos: 6.5,

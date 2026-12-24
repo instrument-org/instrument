@@ -76,6 +76,13 @@ import {
 import { useKeptById } from "@/client/lib/kept-by-id";
 import { keptAtom } from "@/client/lib/kept-state";
 
+import {
+  ChatBox,
+  ChatBoxActions,
+  ChatBoxBody,
+  ChatBoxHead,
+  ChatBoxIcon,
+} from "./chat-box";
 import { MarkdownChatContext } from "./markdown-chat-context";
 import {
   isSameMessage,
@@ -95,6 +102,8 @@ import {
   RevisedMessagesContext,
   revisedMessageKey,
 } from "./transcript/message-edit-sources";
+import { AppIcon } from "./window/app-icon";
+import { useAppsBySlug } from "./window/apps-by-slug";
 import { chatListed } from "./window/chat-list-query";
 import { useListedChat } from "./window/chat-tab-menu";
 import { projectColor } from "./window/project-colors";
@@ -153,15 +162,15 @@ function MessageActions({
   const message = getMessage();
   if (kind !== "email" && fence === undefined) {
     return (
-      <CardButtons>
+      <ChatBoxActions>
         <CopyWholeButton getMessage={getMessage} />
         {canShare && (
-          <Button onClick={shareIt} size="xs" variant="brand">
+          <Button onClick={shareIt} size="compact" variant="brand">
             <ExportIcon />
             Share
           </Button>
         )}
-      </CardButtons>
+      </ChatBoxActions>
     );
   }
 
@@ -181,7 +190,10 @@ function MessageActions({
             openExternal(mailtoOf(getMessage()), { addReferral: false });
           }}
         >
-          <AppIcon fallback={<EnvelopeSimpleIcon />} target={targets?.mail} />
+          <SendTargetIcon
+            fallback={<EnvelopeSimpleIcon />}
+            target={targets?.mail}
+          />
           Open in {targets?.mail?.name ?? "Mail"}
         </DropdownMenuItem>
         <DropdownMenuItem
@@ -189,7 +201,7 @@ function MessageActions({
             openExternal(gmailOf(getMessage()), { addReferral: false });
           }}
         >
-          <AppIcon fallback={<ArrowSquareOutIcon />} target={browser} />
+          <SendTargetIcon fallback={<ArrowSquareOutIcon />} target={browser} />
           {browser.appName
             ? `Open Gmail in ${browser.appName}`
             : "Open in Gmail"}
@@ -204,21 +216,21 @@ function MessageActions({
 
   if (!part || !sends || fence === undefined) {
     return (
-      <CardButtons>
+      <ChatBoxActions>
         <CopyWholeButton getMessage={getMessage} />
         {/* Not modal: a modal menu takes focus and the page from under it,
         and a card drawn inside the Markdown editor is redrawn when the editor
         loses them, taking the menu's trigger, and so the menu, with it. */}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <Button size="xs" variant="brand">
+            <Button size="compact" variant="brand">
               Send
               <CaretDownIcon />
             </Button>
           </DropdownMenuTrigger>
           {waysOut}
         </DropdownMenu>
-      </CardButtons>
+      </ChatBoxActions>
     );
   }
 
@@ -227,18 +239,10 @@ function MessageActions({
     const at = new Date(sent.at);
     const { link } = sent;
     return (
-      <>
-        <span
-          className="mr-auto text-xs text-muted-foreground"
-          title={formatAbsoluteTime(at)}
-        >
-          Sent {sentTime(at)}
-        </span>
-        <CardButtons>
-          <CopyWholeButton getMessage={getMessage} />
-          {link && <SentLinkButton kind={kind} link={link} />}
-        </CardButtons>
-      </>
+      <ChatBoxActions start={<SentAt at={at} />}>
+        <CopyWholeButton getMessage={getMessage} />
+        {link && <SentLinkButton kind={kind} link={link} />}
+      </ChatBoxActions>
     );
   }
 
@@ -264,53 +268,54 @@ function MessageActions({
     });
   };
   return (
-    <>
-      {isSending && (
-        <span className="mr-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Spinner className="size-3" />
-          Sending…
-        </span>
-      )}
-      <CardButtons>
-        {editButton}
-        <CopyWholeButton getMessage={getMessage} />
-        {waysOut ? (
-          <ButtonGroup aria-label="Send">
-            <Button
-              disabled={isSending}
-              onClick={sendIt}
-              size="xs"
-              variant="brand"
-            >
-              Send
-            </Button>
-            {/* Not modal, for the same reason as the menu above. */}
-            <DropdownMenu modal={false}>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  aria-label="More ways to send"
-                  className="has-[>svg]:px-1.5"
-                  size="xs"
-                  variant="brand"
-                >
-                  <CaretDownIcon />
-                </Button>
-              </DropdownMenuTrigger>
-              {waysOut}
-            </DropdownMenu>
-          </ButtonGroup>
-        ) : (
+    <ChatBoxActions
+      start={
+        isSending ? (
+          <span className="flex items-center gap-1.5 text-xs text-faint-foreground">
+            <Spinner className="size-3" />
+            Sending…
+          </span>
+        ) : undefined
+      }
+    >
+      {editButton}
+      <CopyWholeButton getMessage={getMessage} />
+      {waysOut ? (
+        <ButtonGroup aria-label="Send">
           <Button
             disabled={isSending}
             onClick={sendIt}
-            size="xs"
+            size="compact"
             variant="brand"
           >
             Send
           </Button>
-        )}
-      </CardButtons>
-    </>
+          {/* Not modal, for the same reason as the menu above. */}
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                aria-label="More ways to send"
+                className="px-1.5"
+                size="compact"
+                variant="brand"
+              >
+                <CaretDownIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            {waysOut}
+          </DropdownMenu>
+        </ButtonGroup>
+      ) : (
+        <Button
+          disabled={isSending}
+          onClick={sendIt}
+          size="compact"
+          variant="brand"
+        >
+          Send
+        </Button>
+      )}
+    </ChatBoxActions>
   );
 }
 
@@ -328,10 +333,10 @@ function SentLinkButton({ kind, link }: { kind: MessageKind; link: string }) {
       onAuxClick={gestures.onAuxClick}
       onClick={gestures.onClick}
       onContextMenu={gestures.onContextMenu}
-      size="xs"
-      variant="default"
+      size="compact"
+      variant="secondary"
     >
-      <SiteIcon className="size-3" href={link} />
+      <SiteIcon className="size-3.5" href={link} />
       {openSentLabel(kind, link)}
     </Button>
   );
@@ -503,8 +508,8 @@ export function MessageCard({
       onClick={() => {
         setDraft(wordsOf(message));
       }}
-      size="xs"
-      variant="outline"
+      size="compact"
+      variant="secondary"
     >
       <PencilSimpleIcon />
       Edit
@@ -555,6 +560,12 @@ export function MessageCard({
     });
     (field === "cc" ? ccRef : bccRef).current?.focus();
   };
+  const addsCopies =
+    isEditing &&
+    message.kind === "email" &&
+    (draft.cc === undefined || draft.bcc === undefined);
+  const showsRevision = edit !== undefined && settled && !isEditing;
+  const showsEdited = editable && isEdited && !isEditing;
   const headLabel =
     message.kind === "prompt"
       ? undefined
@@ -565,141 +576,149 @@ export function MessageCard({
   if (isFolded) {
     return (
       <button
-        className="not-prose my-2 flex w-full min-w-0 items-center gap-2 rounded-xl border border-border bg-card px-3.5 py-2 text-left text-xs text-muted-foreground shadow-xs first:mt-0 last:mb-0 hover:text-foreground [&_svg]:size-3.5 [&_svg]:shrink-0"
+        className="not-prose my-2 flex w-full min-w-0 items-center gap-2.5 chat-box px-3.5 py-2 text-left text-[13px] leading-5 text-muted-foreground first:mt-0 last:mb-0 hover:text-foreground"
         onClick={() => {
           setIsOpened(true);
         }}
         type="button"
       >
-        {kind.icon}
+        <ChatBoxIcon>
+          <MessageMark glyph={kind.icon} via={message.via} />
+        </ChatBoxIcon>
         <span className="shrink-0">Earlier version</span>
         <span className="min-w-0 flex-1 truncate">{message.body}</span>
-        <span className="shrink-0">Show</span>
+        <span className="shrink-0 text-xs">Show</span>
       </button>
     );
   }
 
   return (
-    <div
+    <ChatBox
       className={cn(
-        "not-prose my-2 w-full min-w-0 rounded-xl border border-border bg-card text-card-foreground shadow-xs first:mt-0 last:mb-0",
+        "not-prose my-2 text-card-foreground first:mt-0 last:mb-0",
         stretches && "message-edits",
-        isEditing && "border-brand-500/50 ring-3 ring-brand-500/15",
+        isEditing &&
+          "border-brand-500/50 outline-3 outline-brand-500/15 [outline-style:solid]",
       )}
       data-changes={stretches && showsChanges ? "shown" : undefined}
+      isWide
     >
-      <div className="flex min-w-0 items-start gap-2 border-b border-border px-3.5 py-2 text-xs text-muted-foreground [&_svg]:size-3.5 [&>svg]:mt-px">
-        {kind.icon}
-        {isEditing && editsTo ? (
-          // The recipients become a field where they stand.
-          <span className="flex min-w-0 flex-1 items-baseline gap-1">
-            <span className="shrink-0">
-              {headLabel === undefined ? "Prompt for" : `${headLabel} to`}
+      <ChatBoxHead
+        end={
+          file || addsCopies || showsRevision || showsEdited ? (
+            <span className="-my-1 flex items-center gap-0.5 text-muted-foreground">
+              {addsCopies && (
+                <>
+                  {draft.cc === undefined && (
+                    <Button
+                      onClick={() => {
+                        addField("cc");
+                      }}
+                      size="xs"
+                      variant="ghost-muted"
+                    >
+                      Cc
+                    </Button>
+                  )}
+                  {draft.bcc === undefined && (
+                    <Button
+                      onClick={() => {
+                        addField("bcc");
+                      }}
+                      size="xs"
+                      variant="ghost-muted"
+                    >
+                      Bcc
+                    </Button>
+                  )}
+                </>
+              )}
+              {file && (
+                <button
+                  className="flex min-w-0 items-center gap-1 rounded-sm px-1 py-1 hover:text-foreground"
+                  onClick={file.open}
+                  type="button"
+                >
+                  <span className="truncate">{file.name}</span>
+                  <ArrowUpRightIcon className="size-3.5 shrink-0" />
+                </button>
+              )}
+              {showsRevision && (
+                <RevisionMenu
+                  canShowChanges={stretches !== undefined}
+                  getOriginal={() => ({
+                    ...revised,
+                    body: edit.original.body,
+                    subject: edit.original.subject,
+                  })}
+                  onShowChanges={setShowsChanges}
+                  showsChanges={showsChanges}
+                />
+              )}
+              {showsEdited && (
+                <EditedMenu
+                  getOriginal={() => base}
+                  onRevert={() => {
+                    setShowsOriginal(false);
+                    setEdited(base);
+                  }}
+                  onShowOriginal={setShowsOriginal}
+                  showsOriginal={showsOriginal}
+                />
+              )}
             </span>
-            <InlineField
-              className="text-foreground"
-              label="To"
-              onChange={setField("to")}
-              onKeyDown={fieldKeys}
-              value={draft.to ?? ""}
-            />
-          </span>
-        ) : (
+          ) : undefined
+        }
+        icon={<MessageMark glyph={kind.icon} via={message.via} />}
+        title={
           // Wraps, so every recipient of a long list stays in view.
-          <span className="min-w-0 wrap-break-word">
-            {headLabel === undefined ? (
-              <PromptFor to={shown.to} />
+          <span className="block text-[13px] font-normal wrap-break-word text-muted-foreground">
+            {isEditing && editsTo ? (
+              // The recipients become a field where they stand.
+              <span className="flex min-w-0 items-baseline gap-1">
+                <span className="shrink-0">
+                  {headLabel === undefined ? "Prompt for" : `${headLabel} to`}
+                </span>
+                <InlineField
+                  className="font-medium text-foreground"
+                  label="To"
+                  onChange={setField("to")}
+                  onKeyDown={fieldKeys}
+                  value={draft.to ?? ""}
+                />
+              </span>
             ) : (
               <>
-                {headLabel}
-                {shown.to && (
+                {headLabel === undefined ? (
+                  <PromptFor to={shown.to} />
+                ) : (
                   <>
-                    {" to "}
-                    <Recipient to={shown.to} />
-                  </>
-                )}
-                {shown.cc && (
-                  <>
-                    {", cc "}
-                    <Recipient to={shown.cc} />
-                  </>
-                )}
-                {shown.bcc && (
-                  <>
-                    {", bcc "}
-                    <Recipient to={shown.bcc} />
+                    {headLabel}
+                    {shown.to && (
+                      <>
+                        {" to "}
+                        <Recipient to={shown.to} />
+                      </>
+                    )}
+                    {shown.cc && (
+                      <>
+                        {", cc "}
+                        <Recipient to={shown.cc} />
+                      </>
+                    )}
+                    {shown.bcc && (
+                      <>
+                        {", bcc "}
+                        <Recipient to={shown.bcc} />
+                      </>
+                    )}
                   </>
                 )}
               </>
             )}
           </span>
-        )}
-        {isEditing && message.kind === "email" && (
-          <span className="-my-1 ml-auto flex shrink-0 items-center">
-            {draft.cc === undefined && (
-              <Button
-                onClick={() => {
-                  addField("cc");
-                }}
-                size="xs"
-                variant="ghost-muted"
-              >
-                Cc
-              </Button>
-            )}
-            {draft.bcc === undefined && (
-              <Button
-                onClick={() => {
-                  addField("bcc");
-                }}
-                size="xs"
-                variant="ghost-muted"
-              >
-                Bcc
-              </Button>
-            )}
-          </span>
-        )}
-        {(file ||
-          (edit && settled && !isEditing) ||
-          (editable && isEdited && !isEditing)) && (
-          <span className="-my-1 ml-auto flex shrink-0 items-center gap-0.5">
-            {file && (
-              <button
-                className="flex min-w-0 items-center gap-1 rounded-sm px-1 py-1 hover:text-foreground"
-                onClick={file.open}
-                type="button"
-              >
-                <span className="truncate">{file.name}</span>
-                <ArrowUpRightIcon className="shrink-0" />
-              </button>
-            )}
-            {edit && settled && !isEditing && (
-              <RevisionMenu
-                canShowChanges={stretches !== undefined}
-                getOriginal={() => ({
-                  ...revised,
-                  body: edit.original.body,
-                  subject: edit.original.subject,
-                })}
-                onShowChanges={setShowsChanges}
-                showsChanges={showsChanges}
-              />
-            )}
-            {editable && isEdited && !isEditing && (
-              <EditedMenu
-                getOriginal={() => base}
-                onRevert={() => {
-                  setShowsOriginal(false);
-                  setEdited(base);
-                }}
-                onShowOriginal={setShowsOriginal}
-                showsOriginal={showsOriginal}
-              />
-            )}
-          </span>
-        )}
-      </div>
+        }
+      />
       {isEditing ? (
         <>
           {(["cc", "bcc"] as const).map(
@@ -719,7 +738,7 @@ export function MessageCard({
           {(message.kind === "email" || draft.subject !== undefined) && (
             <EditRow label="Subject">
               <InlineField
-                className="font-semibold"
+                className="font-medium"
                 label="Subject"
                 onChange={setField("subject")}
                 onKeyDown={fieldKeys}
@@ -727,114 +746,98 @@ export function MessageCard({
               />
             </EditRow>
           )}
-          <div className="px-1.5 py-1.5">
-            <div className="px-2 py-1.5">
-              <InlineField
-                block
-                className="text-sm/[1.55]"
-                focusAtEnd
-                label="Body"
-                multiline
-                onChange={setField("body")}
-                onKeyDown={fieldKeys}
-                value={draft.body}
-              />
-            </div>
-          </div>
+          <ChatBoxBody className="mt-2">
+            <InlineField
+              block
+              className="text-sm/5.5"
+              focusAtEnd
+              label="Body"
+              multiline
+              onChange={setField("body")}
+              onKeyDown={fieldKeys}
+              value={draft.body}
+            />
+          </ChatBoxBody>
         </>
       ) : (
         <>
           {shown.subject !== undefined && shown.subject !== "" && (
-            <div className="border-b border-border px-1.5 py-1">
-              <CopyablePart label="Copy subject" value={shown.subject}>
-                <p className="flex items-baseline text-sm">
-                  <span className="mr-1 shrink-0 text-muted-foreground">
-                    Subject
-                  </span>{" "}
-                  <span className="min-w-0 flex-1 font-semibold">
-                    {isStreaming ? (
-                      <ArrivingWords
-                        stretches={placeholderStretches}
-                        text={shown.subject}
-                      />
-                    ) : (
-                      <WithPlaceholders text={shown.subject} />
-                    )}
-                  </span>
-                </p>
-              </CopyablePart>
-            </div>
-          )}
-          <div className="px-1.5 py-1.5">
-            <CopyablePart label="Copy body" value={shown.body}>
-              <p className="text-sm/[1.55] whitespace-pre-wrap">
-                {stretches ? (
-                  <EditedBody stretches={stretches} />
-                ) : shown.body && isStreaming ? (
-                  <ArrivingWords
-                    stretches={placeholderStretches}
-                    text={shown.body}
-                  />
-                ) : shown.body ? (
-                  <WithPlaceholders text={shown.body} />
-                ) : (
-                  " "
-                )}
+            <CopyablePart label="Copy subject" value={shown.subject}>
+              <p className="flex items-baseline text-sm/5.5">
+                <span className="mr-1 shrink-0 text-muted-foreground">
+                  Subject
+                </span>{" "}
+                <span className="min-w-0 flex-1 font-medium">
+                  {isStreaming ? (
+                    <ArrivingWords
+                      stretches={placeholderStretches}
+                      text={shown.subject}
+                    />
+                  ) : (
+                    <WithPlaceholders text={shown.subject} />
+                  )}
+                </span>
               </p>
             </CopyablePart>
-          </div>
+          )}
+          <CopyablePart label="Copy body" value={shown.body}>
+            <p className="text-sm/5.5 whitespace-pre-wrap">
+              {stretches ? (
+                <EditedBody stretches={stretches} />
+              ) : shown.body && isStreaming ? (
+                <ArrivingWords
+                  stretches={placeholderStretches}
+                  text={shown.body}
+                />
+              ) : shown.body ? (
+                <WithPlaceholders text={shown.body} />
+              ) : (
+                " "
+              )}
+            </p>
+          </CopyablePart>
         </>
       )}
-      {settled && (
-        <div className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-2 px-3.5 pb-3">
-          {isEditing ? (
-            <CardButtons>
-              <Button
-                onClick={() => {
-                  setDraft(undefined);
-                }}
-                size="xs"
-                variant="ghost"
-              >
-                Cancel
-              </Button>
-              <Button onClick={finishEditing} size="xs" variant="brand">
-                Done
-                <ShortcutKeys accelerator="CmdOrCtrl+Enter" aria-hidden />
-              </Button>
-            </CardButtons>
-          ) : (
-            <>
-              {shown !== message ? (
-                <CardButtons>
-                  <CopyWholeButton
-                    getMessage={() => shown}
-                    label="Copy original"
-                  />
-                </CardButtons>
-              ) : message.kind === "prompt" ? (
-                <PromptActions
-                  editButton={editButton}
-                  fence={fence}
-                  message={message}
-                  onSent={() => {
-                    // The sent mark keeps the words from here on.
-                    setEdited(base);
-                  }}
-                />
-              ) : (
-                <MessageActions
-                  editButton={editButton}
-                  fence={fence}
-                  getMessage={() => message}
-                  kind={message.kind}
-                />
-              )}
-            </>
-          )}
-        </div>
-      )}
-    </div>
+      {settled &&
+        (isEditing ? (
+          <ChatBoxActions>
+            <Button
+              onClick={() => {
+                setDraft(undefined);
+              }}
+              size="compact"
+              variant="ghost-muted"
+            >
+              Cancel
+            </Button>
+            <Button onClick={finishEditing} size="compact" variant="brand">
+              Done
+              <ShortcutKeys accelerator="CmdOrCtrl+Enter" aria-hidden />
+            </Button>
+          </ChatBoxActions>
+        ) : shown !== message ? (
+          <ChatBoxActions>
+            <CopyWholeButton getMessage={() => shown} label="Copy original" />
+          </ChatBoxActions>
+        ) : message.kind === "prompt" ? (
+          <PromptActions
+            editButton={editButton}
+            fence={fence}
+            message={message}
+            onSent={() => {
+              // The sent mark keeps the words from here on.
+              setEdited(base);
+            }}
+          />
+        ) : (
+          <MessageActions
+            editButton={editButton}
+            fence={fence}
+            getMessage={() => message}
+            kind={message.kind}
+          />
+        ))}
+    </ChatBox>
   );
 }
 
@@ -986,12 +989,10 @@ function EditedMenu({
 /** A row of the card being edited, laid out as the subject's row is when read. */
 function EditRow({ children, label }: { children: ReactNode; label: string }) {
   return (
-    <div className="border-b border-border px-1.5 py-1">
-      <div className="flex items-baseline px-2 py-1.5 text-sm">
-        <span className="mr-1 shrink-0 text-muted-foreground">{label}</span>
-        {children}
-      </div>
-    </div>
+    <ChatBoxBody className="mt-2 flex items-baseline text-sm/5.5">
+      <span className="mr-1 shrink-0 text-muted-foreground">{label}</span>
+      {children}
+    </ChatBoxBody>
   );
 }
 
@@ -1164,11 +1165,11 @@ function EditedBody({ stretches }: { stretches: readonly EditStretch[] }) {
 function CopyWholeButton({
   getMessage,
   label = "Copy",
-  variant = "outline",
+  variant = "secondary",
 }: {
   getMessage: () => MessageDraft;
   label?: string;
-  variant?: "brand" | "outline";
+  variant?: "brand" | "secondary";
 }) {
   const { active: copied, trigger: showCopied } = useTimedFlag();
   const copyWhole = async () => {
@@ -1176,7 +1177,7 @@ function CopyWholeButton({
     showCopied();
   };
   return (
-    <Button onClick={() => void copyWhole()} size="xs" variant={variant}>
+    <Button onClick={() => void copyWhole()} size="compact" variant={variant}>
       {copied ? <CheckIcon /> : <CopyIcon />}
       {copied ? "Copied" : label}
     </Button>
@@ -1195,7 +1196,7 @@ function PromptFor({ to }: { to?: string }) {
   return (
     <>
       {"Prompt for "}
-      <span className="text-foreground">{to ?? "a new chat"}</span>
+      <span className="font-medium text-foreground">{to ?? "a new chat"}</span>
       {to === undefined && project && (
         <>
           {" in "}
@@ -1246,7 +1247,11 @@ function PromptActions({
   );
   const getMessage = () => message;
   if (!part || !chatId || fence === undefined) {
-    return <CopyWholeButton getMessage={getMessage} variant="brand" />;
+    return (
+      <ChatBoxActions>
+        <CopyWholeButton getMessage={getMessage} variant="brand" />
+      </ChatBoxActions>
+    );
   }
   const sent = promptSentAt(part.metadata, fence);
 
@@ -1298,54 +1303,74 @@ function PromptActions({
   if (sent) {
     const at = new Date(sent.at);
     return (
-      <>
-        <span
-          className="mr-auto text-xs text-muted-foreground"
-          title={formatAbsoluteTime(at)}
+      <ChatBoxActions start={<SentAt at={at} />}>
+        <CopyWholeButton getMessage={getMessage} />
+        <Button
+          onClick={(event) => {
+            openChat(sent.chat, modifiersOf(event));
+          }}
+          size="compact"
+          variant="secondary"
         >
-          Sent {sentTime(at)}
-        </span>
-        <CardButtons>
-          <CopyWholeButton getMessage={getMessage} />
-          <Button
-            onClick={(event) => {
-              openChat(sent.chat, modifiersOf(event));
-            }}
-            size="xs"
-            variant="default"
-          >
-            <ChatCircleIcon />
-            Open chat
-          </Button>
-        </CardButtons>
-      </>
+          <ChatCircleIcon />
+          Open chat
+        </Button>
+      </ChatBoxActions>
     );
   }
   return (
-    <CardButtons>
+    <ChatBoxActions>
       {editButton}
       <CopyWholeButton getMessage={getMessage} />
       <Button
         disabled={send.isPending}
         onClick={(event) => void sendIt(modifiersOf(event))}
-        size="xs"
+        size="compact"
         variant="brand"
       >
         Send
       </Button>
-    </CardButtons>
+    </ChatBoxActions>
+  );
+}
+
+/** When a message was sent, at the start of its card's foot. */
+function SentAt({ at }: { at: Date }) {
+  return (
+    <span
+      className="text-xs text-faint-foreground tabular-nums"
+      title={formatAbsoluteTime(at)}
+    >
+      Sent {sentTime(at)}
+    </span>
   );
 }
 
 /**
- * A card's buttons, kept together at its foot's end: on a narrow card they
- * go under a status line as one row rather than one at a time.
+ * What leads a card's head: the logo of the app the message goes to, where
+ * the workspace or the directory has one by the name the agent wrote, or the
+ * glyph of its kind.
  */
-function CardButtons({ children }: { children: ReactNode }) {
-  return (
-    <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-      {children}
+function MessageMark({ glyph, via }: { glyph: ReactNode; via?: string }) {
+  const apps = useAppsBySlug();
+  const name = via?.trim().toLowerCase();
+  const app = name
+    ? [...apps.values()].find((each) => each.name.toLowerCase() === name)
+    : undefined;
+  return app ? (
+    // The words beside it say the app's name.
+    <span aria-hidden className="contents">
+      <AppIcon
+        className="size-4.5"
+        fallback={glyph}
+        icon={app.icon}
+        name={app.name}
+        site={app.site}
+        size="sm"
+      />
     </span>
+  ) : (
+    glyph
   );
 }
 
@@ -1372,7 +1397,7 @@ function sentTime(at: Date): string {
 }
 
 /** The icon of the app a Send row opens, or a glyph where there is none. */
-function AppIcon({
+function SendTargetIcon({
   fallback,
   target,
 }: {
@@ -1398,7 +1423,7 @@ function CopyableAddress({ address }: { address: string }) {
     <Tooltip onOpenChange={setOpen} open={open || copied}>
       <TooltipTrigger asChild>
         <button
-          className="text-foreground underline decoration-muted-foreground decoration-dotted underline-offset-2"
+          className="font-medium text-foreground underline decoration-muted-foreground decoration-dotted underline-offset-2"
           onClick={() => {
             void navigator.clipboard.writeText(address).then(trigger);
           }}
@@ -1427,15 +1452,15 @@ function CopyablePart({
   value: string;
 }) {
   return (
-    <div className="group/part relative min-w-0 px-2 py-1.5">
+    <ChatBoxBody className="group/part relative mt-2">
       {children}
       <CopyButton
-        className="absolute top-1 right-1 rounded-sm bg-card p-1 text-muted-foreground opacity-0 shadow-xs ring-1 ring-border group-hover/part:opacity-100 hover:text-foreground focus-visible:opacity-100"
+        className="absolute -top-0.5 -right-2.5 rounded-sm bg-card p-1 text-muted-foreground opacity-0 shadow-xs ring-1 ring-border group-hover/part:opacity-100 hover:text-foreground focus-visible:opacity-100"
         iconSize={13}
         label={label}
         onCopy={() => navigator.clipboard.writeText(value)}
       />
-    </div>
+    </ChatBoxBody>
   );
 }
 
@@ -1471,7 +1496,7 @@ function Recipient({ to }: { to: string }) {
     index % 2 === 1 ? (
       <CopyableAddress address={part} key={index} />
     ) : (
-      <span className="text-foreground" key={index}>
+      <span className="font-medium text-foreground" key={index}>
         <WithPlaceholders text={part} />
       </span>
     ),

@@ -157,6 +157,7 @@ function messagePartToShorthand(part: SessionMessagePart.Type): string {
           .join("\n");
       const entries = [
         describe(part.data.running, "running"),
+        describe(part.data.elsewhere ?? [], "elsewhere"),
         describe(part.data.ended, "ended"),
       ]
         .filter(Boolean)

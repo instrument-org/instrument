@@ -1,10 +1,11 @@
 import { measureHoldsWith } from "@instrument-org/shared/process-holds";
+import { type ThreadStack } from "@instrument-org/shared/thread-stacks";
 import { os, type RouterClient, type } from "@orpc/server";
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { trackCallsForStalls } from "./host-rpc-interceptors";
-import { describeStall, watchHostStalls } from "./host-stalls";
+import { watchHostStalls } from "./host-stalls";
 import { overPort, serveOnPort } from "./link";
 
 /** Holds the thread `ms` without yielding, as a loop that never ends would. */
@@ -45,15 +46,20 @@ function served() {
   return overPort<RouterClient<typeof router>>(channel.port1).client;
 }
 
-/** Stall lines, with the monitor judging each late tick at once. */
-function watched() {
+/**
+ * Stall lines, with the monitor judging each late tick at once, and its
+ * beats, each giving back the count before it as the watchdog's does.
+ */
+function watched(stackOf?: (beats: number) => ThreadStack | undefined) {
   const lines: string[] = [];
-  const ticks = vi.fn();
+  let count = 0;
+  const ticks = vi.fn(() => count++);
   onTestFinished(
     watchHostStalls({
       log: (line) => lines.push(line),
       onTick: ticks,
       settleMs: 0,
+      stackOf,
     }),
   );
   return { lines, ticks };
@@ -73,10 +79,31 @@ describe("watchHostStalls", () => {
     await vi.waitFor(() => {
       expect(lines).toContainEqual(
         expect.stringMatching(
-          /^Host thread stalled for \d+ms during debug\.hold; cpu=\d+%$/,
+          /^Host thread stalled for \d+ms during debug\.hold; cpu=\d+% gc=\d+ms( gcMajor=\d+ms)? rss=\d+MB grew=-?\d+MB$/,
         ),
       );
     });
+  });
+
+  it("ends the line with the stack the watchdog took while the count stood still", async () => {
+    const asked: number[] = [];
+    const { lines, ticks } = watched((beats) => {
+      asked.push(beats);
+      return { beats, frames: ["spinFor (host.js:3:9)"], waitedMs: 0.3 };
+    });
+    await vi.waitFor(() => {
+      expect(ticks).toHaveBeenCalled();
+    });
+
+    spinFor(600);
+    // The count the late tick gives back, which the watchdog saw stand still.
+    const stoodAt = ticks.mock.calls.length;
+    await vi.waitFor(() => {
+      expect(lines).toHaveLength(1);
+    });
+
+    expect(lines[0]).toMatch(/; stack: spinFor \(host\.js:3:9\)$/);
+    expect(asked).toEqual([stoodAt]);
   });
 
   it("leaves out time the whole process was held", async () => {
@@ -96,14 +123,5 @@ describe("watchHostStalls", () => {
     });
 
     expect(lines).toEqual([]);
-  });
-});
-
-describe("describeStall", () => {
-  it("names what ran apart from what was only in flight", () => {
-    expect(
-      describeStall(new Set(["chats.send"]), ["chats.send", "chats.live.list"]),
-    ).toBe("during chats.send (in flight: chats.live.list)");
-    expect(describeStall(new Set(), [])).toBe("outside RPC");
   });
 });

@@ -7,7 +7,7 @@ import {
   type TurnStep,
 } from "@instrument-org/workspace/client";
 import { fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   ActivityRowView,
@@ -15,6 +15,15 @@ import {
   FoldedActivityView,
   RowLine,
 } from "./activity-row";
+
+vi.mock(import("@/client/components/window/apps-by-slug"), async (load) => ({
+  ...(await load()),
+  useAppsBySlug: () =>
+    new Map([
+      ["notion", { name: "Notion", site: "https://notion.so" }],
+      ["linear", { name: "Linear", site: "https://linear.app" }],
+    ]),
+}));
 
 /** Finds a line by its whole text, however many elements its words are in. */
 const wholeLine = (text: string) => (_: string, element: Element | null) =>
@@ -69,6 +78,41 @@ describe("Badges", () => {
       "ChatGPT images",
     ]);
   });
+
+  it("draws the files of one kind as one icon with their count, named without their folders", () => {
+    const { container } = renderWithProviders(
+      <Badges
+        apps={[]}
+        files={[
+          "/Users/mac-user/Bakery/oven.jpg",
+          "/Users/mac-user/Bakery/menu.pdf",
+          String.raw`C:\Users\windows-user\Bakery\counter.png`,
+        ]}
+        sites={[]}
+      />,
+    );
+    expect(
+      screen.getAllByRole("img").map((mark) => mark.getAttribute("aria-label")),
+    ).toEqual(["oven.jpg, counter.png", "menu.pdf"]);
+    expect(container.textContent).toBe("2");
+  });
+
+  it("counts the sites it has no names for, once those it has are read", () => {
+    const { container, rerender } = renderWithProviders(
+      <Badges
+        apps={[]}
+        files={["menu.pdf"]}
+        moreSites={76}
+        sites={["zendesk.com"]}
+      />,
+    );
+    expect(container.textContent).toBe("");
+    rerender(
+      <Badges apps={[]} files={["menu.pdf"]} moreSites={76} sites={[]} />,
+    );
+    // Once for a wide chat and once for a narrow one, which CSS picks between.
+    expect(container.textContent).toBe("+76+76");
+  });
 });
 
 const chatId = ChatIdSchema.parse("2026-11-10-help-desk-pricing");
@@ -89,6 +133,7 @@ const call = (explanation: string): TurnStep => ({
 const activity = (steps: TurnStep[], title?: string): ActivityRow => ({
   apps: [],
   counts: [{ count: 3, label: "pages" }],
+  files: [],
   id: StoreId.newPartId(),
   imageModels: [],
   kind: "activity",
@@ -97,6 +142,50 @@ const activity = (steps: TurnStep[], title?: string): ActivityRow => ({
   startedAt: new Date("2026-11-10T12:00:00Z"),
   steps,
   ...(title !== undefined && { title }),
+});
+
+/** The logos and marks before a row's words, by name, and how many are after them. */
+const marksAround = (label: string) => {
+  const words = screen.getByText(label);
+  const marks = (side: number) =>
+    screen
+      .getAllByRole("img")
+      .filter((mark) => words.compareDocumentPosition(mark) & side)
+      .filter((mark) => !mark.parentElement?.closest("[role=img]"));
+  return {
+    after: marks(Node.DOCUMENT_POSITION_FOLLOWING).length,
+    before: marks(Node.DOCUMENT_POSITION_PRECEDING).map((mark) =>
+      mark.getAttribute("aria-label"),
+    ),
+  };
+};
+
+describe("the app a step's line leads with", () => {
+  const reached = (step: Partial<TurnStep> = {}): ActivityRow => ({
+    ...activity([{ ...call("Reading the plan"), ...step }], "Reading the plan"),
+    apps: ["notion", "linear"],
+  });
+
+  it("is the first it reached, left out of the marks after its words", () => {
+    renderWithProviders(
+      <ActivityRowView chatId={chatId} isLive={false} row={reached()} />,
+    );
+    expect(marksAround("Reading the plan")).toEqual({
+      after: 1,
+      before: ["Notion"],
+    });
+  });
+
+  it("gives way to the warning mark", () => {
+    renderWithProviders(
+      <ActivityRowView
+        chatId={chatId}
+        isLive={false}
+        row={reached({ blocked: { why: "It was refused." }, status: "failed" })}
+      />,
+    );
+    expect(marksAround("Reading the plan").after).toBe(2);
+  });
 });
 
 describe("FoldedActivityView", () => {
@@ -111,7 +200,7 @@ describe("FoldedActivityView", () => {
       />,
     );
     expect(screen.getByText("Checking competitors' list prices")).toBeTruthy();
-    expect(screen.getByText("· 3 pages")).toBeTruthy();
+    expect(screen.getByText("3 pages")).toBeTruthy();
     expect(
       screen.getAllByRole("button").map((button) => button.textContent),
     ).toEqual(["Opening Zendesk's pricing page", "Opening Intercom's"]);
@@ -124,7 +213,7 @@ describe("FoldedActivityView", () => {
         row={activity([call("Multiplying each plan by ten seats")])}
       />,
     );
-    expect(screen.queryByText("· 3 pages")).toBeNull();
+    expect(screen.queryByText("3 pages")).toBeNull();
     expect(
       screen.getAllByRole("button").map((button) => button.textContent),
     ).toEqual(["Multiplying each plan by ten seats"]);
@@ -140,7 +229,7 @@ describe("FoldedActivityView", () => {
         )}
       />,
     );
-    expect(screen.queryByText("· 3 pages")).toBeNull();
+    expect(screen.queryByText("3 pages")).toBeNull();
     expect(
       screen.getAllByRole("button").map((button) => button.textContent),
     ).toEqual(["Reading your plan sheet"]);
@@ -223,7 +312,7 @@ describe("ActivityRowView", () => {
       ...(inSettings && { inSettings: true }),
       why: "Taxes is set to Not allowed in Settings.",
     },
-    couldnt: "Couldn't open Taxes",
+    couldnt: "Couldn’t open Taxes",
     status: "failed",
     tool: "tool-ask_permission",
   });
@@ -242,14 +331,14 @@ describe("ActivityRowView", () => {
         }}
       />,
     );
-    expect(screen.getByText("Couldn't open Taxes")).toBeTruthy();
+    expect(screen.getByText("Couldn’t open Taxes")).toBeTruthy();
     expect(
       screen.getByText("Taxes is set to Not allowed in Settings."),
     ).toBeTruthy();
     expect(screen.getByText("Open Permissions")).toBeTruthy();
 
     fireEvent.click(screen.getByText("Finding the receipts"));
-    expect(screen.queryByText("Couldn't open Taxes")).toBeNull();
+    expect(screen.queryByText("Couldn’t open Taxes")).toBeNull();
   });
 
   it("stays closed when the work went on, and offers no setting that isn't the reason", () => {
@@ -260,10 +349,10 @@ describe("ActivityRowView", () => {
         row={activity([blocked(false)], "Finding the receipts")}
       />,
     );
-    expect(screen.queryByText("Couldn't open Taxes")).toBeNull();
+    expect(screen.queryByText("Couldn’t open Taxes")).toBeNull();
 
     fireEvent.click(screen.getByText("Finding the receipts"));
-    fireEvent.click(screen.getByText("Couldn't open Taxes"));
+    fireEvent.click(screen.getByText("Couldn’t open Taxes"));
     expect(
       screen.getByText("Taxes is set to Not allowed in Settings."),
     ).toBeTruthy();

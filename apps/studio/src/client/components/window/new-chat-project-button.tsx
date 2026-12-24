@@ -1,7 +1,5 @@
-import { noResultsFor } from "@/client/lib/no-results";
 import {
   Command,
-  CommandEmpty,
   CommandInput,
   CommandItem,
   CommandList,
@@ -15,6 +13,7 @@ import { cn } from "@/client/lib/utils";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
+import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useState } from "react";
 
@@ -25,12 +24,14 @@ import { projectTint } from "./project-tint";
 
 /**
  * The Project button beside a new chat's plus: a list of the workspace's
- * projects to type into, Return taking the first match. Once one is picked
+ * projects to type into, Return taking the first match, and a new one at its
+ * foot, named for what was typed. Once one is picked
  * the button wears that project's mark, name and tint, with an × that takes
  * it off. In a narrow composer it is the mark alone, its name in the label.
  */
 export function NewChatProjectButton({
   isOpen,
+  onNew,
   onOpenChange,
   onPick,
   onReturnFocus,
@@ -39,6 +40,8 @@ export function NewChatProjectButton({
 }: {
   /** Whether its list is open, which `/project` in the box opens too. */
   isOpen: boolean;
+  /** Makes a project for the new chat, named for what was typed when anything was. */
+  onNew: (name: string) => void;
   onOpenChange: (open: boolean) => void;
   /** Files the new chat under a project, or under none. */
   onPick: (project: Project | undefined) => void;
@@ -48,6 +51,7 @@ export function NewChatProjectButton({
   projects: Project[];
 }) {
   const [find, setFind] = useState("");
+  const name = find.trim();
   const chose = (project: Project | undefined) => {
     onOpenChange(false);
     setFind("");
@@ -113,14 +117,11 @@ export function NewChatProjectButton({
                 className="h-8 py-0"
                 containerClassName="h-8 px-2.5"
                 onValueChange={setFind}
-                placeholder="Find a project"
+                placeholder="Find or make a project"
                 value={find}
               />
             </div>
             <CommandList className="p-1">
-              <CommandEmpty className="px-2 py-1.5 text-xs text-muted-foreground">
-                {noResultsFor(find)}
-              </CommandEmpty>
               {projects.map((project) => (
                 <CommandItem
                   className="rounded-2xl"
@@ -139,6 +140,23 @@ export function NewChatProjectButton({
                   )}
                 </CommandItem>
               ))}
+              <div className="[[data-slot=command-item]~&]:-mx-1 [[data-slot=command-item]~&]:mt-1 [[data-slot=command-item]~&]:border-t [[data-slot=command-item]~&]:px-1 [[data-slot=command-item]~&]:pt-1">
+                <CommandItem
+                  className="rounded-2xl"
+                  onSelect={() => {
+                    onOpenChange(false);
+                    setFind("");
+                    onNew(name);
+                  }}
+                  // With the typed words in it, so they never filter it out.
+                  value={`New Project ${name}`}
+                >
+                  <PlusIcon className="size-4" />
+                  <span className="min-w-0 truncate">
+                    {name ? `New Project “${name}”…` : "New Project…"}
+                  </span>
+                </CommandItem>
+              </div>
             </CommandList>
           </Command>
         </PopoverContent>

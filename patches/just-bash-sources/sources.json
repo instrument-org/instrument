@@ -142,6 +142,30 @@
     {
       "name": "missing mount root",
       "diff": "missing-mount-root-3.6.4.diff"
+    },
+    {
+      "name": "call output",
+      "diff": "call-output-3.6.4.diff"
+    },
+    {
+      "name": "lost files",
+      "diff": "lost-files-3.6.4.diff"
+    },
+    {
+      "name": "sed in place",
+      "diff": "sed-in-place-3.6.4.diff"
+    },
+    {
+      "name": "read text",
+      "diff": "read-text-3.6.4.diff"
+    },
+    {
+      "name": "awk separators",
+      "diff": "awk-separators-3.6.4.diff"
+    },
+    {
+      "name": "process substitution folder",
+      "diff": "process-substitution-dir-3.6.4.diff"
     }
   ]
 }

@@ -16,6 +16,7 @@ import {
   startBrowserExtensions,
 } from "../browser-view/guest-session";
 import { askedDraftCarries } from "../drafts/asked-draft-carries";
+import { startReplyLinkTitles } from "../browser-view/link-titles";
 import { startFinishingAnsweredDrafts } from "../drafts/finish-answered-drafts";
 import { startSendingAskedDrafts } from "../drafts/send-asked-drafts";
 import {
@@ -52,7 +53,7 @@ import { quitsWithLastWindow } from "./quit";
 import { adoptFinderViewOnce } from "./finder-view";
 import { logWorkspacePlace } from "./workspace-cloud";
 import { noteStarting, startRun } from "./workspace-run";
-import { hostClient } from "./workspace-host-client";
+import { hostClient, runEndedUnder } from "./workspace-host-client";
 import { startSchedules } from "../schedules/start-schedules";
 import { startTray } from "../tray/tray";
 
@@ -102,14 +103,15 @@ let browserSession: Promise<void> | undefined;
 /**
  * Opens the in-app browser's session once, before any window's tab loads a
  * page: its extensions on, since a window's extension buttons ask for them
- * as soon as a tab's row is drawn, and the session cookies the last run
- * kept restored. Both are in the workspace's machine folder, so the launch
- * does this while the workspace starts.
+ * as soon as a tab's row is drawn, and the restore of the session cookies
+ * the last run kept begun, not waited for: a page's requests wait for the
+ * cookies on their own. Both are in the workspace's machine folder, so the
+ * launch does this while the workspace starts.
  */
 export function startBrowserSession(): Promise<void> {
   browserSession ??= (async () => {
     timeBootStepSync("startBrowserExtensions", startBrowserExtensions);
-    await timeBootStep("restoreSessionCookies", sessionCookiesRestored);
+    void timeBootStep("restoreSessionCookies", sessionCookiesRestored);
   })().catch((error: unknown) => {
     browserSession = undefined;
     throw error;
@@ -236,6 +238,18 @@ export function startWorkspace(): Promise<void> {
           });
           return id;
         },
+        // A run of the host that ended under the send may have stored the
+        // message first: the chat, read from the next run, says which.
+        storedAnyway: async ({ chatId, draftId, error }) => {
+          if (!runEndedUnder(error)) {
+            return false;
+          }
+          try {
+            return (await draftMessagesInChat(chatId)).has(draftId);
+          } catch {
+            return false;
+          }
+        },
         watch: watchDrafts,
       }),
     );
@@ -282,6 +296,32 @@ export function startWorkspace(): Promise<void> {
         watch: watchDrafts,
       }),
     );
+    // Links to hosted pages in a reply read as the pages' titles, whichever
+    // computer ran the turn.
+    startStepOnce("startReplyLinkTitles", () => {
+      for (const [ends, what] of [
+        ["turnEnds", "the turns that end, for their links"],
+        [
+          "turnEndsElsewhere",
+          "the turns that end on another computer, for their links",
+        ],
+      ] as const) {
+        startReplyLinkTitles({
+          followTurnEnds: (each, signal) => {
+            followHost(
+              (host, opened) =>
+                host.internal.events[ends](undefined, { signal: opened }),
+              { each, signal, what },
+            );
+          },
+          repliesIn: (ended) =>
+            hostClient().internal.chats.latestTurnReplies({
+              chatId: ended.id,
+              sessionId: ended.sessionId,
+            }),
+        });
+      }
+    });
     startStepOnce("startAgentCompletionNotifications", () =>
       startAgentCompletionNotifications({
         // With no window, a notification's click opens one where the app stays
@@ -320,10 +360,14 @@ export function startWorkspace(): Promise<void> {
  * reads the workspace before them. A start that fails fails the launch,
  * which ends it (`handleBootFailure`), with main's routes never served.
  *
- * A quit asked while the windows are up and the start is not done waits for
- * the start and is asked again once main's routes are served, so it goes
- * through the workspace's own quit (`quits.isHandled`): its question,
- * Keep running and teardown, none of which is set up before the start ends.
+ * A quit asked while the windows are up and the workspace's own quit is not
+ * set up yet waits, and is asked again once it is (`quits.handled`), which
+ * the start does as it forks the workspace's host, before the launch's
+ * upgrades: the quit then goes through its question, Keep running and
+ * teardown, the question naming an upgrade with work still running, and an
+ * unattended one tears down without asking. Where the start
+ * ends without setting it up, the quit is asked again once main's routes
+ * are served.
  */
 export async function openWindowsWhileStarting({
   openWindows,
@@ -337,6 +381,12 @@ export async function openWindowsWhileStarting({
   started: Promise<void> | undefined;
 }): Promise<void> {
   const held = { quit: false };
+  const askAgain = () => {
+    if (held.quit) {
+      held.quit = false;
+      quits.app.quit();
+    }
+  };
   const holdQuit = (event: { preventDefault: () => void }) => {
     if (quits.isHandled()) {
       return;
@@ -346,6 +396,7 @@ export async function openWindowsWhileStarting({
   };
   if (started) {
     quits.app.on("before-quit", holdQuit);
+    void quits.handled.then(askAgain);
   }
   try {
     openWindows();
@@ -356,9 +407,7 @@ export async function openWindowsWhileStarting({
   } finally {
     quits.app.off("before-quit", holdQuit);
   }
-  if (held.quit) {
-    quits.app.quit();
-  }
+  askAgain();
 }
 
 /** The app's quits, as `openWindowsWhileStarting` holds one asked while the workspace starts. */
@@ -374,6 +423,8 @@ type QuitsWhileStarting = {
     ) => void;
     quit: () => void;
   };
+  /** Settles once a quit goes through the workspace's own quit (`whenWorkspaceQuitIsHandled`). */
+  handled: Promise<void>;
   /** Whether a quit now goes through the workspace's own quit (`workspaceQuitIsHandled`). */
   isHandled: () => boolean;
 };
@@ -388,7 +439,10 @@ function draftMessagesInChat(chatId: ChatId) {
  * chat's records say, once the drafts are read and the copier's first look
  * has taken in what the workspace folder had. In the background: until
  * then a draft on its way is in no window's list or box. Where
- * `updatedBefore` is given, only the drafts last updated before it.
+ * `updatedBefore` is given, for a run of the host after the first, only the
+ * drafts last updated before it, each chat's messages asked of that run,
+ * which folds the chat's records on its own thread. The launch's own
+ * settling reads them here, since it runs whether or not a run starts.
  */
 async function settleLaunchSends(
   deviceId: DeviceId,
@@ -406,6 +460,9 @@ async function settleLaunchSends(
           deviceId,
           drafts,
           folderChatsDir: workspaceLayout(rootDir).chatsDir,
+          ...(updatedBefore === undefined
+            ? {}
+            : { messagesIn: draftMessagesInChat }),
         }),
       ...(updatedBefore === undefined ? {} : { updatedBefore }),
       watch: watchDrafts,

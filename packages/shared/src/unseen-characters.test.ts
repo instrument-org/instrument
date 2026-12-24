@@ -26,6 +26,7 @@ describe("withoutUnseen", () => {
     ["an emoji selector after a letter", "So\uFE0Frt it"],
     ["the combining grapheme joiner", "So\u034Frt it"],
     ["Hangul fillers", "Sort\u3164 it"],
+    ["code points kept for unseen marks", "So\u2065r\u{E0080}t\u{E0FFF} it"],
     ["annotation marks", "\uFFF9Sort\uFFFA it\uFFFB"],
   ])("takes out %s", (_name, text) => {
     expect(withoutUnseen(text)).toBe("Sort it");

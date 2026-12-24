@@ -49,6 +49,12 @@ export type DeviceStatus = {
    * reads as no.
    */
   inUse?: boolean;
+  /**
+   * When the app was launched. A turn of this computer that last wrote
+   * before then ended with an earlier launch, whether or not its end was
+   * written, as a crash or the power going leaves it.
+   */
+  launchedAt?: Date;
   locked: boolean;
   power: "battery" | "plugged-in";
   /** When `state` last changed. */
@@ -86,6 +92,7 @@ export function deviceStatusFile(
     writtenAt: writtenAt.toISOString(),
     state: status.state,
     since: status.since.toISOString(),
+    launchedAt: status.launchedAt?.toISOString(),
     // Set to nothing when unknown, so a value an earlier write left is
     // dropped rather than carried forward.
     darkWake: status.darkWake,
@@ -107,6 +114,7 @@ export function isSameDeviceStatus(a: DeviceStatus, b: DeviceStatus): boolean {
     a.busy === b.busy &&
     a.darkWake === b.darkWake &&
     (a.inUse === true) === (b.inUse === true) &&
+    a.launchedAt?.getTime() === b.launchedAt?.getTime() &&
     a.locked === b.locked &&
     a.power === b.power &&
     a.since.getTime() === b.since.getTime() &&
@@ -135,10 +143,13 @@ export type DeviceState = {
   busy?: number;
   /** Whether the person is using it, while it reads as awake. */
   inUse: boolean;
+  /** When its app was launched; none from a build that doesn't write it. */
+  launchedAt?: Date;
   /** Where the file says. */
   power?: DeviceStatus["power"];
   since: Date;
   state: DeviceStatus["state"];
+  stopsTurns: boolean;
   takesTasks: boolean;
   takesTurns: boolean;
 };
@@ -166,14 +177,18 @@ export async function readDeviceState({
     app,
     busy,
     inUse,
+    launchedAt,
     power,
     since,
     state,
+    stopsTurns,
     takesTasks,
     takesTurns,
     writtenAt,
   } = read.record;
   const sinceAt = typeof since === "string" ? Date.parse(since) : NaN;
+  const launchTime =
+    typeof launchedAt === "string" ? Date.parse(launchedAt) : NaN;
   const writtenTime =
     typeof writtenAt === "string" ? Date.parse(writtenAt) : NaN;
   if (
@@ -191,9 +206,11 @@ export async function readDeviceState({
       ? { busy }
       : {}),
     inUse: awake && inUse === true,
+    ...(Number.isNaN(launchTime) ? {} : { launchedAt: new Date(launchTime) }),
     ...(power === "battery" || power === "plugged-in" ? { power } : {}),
     since: new Date(stale ? writtenTime : sinceAt),
     state: stale ? "asleep" : state,
+    stopsTurns: stopsTurns === true,
     takesTasks: takesTasks === true,
     takesTurns: takesTurns === true,
   };

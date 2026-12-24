@@ -40,37 +40,39 @@ import { groupOnScreenAtom, windowTabsAtom } from "./window-tabs";
 // unanswered (`renderAppWindow`).
 vi.mock("@/client/rpc/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/client/rpc/client")>();
-  const retiring =
-    (retired: boolean) =>
-    (options: object): object => ({
-      ...options,
-      mutationFn: async ({ projectId }: { projectId: string }) => {
-        const { sharedQueryClient: client } =
-          await import("@/client/lib/tab-router");
-        client.setQueryData(
-          actual.rpcClient.workspace.projects.list.queryKey(),
-          (list: Project[] | undefined) =>
-            list?.map(({ retired: _was, ...project }) =>
-              project.id !== projectId
-                ? { ...project, ...(_was ? { retired: _was } : {}) }
-                : retired
-                  ? { ...project, retired: true as const }
-                  : project,
-            ),
-        );
-      },
-    });
+  const retiring = (retired: boolean) => {
+    const call = async ({ projectId }: { projectId: string }) => {
+      const { sharedQueryClient: client } =
+        await import("@/client/lib/tab-router");
+      client.setQueryData(
+        actual.rpcClient.workspace.projects.list.queryKey(),
+        (list: Project[] | undefined) =>
+          list?.map(({ retired: _was, ...project }) =>
+            project.id !== projectId
+              ? { ...project, ...(_was ? { retired: _was } : {}) }
+              : retired
+                ? { ...project, retired: true as const }
+                : project,
+          ),
+      );
+    };
+    return {
+      call,
+      mutationOptions: (options: object): object => ({
+        ...options,
+        mutationFn: call,
+      }),
+    };
+  };
   const over = <T extends object>(target: T, key: string, value: unknown) =>
     new Proxy(target, {
       get: (from, name) =>
         name === key ? value : (Reflect.get(from, name) as unknown),
     });
   const projects = over(
-    over(actual.rpcClient.workspace.projects, "retire", {
-      mutationOptions: retiring(true),
-    }),
+    over(actual.rpcClient.workspace.projects, "retire", retiring(true)),
     "restore",
-    { mutationOptions: retiring(false) },
+    retiring(false),
   );
   return {
     ...actual,

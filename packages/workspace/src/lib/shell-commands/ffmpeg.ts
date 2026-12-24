@@ -1,6 +1,6 @@
 import { type ChatId } from "../../schemas/chat-id";
 import { FFMPEG_PATH } from "../ffmpeg";
-import { filterShellOutput } from "../filter-shell-output";
+import { shellSpelledOutput } from "../filter-shell-output";
 import { type WorkspaceFsLayout } from "../workspace-fs-layout";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
@@ -52,7 +52,7 @@ export function createFfmpegCommand(
           // ffmpeg redraws one `frame=... speed=...` line per second with a
           // carriage return, so a long encode is tens of kilobytes on a single
           // line. Only its final state says anything.
-          (text) => filterShellOutput(collapseProgress(text)),
+          (text) => shellSpelledOutput(collapseProgress(text)),
         );
         return {
           exitCode: result.exitCode ?? 1,

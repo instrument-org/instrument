@@ -54,6 +54,8 @@ import {
   appUpdate,
   boundTo,
   describeLocalLaunch,
+  isPackageInDirectory,
+  packageFirstPublished,
   catalogEntryIconApp,
   isDesktopAppOnly,
   isOfferedOn,
@@ -66,6 +68,7 @@ import {
   catalogKeyHelp,
   getAppCatalog,
   APP_NAME_MAX_LENGTH,
+  accountLabel,
   catalogSignInKind,
   catalogWayIn,
   offersAnotherAccount,
@@ -102,7 +105,12 @@ import { z } from "zod";
 
 import { publisher } from "../publisher";
 import { recordPersonAction } from "../../lib/actions";
-import { announceConnected, appName, disconnectApp } from "../../lib/apps";
+import {
+  announceConnected,
+  appName,
+  appOAuthRedirectUrl,
+  disconnectApp,
+} from "../../lib/apps";
 import {
   AppStatusSchema,
   settleConnection,
@@ -272,6 +280,8 @@ const AppListItemSchema = z.discriminatedUnion("type", [
     bundled: z.boolean(),
     /** Whether the server is a program inside an installed app, which nothing installs. */
     inApp: z.boolean(),
+    /** Whether what it runs is one the app directory names, or the app's own. */
+    inDirectory: z.boolean(),
     keyHelp: KeyHelpSchema,
     /** What runs on this computer, in words. */
     runs: z.string(),
@@ -412,8 +422,9 @@ const list = base.output(AppListSchema).handler(async () => {
         status === "connected" ? undefined : elsewhere.get(app.slug);
       const entry = catalogEntryForApp(app.slug, app.manifest);
       const signIn = commandSignInFor(app.manifest);
+      const account = accountLabel(app, connection);
       const listed = {
-        ...(app.manifest.account ? { account: app.manifest.account } : {}),
+        ...(account ? { account } : {}),
         connection,
         credentialOrigin: credentialOrigin(app.manifest),
         ...(elsewhereClause === undefined
@@ -478,6 +489,13 @@ const list = base.output(AppListSchema).handler(async () => {
             bundled: manifest.runtime === "bundled",
             endpoint: manifest.package,
             inApp: manifest.runtime === "app",
+            inDirectory:
+              manifest.runtime === "app" ||
+              manifest.runtime === "bundled" ||
+              isPackageInDirectory({
+                package: manifest.package,
+                runtime: manifest.runtime,
+              }),
             ...keyHelpFor(app.slug, manifest),
             runs: describeLocalLaunch(manifest, app.name),
             type: manifest.type,
@@ -1249,6 +1267,7 @@ const startOAuth = base
     await startAuthCallbackServer();
     const result = await host.apps.beginMcpOAuth({
       opensIn: input.opensIn,
+      redirectUrl: appOAuthRedirectUrl(),
       slug: input.slug,
     });
     if (result.error !== undefined) {
@@ -1311,6 +1330,7 @@ const startUpdate = base
     await startAuthCallbackServer();
     const result = await host.apps.beginMcpOAuth({
       opensIn,
+      redirectUrl: appOAuthRedirectUrl(),
       slug,
       updatesTo: update.manifest,
     });
@@ -1445,6 +1465,7 @@ const setCredential = base
       });
     }
     setAppCredentials(input.slug, keptKeys(input.keys, input.origin));
+    await host.appConnections.forgetAccount({ slug: input.slug });
     const report = await host.apps.runAppTest(
       { slug: input.slug, timeoutMs: 60_000 },
       { signal },
@@ -1511,22 +1532,41 @@ const replaceCredential = base
       return { outcome: "failed" } as const;
     }
     setAppCredentials(slug, keptKeys([key], origin));
+    await host.appConnections.forgetAccount({ slug });
     await host.appStore.appChanged({ slug });
     return { outcome: "replaced" } as const;
   });
 
 /**
  * The user lets a local app's server run on this machine, from the card or
- * its page. The approval is pinned to the manifest they saw, and the test
- * that follows installs the package and starts the server for the first time.
+ * its page. The approval is pinned to the manifest they saw, so one that has
+ * come to run something else since the words were shown is refused, and the
+ * card shows what it runs now. The test that follows installs the package and
+ * starts the server for the first time.
  */
 const allow = base
-  .input(AnsweredOnCardSchema)
+  .input(
+    AnsweredOnCardSchema.extend({
+      /** What the card said would run (the list's `runs`), for a server it named. */
+      allowedToRun: z.string().optional(),
+    }),
+  )
   .handler(async ({ errors, input, signal }) => {
     const host = hostClient().internal;
     const loaded = await host.appStore.loadApp({ slug: input.slug });
     if (loaded.app === undefined) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
+    }
+    const { manifest, name } = loaded.app;
+    if (
+      manifest.type === "mcp-local" &&
+      manifest.runtime !== "bundled" &&
+      input.allowedToRun !== describeLocalLaunch(manifest, name)
+    ) {
+      await host.appStore.appChanged({ slug: input.slug });
+      throw errors.API_ERROR({
+        message: `${name} now runs ${describeLocalLaunch(manifest, name)}. Check that before you allow it.`,
+      });
     }
     if (input.chatId !== undefined) {
       await host.chatInfo.waitInChat({
@@ -1935,6 +1975,30 @@ const AppStepSchema = z.object({
   text: z.string(),
 });
 
+/** When the package an app's server is installed from was first published, or null where its registry does not say. */
+const packagePublished = base
+  .input(z.object({ slug: AppSlugSchema }))
+  .output(z.number().nullable())
+  .handler(async ({ input }) => {
+    const loaded = await hostClient().internal.appStore.loadApp({
+      slug: input.slug,
+    });
+    if (loaded.app === undefined) {
+      return null;
+    }
+    const { manifest } = loaded.app;
+    if (
+      manifest.type !== "mcp-local" ||
+      manifest.runtime === "app" ||
+      manifest.runtime === "bundled"
+    ) {
+      return null;
+    }
+    return (
+      (await packageFirstPublished(manifest.package, manifest.runtime)) ?? null
+    );
+  });
+
 /**
  * The steps of the way an app was set up on, each as it stands on this
  * computer now, or none for an app with no steps. Reading them is what
@@ -2110,6 +2174,7 @@ export const apps = {
   measureIcons,
   onThisMac,
   openedOnThisMac,
+  packagePublished,
   readyToSetUpClosed,
   read,
   remove,

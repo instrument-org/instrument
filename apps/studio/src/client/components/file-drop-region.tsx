@@ -27,8 +27,10 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 /**
  * A box that takes a dropped file, the composer's, and the only thing that
- * says so: its own outline, a little outside it, so the rest of the page
- * around it still takes what is held as the page does (a side, a split).
+ * says so: its own outline, a little outside it. With `takesPageFiles`,
+ * files let go anywhere on its side's page go to it too, under the same
+ * outline, and everything else over the rest of the page is still taken as
+ * the page does (a link as a tab, a split at the edge).
  * A place of Files' sidebar or Files menu held by the window's own drag goes
  * in as the folder it names, the way that folder dragged from Files' listing
  * does, under the same outline. A chat held, by the pointer or the
@@ -49,6 +51,7 @@ export function FileDropRegion({
   onFoldersDropped,
   onLinkDropped,
   ownChat,
+  takesPageFiles = false,
 }: DropHandlers & {
   children: ReactNode;
   className?: string;
@@ -60,6 +63,8 @@ export function FileDropRegion({
   onLinkDropped?: (url: string) => void;
   /** The chat the box writes in, which never goes with its own message. */
   ownChat?: ChatId;
+  /** Whether files let go on the rest of the side's page (`data-side-page`) attach here. */
+  takesPageFiles?: boolean;
   // Off where the box is not in front: every open tab stays mounted in one
   // web contents, so without this a single drop fans out to every tab's
   // composer.
@@ -180,6 +185,27 @@ export function FileDropRegion({
     if (!region || !enabled) {
       return;
     }
+    const area =
+      (takesPageFiles && region.closest<HTMLElement>("[data-side-page]")) ||
+      region;
+
+    /** Whether a drag at `event` is the box's: any over it, and files over the rest of its page. */
+    const isHere = (event: DragEvent) =>
+      carriesFiles(event) ||
+      (event.target instanceof Node && region.contains(event.target));
+
+    /**
+     * Whether files over the page would attach. A file this app put in the
+     * air counts once it was carried somewhere: onto the box from anywhere
+     * outside it, or back onto the page it left.
+     */
+    const attaches = (event: DragEvent) =>
+      carriesFiles(event) &&
+      !isSelfFileDrag(
+        event.target instanceof Node && region.contains(event.target)
+          ? region
+          : area,
+      );
 
     const endDrag = () => {
       unheard.stop();
@@ -198,19 +224,25 @@ export function FileDropRegion({
     const unheard = whenUnheard(endDrag);
 
     const handleDragEnter = (e: DragEvent) => {
+      if (!isHere(e)) {
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       dragDepthRef.current++;
       // Counted but not drawn: the depth has to stay balanced against the
       // leave that follows, while a ring would be offering to take a file this
       // app is in the middle of handing out.
-      if (carriesFiles(e) && !isSelfFileDrag(region)) {
+      if (attaches(e)) {
         setIsDragging(true);
         unheard.heard();
       }
     };
 
     const handleDragLeave = (e: DragEvent) => {
+      if (!isHere(e)) {
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       // A `dragleave` whose `dragenter` went to nobody is not this drag ending,
@@ -227,16 +259,23 @@ export function FileDropRegion({
     };
 
     const handleDragOver = (e: DragEvent) => {
+      if (!isHere(e)) {
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
+      setIsDragging(attaches(e));
       unheard.heard();
     };
 
     const handleDrop = (e: DragEvent) => {
+      if (!isHere(e)) {
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       // Read before `endDrag`, which is what clears it.
-      const isOwnDrag = isSelfFileDrag(region);
+      const isOwnDrag = carriesFiles(e) && !attaches(e);
       endDrag();
 
       // A file this app put in the air, let go again without ever leaving the
@@ -272,19 +311,19 @@ export function FileDropRegion({
       }
     };
 
-    region.addEventListener("dragenter", handleDragEnter);
-    region.addEventListener("dragleave", handleDragLeave);
-    region.addEventListener("dragover", handleDragOver);
-    region.addEventListener("drop", handleDrop);
+    area.addEventListener("dragenter", handleDragEnter);
+    area.addEventListener("dragleave", handleDragLeave);
+    area.addEventListener("dragover", handleDragOver);
+    area.addEventListener("drop", handleDrop);
 
     return () => {
       endDrag();
-      region.removeEventListener("dragenter", handleDragEnter);
-      region.removeEventListener("dragleave", handleDragLeave);
-      region.removeEventListener("dragover", handleDragOver);
-      region.removeEventListener("drop", handleDrop);
+      area.removeEventListener("dragenter", handleDragEnter);
+      area.removeEventListener("dragleave", handleDragLeave);
+      area.removeEventListener("dragover", handleDragOver);
+      area.removeEventListener("drop", handleDrop);
     };
-  }, [enabled, handlers]);
+  }, [enabled, handlers, takesPageFiles]);
 
   return (
     // `isolate` so the overlay stacks against this region's own contents and
@@ -294,6 +333,7 @@ export function FileDropRegion({
       // Where a side's page leaves files to this region rather than opening
       // them as tabs (`useSidePagesTarget`).
       {...(enabled ? { "data-file-drop-region": "" } : {})}
+      {...(enabled && takesPageFiles ? { "data-message-box": "" } : {})}
       ref={regionRef}
     >
       {children}

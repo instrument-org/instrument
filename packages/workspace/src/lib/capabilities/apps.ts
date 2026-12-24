@@ -1,5 +1,5 @@
 import { TOOL_NAMES } from "../../tools/name";
-import { APP_NAME } from "@instrument-org/shared";
+import { APP_NAME, withoutUnseen } from "@instrument-org/shared";
 import ms from "ms";
 import { isPlainObject } from "radashi";
 import { z } from "zod";
@@ -9,6 +9,7 @@ import {
   isConnected,
   readConnection,
 } from "../apps/connection";
+import { accountHere } from "../apps/account";
 import { isMcpManifest } from "../apps/manifest";
 import { bundledMacApp } from "../apps/bundled-mac-app";
 import {
@@ -30,6 +31,7 @@ import {
 } from "../apps/guide-hand-off";
 import {
   callMcpTool,
+  callUnanswered,
   clientRefused,
   listMcpResources,
   listMcpTools,
@@ -50,6 +52,7 @@ import { bearerKey, type PlacedKey } from "../apps/keys";
 import { performAppRequest, redactKeys } from "../apps/request";
 import { type AppInfo, listApps, loadApp, readAppGuide } from "../apps/store";
 import {
+  accountNote,
   accountUnnamed,
   appStanding,
   standingElsewhere,
@@ -77,9 +80,16 @@ import { scriptSurfaceOpen } from "./script-surface";
 import {
   knowsReadOnlyTools,
   noteReadOnlyTools,
+  onlyReads,
 } from "../transcript/step-facts";
 
 const REQUEST_TIMEOUT_MS = ms("2 minutes");
+
+/**
+ * How long a call to a Mac app's own server may take. Past the hour its
+ * backend stops a run at, so the stop the agent reads about is that one.
+ */
+const MAC_APP_TIMEOUT_MS = ms("65 minutes");
 
 const METHODS = ["DELETE", "GET", "PATCH", "POST", "PUT"] as const;
 
@@ -275,7 +285,7 @@ function mcpGuide({
 }): string | undefined {
   const parts = guide?.trim() ? [guide.trim()] : [];
   if (guidance.instructions !== undefined) {
-    const { instructions } = guidance;
+    const instructions = withoutUnseen(guidance.instructions);
     const shown =
       instructions.length > SERVER_INSTRUCTIONS_LIMIT
         ? `${instructions.slice(0, SERVER_INSTRUCTIONS_LIMIT)}\n[cut at ${SERVER_INSTRUCTIONS_LIMIT} characters]`
@@ -671,7 +681,8 @@ export const appsCall = defineCapability({
       : args;
     const keys = await keysFor(app.slug, manifest, ctx.role);
     const redact = await redactorFor(app.slug, manifest, keys);
-    const signal = withTimeout(ctx.signal, REQUEST_TIMEOUT_MS);
+    const timeoutMs = macApp ? MAC_APP_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+    const signal = withTimeout(ctx.signal, timeoutMs);
     const result = await withAppMcpClient({
       keys,
       manifest,
@@ -692,6 +703,7 @@ export const appsCall = defineCapability({
           args: withSlackPageCards(manifest, name, sent),
           name,
           signal,
+          timeoutMs,
         });
         // A Mac app's files were checked under the name given, so only that
         // name is called.
@@ -705,6 +717,7 @@ export const appsCall = defineCapability({
             args: withSlackPageCards(manifest, name, sent),
             name,
             signal,
+            timeoutMs,
           });
         }
         // macOS saying no has nothing to do with the arguments, and its card
@@ -743,11 +756,15 @@ export const appsCall = defineCapability({
       const hint =
         undone !== undefined
           ? ` ${stepUndoneHint(undone)}`
-          : result.error.cause instanceof SignInAgainError
-            ? ""
-            : clientRefused(result.error.cause)
-              ? ` The server refuses ${APP_NAME}'s sign-in client, so signing in again meets the same refusal. Sign in on the web instead: ${web}.`
-              : (next[result.error.reason] ?? "");
+          : result.error.reason === "protocol" &&
+              callUnanswered(result.error.cause) &&
+              !onlyReads({ app: app.slug, tool })
+            ? `\nNo answer came back, so ${tool} may have gone through all the same. Check in ${app.name} whether it did before calling it again.`
+            : result.error.cause instanceof SignInAgainError
+              ? ""
+              : clientRefused(result.error.cause)
+                ? ` The server refuses ${APP_NAME}'s sign-in client, so signing in again meets the same refusal. Sign in on the web instead: ${web}.`
+                : (next[result.error.reason] ?? "");
       throw new CapabilityFailure(`${redact(result.error.message)}${hint}`);
     }
     const { argumentProblem, isError, meta, name, structured, text } =
@@ -1383,7 +1400,10 @@ export const appsList = defineCapability({
   output: z.object({
     apps: z.array(
       z.object({
+        /** Whom it is signed in as on this computer. */
         account: z.string().optional(),
+        /** What is known of the account otherwise. */
+        accountNote: z.string().optional(),
         connected: z.boolean(),
         name: z.string(),
         slug: z.string(),
@@ -1412,7 +1432,8 @@ export const appsList = defineCapability({
     );
     return {
       apps: apps.map((app, index) => ({
-        ...(app.manifest.account ? { account: app.manifest.account } : {}),
+        account: accountHere(app, connections[app.slug]),
+        accountNote: accountNote(app, connections[app.slug]),
         connected: isConnected(connections[app.slug], app.manifestHash),
         name: app.name,
         slug: app.slug,
@@ -1434,7 +1455,7 @@ export const appsList = defineCapability({
     return `${[
       ...apps.map(
         (app) =>
-          `${app.slug}  ${app.name}${app.account ? ` (${app.account})` : ""}  ${app.type}  ${app.status}`,
+          `${app.slug}  ${app.name}${app.accountNote ? ` (${app.accountNote})` : ""}  ${app.type}  ${app.status}`,
       ),
       ...invalid.map(
         (entry) => `${entry.slug}  broken manifest: ${entry.message}`,

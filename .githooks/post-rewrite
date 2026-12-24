@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# After a rebase, fetches the bundled tools the new base pins
+# (scripts/fetch-bundled-tools.sh).
+[[ "${1:-}" == rebase ]] || exit 0
+script="$(git rev-parse --show-toplevel)/scripts/fetch-bundled-tools.sh"
+# A checkout of a branch from before this script has none to run.
+[[ -x "$script" ]] || exit 0
+exec "$script"

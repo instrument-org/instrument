@@ -4,7 +4,7 @@ import ms from "ms";
 import fs from "node:fs";
 import path from "node:path";
 import { MessageChannel } from "node:worker_threads";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { createMemoryAppsConfig } from "../apps/memory-config";
 import { type Copier, runCopier } from "../local-records/copier";
@@ -78,6 +78,12 @@ vi.mock(import("./copier-from-main"), () => ({
     standIn.installCopier();
   },
 }));
+vi.mock(import("../chat/next-message"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  nextMessageSettingChanged: () => {
+    standIn.happened.push("suggestions read again");
+  },
+}));
 vi.mock(import("./main-contract"), async (importOriginal) => {
   const { telemetryFromMain } = await import("./main-contract/telemetry");
   return {
@@ -98,6 +104,13 @@ vi.mock(import("./main-contract"), async (importOriginal) => {
 });
 
 const dir = withTempDir("host-boot");
+
+// Each test boots a fresh copy of the host's modules (`bootHost`); the first
+// transform of that graph takes seconds on a loaded machine, so it is paid
+// here rather than inside the first test's time limit.
+beforeAll(async () => {
+  await import("./boot");
+}, 60_000);
 
 const closing: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -431,5 +444,32 @@ describe("the host's boot", () => {
     await expect(
       second.host.workspace.chats.byId({ id }),
     ).resolves.toMatchObject({ id });
+  });
+
+  it("has the suggestions read again only when main says suggesting turned on or off", async () => {
+    const main = makeMain();
+    const { host, sendMainState, start } = await bootHost(main, 1);
+    const started = start();
+    await sendMainState();
+    await started;
+    const { preferences } = mainStateOf(main.config);
+    const post = (seq: number, maySuggestNextMessage: boolean) =>
+      host.internal.inbox.post({
+        messages: [
+          {
+            changed: { preferences: { ...preferences, maySuggestNextMessage } },
+            type: "mainStateChanged",
+          },
+        ],
+        seq,
+      });
+
+    await post(2, preferences.maySuggestNextMessage);
+    await post(3, !preferences.maySuggestNextMessage);
+    await post(4, !preferences.maySuggestNextMessage);
+
+    expect(
+      standIn.happened.filter((what) => what === "suggestions read again"),
+    ).toHaveLength(1);
   });
 });

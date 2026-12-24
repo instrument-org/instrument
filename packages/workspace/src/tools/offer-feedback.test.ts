@@ -1,6 +1,10 @@
 import { okAsync } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { recordConnection } from "../lib/apps/connection";
+import { AppSlugSchema } from "../lib/apps/manifest";
+import { createMemoryAppsConfig } from "../lib/apps/memory-config";
+import { loadApp, writeApp } from "../lib/apps/store";
 import { ChatReads } from "../lib/chat-reads";
 import { ownHistory } from "../lib/records/fold";
 
@@ -38,6 +42,7 @@ beforeEach(async () => {
 });
 
 async function offer(attach?: {
+  app?: string;
   reportId?: string;
   userAsked?: boolean;
   windowPicture?: boolean;
@@ -134,6 +139,78 @@ describe("offer_feedback", () => {
         offered: false,
         reason: "background",
       });
+    });
+  });
+
+  describe("when an app the directory doesn't list has worked", () => {
+    let sites = 0;
+    /** Sets up a connected web app, at an address no other test suggested. */
+    async function connectedApp({ connected = true } = {}) {
+      const slug = "clio";
+      setWorkspaceConfig({
+        ...getWorkspaceConfig(),
+        apps: createMemoryAppsConfig(),
+      });
+      await writeApp({
+        guide: "",
+        manifest: { type: "web", url: `https://clio-${++sites}.example.com` },
+        name: "Clio",
+        slug: AppSlugSchema.parse(slug),
+      });
+      if (connected) {
+        await recordConnection(slug, {
+          manifestHash: (await loadApp(slug))._unsafeUnwrap().manifestHash,
+          status: "connected",
+        });
+      }
+      return slug;
+    }
+    const suggestion = { offered: true, suggestion: { name: "Clio" } };
+    const none = { offered: false, reason: "recent" };
+
+    it("offers to suggest it once, whatever other offers came lately, and counts as none of them", async () => {
+      const last = new Date();
+      await recordFeedbackOffer(last);
+      const app = await connectedApp();
+      expect(await offer({ app })).toEqual(suggestion);
+      expect(await offer({ app })).toEqual(none);
+      expect(await lastFeedbackOffer()).toEqual(last);
+      expect(await offer({ app: await connectedApp() })).toEqual(suggestion);
+    });
+
+    it("offers it again when the person asks", async () => {
+      const app = await connectedApp();
+      expect(await offer({ app })).toEqual(suggestion);
+      expect(await offer({ app, userAsked: true })).toEqual(suggestion);
+    });
+
+    it("offers nothing for an app that isn't connected or set up, or with offers off", async () => {
+      expect(
+        await offer({ app: await connectedApp({ connected: false }) }),
+      ).toEqual(none);
+      expect(await offer({ app: "never-set-up" })).toEqual(none);
+      const app = await connectedApp();
+      setWorkspaceConfig({
+        ...getWorkspaceConfig(),
+        mayOfferFeedback: () => false,
+      });
+      expect(await offer({ app })).toEqual(none);
+    });
+
+    it("leaves the chat its own offer to report a problem", () => {
+      expect(
+        offeredIn([
+          {
+            parts: [
+              {
+                output: suggestion,
+                state: "output-available",
+                type: "tool-offer_feedback",
+              },
+            ],
+          } as unknown as SessionMessage.WithParts,
+        ]),
+      ).toBe(false);
     });
   });
 

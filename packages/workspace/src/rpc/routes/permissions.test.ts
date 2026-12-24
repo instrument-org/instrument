@@ -3,7 +3,15 @@ import { call } from "@orpc/server";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { setChatModel } from "../../lib/chat-settings";
 import { publisher } from "../publisher";
@@ -15,10 +23,15 @@ import {
   closeAsksOf,
   openAdminCommands,
   openPermissionAsks,
+  chatAskStates,
   recordAsk,
   recordPick,
 } from "../../lib/chat/asks";
-import { driveAsks, driveOwedAsks } from "../../lib/chat/drive-asks";
+import {
+  closePassedCheck,
+  driveAsks,
+  driveOwedAsks,
+} from "../../lib/chat/drive-asks";
 import { thisDevice } from "../../lib/chat/asks";
 import { chatGrants } from "../../lib/chat/grants";
 import { openAsks } from "../../lib/chat/open-asks";
@@ -49,6 +62,7 @@ import {
 } from "../../lib/workspace-config";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
+import { browserTargetOf } from "../../types";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
 import { type WorkspaceRPCContext } from "../base";
@@ -326,8 +340,16 @@ describe("permissions.answer", () => {
 
   it("wakes every session that asked on the card", async () => {
     const { chatId, own, task } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: task }, "folder", "/Users/me/Pantry");
-    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    await recordAsk(
+      { chatId, sessionId: task, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
     const cards = await openAsks(chatId);
     expect(cards).toHaveLength(1);
     const sentBefore = sent.length;
@@ -355,8 +377,16 @@ describe("permissions.answer", () => {
 
   it("records one denial for the chat when the person says not now to a card two sessions asked on", async () => {
     const { chatId, own, task } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: task }, "folder", "/Users/me/Pantry");
-    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    await recordAsk(
+      { chatId, sessionId: task, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
     const [card] = await openAsks(chatId);
     const sentBefore = sent.length;
 
@@ -407,7 +437,7 @@ describe("permissions.answer", () => {
       const here = await chatWithTask();
       const elsewhere = await chatWithTask();
       await recordAsk(
-        { chatId: here.chatId, sessionId: here.own },
+        { chatId: here.chatId, sessionId: here.own, signal: undefined },
         "app",
         name,
       );
@@ -442,7 +472,7 @@ describe("permissions.answer", () => {
     const here = await chatWithTask();
     const elsewhere = await chatWithTask();
     await recordAsk(
-      { chatId: here.chatId, sessionId: here.own },
+      { chatId: here.chatId, sessionId: here.own, signal: undefined },
       "app",
       "Contacts",
     );
@@ -463,7 +493,11 @@ describe("permissions.answer", () => {
   describe("a card for the location", () => {
     async function locationCard() {
       const { chatId, own } = await chatWithTask();
-      await recordAsk({ chatId, sessionId: own }, "location", "your location");
+      await recordAsk(
+        { chatId, sessionId: own, signal: undefined },
+        "location",
+        "your location",
+      );
       const [card] = await openAsks(chatId);
       expect(card).toMatchObject({ kind: "location" });
       return { card, chatId, own };
@@ -511,9 +545,14 @@ describe("permissions.answer", () => {
     const notes = `${home}/notes.txt`;
     async function fileCard() {
       const { chatId, own } = await chatWithTask();
-      await recordAsk({ chatId, sessionId: own }, "folder", notes, {
-        file: true,
-      });
+      await recordAsk(
+        { chatId, sessionId: own, signal: undefined },
+        "folder",
+        notes,
+        {
+          file: true,
+        },
+      );
       const [card] = await openAsks(chatId);
       expect(card).toMatchObject({ file: true, kind: "folder", target: notes });
       return { card, chatId, own };
@@ -575,7 +614,11 @@ describe("permissions.answer", () => {
 
     it("refuses the home folder's choice on a folder's card", async () => {
       const { chatId, own } = await chatWithTask();
-      await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+      await recordAsk(
+        { chatId, sessionId: own, signal: undefined },
+        "folder",
+        "/Users/me/Pantry",
+      );
       const [card] = await openAsks(chatId);
 
       await expect(
@@ -618,7 +661,11 @@ describe("permissions.answer", () => {
     forgetRecordedActions();
     const start = Date.now();
     const { chatId, own } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
     const [card] = await openAsks(chatId);
 
     await call(
@@ -646,7 +693,7 @@ describe("permissions.answer", () => {
   it("counts the other chats a folder was allowed in on its card", async () => {
     const first = await chatWithTask();
     await recordAsk(
-      { chatId: first.chatId, sessionId: first.own },
+      { chatId: first.chatId, sessionId: first.own, signal: undefined },
       "folder",
       "/Users/me/Pantry",
     );
@@ -658,7 +705,7 @@ describe("permissions.answer", () => {
     );
     const second = await chatWithTask();
     await recordAsk(
-      { chatId: second.chatId, sessionId: second.own },
+      { chatId: second.chatId, sessionId: second.own, signal: undefined },
       "folder",
       "/Users/me/Pantry",
     );
@@ -670,8 +717,16 @@ describe("permissions.answer", () => {
 
   it("wakes the askers of a declined card when the refusal cannot be kept", async () => {
     const { chatId, own, task } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: task }, "folder", "/Users/me/Pantry");
-    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    await recordAsk(
+      { chatId, sessionId: task, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
     const [card] = await openAsks(chatId);
     const sentBefore = sent.length;
     failing.denial = true;
@@ -697,8 +752,16 @@ describe("permissions.answer", () => {
 
   it("answers a card by its own outcome when another card taken with it fails", async () => {
     const { chatId, own, task } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: task }, "folder", "/Users/me/Cellar");
-    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    await recordAsk(
+      { chatId, sessionId: task, signal: undefined },
+      "folder",
+      "/Users/me/Cellar",
+    );
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
     const cards = await openPermissionAsks(chatId);
     const cellar = cards.find((card) => card.target === "/Users/me/Cellar");
     const pantry = cards.find((card) => card.target === "/Users/me/Pantry");
@@ -731,8 +794,16 @@ describe("permissions.answer", () => {
 
   it("says not now to every card at once", async () => {
     const { chatId, own } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
-    await recordAsk({ chatId, sessionId: own }, "app", "Contacts");
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "app",
+      "Contacts",
+    );
 
     await call(permissions.declineAll, { id: chatId }, { context: context() });
 
@@ -744,13 +815,18 @@ describe("permissions.answer", () => {
 
   it("skips a card asking to choose files with the rest", async () => {
     const { chatId, own } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
     await recordPick(
       {
         chatId,
         messageId: StoreId.newMessageId(),
         partId: StoreId.newPartId(),
         sessionId: own,
+        signal: undefined,
       },
       {
         of: "files",
@@ -769,7 +845,11 @@ describe("permissions.answer", () => {
 
   it("lets a folder's card go, closed and unanswered, for files chosen on it", async () => {
     const { chatId, own } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
     const [card] = await openAsks(chatId);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "chosen-"));
     const list = path.join(dir, "list.txt");
@@ -806,7 +886,11 @@ describe("permissions.answer", () => {
 
   it("retries only a card macOS refused", async () => {
     const { chatId, own } = await chatWithTask();
-    await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+    await recordAsk(
+      { chatId, sessionId: own, signal: undefined },
+      "folder",
+      "/Users/me/Pantry",
+    );
     const [card] = await openAsks(chatId);
     await expect(
       call(
@@ -833,7 +917,11 @@ describe("permissions.answer", () => {
     it("says macOS is asking while its prompt is up, then settles on the answer", async () => {
       const { chatId, own } = await chatWithTask();
       const desktop = path.join(os.homedir(), "Desktop", "Pantry");
-      await recordAsk({ chatId, sessionId: own }, "folder", desktop);
+      await recordAsk(
+        { chatId, sessionId: own, signal: undefined },
+        "folder",
+        desktop,
+      );
       promptShown(true);
       const [card] = await openAsks(chatId);
       let answerMacos: (look: "system") => void = () => {};
@@ -874,7 +962,7 @@ describe("permissions.answer", () => {
         const downloads = path.join(os.homedir(), "Downloads");
         // What a command's watch records once a prompt showed.
         await recordAsk(
-          { chatId, sessionId: own, waits: true },
+          { chatId, sessionId: own, waits: true, signal: undefined },
           "folder",
           downloads,
           { allowed: "allowed", status: "macos-asking" },
@@ -900,10 +988,15 @@ describe("permissions.answer", () => {
       const { chatId, own } = await chatWithTask();
       const downloads = path.join(os.homedir(), "Downloads");
       // What ask_permission records once macOS's prompt showed.
-      await recordAsk({ chatId, sessionId: own }, "folder", downloads, {
-        allowed: "allowed",
-        status: "macos-asking",
-      });
+      await recordAsk(
+        { chatId, sessionId: own, signal: undefined },
+        "folder",
+        downloads,
+        {
+          allowed: "allowed",
+          status: "macos-asking",
+        },
+      );
       const [card] = await openAsks(chatId);
       const sentBefore = sent.length;
       // The person already answered the prompt, so the look gets in at once.
@@ -925,7 +1018,11 @@ describe("permissions.answer", () => {
     it("says a folder only its own app opens is private, and its OK wakes the asker with that rather than a no", async () => {
       const { chatId, own } = await chatWithTask();
       const start = Date.now();
-      await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+      await recordAsk(
+        { chatId, sessionId: own, signal: undefined },
+        "folder",
+        "/Users/me/Pantry",
+      );
       const [card] = await openAsks(chatId);
       macos.look = () => Promise.resolve("system");
 
@@ -970,7 +1067,11 @@ describe("permissions.answer", () => {
     it("keeps a folder macOS refuses open with the yes, and wakes the askers once a retry gets in", async () => {
       const { chatId, own } = await chatWithTask();
       const desktop = path.join(os.homedir(), "Desktop", "Pantry");
-      await recordAsk({ chatId, sessionId: own }, "folder", desktop);
+      await recordAsk(
+        { chatId, sessionId: own, signal: undefined },
+        "folder",
+        desktop,
+      );
       const [card] = await openAsks(chatId);
       const sentBefore = sent.length;
       macos.look = () => Promise.resolve("system");
@@ -1002,11 +1103,15 @@ describe("permissions.answer", () => {
     it("joins an Allow from another window to the look already running", async () => {
       const { chatId, own, task } = await chatWithTask();
       await recordAsk(
-        { chatId, sessionId: task },
+        { chatId, sessionId: task, signal: undefined },
         "folder",
         "/Users/me/Pantry",
       );
-      await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+      await recordAsk(
+        { chatId, sessionId: own, signal: undefined },
+        "folder",
+        "/Users/me/Pantry",
+      );
       const [card] = await openAsks(chatId);
       const sentBefore = sent.length;
       let answerMacos: (look: "open") => void = () => {};
@@ -1038,7 +1143,11 @@ describe("permissions.answer", () => {
 
     it("wakes with only the not now given while macOS was still asking", async () => {
       const { chatId, own } = await chatWithTask();
-      await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Pantry");
+      await recordAsk(
+        { chatId, sessionId: own, signal: undefined },
+        "folder",
+        "/Users/me/Pantry",
+      );
       const [card] = await openAsks(chatId);
       const sentBefore = sent.length;
       let answerMacos: (look: "open") => void = () => {};
@@ -1136,7 +1245,12 @@ describe("permissions.answer", () => {
       await computer("Studio Mac", owner().device);
       const pantry = "/Users/me/Pantry";
       await recordAsk(
-        { chatId: ref.chatId, reason: "To stock it.", sessionId: ref.task },
+        {
+          chatId: ref.chatId,
+          reason: "To stock it.",
+          sessionId: ref.task,
+          signal: undefined,
+        },
         "folder",
         pantry,
       );
@@ -1210,6 +1324,7 @@ describe("permissions.answer", () => {
             chatId: ref.chatId,
             reason: "Changes the time zone to Eastern Time.",
             sessionId: ref.own,
+            signal: undefined,
           },
           "admin",
           command,
@@ -1419,11 +1534,16 @@ describe("permissions.answer", () => {
       const { chatId, own } = await chatWithTask();
       chatIdNow = chatId;
       await computer("Studio Mac", owner().device);
-      await recordAsk({ chatId, sessionId: own }, "folder", "/Users/me/Work", {
-        allowed: "allowed",
-        programs: ["C:\\Program Files\\Instrument\\Instrument.exe"],
-        status: "windows-blocked",
-      });
+      await recordAsk(
+        { chatId, sessionId: own, signal: undefined },
+        "folder",
+        "/Users/me/Work",
+        {
+          allowed: "allowed",
+          programs: ["C:\\Program Files\\Instrument\\Instrument.exe"],
+          status: "windows-blocked",
+        },
+      );
       const [card] = await openAsks(chatId);
       const phone = await computer("Alex's iPhone");
 
@@ -1511,7 +1631,11 @@ describe("permissions.answer", () => {
       chatIdNow = chatId;
       await computer("Studio Mac", owner().device);
       // A target no folder rule can be written for.
-      await recordAsk({ chatId, sessionId: own }, "folder", "not/a/full/path");
+      await recordAsk(
+        { chatId, sessionId: own, signal: undefined },
+        "folder",
+        "not/a/full/path",
+      );
       const [card] = await openAsks(chatId);
       const phone = await computer("Alex's iPhone");
       await on(phone, () => answer(chatId, card?.id ?? "", "always"));
@@ -1538,9 +1662,14 @@ describe("permissions.answer", () => {
       const { chatId, own } = await chatWithTask();
       chatIdNow = chatId;
       const tab = StoreId.newTabId();
-      await recordAsk({ chatId, sessionId: own }, "page", tab, {
-        page: { title: "Cart", url: "https://example.com/cart" },
-      });
+      await recordAsk(
+        { chatId, sessionId: own, signal: undefined },
+        "page",
+        tab,
+        {
+          page: { title: "Cart", url: "https://example.com/cart" },
+        },
+      );
       const [card] = await openAsks(chatId);
       let moveTab: (() => void) | undefined;
       const stopWindow = publisher.subscribe("window.tab", (ask) => {
@@ -1584,6 +1713,106 @@ describe("permissions.answer", () => {
         stopWindow();
         stopWatcher();
       }
+    });
+
+    it("closes a page's card once its human check passes, unless it was answered first", async () => {
+      const { chatId, own } = await chatWithTask();
+      chatIdNow = chatId;
+      const stopWindow = publisher.subscribe("window.tab", (ask) => {
+        publisher.publish("window.tabDone", {
+          id: ask.id,
+          pages: [],
+          requestId: ask.requestId,
+        });
+      });
+      onTestFinished(stopWindow);
+      const raise = async () => {
+        const id = await recordAsk(
+          { chatId, sessionId: own, signal: undefined },
+          "page",
+          StoreId.newTabId(),
+          { page: { title: "Cart", url: "https://example.com/cart" } },
+        );
+        const ask = (await chatAskStates(chatId)).find(
+          (state) => state.ask.id === id,
+        )?.ask;
+        if (ask?.kind !== "permission") {
+          throw new Error("no card was raised");
+        }
+        return ask;
+      };
+      const outcomeOf = async (id: string) =>
+        (await chatAskStates(chatId)).find(({ ask }) => ask.id === id)?.ask
+          .stage;
+
+      const passed = await raise();
+      const sentBefore = sent.length;
+      await closePassedCheck(chatId, passed);
+      await driveAsks(chatId, context().workspaceRef);
+      expect(await openAsks(chatId)).toEqual([]);
+      expect(await outcomeOf(passed.id)).toMatchObject({
+        outcome: { data: { answer: "allowed", checkPassed: true } },
+        woken: true,
+      });
+      expect(wokenSince(sentBefore)).toEqual([
+        { answer: ["allowed"], sessionId: own },
+      ]);
+
+      const skipped = await raise();
+      await answer(chatId, skipped.id, "declined");
+      await closePassedCheck(chatId, skipped);
+      expect(await outcomeOf(skipped.id)).toMatchObject({
+        outcome: { data: { answer: "declined" } },
+      });
+    });
+
+    it("says where a page with no tab is, never that it closed, while the chat is in no group", async () => {
+      const { chatId, own } = await chatWithTask();
+      const before = getWorkspaceConfig();
+      const tabId = StoreId.newTabId();
+      setWorkspaceConfig({
+        ...before,
+        answerTabAsk: () => Promise.resolve({ windows: [] }),
+        browser: {
+          ...before.browser,
+          getTargetAddress: () => "https://example.com/review",
+        },
+        tablessPages: {
+          backToNoGroup: () => undefined,
+          keep: () => undefined,
+          list: () => [{ chatId, tabId, targetId: browserTargetOf(tabId) }],
+        },
+      });
+      onTestFinished(() => {
+        setWorkspaceConfig(before);
+      });
+      const answered = async (tab: string) => {
+        const id = await recordAsk(
+          { chatId, sessionId: own, signal: undefined },
+          "page",
+          tab,
+          { page: { title: "Cart", url: "https://example.com/cart" } },
+        );
+        const stateOf = async () =>
+          (await chatAskStates(chatId)).find(({ ask }) => ask.id === id)?.ask;
+        const ask = await stateOf();
+        if (ask?.kind !== "permission") {
+          throw new Error("no card was raised");
+        }
+        await closePassedCheck(chatId, ask);
+        const stage = (await stateOf())?.stage;
+        return stage && "outcome" in stage ? stage.outcome : undefined;
+      };
+
+      expect(await answered(tabId)).toMatchObject({
+        data: { page: { url: "https://example.com/review" } },
+      });
+      // A tab the person opened, which the window can't say left the chat.
+      const other = await answered(StoreId.newTabId());
+      expect(other).toMatchObject({
+        data: { page: { url: "https://example.com/cart" } },
+      });
+      expect(other).not.toHaveProperty("data.closed");
     });
 
     /** A clock as it read half an hour ago, past when an answer stays fresh. */
@@ -1724,12 +1953,12 @@ describe("permissions.answer", () => {
       await computer("Studio Mac", owner().device);
       // Asked first, so a pass reaches it first.
       const cellar = await recordAsk(
-        { chatId, sessionId: own },
+        { chatId, sessionId: own, signal: undefined },
         "folder",
         "/Users/me/Cellar",
       );
       const pantry = await recordAsk(
-        { chatId, sessionId: task },
+        { chatId, sessionId: task, signal: undefined },
         "folder",
         "/Users/me/Pantry",
       );
@@ -1772,7 +2001,7 @@ describe("permissions.answer", () => {
         modelGate.wait = () => Promise.resolve();
         const late = await chatTaskFor(chatId, { title: "Count the jars" });
         await recordAsk(
-          { chatId, sessionId: late },
+          { chatId, sessionId: late, signal: undefined },
           "folder",
           "/Users/me/Pantry",
         );

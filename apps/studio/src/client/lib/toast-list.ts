@@ -9,8 +9,33 @@ import type { MouseEvent, ReactNode } from "react";
 // clock starts again. One dismissed stays a moment longer, on its way out,
 // so the toaster can play its exit.
 
-/** A toast's title or second line, or what draws it when it is shown. */
+/** A toast's title or sentence, or what draws it when it is shown. */
 export type ToastText = (() => ReactNode) | ReactNode;
+
+/**
+ * One line under a toast's title, cut in its middle where it doesn't fit: the
+ * name of what the toast is about, or a few words such as "12 of 40".
+ */
+export type ToastLine =
+  | string
+  | {
+      /** Words after the name that are never cut, as "and 13 more". */
+      after?: string;
+      /** Keeps a file name's extension whole. */
+      isFile?: boolean;
+      /** A small picture of it (14px), for a toast led by its kind's mark. */
+      icon?: ReactNode;
+      text: string;
+    };
+
+/** A toast's line as one string, as the action log keeps it. */
+export function lineText(line: ToastLine): string {
+  return typeof line === "string"
+    ? line
+    : line.after === undefined
+      ? line.text
+      : `${line.text} ${line.after}`;
+}
 
 /** A button on a toast. The action's click may keep the toast up by preventing it. */
 export type ToastButton = {
@@ -23,15 +48,24 @@ export type ToastOptions = {
   action?: ReactNode | ToastButton;
   cancel?: ReactNode | ToastButton;
   classNames?: { toast?: string };
+  /** A sentence under the title and its line, which wraps and is never cut. */
   description?: ToastText;
   /** In ms; `Infinity` keeps it up until it is dismissed. */
   duration?: number;
+  /** A mark in place of its kind's. */
   icon?: ReactNode;
   id?: number | string;
+  /** Sets the line beside the title, all on one row, for a small confirmation. */
+  isRow?: boolean;
+  /** A picture of what the toast is about, 36px tall, in place of its mark (`components/toast-leads.tsx`). */
+  lead?: ReactNode;
+  line?: ToastLine;
   /** Called when its time runs out. */
   onAutoClose?: (toast: Toast) => void;
   /** Called when it is closed, swiped away or dismissed, but not when its action or cancel takes it away. */
   onDismiss?: (toast: Toast) => void;
+  /** How far along its work is, from 0 to 100, as a bar under the words. */
+  progress?: number;
 };
 
 export function isToastButton(

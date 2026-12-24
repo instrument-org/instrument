@@ -8,7 +8,7 @@ import { type WindowTabAction } from "../../schemas/window-tab";
 import { browserTargetOf } from "../../types";
 import { createTablessPagesHost } from "../../test/helpers/tabless-pages-host";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { chatPageTabs } from "./chat-page-tabs";
+import { chatPageTabs, chatTabs } from "./chat-page-tabs";
 import { askWindow, tablessPagesOf } from "./window-tab";
 
 const chatId = ChatIdSchema.parse("read-the-menu");
@@ -169,4 +169,60 @@ it("lists the chat's page with no tab after its tabs, once", async () => {
     shown,
     tabId,
   ]);
+});
+
+it("lists the tabs the chat's agents opened, and the one the person is in, while the chat is in no tab group", async () => {
+  const draft = StoreId.newTabId();
+  setWorkspaceConfig({
+    ...getWorkspaceConfig(),
+    answerTabAsk: () =>
+      Promise.resolve({
+        opened: [{ id: draft, title: "Draft", url: "https://example.com/" }],
+        windows: [
+          {
+            groups: [
+              {
+                focused: 0,
+                group: { id: "group_a" },
+                sides: [
+                  {
+                    tabs: [
+                      {
+                        address: "https://example.com/",
+                        id: draft,
+                        isUp: true,
+                        kind: "website",
+                        title: "Draft",
+                      },
+                    ],
+                  },
+                ],
+                title: "Draft",
+              },
+            ],
+          },
+        ],
+      }),
+  });
+
+  const tabs = await chatTabs(chatId);
+
+  expect(tabs?.pages.map((page) => page.id)).toEqual([draft, tabId]);
+  expect(tabs?.workedIn).toBe(draft);
+  expect(tabs?.standing).toBeUndefined();
+});
+
+it("lists the chat's pages with no tab while the chat is in no tab group", async () => {
+  // As the window answers for a chat open in none of its groups, one the
+  // person drives from another computer: the windows, and no group's pages.
+  setWorkspaceConfig({
+    ...getWorkspaceConfig(),
+    answerTabAsk: () => Promise.resolve({ windows: [{ groups: [] }] }),
+  });
+
+  const tabs = await chatTabs(chatId);
+
+  expect(tabs?.pages.map((page) => page.id)).toEqual([tabId]);
+  // Which tabs stand in a group of the chat's is not known, rather than none.
+  expect(tabs?.standing).toBeUndefined();
 });

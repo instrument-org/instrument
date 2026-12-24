@@ -91,7 +91,7 @@ export function StripCaptures({ cellClass }: { cellClass: string }) {
                   openCaptureEditor(capture);
                 }}
                 onTrash={(capture) => {
-                  void trashCapture(capture.name);
+                  void trashCapture(capture);
                 }}
               />
             )}

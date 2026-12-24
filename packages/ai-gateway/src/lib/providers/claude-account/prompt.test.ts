@@ -323,6 +323,68 @@ describe("replayFrames", () => {
     `);
   });
 
+  it("answers a call whose ID Claude refuses with its own result", () => {
+    const frames = replayFrames(
+      [
+        { content: [{ text: "add them", type: "text" }], role: "user" },
+        {
+          content: [
+            {
+              input: {},
+              toolCallId: "functions.bash:0",
+              toolName: "bash",
+              type: "tool-call",
+            },
+          ],
+          role: "assistant",
+        },
+        {
+          content: [
+            {
+              output: { type: "text", value: "42" },
+              toolCallId: "functions.bash:0",
+              toolName: "bash",
+              type: "tool-result",
+            },
+          ],
+          role: "tool",
+        },
+      ],
+      "mcp__instrument__",
+    );
+    expect(frames.slice(1)).toMatchInlineSnapshot(`
+      [
+        {
+          "content": [
+            {
+              "id": "toolu_8497fe9cce69aff0aa7025efd9339081215bcf45",
+              "input": {},
+              "name": "mcp__instrument__bash",
+              "type": "tool_use",
+            },
+          ],
+          "model": undefined,
+          "role": "assistant",
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "42",
+                  "type": "text",
+                },
+              ],
+              "tool_use_id": "toolu_8497fe9cce69aff0aa7025efd9339081215bcf45",
+              "type": "tool_result",
+            },
+          ],
+          "role": "user",
+        },
+      ]
+    `);
+  });
+
   // A task's fork of its chat's transcript ends on the user's request, and
   // carries on with the chat's step that started it.
   it("starts on a reply only onto a transcript that ends on the user's side", () => {

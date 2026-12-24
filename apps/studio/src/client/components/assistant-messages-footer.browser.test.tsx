@@ -11,6 +11,11 @@ import { AssistantMessagesFooter } from "./assistant-messages-footer";
 
 const sessionId = StoreId.newSessionId();
 const messageId = StoreId.newMessageId();
+/** Whether the reply's file still holds what the reply left. */
+const file = vi.hoisted(() => ({ isAsLeft: true }));
+const info = vi.hoisted(() => vi.fn());
+
+vi.mock("@/client/lib/toast", () => ({ toast: { info } }));
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
@@ -18,13 +23,21 @@ vi.mock("@/client/rpc/client", async () => ({
       chats: {
         undoableReplies: {
           queryOptions: () => ({
-            queryFn: () => [
-              {
-                back: [{ copy: "/v1.svg", file: "/Users/mac-user/turtle.svg" }],
-                messageId,
-                stay: [],
-              },
-            ],
+            queryFn: () =>
+              file.isAsLeft
+                ? [
+                    {
+                      back: [
+                        {
+                          copy: "/v1.svg",
+                          file: "/Users/mac-user/turtle.svg",
+                        },
+                      ],
+                      messageId,
+                      stay: [],
+                    },
+                  ]
+                : [],
             queryKey: ["undoable"],
           }),
         },
@@ -176,6 +189,29 @@ describe("AssistantMessagesFooter at narrow widths", () => {
     document.fonts.add(face);
     await face.load();
     await expect.poll(() => row?.innerText).toContain("12s");
+  });
+});
+
+describe("AssistantMessagesFooter's Undo changes", () => {
+  it("says the file has changed when it was edited after the button showed", async () => {
+    onTestFinished(() => {
+      file.isAsLeft = true;
+    });
+    const screen = await renderInBrowser(
+      <AssistantMessagesFooter
+        alwaysVisible
+        chatId={"chat" as never}
+        messages={[reply]}
+      />,
+    );
+    const undo = screen.getByRole("button", { name: "Undo changes" });
+    await expect.element(undo).toBeVisible();
+    file.isAsLeft = false;
+    await undo.click();
+    await expect
+      .poll(() => info.mock.calls)
+      .toEqual([["That file has changed since this reply"]]);
+    expect(screen.getByRole("alertdialog").query()).toBeNull();
   });
 });
 

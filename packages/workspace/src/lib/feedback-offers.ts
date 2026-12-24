@@ -35,6 +35,28 @@ export async function recordFeedbackOffer(at: Date): Promise<void> {
   }));
 }
 
+/** Whether the agent offered to suggest the app at this host for the directory, or true when the file can't be read. */
+export async function siteSuggested(host: string): Promise<boolean> {
+  const read = await readJsonRecord(offersFile());
+  return read.kind === "read"
+    ? suggestedSites(read.record.suggestedSites).includes(host)
+    : read.kind === "unreadable";
+}
+
+export async function recordSiteSuggested(host: string): Promise<void> {
+  await updateJsonRecord(offersFile(), (record) => ({
+    suggestedSites: [
+      ...new Set([...suggestedSites(record.suggestedSites), host]),
+    ],
+  }));
+}
+
+function suggestedSites(stored: unknown): string[] {
+  return Array.isArray(stored)
+    ? stored.filter((site) => typeof site === "string")
+    : [];
+}
+
 /** Why an offer made `now` would show no card, or undefined when it may. */
 export function feedbackOfferRefusal({
   last,

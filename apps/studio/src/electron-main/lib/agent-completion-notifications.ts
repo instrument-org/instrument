@@ -3,11 +3,12 @@ import {
   type AgentCompletionNotificationMode,
   getWorkspacePreferences,
 } from "@/electron-main/stores/workspace/preferences";
-import { NOTIFICATION_SOUNDS } from "@instrument-org/shared";
+import { APP_NAME, NOTIFICATION_SOUNDS } from "@instrument-org/shared";
 import {
   type Ask,
   type StoreId,
   type ChatId,
+  type ChatAtWork,
   type DeviceId,
   askTargetName,
   isInPasswordsPlace,
@@ -23,6 +24,7 @@ import { app, BrowserWindow, Notification, powerMonitor } from "electron";
 import { createChatNotifications } from "./chat-notifications";
 import { followHost } from "./follow-host";
 import { hostClient } from "./workspace-host-client";
+import { type HostRunEnd, onHostEnd } from "./workspace-host-runs";
 import { deleteNotice, saveNotice } from "./mac-native";
 import { createPhoneNotices } from "./phone-notices";
 
@@ -245,6 +247,87 @@ export function needsYouNotice({
   return status === "failed" || status === "limited"
     ? { body: "Stopped before it finished" }
     : undefined;
+}
+
+/**
+ * What a chat's notification says once a crash of the workspace's host
+ * process cut its turn off: the chat's own line for that end.
+ */
+const CUT_OFF_BODY = `Interrupted when ${APP_NAME} ran into a problem`;
+
+/**
+ * The chats at work as the host last said them (`internal.chats.atWork`),
+ * for the turns a run of the workspace's host process cut off by ending
+ * without the app asking (`HostRunEnd.cutOff`): that run can no longer be asked, and the next one reads those
+ * turns as interrupted with no settle to say so.
+ */
+export function createChatsAtWork() {
+  let atWork: readonly ChatAtWork[] = [];
+  return {
+    /** Notes the chats at work as the host says them now. */
+    note(chats: readonly ChatAtWork[]) {
+      atWork = chats;
+    },
+    /**
+     * The chats whose turns a run's end cut off: those at work, where it
+     * ended without the app asking, and none otherwise. None are at work after it until
+     * the next run's list says so.
+     */
+    ended(end: Pick<HostRunEnd, "cutOff">): readonly ChatAtWork[] {
+      const cutOff = end.cutOff ? atWork : [];
+      atWork = [];
+      return cutOff;
+    },
+  };
+}
+
+/**
+ * Tells the person of each chat whose turn a crash of the workspace's host
+ * process cut off, as its settling would have: under the same setting, with
+ * the app in front only for a scheduled run, and not on this computer for a
+ * turn a phone's draft started. Its title is the list's, since the run that
+ * could be asked has ended.
+ */
+export async function notifyTurnsCutOff({
+  canRevealChat,
+  chats,
+  revealChat,
+}: {
+  canRevealChat: () => boolean;
+  chats: readonly ChatAtWork[];
+  revealChat: (id: ChatId) => void;
+}) {
+  const shown = chats.flatMap(({ id, title }) =>
+    turnsFromPhone.delete(id)
+      ? []
+      : [{ id, scheduled: isScheduledRunUnderWay(id), title }],
+  );
+  if (
+    shown.length === 0 ||
+    !canShowAgentCompletionNotification({ canRevealChat, inFront: false })
+  ) {
+    return;
+  }
+  const inFront = await isAppInFront();
+  for (const { id, scheduled, title } of shown) {
+    if (
+      !canShowAgentCompletionNotification({
+        canRevealChat,
+        inFront: inFront && !scheduled,
+      })
+    ) {
+      continue;
+    }
+    presentNotification({
+      body: CUT_OFF_BODY,
+      chat: { id, overApp: inFront, run: scheduled },
+      onClick: () => {
+        revealChat(id);
+      },
+      sound: "ask",
+      title,
+    });
+  }
 }
 
 export function shouldShowAgentCompletionNotification({
@@ -604,6 +687,25 @@ export function startAgentCompletionNotifications({
       what: "the cards tasks put up",
     },
   );
+  const atWork = createChatsAtWork();
+  followHost(
+    (host, signal) => host.internal.chats.atWork(undefined, { signal }),
+    {
+      each: (chats) => {
+        atWork.note(chats);
+      },
+      what: "the chats at work, for the turns a crash cuts off",
+    },
+  );
+  // Heard before the scheduler forgets the runs the end cut off
+  // (`startSchedules` starts after this).
+  onHostEnd((end) => {
+    void notifyTurnsCutOff({
+      canRevealChat,
+      chats: atWork.ended(end),
+      revealChat,
+    });
+  });
   app.on("browser-window-focus", (_event, window) => {
     chatNotifications.windowFocused(window);
   });

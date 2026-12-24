@@ -37,10 +37,13 @@ import {
   type DeveloperNote,
   type DeveloperNoteBody,
   latestStepIn,
+  type PersonFiles,
+  PersonFilesReader,
   type SessionMessagePart,
   type StoreId,
   taskSlices,
   type TranscriptMessage,
+  instructionsChanges,
   transcriptMessage,
   turnsOf,
 } from "@instrument-org/workspace/client";
@@ -261,7 +264,9 @@ function noop() {
 /** A scenario's tasks, by session, each with its frames. */
 type DebugTasks = Map<
   string,
-  { frames: Frame[]; ended: string; title: string }
+  Omit<NonNullable<DebugScenario["tasks"]>[string], "script"> & {
+    frames: Frame[];
+  }
 >;
 
 /** Where each task the chat started begins: the frame, and when its call made it. */
@@ -328,6 +333,7 @@ function taskRecordsAt({
   frameIndex,
   lastFrameIndex,
   parts,
+  personFiles,
   taskStarts,
   tasks,
 }: {
@@ -335,6 +341,7 @@ function taskRecordsAt({
   frameIndex: number;
   lastFrameIndex: number;
   parts: readonly SessionMessagePart.Type[];
+  personFiles: PersonFiles;
   taskStarts: TaskStarts;
   tasks: DebugTasks;
 }): Pick<TranscriptRecords, "taskMessages" | "tasks"> {
@@ -361,12 +368,18 @@ function taskRecordsAt({
       records.push({
         ...known,
         createdAt,
-        slices: taskSlices(messages),
+        slices: taskSlices(messages, personFiles),
         status: working
           ? { kind: "running", line: step ?? "Working" }
-          : { kind: "done", line: task.ended, summary: task.ended },
+          : {
+              kind:
+                task.endedAs === "stopped" ? "done" : (task.endedAs ?? "done"),
+              line: task.ended,
+              summary: task.ended,
+            },
         ...(step !== undefined && { step }),
-        stoppable: working,
+        stoppable: working || task.endedAs === "waiting",
+        ...(task.endedAs === "stopped" && { stoppedBy: "person" as const }),
         title: task.title,
         updatedAt: messages.at(-1)?.metadata.createdAt ?? createdAt,
         working,
@@ -433,13 +446,14 @@ function lightMessages(
   /** The other computer they were sent on. */
   writtenOn?: string,
 ): TranscriptMessage[] {
+  const changes = instructionsChanges(messages);
   return messages.flatMap((message) => {
-    const light = transcriptMessage(
-      message,
-      writtenOn === undefined
-        ? undefined
-        : { device: writtenOn, here: false, name: writtenOn },
-    );
+    const light = transcriptMessage(message, {
+      instructionsChanges: changes.get(message.id),
+      ...(writtenOn !== undefined && {
+        writtenOn: { device: writtenOn, here: false, name: writtenOn },
+      }),
+    });
     return light ? [light] : [];
   });
 }
@@ -880,7 +894,7 @@ function Viewer({ scenario }: { scenario: Playable }) {
                 data-transcript
               >
                 <MessageScrollerContent
-                  className="mx-auto w-full max-w-3xl gap-4 p-4 pb-8 [--transcript-room:100cqi]"
+                  className="mx-auto w-full max-w-3xl p-4 pb-8 [--transcript-room:100cqi]"
                   ref={contentRef}
                 >
                   <ScrollRelease>
@@ -1218,6 +1232,11 @@ function FrameTranscript({
     () => lightMessages(frame.messages, writtenOn),
     [frame.messages, writtenOn],
   );
+  const personFiles = useMemo(() => {
+    const reader = new PersonFilesReader(chat ?? DEBUG_CHAT);
+    reader.read(frame.messages);
+    return reader.current;
+  }, [chat, frame.messages]);
   const [shownTurns, setShownTurns] = useState(pageTurns);
   const [isLoadingOlder, setIsLoadingOlder] = useState(false);
   const turns = useMemo(
@@ -1303,6 +1322,7 @@ function FrameTranscript({
         frameIndex,
         lastFrameIndex: frames.length - 1,
         parts,
+        personFiles,
         taskStarts: new Map(
           [...taskStarts].map(([id, start]) => [
             id,
@@ -1323,6 +1343,7 @@ function FrameTranscript({
     frameIndex,
     frames.length,
     noteRead,
+    personFiles,
     sessionId,
     startedAgo,
     taskStarts,
@@ -1361,6 +1382,7 @@ function FrameTranscript({
             onModelChange={noop}
             onRetry={noop}
             onRunAgain={noop}
+            personFiles={personFiles}
             sessionId={sessionId}
           />
         </TranscriptRecordsContext>

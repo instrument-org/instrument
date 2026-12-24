@@ -74,7 +74,7 @@ export function LookStep({
               }}
             />
           }
-          subtitle="You can change this any time in Settings"
+          subtitle="You can change this any time in Settings."
           title="Pick a theme"
         >
           <div

@@ -465,8 +465,8 @@ function ChoicesPage({
       {signedIn
         ? "See plans"
         : trialDays === undefined
-          ? `Sign in to use ${APP_NAME} AI`
-          : `Sign in to try ${APP_NAME} AI free`}
+          ? `Sign in to use ${APP_NAME}’s AI`
+          : `Sign in to try ${APP_NAME}’s AI free`}
     </Button>
   );
   return (

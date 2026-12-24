@@ -2,6 +2,12 @@ import { isEqual } from "radashi";
 
 import { type SessionMessage } from "../../schemas/session/message";
 import { type StoreId } from "../../schemas/store-id";
+import { type ChatId } from "../../schemas/chat-id";
+import {
+  type InstructionsChange,
+  instructionsChanges,
+} from "./instructions-changes";
+import { type PersonFiles, PersonFilesReader } from "./person-files";
 import {
   type TranscriptMessage,
   transcriptMessage,
@@ -21,6 +27,8 @@ export interface TranscriptFeed {
    * so none of them counts.
    */
   olderTurns: number;
+  /** Which files are the person's, by the whole session rather than the messages here. */
+  personFiles?: PersonFiles;
 }
 
 /** One part that moved: its whole self, or just the words added to it. */
@@ -49,12 +57,20 @@ export type TranscriptFeedEvent =
        */
       order?: StoreId.Message[];
       patches: PartPatch[];
+      /** Sent again only when a message says something new of them. */
+      personFiles?: PersonFiles;
       removed: StoreId.Message[];
       upserted: TranscriptMessage[];
     };
 
 /** The computer each message the person sent was sent on, by message. */
 export type WrittenOnByMessage = ReadonlyMap<StoreId.Message, WrittenOn>;
+
+/** What each message brought of changed instructions, by message (`instructionsChanges`). */
+export type InstructionsChangesByMessage = ReadonlyMap<
+  StoreId.Message,
+  InstructionsChange[]
+>;
 
 /**
  * How many turns a reader is given at a time. A page is drawn and laid out in
@@ -64,7 +80,7 @@ export type WrittenOnByMessage = ReadonlyMap<StoreId.Message, WrittenOn>;
 const TURNS_PER_PAGE = 8;
 
 /**
- * The messages of the last `turns` turns of `messages` (a session, oldest
+ * The messages of the last `turns` turns of `messages` (a whole session, oldest
  * first), up to `before` when it is given, and how many are left above them.
  */
 export function lastTurnsOf(
@@ -105,10 +121,14 @@ export function lastTurnsOf(
       olderTurns++;
     }
   }
+  const changes = instructionsChanges(messages);
   return {
     hasOlder: start > 0,
     messages: messages.slice(start, upTo).flatMap((message) => {
-      const light = transcriptMessage(message, writtenOn?.get(message.id));
+      const light = transcriptMessage(message, {
+        instructionsChanges: changes.get(message.id),
+        writtenOn: writtenOn?.get(message.id),
+      });
       return light ? [light] : [];
     }),
     olderTurns,
@@ -138,6 +158,7 @@ export function lastPageOf(
   }
   const dropped = feed.messages.slice(0, start);
   return {
+    ...feed,
     hasOlder: true,
     messages: feed.messages.slice(start),
     olderTurns:
@@ -157,8 +178,17 @@ export function lastPageOf(
 export class TranscriptProjection {
   private readonly sent = new Map<StoreId.Message, TranscriptMessage>();
 
-  /** `sessionId` is the session read, whose own turns the first page counts above it. */
-  constructor(private readonly sessionId?: StoreId.Session) {}
+  private personFiles: PersonFilesReader | undefined;
+
+  /**
+   * `sessionId` is the session read, whose own turns the first page counts
+   * above it, and `chatId` its chat, without which no file is known to be the
+   * person's.
+   */
+  constructor(
+    private readonly sessionId?: StoreId.Session,
+    private readonly chatId?: ChatId,
+  ) {}
 
   /** The first thing a reader is sent. */
   reset(
@@ -173,22 +203,34 @@ export class TranscriptProjection {
     for (const message of feed.messages) {
       this.sent.set(message.id, message);
     }
-    return { kind: "reset", ...feed };
+    this.personFiles = this.chatId && new PersonFilesReader(this.chatId);
+    this.personFiles?.read(messages);
+    return {
+      kind: "reset",
+      ...feed,
+      ...(this.personFiles && { personFiles: this.personFiles.current }),
+    };
   }
 
   /**
    * What moved, given what `touched` holds now (`changed`) and which are gone.
    * Nothing when none of it shows. `ids` is the session's order, for
-   * messages not sent yet (`isNew`).
+   * messages not sent yet (`isNew`). `instructions` is what each message of
+   * the whole session brought of changed instructions, given when one the
+   * person or the app sent came, moved or went. It can change what an earlier
+   * message says, whose turn's notes come after it. Without it, each message
+   * keeps what it had.
    */
   update({
     changed,
     ids = [],
+    instructions,
     removed,
     writtenOn,
   }: {
     changed: readonly SessionMessage.WithParts[];
     ids?: readonly StoreId.Message[];
+    instructions?: InstructionsChangesByMessage | undefined;
     removed: readonly StoreId.Message[];
     writtenOn?: WrittenOnByMessage;
   }): TranscriptFeedEvent | undefined {
@@ -198,7 +240,12 @@ export class TranscriptProjection {
       changed.map(({ id }) => id).filter((id) => this.isNew(id)),
     );
     for (const message of changed) {
-      const next = transcriptMessage(message, writtenOn?.get(message.id));
+      const next = transcriptMessage(message, {
+        instructionsChanges: instructions
+          ? instructions.get(message.id)
+          : instructionsChangesOf(this.sent.get(message.id)),
+        writtenOn: writtenOn?.get(message.id),
+      });
       if (!next) {
         continue;
       }
@@ -213,7 +260,32 @@ export class TranscriptProjection {
     for (const id of removed) {
       this.sent.delete(id);
     }
-    if (upserted.length === 0 && patches.length === 0 && removed.length === 0) {
+    if (instructions) {
+      for (const [id, message] of this.sent) {
+        const found = instructions.get(id);
+        if (
+          message.role === "user" &&
+          !isEqual(message.instructionsChanges, found)
+        ) {
+          const { instructionsChanges: _was, ...rest } = message;
+          const next = {
+            ...rest,
+            ...(found && { instructionsChanges: found }),
+          };
+          upserted.push(next);
+          this.sent.set(id, next);
+        }
+      }
+    }
+    const personFiles = this.personFiles?.read(changed)
+      ? this.personFiles.current
+      : undefined;
+    if (
+      upserted.length === 0 &&
+      patches.length === 0 &&
+      removed.length === 0 &&
+      !personFiles
+    ) {
       return undefined;
     }
     const order = ids.filter((id) => this.sent.has(id));
@@ -227,6 +299,7 @@ export class TranscriptProjection {
       kind: "change",
       ...(isOutOfPlace ? { order } : {}),
       patches,
+      ...(personFiles && { personFiles }),
       removed: [...removed],
       upserted,
     };
@@ -251,7 +324,8 @@ function whatMoved(
     !previous ||
     previous.parts.length > next.parts.length ||
     !isEqual(previous.metadata, next.metadata) ||
-    !isEqual(writtenOnOf(previous), writtenOnOf(next))
+    !isEqual(writtenOnOf(previous), writtenOnOf(next)) ||
+    !isEqual(instructionsChangesOf(previous), instructionsChangesOf(next))
   ) {
     return "whole";
   }
@@ -292,26 +366,46 @@ function writtenOnOf(message: TranscriptMessage): WrittenOn | undefined {
   return message.role === "user" ? message.writtenOn : undefined;
 }
 
+function instructionsChangesOf(
+  message: TranscriptMessage | undefined,
+): InstructionsChange[] | undefined {
+  return message?.role === "user" ? message.instructionsChanges : undefined;
+}
+
 /**
  * Applies what the feed sent to what the reader holds. A message and part that
  * did not move stay the same objects, so what is drawn from them need not be
- * drawn again.
+ * drawn again. With `keepAbove`, a reset whose first message the reader holds
+ * keeps the messages held above it, the earlier pages it read.
  */
 export function applyFeedEvent(
   current: TranscriptFeed | undefined,
   event: TranscriptFeedEvent,
+  { keepAbove = false }: { keepAbove?: boolean } = {},
 ): TranscriptFeed {
   if (event.kind === "reset") {
     // Coming back to a chat draws what the query held, and then this arrives.
     // What has not moved keeps its object, so it is not all drawn a second time.
     const held = new Map(current?.messages.map((one) => [one.id, one]));
+    const personFiles = isEqual(current?.personFiles, event.personFiles)
+      ? current?.personFiles
+      : event.personFiles;
+    const first = event.messages[0]?.id;
+    const at = keepAbove
+      ? (current?.messages.findIndex((one) => one.id === first) ?? -1)
+      : -1;
+    const above = current && at > 0 ? current : undefined;
     return {
-      hasOlder: event.hasOlder,
-      messages: event.messages.map((message) => {
-        const before = held.get(message.id);
-        return before && isEqual(before, message) ? before : message;
-      }),
-      olderTurns: event.olderTurns,
+      hasOlder: above ? above.hasOlder : event.hasOlder,
+      messages: [
+        ...(above ? above.messages.slice(0, at) : []),
+        ...event.messages.map((message) => {
+          const before = held.get(message.id);
+          return before && isEqual(before, message) ? before : message;
+        }),
+      ],
+      olderTurns: above ? above.olderTurns : event.olderTurns,
+      ...(personFiles && { personFiles }),
     };
   }
   const removed = new Set(event.removed);
@@ -337,6 +431,7 @@ export function applyFeedEvent(
       return [whole ?? (patches ? patched(message, patches) : message)];
     },
   );
+  const personFiles = event.personFiles ?? current?.personFiles;
   // New messages arrive in id order, which is the session's order. One above
   // what the reader holds is an earlier page it has not asked for.
   for (const message of upserts.values()) {
@@ -354,6 +449,7 @@ export function applyFeedEvent(
     hasOlder: current?.hasOlder ?? false,
     messages: event.order ? inOrder(messages, event.order) : messages,
     olderTurns: current?.olderTurns ?? 0,
+    ...(personFiles && { personFiles }),
   };
 }
 
@@ -383,6 +479,7 @@ export function applyOlder(
 ): TranscriptFeed {
   const held = new Set(current?.messages.map((message) => message.id));
   return {
+    ...current,
     hasOlder: older.hasOlder,
     messages: [
       ...older.messages.filter((message) => !held.has(message.id)),

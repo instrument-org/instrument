@@ -91,11 +91,12 @@ export function askActionsFor(workspaceRef: Workspace): AskActions {
             }));
         return;
       }
-      // The computer that asked tells the chat of the stop, from the log.
+      // The computer that asked for the task tells the chat of the stop, from
+      // the log; one started here is told of as a Stop here tells of it.
       if (isWorking(chatId, sessionId)) {
         workspaceRef.stopSessions({
           id: chatId,
-          notice: { by, wakesChat: false },
+          notice: { by, wakesChat: by === "person" },
           ...(by === "agent" ? { reason: "chat" } : {}),
           sessionId,
         });

@@ -3,10 +3,6 @@ import {
   type ChatSeparator,
   chatSeparators,
 } from "@/client/lib/chat-separators";
-import {
-  type InstructionsChange,
-  instructionsChanges,
-} from "@/client/lib/instructions-changes";
 import { isEqual } from "radashi";
 import { type AIGatewayModelURI } from "@instrument-org/ai-gateway/client";
 import {
@@ -14,6 +10,7 @@ import {
   cardFileVersions,
   linkedTabsOf,
   type ChatId,
+  type PersonFiles,
   type StoreId,
   type TranscriptMessage,
   type ImageCard,
@@ -45,11 +42,12 @@ import { MessageEditingContext } from "./message-editing";
 import { type EditSource } from "../reply-blocks/message-edits";
 
 import { cn } from "@/client/lib/utils";
+import { ChatBox, ChatBoxActions, ChatBoxHead } from "../chat-box";
 import { type RunAgain } from "../message-error";
-import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { MessageScrollerItem } from "../ui/message-scroller";
 import { Spinner } from "../ui/spinner";
+import { WarningMark } from "../warning-mark";
 import {
   type TranscriptActions,
   TranscriptActionsContext,
@@ -63,7 +61,7 @@ import {
   RevisedMessagesContext,
 } from "./message-edit-sources";
 import { KeptOpen, KeptOpenContext } from "./kept-open";
-import { ROW_GAP, TURN_GAP } from "./card-motion";
+import { gapBetween, type RowKind, TURN_GAP } from "./row-gaps";
 import { RunningLine } from "./running-line";
 import { runningLineItems, type VideoSpacePlaces } from "./running-work";
 import { ScheduleLine } from "./schedule-line";
@@ -72,7 +70,7 @@ import {
   useRunningWork,
   useVideoIdsInTheMaking,
 } from "./transcript-data";
-import { TurnView } from "./turn-view";
+import { firstKindOf, TurnView } from "./turn-view";
 import {
   type WhenDoneActions,
   WhenDoneCluster,
@@ -109,6 +107,7 @@ export function Transcript({
   onRetry,
   onRunAgain,
   onUndoSend,
+  personFiles,
   sessionId,
   whenDone,
 }: {
@@ -149,6 +148,8 @@ export function Transcript({
   onRunAgain?: RunAgain;
   /** Takes a queued message back into the reply box; given only for a chat's own conversation. */
   onUndoSend?: (messageId: StoreId.Message) => void;
+  /** Which files are the person's, whose icons the work wears. */
+  personFiles?: PersonFiles;
   sessionId: StoreId.Session;
   /** The messages waiting for the agent to be done, drawn at the end, and what can be done to them. */
   whenDone?: {
@@ -163,6 +164,7 @@ export function Transcript({
     messages,
     {
       isRunning,
+      ...(personFiles && { personFiles }),
       sessionId,
       ...(videosInTheMaking && { videosInTheMaking }),
     },
@@ -171,7 +173,6 @@ export function Transcript({
   // What each turn is drawn with keeps its object while it is equal, so a
   // token streaming into the last reply leaves every other turn's memo whole.
   const [kept] = useState<KeptPerTurn>(() => ({
-    changes: new Map(),
     editSources: new Map(),
     imageCards: new Map(),
     videoCards: new Map(),
@@ -182,10 +183,6 @@ export function Transcript({
   }));
   const separators = useMemo(
     () => keepEqual(kept.separators, chatSeparators(messages)),
-    [kept, messages],
-  );
-  const changes = useMemo(
-    () => keepEqual(kept.changes, instructionsChanges(messages)),
     [kept, messages],
   );
   const fileVersions = useMemo(() => cardFileVersions(messages), [messages]);
@@ -252,16 +249,29 @@ export function Transcript({
   // Where a turn stopped at the step limit an earlier build had.
   const pausedAtMaxSteps =
     !isRunning && last?.replies.at(-1)?.metadata.finishReason === "max-steps";
+  const hasWhenDone = whenDone !== undefined && whenDone.messages.length > 0;
+  // The lines at the chat's end stand against the last turn as its next row,
+  // or against one another; under messages that wait, as under any message.
+  const isLineAtEnd = elsewhere?.line !== undefined || drawsRunningLine;
+  const followedBy = (turn: Turn): RowKind | undefined => {
+    if (turn === last) {
+      return isLineAtEnd && !hasWhenDone ? "line" : undefined;
+    }
+    const next = turns[turns.indexOf(turn) + 1];
+    return next && replies.carriedOn.has(next.id)
+      ? firstKindOf(next)
+      : undefined;
+  };
   const drawTurn = (turn: Turn) => (
     <CardFileVersionsContext key={turn.id} value={versions.get(turn.id)}>
       <MessageEditSourcesContext value={editSources.get(turn.id)}>
         <LinkedTabsContext value={turnLinkedTabs(turn)}>
           <TurnView
             chatId={chatId}
-            changes={turn.opener && changes.get(turn.opener.message.id)}
             hasCard={turn.id === cardTurn}
             imageCard={imageCards.get(turn.id)}
             videoCard={videoCards.get(turn.id)}
+            followedBy={followedBy(turn)}
             isAboveRunningLine={turn === last && drawsRunningLine}
             isCardAway={turn.id === cardTurn && isCardAway}
             isFaded={
@@ -307,8 +317,11 @@ export function Transcript({
             </EarlierInTheChat>
           )}
           {own.map(drawTurn)}
-          {whenDone && whenDone.messages.length > 0 && (
-            <MessageScrollerItem key="when-done">
+          {hasWhenDone && (
+            <MessageScrollerItem
+              key="when-done"
+              style={{ marginTop: gapBetween("words", "message") - TURN_GAP }}
+            >
               <WhenDoneCluster
                 actions={whenDone.actions}
                 messages={whenDone.messages}
@@ -319,7 +332,7 @@ export function Transcript({
             <MessageScrollerItem
               className="flex flex-col"
               key="elsewhere"
-              style={{ marginTop: ROW_GAP - TURN_GAP }}
+              style={{ marginTop: hasWhenDone ? 0 : -TURN_GAP }}
             >
               {elsewhere.line}
             </MessageScrollerItem>
@@ -328,7 +341,9 @@ export function Transcript({
             <MessageScrollerItem
               className="flex flex-col"
               key="running"
-              style={{ marginTop: ROW_GAP - TURN_GAP }}
+              style={{
+                marginTop: hasWhenDone && !elsewhere?.line ? 0 : -TURN_GAP,
+              }}
             >
               <RunningLine items={inLine} videoSpaces={spaces} />
             </MessageScrollerItem>
@@ -341,16 +356,17 @@ export function Transcript({
             )}
           {pausedAtMaxSteps && onContinue && (
             <MessageScrollerItem key="continue">
-              <Alert className="mt-4" variant="warning">
-                <AlertDescription className="flex flex-col gap-3">
-                  <div>
-                    Instrument paused after working on its own for a while.
-                  </div>
-                  <Button onClick={onContinue} size="sm" variant="secondary">
+              <ChatBox role="alert">
+                <ChatBoxHead
+                  icon={<WarningMark className="size-4.5" />}
+                  title="Instrument paused after working on its own for a while."
+                />
+                <ChatBoxActions>
+                  <Button onClick={onContinue} size="compact" variant="brand">
                     Keep going
                   </Button>
-                </AlertDescription>
-              </Alert>
+                </ChatBoxActions>
+              </ChatBox>
             </MessageScrollerItem>
           )}
           {isDeveloperMode && (
@@ -637,10 +653,9 @@ type TurnVersions = ReadonlyMap<string, CardFileVersion>;
 /**
  * The last values handed to each turn, by message or turn id. Compared with
  * radashi's `isEqual`, which holds any two Maps or Sets equal: a separator
- * or change holds none, and a turn's file map is compared entry by entry.
+ * holds none, and a turn's file map is compared entry by entry.
  */
 interface KeptPerTurn {
-  changes: Map<StoreId.Message, InstructionsChange[]>;
   editSources: Map<StoreId.Message, readonly EditSource[]>;
   imageCards: Map<StoreId.Message, ImageCard>;
   videoCards: Map<StoreId.Message, VideoCard>;

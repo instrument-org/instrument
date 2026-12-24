@@ -105,6 +105,26 @@ describe("normalizeMathDelimiters", () => {
     expect(normalizeMathDelimiters(text)).toBe(text);
   });
 
+  it.each([
+    ["a bare address", "Open https://example.com/routes/$id/$tab now."],
+    ["a link", "Open [the route](https://example.com/routes/$id/$tab)."],
+    ["an address in angle brackets", "Open <https://example.com/$id/$tab>."],
+    ["an image", "![map](https://example.com/$id/$tab.png)"],
+    ["a link's definition", "[route][1]\n\n[1]: https://example.com/$id/$tab"],
+  ])("never touches an address: %s", (_name, text) => {
+    expect(normalizeMathDelimiters(text)).toBe(text);
+  });
+
+  it("reads math in a link's words and beside an address", () => {
+    expect(
+      normalizeMathDelimiters(
+        "[Why $x$ is odd](https://example.com/$a/$b) and $y$, see https://example.com/$a/$b.",
+      ),
+    ).toBe(
+      "[Why $$x$$ is odd](https://example.com/$a/$b) and $$y$$, see https://example.com/$a/$b.",
+    );
+  });
+
   it("reads math beside code it holds out", () => {
     expect(
       normalizeMathDelimiters(

@@ -17,7 +17,7 @@ import { useDeferredModalState } from "@/client/hooks/use-deferred-modal-state";
 import {
   allTimeNote,
   cacheDetail,
-  clearedMessage,
+  clearedWords,
   cookiesDetail,
   historyDetail,
   sinceOf,
@@ -115,7 +115,9 @@ function ClearBrowsingDataContent({
     },
     onSuccess: () => {
       void queryClient.resetQueries({ queryKey: ACTIONS_KEY });
-      toast.success(clearedMessage({ ...picked, range }));
+      toast.success("Cleared browsing data", {
+        description: clearedWords({ ...picked, range }),
+      });
       onClose();
     },
   });

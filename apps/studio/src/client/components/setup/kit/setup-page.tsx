@@ -105,7 +105,7 @@ export function SetupPage({
               }
               {...(heroMorph ? moves : {})}
             >
-              <h1 className="max-w-235 text-center font-serif text-3xl/[38px] font-medium text-foreground">
+              <h1 className="max-w-235 text-center font-serif text-3xl/[38px] font-normal text-foreground">
                 {title}
               </h1>
               {subtitle && (

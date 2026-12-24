@@ -3,7 +3,10 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { TOOL_NAMES } from "../tools/name";
-import { VALIDATE_SKILL_COMMAND } from "./shell-commands/validate-skill";
+import {
+  DOWNLOAD_USAGE,
+  VALIDATE_SKILL_COMMAND,
+} from "./shell-commands/validate-skill";
 import { parseFrontmatter } from "./skills";
 import { SKILL_LIMITS } from "./validate-skill";
 
@@ -34,6 +37,7 @@ describe("skill-creator system skill", () => {
   it.each([
     ["load_skill tool", TOOL_NAMES.loadSkill],
     ["validate-skill command", VALIDATE_SKILL_COMMAND.name],
+    ["check of a download", DOWNLOAD_USAGE],
     ["SKILL.md line budget", String(SKILL_LIMITS.skillFileLines)],
     ["SKILL.md token budget", String(SKILL_LIMITS.skillFileTokens)],
     ["skill name length limit", String(SKILL_LIMITS.nameChars)],

@@ -174,6 +174,34 @@ describe("a call to a Mac app", () => {
     expect(missing.result.stderr).toContain("R1");
   }, 30_000);
 
+  it("adds an urgent reminder with an image from the chat's folder", async () => {
+    const chat = await chatWith("mac-app-reminder-image", "apple-reminders");
+    const file = path.join(workDir(chat.chatId), "leak.png");
+    await writeFile(file, "image");
+    const add = (args: object) =>
+      chat.exec(
+        `instrument app call apple-reminders add_reminder '${JSON.stringify(args)}'`,
+      );
+    const { result } = await add({
+      due: "2026-11-10T09:00",
+      images: ["leak.png"],
+      title: "Call the roofer",
+      urgent: true,
+    });
+    expect(result.stderr).toBe("");
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      reminder: { images: 1, urgent: true },
+    });
+    expect(standIn.calls().at(-1)?.helper).toContain(await realpath(file));
+    const untimed = await add({
+      due: "2026-11-10",
+      title: "Call the roofer",
+      urgent: true,
+    });
+    expect(untimed.result.exitCode).not.toBe(0);
+    expect(untimed.result.stderr).toContain("has no time");
+  }, 30_000);
+
   it("puts contacts in a group, making it, and deletes one", async () => {
     const chat = await chatWith("mac-app-contacts-group", "apple-contacts");
     const call = async (tool: string, args: object) => {

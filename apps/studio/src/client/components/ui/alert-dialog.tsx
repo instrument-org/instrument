@@ -1,4 +1,5 @@
 import { type ChordAnswer } from "@/client/atoms/tab-navigation-block";
+import { LeadGroundContext } from "@/client/components/lead-ground";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { buttonVariants } from "@/client/components/ui/button";
 import { type ShortcutAccelerator } from "@/shared/shortcuts";
@@ -218,19 +219,50 @@ function AlertDialogFooter({
   );
 }
 
+/**
+ * The dialog's words, with `lead` beside them where the dialog asks about one
+ * thing: its picture from `toast-leads.tsx` or `toast-brand-leads.tsx`. The
+ * picture is for the eye alone, since the words name the thing, and its box
+ * is there from the start, so one that is slow or missing moves nothing.
+ */
 function AlertDialogHeader({
+  children,
   className,
+  lead,
   ...props
-}: React.ComponentProps<"div">) {
+}: React.ComponentProps<"div"> & { lead?: React.ReactNode }) {
+  if (lead === undefined) {
+    return (
+      <div
+        className={cn(
+          "flex min-w-0 flex-col gap-2 text-center sm:text-left",
+          className,
+        )}
+        data-slot="alert-dialog-header"
+        {...props}
+      >
+        {children}
+      </div>
+    );
+  }
   return (
     <div
-      className={cn(
-        "flex min-w-0 flex-col gap-2 text-center sm:text-left",
-        className,
-      )}
+      className={cn("group/header flex min-w-0 gap-4", className)}
       data-slot="alert-dialog-header"
       {...props}
-    />
+    >
+      <span
+        aria-hidden
+        // Level with a title alone, and with the middle of a title over one line.
+        className="grid size-12 shrink-0 place-items-center group-has-data-[slot=alert-dialog-description]/header:mt-1"
+        data-slot="alert-dialog-lead"
+      >
+        <LeadGroundContext value="dialog">{lead}</LeadGroundContext>
+      </span>
+      <div className="flex min-h-12 min-w-0 flex-1 flex-col justify-center gap-2 wrap-anywhere">
+        {children}
+      </div>
+    </div>
   );
 }
 

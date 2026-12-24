@@ -1,14 +1,12 @@
 import { rpcClient } from "@/client/rpc/client";
 import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
 import { GearSixIcon } from "@phosphor-icons/react/GearSix";
-import { SlidersHorizontalIcon } from "@phosphor-icons/react/SlidersHorizontal";
 import { useQuery } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 
 import {
   ChangeCard,
   ChangeRow,
-  RowGlyph,
   SHOWN_ROWS,
   useChangeCardUndo,
 } from "./change-card";
@@ -55,8 +53,8 @@ export function SettingChangesNote({
         device,
       }),
     said: {
-      all: "Your settings are back the way they were.",
-      some: "Your settings are back the way they were, except any that changed since.",
+      kept: "Any that changed since were left as they are.",
+      title: "Your settings are back the way they were",
     },
     undoneBefore,
   });
@@ -100,7 +98,6 @@ export function SettingChangesNote({
         return (
           <ChangeRow
             key={change.id}
-            lead={<RowGlyph icon={SlidersHorizontalIcon} />}
             lines={[
               {
                 key: "value",

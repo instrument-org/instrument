@@ -1,4 +1,4 @@
-import { AppIcon } from "@/client/components/window/app-icon";
+import { AppLead } from "@/client/components/toast-leads";
 import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { type OpenAsk } from "@/client/components/window/open-ask";
 import { rpcClient } from "@/client/rpc/client";
@@ -77,14 +77,13 @@ export function useSignInLanding(
           `${isUpdate ? "Updated" : "Connected"} ${shown?.name ?? slug}`,
           {
             description: isUpdate
-              ? "Instrument can work in it without opening a tab now."
-              : "Instrument can use it in your chats now.",
-            icon: (
-              <AppIcon
+              ? "Instrument can work in it without opening a tab."
+              : "You can use it in your chats.",
+            lead: (
+              <AppLead
                 icon={shown?.icon}
                 name={shown?.name ?? slug}
                 site={shown?.site}
-                size="sm"
               />
             ),
           },

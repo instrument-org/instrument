@@ -7,6 +7,7 @@ import { PIECE_EDGE_PX, REST_MS } from "./landing";
 import {
   currentDrag,
   dragAtom,
+  endFromElsewhere,
   followNative,
   followRemote,
   pressToDrag,
@@ -610,4 +611,67 @@ it("takes one at a lone side's outer edge as a side of its own", async () => {
     split: true,
   });
   followRemote(undefined, () => undefined);
+});
+
+/** Files from the system held over a point, and what the window does with them there. */
+const holdFilesAt = (x: number, y: number) =>
+  followNative(
+    { count: 1, files: undefined, ids: ["f"], kind: "files" },
+    { x, y },
+    false,
+  );
+
+it("shows files over a page as the last tab on its side's tab bar, and as the top row of a page whose side draws none", async () => {
+  await renderInBrowser(<Pages sides={2} />);
+  expect(holdFilesAt(200, 400)).toMatchObject({
+    kind: "side",
+    row: { lit: { height: 40, left: 0, top: 100, width: 400 } },
+    side: 0,
+  });
+
+  // The right side's strip, of one tab ending at 500.
+  const strip = document.createElement("div");
+  strip.dataset.groupTabs = "1";
+  strip.innerHTML = '<div data-tab-key="s1"></div>';
+  strip.style.cssText =
+    "position:fixed;left:400px;top:0;width:400px;height:40px";
+  const tab = strip.firstElementChild as HTMLElement;
+  tab.style.cssText = "width:100px;height:40px";
+  document.querySelector("[data-pages]")?.append(strip);
+  expect(holdFilesAt(600, 400)).toMatchObject({
+    kind: "side",
+    row: {
+      line: { height: 28, left: 501, top: 6, width: 2 },
+      lit: { height: 40, left: 400, top: 0, width: 400 },
+    },
+    side: 1,
+  });
+  // At the group's edge the line down it says so instead.
+  expect(holdFilesAt(795, 400)).not.toHaveProperty("row");
+  endFromElsewhere("native");
+});
+
+it("leaves files over a page to its message box, but one kept out of sight, and a link to a tab", async () => {
+  await renderInBrowser(<Pages sides={1} />);
+  const box = document.createElement("div");
+  box.dataset.messageBox = "";
+  box.style.cssText = "height:50px";
+  document.querySelector("[data-side-page]")?.append(box);
+  expect(holdFilesAt(200, 400)).toBeUndefined();
+  endFromElsewhere("native");
+
+  const link = {
+    id: "l",
+    kind: "link",
+    title: "Example",
+    url: "https://example.com/",
+  } as const;
+  expect(followNative(link, { x: 200, y: 400 }, false)).toMatchObject({
+    kind: "side",
+  });
+  endFromElsewhere("native");
+
+  box.style.visibility = "hidden";
+  expect(holdFilesAt(200, 400)).toMatchObject({ kind: "side" });
+  endFromElsewhere("native");
 });

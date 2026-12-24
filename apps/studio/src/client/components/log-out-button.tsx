@@ -1,3 +1,4 @@
+import { InstrumentLead } from "@/client/components/toast-brand-leads";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,10 +29,10 @@ export function LogOutButton(
         <Button {...props}>Sign out</Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
-        <AlertDialogHeader>
+        <AlertDialogHeader lead={<InstrumentLead />}>
           <AlertDialogTitle>Sign out of {APP_NAME}?</AlertDialogTitle>
           <AlertDialogDescription>
-            Chats on {APP_NAME}&apos;s models will need another model until you
+            Chats on {APP_NAME}’s AI models will need another model until you
             sign in again.
           </AlertDialogDescription>
         </AlertDialogHeader>

@@ -1,6 +1,6 @@
 # GNU text commands on bundled uutils
 
-**Status:** resolved, measured 2026-10-15: the GNU text commands answer from bundled uutils by a fixed table ([native-and-builtin-commands.md](../architecture/native-and-builtin-commands.md) has the table as it runs), native commands start through the Seatbelt launcher, and the Photos, Music and TV libraries are places. Re-score with the corpus below after a uutils release.
+**Status:** resolved, measured 2026-10-15 and [scored again on the next release](#scored-again-on-coreutils-0130) 2026-12-23: the GNU text commands answer from bundled uutils by a fixed table ([native-and-builtin-commands.md](../architecture/native-and-builtin-commands.md) has the table as it runs), native commands start through the Seatbelt launcher, and the Photos, Music and TV libraries are places. Score again after a uutils release, old build against new, as that section does.
 
 [The shell stays just-bash](../decisions/2026-10-12-the-shell-stays-just-bash-and-real-programs-do-the-rest.md) parked native text commands for two reasons: macOS ships BSD tools while models write GNU flags, and Windows has no coreutils. uutils removes both. It is the MIT-licensed Rust reimplementation of GNU coreutils (findutils, diffutils and grep beside it), prebuilt for every target Studio ships, and Ubuntu 26.04 already uses it as its default `coreutils`. This page records what bundling it buys and costs, how far a native start can be made cheap, the routing options, and what brush would change.
 
@@ -25,7 +25,7 @@ The corpus is 245 argv-level cases mined from 21,313 recorded agent `bash` calls
 
 Every flag that failed in the record passes on uutils except the BSD spellings, which GNU refuses too. What uutils still gets wrong:
 
-- `find -newermt` parses no date at all in findutils 0.10.0 (`I cannot figure out how to interpret ‘2026-01-01’ as a date or time`), where the builtin carries it as a patch.
+- `find -newermt` parses no date at all in findutils 0.10.0 (`I cannot figure out how to interpret ‘2026-01-01’ as a date or time`), where the builtin carries it as a patch. findutils 0.11.0 reads it.
 - On Windows, `find` joins what it prints with backslashes, so `-path '*/.*'` and `-prune` written with slashes match nothing, and `stat` is not built.
 - `xxd` is not part of coreutils; `od -An -tx1` covers it.
 - ugrep 7.5, which Claude Code uses for `grep`, failed three cases uutils grep 0.2.0 passes (it drops the `./` of a walk from `.`, and refuses `\?` under `-a`), and ships prebuilt only for Windows.
@@ -36,7 +36,7 @@ The builtins diverge silently as well as loudly: `sort -n` reads `1e3` as a thou
 
 Neither uutils project is far enough along to replace a builtin, and neither builtin is good either.
 
-**diff.** The builtin passes 5 of 11 and uutils diffutils 0.5.0 passes 3. Both refuse `-r`, `-w` and `-y`, which GNU passes; uutils also refuses `-i`, and prints `4a5,5` for an append where GNU prints `4a5`, so its plain and stdin cases fail too. The builtin's `diff -u` leaves out the timestamps on the `---`/`+++` lines, which is why uutils wins that one. diffutils is the quietest of the uutils projects: 26 commits from 5 people in the last 90 days, no release since 0.5.0 in January; `main` has added side-by-side output since, and no directory diff. Its `cmp` passes every case.
+**diff.** The builtin passes 5 of 11 and uutils diffutils 0.5.0 passes 3. Both refuse `-r` and `-w`, which GNU passes; uutils also refuses `-i`, and prints `4a5,5` for an append where GNU prints `4a5`, so its plain and stdin cases fail too. The builtin's `diff -u` leaves out the timestamps on the `---`/`+++` lines, which is why uutils wins that one. diffutils is the quietest of the uutils projects: 26 commits from 5 people in the last 90 days, with no directory diff, and a `-y` that exits 0 when the files differ. Its `cmp` passes every case.
 
 **sed.** A tie, 12 of 14 each, failing different cases. uutils sed 0.1.1 misses `0,/re/` and `-z`; the builtin misses `-z` and GNU's one-line `2a\text`. sed is busier (92 commits from 13 people in 90 days) and `main` has `-z`, unreleased since 0.1.1 in December 2025. Neither is worth switching for now; sed is worth checking again at its next release.
 
@@ -128,7 +128,7 @@ Closing the libraries holds for every native program, `python`'s `os.walk` inclu
 - **Privacy dialogs.** uutils' `-prune` opens the pruned folder before skipping it, which set off macOS's Media Library dialog over `~/Movies/TV`. With the media libraries closed as places the sandbox refuses that open first: in a notarized preview, `find ~/Movies -path ~/Movies/TV -prune -o -print` and `find ~ -maxdepth 3` ran with no dialog and no request to macOS beyond the ones it answers silently.
 - **What the app hides.** Nothing, once the chat records moved out of the chat's folder: the workspace's `.instrument` is closed by the rules, which the sandbox enforces for `find` as for any program, so `find` gets no prune and only its start points are held to the rules as paths. Hiding it had been tidiness rather than a boundary; the sandbox protected the folder either way.
 - **Windows** first kept the builtin: uutils printed backslashes there, which `-path '*/.*'` and `-prune` written with slashes never match. The uutils-build patch read through `UUTILS_PATH_SEPARATOR=slash` fixed that, and `find` joined the Windows column (`4c0331dae`).
-- **`-newermt`.** findutils 0.10.0 parses no date; `main` parses ISO dates since 2026-08-20, unreleased, reading them as UTC where GNU reads local time.
+- **`-newermt`.** findutils 0.10.0 parses no date, so those calls went to the builtin until 0.11.0, which reads ISO and relative dates (`yesterday`, `2 days ago`) in local time or `TZ`, as GNU does.
 
 ## The commands both have
 
@@ -228,6 +228,20 @@ macOS ships them inside the signed bundle like uv: electron-builder re-signs eac
 ## In the packaged app
 
 Preview builds of the first prototype (builtin first, `find` native) for macOS arm64, Windows x64 and Linux arm64 and x64 built, passed afterPack's check, and were signed (and on macOS notarized). Installed on the macOS 27 VM, the Windows 11 PC and the Ubuntu 26.04 arm64 VM, a chat's own shell (`workspace.debug.runBash`, no model involved) named the bundled programs for `command -v sort cmp`, reported `sort (uutils coreutils) 0.12.0`, and answered `sort -g`, `uniq -c`, `cmp`, `grep -H`, `date -d '... +3 days'`, `realpath --relative-to`, `shuf`, `head -q` and UTF-8 through `sort | wc -c` as GNU does on all three; `xargs -I{}` on macOS and Linux. On Linux the program's process 1 was `bwrap` with the profile's mounts. A later macOS preview of the fixed table, with the media libraries closed and the helper set at launch, is the one the privacy-dialog and start-cost numbers above come from; Linux x64 and Windows on ARM were built but never run.
+
+## Scored again on coreutils 0.13.0
+
+coreutils 0.13.0, findutils 0.11.0 and diffutils 0.6.0, with grep 0.2.0 rebuilt, scored against the builds before them on 2026-12-23. The battery is a new one, written per routed command (482 cases of coreutils, `cmp` and `grep`, 77 of `find` and `xargs`), with Homebrew's GNU coreutils and findutils as the reference, `TZ=UTC` and `LC_ALL=C.UTF-8`. Homebrew's `cmp` and `grep` were not installed, so those 32 cases ran against macOS's BSD ones and say only that old and new answer alike. On Windows 331 of the coreutils cases ran against the same GNU output.
+
+| | Before | After | Cases that got worse |
+| --- | --- | --- | --- |
+| coreutils, `cmp`, `grep` on macOS arm64 (482) | 449 | 453 | 0 |
+| `find`, `xargs` on macOS arm64 (77) | 67 | 74 | 0 |
+| coreutils on Windows x64 (331) | 309 | 312 | 0 |
+
+- **What improved:** every `find -newerXt` date, `date -d` with a date and a weekday, `stat -c %N`, `nl -s` on a blank line and `fmt -t`. On Windows `find -newerct` reports that change times are unsupported and matches nothing.
+- **What did not:** `xargs -P` still runs one command at a time (four half-second sleeps under `-P4` took 2.1 s). On Windows `mktemp out/XXXXXX` still loses its `/`, `stat` is still not built, and `find -printf` still prints local time whatever `TZ` says. `diff` still refuses `-r`, `-w` and `-i`. `find` still walks with the `walkdir` crate, which opens a folder before `-prune` applies.
+- **Speed:** starts and throughput are level.
 
 ## An agent with and without them
 

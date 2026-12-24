@@ -122,6 +122,18 @@ async function withInspectorClient<T>({
   return { kind: "answered" as const, value: result.value };
 }
 
+/**
+ * `signal`, aborting too once `timeoutMs` passes: a call over a port always
+ * has a signal, so a deadline kept only for a call with none never applies.
+ */
+function untilSignalOrTimeout(
+  signal: AbortSignal | undefined,
+  timeoutMs: number,
+): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
 /** The apps main lists, adds, sets up, tests and removes, and the MCP tools it calls for them. */
 export const apps = {
   addAppToWorkspace: base
@@ -138,14 +150,14 @@ export const apps = {
   appListChanges: base.handler(({ signal }) => appListChanges(signal)),
   /**
    * Where the steps of an app's way stand now (`appSteps`), looked at until
-   * the call's signal aborts, else for `timeoutMs`.
+   * the call's signal aborts or `timeoutMs` passes.
    */
   appSteps: base
     .input(type<{ slug: string; taken?: number[]; timeoutMs: number }>())
     .handler(({ input, signal }) =>
       appSteps(
         input.slug,
-        signal ?? AbortSignal.timeout(input.timeoutMs),
+        untilSignalOrTimeout(signal, input.timeoutMs),
         new Set(input.taken),
       ),
     ),
@@ -153,16 +165,18 @@ export const apps = {
     .input(type<{ manifest: Parameters<typeof askMacosForBundledApp>[0] }>())
     .handler(({ input }) => askMacosForBundledApp(input.manifest)),
   /**
-   * Starts a sign-in to an app with the workspace's OAuth store and
+   * Starts a sign-in to an app with the workspace's OAuth store and relay
    * addresses, handing back the authorization page's address, or why it
-   * could not start.
+   * could not start. `redirectUrl` is the address main's callback server
+   * bound just before the call, which the host's copy of main's state may
+   * not have yet.
    */
   beginMcpOAuth: base
     .input(
       type<
         Pick<
           Parameters<typeof beginMcpOAuth>[0],
-          "opensIn" | "slug" | "updatesTo"
+          "opensIn" | "redirectUrl" | "slug" | "updatesTo"
         >
       >(),
     )
@@ -173,7 +187,6 @@ export const apps = {
       }
       const result = await beginMcpOAuth({
         ...input,
-        redirectUrl: oauth.redirectUrl(),
         relayRedirectUrl: oauth.relayRedirectUrl,
         relayTokenUrl: oauth.relayTokenUrl,
         store: oauth.store,
@@ -311,7 +324,7 @@ export const apps = {
           : error;
       });
     }),
-  /** The app's red/green test, until the call's signal aborts, else for `timeoutMs`. */
+  /** The app's red/green test, until the call's signal aborts or `timeoutMs` passes. */
   runAppTest: base
     .input(
       type<
@@ -321,7 +334,7 @@ export const apps = {
       >(),
     )
     .handler(({ input: { timeoutMs, ...test }, signal }) =>
-      runAppTest({ ...test, signal: signal ?? AbortSignal.timeout(timeoutMs) }),
+      runAppTest({ ...test, signal: untilSignalOrTimeout(signal, timeoutMs) }),
     ),
   searchAppCatalogByMeaning: base
     .input(

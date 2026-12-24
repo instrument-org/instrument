@@ -29,6 +29,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   CAPTURE_UI_ATTRIBUTE,
   captureContext,
+  captureLead,
   capturesChanged,
   copyCaptureText,
   captureEditorAtom,
@@ -68,7 +69,7 @@ const THROW_MS = 180;
 async function copyImage(capture: Capture) {
   try {
     await copyCaptureImage(capture);
-    toast.success("Copied the capture");
+    toast.success("Copied the capture", { lead: captureLead(capture) });
   } catch (error) {
     toast.error("Couldn’t copy the capture", { cause: error });
   }
@@ -424,14 +425,14 @@ export function CaptureLayer() {
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => {
-                        void copyCaptureText(thumbnail.name, "agent");
+                        void copyCaptureText(thumbnail, "agent");
                       }}
                     >
                       Copy for an agent
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => {
-                        void copyCaptureText(thumbnail.name, "path");
+                        void copyCaptureText(thumbnail, "path");
                       }}
                     >
                       Copy path

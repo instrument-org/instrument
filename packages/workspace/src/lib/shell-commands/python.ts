@@ -19,7 +19,7 @@ import {
   ensureAgentBrowserStub,
   ensureInstrumentStub,
 } from "../capabilities/stub";
-import { filterShellOutput } from "../filter-shell-output";
+import { shellSpelledOutput } from "../filter-shell-output";
 import { pythonBaseDir } from "../python-base";
 import {
   environmentBinDir,
@@ -225,7 +225,7 @@ async function runNativePython(
       (result) => ({
         exitCode: result.exitCode ?? 1,
         ...mapStreams(shimOutput(result, name), (text) =>
-          filterShellOutput(text),
+          shellSpelledOutput(text),
         ),
         ...binaryStdout(result),
       }),

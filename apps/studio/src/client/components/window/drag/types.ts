@@ -1,5 +1,6 @@
 import { type BookmarkRoot } from "@/shared/bookmarks";
 
+import { type PanelSectionId } from "../side-panel-order";
 import { type SidebarDrop } from "../sidebar-drop";
 import { type Rect } from "./landing";
 
@@ -51,6 +52,15 @@ export type Held =
        */
       kind: "well";
       project: string;
+    }
+  | {
+      /** The group whose side panel it is in. */
+      group: string;
+      /** The room it takes in the panel, its height and the space under it, in layout px. */
+      height: number;
+      /** A section of the side panel by its heading, which moves among the sections and lands nowhere else (`DropTarget.takes`). */
+      kind: "section";
+      section: PanelSectionId;
     }
   | {
       /** A folder of the bookmarks bar, by id, which moves along the bar, and opens as its bookmarks' tabs where a bookmark opens as its tab. */
@@ -143,6 +153,12 @@ export type Landing =
       isMiddle?: true;
       kind: "side";
       lit: Rect;
+      /**
+       * The side's tab bar, lit in place of its page where what is held
+       * opens as the side's last tab, and the line after that tab; no line
+       * for a side of one tab, whose page's top row stands in for the bar.
+       */
+      row?: { line?: Rect; lit: Rect };
       side: 0 | 1;
       split: boolean;
     }
@@ -175,6 +191,8 @@ export type Landing =
       tab?: string;
     }
   | { drop: SidebarDrop; kind: "sidebar" }
+  /** Ahead of a section of the side panel, or last without one. */
+  | { before?: PanelSectionId; kind: "section" }
   | { group: string; kind: "newTab"; lit: Rect; tab: string }
   | {
       group: string;
@@ -210,7 +228,10 @@ export type Landing =
  * carries a tab or a group.
  */
 export type WindowHeld =
-  | Extract<Held, { kind: "folder" | "group" | "rows" | "tab" | "well" }>
+  | Extract<
+      Held,
+      { kind: "folder" | "group" | "rows" | "section" | "tab" | "well" }
+    >
   | (Extract<Held, { kind: "link" }> & { bookmark: string })
   | (Extract<Held, { kind: "link" }> & { shortcut: true })
   | (Extract<Held, { kind: "link" }> & {

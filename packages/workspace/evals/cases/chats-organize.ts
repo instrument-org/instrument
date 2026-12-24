@@ -387,6 +387,7 @@ async function seedNeedsMe() {
       ...filter,
       reason: "The order needs your account.",
       title: "Log in to Northwind Parts",
+      signal: undefined,
     },
     "page",
     StoreId.newTabId(),

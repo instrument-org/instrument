@@ -1,3 +1,12 @@
+import {
+  ChatBox,
+  ChatBoxActions,
+  ChatBoxBody,
+  ChatBoxHead,
+  ChatBoxIcon,
+  ChatBoxLine,
+} from "@/client/components/chat-box";
+import { ChatLine } from "@/client/components/chat-line";
 import { Button } from "@/client/components/ui/button";
 import { AppIcon } from "@/client/components/window/app-icon";
 import {
@@ -7,6 +16,7 @@ import {
 import {
   ConnectControls,
   localServerLine,
+  useUnlistedPackageLine,
 } from "@/client/components/window/connect-controls";
 import { WindowContext } from "@/client/components/window/context";
 import { useOptionalPlanSignIns } from "@/client/components/window/plan-sign-in";
@@ -40,6 +50,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/Check";
+import { PlugsConnectedIcon } from "@phosphor-icons/react/PlugsConnected";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 import {
@@ -49,8 +60,6 @@ import {
   useEffectEvent,
   useState,
 } from "react";
-
-import { ToolCard } from "./tool-card";
 
 type Row = Extract<ConnectAppResult, { state: "asked" }>;
 
@@ -70,15 +79,16 @@ type RowStatus =
 const LIST = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
- * The card for a call that asked the user for apps, however many: a row for
- * each, in the call's order, and one way to pass on whatever is left, beside
- * the title. Every row shows what it asks for from the start, with a Skip of
- * its own; the first that needs the user has its button lit. Each row's state
+ * The card for a call that asked the user for apps, however many. One app is
+ * the box itself: its logo, what it asks for, and its button after Not now.
+ * Several are a row each, in the call's order, over one way to pass on
+ * whatever is left. Every row shows what it asks for from the start, with a
+ * Skip of its own; the first that needs the user has its button lit. Each row's state
  * is its app's connection record, live, so it says what happened wherever it
  * is seen and long after the call returned, and it changes where it stands.
- * Once no row is left to answer, or the chat was written past it, the title
- * says what was connected, and a row the user skipped or left still offers
- * its sign-in.
+ * Once every app is answered, the card gives way to a line for each connected
+ * one. Written past with apps left, it says what was connected, and the rest
+ * still offer their sign-in.
  */
 export function ConnectAppCard({
   asked,
@@ -215,49 +225,56 @@ export function ConnectAppCard({
         ? "Using your API key"
         : undefined;
   };
-  const isFolded =
-    apps.data !== undefined && (left.length === 0 || isMovedPast);
   const [only] = rows;
   const onlyAlone = rows.length === 1 ? only : undefined;
 
-  if (isFolded) {
-    const removed = onlyAlone !== undefined && statuses[0] === "removed";
-    // One app and nothing else to say: the card is that app's row.
-    if (onlyAlone && connected.length === 1) {
-      return (
-        <ToolCard>
-          <ConnectedRow
-            icon={
-              <AppIcon
-                icon={drawn.get(onlyAlone.slug)?.icon}
-                name={onlyAlone.name}
-                site={drawn.get(onlyAlone.slug)?.site ?? onlyAlone.site}
-                size="md"
-              />
-            }
-            line={connectedLine(onlyAlone)}
-            onOpen={() => {
-              openApp(onlyAlone.slug);
-            }}
-            title={`${nameOf(onlyAlone)} connected`}
-          />
-        </ToolCard>
+  // Every app answered: a line for each connected one, and nothing for one
+  // the person skipped.
+  if (apps.data !== undefined && left.length === 0) {
+    return rows.map((row, index) => {
+      const status = statuses[index];
+      const icon = (
+        <AppIcon
+          icon={drawn.get(row.slug)?.icon}
+          name={row.name}
+          site={drawn.get(row.slug)?.site ?? row.site}
+          size="sm"
+        />
       );
-    }
+      return status === "connected" || status === "stale" ? (
+        <ConnectedLine
+          icon={icon}
+          key={row.slug}
+          name={row.plan === undefined ? row.name : "your Grok subscription"}
+          onOpen={() => {
+            openApp(row.slug);
+          }}
+        />
+      ) : status === "removed" ? (
+        <ChatLine icon={icon} key={row.slug}>
+          {row.name} was removed
+        </ChatLine>
+      ) : null;
+    });
+  }
+
+  // Written past with apps left: what connected, and the others still offering
+  // their sign-in.
+  if (apps.data !== undefined && isMovedPast) {
     return (
-      <ToolCard>
-        <div className="px-4 pt-3 pb-2.5">
-          <p className="text-sm font-medium">
-            {removed
-              ? `${onlyAlone.name} was removed`
-              : connected.length === 0
-                ? "No apps connected"
-                : connected.length > 1
-                  ? `${connected.length} apps connected`
-                  : `${connected.map(nameOf).join("")} connected`}
-          </p>
-        </div>
-        <div className="flex flex-col gap-1.5 px-3 pb-3">
+      <ChatBox>
+        <ChatBoxHead
+          icon={<PlugsConnectedIcon />}
+          title={
+            connected.length === 0
+              ? "No apps connected"
+              : connected.length > 1
+                ? `${connected.length} apps connected`
+                : `${connected.map(nameOf).join("")} connected`
+          }
+        />
+        {/* The last row's own room stands in for the box's. */}
+        <div className={cn(ROWS, "-mb-2.5")}>
           {rows.map((row, index) => {
             const status = statuses[index] ?? "open";
             return status === "connected" || status === "stale" ? (
@@ -270,7 +287,7 @@ export function ConnectAppCard({
                 row={row}
                 status={status}
               />
-            ) : status === "removed" && removed ? null : (
+            ) : (
               <ConnectRow
                 key={row.slug}
                 line={
@@ -284,88 +301,88 @@ export function ConnectAppCard({
             );
           })}
         </div>
-      </ToolCard>
+      </ChatBox>
     );
   }
 
-  return (
-    <ToolCard>
-      <div className="flex items-start gap-3 px-4 pt-3.5 pb-2.5">
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium">
-            {rows.length <= 2
-              ? `Connect ${LIST.format(rows.map((row) => row.name))}`
-              : `Connect ${rows.length} apps`}
-          </p>
-          {reason === undefined ? null : (
-            <p className="text-xs leading-5 text-muted-foreground">{reason}</p>
-          )}
-        </div>
-        {/* A column of its own beside the title and the reason, so its
-          hover never meets the reason's words; its words end where the
-          rows' buttons do. */}
-        <Button
-          className="-mt-1 -mr-1.5 shrink-0"
-          // Only once each app's status is read, so nothing connected is skipped.
-          disabled={apps.data === undefined || dismiss.isPending}
-          onClick={() => {
-            skip(left);
-          }}
-          size="sm"
-          variant="ghost-muted"
-        >
-          {left.length === rows.length ? "Not now" : "Skip the rest"}
-        </Button>
-      </div>
-      <div className="flex flex-col gap-1.5 px-3 pb-3">
-        {rows.map((row, index) => {
-          const status = statuses[index] ?? "open";
-          return (
-            <ConnectRow
-              key={row.slug}
-              line={
-                row.plan !== undefined ? (
-                  plan.line(status, row.name)
-                ) : status === "connected" || status === "stale" ? (
-                  connectedLine(row)
-                ) : status === "waiting" ? (
-                  <SignInWaitingLine
-                    where={signInsWaiting.get(row.slug)?.where ?? "external"}
-                  />
-                ) : (
-                  ((answered(status)
-                    ? undefined
-                    : siteSignInLine(row, siteSignIns)) ??
-                  rowLine(status, row, appOf))
-                )
-              }
-              {...(status === "connected" || status === "stale"
-                ? {
-                    onOpen: () => {
-                      openApp(row.slug);
-                    },
-                  }
-                : {})}
-              // Not now says it for a card of one.
-              {...(rows.length > 1 && asks(row) && status !== "waiting"
-                ? {
-                    onSkip: () => {
-                      skip([row]);
-                    },
-                  }
-                : {})}
-              adoptsTab={isLive && status === "open" && kindOf(row) === "web"}
-              isLit={row === lit}
-              keyOpen={rows.length === 1}
-              row={row}
-              status={status}
+  const title =
+    rows.length <= 2
+      ? `Connect ${LIST.format(rows.map((row) => row.name))}`
+      : `Connect ${rows.length} apps`;
+  const skipLeft = (
+    <Button
+      // Level with the button that opened a site, where Done comes up under it.
+      className="self-start"
+      // Only once each app's status is read, so nothing connected is skipped.
+      disabled={apps.data === undefined || dismiss.isPending}
+      onClick={() => {
+        skip(left);
+      }}
+      size="compact"
+      variant="ghost-muted"
+    >
+      {left.length === rows.length ? "Not now" : "Skip the rest"}
+    </Button>
+  );
+  const drawnRows = rows.map((row, index) => {
+    const status = statuses[index] ?? "open";
+    return (
+      <ConnectRow
+        key={row.slug}
+        line={
+          row.plan !== undefined ? (
+            plan.line(status, row.name)
+          ) : status === "connected" || status === "stale" ? (
+            connectedLine(row)
+          ) : status === "waiting" ? (
+            <SignInWaitingLine
+              where={signInsWaiting.get(row.slug)?.where ?? "external"}
             />
-          );
-        })}
-      </div>
-    </ToolCard>
+          ) : (
+            ((answered(status)
+              ? undefined
+              : siteSignInLine(row, siteSignIns)) ??
+            rowLine(status, row, appOf))
+          )
+        }
+        {...(status === "connected" || status === "stale"
+          ? {
+              onOpen: () => {
+                openApp(row.slug);
+              },
+            }
+          : {})}
+        // Not now says it for a card of one.
+        {...(rows.length > 1 && asks(row) && status !== "waiting"
+          ? {
+              onSkip: () => {
+                skip([row]);
+              },
+            }
+          : {})}
+        adoptsTab={isLive && status === "open" && kindOf(row) === "web"}
+        {...(onlyAlone && { box: { notNow: skipLeft, reason, title } })}
+        isLit={row === lit}
+        row={row}
+        status={status}
+      />
+    );
+  });
+  return onlyAlone ? (
+    <ChatBox>{drawnRows}</ChatBox>
+  ) : (
+    <ChatBox>
+      <ChatBoxHead icon={<PlugsConnectedIcon />} title={title}>
+        {reason === undefined ? null : <ChatBoxLine>{reason}</ChatBoxLine>}
+      </ChatBoxHead>
+      <div className={ROWS}>{drawnRows}</div>
+      <ChatBoxActions className="mt-1.5">{skipLeft}</ChatBoxActions>
+    </ChatBox>
   );
 }
+
+/** The rows of a box's several apps, with a hairline between them. */
+const ROWS = "mt-1.5 flex flex-col divide-y divide-border empty:hidden";
 
 /** "Waiting for you" under a row whose site was opened from a press for its sign-in. */
 function siteSignInLine(
@@ -400,41 +417,30 @@ function kindNow(row: Row, app: ListedApp | undefined): Row["kind"] {
             : row.kind;
 }
 
-/**
- * An app the card connected, as one press that opens its page beside the
- * chat: its mark, `title`, how it connected, and Open at the end.
- */
-function ConnectedRow({
+/** An app the person connected, once its card is answered. A press opens its page beside the chat. */
+export function ConnectedLine({
   icon,
-  line,
+  name,
   onOpen,
-  title,
 }: {
   icon: ReactNode;
-  line: string | undefined;
-  onOpen: () => void;
-  title: string;
+  name: string;
+  onOpen?: () => void;
 }) {
   return (
-    <button
-      className="group/open flex w-full items-center gap-3 px-4 py-3 text-left outline-none hover:bg-foreground/[0.04] focus-visible:bg-foreground/[0.04]"
-      onClick={onOpen}
-      type="button"
-    >
-      <span className="flex shrink-0">{icon}</span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate text-sm font-medium">{title}</span>
-        {line ? (
-          <span className="truncate text-xs leading-5 text-muted-foreground">
-            {line}
-          </span>
-        ) : null}
-      </span>
-      <span className="flex shrink-0 items-center gap-1 text-sm text-muted-foreground group-hover/open:text-foreground">
-        Open
-        <CaretRightIcon className="size-3" />
-      </span>
-    </button>
+    <ChatLine icon={icon}>
+      {onOpen ? (
+        <button
+          className="text-left hover:text-foreground focus-visible:text-foreground"
+          onClick={onOpen}
+          type="button"
+        >
+          Connected {name}
+        </button>
+      ) : (
+        `Connected ${name}`
+      )}
+    </ChatLine>
   );
 }
 
@@ -486,15 +492,17 @@ function rowLine(
 }
 
 /**
- * One app's row, in a soft well: its mark, its name, where it stands, and at
- * its end what it asks for, always shown: a sign-in's button, Allow, Set up,
- * or Add key, which opens the key's field under the row. A row still to
- * answer has a quiet Skip before it; a connected one has Open.
+ * One app's row: its mark, its name, where it stands, and at its end what it
+ * asks for, always shown: a sign-in's button, Allow, Set up, or Add key, which
+ * opens the key's field under the row. A row still to answer has a quiet Skip
+ * before it; a connected one has Open. Alone in its card (`box`), it is the
+ * box: the card's title and reason over where it stands, a key's field open
+ * from the start, and what it asks for at the foot.
  */
 function ConnectRow({
   adoptsTab = false,
+  box,
   isLit = false,
-  keyOpen = false,
   line,
   onOpen,
   onSkip,
@@ -503,10 +511,10 @@ function ConnectRow({
 }: {
   /** Takes a tab already on the app's site as its sign-in page, for a web app the chat waits on. */
   adoptsTab?: boolean;
+  /** The head and the way out of a card of one, which this row draws. */
+  box?: { notNow: ReactNode; reason: string | undefined; title: string };
   /** Whether its button is the one lit as the next to press. */
   isLit?: boolean;
-  /** Whether a key's field is open from the start, for a card of one. */
-  keyOpen?: boolean;
   line: ReactNode;
   /** Opens a connected app's page beside the chat. */
   onOpen?: () => void;
@@ -519,7 +527,7 @@ function ConnectRow({
   const drawn = useAppsBySlug().get(row.slug);
   const appWindow = useContext(WindowContext);
   const askedIn = appWindow?.chatId;
-  const [isKeyOpen, setKeyOpen] = useState(keyOpen);
+  const [isKeyOpen, setKeyOpen] = useState(box !== undefined);
   const live =
     status === "open" ||
     status === "waiting" ||
@@ -551,6 +559,8 @@ function ConnectRow({
       <GrokPlanSignIn
         {...(askedIn !== undefined && { askedIn })}
         forApp={row.slug}
+        size="compact"
+        variant={isLit ? "brand" : "secondary"}
       />
     ) : kind === "sign-in" ||
       kind === "web" ||
@@ -572,6 +582,7 @@ function ConnectRow({
           },
         })}
         primary={isLit}
+        size="compact"
         slug={row.slug}
       />
     ) : kind === "steps" ? (
@@ -579,7 +590,7 @@ function ConnectRow({
     ) : kind === "run" ? (
       <ConnectControls
         {...(failure && {
-          alongside: <FixWithInstrumentButton onClick={fix} />,
+          alongside: <FixWithInstrumentButton onClick={fix} size="compact" />,
         })}
         askedIn={askedIn}
         kind="run"
@@ -600,19 +611,20 @@ function ConnectRow({
           },
         })}
         primary={isLit}
+        size="compact"
         slug={row.slug}
       />
-    ) : kind === "key" && !(keyOpen && showsKey) ? (
+    ) : kind === "key" && !(box && showsKey) ? (
       // Stays where it was, off, once its field is open, so Skip never
       // moves under the pointer that pressed it.
       <Button
-        className={cn(!isLit && "text-foreground")}
         disabled={showsKey}
         onClick={() => {
           setKeyOpen(true);
         }}
-        size="sm"
-        variant={isLit ? "brand" : "outline"}
+        size="compact"
+        // Save is the one lit once the field is open.
+        variant={isLit && !showsKey ? "brand" : "secondary"}
       >
         Add key
       </Button>
@@ -622,12 +634,25 @@ function ConnectRow({
   ) : null;
   const isQuiet = status === "declined" || status === "removed";
   // What a local server would run, said before Allow runs it.
+  const unlistedLine = useUnlistedPackageLine(
+    row.slug,
+    actionable && kind === "run",
+  );
+  // What it runs at this moment, which is what Allow agrees to: the setup can
+  // have been written over since the card was asked.
+  const runs = app?.type === "mcp-local" ? app.runs : row.runs;
   const runsLine =
-    actionable && kind === "run" && row.runs !== undefined
-      ? localServerLine({
-          inApp: app?.type === "mcp-local" && app.inApp,
-          runs: row.runs,
-        })
+    actionable && kind === "run" && runs !== undefined
+      ? [
+          ...(row.runs === undefined || runs === row.runs
+            ? []
+            : [`The setup for ${row.name} has changed.`]),
+          localServerLine({
+            inApp: app?.type === "mcp-local" && app.inApp,
+            runs,
+          }),
+          ...(unlistedLine === undefined ? [] : [unlistedLine]),
+        ].join(" ")
       : undefined;
   // Whose sign-in a command would give chats, said before Connect gives it.
   const commandLine =
@@ -642,55 +667,79 @@ function ConnectRow({
   // included, beside the line saying where the row stands.
   const consentLine = commandLine ?? runsLine;
 
-  return (
-    <div
-      className={cn(
-        "rounded-xl px-2.5",
-        isLit
-          ? "bg-foreground/[0.06] ring-1 ring-foreground/10"
-          : "bg-foreground/[0.04]",
+  const isInBox = box !== undefined;
+  const lines = looksForAnother ? (
+    <RowLine isInBox={isInBox}>
+      <WaitingLine>Looking for another way to connect</WaitingLine>
+    </RowLine>
+  ) : line !== undefined || consentLine !== undefined ? (
+    <>
+      {line === undefined ? null : <RowLine isInBox={isInBox}>{line}</RowLine>}
+      {consentLine === undefined ? null : (
+        <RowLine isInBox={isInBox}>{consentLine}</RowLine>
       )}
-    >
+    </>
+  ) : kind === "steps" && live ? (
+    <StepsLine isInBox={isInBox} slug={row.slug} />
+  ) : null;
+  const mark = (
+    <AppIcon
+      className="size-4.5"
+      icon={drawn?.icon}
+      name={row.name}
+      site={drawn?.site ?? row.site}
+      size="sm"
+    />
+  );
+  const keyForm = showsKey ? (
+    <ChatBoxBody className={cn(!isInBox && "mt-0 pb-2.5")}>
+      <ConnectControls
+        {...(failure && {
+          alongside: <FixWithInstrumentButton onClick={fix} size="compact" />,
+        })}
+        askedIn={askedIn}
+        kind="key"
+        name={row.name}
+        primary={isLit}
+        size="compact"
+        slug={row.slug}
+      />
+    </ChatBoxBody>
+  ) : null;
+
+  if (box) {
+    return (
+      <>
+        {adopts}
+        <ChatBoxHead icon={mark} title={box.title}>
+          {box.reason === undefined ? null : (
+            <ChatBoxLine>{box.reason}</ChatBoxLine>
+          )}
+          {lines}
+        </ChatBoxHead>
+        {keyForm}
+        <ChatBoxActions>
+          {box.notNow}
+          {actionable ? action : null}
+        </ChatBoxActions>
+      </>
+    );
+  }
+  return (
+    <div>
       {adopts}
-      <div className="flex min-h-13 items-center gap-3 py-2 @max-md/transcript:flex-wrap">
-        {/* A little taller than the name and the line beside it. */}
-        <AppIcon
-          className="size-10"
-          icon={drawn?.icon}
-          name={row.name}
-          plate
-          site={drawn?.site ?? row.site}
-          size="md"
-        />
+      <div className="flex items-center gap-2.5 py-2.5 @max-md/transcript:flex-wrap">
+        <ChatBoxIcon>{mark}</ChatBoxIcon>
         <div className="flex min-w-0 flex-1 flex-col">
           <span
             className={cn(
-              "truncate text-sm",
+              "truncate text-[13px] leading-5 font-medium",
               isQuiet && "text-muted-foreground",
             )}
           >
             {row.name}
           </span>
-          {looksForAnother ? (
-            <span className="text-xs leading-4 text-muted-foreground">
-              <WaitingLine>Looking for another way to connect</WaitingLine>
-            </span>
-          ) : line !== undefined || consentLine !== undefined ? (
-            <>
-              {line === undefined ? null : (
-                <span className="text-xs leading-4 text-muted-foreground">
-                  {line}
-                </span>
-              )}
-              {consentLine === undefined ? null : (
-                <span className="text-xs leading-4 text-muted-foreground">
-                  {consentLine}
-                </span>
-              )}
-            </>
-          ) : kind === "steps" && live ? (
-            <StepsLine slug={row.slug} />
-          ) : null}
+          {lines}
         </div>
         {isConnected ? (
           onOpen === undefined ? (
@@ -699,12 +748,7 @@ function ConnectRow({
               weight="bold"
             />
           ) : (
-            <Button
-              className="shrink-0"
-              onClick={onOpen}
-              size="sm"
-              variant="ghost-muted"
-            >
+            <Button onClick={onOpen} size="compact" variant="ghost-muted">
               Open
               <CaretRightIcon className="size-3" />
             </Button>
@@ -712,7 +756,7 @@ function ConnectRow({
         ) : actionable && (action !== null || onSkip !== undefined) ? (
           <div className="flex shrink-0 items-center gap-1.5 @max-md/transcript:ml-auto">
             {onSkip === undefined ? null : (
-              <Button onClick={onSkip} size="sm" variant="ghost-muted">
+              <Button onClick={onSkip} size="compact" variant="ghost-muted">
                 Skip
               </Button>
             )}
@@ -720,29 +764,30 @@ function ConnectRow({
           </div>
         ) : null}
       </div>
-      {showsKey ? (
-        <div className="pb-2.5">
-          <ConnectControls
-            {...(failure && {
-              alongside: <FixWithInstrumentButton onClick={fix} />,
-            })}
-            askedIn={askedIn}
-            kind="key"
-            name={row.name}
-            slug={row.slug}
-          />
-        </div>
-      ) : null}
+      {keyForm}
     </div>
   );
 }
 
+/** A line saying where an app stands, under its name or, alone in its card, under the reason. */
+function RowLine({
+  children,
+  isInBox,
+}: {
+  children: ReactNode;
+  isInBox: boolean;
+}) {
+  return isInBox ? (
+    <ChatBoxLine className="mt-1.5">{children}</ChatBoxLine>
+  ) : (
+    <span className="text-xs leading-4 text-muted-foreground">{children}</span>
+  );
+}
+
 /** The step an app's setup on this computer is waiting on, under its name. */
-function StepsLine({ slug }: { slug: string }) {
+function StepsLine({ isInBox, slug }: { isInBox: boolean; slug: string }) {
   const step = useAppSteps(slug)?.find((each) => each.state === "next");
-  return step ? (
-    <span className="text-xs leading-4 text-muted-foreground">{step.text}</span>
-  ) : null;
+  return step ? <RowLine isInBox={isInBox}>{step.text}</RowLine> : null;
 }
 
 /**
@@ -776,7 +821,6 @@ function StepsContinue({
   const started = steps?.some((step) => step.state === "done") ?? false;
   return (
     <Button
-      className={cn(!primary && "text-foreground")}
       onClick={() => {
         appWindow?.openScreen(`/apps/${slug}`, {
           gesture: "split",
@@ -785,8 +829,8 @@ function StepsContinue({
           }),
         });
       }}
-      size="sm"
-      variant={primary ? "brand" : "outline"}
+      size="compact"
+      variant={primary ? "brand" : "secondary"}
     >
       {started ? "Continue" : "Set up"}
     </Button>

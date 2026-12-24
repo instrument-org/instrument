@@ -95,9 +95,15 @@ export function startAppIconAttention({
     }
   };
 
+  /**
+   * Chats whose cards could not be read, as when the run died under the
+   * read: they stand as they were until the next run reads them.
+   */
+  const unread = new Set<ChatId>();
+
   /** Notes the card each chat waits on now, read in one call to the host. */
   const readChats = async (ids: ChatId[]) => {
-    let raised: { asks: Ask[]; chatId: ChatId }[] = [];
+    let raised: { asks: Ask[]; chatId: ChatId }[];
     try {
       raised = await hostClient().internal.chats.asksRaisedSince({
         chatIds: ids,
@@ -107,6 +113,13 @@ export function startAppIconAttention({
       logger
         .scope("appIconAttention")
         .warn("Failed to read the chats' cards", error);
+      for (const id of ids) {
+        unread.add(id);
+      }
+      return;
+    }
+    for (const id of ids) {
+      unread.delete(id);
     }
     const asksOf = new Map(raised.map(({ asks, chatId }) => [chatId, asks]));
     for (const id of ids) {
@@ -134,10 +147,11 @@ export function startAppIconAttention({
         showBadge();
       },
       // A card answered while none was open, between two runs of the
-      // workspace's host process, was heard by nothing: the chats that wait
-      // are read again once the changes are heard.
+      // workspace's host process, was heard by nothing: the chats that wait,
+      // and those whose read failed, are read again once the changes are
+      // heard.
       opened: () => {
-        const waiting = chats.ids();
+        const waiting = [...new Set([...chats.ids(), ...unread])];
         if (waiting.length > 0) {
           void readChats(waiting).then(showBadge);
         }

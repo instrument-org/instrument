@@ -197,6 +197,26 @@ interface FileState {
   header?: SessionHeader;
   refused?: "header-names-another-log" | "no-session-header";
   skipped: number;
+  /** The last bytes folded, up to the cursor. */
+  tail: Uint8Array;
+}
+
+const NO_BYTES = new Uint8Array();
+
+/** How many of the last bytes folded of a file are kept, to tell one that grew from one replaced. */
+const TAIL_BYTES = 4096;
+
+/** Moves a file's cursor past what a read took of `bytes`, which start at it. */
+function moveCursor(file: FileState, to: ReadCursor, bytes: Uint8Array): void {
+  const taken = bytes.subarray(0, to.offset - file.cursor.offset);
+  // Copied, so a file's few last bytes never keep the whole of a read.
+  file.tail = Buffer.concat([
+    file.tail.subarray(
+      Math.max(0, file.tail.length + taken.length - TAIL_BYTES),
+    ),
+    taken.subarray(Math.max(0, taken.length - TAIL_BYTES)),
+  ]);
+  file.cursor = to;
 }
 
 export class ChatFold {
@@ -237,6 +257,15 @@ export class ChatFold {
   }
 
   /**
+   * The last bytes folded of a file, `TAIL_BYTES` at most, ending at its
+   * cursor: a file only appended to since still has them there, and one
+   * replaced has others.
+   */
+  tail(name: string): Uint8Array {
+    return this.#files.get(name)?.tail ?? NO_BYTES;
+  }
+
+  /**
    * Folds a file's bytes that start `at` bytes into it: the whole file at 0,
    * or what it grew by from where a read began. Bytes before the cursor were
    * folded already and are passed over; bytes that start past it leave a gap
@@ -249,7 +278,11 @@ export class ChatFold {
     if (!parsed) {
       return;
     }
-    const file = this.#files.get(name) ?? { cursor: FILE_START, skipped: 0 };
+    const file = this.#files.get(name) ?? {
+      cursor: FILE_START,
+      skipped: 0,
+      tail: NO_BYTES,
+    };
     this.#files.set(name, file);
     if (file.refused) {
       return;
@@ -261,7 +294,7 @@ export class ChatFold {
     const fresh = bytes.subarray(alreadyRead);
     if (parsed.kind === "settings") {
       const read = readSettings(fresh, file.cursor);
-      file.cursor = read.cursor;
+      moveCursor(file, read.cursor, fresh);
       file.skipped += read.skipped;
       this.#tellMidRecord(name, read.midRecord);
       for (const { line, record } of read.records) {
@@ -282,7 +315,7 @@ export class ChatFold {
       }
       file.header = first;
     }
-    file.cursor = read.cursor;
+    moveCursor(file, read.cursor, fresh);
     file.skipped += read.skipped;
     this.#tellMidRecord(name, read.midRecord);
     const { header } = file;

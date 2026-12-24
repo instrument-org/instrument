@@ -25,7 +25,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/client/components/ui/dialog";
-import { cn } from "@/client/lib/utils";
+import { aboutFile } from "@/client/components/toast-leads";
+import { revealInFileManager } from "@/client/lib/show-in-files";
+import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
 import { ArrowElbowDownLeftIcon } from "@phosphor-icons/react/ArrowElbowDownLeft";
@@ -112,8 +114,8 @@ function DiagnosticLog() {
       onError: (error) => {
         toast.error("Couldn’t save the log", { cause: error });
       },
-      onSuccess: ({ status }) => {
-        switch (status) {
+      onSuccess: (result) => {
+        switch (result.status) {
           case "failed": {
             toast.error("Couldn’t save the log");
 
@@ -125,7 +127,15 @@ function DiagnosticLog() {
             break;
           }
           case "saved": {
-            toast.success("Saved the log");
+            toast.success("Saved the log", {
+              ...aboutFile({ path: result.path }),
+              action: {
+                label: osConventions().showInFileManager,
+                onClick: () => {
+                  void revealInFileManager(result.path);
+                },
+              },
+            });
 
             break;
           }

@@ -20,6 +20,8 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { lookTargetOf, selectedRowIn } from "./computer-page-rows";
 import { useWindow } from "./context";
+import { type FileInfoItem, sizeOfSeveral } from "./file-info";
+import { stackOf } from "./file-stack";
 import { rowPress } from "./finder-actions";
 import { useGroupTab } from "./group-tab";
 import { useHostedPagePreview } from "./hosted-page";
@@ -40,17 +42,19 @@ import { isPageFile } from "./look-view";
 export function useFolderPreview({
   browserRef,
   fileSystemRef,
+  infoItems,
   isRecents,
   onOpenFile,
   onQuickLook,
   onQuickLookFollow,
   quickLookOpen,
   selectedItem,
-  selectedItems,
   view,
 }: {
   browserRef: RefObject<HTMLDivElement | null>;
   fileSystemRef: RefObject<FileSystemHandle | null>;
+  /** Everything selected, in the order it is listed. */
+  infoItems: readonly FileInfoItem[];
   isRecents: boolean;
   onOpenFile: (file: FileTab) => void;
   onQuickLook:
@@ -61,7 +65,6 @@ export function useFolderPreview({
     | undefined;
   quickLookOpen: boolean;
   selectedItem: FileSystemItem | undefined;
-  selectedItems: readonly FileSystemItem[];
   view: FileSystemView;
 }) {
   const { openPage } = useWindow();
@@ -80,8 +83,13 @@ export function useFolderPreview({
   const hasPreviewSpace = !isRecents && hasPreviewRoom(view, folderWidth);
   const previewPick: PreviewPick = !hasPreviewSpace
     ? { kind: "none" }
-    : selectedItems.length > 1
-      ? { count: selectedItems.length, kind: "several" }
+    : infoItems.length > 1
+      ? {
+          count: infoItems.length,
+          kind: "several",
+          size: sizeOfSeveral(infoItems),
+          stack: stackOf(infoItems),
+        }
       : quickLookTab
         ? { kind: "look", target: quickLookTab }
         : { kind: "none" };

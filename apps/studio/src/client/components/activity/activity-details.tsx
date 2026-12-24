@@ -2,6 +2,7 @@ import {
   EntryIcon,
   MakerMark,
 } from "@/client/components/activity/activity-icons";
+import { type IconsByName } from "@/client/components/activity/icons-by-name";
 import {
   RequestDetail,
   RequestRows,
@@ -119,10 +120,12 @@ function fileOf(action: ListedAction): string | undefined {
  */
 export function ActivityDetails({
   entry,
+  iconsByName,
   onClose,
   onRemove,
 }: {
   entry: TimelineEntry;
+  iconsByName: IconsByName;
   onClose: () => void;
   /** Absent for a row that stays, a permission answered. */
   onRemove?: () => void;
@@ -201,9 +204,17 @@ export function ActivityDetails({
             <RequestDetail id={request} />
           </div>
         ) : entry.kind === "turn" ? (
-          <TurnDetails entry={entry} onOpenRequest={setRequest} />
+          <TurnDetails
+            entry={entry}
+            iconsByName={iconsByName}
+            onOpenRequest={setRequest}
+          />
         ) : (
-          <ActionDetails action={entry.action} at={entry.at} />
+          <ActionDetails
+            action={entry.action}
+            at={entry.at}
+            iconsByName={iconsByName}
+          />
         )}
       </div>
     </aside>
@@ -306,18 +317,20 @@ function WhenRow({
 function OwnInfo({
   children,
   entry,
+  iconsByName,
   sub,
   title,
 }: {
   children?: ReactNode;
   entry: TimelineEntry;
+  iconsByName: IconsByName;
   sub: string;
   title: string;
 }) {
   return (
     <InfoFrame
       name={title}
-      picture={<EntryIcon className="size-7" entry={entry} />}
+      picture={<EntryIcon entry={entry} iconsByName={iconsByName} size="lg" />}
       sub={sub}
     >
       {children}
@@ -326,12 +339,25 @@ function OwnInfo({
 }
 
 /** What one of the person's own rows names, where it is, and what else is known about it. */
-function ActionDetails({ action, at }: { action: ListedAction; at: number }) {
+function ActionDetails({
+  action,
+  at,
+  iconsByName,
+}: {
+  action: ListedAction;
+  at: number;
+  iconsByName: IconsByName;
+}) {
   const words = { trash: osConventions().trash };
   const text = actionText(action, words);
   const entry: TimelineEntry = { action, at, id: "", kind: "action" };
   const own = (sub: string, rows: ReactNode, did: string) => (
-    <OwnInfo entry={entry} sub={sub} title={text.title}>
+    <OwnInfo
+      entry={entry}
+      iconsByName={iconsByName}
+      sub={sub}
+      title={text.title}
+    >
       {rows}
       <WhenRow at={at} did={did} />
     </OwnInfo>
@@ -498,9 +524,11 @@ function ActionDetails({ action, at }: { action: ListedAction; at: number }) {
 /** What an AI row was: its chat, the model, and its requests, each opening what was recorded about it. */
 function TurnDetails({
   entry,
+  iconsByName,
   onOpenRequest,
 }: {
   entry: Extract<TimelineEntry, { kind: "turn" }>;
+  iconsByName: IconsByName;
   onOpenRequest: (id: string) => void;
 }) {
   const modelName = useModelName();
@@ -509,7 +537,12 @@ function TurnDetails({
   const took = turnDuration(turn);
   return (
     <>
-      <OwnInfo entry={entry} sub={parts.did ?? "AI usage"} title={parts.title}>
+      <OwnInfo
+        entry={entry}
+        iconsByName={iconsByName}
+        sub={parts.did ?? "AI usage"}
+        title={parts.title}
+      >
         {parts.model ? (
           <InfoRow label="Model">
             <span className="flex min-w-0 items-center gap-1.5">

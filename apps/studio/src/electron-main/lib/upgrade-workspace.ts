@@ -2,13 +2,18 @@ import {
   noteChatsLeftBehind,
   noteStartedOver,
 } from "@/electron-main/lib/notices";
+import { isQuitUnderWay } from "@/electron-main/lib/quit";
 import {
+  chatsOnDatabaseAlone,
   type DeviceId,
   settleDrafts,
 } from "@instrument-org/workspace/electron";
+import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { type LaunchUpgrades } from "@instrument-org/workspace/upgrade";
 import { app } from "electron";
+import path from "node:path";
 
+import { rewriteAppStoredPaths } from "./app-stored-paths";
 import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
 import { logger } from "./electron-logger";
@@ -17,7 +22,14 @@ import {
   workspaceMachineDir,
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
-import { hostControl, withholdChats } from "./workspace-host-client";
+import { withQuitReason } from "./quit-reasons";
+import {
+  hostClient,
+  hostControl,
+  runEndedUnder,
+  withholdChats,
+  withholdChatsFromNextRuns,
+} from "./workspace-host-client";
 import { getOpenedWithoutRecords } from "./workspace-run";
 
 /**
@@ -26,8 +38,11 @@ import { getOpenedWithoutRecords } from "./workspace-run";
  * run with in the app: the workspace the launch resolved (`placeRun`) and
  * its machine and work folders, the host's boot migrations through main's
  * link to it, and main's own steps (the drafts, of which main is the one
- * writer, the chats withheld, Help's notices, the log, the reporter and the
- * boot's timings).
+ * writer, the chats withheld, the stores Studio keeps that hold paths,
+ * Help's notices, the log, the reporter, the quit and the boot's timings).
+ * A quit approved while they run ends them between steps (`isQuitUnderWay`),
+ * its teardown stopping the host they ask; a step with work runs with the
+ * update on the quit's list of reasons (`withQuitReason`).
  */
 export function launchUpgrades(
   deviceId: DeviceId,
@@ -47,11 +62,52 @@ export function launchUpgrades(
       noteStartedOver(dir);
     },
     openedWithoutRecords: getOpenedWithoutRecords(),
+    quitUnderWay: isQuitUnderWay,
+    rewriteStoredPaths: rewriteAppStoredPaths,
     rootDir,
+    runEndedUnder,
     settleDrafts,
     timeStep: timeBootStep,
     userDataDir: getUserDataDir(),
+    whileUpdating: (step) => withQuitReason({ kind: "updating" }, step),
     withholdChats,
     workFoldersDir: workspaceWorkFoldersDir(),
   };
+}
+
+/**
+ * What the launch's steps over the synced stores (`upgradeWorkspaceStores`)
+ * run with: as `launchUpgrades`, on the started run (`hostClient()`), whose
+ * start installs the copier they open their stores on; before it a run has
+ * none to open them on.
+ */
+export function launchStoreUpgrades(
+  deviceId: DeviceId,
+  rootDir: string,
+): LaunchUpgrades {
+  return {
+    ...launchUpgrades(deviceId, rootDir),
+    migrations: hostClient().internal.control.bootMigrations,
+  };
+}
+
+/**
+ * Leaves the launch's upgrades to the next launch where a second run of the
+ * host ended under them: the chats whose conversation is in `chat.db` alone,
+ * read from their files in main since no run can be asked, are kept out of
+ * the chat list of the runs to come, and Help says how many, as a
+ * conversion that left them does (`convertChatDatabases`).
+ */
+export async function leaveUpgradesToNextLaunch({
+  deviceId,
+  rootDir,
+}: {
+  deviceId: DeviceId;
+  rootDir: string;
+}): Promise<void> {
+  const folders = (
+    await chatsOnDatabaseAlone(workspaceLayout(rootDir).chatsDir, deviceId)
+  ).map((dir) => path.basename(dir));
+  withholdChatsFromNextRuns(folders);
+  noteChatsLeftBehind(folders.length);
 }

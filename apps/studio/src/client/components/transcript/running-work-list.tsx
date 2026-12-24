@@ -7,6 +7,7 @@ import { StopIcon } from "@phosphor-icons/react/Stop";
 import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { use, useState } from "react";
 
+import { ChatLineIcon } from "../chat-line";
 import { BashCommandPreview } from "../message-part/bash-command-section";
 import { type RunningItem } from "./running-work";
 import { ScreenLinkButton } from "../screen-link-button";
@@ -89,7 +90,7 @@ function ClockOrStop({
       {/* Faded out, the clock is a layer of its own over Stop, so it takes no presses. */}
       <span
         className={cn(
-          "pointer-events-none col-start-1 row-start-1 self-center text-xs text-muted-foreground tabular-nums",
+          "pointer-events-none col-start-1 row-start-1 self-center text-xs text-faint-foreground tabular-nums",
           onStop &&
             "group-focus-within/run:opacity-0 group-hover/run:opacity-0",
         )}
@@ -131,9 +132,9 @@ function TaskRow({
     "flex min-w-0 flex-1 items-center gap-2 rounded-md text-left";
   const face = (
     <>
-      <span className="flex size-5 shrink-0 items-center justify-center">
-        <CheckSquareIcon className="size-4 text-muted-foreground" />
-      </span>
+      <ChatLineIcon>
+        <CheckSquareIcon />
+      </ChatLineIcon>
       <span className="min-w-0 shrink truncate">{item.title}</span>
       <span className="brand-shiny-text min-w-0 flex-1 truncate text-xs">
         {item.step}
@@ -184,9 +185,9 @@ function VideoRow({
     "flex min-w-0 flex-1 items-center gap-2 rounded-md text-left";
   const face = (
     <>
-      <span className="flex size-5 shrink-0 items-center justify-center">
-        <FilmSlateIcon className="size-4 text-muted-foreground" />
-      </span>
+      <ChatLineIcon>
+        <FilmSlateIcon />
+      </ChatLineIcon>
       <span className="min-w-0 shrink truncate">{item.title}</span>
       <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
         {item.model}
@@ -232,9 +233,9 @@ function CommandRow({
           }}
           type="button"
         >
-          <span className="flex size-5 shrink-0 items-center justify-center">
-            <TerminalWindowIcon className="size-4 text-muted-foreground" />
-          </span>
+          <ChatLineIcon>
+            <TerminalWindowIcon />
+          </ChatLineIcon>
           <span className="min-w-0 shrink truncate">{item.title}</span>
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
             {isDue && item.dueAt !== undefined

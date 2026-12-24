@@ -17,8 +17,8 @@ import { BuiltInPageOpener } from "@/client/components/window/built-in-pages";
  * Mounts the app-wide modals once at the window root so each `<Dialog>`
  * floats over everything. Each reads its own atom (a view over the shared
  * `studioModalAtom` slot) and renders nothing until opened; at most one is
- * open at a time — opening another replaces it rather than stacking (e.g.
- * sign-in triggered from inside settings). Beside them, the wait on the
+ * open at a time, and opening another replaces it rather than stacking.
+ * Beside them, the wait on the
  * browser, which main holds and no modal replaces, the connect answers
  * no surface on screen took (`ConnectAnswers`), and the opener of the built-in pages
  * (Settings, Memory, Skills, History), which open as tabs.

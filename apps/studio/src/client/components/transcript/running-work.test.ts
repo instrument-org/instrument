@@ -153,10 +153,10 @@ describe("runningLineItems", () => {
     startedAt: NOW,
     step: StoreId.newPartId(),
   });
-  const titles = (lastRow: TurnRow | undefined, isInLastReply?: boolean) =>
+  const titles = (lastRows: TurnRow[], isInLastReply?: boolean) =>
     runningLineItems(
       items,
-      lastRow,
+      lastRows,
       new Map(
         items.flatMap((item) =>
           item.kind === "video" && isInLastReply !== undefined
@@ -167,11 +167,18 @@ describe("runningLineItems", () => {
     ).map((item) => item.title);
 
   it("leaves every task out when the chat ends on a working task's card", () => {
-    expect(titles(cardOf(shown.id))).toEqual(["Harbor clip", "Preview"]);
+    expect(titles([cardOf(shown.id)])).toEqual(["Harbor clip", "Preview"]);
+  });
+
+  it("leaves every task out when the chat ends on a box with one working, whichever it is", () => {
+    expect(titles([cardOf(shown.id), cardOf(StoreId.newSessionId())])).toEqual([
+      "Harbor clip",
+      "Preview",
+    ]);
   });
 
   it("lists everything when the last card's task is not working", () => {
-    expect(titles(cardOf(StoreId.newSessionId()))).toEqual([
+    expect(titles([cardOf(StoreId.newSessionId())])).toEqual([
       "Higher task",
       "Shown task",
       "Harbor clip",
@@ -180,7 +187,7 @@ describe("runningLineItems", () => {
   });
 
   it("leaves out a video only while its space is in the chat's last reply", () => {
-    expect(titles(undefined, true)).not.toContain("Harbor clip");
-    expect(titles(undefined, false)).toContain("Harbor clip");
+    expect(titles([], true)).not.toContain("Harbor clip");
+    expect(titles([], false)).toContain("Harbor clip");
   });
 });

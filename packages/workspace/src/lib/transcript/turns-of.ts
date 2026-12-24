@@ -108,6 +108,8 @@ export type TurnRow =
        * their message or session.
        */
       id: StoreId.Message | StoreId.Part | StoreId.Session;
+      /** What the agent called the work its call was part of. */
+      activity?: string;
       kind: "task";
       /** The new task's name from its call, which its card shows until it reads the task's own. */
       name?: string;
@@ -1284,8 +1286,10 @@ function rowsOf(
         const startedAt = part.metadata.startedAt ?? part.metadata.createdAt;
         const step = part.metadata.id;
         const name = started.length === 1 ? part.startsTask?.name : undefined;
+        const work = part.activity !== undefined && { activity: part.activity };
         const cards: TurnRow[] = [
           ...started.map((sessionId) => ({
+            ...work,
             id: sessionId,
             kind: "task" as const,
             ...(name !== undefined && { name }),
@@ -1294,6 +1298,7 @@ function rowsOf(
             step,
           })),
           ...sent.map(({ messageId, sessionId }) => ({
+            ...work,
             from: messageId,
             id: messageId,
             kind: "task" as const,
@@ -1305,6 +1310,7 @@ function rowsOf(
         const [first, ...rest] = pending
           ? [
               {
+                ...work,
                 id: step,
                 kind: "task" as const,
                 ...(part.startsTask?.name !== undefined && {

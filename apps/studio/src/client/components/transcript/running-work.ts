@@ -2,6 +2,7 @@ import { clipName } from "@/client/lib/clip-name";
 import {
   type ChildTask,
   type StoreId,
+  taskBoxesOf,
   type TurnRow,
   type VideoInTheMaking,
 } from "@instrument-org/workspace/client";
@@ -117,21 +118,29 @@ export type VideoSpacePlaces = ReadonlyMap<
 
 /**
  * What the line at the chat's end lists: all of what still runs, less the
- * tasks when the chat ends on a working task's card, which already shows a
- * task at work there, and less the videos whose spaces are in the chat's last
+ * tasks when the chat ends on a working task's card, or on a box of tasks with
+ * one working, which already shows a task at work there, and less the videos whose spaces are in the chat's last
  * reply. It goes by the chat's end alone, never by what is on screen.
  */
 export function runningLineItems(
   running: readonly RunningItem[],
-  lastRow: TurnRow | undefined,
+  lastRows: readonly TurnRow[],
   videoSpaces: VideoSpacePlaces,
 ): readonly RunningItem[] {
   const items = running.filter(
     (item) => item.kind !== "video" || !videoSpaces.get(item.id)?.isInLastReply,
   );
-  const endsOnWorkingTask =
-    lastRow?.kind === "task" &&
-    items.some((item) => item.kind === "task" && item.id === lastRow.sessionId);
+  const lastRow = lastRows.at(-1);
+  const lastTasks =
+    lastRow?.kind === "task"
+      ? (taskBoxesOf(lastRows).find((box) => box.rowIds.has(lastRow.id))
+          ?.tasks ?? [lastRow])
+      : [];
+  const endsOnWorkingTask = items.some(
+    (item) =>
+      item.kind === "task" &&
+      lastTasks.some((task) => task.sessionId === item.id),
+  );
   return endsOnWorkingTask
     ? items.filter((item) => item.kind !== "task")
     : items;

@@ -23,7 +23,7 @@ import { Badges } from "./activity-row";
 import { CardPresence, useCardOpens } from "./card-motion";
 import { RollingText } from "./rolling-text";
 import { WorkCardView } from "./work-card";
-import { TranscriptSurfaceContext } from "./surface";
+import { type TaskCardFacts, TranscriptSurfaceContext } from "./surface";
 import {
   LiveChatContext,
   useIsCardAway,
@@ -197,20 +197,7 @@ function LiveTaskCard({
       isWorking={isWorking}
       markArrives={!isWorking && seenAs?.working === true}
       nameArrives={title !== undefined && seenAs?.hasTitle === false}
-      mark={
-        facts?.failed ? (
-          <WarningMark />
-        ) : facts?.waiting ? (
-          <PauseIcon className="size-4 text-faint-foreground" />
-        ) : facts?.stopped ? (
-          <StopCircleIcon className="size-4 text-faint-foreground" />
-        ) : facts?.handedOn ? (
-          <ContinuedMark />
-        ) : facts?.gone ? null : (
-          // Only a task that finished wears the check.
-          <CheckIcon className="size-4 text-faint-foreground" />
-        )
-      }
+      mark={facts?.gone ? null : <TaskMark standing={taskStanding(facts)} />}
       {...(chat !== undefined && { href: taskHref(sessionId, chat) })}
       onOpen={() => {
         surface?.onOpenTask(sessionId);
@@ -238,6 +225,47 @@ function LiveTaskCard({
       </AnimatePresence>
     </TaskCardFace>
   );
+}
+
+/** How a task that is not working stands. */
+export type TaskStanding =
+  | "continued"
+  | "done"
+  | "failed"
+  | "stopped"
+  | "waiting";
+
+export function taskStanding(facts: TaskCardFacts | undefined): TaskStanding {
+  return facts?.failed
+    ? "failed"
+    : facts?.waiting
+      ? "waiting"
+      : facts?.stopped
+        ? "stopped"
+        : facts?.handedOn
+          ? "continued"
+          : "done";
+}
+
+/** What a task that is not working wears. Only one that finished wears the check. */
+export function TaskMark({ standing }: { standing: TaskStanding }) {
+  switch (standing) {
+    case "continued": {
+      return <ContinuedMark />;
+    }
+    case "done": {
+      return <CheckIcon className="size-4 text-faint-foreground" />;
+    }
+    case "failed": {
+      return <WarningMark />;
+    }
+    case "stopped": {
+      return <StopCircleIcon className="size-4 text-faint-foreground" />;
+    }
+    case "waiting": {
+      return <PauseIcon className="size-4 text-faint-foreground" />;
+    }
+  }
 }
 
 /** The mark of a card whose task went on in a later card, named on hover. */

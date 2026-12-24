@@ -255,6 +255,8 @@ async function agentSays(
     failed = false,
     finished = true,
     finishedMinute,
+    handOffs,
+    inChat,
     minute = 0,
     providerConfigId,
   }: {
@@ -268,6 +270,10 @@ async function agentSays(
     finished?: boolean;
     /** When the step finished, when later than it began. */
     finishedMinute?: number;
+    /** The tasks its commands started. */
+    handOffs?: StoreId.Session[];
+    /** The chat's own session, for a reply of one of its tasks. */
+    inChat?: StoreId.Session;
     minute?: number;
     /** The connection the step ran on. */
     providerConfigId?: string;
@@ -301,6 +307,12 @@ async function agentSays(
           commands: [command],
           durationMs: 0,
           exitCode: 0,
+          ...(handOffs && {
+            handOffs: handOffs.map((id) => ({
+              kind: "created" as const,
+              sessionId: id,
+            })),
+          }),
           omittedBytes: 0,
           output: "",
         },
@@ -338,7 +350,7 @@ async function agentSays(
   };
   const saved = await ChatWrites.saveMessageWithParts(
     message,
-    await chatFor(sessionId),
+    await chatFor(inChat ?? sessionId),
   );
   expect(saved.isOk()).toBe(true);
   return messageId;
@@ -1267,6 +1279,48 @@ describe("listChats", () => {
     expect(chat?.runningTasks).toEqual([
       { id: child, step: "Checking the pantry", title: "Grocery list" },
     ]);
+  });
+
+  it("says how many of the tasks boxed together are done while one works", async () => {
+    const chatId = await freshChat();
+    const sessionId = await session(chatId, "Groceries");
+    await userSays(chatId, sessionId, "price these three shops", 1);
+    const [done, failed, going] = [
+      await fileTask(sessionId, "Corner shop"),
+      await fileTask(sessionId, "Market"),
+      await fileTask(sessionId, "Bakery"),
+    ];
+    await agentSays(chatId, sessionId, "", {
+      commands: ["instrument task new"],
+      handOffs: [done, failed, going],
+      minute: 2,
+    });
+    await agentSays(chatId, done, "Milk is $3.", {
+      inChat: sessionId,
+      minute: 3,
+    });
+    await agentSays(chatId, failed, "", {
+      failed: true,
+      error: {
+        kind: "unknown",
+        message: "The model stopped answering",
+      },
+      inChat: sessionId,
+      minute: 3,
+    });
+    running.value = [
+      {
+        chat: sessionId,
+        step: "Reading the price list",
+        sessionId: going,
+        title: "Bakery",
+        updatedAt: at(4).getTime(),
+      },
+    ];
+
+    const [chat] = await listChats();
+
+    expect(chat?.latest).toMatchObject({ kind: "step", text: "1 of 3 done" });
   });
 
   it("is working while its own agent is alive, saying what it is doing", async () => {

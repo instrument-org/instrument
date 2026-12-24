@@ -18,6 +18,7 @@ import {
   type SessionMessagePart,
   type StepPart,
   type StoreId,
+  type TaskRow,
   type TranscriptMessage,
   type Turn,
   workCardOf,
@@ -162,9 +163,31 @@ export function useTaskFacts(
   id: StoreId.Session,
   from?: StoreId.Message,
 ): TaskCardFacts | undefined {
+  return factsAmong(useTasks(), id, from);
+}
+
+/** What a box says of each of its tasks: none for one still being started. */
+export function useBoxFacts(
+  rows: readonly TaskRow[],
+): (TaskCardFacts | undefined)[] {
+  const tasks = useTasks();
+  return rows.map(
+    ({ from, sessionId }) => sessionId && factsAmong(tasks, sessionId, from),
+  );
+}
+
+/** The tasks the transcript's chat started, once read. */
+function useTasks(): readonly ChildTask[] | undefined {
   const records = use(TranscriptRecordsContext);
   const live = useChatTasks(useLiveChat());
-  const tasks = records ? records.tasks : live.data;
+  return records ? records.tasks : live.data;
+}
+
+function factsAmong(
+  tasks: readonly ChildTask[] | undefined,
+  id: StoreId.Session,
+  from: StoreId.Message | undefined,
+): TaskCardFacts | undefined {
   const task = tasks?.find((each) => each.id === id);
   if (tasks && !task) {
     return { failed: false, gone: true, stoppable: false, working: false };

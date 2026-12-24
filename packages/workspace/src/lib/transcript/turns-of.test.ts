@@ -2086,15 +2086,32 @@ describe("the work card", () => {
         isRunning: true,
       })[0]?.rows.map((row) =>
         row.kind === "task"
-          ? { id: row.id, name: row.name, sessionId: row.sessionId }
+          ? {
+              activity: row.activity,
+              id: row.id,
+              name: row.name,
+              sessionId: row.sessionId,
+            }
           : row.kind,
       );
     expect(rowsAt(undefined, "input-streaming")).toStrictEqual([
-      { id: step, name: "Price check", sessionId: undefined },
+      {
+        activity: "Starting a task",
+        id: step,
+        name: "Price check",
+        sessionId: undefined,
+      },
     ]);
     expect(
       rowsAt({ exitCode: 0, handOffs: [{ kind: "created", sessionId: task }] }),
-    ).toStrictEqual([{ id: step, name: "Price check", sessionId: task }]);
+    ).toStrictEqual([
+      {
+        activity: "Starting a task",
+        id: step,
+        name: "Price check",
+        sessionId: task,
+      },
+    ]);
     expect(rowsAt({ exitCode: 1 })).toStrictEqual(["activity"]);
   });
 

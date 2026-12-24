@@ -64,13 +64,17 @@ const nameOf = (url: string | undefined) => url?.split("#").at(-1) ?? "none";
 const GUEST = { on: () => () => undefined, webContentsId: 7 };
 
 /** A page card: the name of the page it shows, then its picture's. */
-function Card({ page = ONE }: { page?: string }) {
+function Card({ page = ONE, title = page }: { page?: string; title?: string }) {
   useTakePagePictures({
     page,
     tab: TAB,
     targetId: BrowserTargetIdSchema.parse(TAB),
   });
-  const shown = useShownPage({ pictureOf: TAB, title: page, url: page });
+  const shown = useShownPage<{
+    pictureOf: string;
+    title?: string;
+    url: string;
+  }>({ pictureOf: TAB, ...(title && { title }), url: page });
   return (
     <output>{`${shown?.page.title ?? ""} ${nameOf(shown?.picture)}`}</output>
   );
@@ -175,11 +179,36 @@ describe("a page card's pictures", () => {
     await expect.element(card).toHaveTextContent(`${ONE} one`);
     await view.rerender(<Card page={TWO} />);
     await vi.advanceTimersByTimeAsync(3000);
+    // Has what the time brought drawn, which the check could otherwise be ahead of.
+    await view.rerender(<Card page={TWO} />);
     await expect.element(card).toHaveTextContent(`${ONE} one`);
     // The tab has left the page by the time its picture comes.
     await view.rerender(<Card page={THREE} />);
     second.resolve(pictured("two", 2, TWO));
     await expect.element(card).toHaveTextContent(`${TWO} two`);
+  });
+
+  it("keeps a page's name as the tab loads it again", async () => {
+    rpc.read.mockResolvedValue([pictured("again", 1)]);
+    rpc.capture.mockResolvedValue(null);
+    pool.guest = GUEST;
+    const view = await renderInBrowser(<Card />);
+    const card = view.getByRole("status");
+    await expect.element(card).toHaveTextContent(`${ONE} again`);
+    await view.rerender(<Card title="" />);
+    await expect.element(card).toHaveTextContent(`${ONE} again`);
+  });
+
+  it("lets go of a picture thrown away", async () => {
+    const cleared = pictured("cleared", 1);
+    rpc.read.mockResolvedValue([cleared]);
+    rpc.capture.mockResolvedValue(null);
+    pool.guest = GUEST;
+    const view = await renderInBrowser(<Card />);
+    const card = view.getByRole("status");
+    await expect.element(card).toHaveTextContent(`${ONE} cleared`);
+    dropPictures(view.store, [cleared.url]);
+    await expect.element(card).toHaveTextContent(`${ONE} none`);
   });
 
   it("goes on to a page whose picture is long in coming", async () => {

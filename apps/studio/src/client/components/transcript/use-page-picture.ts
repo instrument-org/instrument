@@ -89,9 +89,11 @@ export function useShownPage<Page extends { pictureOf: string; url?: string }>(
   const [recent, setRecent] = useState<readonly Page[]>([]);
   const isLatest = ({ pictureOf, url }: Page) =>
     pictureOf === page?.pictureOf && url === page.url;
-  if (page && !isEqual(recent[0], page)) {
+  // A page come back to has no name or icon until it loads, so it keeps those it had.
+  const newest = page && { ...recent.find(isLatest), ...page };
+  if (newest && !isEqual(recent[0], newest)) {
     setRecent(
-      [page, ...recent.filter((each) => !isLatest(each))].slice(
+      [newest, ...recent.filter((each) => !isLatest(each))].slice(
         0,
         RECENT_PAGES,
       ),
@@ -106,6 +108,14 @@ export function useShownPage<Page extends { pictureOf: string; url?: string }>(
     if (!isEqual(last, next)) {
       setLast(next);
     }
+  }
+  // None on hand where there was one: it was thrown away, as with cleared history.
+  if (
+    picture === undefined &&
+    last !== undefined &&
+    last.page.pictureOf === page?.pictureOf
+  ) {
+    setLast(undefined);
   }
   const at = page?.url;
   const [overdue, setOverdue] = useState<string>();

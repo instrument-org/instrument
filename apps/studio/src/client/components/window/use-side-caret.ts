@@ -34,17 +34,18 @@ export function useSideCaret({
     if (!card) {
       return;
     }
-    if (document.querySelector("[data-radix-focus-guard]") !== null) {
+    // Ahead of the look for a menu, which has the caret itself while it is up:
+    // an address field's suggestions leave the caret in the field.
+    if (isCaretOnOtherSide()) {
+      focusHomeIn(card);
+    } else if (document.querySelector("[data-radix-focus-guard]") !== null) {
       focusOnceLayersClose({
         focus: () => {
           focusHomeIn(card);
         },
         holds: () => !isCaretOnOtherSide() && !isKeyboardNowhere(),
       });
-    } else if (
-      isCaretOnOtherSide() ||
-      (isKeyboardNowhere() && !isPressed.current)
-    ) {
+    } else if (isKeyboardNowhere() && !isPressed.current) {
       focusHomeIn(card);
     } else {
       claimPageUpOn(card);

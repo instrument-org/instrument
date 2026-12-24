@@ -116,7 +116,8 @@ function Window({ first, prefix }: { first: string; prefix: string }) {
   useSideCaret({
     cardRef,
     hasKeyboard: true,
-    isCaretOnOtherSide: () => false,
+    isCaretOnOtherSide: () =>
+      document.activeElement?.closest("[data-other-side]") != null,
     isPressed,
     shown: group,
   });
@@ -135,6 +136,9 @@ function Window({ first, prefix }: { first: string; prefix: string }) {
         </div>
       ))}
       <input aria-label="Address" />
+      <div data-other-side="">
+        <input aria-label="Other side's address" />
+      </div>
       <div
         data-group-side="0"
         data-keyboard=""
@@ -266,6 +270,27 @@ it("follows a group that comes up with no press, as a link or a chord brings one
     ?.click();
   await frames(4);
   expect(at()).toBe("Reply");
+});
+
+it("leaves the other side's address field while its suggestions are open", async () => {
+  await renderInBrowser(<Window first="chat" prefix="suggestions" />);
+  await frames(4);
+  document
+    .querySelector<HTMLElement>('[aria-label="Other side\'s address"]')
+    ?.focus();
+  // What Radix marks the window with while the suggestions are up, which
+  // close as the field loses the caret.
+  const mark = document.createElement("span");
+  mark.setAttribute("data-radix-focus-guard", "");
+  document.body.append(mark);
+  try {
+    document
+      .querySelector<HTMLElement>('[role="button"][aria-label="page"]')
+      ?.click();
+    await expect.poll(at, { timeout: 1000 }).toBe("page");
+  } finally {
+    mark.remove();
+  }
 });
 
 it("keeps the keyboard when the row of the group already up is pressed", async () => {

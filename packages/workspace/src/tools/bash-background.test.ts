@@ -24,6 +24,13 @@ import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 
 const model = createMockAIGatewayModel();
 
+// Shorter than the product's, so a command that outlives it need not run long.
+const TEST_GRACE_MS = 1000;
+vi.mock(import("../lib/wait-interrupts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  MESSAGE_GRACE_MS: 1000,
+}));
+
 // A command naming RAISE raises a card and hands work to a task as its
 // first act, as an `instrument` command in a script does, then runs on.
 const raised = vi.hoisted(() => ({
@@ -538,6 +545,19 @@ describe(
       expect(result.processId).toBeUndefined();
       expect(result.exitCode).toBe(0);
       expect(result.output).toContain("quick");
+    }, 30_000);
+
+    it("moves a command a message arrived for no later than its window ends", async ({
+      env: { bash, sessionId },
+    }) => {
+      const running = bash("sleep 30", 300);
+      setTimeout(() => {
+        interruptWaits(sessionId, { from: "user" });
+      }, 100);
+      const moved = await running;
+
+      expect(moved.movedForMessageFrom).toBe("user");
+      expect(moved.durationMs).toBeLessThan(TEST_GRACE_MS);
     }, 30_000);
 
     // Between two programs the bytes go through an OS pipe, so the live view

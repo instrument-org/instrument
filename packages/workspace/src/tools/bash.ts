@@ -115,6 +115,7 @@ import { workDir, writeOwnWorkFile } from "../lib/work-dir";
 import {
   interruptedByUser,
   interruptibleWait,
+  MESSAGE_GRACE_MS,
   type WaitInterrupt,
 } from "../lib/wait-interrupts";
 import { awakeMs } from "../lib/awake-clock";
@@ -158,13 +159,6 @@ function formatBytes(bytes: number) {
   }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
-
-/**
- * How long a command a message interrupted still gets to finish on its own
- * before it moves to the background. Long enough for an `fg` the same message
- * ended to answer for itself, rather than being promoted as a second process.
- */
-const MESSAGE_GRACE_MS = 1000;
 
 /**
  * Resolves with the run's outcome, with `"still-running"` once `yieldMs` has
@@ -680,7 +674,12 @@ const bashCapability = defineCapability({
           interrupt.signal,
         );
         if (outcome === "interrupted") {
-          outcome = await raceYield(handle.completion, MESSAGE_GRACE_MS);
+          const windowLeftMs = () =>
+            Math.max(0, yieldMs - (performance.now() - startedAt));
+          outcome = await raceYield(
+            handle.completion,
+            Math.min(MESSAGE_GRACE_MS, windowLeftMs()),
+          );
           if (outcome === "still-running") {
             const promoted = promoteBackgroundProcess({
               handle,
@@ -696,10 +695,7 @@ const bashCapability = defineCapability({
             // One that cannot move to the background (the cap, a closing
             // session) stays in the foreground for the rest of its window, as if
             // no message had come.
-            outcome = await raceYield(
-              handle.completion,
-              Math.max(0, yieldMs - (performance.now() - startedAt)),
-            );
+            outcome = await raceYield(handle.completion, windowLeftMs());
           }
         }
         const durationMs = awakeMs(startedOnClock, Date.now());

@@ -12,7 +12,7 @@ bash(command, yieldMs = 2 min)
         ├── finishes within yieldMs ──────────►  exit code + output      (unchanged)
         │
         ├── a message arrives for the session, and the command
-        │   is still running 1 s later
+        │   is still running 10 s later, or at yieldMs if sooner
         │        │
         │        ├── promoted ──►  bg_1, saying a message moved it (who wrote it)
         │        │
@@ -29,7 +29,7 @@ bash(command, yieldMs = 2 min)
 
 A call that ends with `&` (`pnpm dev &`, `cd app && pnpm dev &`) goes to the background at once: the call returns as soon as the command has started its program, or failed before it could, and answers the way a shell announces a job, `[1] bg_1 4242`. The shell runs every statement in the foreground, so `&` anywhere else (`pnpm dev & echo $!`, a loop of `cmd &`, `(cmd &)`, and any `&` in a script the shell runs itself: `bash -c 'a & b'`, `sh -c 'cmd &'`, `eval`) is refused before anything runs rather than run in the foreground with nothing said ([`background-ampersand.ts`](../../packages/workspace/src/lib/background-ampersand.ts)). `disown` has nothing to act on, and `nohup cmd &` is a trailing `&` like any other.
 
-The other trigger is a message for the session arriving mid-call: the person typing into the chat's working turn, the chat writing to its task, a task's finish waking the chat. The session machine ends the session's waits ([`lib/wait-interrupts.ts`](../../packages/workspace/src/lib/wait-interrupts.ts)), and a foreground command is one: it is promoted on the spot rather than holding the message until it ends, and the call returns so the message is heard at the next step ([`lib/chat/mid-turn.ts`](../../packages/workspace/src/lib/chat/mid-turn.ts)). A message never ends the command; it runs to completion, and one that ends after the turn wakes the session like any other. The 1 s grace lets a command about to finish answer for itself, an `fg` the same message ended most of all. A message that calls the work off ("stop"), or one the person sends after picking another model, stops the turn instead, and its running command with it, like the Stop button.
+The other trigger is a message for the session arriving mid-call: the person typing into the chat's working turn, the chat writing to its task, a task's finish waking the chat. The session machine ends the session's waits ([`lib/wait-interrupts.ts`](../../packages/workspace/src/lib/wait-interrupts.ts)), and a foreground command is one: one still running ten seconds later (`MESSAGE_GRACE_MS`), or at the end of its window if that comes first, is promoted rather than holding the message until it ends, and the call returns so the message is heard at the next step ([`lib/chat/mid-turn.ts`](../../packages/workspace/src/lib/chat/mid-turn.ts)). A message never ends the command; it runs to completion, and one that ends after the turn wakes the session like any other. The grace is there because most commands a message arrives during are seconds from done, and moving one costs the agent a step to go back to it. An `fg` is only a wait, so it ends at once and answers for itself. A message the person sends after picking another model stops the turn instead, and its running command with it, like the Stop button.
 
 ## What the model sees change
 

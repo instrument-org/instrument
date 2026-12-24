@@ -172,14 +172,19 @@ describe(
       expect(result.exitCode).toBe(0);
       expect(started).toHaveLength(1);
       expect(settled).toEqual(started);
-      expect(
-        lastShell().told.map((message) =>
-          message.type === "tree" ? [message.state, message.pid] : message.type,
-        ),
-      ).toEqual([
-        ["started", started[0]],
-        ["settled", started[0]],
-      ]);
+      // Main hears on its own channel, which the command's result can outrun.
+      await expect
+        .poll(() =>
+          lastShell().told.map((message) =>
+            message.type === "tree"
+              ? [message.state, message.pid]
+              : message.type,
+          ),
+        )
+        .toEqual([
+          ["started", started[0]],
+          ["settled", started[0]],
+        ]);
     });
 
     it("fails what runs in a shell whose process exits, and starts another for the next command", async () => {

@@ -3468,13 +3468,14 @@ code[data-stream-frame=""] {
 
 /* A short code span kept on one line, and an opening bracket kept on the
    line of the link it opens, whose own label wraps as it would anywhere
-   (`rehypeUnbrokenInline`). */
+   (`rehypeUnbrokenInline`). In a reply still arriving the bracket is a word in
+   a span of its own, which stays with the link. */
 code[data-unbroken],
 span[data-unbroken] {
   white-space: nowrap;
 }
 
-span[data-unbroken] > * {
+span[data-unbroken] > :not(span[data-stream-word]) {
   white-space: normal;
 }
 

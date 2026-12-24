@@ -52,10 +52,12 @@ export async function currentCopy() {
 
 /**
  * The copy to run: the release this build drives, or, while an update to it
- * has not been installed yet, the newest one already here that this build
- * still runs, so an app update does not sign the person out until the
+ * has not been installed yet, the newest older one already here that this
+ * build still runs, so an app update does not sign the person out until the
  * download is done. A copy older than that is never run, however long the
- * download takes.
+ * download takes, nor is a newer one, left by a newer build of the app: it may
+ * read the transcripts this build writes another way, and drop part of a
+ * chat's history without a word.
  */
 export async function installedCopy() {
   const current = await currentCopy();
@@ -65,7 +67,12 @@ export async function installedCopy() {
   }
   const versions = await readdir(installRoot()).catch(() => []);
   const newest = versions
-    .filter((entry) => !entry.startsWith(".") && runsClaudeCode(entry))
+    .filter(
+      (entry) =>
+        !entry.startsWith(".") &&
+        runsClaudeCode(entry) &&
+        compareClaudeCodeVersions(entry, release.version) < 0,
+    )
     .sort(compareClaudeCodeVersions)
     .at(-1);
   if (!newest) {

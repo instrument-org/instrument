@@ -68,7 +68,7 @@ export interface ViewerInfo {
   name: string;
   /** Where its sample file is on this computer, where its manifest names one that is there. */
   sample?: string;
-  /** When its HTML was last written, so a frame of an older one loads again. */
+  /** When its HTML, or a file beside it, was last written, so a frame of an older one loads again. */
   version: number;
 }
 

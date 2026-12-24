@@ -114,4 +114,65 @@ describe("a viewer's folder", () => {
       expect((await get(rest)).status).toBe(404);
     }
   });
+
+  // Making a link takes a privilege Windows accounts lack by default.
+  it.skipIf(process.platform === "win32")(
+    "serves nothing a link in it leads out to, its HTML and icon included",
+    async () => {
+      const folder = path.join(state.dir, "Skills", "pixquare", "viewer");
+      const outside = path.join(state.dir, "outside");
+      await fs.mkdir(outside);
+      await fs.writeFile(path.join(outside, "keys.json"), "secret");
+      await fs.symlink(
+        path.join(outside, "keys.json"),
+        path.join(folder, "data.json"),
+      );
+      await fs.symlink(outside, path.join(folder, "lib"));
+      await fs.symlink(
+        path.join(outside, "keys.json"),
+        path.join(folder, "icon.svg"),
+      );
+      await fs.writeFile(
+        path.join(folder, "viewer.json"),
+        JSON.stringify({
+          extensions: ["px"],
+          icon: "icon.svg",
+          name: "Pixquare",
+        }),
+      );
+      for (const rest of ["data.json", "lib/keys.json", "icon"]) {
+        expect((await get(rest, "null")).status).toBe(404);
+      }
+      await fs.rm(path.join(folder, "index.html"));
+      await fs.symlink(
+        path.join(outside, "keys.json"),
+        path.join(folder, "index.html"),
+      );
+      expect((await get("")).status).toBe(404);
+      expect(await listViewers()).toEqual([]);
+    },
+  );
+
+  it("is a new version when a file its HTML loads is written, not when its sample is", async () => {
+    const folder = path.join(state.dir, "Skills", "pixquare", "viewer");
+    await fs.writeFile(
+      path.join(folder, "viewer.json"),
+      JSON.stringify({
+        extensions: ["px"],
+        name: "Pixquare",
+        sample: "sample.px",
+      }),
+    );
+    await fs.mkdir(path.join(folder, "lib"));
+    const script = path.join(folder, "lib", "decode.js");
+    const sample = path.join(folder, "sample.px");
+    await fs.writeFile(script, "1");
+    await fs.writeFile(sample, "1");
+    const version = async () => (await listViewers())[0]?.version;
+    const before = await version();
+    await fs.utimes(sample, new Date(), new Date(Date.now() + 60_000));
+    expect(await version()).toBe(before);
+    await fs.utimes(script, new Date(), new Date(Date.now() + 30_000));
+    expect(await version()).toBeGreaterThan(before ?? 0);
+  });
 });

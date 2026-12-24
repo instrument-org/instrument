@@ -1189,30 +1189,33 @@ export function FileViewer({
     : readType === undefined
       ? READING_VIEWER
       : VIEWERS[fileType];
-  const viewer: ViewerEntry = extensionViewer
-    ? {
-        hasToolbar: true,
-        // A viewer that fails gives the area back to the app's own view of
-        // the type, or to the file's card where the app has none.
-        render: (context) => (
-          <ExtensionViewerFrame
-            fallback={
-              fileType === "unknown"
-                ? context.fallback
-                : ownViewer.render(context)
-            }
-            file={file}
-            hasOwnView={fileType !== "unknown"}
-            key={`${extensionViewer.id}\0${String(extensionViewer.version)}`}
-            onShowWithout={() => {
-              viewers.choose(BUILT_IN_VIEW);
-            }}
-            viewer={extensionViewer}
-          />
-        ),
-        scrolls: "self",
-      }
-    : ownViewer;
+  // Edit Source stands in front of either.
+  const viewer: ViewerEntry =
+    extensionViewer && !showsSource
+      ? {
+          hasToolbar: true,
+          // A viewer that fails gives the area back to the app's own view of
+          // the type, or to the file's card where the app has none.
+          render: (context) => (
+            <ExtensionViewerFrame
+              editable={context.editable}
+              fallback={
+                fileType === "unknown"
+                  ? context.fallback
+                  : ownViewer.render(context)
+              }
+              file={file}
+              hasOwnView={fileType !== "unknown"}
+              key={`${extensionViewer.id}\0${String(extensionViewer.version)}`}
+              onShowWithout={() => {
+                viewers.choose(BUILT_IN_VIEW);
+              }}
+              viewer={extensionViewer}
+            />
+          ),
+          scrolls: "self",
+        }
+      : ownViewer;
   const viewerContext: ViewerContext = {
     ...(atPage === undefined ? {} : { atPage }),
     ...(atTime === undefined ? {} : { atTime }),

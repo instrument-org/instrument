@@ -35,6 +35,60 @@ function viewerDir(id: string): string {
   return path.join(getWorkspaceFolder(), VIEWERS_PARENT, id, VIEWER_FOLDER);
 }
 
+/**
+ * Where a file of a viewer's folder really is, or `undefined` where it is not
+ * there or a link leads out of the folder. An agent writes the folder, so a
+ * link in it must not have the app read a file the agent can't.
+ */
+async function ownFile(
+  id: string,
+  ...names: string[]
+): Promise<string | undefined> {
+  const real = (at: string) => fs.realpath(at).catch(() => undefined);
+  const [skills, file] = await Promise.all([
+    real(path.join(getWorkspaceFolder(), VIEWERS_PARENT)),
+    real(path.join(viewerDir(id), ...names)),
+  ]);
+  return skills !== undefined &&
+    file?.startsWith(path.join(skills, id, VIEWER_FOLDER) + path.sep)
+    ? file
+    : undefined;
+}
+
+/**
+ * When the newest of the files a viewer loads was written: its HTML and the
+ * scripts, styles and data beside it. `except` is left out: its manifest,
+ * which is read afresh for every list, and its sample, which it may be
+ * editing. So are hidden files and `node_modules`.
+ */
+async function newestWrite(dir: string, except: string[]): Promise<number> {
+  const entries = await fs
+    .readdir(dir, { withFileTypes: true })
+    .catch(() => []);
+  const times = await Promise.all(
+    entries.map(async (entry) => {
+      const at = path.join(dir, entry.name);
+      if (
+        entry.name.startsWith(".") ||
+        entry.name === "node_modules" ||
+        except.includes(at)
+      ) {
+        return 0;
+      }
+      if (entry.isDirectory()) {
+        return newestWrite(at, except);
+      }
+      return entry.isFile()
+        ? fs.stat(at).then(
+            (stats) => stats.mtimeMs,
+            () => 0,
+          )
+        : 0;
+    }),
+  );
+  return Math.max(0, ...times);
+}
+
 /** A viewer as it is on disk, and where its HTML and its icon are. */
 interface Viewer extends ViewerInfo {
   entry: string;
@@ -66,10 +120,14 @@ export async function listViewers(): Promise<Viewer[]> {
       )
       .map(async ({ name: id }): Promise<undefined | Viewer> => {
         const dir = viewerDir(id);
-        const manifest = await fs
-          .readFile(path.join(dir, MANIFEST), "utf8")
-          // oxlint-disable-next-line studio/no-read-error-as-missing -- a viewer whose manifest won't read is left out of the list; nothing is written back
-          .catch(() => undefined);
+        const manifestFile = await ownFile(id, MANIFEST);
+        const manifest =
+          manifestFile === undefined
+            ? undefined
+            : await fs
+                .readFile(manifestFile, "utf8")
+                // oxlint-disable-next-line studio/no-read-error-as-missing -- a viewer whose manifest won't read is left out of the list; nothing is written back
+                .catch(() => undefined);
         if (manifest === undefined) {
           return undefined;
         }
@@ -83,15 +141,18 @@ export async function listViewers(): Promise<Viewer[]> {
           log.warn(`${id}/${VIEWER_FOLDER}/${MANIFEST} does not read`);
           return undefined;
         }
-        const entry = path.join(dir, ENTRY);
-        const stats = await fs.stat(entry).catch(() => undefined);
-        if (!stats?.isFile()) {
+        const entry = await ownFile(id, ENTRY);
+        const stats =
+          entry === undefined
+            ? undefined
+            : await fs.stat(entry).catch(() => undefined);
+        if (entry === undefined || !stats?.isFile()) {
           return undefined;
         }
         const icon =
           parsed.data.icon === undefined
             ? undefined
-            : path.join(dir, parsed.data.icon);
+            : await ownFile(id, parsed.data.icon);
         const iconStats =
           icon === undefined
             ? undefined
@@ -118,7 +179,10 @@ export async function listViewers(): Promise<Viewer[]> {
           id,
           name: parsed.data.name,
           ...(sample !== undefined && sampleStats?.isFile() ? { sample } : {}),
-          version: stats.mtimeMs,
+          version: await newestWrite(dir, [
+            path.join(dir, MANIFEST),
+            ...(sample === undefined ? [] : [sample]),
+          ]),
         };
       }),
   );
@@ -192,10 +256,14 @@ export async function handleViewerRequest({
   if (rest !== "" && rest !== ENTRY) {
     return viewerFolderFile(decoded, rest, request);
   }
-  const html = await fs
-    .readFile(path.join(viewerDir(decoded), ENTRY), "utf8")
-    // oxlint-disable-next-line studio/no-read-error-as-missing -- served as a 404 to the frame; nothing is written back
-    .catch(() => undefined);
+  const entry = await ownFile(decoded, ENTRY);
+  const html =
+    entry === undefined
+      ? undefined
+      : await fs
+          .readFile(entry, "utf8")
+          // oxlint-disable-next-line studio/no-read-error-as-missing -- served as a 404 to the frame; nothing is written back
+          .catch(() => undefined);
   if (html === undefined) {
     return new Response(null, { status: 404 });
   }
@@ -227,7 +295,7 @@ const FOLDER_FILE_TYPES: Record<string, string> = {
 
 /**
  * A file of a viewer's own folder, read-only, for its HTML to load: never
- * one above the folder or a hidden one. The viewer's frame has an opaque
+ * one above the folder, one a link leads out to, or a hidden one. The viewer's frame has an opaque
  * origin, which a request names as `null`, so its fetch of one is
  * cross-origin: that origin alone is let read it.
  */
@@ -248,15 +316,15 @@ async function viewerFolderFile(
   ) {
     return new Response(null, { status: 404 });
   }
-  const dir = viewerDir(id);
-  const file = path.join(dir, ...names);
-  const bytes = file.startsWith(dir + path.sep)
-    ? await fs
-        .readFile(file)
-        // oxlint-disable-next-line studio/no-read-error-as-missing -- served as a 404 to the viewer; nothing is written back
-        .catch(() => undefined)
-    : undefined;
-  if (bytes === undefined) {
+  const file = await ownFile(id, ...names);
+  const bytes =
+    file === undefined
+      ? undefined
+      : await fs
+          .readFile(file)
+          // oxlint-disable-next-line studio/no-read-error-as-missing -- served as a 404 to the viewer; nothing is written back
+          .catch(() => undefined);
+  if (file === undefined || bytes === undefined) {
     return new Response(null, { status: 404 });
   }
   return new Response(bytes, {

@@ -161,12 +161,15 @@ type Failure = { message?: string; reason: "error" | "slow"; stack?: string };
  * a new version of the viewer loads afresh.
  */
 export function ExtensionViewerFrame({
+  editable,
   fallback,
   file,
   hasOwnView,
   onShowWithout,
   viewer,
 }: {
+  /** Whether the file may be changed where it is shown; a saved version may not. */
+  editable: boolean;
   /** What shows if the viewer fails: the app's own view of the file, or its card where the app has none. */
   fallback: ReactNode;
   file: ViewerFile;
@@ -197,9 +200,21 @@ export function ExtensionViewerFrame({
   // leaves the next one to take it.
   const hasSaved = useRef(false);
   // Read by the port's handler, which outlives renders.
-  const latest = useRef({ file, isReady, theme: resolvedTheme, viewer });
+  const latest = useRef({
+    canSave: editable && viewer.edits,
+    file,
+    isReady,
+    theme: resolvedTheme,
+    viewer,
+  });
   useEffect(() => {
-    latest.current = { file, isReady, theme: resolvedTheme, viewer };
+    latest.current = {
+      canSave: editable && viewer.edits,
+      file,
+      isReady,
+      theme: resolvedTheme,
+      viewer,
+    };
   });
 
   useEffect(() => {
@@ -244,9 +259,8 @@ export function ExtensionViewerFrame({
       if (id !== undefined) {
         switch (method) {
           case "ui/initialize": {
-            const { viewer: shown } = latest.current;
             answer(id, {
-              hostCapabilities: shown.edits ? { save: {} } : {},
+              hostCapabilities: latest.current.canSave ? { save: {} } : {},
               hostContext: hostContext(latest.current.theme),
               hostInfo: { name: "Instrument" },
               protocolVersion: "2026-01-26",
@@ -283,9 +297,15 @@ export function ExtensionViewerFrame({
               base?: unknown;
               bytes?: unknown;
             };
-            const { file: shownFile, viewer: shown } = latest.current;
-            if (!shown.edits) {
-              refuse(id, "This viewer can’t change files", "not-allowed");
+            const { canSave, file: shownFile, viewer: shown } = latest.current;
+            if (!canSave) {
+              refuse(
+                id,
+                shown.edits
+                  ? "This file is open to read only"
+                  : "This viewer can’t change files",
+                "not-allowed",
+              );
               return;
             }
             if (

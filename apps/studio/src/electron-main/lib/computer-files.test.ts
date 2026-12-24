@@ -183,7 +183,12 @@ describe("handleComputerFileRequest", () => {
     "draws a listed file's thumbnail without following where it leads, %s",
     async (_, version, cacheControl) => {
       vi.mocked(listedThumbnail).mockResolvedValueOnce({
-        drawn: { bytes: Buffer.from("small"), complete: true, format: "jpg" },
+        drawn: {
+          bytes: Buffer.from("small"),
+          byViewer: false,
+          complete: true,
+          format: "jpg",
+        },
         modifiedAt: mtimeMs,
       });
       vi.mocked(resolveAlias).mockClear();

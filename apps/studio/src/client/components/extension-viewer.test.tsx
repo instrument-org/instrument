@@ -2,7 +2,7 @@ import { useViewersFor } from "@/client/hooks/use-viewers";
 import { BUILT_IN_VIEW, type ViewerInfo } from "@/shared/viewers";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { ExtensionViewerFrame } from "./extension-viewer";
 
@@ -69,10 +69,12 @@ it("shows every file of a type with what the person picked for one of them", asy
   expect(screen.getByText("c.pdf: default")).toBeTruthy();
 });
 
-it("keeps a copy on the save after a refused first one", async () => {
-  // The frame hands the viewer one end of a channel it makes; the test takes
-  // the viewer's place on that end. Handed over as they are, as a frame's
-  // own realm would have them.
+/**
+ * The frame shown over `Lantern.px`, and the viewer's end of the channel it
+ * makes, which the test takes. Messages are handed over as they are, as a
+ * frame's own realm would have them.
+ */
+function showFrame({ editable }: { editable: boolean }) {
   class Port extends EventTarget {
     other: Port | undefined;
     postMessage(data: unknown) {
@@ -95,11 +97,9 @@ it("keeps a copy on the save after a refused first one", async () => {
       }
     },
   );
-  save
-    .mockRejectedValueOnce(new Error("disk full"))
-    .mockResolvedValueOnce({ hash: "h1", modified: 1 });
   renderWithProviders(
     <ExtensionViewerFrame
+      editable={editable}
       fallback={null}
       file={{
         filename: "Lantern.px",
@@ -120,22 +120,40 @@ it("keeps a copy on the save after a refused first one", async () => {
   viewerEnd.addEventListener("message", (event) => {
     answers.push((event as MessageEvent).data);
   });
-  const ask = (id: number) => {
-    viewerEnd.postMessage({
-      id,
-      jsonrpc: "2.0",
-      method: "ui/save",
-      params: { base: "h0", bytes: new Uint8Array([1, 2]) },
+  const ask = async (id: number, method: string, params: unknown) => {
+    viewerEnd.postMessage({ id, jsonrpc: "2.0", method, params });
+    await waitFor(() => {
+      expect(answers).toHaveLength(id);
     });
+    return answers.at(-1);
   };
-  ask(1);
-  await waitFor(() => {
-    expect(answers).toHaveLength(1);
-  });
-  ask(2);
-  await waitFor(() => {
-    expect(answers).toHaveLength(2);
-  });
-  expect(save.mock.calls.map(([input]) => input.keep)).toEqual([true, true]);
+  return { ask };
+}
+
+const EDIT = { base: "h0", bytes: new Uint8Array([1, 2]) };
+
+afterEach(() => {
+  save.mockReset();
   vi.unstubAllGlobals();
+});
+
+it("keeps a copy on the save after a refused first one", async () => {
+  save
+    .mockRejectedValueOnce(new Error("disk full"))
+    .mockResolvedValueOnce({ hash: "h1", modified: 1 });
+  const { ask } = showFrame({ editable: true });
+  await ask(1, "ui/save", EDIT);
+  await ask(2, "ui/save", EDIT);
+  expect(save.mock.calls.map(([input]) => input.keep)).toEqual([true, true]);
+});
+
+it("lets a viewer that edits save nothing over a file open to read only", async () => {
+  const { ask } = showFrame({ editable: false });
+  expect(await ask(1, "ui/initialize", {})).toMatchObject({
+    result: { hostCapabilities: {} },
+  });
+  expect(await ask(2, "ui/save", EDIT)).toMatchObject({
+    error: { data: { reason: "not-allowed" } },
+  });
+  expect(save).not.toHaveBeenCalled();
 });

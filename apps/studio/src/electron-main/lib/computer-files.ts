@@ -159,7 +159,8 @@ function themeOf(asked: string | undefined) {
 /**
  * A thumbnail, drawn from the file as it is now, so only a caller naming the
  * mtime it listed is told to keep it. A page photographed before it finished
- * loading is kept by nobody, so the next ask draws it again.
+ * loading is kept by nobody, so the next ask draws it again. One a viewer drew
+ * changes with the viewer, which the mtime does not name.
  */
 function thumbnailResponse(
   c: Context,

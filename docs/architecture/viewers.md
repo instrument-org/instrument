@@ -63,7 +63,7 @@ instrument.on("file", (file) => draw(file.bytes)); // the file was written
 | `on("bar", fn)` | A bar control was pressed: `{ id, value }`. |
 | `mode` | `"tab"`, or `"thumbnail"` while drawing a card's picture. |
 | `theme` | `"light"` or `"dark"`. |
-| `canSave` | Whether `save` may write: a manifest with `edits`, drawn in a tab. Known once `file()` resolves. |
+| `canSave` | Whether `save` may write: a manifest with `edits`, drawn in a tab that may change the file (a saved version may not). Known once `file()` resolves. |
 | `save(bytes, file)` | Writes `bytes` over the file, where `file` is the version the edit started from (or its `hash`). |
 | `bar.set(controls)` | Sets the controls in the app's bar. |
 | `worker(path, options)` | Starts a `Worker` from a script in the folder. |
@@ -122,7 +122,7 @@ instrument.on("bar", ({ id, value }) => {
 
 ### Files and workers
 
-The page may load any file in its own folder by a relative URL: scripts, styles, WASM, fonts, pictures, data.
+The page may load any file in its own folder by a relative URL: scripts, styles, WASM, fonts, pictures, data. A link that leads out of the folder isn't followed. Writing any of these files reloads an open viewer, except the manifest, the sample, hidden files and `node_modules`.
 
 ```html
 <script src="parser.js"></script>

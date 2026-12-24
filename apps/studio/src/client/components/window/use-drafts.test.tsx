@@ -67,8 +67,10 @@ const TAB: WindowTab = {
 
 function Drafts({
   onDrafts,
+  openDraftInChat = () => undefined,
 }: {
   onDrafts: (drafts: ReturnType<typeof useDrafts>) => void;
+  openDraftInChat?: (id: string) => void;
 }) {
   onDrafts(
     useDrafts({
@@ -77,7 +79,7 @@ function Drafts({
       draftContext: () => Promise.resolve(undefined),
       folders: {},
       isOpen: true,
-      openDraftInChat: () => undefined,
+      openDraftInChat,
       projects: [],
       saveDefaultModelURI: () => undefined,
       windowTabs: { allTabs: [TAB], replace: () => undefined },
@@ -110,6 +112,60 @@ describe("starting a chat from a new chat's tab", () => {
     expect(calls.turn).toHaveBeenCalledWith(
       chatHref(ChatIdSchema.parse(calls.chat)),
     );
+  });
+});
+
+describe("a new chat's link followed again", () => {
+  const WORDS = "Plan the trip";
+
+  function followed() {
+    let drafts: ReturnType<typeof useDrafts> | undefined;
+    const shown: string[] = [];
+    const { store } = renderWithProviders(
+      <Drafts
+        onDrafts={(current) => {
+          drafts = current;
+        }}
+        openDraftInChat={(id) => {
+          shown.push(id);
+        }}
+      />,
+    );
+    const follow = () => {
+      act(() => {
+        drafts?.draftFromLink(WORDS);
+      });
+      return shown.at(-1) ?? "";
+    };
+    return { discard: (id: string) => drafts?.discardDraft(id), follow, store };
+  }
+
+  it("brings up the draft it made", () => {
+    const { follow } = followed();
+    const first = follow();
+    expect(first).not.toBe("");
+    expect(follow()).toBe(first);
+  });
+
+  it("makes another once the person has changed the first", () => {
+    const { follow, store } = followed();
+    const first = follow();
+    act(() => {
+      store.set(updateDraftAtom, {
+        id: first,
+        update: (draft) => ({ ...draft, words: `${WORDS} to Lisbon` }),
+      });
+    });
+    expect(follow()).not.toBe(first);
+  });
+
+  it("makes another while the first is being thrown away", () => {
+    const { discard, follow } = followed();
+    const first = follow();
+    act(() => {
+      discard(first);
+    });
+    expect(follow()).not.toBe(first);
   });
 });
 

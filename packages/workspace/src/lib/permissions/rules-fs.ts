@@ -115,9 +115,10 @@ export function ruleRefusal({
  * The folder a card opens to reach `hostPath`, or why no card can: the home
  * folder, a disk's root, and a folder holding the app's own data beyond a
  * workspace's `.instrument/` are never asked for whole. `onDisk` takes the nearest folder that exists.
- * A file directly in the home folder, there or not yet, is asked for alone
- * (`file`), and a folder there that the card would otherwise pass over is
- * asked for itself.
+ * A file directly in the home folder is asked for alone (`file`), and a
+ * folder there that the card would otherwise pass over is asked for itself.
+ * One that is not there is refused, and so is anything in it: no card names
+ * a path that does not exist, which could be a file or a folder.
  */
 function askableFolder({
   hostPath,
@@ -158,10 +159,20 @@ function askableFolder({
       why: `${APP_NAME} never asks for your whole home folder or a whole disk.`,
     };
   }
-  if (folder === rules.home && inHome?.split("/").length === 2) {
-    return existsSync(hostPath) && statSync(hostPath).isDirectory()
-      ? { folder: hostPath }
-      : { file: true, folder: hostPath };
+  const [, topName] = inHome?.split("/") ?? [];
+  if (topName !== undefined) {
+    const top = nodePath.join(rules.home, topName);
+    if (!existsSync(top)) {
+      return {
+        refusal: `${shown(top)} does not exist, so no card can ask for it. List ${shown(rules.home)} to check the name. A new file or folder can't go directly in the home folder: make it in your work folder or in a folder the person already has.`,
+        why: "That file or folder doesn’t exist.",
+      };
+    }
+    if (folder === rules.home && top === hostPath) {
+      return statSync(hostPath).isDirectory()
+        ? { folder: hostPath }
+        : { file: true, folder: hostPath };
+    }
   }
   if (folder === rules.home || isClosedDiskRoot(folder)) {
     return {

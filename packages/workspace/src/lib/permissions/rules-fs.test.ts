@@ -44,6 +44,15 @@ vi.mock("./account-can-write", async (importOriginal) => ({
  */
 const onDisk = (posixPath: string) => nodePath.resolve(posixPath);
 
+/** A home folder on this disk with `folders` in it. */
+function homeWith(...folders: string[]): string {
+  const home = realpathSync(mkdtempSync(nodePath.join(os.tmpdir(), "home-")));
+  for (const folder of folders) {
+    mkdirSync(nodePath.join(home, folder));
+  }
+  return home;
+}
+
 /** A host path as a shell names it: from the root, with forward slashes. */
 const slashed = (hostPath: string) =>
   `/${nodePath.relative(nodePath.parse(hostPath).root, hostPath).replaceAll(nodePath.sep, "/")}`;
@@ -106,7 +115,7 @@ describe.runIf(process.platform === "darwin")(
 );
 
 it("refuses what the rules close, reports it, and leaves the rest alone", async () => {
-  const sam = onDisk("/Users/sam");
+  const sam = homeWith("Documents");
   const delegate = new InMemoryFs({
     "/Documents/a.txt": "a",
     "/notes.md": "n",
@@ -127,7 +136,7 @@ it("refuses what the rules close, reports it, and leaves the rest alone", async 
       ],
       dangerouslyAllowEveryFolder: false,
     },
-    spell: (hostPath) => `/c${slashed(hostPath)}`,
+    spell: (hostPath) => slashed(hostPath).replace(slashed(sam), "~"),
   });
 
   expect(await fs.readFile("/notes.md")).toBe("n");
@@ -137,15 +146,15 @@ it("refuses what the rules close, reports it, and leaves the rest alone", async 
   await expect(fs.mkdir("/newproj")).rejects.toThrow(/EACCES/);
   expect(refusals).toMatchInlineSnapshot(`
     [
-      ""/c/Users/sam/Documents/a.txt" needs the person's yes first.",
-      ""/c/Users/sam/new.md" needs the person's yes first.",
-      ""/c/Users/sam/newproj" needs the person's yes first.",
+      ""~/Documents/a.txt" needs the person's yes first.",
+      ""~/new.md" does not exist, so no card can ask for it. List "~" to check the name. A new file or folder can't go directly in the home folder: make it in your work folder or in a folder the person already has.",
+      ""~/newproj" does not exist, so no card can ask for it. List "~" to check the name. A new file or folder can't go directly in the home folder: make it in your work folder or in a folder the person already has.",
     ]
   `);
 });
 
 it("lists a listed place, and asks for the app's folder on the first file read", async () => {
-  const sam = onDisk("/Users/sam");
+  const sam = homeWith("Library");
   const library = nodePath.join(sam, "Library");
   const delegate = new InMemoryFs({
     "/Library/Application Support/Code/User/settings.json": "{}",
@@ -413,17 +422,17 @@ it("says why each kind of closed path is closed", () => {
 describe.runIf(process.platform !== "win32")(
   "a spelling of the app's own data with a shell's escapes left in",
   () => {
-    const userData =
-      "/Users/sam/Library/Application Support/Instrument Preview (wl-89)";
-    const escaped = String.raw`/Users/sam/Library/Application Support/Instrument Preview \(wl-89\)`;
+    const home = homeWith("Library");
+    const userData = `${home}/Library/Application Support/Instrument Preview (wl-89)`;
+    const escaped = String.raw`${home}/Library/Application Support/Instrument Preview \(wl-89\)`;
     const rules: Rules = {
       asker: {
         chatId: ChatIdSchema.parse("escaped-spelling"),
         sessionId: StoreId.newSessionId(),
       },
-      home: "/Users/sam",
+      home,
       rules: [
-        { level: "ask", path: "/Users/sam/Library", source: "place" },
+        { level: "ask", path: `${home}/Library`, source: "place" },
         {
           appData: true,
           level: "never",
@@ -439,30 +448,29 @@ describe.runIf(process.platform !== "win32")(
       dangerouslyAllowEveryFolder: false,
     };
 
-    it.each([
-      `${escaped}/machine/work/c1`,
-      `${escaped}/machine/keys`,
-      `${escaped}/Preferences`,
-    ])("refuses %s plainly, naming nothing to ask for", (hostPath) => {
-      const refusal = ruleRefusal({
-        hostPath,
-        op: "read",
-        rules,
-        spell: (spelled) => spelled,
-      });
-      expect(refusal).toMatch(/Instrument's own data/);
-      expect(refusal).not.toContain("ask_permission");
-    });
+    it.each(["machine/work/c1", "machine/keys", "Preferences"])(
+      "refuses %s in it plainly, naming nothing to ask for",
+      (inside) => {
+        const refusal = ruleRefusal({
+          hostPath: `${escaped}/${inside}`,
+          op: "read",
+          rules,
+          spell: (spelled) => spelled,
+        });
+        expect(refusal).toMatch(/Instrument's own data/);
+        expect(refusal).not.toContain("ask_permission");
+      },
+    );
 
     it("still asks for a folder of the person's own spelled with a backslash", () => {
       const refusal = ruleRefusal({
-        hostPath: String.raw`/Users/sam/Library/Notes \(old\)/a.txt`,
+        hostPath: String.raw`${home}/Library/Notes \(old\)/a.txt`,
         op: "read",
         rules,
         spell: (spelled) => spelled,
       });
       expect(refusal).toContain(
-        `ask for ${JSON.stringify(String.raw`/Users/sam/Library/Notes \(old\)`)} with ask_permission`,
+        `ask for ${JSON.stringify(String.raw`${home}/Library/Notes \(old\)`)} with ask_permission`,
       );
     });
   },

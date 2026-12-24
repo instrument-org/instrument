@@ -5,6 +5,7 @@ import ms from "ms";
 
 import { workspaceConfigOf } from "../../machines/workspace";
 import { warmBashWorker } from "../bash-worker/client";
+import { readChatListAhead } from "../chat/live-chat-list";
 import { nextMessageSettingChanged } from "../chat/next-message";
 import { type Snapshot } from "../snapshot";
 import { installCopierFromMain } from "./copier-from-main";
@@ -166,6 +167,9 @@ export async function startInHost(): Promise<void> {
       launchedAt: start.launchedAt,
     }),
   );
+  // The window asks for the chat list only once it has rendered, and reading
+  // every chat's row is the longest wait before it shows.
+  readChatListAhead();
   // What a Claude account says of Fast is heard by the model gateway here,
   // and the model picker main serves reads main's copy.
   onReportedFastMode((providerConfigId, disabledReason) => {

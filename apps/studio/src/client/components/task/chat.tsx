@@ -65,8 +65,7 @@ import {
 } from "@/client/components/draft-staging";
 import { reachModel } from "@/client/lib/model-status";
 import { createMessageOptions } from "@/client/lib/message-sends";
-import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
-import { WINDOW_KEPT_FILE } from "@/shared/kept-state";
+import { useKeptById } from "@/client/lib/kept-by-id";
 import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
 import { NotificationsOffer } from "@/client/components/notifications-offer";
 import {
@@ -173,6 +172,11 @@ import {
   messageCardKey,
 } from "../message-card-sends";
 import { LeftOpenLine } from "../transcript/left-open-line";
+import {
+  closeEditAtom,
+  editingMessagesAtom,
+  openEditAtom,
+} from "../transcript/open-edits";
 import { NextStepsContext } from "../transcript/next-steps";
 import { StoppedContext } from "../transcript/stopped-line";
 import { Transcript } from "../transcript/transcript";
@@ -227,18 +231,6 @@ const SEND_THIS: Record<
   post: "Post this",
   text: "Send this text",
 };
-
-/**
- * The message each chat has open in its edit box, by chat id, kept with the
- * window so a reload opens the box again with the words typed into it (kept
- * as a transient draft's, `edit-message-box.tsx`). Removed on Cancel, once the
- * edit is sent, and as the chat goes from the window.
- */
-const editingMessagesAtom = keptByIdAtom(
-  WINDOW_KEPT_FILE,
-  "editing-messages.v1",
-  StoreId.MessageSchema,
-);
 
 // The composer's whole box, notes inside it and buttons included: a share of
 // the chat's height (`--conversation-height`), up to a handful of lines.
@@ -763,21 +755,12 @@ export function ChatConversation({
     latestWindow.current = appWindow;
   });
 
-  // Editing a sent message, kept with the window (`editingMessagesAtom`), and
-  // looking back at one's earlier versions: nothing is kept of where it was
-  // looking.
-  const [editingMessage, setEditingMessage] = useKeptById(
-    editingMessagesAtom,
-    id,
-  );
-  // Leaving the chat closes its edit box, as its own words go with it; a
-  // reload unmounts nothing.
-  useEffect(
-    () => () => {
-      store.set(editingMessagesAtom, (all) => withKept(all, id, undefined));
-    },
-    [id, store],
-  );
+  // Editing a sent message, kept until it is sent or canceled
+  // (`open-edits.ts`), and looking back at one's earlier versions: nothing is
+  // kept of where it was looking.
+  const [editingMessage] = useKeptById(editingMessagesAtom, id);
+  const openEdit = useSetAtom(openEditAtom);
+  const closeEdit = useSetAtom(closeEditAtom);
   const [shownVersion, setShownVersion] = useState<ShownVersion>();
   const versionQuery = useQuery(
     rpcClient.workspace.message.version.queryOptions({
@@ -796,6 +779,16 @@ export function ChatConversation({
       onError: (error) => {
         toast.error("Couldn’t send your edit", { cause: error });
       },
+      // Here rather than on the send, whose own callbacks never run once the
+      // chat is no longer drawn.
+      onSuccess: (_sent, { edits }) => {
+        if (edits !== undefined) {
+          closeEdit({
+            chatId: id,
+            message: StoreId.MessageSchema.parse(edits),
+          });
+        }
+      },
     }),
   );
   const isOwnSession = draftKey.scope === "chat";
@@ -810,10 +803,14 @@ export function ChatConversation({
           modelChoice,
           modelURI: selectedModelURI,
           onCancel: () => {
-            setEditingMessage(undefined);
+            if (editingMessage !== undefined) {
+              closeEdit({ chatId: id, message: editingMessage });
+            }
             store.get(promptEditorAtom)?.focus();
           },
-          onEdit: setEditingMessage,
+          onEdit: (message) => {
+            openEdit({ chatId: id, message });
+          },
           onModelChange: pickModel,
           onModelChoiceChange: pickModelChoice,
           onSend: (
@@ -835,7 +832,6 @@ export function ChatConversation({
               },
               {
                 onSuccess: () => {
-                  setEditingMessage(undefined);
                   setIsFollowingSubmit(true);
                   slideToSentRef.current();
                   store.get(promptEditorAtom)?.focus();
@@ -1413,7 +1409,8 @@ export function ChatConversation({
     draftKey.scope === "chat" &&
     !isWaitingToSettle &&
     !isLookingBack &&
-    editingMessage === undefined &&
+    // One kept open whose message has since gone is no longer an edit.
+    !messages.some((message) => message.id === editingMessage) &&
     preferences?.suggestNextMessage !== false
       ? (nextMessages ?? NO_NEXT_STEPS)
       : NO_NEXT_STEPS;

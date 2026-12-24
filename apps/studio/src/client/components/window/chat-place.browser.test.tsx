@@ -257,3 +257,64 @@ it("marks the button to the end while a reply that landed below is unseen", asyn
     expect(unseenDot()).not.toBeNull();
   });
 }, 30_000);
+
+it("keeps a message being edited, words and all, across a switch to another group and a read far from it", async () => {
+  await renderAppWindow();
+  const first = seedChat("harbor");
+  const second = seedChat("orchard");
+  const box = () =>
+    document.querySelector<HTMLElement>(
+      "[data-group-up] [data-slot=edit-message-box] [contenteditable]",
+    );
+  window.__studioDrive?.goto(`/chats/${first.id}`);
+  await settled();
+  const edit = [
+    ...viewport().querySelectorAll<HTMLElement>(
+      'button[aria-label="Edit message"]',
+    ),
+  ].at(-3);
+  if (!edit) {
+    throw new Error("no message offers Edit");
+  }
+  edit.click();
+  await vi.waitFor(() => {
+    expect(document.activeElement).toBe(box());
+  });
+  await userEvent.keyboard(" at dawn");
+  expect(box()?.textContent).toContain("Message 27 at dawn");
+
+  runWindowCommand("newChat");
+  await settled();
+  window.__studioDrive?.goto(`/chats/${second.id}`);
+  await settled();
+  expect(box()).toBeNull();
+
+  await bringUp("harbor");
+  await vi.waitFor(() => {
+    expect(box()?.textContent).toContain("Message 27 at dawn");
+  });
+  expect(document.activeElement).not.toBe(box());
+
+  // Far enough up that its turn is no longer drawn (`far-rows.tsx`).
+  const from = viewport().scrollTop;
+  await readUp(9000);
+  expect(box()).toBeNull();
+  viewport().scrollTop = from;
+  await settled();
+  await vi.waitFor(() => {
+    expect(box()?.textContent).toContain("Message 27 at dawn");
+  });
+  expect(document.activeElement).not.toBe(box());
+
+  await userEvent.click(
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        "[data-group-up] [data-slot=edit-message-box] button",
+      ),
+    ].find((button) => button.textContent === "Cancel") ?? document.body,
+  );
+  await bringUp("orchard");
+  await bringUp("harbor");
+  expect(box()).toBeNull();
+  expect(viewport().textContent).not.toContain("at dawn");
+}, 30_000);

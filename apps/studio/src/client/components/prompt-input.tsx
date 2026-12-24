@@ -277,6 +277,8 @@ interface PromptInputProps {
   /** What goes with the words besides files, drawn first in the row attached files land in: places marked in a file, say. */
   attachmentsLead?: React.ReactNode;
   autoFocus?: boolean;
+  /** Whether a transient draft's words outlast the box, for a host that lets go of them itself (`removeTransientDraftAtom`). */
+  keepsWords?: boolean;
   /** Whether the screen showing the box is worked from it, so the keyboard lands in it as the screen comes up (`keyboard-home.ts`). */
   keyboardHome?: boolean;
   /** Where the box stops growing and the draft starts scrolling, in layout px or a CSS length in them. Null leaves the cap to the host's layout. */
@@ -399,6 +401,7 @@ export const PromptInput = ({
   shownPath,
   attachmentsLead,
   autoFocus = false,
+  keepsWords = false,
   keyboardHome = false,
   autoResizeMaxHeight,
   folds = false,
@@ -860,7 +863,7 @@ export const PromptInput = ({
   // that surface goes away or re-keys. Without this it would outlive the page
   // and follow the user to the next skill.
   const transientDraftId =
-    draftKey.scope === "transient" ? draftKey.id : undefined;
+    draftKey.scope === "transient" && !keepsWords ? draftKey.id : undefined;
   const removeTransientDraft = useSetAtom(removeTransientDraftAtom);
   useEffect(() => {
     if (transientDraftId === undefined) {

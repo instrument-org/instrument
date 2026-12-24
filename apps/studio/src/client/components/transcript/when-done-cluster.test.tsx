@@ -1,4 +1,4 @@
-import { renderWithProviders } from "@/tests/render";
+import { renderWithDefaultStore, renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -60,6 +60,27 @@ describe("WhenDoneCluster", () => {
     );
     fireEvent.keyDown(reloaded.getByRole("textbox"), { key: "Escape" });
     expect(cluster().queryByRole("textbox")).toBeNull();
+  });
+
+  it("keeps an open edit's words, and leaves the caret, as the chat goes and comes back", () => {
+    // One store throughout, as a window has.
+    const cluster = () =>
+      renderWithDefaultStore(
+        <WhenDoneCluster actions={actions()} messages={MESSAGES} />,
+      );
+    const first = cluster();
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[1]!);
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "And draft a short email" },
+    });
+    first.unmount();
+
+    cluster();
+    const box = screen.getByRole("textbox");
+    expect(box).toHaveProperty("value", "And draft a short email");
+    expect(document.activeElement).not.toBe(box);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("textbox")).toBeNull();
   });
 
   it("opens an edit with the caret after the words", () => {

@@ -99,7 +99,7 @@ Eight readers took one area each of the `workspace-host` branch, which moves the
 
 ### O. Words typed during a long launch upgrade are lost on Quit Anyway
 
-- Status: fixed
+- Status: fixed `73b3e90338`
 - Where: [serve-drafts.ts](/apps/studio/src/electron-main/drafts/serve-drafts.ts), [serve-bookmarks.ts](/apps/studio/src/electron-main/bookmarks/serve-bookmarks.ts)
 - What: main's draft and bookmark ops wait on the start, which a quit approved mid-upgrade never settles, so the waiting batches go with the exit.
 - Note: the drafts cannot open before the upgrades, which move them. The waiting batches are appended to a file per launch in the machine folder's `waiting-ops/` (`waiting-batches.ts`), which the next launch applies after its upgrades, passing over an op on a draft or bookmark changed since. A paste (`drafts:stage`) and a file taken out of a draft (`drafts:trash`) still wait in memory. Never run in the app across a real quit during an upgrade.

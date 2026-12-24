@@ -1,3 +1,4 @@
+import { sort } from "radashi";
 import { z } from "zod";
 
 import { type SessionMessage } from "../../schemas/session/message";
@@ -148,7 +149,9 @@ export function leftRunning(
 
 /**
  * What is happening behind the conversation right now: each task of the
- * chat's that is at work, and the label on its latest step. The
+ * chat's that is at work, oldest first, and the label on its latest step.
+ * The first is the one a line with room for one task names, so the order
+ * never turns on which of them wrote last. The
  * conversation shows this under its transcript, so a reply that handed the
  * work off does not read as the end of it.
  */
@@ -158,7 +161,8 @@ export async function chatActivity(chatId: ChatId): Promise<ChatActivity> {
   if (!isWorking(chatId)) {
     return { running: [] };
   }
-  const children = await listChildTasks(chatId, (id) => isWorking(chatId, id));
+  const working = await listChildTasks(chatId, (id) => isWorking(chatId, id));
+  const children = sort(working, (child) => child.createdAt.getTime());
   const running = await Promise.all(
     children.map(async (child) => {
       const chat = sessionOfChat(child.chatId);

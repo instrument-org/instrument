@@ -49,11 +49,7 @@ function workingSection(list: Chat[]): TraySection[] {
     {
       chats: newest.slice(0, WORKING_ROWS).map((chat) => ({
         id: chat.id,
-        line: (
-          chat.ownStep ??
-          chat.runningTasks[0]?.step ??
-          chat.latest?.text
-        )?.split("\n")[0],
+        line: (chat.ownStep ?? chat.latest?.text)?.split("\n")[0],
         title: chat.title,
       })),
       label: "Working",

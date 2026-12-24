@@ -145,7 +145,7 @@ export function resolvePackagedSevenZipDir(
 }
 
 /**
- * The packaged jq and sqlite3 folder within the unpacked tree, vendored into
+ * The packaged gawk, jq and sqlite3 folder within the unpacked tree, vendored into
  * `resources/data-tools/` by scripts/download-data-tools.ts.
  */
 export function resolvePackagedDataToolsDir(

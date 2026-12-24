@@ -28,6 +28,7 @@ import path from "node:path";
 import type { ElectronPlatform } from "./paths";
 
 import { FFMPEG_RELEASE, FFMPEG_VERSION } from "./ffmpeg-release";
+import { GAWK_RELEASE, GAWK_VERSION } from "./gawk-release";
 import { THIRD_PARTY_NOTICES_FILE_NAME } from "./third-party-notices";
 
 const STUDIO_DIR = path.resolve(import.meta.dirname, "..");
@@ -149,6 +150,22 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
       "",
   },
   {
+    // Vendored by scripts/download-data-tools.ts, which writes gawk's license
+    // text beside the program.
+    files: ["COPYING.gawk"],
+    id: "gawk",
+    license: () => "GPL-3.0-or-later",
+    name: "GNU awk (gawk)",
+    origin: { dir: path.join(STUDIO_DIR, "resources", "data-tools") },
+    ships: ["resources/data-tools/gawk"],
+    source: () => [
+      `Binaries: the instrument-org/gawk-build ${GAWK_RELEASE} release, https://github.com/instrument-org/gawk-build/releases/tag/${GAWK_RELEASE}`,
+      `Build recipe and patches: https://github.com/instrument-org/gawk-build/tree/${GAWK_RELEASE}`,
+      `gawk ${GAWK_VERSION} source: https://ftp.gnu.org/gnu/gawk/gawk-${GAWK_VERSION}.tar.xz`,
+    ],
+    version: () => `${GAWK_VERSION}, from gawk-build ${GAWK_RELEASE}`,
+  },
+  {
     // Vendored by scripts/download-data-tools.ts, which writes jq's license
     // text beside the programs.
     files: ["COPYING.jq"],
@@ -157,7 +174,7 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
       `MIT, with ICU, BSD and other permissive licenses for some code${platform === "win32" ? " (jq); public domain (SQLite)" : ""}`,
     name: "jq, and on Windows SQLite (sqlite3)",
     origin: { dir: path.join(STUDIO_DIR, "resources", "data-tools") },
-    ships: ["resources/data-tools/"],
+    ships: ["resources/data-tools/jq", "resources/data-tools/sqlite3"],
     version: (dir) => {
       const [jq = "", sqlite = ""] = readFileSync(
         path.join(dir, ".version"),

@@ -432,7 +432,7 @@ function externalizeJustBashInDev(): Plugin {
 
 export default defineConfig(({ command }) => {
   const require = createRequire(import.meta.url);
-  // In dev, ffmpeg, 7-Zip, jq and sqlite3 run from the copies
+  // In dev, ffmpeg, 7-Zip, gawk, jq and sqlite3 run from the copies
   // `ffmpeg:download`, `7zip:download` and `data-tools:download` vendor into
   // resources/; a packaged build finds them under its own resources path.
   const ffmpegDir =

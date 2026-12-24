@@ -33,12 +33,6 @@
       "diff": "ls-plain-listing-3.6.0.diff"
     },
     {
-      "name": "awk printf",
-      "pulls": [
-        { "number": 450, "commit": "efa05f62e5f3a598535878e0c8ee10310792e502" }
-      ]
-    },
-    {
       "name": "rmdir",
       "pulls": [
         { "number": 527, "commit": "056504a6923f8dab1b059cc60df6d0d7490d661f" }
@@ -160,23 +154,8 @@
       "diff": "read-text-3.6.4.diff"
     },
     {
-      "name": "awk separators",
-      "diff": "awk-separators-3.6.4.diff"
-    },
-    {
       "name": "process substitution folder",
       "diff": "process-substitution-dir-3.6.4.diff"
-    },
-    {
-      "name": "awk length",
-      "pulls": [
-        {
-          "number": 648,
-          "commit": "43afc2c92410d52e49ffd41d366c803bfbf1d255"
-        }
-      ],
-      "diff": "awk-length-3.6.4.diff",
-      "ports": [616]
     },
     { "name": "empty operands", "diff": "empty-operands-3.6.4.diff" },
     { "name": "heredoc text", "diff": "heredoc-text-3.6.4.diff" },

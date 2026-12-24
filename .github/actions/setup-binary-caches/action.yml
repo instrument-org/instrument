@@ -80,13 +80,13 @@ runs:
     # download-data-tools.ts pins every download by its hash and skips when the
     # vendored folder's marker matches, so the folder itself is the cache.
     - if: github.ref == 'refs/heads/main'
-      name: Cache jq and sqlite3
+      name: Cache gawk, jq and sqlite3
       uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
       with:
         key: data-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/scripts/download-data-tools.ts') }}
         path: apps/studio/resources/data-tools
     - if: github.ref != 'refs/heads/main'
-      name: Cache jq and sqlite3
+      name: Cache gawk, jq and sqlite3
       uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
       with:
         key: data-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/scripts/download-data-tools.ts') }}

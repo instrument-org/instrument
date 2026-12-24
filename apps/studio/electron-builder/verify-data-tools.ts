@@ -1,5 +1,5 @@
-// Guards against shipping without the `jq`, and on Windows the `sqlite3`, the
-// agent's shell runs: each one scripts/download-data-tools.ts vendors for the target
+// Guards against shipping without the `gawk`, the `jq`, and on Windows the
+// `sqlite3`, the agent's shell runs: each one scripts/download-data-tools.ts vendors for the target
 // exists, outside Windows is executable, and, where the build host can run
 // it, answers `--version`.
 
@@ -11,7 +11,9 @@ const MIN_BINARY_BYTES = 200_000;
 
 /** The programs a target carries, as download-data-tools.ts vendors them. */
 export function expectedDataTools(platform: string): string[] {
-  return platform === "win32" ? ["jq.exe", "sqlite3.exe"] : ["jq"];
+  return platform === "win32"
+    ? ["gawk.exe", "jq.exe", "sqlite3.exe"]
+    : ["gawk", "jq"];
 }
 
 export function verifyDataToolsDir(

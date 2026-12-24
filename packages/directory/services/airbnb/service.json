@@ -10,6 +10,7 @@
   "home": "https://www.airbnb.com",
   "signIn": "https://www.airbnb.com/login",
   "category": "travel",
+  "aliases": ["airbnb host"],
   "tier": "listed",
   "rank": 10,
   "examples": [

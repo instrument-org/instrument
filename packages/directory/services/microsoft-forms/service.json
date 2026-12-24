@@ -1,0 +1,21 @@
+{
+  "slug": "microsoft-forms",
+  "name": "Microsoft Forms",
+  "tagline": "Surveys, quizzes, and responses.",
+  "benefit": "read and sum up your form’s responses",
+  "description": "Microsoft's surveys and quizzes, and the responses to them. Reached on the web: the user signs in to microsoft.com in Instrument's browser.",
+  "domain": "forms.office.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://forms.office.com",
+  "category": "data",
+  "aliases": ["ms forms"],
+  "family": "microsoft",
+  "signIn": "https://forms.office.com/Pages/DesignPageV2.aspx",
+  "tier": "listed",
+  "examples": [
+    "Summarize the responses to my latest form",
+    "How many people answered my survey?",
+    "Which of my forms are still open?"
+  ]
+}

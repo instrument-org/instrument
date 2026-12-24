@@ -1,0 +1,19 @@
+{
+  "slug": "uber-eats-manager",
+  "name": "Uber Eats Manager",
+  "tagline": "Restaurant orders and menus.",
+  "benefit": "check your Uber Eats orders",
+  "description": "Where a restaurant or store runs its Uber Eats business: orders and menus. Ordering food is the Uber Eats app's. Reached on the web: the user signs in to merchants.ubereats.com in Instrument's browser.",
+  "domain": "merchants.ubereats.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://merchants.ubereats.com/manager",
+  "category": "stores",
+  "aliases": ["uber eats for merchants"],
+  "tier": "listed",
+  "examples": [
+    "How many Uber Eats orders did we get this week?",
+    "Which items are marked sold out?",
+    "Which orders had a problem?"
+  ]
+}

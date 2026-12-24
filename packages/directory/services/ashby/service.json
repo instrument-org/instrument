@@ -1,0 +1,19 @@
+{
+  "slug": "ashby",
+  "name": "Ashby",
+  "tagline": "Open jobs, candidates, and interviews.",
+  "benefit": "review candidates for your open jobs",
+  "description": "Recruiting software for hiring teams: open jobs, candidates, and interviews. Reached on the web: the user signs in to ashbyhq.com in Instrument's browser.",
+  "domain": "ashbyhq.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.ashbyhq.com",
+  "category": "sales",
+  "aliases": ["ashbyhq"],
+  "tier": "listed",
+  "examples": [
+    "Which candidates are waiting on me?",
+    "Who applied this week?",
+    "Which interviews do I have tomorrow?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "frame-io",
+  "name": "Frame.io",
+  "tagline": "Video review, projects, and comments.",
+  "benefit": "gather the comments on your latest cut",
+  "description": "Adobe's tool for reviewing video with clients and teammates: projects, files, and comments. Reached on the web: the user signs in to frame.io in Instrument's browser.",
+  "domain": "frame.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://next.frame.io",
+  "category": "design",
+  "aliases": ["frameio"],
+  "tier": "listed",
+  "examples": [
+    "What comments are on the latest cut?",
+    "Which comments are still open?",
+    "What was uploaded this week?"
+  ]
+}

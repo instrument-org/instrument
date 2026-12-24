@@ -1,0 +1,19 @@
+{
+  "slug": "salesloft",
+  "name": "Salesloft",
+  "tagline": "Cadences, emails, and deals.",
+  "benefit": "check your cadences and who replied",
+  "description": "Software for sales teams: cadences of emails and calls, and deals. Reached on the web: the user signs in to salesloft.com in Instrument's browser.",
+  "domain": "salesloft.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.salesloft.com",
+  "category": "sales",
+  "aliases": ["sales loft"],
+  "tier": "listed",
+  "examples": [
+    "Which cadence steps are due today?",
+    "Who replied this week?",
+    "Which deals moved this month?"
+  ]
+}

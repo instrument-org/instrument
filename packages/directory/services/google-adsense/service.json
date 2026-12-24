@@ -1,0 +1,20 @@
+{
+  "slug": "google-adsense",
+  "name": "Google AdSense",
+  "tagline": "Ad earnings, reports, and payments.",
+  "benefit": "check your ad earnings",
+  "description": "Google's ads for website owners: earnings, reports, and payments. Reached on the web: the user signs in to google.com in Instrument's browser.",
+  "domain": "adsense.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://adsense.google.com",
+  "category": "marketing",
+  "family": "google",
+  "signIn": "https://www.google.com/adsense/signin",
+  "tier": "listed",
+  "examples": [
+    "How much did I earn this month?",
+    "Which pages earned the most?",
+    "When is my next payment?"
+  ]
+}

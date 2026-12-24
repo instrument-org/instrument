@@ -1,0 +1,19 @@
+{
+  "slug": "sprout-social",
+  "name": "Sprout Social",
+  "tagline": "Scheduled posts, inbox, and reports.",
+  "benefit": "check your scheduled posts and messages",
+  "description": "Social media management for businesses: publishing, an inbox of messages, and reports. Reached on the web: the user signs in to sproutsocial.com in Instrument's browser.",
+  "domain": "sproutsocial.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.sproutsocial.com",
+  "category": "marketing",
+  "aliases": ["sprout"],
+  "tier": "listed",
+  "examples": [
+    "Which posts are scheduled this week?",
+    "Which messages need a reply?",
+    "How did last month’s posts do?"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://res.cdn.office.net/files/fabric-cdn-prod_20230815.002/assets/brand-icons/product/svg/forms_48x1.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "e4f19adfa3a99f3c7f47c641af64a1badddc38dcdf962f421b067be7b911dd96",
+    "ink": {
+      "height": 0.844,
+      "light": 0.449,
+      "solidity": 0.89,
+      "width": 0.906,
+      "x": 0.031,
+      "y": 0.078
+    }
+  }
+}

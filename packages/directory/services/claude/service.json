@@ -15,7 +15,7 @@
   "macBundleIds": ["com.anthropic.claudefordesktop"],
   "home": "https://claude.ai",
   "category": "ai",
-  "aliases": ["anthropic"],
+  "aliases": ["anthropic", "claude code"],
   "tier": "featured",
   "rank": 6,
   "signIn": "https://claude.ai/login"

@@ -1,0 +1,19 @@
+{
+  "slug": "housecall-pro",
+  "name": "Housecall Pro",
+  "tagline": "Schedule, estimates, and invoices.",
+  "benefit": "check your schedule and unpaid invoices",
+  "description": "Runs a home service business such as plumbing, cleaning, or heating: the schedule, estimates, and invoices. Reached on the web: the user signs in to housecallpro.com in Instrument's browser.",
+  "domain": "housecallpro.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://pro.housecallpro.com",
+  "category": "sales",
+  "aliases": ["housecall"],
+  "tier": "listed",
+  "examples": [
+    "Which jobs are on the schedule today?",
+    "Which estimates are waiting for an answer?",
+    "Which invoices are unpaid?"
+  ]
+}

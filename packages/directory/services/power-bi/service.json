@@ -1,0 +1,20 @@
+{
+  "slug": "power-bi",
+  "name": "Power BI",
+  "tagline": "Reports, dashboards, and workspaces.",
+  "benefit": "read your reports and sum up what changed",
+  "description": "Microsoft's reports and dashboards for a company's data, shared in workspaces. Reached on the web: the user signs in to microsoft.com in Instrument's browser.",
+  "domain": "app.powerbi.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.powerbi.com",
+  "category": "data",
+  "aliases": ["microsoft power bi"],
+  "family": "microsoft",
+  "tier": "listed",
+  "examples": [
+    "What does my sales dashboard show today?",
+    "Which reports were shared with me?",
+    "What changed since last month?"
+  ]
+}

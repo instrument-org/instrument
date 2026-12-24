@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/azure-azure-devops/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "MIT",
+  "look": {
+    "digest": "291d6b6b4fb8f14c0ddecd5621b55355b279201d91bd08bc11c0d4473f815a56",
+    "ink": {
+      "height": 0.891,
+      "light": 0.887,
+      "solidity": 0.422,
+      "width": 0.906,
+      "x": 0.047,
+      "y": 0.063
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "skyslope",
+  "name": "SkySlope",
+  "tagline": "Real estate transactions and checklists.",
+  "benefit": "check what your transactions are missing",
+  "description": "Real estate transaction management: each transaction's documents and checklist. Reached on the web: the user signs in to skyslope.com in Instrument's browser.",
+  "domain": "skyslope.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.skyslope.com",
+  "category": "sales",
+  "aliases": ["sky slope"],
+  "tier": "listed",
+  "examples": [
+    "Which transactions are closing this month?",
+    "Which documents are missing?",
+    "What’s left on this checklist?"
+  ]
+}

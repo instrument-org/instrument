@@ -1,0 +1,19 @@
+{
+  "slug": "new-relic",
+  "name": "New Relic",
+  "tagline": "Alerts, logs, and dashboards.",
+  "benefit": "check your alerts and search logs",
+  "description": "Monitoring for software teams: alerts, logs, and dashboards. Reached on the web: the user signs in to newrelic.com in Instrument's browser.",
+  "domain": "newrelic.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://one.newrelic.com",
+  "category": "developer",
+  "aliases": ["newrelic"],
+  "tier": "listed",
+  "examples": [
+    "Which alerts are open?",
+    "What errors spiked today?",
+    "What does my main dashboard show?"
+  ]
+}

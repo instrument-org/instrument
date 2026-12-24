@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.gstatic.com/images/branding/productlogos/data_studio/v5/192px.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "e157d874130533b3daa83a7eda4e95ca6f1ce7f47f55ba5b2e8414be0a02c558",
+    "ink": {
+      "height": 0.813,
+      "light": 0.676,
+      "solidity": 0.469,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0.094
+    }
+  }
+}

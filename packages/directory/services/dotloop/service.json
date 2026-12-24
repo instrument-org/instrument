@@ -1,0 +1,19 @@
+{
+  "slug": "dotloop",
+  "name": "Dotloop",
+  "tagline": "Real estate deals and documents.",
+  "benefit": "check what your deals are missing",
+  "description": "Real estate paperwork: a loop for each deal, with its documents. Signs in with a Zillow Pro account. Reached on the web: the user signs in to dotloop.com in Instrument's browser.",
+  "domain": "dotloop.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.dotloop.com/my/loops",
+  "category": "sales",
+  "aliases": ["dot loop"],
+  "tier": "listed",
+  "examples": [
+    "Which deals are closing this month?",
+    "Which documents still need a signature?",
+    "What’s missing from this loop?"
+  ]
+}

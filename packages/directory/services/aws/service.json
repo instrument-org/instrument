@@ -9,7 +9,14 @@
   "interfaces": [],
   "home": "https://console.aws.amazon.com",
   "category": "developer",
-  "aliases": ["amazon web services", "aws console", "s3", "ec2"],
+  "aliases": [
+    "amazon web services",
+    "aws console",
+    "s3",
+    "ec2",
+    "cloudwatch",
+    "redshift"
+  ],
   "tier": "listed",
   "rank": 800,
   "examples": [

@@ -172,3 +172,10 @@ it.each(['rm -rf "$unset"', "rm -rf .", 'mv "$unset" sub'])(
     expect((await run(command)).files).toEqual(files);
   },
 );
+
+// Guards the heredoc text part of the same patch.
+it("writes a here-document's quotes and backslashes as they are", async () => {
+  const script = `row['name'] in ["a", 'b'] \\* x=~/y $'a'\n`;
+  const { files } = await run(`cat > a.py <<EOF\n${script}EOF`);
+  expect(files["a.py"]).toBe(script);
+});

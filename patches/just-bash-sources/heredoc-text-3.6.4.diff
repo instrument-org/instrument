@@ -1,0 +1,110 @@
+diff --git a/packages/just-bash/src/parser/expansion-parser.ts b/packages/just-bash/src/parser/expansion-parser.ts
+index 18d5f82..a52bc9a 100644
+--- a/packages/just-bash/src/parser/expansion-parser.ts
++++ b/packages/just-bash/src/parser/expansion-parser.ts
+@@ -931,7 +931,7 @@ export function parseWordParts(
+ 
+       // Handle the narrower here-doc and double-quote escape sets.
+       const isEscapable = hereDoc
+-        ? next === "$" || next === "`" || next === "\n"
++        ? next === "$" || next === "`" || next === "\n" || next === "\\"
+         : next === "$" ||
+           next === "`" ||
+           next === '"' ||
+@@ -945,9 +945,11 @@ export function parseWordParts(
+       // Including regex metacharacters (. ^ +) so they create Escaped nodes for [[ =~ ]] patterns
+       // BUT: inside double quotes (singleQuotesAreLiteral=true), ( ) { } . ^ + are NOT escapable
+       // because double quotes only allow escaping $, `, ", \, and newline
+-      const isGlobMetaOrBackslash = singleQuotesAreLiteral
+-        ? "*?[]\\".includes(next)
+-        : "*?[]\\(){}.^+".includes(next);
++      const isGlobMetaOrBackslash =
++        !hereDoc &&
++        (singleQuotesAreLiteral
++          ? "*?[]\\".includes(next)
++          : "*?[]\\(){}.^+".includes(next));
+       if (isEscapable) {
+         if (next !== "\n") {
+           literal += next;
+@@ -992,7 +994,7 @@ export function parseWordParts(
+     }
+ 
+     // Handle $'' ANSI-C quoting (must check before regular $ expansion)
+-    if (char === "$" && value[i + 1] === "'") {
++    if (char === "$" && value[i + 1] === "'" && !hereDoc) {
+       flushLiteral();
+       const { part, endIndex } = WordParser.parseAnsiCQuoted(p, value, i + 2);
+       parts.push(part);
+@@ -1003,7 +1005,7 @@ export function parseWordParts(
+     // Handle $ expansions
+     if (char === "$") {
+       flushLiteral();
+-      const { part, endIndex } = parseExpansion(p, value, i);
++      const { part, endIndex } = parseExpansion(p, value, i, hereDoc);
+       if (part) {
+         parts.push(part);
+       }
+@@ -1020,6 +1022,14 @@ export function parseWordParts(
+       continue;
+     }
+ 
++    // A here-doc is text, not a word: past expansions, nothing in it is a
++    // tilde, a glob or a brace, and the quotes in `['a']` are its own.
++    if (hereDoc) {
++      literal += char;
++      i++;
++      continue;
++    }
++
+     // Parameter-expansion operands and other recursively parsed fragments stay
+     // inside one lexer token, so process substitutions in them need this string seam.
+     if (
+@@ -1076,8 +1086,12 @@ export function parseWordParts(
+       }
+     }
+ 
+-    // Handle glob patterns
+-    if (char === "*" || char === "?" || char === "[") {
++    // Handle glob patterns. Inside double quotes there are none, and the
++    // quotes in `"${x:-['a']}"` are text.
++    if (
++      (char === "*" || char === "?" || char === "[") &&
++      !singleQuotesAreLiteral
++    ) {
+       flushLiteral();
+       const { pattern, endIndex } = WordParser.parseGlobPattern(p, value, i);
+       parts.push({
+diff --git a/packages/just-bash/src/syntax/here-document.test.ts b/packages/just-bash/src/syntax/here-document.test.ts
+index c5ed5e5..d4c5502 100644
+--- a/packages/just-bash/src/syntax/here-document.test.ts
++++ b/packages/just-bash/src/syntax/here-document.test.ts
+@@ -180,6 +180,29 @@ echo done`);
+     expect(result.exitCode).toBe(0);
+   });
+ 
++  it.each([
++    `row['name'] ["a", 'b'] [ 'x' ]`,
++    `*('x') @("y") *.txt`,
++    `~ path=~/notes a:~/b`,
++    `$'a\\tb' "$'c'"`,
++    `\\* \\[ \\. \\n \\" \\'`,
++    `[^'"]+ ["`,
++  ])("keeps %s in a here document as written", async (body) => {
++    const env = new Bash();
++    const result = await env.exec(`v=1; cat <<EOF\n${body} $v\nEOF`);
++    expect(result.stdout).toBe(`${body} 1\n`);
++  });
++
++  it("reads quotes in a here document's default value as double quotes do", async () => {
++    const env = new Bash();
++    const result = await env.exec(
++      `cat <<EOF\n\${unset:-['a']} \${unset:-"b"} \\\\ \\$x\nEOF`,
++    );
++    expect(result.stdout).toBe("['a'] b \\ $x\n");
++    const quoted = await env.exec(`echo "\${unset:-['a'] *}"`);
++    expect(quoted.stdout).toBe("['a'] *\n");
++  });
++
+   it("should not perform brace expansion in heredoc content", async () => {
+     const env = new Bash();
+     const result = await env.exec(`cat <<EOF

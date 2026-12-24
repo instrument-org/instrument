@@ -53,7 +53,10 @@ export function PastedTextChip({
           aria-label={
             words && `Pasted text: “${words}”${COUNT_SEPARATOR}${count}`
           }
-          className={cn(INLINE_CHIP_CLASS_NAME, "max-w-full whitespace-pre")}
+          className={cn(
+            INLINE_CHIP_CLASS_NAME,
+            "max-w-(--chip-max-width,100%) whitespace-pre",
+          )}
           // The composer's own controls stay the tab order.
           tabIndex={onInsert ? -1 : undefined}
           type="button"

@@ -155,6 +155,7 @@ import {
 import { PromptLinkBar } from "./prompt-link-bar";
 import { addressToken } from "./prompt-editor-address-token";
 import { withAddresses } from "./prompt-editor-addresses";
+import { chipPunctuationPlugin } from "./prompt-editor-chip-punctuation";
 import { isInCode, promptCodePlugin } from "./prompt-editor-code";
 import { PromptQuote } from "./prompt-quote";
 
@@ -261,6 +262,7 @@ const editorPlugins = () => [
   pathsPlugin(window.electron.process.platform),
   pastedPathsPlugin(),
   promptLinksPlugin(),
+  chipPunctuationPlugin(),
   promptListsPlugin(),
   promptCodePlugin(),
   selectedTokensPlugin(),

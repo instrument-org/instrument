@@ -76,7 +76,7 @@ export function promptLinksPlugin() {
             Decoration.inline(link.from, link.to, { class: "prompt-link" }),
             ...(isWebPage(link.href)
               ? [
-                  Decoration.widget(link.from, () => siteIcon(link.href), {
+                  Decoration.widget(link.from, () => linkIcon(link.href), {
                     ignoreSelection: true,
                     key: `site-icon-${getFaviconUrl(link.href)}`,
                     side: -1,
@@ -305,6 +305,17 @@ function isTyping(tr: Transaction) {
     tr.getMeta("history$") === undefined &&
     tr.steps.length === 1
   );
+}
+
+/**
+ * A link's icon out of the line, in room its box keeps once it shows, since a
+ * line can break between a picture in it and the words after.
+ */
+function linkIcon(href: string) {
+  const slot = document.createElement("span");
+  slot.className = "prompt-link-icon";
+  slot.append(siteIcon(href));
+  return slot;
 }
 
 /**

@@ -10,10 +10,11 @@ description: Test bash commands in the same just-bash sandbox the agent uses, wi
 Run it from the repo root via pnpm:
 
 ```bash
-pnpm --filter @instrument-org/workspace run --silent script:run-bash -- "<command>"
+run_bash() { pnpm --filter @instrument-org/workspace run --silent script:run-bash -- "$@"; }
+run_bash "<command>"
 ```
 
-Every example below shortens that to `pnpm --silent script:run-bash`. Spell the `--filter` in full each time rather than `cd`-ing into the package once: an agent shell keeps its working directory between commands, so a later relative `cd` in the same session resolves against the package it is already in and dies.
+Every example below calls that function. Define it in the same command as its use, since a function does not last between an agent's shell calls, and stay at the repo root rather than `cd`-ing into the package.
 
 ## Modes
 
@@ -22,15 +23,15 @@ Every example below shortens that to `pnpm --silent script:run-bash`. Spell the 
 Pass the command as a positional argument. The process exits with the command's exit code; stdout is the command's stdout only.
 
 ```bash
-pnpm --silent script:run-bash -- "python -c 'import sys; print(sys.version)'"
-pnpm --silent script:run-bash -- "uv pip install numpy && python -c 'import numpy'"
-pnpm --silent script:run-bash -- "node --version"
+run_bash "python -c 'import sys; print(sys.version)'"
+run_bash "uv pip install numpy && python -c 'import numpy'"
+run_bash "node --version"
 ```
 
 Pass multiple positional commands to run them back to back in the same chat's work folder:
 
 ```bash
-pnpm --silent script:run-bash -- \
+run_bash \
   "echo hello > note.txt" \
   "cat note.txt"
 ```
@@ -38,7 +39,7 @@ pnpm --silent script:run-bash -- \
 By default, all commands run and the process exits with the first non-zero exit code. Add `--bail` to stop after the first failure:
 
 ```bash
-pnpm --silent script:run-bash -- --bail \
+run_bash --bail \
   "uv pip install requests" \
   "python -c 'import requests'"
 ```
@@ -48,7 +49,7 @@ pnpm --silent script:run-bash -- --bail \
 Reuse a chat's work folder to persist installed packages, created files, etc. across calls. The chat ID is printed to stderr on every run.
 
 ```bash
-pnpm --silent script:run-bash -- --task CHAT_ID "python -c 'import numpy'"
+run_bash --task CHAT_ID "python -c 'import numpy'"
 ```
 
 ### Reaching a folder
@@ -56,7 +57,7 @@ pnpm --silent script:run-bash -- --task CHAT_ID "python -c 'import numpy'"
 The runner reaches only its chat's folders unless told otherwise. `--attach <dir>` (repeatable) reaches a host folder at its own path, the way a folder a chat has been granted appears to the agent; `--attach-writable <dir>` is the same spelling for a folder meant to be changed. Both give the folder an Allowed rule in the runner's chat, so either can be changed; the runner has no home folder and no Settings › Permissions rules beyond the folders you attach.
 
 ```bash
-pnpm --silent script:run-bash -- --attach ~/Documents/Photos \
+run_bash --attach ~/Documents/Photos \
   "ls $HOME/Documents/Photos" \
   "python -c 'import os; print(len(os.listdir(\"$HOME/Documents/Photos\")))'" \
   "ffprobe $HOME/Documents/Photos/clip.mov"
@@ -73,7 +74,7 @@ The runner's runtime folder starts without the base Python packages a launch ins
 `--skill <name>` does what `load_skill` does before the commands run: it prepares the skills this checkout ships in the runner's runtime folder, builds the skill's environments, and sets `$INSTRUMENT_SKILL_DIR` to the folder the agent is told, printing it with what was set up and how long it took.
 
 ```bash
-pnpm --silent script:run-bash -- --skill pdf \
+run_bash --skill pdf \
   'python "$INSTRUMENT_SKILL_DIR/scripts/check-pdf.py" --help'
 ```
 
@@ -83,24 +84,24 @@ Pipe a newline-separated script when you need multiple commands sharing one work
 
 ```bash
 printf 'uv pip install requests\npython -c "import requests; print(requests.__version__)"\n' \
-  | pnpm --silent script:run-bash
+  | run_bash
 ```
 
 Use `--bail` with piped commands to stop at the first failure.
 
 ### Interactive REPL
 
-Just `pnpm --silent script:run-bash` with no arguments when stdin is a TTY.
+Just `run_bash` with no arguments when stdin is a TTY.
 
 ## Output
 
-- **stdout** — command output only; clean for capture when run with `pnpm --silent`
+- **stdout** — command output only; clean for capture since `--silent` drops pnpm's own lines
 - **stderr** — metadata (work folder, record folder, chat ID, session ID, exit code, duration)
 
 Stderr example:
 
 ```plaintext
-work folder: /tmp/instrument-bash-repl-machine/work/01kv...
+work folder: /tmp/instrument-bash-repl-home/.instrument-dev/work/bash-repl-ab12/01kv...
 record folder: /tmp/instrument-bash-repl/.instrument/chats/01kv...
 chat: 01kv...  session: ses_01KV...
 
@@ -124,14 +125,14 @@ The work folder's path is printed to stderr. You can read files from it on the h
 
 ```bash
 # Check what was created
-ls "$(pnpm --silent script:run-bash -- "echo hi > note.txt" 2>&1 | grep 'work folder:' | cut -d' ' -f3)"
+ls "$(run_bash "echo hi > note.txt" 2>&1 | grep 'work folder:' | cut -d' ' -f3)"
 ```
 
 Or capture it explicitly:
 
 ```bash
-WORK_DIR=$(pnpm --silent script:run-bash -- "echo hi" 2>&1 \
+WORK_DIR=$(run_bash "echo hi" 2>&1 \
   | grep 'work folder:' | awk '{print $3}')
 ```
 
-Alternatively pass `--task <id>` to reuse a known chat: its work folder is `$TMPDIR/instrument-bash-repl-machine/work/<id>/`, and its record folder `$TMPDIR/instrument-bash-repl/.instrument/chats/<id>/` (`--chats-dir <dir>` puts the records under another root).
+Alternatively pass `--task <id>` to reuse a known chat: its work folder is `$TMPDIR/instrument-bash-repl-home/.instrument-dev/work/bash-repl-*/<id>/`, and its record folder `$TMPDIR/instrument-bash-repl/.instrument/chats/<id>/` (`--chats-dir <dir>` puts the records under another root).

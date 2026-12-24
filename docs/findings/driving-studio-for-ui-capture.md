@@ -102,5 +102,5 @@ What is still open: renderer HMR during scripted runs; `boot` freezes main and p
 ## Related
 
 - `.claude/skills/find-ui-changes/references/capturing-screenshots.md` — the workflow these traps were found in, including the pixel-space rule and the Notion upload path.
-- `.agents/skills/studio-chrome-devtools/references/repro-recipes.md` — screenshot coordinate math and the composer controlled-input gotcha.
+- `.agents/skills/studio-chrome-devtools/references/repro-recipes.md` — debug pages, reading inside a web page, and measuring on screen.
 - `docs/findings/css-zoom-rect-vs-layout-px.md` — the other place rect and layout pixel spaces diverge.

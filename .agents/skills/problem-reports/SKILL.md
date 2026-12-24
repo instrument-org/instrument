@@ -5,7 +5,7 @@ description: Read problem reports people send from the app (feedback, crashes, h
 
 # Problem reports
 
-Feedback, crashes, hangs and errors people send from the app are problem reports, each with a fingerprint (`feedback:<id>`), read with the reports CLI in the `internal` reference (`agent-reference get internal --path`). A #customers card's text names the report's id, linked to its page (`reports.tryinstrument.com/reports/<id>`), which `pnpm --filter @instrument/reports reports files <id>` reads there; `reports show <fingerprint>` lists the issue's reports, the commits made for it and its history.
+Feedback, crashes, hangs and errors people send from the app are problem reports, each with a fingerprint (`feedback:<id>`), read with the reports CLI in the `internal` reference (`agent-reference get internal --path`). A #customers card's text names the report's id, linked to its page (`reports.instrument.work/reports/<id>`), which `pnpm --filter @instrument/reports reports files <id>` reads there; `reports show <fingerprint>` lists the issue's reports, the commits made for it and its history.
 
 ## Tying a fix to its report
 

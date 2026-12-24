@@ -5,7 +5,7 @@ description: Read Studio main-process logs written during local development. Use
 
 # Studio Dev Logs
 
-When Studio runs in development (`NODE_ENV=development`), the Electron main process writes every `console.debug/info/warn/error` call to a newline-delimited JSON file under `apps/studio/.logs/`. The terminal running `pnpm dev` shows only warnings and errors; `STUDIO_LOG_LEVEL=info` (or any electron-log level) shows more there. The file always gets everything.
+When Studio runs in development (`NODE_ENV=development`), the Electron main process writes every `console.debug/info/warn/error` call to a newline-delimited JSON file under `apps/studio/.logs/`. What Studio prints (the `logFile` in `studio-drive boot`'s output, or the terminal for a hand-started one) has only warnings and errors; `STUDIO_LOG_LEVEL=info` (or any electron-log level) shows more there. The file always gets everything.
 
 ## File layout
 
@@ -22,6 +22,12 @@ On macOS/Linux, read `current.jsonl` for the most recent session:
 
 ```bash
 cat apps/studio/.logs/current.jsonl
+```
+
+`current.jsonl` follows the last instance to boot from this checkout, which may be another session's. Each file names its workspace near the top, so find yours by its fixture or clean room name, and use that file in the commands below:
+
+```bash
+rg -l '"msg":"Workspace .*<fixture or clean room name>' -g '2*.jsonl' apps/studio/.logs
 ```
 
 On Windows there is no symlink — pick the newest timestamped file instead:

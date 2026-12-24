@@ -4,41 +4,20 @@ Setups and traps from earlier runs. `app` is the object a `studio-drive.mjs run`
 
 ## Fixture state
 
-The `documents` fixture (`fixtures/workspaces/documents/`) has one chat, `red-and-blue-squares`, and it starts archived, so the Inbox is empty until you unarchive it.
+The `documents` fixture (`fixtures/workspaces/documents/`) has one chat, `red-and-blue-squares`. Mark it unread with `await app.rpc("workspace.chats.unread", { id: "red-and-blue-squares" })`, and open it with `await goto("/chats/red-and-blue-squares")`.
 
-```js
-await app.rpc("workspace.chats.unarchive", { id: "red-and-blue-squares" });
-await app.rpc("workspace.chats.unread", { id: "red-and-blue-squares" });
-```
+A project: `workspace.projects.create` with `name`, and optionally `emoji`, `color` and `folders`. The fixture keeps projects between runs of one boot, and creating a name already in use returns that project, or is refused when folders are given, so create once per boot. For its menu, `await goto("/projects")`, then `await button("<project>").menu("Edit Project…")`, or `"Delete Project…"`.
 
-A project, with a folder added to it. A second `create` with the same name fails with BAD_REQUEST, and the fixture keeps projects between runs of one boot, so create once per boot.
-
-```js
-await app.rpc("workspace.projects.create", {
-  name: "Quickbooks", emoji: "🧾", color: "green",
-  instructions: "Things to remember.",
-  folders: [{ path: "<an absolute folder in your scratchpad>" }],
-});
-```
-
-Project settings: `app.click("<project>")`, `app.click("Edit")`, then `app.waitFor('document.querySelector("[role=dialog]")')`. Its delete confirmation is `app.click("Delete project")`, then `[role=alertdialog]`.
-
-The Unread filter: click the search field, then the Unread token it offers.
-
-```js
-await app.click({ selector: 'input[placeholder="Search"]' });
-await app.click("Unread");
-```
+The Unread filter is a token in the Chats search: `await goto("/chat-list")`, `await field("Search chats").click()`, then `await click("Unread")`.
 
 Tabs, for "how many opened": `(await app.state()).tabs`.
 
 ## Traps
 
-- `app.click("Search")` finds nothing: a placeholder isn't text. Use a selector.
+- A placeholder isn't text: use `field(name)`.
 - Text split over several nodes doesn't match `app.click(text)` or a `textContent ===` on the first node. Filter and take the innermost: `[...document.querySelectorAll('*')].filter(e => e.textContent === "…").pop()`.
-- After navigating, the project rail may not be on screen. Click "Inbox" first, and clear any filter left from an earlier step.
 - `app.shot(name, { selector })` crops to an element; mark the element first with a `data-probe` attribute when it has no stable selector.
-- There's no dictation in a dev build. Picture a mic or dictation bug from the report's still, or append a stand-in element with the same classes to measure where it would sit.
+- Dictation needs a boot with `FAKE_MICROPHONE=true`, or the path of a WAV file for real words ([states-and-input.md](../studio-chrome-devtools/references/states-and-input.md)).
 - A permission prompt, setup's folder step or a first launch needs a scenario (`--scenario`) or the macOS VM (`test-studio-on-mac`). Usually that's over budget: use the report's still.
 
 ## Mocking an after

@@ -1,6 +1,6 @@
 ---
 name: studio-walkthrough
-description: Record a walkthrough of a Studio feature from a script, then build it into a chaptered player, looping snippets, HTML stills an agent can read, and MP4 or GIF clips. Use when asked for a walkthrough, demo, product video, feature clip, changelog GIF or release-note footage of Studio, or for stills of a flow to hand an agent.
+description: Record a walkthrough of a Studio feature from a script, then build it into a chaptered player, looping snippets, HTML stills an agent can read, and MP4 or GIF clips. Use when asked for a walkthrough, demo, product video, feature clip, changelog GIF or release-note footage of Studio, or for stills of a flow to hand an agent. For a plain screenshot of a screen, use studio-chrome-devtools.
 ---
 
 # Studio walkthroughs

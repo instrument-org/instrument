@@ -17,6 +17,24 @@ commit="${start}git([[:space:]]+-[cC][[:space:]]+[^[:space:]]+)*[[:space:]]+comm
 commit+="|${start}((ba)?sh[[:space:]]+)?([^[:space:]]*/)?scripts/commit\.sh([^[:alnum:]_.-]|$)"
 grep -Eq -- "$commit" <<< "$(field command)" || exit 0
 
+# A commit in another repository follows that repository's rules. The folder is
+# the last cd or git -C before the commit, else the session's; one that can't be
+# read, such as a shell variable, counts as this repository.
+here=$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir 2> /dev/null)
+there=$(python3 -c '
+import json, os, re, subprocess, sys
+data = json.load(sys.stdin)
+command = data["tool_input"]["command"]
+folder = data.get("cwd") or os.getcwd()
+commit = re.search(r"\bcommit(-tree)?\b|scripts/commit\.sh", command)
+before = command[: commit.start()] if commit else command
+for match in re.finditer(r"(?:(?:^|[;&|(\n])\s*cd|\bgit\s+-C)\s+(\"[^\"]*\"|\x27[^\x27]*\x27|[^\s;&|)]+)", before):
+    path = os.path.expanduser(os.path.expandvars(match.group(1).strip("\"\x27")))
+    folder = os.path.join(folder, path)
+print(subprocess.run(["git", "-C", folder, "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True).stdout.strip())
+' <<< "$input" 2> /dev/null)
+[[ -n "$here" && -n "$there" && "$here" != "$there" ]] && exit 0
+
 transcript=$(field transcript_path)
 [[ -n "$transcript" ]] || exit 0
 # A subagent's own calls are in its own transcript beside the session's.

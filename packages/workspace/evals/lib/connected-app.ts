@@ -57,6 +57,8 @@ export interface AppFixture {
    */
   serviceSlug?: string;
   slug: string;
+  /** For an `mcp` app, a server of the case's own in place of the tracker. */
+  mcpServer?: () => Promise<{ close: () => Promise<void>; url: string }>;
   /** For a web app, where it is worked. */
   url?: string;
   /**
@@ -112,6 +114,9 @@ export class StandInStatus {
     readonly body: unknown,
   ) {}
 }
+
+/** A stand-in that did the work and lost the connection before answering. */
+export class StandInDrop {}
 
 /** The request's body as JSON, or `undefined` for none or one that does not parse. */
 async function jsonBody(request: http.IncomingMessage): Promise<unknown> {
@@ -275,7 +280,7 @@ export async function seedConnectedApps(
       continue;
     }
     if (fixture.kind === "mcp") {
-      const tracker = await startMcpTracker();
+      const tracker = await (fixture.mcpServer ?? startMcpTracker)();
       closers.push(tracker.close);
       await seedApp(
         fixture,
@@ -284,7 +289,7 @@ export async function seedConnectedApps(
           type: "mcp",
           url: tracker.url,
         },
-        `${fixture.name} tracks the team's issues.\n`,
+        fixture.guide ?? `${fixture.name} tracks the team's issues.\n`,
       );
       await recordConnected(fixture.slug, { apps });
       continue;
@@ -303,6 +308,10 @@ export async function seedConnectedApps(
                 query: parsed.searchParams,
               })
           : respondTo(method, url);
+        if (answer instanceof StandInDrop) {
+          request.socket.destroy();
+          return;
+        }
         const status =
           answer instanceof StandInStatus
             ? answer.status

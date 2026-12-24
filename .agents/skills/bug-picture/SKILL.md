@@ -41,9 +41,9 @@ scripts/studio-drive run shots.mjs --workspace documents   # --workspace on ever
 scripts/studio-drive stop --workspace documents
 ```
 
-Set state up through RPC, not clicks: it's faster and doesn't break when copy moves. [`recipes.md`](recipes.md) has the setups that came up so far and the selector traps. One `run` script per item or two, each saving `<letter>-before.png`.
+Set state up through RPC, not clicks: it's faster and doesn't break when copy moves. [`recipes.md`](recipes.md) has the setups that came up so far and the traps. One `run` script per item or two, each saving `<letter>-before.png`.
 
-Budget a few minutes per item. When a state is expensive (a permission prompt, dictation, a first launch, the reporter's own data), use the report's still instead and say so in the caption. Don't build a scenario to picture one item unless it's the item that decides the batch.
+Budget a few minutes per item. When a state is expensive (a permission prompt, a first launch, the reporter's own data), use the report's still instead and say so in the caption. Don't build a scenario to picture one item unless it's the item that decides the batch.
 
 ## 4. Mock the after on the live page
 
@@ -53,7 +53,7 @@ When the fix changes copy, follow `CLAUDE.md`'s UI copy rules in the mock, so wh
 
 ## 5. One page, ranked by verdict
 
-Build it with the `instrument-page` skill, in `~/visual-answers/<date>-<short-name>/`.
+Build it with the `instrument-page` skill, where the user's own instructions say pages go, under a dated name.
 
 - Headline: the count, "Seven real fixes, three that aren't what they seemed".
 - Hero: a verdict table with one row per letter: what, how it was seen (running build, report still, code only), and the verdict.

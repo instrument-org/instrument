@@ -67,7 +67,7 @@ topics: edit a topic's instructions in its details dialog
 dx: hash the root oxlint config into every package's lint cache
 ```
 
-Use comma-separated package/app scopes only when changes genuinely span both areas (`studio,workspace`). Omit scope only for truly repo-wide changes.
+Use comma-separated package/app scopes only when changes genuinely span both areas (`studio,workspace`). A repo-wide change takes `dx`, `ci` or `docs`.
 
 ## What the message describes
 

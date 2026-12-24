@@ -3,8 +3,6 @@ name: test-studio-on-linux
 description: Start, inspect, stop, and drive an installed Instrument Studio build on a preconfigured Linux desktop host through SSH and loopback-only CDP. Use for Linux-specific Electron validation, remote Studio smoke tests, installed-product checks, or any request to test Studio on a Linux machine from another host.
 ---
 
-<!-- cspell:ignore noninteractively preconfigured unwritable -->
-
 # Test Studio on Linux
 
 Use the host profile and helper rather than embedding a machine's paths, unit names, or ports in prompts or repo files.
@@ -97,7 +95,7 @@ Do not use `state`, `goto`, or `modal`. They wait for a dev-only handle that pac
 scripts/studio-drive rpc workspace.chats.tasks '{"id":"<chat-id>"}' --port 49171
 ```
 
-Two things it needs on a remote host. Developer Mode has to be on in that machine's own settings, because the preference is checked per call and the bridge cannot turn itself on; a call made while it is off says exactly that. And `wait --idle`, which blocks until a chat's agents go quiet, needs an explicit `--chat` here, since without one it asks the dev-only handle which chat the active tab is showing.
+Two things it needs on a remote host. Developer Mode has to be on in that machine's app (type `!dev` in its command menu), because the preference is checked per call and the bridge cannot turn itself on; a call made while it is off says exactly that. And `wait --idle`, which blocks until a chat's agents go quiet, needs an explicit `--chat` here, since without one it asks the dev-only handle which chat the active tab is showing.
 
 Treat screenshots as supporting evidence. Also assert the expected DOM or state, inspect relevant logs, and include the installed version in the result.
 

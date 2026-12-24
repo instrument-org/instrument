@@ -1,0 +1,19 @@
+{
+  "slug": "ko-fi",
+  "name": "Ko-fi",
+  "tagline": "Tips, memberships, and a shop for creators.",
+  "benefit": "see your supporters and shop orders",
+  "description": "Ko-fi lets supporters pay a creator through a page of their own: tips, memberships, a shop, and commissions, paid out through PayPal or Stripe. Reached on the web: the user signs in to ko-fi.com in Instrument's browser.",
+  "domain": "ko-fi.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://ko-fi.com",
+  "signIn": "https://ko-fi.com/account/login",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "Who supported me this month?",
+    "Do I have any new shop orders?",
+    "Draft a thank-you post for my supporters"
+  ]
+}

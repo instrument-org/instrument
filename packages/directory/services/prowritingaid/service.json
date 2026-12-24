@@ -1,0 +1,18 @@
+{
+  "slug": "prowritingaid",
+  "name": "ProWritingAid",
+  "tagline": "Grammar checks and writing reports.",
+  "benefit": "check your grammar, style, and pacing",
+  "description": "ProWritingAid helps storytellers plan, write, and edit: grammar checks, writing reports, rephrasing, and critiques of a chapter or a whole story. Reached on the web: the user signs in to prowritingaid.com in Instrument's browser.",
+  "domain": "prowritingaid.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.prowritingaid.com",
+  "category": "notes",
+  "tier": "listed",
+  "examples": [
+    "Check this chapter for grammar mistakes",
+    "Which words do I overuse?",
+    "What did my last critique say?"
+  ]
+}

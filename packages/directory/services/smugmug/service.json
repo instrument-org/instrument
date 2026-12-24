@@ -1,0 +1,19 @@
+{
+  "slug": "smugmug",
+  "name": "SmugMug",
+  "tagline": "Photo storage, galleries, and sales.",
+  "benefit": "organize your galleries and check your sales",
+  "description": "SmugMug stores photos in galleries and folders on a person’s own site, private or shared, and sells prints and downloads. Reached on the web: the user signs in to smugmug.com in Instrument's browser.",
+  "domain": "smugmug.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.smugmug.com",
+  "signIn": "https://www.smugmug.com/auth/login",
+  "category": "files",
+  "tier": "listed",
+  "examples": [
+    "Which galleries do I have?",
+    "Which galleries are public?",
+    "What sold this month?"
+  ]
+}

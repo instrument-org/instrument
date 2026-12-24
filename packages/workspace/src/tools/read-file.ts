@@ -53,7 +53,8 @@ import { modelTool } from "../lib/capabilities/tool";
 
 const DEFAULT_READ_LIMIT = 2000;
 const DIRECTORY_LISTING_LIMIT = 200;
-const MAX_LINE_LENGTH = 2000;
+// How much is shown of a line too long for a page of its own.
+const CUT_LINE_LENGTH = 2000;
 // Roughly 11,600 tokens of source, or 17,700 of JSON or YAML.
 const MAX_BYTES = 50 * 1024;
 /** The largest file read whole; a larger one is read a chunk at a time. */
@@ -476,7 +477,7 @@ async function readOpenedFile({
     const page = await readTextPage(text, {
       limit,
       maxBytes: MAX_BYTES,
-      maxLineLength: MAX_LINE_LENGTH,
+      cutLineLength: CUT_LINE_LENGTH,
       offset: Math.max(1, input.offset ?? 1),
       signal,
     });
@@ -581,7 +582,7 @@ const readFileCapability = defineCapability({
     - By default, it reads up to ${DEFAULT_READ_LIMIT} lines starting from the beginning of the file, and at most ${formatBytes(MAX_BYTES)} of content -- whichever limit is reached first. A long file therefore often stops well before ${DEFAULT_READ_LIMIT} lines; the output says where it stopped and which limit applied.
     - You can optionally specify a line ${INPUT_PARAMS.offset} and ${INPUT_PARAMS.limit} (especially handy for long files), but it's recommended to read the whole file by not providing these parameters.
     - When using ${INPUT_PARAMS.limit}, avoid using too small of a limit (< 100), which can lead to tons of tokens being used.
-    - Any lines longer than ${MAX_LINE_LENGTH} characters will be truncated.
+    - Lines are shown whole. Only a line longer than ${formatBytes(MAX_BYTES)} on its own is cut, to its first ${CUT_LINE_LENGTH} characters, and the output says which.
     - Results are returned using cat -n format, with line numbers starting at the ${INPUT_PARAMS.offset} or 1.
     - If you read a file that exists but has empty contents you will receive a system reminder warning in place of file contents.
     - ${describeReadableMedia(model)}
@@ -899,7 +900,7 @@ const readFileCapability = defineCapability({
             const bytes = cutLines.get(offset + index);
             return bytes === undefined
               ? numbered
-              : `${numbered}\n[line ${offset + index} is ${formatBytes(bytes)}; only its first ${MAX_LINE_LENGTH} characters are shown above]`;
+              : `${numbered}\n[line ${offset + index} is ${formatBytes(bytes)}; only its first ${CUT_LINE_LENGTH} characters are shown above]`;
           })
           .join("\n");
 
@@ -936,7 +937,7 @@ const readFileCapability = defineCapability({
       output: z.discriminatedUnion("state", [
         z.object({
           content: z.string(),
-          // Each line in `content` cut to its first MAX_LINE_LENGTH
+          // Each line in `content` cut to its first CUT_LINE_LENGTH
           // characters, by its number in the file, with its whole length.
           cutLines: z
             .array(z.object({ bytes: z.number(), line: z.number() }))

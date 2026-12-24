@@ -47,9 +47,9 @@ export async function fileSource(handle: FileHandle): Promise<TextSource> {
 }
 
 export interface TextPage {
-  /** The lines shown, each cut to its first `maxLineLength` characters. */
+  /** The lines shown, whole but for the ones in `cutLines`. */
   lines: string[];
-  /** Each line shown that was cut, by its number, with its whole length. */
+  /** Each line too long for a page, by its number, with its whole length. */
   cutLines: { bytes: number; line: number }[];
   /** The line the page starts on, 1-based: the last line when `offset` is past it. */
   offset: number;
@@ -63,9 +63,11 @@ export interface TextPage {
 /**
  * The lines of a text file from `offset`, at most `limit` of them and at
  * most `maxBytes` once joined by newlines, read a chunk at a time so a large
- * file is never held whole. A `\r\n` ends a line as `\n` does. Bytes are
- * decoded only for the lines shown, and of a long line only enough of its
- * start to cut it.
+ * file is never held whole. A line is shown whole, on the next page when this
+ * one has no room left for it. Only a line longer than a page of its own is
+ * cut, to its first `cutLineLength` characters, and the page goes on after it.
+ * A `\r\n` ends a line as `\n` does. Bytes are decoded only for the lines
+ * shown, and of a line too long for a page only a page of its start.
  */
 export async function readTextPage(
   source: TextSource,
@@ -73,22 +75,23 @@ export async function readTextPage(
     chunkBytes = CHUNK_BYTES,
     limit,
     maxBytes,
-    maxLineLength,
+    cutLineLength,
     offset,
     signal,
   }: {
     chunkBytes?: number;
     limit: number;
     maxBytes: number;
-    maxLineLength: number;
+    cutLineLength: number;
     /** 1-based. */
     offset: number;
     signal?: AbortSignal;
   },
 ): Promise<TextPage> {
-  // Enough bytes of a line to hold its first `maxLineLength` characters
-  // whole however they are encoded, with room for a partial one at the end.
-  const prefixBytes = 4 * maxLineLength + 16;
+  // Enough bytes of a line to tell whether it fits a page, its `\r` included,
+  // and to hold its first `cutLineLength` characters whole however they are
+  // encoded, with room for a partial one at the end.
+  const prefixBytes = Math.max(maxBytes + 2, 4 * cutLineLength + 16);
 
   // An object, since the closures below change it.
   const page = {
@@ -137,15 +140,16 @@ export async function readTextPage(
 
   /**
    * A line's bytes as shown, `\r` dropped from the end of a whole line
-   * `\r\n` ended, and whether it had to be cut.
+   * `\r\n` ended, and whether it had to be cut. Measured as text, since a
+   * byte that is not UTF-8 takes three once decoded.
    */
   const shown = (bytes: Buffer, endsInCrlf: boolean) => {
     let text = bytes.toString("utf8");
     if (endsInCrlf && text.endsWith("\r")) {
       text = text.slice(0, -1);
     }
-    return text.length > maxLineLength
-      ? { cut: true, text: truncateWithoutSplitting(text, maxLineLength) }
+    return Buffer.byteLength(text, "utf8") > maxBytes
+      ? { cut: true, text: truncateWithoutSplitting(text, cutLineLength) }
       : { cut: false, text };
   };
 

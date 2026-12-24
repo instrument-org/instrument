@@ -30,6 +30,8 @@ A window shows that snapshot with the batches main has not yet acknowledged appl
 
 The preload reads the snapshot synchronously before the first render (`drafts:load`), because a chat's box reads its reply as it first draws.
 
+The drafts open only once the launch's upgrades are done, which move them. A batch a window sends before then is appended to this launch's file in the machine folder's `waiting-ops/drafts/` (`waiting-batches.ts`), so a quit during the upgrades keeps it: the next launch to open the drafts applies every launch's batches there in the order they came, after its own upgrades, and deletes them. An op on a draft changed since its batch came, on another device or by a build that reads no such file, is passed over, as the newer change wins, and so is an earlier launch's `claim`, whose window wrote no message.
+
 ## What goes with the message
 
 A draft's message goes with what the person chose besides its words, and the file keeps all of it; what is only on screen behind the draft goes without a chip. The composer's files and folders go in `data-attachments`, with everything in the draft's folder, and the pages, apps and chats the draft names go by their addresses in `data-viewContext` (`withDraftLinks`). The window's list of attachments is not the authority on what goes: the message route reads the draft's folder itself at the moment of sending (`withDraftFolder`), so a file that landed a beat before the press goes too.

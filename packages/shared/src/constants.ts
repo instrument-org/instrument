@@ -416,6 +416,12 @@ export const WORKSPACE_MACHINE_ENTRIES = {
   skillFolders: "skill-folders.json",
   /** What the app remembers about the workspace on this computer. */
   state: "state.json",
+  /**
+   * The batches of draft and bookmark ops a window sent before the store
+   * was open, a folder per store (`waiting-ops/drafts/`), kept until a
+   * launch has applied them (`electron-main/lib/waiting-batches.ts`).
+   */
+  waitingOps: "waiting-ops",
   /** The window's size and place, and where the person left off in it. */
   window: "window",
   /**

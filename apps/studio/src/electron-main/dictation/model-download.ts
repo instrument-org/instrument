@@ -76,12 +76,17 @@ export class ModelDownload {
 
   /** Downloads the model, or what is left of it; true once it is here. */
   async download(): Promise<boolean> {
-    await this.#work;
-    if (this.#status.kind === "ready" || this.#abort) {
-      return this.#status.kind === "ready";
+    if (this.#abort) {
+      return false;
     }
+    // Before the wait, so a Cancel that comes during it still counts.
     const abort = new AbortController();
     this.#abort = abort;
+    await this.#work;
+    if (this.#isReady()) {
+      this.#abort = undefined;
+      return true;
+    }
     // Shown at once; the bytes a stopped download left are counted next.
     this.#set({ kind: "downloading", receivedMb: 0 });
     const work = this.#fetch(abort.signal)

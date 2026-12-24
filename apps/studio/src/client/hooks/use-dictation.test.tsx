@@ -27,6 +27,8 @@ const mocks = vi.hoisted(() => ({
   finish: vi.fn(),
   listen: vi.fn(),
   recording: vi.fn(),
+  runs: vi.fn(),
+  isMacOS: true,
   hasToken: true,
   here: { feed: vi.fn(), finish: vi.fn(), listen: vi.fn(), open: vi.fn() },
   dismissals: {} as Record<string, unknown> | undefined,
@@ -82,7 +84,7 @@ vi.mock(import("@/client/rpc/client"), async () => ({
         feed: { call: mocks.here.feed },
         finish: { call: mocks.here.finish },
         listen: { call: mocks.here.listen },
-        runs: { call: () => Promise.resolve(true) },
+        runs: { call: mocks.runs },
       },
       press: { call: () => Promise.resolve(mocks.press) },
       listen: { call: mocks.listen },
@@ -101,6 +103,10 @@ vi.mock(import("@/client/rpc/client"), async () => ({
       },
     },
   }),
+}));
+vi.mock(import("@/client/lib/utils"), async (original) => ({
+  ...(await original()),
+  isMacOS: () => mocks.isMacOS,
 }));
 vi.mock(import("@/client/lib/dismissals"), () => ({
   // `as`: the hook only asks whether a key is there.
@@ -301,6 +307,8 @@ async function startRecording(result: {
 }
 
 beforeEach(() => {
+  mocks.isMacOS = true;
+  mocks.runs.mockResolvedValue(true);
   mocks.access = "granted";
   mocks.billingStatus = {};
   mocks.offer = {};
@@ -1226,6 +1234,191 @@ describe("dictation on this computer", () => {
       expect(result.current.phase.kind).toBe("recording");
     });
     expect(mocks.dismiss).toHaveBeenCalledWith("dictation-download");
+    expect(result.current.download.isOpen).toBe(false);
+  });
+});
+
+/** Lets what is under way without a wait of its own finish. */
+const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+describe("a press before it is known whether the engine runs here", () => {
+  /** A check of the engine that answers when the test says. */
+  function pendingCheck() {
+    let answer: (runs: boolean) => void = () => undefined;
+    mocks.runs.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    return (runs: boolean) => {
+      answer(runs);
+    };
+  }
+
+  /** Presses a microphone that has the download to offer. */
+  async function press({
+    isMacOS,
+    signedIn = false,
+  }: {
+    isMacOS: boolean;
+    signedIn?: boolean;
+  }) {
+    mocks.isMacOS = isMacOS;
+    mocks.hasToken = signedIn;
+    mocks.dismissals = {};
+    mocks.press = { canOfferModel: true, model: "absent", place: "account" };
+    const hook = setup();
+    await waitFor(() => {
+      expect(queries?.isFetching()).toBe(0);
+    });
+    await act(settled);
+    act(() => {
+      hook.result.current.start();
+    });
+    return hook.result;
+  }
+
+  it("offers the download on a Mac without waiting for the answer", async () => {
+    pendingCheck();
+    const result = await press({ isMacOS: true });
+    await waitFor(() => {
+      expect(result.current.download.isOpen).toBe(true);
+    });
+    expect(result.current.phase.kind).toBe("idle");
+  });
+
+  it("takes the offer back when the answer is no, and asks to sign in", async () => {
+    const answer = pendingCheck();
+    const result = await press({ isMacOS: true });
+    await waitFor(() => {
+      expect(result.current.download.isOpen).toBe(true);
+    });
+    mocks.runs.mockResolvedValue(false);
+    act(() => {
+      answer(false);
+    });
+    await waitFor(() => {
+      expect(mocks.openLogin).toHaveBeenCalledTimes(1);
+    });
+    expect(result.current.download.isOpen).toBe(false);
+    expect(result.current.phase.kind).toBe("idle");
+  });
+
+  it.each<
+    [string, (download: ReturnType<typeof useDictation>["download"]) => void]
+  >([
+    [
+      "closed",
+      (download) => {
+        download.close();
+      },
+    ],
+    [
+      "answered with Download",
+      (download) => {
+        download.onDownload();
+      },
+    ],
+  ])("only closes an offer %s before the answer is no", async (_, act_) => {
+    const answer = pendingCheck();
+    const result = await press({ isMacOS: true });
+    await waitFor(() => {
+      expect(result.current.download.isOpen).toBe(true);
+    });
+    act(() => {
+      act_(result.current.download);
+    });
+    mocks.runs.mockResolvedValue(false);
+    await act(async () => {
+      answer(false);
+      await settled();
+    });
+    expect(result.current.download.isOpen).toBe(false);
+    expect(mocks.openLogin).not.toHaveBeenCalled();
+  });
+
+  it("never opens the microphone by itself when the answer is no", async () => {
+    const answer = pendingCheck();
+    const result = await press({ isMacOS: true, signedIn: true });
+    await waitFor(() => {
+      expect(result.current.download.isOpen).toBe(true);
+    });
+    mocks.runs.mockResolvedValue(false);
+    await act(async () => {
+      answer(false);
+      await settled();
+    });
+    expect(result.current.download.isOpen).toBe(false);
+    expect(result.current.phase.kind).toBe("idle");
+    expect(mocks.open).not.toHaveBeenCalled();
+  });
+
+  it("shows the microphone starting elsewhere until the answer", async () => {
+    const answer = pendingCheck();
+    const result = await press({ isMacOS: false });
+    await waitFor(() => {
+      expect(result.current.phase.kind).toBe("starting");
+    });
+    expect(result.current.download.isOpen).toBe(false);
+    act(() => {
+      result.current.start();
+      answer(true);
+    });
+    await waitFor(() => {
+      expect(result.current.download.isOpen).toBe(true);
+    });
+    expect(result.current.phase.kind).toBe("idle");
+    // The second press started nothing of its own.
+    expect(mocks.runs).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers the download elsewhere after a while without an answer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      pendingCheck();
+      const result = await press({ isMacOS: false });
+      await waitFor(() => {
+        expect(result.current.phase.kind).toBe("starting");
+      });
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(result.current.download.isOpen).toBe(true);
+      expect(result.current.phase.kind).toBe("idle");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("goes on without the offer elsewhere when the answer is no", async () => {
+    const answer = pendingCheck();
+    const result = await press({ isMacOS: false });
+    await waitFor(() => {
+      expect(result.current.phase.kind).toBe("starting");
+    });
+    act(() => {
+      answer(false);
+    });
+    await waitFor(() => {
+      expect(mocks.openLogin).toHaveBeenCalledTimes(1);
+    });
+    expect(result.current.download.isOpen).toBe(false);
+    expect(result.current.phase.kind).toBe("idle");
+  });
+
+  it("offers nothing once canceled during the wait", async () => {
+    const answer = pendingCheck();
+    const result = await press({ isMacOS: false });
+    await waitFor(() => {
+      expect(result.current.phase.kind).toBe("starting");
+    });
+    act(() => {
+      result.current.cancel();
+    });
+    expect(result.current.phase.kind).toBe("idle");
+    await act(async () => {
+      answer(true);
+      await settled();
+    });
     expect(result.current.download.isOpen).toBe(false);
   });
 });

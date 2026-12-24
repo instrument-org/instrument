@@ -101,9 +101,13 @@ const finish = base.input(z.object({ id: z.string() })).handler(({ input }) => {
 const here = {
   cancelDownload: base.handler(() => cancelDictationDownload()),
   /** Starts the download, or picks a stopped one up; how it goes is in `live.model`. */
-  download: base.handler(() => {
-    void downloadDictationModel();
-  }),
+  download: base
+    .errors({ UNSUPPORTED_PLATFORM: {} })
+    .handler(async ({ errors }) => {
+      if (!(await downloadDictationModel())) {
+        throw errors.UNSUPPORTED_PLATFORM();
+      }
+    }),
   /** The next stretch of a take's audio: 16 kHz mono floats. */
   feed: base
     .input(z.object({ id: z.string(), samples: z.instanceof(Blob) }))

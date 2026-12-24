@@ -58,6 +58,22 @@ const LIVE_END_TIMEOUT_MS = 5000;
 
 type StreamEnd = Extract<DictationStreamEvent, { type: "end" }>;
 
+/** Long enough for an answer about the engine that is already known. */
+const RUNS_KNOWN_MS = 100;
+/** How long a press waits to hear whether the engine runs, before it offers the download anyway. */
+const RUNS_WAIT_MS = 5000;
+
+/** What `answer` settles to, or nothing when that takes longer than `ms`. */
+function within<T>(ms: number, answer: Promise<T>): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms, undefined);
+    void answer.then((value) => {
+      clearTimeout(timer);
+      resolve(value);
+    });
+  });
+}
+
 /** A take's live stream: where its audio goes and what it has heard. */
 type LiveStream = {
   abort: AbortController;
@@ -227,6 +243,8 @@ export function useDictation({
   const [live, setLive] = useState<LiveText>();
   const [micStream, setMicStream] = useState<MediaStream>();
   const [isDownloadOpen, setIsDownloadOpen] = useState(false);
+  // The press whose offer is open and not answered yet.
+  const openOffer = useRef<Session>(undefined);
   const { dismiss, dismissals } = useDismissals();
   // Each dictation's toasts are its own, so one box starting or landing never
   // takes away another's Try Again and strands its recording. Each toast gets
@@ -818,6 +836,7 @@ export function useDictation({
     session.current = current;
     const leave = () => {
       session.current = undefined;
+      setPhase({ kind: "idle" });
     };
     const [, press] = await safe(rpcClient.dictation.press.call());
     if (current.ended) {
@@ -838,13 +857,40 @@ export function useDictation({
           press.model === "absent" &&
           dismissed !== undefined &&
           !dismissed[dismissalKey.dictationDownload]));
-    if (
-      isOffered &&
-      (await safe(rpcClient.dictation.here.runs.call()))[1] !== false
-    ) {
-      leave();
-      setIsDownloadOpen(true);
-      return;
+    if (isOffered) {
+      const runs = safe(rpcClient.dictation.here.runs.call()).then(
+        ([, answer]) => answer !== false,
+      );
+      let answer = await within(RUNS_KNOWN_MS, runs);
+      // A Mac has what the engine needs, so the offer doesn't wait there.
+      // Elsewhere the engine can be missing a library of the system's.
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by a cancel while the engine was tried
+      if (answer === undefined && !current.ended && !isMacOS()) {
+        setPhase({ kind: "starting" });
+        answer = await within(RUNS_WAIT_MS, runs);
+      }
+      // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by a cancel while the engine was tried
+      if (current.ended) {
+        return;
+      }
+      if (answer !== false) {
+        leave();
+        openOffer.current = current;
+        setIsDownloadOpen(true);
+        // An offer made before the answer is taken back when that is no.
+        void runs.then((works) => {
+          if (works) {
+            return;
+          }
+          setIsDownloadOpen(false);
+          // Unanswered, the press goes on to signing in. Signed in, the next
+          // press records: a microphone never opens by itself.
+          if (openOffer.current === current && signedIn === false) {
+            void start();
+          }
+        });
+        return;
+      }
     }
     if (!isHere && signedIn === false) {
       leave();
@@ -1002,6 +1048,7 @@ export function useDictation({
   const onUnmount = useRef<() => void>(() => undefined);
   useLayoutEffect(() => {
     onUnmount.current = () => {
+      openOffer.current = undefined;
       if (!session.current) {
         return;
       }
@@ -1023,15 +1070,18 @@ export function useDictation({
     cancel,
     download: {
       close: () => {
+        openOffer.current = undefined;
         setIsDownloadOpen(false);
       },
       isOpen: isDownloadOpen,
       notNow: () => {
+        openOffer.current = undefined;
         dismiss(dismissalKey.dictationDownload);
         setIsDownloadOpen(false);
         void start({ offers: false });
       },
       onDownload: () => {
+        openOffer.current = undefined;
         dismiss(dismissalKey.dictationDownload);
       },
     },

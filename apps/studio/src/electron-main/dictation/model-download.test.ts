@@ -148,6 +148,15 @@ describe("ModelDownload", () => {
     expect(await files()).toEqual([]);
   });
 
+  it("counts a cancel that comes before the download has begun", async () => {
+    const model = open();
+    const download = model.download();
+    await model.cancel();
+    expect(await download).toBe(false);
+    expect(await model.status()).toEqual({ kind: "absent" });
+    expect(await files()).toEqual([]);
+  });
+
   it("is gone at once when removed, and deleted once the engine lets go", async () => {
     const model = open();
     await model.download();

@@ -151,18 +151,41 @@ export function engineRunsHere(): Promise<boolean> {
 }
 
 /**
- * Downloads the model, then picks English, the one language it knows, unless
- * the person changed the language meanwhile.
+ * Starts downloading the model, and settles with whether this computer can
+ * run what reads with it: a download nothing here could use is taken back.
+ * The engine is tried alongside, so what makes its first load on a computer
+ * slow is over before the first recording. Once the model is here, English,
+ * the one language it knows, is picked, unless the person changed the
+ * language meanwhile.
  */
-export async function downloadDictationModel(): Promise<void> {
+export async function downloadDictationModel(): Promise<boolean> {
   const preferences = getMachinePreferences();
   const language = preferences.get("dictationLanguage");
-  if (
-    (await getModel().download()) &&
-    preferences.get("dictationLanguage") === language
-  ) {
-    preferences.set("dictationLanguage", "en");
+  let isTakenBack = false;
+  const download = getModel()
+    .download()
+    .then((isReady) => {
+      if (
+        isReady &&
+        !isTakenBack &&
+        preferences.get("dictationLanguage") === language
+      ) {
+        preferences.set("dictationLanguage", "en");
+      }
+      return isReady;
+    });
+  if (await engineRunsHere()) {
+    return true;
   }
+  isTakenBack = true;
+  await getModel().cancel();
+  if (await download) {
+    await removeDictationModel();
+    if (language === undefined) {
+      preferences.delete("dictationLanguage");
+    }
+  }
+  return false;
 }
 
 export function cancelDictationDownload(): Promise<void> {

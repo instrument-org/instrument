@@ -29,6 +29,8 @@ import { isClosedDiskRoot } from "../disk-root";
 import {
   folderToAskFor,
   holdsAppData,
+  newHomeFolder,
+  openFolder,
   type Reach,
   reachOf,
   type Rules,
@@ -118,7 +120,9 @@ export function ruleRefusal({
  * A file directly in the home folder is asked for alone (`file`), and a
  * folder there that the card would otherwise pass over is asked for itself.
  * One that is not there is refused, and so is anything in it: no card names
- * a path that does not exist, which could be a file or a folder.
+ * a path that does not exist, which could be a file or a folder. Where the
+ * agent may make a folder by that name itself (`newHomeFolder`), the refusal
+ * says so.
  */
 function askableFolder({
   hostPath,
@@ -164,7 +168,11 @@ function askableFolder({
     const top = nodePath.join(rules.home, topName);
     if (!existsSync(top)) {
       return {
-        refusal: `${shown(top)} does not exist, so no card can ask for it. List ${shown(rules.home)} to check the name. A new file or folder can't go directly in the home folder: make it in your work folder or in a folder the person already has.`,
+        refusal: `${shown(top)} does not exist, so no card can ask for it. List ${shown(rules.home)} to check the name. ${
+          newHomeFolder(rules, top)
+            ? `For something new, make a folder in ${shown(rules.home)} with \`mkdir\`, which needs no yes, and work in it.`
+            : "Nothing new can go there: work in your work folder or in a folder the person already has."
+        }`,
         why: "That file or folder doesn’t exist.",
       };
     }
@@ -336,6 +344,16 @@ export interface Listings {
   count: number;
 }
 
+/** Whether `mkdir` was asked to make the folders on the way too. */
+function isRecursive(options: unknown): boolean {
+  return (
+    typeof options === "object" &&
+    options !== null &&
+    "recursive" in options &&
+    options.recursive === true
+  );
+}
+
 /** The hidden entries directly in a folder, as host paths; none when it can't be read. */
 async function hiddenEntriesIn(folder: string): Promise<string[]> {
   try {
@@ -357,6 +375,7 @@ async function hiddenEntriesIn(folder: string): Promise<string[]> {
 export function rulesFs({
   delegate,
   followsLinks = false,
+  grantMade,
   hostRoot,
   listings = { count: 0 },
   onRefusal,
@@ -369,6 +388,11 @@ export function rulesFs({
    * rules are asked of where a path really is as well as of the path.
    */
   followsLinks?: boolean;
+  /**
+   * Grants the chat a new folder it made directly in the home folder, which
+   * `mkdir` then makes with no card (`newHomeFolder`). Absent, it is refused.
+   */
+  grantMade?: (folder: string) => Promise<void>;
   hostRoot: string;
   listings?: Listings;
   /**
@@ -413,6 +437,27 @@ export function rulesFs({
         );
       }
     }
+  };
+  /**
+   * Makes the new folder directly in the home folder that `mkdir` of
+   * `mountPath` starts with, where the chat may, and opens it to the chat.
+   * It is made alone, so one the person makes at the same moment fails as
+   * already there rather than being opened.
+   */
+  const makeHomeFolder = async (mountPath: string, recursive: boolean) => {
+    const folder = grantMade && newHomeFolder(rules, given(mountPath));
+    if (!grantMade || folder === undefined) {
+      return "none";
+    }
+    const isAll = hostPathWithin(folder, given(mountPath)) === "/";
+    const inMount = hostPathWithin(hostRoot, folder);
+    if (inMount === null || (!isAll && !recursive)) {
+      return "none";
+    }
+    await delegate.mkdir(inMount);
+    await DefenseInDepthBox.runTrustedAsync(() => grantMade(folder));
+    openFolder(rules, folder);
+    return isAll ? "all" : "start";
   };
   /**
    * Refuses a delete, move or copy of a folder when something in it is
@@ -559,6 +604,13 @@ export function rulesFs({
       }
       if (reads.has(key) || writes.has(key)) {
         return async (...args: unknown[]) => {
+          if (
+            key === "mkdir" &&
+            (await makeHomeFolder(String(args[0]), isRecursive(args[1]))) ===
+              "all"
+          ) {
+            return undefined;
+          }
           check(reads.has(key) ? "read" : "write", key, String(args[0]));
           if (key === "rm") {
             await checkNothingKeptWithin("write", key, String(args[0]));

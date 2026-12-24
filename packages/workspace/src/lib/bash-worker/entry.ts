@@ -20,6 +20,7 @@ import { type ScriptShell } from "../capabilities/context";
 import { createLocalBashEnv } from "../create-bash-env";
 import { type AppCommandGate, setAppCommandGate } from "../apps/command-gate";
 import { setVenvCreator, type VenvError } from "../venv";
+import { setMadeFolderForwarder } from "../chat/grants";
 import { setOriginalForwarder } from "../chat/turn-originals";
 import { type KeptAnswer } from "../original-keeping-fs";
 import { setPythonEnvironmentBuilder } from "../skill-environments";
@@ -99,6 +100,9 @@ let nextAppCommandRequestId = 0;
 /** Writes waiting on main to keep what they replace, by request. */
 const keepRequests = new Map<number, (answer: KeptAnswer) => void>();
 let nextKeepRequestId = 0;
+/** Folders commands made, waiting on main to grant them, by request. */
+const madeFolderRequests = new Map<number, (isGranted: boolean) => void>();
+let nextMadeFolderRequestId = 0;
 
 /** The exec the calling code belongs to, for reports that name one. */
 const currentExec = new AsyncLocalStorage<number>();
@@ -133,6 +137,16 @@ setOriginalForwarder(
       post({ original, requestId, type: "keep-original" });
     }),
 );
+setMadeFolderForwarder(async (made) => {
+  const isGranted = await new Promise<boolean>((resolve) => {
+    const requestId = nextMadeFolderRequestId++;
+    madeFolderRequests.set(requestId, resolve);
+    post({ made, requestId, type: "grant-made-folder" });
+  });
+  if (!isGranted) {
+    throw new Error(`${made.path} was made but not opened to the chat`);
+  }
+});
 setMacosForwarder({
   folderAnswer: (hostPath, answer) => {
     post({ answer, hostPath, type: "macos-folder-answer" });
@@ -253,6 +267,11 @@ port.on("message", (message: ToWorker) => {
     case "keep-original-done": {
       keepRequests.get(message.requestId)?.(message.answer);
       keepRequests.delete(message.requestId);
+      return;
+    }
+    case "made-folder-done": {
+      madeFolderRequests.get(message.requestId)?.(message.isGranted);
+      madeFolderRequests.delete(message.requestId);
       return;
     }
     case "app-command-result": {

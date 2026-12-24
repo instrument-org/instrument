@@ -11,6 +11,7 @@ import { chatRules } from "../permissions/chat-rules";
 import { roleLayout } from "../session-layout";
 import { appCommandGateHere } from "../apps/command-gate";
 import { ensureVenv } from "../venv";
+import { grantMadeFolder } from "../chat/grants";
 import { keepOriginal } from "../chat/turn-originals";
 import { type KeptAnswer } from "../original-keeping-fs";
 import { ensurePythonEnvironmentHere } from "../skill-environments";
@@ -466,6 +467,20 @@ async function onMessage(instance: WorkerInstance, message: FromWorker) {
           answer,
           requestId: message.requestId,
           type: "keep-original-done",
+        });
+      }
+      return;
+    }
+    case "grant-made-folder": {
+      let isGranted = false;
+      try {
+        await grantMadeFolder(message.made);
+        isGranted = true;
+      } finally {
+        instance.post({
+          isGranted,
+          requestId: message.requestId,
+          type: "made-folder-done",
         });
       }
       return;

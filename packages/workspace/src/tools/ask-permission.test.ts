@@ -149,12 +149,12 @@ describe("ask_permission", () => {
           "target": "~/Desktop",
         },
         "~/Invoices": {
-          "message": ""~/Invoices" does not exist, so no card can ask for it. List "~" to check the name. A new file or folder can't go directly in the home folder: make it in your work folder or in a folder the person already has.",
+          "message": ""~/Invoices" does not exist, so no card can ask for it. List "~" to check the name. For something new, make a folder in "~" with \`mkdir\`, which needs no yes, and work in it.",
           "state": "refused",
           "why": "That file or folder doesn’t exist.",
         },
         "~/Invoices/2026/a.pdf": {
-          "message": ""~/Invoices" does not exist, so no card can ask for it. List "~" to check the name. A new file or folder can't go directly in the home folder: make it in your work folder or in a folder the person already has.",
+          "message": ""~/Invoices" does not exist, so no card can ask for it. List "~" to check the name. For something new, make a folder in "~" with \`mkdir\`, which needs no yes, and work in it.",
           "state": "refused",
           "why": "That file or folder doesn’t exist.",
         },
@@ -165,7 +165,7 @@ describe("ask_permission", () => {
           "target": "~/Music",
         },
         "~/new.md": {
-          "message": ""~/new.md" does not exist, so no card can ask for it. List "~" to check the name. A new file or folder can't go directly in the home folder: make it in your work folder or in a folder the person already has.",
+          "message": ""~/new.md" does not exist, so no card can ask for it. List "~" to check the name. For something new, make a folder in "~" with \`mkdir\`, which needs no yes, and work in it.",
           "state": "refused",
           "why": "That file or folder doesn’t exist.",
         },

@@ -152,9 +152,12 @@ export async function buildBashFs(
     keep,
     listings = { count: 0 },
     maxFileReadSize,
+    grantMade,
     onRefusal,
     projectFolders = new Map(),
   }: {
+    /** Grants the chat a new folder it made directly in the home folder; see `rulesFs`. */
+    grantMade?: (folder: string) => Promise<void>;
     /**
      * Counts listings under a folder that holds the workspace (the home
      * folder) against a budget of their own; see `WalkBudget`.
@@ -314,6 +317,7 @@ export async function buildBashFs(
     }
     mounted = rulesFs({
       delegate: mounted,
+      ...(grantMade && !readOnly && { grantMade }),
       hostRoot: mount.hostRoot,
       listings,
       onRefusal,

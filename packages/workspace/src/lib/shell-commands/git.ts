@@ -4,6 +4,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { gitSignIn } from "../apps/git-sign-in";
 import { shellSpelledOutput } from "../filter-shell-output";
 import { gitBinaryPath } from "../git";
+import { newHomeFolder } from "../permissions/rules";
 import { ruleRefusal } from "../permissions/rules-fs";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
@@ -223,6 +224,8 @@ export function createGitCommand({
     // where they keep changes out, git may only read; see `readsOnly`.
     const resolvedArgs = hostPathArgs(args);
     let refusal: string | undefined;
+    /** A folder made here for the repository, as the shell spells it. */
+    let made: string | undefined;
     if (!readsOnly(args)) {
       // The path `init` or `clone` is given is the repository's folder, which
       // may not be there yet.
@@ -237,10 +240,27 @@ export function createGitCommand({
         if (!spelled.startsWith("/") && spelled !== ".") {
           continue;
         }
+        const resolved = ctx.fs.resolvePath(ctx.cwd, spelled);
+        const hostPath = hostPathOf(resolved);
+        // Index 0 is the working folder, so an argument sits one later.
+        const isDirectory = makesFolder && index - 1 > subcommand.index;
+        // A new folder directly in the home folder is made as `mkdir` makes
+        // it, which opens it to the chat before git starts.
+        if (
+          isDirectory &&
+          refusal === undefined &&
+          newHomeFolder(layout.rules, hostPath) === hostPath
+        ) {
+          await ctx.fs.mkdir(resolved).then(
+            () => {
+              made = resolved;
+            },
+            () => undefined,
+          );
+        }
         refusal ??= ruleRefusal({
-          hostPath: hostPathOf(ctx.fs.resolvePath(ctx.cwd, spelled)),
-          // Index 0 is the working folder, so an argument sits one later.
-          isDirectory: makesFolder && index - 1 > subcommand.index,
+          hostPath,
+          isDirectory,
           op: "write",
           rules: layout.rules,
           spell: shellPath,
@@ -263,7 +283,7 @@ export function createGitCommand({
 
     const signIn = talksToRemote(args) ? await gitSignIn() : undefined;
 
-    return run(
+    const ran = await run(
       gitBinaryPath(),
       [
         ...[...FORCED_CONFIG, ...(signIn?.config ?? [])].flatMap((entry) => [
@@ -312,6 +332,12 @@ export function createGitCommand({
         };
       },
     );
+    if (made !== undefined && ran.exitCode !== 0) {
+      // A clone that failed leaves the folder it was given, empty; anything
+      // in it keeps it.
+      await ctx.fs.rm(made).catch(() => undefined);
+    }
+    return ran;
   });
 }
 

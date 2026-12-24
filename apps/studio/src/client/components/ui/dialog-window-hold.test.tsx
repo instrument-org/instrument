@@ -82,7 +82,7 @@ function Commands({
   return null;
 }
 
-function commandStream(command = "closeTab") {
+function commandStream(command: unknown = "closeTab") {
   commandCall.mockImplementation(
     async (_input: unknown, { signal }: { signal: AbortSignal }) =>
       (async function* () {
@@ -97,11 +97,14 @@ function commandStream(command = "closeTab") {
 function Modal({
   blocked = false,
   alert = false,
+  closesForLink,
 }: {
+  closesForLink?: boolean;
   blocked?: boolean;
   alert?: boolean;
 }) {
   const [open, setOpen] = useState(true);
+  const props = alert ? {} : { closesForLink };
   const Root = alert ? AlertDialog : Dialog;
   const Content = alert ? AlertDialogContent : DialogContent;
   const Title = alert ? AlertDialogTitle : DialogTitle;
@@ -109,6 +112,7 @@ function Modal({
     <Root open={open} onOpenChange={setOpen}>
       <Content
         aria-describedby={undefined}
+        {...props}
         onEscapeKeyDown={(event) => {
           if (blocked) event.preventDefault();
         }}
@@ -162,6 +166,20 @@ describe("dialog window holds", () => {
       expect(newTab).not.toHaveBeenCalled();
     },
   );
+
+  // The command menu's Escape goes back a list, which a link must not stop at.
+  it("a link closes a dialog that says it can, whatever its Escape does", async () => {
+    commandStream({ href: "/chats/abc", type: "openScreen" });
+    renderWithDefaultStore(
+      <>
+        <Modal blocked closesForLink />
+        <Commands closeTab={vi.fn()} newTab={vi.fn()} />
+      </>,
+    );
+    await waitFor(() => expect(screen.queryByText("Example")).toBeNull(), {
+      interval: 1,
+    });
+  });
 
   it("dismisses a dialog opened by its trigger", async () => {
     const { store } = renderWithProviders(

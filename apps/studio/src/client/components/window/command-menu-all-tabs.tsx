@@ -437,6 +437,7 @@ export function AllTabsMenu({
       { chord: "reopenTab", run: shell.reopenTab },
     ],
     back: false,
+    closeForLink: close,
     onClose: close,
   });
 

@@ -37,6 +37,7 @@ import {
 import { raiseProtectionCard } from "../permissions/windows-protection";
 import { recordSetupTouch } from "../setup-changes";
 import { installedRoute } from "../system-proxy";
+import { timeZoneStateOf } from "../workspace-host/main-state/time-zone";
 import {
   fromWireError,
   type FromWorker,
@@ -242,6 +243,7 @@ export function createRemoteBash(
             projects,
             ...(spillTo !== undefined && { spillTo }),
             stream: sink !== undefined,
+            timeZone: timeZoneStateOf().timeZone,
             type: "exec",
           });
         } catch (error) {

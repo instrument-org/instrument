@@ -44,6 +44,7 @@ import {
 import { lookUpNativeCommandProxy } from "../native-env";
 import { setWorkspaceConfig } from "../workspace-config";
 import { writeOwnWorkFile } from "../work-dir";
+import { followTimeZone } from "../workspace-host/main-state/time-zone";
 import { setMacosForwarder } from "../permissions/macos";
 import { setProtectionForwarder } from "../permissions/windows-protection";
 import { setSetupTouchForwarder } from "../setup-changes";
@@ -459,6 +460,7 @@ async function runExec({
   projects,
   spillTo,
   stream,
+  timeZone,
 }: Extract<ToWorker, { type: "exec" }>) {
   const controller = new AbortController();
   runs.set(id, controller);
@@ -475,6 +477,7 @@ async function runExec({
   if (searchPath !== undefined) {
     process.env.PATH = searchPath;
   }
+  followTimeZone(timeZone);
   // Main keeps the folder index current as it makes and trashes chats, so
   // the chat comes resolved with the command rather than read here, where a
   // copy of the index would miss a chat made since.

@@ -178,6 +178,12 @@ export type ToWorker =
       spillTo?: string;
       /** Whether the host has a background run's sink to stream native output into. */
       stream: boolean;
+      /**
+       * The host's time zone as the command starts, which the worker, a
+       * process Chromium tells no change of the system's zone, takes as its
+       * own (`followTimeZone`) for the shell's `TZ`.
+       */
+      timeZone: string;
       type: "exec";
     }
   | { callId: number; error: WireError; type: "call-error" }

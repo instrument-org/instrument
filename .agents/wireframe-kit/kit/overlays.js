@@ -6,8 +6,8 @@
 // switch-to-tab.tsx) measured 2026-12-20 off tg-cmdk, cmdk-groups, cmdk-search and
 // cmdk-switch-to-tab; the toast (toaster.tsx, undo-toast.tsx, update-check-toast.tsx,
 // notices.tsx) and the dialog's dimmed ground (dialog.tsx) 2026-12-17 off
-// tg-toast-archived; menus, popovers and Send feedback (feedback-dialog) last measured
-// 2026-10-31.
+// tg-toast-archived and 2026-12-24 in the running app, as were menus, popovers and Send
+// feedback (feedback-dialog.tsx).
 
 /**
  * Marks the control an overlay opens from: `anchor("import")` goes in the control's
@@ -45,23 +45,24 @@ const placeAt = ({ left, top, anchor: name, side = "bottom", align = "start", ga
  * `{ label, icon, keys, head, dot, check, sub, danger, on, muted }`: `head` a small label
  * over a group, `dot` the radio's dot (sort orders), `check` a check, `sub` a caret for
  * a submenu, `danger` the destructive red, `on` the row under the pointer. `icon` is
- * HTML or a Phosphor name. Placed by `anchor` or `left` and `top` (placeAt).
+ * HTML or a Phosphor name. `w` is its width, or "fit" for as wide as its longest row, which
+ * is how the app sizes a menu that names no width. Placed by `anchor` or `left` and `top` (placeAt).
  */
 const menu = (items, { w = 240, ...at } = {}) => {
   const ico = (i) => (!i ? "" : i.startsWith("<") ? i : `<i class="ph ph-${i} text-[16px] text-muted-foreground"></i>`);
   const rowHtml = (it) => {
     if (it === "rule") return `<div class="-mx-1 my-1 h-px bg-border"></div>`;
     const o = Array.isArray(it) ? { icon: it[0], label: it[1], keys: it[2] } : it;
-    if (o.head) return `<div class="px-3 pt-1.5 pb-1 text-[12px] text-muted-foreground">${o.head}</div>`;
+    if (o.head) return `<div class="px-2 pt-1.5 pb-1 text-xs text-muted-foreground">${o.head}</div>`;
     const lead = o.dot !== undefined ? `<span class="grid w-3 place-items-center">${o.dot ? `<span class="size-1.5 rounded-full bg-foreground"></span>` : ""}</span>` : o.check !== undefined ? `<span class="grid w-4 place-items-center">${o.check ? `<i class="ph ph-check text-[14px]"></i>` : ""}</span>` : ico(o.icon);
     return `<div class="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${o.on ? "bg-accent" : ""} ${o.danger ? "text-destructive" : o.muted ? "text-muted-foreground" : "text-foreground"}">${lead}<span class="min-w-0 flex-1 truncate">${o.label}</span>${o.keys ? `<span class="ml-auto text-xs text-muted-foreground">${o.keys}</span>` : ""}${o.sub ? `<i class="ph ph-caret-right ml-auto text-[16px] text-foreground/60"></i>` : ""}</div>`;
   };
-  return `<div class="absolute z-50 rounded-xl bg-popover p-1 text-popover-foreground shadow-xl ring-1 ring-black/8" ${placeAt(at, `width:${w}px`)}>${items.map(rowHtml).join("")}</div>`;
+  return `<div class="absolute z-50 rounded-xl bg-popover p-1 text-popover-foreground shadow-float-sm" ${placeAt(at, w === "fit" ? "width:max-content;min-width:128px" : `width:${w}px`)}>${items.map(rowHtml).join("")}</div>`;
 };
 
 /** A popover card (ui/popover.tsx, ui/hover-card.tsx): white, 12px corners, `p` padding, holding `inner`. Placed by `anchor` or `left` and `top` (placeAt). */
 const popover = (inner, { w = 320, p = 4, ...at } = {}) =>
-  `<div class="absolute z-50 rounded-xl bg-popover text-popover-foreground shadow-xl ring-1 ring-black/8 ${p === 0 ? "" : p === 3 ? "p-3" : "p-4"}" ${placeAt(at, `width:${w}px`)}>${inner}</div>`;
+  `<div class="absolute z-50 rounded-xl bg-popover text-popover-foreground shadow-float-sm ${p === 0 ? "" : p === 1 ? "p-1" : p === 3 ? "p-3" : "p-4"}" ${placeAt(at, `width:${w}px`)}>${inner}</div>`;
 
 /** The ground dimmed under a dialog, a sheet or the command menu (DialogOverlay). */
 const scrim = (inner, { center = true } = {}) =>
@@ -69,66 +70,113 @@ const scrim = (inner, { center = true } = {}) =>
 
 /** A sheet over the dimmed window: a white card of `w` by `h` holding `inner`, for a proposal's own modal. */
 const sheet = (inner, { w = 760, h = 620 } = {}) =>
-  scrim(`<div class="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl" style="width:${w}px;height:${h}px">${inner}</div>`);
+  scrim(`<div class="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-dialog" style="width:${w}px;height:${h}px">${inner}</div>`);
 
 /**
- * A dialog (ui/dialog.tsx and alert-dialog.tsx) over the dimmed window: 24px corners and
+ * A dialog (ui/dialog.tsx) over the dimmed window: 24px corners and
  * padding, the title (18px) and `line` under it, `body`, and the footer's buttons at the
  * right (`buttons`, finished HTML from `button`, the primary one last). `close` draws
  * the × in its corner; `w` its width (512 by default).
  */
 const dialog = ({ title, line = "", body = "", buttons = "", close = true, w = 512 } = {}) =>
   scrim(`
-  <div class="relative flex flex-col gap-4 rounded-3xl border border-border bg-background p-6 shadow-2xl" style="width:${w}px">
+  <div class="relative flex flex-col gap-4 rounded-3xl border border-border bg-background p-6 shadow-dialog" style="width:${w}px">
     ${close ? `<span class="absolute top-4 right-4 text-foreground/60"><i class="ph ph-x text-[16px]"></i></span>` : ""}
     <div class="flex flex-col gap-2 pr-6"><div class="text-lg leading-none font-medium">${title}</div>${line ? `<p class="text-sm text-muted-foreground">${line}</p>` : ""}</div>
     ${body}
     ${buttons ? `<div class="flex justify-end gap-2">${buttons}</div>` : ""}
   </div>`);
 
+/** A key cap inside a button (ui/kbd.tsx): gray, or a tint of the white words on a `red` one. */
+const buttonKeys = (keys, { red = false } = {}) =>
+  `<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-sm px-1 text-xs font-medium ${red ? "bg-white/20 text-white/90" : "bg-muted text-muted-foreground"}">${keys}</span>`;
+
+/**
+ * A question before something that can't be undone (ui/alert-dialog.tsx): no ×, the
+ * window dimmed by half, `title` and `line` at the right of the 48px picture of what it
+ * asks about (`lead`, as a toast's; "" for none), and Cancel (esc) beside the answer (↩),
+ * `action` in `tone`. Deleting a chat at rest asks nothing: it goes, with Undo in a toast.
+ */
+const alertDialog = ({ title, line = "", lead = "", body = "", action = "Delete", tone = "destructive", w = 512 } = {}) => {
+  const words = `<div class="text-lg font-medium">${title}</div>${line ? `<p class="text-sm text-muted-foreground">${line}</p>` : ""}`;
+  return `<div class="absolute inset-0 z-40 grid place-items-center bg-black/50">
+  <div class="flex flex-col gap-4 rounded-3xl border border-border bg-background p-6 shadow-dialog" style="width:${w}px">
+    ${lead ? `<div class="flex gap-4"><span class="grid size-12 shrink-0 place-items-center ${line ? "mt-1" : ""}">${leadPicture(lead, { inDialog: true })}</span><div class="flex min-h-12 min-w-0 flex-1 flex-col justify-center gap-2">${words}</div></div>` : `<div class="flex flex-col gap-2">${words}</div>`}
+    ${body}
+    <div class="flex justify-end gap-2">${button(`Cancel${buttonKeys("esc")}`, { tone: "outline" })}${button(`${action}${buttonKeys("↩", { red: tone === "destructive" })}`, { tone })}</div>
+  </div></div>`;
+};
+
+/**
+ * The picture of what a toast or a question is about (toast-leads.tsx): a file's kind
+ * (a FILE_GLYPHS key), `folder`, a Phosphor name such as "chat-circle", or finished HTML
+ * (an app's icon, a project's mark), 36px on a toast's tint and 48px in a dialog.
+ */
+const leadPicture = (lead, { inDialog = false } = {}) => {
+  if (lead.startsWith("<")) return lead;
+  if (lead === "folder" && inDialog) return fileMark("folder", "text-[47px]");
+  const mark = FILE_GLYPHS[lead] || lead === "folder" ? fileMark(lead, inDialog ? "text-[22px]" : "text-[19px]") : `<i class="ph ph-${lead} ${inDialog ? "text-[26px]" : "text-[20px]"} text-[var(--toast-muted,var(--color-muted-foreground))]"></i>`;
+  return `<span class="grid ${inDialog ? "size-12 rounded-xl bg-foreground/6" : "size-9 rounded-lg bg-(--toast-tile)"} shrink-0 place-items-center overflow-hidden">${mark}</span>`;
+};
+
 /** A floating surface's lift (`shadow-float-md`): a soft shadow and a faint 1px edge. */
-const FLOAT_MD = "shadow-[0_4px_8px_-1px_rgb(10_13_18/0.05),0_2px_4px_-2px_rgb(10_13_18/0.06),0_0_0_1px_rgb(10_13_18/0.1)]";
+const FLOAT_MD = "shadow-float-md";
 
 /**
  * Toasts (ui/toaster.tsx) in their one stack at the window's top right, 16px in from its
  * right edge and 8px under the tab row (`top` 56 on macOS), floating over splits, a
- * page's toolbar and the side panel. A toast is the theme's inverse: smoked dark glass
- * with white words in light mode (`.toast-hud`), 12px corners, a 13px medium title in the
- * system face. With only a title it is a row as wide as its words, × at its end. With a
- * `line` under the title, or an `action`, it is a card 380px wide (a notice's is 340,
- * `w`): its icon at the left, × in its top right corner, and its buttons on a row under
- * the words where they start, `action` on a light tint and `cancel` plain after it.
- * `keys` stand gray after the action's word, as Undo shows ⌘Z. `icon` is a kind
- * ("success" a green check, "error" a red mark, "info", "warning", "loading" a spinner
- * with no ×), a Phosphor name drawn muted, or HTML. `older` stands earlier
- * toasts under it, newest first, as [title, options] pairs, each 8px below the last and
- * 5% smaller; the stack keeps three at most.
+ * dialog and the side panel alike. Each is the theme's inverse, dark glass with white
+ * words in light mode and light glass in dark (`.toast-hud`), 12px corners, 13px words.
+ * A title alone is one 40px row as wide as its words, and so is a title with a `line`
+ * beside it under `row`, as Copied names its file. Anything more is a card up to 380px:
+ * a 36px picture of what it is about (`lead`, as leadPicture's) or the kind's mark, the
+ * title over its `line` (what it happened to, no quotes, one line; `after` follows it, as
+ * "and 13 more") and its `description` (a sentence), then its buttons at the right on the
+ * same row: `action` on a tint, `cancel` plain. Under a description the buttons go under
+ * the words, except Undo. `keys` stand gray after the action's word, as Undo shows ⌘Z.
+ * `progress` (0 to 100) draws a bar under the words. `icon` is a kind ("success" a green
+ * check, "error" a red mark, "info", "warning", "loading" a spinner with no ×), a Phosphor
+ * name, or HTML. `older` stands earlier toasts under it, newest first, as [title, options]
+ * pairs, each 8px below the last and 5% smaller; the stack keeps three at most.
  */
-/** Phosphor's filled marks as the toaster draws them, inline since pages load only the regular weight. */
-const toastMark = (d, cls) => `<svg viewBox="0 0 256 256" class="size-5 ${cls}" fill="currentColor"><path d="${d}"/></svg>`;
 const TOAST_KINDS = {
-  success: toastMark("M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z", "text-[#7dcb87]"),
-  error: toastMark("M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z", "text-[#ef6b82]"),
-  info: toastMark("M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-4,48a12,12,0,1,1-12,12A12,12,0,0,1,124,72Zm12,112a16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40a8,8,0,0,1,0,16Z", "text-white/60"),
-  warning: toastMark("M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z", "text-white/60"),
-  loading: `<i class="ph ph-circle-notch animate-spin text-[18px] text-white/60"></i>`,
+  success: ["check-circle", "text-(--toast-success)"],
+  error: ["warning-circle", "text-(--toast-error)"],
+  info: ["info", "text-(--toast-muted)"],
+  warning: ["warning", "text-(--toast-muted)"],
 };
-const toastCard = (title, { line = "", action = "", keys = "", cancel = "", icon = "", w = 380 } = {}) => {
-  const ico = !icon ? "" : icon.startsWith("<") ? icon : (TOAST_KINDS[icon] ?? `<i class="ph ph-${icon} text-[20px] text-white/60"></i>`);
-  const x = icon === "loading" ? "" : `<span class="grid size-6 shrink-0 place-items-center rounded-md text-white/60"><i class="ph ph-x text-[12px]"></i></span>`;
-  const label = keys ? `<span class="inline-flex items-baseline gap-1.5">${action}<span class="text-xs font-normal text-white/60">${keys}</span></span>` : action;
-  const buttons = (action ? `<span class="inline-flex h-6 items-center rounded-md bg-white/12 px-2 text-xs font-medium text-white/94">${label}</span>` : "") + (cancel ? `<span class="inline-flex h-6 items-center rounded-md px-2 text-xs font-medium text-white/60">${cancel}</span>` : "");
-  const glass = `rounded-xl bg-[rgb(28_28_32/0.76)] backdrop-blur-[30px] backdrop-saturate-[1.6] text-[13px] text-white/94 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1),inset_0_1px_0_rgb(255_255_255/0.08),0_1px_2px_rgb(0_0_0/0.18),0_4px_14px_rgb(0_0_0/0.18)] [font-family:ui-sans-serif,system-ui,-apple-system,sans-serif]`;
-  if (!line && !action)
-    return `<div style="max-width:${w}px" class="flex w-fit items-center gap-3 py-2 pr-2 pl-4 ${glass}">${ico ? `<span class="flex min-h-5 min-w-5 shrink-0 items-center justify-center">${ico}</span>` : ""}<span class="min-w-0 flex-1 leading-5 font-medium">${title}</span>${x}</div>`;
-  return `<div class="flex items-start py-3.5 pr-3 pl-4 ${glass}" style="width:${w}px">${ico ? `<span class="mr-3 flex min-h-5 min-w-5 shrink-0 items-center justify-center">${ico}</span>` : ""}<div class="min-w-0 flex-1"><div class="leading-5 font-medium">${title}</div>${line ? `<div class="mt-1 line-clamp-3 leading-5 text-white/60">${line}</div>` : ""}${buttons ? `<div class="mt-2.5 flex gap-1.5">${buttons}</div>` : ""}</div>${x ? `<span class="-mt-0.5 ml-3">${x}</span>` : ""}</div>`;
+// The opposite scheme's own colors, so what sits on the glass draws as it does on a page of that shade.
+const TOAST_GLASS =
+  "rounded-xl text-[13px] [color-scheme:dark] in-data-[scheme=dark]:[color-scheme:light] [--toast-success:light-dark(#176229,#7dcb87)] [--toast-error:light-dark(#b4324f,#ef6b82)] [--toast-fg:light-dark(#1c1a19,rgb(255_255_255/0.94))] [--toast-muted:light-dark(rgb(28_26_25/0.7),rgb(255_255_255/0.7))] [--toast-fill:light-dark(rgb(0_0_0/0.07),rgb(255_255_255/0.12))] [--toast-tile:light-dark(rgb(0_0_0/0.05),rgb(255_255_255/0.1))] [--toast-edge:light-dark(rgb(0_0_0/0.08),rgb(255_255_255/0.1))] bg-[light-dark(rgb(250_249_247/0.84),rgb(28_28_32/0.76))] text-(--toast-fg) backdrop-blur-[30px] backdrop-saturate-[1.6] shadow-[inset_0_0_0_1px_var(--toast-edge),0_1px_2px_rgb(0_0_0/0.18),0_4px_14px_rgb(0_0_0/0.18)]";
+const toastCard = (title, { line = "", after = "", description = "", action = "", keys = "", cancel = "", icon = "", lead = "", progress, row, w = 380 } = {}) => {
+  const hasButtons = Boolean(action || cancel);
+  const isRow = row ?? (!lead && !line && !description && progress === undefined && !(hasButtons && icon));
+  const isUnder = !isRow && hasButtons && Boolean(description) && action !== "Undo";
+  const isFull = !isRow && (isUnder || progress !== undefined || (hasButtons && Boolean(line || description)));
+  const kind = TOAST_KINDS[icon];
+  const mark = !icon
+    ? ""
+    : icon.startsWith("<")
+      ? icon
+      : icon === "loading"
+        ? spinner("text-[16px] text-(--toast-muted)")
+        : kind
+          ? `<i class="ph ph-fill ph-${kind[0]} ${kind[1]} ${isRow ? "text-[18px]" : "text-[22px]"}"></i>`
+          : `<i class="ph ph-${icon} ${isRow ? "text-[18px]" : "text-[22px]"} text-(--toast-muted)"></i>`;
+  const picture = !isRow && lead ? leadPicture(lead) : mark ? `<span class="grid shrink-0 place-items-center ${isRow ? "" : "min-h-4.5 w-9"} ${isUnder ? "-mt-0.5" : ""}">${mark}</span>` : "";
+  const press = (label, cls) => `<span class="inline-flex ${isRow ? "h-6" : "h-7"} shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium ${cls}">${label}</span>`;
+  const buttons = (action ? press(`${action}${keys ? `<span class="font-normal text-(--toast-muted)">${keys}</span>` : ""}`, "bg-(--toast-fill)") : "") + (cancel ? press(cancel, "text-(--toast-muted)") : "");
+  const named = line ? `<div class="flex min-w-0 text-(--toast-muted) ${isRow ? "leading-5" : "mt-px leading-4.5"}"><span class="truncate">${line}</span>${after ? `<span class="shrink-0 whitespace-pre"> ${after}</span>` : ""}</div>` : "";
+  const box = isRow ? `items-center gap-2.5 py-2 ${mark ? "pl-3" : "pl-4"} ${icon === "loading" ? "pr-4" : "pr-2"}` : `gap-3 p-2.5 ${isUnder ? "items-start py-3" : "items-center"} ${picture ? "" : "pl-4"}`;
+  const x = icon === "loading" || progress !== undefined ? "" : `<span class="grid size-6 shrink-0 place-items-center rounded-md text-(--toast-muted) ${isRow ? "" : isUnder ? "-mt-0.5" : "-ml-1"}"><i class="ph ph-x text-[12px]"></i></span>`;
+  return `<div class="flex ${TOAST_GLASS} ${box} ${isFull ? "" : "w-fit"}" style="${isFull ? "" : "max-"}width:${w}px">${picture}<div class="min-w-0 flex-1 ${isRow ? "flex items-center gap-1.5" : isFull ? "" : "pr-1"}"><div class="font-medium ${isRow ? "leading-5" : "leading-4.5"} ${isRow && line ? "shrink-0" : ""}">${title}</div>${named}${description ? `<div class="${line ? "mt-1" : "mt-px"} leading-4.5 text-(--toast-muted)">${description}</div>` : ""}${progress === undefined ? "" : `<div class="mt-2 mb-0.5 h-1 overflow-hidden rounded-full bg-(--toast-fill)"><div class="h-full rounded-full bg-(--toast-fg) opacity-85" style="width:${progress}%"></div></div>`}${isUnder ? `<div class="mt-2.5 flex gap-1.5">${buttons}</div>` : ""}</div>${isUnder ? "" : buttons}${x}</div>`;
 };
 /** A toast's height in layout px, guessed from its words, to stand the older ones under it. */
-const toastHeight = (title, { line = "", action = "", w = 380 } = {}) => {
-  if (!line && !action) return 40;
-  const perLine = Math.floor((w - 80) / 6.6);
-  const lines = (t) => Math.max(1, Math.ceil(String(t).replace(/<[^>]*>/g, "").length / perLine));
-  return 28 + 20 * lines(title) + (line ? 4 + 20 * Math.min(3, lines(line)) : 0) + (action ? 34 : 0);
+const toastHeight = (title, { line = "", description = "", action = "", lead = "", icon = "", progress, row, w = 380 } = {}) => {
+  if (row || (!line && !description && !lead && progress === undefined && !(action && icon))) return 40;
+  const lines = (t) => Math.max(1, Math.ceil(String(t).replace(/<[^>]*>/g, "").length / Math.floor((w - 100) / 6.4)));
+  const words = 18 * lines(title) + (line ? 19 : 0) + (description ? (line ? 4 : 1) + 18 * lines(description) : 0) + (progress === undefined ? 0 : 14);
+  return Math.max(36, words) + 20 + (description && action && action !== "Undo" ? 42 : 0);
 };
 const toast = (title, { right = 16, top = 56, older = [], ...opts } = {}) => {
   const all = [[title, opts], ...older.slice(0, 2)];
@@ -136,7 +184,7 @@ const toast = (title, { right = 16, top = 56, older = [], ...opts } = {}) => {
   const cards = all.map(([t, o = {}], i) => {
     const at = below;
     below += toastHeight(t, o) * (1 - i * 0.05) + 8;
-    return `<div class="absolute top-0 right-0 origin-top-right" style="transform:translateY(${at}px) scale(${1 - i * 0.05});z-index:${all.length - i}">${toastCard(t, o)}</div>`;
+    return `<div class="absolute top-0 right-0 flex w-95 origin-top-right justify-end" style="transform:translateY(${at}px) scale(${1 - i * 0.05});z-index:${all.length - i}">${toastCard(t, o)}</div>`;
   });
   return `<div class="absolute z-50" style="right:${right}px;top:${top}px;width:380px">${cards.join("")}</div>`;
 };
@@ -185,6 +233,8 @@ const commandMenu = ({ q = "", rows, groups = [], top = 96 } = {}) => {
   const named = list.some((r) => r !== "rule" && !r.head && optsOf(r).on !== undefined);
   let first = !named;
   let headed = false;
+  // A list taller than its box fades at the foot.
+  const runsOn = list.reduce((h, r) => h + (r === "rule" ? 17 : r.head ? 36 : r.group ? 52 : 36), 0) > 480;
   const body = list
     .map((r) => {
       if (r === "rule") return `<div class="px-2.5 py-2"><div class="h-px border-t-[0.5px] border-border"></div></div>`;
@@ -203,48 +253,43 @@ const commandMenu = ({ q = "", rows, groups = [], top = 96 } = {}) => {
   const field = q
     ? `<span class="text-[15px]">${q}</span><span class="-ml-2 h-4.5 w-px bg-foreground"></span>`
     : `<span class="text-[15px] text-muted-foreground/70">Search or type an address</span>`;
-  return `<div class="absolute inset-0 z-40 bg-black/20"><div data-overlay="free" class="absolute left-1/2 w-[640px] -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl" style="top:${top}px"><div class="flex h-13 items-center gap-2 px-4.5"><i class="ph ph-magnifying-glass text-[16px] text-muted-foreground"></i>${field}</div><div class="max-h-[480px] overflow-hidden p-2">${body}</div></div></div>`;
+  return `<div class="absolute inset-0 z-40 bg-black/20"><div data-overlay="free" class="absolute left-1/2 w-[640px] -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-dialog" style="top:${top}px"><div class="flex h-13 items-center gap-2 px-4.5"><i class="ph ph-magnifying-glass text-[16px] text-muted-foreground"></i>${field}</div><div class="max-h-[480px] overflow-hidden p-2 ${runsOn ? "[mask-image:linear-gradient(#000_calc(100%-1.75rem),transparent)]" : ""}">${body}</div></div></div>`;
 };
 
 /** The card a warning pill opens (network-status-pill.tsx): what is out and what still works. */
 const statusCard = (title, line, { right = 44, top = 38, extra = "" } = {}) =>
-  `<div data-overlay="free" class="absolute z-50 w-80 rounded-xl bg-popover p-4 shadow-xl ring-1 ring-black/8" style="right:${right}px;top:${top}px"><p class="text-sm font-semibold">${title}</p><p class="mt-1 text-sm text-muted-foreground">${line}</p>${extra}</div>`;
+  `<div data-overlay="free" class="absolute z-50 w-80 rounded-xl bg-popover p-4 shadow-float-sm" style="right:${right}px;top:${top}px"><p class="text-sm font-semibold">${title}</p><p class="mt-1 text-sm text-muted-foreground">${line}</p>${extra}</div>`;
 
 /**
- * Send feedback (feedback-dialog): 960x640 over the dimmed window. At the left the
- * title and its line, Comments, Add images, and the checklist of what goes with it
- * (`items`: [label, size, checked, depth]); at the right the item picked (`preview`:
- * its title, size and body, a JSON block by default); Cancel and Send at the foot.
+ * Send feedback (feedback-dialog.tsx), 608px wide over the dimmed window: the title and
+ * its line with − and × in the corner, the kinds as pills (`picked` one of
+ * FEEDBACK_KINDS), then one focused field holding what goes with the note as chips
+ * (`chips`: [icon, label, removable]), the note (`comment`), + for images and the
+ * microphone, and Send at the foot. `reply` adds the Reply to field at the foot, as signed
+ * out: `true` empty, or the address typed.
  */
+const FEEDBACK_KINDS = ["Good result", "Okay result", "Bad result", "Bug", "Too slow", "Idea", "Other"];
 const feedbackDialog = ({
   comment = "",
-  items = [["Diagnostics", "3 KB", true, 0], ["About this Mac and app", "1 KB", true, 1], ["Recent errors", "3 KB", true, 1]],
-  picked = 1,
-  preview = { title: "About this Mac and app", size: "1 KB", body: `<pre class="rounded-lg bg-foreground/[0.03] p-3 font-mono text-[11px] leading-[17px] text-[#2c5aa0]">{
-  "app": { "version": "2.0.0-beta.119" },
-  "locale": "en-US",
-  "os": { "arch": "arm64", "platform": "darwin", "version": "26.6.2" }
-}</pre>` },
+  picked = "",
+  chips = [
+    ["chat-circle", "Help desk pr...m, Freshdesk", true],
+    ["clock-counter-clockwise", "Recent activity", true],
+    ["info", "Diagnostics", false],
+  ],
+  reply = false,
 } = {}) =>
   scrim(`
-  <div class="flex h-[640px] w-[960px] flex-col overflow-hidden rounded-3xl bg-background shadow-2xl ring-1 ring-black/5">
-    <div class="flex min-h-0 flex-1">
-      <div class="flex w-[352px] shrink-0 flex-col gap-3 border-r border-border p-6">
-        <div><div class="text-lg font-medium">Send feedback</div><p class="mt-1 text-sm text-muted-foreground">Only the Instrument team will see what you send. Pick anything below to read it first, and uncheck what you’d rather keep to yourself.</p></div>
-        <div class="text-[13px] font-medium">Comments</div>
-        ${textArea({ value: comment, ph: "What happened, and what did you expect?", rows: 2, focus: !comment })}
-        <span>${button("Add images", { tone: "outline", size: "sm", icon: "image" })}</span>
-        <div class="flex flex-col">${items
-          .map(
-            ([label, size, on, depth], i) =>
-              `<div class="flex h-8 items-center gap-2.5 rounded-lg pr-2 ${depth ? "pl-8" : "pl-2"} text-[13px] ${i === picked ? "bg-foreground/6" : ""}">${checkbox(on)}${depth ? `<i class="ph ph-info text-[14px] text-muted-foreground"></i>` : ""}<span class="flex-1 ${depth ? "" : "font-medium"}">${label}</span><span class="text-[12px] text-muted-foreground">${size}</span></div>`,
-          )
-          .join("")}</div>
-      </div>
-      <div class="flex min-w-0 flex-1 flex-col">
-        <div class="flex h-12 shrink-0 items-center border-b border-border px-4 text-sm font-medium"><span class="flex-1">${preview.title}</span><span class="text-[12px] font-normal text-muted-foreground">${preview.size}</span></div>
-        <div class="min-h-0 flex-1 overflow-hidden p-3">${preview.body}</div>
+  <div class="relative flex w-[608px] flex-col overflow-hidden rounded-3xl border border-border bg-background shadow-dialog">
+    <div class="absolute top-3 right-3 flex items-center gap-0.5">${iconButton("minus", { size: 7 })}${iconButton("x", { size: 7 })}</div>
+    <div class="flex flex-col gap-2 px-6 pt-6 pb-5"><div class="pr-14 text-lg leading-none font-medium">Send feedback</div><p class="text-sm text-muted-foreground">Only the Instrument team will see what you send.</p></div>
+    <div class="flex flex-col gap-5 px-6">
+      <div class="flex flex-wrap gap-2">${FEEDBACK_KINDS.map((k) => `<span class="inline-flex h-7 items-center rounded-full border px-3 text-xs font-medium ${k === picked ? "border-transparent bg-brand-600 text-white" : "border-border bg-card text-foreground/80"}">${k}</span>`).join("")}</div>
+      <div class="flex flex-col rounded-xl ${FIELD_SURFACE} outline-3 outline-ring/50 outline-solid">
+        ${chips.length ? `<div class="flex flex-wrap gap-2 px-2.5 pt-2.5">${chips.map(([icon, label, removable]) => `<span class="inline-flex h-7 items-center gap-1.5 rounded-[9px] bg-foreground/4 px-2 text-xs ring-1 ring-border ring-inset ${removable ? "" : "text-muted-foreground"}"><i class="ph ph-${icon} text-[16px]"></i>${label}${removable ? `<i class="ph ph-x ml-1 text-[12px] text-muted-foreground"></i>` : ""}</span>`).join("")}</div>` : ""}
+        <div class="min-h-24 px-3 py-2 text-sm leading-5 ${comment ? "" : "text-muted-foreground"}">${comment || "What happened, and what did you expect?"}</div>
+        <div class="flex items-center gap-1 px-1.5 pb-1.5 text-xs text-muted-foreground"><span class="grid size-7 place-items-center rounded-full bg-muted"><i class="ph ph-regular ph-plus text-[16px]"></i></span>Add images, or paste or drop them here<span class="ml-auto grid size-7 place-items-center"><i class="ph ph-microphone text-[16px]"></i></span></div>
       </div>
     </div>
-    <div class="flex shrink-0 justify-end gap-2 border-t border-border px-6 py-3">${button("Cancel", { tone: "outline" })}${button("Send", { tone: "brand" })}</div>
+    <div class="flex items-center gap-2 px-6 pt-5 pb-6"><div class="min-w-0 flex-1">${reply ? `<span class="flex max-w-72 items-center gap-2 text-sm"><span class="shrink-0 text-muted-foreground">Reply to</span>${textField({ value: reply === true ? "" : reply, ph: "Email (optional)", h: 8, cls: "flex-1" })}</span>` : ""}</div>${button(`Send${buttonKeys("⌘↩")}`, { tone: "brand" })}</div>
   </div>`);

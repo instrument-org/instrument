@@ -1,5 +1,5 @@
 // ---- the window -----------------------------------------------------------------
-// The Studio window at 1280x800 in the light theme, measured 2026-12-17 off the snapshot
+// The Studio window at 1280x800 in the light theme, measured 2026-12-24 off the snapshot
 // library's tab-group states (tg-three-groups, tg-project-sidebar, tg-pinned-group,
 // tg-chat-alone-panel, tg-page-alone-panel, tg-new-tab, tg-panel-all-bookmarks). There is
 // no bar and no rail: the sidebar (320) runs the window's height on the gray ground with
@@ -36,7 +36,7 @@ const captionButtons = ({ dark = false } = {}) =>
 /** A title fading out at its end rather than ending in an ellipsis (`title-fade`), the way a group row or a page tab cuts a long name. */
 const fadeEnd = `[mask-image:linear-gradient(to_right,#000_calc(100%-1.5rem),transparent_calc(100%-0.75rem))]`;
 
-/** Phosphor's filled push pin (the icon font is regular only), as a pinned row and a pinned well wear it; `cls` sizes it. */
+/** The filled push pin a pinned row and a pinned well wear; `cls` sizes it. */
 const filledPin = (cls = "size-3.75") =>
   `<svg viewBox="0 0 256 256" class="${cls} shrink-0" fill="currentColor"><path d="M235.33,104l-53.47,53.65c4.56,12.67,6.45,33.89-13.19,60A15.93,15.93,0,0,1,157,224c-.38,0-.75,0-1.13,0a16,16,0,0,1-11.32-4.69L96.29,171,53.66,213.66a8,8,0,0,1-11.32-11.32L85,159.71l-48.3-48.3A16,16,0,0,1,38,87.63c25.42-20.51,49.75-16.48,60.4-13.14L152,20.7a16,16,0,0,1,22.63,0l60.69,60.68A16,16,0,0,1,235.33,104Z"/></svg>`;
 
@@ -75,11 +75,11 @@ const groupChatMark = (icon, { ask, unread }, { spin = false, visible }) => {
  * card. Under the pointer (`hover`) the row shows Pin and the × that closes the group at
  * the first line's end; a pinned row shows its pin there instead, at rest too, and no ×.
  * A group whose page plays (`sound`) wears the speaker there, which mutes it under the pointer.
- * A chat filed under a project wears the project's mark in its mark's corner
- * (projectBadge), except in that project's well (`well`), which already says it.
+ * A chat filed under a project opens its second line with the project's name in its ink
+ * (projectWords), except in that project's well (`well`), which already says it.
  * `g` is `{ title, line, name, tab, more, working, unread, ask, pinned, sound, project }`: `tab` a
  * tab object for the mark (a chat when left out), `more` tab objects for the trailing
- * marks, `project` the badge (by default the project of the ROWS chat of that title, ""
+ * marks, `project` the project named (by default the project of the ROWS chat of that title, ""
  * for none).
  */
 const groupRow = (g, { up = false, hover = false, well = false } = {}) => {
@@ -91,7 +91,7 @@ const groupRow = (g, { up = false, hover = false, well = false } = {}) => {
   const mark = leadChat
     ? groupChatMark(leadIcon, g, { spin, visible: up && (g.tab?.visible ?? true) })
     : spin ? groupSpinner : leadIcon;
-  const badge = well ? "" : (g.project ?? (leadChat ? ROWS.find((r) => r.title === g.title)?.project : "") ?? "");
+  const project = well ? "" : (g.project ?? (leadChat ? ROWS.find((r) => r.title === g.title)?.project : "") ?? "");
   const tail = (g.more ?? []).map((t) => {
     const icon = tabMark(t, "size-3.5 text-[7px]");
     return t.chats ? groupChatMark(icon, t, { visible: up && t.visible }) : icon;
@@ -111,13 +111,13 @@ const groupRow = (g, { up = false, hover = false, well = false } = {}) => {
   return `
   <div class="relative flex shrink-0 flex-col rounded-lg px-2.5 py-1.5 ${tone}">
     <div class="flex h-5 min-w-0 items-center gap-2">
-      <span class="grid w-4 shrink-0 place-items-center text-foreground/65">${badge ? projectBadge(mark, badge) : mark}</span>
+      <span class="grid w-4 shrink-0 place-items-center text-foreground/65">${mark}</span>
       <span class="min-w-0 flex-1 overflow-hidden text-[13px] leading-5 whitespace-nowrap ${fadeEnd} ${g.unread ? "font-semibold text-foreground" : "font-medium text-foreground/85"}">${g.title}</span>
       ${actions ? `<span class="flex shrink-0 items-center">${actions}</span>` : ""}
     </div>
     ${
-      named || g.line || g.working || g.ask || tail
-        ? `<div class="flex h-5 min-w-0 items-center gap-2 pl-6 text-[12px] leading-5">${line}${tail ? `<span class="ml-auto flex shrink-0 items-center gap-1 pr-1.25">${tail}</span>` : ""}</div>`
+      project || named || g.line || g.working || g.ask || tail
+        ? `<div class="flex h-5 min-w-0 items-center gap-2 pl-6 text-[12px] leading-5">${project ? projectWords(project) : ""}${line}${tail ? `<span class="ml-auto flex shrink-0 items-center gap-1 pr-1.25">${tail}</span>` : ""}</div>`
         : ""
     }
   </div>`;
@@ -143,6 +143,7 @@ const projectsHeading = ({ up = false } = {}) =>
  * unfilled, and sits among the groups under New (pass it in sidebar's `before` or
  * `after`). `groups` are groupRow objects, `up` and `hover` indexes into them; `head`
  * puts New Chat's + on the head, as the pointer over it does.
+ * (checked 2026-12-24)
  */
 const projectWell = ({ project, groups = [], up = -1, hover = -1, folded = false, pinned = true, head = false }) => {
   const t = typeof project === "string" ? projectByName(project) : project;
@@ -178,6 +179,7 @@ const projectWell = ({ project, groups = [], up = -1, hover = -1, folded = false
  * (or an unpinned projectWell) around the groups under New; `foot` replaces the foot's
  * name. `pc` draws it off the Mac: the 32px band the menu bar stands in, then Search,
  * 28px tall with 4px under it, and Ctrl+ in place of ⌘.
+ * (checked 2026-12-24)
  */
 const sidebar = ({
   groups = GROUPS,
@@ -230,11 +232,11 @@ const sidebar = ({
  * row as the pointer moves down the list; the group up has none.
  */
 const groupPicture = ({ top = 96, inner = "" } = {}) =>
-  `<div class="absolute z-50 w-80 overflow-hidden rounded-lg border border-foreground/8 bg-popover shadow-xl" style="left:324px;top:${top}px">${inner || `<div class="aspect-[16/10] bg-[light-dark(#f2f1f0,#151312)] p-1.5"><div class="size-full rounded-[5px] bg-background ring-1 ring-black/[0.06]"></div></div>`}</div>`;
+  `<div class="absolute z-50 w-80 overflow-hidden rounded-lg bg-popover shadow-float-lg" style="left:324px;top:${top}px">${inner || `<div class="aspect-[16/10] bg-[light-dark(#f2f1f0,#151312)] p-1.5"><div class="size-full rounded-[5px] bg-background ring-1 ring-black/[0.06]"></div></div>`}</div>`;
 
 /** A side's own card (`data-group-side`): rounded 10px (`--pane-radius`, nesting in the Mac window's corner), the pane's white, holding `inner`. `w` fixes its width; left out it grows. */
-const sideCard = (inner, { w, ring = false } = {}) =>
-  `<div class="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] bg-background shadow-xs ring-1 ${ring ? "ring-foreground/25" : "ring-black/[0.06]"} ${w ? "shrink-0" : "flex-1"}" ${w ? `style="width:${w}px"` : ""}>${inner}</div>`;
+const sideCard = (inner, { w, focused = false } = {}) =>
+  `<div class="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-[10px] bg-background shadow-xs ${focused ? "outline-2 outline-ring/75" : ""} ${w ? "shrink-0" : "flex-1"}" ${w ? `style="width:${w}px"` : ""}>${inner}</div>`;
 
 /** A side panel section's heading (Heading): its word and a caret that drills in, and `count`, how many it has in all, at its end while the section shows only some. */
 const panelHeading = (word, { count } = {}) =>
@@ -264,7 +266,7 @@ const panelHead = (back = "") =>
 const PANEL_FILE_ROWS = [
   [fileMark("html", "text-[14px]"), "pricing-comparison.html", "3m"],
   [fileMark("md", "text-[14px]"), "q3-board-update.md", "5m"],
-  [fileMark("img", "text-[14px]"), "harbor-desk-pricing.png", "6m"],
+  [filePicture("size-3.5"), "harbor-desk-pricing.png", "6m"],
   [fileMark("folder", "text-[14px]"), "Downloads"],
   [fileMark("folder", "text-[14px]"), "Documents"],
   [fileMark("folder", "text-[14px]"), "Desktop"],
@@ -318,6 +320,7 @@ const panelBarRow = (count = BAR_BOOKMARKS.length) =>
  * draws it in color, as with the pointer on it. `float` draws it floating over the card's
  * far edge, as a window with no room beside the group shows it: pass that as appWindow's
  * `over`, not its `panel`.
+ * (checked 2026-12-24)
  */
 const sidePanel = ({ body, back = "", apps = [], chats = ROWS.slice(0, 4), files = PANEL_FILE_ROWS, web = [], bookmarks = PANEL_BOOKMARKS, rest = true, float = false, h = float ? 652 : 744 } = {}) => {
   const marks = bookmarks || [];
@@ -373,7 +376,8 @@ const panelBookmarks = ({ bar = BAR_BOOKMARKS, rows = PANEL_BOOKMARKS, float = f
 /**
  * The whole window. `sidebar` (sidebar(), or false for the sidebar hidden), `body`
  * (what fills the group's card: one side, or `sides` for a split group), `sides` (an
- * array of side HTML, each drawn in its own card, `[html, { w }]` to fix a width),
+ * array of side HTML, each drawn in its own card, `[html, { w }]` to fix a width;
+ * of two, the one with the keyboard, `focused`, wears the ink line, the last unless told),
  * `panel` (sidePanel(), or "" for none), `over` (a layer over everything: menus,
  * popovers, dialogs, Settings, ⌘K, a floating side panel), `peek` (the sidebar laid
  * over the card with a shadow, as it slides out over a closed sidebar while the group
@@ -381,9 +385,9 @@ const panelBookmarks = ({ bar = BAR_BOOKMARKS, rows = PANEL_BOOKMARKS, float = f
  * the system's buttons in a 32px band over the card and the side panel, and the sidebar
  * from sidebar({ pc: true }) unless one is passed.
  */
-const appWindow = ({ pc = false, sidebar: side = sidebar({ pc }), body = chatSide(), sides, panel = "", over = "", peek = false, dark = false } = {}) => {
+const appWindow = ({ pc = false, sidebar: side = sidebar({ pc }), body = chatSide(), sides, focused = sides?.length === 2 ? 1 : -1, panel = "", over = "", peek = false, dark = false } = {}) => {
   const cards = sides
-    ? sides.map((s) => (Array.isArray(s) ? sideCard(s[0], s[1]) : sideCard(s))).join("")
+    ? sides.map((s, i) => (Array.isArray(s) ? sideCard(s[0], { ...s[1], focused: i === focused }) : sideCard(s, { focused: i === focused }))).join("")
     : sideCard(body);
   const main = `<div class="${PANE} flex min-w-0 flex-1 gap-2 p-2">${cards}</div>
     ${panel}`;
@@ -392,7 +396,7 @@ const appWindow = ({ pc = false, sidebar: side = sidebar({ pc }), body = chatSid
     ? `${appMenuBar()}${captionButtons({ dark })}`
     : `<div class="pointer-events-none absolute top-2 left-0 z-20 flex h-10 items-center">${side ? trafficLights : ""}</div>`;
   return `
-  <div class="relative flex h-full overflow-hidden ${GROUND} text-foreground ${dark ? "[color-scheme:dark]" : "[color-scheme:light]"}">
+  <div class="studio-window relative flex h-full overflow-hidden ${GROUND} text-foreground ${dark ? "[color-scheme:dark]" : "[color-scheme:light]"}">
     ${peek && side ? "" : side || ""}
     ${pc ? `<div class="flex min-w-0 flex-1 pt-6">${main}</div>` : main}
     ${peek && side ? `<div class="absolute inset-y-0 left-0 z-20 flex border-r border-border ${GROUND} shadow-xl">${side}</div>` : ""}
@@ -403,4 +407,4 @@ const appWindow = ({ pc = false, sidebar: side = sidebar({ pc }), body = chatSid
 
 /** A tooltip (ui/tooltip.tsx), or a hover card with `detail` under its title, placed by `anchor` or `left` and `top` (placeAt). */
 const tooltip = (title, { detail = "", w, ...at } = {}) =>
-  `<div class="absolute z-50 rounded-md bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-lg ring-1 ring-black/5" ${placeAt(at, w ? `width:${w}px` : "")}>${detail ? `<div class="font-medium">${title}</div><div class="mt-0.5 text-muted-foreground">${detail}</div>` : title}</div>`;
+  `<div class="absolute z-50 rounded-md bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-float-md" ${placeAt(at, w ? `width:${w}px` : "")}>${detail ? `<div class="font-medium">${title}</div><div class="mt-0.5 text-muted-foreground">${detail}</div>` : title}</div>`;

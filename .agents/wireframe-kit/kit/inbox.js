@@ -2,13 +2,13 @@
 // What the sidebar, a chat's crumb and the side panel draw a project with (project-mark.tsx,
 // project-words), the menu a tab group's row opens on a right click (group-row-menu.tsx),
 // with its lead tab's items (group-lead-items.tsx, chat-tab-menu.tsx), and the menu a
-// project's well opens (project-menu.tsx); measured 2026-12-17 off tg-group-row-menu,
+// project's well opens (project-menu.tsx); measured 2026-12-24 off tg-group-row-menu,
 // tg-project-sidebar and the code. The sidebar, its wells and the side panel themselves are
 // in window.js.
 
 const projectByName = (name) => PROJECTS.find((t) => t.name === name) ?? { name, emoji: "", color: "#007fc3" };
 
-/** A project's mark (project-mark.tsx): its emoji on its tint in a rounded square. `size` sm (14), md (16) or lg (44); `plain` leaves the tint out, for a mark on a tile of its own. */
+/** A project's mark (project-mark.tsx): its emoji on its tint in a rounded square. `size` sm (14), md (16) or lg (44); `plain` leaves the tint out, for a mark on a tile of its own. (checked 2026-12-24) */
 const projectMark = (project, size = "md", { plain = false } = {}) => {
   const t = typeof project === "string" ? projectByName(project) : project;
   const box = { lg: "size-11 rounded-xl text-[22px]", sm: "size-3.5 rounded-sm text-[9px]", md: "size-4 rounded text-[10px]" }[size];
@@ -19,16 +19,6 @@ const projectMark = (project, size = "md", { plain = false } = {}) => {
 const projectWords = (project) => {
   const t = typeof project === "string" ? projectByName(project) : project;
   return `<span class="max-w-32 shrink-0 truncate text-[12px] leading-5 font-medium text-(--project-tint-ink)" style="${projectTint(t.color)}">${t.name}</span>`;
-};
-
-/**
- * A row's mark wearing a project's mark in its lower right corner (ProjectBadge), for a
- * chat filed under a project its place in the sidebar does not show: a 10px tile reaching
- * 4px past the mark, cut out of it rather than ringed. `inner` is the mark's HTML.
- */
-const projectBadge = (inner, project) => {
-  const t = typeof project === "string" ? projectByName(project) : project;
-  return `<span class="relative flex shrink-0"><span class="flex" style="mask-image:linear-gradient(#000 0 0),linear-gradient(#000 0 0);mask-position:0 0,100% 100%;mask-repeat:no-repeat;mask-size:100% 100%,7.5px 7.5px;mask-composite:exclude">${inner}</span><span class="absolute -right-1 -bottom-1 inline-grid size-2.5 place-items-center rounded-[2px] bg-(--project-tint-surface) text-[6px] leading-none" style="${projectTint(t.color)}">${t.emoji || `<span class="font-semibold text-(--project-tint-ink) uppercase">${t.name[0]}</span>`}</span></span>`;
 };
 
 /**
@@ -86,7 +76,7 @@ const groupMenu = ({
     [
       ...(leadRows.length ? [{ head: `<span class="block truncate">${title}</span>` }, ...leadRows, "rule"] : []),
       { icon: "app-window", label: "Open in New Window" },
-      { icon: "copy", label: "Duplicate Tab Group" },
+      { icon: DUPLICATE_ICON, label: "Duplicate Tab Group" },
       "rule",
       ...(wells ? [{ icon: "cards-three", label: "Move to Project", sub: true }] : []),
       ...(inWell ? [{ icon: "minus-circle", label: "Remove from Project" }] : []),
@@ -101,7 +91,7 @@ const groupMenu = ({
       ...(above ? [{ icon: "arrow-line-up", label: "Close Tab Groups Above" }] : []),
       ...(below ? [{ icon: "arrow-line-down", label: "Close Tab Groups Below" }] : []),
     ],
-    { left, top, ...at, w: leadRows.length ? 288 : 240 },
+    { left, top, ...at, w: "fit" },
   );
 };
 
@@ -126,5 +116,5 @@ const projectMenu = ({ left = 164, top = 150, pinned = true, folded = false, gro
       ...(groups ? [{ icon: "x", label: groups === 1 ? "Close Tab Group" : "Close Tab Groups" }] : []),
       { icon: `<i class="ph ph-trash text-[16px]"></i>`, label: "Delete Project…", danger: true },
     ],
-    { left, top, ...at, w: 220 },
+    { left, top, ...at, w: "fit" },
   );

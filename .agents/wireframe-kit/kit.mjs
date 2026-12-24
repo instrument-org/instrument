@@ -314,12 +314,85 @@ export function kitValue(/** @type {string} */ expression) {
   return JSON.parse(ctx.__value ?? "null");
 }
 
+/** Every custom property a rule block of the app's stylesheet sets, by name; a later block's wins. */
+const appProps = (/** @type {string} */ css, /** @type {string} */ selector) => {
+  /** @type {Record<string, string>} */
+  const props = {};
+  for (const [, body] of css.matchAll(new RegExp(`^${selector.replace(".", "\\.")} \\{\\n([^]*?)^\\}`, "gm")))
+    for (const [, name, value] of body.replace(/\/\*[^]*?\*\//g, "").matchAll(/--([\w-]+):\s*([^;]+);/g))
+      props[name] = value.replace(/\s+/g, " ").trim();
+  return props;
+};
+
+/**
+ * Icons in Studio's weight, Phosphor's bold (icon-context.ts), over the regular the skill's
+ * page loads: the weights share their characters, so only the font changes. `ph-fill` and
+ * `ph-regular` beside an icon's name draw the few the app sets in those.
+ */
+const ICON_WEIGHTS = [
+  ...["Bold", "Fill"].map(
+    (weight) =>
+      `@font-face { font-family: "Phosphor-${weight}"; font-display: block; src: url("https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/${weight.toLowerCase()}/Phosphor-${weight}.woff2") format("woff2"); }`,
+  ),
+  `.ph { font-family: "Phosphor-Bold" !important; }`,
+  `.ph.ph-fill { font-family: "Phosphor-Fill" !important; }`,
+  `.ph.ph-regular { font-family: "Phosphor" !important; }`,
+].join(" ");
+
+/** The surfaces and inks Studio's dark theme sets apart from the wireframe skill's page. */
+const WINDOW_COLORS = [
+  "background", "foreground", "card", "card-foreground", "popover", "popover-foreground",
+  "primary", "primary-foreground", "secondary", "secondary-foreground", "muted",
+  "muted-foreground", "accent", "accent-foreground", "destructive", "border", "input", "ring",
+];
+
+/**
+ * What the skill's page skin leaves out of Studio's look, read from the app's globals.css:
+ * the whole shadow ramp, whose hairline ring is the edge of a card, a button or a menu,
+ * and, inside a `studio-window` (appWindow), the app's own surface and ink colors, with
+ * its icons in the app's weight. Each color
+ * follows the frame's color scheme, so a shadow lists its light layers and its dark ones,
+ * each clear in the other theme.
+ */
+export const studioSkin = () => {
+  const css = fs.readFileSync(path.join(here, "../../apps/studio/src/client/styles/globals.css"), "utf8");
+  const light = appProps(css, ":root");
+  const dark = { ...light, ...appProps(css, ".dark") };
+  /** @type {(props: Record<string, string>, value: string) => string} */
+  const resolve = (props, value) =>
+    value.replace(/var\(--([\w-]+)\)/g, (all, name) => (props[name] === undefined ? all : resolve(props, props[name])));
+  const pair = (/** @type {string} */ name) => `light-dark(${resolve(light, light[name])}, ${resolve(dark, dark[name])})`;
+  // A layer is "0 1px 2px 0 <color>": the color is what is left after the lengths.
+  const layers = (/** @type {string} */ shadow, /** @type {(color: string) => string} */ paint) =>
+    shadow.split(/,\s*(?=-?\d)(?![^(]*\))/).map((layer) => {
+      const [, lengths, color] = /^((?:-?[\d.]+(?:px)?\s+)+)(.+)$/.exec(layer.trim()) ?? [];
+      if (!color) throw new Error(`globals.css has a shadow layer the kit can't read: ${layer}`);
+      return `${lengths}${paint(color)}`;
+    });
+  const shadows = Object.keys(light)
+    .filter((name) => name.startsWith("elevation-"))
+    .map((name) => {
+      const both = [
+        ...layers(resolve(light, light[name]), (color) => `light-dark(${color}, transparent)`),
+        ...layers(resolve(dark, dark[name]), (color) => `light-dark(transparent, ${color})`),
+      ];
+      return `--shadow-${name.slice("elevation-".length)}: ${both.join(", ")};`;
+    });
+  if (shadows.length === 0 || WINDOW_COLORS.some((name) => !light[name] || !dark[name]))
+    throw new Error("globals.css no longer has the shadows or colors the kit reads from it (studioSkin in kit.mjs)");
+  // On one line, since a page's error tiles count lines from its top.
+  return `<style>${ICON_WEIGHTS}</style><style type="text/tailwindcss">@theme static { ${shadows.join(" ")} } .studio-window { ${WINDOW_COLORS.map((name) => `--color-${name}: ${pair(name)};`).join(" ")} }</style>`;
+};
+
+/** A page with Studio's skin after the skill's own, at the end of its head. */
+export const withStudioSkin = (/** @type {string} */ html) => html.replace("</head>", () => `${studioSkin()}</head>`);
+
 /**
  * A page of frames alone at true size, one under another, each in a section with an
  * id of `f<n>`: for a kit check, and for measure/ to take pictures of.
  */
 export function rawPage(/** @type {Frame[]} */ frames) {
-  const starter = fs.readFileSync(path.join(SKILL, "shell.html"), "utf8");
+  const starter = withStudioSkin(fs.readFileSync(path.join(SKILL, "shell.html"), "utf8"));
   const body = frames
     .map(
       (s, i) =>

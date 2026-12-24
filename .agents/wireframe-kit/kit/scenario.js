@@ -282,12 +282,29 @@ const FOLDER_ROWS = [
   ["md", "q3-board-update.md", "Oct 6, 2026 at 12:45 PM", "61 KB", "Q3 board update"],
 ];
 
-/** What’s new as the app shows it running 3.1.4: the published release notes (their opening line and points), newest first, as { version, date, summary, points, folded }. */
+/** What’s new as the app shows it running 3.1.16: the published release notes, newest first, as { version, date, summary, points: [[heading, [...]]], folded }. */
 const RELEASES = [
-  { version: "Version 3.1.4", date: "Dec 16", summary: "Experimental features in Settings › Labs, tabs that show when a chat is working, and the Trash for iCloud folders.", points: ["Labs. Settings › Labs lists experimental features anyone can turn on, starting with the context ring and guide pages.", "A working chat’s tab shows a spinner. A tab using the microphone or camera shows a red mark.", "Right-click a tab group to reach its chat’s or page’s own actions, such as Rename and Archive.", "Files in Desktop and Documents folders that sync to iCloud can now be moved to the Trash. That includes memories you ask Instrument to forget."] },
-  { version: "Version 3.1.3", date: "Dec 16", summary: "Chats stop on their own when a model gets stuck thinking, and a new tab across from a chat opens the browser start page.", folded: true },
-  { version: "Version 3.1.2", date: "Dec 16", summary: "Instrument opens again on Windows PCs whose Documents folder is on another drive or a server, with new notifications and better short windows.", folded: true },
-  { version: "3.1.2 beta 4", date: "Dec 16", summary: "Instrument opens on Windows where a leftover lock file stopped it, and a crash at startup is recorded so it can be reported.", folded: true },
+  {
+    version: "Version 3.1.16",
+    date: "Dec 23",
+    summary: "Fixes for stopping replies, file names with accents, and using Instrument on more than one computer.",
+    points: [
+      [
+        "Fixes",
+        [
+          "Stop ends a Claude reply right away, so your next message starts sooner.",
+          "Files and folders made from a list keep the accents in their names.",
+          "Messages sent quickly one after another stay in order.",
+          "A second Mac joining your Instrument folder in iCloud Drive is recognized the first time.",
+        ],
+      ],
+    ],
+  },
+  { version: "Version 3.1.15", date: "Dec 23", summary: "Drop files anywhere on a chat, a cleaner look for chats, and safer changes to your files.", folded: true },
+  { version: "Version 3.1.14", date: "Dec 22", summary: "Websites load properly again in the browser, and searching Mail no longer freezes it.", folded: true },
+  { version: "Version 3.1.13", date: "Dec 22", summary: "Tabs take clicks again after you switch tab groups, and long work runs without stopping.", folded: true },
+  { version: "Version 3.1.12", date: "Dec 21", summary: "Chats can make videos, and keep what they had written when you quit.", folded: true },
+  { version: "3.1.12 beta 0", date: "Dec 21", summary: "Chats keep what they had written when you quit, and can read text aloud and enlarge photos.", folded: true },
 ];
 
 /** The bookmarks bar's own bookmarks, as [mark HTML, name]: the Competitors folder, then two pages. */

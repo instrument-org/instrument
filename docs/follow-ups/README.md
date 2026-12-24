@@ -39,7 +39,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether the chat list reads rows again it did not need to](chat-list-rereads.md): open · Check after: 2026-12-10, after a week on a beta that times reads without the time the computer slept · Last checked: 2026-11-26
 - [Whether ChatGPT citation markers have become common enough to strip](chatgpt-citation-marker-rate.md): closed 2026-12-10 · Check after: 2026-11-21 · Last checked: 2026-12-10
 - [Whether CI stays near four minutes a run](ci-wall-clock.md): open · Check after: 2026-12-23 · Last checked: 2026-12-16
-- [Why Claude account sessions cold-start, counted over real use](claude-account-cold-starts.md): open · Check after: 2026-12-24, or a week of real chats on a Claude account · Last checked: 2026-12-10 (30 requests in 3 chats, not yet a week of use)
+- [Why Claude account sessions cold-start, counted over real use](claude-account-cold-starts.md): closed 2026-12-24: rare per request, and nearly all from making room in a long chat, not a lost session · Last checked: 2026-12-24
 - [Whether copy marks stop agents rewriting a person's words](copy-marks.md): open · Check after: 2026-12-21
 - [Whether Darkline has earned a place in the app's own screens](darkline-in-the-app.md): open · Check after: 2027-03-01 · Last checked: never
 - [Why reply streams drop partway](dropped-reply-streams.md): closed 2026-12-20: no production source exists to check, and neither the reports nor local logs show one · Last checked: 2026-12-20

@@ -1219,16 +1219,37 @@
         syncBar();
       }
 
-      // Saves a beat after the last change, never in the middle of a stroke.
+      // Saves a beat after the last change, never in the middle of a stroke,
+      // and at once when the pointer or the keyboard leaves: the app can take
+      // the page away then, and a change not yet saved would go with it.
       const SAVE_AFTER_MS = 600;
+      const SAVE_LEAVING_MS = 20;
       let saveTimer = 0;
-      function saveSoon() {
+      let isPointerAway = false;
+      function saveSoon(
+        after = isPointerAway ? SAVE_LEAVING_MS : SAVE_AFTER_MS,
+      ) {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(() => {
           if (pressed || stroke) saveSoon();
           else void save();
-        }, SAVE_AFTER_MS);
+        }, after);
       }
+      function saveLeaving() {
+        if (isDirty() && !state.offerReload) saveSoon(SAVE_LEAVING_MS);
+      }
+      document.documentElement.addEventListener("mouseleave", () => {
+        isPointerAway = true;
+        saveLeaving();
+      });
+      document.documentElement.addEventListener("mouseenter", () => {
+        isPointerAway = false;
+      });
+      window.addEventListener("blur", saveLeaving);
+      // The first key of a shortcut such as the app's own ⌘W.
+      window.addEventListener("keydown", (event) => {
+        if (event.key === "Meta" || event.key === "Control") saveLeaving();
+      });
 
       // The save in flight, which a stroke or an undo waits for.
       let savingNow = null;

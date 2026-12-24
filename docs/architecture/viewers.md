@@ -84,6 +84,8 @@ try {
 
 A save writes only the file the viewer was handed, and only while it is still the version named; otherwise it is refused with `reason` `"changed"`, `"not-allowed"` or `"failed"`. Nothing is shown to the person per save: undo is the viewer's own. Before an opening's first save the app keeps a copy of the file as it was, up to 20 per file, none for a file over 50 MB; nothing shows those copies yet.
 
+The page can be taken away at any moment (the tab closed, another file or No Viewer picked) and gets no warning, so an edit it is still waiting to save is lost. A viewer that waits a moment before it saves saves at once on `mouseleave`, on `blur`, and when ⌘ or Ctrl goes down.
+
 ### The bar
 
 The app draws a bar over the viewer: its name first, whose menu picks the viewer, Default (No Viewer for a type only a viewer shows), Improve, and Details for its page. After the name come the controls the viewer sets.

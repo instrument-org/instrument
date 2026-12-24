@@ -324,18 +324,24 @@ export function toolResultsClearedThrough(
  * the request the clearing made, so a retry with no new count (after a
  * failed reply) would clear again or summarize on the count already acted on.
  */
-function measuredSinceClearing(
+export function measuredSinceClearing(
   messages: readonly SessionMessage.WithParts[],
 ): boolean {
-  const cleared = messages.findLastIndex((message) =>
-    message.parts.some((part) => part.type === "data-toolResultsCleared"),
-  );
-  const measured = messages.findLastIndex(
+  return messagesSinceClearing(messages).some(
     (message) =>
       message.role === "assistant" &&
       message.metadata.usage?.inputTokens !== undefined,
   );
-  return measured > cleared;
+}
+
+/** The messages after the one the newest clearing is recorded on, or all of them. */
+export function messagesSinceClearing(
+  messages: readonly SessionMessage.WithParts[],
+): readonly SessionMessage.WithParts[] {
+  const cleared = messages.findLastIndex((message) =>
+    message.parts.some((part) => part.type === "data-toolResultsCleared"),
+  );
+  return messages.slice(cleared + 1);
 }
 
 /**

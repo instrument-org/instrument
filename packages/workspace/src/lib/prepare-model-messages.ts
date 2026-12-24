@@ -70,6 +70,8 @@ import { whileSummarizing } from "./while-summarizing";
 import { markRepeatSearchSources } from "./repeat-search-sources";
 import {
   clearOldToolResults,
+  measuredSinceClearing,
+  messagesSinceClearing,
   toolResultsClearedThrough,
   withCarriedResultsCapped,
 } from "./tool-result-clearing";
@@ -984,7 +986,9 @@ export async function prepareModelMessages({
   // left. Read the other way around, the instruction to write notes arrives
   // before the agent has been given the ones it already wrote. Its count moves
   // every step, so it is added again when its status changes and not for a
-  // new count alone.
+  // new count alone. A clearing gives room back, so a count from before one
+  // says nothing of this request, and a notice from before one is said again
+  // when the room runs out again.
   const notice = contextBudgetNotice(
     budget,
     agentHandoffNotesPath(chatId, sessionId),
@@ -992,7 +996,9 @@ export async function prepareModelMessages({
 
   if (
     notice !== undefined &&
-    lastSaid(orderedMessages, "budget", ownIds)?.status !== budget.status
+    measuredSinceClearing(nonContextMessages) &&
+    lastSaid(messagesSinceClearing(orderedMessages), "budget", ownIds)
+      ?.status !== budget.status
   ) {
     await makeHandoffNotesFolder(chatId);
     preparedMessages.push(requestNote("budget", notice, budget.status));

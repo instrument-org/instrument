@@ -2151,6 +2151,41 @@ describe("prepareModelMessages", () => {
         },
       );
 
+      const budgetNotes = (messages: ModelMessage[]) =>
+        requestNotesIn(messages).filter(({ kind }) => kind === "budget");
+
+      // The newest count is of the request before the clearing, so a notice
+      // read from it says the room is nearly gone when most of it is back.
+      it("says nothing of the room left until a count since the clearing", async () => {
+        await save(userMessage("Read them all"));
+        for (let index = 0; index < 5; index++) {
+          await save(readStep(3000, 900));
+        }
+
+        const messages = await prepare(windowedModel);
+
+        expect(
+          modelTexts(messages).some((text) =>
+            text.includes("cleared from context to save space"),
+          ),
+        ).toBe(true);
+        expect(budgetNotes(messages)).toEqual([]);
+      });
+
+      it("says again that room is running out when it does after a clearing", async () => {
+        await save(userMessage("Read them all"));
+        await save(readStep(3000, 900));
+        const early = await prepare(windowedModel);
+        expect(budgetNotes(early)).toHaveLength(1);
+        await answer(early, "noted", 900);
+        for (let index = 0; index < 4; index++) {
+          await save(readStep(3000, 900));
+        }
+        await answer(await prepare(windowedModel), "full again", 900);
+
+        expect(budgetNotes(await prepare(windowedModel))).toHaveLength(1);
+      });
+
       // A chat records its next clearing on its newest message, which can be
       // the step that started a task; the running task keeps its results.
       it("keeps a task's request as it was when its chat then clears", async () => {

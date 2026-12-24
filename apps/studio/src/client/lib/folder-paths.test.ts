@@ -1,14 +1,14 @@
 import {
+  shownName,
+  parentSegmentFromPath,
   displayHostPath,
   expandHomePath,
-  folderNameFromPath,
-  parentSegmentFromPath,
   shortenHomePath,
   typedHostPath,
 } from "@instrument-org/shared";
 import { describe, expect, it } from "vitest";
 
-describe("folderNameFromPath", () => {
+describe("shownName", () => {
   it.each([
     { expected: "test", label: "a posix path", path: "/Users/sam/Docs/test" },
     {
@@ -76,7 +76,7 @@ describe("folderNameFromPath", () => {
       path: "/Users/mac-user/Downloads/iCloud~com~example~Ledger",
     },
   ])("names $label", ({ expected, path }) => {
-    expect(folderNameFromPath(path)).toBe(expected);
+    expect(shownName(path)).toBe(expected);
   });
 });
 

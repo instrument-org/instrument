@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { FolderRow } from "@/client/components/folder-row";
 import { FolderTrail } from "@/client/components/folder-trail";
 import { Button } from "@/client/components/ui/button";
@@ -24,7 +25,6 @@ import {
   ProjectMarkPicker,
 } from "@/client/components/window/project-mark-picker";
 import { useOutputFolder } from "@/client/lib/output-folder";
-import { folderLabel } from "@/client/lib/path-utils";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
@@ -500,7 +500,7 @@ function OtherFolders({
               className="gap-1 py-1.5 pr-1.5 pl-1"
               end={
                 <button
-                  aria-label={`Remove ${folderLabel(folder.path)}`}
+                  aria-label={`Remove ${shownName(folder.path)}`}
                   className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
                   onClick={() => {
                     remove(folder);
@@ -655,7 +655,7 @@ function ProjectForm({
   const instructionsFile =
     project?.instructionsPath === undefined
       ? undefined
-      : folderLabel(project.instructionsPath);
+      : shownName(project.instructionsPath);
 
   return (
     <DialogContent
@@ -758,7 +758,7 @@ function ProjectForm({
               // A folder of the person's names a nameless project.
               const named =
                 name.trim() === "" && next !== undefined
-                  ? folderLabel(next).slice(0, PROJECT_NAME_MAX)
+                  ? shownName(next).slice(0, PROJECT_NAME_MAX)
                   : name;
               edit({ folder: next, name: named });
             }}

@@ -1,4 +1,4 @@
-import { folderNameFromPath } from "@instrument-org/shared";
+import { shownName } from "@instrument-org/shared";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { Button } from "@/client/components/ui/button";
 import { Progress } from "@/client/components/ui/progress";
@@ -34,7 +34,7 @@ export function NotFound({
   onShowFolder: () => void;
   onTryAgain: () => void;
 }) {
-  const name = folderNameFromPath(hostPath);
+  const name = shownName(hostPath);
   const Glyph = kind === "file" ? FileDashedIcon : FolderDashedIcon;
   return (
     <div className="flex size-full items-center justify-center p-8">
@@ -90,7 +90,7 @@ export function ICloudFileWait({
   size?: number;
   stage: "downloading" | "not-synced" | "waiting";
 }) {
-  const name = folderNameFromPath(hostPath);
+  const name = shownName(hostPath);
   if (stage === "not-synced") {
     return (
       <div className="flex size-full items-center justify-center p-8">

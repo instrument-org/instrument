@@ -2,14 +2,20 @@ import {
   closeMarkdownEditors,
   openMarkdownEditor,
 } from "@/tests/markdown-editor";
+import { type Selection, TextSelection } from "@milkdown/kit/prose/state";
 import { afterEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 
 import { openSourcePopover } from "./html-render";
 import { closeFloatsOf } from "./placement";
 
 // See openMarkdownEditor: the session's file goes through the main process.
 vi.mock("@/client/rpc/client", async () => ({
-  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    files: {
+      write: { call: () => Promise.resolve({ ok: true, version: "2" }) },
+    },
+  }),
 }));
 
 const ZOOM = 1.5;
@@ -138,4 +144,100 @@ it("closes an editor's floats as it leaves the screen, saving the source being e
   closeFloatsOf(view.dom);
   expect(document.querySelectorAll(".md-float")).toHaveLength(0);
   expect(save).toHaveBeenCalledExactlyOnceWith("<b>two</b>");
+});
+
+it("scrolls a caret out of view back into it at the editor's zoom", async () => {
+  const view = await openZoomed("Line of text.\n\n".repeat(60));
+  const frame = view.dom.closest<HTMLElement>(".md-editor");
+  if (!frame) {
+    throw new Error("no frame");
+  }
+  frame.style.height = "300px";
+  frame.style.overflow = "auto";
+  view.focus();
+  const caretFrom = (selection: Selection, scrollTop: number) => {
+    view.dispatch(view.state.tr.setSelection(selection));
+    frame.scrollTop = scrollTop;
+    view.dispatch(view.state.tr.scrollIntoView());
+    const caret = view.coordsAtPos(view.state.selection.head);
+    const box = frame.getBoundingClientRect();
+    return { above: caret.top < box.top, below: caret.bottom > box.bottom };
+  };
+  const { doc } = view.state;
+  expect(caretFrom(TextSelection.atEnd(doc), 0)).toEqual({
+    above: false,
+    below: false,
+  });
+  expect(caretFrom(TextSelection.atStart(doc), frame.scrollHeight)).toEqual({
+    above: false,
+    below: false,
+  });
+});
+
+it("carries a table row under the pointer and drops it at the editor's zoom", async () => {
+  const view = await openZoomed(
+    "| A | B |\n|---|---|\n| a0 | b0 |\n| a1 | b1 |\n| a2 | b2 |\n| a3 | b3 |\n",
+  );
+  const cell = (text: string) => {
+    const found = [...view.dom.querySelectorAll("td")].find(
+      (td) => td.textContent?.trim() === text,
+    );
+    if (!found) {
+      throw new Error(`no cell ${text}`);
+    }
+    return found.getBoundingClientRect();
+  };
+  await expect.poll(() => view.dom.querySelector("td")).not.toBeNull();
+  const from = cell("b1");
+  const handle = () =>
+    view.dom.querySelector<HTMLElement>('.handle[data-role="row-drag-handle"]');
+  await expect
+    .poll(async () => {
+      await userEvent.hover(
+        [...view.dom.querySelectorAll("td")].find((td) =>
+          td.textContent?.includes("b1"),
+        ) ?? view.dom,
+      );
+      return handle()?.dataset.show;
+    })
+    .toBe("true");
+
+  // The table hears a drag on the window. Sent to the body, it leaves out the
+  // editor's own drop line, whose timer outlives the test.
+  const data = new DataTransfer();
+  const drag = (type: string, target: EventTarget, y: number) =>
+    target.dispatchEvent(
+      new DragEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        clientX: from.left + 4,
+        clientY: y,
+        dataTransfer: data,
+      }),
+    );
+  const grip = handle();
+  if (!grip) {
+    throw new Error("no handle");
+  }
+  const middle = (box: DOMRect) => box.top + box.height / 2;
+  const to = cell("b3");
+  drag("dragstart", grip, middle(from));
+  drag("dragover", document.body, middle(from) + 10);
+  drag("dragover", document.body, middle(to));
+  const preview = view.dom.querySelector(".drag-preview");
+  await expect
+    .poll(() => preview?.getBoundingClientRect().height ?? 0)
+    .toBeCloseTo(from.height, -0.5);
+  const box = preview?.getBoundingClientRect();
+  expect(Math.abs(middle(box ?? new DOMRect()) - middle(to))).toBeLessThan(8);
+
+  drag("drop", document.body, middle(to));
+  expect(
+    [...view.dom.querySelectorAll("td:first-child")].map((td) =>
+      td.textContent?.trim(),
+    ),
+  ).toEqual(["a0", "a2", "a3", "a1"]);
+  // The table focuses the editor a frame after the drop, which it has to still
+  // be open for.
+  await new Promise(requestAnimationFrame);
 });

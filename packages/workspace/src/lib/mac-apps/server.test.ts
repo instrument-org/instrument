@@ -111,7 +111,7 @@ describe("the helper apps' arguments", () => {
         "--from",
         "today",
         "--limit",
-        "5",
+        "6",
         "--to",
         "2026-10-30",
       ],
@@ -478,7 +478,7 @@ describe("Photos", () => {
         "--kind",
         "photo",
         "--limit",
-        "50",
+        "51",
       ],
     ],
     [
@@ -497,7 +497,7 @@ describe("Photos", () => {
     [
       "find_photos",
       { album: "Trip", words: "Lisbon" },
-      ["photos", "--album", "Trip", "--words", "Lisbon", "--limit", "50"],
+      ["photos", "--album", "Trip", "--words", "Lisbon", "--limit", "51"],
     ],
     ["make_album", { name: "Trip" }, ["make-album", "--name", "Trip"]],
     [
@@ -546,7 +546,7 @@ describe("Photos", () => {
       arguments: { kind: "photo", search: "boarding pass" },
       name: "find_photos",
     });
-    expect(scripts).toEqual([["boarding pass", "500"]]);
+    expect(scripts).toEqual([["boarding pass", "501"]]);
     expect(helper).toEqual([
       [
         "photos",
@@ -555,9 +555,24 @@ describe("Photos", () => {
         "--ids",
         "A/L0/001,B/L0/001",
         "--limit",
-        "50",
+        "51",
       ],
     ]);
+  });
+
+  it("says when a search found more than it looked through", async () => {
+    const found = Array.from({ length: 501 }, (_, i) => `P${i}`);
+    const { backend, helper } = searching(ok(found.join("\n")));
+    const client = await connect("apple-photos", backend);
+    const result = await client.callTool({
+      arguments: { search: "dog" },
+      name: "find_photos",
+    });
+    expect(helper[0]).toContain(found.slice(0, 500).join(","));
+    expect(result.structuredContent).toEqual({
+      more: 'Photos found more than 500 for "dog" and only its first 500 were looked through, so some may be missing. Search for something narrower to reach them.',
+      photos: [],
+    });
   });
 
   it("answers an empty search without asking the library", async () => {
@@ -602,7 +617,7 @@ describe("Photos", () => {
 describe("Music", () => {
   it.each([
     ["list_playlists", {}, ["playlists"]],
-    ["find_songs", {}, ["songs", "--limit", "50"]],
+    ["find_songs", {}, ["songs", "--limit", "51"]],
     [
       "find_songs",
       { kind: "music video", playlist: "Running", sort: "plays" },
@@ -615,7 +630,7 @@ describe("Music", () => {
         "--sort",
         "plays",
         "--limit",
-        "50",
+        "51",
       ],
     ],
   ])("%s %j", async (tool, args, expected) => {
@@ -818,6 +833,48 @@ describe("a stopped call", () => {
   });
 });
 
+describe("a list with a limit", () => {
+  const notes = (howMany: number) =>
+    ok(
+      Array.from({ length: howMany }, (_, i) =>
+        [`p${i}`, "Recipe", "Notes", "iCloud", "", "false"].join(US),
+      ).join(RS),
+    );
+
+  it("says how many there are, in its data and its text, where it cut any", async () => {
+    const { backend } = recording(notes(60));
+    const client = await connect("apple-notes", backend);
+    const result = await client.callTool({ arguments: {}, name: "list_notes" });
+    const more =
+      "Showing the first 20 of 60 notes. Pass a larger limit, or narrow the call, for the rest.";
+    expect(result.structuredContent).toMatchObject({ more });
+    expect(
+      (result.structuredContent as { notes: unknown[] }).notes,
+    ).toHaveLength(20);
+    expect(JSON.stringify(result.content)).toContain(more);
+  });
+
+  it("says nothing where every one is shown", async () => {
+    const { backend } = recording(notes(20));
+    const client = await connect("apple-notes", backend);
+    const result = await client.callTool({ arguments: {}, name: "list_notes" });
+    expect(result.structuredContent).not.toHaveProperty("more");
+  });
+
+  it("asks a helper for one more than the limit, and leaves it out", async () => {
+    const { backend } = recording(ok(JSON.stringify([CONTACT, CONTACT])));
+    const client = await connect("apple-contacts", backend);
+    const result = await client.callTool({
+      arguments: { limit: 1 },
+      name: "search_contacts",
+    });
+    expect(result.structuredContent).toEqual({
+      contacts: [CONTACT],
+      more: "Showing the first 1 contacts; there are more. Pass a larger limit, or narrow the call, for the rest.",
+    });
+  });
+});
+
 describe("the scripted apps' values", () => {
   it.each([
     ["apple-mail", "list_accounts", {}, MAIL_SCRIPTS.accounts, []],
@@ -826,14 +883,14 @@ describe("the scripted apps' values", () => {
       "list_messages",
       { account: "Work", limit: 5, mailbox: "Clients/Acme", unread: true },
       MAIL_SCRIPTS.list,
-      ["Work", "Clients/Acme", "1", "5"],
+      ["Work", "Clients/Acme", "1", "6"],
     ],
     [
       "apple-mail",
       "search_messages",
       { account: "iCloud", query: "shipping confirmation" },
       MAIL_SCRIPTS.search,
-      ["shipping confirmation", "iCloud", "", "20"],
+      ["shipping confirmation", "iCloud", "", "21"],
     ],
     [
       "apple-mail",
@@ -1092,6 +1149,25 @@ describe("the scripted apps' values", () => {
       { id: "2", link: null },
     ]);
     expect(asked).toEqual([["3", "2"]]);
+  });
+
+  // Counted before copies of one message are dropped, so a list the copies
+  // left short of the limit still says there are more.
+  it("says there are more messages than the limit, though copies left fewer shown", async () => {
+    const date = "2026-10-01T09:00:00";
+    const { backend } = mailWith(
+      ["1", "2", "3"].map((number) => ({ date, number })),
+      { "1": "<a@mail.example.com>", "2": "<a@mail.example.com>" },
+    );
+    const client = await connect("apple-mail", backend);
+    const result = await client.callTool({
+      arguments: { limit: 2, query: "invoice" },
+      name: "search_messages",
+    });
+    expect(result.structuredContent).toMatchObject({
+      messages: [{ id: "1" }],
+      more: "Showing the first 1 messages; there are more. Pass a larger limit, or narrow the call, for the rest.",
+    });
   });
 
   it("gives a message shown in several mailboxes, or copied to another, once", async () => {

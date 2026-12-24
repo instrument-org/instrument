@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { ExternalLink } from "@/client/components/external-link";
 import { makerName } from "@/client/components/setup/model-choices";
 import {
@@ -65,7 +66,7 @@ const DOLLARS = new Intl.NumberFormat("en-US", {
 
 /** `2026-09-22` as `Sep 2026`. */
 function monthOf(day: string) {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString(displayLocale, {
     month: "short",
     timeZone: "UTC",
     year: "numeric",

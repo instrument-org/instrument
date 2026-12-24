@@ -19,21 +19,6 @@ const DAY_NAMES: Record<Weekday, string> = {
 /** Weekdays in Temporal's order, Monday first, so a list reads in week order. */
 const WEEK: readonly Weekday[] = ["mo", "tu", "we", "th", "fr", "sa", "su"];
 
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
 const NTH: Record<number, string> = {
   [-1]: "last",
   1: "first",
@@ -42,10 +27,22 @@ const NTH: Record<number, string> = {
   4: "fourth",
 };
 
-/** "8:00 AM", as the app writes a time. */
-function clock(hour: number, minute: number): string {
-  const half = hour < 12 ? "AM" : "PM";
-  return `${(hour % 12 || 12).toString()}:${minute.toString().padStart(2, "0")} ${half}`;
+/** "8:00 AM", or "08:00" where `locale` writes it so. */
+function clock(hour: number, minute: number, locale: string): string {
+  return new Date(Date.UTC(2000, 0, 1, hour, minute)).toLocaleTimeString(
+    locale,
+    { hour: "numeric", minute: "2-digit", timeZone: "UTC" },
+  );
+}
+
+/** "Jan 10", or "10 Jan" where `locale` writes it so. */
+function monthDay(month: number, day: number, locale: string): string {
+  // A leap year, so February 29 is a day in it.
+  return new Date(Date.UTC(2000, month - 1, day)).toLocaleDateString(locale, {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
 }
 
 /** "a", "a and b", "a, b and c". */
@@ -68,13 +65,16 @@ function ordinal(n: number): string {
 function timesOfDay(
   each: RecurrenceRule,
   start: { hour: number; minute: number },
+  locale: string,
 ): string {
   const hours = each.byHour ?? [start.hour];
   const minutes = each.byMinute ?? [start.minute];
   const times = hours
     .toSorted((a, b) => a - b)
     .flatMap((hour) =>
-      minutes.toSorted((a, b) => a - b).map((minute) => clock(hour, minute)),
+      minutes
+        .toSorted((a, b) => a - b)
+        .map((minute) => clock(hour, minute, locale)),
     );
   return times.length > 3
     ? `${times.length.toString()} times a day`
@@ -109,6 +109,7 @@ function ruleWords(
     month: number;
     weekday: Weekday;
   },
+  locale: string,
 ): string | undefined {
   const interval = each.interval ?? 1;
   const plainDays = each.byDay?.every((day) => day.nthOfPeriod === undefined);
@@ -150,7 +151,7 @@ function ruleWords(
         interval === 1
           ? (days ?? "Every day")
           : `Every ${interval.toString()} days`;
-      return `${every} ${timesOfDay(each, start)}`;
+      return `${every} ${timesOfDay(each, start, locale)}`;
     }
     case "weekly": {
       if (each.byDay && !plainDays) {
@@ -159,7 +160,7 @@ function ruleWords(
       const days = each.byDay?.map((d) => d.day) ?? [start.weekday];
       const words = daysWords(days);
       if (interval === 1) {
-        return `${words} ${timesOfDay(each, start)}`;
+        return `${words} ${timesOfDay(each, start, locale)}`;
       }
       const plural = WEEK.filter((day) => days.includes(day)).map(
         (day) => `${DAY_NAMES[day]}s`,
@@ -168,7 +169,7 @@ function ruleWords(
         interval === 2
           ? "Every other week"
           : `Every ${interval.toString()} weeks`;
-      return `${weeks} on ${list(plural)} ${timesOfDay(each, start)}`;
+      return `${weeks} on ${list(plural)} ${timesOfDay(each, start, locale)}`;
     }
     case "monthly": {
       const every =
@@ -185,10 +186,10 @@ function ruleWords(
         if (named.some((name) => name === undefined)) {
           return undefined;
         }
-        return `${every} on the ${list(named.filter((name) => name !== undefined))} ${timesOfDay(each, start)}`;
+        return `${every} on the ${list(named.filter((name) => name !== undefined))} ${timesOfDay(each, start, locale)}`;
       }
       const days = each.byMonthDay ?? [start.day];
-      return `${every} on the ${list(days.toSorted((a, b) => a - b).map(ordinal))} ${timesOfDay(each, start)}`;
+      return `${every} on the ${list(days.toSorted((a, b) => a - b).map(ordinal))} ${timesOfDay(each, start, locale)}`;
     }
     case "yearly": {
       if (each.byDay || each.byMonthDay) {
@@ -196,19 +197,19 @@ function ruleWords(
       }
       const every =
         interval === 1 ? "Every year" : `Every ${interval.toString()} years`;
-      return `${every} on ${MONTHS[start.month - 1] ?? ""} ${start.day.toString()} ${timesOfDay(each, start)}`;
+      return `${every} on ${monthDay(start.month, start.day, locale)} ${timesOfDay(each, start, locale)}`;
     }
   }
 }
 
 /** ", 10 times" or ", until Jan 10", for a rule that ends. */
-function endWords(each: RecurrenceRule): string {
+function endWords(each: RecurrenceRule, locale: string): string {
   if (each.count !== undefined) {
     return `, ${each.count.toString()} times`;
   }
   if (each.until !== undefined) {
     const until = temporal().PlainDateTime.from(each.until);
-    return `, until ${MONTHS[until.month - 1] ?? ""} ${until.day.toString()}`;
+    return `, until ${monthDay(until.month, until.day, locale)}`;
   }
   return "";
 }
@@ -254,7 +255,7 @@ function withZone(words: string, zone: string): string {
   if (zone === "") {
     return words;
   }
-  return /(?:AM|PM|times a day)$/.test(words)
+  return /(?:\d|[ap]\.?m\.?|times a day)$/i.test(words)
     ? `${words} ${zone}`
     : `${words}, ${zone}`;
 }
@@ -263,13 +264,15 @@ function withZone(words: string, zone: string): string {
  * A schedule's rule as a person would say it, read from the stored rule:
  * "Weekdays at 8:00 AM", "Every Monday at 9:00 AM, until Jan 10",
  * "Once, Dec 13 at 9:00 AM", or, for a list of dates, "On 6 days at 9:00 AM".
- * A rule too unusual for a short phrase reads "On a custom schedule".
+ * with times and dates written as `locale` does. A rule too unusual for a
+ * short phrase reads "On a custom schedule".
  * Given `here`, the computer reading it (its zone, and the run it reads
  * about), the rule's zone follows the time where its clock differs from
  * that computer's: "Weekdays at 8:00 AM Chicago time".
  */
 export function scheduleWords(
   rule: ScheduleRule,
+  locale: string,
   here?: { at: number; timeZone: string },
 ): string {
   const zone = zoneWords(rule, here);
@@ -288,10 +291,10 @@ export function scheduleWords(
   );
   if (rules.length === 1 && added.length === 0) {
     const [only] = rules;
-    const words = only && ruleWords(only, start);
+    const words = only && ruleWords(only, start, locale);
     return words === undefined || only === undefined
       ? withZone("On a custom schedule", zone)
-      : `${withZone(words, zone)}${endWords(only)}`;
+      : `${withZone(words, zone)}${endWords(only, locale)}`;
   }
   if (rules.length > 0) {
     return withZone("On a custom schedule", zone);
@@ -313,12 +316,14 @@ export function scheduleWords(
     ).values(),
   ].filter((time) => !skipped.has(time.toString()));
   const times = kept.length > 0 ? kept : [first];
-  const at = new Set(times.map((time) => clock(time.hour, time.minute)));
+  const at = new Set(
+    times.map((time) => clock(time.hour, time.minute, locale)),
+  );
   const time = at.size === 1 ? ` at ${[...at][0] ?? ""}` : "";
   const [only] = times;
   if (times.length === 1 && only) {
     return withZone(
-      `Once, ${MONTHS[only.month - 1] ?? ""} ${only.day.toString()}${time}`,
+      `Once, ${monthDay(only.month, only.day, locale)}${time}`,
       zone,
     );
   }

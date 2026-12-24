@@ -1,4 +1,3 @@
-import { folderLabel } from "@/client/lib/path-utils";
 import { fileLine } from "@/client/components/toast-leads";
 import { useAddBookmark } from "@/client/bookmarks/actions";
 import { useBookmarkEdits } from "@/client/components/window/bookmark-edits";
@@ -15,7 +14,6 @@ import {
 } from "@/client/components/window/open-ask";
 import { GroupTabContext } from "@/client/components/window/group-tab";
 import { useShowRightClickMenu } from "@/client/components/window/right-click-menu";
-import { segmentsOf } from "@/shared/window/host-path";
 import { fileInfoAtAtom, lookAtAtom } from "@/client/components/window/look-at";
 import { chatOfHref, matchScreen } from "@/shared/window/window-href";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
@@ -51,15 +49,12 @@ import {
   linkMenuRows,
   type LinkSurface,
 } from "@/shared/link-menu";
-import {
-  folderNameFromPath,
-  isInstrumentAddress,
-} from "@instrument-org/shared";
+import { shownName, isInstrumentAddress } from "@instrument-org/shared";
 import { safe } from "@orpc/client";
 import { useStore } from "jotai";
 import { useContext } from "react";
 import { toast } from "@/client/lib/toast";
-import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import { getComputerFileAddress } from "@/client/lib/computer-file-url";
 import {
   fileAbsenceAt,
   fileNotHereLine,
@@ -603,15 +598,13 @@ export function useFileRowRuns() {
               found === undefined
                 ? undefined
                 : await fileAbsenceAt(
-                    getComputerFileUrl({ hostPath: found }),
+                    getComputerFileAddress(found),
                     AbortSignal.timeout(FILE_ABSENCE_ASK_MS),
                   ).catch(() => undefined);
             toast.error(fileNotHereLine(absent), { cause: error });
           });
       },
     });
-    const nameOf = (hostPath: string) =>
-      segmentsOf(hostPath).at(-1) ?? hostPath;
     return {
       copy: act((hostPath) => navigator.clipboard.writeText(hostPath)),
       ...(appWindow
@@ -623,8 +616,8 @@ export function useFileRowRuns() {
               store.set(
                 lookAtAtom,
                 kind === "folder"
-                  ? { folder: { hostPath, name: folderLabel(hostPath) }, kind }
-                  : { kind, tab: { hostPath, name: nameOf(hostPath) } },
+                  ? { folder: { hostPath, name: shownName(hostPath) }, kind }
+                  : { kind, tab: { hostPath, name: shownName(hostPath) } },
               );
             }),
           }
@@ -708,7 +701,7 @@ function useTargetBookmarkRow() {
           throw new Error(`No file on this computer at ${target.path}`);
         }
         return {
-          title: title ?? folderNameFromPath(hostPath),
+          title: title ?? shownName(hostPath),
           url: fileAddressOf(
             isFolder ? hostPath.replace(/[\\/]$/, "") : hostPath,
             {

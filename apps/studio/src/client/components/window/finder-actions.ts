@@ -8,13 +8,12 @@ import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { currentOs, isMacOS, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { keptInPlaceReason } from "@/shared/instrument-folders";
-import { expandHomePath } from "@instrument-org/shared";
+import { shownName, expandHomePath } from "@instrument-org/shared";
 import { type ComputerRefusal } from "@instrument-org/workspace/client";
 import { ORPCError } from "@orpc/client";
 import { fileLine, firstAndMore } from "@/client/components/toast-leads";
 import { spokenMessage, toast } from "@/client/lib/toast";
 import type { ToastLine } from "@/client/lib/toast-list";
-import { nameOf } from "@/shared/window/host-path";
 
 /**
  * A press Quick Look holds, made again for the listing's selected row with
@@ -84,7 +83,7 @@ function undoLineOf(error: unknown): ToastLine | undefined {
   const line = firstAndMore(
     data.paths
       .filter((path): path is string => typeof path === "string")
-      .map(nameOf),
+      .map(shownName),
   );
   return line && { ...line, isFile: true };
 }
@@ -281,12 +280,12 @@ export function placedWords({
     onlyThere === undefined
       ? undefined
       : there.length === 1
-        ? `${nameOf(onlyThere)} was already there.`
+        ? `${shownName(onlyThere)} was already there.`
         : `${count(there)} were already there.`,
     onlyChanged === undefined
       ? undefined
       : changed.length === 1
-        ? `${nameOf(onlyChanged)} changed before it could be ${done}, so it was left where it was.`
+        ? `${shownName(onlyChanged)} changed before it could be ${done}, so it was left where it was.`
         : `${count(changed)} changed before they could be ${done}, so they were left where they were.`,
   ];
   const [only] = placed;
@@ -315,7 +314,7 @@ export function placedWords({
       ]),
       named: "placed",
       title: only.replaced
-        ? `Replaced “${nameOf(only.path)}”`
+        ? `Replaced “${shownName(only.path)}”`
         : `${only.how === "moved" ? "Moved" : "Copied"} to “${folderName}”`,
     };
   }
@@ -410,6 +409,6 @@ export function fileTabOf(file: FileSystemFileItem): FileTab | undefined {
     hostPath,
     // A recents row carries its own name: what it is called where it lives,
     // rather than what the list knows it by.
-    name: file.name ?? file.path.split("/").at(-1) ?? file.path,
+    name: file.name ?? shownName(file.path),
   };
 }

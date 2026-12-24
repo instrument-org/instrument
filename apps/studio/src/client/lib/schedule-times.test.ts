@@ -23,7 +23,13 @@ describe("runTimeWords", () => {
       "Sun, Jan 3, 2027 at 9:00 AM",
     ],
   ])("says %s", (_case, at, said) => {
-    expect(runTimeWords(at, now)).toBe(said);
+    expect(runTimeWords(at, now, "en-US")).toBe(said);
+  });
+
+  it("writes the time and date as the region does", () => {
+    expect(runTimeWords(day(14, 15), now, "en-DE")).toMatchInlineSnapshot(
+      `"Mon, 14 Dec at 15:00"`,
+    );
   });
 });
 

@@ -440,7 +440,7 @@ describe(
         [
           `setTimeout(() => {`,
           `  console.log("remote: https://user:tok3n@example.com/repo.git");`,
-          `  console.log("password=hunter2");`,
+          `  console.log("protocol=https\\npassword=hunter2");`,
           `}, 100);`,
           "setInterval(() => {}, 1000);",
           "",

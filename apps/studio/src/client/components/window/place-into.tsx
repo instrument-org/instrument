@@ -1,4 +1,4 @@
-import { folderLabel } from "@/client/lib/path-utils";
+import { shownName } from "@instrument-org/shared";
 import { aboutFiles, troubledFiles } from "@/client/components/toast-leads";
 import { toast } from "@/client/lib/toast";
 import { isMacOS } from "@/client/lib/utils";
@@ -100,7 +100,7 @@ export function usePlaceInto({
       return;
     }
     const paths = sources.map((source) => source.hostPath);
-    const folderName = folderLabel(into.hostPath);
+    const folderName = shownName(into.hostPath);
     // What was there already is asked about before anything is put there.
     const askAndPlace = async () => {
       const { clashes } = await rpcClient.files.clashes.call({

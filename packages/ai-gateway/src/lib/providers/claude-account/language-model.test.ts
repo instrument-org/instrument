@@ -26,6 +26,8 @@ interface FakeProcess {
   emit: (
     message: { type: SDKMessage["type"] } & Record<string, unknown>,
   ) => void;
+  /** Whether it is over, closed by us or by itself. */
+  ended: () => boolean;
   /** Ends the process, as one that exits by itself does. */
   exit: () => void;
   /** Whether it was told to stop what it was doing while it still ran. */
@@ -95,6 +97,7 @@ vi.mock("@anthropic-ai/claude-agent-sdk", () => ({
         output.push(message);
         wake?.();
       },
+      ended: () => ended,
       exit,
       interrupted: () => interrupted,
       options,
@@ -166,12 +169,18 @@ async function startStep(
   model: Awaited<ReturnType<typeof launch>>,
   prompt: LanguageModelV4Message[],
   abortSignal?: AbortSignal,
+  parentSessionId?: string,
 ) {
   const before = cli.started.length;
   const { stream } = await model.doStream({
     abortSignal,
     prompt,
-    providerOptions: { "claude-account": { sessionId: "ses_1" } },
+    providerOptions: {
+      "claude-account": {
+        sessionId: "ses_1",
+        ...(parentSessionId !== undefined && { parentSessionId }),
+      },
+    },
     tools: TOOLS,
   });
   const parts = (async () => {
@@ -685,3 +694,28 @@ it.each([
   expect((await parts).map((part) => part.type)).toContain("error");
   expect(cli.started).toHaveLength(started);
 });
+
+it.each([
+  { ended: true, parentSessionId: "ses_0", whose: "a task's" },
+  { ended: false, parentSessionId: undefined, whose: "a chat's own" },
+])(
+  "has ended $whose process two minutes after its last step: $ended",
+  async ({ ended, parentSessionId }) => {
+    vi.useFakeTimers({ toFake: ["clearTimeout", "setTimeout"] });
+    try {
+      const { parts, process } = await startStep(
+        await launch(await mkdtemp(join(tmpdir(), "language-model-"))),
+        FIRST_TURN,
+        undefined,
+        parentSessionId,
+      );
+      reply(process, "leaf-1");
+      await parts;
+      expect(process.ended()).toBe(false);
+      vi.advanceTimersByTime(2 * 60_000);
+      expect(process.ended()).toBe(ended);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

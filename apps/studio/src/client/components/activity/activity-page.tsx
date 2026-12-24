@@ -1,4 +1,3 @@
-import { folderLabel } from "@/client/lib/path-utils";
 import { useRecentPages } from "@/client/hooks/use-browser-history";
 import { PAGE_TOP_RULE_CLASS } from "@/client/components/page-sidebar";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
@@ -117,7 +116,7 @@ import {
   osConventions,
 } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { APP_NAME } from "@instrument-org/shared";
+import { shownName, APP_NAME } from "@instrument-org/shared";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { DotsThreeVerticalIcon } from "@phosphor-icons/react/DotsThreeVertical";
@@ -884,7 +883,7 @@ function heldOf(
   const content = contentOfAddress(address, title);
   if (content.kind === "file" && address.endsWith("/")) {
     return {
-      place: { name: folderLabel(content.hostPath), path: content.hostPath },
+      place: { name: shownName(content.hostPath), path: content.hostPath },
     };
   }
   return { content };

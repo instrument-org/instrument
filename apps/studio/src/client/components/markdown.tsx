@@ -1,3 +1,4 @@
+import { useShownSince } from "@/client/hooks/use-shown-since";
 import { lookAtAtom, lookTargetOf } from "@/client/components/window/look-at";
 import { appendToPromptAtom } from "@/client/atoms/prompt-value";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
@@ -23,6 +24,7 @@ import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
 import { isOtherAppLink } from "@/shared/app-links";
 import { isSettingsLink, SETTINGS_LINK_SCHEMES } from "@/shared/settings-links";
 import {
+  shownName,
   APP_NAME_SLUG,
   APP_PROTOCOL,
   fileLinkOf,
@@ -43,7 +45,6 @@ import {
   chatFilePageFromHref,
   chatFilePathFromHref,
   isDriveHref,
-  nameOfPath,
   type ChatId,
 } from "@instrument-org/workspace/client";
 import { ImageIcon } from "@phosphor-icons/react/Image";
@@ -712,9 +713,10 @@ const ChatFileLink = ({
   /** The place in a page's file the link named, its query and fragment. */
   place?: string;
 }) => {
-  const { chatId } = useContext(MarkdownChatContext);
+  const { assetVersion, chatId } = useContext(MarkdownChatContext);
+  const since = useShownSince();
   const filePath = chatFilePathFromHref(href);
-  const filename = filePath.split("/").at(-1) ?? filePath;
+  const filename = shownName(filePath);
   // A link to a page in a PDF opens the file there, and one to a place in a
   // page's file opens the page there.
   const page = chatFilePageFromHref(href);
@@ -834,7 +836,7 @@ const ChatFileLink = ({
     filename,
     hostPath,
     chatFile: { filePath, chatId },
-    url: getComputerFileUrl({ hostPath }),
+    url: getComputerFileUrl({ hostPath, version: assetVersion ?? since }),
   };
 
   return (
@@ -1240,6 +1242,7 @@ const MarkdownImage = ({
   ) => void;
 }) => {
   const { assetVersion, isStreaming, chatId } = useContext(MarkdownChatContext);
+  const since = useShownSince();
   const isLone = useContext(LonePictureContext);
   const [failedSrc, setFailedSrc] = useState<null | string>(null);
   const hostPath = useTranscriptHostPaths(filePath ? [filePath] : [], chatId)[
@@ -1259,7 +1262,7 @@ const MarkdownImage = ({
     filePath === undefined
       ? (documentPictureSrc ?? src)
       : hostPath
-        ? getComputerFileUrl({ hostPath, version: assetVersion })
+        ? getComputerFileUrl({ hostPath, version: assetVersion ?? since })
         : undefined;
 
   if (resolvedSrc === undefined) {
@@ -1277,7 +1280,7 @@ const MarkdownImage = ({
     // for it, and opens the same way, in a tab beside the chat.
     const file: ViewerFile = {
       chatFile: { chatId, filePath },
-      filename: nameOfPath(filePath),
+      filename: shownName(filePath),
       hostPath,
       url: resolvedSrc,
     };

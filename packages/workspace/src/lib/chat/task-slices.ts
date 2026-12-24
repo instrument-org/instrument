@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type StoreId } from "../../schemas/store-id";
 import { describeMessageError } from "../describe-message-error";
@@ -125,7 +126,7 @@ export function taskSlices(
         endedAt: new Date(Math.min(cut, Math.max(...kept.map(lastWrittenAt)))),
         ...(ending.failed && { failed: true as const }),
         ...(files.length > 0 && {
-          files: files.map((path) => path.split(/[/\\]/).at(-1) ?? path),
+          files: files.map((path) => shownName(path)),
         }),
         from: first.id,
         ...(next !== undefined &&

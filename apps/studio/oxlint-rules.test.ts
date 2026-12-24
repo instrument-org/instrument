@@ -1074,3 +1074,133 @@ new RuleTester({
     },
   ],
 });
+
+const shownNameRule = plugin.rules["shown-name"];
+if (!shownNameRule) {
+  throw new Error("The plugin has no studio/shown-name rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("shown-name", shownNameRule, {
+  invalid: [
+    ...[
+      `const name = hostPath.split("/").at(-1) ?? hostPath;`,
+      `const name = file.path?.split("/").pop();`,
+      String.raw`const name = at.split(/[/\\]/).pop();`,
+      String.raw`const name = at.split(/[\\/]/u).findLast(Boolean);`,
+      `const name = segmentsOf(root).at(-1);`,
+    ].map((code) => ({ code, errors: [{ messageId: "byHand" }] })),
+    ...[
+      "const line = `Moved to ${nameOnDisk(folder)}`;",
+      "const row = { title: isOpen ? nameOnDisk(folder) : other };",
+      "const row = <p>{nameOnDisk(folder)}</p>;",
+      "const row = <Row label={nameOnDisk(folder)} />;",
+      "const body = `Couldn't find “${path.basename(dir)}”.`;",
+    ].map((code) => ({ code, errors: [{ messageId: "onDisk" }] })),
+  ],
+  valid: [
+    `const model = modelId.split("/").at(-1);`,
+    `const above = segmentsOf(root).at(-2);`,
+    `const line = stdout.split("\\n").at(-1);`,
+    "const at = `${prefix}${nameOnDisk(made)}/`;",
+    `const link = folderHref(folder, { select: nameOnDisk(file) });`,
+    "const temporary = `.~${path.basename(file)}.tmp`;",
+    "log.info(`Copied ${path.basename(file)}`);",
+    "const line = `Moved to ${shownName(folder)}`;",
+  ],
+});
+
+const displayLocaleRule = plugin.rules["display-locale"];
+if (!displayLocaleRule) {
+  throw new Error("The plugin has no studio/display-locale rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("display-locale", displayLocaleRule, {
+  invalid: [
+    "const line = count.toLocaleString();",
+    `const at = date.toLocaleDateString(undefined, { month: "short" });`,
+    `const at = date.toLocaleTimeString([], { hour: "numeric" });`,
+    `const at = date.toLocaleTimeString("en-US", { hour: "numeric" });`,
+    `const day = new Intl.DateTimeFormat(undefined, { day: "numeric" });`,
+    `const count = Intl.NumberFormat("en-US");`,
+  ]
+    .map((code) => ({ code, errors: [{ messageId: "ignoresRegion" }] }))
+    .concat(
+      [
+        `import { format } from "date-fns/format";`,
+        `import { addDays, format } from "date-fns";`,
+      ].map((code) => ({ code, errors: [{ messageId: "fixedPattern" }] })),
+    ),
+  valid: [
+    `import { formatDistance } from "date-fns/formatDistance";`,
+    "const line = count.toLocaleString(displayLocale);",
+    "const at = date.toLocaleTimeString(locale, { timeStyle: 'short' });",
+    "const day = new Intl.DateTimeFormat(displayLocale, { day: 'numeric' });",
+    "const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;",
+    `const price = new Intl.NumberFormat("en-US", { currency: "USD", style: "currency" });`,
+    `const key = name.toLocaleLowerCase();`,
+  ],
+});
+
+const menuTitleCase = plugin.rules["menu-title-case"];
+if (!menuTitleCase) {
+  throw new Error("The plugin has no studio/menu-title-case rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("menu-title-case", menuTitleCase, {
+  invalid: [
+    ...[
+      "const row = <DropdownMenuItem>Fit width</DropdownMenuItem>;",
+      "const row = <Menu.CheckboxMenuItem><Icon /> delete</Menu.CheckboxMenuItem>;",
+      "const row = <ContextMenuItem>{many ? `Delete ${count} rows` : 'Delete Row'}</ContextMenuItem>;",
+      "const row = <DropdownMenuSubTrigger>New skill…</DropdownMenuSubTrigger>;",
+    ].map((code) => ({ code, errors: [{ messageId: "lowercase" }] })),
+    {
+      code: `const rows = [{ label: "Close other tabs" }];`,
+      errors: [{ messageId: "lowercase" }],
+      options: [{ labels: true }],
+    },
+  ],
+  valid: [
+    "const row = <DropdownMenuItem>Open All in New Tabs</DropdownMenuItem>;",
+    "const row = <DropdownMenuItem>Open in iCloud Drive</DropdownMenuItem>;",
+    "const row = <DropdownMenuItem>Save as .csv</DropdownMenuItem>;",
+    "const row = <DropdownMenuItem>{`Rename “${name || 'column'}”`}</DropdownMenuItem>;",
+    "const row = <DropdownMenuItem disabled>No closed tabs</DropdownMenuItem>;",
+    "const row = <DropdownMenuItem>{project.name}</DropdownMenuItem>;",
+    "const row = <DropdownMenuItem><span>last used today</span></DropdownMenuItem>;",
+    "const button = <Button>Add column</Button>;",
+    `const rows = [{ label: "Close other tabs" }];`,
+  ],
+});
+
+const settledTerms = plugin.rules["settled-terms"];
+if (!settledTerms) {
+  throw new Error("The plugin has no studio/settled-terms rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("settled-terms", settledTerms, {
+  invalid: [
+    "const line = <p>Programs run by the agent can see file names.</p>;",
+    "const line = <p>{listed ? 'You were logged out.' : other}</p>;",
+    "const image = <img alt='The window, as the agent saw it' />;",
+    "const row = { title: `Couldn’t log in to ${site}` };",
+    "toast.error('Couldn’t start the background task');",
+    "const line = <p>Includes our models.</p>;",
+  ].map((code) => ({ code, errors: [{ messageId: "term" }] })),
+  valid: [
+    "const line = <p>Open Instrument when you log in to this computer.</p>;",
+    "const line = <DropdownMenuItem>Copy for an Agent</DropdownMenuItem>;",
+    "const note = `Tell the agent about ${file}`;",
+    "log.info('the agent closed its tab');",
+    "const row = <Row className='log in' />;",
+    "const line = <p>Your models haven’t loaded yet.</p>;",
+  ],
+});

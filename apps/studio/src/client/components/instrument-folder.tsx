@@ -1,4 +1,3 @@
-import { folderLabel } from "@/client/lib/path-utils";
 import { FolderTrail } from "@/client/components/folder-trail";
 import {
   AlertDialog,
@@ -11,7 +10,7 @@ import {
 } from "@/client/components/ui/alert-dialog";
 import { Button } from "@/client/components/ui/button";
 import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
-import { folderOf, nameOf } from "@/shared/window/host-path";
+import { folderOf } from "@/shared/window/host-path";
 import { locationCrumbs } from "@/client/components/window/tab-location";
 import {
   useComputerVolumes,
@@ -27,7 +26,12 @@ import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { folderWarningSentence } from "@/shared/workspace-folder-refusal";
-import { APP_NAME, HOME_FOLDERS } from "@instrument-org/shared";
+import {
+  shownName,
+  nameOnDisk,
+  APP_NAME,
+  HOME_FOLDERS,
+} from "@instrument-org/shared";
 import { EyeIcon } from "@phosphor-icons/react/Eye";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
@@ -60,7 +64,7 @@ function useFolderName(path: string) {
     { kind: "folder", path },
     { home: window.api.homeDir, iCloudApp, ...(volumes ? { volumes } : {}) },
   );
-  const name = crumbs.at(-1)?.label ?? folderLabel(path);
+  const name = crumbs.at(-1)?.label ?? shownName(path);
   // A place the computer names (iCloud Drive, a disk) is said as it is; a
   // folder the person named is quoted.
   const isPlace = volumes?.some((volume) => volume.path === path) ?? false;
@@ -74,7 +78,7 @@ function useFolderName(path: string) {
  */
 function madeByAppSentence(destination: Destination) {
   return destination.contents === "files" &&
-    nameOf(destination.path) === HOME_FOLDERS.instrument
+    nameOnDisk(destination.path) === HOME_FOLDERS.instrument
     ? `It has files ${APP_NAME} made for you before, and ${APP_NAME}’s new files will go in beside them.`
     : undefined;
 }

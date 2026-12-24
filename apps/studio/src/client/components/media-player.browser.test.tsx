@@ -104,3 +104,30 @@ it("gives the keyboard back to the row it was on when pressed beside a folder", 
   await expect.poll(() => media.currentTime).toBeCloseTo(from + 5, 1);
   expect(skipPlayerIn(document.createElement("div"), "right")).toBe(false);
 });
+
+it("opens the volume over its button at an app zoom", async () => {
+  const screen = await renderInBrowser(
+    <div
+      style={{ height: 300, margin: "200px 0 0 60px", width: 500, zoom: 1.5 }}
+    >
+      {video()}
+    </div>,
+  );
+  await loaded(screen.container);
+  const mute = screen.getByRole("button", { name: "Mute" });
+  await userEvent.hover(mute);
+  const button = mute.element().getBoundingClientRect();
+  const popup = () =>
+    document
+      .querySelector('[role="slider"][aria-label="Volume"]')
+      ?.closest("[popover]")
+      ?.getBoundingClientRect();
+  await expect.poll(() => popup()?.width ?? 0).toBeGreaterThan(0);
+  await expect
+    .poll(() => {
+      const box = popup();
+      return box && box.left + box.width / 2 - (button.left + button.width / 2);
+    })
+    .toBeCloseTo(0, 0);
+  expect(popup()?.bottom).toBeLessThanOrEqual(button.top);
+});

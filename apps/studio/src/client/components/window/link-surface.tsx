@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import {
   destinationsOf,
   type OpenDestination,
@@ -19,7 +20,6 @@ import { clickOpensOfTarget, clickPlaceOf } from "@/shared/window/beside-chat";
 import { WindowContext } from "./context";
 import { useGroupTab } from "./group-tab";
 import { askedFromTab, type OpenAsk } from "./open-ask";
-import { segmentsOf } from "@/shared/window/host-path";
 import { type LinkTarget, linkTargetOf } from "./link-address";
 import { setMenuLink } from "./menu-link";
 
@@ -96,7 +96,7 @@ export function LinkSurface({
           ),
           bookmarkRow(
             async () => ({
-              title: named ?? segmentsOf(file.path).at(-1) ?? file.path,
+              title: named ?? shownName(file.path),
               url: fileAddressOf(file.path, { isFolder: file.isFolder }),
             }),
             { isLink: true },

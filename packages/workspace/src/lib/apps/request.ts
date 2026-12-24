@@ -1,5 +1,6 @@
 import { err, ok, type Result } from "neverthrow";
 
+import { AppPausedError, type PacedCall } from "./app-pace";
 import { appKeySlots, type KeyPlacement, type PlacedKey } from "./keys";
 import { type ApiAppManifest } from "./manifest";
 import { checkAppUrl } from "./safe-url";
@@ -15,6 +16,7 @@ export interface AppRequestError {
     | "invalid-headers"
     | "invalid-path"
     | "network"
+    | "paused"
     | "too-many-redirects"
     | "unsafe-url";
 }
@@ -109,6 +111,7 @@ export async function performAppRequest({
   keys,
   manifest,
   method: requestMethod,
+  paced,
   params,
   path,
   signal,
@@ -117,6 +120,8 @@ export async function performAppRequest({
   keys: PlacedKey[];
   manifest: ApiAppManifest;
   method: string;
+  /** The agent's call this is for, whose requests go at the app's pace. */
+  paced?: PacedCall;
   params: Record<string, string>;
   path: string;
   signal: AbortSignal;
@@ -172,16 +177,19 @@ export async function performAppRequest({
       }
     }
 
+    const sent = { body, headers, method, redirect: "manual", signal } as const;
+    const target = url;
+    const send = () => fetch(target, sent);
     let response: Response;
     try {
-      response = await fetch(url, {
-        body,
-        headers,
-        method,
-        redirect: "manual",
-        signal,
-      });
+      response =
+        paced && target.origin === origin
+          ? await paced.send(send, signal)
+          : await send();
     } catch (error) {
+      if (error instanceof AppPausedError) {
+        return err({ message: error.message, reason: "paused" });
+      }
       return err({
         message: `Request to ${url.origin} failed: ${error instanceof Error ? error.message : String(error)}${neverConnected(error) ? "" : mayHaveGone(method)}`,
         reason: "network",

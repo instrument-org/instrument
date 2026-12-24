@@ -21,7 +21,8 @@ import { modelTool } from "../lib/capabilities/tool";
 import { TOOL_NAMES } from "./name";
 import { ReadFile } from "./read-file";
 
-const MAX_FILE_SIZE = 250 * 1024; // 250KB
+/** The largest file edited: matching and the diff read the whole of it in the app's own process. */
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
 
 function normalizeLineEndings(text: string): string {
   return text.replaceAll("\r\n", "\n");
@@ -1174,9 +1175,9 @@ const editFileCapability = defineCapability({
               ? executeError(`File ${fixedPath} not found`)
               : files.failure(error, target);
           }
-          if (bytes.byteLength > MAX_FILE_SIZE) {
+          if (bytes.byteLength > MAX_FILE_BYTES) {
             return executeError(
-              `File is too large (${bytes.byteLength} bytes). Maximum size is ${MAX_FILE_SIZE} bytes`,
+              `File ${fixedPath} is ${bytes.byteLength.toLocaleString("en-US")} bytes, and ${TOOL_NAMES.editFile} takes one up to ${MAX_FILE_BYTES.toLocaleString("en-US")}. Change it in ${TOOL_NAMES.bash} with \`python\` or \`sed -i\`, checking first that what you replace is there exactly as often as you expect.`,
             );
           }
 

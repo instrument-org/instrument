@@ -1,8 +1,8 @@
+import { shownName } from "@instrument-org/shared";
 import { ArrowSquareInIcon } from "@phosphor-icons/react/ArrowSquareIn";
 import { type SessionMessagePart } from "@instrument-org/workspace/client";
 
 import { useShowChatFile } from "../../hooks/use-show-chat-file";
-import { filenameFromFilePath } from "../../lib/path-utils";
 import { FileTypeIcon } from "../extend/file-system-icons";
 import { IconButton } from "../icon-button";
 import { ImageWithFallback } from "../image-with-fallback";
@@ -68,7 +68,7 @@ export function ToolReadFile({ part }: { part: ReadFilePart }) {
     }
     case "image": {
       const src = `data:${output.mimeType};base64,${output.base64Data}`;
-      const filename = filenameFromFilePath(output.filePath);
+      const filename = shownName(output.filePath);
       const { region } = output;
       return (
         <ReadFileCard
@@ -149,7 +149,7 @@ function ReadFileCard({
   note?: string;
   openOnContentClick?: boolean;
 }) {
-  const filename = filenameFromFilePath(filePath);
+  const filename = shownName(filePath);
   const showChatFile = useShowChatFile();
 
   const handleExpand = () => {

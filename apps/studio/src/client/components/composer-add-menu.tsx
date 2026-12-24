@@ -127,7 +127,7 @@ export function ComposerAddMenu({
     chose.current = "prompt";
     action.onSelect();
   };
-  // After the skills, the way Connect an app… ends the apps.
+  // After the skills, the way Connect an App… ends the apps.
   const newSkillItem = onNewSkill && (
     <>
       {skills.length > 0 && <DropdownMenuSeparator />}
@@ -138,7 +138,7 @@ export function ComposerAddMenu({
         }}
       >
         <PlusIcon className="size-4" />
-        New skill…
+        New Skill…
       </DropdownMenuItem>
     </>
   );
@@ -237,7 +237,7 @@ export function ComposerAddMenu({
                 }}
               >
                 <PlusIcon className="size-4" />
-                Connect an app…
+                Connect an App…
               </DropdownMenuItem>
             </>
           ) : view === "skills" && places ? (

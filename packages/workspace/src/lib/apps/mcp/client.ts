@@ -20,14 +20,22 @@ import {
   type CallToolResult,
   ErrorCode,
   McpError,
+  type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
 import { type JsonSchemaType } from "@modelcontextprotocol/sdk/validation";
 import { err, ok, type Result } from "neverthrow";
 import { isPlainObject, noop } from "radashi";
 
+import { formatBytes } from "../../format-bytes";
+import { AppPausedError, type PacedCall } from "../app-pace";
 import { checkAppUrl } from "../safe-url";
 import { fetchForMcp } from "./fetch";
+import {
+  keepConnection,
+  type KeptConnection,
+  takeConnection,
+} from "./kept-connections";
 import { type LocalServerLaunch } from "./local-server";
 import { SignInAgainError } from "./sign-in-again-error";
 
@@ -103,6 +111,17 @@ export async function callMcpTool(
     timeoutMs?: number;
   },
 ): Promise<McpCallResult> {
+  // The SDK goes on listening to the signal it is given after the answer, and
+  // tells the server a finished call is canceled if it aborts later, which on
+  // a connection kept for the next call is one more request to the app.
+  const stopped = new AbortController();
+  const stop = () => {
+    stopped.abort(signal?.reason);
+  };
+  if (signal?.aborted) {
+    stop();
+  }
+  signal?.addEventListener("abort", stop);
   let result: CallToolResult;
   try {
     // A plain request, since the SDK's `callTool` throws where the answer
@@ -112,7 +131,7 @@ export async function callMcpTool(
     result = await client.request(
       { method: "tools/call", params: { arguments: args, name } },
       CallToolResultSchema,
-      { signal, timeout: timeoutMs },
+      { signal: stopped.signal, timeout: timeoutMs },
     );
   } catch (error) {
     // Some servers check arguments at the protocol level, answering with
@@ -128,12 +147,10 @@ export async function callMcpTool(
       };
     }
     throw error;
+  } finally {
+    signal?.removeEventListener("abort", stop);
   }
-  const text = result.content
-    .map((item) =>
-      item.type === "text" ? item.text : `[${item.type} content]`,
-    )
-    .join("\n");
+  const text = result.content.map(contentText).join("\n");
   const structured = isPlainObject(result.structuredContent)
     ? result.structuredContent
     : undefined;
@@ -146,6 +163,47 @@ export async function callMcpTool(
     text:
       text === "" && structured ? JSON.stringify(structured, null, 2) : text,
   };
+}
+
+/**
+ * One item of a tool's answer as text: words as they are, a link by its name
+ * and address, and what is not text by what it is, so an answer the agent
+ * can't see in full says so.
+ */
+function contentText(item: CallToolResult["content"][number]): string {
+  switch (item.type) {
+    case "text": {
+      return item.text;
+    }
+    case "resource": {
+      const { resource } = item;
+      return "text" in resource
+        ? resource.text
+        : notShown("file", resource.blob, resource.mimeType, resource.uri);
+    }
+    case "resource_link": {
+      const about = item.description ? ` (${item.description})` : "";
+      return `${item.title ?? item.name}: ${item.uri}${about}`;
+    }
+    case "audio":
+    case "image": {
+      return notShown(item.type, item.data, item.mimeType);
+    }
+  }
+}
+
+function notShown(
+  what: string,
+  base64: string,
+  mimeType: string | undefined,
+  uri?: string,
+): string {
+  const about = [
+    ...(uri === undefined ? [] : [uri]),
+    ...(mimeType === undefined ? [] : [mimeType]),
+    formatBytes(Buffer.byteLength(base64, "base64")),
+  ].join(", ");
+  return `[The answer has ${what === "file" ? "a" : "an"} ${what} that is not shown here: ${about}]`;
 }
 
 /**
@@ -178,8 +236,9 @@ export async function mcpToolSpelledLike(
   client: Client,
   name: string,
 ): Promise<string | undefined> {
-  const listed = await client.listTools().catch(() => undefined);
-  const names = (listed?.tools ?? []).map((tool) => tool.name);
+  const names = (await everyTool(client).catch(() => [])).map(
+    (tool) => tool.name,
+  );
   if (names.includes(name)) {
     return undefined;
   }
@@ -201,8 +260,8 @@ export async function mcpArgumentProblem(
   client: Client,
   { args, name }: { args: Record<string, unknown>; name: string },
 ): Promise<{ problem: string; schema: unknown } | undefined> {
-  const listed = await client.listTools().catch(() => undefined);
-  const tool = listed?.tools.find((candidate) => candidate.name === name);
+  const listed = await everyTool(client).catch(() => []);
+  const tool = listed.find((candidate) => candidate.name === name);
   if (!tool) {
     return undefined;
   }
@@ -315,10 +374,30 @@ export async function readMcpResource(
   );
 }
 
+/** Past any server's listing: what stops one whose pages never end. */
+const TOOL_PAGES_MAX = 100;
+
+/** Every tool a server lists, across its pages. */
+async function everyTool(client: Client): Promise<Tool[]> {
+  const tools: Tool[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < TOOL_PAGES_MAX; page++) {
+    const result = await client.listTools(cursor ? { cursor } : {});
+    tools.push(...result.tools);
+    cursor = result.nextCursor;
+    if (!cursor) {
+      return tools;
+    }
+  }
+  throw new Error(
+    `The server's list of tools has more than ${TOOL_PAGES_MAX} pages.`,
+  );
+}
+
 /** List the tools an MCP server exposes (name, description, input schema). */
 export async function listMcpTools(client: Client): Promise<McpToolSummary[]> {
-  const result = await client.listTools();
-  return result.tools.map((tool) => ({
+  const tools = await everyTool(client);
+  return tools.map((tool) => ({
     annotations: tool.annotations,
     description: tool.description ?? "",
     inputSchema: tool.inputSchema,
@@ -358,15 +437,22 @@ export async function withLocalMcpClient<T>({
 }
 
 /**
- * Open a connected MCP client over Streamable HTTP with the given auth, run an
- * operation, and always close the transport afterward. Connections are made
- * per-operation for simplicity and isolation; a pooled variant can layer on if
- * call latency warrants it. Never throws -- connection and protocol failures
- * come back as a typed Result.
+ * Run an operation on a connected MCP client over Streamable HTTP with the
+ * given auth. Never throws: connection and protocol failures come back as a
+ * typed Result.
+ *
+ * With a `keepAs`, the connection is kept for a while afterward and the next
+ * operation under the same name runs on it, which spares the server the two
+ * requests a connection opens with. One operation has it at a time, so several
+ * at once open one each. A kept connection the server has since forgotten is
+ * replaced and the operation run again, which repeats nothing: the server
+ * refuses such a request before looking at what it asks.
  */
 export async function withMcpClient<T>({
   authProvider,
   config,
+  keepAs,
+  paced,
   run,
   signal,
 }: {
@@ -377,6 +463,10 @@ export async function withMcpClient<T>({
   // surfaced here as `unauthorized`.
   authProvider?: OAuthClientProvider;
   config: McpConnectionConfig;
+  /** Everything two operations must share to run on one connection: the app, who is signed in, and the session asking. */
+  keepAs?: string;
+  /** The agent's call this is for, whose requests go at the app's pace. */
+  paced?: PacedCall;
   run: (client: Client) => Promise<T>;
   signal?: AbortSignal;
 }): Promise<Result<T, McpConnectionError>> {
@@ -396,29 +486,103 @@ export async function withMcpClient<T>({
     return err({ message: unsafe, reason: "connect" });
   }
 
-  return runWithTransport(
-    new StreamableHTTPClientTransport(url, {
-      authProvider,
-      fetch: fetchForMcp,
-      requestInit: {
-        headers: authProvider ? {} : config.headers,
-        signal,
-      },
-    }),
-    run,
+  const kept = keepAs === undefined ? undefined : takeConnection(keepAs);
+  if (kept) {
+    kept.use.paced = paced;
+    kept.use.signal = signal;
+    const result = await runConnected(kept, run, keepAs);
+    if (result.isOk() || !forgotten(result.error.cause)) {
+      return result;
+    }
+  }
+
+  const use: KeptConnection["use"] = { paced, signal };
+  const transport = new StreamableHTTPClientTransport(url, {
+    authProvider,
+    fetch: fetchForUse(url, use),
+    requestInit: { headers: authProvider ? {} : config.headers },
+  });
+  const client = new Client({ name: APP_NAME, version: "1.0.0" });
+  try {
+    await client.connect(transport);
+  } catch (error) {
+    await transport.close().catch(noop);
+    return err(connectionError(error, "connect", undefined));
+  }
+  return runConnected({ client, use }, run, keepAs);
+}
+
+/** Runs one operation on an open connection, then keeps it where it worked and closes it where it did not. */
+async function runConnected<T>(
+  connection: KeptConnection,
+  run: (client: Client) => Promise<T>,
+  keepAs: string | undefined,
+): Promise<Result<T, McpConnectionError>> {
+  let value: T;
+  try {
+    value = await run(connection.client);
+  } catch (error) {
+    await connection.client.close().catch(noop);
+    return err(connectionError(error, "protocol", undefined));
+  }
+  if (keepAs === undefined) {
+    await connection.client.close().catch(noop);
+  } else {
+    keepConnection(keepAs, connection);
+  }
+  return ok(value);
+}
+
+/**
+ * Whether a server refused a request on a kept connection for the connection
+ * itself: 404 for a session it has ended, as the spec has it, and the 400 some
+ * servers send for one they do not know.
+ */
+function forgotten(error: unknown): boolean {
+  return (
+    error instanceof StreamableHTTPError &&
+    (error.code === 404 || error.code === 400)
   );
+}
+
+/**
+ * The connection's `fetch`, for whichever operation has it: requests to the
+ * server go at the app's pace, and those the SDK makes to sign in or refresh
+ * go straight out, ended by the operation's signal.
+ *
+ * For a paced operation, the stream the SDK opens for messages the server
+ * sends unasked is answered here as one the server does not offer. Nothing
+ * reads them, and it would be one more request against the app's limit.
+ */
+function fetchForUse(url: URL, use: KeptConnection["use"]): typeof fetch {
+  return async (input, init) => {
+    const { paced, signal } = use;
+    const target = input instanceof Request ? input.url : String(input);
+    if (target !== url.href) {
+      return fetchForMcp(input, { ...init, signal: init?.signal ?? signal });
+    }
+    if (!paced) {
+      return fetchForMcp(input, init);
+    }
+    if (
+      init?.method === "GET" &&
+      !new Headers(init.headers).has("last-event-id")
+    ) {
+      return new Response(null, { status: 405 });
+    }
+    return paced.send(() => fetchForMcp(input, init), init?.signal);
+  };
 }
 
 /**
  * Connect a client over the given transport, run one operation, and always
  * close. Never throws: connection and protocol failures come back as a typed
- * Result. Connections are made per-operation for simplicity and isolation; a
- * pooled variant can layer on if call latency warrants it.
+ * Result.
  */
 async function runWithTransport<T>(
   transport: Transport,
   run: (client: Client) => Promise<T>,
-  detail?: () => string,
+  detail: () => string,
 ): Promise<Result<T, McpConnectionError>> {
   const client = new Client({ name: APP_NAME, version: "1.0.0" });
 
@@ -426,14 +590,14 @@ async function runWithTransport<T>(
     await client.connect(transport);
   } catch (error) {
     await transport.close().catch(noop);
-    return err(connectionError(error, "connect", detail?.()));
+    return err(connectionError(error, "connect", detail()));
   }
 
   try {
     const value = await run(client);
     return ok(value);
   } catch (error) {
-    return err(connectionError(error, "protocol", detail?.()));
+    return err(connectionError(error, "protocol", detail()));
   } finally {
     await client.close().catch(noop);
   }
@@ -520,6 +684,14 @@ export function clientRefused(error: unknown): boolean {
   );
 }
 
+/** Whether a call was held back or refused because too many were sent, so it was not carried out. */
+export function tooManyRequests(error: unknown): boolean {
+  return (
+    error instanceof AppPausedError ||
+    (error instanceof StreamableHTTPError && error.code === 429)
+  );
+}
+
 function connectionError(
   error: unknown,
   phase: "connect" | "protocol",
@@ -527,7 +699,9 @@ function connectionError(
 ): McpConnectionError {
   const reason = authFailure(error) ?? phase;
   const lead = {
-    connect: "Could not connect to the MCP server: ",
+    connect: tooManyRequests(error)
+      ? ""
+      : "Could not connect to the MCP server: ",
     forbidden: "The MCP server refused access (forbidden): ",
     protocol: "",
     unauthorized: "The MCP server rejected the credential (unauthorized): ",

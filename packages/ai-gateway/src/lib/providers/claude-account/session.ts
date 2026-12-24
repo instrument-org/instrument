@@ -56,8 +56,19 @@ export async function loadAgentSdk() {
   ({ query } = await import("@anthropic-ai/claude-agent-sdk"));
 }
 
-/** A session nobody has asked for in this long is closed, ending its process. */
+/**
+ * A session nobody has asked for in this long is closed, ending its process,
+ * and so is one whose step is still going after it. The next request resumes
+ * its transcript in a new process, which reads the same prompt cache and
+ * starts its reply about half a second later.
+ */
 const IDLE_MS = 30 * 60 * 1000;
+
+/**
+ * The same for a branch between its steps. One is seldom asked for again once
+ * its work is done, many finish at once, and each process takes about 150 MB.
+ */
+const BRANCH_IDLE_MS = 2 * 60 * 1000;
 
 /**
  * How long a session waiting on our tools is kept: long enough for a slow
@@ -171,6 +182,8 @@ export class ClaudeCodeSession implements MessageSource {
    * left its parent at). An aside reads its session's transcript and
    * writes none. None for any other one-off, which nothing continues and so
    * keeps no transcript.
+   * @param isBranch Whether it belongs to a session branched off another, as
+   * a task's is off its chat's.
    */
   constructor(
     readonly key: string,
@@ -180,6 +193,7 @@ export class ClaudeCodeSession implements MessageSource {
       claudeSessionId: string;
       start: TranscriptStart;
     },
+    private readonly isBranch = false,
   ) {
     this.builtInTools = new Set(shape.builtInTools);
     this.toolNames = new Set(shape.tools.map((tool) => tool.name));
@@ -512,10 +526,13 @@ export class ClaudeCodeSession implements MessageSource {
 
   touch() {
     clearTimeout(this.idleTimer);
-    this.idleTimer = setTimeout(
-      () => this.close(),
-      this.awaitingToolCallIds.length > 0 ? AWAITING_TOOLS_MS : IDLE_MS,
-    );
+    const keptMs =
+      this.awaitingToolCallIds.length > 0
+        ? AWAITING_TOOLS_MS
+        : this.isBranch && !this.busy
+          ? BRANCH_IDLE_MS
+          : IDLE_MS;
+    this.idleTimer = setTimeout(() => this.close(), keptMs);
     this.idleTimer.unref();
   }
 

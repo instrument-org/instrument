@@ -33,7 +33,11 @@ import {
   isFolderPath,
   type SessionMessageDataPart,
 } from "@instrument-org/workspace/client";
-import { chatAddressOf, expandHomePath } from "@instrument-org/shared";
+import {
+  shownName,
+  chatAddressOf,
+  expandHomePath,
+} from "@instrument-org/shared";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { XIcon } from "@phosphor-icons/react/X";
 import { VersionTag } from "@/client/components/version-tag";
@@ -46,7 +50,6 @@ import { type OpenAsk } from "./open-ask";
 import { contentOfAddress, useContentDrag } from "./drag/content-drag";
 import { pageTabTitle } from "@/shared/window/file-tabs";
 import { useVersionNamed } from "./file-versions";
-import { segmentsOf } from "@/shared/window/host-path";
 import { variedThree } from "./file-stack";
 import { screenIdentity, type ScreenNames } from "./screen-presentation";
 import { chatHref } from "@/shared/window/window-href";
@@ -330,7 +333,7 @@ function ContextChip({
   const gesturesFor = useGesturesFor();
   const onContextMenu = target && gesturesFor(target).onContextMenu;
   const version = useVersionNamed(onePath?.chatId, onePath?.path);
-  const shownName = version?.name ?? name;
+  const versionedName = version?.name ?? name;
   const markAndName = (
     <>
       <span className="flex shrink-0 items-center gap-1">
@@ -344,9 +347,9 @@ function ContextChip({
         ))}
       </span>
       {cutsMiddle ? (
-        <MiddleTruncate extension text={shownName} />
+        <MiddleTruncate extension text={versionedName} />
       ) : (
-        <span className="truncate">{shownName}</span>
+        <span className="truncate">{versionedName}</span>
       )}
       {version && (
         <VersionTag className="h-4 text-[11px]" number={version.number} />
@@ -429,7 +432,7 @@ function ItemMark({ item }: { item: Pick<ChosenItem, "kind" | "path"> }) {
   return item.kind === "folder" ? (
     <FileSystemFolderGlyph className="h-3 w-auto" />
   ) : (
-    <FileTypeIcon fileName={nameOfPath(item.path)} />
+    <FileTypeIcon fileName={shownName(item.path)} />
   );
 }
 
@@ -438,7 +441,7 @@ function iconKeyOf({ kind, path }: Pick<ChosenItem, "kind" | "path">) {
   if (kind === "folder") {
     return "folder";
   }
-  const name = nameOfPath(path);
+  const name = shownName(path);
   const icon = resolveFileTypeIcon(name);
   return icon.token === "default" ? fileExtension(name) : icon.name;
 }
@@ -455,7 +458,7 @@ function iconItemsOf(items: Pick<ChosenItem, "kind" | "path">[]) {
   return variedThree([...byIcon], ([icon, { kind, path }]) => ({
     kind,
     kindLabel: icon,
-    name: nameOfPath(path),
+    name: shownName(path),
   })).map(([, item]) => item);
 }
 
@@ -471,7 +474,7 @@ function nameOfChip(chip: SentChip) {
   }
   const [one, ...rest] = chip.items;
   return one !== undefined && rest.length === 0
-    ? nameOfPath(one.path)
+    ? shownName(one.path)
     : `${chip.items.length.toLocaleString(displayLocale)} items`;
 }
 
@@ -488,9 +491,4 @@ function keyOfChip(chip: SentChip) {
       return `${chip.kind}:${chip.url}`;
     }
   }
-}
-
-/** The last name in a path, which is what a chip calls the thing. */
-function nameOfPath(path: string) {
-  return segmentsOf(path).at(-1) ?? path;
 }

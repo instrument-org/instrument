@@ -18,7 +18,7 @@
  * anywhere else, as it is. Keeps the separators it was given.
  *
  * For the screen only: what reaches the model names a folder from its path
- * alone ({@link folderNameFromPath}), the same on every computer.
+ * alone ({@link shownName}), the same on every computer.
  */
 export function displayHostPath(
   filePath: string,
@@ -62,12 +62,21 @@ export function expandHomePath(
 }
 
 /**
- * What the user calls a folder: its own name, never any name we assigned it.
- * A folder a Mac keeps for a cloud service goes by the name the Finder shows
- * ({@link cloudFolderOf}).
+ * What a file or folder is called wherever a person reads it: its own name,
+ * never any name we assigned it. A folder a Mac keeps for a cloud service goes
+ * by the name the Finder shows ({@link cloudFolderOf}).
  */
-export function folderNameFromPath(folderPath: string): string {
-  return namesShown(folderPath).at(-1) ?? folderPath;
+export function shownName(filePath: string): string {
+  return namesShown(filePath).at(-1) ?? filePath;
+}
+
+/**
+ * The last name along a path as the disk has it, to join, compare or select
+ * by. Never for the screen, which `studio/shown-name` holds to
+ * {@link shownName}: a cloud folder's is `com~apple~CloudDocs`.
+ */
+export function nameOnDisk(filePath: string): string {
+  return namesAlong(filePath).at(-1) ?? filePath;
 }
 
 /** An app's iCloud folder's name, the app's id after `iCloud`, `com~apple` or its developer's team, `~` for each dot. */
@@ -212,7 +221,7 @@ export function namesFromHome(
         : undefined;
   return below === undefined
     ? undefined
-    : [folderNameFromPath(homeDir), ...below.split("/").filter(Boolean)];
+    : [shownName(homeDir), ...below.split("/").filter(Boolean)];
 }
 
 /** The folder one level up, or undefined at a filesystem root. */
@@ -298,7 +307,9 @@ function namesShown(filePath: string): string[] {
 /** Every name along a path, in order. */
 function namesAlong(filePath: string): string[] {
   return filePath
-    .split(isWindowsPath(filePath) ? /[/\\]/ : "/")
+    .split(
+      isWindowsPath(filePath) || filePath.startsWith("~\\") ? /[/\\]/ : "/",
+    )
     .filter(Boolean);
 }
 

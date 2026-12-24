@@ -81,7 +81,7 @@ This is the phase that delivers the product bar. Until it lands, the system conn
 - Interface fallback written into guides. The catalog already lists several interfaces per service with the auth each takes, so the option space exists in data and the decision procedure is what is missing. The catalog holds the options; the guide holds the procedure.
 - Per-plugin guidance files, loaded on use, maintained by the agent on the user's behalf.
 - Browser session capture as the last rung, behind an explicit per-service click, never opening in the user's own browser.
-- Connection pooling. Per-operation connect and close is a deliberate simplification that stops being reasonable once a connection can mean spawning a process.
+- Connection pooling for local servers. Each operation starts a process and ends it. Hosted servers keep a connection for a session's next call (`packages/workspace/src/lib/apps/mcp/kept-connections.ts`).
 
 ## Deferred, with the reason
 

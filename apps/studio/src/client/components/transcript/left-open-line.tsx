@@ -1,4 +1,5 @@
-import { folderNameFromPath } from "@instrument-org/shared";
+import { displayLocale } from "@/client/lib/display-locale";
+import { shownName } from "@instrument-org/shared";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { SystemFolderIcon } from "@/client/components/icons/folder-glyph";
@@ -12,7 +13,6 @@ import { FileTypeIcon } from "../extend/file-system-icons";
 import { PageFavicon } from "../favicon";
 import { describedTab } from "@/shared/window/group-awareness";
 import { useGroupTab } from "../window/group-tab";
-import { nameOf } from "@/shared/window/host-path";
 import { useWindowTabs } from "../window/window-tabs";
 import { WindowContext } from "../window/context";
 
@@ -172,7 +172,10 @@ function TabIcon({ tab }: { tab: LeftOpenTab }) {
     return <SystemFolderIcon className="size-4 shrink-0" />;
   }
   return (
-    <FileTypeIcon className="size-4 shrink-0" fileName={nameOf(tab.address)} />
+    <FileTypeIcon
+      className="size-4 shrink-0"
+      fileName={shownName(tab.address)}
+    />
   );
 }
 
@@ -192,7 +195,7 @@ function marksOf(tabs: readonly LeftOpenTab[]): LeftOpenTab[] {
           ? hostOf(tab.address)
           : tab.kind === "folder"
             ? "folder"
-            : (nameOf(tab.address).split(".").pop() ?? "");
+            : (shownName(tab.address).split(".").pop() ?? "");
       if (seen.has(key)) {
         return false;
       }
@@ -204,7 +207,7 @@ function marksOf(tabs: readonly LeftOpenTab[]): LeftOpenTab[] {
 
 /** A tab by the title it had, else by its file's or folder's name. */
 function titleOf(tab: LeftOpenTab): string {
-  return tab.title || folderNameFromPath(tab.address);
+  return tab.title || shownName(tab.address);
 }
 
 function hostOf(address: string): string {
@@ -222,5 +225,8 @@ function dayOf(at: Date): string {
   if (days === 1) {
     return "yesterday";
   }
-  return at.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return at.toLocaleDateString(displayLocale, {
+    day: "numeric",
+    month: "short",
+  });
 }

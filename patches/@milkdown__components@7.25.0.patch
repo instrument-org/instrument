@@ -1,0 +1,104 @@
+diff --git a/lib/table-block/index.js b/lib/table-block/index.js
+index f20272bf1d19d674240d972f31a2537a278bb5cd..1f832be09df12b10342aba762c7b59c2aece668a 100644
+--- a/lib/table-block/index.js	
++++ b/lib/table-block/index.js	
+@@ -159,14 +159,21 @@ function prepareDndContext(refs) {
+ function clearPreview(previewRoot) {
+   while (previewRoot.firstChild) previewRoot.removeChild(previewRoot.firstChild);
+ }
++// Rects and pointers are in on-screen px, and a style's length in layout px,
++// which differ under a CSS zoom.
++function layoutRect(element) {
++  const zoom = element.currentCSSZoom || 1;
++  const { left, top, width, height } = element.getBoundingClientRect();
++  return { left: left / zoom, top: top / zoom, width: width / zoom, height: height / zoom };
++}
+ function renderPreview(axis, preview, previewRoot, tableContent, index) {
+-  const { width: tableWidth, height: tableHeight } = tableContent.querySelector("tbody").getBoundingClientRect();
++  const { width: tableWidth, height: tableHeight } = layoutRect(tableContent.querySelector("tbody"));
+   if (axis === "y") {
+     const rows = tableContent.querySelectorAll("tr");
+     const row = rows[index];
+     if (!row) return;
+     previewRoot.appendChild(row.cloneNode(true));
+-    const height = row.getBoundingClientRect().height;
++    const height = layoutRect(row).height;
+     Object.assign(preview.style, {
+       width: `${tableWidth}px`,
+       height: `${height}px`
+@@ -180,7 +187,7 @@ function renderPreview(axis, preview, previewRoot, tableContent, index) {
+     Array.from(rows).forEach((row) => {
+       const col = row.children[index];
+       if (!col) return;
+-      if (width === void 0) width = col.getBoundingClientRect().width;
++      if (width === void 0) width = layoutRect(col).width;
+       const tr = col.parentElement.cloneNode(false);
+       const clone = col.cloneNode(true);
+       tr.appendChild(clone);
+@@ -439,10 +446,10 @@ function createDragOverHandler(refs) {
+     const wrapperOffsetTop = contentRoot.offsetParent.offsetTop;
+     const wrapperOffsetLeft = contentRoot.offsetParent.offsetLeft;
+     if (info.type === "col") {
+-      const width = dom.col.getBoundingClientRect().width;
+-      const { left, width: fullWidth } = contentRoot.getBoundingClientRect();
++      const width = layoutRect(dom.col).width;
++      const { left, width: fullWidth } = layoutRect(contentRoot);
+       const leftGap = wrapperOffsetLeft - left;
+-      const previewLeft = e.clientX + leftGap - width / 2;
++      const previewLeft = e.clientX / (contentRoot.currentCSSZoom || 1) + leftGap - width / 2;
+       const [startX] = info.startCoords;
+       const direction = startX < e.clientX ? "right" : "left";
+       preview.style.top = `${wrapperOffsetTop}px`;
+@@ -451,8 +458,8 @@ function createDragOverHandler(refs) {
+       const dragOverColumn = getDragOverColumn(contentRoot, e.clientX);
+       if (dragOverColumn) {
+         const [col, index] = dragOverColumn;
+-        const yHandleWidth = yHandle.getBoundingClientRect().width;
+-        const contentBoundary = content.getBoundingClientRect();
++        const yHandleWidth = layoutRect(yHandle).width;
++        const contentBoundary = layoutRect(content);
+         info.endIndex = index;
+         computePosition(col, yHandle, {
+           placement: direction === "left" ? "left" : "right",
+@@ -467,10 +474,10 @@ function createDragOverHandler(refs) {
+         }).catch(console.error);
+       }
+     } else if (info.type === "row") {
+-      const height = dom.row.getBoundingClientRect().height;
+-      const { top, height: fullHeight } = contentRoot.getBoundingClientRect();
++      const height = layoutRect(dom.row).height;
++      const { top, height: fullHeight } = layoutRect(contentRoot);
+       const topGap = wrapperOffsetTop - top;
+-      const previewTop = e.clientY + topGap - height / 2;
++      const previewTop = e.clientY / (contentRoot.currentCSSZoom || 1) + topGap - height / 2;
+       const [_, startY] = info.startCoords;
+       const direction = startY < e.clientY ? "down" : "up";
+       const previewTopOffset = previewTop < top + topGap - 20 ? top + topGap - 20 : previewTop > top + fullHeight + topGap - height + 20 ? top + fullHeight + topGap - height + 20 : previewTop;
+@@ -479,8 +486,8 @@ function createDragOverHandler(refs) {
+       const dragOverRow = getDragOverRow(contentRoot, e.clientY);
+       if (dragOverRow) {
+         const [row, index] = dragOverRow;
+-        const xHandleHeight = xHandle.getBoundingClientRect().height;
+-        const contentBoundary = content.getBoundingClientRect();
++        const xHandleHeight = layoutRect(xHandle).height;
++        const contentBoundary = layoutRect(content);
+         info.endIndex = index;
+         computePosition(row, xHandle, {
+           placement: direction === "up" ? "top" : "bottom",
+@@ -725,13 +732,13 @@ function createPointerMoveHandler(refs, view) {
+     if (rowButtonGroup) rowButtonGroup.dataset.show = "false";
+     if (colButtonGroup) colButtonGroup.dataset.show = "false";
+     if (closeToBoundary) {
+-      const contentBoundary = content.getBoundingClientRect();
++      const contentBoundary = layoutRect(content);
+       rowHandle.dataset.show = "false";
+       colHandle.dataset.show = "false";
+       xHandle.dataset.displayType = "tool";
+       yHandle.dataset.displayType = "tool";
+-      const yHandleWidth = yHandle.getBoundingClientRect().width;
+-      const xHandleHeight = xHandle.getBoundingClientRect().height;
++      const yHandleWidth = layoutRect(yHandle).width;
++      const xHandleHeight = layoutRect(xHandle).height;
+       if (closeToBoundaryLeft || closeToBoundaryRight) {
+         lineHoverIndex.value[1] = closeToBoundaryLeft ? colIndex : colIndex + 1;
+         computePosition(dom.col, yHandle, {

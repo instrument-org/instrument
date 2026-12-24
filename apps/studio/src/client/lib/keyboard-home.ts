@@ -207,6 +207,11 @@ export function notePersonInPage(guest: HTMLElement) {
   }
 }
 
+/** Whether a page is where a person last put the keyboard (`notePersonInPage`). */
+export function isPersonInPage(guest: HTMLElement) {
+  return lastPlace === guest;
+}
+
 /**
  * Puts the keyboard in a page. While another page has it, `focus()` alone
  * makes this one the window's focused element and leaves the keyboard where it
@@ -784,8 +789,12 @@ export function installKeyboardHome() {
   for (const type of ["pointerup", "pointercancel", "blur"]) {
     window.addEventListener(
       type,
-      () => {
-        isPointerDown = false;
+      (event) => {
+        // A press on one side of a split takes the caret out of a field on the
+        // other, whose blur is heard here too and ends no press.
+        if (type !== "blur" || event.target === window) {
+          isPointerDown = false;
+        }
       },
       { capture: true, signal },
     );
@@ -922,17 +931,22 @@ export function installKeyboardHome() {
     },
     { capture: true, signal },
   );
+  const pressedPageLetGo = () => {
+    if (pressedFrom === null) {
+      return;
+    }
+    const { wasButton, wasTab } = pressedFrom;
+    pressedFrom = null;
+    requestAnimationFrame(() => {
+      sendHomeAfterPress(wasButton, wasTab);
+    });
+  };
   document.addEventListener(
     "blur",
     (event) => {
-      if (pressedFrom?.page !== event.target) {
-        return;
+      if (pressedFrom?.page === event.target) {
+        pressedPageLetGo();
       }
-      const { wasButton, wasTab } = pressedFrom;
-      pressedFrom = null;
-      requestAnimationFrame(() => {
-        sendHomeAfterPress(wasButton, wasTab);
-      });
     },
     { capture: true, signal },
   );
@@ -941,9 +955,24 @@ export function installKeyboardHome() {
   const forgetPressedFrom = () => {
     pressedFrom = null;
   };
-  for (const type of ["mousedown", "keydown", "focus"]) {
+  for (const type of ["mousedown", "keydown"]) {
     window.addEventListener(type, forgetPressedFrom, { capture: true, signal });
   }
+  window.addEventListener(
+    "focus",
+    (event) => {
+      if (event.target !== window) {
+        forgetPressedFrom();
+        return;
+      }
+      // The window taking the keyboard from the page is heard ahead of the
+      // page's blur, and at times in place of it.
+      if (document.activeElement !== pressedFrom?.page) {
+        pressedPageLetGo();
+      }
+    },
+    { capture: true, signal },
+  );
   // A part taken away with the keyboard in it, which leaves it on nothing.
   document.addEventListener(
     "focusout",

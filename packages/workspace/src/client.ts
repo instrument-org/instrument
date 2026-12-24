@@ -219,11 +219,7 @@ export {
   isChatFileHref,
 } from "./lib/chat-file-href";
 export { isDriveHref } from "./lib/normalize-chat-file-path";
-export {
-  isAddressableChatFilePath,
-  isFolderPath,
-  nameOfPath,
-} from "./lib/chat-file-path";
+export { isAddressableChatFilePath, isFolderPath } from "./lib/chat-file-path";
 export { readWebSearchResults } from "./lib/web-search-results";
 export {
   chooseAnswer,

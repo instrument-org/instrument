@@ -71,6 +71,10 @@ Each app window is a single web contents (see Windows), so modals are plain `<Di
 
 Quote a name the user chose — a folder, project, skill, or their own search text — in curly quotes: `Remove “${name}”?`. Straight quotes are syntax: SQL identifiers, CSS selectors, `throw`s, prompt text for the model.
 
+A file's or folder's name on screen comes from `shownName` (`@instrument-org/shared`), and a whole path from `displayPath` or `FolderTrail`: iCloud Drive is `com~apple~CloudDocs` on disk, and Google Drive's folder has the person's email address in it. `nameOnDisk` is for joining, comparing and selecting. The `studio/shown-name` lint rule refuses a name taken off a path by hand, or the one on disk put in words; a name held in a variable first gets past it. A new kind of folder with a name of its own goes in `cloudFolderOf`.
+
+A date or number on screen is written in `displayLocale` (`client/lib/display-locale.ts`; `systemDisplayLocale()` in main), English with the computer's region, and shared code takes the locale as an argument. `studio/display-locale` refuses a formatter given none or a fixed one, and date-fns' `format`; `client/lib/date-words.ts` has the common forms.
+
 A toast's title says what happened, and its `line` names what it happened to, without quotes, beside a picture of it: `toast("Moved to Trash", aboutFile({ path }))`. The pictures and lines are in `components/toast-leads.tsx`; an error takes only the line (`fileLine`) and keeps its red mark. A sentence goes in `description`.
 
 A word or key that belongs to one OS (Finder, File Explorer, Recycle Bin, System Settings, This Mac, ⌘) is read from `shared/os-conventions.ts` for the system the app runs on, and added there when it is new. `studio/no-os-words` fails on one written anywhere else; text only ever shown on one system keeps it under `// oxlint-disable-next-line studio/no-os-words -- <where it shows>`.
@@ -103,7 +107,7 @@ Confirm an assertion fails against the unfixed code before keeping it. A DOM tes
 
 Browser tests need `pnpm exec playwright install chromium` once, then `pnpm test:browser`; on CI a failure also leaves a Playwright trace under `.vitest/traces/`.
 
-After changing how tabs open, move, close or come back, run the two sequence checks: `tab-sequences.test.ts` (its docblock says how) plays thousands of random sequences through the tab model, and `pnpm --filter @instrument-org/studio tabs:drive` plays them through a running app's menus, catching what the model cannot see between it and the screen; `--slow 10` plays them with the window's renderer ten times slower, as a busy computer's runs. A finding prints the command that replays it.
+After changing how tabs open, move, close or come back, run the two sequence checks: `tab-sequences.test.ts` (its docblock says how) plays thousands of random sequences through the tab model, and `pnpm --filter @instrument-org/studio tabs:drive` plays them through a running app's menus, catching what the model cannot see between it and the screen, with presses of the person's and an agent's between them and a check after each step that the keyboard is where it should be, so run it after changing what moves the keyboard too; `--slow 10` plays them with the window's renderer ten times slower, as a busy computer's runs. A finding prints the command that replays it.
 
 Outside the three projects, `vitest.smoke.config.ts` (`pnpm smoke-test`) runs the packaged-app boot smoke test CI gates releases on, saving screenshots under `smoke-test-screenshots/`. It also relaunches the app after a quit and after a hard kill, and checks that its windows, tab groups and tabs come back. `SMOKE_TEST_DIST_DIR=<electron-builder output>` skips the packaging, and `-t "brings back"` runs those cases alone. They put windows up on the screen, so run them on a test host or in CI (`gh workflow run smoke-test.yml`), not on a Mac someone is using.
 

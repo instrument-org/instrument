@@ -21,6 +21,7 @@ import {
   withReadableFiles,
   withWritableFolders,
 } from "../apps/mac-app";
+import { cutText } from "../cut-note";
 import { macosRefusalIn } from "../mac-apps/refusal";
 import { macosAppCard } from "../permissions/macos";
 import { redactorFor, requireAppKeys } from "../apps/credential-origin";
@@ -39,11 +40,13 @@ import {
   mcpToolSpelledLike,
   type McpServerGuidance,
   readMcpResource,
+  tooManyRequests,
 } from "../apps/mcp/client";
 import { withSlackPageCards } from "../apps/slack-page-cards";
 import { noteServerGuidance, notedServerGuidance } from "../apps/mcp/guidance";
 import { withAppMcpClient } from "../apps/mcp/run";
 import { SignInAgainError } from "../apps/mcp/sign-in-again-error";
+import { AppPausedError, atAppPace, type PacedCall } from "../apps/app-pace";
 import { performSignedInRequest } from "../apps/api-oauth";
 import { SignInNeededError } from "../apps/sign-in-needed-error";
 import { stepUndoneAfterFailedCall } from "../apps/app-steps";
@@ -91,6 +94,9 @@ const REQUEST_TIMEOUT_MS = ms("2 minutes");
  */
 const MAC_APP_TIMEOUT_MS = ms("65 minutes");
 
+const TOO_MANY_HINT =
+  "The app refused this call because too many requests were sent to it, so nothing was done. Give it time before calling again, and make fewer calls.";
+
 const METHODS = ["DELETE", "GET", "PATCH", "POST", "PUT"] as const;
 
 export const AppField = z
@@ -107,6 +113,30 @@ export function withTimeout(
 ) {
   const timeout = AbortSignal.timeout(timeoutMs);
   return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
+const NoWaitField = z.boolean().default(false).meta({
+  description:
+    "Send at once, where a call would wait for the app to take requests again.",
+});
+
+/** One agent call to an app, at the pace every chat's and task's calls to it share. */
+function atPaceOf<T>(
+  { manifest, slug }: Pick<AppInfo, "manifest" | "slug">,
+  ctx: CapabilityContext,
+  noWait: boolean,
+  run: (paced: PacedCall) => Promise<T>,
+): Promise<T> {
+  return atAppPace(
+    {
+      sessionId: ctx.sessionId,
+      signal: ctx.signal,
+      slug,
+      // A server on this computer has no limit of the kind to stay under.
+      waits: !noWait && (manifest.type === "mcp" || manifest.type === "api"),
+    },
+    run,
+  );
 }
 
 /**
@@ -286,10 +316,11 @@ function mcpGuide({
   const parts = guide?.trim() ? [guide.trim()] : [];
   if (guidance.instructions !== undefined) {
     const instructions = withoutUnseen(guidance.instructions);
-    const shown =
-      instructions.length > SERVER_INSTRUCTIONS_LIMIT
-        ? `${instructions.slice(0, SERVER_INSTRUCTIONS_LIMIT)}\n[cut at ${SERVER_INSTRUCTIONS_LIMIT} characters]`
-        : instructions;
+    const shown = cutText(
+      instructions,
+      SERVER_INSTRUCTIONS_LIMIT,
+      `nothing here shows the rest, and \`${APP_COMMAND.name} tool ${app.slug} <tool>\` shows what one tool takes`,
+    );
     parts.push(
       `What the ${app.name} server says about using it:\n<server_instructions>\n${shown}\n</server_instructions>`,
     );
@@ -321,15 +352,20 @@ async function serverGuidance(
   }
   try {
     const keys = await requireAppKeys(app.slug, manifest);
-    const result = await withAppMcpClient({
-      keys,
-      manifest,
-      manifestHash: app.manifestHash,
-      run: (client) =>
-        Promise.resolve(noteServerGuidance(app.slug, app.manifestHash, client)),
-      signal: withTimeout(ctx.signal, REQUEST_TIMEOUT_MS),
-      slug: app.slug,
-    });
+    const result = await atPaceOf(app, ctx, false, (paced) =>
+      withAppMcpClient({
+        keys,
+        manifest,
+        manifestHash: app.manifestHash,
+        paced,
+        run: (client) =>
+          Promise.resolve(
+            noteServerGuidance(app.slug, app.manifestHash, client),
+          ),
+        signal: withTimeout(ctx.signal, REQUEST_TIMEOUT_MS),
+        slug: app.slug,
+      }),
+    );
     return result.isOk() ? result.value : undefined;
   } catch {
     return undefined;
@@ -646,12 +682,13 @@ export const appsCall = defineCapability({
     args: z.record(z.string(), z.unknown()).default({}).meta({
       description: "The tool's arguments, as the JSON object it takes.",
     }),
+    no_wait: NoWaitField,
   }),
   name: "apps.call",
   // The structured result where the service sent one, else its text parsed
   // as JSON, else the text itself.
   output: z.json(),
-  async run({ app: slug, args, tool }, ctx) {
+  async run({ app: slug, args, no_wait, tool }, ctx) {
     const app = await gatedApp(slug, "tools", ctx.role);
     if (isXApp(app.manifest)) {
       return runXTool(app, tool, args, ctx);
@@ -682,54 +719,58 @@ export const appsCall = defineCapability({
     const keys = await keysFor(app.slug, manifest, ctx.role);
     const redact = await redactorFor(app.slug, manifest, keys);
     const timeoutMs = macApp ? MAC_APP_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
-    const signal = withTimeout(ctx.signal, timeoutMs);
-    const result = await withAppMcpClient({
-      keys,
-      manifest,
-      manifestHash: app.manifestHash,
-      run: async (client) => {
-        noteServerGuidance(app.slug, app.manifestHash, client);
-        if (!knowsReadOnlyTools(app.slug)) {
-          const listed = await client.listTools().catch(() => undefined);
-          noteReadOnlyTools(
-            app.slug,
-            (listed?.tools ?? [])
-              .filter((each) => each.annotations?.readOnlyHint === true)
-              .map((each) => each.name),
-          );
-        }
-        let name = tool;
-        let called = await callMcpTool(client, {
-          args: withSlackPageCards(manifest, name, sent),
-          name,
-          signal,
-          timeoutMs,
-        });
-        // A Mac app's files were checked under the name given, so only that
-        // name is called.
-        const spelled =
-          called.isError && !macApp
-            ? await mcpToolSpelledLike(client, tool)
-            : undefined;
-        if (spelled !== undefined) {
-          name = spelled;
-          called = await callMcpTool(client, {
+    const result = await atPaceOf(app, ctx, no_wait, (paced) => {
+      // Counted from here, so waiting in line takes none of it.
+      const signal = withTimeout(ctx.signal, timeoutMs);
+      return withAppMcpClient({
+        keys,
+        manifest,
+        manifestHash: app.manifestHash,
+        paced,
+        run: async (client) => {
+          noteServerGuidance(app.slug, app.manifestHash, client);
+          if (!knowsReadOnlyTools(app.slug)) {
+            const listed = await listMcpTools(client).catch(() => []);
+            noteReadOnlyTools(
+              app.slug,
+              listed
+                .filter((each) => each.annotations?.readOnlyHint === true)
+                .map((each) => each.name),
+            );
+          }
+          let name = tool;
+          let called = await callMcpTool(client, {
             args: withSlackPageCards(manifest, name, sent),
             name,
             signal,
             timeoutMs,
           });
-        }
-        // macOS saying no has nothing to do with the arguments, and its card
-        // is up already: no listing to check them against.
-        const argumentProblem =
-          called.isError && macosRefusalIn(called.meta) === undefined
-            ? await mcpArgumentProblem(client, { args: sent, name })
-            : undefined;
-        return { ...called, argumentProblem, name };
-      },
-      signal,
-      slug: app.slug,
+          // A Mac app's files were checked under the name given, so only that
+          // name is called.
+          const spelled =
+            called.isError && !macApp
+              ? await mcpToolSpelledLike(client, tool)
+              : undefined;
+          if (spelled !== undefined) {
+            name = spelled;
+            called = await callMcpTool(client, {
+              args: withSlackPageCards(manifest, name, sent),
+              name,
+              signal,
+              timeoutMs,
+            });
+          }
+          // macOS saying no has nothing to do with the arguments, and its card
+          // is up already: no listing to check them against.
+          const argumentProblem =
+            called.isError && macosRefusalIn(called.meta) === undefined
+              ? await mcpArgumentProblem(client, { args: sent, name })
+              : undefined;
+          return { ...called, argumentProblem, name };
+        },
+        signal,
+        slug: app.slug,
+      });
     });
     if (result.isErr()) {
       // The app, the tool and the kind of failure, never what the server
@@ -737,6 +778,11 @@ export const appsCall = defineCapability({
       console.warn(
         `App call failed: ${app.slug} ${tool} (${result.error.reason})`,
       );
+      if (tooManyRequests(result.error.cause)) {
+        throw new CapabilityFailure(
+          `${redact(result.error.message)}${result.error.cause instanceof AppPausedError ? "" : `\n${TOO_MANY_HINT}`}`,
+        );
+      }
       await noteIfSignInLost(app.slug, manifest, result.error);
       const forTask = taskNeedsChat(app.slug, ctx.role, result.error);
       if (forTask !== undefined) {
@@ -803,7 +849,9 @@ export const appsCall = defineCapability({
       help: `Arguments as a JSON object, inline or on stdin through a quoted heredoc.
 --out writes the result to that file instead, as JSON where the service
 answered with data, and prints only a line saying what landed: for a result
-to work through with jq, node, or python rather than read whole.`,
+to work through with jq, node, or python rather than read whole.
+Calls to one app, from every chat and task, run 8 at a time, and wait up to
+45 seconds when it refuses more for now (HTTP 429). --no-wait sends one at once.`,
       positional: ["app", "tool", "args"],
       stdin: "args",
       words: ["app", "call"],
@@ -874,17 +922,20 @@ export const appsTools = defineCapability({
     }
     const keys = await keysFor(app.slug, manifest, ctx.role);
     const redact = await redactorFor(app.slug, manifest, keys);
-    const result = await withAppMcpClient({
-      keys,
-      manifest,
-      manifestHash: app.manifestHash,
-      run: async (client) => ({
-        guidance: noteServerGuidance(app.slug, app.manifestHash, client),
-        tools: await listMcpTools(client),
+    const result = await atPaceOf(app, ctx, false, (paced) =>
+      withAppMcpClient({
+        keys,
+        manifest,
+        manifestHash: app.manifestHash,
+        paced,
+        run: async (client) => ({
+          guidance: noteServerGuidance(app.slug, app.manifestHash, client),
+          tools: await listMcpTools(client),
+        }),
+        signal: withTimeout(ctx.signal, REQUEST_TIMEOUT_MS),
+        slug: app.slug,
       }),
-      signal: withTimeout(ctx.signal, REQUEST_TIMEOUT_MS),
-      slug: app.slug,
-    });
+    );
     if (result.isErr()) {
       await noteIfSignInLost(app.slug, manifest, result.error);
       throw (
@@ -1107,6 +1158,7 @@ export const appsRequest = defineCapability({
       .json()
       .optional()
       .meta({ description: "The body: JSON, or text sent as it is." }),
+    no_wait: NoWaitField,
   }),
   name: "apps.request",
   output: ResponseSchema,
@@ -1120,7 +1172,7 @@ export const appsRequest = defineCapability({
       stdout: `${responseText(response)}\n`,
     };
   },
-  async run({ app: slug, body, method, params, path }, ctx) {
+  async run({ app: slug, body, method, no_wait, params, path }, ctx) {
     const app = await gatedApp(slug, "api", ctx.role);
     if (app.manifest.type !== "api") {
       throw new CapabilityFailure(
@@ -1128,39 +1180,52 @@ export const appsRequest = defineCapability({
         "refused",
       );
     }
-    const request = {
-      body: body === undefined ? undefined : bodyText(body),
-      manifest: app.manifest,
-      method,
-      params,
-      path,
-      signal: withTimeout(ctx.signal, REQUEST_TIMEOUT_MS),
-    };
-    // A signed-in API sends its access token, and the token it sent is what
-    // is kept out of what the agent reads.
-    let keys: PlacedKey[];
-    let result: Awaited<ReturnType<typeof performAppRequest>>;
-    let signInLost = false;
-    if (app.manifest.auth.kind === "oauth") {
-      const signed = await performSignedInRequest({
-        ...request,
-        slug: app.slug,
-      }).catch(async (error: unknown) => {
-        await noteIfSignInLost(app.slug, app.manifest, { cause: error });
-        throw taskNeedsChat(app.slug, ctx.role, { cause: error }) ?? error;
-      });
-      result = signed.result;
-      keys = [bearerKey(signed.token)];
-      // A 401 after the refresh is the service refusing the sign-in it was
-      // just handed.
-      if (result.isOk() && result.value.status === 401) {
-        await noteSignInLost(app.slug);
-        signInLost = true;
-      }
-    } else {
-      keys = await keysFor(app.slug, app.manifest, ctx.role);
-      result = await performAppRequest({ ...request, keys });
-    }
+    const { manifest } = app;
+    const { keys, result, signInLost } = await atPaceOf(
+      app,
+      ctx,
+      no_wait,
+      async (paced) => {
+        const request = {
+          body: body === undefined ? undefined : bodyText(body),
+          manifest,
+          method,
+          paced,
+          params,
+          path,
+          signal: withTimeout(ctx.signal, REQUEST_TIMEOUT_MS),
+        };
+        if (manifest.auth.kind !== "oauth") {
+          const stored = await keysFor(app.slug, manifest, ctx.role);
+          return {
+            keys: stored,
+            result: await performAppRequest({ ...request, keys: stored }),
+            signInLost: false,
+          };
+        }
+        // A signed-in API sends its access token, and the token it sent is
+        // what is kept out of what the agent reads.
+        const signed = await performSignedInRequest({
+          ...request,
+          slug: app.slug,
+        }).catch(async (error: unknown) => {
+          await noteIfSignInLost(app.slug, manifest, { cause: error });
+          throw taskNeedsChat(app.slug, ctx.role, { cause: error }) ?? error;
+        });
+        // A 401 after the refresh is the service refusing the sign-in it was
+        // just handed.
+        const refused =
+          signed.result.isOk() && signed.result.value.status === 401;
+        if (refused) {
+          await noteSignInLost(app.slug);
+        }
+        return {
+          keys: [bearerKey(signed.token)],
+          result: signed.result,
+          signInLost: refused,
+        };
+      },
+    );
     const redact = (value: string) => redactKeys(value, keys);
     if (result.isErr()) {
       throw new CapabilityFailure(redact(result.error.message));
@@ -1188,7 +1253,9 @@ export const appsRequest = defineCapability({
       const web = `\`${webInsteadCommand(app.slug, webInsteadUrl(app.slug, app.manifest))}\`, then ${TOOL_NAMES.connectApp}`;
       const next = signInLost
         ? `The sign-in is gone. Ask for it again with ${TOOL_NAMES.connectApp}; if that sign-in fails or is refused, sign in on the web instead: ${web}.`
-        : "";
+        : response.status === 429
+          ? TOO_MANY_HINT
+          : "";
       throw new CapabilityFailure(
         `${statusLine(method, output)}${text}\n${output.truncated ? TRUNCATED_NOTE : ""}${next}`,
       );
@@ -1202,7 +1269,9 @@ export const appsRequest = defineCapability({
       flagNames: { params: "param" },
       help: `The first request in a task sends nothing: it prints the app's guide on
 stderr and exits 3; read it, then repeat. The response body alone is stdout,
-whole, for jq. The body can come on stdin.`,
+whole, for jq. The body can come on stdin.
+Requests to one app, from every chat and task, run 8 at a time, and wait up to
+45 seconds when it refuses more for now (HTTP 429). --no-wait sends one at once.`,
       positional: ["app", "method", "path", "body"],
       stdin: "body",
       words: ["app", "request"],
@@ -1259,17 +1328,20 @@ export const appsResources = defineCapability({
     }
     const keys = await keysFor(app.slug, manifest, ctx.role);
     const redact = await redactorFor(app.slug, manifest, keys);
-    const result = await withAppMcpClient({
-      keys,
-      manifest,
-      manifestHash: app.manifestHash,
-      run: async (client) =>
-        noteServerGuidance(app.slug, app.manifestHash, client).resources
-          ? await listMcpResources(client)
-          : undefined,
-      signal: withTimeout(ctx.signal, REQUEST_TIMEOUT_MS),
-      slug: app.slug,
-    });
+    const result = await atPaceOf(app, ctx, false, (paced) =>
+      withAppMcpClient({
+        keys,
+        manifest,
+        manifestHash: app.manifestHash,
+        paced,
+        run: async (client) =>
+          noteServerGuidance(app.slug, app.manifestHash, client).resources
+            ? await listMcpResources(client)
+            : undefined,
+        signal: withTimeout(ctx.signal, REQUEST_TIMEOUT_MS),
+        slug: app.slug,
+      }),
+    );
     if (result.isErr()) {
       await noteIfSignInLost(app.slug, manifest, result.error);
       throw (
@@ -1360,17 +1432,20 @@ export const appsRead = defineCapability({
     }
     const keys = await keysFor(app.slug, manifest, ctx.role);
     const redact = await redactorFor(app.slug, manifest, keys);
-    const result = await withAppMcpClient({
-      keys,
-      manifest,
-      manifestHash: app.manifestHash,
-      run: (client) => {
-        noteServerGuidance(app.slug, app.manifestHash, client);
-        return readMcpResource(client, uri);
-      },
-      signal: withTimeout(ctx.signal, REQUEST_TIMEOUT_MS),
-      slug: app.slug,
-    });
+    const result = await atPaceOf(app, ctx, false, (paced) =>
+      withAppMcpClient({
+        keys,
+        manifest,
+        manifestHash: app.manifestHash,
+        paced,
+        run: (client) => {
+          noteServerGuidance(app.slug, app.manifestHash, client);
+          return readMcpResource(client, uri);
+        },
+        signal: withTimeout(ctx.signal, REQUEST_TIMEOUT_MS),
+        slug: app.slug,
+      }),
+    );
     if (result.isErr()) {
       await noteIfSignInLost(app.slug, manifest, result.error);
       throw (

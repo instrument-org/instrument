@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 
 import { AGENT_FILES_LANGUAGE, AGENT_MESSAGE_LANGUAGE } from "../../constants";
@@ -88,7 +89,7 @@ export function excerptOf(text: string, maxLength: number): string {
 
 /** The last segment of a path, which is how a file is named in a line. */
 function basename(path: string): string {
-  return path.replace(/\/+$/, "").split("/").at(-1) || path;
+  return shownName(path);
 }
 
 function cut(line: string, maxLength: number): string {

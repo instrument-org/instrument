@@ -322,6 +322,7 @@ export function createGitCommand({
               ? shown
               : shown.replaceAll(token, "<token>");
           },
+          GIT_COMMAND.name,
         );
         const note = signIn?.noteFor(result.stderr + result.stdout);
         return {

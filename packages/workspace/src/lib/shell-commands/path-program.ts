@@ -335,12 +335,16 @@ function createPathProgramCommand(
           if (signedIn?.kind === "token") {
             await rm(signedIn.configFolder, { force: true, recursive: true });
           }
-          const streams = mapStreams(shimOutput(result, name), (text) => {
-            const shown = shellSpelledOutput(collapseProgress(text));
-            return token === undefined
-              ? shown
-              : shown.replaceAll(token, "<token>");
-          });
+          const streams = mapStreams(
+            shimOutput(result, name),
+            (text) => {
+              const shown = shellSpelledOutput(collapseProgress(text));
+              return token === undefined
+                ? shown
+                : shown.replaceAll(token, "<token>");
+            },
+            name,
+          );
           return {
             exitCode: result.exitCode ?? 1,
             ...streams,

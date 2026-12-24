@@ -4,6 +4,8 @@ import { type SessionHistory } from "./records/fold";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ToldDigests } from "../schemas/told";
+import { MEMORY_COMMAND } from "../model-text/commands/memory-command";
+import { cutText } from "./cut-note";
 import { partsAfter, rolledOverAfter } from "./last-told";
 import { learnedIn } from "./memory/learned-in";
 import {
@@ -11,15 +13,14 @@ import {
   type Memory,
   memoryDigests,
   memoryDir,
-  memoryHeadline,
 } from "./memory/store";
 import { type SetupChange } from "./setup-changes";
 import { getWorkspaceConfig } from "./workspace-config";
 
 /** How many memories a whole note lists before the rest are counted. */
 const MEMORIES_IN_NOTE = 64;
-/** How much of a memory's first line the note carries; the whole is an `instrument memory show` away. */
-const HEADLINE_MAX = 240;
+/** How much of a memory the note carries, which most fit whole. */
+const TEXT_IN_NOTE = 500;
 
 /**
  * Each memory the session's model was last told of, by name, with a digest of
@@ -187,7 +188,12 @@ async function noteRows(memories: Memory[]) {
       at: memory.at,
       ...(from ? { from } : {}),
       name: memory.name,
-      text: memoryHeadline(memory.text).slice(0, HEADLINE_MAX),
+      // On one line, as each memory is one row of the note's list.
+      text: cutText(
+        memory.text.replaceAll(/\s+/g, " ").trim(),
+        TEXT_IN_NOTE,
+        `\`${MEMORY_COMMAND.name} show ${memory.name}\` has the rest`,
+      ),
     };
   });
 }

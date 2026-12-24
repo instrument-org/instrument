@@ -775,6 +775,35 @@ describe("getBrowserViewManager", () => {
       expect(notePersonUsedTab).toHaveBeenCalledTimes(2);
     });
 
+    it("leaves the keyboard in a page the person comes to while an agent works in it", async () => {
+      const host = Object.assign(hostWith(1261), {
+        isDestroyed: () => false,
+        isFocused: () => true,
+      });
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1261 })
+        .catch(() => undefined);
+      attachGuest(host, targetId, 12610);
+      manager.setHostFocus();
+      const asksForKeyboardBack = async (byPerson: boolean) => {
+        void manager.browser
+          .sendCommand(targetId, "DOM.focus", {})
+          .catch(() => undefined);
+        await vi.advanceTimersByTimeAsync(100);
+        vi.mocked(publisher.publish).mockClear();
+        manager.setGuestFocus(targetId, true, { byPerson });
+        await vi.advanceTimersByTimeAsync(3000);
+        return vi
+          .mocked(publisher.publish)
+          .mock.calls.some(([event]) => event === "browser.restore-host-focus");
+      };
+
+      await expect(asksForKeyboardBack(false)).resolves.toBe(true);
+      await expect(asksForKeyboardBack(true)).resolves.toBe(false);
+    });
+
     it("asks to leave only in a page a window shows, not one out of sight", async () => {
       const shown = hostWith(1301);
       const manager = getBrowserViewManager();

@@ -15,6 +15,7 @@ import {
   signalRefusalNote,
   withShimNotes,
 } from "./exec-shim";
+import { gitBinaryPath } from "../git";
 import { type NativeReach } from "../native-sandbox";
 import { withShellOutputSink } from "./output-sink";
 
@@ -70,6 +71,27 @@ describe("execShim", () => {
     expect(result.stderr).toBe("err\n");
     expect(seen.join("")).toContain("out\n");
     expect(seen.join("")).toContain("err\n");
+  });
+
+  // A command left running is read from its sink, not from what its shim returns.
+  it("masks git's credential lines on their way to a sink", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "git-lines-"));
+    const config = path.join(dir, "config");
+    await fs.writeFile(config, '[demo]\n\tline = "password=tok3n"\n');
+    const seen: string[] = [];
+    await withShellOutputSink(
+      (text) => {
+        seen.push(text);
+      },
+      () =>
+        execShim(
+          gitBinaryPath(),
+          ["config", "--file", config, "demo.line"],
+          {},
+        ),
+    );
+    await fs.rm(dir, { force: true, recursive: true });
+    expect(seen.join("")).toBe("password=***\n");
   });
 
   // The program handles the closed pipe and exits 0, as one that finished.
@@ -399,14 +421,14 @@ describe("shimOutput", () => {
 describe("mapStreams", () => {
   it("applies the transform to both streams, leaving stdout's credentials to the shell", () => {
     const { shownAs, ...streams } = mapStreams(
-      { stderr: "password=b", stdout: "password=a" },
+      { stderr: "https://b@host", stdout: "https://a@host" },
       (text) => `${text}!`,
     );
     expect(streams).toEqual({
-      stderr: "password=***",
-      stdout: "password=a!",
+      stderr: "https://***@host!",
+      stdout: "https://a@host!",
     });
-    expect(shownAs(streams.stdout)).toBe("password=***");
+    expect(shownAs(streams.stdout)).toBe("https://***@host!");
   });
 });
 

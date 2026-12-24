@@ -1,3 +1,4 @@
+import { nameOnDisk } from "@instrument-org/shared";
 import { displayLocale } from "@/client/lib/display-locale";
 import { undoOnShow } from "@/client/lib/undo-toast";
 import { useLatest } from "@/client/hooks/use-latest";
@@ -24,7 +25,7 @@ import {
   undoInTurn,
   type useKeptInPlace,
 } from "./finder-actions";
-import { nameOf, relativeHostPath } from "@/shared/window/host-path";
+import { relativeHostPath } from "@/shared/window/host-path";
 import { aboutFiles, troubledFiles } from "@/client/components/toast-leads";
 import { usePlaceInto } from "./place-into";
 import { toastWithUndo, withdrawUndoOffer } from "./undo-offers";
@@ -81,7 +82,9 @@ export function useFinderFileActions({
     reread();
     // Made and named in one move, the way the Finder does it: the field
     // opens on the row as soon as the re-read puts the folder there.
-    fileSystemRef.current?.startRename(`${parent.prefix}${nameOf(made.path)}/`);
+    fileSystemRef.current?.startRename(
+      `${parent.prefix}${nameOnDisk(made.path)}/`,
+    );
   };
   /** Says why the first of the picked items that has to stay does; whether one did. */
   const saysKept = (
@@ -143,7 +146,7 @@ export function useFinderFileActions({
         // The copy is what the Finder leaves selected, and where the keyboard
         // carries on from. Several copied leave the several selected.
         if (picked.length === 1) {
-          setSelectedPath(siblingPath(item.path, nameOf(copy.path)));
+          setSelectedPath(siblingPath(item.path, nameOnDisk(copy.path)));
         }
       }
     };
@@ -297,7 +300,7 @@ export function useFinderFileActions({
         selectWhenListed(
           placed.map(
             (each) =>
-              `${prefix}${nameOf(each.path)}${folders.has(each.from) ? "/" : ""}`,
+              `${prefix}${nameOnDisk(each.path)}${folders.has(each.from) ? "/" : ""}`,
           ),
         );
       }

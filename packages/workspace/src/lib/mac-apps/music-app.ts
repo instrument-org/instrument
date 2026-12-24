@@ -283,18 +283,16 @@ export const MUSIC_APP: MacAppDefinition = {
             "added: newest first; played: most recently played first; plays: most played first.",
         }),
       },
+      limited: { default: DEFAULT_LIMIT, list: "songs" },
       name: "find_songs",
       output: { songs: z.array(SongSchema) },
       readOnly: true,
-      run: async ({ limit, ...rest }, context) => ({
+      run: async (input, context, take) => ({
         structured: {
           songs: (
             await runHelper(
               context,
-              [
-                "songs",
-                ...helperFlags({ ...rest, limit: limit ?? DEFAULT_LIMIT }),
-              ],
+              ["songs", ...helperFlags({ ...input, limit: take })],
               z.array(SongSchema.omit({ link: true })),
             )
           ).map((song) => ({ ...song, link: null })),

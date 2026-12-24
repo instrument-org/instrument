@@ -927,7 +927,7 @@ export function DataGrid({
                     copyBlock(readSelection(copyHeaders));
                   }}
                 >
-                  Copy selection
+                  Copy Selection
                   <ContextMenuShortcut>
                     {formatAcceleratorText("CmdOrCtrl+C")}
                   </ContextMenuShortcut>
@@ -951,7 +951,7 @@ export function DataGrid({
                     setCopyHeaders(!copyHeaders);
                   }}
                 >
-                  Include headers
+                  Include Headers
                 </ContextMenuCheckboxItem>
               </>
             )}
@@ -982,7 +982,7 @@ export function DataGrid({
                     setSorting([]);
                   }}
                 >
-                  Reset sort and filter
+                  Reset Sort and Filter
                 </ContextMenuItem>
               </>
             )}
@@ -1362,7 +1362,7 @@ function GridEditMenuItems({
         <>
           <ContextMenuSeparator />
           <ContextMenuItem onSelect={onEdit}>
-            Edit cell
+            Edit Cell
             <ContextMenuShortcut>
               {formatAcceleratorText("Enter")}
             </ContextMenuShortcut>
@@ -1376,14 +1376,14 @@ function GridEditMenuItems({
               edit.onInsertRow(firstRow, "above");
             }}
           >
-            Insert row above
+            Insert Row Above
           </ContextMenuItem>
           <ContextMenuItem
             onSelect={() => {
               edit.onInsertRow(lastRow, "below");
             }}
           >
-            Insert row below
+            Insert Row Below
           </ContextMenuItem>
           <ContextMenuItem
             onSelect={() => {
@@ -1392,8 +1392,8 @@ function GridEditMenuItems({
             variant="destructive"
           >
             {rowCount > 1
-              ? `Delete ${rowCount.toLocaleString(displayLocale)} rows`
-              : "Delete row"}
+              ? `Delete ${rowCount.toLocaleString(displayLocale)} Rows`
+              : "Delete Row"}
           </ContextMenuItem>
         </>
       )}
@@ -1403,7 +1403,7 @@ function GridEditMenuItems({
           {`Rename “${columnName(firstColumn) || "column"}”`}
         </ContextMenuItem>
       )}
-      <ContextMenuItem onSelect={edit.onAddColumn}>Add column</ContextMenuItem>
+      <ContextMenuItem onSelect={edit.onAddColumn}>Add Column</ContextMenuItem>
     </>
   );
 }

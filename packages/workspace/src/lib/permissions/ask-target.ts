@@ -1,4 +1,4 @@
-import { withoutWww, folderNameFromPath } from "@instrument-org/shared";
+import { shownName, withoutWww } from "@instrument-org/shared";
 
 import { type PermissionAsk } from "../../schemas/chat-state";
 
@@ -11,7 +11,7 @@ export function askTargetName(
   kind: PermissionAsk["kind"],
   target: string,
 ): string {
-  return kind === "folder" ? `“${folderNameFromPath(target)}”` : target;
+  return kind === "folder" ? `“${shownName(target)}”` : target;
 }
 
 /** A page's site as a line names it, its host without `www.`; undefined for no address or one with no host. */

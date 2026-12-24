@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { OpenInAppMenuItems } from "@/client/components/open-in-app";
 import { ContextMenuContent } from "@/client/components/ui/context-menu";
 import { contextMenuComponents } from "@/client/components/ui/menu-components";
@@ -21,7 +22,6 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useWindow } from "./context";
 import { type OpenAsk } from "./open-ask";
-import { segmentsOf } from "@/shared/window/host-path";
 import { LinkRowItems } from "./place-items";
 
 /**
@@ -70,7 +70,7 @@ export function PlaceMenu({
       bookmark: {
         run: bookmarkRow(
           async () => ({
-            title: segmentsOf(hostPath).at(-1) ?? hostPath,
+            title: shownName(hostPath),
             url: address,
           }),
           { kept },

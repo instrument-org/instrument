@@ -16,6 +16,7 @@ import { chatModelURI } from "../chat-settings";
 import { openAsks } from "../chat/open-asks";
 import { lastAssistantTextIn } from "../chat/reply-excerpt";
 import { videosInTheMaking } from "../chat/video-jobs";
+import { SHORT_ANSWER_MAX_OUTPUT_TOKENS } from "../llm-token-limits";
 import { sessionOfChat } from "../record-folders";
 import { withoutInlineThinking } from "../without-inline-thinking";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -145,7 +146,7 @@ export async function scheduledRunVerdict(
   const result = await generateText({
     abortSignal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     instructions: RUN_CHECK_INSTRUCTIONS,
-    maxOutputTokens: 400,
+    maxOutputTokens: SHORT_ANSWER_MAX_OUTPUT_TOKENS,
     model: aiSDKModel.value,
     prompt: `Last reply:\n\n${reply}`,
     providerOptions: providerOptionsForModel(aiSDKModel.value, {

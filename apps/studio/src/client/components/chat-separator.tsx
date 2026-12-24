@@ -1,6 +1,6 @@
 import { DesktopIcon } from "@phosphor-icons/react/Desktop";
 import { type WrittenOn } from "@instrument-org/workspace/client";
-import { format } from "date-fns/format";
+import { displayLocale } from "@/client/lib/display-locale";
 
 import {
   type ChatSeparator,
@@ -85,7 +85,15 @@ function ComputerMove({
         <div className="space-y-2">
           <TooltipRow label="Before:" value={named(from)} />
           <TooltipRow label="From here on:" value={named(to)} />
-          <TooltipRow label="Moved:" value={format(at, "MMM d, p")} />
+          <TooltipRow
+            label="Moved:"
+            value={at.toLocaleString(displayLocale, {
+              day: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+              month: "short",
+            })}
+          />
         </div>
       </TooltipContent>
     </Tooltip>

@@ -1,3 +1,4 @@
+import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
 import { devOnly } from "@/electron-main/rpc/base";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import {
@@ -12,6 +13,7 @@ import {
   pressMenuRow,
 } from "@/electron-main/windows/held-native";
 import { isDrivenInstance } from "@/electron-main/windows/on-screen";
+import { BrowserTargetIdSchema } from "@instrument-org/workspace/electron";
 import { app, type BrowserWindow } from "electron";
 import { z } from "zod";
 
@@ -157,6 +159,36 @@ const handOverLink = driven
     app.emit("open-url", { preventDefault: () => undefined }, input.url);
   });
 
+/**
+ * A press in a page as an agent's click sends it, through the same way into
+ * the browser its CDP connection takes, so what main and the window do about
+ * the keyboard is what they do for an agent.
+ */
+const pressAsAgent = driven
+  .input(
+    z.object({
+      targetId: BrowserTargetIdSchema,
+      x: z.number(),
+      y: z.number(),
+    }),
+  )
+  .handler(async ({ input: { targetId, x, y } }) => {
+    const { browser } = getBrowserViewManager();
+    const at = { x, y };
+    await browser.sendCommand(targetId, "Input.dispatchMouseEvent", {
+      ...at,
+      type: "mouseMoved",
+    });
+    for (const type of ["mousePressed", "mouseReleased"] as const) {
+      await browser.sendCommand(targetId, "Input.dispatchMouseEvent", {
+        ...at,
+        button: "left",
+        clickCount: 1,
+        type,
+      });
+    }
+  });
+
 export const drive = {
   answerDialog,
   dismissMenu,
@@ -164,6 +196,7 @@ export const drive = {
   held,
   menuBar,
   menuKey,
+  pressAsAgent,
   pressKey,
   pressMenu,
   resize,

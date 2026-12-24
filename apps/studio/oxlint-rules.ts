@@ -2895,6 +2895,477 @@ const nativeCommandHelper = defineRule({
   },
 });
 
+/** A name that says it holds a path, for a split on "/", which addresses and model ids have too. */
+const pathName = /(?:path|folder|dir|file|filename)$/i;
+const eitherSlash = /^\[(?:\/\\\\|\\\\\/|\\\/\\\\|\\\\\\\/)\]\+?$/;
+/** What a person reads of a control, a toast, a row or a dialog. */
+const shownKeys = new Set([
+  "aria-label",
+  "body",
+  "context",
+  "description",
+  "detail",
+  "heading",
+  "label",
+  "line",
+  "message",
+  "placeholder",
+  "text",
+  "title",
+  "tooltip",
+]);
+
+/** The last identifier of `a.b.c`, through optional chaining. */
+const lastIdentifier = (node: ESTree.Node): string | undefined =>
+  node.type === "Identifier"
+    ? node.name
+    : node.type === "MemberExpression" && node.property.type === "Identifier"
+      ? node.property.name
+      : node.type === "ChainExpression"
+        ? lastIdentifier(node.expression)
+        : undefined;
+
+/** Whether a call splits a path into its names. */
+const splitsPath = (node: ESTree.Node): boolean => {
+  if (node.type !== "CallExpression") {
+    return false;
+  }
+  if (node.callee.type === "Identifier" && node.callee.name === "segmentsOf") {
+    return true;
+  }
+  const [by] = node.arguments;
+  if (
+    node.callee.type !== "MemberExpression" ||
+    lastIdentifier(node.callee) !== "split" ||
+    by?.type !== "Literal"
+  ) {
+    return false;
+  }
+  return "regex" in by
+    ? eitherSlash.test(by.regex.pattern)
+    : by.value === "/" &&
+        pathName.test(lastIdentifier(node.callee.object) ?? "");
+};
+
+/** Whether what an expression comes to is read on screen: words around it, an element's text, or a prop or field that is shown. */
+const isShown = (node: ESTree.Node): boolean => {
+  const { parent } = node;
+  switch (parent?.type) {
+    case "ConditionalExpression": {
+      return parent.test !== node && isShown(parent);
+    }
+    case "LogicalExpression": {
+      return isShown(parent);
+    }
+    case "JSXExpressionContainer": {
+      const on = parent.parent;
+      return on.type === "JSXAttribute"
+        ? on.name.type === "JSXIdentifier" && shownKeys.has(on.name.name)
+        : true;
+    }
+    case "Property": {
+      return (
+        parent.value === node &&
+        parent.key.type === "Identifier" &&
+        shownKeys.has(parent.key.name)
+      );
+    }
+    case "TemplateLiteral": {
+      return parent.quasis.some(({ value }) => /[“”\s]/u.test(value.raw));
+    }
+    default: {
+      return false;
+    }
+  }
+};
+
+/**
+ * A folder's name on disk is not always its name: iCloud Drive is
+ * `com~apple~CloudDocs`, and Google Drive's folder has the person's address
+ * in it. `shownName` knows, and each screen that took the last name off a
+ * path for itself showed those.
+ */
+const shownNameRule = defineRule({
+  create(context) {
+    if (
+      /\/(?:folder-paths|host-path)\.ts$/.test(
+        context.filename.replaceAll("\\", "/"),
+      )
+    ) {
+      return {};
+    }
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (callee.type === "MemberExpression") {
+          const method = lastIdentifier(callee);
+          const [first] = node.arguments;
+          if (
+            (method === "pop" ||
+              method === "findLast" ||
+              (method === "at" &&
+                first?.type === "UnaryExpression" &&
+                first.argument.type === "Literal" &&
+                first.argument.value === 1)) &&
+            splitsPath(callee.object)
+          ) {
+            context.report({ messageId: "byHand", node });
+            return;
+          }
+        }
+        const isOnDisk =
+          callee.type === "Identifier" && callee.name === "nameOnDisk";
+        const isBasename = lastIdentifier(callee) === "basename";
+        if (
+          (isOnDisk && isShown(node)) ||
+          // Logs and temporary files are named with `basename` too, so only
+          // a name in the app's own quotes counts.
+          (isBasename &&
+            node.parent.type === "TemplateLiteral" &&
+            node.parent.quasis.some(({ value }) => value.raw.endsWith("“")))
+        ) {
+          context.report({ messageId: "onDisk", node });
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      byHand:
+        "This takes a file's or folder's name off its path by hand, which shows iCloud Drive as com~apple~CloudDocs. Use shownName (@instrument-org/shared) for a name a person reads, or nameOnDisk for one to join, compare or select by. Something that only looks like a path takes `// oxlint-disable-next-line studio/shown-name -- <what it is>`.",
+      onDisk:
+        "This shows a person a file's or folder's name on disk, which for iCloud Drive is com~apple~CloudDocs. Use shownName (@instrument-org/shared).",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
+const LOCALE_METHODS = new Set([
+  "toLocaleDateString",
+  "toLocaleString",
+  "toLocaleTimeString",
+]);
+const LOCALE_FORMATTERS = new Set([
+  "DateTimeFormat",
+  "NumberFormat",
+  "RelativeTimeFormat",
+]);
+
+/** Whether a locale argument leaves the region out: none, `undefined`, `[]` or a fixed one. */
+const ignoresRegion = (locale: ESTree.Node | undefined) =>
+  locale === undefined ||
+  (locale.type === "Identifier" && locale.name === "undefined") ||
+  (locale.type === "ArrayExpression" && locale.elements.length === 0) ||
+  constantText(locale) !== undefined;
+
+/**
+ * `displayLocaleFor` is the locale the app writes dates and numbers in. A
+ * formatter given none follows the OS language, which writes a German month
+ * inside an English sentence; a fixed one writes 3:40 PM beside a list that
+ * says 15:40. An amount of money is left alone, since a price is written in
+ * its currency's own way, and so is a formatter made only to ask the zone.
+ */
+const displayLocaleRule = defineRule({
+  create(context) {
+    const checkFormatter = (
+      node: ESTree.CallExpression | ESTree.NewExpression,
+    ) => {
+      const { callee } = node;
+      const [locale, options] = node.arguments;
+      if (
+        callee.type !== "MemberExpression" ||
+        callee.object.type !== "Identifier" ||
+        callee.object.name !== "Intl" ||
+        !LOCALE_FORMATTERS.has(lastIdentifier(callee) ?? "") ||
+        !ignoresRegion(locale) ||
+        (node.parent.type === "MemberExpression" &&
+          lastIdentifier(node.parent) === "resolvedOptions") ||
+        isMoney(options)
+      ) {
+        return;
+      }
+      context.report({ messageId: "ignoresRegion", node });
+    };
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (
+          callee.type === "MemberExpression" &&
+          LOCALE_METHODS.has(lastIdentifier(callee) ?? "") &&
+          ignoresRegion(node.arguments[0]) &&
+          !isMoney(node.arguments[1])
+        ) {
+          context.report({ messageId: "ignoresRegion", node });
+          return;
+        }
+        checkFormatter(node);
+      },
+      ImportDeclaration(node) {
+        const from = node.source.value;
+        if (
+          from === "date-fns/format" ||
+          (from === "date-fns" &&
+            node.specifiers.some(
+              (specifier) =>
+                specifier.type === "ImportSpecifier" &&
+                specifier.imported.type === "Identifier" &&
+                specifier.imported.name === "format",
+            ))
+        ) {
+          context.report({ messageId: "fixedPattern", node });
+        }
+      },
+      NewExpression: checkFormatter,
+    };
+  },
+  meta: {
+    messages: {
+      fixedPattern:
+        "date-fns' format writes a date in one fixed order and a 12-hour clock whatever region the computer is set to. Use client/lib/date-words, or toLocaleDateString and its siblings with displayLocale. Text no person reads takes `// oxlint-disable-next-line studio/display-locale -- <who reads it>`.",
+      ignoresRegion:
+        "This date or number ignores the region the computer is set to. Pass displayLocale (client/lib/display-locale) in a window, systemDisplayLocale() in main, or take the locale as an argument in shared code. Text no person reads, or whose format is fixed, takes `// oxlint-disable-next-line studio/display-locale -- <who reads it>`.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
+/** Whether a formatter's options write an amount of money. */
+const isMoney = (options: ESTree.Node | undefined) =>
+  options?.type === "ObjectExpression" &&
+  options.properties.some(
+    (property) =>
+      property.type === "Property" &&
+      property.key.type === "Identifier" &&
+      property.key.name === "currency",
+  );
+
+/** Words a menu item writes small unless they open it, as macOS menus do. */
+const SMALL_WORDS = new Set(
+  "a an and as at but by for from in into it nor of off on or out per the to up via vs with".split(
+    " ",
+  ),
+);
+
+/** The first word of `text` a title would capitalize and this one does not. */
+function lowercaseWord(text: string, opensLabel: boolean): string | undefined {
+  return text
+    .trim()
+    .split(/\s+/)
+    .find(
+      (word, index) =>
+        // All lowercase, so names written their own way (iCloud, macOS) and
+        // anything with a digit, dot or slash in it is left alone.
+        /^[“(]?\p{Ll}+[…,)”:]*$/u.test(word) &&
+        !(SMALL_WORDS.has(word) && !(opensLabel && index === 0)),
+    );
+}
+
+const menuItemName =
+  /(?:MenuItem|MenuSubTrigger|MenuCheckboxItem|MenuRadioItem)$/;
+
+/** The strings an expression can come out as, where they are written in place. */
+function writtenStrings(node: ESTree.Node | null | undefined): ESTree.Node[] {
+  switch (node?.type) {
+    case "ConditionalExpression": {
+      return [
+        ...writtenStrings(node.consequent),
+        ...writtenStrings(node.alternate),
+      ];
+    }
+    case "JSXExpressionContainer":
+    case "ParenthesizedExpression": {
+      return writtenStrings(node.expression);
+    }
+    case "JSXText":
+    case "Literal":
+    case "TemplateLiteral": {
+      return [node];
+    }
+    case "LogicalExpression": {
+      return [...writtenStrings(node.left), ...writtenStrings(node.right)];
+    }
+    default: {
+      return [];
+    }
+  }
+}
+
+const textPieces = (node: ESTree.Node): string[] =>
+  node.type === "JSXText"
+    ? [node.value]
+    : node.type === "TemplateLiteral"
+      ? node.quasis.map(({ value }) => value.cooked ?? value.raw)
+      : [constantText(node) ?? ""];
+
+/**
+ * Menu items are in title case, as macOS menus are ("Copy Sign-in Link"),
+ * and everything else in the app in sentence case, which is how a menu item
+ * written beside other copy comes out wrong. A disabled row that only says
+ * something ("No closed tabs") is a sentence. With `labels`, a `label` in the
+ * file is a menu item's too, for the files that list a menu's rows as data.
+ */
+const menuTitleCase = defineRule({
+  create(context) {
+    const [{ labels = false } = {}] = context.options as [
+      { labels?: boolean }?,
+    ];
+    const check = (nodes: readonly ESTree.Node[]) => {
+      for (const node of nodes) {
+        const word = textPieces(node)
+          .map((text, index) => lowercaseWord(text, index === 0))
+          .find((found) => found !== undefined);
+        if (word !== undefined) {
+          context.report({ data: { word }, messageId: "lowercase", node });
+        }
+      }
+    };
+    return {
+      JSXElement(node) {
+        const { attributes, name } = node.openingElement;
+        if (
+          !menuItemName.test(jsxNameOf(name)) ||
+          attributes.some(
+            (attribute) =>
+              attribute.type === "JSXAttribute" &&
+              attribute.name.name === "disabled" &&
+              attribute.value === null,
+          )
+        ) {
+          return;
+        }
+        // Text after a name in braces goes on from it, so only the first
+        // piece opens the label.
+        check(node.children.flatMap(writtenStrings));
+      },
+      Property(node) {
+        if (
+          labels &&
+          !node.computed &&
+          node.key.type === "Identifier" &&
+          node.key.name === "label"
+        ) {
+          check(writtenStrings(node.value));
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      lowercase:
+        "Menu items are in title case, so “{{word}}” takes a capital (UI copy, AGENTS.md). A row that isn't an action takes `disabled`, or `// oxlint-disable-next-line studio/menu-title-case -- <what it is>`.",
+    },
+    schema: [
+      {
+        additionalProperties: false,
+        properties: { labels: { type: "boolean" } },
+        type: "object",
+      },
+    ],
+    type: "problem",
+  },
+});
+
+/**
+ * Names the product has settled (Terms, AGENTS.md), each with the one it
+ * replaces. "An agent" is somebody else's ("Copy for an Agent") and stays. Only wordings that are wrong wherever a person reads them: "log
+ * in" to the computer itself is the system's own phrase and stays.
+ */
+const SETTLED_TERMS: readonly { say: string; wrong: RegExp }[] = [
+  { say: "Instrument (APP_NAME)", wrong: /\bthe agent\b/iu },
+  {
+    say: "sign in, sign out or signed in",
+    wrong:
+      /\blog(?:ged|ging)?\s+(?:out\b|in\b(?!\s+to\s+(?:this|your)\s+(?:computer|Mac|PC)))/iu,
+  },
+  {
+    say: "Instrument’s AI models",
+    wrong: /\b(?:our|Instrument[’']s) models\b/iu,
+  },
+  { say: "default model", wrong: /\bmain model\b/iu },
+  { say: "task", wrong: /\bbackground tasks?\b/iu },
+];
+
+/** Names of the props and fields that hold words a person reads. */
+const READ_KEYS =
+  /^(?:alt|aria-label|body|caption|cause|confirmLabel|description|detail|heading|label|line|message|placeholder|sub|subtitle|text|title|tooltip)$/;
+
+/** Whether `node` is written where a person reads it: in JSX, in a prop or field that holds words, or in a toast. */
+function isRead(node: ESTree.Node): boolean {
+  let carried = node;
+  while (carried.parent && passThrough.has(carried.parent.type)) {
+    carried = carried.parent;
+  }
+  const holder = carried.parent;
+  switch (holder?.type) {
+    case "CallExpression": {
+      const { callee } = holder;
+      return (
+        callee.type === "MemberExpression" &&
+        callee.object.type === "Identifier" &&
+        callee.object.name === "toast"
+      );
+    }
+    case "JSXAttribute": {
+      return (
+        typeof holder.name.name === "string" && READ_KEYS.test(holder.name.name)
+      );
+    }
+    case "JSXExpressionContainer": {
+      return holder.parent.type === "JSXAttribute" ? isRead(holder) : true;
+    }
+    case "Property": {
+      return (
+        holder.value === carried &&
+        holder.key.type === "Identifier" &&
+        READ_KEYS.test(holder.key.name)
+      );
+    }
+    default: {
+      return false;
+    }
+  }
+}
+
+const settledTerms = defineRule({
+  create(context) {
+    const check = (node: ESTree.Node, text: string) => {
+      const line = text.replaceAll(/\s+/g, " ");
+      for (const { say, wrong } of SETTLED_TERMS) {
+        const word = wrong.exec(line)?.[0];
+        if (word !== undefined) {
+          context.report({ data: { say, word }, messageId: "term", node });
+        }
+      }
+    };
+    return {
+      JSXText(node) {
+        check(node, node.value);
+      },
+      Literal(node) {
+        if (typeof node.value === "string" && isRead(node)) {
+          check(node, node.value);
+        }
+      },
+      TemplateLiteral(node) {
+        if (isRead(node)) {
+          for (const { value } of node.quasis) {
+            check(node, value.cooked ?? value.raw);
+          }
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      term: "The app doesn't say “{{word}}”: write {{say}} (Terms, AGENTS.md). Another product's own words, or text the agent reads, take `// oxlint-disable-next-line studio/settled-terms -- <whose words>`.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
 export default definePlugin({
   meta: { name: "studio" },
   rules: {
@@ -2902,7 +3373,9 @@ export default definePlugin({
     "bold-icons": boldIcons,
     "curly-apostrophes": curlyApostrophes,
     "disable-with-reason": disableWithReason,
+    "display-locale": displayLocaleRule,
     "float-outside-tab": floatOutsideTab,
+    "menu-title-case": menuTitleCase,
     "missing-from-presence": missingFromPresence,
     "no-bare-windows-program": noBareWindowsProgram,
     "no-chmod-denial-on-windows": noChmodDenialOnWindows,
@@ -2934,6 +3407,8 @@ export default definePlugin({
     "no-word-matching": noWordMatching,
     "one-tooltip-provider": oneTooltipProvider,
     "scroll-fade": scrollFade,
+    "settled-terms": settledTerms,
+    "shown-name": shownNameRule,
     "stage-reader-opts-out": stageReaderOptsOut,
   },
 });

@@ -287,6 +287,22 @@ describe("read_conversation", () => {
     expect(messages.map(({ id }) => id)).toEqual(ids);
   });
 
+  it.each([
+    [{ before: 1, chat: 3 }, [10], true],
+    [{ before: 2, chat: 3 }, [9, 10], false],
+  ])(
+    "says when the conversation goes back further: %o",
+    async (args, ids, isCut) => {
+      const result = await call("read_conversation", args);
+      const { messages, more } = result.structuredContent as {
+        messages: Message[];
+        more?: string;
+      };
+      expect(messages.map(({ id }) => id)).toEqual(ids);
+      expect(more?.includes("older ones") ?? false).toBe(isCut);
+    },
+  );
+
   it("gives an emoji reaction and an unsent message", async () => {
     const [tickets, unsent] = await messagesOf("read_conversation", {
       chat: 3,

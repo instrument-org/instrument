@@ -264,11 +264,12 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
 
   it("answers a script's instrument calls on the main thread", async () => {
     const result = await remoteBash().exec(
-      `node --input-type=module -e 'console.log(JSON.stringify(await instrument.apps["my-app"].list({ page: 2 }))); try { await instrument.no.way(); } catch (error) { console.log(error.message); }'`,
+      `node --input-type=module -e 'console.log(JSON.stringify(await instrument.apps["my-app"].list({ page: 2 }))); console.log(JSON.stringify(await instrument.app("my-app", { wait: false }).list())); try { await instrument.no.way(); } catch (error) { console.log(error.message); }'`,
     );
     expect(result.stderr).toBe("");
     expect(result.stdout).toMatchInlineSnapshot(`
       "{"args":{"app":"my-app","args":{"page":2},"tool":"list"},"capability":"apps.call"}
+      {"args":{"app":"my-app","no_wait":true,"args":{},"tool":"list"},"capability":"apps.call"}
       refused no.way
       "
     `);

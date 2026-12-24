@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { type AddableProvider } from "@/client/atoms/provider-metadata";
 import { type MediaKind } from "@/client/lib/media-kind";
 import { fixURL } from "@/client/lib/fix-url";
@@ -141,9 +142,9 @@ export function useAddProvider({
     const { contextTooSmall, id } = created;
     if (contextTooSmall) {
       toast.warning(
-        `Context length is ${contextTooSmall.reported.toLocaleString()} tokens`,
+        `Context length is ${contextTooSmall.reported.toLocaleString(displayLocale)} tokens`,
         {
-          description: `Chats need at least ${contextTooSmall.needed.toLocaleString()}. Raise the context length in the server’s model settings.`,
+          description: `Chats need at least ${contextTooSmall.needed.toLocaleString(displayLocale)}. Raise the context length in the server’s model settings.`,
         },
       );
     }

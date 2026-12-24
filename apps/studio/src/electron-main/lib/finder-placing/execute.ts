@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import {
   type Identity,
   identityOf,
@@ -66,7 +67,7 @@ export type PlacingOutcome = {
   trashed: ({ from: string } & InTrash)[];
 };
 
-const nameOf = (at: string) => `“${path.basename(at)}”`;
+const nameOf = (at: string) => `“${shownName(at)}”`;
 
 /**
  * Carries out a plan's steps in order, and nothing the plan does not say.

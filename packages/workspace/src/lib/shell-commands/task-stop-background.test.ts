@@ -7,6 +7,7 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { chatTaskFor } from "../../test/helpers/chat-task";
+import { writeMessage } from "../../test/helpers/told-history";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
 import {
   killSessionBackgroundProcesses,
@@ -237,6 +238,23 @@ describe("task stop, for what a task left running", () => {
       `no bg_99 running in t1. In the background: ${server.id} \`node work/server.js\` (1 second).`,
     );
     expect(stillRunning()).toEqual([server.id]);
+  });
+
+  // On stderr, so `task log t1 | rg error` searches the log alone and the
+  // agent still learns that it is not all of it.
+  it("logs the last lines whole, saying on stderr how many came before", async () => {
+    const wide = "b".repeat(40_000);
+    await writeMessage(CHAT_ID, CHILD_ID, "assistant", [
+      { text: `first line\n${wide}\nlast line`, type: "text" },
+    ]);
+    const cut = await runLog([CHILD_ID, "--tail", "2"], context);
+    expect(cut.stdout).toBe(`${wide}\nlast line\n`);
+    expect(cut.stderr).toMatch(
+      /^Showing the last 2 of (\d+) lines\. --tail \1 shows them all\.\n$/,
+    );
+    const whole = await runLog([CHILD_ID], context);
+    expect(whole.stdout).toContain("first line");
+    expect(whole.stderr).toBe("");
   });
 
   it("takes a process id or --all, not both", async () => {

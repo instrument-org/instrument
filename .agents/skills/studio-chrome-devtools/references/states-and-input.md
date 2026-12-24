@@ -22,11 +22,11 @@ scripts/studio-drive run $F --slow 20 sequence.js
 pnpm --filter @instrument-org/studio tabs:drive --slow 10 --seed 3
 ```
 
-What CDP input cannot show is focus. A click or key sent over CDP reaches the page without moving the browser process's focus the way a real press does, so a race between a press, the window's focus and a `<webview>`'s blur coming back through main never happens in a driven instance, slowed or not. Those need real input on the macOS test VM:
+What a CDP press cannot show is focus: it reaches the page without moving the browser process's focus the way a real press does. A press sent through main does move it (`webContents.sendInputEvent` on the window or on a page's guest), so a race between a press, the window's focus and a `<webview>`'s blur coming back through main shows in an off-screen instance, most of the time with `--slow`. `tabs:drive` presses that way, presses as an agent does (`debug.drive.pressAsAgent`), and checks after each step where the keyboard is by where a CDP key lands, since Chromium sends one to whatever really has the keyboard. Such a key raises no `before-input-event` in main. An off-screen window never has the system's focus, so `webContents.isFocused()` is false for every page there, and switching to another app and back, main's own handling of a person's keys in a page, and anything else that turns on a window in front need real input on the macOS test VM:
 
 1. `test-studio-on-mac`: `reset-vm`, then `install-release` (or `install-preview`).
 2. Launch past setup on a disposable workspace: `open -n -g -a /Applications/Instrument.app --env INSTRUMENT_TEST_COPY=1 --env SKIP_ONBOARDING=true --env INSTRUMENT_WORKSPACE=<empty dir> --args --remote-debugging-port=48183` over SSH, then `tunnel`.
 3. Hold the slowdown for as long as the presses take: `scripts/studio-drive run --port <local port> --slow 20 -e 'await new Promise((r) => setTimeout(r, 600_000))'` in the background, and use other commands over the same port to set up and read (`keyboard()`, `state`).
 4. Press with `drive-host-desktop`: `click` / `right_click` with `delivery_mode=foreground` at the window's screen coordinates, keys with `press_key scope=desktop`.
 
-A bug like this showed in two of three tries that way and never over CDP. Hover-only controls (a row's ✕) do not appear for the desktop driver's pointer moves; show them for the run by injecting a style over CDP (`js` that appends a `<style>` making them visible).
+A bug like this showed in two of three tries that way and never with a CDP press. Hover-only controls (a row's ✕) do not appear for the desktop driver's pointer moves; show them for the run by injecting a style over CDP (`js` that appends a `<style>` making them visible).

@@ -3,7 +3,11 @@ import {
   type AgentCompletionNotificationMode,
   getWorkspacePreferences,
 } from "@/electron-main/stores/workspace/preferences";
-import { APP_NAME, NOTIFICATION_SOUNDS } from "@instrument-org/shared";
+import {
+  shownName,
+  APP_NAME,
+  NOTIFICATION_SOUNDS,
+} from "@instrument-org/shared";
 import {
   type Ask,
   type StoreId,
@@ -95,7 +99,7 @@ export function cardNotice(
     return ask.here && ask.printing === undefined
       ? {
           buttons: false,
-          line: `Print “${ask.file.split(/[\\/]/).pop() ?? ask.file}”?`,
+          line: `Print “${shownName(ask.file)}”?`,
         }
       : undefined;
   }

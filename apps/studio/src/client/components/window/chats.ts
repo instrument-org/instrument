@@ -3,15 +3,15 @@ import { stripPastedText } from "@instrument-org/shared/pasted-text";
 import { type ChatId, type ChatStatus } from "@instrument-org/workspace/client";
 import { type RPCOutput } from "@/client/rpc/client";
 import { noResultsFor } from "@/client/lib/no-results";
-import { APP_NAME, placeholderTitle } from "@instrument-org/shared";
+import { shownName, APP_NAME, placeholderTitle } from "@instrument-org/shared";
 import { renderSkillMentionsAsText } from "@instrument-org/shared/skill-mention";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
-import { format } from "date-fns/format";
+import { dayOfYear, timeOfDay, weekday } from "@/client/lib/date-words";
+import { displayLocale } from "@/client/lib/display-locale";
 import { isSameYear } from "date-fns/isSameYear";
 import { unique } from "radashi";
 
 import { type Draft } from "@/shared/drafts";
-import { nameOf } from "@/shared/window/host-path";
 import { matchScreen } from "@/shared/window/window-href";
 
 /** A chat as the chat lists it: the first message, the title, and where it stands. */
@@ -250,7 +250,7 @@ export function shownBesideTitle(
     chat.firstAsk,
     chat.latest?.text ?? "",
     chat.project ? (projectNames.get(chat.project) ?? "") : "",
-    ...chat.holds.files.map(nameOf),
+    ...chat.holds.files.map(shownName),
     ...chat.holds.sites,
     ...chat.holds.apps,
   ];
@@ -303,9 +303,9 @@ export function activityLabel(date: Date, now: Date): string {
   const startOfToday = new Date(now).setHours(0, 0, 0, 0);
   const days = Math.floor((startOfToday - date.getTime()) / DAY_MS);
   if (days < 0) {
-    return format(date, "h:mm a");
+    return timeOfDay(date);
   }
-  return format(date, isSameYear(date, now) ? "MMM d" : "MMM d, yyyy");
+  return dayOfYear(date, now);
 }
 
 /**
@@ -326,9 +326,15 @@ export function shortActivityLabel(date: Date, now: Date): string {
     return `${Math.floor(minutes / 60).toString()}h`;
   }
   if (date.getTime() >= startOfToday - 6 * DAY_MS) {
-    return format(date, "EEE");
+    return weekday(date, "short");
   }
-  return format(date, isSameYear(date, now) ? "MMM d" : "M/d/yy");
+  return isSameYear(date, now)
+    ? dayOfYear(date, now)
+    : date.toLocaleDateString(displayLocale, {
+        day: "numeric",
+        month: "numeric",
+        year: "2-digit",
+      });
 }
 
 /** Items by when something last happened in each, newest first. */
@@ -360,7 +366,7 @@ export function draftName(draft: Draft): string | undefined {
     items.flatMap((item) => (item.kind === kind ? [item.path] : []));
   const files = unique([...pathsOf("file"), ...asks.map((ask) => ask.path)]);
   const paths = files.length > 0 ? files : unique(pathsOf("folder"));
-  const [first, second] = paths.map(nameOf);
+  const [first, second] = paths.map(shownName);
   if (first === undefined || second === undefined) {
     return first;
   }
@@ -527,9 +533,9 @@ export function dayHeading(date: Date, now: Date): string {
     return "Yesterday";
   }
   if (days < 7) {
-    return format(date, "EEEE");
+    return weekday(date, "long");
   }
-  return format(date, isSameYear(date, now) ? "MMMM d" : "MMMM d, yyyy");
+  return dayOfYear(date, now, { month: "long" });
 }
 
 /** What the search field reads while empty, naming the place the column stands in. */

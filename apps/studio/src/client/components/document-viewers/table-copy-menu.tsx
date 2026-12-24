@@ -44,7 +44,7 @@ export function TableCopyMenu({
             onCopy("table");
           }}
         >
-          Copy table
+          Copy Table
         </DropdownMenuItem>
         {TABLE_COPY_ALTERNATES.map(({ format, label }) => (
           <DropdownMenuItem

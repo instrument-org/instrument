@@ -1,7 +1,7 @@
+import { shownName } from "@instrument-org/shared";
 import { type SessionMessagePart } from "@instrument-org/workspace/client";
 import { FilmSlateIcon } from "@phosphor-icons/react/FilmSlate";
 
-import { filenameFromFilePath } from "../../lib/path-utils";
 import {
   ToolCard,
   ToolCardEmpty,
@@ -46,7 +46,7 @@ export function ToolGenerateVideo({
       <ToolCardHeader className="flex items-center gap-2">
         <FilmSlateIcon className="size-3 shrink-0 text-muted-foreground" />
         <span className="truncate text-xs font-medium text-muted-foreground">
-          {filenameFromFilePath(output?.filePath ?? part.input.filePath ?? "")}
+          {shownName(output?.filePath ?? part.input.filePath ?? "")}
         </span>
       </ToolCardHeader>
       <ToolCardSection collapsedHeight={128}>

@@ -16,7 +16,6 @@ import {
   PopoverTrigger,
 } from "@/client/components/ui/popover";
 import { Progress } from "@/client/components/ui/progress";
-import { nameOf } from "@/shared/window/host-path";
 import { zoomAtom } from "@/client/atoms/zoom";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
@@ -39,7 +38,7 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { rowFold } from "./tab-row-folds";
-import { withoutWww } from "@instrument-org/shared";
+import { shownName, withoutWww } from "@instrument-org/shared";
 
 type Download =
   RPCOutput["browser"]["live"]["downloads"] extends AsyncIterable<(infer D)[]>
@@ -243,7 +242,7 @@ function DownloadRow({ download }: { download: Download }) {
                   !running && !openable && "text-muted-foreground",
                 )}
               >
-                {path ? nameOf(path) : download.filename}
+                {path ? shownName(path) : download.filename}
               </span>
               {running && download.totalBytes > 0 && (
                 <Progress

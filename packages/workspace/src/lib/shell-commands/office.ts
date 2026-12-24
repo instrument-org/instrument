@@ -143,21 +143,40 @@ function parseArgs(
   return { options, positional };
 }
 
-/** `n`, `n-m` or `none` → the first and last page to draw, or none. */
-export function pageRange(spec: string | undefined): [number, number] | null {
+interface PageRange {
+  first: number;
+  /** The last page to draw, at most `MAX_PAGES` on from the first. */
+  last: number;
+  /** The last page asked for, `Infinity` for a document's own last. */
+  wanted: number;
+}
+
+/** `n`, `n-m` or `none` → the pages to draw, or none. */
+export function pageRange(spec: string | undefined): PageRange | null {
   if (spec === undefined || spec === "all") {
-    return [1, MAX_PAGES];
+    return { first: 1, last: MAX_PAGES, wanted: Infinity };
   }
   if (spec === "none" || spec === "0") {
     return null;
   }
   const found = /^(\d+)(?:-(\d+))?$/.exec(spec);
   const first = Number(found?.[1]);
-  const last = found?.[2] === undefined ? first : Number(found[2]);
-  if (!found || first < 1 || last < first) {
+  const wanted = found?.[2] === undefined ? first : Number(found[2]);
+  if (!found || first < 1 || wanted < first) {
     throw new UsageError(`--pages takes n, n-m or none, not ${spec}`);
   }
-  return [first, Math.min(last, first + MAX_PAGES - 1)];
+  return { first, last: Math.min(wanted, first + MAX_PAGES - 1), wanted };
+}
+
+/** The line for pages asked for and not drawn, where a document of `count` pages has any. */
+export function pagesLeftLine(
+  { first, last, wanted }: PageRange,
+  count: number,
+): string | undefined {
+  const end = Math.min(wanted, count);
+  return end > last
+    ? `  drew ${last - first + 1} of the ${end - first + 1} pages; --pages ${last + 1}-${end} goes on from there`
+    : undefined;
 }
 
 export function createOfficeCommand(chatId: ChatId) {
@@ -359,18 +378,16 @@ class OfficeRun {
       `✓ ${this.display(pdfSpelled)}${count === undefined ? "" : `  ${count} ${count === 1 ? "page" : "pages"}`}${before === undefined ? "" : ` (replaced the ${pdfName} that was there)`}`,
     );
     if (drawn && "count" in drawn && pages) {
-      const last = Math.min(pages[1], drawn.count);
-      if (last >= pages[0]) {
+      const { first } = pages;
+      const last = Math.min(pages.last, drawn.count);
+      const left = pagesLeftLine(pages, drawn.count);
+      if (last >= first) {
         const shown = this.display(pagesDir);
         this.out.lines.push(
-          last === pages[0]
+          last === first
             ? `✓ ${shown}/page-${last}.png`
-            : `✓ ${shown}/page-${pages[0]}.png … page-${last}.png`,
-          ...(drawn.count > last && pages[0] === 1
-            ? [
-                `  the first ${last} of ${drawn.count} pages; --pages n-m draws others`,
-              ]
-            : []),
+            : `✓ ${shown}/page-${first}.png … page-${last}.png`,
+          ...(left === undefined ? [] : [left]),
           PAGES_NOTE,
         );
       }
@@ -389,7 +406,7 @@ class OfficeRun {
   private async drawPages(
     pdf: string,
     dir: string,
-    [first, last]: [number, number],
+    { first, last }: PageRange,
   ): Promise<{ count: number } | { problem: string }> {
     const python = await managedPythonInterpreter();
     const base = pythonBaseDir();

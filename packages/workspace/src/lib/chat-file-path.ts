@@ -34,14 +34,3 @@ export function isAddressableChatFilePath(path: string): boolean {
 export function isFolderPath(path: string): boolean {
   return path.endsWith("/");
 }
-
-/**
- * The name a path is known by: the last segment, folder or file.
- *
- * Written for the two together because the trailing slash makes the naive
- * split wrong for exactly one of them, and a folder drawn with no name at all
- * is what that costs.
- */
-export function nameOfPath(path: string): string {
-  return path.split("/").findLast(Boolean) ?? path;
-}

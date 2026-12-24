@@ -4,7 +4,7 @@ import {
 } from "@/client/atoms/window";
 import { isMacOS } from "@/client/lib/utils";
 import { COMPUTER_ROOT } from "@/shared/computer-href";
-import { expandHomePath } from "@instrument-org/shared";
+import { nameOnDisk, expandHomePath } from "@instrument-org/shared";
 import { getDefaultStore } from "jotai";
 
 import { filesLocationOf } from "@/shared/window/file-tabs";
@@ -12,9 +12,7 @@ import { arrivalView } from "./files-step";
 import {
   isInside,
   joinHostPath,
-  nameOf,
   parentFolderOf,
-  segmentsOf,
 } from "@/shared/window/host-path";
 
 /**
@@ -64,7 +62,7 @@ export function rootParentSearch(
   return {
     path: "",
     root: above,
-    select: `${segmentsOf(rootHostPath).at(-1) ?? ""}/`,
+    select: `${nameOnDisk(rootHostPath)}/`,
   };
 }
 
@@ -98,7 +96,7 @@ export function movableInto<T extends { hostPath: string }>(
 ) {
   return sources.filter(
     (source) =>
-      joinHostPath(folder, nameOf(source.hostPath)) !== source.hostPath &&
+      joinHostPath(folder, nameOnDisk(source.hostPath)) !== source.hostPath &&
       !isInside(folder, source.hostPath),
   );
 }

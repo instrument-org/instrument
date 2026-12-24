@@ -390,7 +390,13 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     });
     const failure = await appsRequest
       .run(
-        { app: slug, method: "GET", params: {}, path: "/me" },
+        {
+          app: slug,
+          method: "GET",
+          no_wait: false,
+          params: {},
+          path: "/me",
+        },
         capabilityContexts(
           {
             chatId: ChatIdSchema.parse("api-oauth-request"),

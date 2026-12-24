@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { Destination } from "@/client/components/window/connect-destination";
@@ -169,7 +170,7 @@ function SavedLine({ appKey }: { appKey: AppKey }) {
 /** The day, with its year where that is not this one. */
 function savedOn(at: number): string {
   const date = new Date(at);
-  return date.toLocaleDateString("en-US", {
+  return date.toLocaleDateString(displayLocale, {
     day: "numeric",
     month: "short",
     ...(date.getFullYear() === new Date().getFullYear()

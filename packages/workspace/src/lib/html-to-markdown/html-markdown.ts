@@ -5,7 +5,9 @@
 // a list marker, `#` or `---` is escaped only where it opens a line, once the
 // line is whole (theirs escapes each word as it comes, mid-sentence too), and
 // a closed `<details>` keeps its text (theirs keeps the summary alone), since
-// it is there on the page for a person who opens it.
+// it is there on the page for a person who opens it. A superscript that would
+// run into what it follows gets a `^` (theirs drops the tag, so 10<sup>8</sup>
+// reads 108 and $19<sup>99</sup> reads $1999).
 // htmlparser2 is pinned to 8.0.2, as opencode pins it: 9 and later keep the
 // open tags with `unshift`, which makes a page nested thousands deep take
 // seconds.
@@ -111,6 +113,8 @@ export function convertHTMLToMarkdown(html: string) {
   /** The chunk that opens the line being written, when it is text that could
    * turn out to be a marker: `1` may yet be followed by `.` from another tag. */
   let lead: number | undefined;
+  /** Whether what comes next opens a superscript right after a character. */
+  let raised = false;
 
   const sliceBytes = (value: string, bytes: number) => {
     if (bytes <= 0) return "";
@@ -241,11 +245,28 @@ export function convertHTMLToMarkdown(html: string) {
     activeLink = undefined;
     linkOpen = false;
   };
+  /** Whether a superscript opening here follows a character it would run into. */
+  const abutsText = () =>
+    /[\p{L}\p{N}\p{Pe}\p{Pf}\p{Po}]$/u.test(
+      activeCode
+        ? activeCode.text
+        : pendingSpace || activeCell?.start === output.length
+          ? ""
+          : last,
+    );
+  /** `^` before a superscript that reads as part of what it follows: a number,
+   * a sign or a one-letter name, and not the `th` of 5th or a TM. */
+  const caretFor = (value: string) => {
+    const isRaised = raised;
+    raised = false;
+    return isRaised && /^(?:[\d+\-−]|\p{L}(?!\p{L}))/u.test(value) ? "^" : "";
+  };
   const text = (value: string) => {
     if (activeCode) {
-      activeCode.text += value;
+      activeCode.text += caretFor(value) + value;
       return;
     }
+    append(caretFor(value));
     for (const part of value.split(/([\t\n\f\r ]+)/)) {
       if (!part) continue;
       if (/^[\t\n\f\r ]+$/.test(part)) {
@@ -376,6 +397,10 @@ export function convertHTMLToMarkdown(html: string) {
       if (hidden) frame.suppressed = true;
       stack.push(frame);
       if (frame.suppressed) return;
+
+      // A link in a superscript is set apart by its own brackets.
+      if (name === "sup" || name === "a")
+        raised = name === "sup" && abutsText();
 
       if (activeCode && !activeCode.inline) {
         if (name === "br") activeCode.text += "\n";
@@ -592,6 +617,7 @@ export function convertHTMLToMarkdown(html: string) {
       }
       const frame = stack.pop();
       if (!frame || frame.suppressed) return;
+      if (name === "sup") raised = false;
       if (frame.linkCode) {
         if (activeLink !== frame.link || !linkOpen) {
           frame.resumedCode!.text += frame.linkCode.text;

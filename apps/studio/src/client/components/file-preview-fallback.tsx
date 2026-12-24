@@ -1,3 +1,4 @@
+import { versionOfComputerFileUrl } from "@/client/lib/computer-file-url";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { folderOf } from "@/shared/window/host-path";
 import { useICloudApp } from "@/client/components/window/computer-volumes";
@@ -91,6 +92,7 @@ export function FilePreviewFallback({
               className="max-h-40 max-w-48 drop-shadow-md"
               fallback={page}
               hostPath={file.hostPath}
+              version={versionOfComputerFileUrl(file.url)}
             />
           ) : (
             page

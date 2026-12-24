@@ -128,10 +128,10 @@ Every finding marked *test* was reproduced by a test that was run again by a sec
 
 ### Q. Moderate findings
 
-- Status: open
+- Status: open, but for the first page of a server's tools, which is fixed
 - What, *test* unless marked:
   - Pages: a form that posts to a new tab becomes a plain page load; a page the agent filled in is unloaded after hours and reloaded empty without a word; a page of a chat in no tab group is unloaded with no note (*traced*); Continue after Take over can do nothing.
-  - Apps: only the first page of a server's tools is read; a POST redirected to a GET is reported as the POST's answer.
+  - Apps: only the first page of a server's tools is read (fixed: every page is); a POST redirected to a GET is reported as the POST's answer.
   - Cards: a question asked as the person types is never shown, and the agent is told it was; a second `window wait` on a tab keeps the first card's words; Stop during an allowed administrator command loses its result; a print queue that cannot be read is reported as printed.
   - Commands: a background command that ends quietly is never corrected; with eight running, a long command is killed partway and reads as never started; Stop discards what a command had printed; a missed scheduled run is given the wrong reason (*traced*).
   - Context: old handoff notes come back as established after the work is done; a rollover with no summary drops task results; a task sent on after its starting message was edited loses the words; an Undo after a rollover is not told.

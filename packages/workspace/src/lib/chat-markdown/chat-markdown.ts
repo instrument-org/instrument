@@ -1,6 +1,6 @@
 import { adminOutcome } from "../admin-outcome";
 import { bookmarkChangeLines } from "../bookmark-change-lines";
-import { APP_NAME, chatAddressOf } from "@instrument-org/shared";
+import { shownName, APP_NAME, chatAddressOf } from "@instrument-org/shared";
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
 import { renderPastedAsText } from "@instrument-org/shared/pasted-text";
 import { z } from "zod";
@@ -442,7 +442,7 @@ const DATA_BLOCKS: {
     }
   },
   printAnswer: (part) => {
-    const name = part.data.file.split(/[\\/]/).pop() ?? part.data.file;
+    const name = shownName(part.data.file);
     switch (part.data.result) {
       case "printed":
         return `Printed “${name}”${part.data.settings ? ` (${part.data.settings})` : ""}.`;

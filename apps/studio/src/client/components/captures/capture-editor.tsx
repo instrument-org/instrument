@@ -563,21 +563,21 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
                     void copy();
                   }}
                 >
-                  Copy image
+                  Copy Image
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {
                     void copyText("agent");
                   }}
                 >
-                  Copy for an agent
+                  Copy for an Agent
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => {
                     void copyText("path");
                   }}
                 >
-                  Copy path
+                  Copy Path
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

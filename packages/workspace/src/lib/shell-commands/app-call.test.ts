@@ -17,6 +17,7 @@ import { z } from "zod";
 
 import { StoreId } from "../../schemas/store-id";
 import { ChatIdSchema } from "../../schemas/chat-id";
+import { resetAppPace } from "../apps/app-pace";
 import { loadApp } from "../apps/store";
 import { createLocalBashEnv } from "../create-bash-env";
 import { chatDir } from "../record-folders";
@@ -52,6 +53,10 @@ let server: http.Server;
 let fs = new InMemoryFs();
 /** Whether the server drops the connection on a tool call, as one that did the work and went away. */
 let hangsUp = false;
+/** The `Retry-After` the next tool calls are refused with as too many, one each. */
+let tooMany: string[] = [];
+/** The method of every request the server got. */
+let asked: string[] = [];
 
 // A real MCP server on loopback, so a call goes through the same client and
 // transport it does for a connected app.
@@ -133,6 +138,15 @@ beforeAll(async () => {
         chunks.length > 0
           ? JSON.parse(Buffer.concat(chunks).toString("utf8"))
           : undefined;
+      const method =
+        isPlainObject(body) && "method" in body ? String(body.method) : "";
+      asked.push(method || (req.method ?? ""));
+      const retryAfter = method === "tools/call" ? tooMany.shift() : undefined;
+      if (retryAfter !== undefined) {
+        res.writeHead(429, { "retry-after": retryAfter });
+        res.end("Too many requests.");
+        return;
+      }
       if (hangsUp && isPlainObject(body) && "method" in body) {
         if (body.method === "tools/call") {
           req.socket.destroy();
@@ -181,25 +195,37 @@ beforeEach(async () => {
   guide.handedOver = true;
   steps.undone = undefined;
   hangsUp = false;
+  tooMany = [];
+  asked = [];
+  resetAppPace();
   knowChat(chatId);
   fs = new InMemoryFs();
   await fs.mkdir("/Users/sam/chat", { recursive: true });
 });
 
 async function app(...args: string[]) {
-  return createAppCommand({
+  return appIn(StoreId.newSessionId(), ...args);
+}
+
+/** Runs the command as the shell does, whose signal aborts once it is done. */
+async function appIn(sessionId: StoreId.Session, ...args: string[]) {
+  const command = new AbortController();
+  const result = await createAppCommand({
     chatId,
     role: "chat",
-    sessionId: StoreId.newSessionId(),
+    sessionId,
   }).execute(
     args,
     createCommandContext({
       cwd: "/Users/sam/chat",
       env: new Map<string, string>(),
       fs,
+      signal: command.signal,
       stdin: EMPTY_BYTES,
     }),
   );
+  command.abort();
+  return result;
 }
 
 describe("app call --out", () => {
@@ -484,5 +510,49 @@ ${use}`,
   The tool refused the call. If the arguments were the problem, \`instrument app tool tracker broken\` shows the JSON it takes.
   "
 `);
+  });
+});
+
+describe("app call at the app's pace", () => {
+  it("sends a refused call again once the app takes requests", async () => {
+    tooMany = ["0"];
+    const result = await app("call", slug, "prose");
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toBe("line one\nline two\n");
+    expect(asked.filter((each) => each === "tools/call")).toHaveLength(2);
+  });
+
+  // The exact words the model reads, kept so review shows a change to them.
+  it("says neither a refused call nor one held back was carried out", async () => {
+    tooMany = ["600"];
+    const refused = await app("call", slug, "trash", '{"page_ids":["a"]}');
+    expect(refused.exitCode).toBe(1);
+    expect(refused.stderr).toMatchInlineSnapshot(`
+      "instrument app: HTTP 429: Streamable HTTP error: Error POSTing to endpoint: Too many requests.
+      The app refused this call because too many requests were sent to it, so nothing was done. Give it time before calling again, and make fewer calls.
+      "
+    `);
+    const held = await app("call", slug, "trash", '{"page_ids":["a"]}');
+    expect(held.exitCode).toBe(1);
+    expect(held.stderr).toMatchInlineSnapshot(`
+      "instrument app: tracker is refusing requests because too many were sent (HTTP 429). This call was not sent, so nothing was done. Try again in 10 minutes.
+      "
+    `);
+    // One that skips the wait goes out all the same.
+    const now = await app("call", slug, "prose", "--no-wait");
+    expect(now.stdout).toBe("line one\nline two\n");
+  });
+
+  it("opens one connection for a session's calls and one more for another's", async () => {
+    const sessionId = StoreId.newSessionId();
+    await appIn(sessionId, "call", slug, "prose");
+    await appIn(sessionId, "call", slug, "issues");
+    expect(asked).toEqual([
+      "initialize",
+      "notifications/initialized",
+      ...asked.filter((each) => each.startsWith("tools/")),
+    ]);
+    await app("call", slug, "prose");
+    expect(asked.filter((each) => each === "initialize")).toHaveLength(2);
   });
 });

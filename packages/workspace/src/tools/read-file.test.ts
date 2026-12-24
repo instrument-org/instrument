@@ -154,6 +154,28 @@ describe("ReadFile", () => {
     });
   });
 
+  it("says how many entries a folder has past the ones it lists", async () => {
+    const folder = path.join(fixturesPath, "many");
+    await fs.mkdir(folder);
+    await Promise.all(
+      Array.from({ length: 201 }, (_, i) =>
+        fs.writeFile(path.join(folder, `${i}.txt`), ""),
+      ),
+    );
+    const output = await readValue({ filePath: "./many" });
+    expect(
+      TOOLS.ReadFile.toModelOutput({
+        input: { explanation: "read", filePath: "./many" },
+        output,
+        toolCallId: "call",
+      }),
+    ).toMatchObject({
+      value: expect.stringContaining(
+        "(Showing the first 200 of 201 entries. `ls` in bash lists them all.)",
+      ),
+    });
+  });
+
   it("reads a file by its path relative to the chat's folder", async () => {
     const value = await readText({ filePath: "./grep-test.txt" });
     expect(value.content).toContain("async function testGrep");

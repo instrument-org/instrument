@@ -1,3 +1,4 @@
+import { displayLocale } from "./display-locale";
 import {
   nextRunTimes,
   type Schedule,
@@ -54,8 +55,8 @@ export function waitingCaption({
     return "Paused";
   }
   const when = isLast
-    ? `Last one ${runTimeWords(next, now, { inSentence: true })}`
-    : runTimeWords(next, now);
+    ? `Last one ${runTimeWords(next, now, displayLocale, { inSentence: true })}`
+    : runTimeWords(next, now, displayLocale);
   return computer === undefined ? when : `${when} on ${computer}`;
 }
 
@@ -63,13 +64,13 @@ export function waitingCaption({
 export function shortRunTime(at: number, now: number): string {
   const ahead = daysAhead(at, now);
   if (ahead <= 0) {
-    return clockTime(at);
+    return clockTime(at, displayLocale);
   }
   if (ahead === 1) {
     return "Tomorrow";
   }
   return new Date(at).toLocaleDateString(
-    "en-US",
+    displayLocale,
     ahead < 7 ? { weekday: "short" } : { day: "numeric", month: "short" },
   );
 }
@@ -99,8 +100,8 @@ export function runCaption(
   if (data.due !== undefined && ranAt - data.due > LATE_MS) {
     said.push(
       midnight(data.due) === midnight(ranAt)
-        ? `Due at ${clockTime(data.due)}.`
-        : `Due ${runTimeWords(data.due, now, { inSentence: true })}.`,
+        ? `Due at ${clockTime(data.due, displayLocale)}.`
+        : `Due ${runTimeWords(data.due, now, displayLocale, { inSentence: true })}.`,
     );
   }
   const skipped = data.skipped ?? [];
@@ -109,8 +110,8 @@ export function runCaption(
   } else if (skipped.length > 0) {
     const named = skipped.map((at) =>
       midnight(at) === midnight(ranAt)
-        ? clockTime(at)
-        : dayWords(at, now, { inSentence: true }),
+        ? clockTime(at, displayLocale)
+        : dayWords(at, now, displayLocale, { inSentence: true }),
     );
     const words = listed([...new Set(named)]);
     said.push(`Skipped ${words}.`);

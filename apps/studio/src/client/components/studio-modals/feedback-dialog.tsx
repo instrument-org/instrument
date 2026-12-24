@@ -78,7 +78,7 @@ import {
   isSameBuild,
 } from "@/shared/captures";
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
-import { APP_NAME } from "@instrument-org/shared";
+import { shownName, APP_NAME } from "@instrument-org/shared";
 import {
   ActionSchema,
   type ChatId,
@@ -1362,7 +1362,7 @@ function RawFiles({ item }: { item: FeedbackItem }) {
         <div key={file.path}>
           {item.files.length > 1 && (
             <p className="truncate px-1 pb-1.5 text-xs text-muted-foreground">
-              {file.label ?? file.path.split("/").pop()}
+              {file.label ?? shownName(file.path)}
             </p>
           )}
           <pre className="rounded-lg bg-muted/60 px-4 py-3 font-mono text-[11px] leading-[17px] break-all whitespace-pre-wrap text-foreground/90 select-text">
@@ -1603,7 +1603,7 @@ function FieldList({ fields }: { fields: readonly RecordField[] }) {
 
 /** The time of day an error last happened, in the person's own clock. */
 function timeOfDay(at: number) {
-  return new Date(at).toLocaleTimeString([], {
+  return new Date(at).toLocaleTimeString(displayLocale, {
     hour: "numeric",
     minute: "2-digit",
   });

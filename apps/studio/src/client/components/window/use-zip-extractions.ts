@@ -1,3 +1,4 @@
+import { shownName, nameOnDisk } from "@instrument-org/shared";
 import { type FileTab } from "@/client/atoms/window";
 import {
   type FileSystemFileItem,
@@ -16,7 +17,6 @@ import { useEffect, useEffectEvent, useState } from "react";
 
 import { siblingPath } from "./computer-folder-paths";
 import { fileTabOf, hostPathOfItem } from "./finder-actions";
-import { nameOf } from "@/shared/window/host-path";
 
 /** How long an extraction runs before its row shows a ring, so a small zip that is done at once shows none. */
 const RING_AFTER_MS = 300;
@@ -86,7 +86,7 @@ export function useZipExtractions({
     if (!zip) {
       return undefined;
     }
-    const name = nameOf(extraction.destination);
+    const name = shownName(extraction.destination);
     const progress =
       now - extraction.startedAt >= RING_AFTER_MS
         ? extraction.percent / 100
@@ -116,7 +116,7 @@ export function useZipExtractions({
     let expected: string | undefined;
     const made = await extractZip(tab.hostPath, {
       onStart: ({ destination, isFolder }) => {
-        const at = siblingPath(file.path, nameOf(destination));
+        const at = siblingPath(file.path, nameOnDisk(destination));
         expected = isFolder ? `${at}/` : at;
         setSelectedPath(expected);
         focusBrowser();
@@ -138,7 +138,7 @@ export function useZipExtractions({
     // What was made is left selected, as the Finder leaves it, unless the
     // person has picked something else meanwhile. Its name can differ from
     // the row that stood for it, where Windows can't hold the archive's.
-    const at = siblingPath(file.path, nameOf(made.path));
+    const at = siblingPath(file.path, nameOnDisk(made.path));
     const selected = latestSelected.current;
     if (
       selected === null ||

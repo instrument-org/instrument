@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { type Capture, type CaptureMeta, captureUrl } from "@/shared/captures";
 
 /**
@@ -13,7 +14,7 @@ const BAND_HEIGHT = 24;
 const FONT_SIZE = 11;
 const PADDING = 8;
 
-const dateFormat = new Intl.DateTimeFormat(undefined, {
+const dateFormat = new Intl.DateTimeFormat(displayLocale, {
   day: "numeric",
   hour: "numeric",
   minute: "2-digit",

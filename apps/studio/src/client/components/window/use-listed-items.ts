@@ -267,7 +267,9 @@ export function previewOf(
   FileSystemFileItem,
   "inCloud" | "previewAspectRatio" | "previewImageUrl" | "previewIsIcon" | "url"
 > {
-  const version = entry.modifiedAt;
+  // The listing leaves the time out of an entry it could not read, which has
+  // no picture either.
+  const version = entry.modifiedAt ?? "unread";
   const url = getComputerFileUrl({ hostPath: entry.path, version });
   // Its picture would download it; the listing says when it is here.
   if (entry.inCloud) {

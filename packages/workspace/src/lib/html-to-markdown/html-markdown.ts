@@ -3,7 +3,9 @@
 // opencode. Its code is kept as written there, so their later fixes apply,
 // apart from one `!` this repo's stricter index checks ask for, and `lead`:
 // a list marker, `#` or `---` is escaped only where it opens a line, once the
-// line is whole (theirs escapes each word as it comes, mid-sentence too).
+// line is whole (theirs escapes each word as it comes, mid-sentence too), and
+// a closed `<details>` keeps its text (theirs keeps the summary alone), since
+// it is there on the page for a person who opens it.
 // htmlparser2 is pinned to 8.0.2, as opencode pins it: 9 and later keep the
 // open tags with `unshift`, which makes a page nested thousands deep take
 // seconds.
@@ -68,7 +70,6 @@ type Frame = {
   };
   cell?: { start: number };
   caption?: { start: number };
-  details?: { open: boolean; summary: boolean; previous?: Frame["details"] };
 };
 
 type Chunk = string | { raw: string };
@@ -107,7 +108,6 @@ export function convertHTMLToMarkdown(html: string) {
   let tableDepth = 0;
   let fallbackSuppressedDepth = 0;
   let fallbackOmittedDepth = 0;
-  let activeDetails: Frame["details"] | undefined;
   /** The chunk that opens the line being written, when it is text that could
    * turn out to be a marker: `1` may yet be followed by `.` from another tag. */
   let lead: number | undefined;
@@ -373,12 +373,7 @@ export function convertHTMLToMarkdown(html: string) {
         "hidden" in attributes ||
         attributes["aria-hidden"]?.toLowerCase() === "true" ||
         name === "head";
-      const details = activeDetails;
-      if (
-        hidden ||
-        (details && !details.open && !details.summary && name !== "summary")
-      )
-        frame.suppressed = true;
+      if (hidden) frame.suppressed = true;
       stack.push(frame);
       if (frame.suppressed) return;
 
@@ -388,21 +383,6 @@ export function convertHTMLToMarkdown(html: string) {
           activeCode.language = attributes.class.match(
             /(?:language-|lang-)([^\s]+)/,
           )?.[1];
-        return;
-      }
-      if (name === "details") {
-        frame.details = {
-          open: "open" in attributes,
-          summary: false,
-          previous: activeDetails,
-        };
-        activeDetails = frame.details;
-        block();
-        return;
-      }
-      if (name === "summary") {
-        if (details) details.summary = true;
-        block();
         return;
       }
       if (name === "pre") {
@@ -634,14 +614,6 @@ export function convertHTMLToMarkdown(html: string) {
         finishCode(frame.code);
         if (frame.suspendedLink) activeLink = frame.suspendedLink;
         return;
-      }
-      if (name === "summary") {
-        if (activeDetails) activeDetails.summary = false;
-        return block();
-      }
-      if (name === "details") {
-        activeDetails = frame.details?.previous;
-        return block();
       }
       if (name === "dt") {
         inline("**");

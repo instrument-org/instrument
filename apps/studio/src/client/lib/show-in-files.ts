@@ -210,9 +210,9 @@ export async function showSkillFolder(name: string) {
 
 /**
  * The words of a file menu's rows that name a part of the system here: the
- * Trash's, Info's, and the row that shows a thing where it is, which is the
- * system's file manager inside Files itself (`inFiles`) and this window's
- * Show in Files elsewhere.
+ * Trash's, Info's, the system's file manager's, and the row that shows a
+ * thing where it is, which is that file manager inside Files itself
+ * (`inFiles`) and this window's Show in Files elsewhere.
  */
 export function fileRowWords({
   inFiles = false,
@@ -220,6 +220,7 @@ export function fileRowWords({
   const os = osConventions();
   return {
     info: os.files.infoLabel,
+    showInFileManager: os.showInFileManager,
     showInFiles: inFiles ? os.showInFileManager : showInFolderLabel(),
     trash: `Move to ${os.trash}`,
   };

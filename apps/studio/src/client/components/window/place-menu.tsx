@@ -58,10 +58,8 @@ export function PlaceMenu({
         ...(favorite
           ? { favorites: favorite.isFavorite ? "remove" : "add" }
           : {}),
-        // The Open With list already offers the Finder, so a row of its
-        // own would name it twice.
         opensWith: isMacOS(),
-        showsInFiles: !isMacOS(),
+        showsInFiles: true,
       },
       { noun: "item", words: fileRowWords({ inFiles: true }) },
     ),

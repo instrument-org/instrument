@@ -242,6 +242,31 @@ describe("the workspace's host process", () => {
     supervisor.kill();
   });
 
+  it("tells the crash diagnostics of the host's ends the app made, and of no end its port's close came before", async () => {
+    const { startWorkspaceHost } = await load();
+    const { takeEndByApp } = await import("./process-ends-by-app");
+    const byApp: boolean[] = [];
+    // First, as the crash diagnostics are registered before any host starts.
+    appEvents.on("child-process-gone", (_event, details: { name: string }) => {
+      byApp.push(takeEndByApp(details.name));
+    });
+    const supervisor = startWorkspaceHost();
+    const { answerHello, child, crash } = lastHost();
+    answerHello();
+    // A crash, its port's close heard first.
+    ports.at(-1)?.emit("close");
+    crash("crashed");
+    child.stderr.end();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersToNextTimerAsync();
+
+    lastHost().answerHello();
+    supervisor.kill();
+    lastHost().crash("killed");
+
+    expect(byApp).toEqual([false, true]);
+  });
+
   it("never starts a second host, which would be a second writer of this device's records", async () => {
     const { startWorkspaceHost } = await load();
     const supervisor = startWorkspaceHost();

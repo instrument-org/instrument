@@ -11,7 +11,10 @@ import { createORPCClient } from "@orpc/client";
 import ms from "ms";
 
 import { captureServerException } from "./capture-server-exception";
-import { LONGEST_RESTART_DELAY_MS } from "./workspace-host-supervisor";
+import {
+  HOST_HELLO_WAIT_MS,
+  LONGEST_RESTART_DELAY_MS,
+} from "./workspace-host-supervisor";
 import {
   emitHostStarted,
   onHostEnd,
@@ -53,9 +56,11 @@ function wakeStartWaiters(): void {
  * How long a call through `hostClient()` made between two runs of the host
  * process waits for the next run to start before it fails with
  * `WorkspaceNotStartedError`: the supervisor's longest wait before a
- * restart, and time for the restarted run's hello and start.
+ * restart, the restarted run's whole wait for hello, which a slow
+ * computer's load can take much of, and time for its start.
  */
-export const HOST_RUN_WAIT_MS = LONGEST_RESTART_DELAY_MS + ms("15 seconds");
+export const HOST_RUN_WAIT_MS =
+  LONGEST_RESTART_DELAY_MS + HOST_HELLO_WAIT_MS + ms("15 seconds");
 
 /** A run of the host process main has linked (`bindHostRun`). */
 interface LinkedRun {

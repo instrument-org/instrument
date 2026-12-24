@@ -421,9 +421,6 @@ function forkHost({
     }
   });
   const kill = () => {
-    // The supervisor says why it ended the host (`HostSupervisor`), and the
-    // host's faults reach Help through `FAULTS`.
-    noteEndByApp(serviceName);
     const { pid } = child;
     if (pid !== undefined && process.platform !== "win32") {
       try {
@@ -456,6 +453,10 @@ function forkHost({
     },
     kill: () => {
       if (!isEnded) {
+        // The supervisor says why it ended the host (`HostSupervisor`), and
+        // the host's faults reach Help through `FAULTS`. A port that closed
+        // as the process died is not this: that end is filed as it came.
+        noteEndByApp(serviceName);
         kill();
       }
     },

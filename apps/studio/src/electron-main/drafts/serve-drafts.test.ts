@@ -156,6 +156,37 @@ async function wordsOnceRead(
   });
 }
 
+it("applies a change sent while the drafts are read after the ones held before they opened", async () => {
+  workspace.dir = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "serve-drafts-")),
+  );
+  const { apply, drafts, open } = await launch(Promise.resolve());
+  const held = apply({
+    client: "window",
+    ops: [
+      {
+        draft: { createdAt: 1, id: "a", updatedAt: 1, words: "Plan" },
+        type: "create",
+      },
+    ],
+    seq: 1,
+  });
+  // The upgrades are done and the drafts' first read is under way.
+  open();
+  const sent = apply({
+    client: "window",
+    ops: [{ at: 2, id: "a", set: { words: "Plan the trip" }, type: "update" }],
+    seq: 2,
+  });
+  await Promise.all([held, sent]);
+
+  const seen: string[] = [];
+  drafts.watchDrafts((snapshot) => {
+    seen.push(...snapshot.drafts.map((draft) => draft.words));
+  });
+  expect(seen).toEqual(["Plan the trip"]);
+});
+
 describe("a window's changes sent while a launch's upgrades run, and the app quits", () => {
   it("are applied by the next launch once its drafts are open", async () => {
     workspace.dir = fs.realpathSync(

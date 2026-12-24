@@ -95,7 +95,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether react-docx saves an edited Word document without losing parts of it](word-editing-save-fidelity.md): open · Check after: 2027-01-19, or at the next react-docx release whose notes mention editing or export · Last checked: 2026-12-19
 - [Whether the Worked row's line earns its model call](work-summary-line.md): closed 2026-12-10 · Check after: 2026-11-26 · Last checked: 2026-12-10
 - [How the workspace's host process does in real use](workspace-host-in-real-use.md): open · Check after: 2027-01-13, once beta builds with the host have run on the team's computers for three weeks · Last checked: 2026-12-24
-- [Where the workspace process's restart spends its wait for hello](workspace-process-restart-hello.md): open · Check after: 2027-01-12, or the next time the workspace process ends and restarts on a Windows computer running a build with this line · Last checked:...
+- [Where the workspace process's restart spends its wait for hello](workspace-process-restart-hello.md): closed 2026-12-24 · Check after: 2027-01-12, or the next time the workspace process ends and restarts on a Windows computer running a build with this line ·...
 - [Whether two seconds is the right wait for an evicted workspace record](workspace-record-launch-wait.md): open · Check after: 2027-01-18, once a build with the wait has been out for a few weeks · Last checked: never
 
 <!-- index:end -->

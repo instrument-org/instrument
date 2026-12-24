@@ -10,7 +10,7 @@ Electron's Chromium patch (`feat_configure_launch_options_for_service_process.pa
 
 With both streams inherited the patch is skipped, and with both set there is no handle of the app's to look up. Either is safe.
 
-In packaged builds with `["ignore", "inherit", "pipe"]`, none of 11 starts without a stdout came up (5 with `Start-Process`, 6 by `app.relaunch()`). A build of main, whose one utility process inherits both streams, came up in 10 of 10.
+In packaged builds with `["ignore", "inherit", "pipe"]`, none of 11 starts without a stdout came up (5 with `Start-Process`, 6 by `app.relaunch()`). A build of main, whose one utility process inherits both streams, came up in 10 of 10. With the host's stdout ignored instead, 24 of 24 starts without a stdout came up and ran a chat's shell commands: 11 with `Start-Process`, 6 from the Start menu shortcut, and 7 by `app.relaunch()`.
 
 ## Why checks miss it
 

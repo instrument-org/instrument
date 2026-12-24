@@ -189,8 +189,9 @@ export type FeedbackDescription = {
 };
 
 /**
- * A problem from an earlier session waiting in Help until it is sent or
- * dismissed. Repeats of one fingerprint are counted rather than listed.
+ * A problem waiting in Help until it is sent or dismissed: a crash or hang,
+ * or an error the person could not have seen (`reportUnseenError`). Repeats
+ * of one fingerprint are counted rather than listed.
  */
 export const PendingProblemSchema = z.object({
   count: z.number().int().min(1),
@@ -198,8 +199,10 @@ export const PendingProblemSchema = z.object({
   events: z.array(ExceptionEventSchema).optional(),
   fingerprint: z.string(),
   firstAt: z.number(),
-  kind: z.enum(["crash", "hang"]),
+  kind: z.enum(["crash", "error", "hang"]),
   lastAt: z.number(),
+  /** What Help says of an `error`, which can name a chat and is never sent. */
+  shown: z.object({ body: z.string(), title: z.string() }).optional(),
   /** Whether the app only slowed down, running on. */
   slowOnly: z.boolean().optional(),
   title: z.string(),

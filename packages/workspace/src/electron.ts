@@ -428,6 +428,7 @@ export {
 } from "./lib/chat/chat-for-agent";
 export { watchFolder } from "./lib/folder-watch";
 export { chatSessions, chatStartedWithApp, chatTitle } from "./lib/chat-info";
+export { leftOutNotice } from "./lib/report-claude-replay-problem";
 export { osName } from "./lib/get-system-info";
 export { getMimeType } from "./lib/get-mime-type";
 export { serveStaticFile } from "./logic/server/serve-static";

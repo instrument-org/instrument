@@ -14,7 +14,10 @@ import {
   type ReasoningEffort,
   type VideoModelCache,
 } from "@instrument-org/ai-gateway";
-import { type CaptureExceptionFunction } from "@instrument-org/shared";
+import {
+  type CaptureContext,
+  type CaptureExceptionFunction,
+} from "@instrument-org/shared";
 
 import { type HistoryAction } from "./lib/actions/schema";
 import { type AppSettings } from "./lib/app-settings";
@@ -758,6 +761,18 @@ export interface WorkspaceConfig {
   hostedLimiter?: HostedLimiter;
   /** Told about each hosted request our platform refused (no plan, a spent window). */
   reportPlatformRefusal?: ReportPlatformRefusal;
+  /**
+   * Told of an error as bad as a crash that the person has no sign of.
+   * `shown` is what the app says of it to them, which can name a chat and is
+   * never sent; without it they are told nothing.
+   */
+  reportUnseenError?: (
+    error: Error,
+    about: {
+      context?: CaptureContext;
+      shown?: { body: string; title: string };
+    },
+  ) => Promise<void>;
   registryDir: AbsolutePath;
   rootDir: WorkspaceDir;
   /**

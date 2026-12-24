@@ -424,7 +424,7 @@ function versionWords(version: string) {
 
 /**
  * Everything that needs the person, most urgent first: an update ready, a
- * critical notice, a crash or hang to report, then the rest of the notices
+ * critical notice, a problem to report, then the rest of the notices
  * the app and the service have for them, news from the team aside. Help on
  * screen has shown them, so their dot and their toasts go.
  */
@@ -673,7 +673,7 @@ function NoticeCard({ notice }: { notice: BellNotice }) {
   );
 }
 
-/** A crash or hang waiting in Help, to send a report about or let go. */
+/** A problem waiting in Help, to send a report about or let go. */
 function ProblemCard({ problem }: { problem: PendingProblem }) {
   const dismiss = useMutation({
     mutationFn: () =>
@@ -696,11 +696,13 @@ function ProblemCard({ problem }: { problem: PendingProblem }) {
         </Button>
       }
       body={
-        problem.slowOnly
-          ? `A report helps the ${APP_NAME} team find out why.`
-          : crashed
-            ? `${problem.whileStarting ? "It stopped while starting last time. " : ""}A report helps the ${APP_NAME} team fix what went wrong.`
-            : `It may have stopped responding before it was quit. A report helps the ${APP_NAME} team find out why.`
+        problem.shown
+          ? problem.shown.body
+          : problem.slowOnly
+            ? `A report helps the ${APP_NAME} team find out why.`
+            : crashed
+              ? `${problem.whileStarting ? "It stopped while starting last time. " : ""}A report helps the ${APP_NAME} team fix what went wrong.`
+              : `It may have stopped responding before it was quit. A report helps the ${APP_NAME} team find out why.`
       }
       dismissing={dismiss.isPending}
       icon={WarningCircleIcon}

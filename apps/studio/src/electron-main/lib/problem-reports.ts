@@ -95,7 +95,10 @@ const LOG_TAIL_LINES = 30;
 /** How much of the log's end is read to find those lines. */
 const LOG_TAIL_BYTES = 16 * 1024;
 
-/** The problems from earlier sessions, and windows that crashed, still waiting on the person. */
+/** A problem as it is met, before it is counted among the ones waiting. */
+type NewProblem = Omit<PendingProblem, "count" | "firstAt">;
+
+/** The problems still waiting on the person: from earlier sessions, windows that crashed, and errors they could not have seen. */
 export function listPendingProblems(): PendingProblem[] {
   return getProblemsStore().get("pending");
 }
@@ -116,7 +119,8 @@ export async function pendingProblemsAsShown(): Promise<PendingProblem[]> {
   if (shown.length === 0) {
     return shown;
   }
-  return redactPending(shown, await reportAccounts());
+  const known = await reportAccounts();
+  return shown.map((problem) => redactProblem(problem, known));
 }
 
 /**
@@ -147,19 +151,19 @@ export async function reportAccounts(): Promise<
   };
 }
 
-function redactPending(
-  problems: readonly PendingProblem[],
+function redactProblem<T extends NewProblem>(
+  problem: T,
   { accounts, people }: Pick<ReportKnownValues, "accounts" | "people">,
-): PendingProblem[] {
+): T {
   const redactor = reportRedactor({ accounts, people });
-  return problems.map((problem) => ({
+  return {
     ...problem,
     details: redactor.log(problem.details),
     title: redactor.log(problem.title),
     ...(problem.events && {
       events: problem.events.map((event) => redactEvent(redactor, event)),
     }),
-  }));
+  };
 }
 
 function writePendingProblems(problems: PendingProblem[]) {
@@ -177,7 +181,7 @@ export function clearPendingProblem(fingerprint: string) {
  * Adds a problem to the list, or counts it again when one with the same
  * fingerprint is already waiting, so a crash on every launch stays one item.
  */
-function addPendingProblem(problem: Omit<PendingProblem, "count" | "firstAt">) {
+export function addPendingProblem(problem: NewProblem) {
   const problems = listPendingProblems();
   const same = problems.find((p) => p.fingerprint === problem.fingerprint);
   writePendingProblems(
@@ -387,41 +391,49 @@ export function recordFailedStart(launch: PastLaunch) {
  * network and the account, and again when the person turns sending on.
  */
 export async function sendPendingAutomatically() {
-  if (!getMachinePreferences().get("sendErrorReportsAutomatically")) {
-    return;
+  for (const problem of listPendingProblems()) {
+    if (await sendAutomatically(problem)) {
+      clearPendingProblem(problem.fingerprint);
+    }
   }
-  const pending = listPendingProblems();
-  if (pending.length === 0) {
-    return;
+}
+
+/**
+ * Sends a problem without asking, only where the person chose to have error
+ * reports sent automatically. Answers whether it went.
+ */
+export async function sendAutomatically(problem: NewProblem): Promise<boolean> {
+  if (!getMachinePreferences().get("sendErrorReportsAutomatically")) {
+    return false;
   }
   const { accounts, people, unknownAccount } = await reportAccounts();
   if (unknownAccount) {
     // Sent now, the report could still name the account; it waits in
     // Help, where it is redacted again once the account is known.
-    log.info("Holding reports back until the account is known");
-    return;
+    log.info("Holding a report back until the account is known");
+    return false;
   }
-  for (const problem of redactPending(pending, { accounts, people })) {
-    try {
-      await sendReport(
-        {
-          automatic: true,
-          details: problem.details,
-          events: problem.events,
-          fingerprint: problem.fingerprint,
-          kind: problem.kind,
-          surface: problem.kind,
-          title: problem.title,
-        },
-        [],
-        problem.version,
-      );
-      clearPendingProblem(problem.fingerprint);
-    } catch (error) {
-      log.warn(
-        new Error("Could not send a report automatically", { cause: error }),
-      );
-    }
+  const redacted = redactProblem(problem, { accounts, people });
+  try {
+    await sendReport(
+      {
+        automatic: true,
+        details: redacted.details,
+        events: redacted.events,
+        fingerprint: redacted.fingerprint,
+        kind: redacted.kind,
+        surface: redacted.kind,
+        title: redacted.title,
+      },
+      [],
+      redacted.version,
+    );
+    return true;
+  } catch (error) {
+    log.warn(
+      new Error("Could not send a report automatically", { cause: error }),
+    );
+    return false;
   }
 }
 

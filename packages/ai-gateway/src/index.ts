@@ -23,7 +23,10 @@ export {
   claudeCodeEnvironment,
   setClaudeCodeSystemProxy,
 } from "./lib/providers/claude-account/environment";
-export { setClaudeReplayProblemReporter } from "./lib/providers/claude-account/replay-problems";
+export {
+  type ClaudeReplayProblem,
+  setClaudeReplayProblemReporter,
+} from "./lib/providers/claude-account/replay-problems";
 export { closeClaudeAccountSessions } from "./lib/providers/claude-account/language-model";
 export {
   CLAUDE_WEB_SEARCH_TOOL_NAME,

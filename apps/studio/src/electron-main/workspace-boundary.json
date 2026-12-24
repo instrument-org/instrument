@@ -124,6 +124,7 @@
     "keptByNameOnly",
     "lastKnownProxyFor",
     "lastRunTimeBetween",
+    "leftOutNotice",
     "listMemories",
     "liveRead",
     "localRecordsLayout",

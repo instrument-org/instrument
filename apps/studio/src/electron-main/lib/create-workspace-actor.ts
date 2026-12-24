@@ -35,6 +35,7 @@ import { startAppSignInChecks } from "@/electron-main/lib/app-sign-in-check";
 import { guideStepOf } from "@/electron-main/browser-view/page-guides";
 import { hostedLimiter } from "@/electron-main/lib/hosted-limiter";
 import { recordPlatformRefusal } from "@/electron-main/lib/platform-refusals";
+import { reportUnseenError } from "@/electron-main/lib/report-unseen-error";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import {
   getWorkspaceFeatures,
@@ -356,6 +357,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       printing: { pagePictures, pdfOfPage, printSilently },
       pnpmBinPath: getPNPMBinPath(),
       reportPlatformRefusal: recordPlatformRefusal,
+      reportUnseenError,
       refreshExpiredCredentials: async (providerConfigId) => {
         await Promise.all([
           refreshExpiredTokens(providerConfigId),

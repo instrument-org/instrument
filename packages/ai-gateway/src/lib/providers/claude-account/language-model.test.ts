@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { z } from "zod";
 
+import { type ClaudeReplayProblem } from "./replay-problems";
 import { SESSION_CWD } from "./resume-record";
 
 /** One fake Claude Code process: what it was started with, and its output. */
@@ -147,7 +148,7 @@ const SECOND_TURN: LanguageModelV4Message[] = [
 /** The model as a launch of the app has it, with no process or sweep yet. */
 async function launch(
   configDir: string,
-  report: (error: Error, data: object) => void = () => {},
+  report: (problem: ClaudeReplayProblem) => void = () => {},
 ) {
   vi.resetModules();
   const { setClaudeReplayProblemReporter } = await import("./replay-problems");
@@ -566,7 +567,7 @@ it.each([
 /** A step on a transcript of ours, whose process `fail`s before any reply. */
 async function failedReplay(
   fail: (process: FakeProcess, stop: AbortController) => void,
-  report?: (error: Error, data: object) => void,
+  report?: (problem: ClaudeReplayProblem) => void,
 ) {
   const configDir = await mkdtemp(join(tmpdir(), "language-model-"));
   const stop = new AbortController();
@@ -603,10 +604,12 @@ it("goes on as text in the same step when Claude Code does not read the transcri
   expect((await parts).map((part) => part.type)).not.toContain("error");
   expect(text.options.resume).toBeUndefined();
   expect(JSON.stringify(text.received)).toMatch(/hi.*hello.*again/);
-  expect(report).toHaveBeenCalledExactlyOnceWith(
-    new Error("Claude Code did not start on the history written for it"),
-    { claudeCode: "claude", messages: 3 },
-  );
+  expect(report).toHaveBeenCalledExactlyOnceWith({
+    data: { claudeCode: "claude", messages: 3 },
+    error: new Error("Claude Code did not start on the history written for it"),
+    leftOut: false,
+    sessionId: "ses_1",
+  });
 });
 
 it("reports a Claude Code that leaves out history, and gives the next step all of it as text", async () => {
@@ -635,10 +638,12 @@ it("reports a Claude Code that leaves out history, and gives the next step all o
   reply(process, "leaf-1");
   await parts;
 
-  expect(report).toHaveBeenCalledExactlyOnceWith(
-    new Error("Claude Code left out part of the history written for it"),
-    { blocks: 2, claudeCode: "claude", unread: 1 },
-  );
+  expect(report).toHaveBeenCalledExactlyOnceWith({
+    data: { blocks: 2, claudeCode: "claude", unread: 1 },
+    error: new Error("Claude Code left out part of the history written for it"),
+    leftOut: true,
+    sessionId: "ses_1",
+  });
 
   const next = await startStep(model, [
     ...SECOND_TURN,

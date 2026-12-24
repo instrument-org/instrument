@@ -17,7 +17,10 @@ import {
 } from "@/electron-main/lib/notices";
 import { getNoticesStore } from "@/electron-main/stores/machine/notices";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
-import { simulateSandboxOff } from "@instrument-org/workspace/electron";
+import {
+  leftOutNotice,
+  simulateSandboxOff,
+} from "@instrument-org/workspace/electron";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import {
   DEV_INSTANCE_COLORS,
@@ -173,7 +176,7 @@ const trigger = {
   // Puts every kind of notice in Help at once, for working on how
   // Help draws them. The app's own notices are made the way they are in
   // use, so they carry their real words: a crash and a hang from an earlier
-  // session, a restart to finish updating, an install that failed, the
+  // session, a chat Claude read only part of, a restart to finish updating, an install that failed, the
   // sandbox off for programs and for web pages, chats left behind, a folder
   // started over. What only the service or a signed-in account can make is a
   // sample: the default model's account signed out, what's new and an
@@ -200,6 +203,16 @@ const trigger = {
         kind: "hang",
         lastAt: now - 26 * 60 * 60_000,
         title: "Simulated hang",
+      },
+      {
+        count: 1,
+        details: "Simulated error for Help.",
+        fingerprint: `simulated-error-${now}`,
+        firstAt: now - 60_000,
+        kind: "error",
+        lastAt: now - 60_000,
+        shown: leftOutNotice("Weekend trip to Oslo"),
+        title: "Simulated error",
       },
     ]);
     noteUpdate({

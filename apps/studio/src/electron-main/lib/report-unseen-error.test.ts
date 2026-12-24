@@ -3,68 +3,55 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { reportUnseenError } from "./report-unseen-error";
 
 const state = vi.hoisted(() => ({
-  automatic: true,
+  add: vi.fn(),
   record: vi.fn(),
-  send: vi.fn(() => Promise.resolve({ id: "r1" })),
-  unknownAccount: false,
+  sends: true,
 }));
 
-vi.mock("@/electron-main/stores/machine/preferences", () => ({
-  getMachinePreferences: () => ({ get: () => state.automatic }),
-}));
-vi.mock("./electron-logger", () => ({
-  createScopedLogger: () => ({ info: vi.fn(), warn: vi.fn() }),
-}));
+vi.mock("electron", () => ({ app: { getVersion: () => "3.0.0" } }));
 vi.mock("./capture-server-exception", () => ({
-  buildMainExceptionEvent: (error: Error) => ({
-    fingerprint: "f1",
-    message: error.message,
-  }),
+  buildMainExceptionEvent: () => ({ fingerprint: "f1", lastAt: 5 }),
   recordExceptionEvent: state.record,
 }));
 vi.mock("./problem-reports", () => ({
+  addPendingProblem: state.add,
   describeProblem: ({ lead }: { lead: object }) => ({
     details: "details",
     events: [lead],
   }),
-  reportAccounts: () =>
-    Promise.resolve({
-      accounts: [],
-      people: [],
-      unknownAccount: state.unknownAccount,
-    }),
-  reportTitleAsSent: (title: string) => Promise.resolve(title),
-  sendReport: state.send,
+  sendAutomatically: () => Promise.resolve(state.sends),
 }));
 
+const SHOWN = { body: "Check that reply.", title: "Claude missed part" };
+
 beforeEach(() => {
-  state.automatic = true;
-  state.unknownAccount = false;
+  state.sends = false;
 });
 
-it("sends the error at once when error reports go automatically", async () => {
-  await reportUnseenError(new Error("History left out"), "claude-history");
+it("waits in Help when it was not sent", async () => {
+  await reportUnseenError(new Error("History left out"), { shown: SHOWN });
 
   expect(state.record).toHaveBeenCalledOnce();
-  expect(state.send).toHaveBeenCalledExactlyOnceWith({
-    automatic: true,
+  expect(state.add).toHaveBeenCalledExactlyOnceWith({
     details: "details",
-    events: [{ fingerprint: "f1", message: "History left out" }],
+    events: [{ fingerprint: "f1", lastAt: 5 }],
     fingerprint: "error:f1",
     kind: "error",
-    surface: "claude-history",
+    lastAt: 5,
+    shown: SHOWN,
     title: "History left out",
+    version: "3.0.0",
   });
 });
 
 it.each([
-  { name: "reports are not sent automatically", set: { automatic: false } },
-  { name: "the account is unknown", set: { unknownAccount: true } },
-])("only keeps the error while $name", async ({ set }) => {
-  Object.assign(state, set);
+  { name: "it was sent", sends: true, shown: SHOWN },
+  { name: "it cost the person nothing", sends: false, shown: undefined },
+])("says nothing in Help when $name", async ({ sends, shown }) => {
+  state.sends = sends;
 
-  await reportUnseenError(new Error("History left out"), "claude-history");
+  await reportUnseenError(new Error("History left out"), { shown });
 
   expect(state.record).toHaveBeenCalledOnce();
-  expect(state.send).not.toHaveBeenCalled();
+  expect(state.add).not.toHaveBeenCalled();
 });

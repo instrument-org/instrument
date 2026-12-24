@@ -1,16 +1,23 @@
-/** What a report says beside the error: counts, never a word of a chat. */
-type ReplayProblemData = Record<string, number | string>;
+/** A Claude Code that does not read the history written for it. */
+export interface ClaudeReplayProblem {
+  /** What a report says beside the error: counts, never a word of a chat. */
+  data: Record<string, number | string>;
+  error: Error;
+  /**
+   * Whether the model answered without some of the history. Otherwise it got
+   * all of it, as text.
+   */
+  leftOut: boolean;
+  /** The session it was met in, when the request named one. */
+  sessionId: string | undefined;
+}
 
-let reporter: ((error: Error, data: ReplayProblemData) => void) | undefined;
+let reporter: ((problem: ClaudeReplayProblem) => void) | undefined;
 const reported = new Set<string>();
 
-/**
- * Says where a Claude Code that does not read the history written for it is
- * reported. It is the app's to know of and nothing a person can act on: the
- * chat goes on with its history as text.
- */
+/** Says where a Claude Code that does not read history is reported. */
 export function setClaudeReplayProblemReporter(
-  report: (error: Error, data: ReplayProblemData) => void,
+  report: (problem: ClaudeReplayProblem) => void,
 ) {
   reporter = report;
 }
@@ -21,13 +28,22 @@ export function setClaudeReplayProblemReporter(
  */
 export function reportReplayProblem(
   message: string,
-  data: ReplayProblemData,
-  cause?: unknown,
+  {
+    cause,
+    data,
+    leftOut,
+    sessionId,
+  }: Omit<ClaudeReplayProblem, "error"> & { cause?: unknown },
 ) {
   console.warn(`[claude-account] ${message}`, data, cause ?? "");
   if (reported.has(message)) {
     return;
   }
   reported.add(message);
-  reporter?.(new Error(message, { cause }), data);
+  reporter?.({
+    data,
+    error: new Error(message, { cause }),
+    leftOut,
+    sessionId,
+  });
 }

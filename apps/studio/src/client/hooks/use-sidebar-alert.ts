@@ -4,8 +4,8 @@ import { type BellNotice } from "@/shared/notices";
 import { useQuery } from "@tanstack/react-query";
 
 /**
- * What the ?'s dot says, for what waits in Help: a problem (a crash or hang
- * waiting to be sent, or a critical notice, which stays until its cause is
+ * What the ?'s dot says, for what waits in Help: a problem (a crash, a hang
+ * or a serious error waiting to be sent, or a critical notice, which stays until its cause is
  * gone or it is dismissed), something new (a notice not yet seen, or an update ready to
  * install), or nothing.
  */

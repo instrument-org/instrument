@@ -128,7 +128,7 @@ scripts/studio-drive rpc workspace.chats.byId '{"id":"<chat-id>"}' --port 49160
 scripts/studio-drive wait --idle --chat <chat-id> --port 49160
 ```
 
-Every `--port` here is the local end of the tunnel, so the whole driver works against a remote host unchanged: it only ever needs a CDP endpoint. That includes running a chat end to end without the UI (`studio-chrome-devtools`), with one caveat this platform adds nothing to — the seeded workspace carries no credentials, so a live turn needs the `dev` target rather than `dev-seeded`.
+Every `--port` here is the local end of the tunnel, so the whole driver works against a remote host unchanged: it only ever needs a CDP endpoint. That includes running a chat end to end without the UI ([chats-and-shell.md](../studio-chrome-devtools/references/chats-and-shell.md)), with one caveat this platform adds nothing to — the seeded workspace carries no credentials, so a live turn needs the `dev` target rather than `dev-seeded`.
 
 Against an installed build:
 
@@ -149,7 +149,7 @@ Do not use `state`, `goto`, or `modal` against the installed build. They wait fo
 scripts/studio-drive rpc workspace.chats.tasks '{"id":"<chat-id>"}' --port 49161
 ```
 
-Two things it needs on a remote host. Developer Mode has to be on in that machine's own settings, because the preference is checked per call and the bridge cannot turn itself on; a call made while it is off says exactly that. And `wait --idle` needs an explicit `--chat` here, since without one it asks the dev-only handle which chat the active tab is showing.
+Two things it needs on a remote host. Developer Mode has to be on in that machine's app (type `!dev` in its command menu), because the preference is checked per call and the bridge cannot turn itself on; a call made while it is off says exactly that. And `wait --idle` needs an explicit `--chat` here, since without one it asks the dev-only handle which chat the active tab is showing.
 
 Treat screenshots as supporting evidence. Also assert the expected DOM or state, inspect relevant logs, and include the remote commit or installed version in the result.
 
@@ -168,9 +168,7 @@ Stopping either dev target terminates every Studio development process whose com
 A command run straight over SSH lands in a session-0 / network-logon token,
 and that alone fails things that have nothing to do with what is being
 tested: every binary importing USER32 dies with `STATUS_DLL_INIT_FAILED`
-(`0xC0000142`) whatever policy it was given. A sandbox bake-off run that way
-recorded node and git as unable to start under MXC, which went into an
-architecture doc as a blocker and was wrong for two months.
+(`0xC0000142`) whatever policy it was given.
 
 So anything whose result depends on a program actually starting -- a sandbox
 probe, a native command, a benchmark -- runs in the interactive session, the

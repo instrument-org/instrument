@@ -106,21 +106,7 @@ Guidelines:
 
 ## Common Locations
 
-Use product language like:
-
-- Inbox (the chat list)
-- Chat window, composer
-- Compose window (a new chat's draft)
-- Task page
-- App rail
-- Window tab bar
-- Apps home, or a named app
-- Files page
-- Skills page
-- Settings page
-- Welcome or onboarding flow
-- Provider/model picker
-- File viewer
+Name a place as the app does. `packages/workspace/system-skills/instrument-guide/places.md` is generated from the app's own menus and bars, and `SCREENS` in `apps/studio/src/shared/instrument-screens.ts` has each screen's title. The common ones: sidebar, tab group, tab, New Tab, a chat and its reply box, the side panel, Chats, Files, Apps, History, Bookmarks, bookmarks bar, command menu, Settings › <page>, Help, setup.
 
 ## Commit Links
 

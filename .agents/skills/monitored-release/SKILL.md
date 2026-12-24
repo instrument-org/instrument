@@ -30,11 +30,11 @@ Six checks. Skipping one is how a release ships another agent's work, or fails t
 
 **2. Pin the registry.** The script refuses to tag unless `git log HEAD..origin/main` inside `registry/` is empty.
 
-```bash
-cd registry && git fetch origin && git checkout origin/main
-```
+Ask whoever is working in the skills repo whether its main is where they want it, and check that it is green there: a red submodule pin is a red release.
 
-Then commit the gitlink by path from the repo root. Ask whoever is working in the skills repo whether its main is where they want it, and check that it is green there: a red submodule pin is a red release.
+```bash
+pnpm scripts:update-registry     # moves the pin to the skills repo's pushed main and commits it
+```
 
 Then `pnpm --filter @instrument-org/workspace script:check-download-mirror`. A pinned Darkline or LibreOffice build it lists as missing still downloads from its original host, so it doesn't hold the tag, but run the "Sync download mirror" workflow (`gh workflow run sync-download-mirror.yml`) so the release starts on the mirror.
 
@@ -57,7 +57,7 @@ git push origin --delete land/release-<version>
 
 Run a failure once more with `gh run rerun <id> --failed`. One that fails again holds the tag until it is fixed, or until the person says to ship with it.
 
-**4. Know the baseline before calling anything broken.** `check:unused` (knip) has failed across several releases in a row. Check the previous tag out in the same worktree and run `pnpm knip` there before reporting a regression. `--output-logs errors-only` prints nothing for a passing task, so read the final `Tasks: N successful, M total` line rather than reading a quiet log as a full run.
+**4. Read the whole result.** `--output-logs errors-only` prints nothing for a passing task, so read the final `Tasks: N successful, M total` line rather than reading a quiet log as a full run.
 
 **5. Check what the agent is told about the app.** Start this while step 3 runs. It never holds the tag: what it finds goes in the release report, and only a finding that would have the agent tell people to do something harmful waits for a person. Take the range the notes use, from the last published release (`gh release list`) to HEAD.
 
@@ -148,7 +148,7 @@ A beta or alpha tag publishes immediately as a prerelease. **A stable tag lands 
 
 Once a stable release is on the feed, [first-run-check.md](first-run-check.md) installs it as a new person would, on a clean macOS VM, the Windows test host and the Linux VM, and walks the first minutes of use.
 
-Until `docs/plans/winget-first-submission.md` is done, the package is not in winget yet and `winget.yml` submits nothing: on a stable release, raise the first submission in the report. Publishing a stable draft also starts `winget.yml`, which opens the winget-pkgs pull request for the version: `gh run list --workflow=winget.yml --limit 1`, and put the pull request's link (in the run's log) in the report. A failed run is retried with `gh workflow run winget.yml -f tag=v<version>`. The one-time setup, and submitting by hand, are in `docs/architecture/releasing.md#winget`.
+While `docs/plans/winget-first-submission.md` is open, `winget.yml` submits nothing: on a stable release, say in the report where that plan's `Status:` line stands. Publishing a stable draft also starts `winget.yml`, which opens the winget-pkgs pull request for the version: `gh run list --workflow=winget.yml --limit 1`, and put the pull request's link (in the run's log) in the report. A failed run is retried with `gh workflow run winget.yml -f tag=v<version>`. The one-time setup, and submitting by hand, are in `docs/architecture/releasing.md#winget`.
 
 The release body is the tag's notes followed by the **Full Changelog** and **Skills Changelog** compare links. Open it and check it rendered. A correction goes in with `gh release edit v<version> --notes-file <path>`, which reaches the release page and the app's changelog, but not the Slack post already made.
 
@@ -173,7 +173,7 @@ When asked to follow the release with What's new pictures or videos, the notes g
    wrangler r2 object put instrument-releases/whats-new/<version>/zoom.mp4 --file zoom.mp4 --content-type video/mp4 --remote
    ```
 
-   They are served from `https://releases.tryinstrument.com/whats-new/<version>/`, the only place the app loads What's new media from. Builds from 3.0 also load them from `releases.instrument.work`, but every build reads the tryinstrument.com address, so the notes use that one. A retake goes up under a new name, since the edge may keep the old file a while.
+   They are served from `https://releases.tryinstrument.com/whats-new/<version>/`. Use that address in the notes: every build reads it, and only builds from 3.0 read `releases.instrument.work`. A retake goes up under a new name, since the edge may keep the old file a while.
 4. Edit the notes: set the note to `status: ready`, and under each feature's bullet add its media in an HTML comment on an indented line of its own, a still alone or a still linked to its video:
 
    ```markdown
@@ -217,4 +217,4 @@ While a stable release is still rolling out, `pnpm --filter @instrument/rollout 
 
 ## Reporting it
 
-Name the sha you verified and where you verified it, which checks passed, and which failed against the baseline you compared them to. "Tests pass" from the shared checkout is not a claim about the tag. Say plainly what you left out and why, especially any agent's work you tagged around. Then what step 5 found: claims the code no longer bears out, changes the guide doesn't cover, what the person gained that the agent did not, and the questions' tally with every wrong reply, the ones new in this release first.
+Name the sha you verified and where you verified it, and which checks passed and failed. "Tests pass" from the shared checkout is not a claim about the tag. Say plainly what you left out and why, especially any agent's work you tagged around. Then what step 5 found: claims the code no longer bears out, changes the guide doesn't cover, what the person gained that the agent did not, and the questions' tally with every wrong reply, the ones new in this release first.

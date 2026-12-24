@@ -53,7 +53,7 @@ Build here first. Start a cloud build (`preview.yml`) only when the person asked
 
 ## Focus and ordering bugs
 
-A race between a real press and the window's focus (a page losing the keyboard after a click) never shows over CDP input. The recipe, a VM, real presses through `drive-host-desktop` and the window slowed with `run --slow`, is in `studio-chrome-devtools` under "Ordering bugs".
+A race between a real press and the window's focus (a page losing the keyboard after a click) never shows over CDP input. The recipe, a VM, real presses through `drive-host-desktop` and the window slowed with `run --slow`, is in [states-and-input.md](../studio-chrome-devtools/references/states-and-input.md) under "Ordering bugs".
 
 ## Privacy prompts
 

@@ -1,11 +1,11 @@
 ---
 name: chat-database-query
-description: Read a chat database with safe read-only SQL, and read a chat's records where there is no database. Use when an Instrument chat or task investigation needs raw messages, parts, sessions, or any other stored records.
+description: Read a chat's stored records (messages, parts, sessions, settings) with jq, or with read-only SQL where an older chat still has a database. Use when a chat investigation needs raw records that a transcript or digest leaves out.
 ---
 
 # Chat Database Query
 
-A chat keeps its conversation in records now: one append-only JSONL file per session per device in its record folder. There is a database to query only where one still exists, which is a chat the converter has not reached, the copy it set aside when it did (`set-aside/chat-db/<chat>.db` in the workspace's machine folder), or a task store a 1.x install left. For a chat on this build, read the records (below) or render a transcript with the `session-transcript` skill.
+A chat keeps its conversation in records: one append-only JSONL file per session per device in its record folder. There is a database to query only where one still exists, which is a chat the converter has not reached, the copy it set aside when it did (`set-aside/chat-db/<chat>.db` in the workspace's machine folder), or a task store a 1.x install left. For a chat on this build, read the records (below) or render a transcript with the `session-transcript` skill.
 
 ## A chat's records
 

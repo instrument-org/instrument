@@ -555,6 +555,11 @@ export function Omnibar({
         aria-activedescendant={
           isListShown && rows.length > 0 ? `${listId}-${highlight}` : undefined
         }
+        // A tab with nowhere to show is worked from its field, unless a
+        // composer in it goes first.
+        {...(resting === undefined && takesCaret
+          ? { "data-keyboard-home": "3", tabIndex: 0 }
+          : {})}
         aria-autocomplete="both"
         aria-controls={isListShown ? listId : undefined}
         aria-expanded={isListShown}

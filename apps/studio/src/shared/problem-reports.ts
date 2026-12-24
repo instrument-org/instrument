@@ -1,4 +1,5 @@
 import { ExceptionEventSchema } from "@instrument-org/shared/exceptions";
+import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { z } from "zod";
 
 /** The most exception events one report carries. */
@@ -201,8 +202,21 @@ export const PendingProblemSchema = z.object({
   firstAt: z.number(),
   kind: z.enum(["crash", "error", "hang"]),
   lastAt: z.number(),
+  /** Whether the report went on its own, so Help offers no way to send one. */
+  sent: z.boolean().optional(),
   /** What Help says of an `error`, which can name a chat and is never sent. */
-  shown: z.object({ body: z.string(), title: z.string() }).optional(),
+  shown: z
+    .object({
+      body: z.string(),
+      /** The chat to look at, which Help offers to open. */
+      chatId: ChatIdSchema.optional(),
+      /** Whether it helps the person once the report went on its own: something to do, or to not be caught out by. */
+      evenIfSent: z.boolean().optional(),
+      /** What is wrong until it works again, when Help drops it (`clearProblemsUntil`). */
+      until: z.enum(["chats-sync"]).optional(),
+      title: z.string(),
+    })
+    .optional(),
   /** Whether the app only slowed down, running on. */
   slowOnly: z.boolean().optional(),
   title: z.string(),

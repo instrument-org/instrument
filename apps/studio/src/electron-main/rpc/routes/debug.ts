@@ -18,6 +18,7 @@ import {
 import { getNoticesStore } from "@/electron-main/stores/machine/notices";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
 import {
+  ChatIdSchema,
   leftOutNotice,
   simulateSandboxOff,
 } from "@instrument-org/workspace/electron";
@@ -211,7 +212,10 @@ const trigger = {
         firstAt: now - 60_000,
         kind: "error",
         lastAt: now - 60_000,
-        shown: leftOutNotice("Weekend trip to Oslo"),
+        shown: leftOutNotice({
+          id: ChatIdSchema.parse("2026-12-24-weekend-trip-to-oslo"),
+          title: "Weekend trip to Oslo",
+        }),
         title: "Simulated error",
       },
     ]);

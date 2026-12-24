@@ -14,6 +14,7 @@ import { logger } from "./electron-logger";
 import { captureServerException } from "./capture-server-exception";
 import { workspaceMachineDir } from "./get-workspace-folder";
 import { recordsCopierLauncherPath } from "./mac-native";
+import { clearProblemsUntil } from "./problem-reports";
 import { reportUnseenError } from "./report-unseen-error";
 import { workspaceDbFileOf } from "./workspaces";
 
@@ -65,10 +66,15 @@ export function startRecordsCopier({
       void reportUnseenError(error, {
         context: { area: "workspace" },
         shown: {
-          body: `Your latest chats are saved on this computer, but may be missing from your ${APP_NAME} folder and your other computers. A report helps the ${APP_NAME} team find out why.`,
+          body: `Your latest chats are saved on this computer, but may be missing from your ${APP_NAME} folder and your other computers.`,
+          evenIfSent: true,
           title: "Chats aren’t syncing",
+          until: "chats-sync",
         },
       }).catch(captureServerException);
+    },
+    onRunsWell: () => {
+      clearProblemsUntil("chats-sync");
     },
     onNote: (message) => {
       logger.info(`Records copier: ${message}`);

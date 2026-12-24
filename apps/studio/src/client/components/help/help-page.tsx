@@ -43,6 +43,7 @@ import { SCREENS } from "@/shared/instrument-screens";
 import { type BellNotice } from "@/shared/notices";
 import { type PendingProblem } from "@/shared/problem-reports";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
+import { chatHref } from "@/shared/window/window-href";
 import { APP_NAME, SUPPORT_URL } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
@@ -673,6 +674,23 @@ function NoticeCard({ notice }: { notice: BellNotice }) {
   );
 }
 
+function OpenChatButton({ chat }: { chat: ChatId }) {
+  const { onAuxClick, onClick } = useOpenGestures({
+    href: chatHref(chat),
+    kind: "screen",
+  });
+  return (
+    <Button
+      onAuxClick={onAuxClick}
+      onClick={onClick}
+      size="sm"
+      variant="secondary"
+    >
+      Open chat
+    </Button>
+  );
+}
+
 /** A problem waiting in Help, to send a report about or let go. */
 function ProblemCard({ problem }: { problem: PendingProblem }) {
   const dismiss = useMutation({
@@ -683,21 +701,27 @@ function ProblemCard({ problem }: { problem: PendingProblem }) {
     },
   });
   const crashed = problem.kind === "crash";
+  const { shown } = problem;
   return (
     <HelpCard
       actions={
-        <Button
-          onClick={() => {
-            openReportDialog(pendingProblemReport(problem));
-          }}
-          size="sm"
-        >
-          Send a report
-        </Button>
+        <>
+          {shown?.chatId && <OpenChatButton chat={shown.chatId} />}
+          {!problem.sent && (
+            <Button
+              onClick={() => {
+                openReportDialog(pendingProblemReport(problem));
+              }}
+              size="sm"
+            >
+              Send a report
+            </Button>
+          )}
+        </>
       }
       body={
-        problem.shown
-          ? problem.shown.body
+        shown
+          ? `${shown.body} ${problem.sent ? `A report was sent to the ${APP_NAME} team.` : `A report helps the ${APP_NAME} team find out why.`}`
           : problem.slowOnly
             ? `A report helps the ${APP_NAME} team find out why.`
             : crashed

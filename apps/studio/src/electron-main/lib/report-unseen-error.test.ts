@@ -70,3 +70,16 @@ it("sends one error once, however often it is met", async () => {
   expect(state.record).toHaveBeenCalledTimes(2);
   expect(state.send).toHaveBeenCalledOnce();
 });
+
+it("still shows one that was sent where that helps the person, saying it was", async () => {
+  state.fingerprint = "f3";
+  state.send.mockResolvedValue(true);
+
+  await reportUnseenError(new Error("History left out"), {
+    shown: { ...SHOWN, evenIfSent: true },
+  });
+
+  expect(state.add).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ fingerprint: "error:f3", sent: true }),
+  );
+});

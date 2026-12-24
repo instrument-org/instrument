@@ -177,6 +177,17 @@ export function clearPendingProblem(fingerprint: string) {
   );
 }
 
+/** Takes out the problems that said something was not working, once it works again. */
+export function clearProblemsUntil(
+  works: NonNullable<NonNullable<PendingProblem["shown"]>["until"]>,
+) {
+  const problems = listPendingProblems();
+  const left = problems.filter((p) => p.shown?.until !== works);
+  if (left.length < problems.length) {
+    writePendingProblems(left);
+  }
+}
+
 /**
  * Adds a problem to the list, or counts it again when one with the same
  * fingerprint is already waiting, so a crash on every launch stays one item.
@@ -392,7 +403,16 @@ export function recordFailedStart(launch: PastLaunch) {
  */
 export async function sendPendingAutomatically() {
   for (const problem of listPendingProblems()) {
-    if (await sendAutomatically(problem)) {
+    if (problem.sent || !(await sendAutomatically(problem))) {
+      continue;
+    }
+    if (problem.shown?.evenIfSent) {
+      writePendingProblems(
+        listPendingProblems().map((p) =>
+          p.fingerprint === problem.fingerprint ? { ...p, sent: true } : p,
+        ),
+      );
+    } else {
       clearPendingProblem(problem.fingerprint);
     }
   }

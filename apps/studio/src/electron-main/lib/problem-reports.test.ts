@@ -705,6 +705,44 @@ describe("problem reports", () => {
     expect(body).not.toContain("Oslo");
   });
 
+  it("keeps a sent problem that still helps the person, and sends it once", async () => {
+    const send = vi.fn(() => Promise.resolve(Response.json({ id: "r1" })));
+    vi.stubGlobal("fetch", send);
+    const problem = {
+      details: "details",
+      kind: "error" as const,
+      lastAt: 5,
+      title: "It broke",
+    };
+    reports.addPendingProblem({
+      ...problem,
+      fingerprint: "error:helps",
+      shown: {
+        body: "Chats may be missing.",
+        evenIfSent: true,
+        title: "Chats aren’t syncing",
+        until: "chats-sync",
+      },
+    });
+    reports.addPendingProblem({
+      ...problem,
+      fingerprint: "error:does-not",
+      shown: { body: "Some may be missing.", title: "Part of a chat" },
+    });
+    preferences.sendErrorReportsAutomatically = true;
+
+    await reports.sendPendingAutomatically();
+    await reports.sendPendingAutomatically();
+
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(reports.listPendingProblems()).toMatchObject([
+      { fingerprint: "error:helps", sent: true },
+    ]);
+
+    reports.clearProblemsUntil("chats-sync");
+    expect(reports.listPendingProblems()).toEqual([]);
+  });
+
   it("holds a problem back from sending automatically while the account is unknown", async () => {
     const send = vi.fn();
     vi.stubGlobal("fetch", send);

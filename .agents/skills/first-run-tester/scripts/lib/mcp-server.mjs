@@ -203,8 +203,7 @@ async function firstLaunchSignIn() {
     return;
   }
   const account = JSON.parse(readFileSync(FIRST_LAUNCH_ACCOUNT, "utf8"));
-  await screen.refresh(undefined, screenOf);
-  const outcome = await screen.evaluate(`(async () => {
+  const signIn = `(async () => {
     const it = await window.__studioDebug.rpc("setup.live.state");
     const { value } = await it.next();
     await it.return?.();
@@ -224,7 +223,21 @@ async function firstLaunchSignIn() {
     }
     await rpcClient.preferences.setDeveloperMode.call({ enabled: false });
     return "signed in";
-  })()`);
+  })()`;
+  // Setup loads its window again as it places the workspace, and a page still
+  // loading has nothing to ask, so one that fails is asked again for a while.
+  let outcome;
+  for (const until = Date.now() + 30_000; outcome === undefined; ) {
+    try {
+      await screen.refresh(undefined, screenOf);
+      outcome = await screen.evaluate(signIn);
+    } catch (error) {
+      if (Date.now() > until) {
+        throw error;
+      }
+      await sleep(500);
+    }
+  }
   if (outcome !== "signed in") {
     return;
   }

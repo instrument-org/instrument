@@ -6,11 +6,12 @@
 //              its button's label; the server's sign-in happens unseen, and a
 //              screen greets the seeded name
 //   a reply    the chat the app lands in, a first message, a reply
+//   the rig    its skills, and the windows macOS draws (lib/proof-rig.mjs)
 //
 // What a step did is checked from outside the tester's view: the chat's
 // records on disk and the tool server's own log.
 //
-//   FRT_FIRST_LAUNCH_ACCOUNT=<account file> node proof-fresh.mjs --port <cdp port> --inspect <port> --run <run folder> --chats <chats folder>
+//   FRT_FIRST_LAUNCH_ACCOUNT=<account file> node proof-fresh.mjs --port <cdp port> --inspect <port> --run <run folder> --chats <chats folder> --home <stand-in home> --checkout <studio checkout> --booted <when, ISO>
 
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -18,6 +19,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { createInterface } from "node:readline";
 
+import { proveRig } from "./lib/proof-rig.mjs";
 import { connect } from "./lib/screen.mjs";
 
 const argv = process.argv.slice(2);
@@ -222,6 +224,15 @@ try {
   check("a first message in a new chat got a reply", replied);
   await call("look");
   shots.reply = calls.length;
+  await proveRig({
+    booted: flag("--booted"),
+    call,
+    check,
+    checkout: flag("--checkout"),
+    home: flag("--home"),
+    main,
+    own: OWN,
+  });
 } catch (error) {
   outcome = `FAILED: ${error.message}`;
 }

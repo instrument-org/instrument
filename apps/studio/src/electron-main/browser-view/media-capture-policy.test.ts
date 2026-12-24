@@ -14,6 +14,12 @@ const clicked = {
 describe("deciding a page's request for the microphone or camera", () => {
   it.each([
     ["a click just now", {}, 1500, "ask"],
+    [
+      "a click just now in a popup shown as a tab",
+      { record: { entry: {}, role: "popup", userInputAt: 1000 } },
+      1500,
+      "ask",
+    ],
     ["a click at the window's edge", {}, 1000 + USER_INPUT_WINDOW_MS, "ask"],
     [
       "an origin granted before, with no fresh click",
@@ -52,8 +58,8 @@ describe("deciding a page's request for the microphone or camera", () => {
 
   it.each([
     [
-      "a popup the page opened",
-      { record: { role: "popup", userInputAt: 1000 } },
+      "a popup in a window of its own",
+      { record: { entry: null, role: "popup", userInputAt: 1000 } },
     ],
     ["a parked tab", { shown: false }],
     ["a parked tab granted before", { grantedBefore: true, shown: false }],
@@ -83,8 +89,14 @@ describe("deciding a page's request to share a screen or window", () => {
     ["a click at the window's edge", {}, 1000 + USER_INPUT_WINDOW_MS, true],
     ["a click too long ago", {}, 1001 + USER_INPUT_WINDOW_MS, false],
     [
-      "a popup the page opened",
-      { record: { role: "popup", userInputAt: 1000 } },
+      "a popup shown as a tab",
+      { record: { entry: {}, role: "popup", userInputAt: 1000 } },
+      1500,
+      true,
+    ],
+    [
+      "a popup in a window of its own",
+      { record: { entry: null, role: "popup", userInputAt: 1000 } },
       1500,
       false,
     ],

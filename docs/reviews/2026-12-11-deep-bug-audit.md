@@ -136,7 +136,7 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### R. Adopted popup `WebContentsView` tabs leak processes on close/handoff, orphan overlays, crash on Electron 41+ destroy, and break permissions and agent keyboard input
 
-- Status: open
+- Status: fixed. The agent keyboard focus half is gone: `guestHoldsKeyboardFocus` went with `typeWithoutFocus` (41247ec074). Full screen in a popup tab is not yet checked in the running app.
 - Impact: high (leaked native views/processes, cross-window overlay corruption, RPC crash, broken OAuth/meeting app handoffs and agent typing in popup tabs)
 - Fix size: small-medium
 - Where: [manager.ts:1447-1471](/apps/studio/src/electron-main/browser-view/manager.ts#L1447-L1471), [manager.ts:1557-1567](/apps/studio/src/electron-main/browser-view/manager.ts#L1557-L1567), [manager.ts:1830-1846](/apps/studio/src/electron-main/browser-view/manager.ts#L1830-L1846), [manager.ts:2549-2586](/apps/studio/src/electron-main/browser-view/manager.ts#L2549-L2586), [dispatch-command.ts:1211-1235](/apps/studio/src/electron-main/browser-view/dispatch-command.ts#L1211-L1235), [guest-session.ts:100-103](/apps/studio/src/electron-main/browser-view/guest-session.ts#L100-L103)

@@ -1931,9 +1931,16 @@ function createBrowserViewManager(): BrowserViewManager {
       entry.lastAgentCommandAt = opener.lastAgentCommandAt;
     }
     entry.disposers.add(() => {
-      window?.contentView.removeChildView(view);
-      if (!popup.isDestroyed()) {
-        popup.close();
+      // The window it is in now, which a move may have changed.
+      const now = hostOf(targetId);
+      try {
+        if (now && !now.isDestroyed()) {
+          BrowserWindow.fromWebContents(now)?.contentView.removeChildView(view);
+        }
+      } finally {
+        if (!popup.isDestroyed()) {
+          popup.close();
+        }
       }
     });
     entries.set(targetId, entry);
@@ -2028,9 +2035,10 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       // A guest not yet mounted goes to a window that can mount it; one that
       // was is gone with its window, and comes back when its tab is shown.
-      // A spare was its window's alone, and goes with it either way.
+      // A spare was its window's alone, and goes with it either way, as does
+      // a popup, whose page no tab can load again.
       for (const entry of entries.values()) {
-        if (entry.hostId === host.id && entry.spare) {
+        if (entry.hostId === host.id && (entry.spare || entry.popupView)) {
           destroyEntry(entries, entry.targetId);
         } else if (entry.hostId === host.id && !hasGuest(entry)) {
           entry.hostId = null;
@@ -2337,6 +2345,10 @@ function createBrowserViewManager(): BrowserViewManager {
     const fromWindow =
       from && !from.isDestroyed() ? BrowserWindow.fromWebContents(from) : null;
     fromWindow?.contentView.removeChildView(view);
+    // The overlay is the old window's; the new one lays its own.
+    const overlay = popupOverlays.get(entry.targetId);
+    popupOverlays.delete(entry.targetId);
+    overlay?.close();
     view.setVisible(false);
     window.contentView.addChildView(view);
     entry.hostId = webContentsId;
@@ -3442,8 +3454,12 @@ function createBrowserViewManager(): BrowserViewManager {
         : null;
     },
     placePopup: (targetId, bounds) => {
-      const view = entries.get(targetId)?.popupView;
-      if (view && !view.webContents.isDestroyed()) {
+      const entry = entries.get(targetId);
+      const view = entry?.popupView;
+      // The entry's page, which is the view's while both are there: a
+      // destroyed view's own can be gone.
+      const page = entry?.webContents;
+      if (view && page && !page.isDestroyed()) {
         placePopupView(view, bounds);
         popupOverlays
           .get(targetId)

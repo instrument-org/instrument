@@ -5,6 +5,7 @@ import {
   type InputEvent,
   type Session,
   type WebContents,
+  webContents,
   webFrameMain,
 } from "electron";
 
@@ -154,6 +155,34 @@ export function isHeldForMedia(
       (record.soundChangedAt > 0 &&
         now - record.soundChangedAt < RECENT_SOUND_MS))
   );
+}
+
+/**
+ * Whether a record is a tab's guest: a `webview`, or a page's popup shown as
+ * a tab (`adoptPopup` in manager.ts), which is bound to its tab's entry. A
+ * popup left a window of its own is no tab's.
+ */
+export function isTabGuest(
+  record: (Pick<GuestRecord, "role"> & { entry?: null | object }) | undefined,
+): boolean {
+  return (
+    record?.role === "webview" ||
+    (record?.role === "popup" && record.entry != null)
+  );
+}
+
+/**
+ * The page of the app window a tab's guest is in: a `webview`'s embedder,
+ * and for a popup shown as a tab, which has none, its tab's window. Null
+ * for any other contents, and once that window has gone.
+ */
+export function hostOfGuest(contents: WebContents): null | WebContents {
+  const hostId = guests.get(contents.id)?.entry?.hostId;
+  // Typed as always there, and null for a contents that is no `webview`.
+  const embedder = contents.hostWebContents as null | WebContents;
+  const host =
+    embedder ?? (hostId == null ? null : (webContents.fromId(hostId) ?? null));
+  return host && !host.isDestroyed() ? host : null;
 }
 
 const keyOf = ({ processId, routingId }: FrameId) =>

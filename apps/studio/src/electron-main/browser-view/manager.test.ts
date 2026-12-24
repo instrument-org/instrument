@@ -918,7 +918,7 @@ describe("getBrowserViewManager", () => {
       expect(opensInFront()).toBe(true);
     });
 
-    it.fails("closes a popup's hung page with its tab, after the window it opened in has gone", async () => {
+    it("closes a popup's hung page with its tab, after the window it opened in has gone", async () => {
       const windowOf = (hostId: number) => {
         const state = { isDestroyed: false };
         const useView = () => {

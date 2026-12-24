@@ -1,6 +1,7 @@
 import type { GuestRecord } from "./guest-registry";
 
 import { personJustUsedTab } from "./external-app-links";
+import { isTabGuest } from "./guest-registry";
 
 /**
  * Whether a page may go into HTML full screen (a video's full-screen button,
@@ -19,7 +20,9 @@ import { personJustUsedTab } from "./external-app-links";
 export function mayEnterFullScreen(
   guest: {
     record:
-      | Pick<GuestRecord, "htmlFullScreen" | "role" | "userInputAt">
+      | (Pick<GuestRecord, "htmlFullScreen" | "role" | "userInputAt"> & {
+          entry?: null | object;
+        })
       | undefined;
     /** Whether a slot in the guest's window shows it, as the renderer pool last reported. */
     shown: boolean;
@@ -27,7 +30,7 @@ export function mayEnterFullScreen(
   },
   now = Date.now(),
 ): boolean {
-  if (guest.record?.role === "webview" && guest.record.htmlFullScreen) {
+  if (isTabGuest(guest.record) && guest.record?.htmlFullScreen === true) {
     return true;
   }
   return (

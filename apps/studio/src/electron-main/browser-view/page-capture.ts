@@ -25,7 +25,7 @@ import {
   webFrameMain,
 } from "electron";
 
-import { guests } from "./guest-registry";
+import { guests, hostOfGuest, isTabGuest } from "./guest-registry";
 import { log } from "./log";
 import { mediaDecision } from "./media-capture-policy";
 
@@ -331,17 +331,14 @@ export function handleMediaRequest(
   const types = details.mediaTypes ?? [];
   const frameTypes = details.isMainFrame === true ? [] : types;
   const record = guests.get(contents.id);
-  const host = contents.hostWebContents;
+  const host = hostOfGuest(contents);
   const site = siteOf(origin);
   const asked = {
     grantedBefore: !!origin && pages.get(contents.id)?.granted === origin,
     record,
     settings: types.map((type) => settingOf(site, type)),
     shown: record?.entry?.shown ?? false,
-    windowFocused:
-      !!host &&
-      !host.isDestroyed() &&
-      !!BrowserWindow.fromWebContents(host)?.isFocused(),
+    windowFocused: !!host && !!BrowserWindow.fromWebContents(host)?.isFocused(),
   };
   const decision =
     !origin || types.length === 0 ? "refuse" : mediaDecision(asked);
@@ -375,8 +372,8 @@ export function handleMediaRequest(
     return;
   }
   // A tab's page, which the person can allow or unblock from its omnibar; a
-  // popup has none.
-  if (record?.role === "webview" && origin) {
+  // popup left a window of its own has none.
+  if (isTabGuest(record) && origin) {
     const state = stateOf(contents);
     const devices = {
       ...devicesOf(types),

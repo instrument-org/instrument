@@ -14,12 +14,15 @@ import { ChatWrites } from "../../src/lib/chat-writes";
 import { newMessage } from "../../src/lib/new-message";
 import { type ChatId } from "../../src/schemas/chat-id";
 import { type SessionMessage } from "../../src/schemas/session/message";
+import { type SessionMessagePart } from "../../src/schemas/session/message-part";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
 import { StoreId } from "../../src/schemas/store-id";
 
 export interface SeededTurn {
   /** What the person typed. */
   ask: string;
+  /** The commands the reply ran first, and what each printed. */
+  calls?: readonly { command: string; output: string }[];
   /** The reply the chat gave. */
   reply: string;
   /** What the window showed as the message was sent. */
@@ -28,6 +31,37 @@ export interface SeededTurn {
 
 /** Spacing between seeded messages, so their ids and times keep their order. */
 const MESSAGE_SPACING_MS = 10;
+
+/** A finished bash call, as the records keep one. */
+export function bashCall(
+  messageId: StoreId.Message,
+  sessionId: StoreId.Session,
+  at: Date,
+  command: string,
+  output: string,
+): SessionMessagePart.Type {
+  return {
+    input: { command, explanation: "running it", yieldMs: 10_000 },
+    metadata: {
+      createdAt: at,
+      endedAt: at,
+      id: StoreId.newPartId(),
+      messageId,
+      sessionId,
+    },
+    output: {
+      command,
+      commands: [command.split(" ")[0] ?? command],
+      durationMs: 4000,
+      exitCode: 0,
+      omittedBytes: 0,
+      output,
+    },
+    state: "output-available",
+    toolCallId: `call-${StoreId.newPartId()}`,
+    type: "tool-bash",
+  };
+}
 
 export async function seedChatHistory({
   chatId,
@@ -73,6 +107,9 @@ export async function seedChatHistory({
         sessionId,
       },
       parts: [
+        ...(turn.calls ?? []).map(({ command, output }) =>
+          bashCall(replyId, sessionId, createdAt, command, output),
+        ),
         {
           metadata: {
             createdAt,

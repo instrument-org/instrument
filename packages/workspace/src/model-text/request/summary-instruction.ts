@@ -52,4 +52,4 @@ The last answer to this was not the summary. Tools do nothing here. Write the su
  * work in progress and what remains, which the next window needs most.
  */
 export const CUT_OFF_NOTE =
-  "[This summary was cut off at its length limit. The conversation's transcript has what it does not cover.]";
+  "[This summary was cut off at its length limit. The chat's record has what it does not cover.]";

@@ -57,6 +57,7 @@ import { BROWSER_SELECTION_EVALS } from "./browser-selection";
 import { BROWSER_TYPING_EVALS } from "./browser-typing";
 import { VIEWPORT_WIDTH_EVALS } from "./viewport-width";
 import { CHAT_HISTORY_EVALS } from "./chat-history";
+import { OWN_RECORD_EVALS } from "./own-record";
 import { ASKING_EVALS } from "./asking";
 import { BOOKMARKS_EVALS } from "./bookmarks";
 import { CHATS_ORGANIZE_EVALS } from "./chats-organize";
@@ -197,6 +198,7 @@ export const EVALS = [
   ...BROWSER_TYPING_EVALS,
   ...VIEWPORT_WIDTH_EVALS,
   ...CHAT_HISTORY_EVALS,
+  ...OWN_RECORD_EVALS,
   ...ASKING_EVALS,
   ...BOOKMARKS_EVALS,
   ...CHATS_ORGANIZE_EVALS,

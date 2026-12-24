@@ -7,6 +7,7 @@ import { FOLDER_VARIABLES, PROJECT_FILE_NAME } from "../../constants";
 import {
   CHATS_ARE_THE_CHATS,
   CHATS_COMMAND,
+  THIS_CHAT_LEFT_OUT,
 } from "../../model-text/commands/chats-command";
 import { type ChatId } from "../../schemas/chat-id";
 import { recordChatChange } from "../chat-changes";
@@ -630,7 +631,7 @@ Read a chat whole in its folder under $INSTRUMENT_CHATS.`,
   },
   text: ({ chats, omitted }) =>
     chats.length === 0
-      ? "No chats match."
+      ? `No other chats match. ${THIS_CHAT_LEFT_OUT}`
       : `${omitted > 0 ? `${chats.length} of ${chats.length + omitted} chats` : `${chats.length} ${chats.length === 1 ? "chat" : "chats"}`}, newest first (id, began, last active, title, then its turns):\n\n${chats
           .map(
             (chat) =>
@@ -645,7 +646,7 @@ Read a chat whole in its folder under $INSTRUMENT_CHATS.`,
           )
           .join(
             "\n\n",
-          )}${omitted > 0 ? `\n\n${omitted} more; --limit lists more.` : ""}`,
+          )}${omitted > 0 ? `\n\n${omitted} more; --limit lists more.` : ""}\n\n${THIS_CHAT_LEFT_OUT}`,
 });
 
 export const chatsRename = defineCapability({

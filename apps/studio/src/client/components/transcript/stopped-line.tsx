@@ -1,13 +1,23 @@
 import { APP_NAME } from "@instrument-org/shared";
+import {
+  type ChatId,
+  type PersonFiles,
+  savedFilesOf,
+  type Turn,
+} from "@instrument-org/workspace/client";
 import { StopCircleIcon } from "@phosphor-icons/react/StopCircle";
 import { createContext, use } from "react";
 
+import { FilePathsGrid } from "../agent-files-block";
 import { ChatLine } from "../chat-line";
+import { MarkdownChatContext } from "../markdown-chat-context";
 
-/** What the line under a stopped turn offers. */
+/** What stands under a stopped turn: the line that says so and the files it saved. */
 export interface Stopped {
   /** Opens Send feedback about the chat; absent when the person has Ask for feedback off. */
   onSendFeedback?: () => void;
+  /** Which files are the person's, which the ones it saved are picked by. */
+  personFiles?: PersonFiles | undefined;
 }
 
 /** Given by a chat around its own transcript while the person's Stop holds. */
@@ -41,5 +51,34 @@ export function StoppedLine() {
         </>
       )}
     </ChatLine>
+  );
+}
+
+/**
+ * The files the chat's last turn had saved for the person when they stopped it
+ * (`savedFilesOf`). None while no stop holds.
+ */
+export function useStoppedFiles(turn: Pick<Turn, "rows">): string[] {
+  const stopped = use(StoppedContext);
+  return stopped ? savedFilesOf(turn, stopped.personFiles) : [];
+}
+
+/**
+ * Those files as the cards a finished reply hands its files over in, since the
+ * reply that would have named them never came.
+ */
+export function StoppedFiles({
+  chatId,
+  paths,
+  turnId,
+}: {
+  chatId: ChatId;
+  paths: string[];
+  turnId: Turn["id"];
+}) {
+  return (
+    <MarkdownChatContext value={{ assetVersion: turnId, chatId }}>
+      <FilePathsGrid chatColumn className="my-0" paths={paths} />
+    </MarkdownChatContext>
   );
 }

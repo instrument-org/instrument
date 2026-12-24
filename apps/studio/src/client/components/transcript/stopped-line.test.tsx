@@ -1,7 +1,33 @@
+import { ChatIdSchema, type Turn } from "@instrument-org/workspace/client";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { use } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { type Stopped, StoppedContext, StoppedLine } from "./stopped-line";
+import { MarkdownChatContext } from "../markdown-chat-context";
+import {
+  type Stopped,
+  StoppedContext,
+  StoppedFiles,
+  StoppedLine,
+  useStoppedFiles,
+} from "./stopped-line";
+
+// The cards themselves are the grid's; what is checked here is what reaches it.
+vi.mock("../agent-files-block", () => ({
+  FilePathsGrid: ({ paths }: { paths: string[] }) => {
+    const { chatId } = use(MarkdownChatContext);
+    return <p>{`${chatId}: ${paths.join(" ")}`}</p>;
+  },
+}));
+
+function Files({ turn }: { turn: Turn }) {
+  const paths = useStoppedFiles(turn);
+  return paths.length > 0 ? (
+    <StoppedFiles chatId={CHAT} paths={paths} turnId={turn.id} />
+  ) : null;
+}
+
+const CHAT = ChatIdSchema.parse("a-chat");
 
 afterEach(cleanup);
 
@@ -29,4 +55,32 @@ it("opens Send feedback from its link", () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "send feedback" }));
   expect(onSendFeedback).toHaveBeenCalledOnce();
+});
+
+it("hands the grid the chat and the file the stopped turn wrote", () => {
+  const path = "/Users/mac-user/Instrument/Files/prices.md";
+  const turn = {
+    id: "turn",
+    rows: [
+      {
+        kind: "activity",
+        steps: [{ file: path, status: "done", tool: "tool-write_file" }],
+      },
+    ],
+    // Only the fields the reader reads.
+  } as unknown as Turn;
+  const files = (stopped: Stopped | undefined) =>
+    render(
+      <StoppedContext value={stopped}>
+        <Files turn={turn} />
+      </StoppedContext>,
+    ).container.textContent;
+  const personFiles = {
+    appFolders: [],
+    chatId: CHAT,
+    files: [],
+    folders: ["/Users/mac-user/Instrument/Files"],
+  };
+  expect(files(undefined)).toBe("");
+  expect(files({ personFiles })).toBe(`a-chat: ${path}`);
 });

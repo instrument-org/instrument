@@ -1,4 +1,4 @@
-import { folderNameFromPath } from "@instrument-org/shared";
+import { shownName } from "@instrument-org/shared";
 import { CircleDashedIcon } from "@phosphor-icons/react/CircleDashed";
 import {
   FileSystemFolderGlyph,
@@ -17,7 +17,6 @@ import type { ToastLine, ToastOptions } from "@/client/lib/toast-list";
 import { cn } from "@/client/lib/utils";
 import { hostPathOfFileUrl } from "@/shared/file-url";
 import { getFileType } from "@/shared/get-file-type";
-import { nameOf } from "@/shared/window/host-path";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import type { ComponentType, ReactNode } from "react";
 import { use, useState } from "react";
@@ -99,7 +98,7 @@ export function fileLine(file: FileSubject): ToastLine {
     icon: file.isFolder ? (
       <FileSystemFolderGlyph className="h-3 w-auto" />
     ) : (
-      <FileTypeIcon className="size-3.5" fileName={nameOf(file.path)} />
+      <FileTypeIcon className="size-3.5" fileName={shownName(file.path)} />
     ),
   };
 }
@@ -153,7 +152,7 @@ export function moreWords(more: number) {
 }
 
 function fileText({ isFolder = false, path }: FileSubject) {
-  return { isFile: !isFolder, text: folderNameFromPath(path) };
+  return { isFile: !isFolder, text: shownName(path) };
 }
 
 /** The square a mark that doesn't fill it stands in. */
@@ -185,7 +184,9 @@ function useOwnPicture({ isFolder, isThere, path, version }: FileSubject) {
   const theme = useScreenTheme();
   const [failed, setFailed] = useState(false);
   const isImage =
-    isThere && !isFolder && getFileType({ filename: nameOf(path) }) === "image";
+    isThere &&
+    !isFolder &&
+    getFileType({ filename: shownName(path) }) === "image";
   return {
     onError: () => {
       setFailed(true);
@@ -227,7 +228,7 @@ function SmallPicture({ path }: { path: string }) {
       src={src}
     />
   ) : (
-    <FileTypeIcon className="size-4.5" fileName={nameOf(path)} />
+    <FileTypeIcon className="size-4.5" fileName={shownName(path)} />
   );
 }
 
@@ -241,7 +242,7 @@ function FileGlyph({
   return file.isFolder ? (
     <FileSystemFolderGlyph className={cn("object-contain", className)} />
   ) : (
-    <FileTypeIcon className={className} fileName={nameOf(file.path)} />
+    <FileTypeIcon className={className} fileName={shownName(file.path)} />
   );
 }
 

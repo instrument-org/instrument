@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import {
   aboutFiles,
   aboutFile,
@@ -87,12 +88,7 @@ import {
   clipboardFilesBeyondEvent,
   shouldAttachClipboardItem,
 } from "@/client/lib/paste-clipboard";
-import {
-  asFolderPath,
-  displayPath,
-  filenameFromFilePath,
-  folderLabel,
-} from "@/client/lib/path-utils";
+import { asFolderPath, displayPath } from "@/client/lib/path-utils";
 import { SKILL_LIST_STALE_TIME_MS } from "@/client/lib/skill-query";
 import { captureException } from "@/client/lib/capture-exception";
 import {
@@ -1452,7 +1448,7 @@ export const PromptInput = ({
               ({
                 id: ulid(),
                 mimeType,
-                name: filenameFromFilePath(path),
+                name: shownName(path),
                 path,
                 size,
                 type: "file",
@@ -1842,7 +1838,7 @@ export const PromptInput = ({
                         hostPath={item.path}
                         icon={<SystemFolderIcon className="size-4 shrink-0" />}
                         isSelected={shownPath === item.path}
-                        label={folderLabel(item.path)}
+                        label={shownName(item.path)}
                         target={{
                           kind: "path",
                           path: asFolderPath(item.path),

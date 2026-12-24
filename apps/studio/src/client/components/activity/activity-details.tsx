@@ -30,13 +30,13 @@ import {
   InfoRow,
   PathInfo,
 } from "@/client/components/window/file-info";
-import { folderOf, nameOf } from "@/shared/window/host-path";
+import { folderOf } from "@/shared/window/host-path";
 import { useGesturesFor } from "@/client/hooks/use-open-target";
 import { displayLocale } from "@/client/lib/display-locale";
 import { type OpenTarget } from "@/shared/open-target";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { commandKeyHeld, osConventions } from "@/client/lib/utils";
-import { APP_NAME } from "@instrument-org/shared";
+import { shownName, APP_NAME } from "@instrument-org/shared";
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { XIcon } from "@phosphor-icons/react/X";
@@ -389,7 +389,7 @@ function ActionDetails({
         <>
           <PathInfo hostPath={action.to} kind="file" />
           <dl className="-mt-2 px-3 pb-2">
-            <InfoRow label="Was">{nameOf(action.from)}</InfoRow>
+            <InfoRow label="Was">{shownName(action.from)}</InfoRow>
             <InfoRow label="Renamed">{whenOf(at)}</InfoRow>
           </dl>
         </>
@@ -413,7 +413,9 @@ function ActionDetails({
       return own(
         text.context,
         <>
-          <InfoRow label="Files">{action.names.map(nameOf).join(", ")}</InfoRow>
+          <InfoRow label="Files">
+            {action.names.map(shownName).join(", ")}
+          </InfoRow>
           <FolderFact label="From" path={action.from} />
           <FolderFact label="To" path={action.to} />
         </>,
@@ -425,7 +427,9 @@ function ActionDetails({
       return own(
         text.context,
         <>
-          <InfoRow label="Files">{action.paths.map(nameOf).join(", ")}</InfoRow>
+          <InfoRow label="Files">
+            {action.paths.map(shownName).join(", ")}
+          </InfoRow>
           {first === undefined ? null : (
             <FolderFact label="From" path={folderOf(first)} />
           )}
@@ -490,7 +494,9 @@ function ActionDetails({
       return own(
         text.context,
         <>
-          <InfoRow label="Files">{action.paths.map(nameOf).join(", ")}</InfoRow>
+          <InfoRow label="Files">
+            {action.paths.map(shownName).join(", ")}
+          </InfoRow>
           {first === undefined ? null : (
             <FolderFact label="To" path={folderOf(first)} />
           )}

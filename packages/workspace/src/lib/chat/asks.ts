@@ -1,4 +1,4 @@
-import { APP_NAME } from "@instrument-org/shared";
+import { shownName, APP_NAME } from "@instrument-org/shared";
 import { ulid } from "ulid";
 
 import {
@@ -926,7 +926,7 @@ export function cardLine(
     return `Waiting for you to choose ${card.what.trim() || card.of}`;
   }
   if (card.kind === "print") {
-    return `Print “${card.file.split(/[\\/]/).pop() ?? card.file}”?`;
+    return `Print “${shownName(card.file)}”?`;
   }
   if (card.kind === "sign-in") {
     const waiting = card.apps.filter((app) => app.standing === "waiting");

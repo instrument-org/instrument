@@ -1,4 +1,4 @@
-import { folderLabel } from "@/client/lib/path-utils";
+import { shownName } from "@instrument-org/shared";
 import {
   formatByteSize,
   formatListDate,
@@ -175,14 +175,14 @@ function ClashDialog({
             <ClashRow
               isNewer={newer === "there"}
               item={clash.with}
-              label={`In “${isSource ? folderLabel(folderOf(clash.with.path)) : folder}”`}
+              label={`In “${isSource ? shownName(folderOf(clash.with.path)) : folder}”`}
             />
             <ClashRow
               isNewer={newer === "incoming"}
               item={clash}
               label={
                 isSource
-                  ? `In “${folderLabel(folderOf(clash.path))}”`
+                  ? `In “${shownName(folderOf(clash.path))}”`
                   : `The one you’re ${verb}`
               }
             />

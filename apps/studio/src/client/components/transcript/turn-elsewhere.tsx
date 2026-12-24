@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { type ChatNote } from "@/client/components/billing/chat-note";
 import { ReplyNote, ReplyNoteButton } from "@/client/components/reply-note";
 import { type WorkspaceDevice } from "@/client/components/settings/computers-section";
@@ -429,7 +430,7 @@ export function onlyHereName(
     ...(draft?.attached ?? []).map((item) => item.path),
     ...(draft?.asks ?? []).map((ask) => ask.path),
   ].find((at) => !isInside(at, workspaceFolder));
-  return outside === undefined ? undefined : lastName(outside);
+  return outside === undefined ? undefined : shownName(outside);
 }
 
 /**
@@ -462,16 +463,6 @@ export function keptHereBy(
     }
   }
   return undefined;
-}
-
-/** The last name of a path, whichever way it is written. */
-function lastName(at: string): string {
-  return (
-    at
-      .replace(/[/\\]+$/, "")
-      .split(/[/\\]/)
-      .at(-1) ?? at
-  );
 }
 
 /**

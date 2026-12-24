@@ -134,7 +134,6 @@ import { typedAddress } from "@/client/lib/typed-address";
 import { cn } from "@/client/lib/utils";
 import {
   bareAddress,
-  folderNameOf,
   isSearchWords,
   pastSearches,
 } from "@/shared/window/omnibar-match";
@@ -198,7 +197,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { displayHostPath } from "@instrument-org/shared";
+import { parentSegmentFromPath, displayHostPath } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
 import { showChatsInPanel } from "@/client/components/window/chats-ask";
 import { fileUrlOf } from "@/shared/file-url";
@@ -1708,7 +1707,7 @@ export function useCommandMenuRows({
     ranges: null | number[],
   ): Item {
     return {
-      detail: folderNameOf(file.path),
+      detail: parentSegmentFromPath(file.path),
       icon: <FilePicture hostPath={file.path} name={file.name} />,
       id: `file:${file.path}`,
       isBookmarked: keptPaths.has(file.path),

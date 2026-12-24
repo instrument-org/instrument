@@ -23,6 +23,7 @@ import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
 import { isOtherAppLink } from "@/shared/app-links";
 import { isSettingsLink, SETTINGS_LINK_SCHEMES } from "@/shared/settings-links";
 import {
+  shownName,
   APP_NAME_SLUG,
   APP_PROTOCOL,
   fileLinkOf,
@@ -43,7 +44,6 @@ import {
   chatFilePageFromHref,
   chatFilePathFromHref,
   isDriveHref,
-  nameOfPath,
   type ChatId,
 } from "@instrument-org/workspace/client";
 import { ImageIcon } from "@phosphor-icons/react/Image";
@@ -714,7 +714,7 @@ const ChatFileLink = ({
 }) => {
   const { chatId } = useContext(MarkdownChatContext);
   const filePath = chatFilePathFromHref(href);
-  const filename = filePath.split("/").at(-1) ?? filePath;
+  const filename = shownName(filePath);
   // A link to a page in a PDF opens the file there, and one to a place in a
   // page's file opens the page there.
   const page = chatFilePageFromHref(href);
@@ -1277,7 +1277,7 @@ const MarkdownImage = ({
     // for it, and opens the same way, in a tab beside the chat.
     const file: ViewerFile = {
       chatFile: { chatId, filePath },
-      filename: nameOfPath(filePath),
+      filename: shownName(filePath),
       hostPath,
       url: resolvedSrc,
     };

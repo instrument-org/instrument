@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { FileActionsMenuItems } from "@/client/components/file-actions-menu";
@@ -227,7 +228,7 @@ function VersionsList({
   onPick: (version: Version) => void;
   path: string;
 }) {
-  const name = segmentsOf(history.file).at(-1) ?? history.file;
+  const name = shownName(history.file);
   return (
     <>
       <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
@@ -437,7 +438,7 @@ function VersionModeRow({
   // Newest first, so older is further down the list.
   const older = at === -1 ? undefined : versions.slice(at + 1).find(canOpen);
   const newer = at === -1 ? undefined : versions.slice(0, at).findLast(canOpen);
-  const name = segmentsOf(copy).at(-1) ?? copy;
+  const name = shownName(copy);
   return (
     <div
       className={cn(
@@ -620,7 +621,7 @@ export function ShownVersion({
         viewing && file !== undefined
           ? {
               line: lineOf(viewing),
-              name: segmentsOf(file).at(-1) ?? file,
+              name: shownName(file),
               number: viewing.number,
               size: viewing.size,
             }
@@ -670,7 +671,7 @@ export function useVersionNamed(
   const number = history.data?.viewing?.number;
   return file === undefined || number === undefined
     ? undefined
-    : { name: segmentsOf(file).at(-1) ?? file, number };
+    : { name: shownName(file), number };
 }
 
 /**

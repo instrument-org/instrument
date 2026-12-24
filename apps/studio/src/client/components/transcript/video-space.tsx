@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { useComputersHolding } from "@/client/hooks/use-computers-holding";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
 import { clipName } from "@/client/lib/clip-name";
@@ -7,7 +8,6 @@ import { cn } from "@/client/lib/utils";
 import { makerOfModel } from "@/shared/activity-timeline";
 import {
   type ChatId,
-  nameOfPath,
   type SessionMessageDataPart,
   type TurnStep,
   type TurnVideos,
@@ -181,7 +181,7 @@ function VideoSpace({
             line={stands.line}
             name={clipName({
               explanation: step.explanation,
-              otherwise: nameOfPath(path),
+              otherwise: shownName(path),
             })}
             onShow={(turn) => {
               void showRow(line.current, { selector: boxSelector(id), turn });
@@ -507,7 +507,7 @@ function MadeClip({
   const computer = useComputersHolding(chatId, hostPath === null ? [path] : [])[
     path
   ];
-  const filename = nameOfPath(path);
+  const filename = shownName(path);
   if (hostPath === undefined) {
     return (
       <>

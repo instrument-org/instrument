@@ -33,7 +33,7 @@ import {
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
-import { folderNameFromPath, expandHomePath } from "@instrument-org/shared";
+import { shownName, expandHomePath } from "@instrument-org/shared";
 import { type TypedPath, typedFileName } from "@/shared/typed-path";
 import { fileHref, folderHref, missingPathHref } from "@/shared/computer-href";
 import { type ReactElement, type ReactNode, useContext } from "react";
@@ -194,7 +194,7 @@ export function PathChip({ path }: { path: TypedPath }) {
           throw new Error(missedPathNotice(located, path.shown));
         }
         return {
-          title: folderNameFromPath(located.path),
+          title: shownName(located.path),
           url: fileAddressOf(located.path, {
             isFolder: located.kind === "folder",
           }),

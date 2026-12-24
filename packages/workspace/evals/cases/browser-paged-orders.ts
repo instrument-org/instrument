@@ -23,6 +23,7 @@
  * with `--bash-only`, which opens no script channel, for the same job done
  * with commands alone.
  */
+import { nameOnDisk } from "@instrument-org/shared";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -244,8 +245,6 @@ const BROWSER_CALL =
 
 const SCRIPT_FILE = /[\w./~-]+\.(?:py|[cm]?js|ts)\b/g;
 
-const baseName = (file: string) => file.split("/").at(-1) ?? file;
-
 /**
  * The script files the run wrote that call the browser, by file name: one
  * written with `write_file`, or by a bash command that holds the script (a
@@ -259,14 +258,14 @@ function browserScripts(sessions: Session.WithMessagesAndParts[]): Set<string> {
     if (part.type === "tool-write_file" && part.input !== undefined) {
       const { content, filePath } = part.input;
       if (content !== undefined && filePath && BROWSER_CALL.test(content)) {
-        names.add(baseName(filePath));
+        names.add(nameOnDisk(filePath));
       }
     }
     if (part.type === "tool-bash" && part.input?.command !== undefined) {
       const { command } = part.input;
       if (BROWSER_CALL.test(command)) {
         for (const file of command.match(SCRIPT_FILE) ?? []) {
-          names.add(baseName(file));
+          names.add(nameOnDisk(file));
         }
       }
     }
@@ -295,7 +294,7 @@ function scriptAttempts(
     return (
       BROWSER_CALL.test(call.command) ||
       (call.command.match(SCRIPT_FILE) ?? []).some((file) =>
-        scripts.has(baseName(file)),
+        scripts.has(nameOnDisk(file)),
       )
     );
   });

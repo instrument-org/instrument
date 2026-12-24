@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { DesktopIcon } from "@phosphor-icons/react/Desktop";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import {
@@ -9,7 +10,6 @@ import { cn, osConventions } from "@/client/lib/utils";
 import { type RPCOutput } from "@/client/rpc/client";
 import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
 import { favoritePlaces, type FavoriteChanges } from "@/shared/favorite-places";
-import { folderNameFromPath } from "@instrument-org/shared";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
 import { memo, type ReactNode, useRef } from "react";
 
@@ -102,7 +102,7 @@ export const FinderPlaces = memo(function FinderPlaces({
     favoriteChanges,
     (place) => ({
       kind: "folder" as const,
-      name: folderNameFromPath(place),
+      name: shownName(place),
       path: place,
     }),
   );

@@ -1,6 +1,6 @@
+import { shownName } from "@instrument-org/shared";
 import { type FileSystemItem } from "@/client/components/extend/file-system-types";
 import { itemKindLabel } from "@/client/components/extend/file-system-kinds";
-import { folderNameFromPath } from "@instrument-org/shared";
 
 import { type FileInfoItem } from "./file-info";
 import { fileTabOf, hostPathOfItem } from "./finder-actions";
@@ -45,11 +45,11 @@ export function infoItemOf(item: FileSystemItem): FileInfoItem[] {
         hostPath,
         kind: "folder",
         kindLabel: "Folder",
-        name: item.name ?? folderNameFromPath(hostPath),
+        name: item.name ?? shownName(hostPath),
       },
     ];
   }
-  const name = folderNameFromPath(hostPath);
+  const name = shownName(hostPath);
   return [
     {
       ...dates,
@@ -89,7 +89,7 @@ export function lookTargetOf(item: FileSystemItem): LookTarget | undefined {
       ...(item.glyphSrc ? { glyphSrc: item.glyphSrc } : {}),
       hostPath,
       ...(item.updatedAt ? { modifiedAt: item.updatedAt } : {}),
-      name: item.name ?? folderNameFromPath(hostPath),
+      name: item.name ?? shownName(hostPath),
     },
     kind: "folder",
   };

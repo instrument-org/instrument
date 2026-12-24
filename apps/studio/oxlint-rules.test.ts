@@ -1074,3 +1074,39 @@ new RuleTester({
     },
   ],
 });
+
+const shownNameRule = plugin.rules["shown-name"];
+if (!shownNameRule) {
+  throw new Error("The plugin has no studio/shown-name rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("shown-name", shownNameRule, {
+  invalid: [
+    ...[
+      `const name = hostPath.split("/").at(-1) ?? hostPath;`,
+      `const name = file.path?.split("/").pop();`,
+      String.raw`const name = at.split(/[/\\]/).pop();`,
+      String.raw`const name = at.split(/[\\/]/u).findLast(Boolean);`,
+      `const name = segmentsOf(root).at(-1);`,
+    ].map((code) => ({ code, errors: [{ messageId: "byHand" }] })),
+    ...[
+      "const line = `Moved to ${nameOnDisk(folder)}`;",
+      "const row = { title: isOpen ? nameOnDisk(folder) : other };",
+      "const row = <p>{nameOnDisk(folder)}</p>;",
+      "const row = <Row label={nameOnDisk(folder)} />;",
+      "const body = `Couldn't find “${path.basename(dir)}”.`;",
+    ].map((code) => ({ code, errors: [{ messageId: "onDisk" }] })),
+  ],
+  valid: [
+    `const model = modelId.split("/").at(-1);`,
+    `const above = segmentsOf(root).at(-2);`,
+    `const line = stdout.split("\\n").at(-1);`,
+    "const at = `${prefix}${nameOnDisk(made)}/`;",
+    `const link = folderHref(folder, { select: nameOnDisk(file) });`,
+    "const temporary = `.~${path.basename(file)}.tmp`;",
+    "log.info(`Copied ${path.basename(file)}`);",
+    "const line = `Moved to ${shownName(folder)}`;",
+  ],
+});

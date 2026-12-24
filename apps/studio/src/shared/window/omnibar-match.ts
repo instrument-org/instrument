@@ -1,4 +1,3 @@
-import { segmentsOf } from "@/shared/window/host-path";
 import { isPathLike } from "@/shared/typed-path";
 import { boundedFuzzy } from "@/shared/bounded-fuzzy";
 import { searchedWordsOf } from "@/shared/resolve-url-or-search";
@@ -84,11 +83,6 @@ export function bareAddress(url: string): string {
 /** The site a page is on, as a row names where it lives: `zendesk.com`. */
 export function siteOf(url: string): string {
   return bareAddress(url).split(/[/?#]/)[0] ?? "";
-}
-
-/** The name of the folder a path is in, as a row names where it lives. */
-export function folderNameOf(hostPath: string): string | undefined {
-  return segmentsOf(hostPath).at(-2);
 }
 
 /**

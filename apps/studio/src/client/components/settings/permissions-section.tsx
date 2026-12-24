@@ -1,4 +1,5 @@
 import {
+  shownName,
   APP_NAME,
   SANDBOX_OFF_URL,
   WINDOWS_SANDBOX_URL,
@@ -55,7 +56,7 @@ import {
 } from "@/client/components/ui/select";
 import { useComputerVolumes } from "@/client/components/window/computer-volumes";
 import { isInside } from "@/shared/window/host-path";
-import { folderLabel, displayPath } from "@/client/lib/path-utils";
+import { displayPath } from "@/client/lib/path-utils";
 import { privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { isLinux, isMacOS, isWindows } from "@/client/lib/utils";
 import { toast } from "@/client/lib/toast";
@@ -247,7 +248,7 @@ export function PermissionsSection() {
         variant="settings"
         end={
           <LevelSelect
-            label={folderLabel(folder.path)}
+            label={shownName(folder.path)}
             level={folder.level}
             onRemove={remove}
             onSelect={(level) => {

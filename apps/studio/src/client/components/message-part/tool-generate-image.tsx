@@ -3,7 +3,11 @@ import {
   isRouterModel,
   modelDisplayName,
 } from "@instrument-org/ai-gateway/client";
-import { type AIProviderType, OUR_MODELS } from "@instrument-org/shared";
+import {
+  shownName,
+  type AIProviderType,
+  OUR_MODELS,
+} from "@instrument-org/shared";
 import {
   type SessionMessagePart,
   type ChatId,
@@ -17,7 +21,6 @@ import { useShowChatFile } from "../../hooks/use-show-chat-file";
 import { getComputerFileUrl } from "../../lib/computer-file-url";
 import { copyFileToClipboard } from "../../lib/file-actions";
 import { ourImageModelLabel } from "../../lib/our-image-model-label";
-import { filenameFromFilePath } from "../../lib/path-utils";
 import { cn } from "../../lib/utils";
 import { AIProviderIcon } from "../ai-provider-icon";
 import { ConfirmedIconButton } from "../confirmed-icon-button";
@@ -89,7 +92,7 @@ export function ToolGenerateImage({
   const primaryFilePath =
     successOutput?.images[0]?.filePath ?? part.input.filePath;
   const primaryModifiedAt = successOutput?.images[0]?.modifiedAt;
-  const filename = filenameFromFilePath(primaryFilePath ?? "");
+  const filename = shownName(primaryFilePath ?? "");
   const prompt = typeof part.input.prompt === "string" ? part.input.prompt : "";
 
   // While the tool is still running (or yielding preliminary partial frames),
@@ -284,7 +287,7 @@ function GeneratedImage({
   modifiedAt: number;
   onOpen: (file: { filePath: string; modifiedAt: number }) => void;
 }) {
-  const filename = filenameFromFilePath(filePath);
+  const filename = shownName(filePath);
   const src = useChatImageSrc(id, filePath, modifiedAt);
   const [undrawableSrc, setUndrawableSrc] = useState<null | string>(null);
 
@@ -547,7 +550,7 @@ function SourceThumbnail({
   modifiedAt: number;
   onOpen: (file: { filePath: string; modifiedAt: number }) => void;
 }) {
-  const filename = filenameFromFilePath(filePath);
+  const filename = shownName(filePath);
   const src = useChatImageSrc(id, filePath, modifiedAt);
   const [undrawableSrc, setUndrawableSrc] = useState<null | string>(null);
 
@@ -602,7 +605,7 @@ function StreamingImagePreview({
           alt="Generating preview"
           className="size-full object-contain"
           fallback={<PreviewSkeleton />}
-          filename={filenameFromFilePath(image.filePath)}
+          filename={shownName(image.filePath)}
           src={src}
         />
       ) : (

@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { SHOW_LABELS } from "@/shared/activity-timeline";
 import { type Show, SHOWS } from "@/shared/history-show";
 import { PlaceIcon } from "@/client/components/window/place-icons";
@@ -29,7 +30,7 @@ import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
 import { debugAddressOf } from "./debug-address";
 import { FileMark } from "./file-mark";
 import { FolderMark } from "./folder-mark";
-import { joinHostPath, segmentsOf } from "@/shared/window/host-path";
+import { joinHostPath } from "@/shared/window/host-path";
 import { askedAddressOf } from "@/shared/window/missing-page";
 import { type Project } from "./chats";
 import { ProjectLineMark } from "./project-mark";
@@ -180,7 +181,7 @@ export function screenIdentity(
     }
     case "computer": {
       if (screen.file !== undefined) {
-        const name = segmentsOf(screen.file).at(-1) ?? screen.file;
+        const name = shownName(screen.file);
         return {
           icon: (
             <FileMark className="size-4" hostPath={screen.file} name={name} />

@@ -1,3 +1,4 @@
+import { nameOnDisk } from "@instrument-org/shared";
 import {
   CHAT_FOLDER_NAMES,
   FILES_FOLDER_NAME,
@@ -178,7 +179,7 @@ export class PersonFilesReader {
    * finished work goes is a folder of the chat's own, scripts included.
    */
   private readOutputFolder(folder: string | undefined) {
-    if (folder && folder.split(/[/\\]/).at(-1) === FILES_FOLDER_NAME) {
+    if (folder && nameOnDisk(folder) === FILES_FOLDER_NAME) {
       add(this.filesFolders, folder);
     }
   }

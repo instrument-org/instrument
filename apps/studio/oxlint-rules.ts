@@ -2895,6 +2895,152 @@ const nativeCommandHelper = defineRule({
   },
 });
 
+/** A name that says it holds a path, for a split on "/", which addresses and model ids have too. */
+const pathName = /(?:path|folder|dir|file|filename)$/i;
+const eitherSlash = /^\[(?:\/\\\\|\\\\\/|\\\/\\\\|\\\\\\\/)\]\+?$/;
+/** What a person reads of a control, a toast, a row or a dialog. */
+const shownKeys = new Set([
+  "aria-label",
+  "body",
+  "context",
+  "description",
+  "detail",
+  "heading",
+  "label",
+  "line",
+  "message",
+  "placeholder",
+  "text",
+  "title",
+  "tooltip",
+]);
+
+/** The last identifier of `a.b.c`, through optional chaining. */
+const lastIdentifier = (node: ESTree.Node): string | undefined =>
+  node.type === "Identifier"
+    ? node.name
+    : node.type === "MemberExpression" && node.property.type === "Identifier"
+      ? node.property.name
+      : node.type === "ChainExpression"
+        ? lastIdentifier(node.expression)
+        : undefined;
+
+/** Whether a call splits a path into its names. */
+const splitsPath = (node: ESTree.Node): boolean => {
+  if (node.type !== "CallExpression") {
+    return false;
+  }
+  if (node.callee.type === "Identifier" && node.callee.name === "segmentsOf") {
+    return true;
+  }
+  const [by] = node.arguments;
+  if (
+    node.callee.type !== "MemberExpression" ||
+    lastIdentifier(node.callee) !== "split" ||
+    by?.type !== "Literal"
+  ) {
+    return false;
+  }
+  return "regex" in by
+    ? eitherSlash.test(by.regex.pattern)
+    : by.value === "/" &&
+        pathName.test(lastIdentifier(node.callee.object) ?? "");
+};
+
+/** Whether what an expression comes to is read on screen: words around it, an element's text, or a prop or field that is shown. */
+const isShown = (node: ESTree.Node): boolean => {
+  const { parent } = node;
+  switch (parent?.type) {
+    case "ConditionalExpression": {
+      return parent.test !== node && isShown(parent);
+    }
+    case "LogicalExpression": {
+      return isShown(parent);
+    }
+    case "JSXExpressionContainer": {
+      const on = parent.parent;
+      return on.type === "JSXAttribute"
+        ? on.name.type === "JSXIdentifier" && shownKeys.has(on.name.name)
+        : true;
+    }
+    case "Property": {
+      return (
+        parent.value === node &&
+        parent.key.type === "Identifier" &&
+        shownKeys.has(parent.key.name)
+      );
+    }
+    case "TemplateLiteral": {
+      return parent.quasis.some(({ value }) => /[“”\s]/u.test(value.raw));
+    }
+    default: {
+      return false;
+    }
+  }
+};
+
+/**
+ * A folder's name on disk is not always its name: iCloud Drive is
+ * `com~apple~CloudDocs`, and Google Drive's folder has the person's address
+ * in it. `shownName` knows, and each screen that took the last name off a
+ * path for itself showed those.
+ */
+const shownNameRule = defineRule({
+  create(context) {
+    if (
+      /\/(?:folder-paths|host-path)\.ts$/.test(
+        context.filename.replaceAll("\\", "/"),
+      )
+    ) {
+      return {};
+    }
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (callee.type === "MemberExpression") {
+          const method = lastIdentifier(callee);
+          const [first] = node.arguments;
+          if (
+            (method === "pop" ||
+              method === "findLast" ||
+              (method === "at" &&
+                first?.type === "UnaryExpression" &&
+                first.argument.type === "Literal" &&
+                first.argument.value === 1)) &&
+            splitsPath(callee.object)
+          ) {
+            context.report({ messageId: "byHand", node });
+            return;
+          }
+        }
+        const isOnDisk =
+          callee.type === "Identifier" && callee.name === "nameOnDisk";
+        const isBasename = lastIdentifier(callee) === "basename";
+        if (
+          (isOnDisk && isShown(node)) ||
+          // Logs and temporary files are named with `basename` too, so only
+          // a name in the app's own quotes counts.
+          (isBasename &&
+            node.parent.type === "TemplateLiteral" &&
+            node.parent.quasis.some(({ value }) => value.raw.endsWith("“")))
+        ) {
+          context.report({ messageId: "onDisk", node });
+        }
+      },
+    };
+  },
+  meta: {
+    messages: {
+      byHand:
+        "This takes a file's or folder's name off its path by hand, which shows iCloud Drive as com~apple~CloudDocs. Use shownName (@instrument-org/shared) for a name a person reads, or nameOnDisk for one to join, compare or select by. Something that only looks like a path takes `// oxlint-disable-next-line studio/shown-name -- <what it is>`.",
+      onDisk:
+        "This shows a person a file's or folder's name on disk, which for iCloud Drive is com~apple~CloudDocs. Use shownName (@instrument-org/shared).",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
 export default definePlugin({
   meta: { name: "studio" },
   rules: {
@@ -2934,6 +3080,7 @@ export default definePlugin({
     "no-word-matching": noWordMatching,
     "one-tooltip-provider": oneTooltipProvider,
     "scroll-fade": scrollFade,
+    "shown-name": shownNameRule,
     "stage-reader-opts-out": stageReaderOptsOut,
   },
 });

@@ -1,3 +1,4 @@
+import { shownName, nameOnDisk } from "@instrument-org/shared";
 import { fileLine } from "@/client/components/toast-leads";
 import { isZipName, zipOpensInPlace } from "@/client/lib/extract-zip";
 import { type DrawnIn } from "@/shared/kept-state";
@@ -54,11 +55,7 @@ import { type SettledStep } from "./files-step";
 import { useFilesStep } from "./use-files-step";
 import { useICloudFileWait } from "./use-icloud-file-wait";
 import { useUnmarkedPage } from "./use-unmarked-page";
-import {
-  folderOf,
-  relativeHostPath,
-  segmentsOf,
-} from "@/shared/window/host-path";
+import { folderOf, relativeHostPath } from "@/shared/window/host-path";
 import {
   useHostedPage,
   useHostedPageNavigation,
@@ -239,7 +236,7 @@ export function FilesScreen({
     );
   };
   const activeFile: FileTab | undefined = file
-    ? { hostPath: file, name: segmentsOf(file).at(-1) ?? file }
+    ? { hostPath: file, name: shownName(file) }
     : undefined;
   // Every way into a file lands on this screen: a folder, a link in a reply,
   // a file card, the Finder handing one over. A file the person stays on in
@@ -350,7 +347,7 @@ export function FilesScreen({
     onMarked: (marked) => {
       router.history.replace(
         folderHref(folderOf(marked), {
-          select: segmentsOf(marked).at(-1) ?? marked,
+          select: nameOnDisk(marked),
         }),
       );
     },
@@ -721,7 +718,7 @@ export function FilesScreen({
             className={FULL_BLEED}
             editable={false}
             file={{
-              filename: segmentsOf(copy).at(-1) ?? copy,
+              filename: shownName(copy),
               hostPath: copy,
               url: getComputerFileUrl({ hostPath: copy }),
             }}

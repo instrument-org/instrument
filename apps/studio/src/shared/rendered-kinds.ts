@@ -6,7 +6,10 @@
  * draws.
  */
 
-import { MARKDOWN_EXTENSIONS as MARKDOWN } from "@instrument-org/shared";
+import {
+  nameOnDisk,
+  MARKDOWN_EXTENSIONS as MARKDOWN,
+} from "@instrument-org/shared";
 
 export type RenderedKind =
   | "code"
@@ -86,7 +89,7 @@ export const RENDERED_EXTENSIONS: ReadonlySet<string> = new Set([
 
 /** A file's extension, lowercased; empty for none. */
 export function extensionOf(hostPath: string) {
-  const name = hostPath.split(/[/\\]/).at(-1) ?? "";
+  const name = nameOnDisk(hostPath);
   const dot = name.lastIndexOf(".");
   return dot <= 0 ? "" : name.slice(dot + 1).toLowerCase();
 }

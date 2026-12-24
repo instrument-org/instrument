@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { useLatest } from "@/client/hooks/use-latest";
 import { type FileTab } from "@/client/atoms/window";
 import { isWindowHeld } from "@/client/atoms/tab-navigation-block";
@@ -115,7 +116,7 @@ export function useFolderPreview({
     }
     onOpenFile({
       hostPath: step.path,
-      name: step.path.split(/[\\/]/).at(-1) ?? step.path,
+      name: shownName(step.path),
     });
   });
   // The arrows a page in the preview had no use for walk the folder, and the

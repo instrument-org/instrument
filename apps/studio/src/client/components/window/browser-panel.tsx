@@ -1,4 +1,3 @@
-import { folderLabel } from "@/client/lib/path-utils";
 import { BrowserDownloadsButton } from "@/client/components/window/browser-downloads";
 import { BrowserExtensionButtons } from "@/client/components/window/browser-extension-buttons";
 import { BrowserFindCard } from "@/client/components/window/browser-find-card";
@@ -94,7 +93,7 @@ import {
 } from "@/client/components/window/page-cover";
 import { type TypedPath } from "@/shared/typed-path";
 import { fileHref } from "@/shared/computer-href";
-import { APP_NAME } from "@instrument-org/shared";
+import { shownName, APP_NAME } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
 import {
   type FeedbackWriteup,
@@ -1381,7 +1380,7 @@ function LoadErrorNotice({
   const actions: PageErrorAction[] = [];
   if (nearest !== undefined) {
     actions.push({
-      children: `Open “${folderLabel(nearest)}”`,
+      children: `Open “${shownName(nearest)}”`,
       key: "nearest",
       onClick: () => {
         onOpenNearest(nearest);

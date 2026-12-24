@@ -1,6 +1,6 @@
 import { renameExclusive } from "@/electron-main/lib/exclusive-rename";
 import { osConventionsFor } from "@/shared/os-conventions";
-import { APP_NAME } from "@instrument-org/shared";
+import { shownName, APP_NAME } from "@instrument-org/shared";
 import { type ActionInput } from "@instrument-org/workspace/electron";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -490,7 +490,7 @@ export class UndoRefusedError extends Error {
   }
 }
 
-const nameOf = (at: string) => `“${path.basename(at)}”`;
+const nameOf = (at: string) => `“${shownName(at)}”`;
 
 /** What taking an entry back did. */
 export type Undone = {

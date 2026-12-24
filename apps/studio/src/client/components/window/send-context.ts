@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { type Draft } from "@/shared/drafts";
 import { type ScreenView } from "@/client/atoms/window";
 import { type WindowTab } from "@/shared/window/window-tab";
@@ -19,7 +20,6 @@ import {
   filesLocationOf,
   reachablePath,
 } from "@/shared/window/file-tabs";
-import { segmentsOf } from "@/shared/window/host-path";
 import { type ScreenNames, screenIdentity } from "./screen-presentation";
 import { tabTitle } from "./tab-title";
 import {
@@ -116,7 +116,7 @@ export function contextReaders({
     const mount = reachablePath(filePath, state?.folders ?? {});
     return {
       ...(mount === undefined ? {} : { mount }),
-      name: segmentsOf(filePath).at(-1) ?? filePath,
+      name: shownName(filePath),
       path: filePath,
     };
   };

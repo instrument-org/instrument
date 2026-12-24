@@ -39,7 +39,7 @@ import {
   omnibarField,
   registerFieldEditor,
 } from "@/client/components/window/omnibar-field";
-import { relativeHostPath, segmentsOf } from "@/shared/window/host-path";
+import { relativeHostPath } from "@/shared/window/host-path";
 import { Popover, PopoverAnchor } from "@/client/components/ui/popover";
 import { debugHrefOf } from "@/client/components/window/debug-address";
 import { isGroupScreenHref } from "@/client/components/window/group-screen";
@@ -77,6 +77,7 @@ import {
   RECENTS_ROOT,
 } from "@/shared/computer-href";
 import {
+  shownName,
   displayHostPath,
   expandHomePath,
   isInstrumentAddress,
@@ -969,7 +970,7 @@ function useOmnibarRows({
       entry.name === path.prefix;
     const completion = finished ? finished.name.slice(path.prefix.length) : "";
     const entryRow = (entry: (typeof entries)[number]): OmniRow => ({
-      detail: segmentsOf(path.folder).at(-1),
+      detail: shownName(path.folder),
       fill:
         entry === finished
           ? `${typed}${completion}${entry.kind === "folder" ? "/" : ""}`

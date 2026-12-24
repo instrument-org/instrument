@@ -3,7 +3,7 @@ import {
   isInterruptedByClosing,
 } from "../../constants";
 import {
-  folderNameFromPath,
+  shownName,
   withoutWww,
   MARKDOWN_EXTENSIONS,
 } from "@instrument-org/shared";
@@ -343,17 +343,12 @@ function couldntOf(part: SessionMessagePart.ToolPart): string | undefined {
   if (part.type === "tool-ask_permission" && blockedOf(part)) {
     return part.input.kind === "app"
       ? `Couldn’t use ${part.input.target}`
-      : `Couldn’t open ${folderNameFromPath(part.input.target)}`;
+      : `Couldn’t open ${shownName(part.input.target)}`;
   }
   return part.type === "tool-read_file" &&
     part.output.state === "does-not-exist"
-    ? `Couldn’t find ${nameOf(part.output.filePath)}`
+    ? `Couldn’t find ${shownName(part.output.filePath)}`
     : undefined;
-}
-
-/** A path's last name, however its slashes run. */
-function nameOf(path: string): string {
-  return path.split(/[/\\]/).findLast((name) => name !== "") ?? path;
 }
 
 /**

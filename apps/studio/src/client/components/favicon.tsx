@@ -1,5 +1,4 @@
 import { FilePicture } from "@/client/components/window/file-picture";
-import { segmentsOf } from "@/shared/window/host-path";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
 import { getComputerFileUrl } from "@/client/lib/computer-file-url";
 import { hostPathOfFileUrl } from "@/shared/file-url";
@@ -19,7 +18,7 @@ import { getDomain } from "tldts";
 import { type CSSProperties, type ReactNode, useState } from "react";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
-import { withoutWww } from "@instrument-org/shared";
+import { shownName, withoutWww } from "@instrument-org/shared";
 
 /** The theme an SVG icon draws itself for, where it carries one of each. */
 export const FAVICON_SCHEME_CLASS_NAME = "scheme-light dark:scheme-dark";
@@ -249,7 +248,7 @@ export function PageFavicon({
       <FilePicture
         className={cn("size-4 shrink-0", className)}
         hostPath={filePath}
-        name={segmentsOf(filePath).at(-1) ?? filePath}
+        name={shownName(filePath)}
       />
     );
   }

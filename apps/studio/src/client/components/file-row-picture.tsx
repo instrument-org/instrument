@@ -1,8 +1,8 @@
+import { shownName } from "@instrument-org/shared";
 import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
 import { useTheme } from "@/client/components/theme-provider";
 import { FileMark } from "@/client/components/window/file-mark";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
-import { nameOf } from "@/shared/window/host-path";
 import { useState } from "react";
 
 /**
@@ -51,7 +51,7 @@ export function FileRowPicture({
         <FileMark
           className="size-5"
           hostPath={hostPath}
-          name={nameOf(hostPath)}
+          name={shownName(hostPath)}
         />
       )}
     </div>

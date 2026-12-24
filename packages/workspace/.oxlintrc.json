@@ -5,6 +5,7 @@
   "jsPlugins": ["../../apps/studio/oxlint-rules.ts"],
   "rules": {
     "studio/no-chmod-denial-on-windows": "error",
+    "studio/shown-name": "error",
     "studio/no-stacked-doc-comments": "error"
   },
   "overrides": [
@@ -286,6 +287,7 @@
       // Tests and developer pages compare text they wrote themselves.
       "files": ["**/*.test.*", "**/*.generated.ts", "src/test/**"],
       "rules": {
+        "studio/shown-name": "off",
         "studio/no-word-matching": "off"
       }
     },

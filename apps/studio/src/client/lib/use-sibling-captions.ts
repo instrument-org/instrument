@@ -1,4 +1,4 @@
-import { nameOf } from "@/shared/window/host-path";
+import { nameOnDisk } from "@instrument-org/shared";
 import { useQuery } from "@tanstack/react-query";
 
 import { getComputerFileUrl } from "./computer-file-url";
@@ -30,7 +30,7 @@ async function readSiblingCaptions(
     const vtt = candidate.toLowerCase().endsWith(".srt")
       ? srtToVtt(text)
       : text;
-    return { name: nameOf(candidate), vtt };
+    return { name: nameOnDisk(candidate), vtt };
   }
   return null;
 }

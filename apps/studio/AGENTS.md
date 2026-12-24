@@ -71,6 +71,8 @@ Each app window is a single web contents (see Windows), so modals are plain `<Di
 
 Quote a name the user chose — a folder, project, skill, or their own search text — in curly quotes: `Remove “${name}”?`. Straight quotes are syntax: SQL identifiers, CSS selectors, `throw`s, prompt text for the model.
 
+A file's or folder's name on screen comes from `shownName` (`@instrument-org/shared`), and a whole path from `displayPath` or `FolderTrail`: iCloud Drive is `com~apple~CloudDocs` on disk, and Google Drive's folder has the person's email address in it. `nameOnDisk` is for joining, comparing and selecting. The `studio/shown-name` lint rule refuses a name taken off a path by hand, or the one on disk put in words; a name held in a variable first gets past it. A new kind of folder with a name of its own goes in `cloudFolderOf`.
+
 A toast's title says what happened, and its `line` names what it happened to, without quotes, beside a picture of it: `toast("Moved to Trash", aboutFile({ path }))`. The pictures and lines are in `components/toast-leads.tsx`; an error takes only the line (`fileLine`) and keeps its red mark. A sentence goes in `description`.
 
 A word or key that belongs to one OS (Finder, File Explorer, Recycle Bin, System Settings, This Mac, ⌘) is read from `shared/os-conventions.ts` for the system the app runs on, and added there when it is new. `studio/no-os-words` fails on one written anywhere else; text only ever shown on one system keeps it under `// oxlint-disable-next-line studio/no-os-words -- <where it shows>`.

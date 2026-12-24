@@ -1,5 +1,4 @@
-import { folderLabel } from "@/client/lib/path-utils";
-import { withoutWww, expandHomePath } from "@instrument-org/shared";
+import { shownName, withoutWww, expandHomePath } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 
@@ -50,7 +49,7 @@ export function tabTooltip(
   if (folder === null) {
     return undefined;
   }
-  return { detail: folderLabel(folder), title };
+  return { detail: shownName(folder), title };
 }
 
 /** A page's site, or its whole address where it has none. */

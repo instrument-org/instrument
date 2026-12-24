@@ -1,8 +1,7 @@
 import { folderOf } from "@/shared/window/host-path";
-import { folderLabel } from "@/client/lib/path-utils";
 import { type RPCOutput } from "@/client/rpc/client";
 import { folderRefusalSentence } from "@/shared/workspace-folder-refusal";
-import { APP_NAME } from "@instrument-org/shared";
+import { shownName, APP_NAME } from "@instrument-org/shared";
 
 /**
  * What setup's folder step and Settings › Storage both do with the folder
@@ -75,14 +74,14 @@ export function refusalToast(
   reason: MoveRefusal,
   { current, path }: { current: string | undefined; path: string },
 ): { description: string; title: string; tone: "error" | "info" } {
-  const name = folderLabel(path);
+  const name = shownName(path);
   switch (reason) {
     case "current": {
       return {
         description:
           current === undefined
             ? REFUSALS.current
-            : `It’s in “${folderLabel(folderOf(current))}”.`,
+            : `It’s in “${shownName(folderOf(current))}”.`,
         title: "Your Instrument folder is already there",
         tone: "info",
       };

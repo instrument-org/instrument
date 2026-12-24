@@ -1,5 +1,5 @@
+import { shownName } from "@instrument-org/shared";
 import { folderOf } from "@/shared/window/host-path";
-import { folderLabel } from "@/client/lib/path-utils";
 import { FileRowPicture } from "@/client/components/file-row-picture";
 import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
 import { aboutFiles } from "@/client/components/toast-leads";
@@ -7,11 +7,7 @@ import { displayLocale } from "@/client/lib/display-locale";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import {
-  type ChatId,
-  nameOfPath,
-  type StoreId,
-} from "@instrument-org/workspace/client";
+import { type ChatId, type StoreId } from "@instrument-org/workspace/client";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClockwise";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -173,9 +169,9 @@ export function UndoReplyFiles({
                     <FileRowPicture hostPath={copy} />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm">{nameOfPath(file)}</p>
+                    <p className="truncate text-sm">{shownName(file)}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {folderLabel(folderOf(file))}
+                      {shownName(folderOf(file))}
                     </p>
                   </div>
                 </li>

@@ -240,6 +240,7 @@ function trimTrailing(word: string) {
 
 /** Whether a path's last name is a file's, by its extension. */
 function namesFile(path: string) {
+  // oxlint-disable-next-line studio/shown-name -- a typed path can be relative with backslashes, and only its extension is read
   return /^[^.].*\.[^.\s\\/]+$/u.test(path.split(/[\\/]/u).at(-1) ?? "");
 }
 

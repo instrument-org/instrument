@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { visitIdOf } from "@/shared/window/tab-history";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { FileOpenContext } from "@/client/components/file-open-context";
@@ -67,7 +68,6 @@ import {
 import { KeptScrolls } from "./kept-scrolls";
 import { LinkSurface } from "./link-surface";
 import { isKeptScreen, keptScreensAtom, withScreenUp } from "./kept-screens";
-import { segmentsOf } from "@/shared/window/host-path";
 import { editField } from "./omnibar-field";
 import { leaveField } from "@/client/lib/keyboard-home";
 import { screenIdentity } from "./screen-presentation";
@@ -498,7 +498,7 @@ export function GroupItem({
         : {
             asPage: true,
             kind: "file",
-            name: segmentsOf(filePath).at(-1) ?? filePath,
+            name: shownName(filePath),
             path: filePath,
           };
     return (

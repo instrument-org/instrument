@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { CopyIcon } from "@phosphor-icons/react/Copy";
 import {
   RevealInFolderIcon,
@@ -19,7 +20,6 @@ import {
 import { FolderTrail } from "@/client/components/folder-trail";
 import { useICloudFolderName } from "@/client/components/window/computer-volumes";
 import { FolderMark } from "@/client/components/window/folder-mark";
-import { folderLabel } from "@/client/lib/path-utils";
 import {
   hasFilesView,
   openFolderLabel,
@@ -113,7 +113,7 @@ export function FolderRow({
     ? "text-caption text-muted-foreground"
     : "text-xs text-muted-foreground";
   const iCloudName = useICloudFolderName(path);
-  const label = name ?? iCloudName ?? folderLabel(path);
+  const label = name ?? iCloudName ?? shownName(path);
   const openInFiles = () => {
     void showInFolder(path, { kind: "folder" });
   };

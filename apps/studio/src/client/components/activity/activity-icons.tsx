@@ -20,7 +20,7 @@ import { AppIcon } from "@/client/components/window/app-icon";
 import { ExtensionIcon } from "@/client/components/window/browser-extensions";
 import { ProjectMark } from "@/client/components/window/project-mark";
 import { FilePicture } from "@/client/components/window/file-picture";
-import { joinHostPath, nameOf } from "@/shared/window/host-path";
+import { joinHostPath } from "@/shared/window/host-path";
 import { PlaceIcon } from "@/client/components/window/place-icons";
 import { useScreenTheme } from "@/client/lib/favicon-url";
 import { cn } from "@/client/lib/utils";
@@ -30,7 +30,7 @@ import {
   SCREENS,
 } from "@/shared/instrument-screens";
 import { extensionOf } from "@/shared/rendered-kinds";
-import { type AIProviderType } from "@instrument-org/shared";
+import { shownName, type AIProviderType } from "@instrument-org/shared";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
 import { ArrowCircleUpIcon } from "@phosphor-icons/react/ArrowCircleUp";
@@ -136,7 +136,7 @@ export function ActionIcon({
 }) {
   const box = BOX[size];
   const file = (path: string) => (
-    <FilePicture className={box} hostPath={path} name={nameOf(path)} />
+    <FilePicture className={box} hostPath={path} name={shownName(path)} />
   );
   const glyph = glyphClass(size);
   switch (action.kind) {
@@ -183,7 +183,11 @@ export function ActionIcon({
       return only === undefined || rest.length > 0 || !extensionOf(only) ? (
         bin
       ) : (
-        <FileTypeIcon className={box} fileName={nameOf(only)} unknown={bin} />
+        <FileTypeIcon
+          className={box}
+          fileName={shownName(only)}
+          unknown={bin}
+        />
       );
     }
     case "chat": {

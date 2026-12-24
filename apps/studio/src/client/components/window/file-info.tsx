@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { displayLocale } from "@/client/lib/display-locale";
 import { computerHiddenFilesAtom } from "@/client/atoms/window";
 import { WINDOW_ID } from "@instrument-org/workspace/client";
@@ -26,7 +27,6 @@ import { cn, currentOs } from "@/client/lib/utils";
 import { computerFolderOptions } from "@/client/lib/live-computer-folder";
 import { rpcClient } from "@/client/rpc/client";
 import { macosAsksBeforeReading } from "@/shared/macos-guarded-folders";
-import { folderNameFromPath } from "@instrument-org/shared";
 import { CircleNotchIcon } from "@phosphor-icons/react/CircleNotch";
 import { XIcon } from "@phosphor-icons/react/X";
 import { skipToken, useQuery } from "@tanstack/react-query";
@@ -274,7 +274,7 @@ function whereIs(hostPath: string) {
 }
 
 function bareItem(hostPath: string): FileInfoItem {
-  const name = folderNameFromPath(hostPath);
+  const name = shownName(hostPath);
   return {
     hostPath,
     kind: "file",
@@ -332,7 +332,7 @@ export function PathInfo({
     computerFolderOptions({ id: WINDOW_ID, path: whereIs(hostPath) }),
   );
   const item = useFileItem(hostPath);
-  const name = folderNameFromPath(hostPath);
+  const name = shownName(hostPath);
   const picture =
     kind === "file" ? (
       // Asked for by its path alone, so the address does not change as
@@ -751,11 +751,7 @@ function SeveralInfo({ items }: { items: FileInfoItem[] }) {
     <InfoFrame
       name={`${items.length.toLocaleString(displayLocale)} items`}
       picture={<FileStack className="w-11" isSmall items={stackOf(items)} />}
-      sub={
-        place && places.size === 1
-          ? `In ${folderNameFromPath(place)}`
-          : "Selected"
-      }
+      sub={place && places.size === 1 ? `In ${shownName(place)}` : "Selected"}
     >
       {size ? <InfoRow label="Size">{size}</InfoRow> : null}
       <InfoRow label="Kinds">

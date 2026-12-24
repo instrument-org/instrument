@@ -1,4 +1,5 @@
-import { folderOf, joinHostPath, nameOf } from "@/shared/window/host-path";
+import { nameOnDisk } from "@instrument-org/shared";
+import { folderOf, joinHostPath } from "@/shared/window/host-path";
 
 /** A caption file found beside a video, as WebVTT text, and its own name. */
 export interface SiblingCaptions {
@@ -11,7 +12,7 @@ export interface SiblingCaptions {
  * then `.srt`, in the order they are tried.
  */
 export function captionCandidates(hostPath: string) {
-  const name = nameOf(hostPath);
+  const name = nameOnDisk(hostPath);
   const dot = name.lastIndexOf(".");
   const base = dot > 0 ? name.slice(0, dot) : name;
   const folder = folderOf(hostPath);

@@ -1,3 +1,4 @@
+import { nameOnDisk } from "@instrument-org/shared";
 import { fileLine } from "@/client/components/toast-leads";
 import { osConventions } from "@/client/lib/utils";
 import { stageIntoDraft, trashFromDraft } from "@/client/drafts/store";
@@ -20,7 +21,7 @@ import { type AttachedItem, type PromptInputRef } from "./prompt-input";
  * a string and nothing to read it with.
  */
 function writtenName(at: string): string {
-  return at.split(/[/\\]/).pop() ?? at;
+  return nameOnDisk(at);
 }
 
 /** Whether `at` is something inside `folder`, whichever way this computer writes a path. */

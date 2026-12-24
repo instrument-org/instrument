@@ -18,7 +18,7 @@ import {
   type Turn,
   type TurnStep,
 } from "@instrument-org/workspace/client";
-import { OUR_MODELS } from "@instrument-org/shared";
+import { shownName, OUR_MODELS } from "@instrument-org/shared";
 import { BrainIcon } from "@phosphor-icons/react/Brain";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -35,7 +35,6 @@ import { ModelMakerIcon } from "../model-maker-icon";
 import { FileTypeIcon, resolveFileTypeIcon } from "../extend/file-system-icons";
 import { useMaterialFileIconSprite } from "../extend/material-file-icons";
 import { AppChipIcon } from "../inline-link";
-import { segmentsOf } from "@/shared/window/host-path";
 import { AppIcon } from "../window/app-icon";
 import { isSiteOf, useAppsBySlug } from "../window/apps-by-slug";
 import { SessionMarkdown } from "../session-markdown";
@@ -288,7 +287,7 @@ function fileKinds(
 ): { key: string; names: string[] }[] {
   const kinds = new Map<string, string[]>();
   for (const file of files) {
-    const name = segmentsOf(file).at(-1) ?? file;
+    const name = shownName(file);
     const key = `file:${resolveFileTypeIcon(name).name}`;
     kinds.set(key, [...(kinds.get(key) ?? []), name]);
   }

@@ -1,5 +1,5 @@
+import { shownName } from "@instrument-org/shared";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
-import { folderNameFromPath } from "@instrument-org/shared";
 
 import { systemNote } from "./system-note";
 import { shellPath } from "../../lib/shell-path";
@@ -21,7 +21,7 @@ export function folderChangesModelNote(
     const added = data.added
       .map(
         (folder) =>
-          `- "${folderNameFromPath(folder.path)}" at \`${folder.agentPath ?? shellPath(folder.path)}\``,
+          `- "${shownName(folder.path)}" at \`${folder.agentPath ?? shellPath(folder.path)}\``,
       )
       .join("\n");
     lines.push(
@@ -33,7 +33,7 @@ export function folderChangesModelNote(
     const removed = data.removed
       .map(
         (folder) =>
-          `- "${folderNameFromPath(folder.path)}" at \`${folder.agentPath ?? shellPath(folder.path)}\``,
+          `- "${shownName(folder.path)}" at \`${folder.agentPath ?? shellPath(folder.path)}\``,
       )
       .join("\n");
     lines.push(

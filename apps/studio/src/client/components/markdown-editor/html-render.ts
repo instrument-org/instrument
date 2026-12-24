@@ -16,6 +16,7 @@
 //   that structure from the plugin's node decorations.
 // - A source popover: clicking a rendered node (or its "HTML" tab) edits that
 //   node's source, and only that node's.
+import { shownName } from "@instrument-org/shared";
 import {
   BLOCKED_IMAGE_CHIP_CLASS,
   fileImageNotLoadedReason,
@@ -837,7 +838,7 @@ export function createHtmlView({
       if (hostPath === undefined) {
         continue;
       }
-      const name = hostPath.split(/[/\\]/).at(-1) ?? hostPath;
+      const name = shownName(hostPath);
       const missing = el(
         "span",
         "md-html-image-missing",

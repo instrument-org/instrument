@@ -155,6 +155,7 @@ function namesFolder(written: string): boolean {
   if (/[\\/]$/.test(written)) {
     return true;
   }
+  // oxlint-disable-next-line studio/shown-name -- a written path can be relative with backslashes
   const name = written.split(/[\\/]/).at(-1) ?? "";
   return !/^[^.].*\.[^.]+$/.test(name);
 }

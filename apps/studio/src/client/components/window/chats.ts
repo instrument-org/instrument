@@ -3,7 +3,7 @@ import { stripPastedText } from "@instrument-org/shared/pasted-text";
 import { type ChatId, type ChatStatus } from "@instrument-org/workspace/client";
 import { type RPCOutput } from "@/client/rpc/client";
 import { noResultsFor } from "@/client/lib/no-results";
-import { placeholderTitle } from "@instrument-org/shared";
+import { shownName, placeholderTitle } from "@instrument-org/shared";
 import { renderSkillMentionsAsText } from "@instrument-org/shared/skill-mention";
 import { stripMarkdown } from "@instrument-org/shared/strip-markdown";
 import { format } from "date-fns/format";
@@ -11,7 +11,6 @@ import { isSameYear } from "date-fns/isSameYear";
 import { unique } from "radashi";
 
 import { type Draft } from "@/shared/drafts";
-import { nameOf } from "@/shared/window/host-path";
 import { matchScreen } from "@/shared/window/window-href";
 
 /** A chat as the chat lists it: the first message, the title, and where it stands. */
@@ -250,7 +249,7 @@ export function shownBesideTitle(
     chat.firstAsk,
     chat.latest?.text ?? "",
     chat.project ? (projectNames.get(chat.project) ?? "") : "",
-    ...chat.holds.files.map(nameOf),
+    ...chat.holds.files.map(shownName),
     ...chat.holds.sites,
     ...chat.holds.apps,
   ];
@@ -355,7 +354,7 @@ export function draftName(draft: Draft): string | undefined {
     items.flatMap((item) => (item.kind === kind ? [item.path] : []));
   const files = unique([...pathsOf("file"), ...asks.map((ask) => ask.path)]);
   const paths = files.length > 0 ? files : unique(pathsOf("folder"));
-  const [first, second] = paths.map(nameOf);
+  const [first, second] = paths.map(shownName);
   if (first === undefined || second === undefined) {
     return first;
   }

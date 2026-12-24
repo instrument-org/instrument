@@ -1,4 +1,4 @@
-import { folderLabel } from "@/client/lib/path-utils";
+import { shownName } from "@instrument-org/shared";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import {
@@ -18,7 +18,6 @@ import {
   type ChatId,
   isAddressableChatFilePath,
   isFolderPath,
-  nameOfPath,
   parseFilesBlock,
 } from "@instrument-org/workspace/client";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
@@ -219,7 +218,7 @@ export function FilePathsGrid({
     const version = versions?.get(filePath);
     if (version?.changedSince === false && version.copy !== undefined) {
       return {
-        filename: nameOfPath(filePath),
+        filename: shownName(filePath),
         hostPath: version.copy,
         chatFile: { filePath: version.copy, chatId },
         url: getComputerFileUrl({ hostPath: version.copy }),
@@ -230,7 +229,7 @@ export function FilePathsGrid({
       return;
     }
     return {
-      filename: nameOfPath(filePath),
+      filename: shownName(filePath),
       hostPath,
       chatFile: { filePath, chatId },
       url: getComputerFileUrl({ hostPath, version: assetVersion }),
@@ -359,7 +358,7 @@ export function FilePathsGrid({
       />
       {changedSince.length > 0 && (
         <p className="text-xs text-muted-foreground">
-          {changedSince.map(nameOfPath).join(", ")} changed since this reply.
+          {changedSince.map(shownName).join(", ")} changed since this reply.
         </p>
       )}
       {unreachablePaths.length > 0 && (
@@ -408,7 +407,7 @@ function FileLine({
   onClick: () => void;
   path: string;
 }) {
-  const filename = nameOfPath(path);
+  const filename = shownName(path);
   const presence = useFilePresence<HTMLButtonElement>(file?.url);
   const { ref } = presence;
   const isMissing = isUnreachable || presence.isMissing;
@@ -486,7 +485,7 @@ function FolderLine({
   return (
     <OutsideHintTooltip
       app={gestures.outsideApp}
-      detail={folderLabel(path)}
+      detail={shownName(path)}
       maxWidth="24rem"
     >
       <button
@@ -499,7 +498,7 @@ function FolderLine({
       >
         <SystemFolderIcon className="size-4 shrink-0" />
         <span className="flex min-w-0 flex-1">
-          <MiddleTruncate text={folderLabel(path)} />
+          <MiddleTruncate text={shownName(path)} />
         </span>
         <span className="shrink-0 text-[10px] text-muted-foreground">
           Folder

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { TOOL_NAMES } from "../../tools/name";
 import { clipLine, partCreatedAt, partEndedAt } from "../chat/call-label";
-import { withoutWww } from "@instrument-org/shared";
+import { shownName, withoutWww } from "@instrument-org/shared";
 
 /**
  * How one call reads inside an exported chat's work fold, as Markdown, and
@@ -247,7 +247,7 @@ function oneFile(
 ): string | undefined {
   const paths = new Set(calls.map((each) => pathOf(each, "")));
   const [only] = paths;
-  return paths.size === 1 && only ? only.split(/[/\\]/u).at(-1) : undefined;
+  return paths.size === 1 && only ? shownName(only) : undefined;
 }
 
 function times(count: number): string {
@@ -461,7 +461,7 @@ function picture(filePath: string, rootDir: string): string {
   if (href === undefined || !IMAGE.test(filePath)) {
     return fileLink(filePath, rootDir);
   }
-  const name = filePath.split(/[/\\]/u).at(-1) ?? "";
+  const name = shownName(filePath);
   return `![${linkText(name)}](${href})`;
 }
 

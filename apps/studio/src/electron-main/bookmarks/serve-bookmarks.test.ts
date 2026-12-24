@@ -240,6 +240,30 @@ describe("a window's changes sent while a launch's upgrades run, and the app qui
     ).toEqual([]);
   });
 
+  it("are kept for the next launch where this one's start ended before they opened", async () => {
+    main.folder = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "bookmarks-waiting-")),
+    );
+    cleanUp = () => {
+      fs.rmSync(main.folder, { force: true, recursive: true });
+    };
+    const first = await launch(Promise.resolve());
+    await expect(
+      first.apply({
+        client: "window",
+        ops: [{ bookmark: KEPT, type: "add" }],
+        seq: 1,
+      }),
+    ).resolves.toBeUndefined();
+
+    const second = await launch(Promise.resolve());
+    await second.bookmarks.openBookmarks(HERE);
+    const { bookmarks } = await second.bookmarks.readBookmarks();
+    expect(bookmarks.bookmarks.map((each) => each.title)).toEqual([
+      "Trip plans",
+    ]);
+  });
+
   it("leave a bookmark changed since on another device as that device left it", async () => {
     main.folder = fs.realpathSync(
       fs.mkdtempSync(path.join(os.tmpdir(), "bookmarks-waiting-")),

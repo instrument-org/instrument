@@ -145,6 +145,12 @@ export function serveBookmarks(): void {
     await whenStartSettled();
     await opening;
     if (!store) {
+      // A held batch stays kept for the next launch that opens them, as
+      // after a quit during the upgrades; refusing it would have the
+      // window drop a change that launch then brings back.
+      if (isHeld) {
+        return;
+      }
       throw new Error("The bookmarks were changed before the workspace opened");
     }
     if (!isHeld) {

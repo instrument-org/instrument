@@ -31,7 +31,7 @@ import {
   isGatewayConnectFailure,
   isNonRetryableGatewayError,
 } from "./gateway-response-body";
-import { TASK_NAME_MAX_OUTPUT_TOKENS } from "./llm-token-limits";
+import { SHORT_ANSWER_MAX_OUTPUT_TOKENS } from "./llm-token-limits";
 import { truncateAtWordBoundary } from "./sanitize-model-text";
 import { textForMessage } from "./text-for-message";
 
@@ -197,7 +197,7 @@ export function generateTitleFromUserMessage({
           withRejected: rejected !== undefined,
           withReply: reply !== undefined,
         }),
-        maxOutputTokens: TASK_NAME_MAX_OUTPUT_TOKENS,
+        maxOutputTokens: SHORT_ANSWER_MAX_OUTPUT_TOKENS,
         model: aiSDKModel,
         prompt: userMessage,
         // Eight words off the top of a message the user already wrote is not

@@ -2,14 +2,15 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
+import { REVIEWED_SED } from "./unsandboxed-sed";
 import { REVIEWED } from "./unsandboxed-uutils";
 
 /**
- * Whether a uutils binary is the one the rules were reviewed against, before
+ * Whether a uutils or sed binary is the one the rules were reviewed against, before
  * it runs outside the sandbox. Skipping the sandbox runs whatever sits at the
- * app's uutils folder, which in a development checkout, or an install in a
+ * app's own folder for it, which in a development checkout, or an install in a
  * folder the agent may change, the agent could replace. So each binary is
- * hashed once, against the sha256 `REVIEWED` holds for this build's target
+ * hashed once, against the sha256 `REVIEWED` or `REVIEWED_SED` holds for this build's target
  * (in the app's own code rather than a manifest beside the binaries, which
  * whoever could change a binary could change too), and before each run
  * after that its identity on disk (device, inode, size, change and
@@ -55,6 +56,10 @@ export function reviewedSha256(
   const targets: Record<string, { files: Record<string, string> }> =
     REVIEWED.targets;
   const name = path.basename(file).replace(/\.exe$/i, "");
+  if (name === "sed") {
+    const hashes: Record<string, string> = REVIEWED_SED.hashes;
+    return hashes[target];
+  }
   return targets[target]?.files[name];
 }
 
@@ -63,7 +68,7 @@ export function reviewedSha256(
  * sha256 for this target, checked by hash the first time and whenever its
  * identity on disk changed since, and by identity otherwise.
  */
-export function uutilsBinaryReviewed(
+export function bundledBinaryReviewed(
   file: string,
   expected = reviewedSha256(file),
 ): boolean {

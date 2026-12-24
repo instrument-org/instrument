@@ -847,7 +847,7 @@ export interface WorkspaceConfig {
   // `grep`) that answer the shell's GNU text commands natively; absent, those
   // commands stay the shell's own.
   uutilsDir?: AbsolutePath;
-  // Whether a uutils call the reviewed rules allow runs outside the native
+  // Whether a uutils or sed call the reviewed rules allow runs outside the native
   // sandbox (`shell-commands/unsandboxed-uutils.ts`). Off, every call runs
   // sandboxed, which is what a test gets unless it asks.
   uutilsOutsideSandbox?: boolean;

@@ -12,6 +12,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
+import { sedArgsOutside } from "./unsandboxed-sed";
 import { classifyUnsandboxed } from "./unsandboxed-uutils";
 import { unsandboxedEnv } from "./unsandboxed-uutils-env";
 
@@ -29,11 +30,14 @@ const UUTILS_DIR = path.resolve(
   import.meta.dirname,
   "../../../../../apps/studio/resources/uutils",
 );
+/** sed's folder, which it runs from as well. */
+const DATA_TOOLS_DIR = path.resolve(UUTILS_DIR, "../data-tools");
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
 const runs =
   process.platform === "darwin" &&
   existsSync(SANDBOX_EXEC) &&
-  existsSync(path.join(UUTILS_DIR, "coreutils"));
+  existsSync(path.join(UUTILS_DIR, "coreutils")) &&
+  existsSync(path.join(DATA_TOOLS_DIR, "sed"));
 
 const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "uutils-canary-")));
 const lines = Array.from(
@@ -46,7 +50,7 @@ afterAll(() => rmSync(dir, { force: true, recursive: true }));
 
 const sbpl = (value: string) => JSON.stringify(value);
 
-/** Every file read refused but the binaries' folder and the system's own. */
+/** Every file read refused but the binaries' folders and the system's own. */
 const DENY_ALL = [
   "(version 1)",
   "(allow default)",
@@ -54,7 +58,7 @@ const DENY_ALL = [
   // Looking a path up (stat) is not reading what is in it; jiff walks the
   // folders above a zone file.
   "(allow file-read-metadata)",
-  `(allow file-read* (subpath ${sbpl(realpathSync(UUTILS_DIR))}) (subpath "/usr/lib") (subpath "/System") (subpath "/usr/share/zoneinfo") (subpath "/private/var/db/timezone") (literal "/private/etc/localtime") (literal "/dev/null") (literal "/"))`,
+  `(allow file-read* (subpath ${sbpl(realpathSync(UUTILS_DIR))}) (subpath ${sbpl(realpathSync(DATA_TOOLS_DIR))}) (subpath "/usr/lib") (subpath "/System") (subpath "/usr/share/zoneinfo") (subpath "/private/var/db/timezone") (literal "/private/etc/localtime") (literal "/dev/null") (literal "/"))`,
 ].join("\n");
 
 /** Calls the rules let out of the sandbox, with the file a tier B call reads. */
@@ -99,6 +103,9 @@ const CORPUS: string[][] = [
   ["nproc"],
   ["id", "-u"],
   ["shuf", "-i", "1-1", "-n", "1"],
+  ["sed", "-n", "2,5p", "words.txt"],
+  ["sed", "-E", "s/(w)([0-9]+)/\\U\\1\\E-\\2/;3q"],
+  ["sed", ":a;N;$!ba;y/w/W/;s/[[:space:]]\\+/ /g", "nums.txt"],
 ];
 
 /** A call as the shell runs it unsandboxed, then that under DENY_ALL. */
@@ -107,11 +114,15 @@ function runBoth(name: string, args: string[]) {
   if (tier.tier === "sandbox") {
     throw new Error(`${name} ${args.join(" ")} is not in the corpus's tiers`);
   }
-  const file = path.join(UUTILS_DIR, name === "grep" ? "grep" : "coreutils");
-  const argv = [
-    ...(name === "grep" ? [] : [name]),
-    ...(tier.tier === "B" ? tier.argv : args),
-  ];
+  const file =
+    name === "sed"
+      ? path.join(DATA_TOOLS_DIR, "sed")
+      : path.join(UUTILS_DIR, name === "grep" ? "grep" : "coreutils");
+  const given = tier.tier === "B" ? tier.argv : args;
+  const argv =
+    name === "sed"
+      ? sedArgsOutside(given)
+      : [...(name === "grep" ? [] : [name]), ...given];
   const input = tier.tier === "B" ? tier.operand : "words.txt";
   const env = unsandboxedEnv(
     { LANG: "en_US.UTF-8", TZ: "America/Chicago" },
@@ -137,27 +148,30 @@ function runBoth(name: string, args: string[]) {
   };
 }
 
-describe.runIf(runs)("unsandboxed uutils under a deny-all profile", () => {
-  it.each(CORPUS)("%s %s prints the same", (name = "", ...args) => {
-    const { denied, plain } = runBoth(name, args);
-    expect(plain.status).toBe(0);
-    expect(denied).toEqual(plain);
-  });
+describe.runIf(runs)(
+  "unsandboxed uutils and sed under a deny-all profile",
+  () => {
+    it.each(CORPUS)("%s %s prints the same", (name = "", ...args) => {
+      const { denied, plain } = runBoth(name, args);
+      expect(plain.status).toBe(0);
+      expect(denied).toEqual(plain);
+    });
 
-  it("notices a call that opens a file", () => {
-    // The profile works: a file named to the program is refused.
-    const file = path.join(UUTILS_DIR, "coreutils");
-    const { stderr, status } = spawnSync(
-      SANDBOX_EXEC,
-      ["-p", DENY_ALL, file, "head", "-1", "words.txt"],
-      { cwd: dir, encoding: "utf8" },
-    );
-    expect({ status, stderr }).toMatchInlineSnapshot(`
+    it("notices a call that opens a file", () => {
+      // The profile works: a file named to the program is refused.
+      const file = path.join(UUTILS_DIR, "coreutils");
+      const { stderr, status } = spawnSync(
+        SANDBOX_EXEC,
+        ["-p", DENY_ALL, file, "head", "-1", "words.txt"],
+        { cwd: dir, encoding: "utf8" },
+      );
+      expect({ status, stderr }).toMatchInlineSnapshot(`
       {
         "status": 1,
         "stderr": "head: cannot open 'words.txt' for reading: Operation not permitted
       ",
       }
     `);
-  });
-});
+    });
+  },
+);

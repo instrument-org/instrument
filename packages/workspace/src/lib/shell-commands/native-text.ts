@@ -66,9 +66,10 @@ import {
   systemOwned,
 } from "./unsandboxed-process-list";
 import { classifyLog, type LogCall } from "./unsandboxed-log";
+import { sedArgsOutside } from "./unsandboxed-sed";
 import { classifyUnsandboxed, type TierBFixup } from "./unsandboxed-uutils";
 import { unsandboxedEnv } from "./unsandboxed-uutils-env";
-import { uutilsBinaryReviewed } from "./unsandboxed-uutils-integrity";
+import { bundledBinaryReviewed } from "./unsandboxed-uutils-integrity";
 import { openOperandForStdin } from "./unsandboxed-uutils-operand";
 import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
 
@@ -1134,7 +1135,7 @@ interface UnsandboxedRun {
 }
 
 /**
- * Whether this call of a bundled uutils program runs outside the native
+ * Whether this call of a bundled uutils program or sed runs outside the native
  * sandbox, and with what: a call the reviewed rules allow
  * (`unsandboxed-uutils.ts`), of a binary that is the one they were
  * reviewed against, where the app asks for it. A tier B call also needs its
@@ -1146,7 +1147,7 @@ function unsandboxedRun(
   route: NativeTextRoute,
   args: string[],
   program: string,
-  ctx: Pick<CommandContext, "offerPipeHandoff" | "stdinHandoff">,
+  ctx: Pick<CommandContext, "env" | "offerPipeHandoff" | "stdinHandoff">,
   layout: WorkspaceFsLayout,
   resolvePath: (arg: string) => string,
 ): UnsandboxedRun | undefined {
@@ -1154,17 +1155,26 @@ function unsandboxedRun(
     return { args };
   }
   if (
-    (route.binary !== "coreutils" && route.binary !== "grep") ||
+    (route.binary !== "coreutils" &&
+      route.binary !== "grep" &&
+      route.binary !== "sed") ||
     getWorkspaceConfig().uutilsOutsideSandbox !== true
   ) {
     return undefined;
   }
   const tier = classifyUnsandboxed(route.name, args);
-  if (tier.tier === "sandbox" || !uutilsBinaryReviewed(program)) {
+  if (tier.tier === "sandbox" || !bundledBinaryReviewed(program)) {
     return undefined;
   }
+  // With it set, sed takes its options only before the first operand, and
+  // the environment the program gets leaves it out.
+  if (route.binary === "sed" && ctx.env.has("POSIXLY_CORRECT")) {
+    return undefined;
+  }
+  const argsOutside = (each: string[]) =>
+    route.binary === "sed" ? sedArgsOutside(each) : each;
   if (tier.tier === "A") {
-    return { args };
+    return { args: argsOutside(args) };
   }
   if (
     ctx.stdinHandoff !== undefined ||
@@ -1179,7 +1189,12 @@ function unsandboxedRun(
   });
   return fd === undefined
     ? undefined
-    : { args: tier.argv, fd, fixup: tier.fixup, operand: tier.operand };
+    : {
+        args: argsOutside(tier.argv),
+        fd,
+        fixup: tier.fixup,
+        operand: tier.operand,
+      };
 }
 
 /**
@@ -1329,7 +1344,7 @@ export function createNativeTextCommand(
     const context = resolveCommandContext(chatId, ctx);
     const { hostCwd } = context;
     const env = outside
-      ? unsandboxedEnv({ ...inheritedEnv(), ...context.env })
+      ? unsandboxedEnv({ ...inheritedEnv(), ...context.env, ...route.env })
       : {
           ...context.env,
           ...route.env,

@@ -459,9 +459,18 @@ export function CaptureEditor({ capture }: { capture: Capture }) {
     >
       <DialogContent
         className="flex flex-col gap-0 p-0"
+        edits={changed ? "unsaved" : undefined}
         maxHeight="56rem"
         maxWidth="84rem"
         onKeyDown={(event) => {
+          // A key pressed in the question about discarding is that dialog's,
+          // though React hands it on here.
+          if (
+            !(event.target instanceof Node) ||
+            !event.currentTarget.contains(event.target)
+          ) {
+            return;
+          }
           if (commandKeyHeld(event) && event.key === "z") {
             event.preventDefault();
             undo();

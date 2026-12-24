@@ -94,6 +94,10 @@ export function BookmarkEditor({
       onNewFolder={tree.makeFolder}
       onSave={save}
       canSave={url !== undefined}
+      isEdited={
+        title !== bookmark.title || typedUrl !== bookmark.url || tree.isEdited
+      }
+      onEscape={tree.escapeNaming}
       title={isNew ? "Add bookmark" : "Edit bookmark"}
     >
       <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-[13px]">
@@ -192,6 +196,8 @@ export function FolderEditor({
   return (
     <EditorDialog
       canSave
+      isEdited={title !== NEW_FOLDER_NAME || tree.isEdited}
+      onEscape={tree.escapeNaming}
       onClose={onClose}
       onNewFolder={tree.makeFolder}
       onSave={save}
@@ -223,14 +229,20 @@ export function FolderEditor({
 function EditorDialog({
   canSave,
   children,
+  isEdited,
   onClose,
+  onEscape,
   onNewFolder,
   onSave,
   title,
 }: {
   canSave: boolean;
   children: ReactNode;
+  /** Something in it differs from what it opened with. */
+  isEdited: boolean;
   onClose: () => void;
+  /** Escape's first answer, which prevents it from closing the dialog. */
+  onEscape: (event: KeyboardEvent) => void;
   onNewFolder: () => void;
   onSave: () => void;
   title: string;
@@ -246,7 +258,9 @@ function EditorDialog({
     >
       <DialogContent
         data-bookmark-editor=""
+        edits={isEdited ? "unsaved" : undefined}
         maxWidth="28rem"
+        onEscapeKeyDown={onEscape}
         showCloseButton={false}
       >
         <form
@@ -284,12 +298,22 @@ type PlaceTreeState = ReturnType<typeof usePlaceTree>;
  * folders New folder made there, which stay the editor's own until Save.
  */
 function usePlaceTree(state: Bookmarks, initial: string | undefined) {
+  const [opened] = useState(initial);
   const [picked, setPicked] = useState(initial);
   const [newFolders, setNewFolders] = useState<BookmarkFolder[]>([]);
   // The new folder whose name is being typed, by id.
   const [naming, setNaming] = useState<string>();
   const shown = applyBookmarkOps(state, newFolderOps(state, newFolders));
   return {
+    /** Escape while a new folder is being named ends the naming alone. */
+    escapeNaming: (event: KeyboardEvent) => {
+      if (naming !== undefined) {
+        event.preventDefault();
+        setNaming(undefined);
+      }
+    },
+    /** Another place is picked than it opened on, or a folder was made. */
+    isEdited: picked !== opened || newFolders.length > 0,
     naming,
     newFolders,
     picked,

@@ -61,8 +61,17 @@ vi.mock("electron", async () => {
       fork: (
         _path: string,
         argv: string[],
-        options: { execArgv?: string[] },
+        options: { execArgv?: string[]; stdio?: string[] },
       ) => {
+        // As Electron on Windows does in an app with no stdout of its own:
+        // one stream set and the other inherited crashes main.
+        const streams = options.stdio?.slice(1) ?? [];
+        if (
+          streams.includes("inherit") &&
+          streams.some((stream) => stream !== "inherit")
+        ) {
+          throw new Error("One inherited stream crashes main on Windows");
+        }
         const child = Object.assign(new Emitter(), {
           argv,
           options,

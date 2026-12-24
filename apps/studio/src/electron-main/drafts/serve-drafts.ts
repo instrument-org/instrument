@@ -298,17 +298,31 @@ export function serveDrafts() {
       await waitingApplied;
       return;
     }
-    await whenStartSettled();
+    await whenOpsApply();
     const store = getStore();
     store.apply(batch);
     NEW_TAB_DRAFTS?.applied(batch, store.snapshot().drafts);
   });
   ipcMain.handle(DRAFTS_CHANNEL.stage, async (_event, request: unknown) => {
-    await whenStartSettled();
+    await whenOpsApply();
     return getStore().stage(request);
   });
   ipcMain.handle(DRAFTS_CHANNEL.trash, async (_event, request: unknown) => {
-    await whenStartSettled();
+    await whenOpsApply();
     return getStore().trash(request);
   });
+}
+
+/**
+ * Settles once a window's change can be applied: the start settled and,
+ * where the drafts opened, the batches held before they did replayed
+ * (`applyWaiting`), so a change sent after one of those lands after it.
+ * A replay that failed holds nothing back: its batches stay kept for the
+ * next launch.
+ */
+async function whenOpsApply(): Promise<void> {
+  await whenStartSettled();
+  if (STORE) {
+    await waitingApplied.catch(() => undefined);
+  }
 }

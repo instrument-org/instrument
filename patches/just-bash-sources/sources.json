@@ -179,6 +179,12 @@
       "ports": [616]
     },
     { "name": "empty operands", "diff": "empty-operands-3.6.4.diff" },
-    { "name": "heredoc text", "diff": "heredoc-text-3.6.4.diff" }
+    { "name": "heredoc text", "diff": "heredoc-text-3.6.4.diff" },
+    {
+      "name": "command name",
+      "pulls": [
+        { "number": 683, "commit": "5a2414ab4fcbb3d234fa223c0705acb9918c8f20" }
+      ]
+    }
   ]
 }

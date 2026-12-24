@@ -1,0 +1,20 @@
+{
+  "slug": "google-merchant-center",
+  "name": "Google Merchant Center",
+  "tagline": "Product listings on Google.",
+  "benefit": "find products Google won’t show and why",
+  "description": "Where a store manages the products it shows on Google. Reached on the web: the user signs in to google.com in Instrument's browser.",
+  "domain": "merchants.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://merchants.google.com",
+  "category": "stores",
+  "family": "google",
+  "signIn": "https://accounts.google.com/ServiceLogin?continue=https://merchants.google.com/",
+  "tier": "listed",
+  "examples": [
+    "Which products need attention?",
+    "How many of my products are showing on Google?",
+    "Why was this product disapproved?"
+  ]
+}

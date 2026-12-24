@@ -351,7 +351,9 @@ describe("every directory entry", () => {
 
   // A step with no check is done once the person presses its button, so one
   // that sends them to a page or an app is done before they have done what
-  // it asks, unless a key is asked for after it, which is tested on arrival.
+  // it asks, unless something after it finds that out: a key, which is tested
+  // on arrival, or a program inside the app, which asks for the step again
+  // when it does not start (`runAppTest`).
   it("checks each step that sends the person elsewhere, and names the entry's own app", () => {
     expect(
       problems((entry) =>
@@ -372,7 +374,12 @@ describe("every directory entry", () => {
             const goes =
               step.action !== undefined &&
               ("open" in step.action || "openApp" in step.action);
-            if (goes && step.check === undefined && !takesKey) {
+            if (
+              goes &&
+              step.check === undefined &&
+              !takesKey &&
+              surface.program === undefined
+            ) {
               found.push(
                 `step "${step.text}" sends the person elsewhere with nothing to check it was done`,
               );

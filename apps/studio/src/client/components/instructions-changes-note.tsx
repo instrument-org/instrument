@@ -12,8 +12,9 @@ import { ProjectMark } from "./window/project-mark";
  * What changed in the instructions the agent reads, as a card under the
  * message that brought the change to it, a row per place. A change made in
  * a project or in `AGENTS.md` reaches a chat only with its next message,
- * and this is where the person sees that it did. There is no Undo: the
- * change was the person's own.
+ * and this is where the person sees that it did. One the chat made itself
+ * is under its own reply instead (`SetupChangesNote`). There is no Undo:
+ * the change was made somewhere else.
  */
 export function InstructionsChangesNote({
   changes,

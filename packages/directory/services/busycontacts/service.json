@@ -39,8 +39,13 @@
         },
         {
           "text": "Turn on Automation in BusyContacts’ Settings › Automation, and keep BusyContacts open.",
+          "inApp": [
+            { "text": "Open Settings" },
+            { "text": "Choose Automation" },
+            { "text": "Turn on Automation" }
+          ],
           "action": {
-            "confirm": true
+            "openApp": "com.busymac.busycontacts"
           }
         }
       ]

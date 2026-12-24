@@ -1158,7 +1158,7 @@ async function inspectorAnswer<A extends InspectorAnswer>({
       // (the app quit, its setting turned off): the app goes back on its
       // steps, and its page asks for them.
       await hostClient().internal.apps.stepUndoneAfterFailedCall(
-        { slug },
+        { reason: error.reason, slug },
         { signal },
       );
       // Carried as the cause so a server that is not there (a desktop app's
@@ -2120,28 +2120,33 @@ function showStepBeside(
         }
       },
       opener,
-      ...(step.check && {
-        watch: async () => {
-          const states = await hostClient().internal.apps.appSteps({
-            slug,
-            timeoutMs: 60_000,
-          });
-          const state = states?.find((each) => each.index === index);
-          if (!states || (state && state.state !== "done")) {
-            return undefined;
-          }
-          return {
-            button: { action: "back", label: `Back to ${APP_NAME}` },
-            // A connected app's list leaves out the steps that came before
-            // it connected.
-            done: state
-              ? `Done. The next step is in ${APP_NAME}.`
-              : `${name} is connected.`,
-            ...(state && { isPartway: true }),
-            title,
-          };
-        },
-      }),
+      watch: async () => {
+        // A step nothing can check is tried as done on each look, which
+        // starts a server the person has let run. Only the app connecting
+        // says it was.
+        const states = await hostClient().internal.apps.appSteps({
+          slug,
+          timeoutMs: 60_000,
+          ...(!step.check && { taken: [index] }),
+        });
+        const state = states?.find((each) => each.index === index);
+        if (
+          !states ||
+          (state && (state.state !== "done" || step.check === undefined))
+        ) {
+          return undefined;
+        }
+        return {
+          button: { action: "back", label: `Back to ${APP_NAME}` },
+          // A connected app's list leaves out the steps that came before
+          // it connected.
+          done: state
+            ? `Done. The next step is in ${APP_NAME}.`
+            : `${name} is connected.`,
+          ...(state && { isPartway: true }),
+          title,
+        };
+      },
     },
   );
   if (card) {

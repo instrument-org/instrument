@@ -44,7 +44,12 @@ import { pathExists } from "./path-exists";
 import { pathIsWithin } from "./path-is-within";
 import { ReadOnlyBaseFs } from "./read-only-base-fs";
 import { runtimeLayout } from "./runtime-dir";
-import { SETUP_KINDS, setupTrackingFs } from "./setup-changes";
+import {
+  type InstructionsFolder,
+  SETUP_KINDS,
+  setupTrackingFs,
+  WORKSPACE_INSTRUCTIONS,
+} from "./setup-changes";
 import { type KeepOriginal, originalKeepingFs } from "./original-keeping-fs";
 import { type WalkBudget } from "./walk-budget";
 import { skillSourceRoots } from "./skills";
@@ -276,12 +281,23 @@ export async function buildBashFs(
       const within = rootWithin(SETUP_KINDS[kind].folder());
       return within === undefined ? [] : [{ kind, root: within }];
     });
-    const projectSetupFolders = [...projectFolders].flatMap(([id, folder]) => {
+    const instructed = [
+      ...[...projectFolders].map(([name, folder]) => ({
+        folder,
+        kind: "project" as const,
+        name,
+      })),
+      {
+        folder: getWorkspaceConfig().rootDir,
+        kind: "instructions" as const,
+        name: WORKSPACE_INSTRUCTIONS,
+      },
+    ].flatMap(({ folder, kind, name }): InstructionsFolder[] => {
       const within = rootWithin(folder);
-      return within === undefined ? [] : [{ id, root: within }];
+      return within === undefined ? [] : [{ kind, name, root: within }];
     });
-    if (setupFolders.length > 0 || projectSetupFolders.length > 0) {
-      mounted = setupTrackingFs(mounted, setupFolders, projectSetupFolders);
+    if (setupFolders.length > 0 || instructed.length > 0) {
+      mounted = setupTrackingFs(mounted, setupFolders, instructed);
     }
     // Under the rules, so a refused write keeps nothing. The chat's own
     // work folder and the temp folders are scratch, which no turn's Undo

@@ -1,0 +1,19 @@
+{
+  "slug": "freshdesk",
+  "name": "Freshdesk",
+  "tagline": "Support tickets and customers.",
+  "benefit": "check your tickets and draft replies",
+  "description": "Freshworks' customer support tool, for the people who answer tickets. Each company's own address is <company>.freshdesk.com; the sign-in page takes an email address or that name. Reached on the web: the user signs in to freshdesk.com in Instrument's browser.",
+  "domain": "freshdesk.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://freshdesk.com/login",
+  "category": "mail",
+  "aliases": ["freshworks"],
+  "tier": "listed",
+  "examples": [
+    "Which tickets are assigned to me?",
+    "Which tickets are overdue?",
+    "What are customers asking about this week?"
+  ]
+}

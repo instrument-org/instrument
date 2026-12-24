@@ -1,0 +1,25 @@
+{
+  "source": "thesvg",
+  "path": "icons/okta/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "darkInk": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.396,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    },
+    "digest": "56bac0c595eb8c2f56a7d4727b323fa1e4bcad2a84e554516c707f8fada01141",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.396,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

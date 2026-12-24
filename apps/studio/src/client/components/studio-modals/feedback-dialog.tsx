@@ -426,15 +426,7 @@ export function FeedbackDialogContent({
       };
     });
   };
-  const {
-    captureChat,
-    images,
-    note,
-    sendActions,
-    sendChat,
-    suggestedApp,
-    tag,
-  } = draft;
+  const { captureChat, images, note, sendActions, sendChat, tag } = draft;
   const setNote = (value: string) => {
     update({ note: value });
     keepTypedFeedback({ ...draft, note: value });
@@ -681,7 +673,6 @@ export function FeedbackDialogContent({
       surface: request.surface,
       tag,
       title:
-        (suggestedApp && `App to add: ${suggestedApp}`.slice(0, 300)) ||
         trimmed.split("\n")[0]?.slice(0, 300) ||
         draft.writeups[0]?.title ||
         (chatId ? "Feedback about a chat" : "Feedback"),
@@ -692,12 +683,8 @@ export function FeedbackDialogContent({
     forgetTypedFeedback();
     onClose();
     toast.work({
-      done: suggestedApp
-        ? `Thanks for suggesting ${suggestedApp}.`
-        : "Thanks! Feedback sent.",
-      failed: suggestedApp
-        ? "Couldn’t send your suggestion"
-        : "Couldn’t send your feedback",
+      done: "Thanks! Feedback sent.",
+      failed: "Couldn’t send your feedback",
       onDone: () => {
         setDraft((current) =>
           current?.request === request
@@ -726,9 +713,7 @@ export function FeedbackDialogContent({
           throw error;
         }
       },
-      running: suggestedApp
-        ? "Sending your suggestion…"
-        : "Sending your feedback…",
+      running: "Sending your feedback…",
     });
   };
 
@@ -853,9 +838,7 @@ export function FeedbackDialogContent({
           </div>
           <div className="flex shrink-0 flex-col gap-2 px-6 pt-6 pb-5">
             {/* Only the title shares a line with the corner buttons; the description runs under them. */}
-            <DialogTitle className="pr-14">
-              {suggestedApp ? `Suggest ${suggestedApp}` : "Send feedback"}
-            </DialogTitle>
+            <DialogTitle className="pr-14">Send feedback</DialogTitle>
             <DialogDescription>
               Only the {APP_NAME} team will see what you send.
             </DialogDescription>
@@ -876,11 +859,7 @@ export function FeedbackDialogContent({
           )}
 
           <DialogBody className="mx-0 flex flex-col gap-5">
-            {/* A suggestion is always an idea, so it asks for no tag. */}
-            <div
-              className="flex shrink-0 flex-wrap gap-2"
-              hidden={suggestedApp !== undefined}
-            >
+            <div className="flex shrink-0 flex-wrap gap-2">
               {TAGS.map((each) => (
                 <button
                   aria-pressed={tag === each.tag}
@@ -908,7 +887,6 @@ export function FeedbackDialogContent({
               {parts.flatMap((part) =>
                 part.item.kind === "writeup" ? (
                   <WriteupCard
-                    isLabeled={suggestedApp === undefined}
                     key={part.item.id}
                     onOpen={() => {
                       setViewing(part.item.id);
@@ -1181,14 +1159,11 @@ function HeadButton({
  * always goes, so it has no x.
  */
 function WriteupCard({
-  isLabeled,
   onOpen,
   tag,
   text,
   title,
 }: {
-  /** Whether its mark and name go over its title. */
-  isLabeled: boolean;
   onOpen: () => void;
   tag: FeedbackTag | undefined;
   /** The file it goes as: its heading, then its text. */
@@ -1204,26 +1179,19 @@ function WriteupCard({
       onClick={onOpen}
       type="button"
     >
-      {isLabeled && (
-        <span className="flex w-full items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Mark className="size-3.5 shrink-0" />
-          <span className="min-w-0 truncate">{label}</span>
-          <span className="ml-auto shrink-0 text-foreground/80 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">
-            Show all
-          </span>
+      <span className="flex w-full items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <Mark className="size-3.5 shrink-0" />
+        <span className="min-w-0 truncate">{label}</span>
+        <span className="ml-auto shrink-0 text-foreground/80 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">
+          Show all
         </span>
-      )}
+      </span>
       <span className="mt-0.5 block w-full truncate text-[13px] leading-[18px] font-medium">
         {title}
       </span>
       {body && (
         // A short window keeps the one line.
-        <span
-          className={cn(
-            "mt-px text-[13px] leading-[17px] text-muted-foreground short:line-clamp-1",
-            isLabeled ? "line-clamp-2" : "line-clamp-6",
-          )}
-        >
+        <span className="mt-px line-clamp-2 text-[13px] leading-[17px] text-muted-foreground short:line-clamp-1">
           {body}
         </span>
       )}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.epelectric.com/el-paso-electric/assets/img/favicon/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "ec915117cd683c587e96e426bc4587be412de38a239c8cc74ccb7ae5ce8404ad",
+    "ink": {
+      "height": 1,
+      "light": 0.261,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

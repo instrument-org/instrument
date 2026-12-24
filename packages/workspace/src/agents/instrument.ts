@@ -52,7 +52,11 @@ import {
 } from "../lib/chat-app-changes";
 import { memoryToldByTurn } from "../lib/create-memory-part";
 import { grantedFolders } from "../lib/folder-changes";
-import { currentSkills, skillsToldByTurn } from "../lib/setup-news";
+import {
+  currentSkills,
+  instructionsToldByTurn,
+  skillsToldByTurn,
+} from "../lib/setup-news";
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
 import { TOOLS } from "../tools/all";
@@ -257,6 +261,7 @@ export const instrumentAgent = setupAgent({
         ...(apps && { apps }),
         ...(memory && { memory }),
         ...(skills && { skills }),
+        ...(await instructionsToldByTurn(changes)),
       };
 
       yield* ChatWrites.savePart(

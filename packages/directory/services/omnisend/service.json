@@ -1,0 +1,18 @@
+{
+  "slug": "omnisend",
+  "name": "Omnisend",
+  "tagline": "Email campaigns, automations, and contacts.",
+  "benefit": "check how your last campaign did",
+  "description": "Email and text marketing for online stores: campaigns, automations, and contacts. Reached on the web: the user signs in to omnisend.com in Instrument's browser.",
+  "domain": "omnisend.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.omnisend.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "How did my last campaign do?",
+    "Which automations are running?",
+    "How many contacts joined this month?"
+  ]
+}

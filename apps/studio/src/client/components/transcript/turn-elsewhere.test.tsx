@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { StoreId } from "@instrument-org/workspace/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 
 import { thisComputerInLine } from "@/client/components/computer-picker";
 import { osConventions } from "@/client/lib/utils";
@@ -34,7 +34,7 @@ function buttons(
   {
     asleep = false,
     canChooseModel = true,
-    here,
+    isHere = false,
     isRunningHere = false,
     modelName,
     name = "MacBook Air",
@@ -45,7 +45,7 @@ function buttons(
     asleep,
     canChooseModel,
     fromName: "Studio Mac",
-    here,
+    isHere,
     isRunningHere,
     modelName,
     name,
@@ -82,31 +82,15 @@ it("takes Run here away once pressed", () => {
   ]);
 });
 
-describe("a message moved here that this computer refused", () => {
-  const THIS_COMPUTER = osConventions().computer;
-  const hereName = thisComputerInLine();
-
-  it("offers a model to choose while the chat's is missing here", () => {
-    expect(
-      buttons(refused("no-model"), {
-        here: { hasModel: false },
-        modelName: "Claude Sonnet 5.5",
-        name: hereName,
-      }),
-    ).toEqual(["Choose model"]);
-    screen.getByText(`${THIS_COMPUTER} doesn’t have Claude Sonnet 5.5`);
-  });
-
-  it("offers to run it once this computer has the model", () => {
-    expect(
-      buttons(refused("no-model"), {
-        here: { hasModel: true },
-        modelName: "Claude Sonnet 5.5",
-        name: hereName,
-      }),
-    ).toEqual(["Run here"]);
-    screen.getByText(`${THIS_COMPUTER} couldn’t run this message`);
-  });
+it("offers only Run here for a message this computer refused", () => {
+  expect(
+    buttons(refused("no-model"), {
+      isHere: true,
+      modelName: "Claude Sonnet 5.5",
+      name: thisComputerInLine(),
+    }),
+  ).toEqual(["Run here"]);
+  screen.getByText(`${osConventions().computer} couldn’t run this message`);
 });
 
 it("offers another computer awake beside this one while a message waits on one asleep", () => {

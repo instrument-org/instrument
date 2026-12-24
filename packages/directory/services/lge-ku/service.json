@@ -1,0 +1,25 @@
+{
+  "slug": "lge-ku",
+  "name": "LG&E and KU",
+  "tagline": "Bills, payments, and autopay.",
+  "benefit": "find your utility bills and payments",
+  "description": "LG&E and KU are electric and gas utilities in Kentucky and Virginia. A signed-in person has their bills, payment history, and autopay settings. Reached on the web: the user signs in to lge-ku.com in Instrument's browser.",
+  "domain": "lge-ku.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://lge-ku.com",
+  "signIn": "https://my.lge-ku.com/cs/logon.sap",
+  "category": "home",
+  "aliases": [
+    "lg&e",
+    "louisville gas and electric",
+    "kentucky utilities",
+    "old dominion power"
+  ],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How does this bill compare with last month's?",
+    "Is autopay on for my account?"
+  ]
+}

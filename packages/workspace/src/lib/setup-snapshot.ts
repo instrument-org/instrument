@@ -3,19 +3,22 @@ import path from "node:path";
 
 import { projectPrimaryFolders } from "./chat/projects";
 import {
-  PROJECT_INSTRUCTION_FILES,
+  INSTRUCTION_FILES,
   SETUP_KINDS,
   type SetupKind,
   type SetupTouch,
+  WORKSPACE_INSTRUCTIONS,
 } from "./setup-changes";
 import { filesUnder, fingerprintOf } from "./folder-fingerprint";
+import { getWorkspaceConfig } from "./workspace-config";
 
 /**
  * What each item of the person's setup is right now: whether it is there (its
  * `SKILL.md` or memory file exists, or a project's record does) and a
  * fingerprint of the files it holds, a project's being its instructions
  * files in its own folder on this computer. Keyed `kind:name`, a project by
- * its id. An app is no file a program can change, so `instrument app` says
+ * its id, and the workspace's own instructions, its top level's files read
+ * the same way. An app is no file a program can change, so `instrument app` says
  * what it changed itself.
  *
  * Read from the disk rather than from anyone's account of a write, so it sees
@@ -73,25 +76,23 @@ export async function snapshotSetup(
     (async () => {
       for (const [id, folder] of projectFolders ??
         (await projectPrimaryFolders())) {
-        // A project's folder holds its lasting files, which are no change to
-        // the project: only its instructions files are, read alone.
-        const files = (
-          await Promise.all(
-            PROJECT_INSTRUCTION_FILES.map(async (name) => {
-              const content = await fs
-                .readFile(path.join(folder, name), "utf8")
-                .catch(() => undefined);
-              return content === undefined ? [] : [{ content, path: name }];
-            }),
-          )
-        ).flat();
         add({
-          fingerprint: fingerprintOf(files),
+          fingerprint: await instructionsFingerprint(folder),
           kind: "project",
           name: id,
           present: true,
         });
       }
+    })(),
+    (async () => {
+      add({
+        fingerprint: await instructionsFingerprint(
+          getWorkspaceConfig().rootDir,
+        ),
+        kind: "instructions",
+        name: WORKSPACE_INSTRUCTIONS,
+        present: true,
+      });
     })(),
     (async () => {
       for (const file of await filesUnder(SETUP_KINDS.memory.folder(), {
@@ -140,6 +141,22 @@ export function setupTouchesBetween(
     }
   }
   return touches;
+}
+
+/**
+ * What a folder's instructions files hold. The folder's other files are the
+ * person's lasting ones, no change to the setup, and are not read.
+ */
+async function instructionsFingerprint(folder: string): Promise<string> {
+  const files = await Promise.all(
+    INSTRUCTION_FILES.map(async (name) => {
+      const content = await fs
+        .readFile(path.join(folder, name), "utf8")
+        .catch(() => undefined);
+      return content === undefined ? [] : [{ content, path: name }];
+    }),
+  );
+  return fingerprintOf(files.flat());
 }
 
 async function entriesOf(dir: string) {

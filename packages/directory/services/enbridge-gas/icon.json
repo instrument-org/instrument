@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.enbridge.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "98f28c668004bfaa247519de487cc5990e060a6fca5b2fe2b561ddf32027b25f",
+    "ink": {
+      "height": 1,
+      "light": 0.206,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

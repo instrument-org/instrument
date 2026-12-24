@@ -28,6 +28,13 @@ export function setupChangeSentence(
         label: label ?? name,
       };
     }
+    case "instructions": {
+      return {
+        after: ".",
+        before: "Updated the ",
+        label: label ?? "instructions for every chat",
+      };
+    }
     case "memory": {
       // A memory is its file, which is how the person finds it again.
       const file = label ?? `${name}.md`;
@@ -65,7 +72,10 @@ export function setupChangeSentence(
 }
 
 /** The kinds a card of their own lists: memories and skills. */
-type CardKind = Exclude<SetupChange["kind"], "app" | "project">;
+type CardKind = Exclude<
+  SetupChange["kind"],
+  "app" | "instructions" | "project"
+>;
 
 const CARD_WORDS: Record<
   CardKind,

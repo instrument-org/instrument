@@ -309,27 +309,28 @@ const numberKey = (n, picked = false) =>
 
 /**
  * A permission card over the reply box (permission-asks.tsx): "Can Instrument use this
- * folder?" (`kind` folder | app | location) with the folder, the app's icon or a pin
- * beside it, the agent's `reason` under it, and what it asks for in an outlined row
- * (folder-row.tsx: `name`, the folders its `path` goes through, and Choose files… with
- * `files`; a location says under it where the estimate comes from). Then the box that
+ * folder?" (`kind` folder | app | location), the agent's `reason` under it, and what it
+ * asks for in an outlined row (folder-row.tsx): its icon, its `name`, and under it the
+ * `path` down to it, or where a location's estimate comes from. `files` shows the
+ * folder row's Limit access…, as under the pointer. Then the box that
  * keeps the answer at the left (Remember for every chat, or Don’t ask again for a
  * location), with `allowedIn` other chats beside it, and Don’t allow and Allow at the
  * right. `more` draws the cards waiting behind it, with "1 of n" and Don’t allow any.
  */
-const permissionCard = ({ kind = "folder", name, path = "mac-user", reason = "", more = 0, files = kind === "folder", allowedIn = "" } = {}) => {
+const permissionCard = ({ kind = "folder", name, path = "mac-user", reason = "", more = 0, files = false, allowedIn = "" } = {}) => {
   const what = { folder: "this folder", app: "this app", location: "your location" }[kind];
   const label = name ?? { folder: "Documents", app: "Gmail", location: "Near Austin, Texas" }[kind];
-  const trail = kind === "folder" ? path.split(/\s*[›▸/]\s*/).filter(Boolean) : [];
-  if (trail.at(-1) === label) trail.pop();
-  const row = `<div class="flex h-9 min-w-0 items-center gap-2 rounded-lg border ${BOX_RULE} pr-1 pl-2.5"><span class="shrink-0 text-[13px] font-medium">${label}</span><span class="flex min-w-0 flex-1 items-center truncate text-xs ${FAINT_INK}">${trail.join(pathSeparator)}</span>${files ? button("Choose files…", { tone: "secondary", size: "xs" }) : ""}</div>`;
+  const trail = path.split(/\s*[›▸/]\s*/).filter(Boolean);
+  if (trail.at(-1) !== label) trail.push(label);
+  const line = { folder: trail.join(pathSeparator), app: "", location: "Estimated from your internet address. Nothing is saved on Instrument’s servers." }[kind];
+  const mark = { folder: fileMark("folder", "text-[22px]"), app: brand("gmail", "size-6"), location: `<i class="ph ph-map-pin text-[22px] text-muted-foreground"></i>` }[kind];
+  const row = `<div class="flex min-h-12.5 min-w-0 items-center gap-2.5 rounded-lg border ${BOX_RULE} py-1.5 pr-3 pl-2"><span class="grid size-7 shrink-0 place-items-center">${mark}</span><span class="flex min-w-0 flex-1 flex-col"><span class="text-sm leading-5">${label}</span>${line ? `<span class="${kind === "folder" ? "truncate" : ""} text-xs text-muted-foreground">${line}</span>` : ""}</span>${files ? `<span class="shrink-0 text-xs ${FAINT_INK}">Limit access…</span>` : ""}</div>`;
   const card = cardBox({
     dock: true,
-    icon: { folder: fileMark("folder", "text-[17px]"), app: brand("gmail", "size-4.5"), location: "map-pin" }[kind],
     title: `Can Instrument use ${what}?`,
     line: reason,
     end: more ? `1 of ${more + 1}${button("Don’t allow any", { tone: "ghost-muted", size: "compact", cls: "-my-1 -mr-1.5" })}` : "",
-    body: `<div class="mt-3 ml-7.5 min-w-0">${row}${kind === "location" ? `<p class="mt-1.5 text-[13px] leading-5 text-muted-foreground">Estimated from your internet address. Nothing is saved on Instrument’s servers.</p>` : ""}</div>`,
+    body: `<div class="mt-3 min-w-0">${row}</div>`,
     start: `<span class="flex items-center gap-2 text-[13px] whitespace-nowrap">${checkbox(false)}${kind === "location" ? "Don’t ask again" : "Remember for every chat"}${allowedIn ? `<span class="ml-1 text-muted-foreground">Allowed in ${allowedIn} other chats</span>` : ""}</span>`,
     buttons: button("Don’t allow", { tone: "secondary", size: "compact" }) + button("Allow", { tone: "brand", size: "compact" }),
     cls: more ? "relative mb-0!" : "",

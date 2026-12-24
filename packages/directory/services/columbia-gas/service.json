@@ -1,0 +1,36 @@
+{
+  "slug": "columbia-gas",
+  "name": "Columbia Gas",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your gas bills and usage",
+  "description": "Columbia Gas is a natural gas utility in Ohio, Pennsylvania, Virginia, Kentucky, and Maryland. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to columbiagasohio.com in Instrument's browser.",
+  "domain": "columbiagasohio.com",
+  "addresses": [
+    "https://www.columbiagaspa.com",
+    "https://myaccount.columbiagaspa.com",
+    "https://www.columbiagasva.com",
+    "https://myaccount.columbiagasva.com",
+    "https://www.columbiagasky.com",
+    "https://myaccount.columbiagasky.com",
+    "https://www.columbiagasmd.com",
+    "https://myaccount.columbiagasmd.com"
+  ],
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.columbiagasohio.com",
+  "signIn": "https://myaccount.columbiagasohio.com/login",
+  "category": "home",
+  "aliases": [
+    "columbia gas of ohio",
+    "columbia gas of pennsylvania",
+    "columbia gas of virginia",
+    "columbia gas of kentucky",
+    "columbia gas of maryland"
+  ],
+  "tier": "listed",
+  "examples": [
+    "When is my gas bill due?",
+    "How much gas did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

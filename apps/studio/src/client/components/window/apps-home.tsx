@@ -1,3 +1,4 @@
+import { titleCutName } from "@/client/lib/title-cut-name";
 import { displayLocale } from "@/client/lib/display-locale";
 import { useDecisionModelAvailable } from "@/client/hooks/use-decision";
 import { FieldKeys } from "@/client/components/field-keys";
@@ -1202,6 +1203,7 @@ function OwnCell({ onOpen, tile }: { onOpen: () => void; tile: OwnTile }) {
       onPointerDown={(event) => {
         pressShortcut(event, press.shortcut);
       }}
+      onPointerEnter={titleCutName}
       type="button"
     >
       <span className="relative inline-flex">
@@ -1215,7 +1217,10 @@ function OwnCell({ onOpen, tile }: { onOpen: () => void; tile: OwnTile }) {
         {isOnSite && <SignInBadge />}
       </span>
       {waiting === undefined ? (
-        <span className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground">
+        <span
+          data-cell-name
+          className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground"
+        >
           {face.name}
         </span>
       ) : (

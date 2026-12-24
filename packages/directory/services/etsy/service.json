@@ -9,6 +9,7 @@
   "interfaces": [],
   "home": "https://www.etsy.com",
   "category": "shopping",
+  "aliases": ["etsy seller"],
   "tier": "listed",
   "rank": 15,
   "examples": ["Where are my recent orders?", "What's in my favorites?"],

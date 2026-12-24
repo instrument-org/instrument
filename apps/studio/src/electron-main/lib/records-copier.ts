@@ -94,7 +94,6 @@ function logSyncMilestones(client: CopierClient): void {
   let last:
     | {
         arriving: number;
-        arrivingTotal: number;
         heldUp: boolean;
         lookedOnce: boolean;
       }
@@ -111,7 +110,7 @@ function logSyncMilestones(client: CopierClient): void {
     }
     if (status.arriving.length === 0 && last?.arriving) {
       logger.info(
-        `Records copier: ${last.arrivingTotal} chats arrived in ${ms(Date.now() - arrivingSince)}`,
+        `Records copier: ${status.arrivingTotal} chats arrived in ${ms(Date.now() - arrivingSince)}`,
       );
     }
     if (status.heldUp !== (last?.heldUp ?? false)) {
@@ -123,7 +122,6 @@ function logSyncMilestones(client: CopierClient): void {
     }
     last = {
       arriving: status.arriving.length,
-      arrivingTotal: status.arrivingTotal,
       heldUp: status.heldUp,
       lookedOnce: status.lookedOnce,
     };

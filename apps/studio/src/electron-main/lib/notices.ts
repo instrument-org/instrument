@@ -410,12 +410,12 @@ function installFailedNotice({
   to,
 }: NonNullable<NoticesStore["installFailed"]>): Omit<BellNotice, "seen"> {
   return {
-    body: `You're still on version ${from}.`,
+    body: `You’re still on version ${from}.`,
     id: `install-failed-${to}-${at}`,
     kind: "update",
     publishedAt: new Date(at).toISOString(),
     severity: "important",
-    title: `Version ${to} didn't install`,
+    title: `Version ${to} didn’t install`,
   };
 }
 
@@ -557,13 +557,13 @@ function signedOutNotice({
   return {
     action: { label: "Sign in again", setting: type, settings: "Providers" },
     body: isDefault
-      ? `${signIn} to keep using ${model ?? `${name}'s models`}.`
-      : `${signIn} to use ${label ? "its" : `${name}'s`} models.`,
+      ? `${signIn} to keep using ${model ?? `${name}’s models`}.`
+      : `${signIn} to use ${label ? "its" : `${name}’s`} models.`,
     id: `signed-out-${id}-${at.toString()}`,
     kind: "account",
     publishedAt: new Date(at).toISOString(),
     severity: isDefault ? "critical" : "info",
-    title: `You're signed out of ${name}`,
+    title: `You’re signed out of ${name}`,
   };
 }
 
@@ -639,16 +639,16 @@ function chatsLeftBehindNotice({
   return {
     body:
       count > 1
-        ? `${count.toString()} chats couldn't be upgraded and aren't in your list yet. Nothing was lost, and ${APP_NAME} will try again the next time it opens.`
-        : `One chat couldn't be upgraded and isn't in your list yet. Nothing was lost, and ${APP_NAME} will try again the next time it opens.`,
+        ? `${count.toString()} chats couldn’t be upgraded and aren’t in your list yet. Nothing was lost, and ${APP_NAME} will try again the next time it opens.`
+        : `One chat couldn’t be upgraded and isn’t in your list yet. Nothing was lost, and ${APP_NAME} will try again the next time it opens.`,
     id: `chats-left-behind-${count.toString()}-${at}`,
     kind: "announcement",
     publishedAt: new Date(at).toISOString(),
     severity: "important",
     title:
       count > 1
-        ? "Some chats couldn't be upgraded"
-        : "One chat couldn't be upgraded",
+        ? "Some chats couldn’t be upgraded"
+        : "One chat couldn’t be upgraded",
   };
 }
 
@@ -663,12 +663,12 @@ function startedOverNotice({
 }: NonNullable<NoticesStore["startedOver"]>): Omit<BellNotice, "seen"> {
   const { trash } = osConventionsFor(process.platform);
   return {
-    body: `${APP_NAME} couldn't find your chats in “${folderNameFromPath(dir)}”, so it started fresh there. If you deleted its .instrument folder by mistake, quit ${APP_NAME}, put the folder back from the ${trash}, and open ${APP_NAME} again.`,
+    body: `${APP_NAME} couldn’t find your chats in “${folderNameFromPath(dir)}”, so it started fresh there. If you deleted its .instrument folder by mistake, quit ${APP_NAME}, put the folder back from the ${trash}, and open ${APP_NAME} again.`,
     id: `started-over-${at}`,
     kind: "announcement",
     publishedAt: new Date(at).toISOString(),
     severity: "important",
-    title: "Your chats weren't in your folder",
+    title: "Your chats weren’t in your folder",
   };
 }
 
@@ -693,7 +693,7 @@ function diskLowNotice({
   return {
     ...(storage && { action: { label: "Manage Storage", url: storage } }),
     ask: {
-      label: "Find what's taking up space",
+      label: "Find what’s taking up space",
       prompt:
         "My disk is almost full. Find what's taking up the most space on this computer and suggest what I could safely remove.",
     },

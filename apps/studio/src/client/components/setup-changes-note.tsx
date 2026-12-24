@@ -1,10 +1,12 @@
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
+import { useEditWorkspaceInstructions } from "@/client/hooks/use-edit-workspace-instructions";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type SessionMessageDataPart,
   setupChangeSentence,
 } from "@instrument-org/workspace/client";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
+import { FileTextIcon } from "@phosphor-icons/react/FileText";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode } from "react";
 
@@ -22,7 +24,8 @@ type SetupChange =
  * taken back. An app gets no card: the sign-in card and the reply already
  * say what happened to it. Only the turn's own writes are here, so each row is
  * something this chat did. A project whose file was only written to, with
- * nothing recorded of what changed, keeps a line of its own above them.
+ * nothing recorded of what changed, keeps a line of its own above them, and
+ * so do the instructions every chat follows.
  */
 export function SetupChangesNote({
   card,
@@ -48,7 +51,9 @@ export function SetupChangesNote({
     ...(change.project ? { project: change.project } : {}),
   }));
   const lines = changes.filter(
-    (change) => change.kind === "project" && !onProjectCard(change),
+    (change) =>
+      change.kind === "instructions" ||
+      (change.kind === "project" && !onProjectCard(change)),
   );
   const of = (kind: SetupChange["kind"]) =>
     changes.filter((change) => change.kind === kind);
@@ -64,11 +69,20 @@ export function SetupChangesNote({
     <div className="flex flex-col gap-4.5">
       {lines.length > 0 && (
         <div>
-          {lines.map((change) => (
-            <ChatLine icon={<CardsThreeIcon />} key={change.name}>
-              <ProjectSentence change={change} />
-            </ChatLine>
-          ))}
+          {lines.map((change) =>
+            change.kind === "instructions" ? (
+              <ChatLine icon={<FileTextIcon />} key="instructions">
+                <WorkspaceInstructionsSentence change={change} />
+              </ChatLine>
+            ) : (
+              <ChatLine
+                icon={<CardsThreeIcon />}
+                key={`project:${change.name}`}
+              >
+                <ProjectSentence change={change} />
+              </ChatLine>
+            ),
+          )}
         </div>
       )}
       {hasCards && (
@@ -116,6 +130,28 @@ function Sentence({
         : sentence.label}
       {sentence.after}
     </>
+  );
+}
+
+function WorkspaceInstructionsSentence({ change }: { change: SetupChange }) {
+  const editInstructions = useEditWorkspaceInstructions();
+  return (
+    <Sentence
+      change={change}
+      {...(editInstructions && {
+        link: (label: ReactNode) => (
+          <button
+            className="underline-offset-2 hover:underline"
+            onClick={() => {
+              void editInstructions();
+            }}
+            type="button"
+          >
+            {label}
+          </button>
+        ),
+      })}
+    />
   );
 }
 

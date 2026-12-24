@@ -69,6 +69,7 @@
   "macBundleIds": ["com.figma.Desktop"],
   "home": "https://www.figma.com/files",
   "category": "design",
+  "aliases": ["figjam", "figma slides"],
   "tier": "featured",
   "rank": 7,
   "registryName": "com.figma.mcp/mcp",

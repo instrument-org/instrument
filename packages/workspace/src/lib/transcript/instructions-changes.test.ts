@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { type SessionMessage } from "../../schemas/session/message";
+import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
+import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
-import { instructionsChanges } from "./instructions-changes";
+import {
+  instructionsChanges,
+  instructionsDigest,
+} from "./instructions-changes";
 
 const sessionId = StoreId.newSessionId();
 
@@ -85,6 +90,74 @@ const changesOf = (pictures: Picture[]) => {
   const messages = pictures.map(sent);
   const changes = instructionsChanges(messages);
   return messages.map((message) => changes.get(message.id) ?? []);
+};
+
+type TurnRecord =
+  | {
+      data: SessionMessageDataPart.ChatChangesDataPart;
+      type: "data-chatChanges";
+    }
+  | {
+      data: SessionMessageDataPart.SetupChangesDataPart;
+      type: "data-setupChanges";
+    };
+
+/** The last message of a turn, with what the turn recorded of its own changes. */
+const ended = (record: TurnRecord): SessionMessage.WithParts => {
+  const id = StoreId.newMessageId();
+  const createdAt = new Date("2026-11-08T12:00:00Z");
+  return {
+    id,
+    metadata: {
+      createdAt,
+      finishReason: "stop",
+      modelId: "mock-model",
+      providerId: "instrument",
+      sessionId,
+    },
+    parts: [
+      {
+        ...record,
+        metadata: {
+          createdAt,
+          id: StoreId.newPartId(),
+          messageId: id,
+          sessionId,
+        },
+      },
+    ],
+    role: "assistant",
+  };
+};
+
+const changedGaming = {
+  change: "changed",
+  id: "p1",
+  kind: "project",
+  name: "Gaming",
+} as const;
+
+const wrote = (instructions: string) =>
+  ended({
+    data: {
+      changes: [{ ...changedGaming, instructions: true }],
+      told: { projects: { p1: instructionsDigest(instructions) } },
+    },
+    type: "data-setupChanges",
+  });
+
+const chatId = ChatIdSchema.parse("raids");
+
+const moved = (chat: ChatId, after: string | null) =>
+  ended({
+    data: { changes: [{ after, before: null, chat, field: "project" }] },
+    type: "data-chatChanges",
+  });
+
+/** Which of the messages have a card, by place. */
+const told = (messages: SessionMessage.WithParts[]) => {
+  const changes = instructionsChanges(messages, chatId);
+  return messages.flatMap(({ id }, at) => (changes.has(id) ? [at] : []));
 };
 
 const gaming = { id: "p1", name: "Gaming" };
@@ -230,6 +303,84 @@ describe("instructionsChanges", () => {
         { computer: "Laptop", project: at("/home/a/raids") },
       ]),
     ).toEqual([[], []]);
+  });
+
+  it("leaves out what the chat's own turn wrote, and tells what the person wrote after it", () => {
+    const saying = (instructions: string) =>
+      sent({ project: { ...gaming, instructions } });
+    expect(told([saying("WoW"), wrote("Raids"), saying("Raids")])).toEqual([]);
+    expect(told([saying("WoW"), wrote("Raids"), saying("Chess")])).toEqual([2]);
+    // The person takes the turn's words out, then puts them back.
+    expect(
+      told([
+        saying("WoW"),
+        wrote("Raids"),
+        saying("Raids"),
+        saying("WoW"),
+        saying("Raids"),
+      ]),
+    ).toEqual([3, 4]);
+    // A task that ended woke the chat for a second turn, which wrote them.
+    expect(
+      told([
+        saying("WoW"),
+        moved(chatId, "p1"),
+        wrote("Raids"),
+        saying("Raids"),
+      ]),
+    ).toEqual([]);
+    // Sent while the turn that wrote them was running.
+    expect(
+      told([saying("WoW"), saying("Raids"), saying("Raids"), wrote("Raids")]),
+    ).toEqual([]);
+  });
+
+  it("leaves out the workspace instructions the chat's own turn wrote, not the person's", () => {
+    const wroteForEveryChat = ended({
+      data: {
+        changes: [
+          { change: "changed", kind: "instructions", name: "workspace" },
+        ],
+        told: { workspaceInstructions: instructionsDigest("Be kind") },
+      },
+      type: "data-setupChanges",
+    });
+    const brief = sent({ workspace: "Be brief" });
+    expect(
+      told([brief, wroteForEveryChat, sent({ workspace: "Be kind" })]),
+    ).toEqual([]);
+    expect(
+      told([brief, wroteForEveryChat, sent({ workspace: "Be loud" })]),
+    ).toEqual([2]);
+  });
+
+  it("leaves out the folders the chat's own turn added and removed, and counts the person's", () => {
+    const at = (...folders: string[]) =>
+      sent({ project: { ...gaming, folders } });
+    const turn = ended({
+      data: {
+        changes: [
+          { ...changedGaming, folders: { added: ["/b"], removed: ["/a"] } },
+        ],
+      },
+      type: "data-setupChanges",
+    });
+    expect(told([at("/a"), turn, at("/b")])).toEqual([]);
+    const byBoth = at("/b", "/c");
+    expect(
+      instructionsChanges([at("/a"), turn, byBoth], chatId).get(byBoth.id),
+    ).toMatchObject([{ foldersAdded: 1, foldersRemoved: 0 }]);
+  });
+
+  it("leaves out a move the chat made of itself, not the person's or one it made of another chat", () => {
+    const filed = sent({ project: gaming });
+    expect(told([sent(), moved(chatId, "p1"), filed])).toEqual([]);
+    expect(told([filed, moved(chatId, null), sent({ project: null })])).toEqual(
+      [],
+    );
+    const other = ChatIdSchema.parse("chess");
+    expect(told([sent(), moved(other, "p1"), filed])).toEqual([2]);
+    expect(told([sent(), moved(chatId, "p2"), filed])).toEqual([2]);
   });
 
   it("gives a message what the app and the messages sent with it brought", () => {

@@ -1,0 +1,20 @@
+{
+  "slug": "ambit-energy",
+  "name": "Ambit Energy",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your utility bills and usage",
+  "description": "Ambit Energy is an electricity and natural gas provider in Texas and other states, with bills online for Texas customers. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to ambitenergy.com in Instrument's browser.",
+  "domain": "ambitenergy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.ambitenergy.com",
+  "signIn": "https://myaccount.ambitenergy.com/login",
+  "category": "home",
+  "aliases": ["myambit"],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How much energy did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

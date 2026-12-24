@@ -1,0 +1,19 @@
+{
+  "slug": "azure",
+  "name": "Microsoft Azure",
+  "tagline": "Cloud resources, costs, and alerts.",
+  "benefit": "check your resources and what they cost",
+  "description": "The Azure portal, where a person manages Microsoft's cloud: resources, virtual machines, and costs. Reached on the web: the user signs in to microsoft.com in Instrument's browser.",
+  "domain": "portal.azure.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://portal.azure.com",
+  "category": "developer",
+  "family": "microsoft",
+  "tier": "listed",
+  "examples": [
+    "What did we spend this month?",
+    "Which virtual machines are running?",
+    "Which resources were added this week?"
+  ]
+}

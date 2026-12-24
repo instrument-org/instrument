@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.pplelectric.com/dist/ppl-jss-app/browser/assets/images/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "02783e23022cd5e907f4d2cdb1a0182d29ba8a632fae699eb6ac49df850ec8a2",
+    "ink": {
+      "height": 1,
+      "light": 0.964,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

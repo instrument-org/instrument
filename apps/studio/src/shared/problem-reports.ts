@@ -212,6 +212,8 @@ export const PendingProblemSchema = z.object({
       body: z.string(),
       /** The chat to look at, which Help offers to open. */
       chatId: ChatIdSchema.optional(),
+      /** The chat it is about, named on a line of its own under the title. */
+      chatTitle: z.string().optional(),
       /** Whether it helps the person once the report went on its own: something to do, or to not be caught out by. */
       evenIfSent: z.boolean().optional(),
       /** What is wrong until it works again, when Help drops it (`clearProblemsUntil`). */

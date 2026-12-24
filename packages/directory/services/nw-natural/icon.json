@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://www.nwnatural.com/android-chrome-192x192.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.813,
+      "light": 0.475,
+      "solidity": 0.319,
+      "width": 0.797,
+      "x": 0.109,
+      "y": 0.094
+    },
+    "digest": "19305dc182e7be7fe6a96fa6e8e3f6d3a0b99b2f52fbb1ed65888a5c1967b0cb",
+    "ink": {
+      "height": 1,
+      "light": 0.918,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "alliant-energy",
+  "name": "Alliant Energy",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your utility bills and usage",
+  "description": "Alliant Energy is an electric and gas utility in Wisconsin and Iowa. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to alliantenergy.com in Instrument's browser.",
+  "domain": "alliantenergy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.alliantenergy.com",
+  "signIn": "https://myaccount.alliantenergy.com/portal/",
+  "category": "home",
+  "aliases": ["alliant"],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How much energy did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

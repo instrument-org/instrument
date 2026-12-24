@@ -8,7 +8,8 @@ export async function reportUnreadChat(error: Error, chatId: ChatId) {
   getWorkspaceConfig().reportUnseenError?.(error, {
     context: { area: "workspace" },
     shown: {
-      body: `Some of ${title ? `“${title}”` : "its messages"} may be missing.`,
+      body: "Some of it may be missing.",
+      chatTitle: title,
       title: "Part of a chat couldn’t be read",
     },
   });

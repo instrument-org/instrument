@@ -1,7 +1,7 @@
 import { MacAppIcon } from "@/client/components/mac-app-icon";
 import { PageFavicon } from "@/client/components/favicon";
 import { rpcClient } from "@/client/rpc/client";
-import { FolderRow } from "@/client/components/folder-row";
+import { FolderRow, OUTLINED_ROW_CLASS } from "@/client/components/folder-row";
 import { useICloudFolderName } from "@/client/components/window/computer-volumes";
 import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
 import { isInside, segmentsOf } from "@/shared/window/host-path";
@@ -35,10 +35,12 @@ import { macAppPermission, privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { cn, currentOs, osConventions } from "@/client/lib/utils";
 import { type Icon } from "@phosphor-icons/react";
 import { ArrowBendUpRightIcon } from "@phosphor-icons/react/ArrowBendUpRight";
+import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { FilesIcon } from "@phosphor-icons/react/Files";
 import { FolderIcon } from "@phosphor-icons/react/Folder";
+import { LockIcon } from "@phosphor-icons/react/Lock";
 import { MapPinIcon } from "@phosphor-icons/react/MapPin";
 import { ProhibitIcon } from "@phosphor-icons/react/Prohibit";
 import { QuestionIcon } from "@phosphor-icons/react/Question";
@@ -56,25 +58,22 @@ import {
   ChatBoxLine,
 } from "./chat-box";
 import { ChatLine, ChatLineIcon } from "./chat-line";
-import { FolderMark } from "./window/folder-mark";
 import { WarningMark } from "./warning-mark";
 import { PrintAskCard } from "./print-ask-card";
 import { BashCommandPreview } from "./message-part/bash-command-section";
 import { ComposerDock } from "./composer-dock";
 import { CopyButton } from "./copy-button";
+import { SystemFolderIcon } from "./icons/folder-glyph";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Delayed } from "./ui/delayed";
 import { Spinner } from "./ui/spinner";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { withoutWww } from "@instrument-org/shared";
 
 /** How a card comes up: it rises in the way a message arrives in the chat above it. */
 const CARD_ENTRY =
   "relative animate-in duration-200 ease-out fade-in-0 fill-mode-both slide-in-from-bottom-2 motion-reduce:animate-none";
-
-/** An app's or a place's name, on the row a folder's stands on (`FolderRow`'s `outlined`). */
-const NAME_ROW =
-  "flex h-9 min-w-0 items-center rounded-lg border border-border px-2.5 text-[13px] font-medium";
 
 type Decision =
   | "allowed"
@@ -436,8 +435,16 @@ function PermissionAskCard({
     <ChatBox className={CARD_ENTRY} isWide>
       <ChatBoxHead
         end={stackControls}
-        icon={isStuck ? <WarningMark className="size-4.5" /> : askIcon(ask)}
-        title={cardTitle(ask, name)}
+        title={
+          isStuck ? (
+            <span className="flex items-start gap-1.5">
+              <WarningMark className="mt-0.5" />
+              <span className="min-w-0">{cardTitle(ask, name)}</span>
+            </span>
+          ) : (
+            cardTitle(ask, name)
+          )
+        }
       >
         {elsewhere ? (
           <ChatBoxLine>{elsewhere}</ChatBoxLine>
@@ -462,40 +469,69 @@ function PermissionAskCard({
           </ChatBoxLine>
         ) : null}
       </ChatBoxHead>
-      <ChatBoxBody>
+      <ChatBoxBody className="ml-0">
         {isFolder ? (
           <FolderRow
             // The folder is on the computer that asked.
             actions={ask.here}
             end={
               offersFiles && !elsewhere ? (
-                <Button
-                  aria-label={`Choose files from ${name}…`}
-                  disabled={busy}
-                  onClick={() => {
-                    chooseFiles.choose({
-                      of: "files",
-                      picked: { ask: ask.id, card: "folder", of: "files" },
-                      startingAt: ask.target,
-                      title: `Choose files from ${name}`,
-                    });
-                  }}
-                  size="xs"
-                  variant="secondary"
-                >
-                  Choose files…
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      aria-label={`Limit access to ${name}…`}
+                      // Seen while the row is pointed at or has the keyboard,
+                      // and while the picker it opened is up. Its room is kept.
+                      className={cn(
+                        "-mr-2 font-normal text-faint-foreground opacity-0 group-hover/folder-row:opacity-100 group-has-focus-visible/folder-row:opacity-100",
+                        chooseFiles.isPending
+                          ? "disabled:opacity-100"
+                          : "disabled:opacity-0",
+                      )}
+                      disabled={busy}
+                      onClick={() => {
+                        chooseFiles.choose({
+                          of: "files",
+                          picked: { ask: ask.id, card: "folder", of: "files" },
+                          startingAt: ask.target,
+                          title: `Choose files from ${name}`,
+                        });
+                      }}
+                      size="xs"
+                      variant="ghost-muted"
+                    >
+                      {/* copy: jeremy */}
+                      Limit access…
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="p-2" maxWidth="16.5rem">
+                    <LimitAccessPicture />
+                    {/* copy: jeremy */}
+                    <p className="px-1 pb-0.5">
+                      Choose the files you want to share with this chat. The
+                      rest of the folder stays private.
+                    </p>
+                  </TooltipContent>
+                </Tooltip>
               ) : undefined
             }
+            {...(ask.file && {
+              mark: <FileTypeIcon className="size-6" fileName={ask.target} />,
+            })}
             path={ask.target}
             variant="outlined"
           />
         ) : ask.kind === "location" ? (
           <LocationPlaceRow here={ask.here} />
         ) : (
-          <div className={NAME_ROW}>
-            <span className="truncate">{ask.target}</span>
-          </div>
+          <NamedRow
+            icon={
+              <span className="contents [&>*]:size-7">
+                <MacAppIcon app={ask.target} />
+              </span>
+            }
+            name={ask.target}
+          />
         )}
         {holds ? <AskWarning>{holds}</AskWarning> : null}
         {ask.failed && !ask.answered ? (
@@ -515,13 +551,13 @@ function PermissionAskCard({
         ) : null}
       </ChatBoxBody>
       {elsewhere ? (
-        <ChatBoxActions>
+        <ChatBoxActions className="ml-0">
           <AnswerButton {...letGo} variant="ghost-muted">
             Dismiss
           </AnswerButton>
         </ChatBoxActions>
       ) : refused || blocked ? (
-        <ChatBoxActions>
+        <ChatBoxActions className="ml-0">
           <AnswerButton
             {...decline}
             // The least of three, where the ways past take two.
@@ -541,13 +577,14 @@ function PermissionAskCard({
           )}
         </ChatBoxActions>
       ) : asking || isPrivate ? (
-        <ChatBoxActions>
+        <ChatBoxActions className="ml-0">
           <AnswerButton {...decline} variant="secondary">
             {isPrivate ? "OK" : "Don’t allow"}
           </AnswerButton>
         </ChatBoxActions>
       ) : (
         <ChatBoxActions
+          className="ml-0"
           start={
             box ? (
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5">
@@ -582,19 +619,51 @@ function PermissionAskCard({
   );
 }
 
-/** What a card asks for, as its box's icon. */
-function askIcon(ask: Ask): ReactNode {
-  if (ask.kind === "folder") {
-    return ask.file ? (
-      <FileTypeIcon className="size-4.5" fileName={ask.target} />
-    ) : (
-      <FolderMark path={ask.target} size="large" />
-    );
-  }
-  return ask.kind === "location" ? (
-    <MapPinIcon />
-  ) : (
-    <BoxAppIcon app={ask.target} />
+/** A folder kept closed and two files out of it, over what Limit access… does. */
+function LimitAccessPicture() {
+  return (
+    <span
+      aria-hidden
+      className="mb-2 flex h-14 items-center justify-center gap-3 rounded-md bg-foreground/5"
+    >
+      <span className="relative">
+        <SystemFolderIcon className="size-8" />
+        <LockIcon
+          className="absolute -right-1 -bottom-0.5 size-3.5"
+          weight="fill"
+        />
+      </span>
+      <ArrowRightIcon className="size-3.5 text-muted-foreground" />
+      <span className="flex gap-1.5">
+        <FileTypeIcon className="size-6" fileName="file.pdf" />
+        <FileTypeIcon className="size-6" fileName="file.xlsx" />
+      </span>
+    </span>
+  );
+}
+
+/** An app or a place, on the row a folder's stands on (`FolderRow`'s `outlined`). */
+function NamedRow({
+  icon,
+  line,
+  name,
+}: {
+  icon: ReactNode;
+  line?: string;
+  name: string | undefined;
+}) {
+  return (
+    <div className={OUTLINED_ROW_CLASS}>
+      <span className="grid size-7 shrink-0 place-items-center">{icon}</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        {name === undefined ? null : (
+          <span className="truncate text-sm leading-5">{name}</span>
+        )}
+        {line === undefined ? null : (
+          <span className="text-xs text-muted-foreground">{line}</span>
+        )}
+      </span>
+    </div>
   );
 }
 
@@ -611,10 +680,10 @@ function BoxAppIcon({ app }: { app: string }) {
 function AskWarning({ children, title }: { children: string; title?: string }) {
   return (
     <p
-      className="mt-2 flex items-start gap-1.5 text-[13px] leading-5 text-warning-700 dark:text-warning-300"
+      className="mt-2.5 flex items-start gap-1.5 text-[13px] leading-5"
       title={title}
     >
-      <ShieldWarningIcon className="mt-0.75 size-3.5 shrink-0" />
+      <ShieldWarningIcon className="mt-0.5 size-4 shrink-0 text-warning-700 dark:text-warning-300" />
       <span>{children}</span>
     </p>
   );
@@ -634,19 +703,17 @@ function LocationPlaceRow({ here }: { here: boolean }) {
   });
   const place = placeLine(found ?? undefined);
   return (
-    <>
-      {here && !isPending ? (
-        <div className={cn(NAME_ROW, "mb-1.5")}>
-          <span className="truncate">
-            {place ? `Near ${place}` : "Couldn’t find a location"}
-          </span>
-        </div>
-      ) : null}
-      <ChatBoxLine className="mt-0">
-        Estimated from your internet address. Nothing is saved on Instrument’s
-        servers.
-      </ChatBoxLine>
-    </>
+    <NamedRow
+      icon={<MapPinIcon className="size-5.5 text-muted-foreground" />}
+      line="Estimated from your internet address. Nothing is saved on Instrument’s servers."
+      name={
+        here && !isPending
+          ? place
+            ? `Near ${place}`
+            : "Couldn’t find a location"
+          : undefined
+      }
+    />
   );
 }
 

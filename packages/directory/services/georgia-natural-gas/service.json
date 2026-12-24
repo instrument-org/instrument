@@ -1,0 +1,20 @@
+{
+  "slug": "georgia-natural-gas",
+  "name": "Georgia Natural Gas",
+  "tagline": "Bills, payments, and autopay.",
+  "benefit": "find your gas bills and payments",
+  "description": "Georgia Natural Gas is a natural gas provider in Georgia. A signed-in person has their bills, payments, and autopay settings. Reached on the web: the user signs in to gng.com in Instrument's browser.",
+  "domain": "gng.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://gng.com",
+  "signIn": "https://gng.com/my-gng",
+  "category": "home",
+  "aliases": ["gng"],
+  "tier": "listed",
+  "examples": [
+    "When is my gas bill due?",
+    "How does this bill compare with last month's?",
+    "Is autopay on for my account?"
+  ]
+}

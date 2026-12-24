@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.ashbyhq.com/icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "86288a586b5ec2c1ad4945fc47a402afba70b48c798fe51ba399096a6504aec0",
+    "ink": {
+      "height": 1,
+      "light": 0.153,
+      "solidity": 0.992,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

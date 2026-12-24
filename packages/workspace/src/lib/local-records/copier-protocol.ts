@@ -55,8 +55,9 @@ const CopyStatusSchema = z.object({
   /** Chats whose logs and settings are still coming in, on a first launch above all. */
   arriving: z.array(z.string()),
   /**
-   * How many chats have been in `arriving` since it was last empty, those
-   * here since included, so a count of them never goes backward.
+   * How many chats have been arriving since the last status that listed
+   * none, those here since included, so a count of them never goes
+   * backward. The first status that lists none again still has the count.
    */
   arrivingTotal: z.number(),
   /** Files kept by name only that are downloading or waiting to. */

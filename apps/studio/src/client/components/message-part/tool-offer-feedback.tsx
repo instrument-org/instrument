@@ -17,10 +17,11 @@ import {
   type SessionMessagePart,
 } from "@instrument-org/workspace/client";
 import { CheckIcon } from "@phosphor-icons/react/Check";
+import { ShapesIcon } from "@phosphor-icons/react/Shapes";
 import { XIcon } from "@phosphor-icons/react/X";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { useMutation } from "@tanstack/react-query";
-import { type ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 type OfferFeedbackPart = Extract<
   SessionMessagePart.ToolPart,
@@ -35,8 +36,8 @@ type OfferFeedbackPart = Extract<
  * now, and a way to stop the offers. One the person asked for says what it
  * sends instead, and has nothing to stop. What the person picks is written
  * onto the call and never reaches the agent, and the card settles into a
- * quiet note of it. An offer to suggest an app has a card of its own
- * (`SuggestApp`).
+ * quiet note of it. An offer to suggest apps is one line instead
+ * (`SuggestApps`).
  */
 export function ToolOfferFeedback({
   chatId,
@@ -91,9 +92,8 @@ export function ToolOfferFeedback({
 
   if (suggestion) {
     return (
-      <SuggestApp
+      <SuggestApps
         isSettling={settle.isPending}
-        name={suggestion.name}
         onDismiss={() => {
           settleAs("dismissed");
         }}
@@ -101,7 +101,7 @@ export function ToolOfferFeedback({
           settleAs("sent");
         }}
         outcome={outcome}
-        writeup={writeup}
+        suggestion={suggestion}
       />
     );
   }
@@ -193,84 +193,111 @@ export function SentLine({ children }: { children: ReactNode }) {
   return <ChatLine icon={<CheckIcon />}>{children}</ChatLine>;
 }
 
+type Suggestion = NonNullable<
+  Extract<
+    Extract<OfferFeedbackPart, { state: "output-available" }>["output"],
+    { offered: true }
+  >["suggestion"]
+>;
+
 /**
- * One line and one button to suggest an app the directory doesn't list, once
- * it has done what the person asked. The button opens the feedback dialog
- * with the write-up done and no chat attached; the cross takes the card away
- * for good.
+ * One line to suggest the apps the directory doesn't list, once they have
+ * done what the person asked. Suggest sends each app's name and site there
+ * and then, with nothing the agent wrote and nothing of the chat; the cross
+ * takes the line away for good.
  */
-function SuggestApp({
+function SuggestApps({
   isSettling,
-  name,
   onDismiss,
   onSent,
   outcome,
-  writeup,
+  suggestion,
 }: {
   isSettling: boolean;
-  name: string;
   onDismiss: () => void;
   onSent: () => void;
   outcome: "dismissed" | "sent" | undefined;
-  writeup: string;
+  suggestion: Suggestion;
 }) {
+  const { name } = suggestion;
+  const apps: { name: string; site?: string }[] = suggestion.apps ?? [{ name }];
+  // Each app is a report of its own, so trying again skips the ones that went.
+  const [wentThrough] = useState(() => new Set<string>());
+  const send = useMutation({
+    mutationFn: async () => {
+      for (const app of apps) {
+        if (!wentThrough.has(app.name)) {
+          await rpcClient.problems.sendFeedback.call(suggestionReport(app));
+          wentThrough.add(app.name);
+        }
+      }
+    },
+    onSuccess: onSent,
+  });
+
   if (outcome === "dismissed") {
     return null;
   }
-  const title =
-    outcome === "sent" ? (
-      <>Thanks for suggesting {name}.</>
-    ) : (
-      <>
-        {/* copy: jeremy */}
-        Should we add {name} to the {APP_NAME} app directory?
-      </>
-    );
-  if (outcome === "sent") {
-    return <SentLine>{title}</SentLine>;
+  if (outcome === "sent" || send.isSuccess) {
+    return <SentLine>Thanks for suggesting {name}.</SentLine>;
   }
   return (
-    <ChatBox>
-      <ChatBoxHead
-        end={
+    <ChatLine icon={<ShapesIcon />}>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+        <span>
+          {send.isError ? (
+            "Couldn’t send your suggestion"
+          ) : (
+            <>
+              <span className="font-medium text-foreground">{name}</span>{" "}
+              {apps.length === 1 ? "isn’t" : "aren’t"} in the app directory yet
+            </>
+          )}
+        </span>
+        <span className="-my-1 flex items-center gap-0.5">
+          <Button
+            disabled={send.isPending}
+            onClick={() => {
+              send.mutate();
+            }}
+            size="compact"
+            variant="secondary"
+          >
+            {send.isError ? "Try again" : "Suggest"}
+          </Button>
           <Button
             aria-label="Close"
-            className="-my-0.5 -mr-1.5 size-6"
-            disabled={isSettling}
+            className="size-6"
+            disabled={isSettling || send.isPending}
             onClick={onDismiss}
             size="icon"
             variant="ghost-muted"
           >
             <XIcon className="size-3.5" />
           </Button>
-        }
-        icon={<ChatTeardropTextIcon />}
-        title={title}
-      />
-      <ChatBoxActions>
-        <Button
-          onClick={() => {
-            openReportDialog(
-              feedbackReport({
-                onSent,
-                suggestedApp: name,
-                surface: "suggest-app",
-                tag: "idea",
-                writeup: {
-                  text: writeup,
-                  title: `Add ${name} to the app directory`,
-                },
-              }),
-            );
-          }}
-          size="compact"
-          variant="secondary"
-        >
-          <span className="max-w-60 truncate">Suggest {name}</span>
-        </Button>
-      </ChatBoxActions>
-    </ChatBox>
+        </span>
+      </div>
+    </ChatLine>
   );
+}
+
+/** What suggesting one app sends, under the title and surface the reports worker reads. */
+function suggestionReport({ name, site }: { name: string; site?: string }) {
+  const content = `# Add ${name} to the app directory\n\n${name}${site === undefined ? "" : ` (${site})`}\n`;
+  return {
+    items: [
+      {
+        bytes: new TextEncoder().encode(content).byteLength,
+        files: [{ content, path: "writeup.md" }],
+        id: "writeup",
+        kind: "writeup" as const,
+        label: "writeup.md",
+      },
+    ],
+    surface: "suggest-app",
+    tag: "idea" as const,
+    title: `App to add: ${name}`.slice(0, 300),
+  };
 }
 
 /** The window picture the agent offered, as a file the feedback form attaches. */

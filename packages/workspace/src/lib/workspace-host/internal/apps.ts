@@ -374,9 +374,14 @@ export const apps = {
     .input(type<{ device: Parameters<typeof signInsOn>[0] }>())
     .handler(({ input }) => signInsOn(input.device)),
   stepUndoneAfterFailedCall: base
-    .input(type<{ slug: string }>())
+    .input(
+      type<{
+        reason?: Parameters<typeof stepUndoneAfterFailedCall>[2];
+        slug: string;
+      }>(),
+    )
     .handler(({ input, signal }) =>
-      stepUndoneAfterFailedCall(input.slug, signal),
+      stepUndoneAfterFailedCall(input.slug, signal, input.reason),
     ),
   switchWayIn: base
     .input(

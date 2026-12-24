@@ -7,7 +7,7 @@ import { safe } from "@orpc/client";
 import { useAtomValue, useStore } from "jotai";
 import { selectAtom } from "jotai/utils";
 import { isEqual } from "radashi";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { type WindowTab } from "@/shared/window/window-tab";
 
@@ -20,8 +20,17 @@ import {
   useTabPictures,
 } from "../window/tab-pictures";
 
-/** How long after a page loads, moves, or renames itself its picture is taken. */
-const CHANGE_SETTLE_MS = 500;
+/**
+ * The least time between one picture of a page and the next, and so how long
+ * a card keeps each up: a run through many pages reads as steady progress.
+ */
+const APART_MS = 2000;
+
+/** How long after a page loads, moves or renames itself its picture is taken. */
+const CHANGE_SETTLE_MS = 300;
+
+/** The longest further changes put that off, so a page always changing has a picture. */
+const LONGEST_SETTLE_MS = 700;
 
 /**
  * How long after an agent's last command in a page its picture is taken: one
@@ -29,11 +38,11 @@ const CHANGE_SETTLE_MS = 500;
  */
 const AGENT_SETTLE_MS = 1000;
 
-/** How long after a picture that could not be taken, while none is shown, it is asked for again. */
-const RETRY_MS = 2000;
+/** How long after a picture that could not be taken, as when the page moved meanwhile, it is asked for again. */
+const RETRY_MS = 150;
 
-/** How many pictures in a row may fail, while none is shown, before the next change is waited for. */
-const RETRIES = 3;
+/** How many pictures in a row may fail before the next change is waited for. */
+const RETRIES = 5;
 
 /** Two addresses for one page, whatever their fragment or a trailing slash. */
 const sameAddress = (one: string, other: string) => {
@@ -53,35 +62,69 @@ function usePictureOnHand(key: string): TabPicture | undefined {
   );
 }
 
-/** How long a page a card has moved on to may go without a picture before the card shows it all the same. */
-const HOLD_MS = 3000;
+/** How long the page a tab is on may go without a picture before a card shows it all the same. */
+const HOLD_MS = 4000;
+
+/** How many of the pages a tab was on last a card knows by name, for a picture that comes once the tab has left. */
+const RECENT_PAGES = 10;
+
+/** A page as a card shows it, and its picture. */
+interface Shown<Page> {
+  page: Page;
+  picture?: string;
+}
 
 /**
- * The page a card shows for the one a session is at: that page once there is
- * a picture of it, and until then the last page the card had a picture of, as
- * a browser keeps a page up until the next one draws. A run through many
- * pages, each gone within a second or two, so goes from picture to picture
- * with no blank card between. A page still without a picture after `HOLD_MS`
- * is shown without one, and another tab's page at once.
+ * What a card shows of the tab a session is in: the newest picture taken of
+ * it, with the name and icon of the page in that picture, which the tab may
+ * have left by then. The two are kept together, so one page's picture is
+ * never under another's name, and stay up until there is a picture to follow
+ * them. A page still without a picture after `HOLD_MS` is shown without one,
+ * and another tab's page at once.
  */
-export function useHeldPage<Page extends { pictureOf: string; url?: string }>(
+export function useShownPage<Page extends { pictureOf: string; url?: string }>(
   page: Page | undefined,
-): Page | undefined {
+): Shown<Page> | undefined {
   const picture = usePictureOnHand(pagePictureKey(page?.pictureOf ?? ""));
-  const isPictured = page !== undefined && isOf(picture, page.url);
-  const [last, setLast] = useState<Page>();
-  if (isPictured && !isEqual(last, page)) {
-    setLast(page);
+  const [recent, setRecent] = useState<readonly Page[]>([]);
+  const isLatest = ({ pictureOf, url }: Page) =>
+    pictureOf === page?.pictureOf && url === page.url;
+  // A page come back to has no name or icon until it loads, so it keeps those it had.
+  const newest = page && { ...recent.find(isLatest), ...page };
+  if (newest && !isEqual(recent[0], newest)) {
+    setRecent(
+      [newest, ...recent.filter((each) => !isLatest(each))].slice(
+        0,
+        RECENT_PAGES,
+      ),
+    );
+  }
+  const [last, setLast] = useState<Shown<Page>>();
+  const pictured = recent.find(
+    ({ pictureOf, url }) => pictureOf === page?.pictureOf && isOf(picture, url),
+  );
+  if (picture && pictured) {
+    const next = { page: pictured, picture: picture.url };
+    if (!isEqual(last, next)) {
+      setLast(next);
+    }
+  }
+  // None on hand where there was one: it was thrown away, as with cleared history.
+  if (
+    picture === undefined &&
+    last !== undefined &&
+    last.page.pictureOf === page?.pictureOf
+  ) {
+    setLast(undefined);
   }
   const at = page?.url;
   const [overdue, setOverdue] = useState<string>();
-  const isHeld =
-    !isPictured &&
+  const isOther =
     last !== undefined &&
-    last.pictureOf === page?.pictureOf &&
-    overdue !== at;
+    last.page.pictureOf === page?.pictureOf &&
+    last.page.url !== at;
   useEffect(() => {
-    if (!isHeld) {
+    if (!isOther) {
       return;
     }
     const timer = setTimeout(() => {
@@ -89,9 +132,15 @@ export function useHeldPage<Page extends { pictureOf: string; url?: string }>(
     }, HOLD_MS);
     return () => {
       clearTimeout(timer);
+      setOverdue(undefined);
     };
-  }, [at, isHeld]);
-  return isHeld ? last : page;
+  }, [at, isOther]);
+  if (page === undefined) {
+    return undefined;
+  }
+  return last?.page.pictureOf === page.pictureOf && !(isOther && overdue === at)
+    ? last
+    : { page };
 }
 
 /** The page picture on hand under `key`, one of `page` read back from the main process as that page comes up here. */
@@ -124,126 +173,104 @@ export function useKeptPagePicture(
 }
 
 /**
- * A picture of the page at `page`, taken of the tab as it stands `at` its
- * address, once its guest is
- * ready, again shortly after it loads, moves or renames itself and after each
- * agent command in it, and again a few times while none of this page could be
- * taken yet. Every picture the main process hands back is kept: it answers
- * nothing for a capture a newer one replaced, so a newer capture that fails
- * never hides an older one that worked. A picture of any address but `page`
- * is never shown, so a card never draws one page's picture under another's
- * name.
+ * Takes pictures of a tab's page for `useShownPage` while a card of it is up:
+ * once its guest is ready, shortly after the page loads, moves or renames
+ * itself, and after an agent's commands in it, at least `APART_MS` apart. One
+ * that could not be taken is asked for again a few times. Every picture the
+ * main process hands back is kept: it answers nothing for a capture a newer
+ * one replaced.
  */
-export function usePagePicture({
-  at,
+export function useTakePagePictures({
   page,
   tab,
   targetId,
 }: {
-  at: string | undefined;
+  /** The tab's address, whose kept picture is read back. */
   page: string | undefined;
   tab: string;
   targetId: BrowserTargetId;
-}): string | undefined {
+}) {
   const store = useStore();
   const key = pagePictureKey(tab);
-  const picture = useKeptPicture(key, at);
+  useKeptPicture(key, page);
   const guest = useGuest(targetId);
-  // Captures asked for and not yet answered, failures in a row since the page
-  // last changed, the one retry waiting, and whether the card is still up.
-  const inFlight = useRef(0);
-  const misses = useRef(0);
-  const retry = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const isMounted = useRef(false);
-  const capture = useRef((_asked: { isRetry: boolean }) => {});
-  useLayoutEffect(() => {
-    capture.current = ({ isRetry }) => {
-      clearTimeout(retry.current);
-      if (!isRetry) {
-        misses.current = 0;
-      }
-      // A guest not ready yet has nothing drawn to take; its arrival asks again.
-      const webContentsId = getGuest(targetId)?.webContentsId;
-      if (webContentsId === undefined) {
-        return;
-      }
-      inFlight.current += 1;
-      // The main process keeps the newest picture that worked and answers
-      // nothing for one a newer capture already replaced, so every picture
-      // that comes back is the one to show.
-      void safe(
-        rpcClient.tabPictures.takePage.call({ key, webContentsId }),
-      ).then(({ data: taken }) => {
-        inFlight.current -= 1;
-        if (taken) {
-          misses.current = 0;
-          void holdPictures(store, [taken]);
-          return;
-        }
-        // A capture still on its way answers for this one, which may only
-        // have been replaced by it.
-        if (inFlight.current > 0 || !isMounted.current) {
-          return;
-        }
-        misses.current += 1;
-        if (
-          misses.current <= RETRIES &&
-          !isOf(store.get(tabPicturesAtom).get(key), at)
-        ) {
-          clearTimeout(retry.current);
-          retry.current = setTimeout(() => {
-            capture.current({ isRetry: true });
-          }, RETRY_MS);
-        }
-      });
-    };
-  });
-  useEffect(() => {
-    isMounted.current = true;
-    return () => {
-      isMounted.current = false;
-      clearTimeout(retry.current);
-    };
-  }, []);
+  const changed = useRef<() => void>(undefined);
   useEffect(() => {
     if (!guest) {
       return;
     }
-    let pending: ReturnType<typeof setTimeout> | undefined;
-    const soon = () => {
-      clearTimeout(pending);
-      pending = setTimeout(() => {
-        capture.current({ isRetry: false });
-      }, CHANGE_SETTLE_MS);
+    let isOver = false;
+    let due: ReturnType<typeof setTimeout> | undefined;
+    // On `performance.now()`: when the waiting picture was first asked for,
+    // and when the next may be taken.
+    let askedAt = 0;
+    let freeAt = 0;
+    let misses = 0;
+    const ask = (settleMs: number) => {
+      const now = performance.now();
+      if (due === undefined) {
+        askedAt = now;
+      }
+      clearTimeout(due);
+      const settled = Math.min(now + settleMs, askedAt + LONGEST_SETTLE_MS);
+      due = setTimeout(take, Math.max(settled, freeAt) - now);
     };
+    const take = () => {
+      due = undefined;
+      // A guest not ready yet has nothing drawn to take; its load asks again.
+      const webContentsId = getGuest(targetId)?.webContentsId;
+      if (webContentsId === undefined) {
+        return;
+      }
+      freeAt = performance.now() + APART_MS;
+      void safe(
+        rpcClient.tabPictures.takePage.call({ key, webContentsId }),
+      ).then(({ data: taken }) => {
+        if (taken) {
+          misses = 0;
+          void holdPictures(store, [taken]);
+          return;
+        }
+        misses += 1;
+        if (!isOver && misses <= RETRIES) {
+          freeAt = 0;
+          ask(RETRY_MS);
+        }
+      });
+    };
+    const change = () => {
+      misses = 0;
+      ask(CHANGE_SETTLE_MS);
+    };
+    changed.current = change;
     const stops = (
       [
         "did-stop-loading",
-        "did-navigate",
         "did-navigate-in-page",
         "page-title-updated",
       ] as const
-    ).map((event) => guest.on(event, soon));
+    ).map((event) => guest.on(event, change));
     // The page as it stands when its guest is ready, before anything changes it.
-    soon();
+    change();
     return () => {
+      isOver = true;
+      changed.current = undefined;
+      clearTimeout(due);
       for (const stop of stops) {
         stop();
       }
-      clearTimeout(pending);
     };
-  }, [guest]);
+  }, [guest, key, store, targetId]);
   const agentAt = useTargetAgentLastAt(targetId);
   useEffect(() => {
     if (agentAt === undefined) {
       return;
     }
-    const pending = setTimeout(() => {
-      capture.current({ isRetry: false });
+    const settled = setTimeout(() => {
+      changed.current?.();
     }, AGENT_SETTLE_MS);
     return () => {
-      clearTimeout(pending);
+      clearTimeout(settled);
     };
   }, [agentAt]);
-  return isOf(picture, page) ? picture?.url : undefined;
 }

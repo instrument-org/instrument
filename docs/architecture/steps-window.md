@@ -53,10 +53,10 @@ The card must never bring Instrument forward over the app the person is setting 
 | Caller | Beside | Steps from | Done when |
 | --- | --- | --- | --- |
 | Connecting a browser extension's desktop app ([`extensions.ts`](../../apps/studio/src/electron-main/browser-view/extensions.ts)) | the desktop app (`DESKTOP_APPS` in `extension-connection.ts`) | `desktopAppSteps` in `shared/browser-extensions.ts` | the app takes this browser, read by sending the extension's own first message again |
-| An app directory step that opens an app (`takeStep` in [`apps.ts`](../../apps/studio/src/electron-main/rpc/routes/apps.ts)) | the app the step's `openApp` names | the step's `inApp` lines, or its `text` as one line | the step's own `check` passes |
+| An app directory step that opens an app (`takeStep` in [`apps.ts`](../../apps/studio/src/electron-main/rpc/routes/apps.ts)) | the app the step's `openApp` names | the step's `inApp` lines, or its `text` as one line | the step's own `check` passes, or, for a step with none, the app connects: each look starts its server once the person has let it run |
 | Opening a privacy pane ([`privacy-pane-steps.ts`](../../apps/studio/src/electron-main/windows/privacy-pane-steps.ts)) | System Settings | a line per pane, in that file | the permission reads as allowed, for the panes whose answer can be read |
 
-A caller passes `watch`, a function asked every two seconds for up to ten minutes that answers with the done view once the steps are done. A step nothing can check has no `watch`, and the card stays until it is closed or the app goes away.
+A caller passes `watch`, a function asked every two seconds for up to ten minutes that answers with the done view once the steps are done. A card with no `watch` stays until it is closed or the app goes away.
 
 A caller whose own screen says it is waiting on the card hears the card go through `onClosed`, however it went, and tells its window. The extension caller keeps which extension's card is up and lists it as `stepsCardUp`, so the popover, the Extensions page and the app's page show Connect again once the card is closed, and their Cancel closes the card (`browserExtensions.closeDesktopAppSteps`). The app step caller does the same for the card in the window that waits on a step: `apps.live.stepsCard` gives the app and the step whose card is up, or null, and `apps.closeStepsCard` closes it.
 

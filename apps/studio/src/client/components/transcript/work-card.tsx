@@ -14,6 +14,7 @@ import {
 import { FileTextIcon } from "@phosphor-icons/react/FileText";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { ImageIcon } from "@phosphor-icons/react/Image";
+import { omit } from "radashi";
 import {
   use,
   useEffect,
@@ -35,7 +36,7 @@ import { useTheme } from "../theme-provider";
 import { LivePage } from "./live-page";
 import { type TranscriptSurface, TranscriptSurfaceContext } from "./surface";
 import { useDrivenPage, useTranscriptHostPaths } from "./transcript-data";
-import { useHeldPage } from "./use-page-picture";
+import { useShownPage } from "./use-page-picture";
 
 /** The files whose words a card shows as they read rather than as typed. */
 const MARKDOWN_EXTENSIONS = new Set(MARKDOWN);
@@ -67,11 +68,11 @@ export function WorkCardView({
   const newestPage = useDrivenPage(
     card.kind === "page" ? sessionId : undefined,
   );
-  // Its picture, name and icon are all the held page's; only the load line is
-  // the newest page's.
-  const heldPage = useHeldPage(newestPage);
-  const drivenPage = heldPage && {
-    ...heldPage,
+  // Its picture, name and icon are all of one page; only the load line is the
+  // newest page's.
+  const shown = useShownPage(newestPage && omit(newestPage, ["loadStage"]));
+  const drivenPage = shown && {
+    ...shown.page,
     loadStage: newestPage?.loadStage,
   };
   const face = workCardFace(card, {
@@ -90,6 +91,7 @@ export function WorkCardView({
         {viewOf(face, {
           drivenPage,
           PagePicture: surface?.PagePicture,
+          picture: shown?.picture,
           sessionId,
         })}
       </div>
@@ -146,6 +148,8 @@ export function WorkCardView({
 interface ViewContext {
   drivenPage: ReturnType<typeof useDrivenPage>;
   PagePicture: TranscriptSurface["PagePicture"] | undefined;
+  /** The picture of `drivenPage`, once there is one. */
+  picture: string | undefined;
   sessionId: StoreId.Session;
 }
 
@@ -194,13 +198,17 @@ const VIEWS: {
   "images/pictures": (face) => (
     <PictureRow newest={face.newest} strip={face.strip} />
   ),
-  "page/picture": (face, { drivenPage, PagePicture, sessionId }) => (
+  "page/picture": (face, { drivenPage, PagePicture, picture, sessionId }) => (
     <PageView
       // Until the page can be read, a call still going is bringing it up.
       loadStage={drivenPage?.loadStage ?? (face.isGoing ? "waiting" : "idle")}
     >
       {PagePicture && (
-        <PagePicture page={drivenPage?.url} sessionId={sessionId} />
+        <PagePicture
+          page={drivenPage?.url}
+          picture={picture}
+          sessionId={sessionId}
+        />
       )}
     </PageView>
   ),

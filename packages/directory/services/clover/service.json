@@ -1,0 +1,20 @@
+{
+  "slug": "clover",
+  "name": "Clover",
+  "tagline": "Sales, orders, payments, and employees.",
+  "benefit": "check your sales and orders",
+  "description": "Clover's Web Dashboard is where a business that takes payments on Clover sees its sales reports, orders, payments, and employees. Businesses in Europe use www.eu.clover.com. Reached on the web: the user signs in to clover.com in Instrument's browser.",
+  "domain": "clover.com",
+  "addresses": ["https://www.eu.clover.com"],
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.clover.com/dashboard",
+  "category": "stores",
+  "aliases": ["clover pos"],
+  "tier": "listed",
+  "examples": [
+    "What were yesterday’s sales?",
+    "What sold best this week?",
+    "How much did we refund this week?"
+  ]
+}

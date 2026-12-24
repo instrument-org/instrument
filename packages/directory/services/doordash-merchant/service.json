@@ -1,0 +1,19 @@
+{
+  "slug": "doordash-merchant",
+  "name": "DoorDash Merchant Portal",
+  "tagline": "Restaurant orders, menus, and sales.",
+  "benefit": "check your DoorDash orders and sales",
+  "description": "Where a restaurant or store runs its DoorDash business: orders, menus, and sales. Ordering food is the DoorDash app's. Reached on the web: the user signs in to merchant-portal.doordash.com in Instrument's browser.",
+  "domain": "merchant-portal.doordash.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://merchant-portal.doordash.com",
+  "category": "stores",
+  "aliases": ["doordash merchant", "doordash for merchants"],
+  "tier": "listed",
+  "examples": [
+    "What were my DoorDash sales last week?",
+    "Which items sold best?",
+    "Which orders were canceled this week?"
+  ]
+}

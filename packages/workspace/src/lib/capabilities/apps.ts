@@ -750,7 +750,11 @@ export const appsCall = defineCapability({
             ? ` The sign-in is gone. Ask for it again with ${TOOL_NAMES.connectApp}; if that sign-in fails or is refused, sign in on the web instead: ${web}.`
             : ` Run \`${APP_COMMAND.name} test ${app.slug}\`; if the sign-in is gone, ask for it again with ${TOOL_NAMES.connectApp}.`,
       };
-      const undone = await stepUndoneAfterFailedCall(app.slug, ctx.signal);
+      const undone = await stepUndoneAfterFailedCall(
+        app.slug,
+        ctx.signal,
+        result.error.reason,
+      );
       // A sign-in the server will never take from this client, or one whose
       // message already says what to do, needs nothing more said.
       const hint =

@@ -1,13 +1,22 @@
 import { openReportDialog } from "@/client/atoms/report-dialog";
+import { AIProviderIcon } from "@/client/components/ai-provider-icon";
 import {
   helpPagesOnScreenAtom,
+  type NoticeLook,
   noticeLook,
   useNoticeAction,
   useWindowFocused,
 } from "@/client/components/help/notices";
+import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { PromptInput } from "@/client/components/prompt-input";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
+import { InstrumentLead } from "@/client/components/toast-brand-leads";
 import { Button } from "@/client/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/client/components/ui/tooltip";
 import { useRestartToUpdate } from "@/client/components/update-status-indicator";
 import {
   showsAsRestarting,
@@ -48,22 +57,16 @@ import { APP_NAME, SUPPORT_URL } from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/ArrowSquareOut";
-import { ArrowsClockwiseIcon } from "@phosphor-icons/react/ArrowsClockwise";
 import { ChatTeardropTextIcon } from "@phosphor-icons/react/ChatTeardropText";
 import { ExclamationMarkIcon } from "@phosphor-icons/react/ExclamationMark";
 import { KeyboardIcon } from "@phosphor-icons/react/Keyboard";
 import { LifebuoyIcon } from "@phosphor-icons/react/Lifebuoy";
 import { MegaphoneSimpleIcon } from "@phosphor-icons/react/MegaphoneSimple";
 import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
+import { XIcon } from "@phosphor-icons/react/X";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useSetAtom, useStore } from "jotai";
-import {
-  type ComponentType,
-  type MouseEvent,
-  type ReactNode,
-  useContext,
-  useEffect,
-} from "react";
+import { type MouseEvent, type ReactNode, useContext, useEffect } from "react";
 import { ulid } from "ulid";
 
 /**
@@ -300,101 +303,131 @@ function HelpLinks() {
   );
 }
 
-/** How urgent a card reads, in its tile's tint. */
-type Tone = "brand" | "danger" | "neutral" | "warning";
+/** How urgent a card reads, in its icon's color. */
+const ICON_TONE = {
+  danger: "text-destructive",
+  neutral: "text-muted-foreground",
+  warning: "text-warning-500",
+} satisfies Record<NoticeLook["tone"], string>;
 
-const TILE_TONE = {
-  brand: "bg-brand-500/15 text-brand-text",
-  danger: "bg-destructive/13 text-destructive",
-  neutral: "bg-foreground/7 text-foreground/65",
-  warning: "bg-warning-500/20 text-warning-700 dark:text-warning-300",
-} satisfies Record<Tone, string>;
-
-type Glyph = ComponentType<{
-  className?: string;
-  weight?: "bold" | "fill" | "regular";
-}>;
+/** What stands at a card's left: a picture of what it is about, or how a notice looks. */
+type CardMark = { lead: ReactNode } | NoticeLook;
 
 /**
- * One thing that needs the person: a card on the page's faint gray with a
- * tile tinted by how urgent it is, the title and the line under it, a link
- * under that, and its buttons at the right, under the words where there is
- * no room. Dismiss is a quiet word beside them, on every card but a ready
- * update.
+ * One thing that needs the person, or news for them: a toast that stays, laid
+ * out as the toaster lays one out (`ui/toaster.tsx`) on the page's faint gray.
+ * At its left is a picture of what it is about or a filled icon in the color
+ * of how urgent it is; then the title, the chat it is about on a line of its
+ * own, the sentence, and the buttons under the words. The × is on every card
+ * but an update's, and takes the card away for good.
  */
 function HelpCard({
   actions,
-  alert = false,
   body,
+  chatTitle,
   dismissing = false,
   extra,
-  icon: Icon,
   link,
   mark,
   onDismiss,
+  time,
   title,
-  tone,
 }: {
   actions?: ReactNode;
-  /** An amber badge on the tile, for a card that needs the person now. */
-  alert?: boolean;
   body?: string;
+  chatTitle?: string;
   dismissing?: boolean;
   extra?: ReactNode;
-  icon: Glyph;
   link?: MoreLinkProps;
-  /** Drawn in the icon's place, in its own colors. */
-  mark?: ReactNode;
+  mark: CardMark;
   onDismiss?: () => void;
+  /** When it was published, for news. */
+  time?: number;
   title: string;
-  tone: Tone;
 }) {
-  const hasButtons = actions !== undefined || onDismiss !== undefined;
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-foreground/4 p-4 @2xl/app-content:flex-row @2xl/app-content:items-center @2xl/app-content:px-5">
-      <div className="flex min-w-0 flex-1 gap-3">
-        <span
-          className={cn(
-            "relative grid size-9 shrink-0 place-items-center rounded-xl",
-            TILE_TONE[tone],
-          )}
-        >
-          {mark ?? <Icon className="size-4.5" weight="bold" />}
-          {alert && (
-            <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-warning-500 text-warning-900 shadow-(--shadow-badge) ring-1 ring-background">
-              <ExclamationMarkIcon className="size-2.5" weight="bold" />
-            </span>
-          )}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="text-sm leading-5 font-semibold text-pretty">
-            {title}
-          </div>
-          {body !== undefined && (
-            <p className="mt-0.5 text-[13px] leading-5 text-pretty text-foreground/80">
-              {body}
-            </p>
-          )}
-          {link && <MoreLink {...link} />}
-          {extra}
+    <div className="flex items-start gap-3 rounded-xl bg-foreground/4 py-4 pr-3 pl-4">
+      <CardMarkIcon mark={mark} />
+      <div className="min-w-0 flex-1">
+        <div className="text-sm leading-5 font-semibold text-pretty">
+          {title}
         </div>
+        {chatTitle !== undefined && (
+          <div className="flex min-w-0 text-[13px] leading-5 text-muted-foreground">
+            <MiddleTruncate text={chatTitle} />
+          </div>
+        )}
+        {body !== undefined && (
+          <p
+            className={cn(
+              "text-[13px] leading-5 text-pretty text-foreground/80",
+              chatTitle === undefined ? "mt-0.5" : "mt-1",
+            )}
+          >
+            {body}
+          </p>
+        )}
+        {extra}
+        {actions === undefined ? (
+          link && <MoreLink {...link} />
+        ) : (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {actions}
+            {link && <QuietLink {...link} />}
+          </div>
+        )}
       </div>
-      {hasButtons && (
-        <div className="flex flex-wrap items-center gap-2 pl-12 @2xl/app-content:pl-4">
-          {onDismiss && (
+      {time !== undefined && (
+        <span
+          className="shrink-0 text-xs leading-5 text-muted-foreground"
+          title={formatAbsoluteTime(new Date(time))}
+        >
+          {formatDay(time)}
+        </span>
+      )}
+      {onDismiss && (
+        <Tooltip>
+          <TooltipTrigger asChild>
             <Button
+              aria-label="Dismiss"
+              className="-my-1 size-7"
               disabled={dismissing}
               onClick={onDismiss}
-              size="sm"
+              size="icon-sm"
               variant="ghost-muted"
             >
-              Dismiss
+              <XIcon />
             </Button>
-          )}
-          {actions}
-        </div>
+          </TooltipTrigger>
+          <TooltipContent>Dismiss</TooltipContent>
+        </Tooltip>
       )}
     </div>
+  );
+}
+
+/** A card's picture or icon, in a slot as wide as a picture so the words line up down the page. */
+function CardMarkIcon({ mark }: { mark: CardMark }) {
+  if ("lead" in mark) {
+    return <div className="shrink-0">{mark.lead}</div>;
+  }
+  const { account, alert, icon: Icon, tone } = mark;
+  if (account === undefined) {
+    return (
+      <span className="grid h-5 w-9 shrink-0 place-items-center">
+        <Icon className={cn("size-5.5", ICON_TONE[tone])} weight="fill" />
+      </span>
+    );
+  }
+  return (
+    <span className="relative grid size-9 shrink-0 place-items-center rounded-lg bg-foreground/7">
+      <AIProviderIcon className="size-5.5" colored type={account} />
+      {alert && (
+        <span className="absolute -right-1 -bottom-1 grid size-4 place-items-center rounded-full bg-warning-500 text-warning-900 shadow-(--shadow-badge) ring-1 ring-background">
+          <ExclamationMarkIcon className="size-2.5" weight="bold" />
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -415,6 +448,15 @@ function MoreLink({ label, ...clicks }: MoreLinkProps) {
     >
       {label} ›
     </button>
+  );
+}
+
+/** A card's link beside its buttons, the quieter of them. */
+function QuietLink({ label, ...clicks }: MoreLinkProps) {
+  return (
+    <Button size="sm" variant="ghost-muted" {...clicks}>
+      {label}
+    </Button>
   );
 }
 
@@ -557,13 +599,12 @@ function UpdateCard() {
             />
           </div>
         }
-        icon={ArrowsClockwiseIcon}
+        mark={{ lead: <InstrumentLead /> }}
         title={
           version
             ? `Downloading ${versionWords(version)}`
             : "Downloading update"
         }
-        tone="neutral"
       />
     );
   }
@@ -592,12 +633,11 @@ function UpdateCard() {
             ? `${APP_NAME} installs it by itself the next time you step away.`
             : "Your tabs come back after the restart."
       }
-      icon={ArrowsClockwiseIcon}
       link={{ label: "What’s new", ...whatsNew }}
+      mark={{ lead: <InstrumentLead /> }}
       title={
         version ? `${versionLabel(version)} is ready` : "An update is ready"
       }
-      tone="brand"
     />
   );
 }
@@ -618,7 +658,6 @@ function NoticeCard({ notice }: { notice: BellNotice }) {
       toast.error("Couldn’t dismiss it", { cause: error });
     },
   });
-  const look = noticeLook(notice);
   const { action, ask } = notice;
   const isLink = action !== undefined && "url" in action;
   const button = action && !isLink && (
@@ -650,10 +689,8 @@ function NoticeCard({ notice }: { notice: BellNotice }) {
           </>
         ) : undefined
       }
-      alert={look.alert}
       body={notice.body}
       dismissing={dismiss.isPending}
-      icon={look.icon}
       link={
         action && isLink
           ? {
@@ -664,12 +701,11 @@ function NoticeCard({ notice }: { notice: BellNotice }) {
             }
           : undefined
       }
-      mark={look.mark}
+      mark={noticeLook(notice)}
       onDismiss={() => {
         dismiss.mutate();
       }}
       title={notice.title}
-      tone={look.tone}
     />
   );
 }
@@ -702,22 +738,26 @@ function ProblemCard({ problem }: { problem: PendingProblem }) {
   });
   const crashed = problem.kind === "crash";
   const { shown } = problem;
+  const openChat = shown?.chatId && <OpenChatButton chat={shown.chatId} />;
+  const sendReport = !problem.sent && (
+    <Button
+      onClick={() => {
+        openReportDialog(pendingProblemReport(problem));
+      }}
+      size="sm"
+    >
+      Send a report
+    </Button>
+  );
   return (
     <HelpCard
       actions={
-        <>
-          {shown?.chatId && <OpenChatButton chat={shown.chatId} />}
-          {!problem.sent && (
-            <Button
-              onClick={() => {
-                openReportDialog(pendingProblemReport(problem));
-              }}
-              size="sm"
-            >
-              Send a report
-            </Button>
-          )}
-        </>
+        openChat || sendReport ? (
+          <>
+            {openChat}
+            {sendReport}
+          </>
+        ) : undefined
       }
       body={
         shown
@@ -728,13 +768,13 @@ function ProblemCard({ problem }: { problem: PendingProblem }) {
               ? `${problem.whileStarting ? "It stopped while starting last time. " : ""}A report helps the ${APP_NAME} team fix what went wrong.`
               : `It may have stopped responding before it was quit. A report helps the ${APP_NAME} team find out why.`
       }
+      chatTitle={shown?.chatTitle}
       dismissing={dismiss.isPending}
-      icon={WarningCircleIcon}
+      mark={{ icon: WarningCircleIcon, tone: "danger" }}
       onDismiss={() => {
         dismiss.mutate();
       }}
       title={problemTitle(problem)}
-      tone="danger"
     />
   );
 }
@@ -779,49 +819,26 @@ function TeamNews({ notice }: { notice: BellNotice }) {
       toast.error("Couldn’t dismiss it", { cause: error });
     },
   });
-  const at = Date.parse(notice.publishedAt);
+  const { action } = notice;
   return (
-    <div className="group/news flex gap-3.5 rounded-xl bg-foreground/4 px-4.5 py-4">
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-foreground/7 text-foreground/65">
-        <MegaphoneSimpleIcon className="size-4.5" weight="bold" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-3">
-          <span className="min-w-0 flex-1 text-sm leading-5 font-semibold text-pretty">
-            {notice.title}
-          </span>
-          <span className="grid shrink-0 justify-items-end text-xs text-muted-foreground">
-            <span
-              className="col-start-1 row-start-1 group-hover/news:invisible group-has-focus-visible/news:invisible"
-              title={formatAbsoluteTime(new Date(at))}
-            >
-              {formatDay(at)}
-            </span>
-            <button
-              className="col-start-1 row-start-1 opacity-0 group-hover/news:opacity-100 hover:text-foreground focus-visible:opacity-100 disabled:opacity-50"
-              disabled={dismiss.isPending}
-              onClick={() => {
-                dismiss.mutate();
-              }}
-              type="button"
-            >
-              Dismiss
-            </button>
-          </span>
-        </div>
-        <p className="mt-0.5 text-[13px] leading-5 text-pretty text-foreground/80">
-          {notice.body}
-        </p>
-        {notice.action && (
-          <MoreLink
-            label={notice.action.label}
-            onClick={() => {
-              act(notice);
-            }}
-          />
-        )}
-      </div>
-    </div>
+    <HelpCard
+      body={notice.body}
+      dismissing={dismiss.isPending}
+      link={
+        action && {
+          label: action.label,
+          onClick: () => {
+            act(notice);
+          },
+        }
+      }
+      mark={{ icon: MegaphoneSimpleIcon, tone: "neutral" }}
+      onDismiss={() => {
+        dismiss.mutate();
+      }}
+      time={Date.parse(notice.publishedAt)}
+      title={notice.title}
+    />
   );
 }
 

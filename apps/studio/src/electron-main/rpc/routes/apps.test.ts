@@ -52,8 +52,8 @@ const mocks = vi.hoisted(() => ({
   setUpFromDirectory: vi.fn(),
   /** How an app stands on this computer, by slug, where a test says. */
   standing: new Map<string, "needs-approval" | "needs-steps">(),
-  stepUndoneAfterFailedCall: vi.fn((_slug: string, _signal?: AbortSignal) =>
-    Promise.resolve(undefined),
+  stepUndoneAfterFailedCall: vi.fn(
+    (_input: { reason?: string; slug: string }) => Promise.resolve(undefined),
   ),
 }));
 
@@ -142,7 +142,6 @@ vi.mock("@instrument-org/workspace/electron", async (importOriginal) => {
 // sign-ins waiting on the person, and what it does to the apps, as main
 // asks for them.
 vi.mock("@/electron-main/lib/workspace-host-client", () => {
-  type Options = { signal?: AbortSignal } | undefined;
   async function answer<T>(value: T): Promise<T> {
     const meanwhile = mocks.whileAnswering;
     mocks.whileAnswering = undefined;
@@ -206,10 +205,8 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
       // The directory's set-up, whose own tests are the workspace's.
       setUpFromDirectory: mocks.setUpFromDirectory,
       // The look at an app's steps, whose own tests are the workspace's.
-      stepUndoneAfterFailedCall: (
-        { slug }: { slug: string },
-        options: Options,
-      ) => mocks.stepUndoneAfterFailedCall(slug, options?.signal),
+      stepUndoneAfterFailedCall: (input: { reason?: string; slug: string }) =>
+        mocks.stepUndoneAfterFailedCall(input),
     },
     chatInfo: { waitInChat: vi.fn(() => Promise.resolve()) },
   };
@@ -563,10 +560,10 @@ describe("inspect", () => {
       call(apps.inspect, { slug: "signed-in" }, options),
     ).rejects.toMatchObject({ code: "API_ERROR" });
     expect(mocks.recordConnection).not.toHaveBeenCalled();
-    expect(mocks.stepUndoneAfterFailedCall).toHaveBeenCalledWith(
-      "signed-in",
-      undefined,
-    );
+    expect(mocks.stepUndoneAfterFailedCall).toHaveBeenCalledWith({
+      reason: "connect",
+      slug: "signed-in",
+    });
   });
 
   it("keeps a connection the network refused, whose cause crossed from the host, out of the faults", async () => {
@@ -616,10 +613,9 @@ describe("inspect", () => {
       value: { images: [], isError: true, ms: 1, text: "Not running" },
     });
     await call(apps.read, { slug: "signed-in", tool: "list" }, options);
-    expect(mocks.stepUndoneAfterFailedCall).toHaveBeenCalledWith(
-      "signed-in",
-      undefined,
-    );
+    expect(mocks.stepUndoneAfterFailedCall).toHaveBeenCalledWith({
+      slug: "signed-in",
+    });
   });
 });
 

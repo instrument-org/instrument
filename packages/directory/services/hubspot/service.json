@@ -40,6 +40,7 @@
   ],
   "home": "https://app.hubspot.com",
   "category": "sales",
+  "aliases": ["hubspot crm"],
   "tier": "featured",
   "rank": 6,
   "signIn": "https://app.hubspot.com/login"

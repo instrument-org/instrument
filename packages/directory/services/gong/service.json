@@ -1,0 +1,19 @@
+{
+  "slug": "gong",
+  "name": "Gong",
+  "tagline": "Sales calls, transcripts, and deals.",
+  "benefit": "sum up your sales calls",
+  "description": "Recordings and transcripts of a sales team's calls, tied to their deals. Reached on the web: the user signs in to gong.io in Instrument's browser.",
+  "domain": "gong.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.gong.io",
+  "category": "sales",
+  "aliases": ["gong.io"],
+  "tier": "listed",
+  "examples": [
+    "Summarize my last call",
+    "What objections came up this week?",
+    "What next steps did I promise?"
+  ]
+}

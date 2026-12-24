@@ -1,0 +1,19 @@
+{
+  "slug": "moz",
+  "name": "Moz",
+  "tagline": "Search rankings and keywords.",
+  "benefit": "check how your search rankings changed",
+  "description": "Moz Pro tracks how a website does in search: campaigns, keywords, and rankings. Reached on the web: the user signs in to moz.com in Instrument's browser.",
+  "domain": "moz.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.moz.com/pro",
+  "category": "marketing",
+  "aliases": ["moz pro"],
+  "tier": "listed",
+  "examples": [
+    "Which keywords moved this week?",
+    "Which pages have problems to fix?",
+    "How do we rank against competitors?"
+  ]
+}

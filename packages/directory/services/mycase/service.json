@@ -1,0 +1,19 @@
+{
+  "slug": "mycase",
+  "name": "MyCase",
+  "tagline": "Cases, tasks, and invoices.",
+  "benefit": "check your cases and what’s due",
+  "description": "Practice management for law firms: cases, tasks, and invoices. Reached on the web: the user signs in to mycase.com in Instrument's browser.",
+  "domain": "mycase.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://auth.mycase.com",
+  "category": "tasks",
+  "aliases": ["my case"],
+  "tier": "listed",
+  "examples": [
+    "Which tasks are due this week?",
+    "Which invoices are unpaid?",
+    "What’s new on my cases?"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "city-of-austin-utilities",
+  "name": "City of Austin Utilities",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your utility bills and usage",
+  "description": "City of Austin Utilities is the one account for Austin Energy, Austin Water, and the city's trash service in Austin, Texas. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to coautilities.com in Instrument's browser.",
+  "domain": "coautilities.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://coautilities.com",
+  "signIn": "https://coautilities.com/wps/myportal/occ/login",
+  "category": "home",
+  "aliases": ["austin energy", "austin water", "coa utilities"],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How much energy did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

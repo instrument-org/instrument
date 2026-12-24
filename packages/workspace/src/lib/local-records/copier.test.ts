@@ -15,6 +15,7 @@ import { type Copier, type CopierOptions, runCopier } from "./copier";
 import { type CopierConnection, CopierClient } from "./copier-client";
 import {
   channelPair,
+  type CopyStatus,
   FromCopierSchema,
   ToCopierSchema,
 } from "./copier-protocol";
@@ -423,6 +424,31 @@ describe("the copier, through main's client", () => {
     const settled = await copier()?.status();
     expect(settled).toMatchObject({ arriving: [], arrivingTotal: 0 });
     expect(settled?.syncedAt).toBeTypeOf("number");
+  });
+
+  it("counts the chats that came between two statuses", async () => {
+    const chats = [
+      CHAT,
+      "2026-12-02-garden-notes-4m8x",
+      "2026-12-03-soup-7k2p",
+    ];
+    for (const chat of chats) {
+      write(
+        dataDir("chats", chat, `${sessionId(1)}.${DEVICE_B}.jsonl`),
+        logLine(0).replace(DEVICE_A, DEVICE_B),
+      );
+    }
+    const { client, copier } = copierAndClient();
+    const statuses: CopyStatus[] = [];
+    client.onStatus((status) => {
+      statuses.push(status);
+    });
+    await client.lookedOnce();
+    expect(statuses.find((status) => status.lookedOnce)).toMatchObject({
+      arriving: [],
+      arrivingTotal: 3,
+    });
+    expect((await copier()?.status())?.arrivingTotal).toBe(0);
   });
 
   it("lists a chat new to this computer once its log is here, while a picture of it never downloads", async () => {

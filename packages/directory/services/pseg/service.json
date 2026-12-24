@@ -1,0 +1,20 @@
+{
+  "slug": "pseg",
+  "name": "PSE&G",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your utility bills and usage",
+  "description": "PSE&G is an electric and gas utility in New Jersey. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to pseg.com in Instrument's browser.",
+  "domain": "pseg.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://nj.myaccount.pseg.com",
+  "signIn": "https://nj.myaccount.pseg.com/user/login",
+  "category": "home",
+  "aliases": ["pseg", "public service electric and gas"],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How much energy did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

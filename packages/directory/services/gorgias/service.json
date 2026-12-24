@@ -1,0 +1,18 @@
+{
+  "slug": "gorgias",
+  "name": "Gorgias",
+  "tagline": "Support tickets for online stores.",
+  "benefit": "check your tickets and draft replies",
+  "description": "A customer support tool for online stores: tickets beside the customer's orders. Each store's own address is <store>.gorgias.com; the sign-in page asks for that name first. Reached on the web: the user signs in to gorgias.com in Instrument's browser.",
+  "domain": "gorgias.com",
+  "interfaces": [],
+  "home": "https://www.gorgias.com/login",
+  "homePathOnly": true,
+  "category": "mail",
+  "tier": "listed",
+  "examples": [
+    "Which tickets are still open?",
+    "Who is asking where their order is?",
+    "What are customers asking about this week?"
+  ]
+}

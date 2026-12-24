@@ -1,0 +1,18 @@
+{
+  "slug": "deel",
+  "name": "Deel",
+  "tagline": "Contracts, payslips, invoices, and time off.",
+  "benefit": "check your payslips and time off",
+  "description": "Deel pays contractors and employees around the world: a signed-in worker has their contract, payslips or invoices, expenses, and time off. Reached on the web: the user signs in to deel.com in Instrument's browser.",
+  "domain": "deel.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.deel.com/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "When is my next payment?",
+    "How much time off do I have left?",
+    "Which invoices are still unpaid?"
+  ]
+}

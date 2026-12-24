@@ -1,0 +1,19 @@
+{
+  "slug": "help-scout",
+  "name": "Help Scout",
+  "tagline": "Support inboxes and conversations.",
+  "benefit": "check your conversations and draft replies",
+  "description": "A shared support inbox, for the people who answer customers: inboxes, conversations, and customer profiles. Reached on the web: the user signs in to helpscout.net in Instrument's browser.",
+  "domain": "helpscout.net",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.helpscout.net",
+  "category": "mail",
+  "aliases": ["helpscout"],
+  "tier": "listed",
+  "examples": [
+    "Which conversations are assigned to me?",
+    "Which customers are still waiting?",
+    "What are customers asking about this week?"
+  ]
+}

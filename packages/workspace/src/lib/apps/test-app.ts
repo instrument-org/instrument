@@ -45,7 +45,7 @@ import {
   commandSignInFor,
   commandStanding,
 } from "./command-sign-ins";
-import { stepStates, stepsTakenAmong } from "./step-checks";
+import { isTakenOnTrust, stepStates, stepsTakenAmong } from "./step-checks";
 import { stepProbesHere } from "./step-probes";
 import {
   type AppInfo,
@@ -388,6 +388,27 @@ export async function runAppTest({
         manifest.type === "mcp" &&
         manifest.auth.kind === "oauth" &&
         clientRefused(mcpResult.error.cause);
+      // A server that does not start is what a setting still off in its app
+      // looks like, so a step only the person's word says is done is asked
+      // for again.
+      const doubted =
+        mcpResult.error.reason === "connect" && !trying
+          ? stepsTakenOnTrust(app)
+          : [];
+      if (doubted.length > 0) {
+        checks.push({
+          name: "canary",
+          ...failure(
+            `${redact(mcpResult.error.message)}\nThis may not be done yet: ${doubted.map((step) => step.text).join(" ")}\nOnly the user can do this; ask with ${TOOL_NAMES.connectApp}, which shows them the steps.`,
+          ),
+        });
+        const texts = new Set(doubted.map((step) => step.text));
+        return finishSteps(report(), {
+          stepsTaken: (await readConnection(slug))?.stepsTaken?.filter(
+            (text) => !texts.has(text),
+          ),
+        });
+      }
       checks.push({
         name: "canary",
         ...failure(
@@ -506,8 +527,17 @@ export async function runAppTest({
     )?.step;
   }
 
+  /** The steps before the app connects that nothing here can check. */
+  function stepsTakenOnTrust(tested: AppInfo): AppStep[] {
+    const way = wayOfApp(tested.slug, tested.manifest, tested.name);
+    return way?.steps.slice(0, way.before).filter(isTakenOnTrust) ?? [];
+  }
+
   /** A command is connected by its steps alone; any app waits on the ones not done. */
-  async function finishSteps(result: AppTestReport) {
+  async function finishSteps(
+    result: AppTestReport,
+    patch: { stepsTaken?: string[] | undefined } = {},
+  ) {
     await recordConnection(
       slug,
       result.passed
@@ -517,7 +547,7 @@ export async function runAppTest({
             manifestHash: app.manifestHash,
             status: "connected",
           }
-        : { status: "needs-steps" },
+        : { ...patch, status: "needs-steps" },
     );
     return result;
   }

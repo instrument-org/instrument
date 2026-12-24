@@ -1,0 +1,20 @@
+{
+  "slug": "delta-utilities",
+  "name": "Delta Utilities",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your gas bills and usage",
+  "description": "Delta Utilities is a natural gas utility in Louisiana and Mississippi. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to mydu.com in Instrument's browser.",
+  "domain": "deltautilities.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://mydu.com",
+  "signIn": "https://mydu.com/signin",
+  "category": "home",
+  "aliases": ["mydu"],
+  "tier": "listed",
+  "examples": [
+    "When is my gas bill due?",
+    "How much gas did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

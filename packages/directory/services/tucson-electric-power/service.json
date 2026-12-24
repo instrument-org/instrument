@@ -1,0 +1,20 @@
+{
+  "slug": "tucson-electric-power",
+  "name": "Tucson Electric Power",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your electric bills and usage",
+  "description": "Tucson Electric Power is an electric utility in Arizona. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to tep.com in Instrument's browser.",
+  "domain": "tep.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.tep.com",
+  "signIn": "https://account.tep.com/MyAccount/Login",
+  "category": "home",
+  "aliases": ["tep"],
+  "tier": "listed",
+  "examples": [
+    "When is my electric bill due?",
+    "How much electricity did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

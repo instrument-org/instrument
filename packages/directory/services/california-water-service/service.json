@@ -1,0 +1,20 @@
+{
+  "slug": "california-water-service",
+  "name": "California Water Service",
+  "tagline": "Bills, payments, and autopay.",
+  "benefit": "find your water bills and payments",
+  "description": "California Water Service is a water utility in California. A signed-in person has their bills, payment history, and autopay settings. Reached on the web: the user signs in to calwater.com in Instrument's browser.",
+  "domain": "calwater.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.calwater.com",
+  "signIn": "https://myaccount.calwater.com/",
+  "category": "home",
+  "aliases": ["cal water", "calwater"],
+  "tier": "listed",
+  "examples": [
+    "When is my water bill due?",
+    "How does this bill compare with last month's?",
+    "Is autopay on for my account?"
+  ]
+}

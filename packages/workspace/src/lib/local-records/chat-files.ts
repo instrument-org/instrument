@@ -112,12 +112,15 @@ export function chatsLayout({
   arrivingDir,
   chatsDir,
   onLookedAt = () => undefined,
+  onPlaced = () => undefined,
   trashedDir,
 }: {
   arrivingDir: string;
   chatsDir: string;
   /** Told once a look went through a chat, whether some file of it is still to come. */
   onLookedAt?: (chat: string, behind: boolean) => void;
+  /** Told as a chat new to this computer is moved into the local chats folder. */
+  onPlaced?: (chat: string) => void;
   trashedDir: string;
 }): CopiedLayout {
   const placed = (chat: string) => path.join(chatsDir, chat);
@@ -157,6 +160,7 @@ export function chatsLayout({
       }
       await fs.promises.mkdir(chatsDir, { recursive: true });
       await fs.promises.rename(arriving(chat), placed(chat));
+      onPlaced(chat);
     },
     passesOver: (chat) => fs.existsSync(path.join(trashedDir, chat)),
     placedWhole: true,

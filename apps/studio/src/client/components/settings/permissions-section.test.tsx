@@ -119,7 +119,7 @@ describe("PermissionsSection", () => {
 
       const alert = await screen.findByRole("alert");
       expect(alert.textContent).toContain(
-        "The sandbox isn't working on this computer",
+        "The sandbox isn’t working on this computer",
       );
       expect(alert.textContent).toMatch(reason);
       expect(

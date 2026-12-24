@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { expect, it } from "vitest";
 
-import { answersFor, turnEndTests } from "./turn-end.ts";
+import { answersFor, onlyTimedOut, turnEndTests } from "./turn-end.ts";
 
 const root = path.join(import.meta.dirname, "..");
 const tests = turnEndTests(root);
@@ -101,4 +101,15 @@ it("marks every test that runs on every landing", () => {
     .split("\n");
   const marked = new Set(tests.map(({ file }) => file));
   expect(landing.filter((file) => !marked.has(file))).toEqual([]);
+});
+
+it("passes over a failure only when all of it is time limits", () => {
+  const late = "TestTimeoutError: Test timed out in 5000ms.\nIf this is a";
+  expect(
+    onlyTimedOut([late, "HookTimeoutError: Hook timed out in 10ms."]),
+  ).toBe(true);
+  expect(onlyTimedOut([late, "AssertionError: expected 1 to be 2"])).toBe(
+    false,
+  );
+  expect(onlyTimedOut([])).toBe(false);
 });

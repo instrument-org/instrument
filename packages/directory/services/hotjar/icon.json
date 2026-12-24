@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/hotjar/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "dd7d5aae9dc13d0b6000730b0819d91eb3e3587e0d9b33488cbe27cb4c604a01",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.373,
+      "width": 0.906,
+      "x": 0.047,
+      "y": 0
+    }
+  }
+}

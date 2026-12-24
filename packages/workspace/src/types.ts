@@ -897,6 +897,7 @@ export interface WorkspaceConfig {
       shown?: {
         body: string;
         chatId?: ChatId;
+        chatTitle?: string;
         evenIfSent?: boolean;
         title: string;
       };

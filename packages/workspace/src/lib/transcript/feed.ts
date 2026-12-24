@@ -87,11 +87,14 @@ export function lastTurnsOf(
   messages: readonly SessionMessage.WithParts[],
   {
     before,
+    chatId,
     sessionId,
     turns = TURNS_PER_PAGE,
     writtenOn,
   }: {
     before?: StoreId.Message;
+    /** The chat read, whose own moves between projects are not told as news. */
+    chatId?: ChatId | undefined;
     /** The session read, whose own turns `olderTurns` counts; every turn without it. */
     sessionId?: StoreId.Session;
     turns?: number;
@@ -121,7 +124,7 @@ export function lastTurnsOf(
       olderTurns++;
     }
   }
-  const changes = instructionsChanges(messages);
+  const changes = instructionsChanges(messages, chatId);
   return {
     hasOlder: start > 0,
     messages: messages.slice(start, upTo).flatMap((message) => {
@@ -196,6 +199,7 @@ export class TranscriptProjection {
     writtenOn?: WrittenOnByMessage,
   ): TranscriptFeedEvent {
     const feed = lastTurnsOf(messages, {
+      chatId: this.chatId,
       sessionId: this.sessionId,
       writtenOn,
     });

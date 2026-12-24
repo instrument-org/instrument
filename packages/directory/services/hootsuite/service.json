@@ -1,0 +1,18 @@
+{
+  "slug": "hootsuite",
+  "name": "Hootsuite",
+  "tagline": "Scheduled posts, messages, and analytics.",
+  "benefit": "check your scheduled posts and results",
+  "description": "Hootsuite schedules and tracks a business's social media posts: the content calendar, streams of posts and mentions, messages, and analytics across its connected accounts. Reached on the web: the user signs in to hootsuite.com in Instrument's browser.",
+  "domain": "hootsuite.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://hootsuite.com/dashboard",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "Which posts are scheduled this week?",
+    "How did last week’s posts do?",
+    "Which messages need a reply?"
+  ]
+}

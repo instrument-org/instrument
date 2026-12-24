@@ -71,7 +71,7 @@ Eight readers took one area each of the `workspace-host` branch, which moves the
 
 ### K. A message lands while the app says it failed
 
-- Status: fixed
+- Status: fixed `923ac01cc2`
 - Where: [chat.tsx](/apps/studio/src/client/components/task/chat.tsx), [message-sends.ts](/apps/studio/src/client/lib/message-sends.ts)
 - What: the host stores a message and then ends before it answers; the window says the send failed and gives the draft back.
 - Note: `6bdf5fc46` fixes a new chat's first message, and a reply asks the next run whether its session has a message from the draft (`message.sentFromDraft`). Where that read fails too, the send still fails and the draft comes back beside the message. Never run in the app across a real host crash.
@@ -88,11 +88,11 @@ Eight readers took one area each of the `workspace-host` branch, which moves the
 - Status: fixed `45cdf1eab`
 - Where: [claude-account/language-model.ts](/packages/ai-gateway/src/lib/providers/claude-account/language-model.ts)
 - What: the host noted the reason in its own copy; the picker reads main's.
-- Note: `noteReportedContextLength` has the same shape, so the picker may show the catalog's context length where Claude Code reported another. Open.
+- Note: `noteReportedContextLength` had the same shape, so the picker showed the catalog's context length where Claude Code reported another; `f9876e0977` carries it to main too.
 
 ### N. A time zone change with the app open may not reach the agent
 
-- Status: fixed
+- Status: fixed `e5919223af`
 - Where: [create-bash-env.ts](/packages/workspace/src/lib/create-bash-env.ts)
 - What: Chromium follows a zone change in the browser process and renderers only, and Node rereads it only when `process.env.TZ` is assigned, so the host may keep the old zone until it restarts.
 - Note: main's zone is in its state, read again on wake, window focus and once a minute; the host told another zone sets and deletes `TZ` (`followTimeZone`). Setting and deleting `TZ` was checked in Node on macOS and Windows; nobody has changed a computer's zone with the app open.

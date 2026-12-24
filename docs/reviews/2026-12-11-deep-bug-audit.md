@@ -315,13 +315,13 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### AI. `mergeGenerators` never closes underlying generators on early return or error, leaking `liveRead` subscriptions and risking unhandled rejections
 
-- Status: open
+- Status: fixed
 - Impact: medium-high (leaked subscriptions/timers across ~40 live RPC endpoints and potential unhandled rejection crashes on dual failure)
 - Fix size: small
 - Where: [merge-generators.ts:16-37](/packages/shared/src/merge-generators.ts#L16-L37)
 - What: `mergeGenerators` starts `.next()` on all child generators with no `try / finally`, never calling `.return(undefined)` on remaining generators when the consumer exits early or one generator rejects, and leaving losing `.next()` promises without `.catch()` handlers.
 - Fix: wrap the loop in `try / finally`, attach rejection handlers to abandoned promises during teardown, and settle `gen.return(undefined)` on all active child generators.
-- Verification: traced statically.
+- Verification: reproduced by a test, through `liveRead` whose read throws.
 
 ### AJ. Draft attachment races: async `stageIntoDraft` overwrites swapped-away drafts, and unarchiving a chat drops all reply draft attachments
 

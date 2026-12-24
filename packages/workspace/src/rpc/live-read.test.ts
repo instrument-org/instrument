@@ -92,7 +92,7 @@ describe("liveRead", () => {
 describe("liveRead whose read fails", () => {
   // The request's signal stays unaborted after an answer that failed, so
   // nothing else ends the subscription.
-  it.fails("stops listening for changes", async () => {
+  it("stops listening for changes", async () => {
     const { publisher, signal } = setup();
     let isFailing = false;
     const answers = liveRead({

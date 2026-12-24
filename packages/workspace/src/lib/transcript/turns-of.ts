@@ -7,7 +7,11 @@ import { type StoreId } from "../../schemas/store-id";
 import { askedOnCard } from "../../tools/connect-app-output";
 import { chooseAnswer, chooseInReply } from "../choose-call";
 import { MID_TURN_NOTE } from "../chat/mid-turn";
-import { isAppClosedNote, lastBeforeClosing } from "../chat/wake-event";
+import {
+  isAppClosedNote,
+  isQuietTaskNote,
+  lastBeforeClosing,
+} from "../chat/wake-event";
 import { dataPartVisibility } from "../data-part-visibility";
 import { isModelSwitch } from "../model-change";
 import { isSummarizing } from "../summarizing";
@@ -316,10 +320,13 @@ export type TurnsCache = Map<
  * keeps its turn, so a token streaming into the last reply rebuilds one turn.
  */
 export function turnsOf(
-  messages: readonly TranscriptMessage[],
+  all: readonly TranscriptMessage[],
   { isRunning, personFiles, sessionId, videosInTheMaking = [] }: TurnsOfOptions,
   cache?: TurnsCache,
 ): Turn[] {
+  // A task's finish that waits for the rest of its box draws nothing, and
+  // must neither open a turn nor sit between a reply and what follows it.
+  const messages = all.filter((message) => !isQuietTaskNote(message));
   const slices = turnSlices(messages);
   // Once a turn is running, whatever it is on is past what the app closed on.
   const lastMessage = isRunning ? messages.at(-1) : lastBeforeClosing(messages);

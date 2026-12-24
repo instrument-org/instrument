@@ -132,6 +132,17 @@ export function taskEventModelNote(
       ? `\nStill open on your own card, unanswered: ${chatQuestions.map((question) => `"${question}"`).join(", ")}.`
       : "";
 
+  // One of several started together, written while the rest work on. It wakes
+  // nobody, and is read by whichever turn comes next.
+  const stillWorking = data.stillWorking?.join(", ");
+  if (data.quiet) {
+    return systemNote`
+      ${data.events.length === 1 ? "A task you created has finished, while others you started with it are still working" : "Tasks you created have finished, while others you started with them are still working"}${stillWorking ? ` (${stillWorking})` : ""}:
+      ${lines.join("\n")}
+      This note did not wake you, and the user has not been told. Leave it unsaid unless they ask: a note wakes you when the last of them is through, and one answer then covers them all. If you stop the rest yourself, give that answer then.
+    `;
+  }
+
   // Each kind of wake closes with what to do about it, since the note is read
   // at the moment it applies and the prompt need not carry every case.
   // An overdue event is a stall: a task with no progress for minutes.
@@ -176,7 +187,9 @@ export function taskEventModelNote(
 
   // Written as the user stopped a task, and read with their next message,
   // which is why it starts none.
-  if (data.events.every((event) => event.stoppedBy === "person")) {
+  const allStopped = data.events.every((event) => event.stoppedBy === "person");
+  const earlier = data.earlier?.join(", ");
+  if (allStopped && !earlier) {
     return systemNote`
       ${data.events.length === 1 ? "The user stopped a task you created:" : "The user stopped tasks you created:"}
       ${lines.join("\n")}
@@ -192,24 +205,36 @@ export function taskEventModelNote(
   const anyTabs = data.events.some(
     (event) => event.tabs && event.tabs.length > 0,
   );
-  const relay = waiting
-    ? ""
-    : ` What it found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.${anyTabs ? ` A result on a page is in the tab listed; \`${WINDOW_COMMAND.name} show <id>\` it when the user has something to do there. Close the ones it opened that neither the user nor a follow-up needs: \`${WINDOW_COMMAND.name} close <id>\`.` : ""}`;
+  // Said of the others in its box: the ones already through, whose answer is
+  // due now, or the ones it would be too soon to answer without.
+  const together = earlier
+    ? ` ${earlier}, started with ${data.events.length === 1 ? "it" : "them"}, finished before this, each told in a note above that did not wake you. All of them are through now, so give the user one answer that covers them all, leaving out what you already told them.`
+    : stillWorking
+      ? ` ${stillWorking}, started with ${data.events.length === 1 ? "it" : "them"}, still ${data.stillWorking?.length === 1 ? "works" : "work"}, and a note wakes you when the last is through. Deal only with what is above now, and keep the answer until then.`
+      : "";
+  const relay =
+    (waiting && !earlier) || stillWorking
+      ? ""
+      : ` What ${earlier ? "they" : "it"} found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.${anyTabs ? ` A result on a page is in the tab listed; \`${WINDOW_COMMAND.name} show <id>\` it when the user has something to do there. Close the ones it opened that neither the user nor a follow-up needs: \`${WINDOW_COMMAND.name} close <id>\`.` : ""}`;
   const asks = anyWaiting
     ? ` Give one waiting on you what you can with \`${TASK_COMMAND.name} send\`, ask the user in one message for the rest, and send it their answer with \`${TASK_COMMAND.name} send <id> --answer\`, which adds what they picked or wrote on your card as they gave it; weigh what it asks of them against what they asked for, and never send it back for a check the user did not ask for. An app it needs is yours to set up and connect with \`${TOOL_NAMES.connectApp}\`; once the note says it is connected, \`${TASK_COMMAND.name} send\` the task on rather than doing its work yourself.`
     : "";
   return systemNote`
     ${
-      waiting
+      allStopped
         ? data.events.length === 1
-          ? "A task you created is waiting on you:"
-          : "Tasks you created are waiting on you:"
-        : data.events.length === 1
-          ? "A task you created has finished:"
-          : "Tasks you created have finished:"
+          ? "The user stopped a task you created:"
+          : "The user stopped tasks you created:"
+        : waiting
+          ? data.events.length === 1
+            ? "A task you created is waiting on you:"
+            : "Tasks you created are waiting on you:"
+          : data.events.length === 1
+            ? "A task you created has finished:"
+            : "Tasks you created have finished:"
     }
     ${lines.join("\n")}${openCards}
-    Nobody typed anything; this note is why you are awake.${relay}${asks}
+    Nobody typed anything; this note is why you are awake.${together}${relay}${asks}
   `;
 }
 

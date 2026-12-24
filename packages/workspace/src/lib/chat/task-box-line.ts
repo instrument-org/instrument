@@ -11,6 +11,37 @@ import { taskStatus } from "./task-status";
 /** The tasks of each box in the chat's transcript, kept until the chat's own session changes. */
 const boxes = cacheByChatGeneration<StoreId.Session[][]>();
 
+/** The tasks drawn in one box with `task`, itself included, or none for a task with a card of its own. */
+export async function taskBoxOf({
+  chatId,
+  sessionId,
+  task,
+}: {
+  chatId: ChatId;
+  /** The chat's own session. */
+  sessionId: StoreId.Session;
+  task: StoreId.Session;
+}): Promise<StoreId.Session[] | undefined> {
+  const all = await boxes(chatId, sessionId, async () => {
+    const messages = await ChatReads.transcript({
+      chatId,
+      live: false,
+      sessionId,
+    });
+    return messages.isErr()
+      ? []
+      : turnsOf(
+          messages.value.flatMap((message) => transcriptMessage(message) ?? []),
+          { isRunning: false, sessionId },
+        ).flatMap((turn) =>
+          taskBoxesOf(turn.rows).map((box) =>
+            box.tasks.flatMap((row) => row.sessionId ?? []),
+          ),
+        );
+  });
+  return all.findLast((tasks) => tasks.includes(task));
+}
+
 /**
  * What a chat waiting on its tasks says of the box `lead`, a task at work, is
  * in: "4 of 11 done", as the box itself counts them. None for a task with a
@@ -29,24 +60,7 @@ export async function taskBoxLine({
   /** The chat's own session. */
   sessionId: StoreId.Session;
 }): Promise<string | undefined> {
-  const all = await boxes(chatId, sessionId, async () => {
-    const messages = await ChatReads.transcript({
-      chatId,
-      live: false,
-      sessionId,
-    });
-    return messages.isErr()
-      ? []
-      : turnsOf(
-          messages.value.flatMap((message) => transcriptMessage(message) ?? []),
-          { isRunning: false, sessionId },
-        ).flatMap((turn) =>
-          taskBoxesOf(turn.rows).map((box) =>
-            box.tasks.flatMap((task) => task.sessionId ?? []),
-          ),
-        );
-  });
-  const box = all.findLast((tasks) => tasks.includes(lead));
+  const box = await taskBoxOf({ chatId, sessionId, task: lead });
   if (!box) {
     return undefined;
   }

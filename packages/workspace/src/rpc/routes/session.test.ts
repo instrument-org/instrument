@@ -331,7 +331,10 @@ describe("session.stop", () => {
     expect(sent.slice(sentBefore)).toEqual([
       {
         type: "stopSessions",
-        value: { id: chatId, notice: { by: "person", wakesChat: true } },
+        value: {
+          id: chatId,
+          notice: { by: "person", wakesChat: true, wholeChat: true },
+        },
       },
     ]);
   });

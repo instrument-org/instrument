@@ -6,6 +6,76 @@ import { taskEventModelNote } from "./task-event-model-text";
 const TASK_ID = StoreId.SessionSchema.parse("ses_01K4M7V0A7T2B9S6QH4Z3X1C5D");
 
 describe("taskEventModelNote", () => {
+  // The exact words are the check: each is read as the whole of what to do.
+  it("asks for one answer from tasks started together", () => {
+    const event = {
+      handle: "t2",
+      sessionId: TASK_ID,
+      status: "done" as const,
+      summary: "Nine shelves.",
+      title: "List the shelves",
+    };
+    expect(
+      taskEventModelNote({
+        events: [event],
+        quiet: true,
+        stillWorking: ["t1", "t3"],
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      A task you created has finished, while others you started with it are still working (t1, t3):
+      - t2 ("List the shelves") finished a turn. It said:
+            Nine shelves.
+      This note did not wake you, and the user has not been told. Leave it unsaid unless they ask: a note wakes you when the last of them is through, and one answer then covers them all. If you stop the rest yourself, give that answer then.
+      </instrument-system-note>"
+    `);
+    expect(taskEventModelNote({ earlier: ["t1", "t3"], events: [event] }))
+      .toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      A task you created has finished:
+      - t2 ("List the shelves") finished a turn. It said:
+            Nine shelves.
+      Nobody typed anything; this note is why you are awake. t1, t3, started with it, finished before this, each told in a note above that did not wake you. All of them are through now, so give the user one answer that covers them all, leaving out what you already told them. What they found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
+      </instrument-system-note>"
+    `);
+    expect(
+      taskEventModelNote({
+        earlier: ["t1"],
+        events: [{ ...event, stoppedBy: "person", summary: undefined }],
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      The user stopped a task you created:
+      - t2 ("List the shelves") was stopped by the user and did not finish. Leave it stopped unless they ask for it again. It said nothing.
+      Nobody typed anything; this note is why you are awake. t1, started with it, finished before this, each told in a note above that did not wake you. All of them are through now, so give the user one answer that covers them all, leaving out what you already told them. What they found or made is yours to pass on, as the answer, in the conversation as it stands now: what it means for the user, with what the user asked for or will open in the files fence, or nothing when they have since moved on or said they do not want it.
+      </instrument-system-note>"
+    `);
+    expect(
+      taskEventModelNote({
+        events: [
+          {
+            ...event,
+            ended: "Timed out",
+            resumable: true,
+            status: "error",
+            summary: undefined,
+          },
+        ],
+        stillWorking: ["t1"],
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      A task you created has finished:
+      - t2 ("List the shelves") stopped with an error, "Timed out". \`instrument task send t2\` picks it up again.
+      Nobody typed anything; this note is why you are awake. t1, started with it, still works, and a note wakes you when the last is through. Deal only with what is above now, and keep the answer until then.
+      </instrument-system-note>"
+    `);
+  });
+
   it("carries the receipt as a block, and names what the task left running with each command cut to fit", () => {
     const note = taskEventModelNote({
       events: [

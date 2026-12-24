@@ -23,10 +23,8 @@ vi.mock("./capture-server-exception", () => ({
   recordExceptionEvent: state.record,
 }));
 vi.mock("./problem-reports", () => ({
-  describeProblem: ({ lead }: { lead: object }) => ({
-    details: "details",
-    events: [lead],
-  }),
+  describeProblem: ({ lead }: { lead: object }) =>
+    Promise.resolve({ details: "details", events: [lead] }),
   reportAccounts: () =>
     Promise.resolve({
       accounts: [],

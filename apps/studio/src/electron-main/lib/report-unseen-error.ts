@@ -38,7 +38,7 @@ export async function reportUnseenError(
       return;
     }
     await sendReport({
-      ...describeProblem({ accounts, lead: event, people, surface }),
+      ...(await describeProblem({ accounts, lead: event, people, surface })),
       automatic: true,
       fingerprint: `error:${event.fingerprint}`,
       kind: "error",

@@ -567,6 +567,33 @@ describe("hosted request limits", () => {
     expect(forwarded.get(CLIENT_TURN_SESSION_ID_HEADER)).toBeNull();
   });
 
+  it.each([
+    ["the chat's own reply", "ses_chat", true],
+    ["a task's turn", "ses_task", false],
+  ])("asks for %s with ahead %s", async (_whose, turnSession, ahead) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(() => Promise.resolve(new Response("data: one\n\n"))),
+    );
+    const { acquire, limiter } = fakeLimiter();
+
+    await gatewayWith(ours, { hostedLimiter: limiter }).request(
+      `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${ours.id}/responses`,
+      {
+        body: JSON.stringify({ input: [], model: "instrument/auto" }),
+        headers: {
+          [CLIENT_SESSION_ID_HEADER]: "ses_chat",
+          [CLIENT_TURN_SESSION_ID_HEADER]: turnSession,
+        },
+        method: "POST",
+      },
+    );
+
+    expect(acquire).toHaveBeenCalledWith(
+      expect.objectContaining({ ahead, key: "ses_chat" }),
+    );
+  });
+
   it("asks for a decision in the priority lane", async () => {
     vi.stubGlobal(
       "fetch",

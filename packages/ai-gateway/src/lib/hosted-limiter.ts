@@ -12,7 +12,9 @@
  *
  * Waiting requests queue per key (a chat's session), and the queues are
  * served in turn, so one chat's fan-out of searches takes one turn in the
- * rotation rather than every free slot. The priority lane (dictation,
+ * rotation rather than every free slot. In a chat's queue its own requests
+ * go ahead of its tasks', since the person is waiting on that reply. The
+ * priority lane (dictation,
  * decisions) is for a person waiting on the answer: it goes ahead of every
  * queue, and agent work leaves one slot free for it.
  *
@@ -53,6 +55,8 @@ export interface HostedLimiter {
     key: string;
     /** `agent` (the default) is paced under the per-minute limit. */
     lane?: HostedLane;
+    /** Goes ahead of the requests in its queue that are not `ahead`. */
+    ahead?: boolean;
     signal?: AbortSignal;
   }): Promise<HostedRelease>;
   setLimits(limits: HostedLimits): void;
@@ -84,6 +88,7 @@ const MINUTE_MS = 60_000;
 const RATE_REFUSAL_PAUSE_MS = 10_000;
 
 interface Waiter {
+  ahead: boolean;
   key: string;
   lane: HostedLane;
   onAbort: () => void;
@@ -225,12 +230,13 @@ export function createHostedLimiter({
   }
 
   return {
-    acquire: ({ key, lane = "agent", signal }) => {
+    acquire: ({ ahead = false, key, lane = "agent", signal }) => {
       if (signal?.aborted) {
         return Promise.reject(abortReason(signal));
       }
       return new Promise<HostedRelease>((resolve, reject) => {
         const waiter: Waiter = {
+          ahead,
           key,
           lane,
           onAbort: () => {
@@ -247,7 +253,10 @@ export function createHostedLimiter({
         } else {
           const waiters = queues.get(key);
           if (waiters) {
-            waiters.push(waiter);
+            const behind = ahead
+              ? waiters.findIndex((other) => !other.ahead)
+              : -1;
+            waiters.splice(behind === -1 ? waiters.length : behind, 0, waiter);
           } else {
             queues.set(key, [waiter]);
           }

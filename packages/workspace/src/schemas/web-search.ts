@@ -26,10 +26,13 @@ export const WebSearchResponseSchema = z.object({
 });
 
 export type WebSearchClient = ({
+  ahead,
   input,
   sessionId,
   signal,
 }: {
+  /** The chat's own search, which goes ahead of its tasks' requests in line. */
+  ahead?: boolean;
   input: WebSearchRequest;
   /**
    * The session the platform files the search's usage under, named as a

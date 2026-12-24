@@ -44,6 +44,7 @@ export const searchWeb: WebSearchClient = async (request) => {
   let release: HostedRelease;
   try {
     release = await hostedLimiter.acquire({
+      ahead: request.ahead,
       key: request.sessionId,
       signal: request.signal,
     });

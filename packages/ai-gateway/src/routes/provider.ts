@@ -162,6 +162,9 @@ providerApp.all("/:providerConfigId/*", async (context) => {
       : undefined;
     try {
       release = await limiter.acquire({
+        // A task's turn names its chat's session beside its own, so the two
+        // are the same only for the chat's own reply.
+        ahead: turnSessionId !== null && turnSessionId === sessionId,
         key: sessionId ?? "",
         lane: pathResult.data.endsWith("/decision") ? "priority" : "agent",
         signal: context.req.raw.signal,

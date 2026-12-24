@@ -476,6 +476,8 @@ export interface HostedLeases {
    */
   acquire(
     request: {
+      /** Goes ahead of the requests in its queue that are not `ahead`. */
+      ahead?: boolean;
       /** The queue it waits in: the chat's session, or "" for none. */
       key: string;
       /** `agent` (the default) is paced under the per-minute limit. */

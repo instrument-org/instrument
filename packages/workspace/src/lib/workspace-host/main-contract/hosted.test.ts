@@ -105,6 +105,36 @@ describe("the hosted limiter over a port", () => {
     expect(released).toEqual([{ lease, refusal: "concurrency-limit" }]);
   });
 
+  it("grants a chat's own request before its task's that came first", async () => {
+    const { config, limiter } = makeConfig();
+    const { host } = linked(config);
+    const { lease } = await host.hostedLimiter!.acquire({ key: "session-2" });
+    const granted: string[] = [];
+    const task = host
+      .hostedLimiter!.acquire({ ahead: false, key: "session-1" })
+      .then((grant) => {
+        granted.push("task");
+        host.hostedLimiter!.release(grant);
+      });
+    await vi.waitFor(() => {
+      expect(limiter.snapshot()).toMatchObject({ queued: 1 });
+    });
+    const own = host
+      .hostedLimiter!.acquire({ ahead: true, key: "session-1" })
+      .then((grant) => {
+        granted.push("own");
+        host.hostedLimiter!.release(grant);
+      });
+    await vi.waitFor(() => {
+      expect(limiter.snapshot()).toMatchObject({ queued: 2 });
+    });
+
+    host.hostedLimiter!.release({ lease });
+    await Promise.all([task, own]);
+
+    expect(granted).toEqual(["own", "task"]);
+  });
+
   it("takes a request out of main's queue once its signal aborts", async () => {
     const { config, limiter } = makeConfig();
     const { host } = linked(config);

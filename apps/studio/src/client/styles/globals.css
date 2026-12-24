@@ -60,11 +60,37 @@ img:not([draggable="true"]) {
   vertical-align: -2px;
 }
 
-/* A list item wraps under its first word rather than under its marker; the
-   marker's width is measured in the box's font (prompt-editor-lists.ts). */
-.prompt-editor p.prompt-list-line {
-  padding-left: var(--prompt-hang);
-  text-indent: calc(-1 * var(--prompt-hang));
+.prompt-editor .prompt-link-icon:has(> :not([hidden])) {
+  position: relative;
+  padding-left: 18px;
+}
+.prompt-editor .prompt-link-icon > .prompt-site-icon:not([hidden]) {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  margin: 0;
+  transform: translateY(-50%);
+}
+
+/* A line with a chip and the punctuation touching it, which wrap together
+   (prompt-editor-chip-punctuation.ts). */
+.prompt-editor .prompt-line-held {
+  text-wrap: nowrap;
+}
+.prompt-editor .prompt-line-held :is(.prompt-wraps, .dictation-words) {
+  text-wrap: wrap;
+}
+
+/* A list item in a message, the same in the box and once sent: it wraps under
+   its first word rather than under its marker, whose width is measured in the
+   text's own font (list-marker.ts). The indent is the line's alone: a chip
+   would inherit it and pull its own label out to the left. */
+.message-list-line {
+  padding-left: var(--message-list-hang);
+  text-indent: calc(-1 * var(--message-list-hang));
+}
+.message-list-line > * {
+  text-indent: 0;
 }
 
 /* Code in a message, the same in the box and once sent: a line at a time in
@@ -3442,13 +3468,14 @@ code[data-stream-frame=""] {
 
 /* A short code span kept on one line, and an opening bracket kept on the
    line of the link it opens, whose own label wraps as it would anywhere
-   (`rehypeUnbrokenInline`). */
+   (`rehypeUnbrokenInline`). In a reply still arriving the bracket is a word in
+   a span of its own, which stays with the link. */
 code[data-unbroken],
 span[data-unbroken] {
   white-space: nowrap;
 }
 
-span[data-unbroken] > * {
+span[data-unbroken] > :not(span[data-stream-word]) {
   white-space: normal;
 }
 

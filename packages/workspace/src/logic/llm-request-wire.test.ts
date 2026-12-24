@@ -20,6 +20,7 @@ import {
   type AIGatewayModel,
   AIGatewayModelURI,
   CLIENT_SESSION_ID_HEADER,
+  CLIENT_TURN_SESSION_ID_HEADER,
 } from "@instrument-org/ai-gateway";
 import { type AIProviderType } from "@instrument-org/shared";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -159,7 +160,10 @@ const DROPPED_HEADERS = new Set([
 ]);
 
 // Replaced per run by ulid's mock, whose sequence depends on the cases before.
-const NORMALIZED_HEADERS = new Set([CLIENT_SESSION_ID_HEADER.toLowerCase()]);
+const NORMALIZED_HEADERS = new Set([
+  CLIENT_SESSION_ID_HEADER,
+  CLIENT_TURN_SESSION_ID_HEADER,
+]);
 
 const realFetch = globalThis.fetch;
 

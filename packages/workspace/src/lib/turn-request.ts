@@ -2,12 +2,16 @@ import {
   type AIGatewayModel,
   catalogEffort,
   CLIENT_SESSION_ID_HEADER,
+  CLIENT_TURN_SESSION_ID_HEADER,
   nativeSearchTools,
   providerOptionsForModel,
   type ReasoningEffort,
   takenChoice,
 } from "@instrument-org/ai-gateway";
-import { CLAUDE_ACCOUNT_PROVIDER_CONFIG } from "@instrument-org/shared";
+import {
+  CLAUDE_ACCOUNT_PROVIDER_CONFIG,
+  OUR_PROVIDER_CONFIG,
+} from "@instrument-org/shared";
 import { type LanguageModel, type ToolSet } from "ai";
 import { omit } from "radashi";
 
@@ -84,7 +88,12 @@ export async function turnRequest({
     // gateway reports, and routes the request to the provider cache the
     // session's earlier requests warmed. A task names its chat's session,
     // whose cache holds the conversation it carries on from.
-    headers: { [CLIENT_SESSION_ID_HEADER]: cacheSession },
+    headers: {
+      [CLIENT_SESSION_ID_HEADER]: cacheSession,
+      ...(model.params.provider === OUR_PROVIDER_CONFIG.type && {
+        [CLIENT_TURN_SESSION_ID_HEADER]: sessionId,
+      }),
+    },
     /** Our own tools by name, where the provider runs searches of its own. */
     ownToolNames: nativeTools && new Set(Object.keys(ownTools)),
     providerOptions,

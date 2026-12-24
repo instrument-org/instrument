@@ -7,7 +7,11 @@ import { promisify } from "node:util";
 import zlib from "node:zlib";
 import { proxy } from "hono/proxy";
 
-import { CLIENT_SESSION_ID_HEADER, PROVIDERS_PATH } from "../constants";
+import {
+  CLIENT_SESSION_ID_HEADER,
+  CLIENT_TURN_SESSION_ID_HEADER,
+  PROVIDERS_PATH,
+} from "../constants";
 import { isWorkersAiProviderConfig } from "../lib/fetch-models/parse-workers-ai-base-url";
 import { isOpenCodeProviderConfig } from "../lib/opencode";
 import { type HostedRelease, releaseWhenBodyEnds } from "../lib/hosted-limiter";
@@ -81,6 +85,8 @@ providerApp.all("/:providerConfigId/*", async (context) => {
   // metadata goes through.
   const sessionId = headers.get(CLIENT_SESSION_ID_HEADER);
   headers.delete(CLIENT_SESSION_ID_HEADER);
+  const turnSessionId = headers.get(CLIENT_TURN_SESSION_ID_HEADER);
+  headers.delete(CLIENT_TURN_SESSION_ID_HEADER);
   setAttributionHeaders(headers, config.type);
   setProviderAuthHeaders(headers, config);
   if (config.type === OUR_PROVIDER_CONFIG.type) {
@@ -151,8 +157,14 @@ providerApp.all("/:providerConfigId/*", async (context) => {
   const limiter = isOurs ? context.var.hostedLimiter : undefined;
   let release: HostedRelease | undefined;
   if (limiter) {
+    const leaveLine = turnSessionId
+      ? context.var.joinHostedLine?.(turnSessionId)
+      : undefined;
     try {
       release = await limiter.acquire({
+        // A task's turn names its chat's session beside its own, so the two
+        // are the same only for the chat's own reply.
+        ahead: turnSessionId !== null && turnSessionId === sessionId,
         key: sessionId ?? "",
         lane: pathResult.data.endsWith("/decision") ? "priority" : "agent",
         signal: context.req.raw.signal,
@@ -160,6 +172,8 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     } catch {
       // The client gave up while it waited, so nobody reads this.
       return new Response(null, { status: 499 });
+    } finally {
+      leaveLine?.();
     }
   }
 

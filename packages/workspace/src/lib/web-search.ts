@@ -308,9 +308,11 @@ async function requestPlatformSearch({
   workspaceConfig: WorkspaceConfig;
 }): Promise<Result<WebSearchResults, WebSearchFailure>> {
   const startedAt = Date.now();
+  const chatSession = cacheSessionFor({ chatId, sessionId });
   const response = await workspaceConfig.webSearch({
+    ahead: chatSession === sessionId,
     input: { query: prompt },
-    sessionId: cacheSessionFor({ chatId, sessionId }),
+    sessionId: chatSession,
     signal,
   });
   // Our endpoint is reached by its own request (`platformWebSearch`), not

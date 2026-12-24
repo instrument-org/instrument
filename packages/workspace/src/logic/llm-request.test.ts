@@ -2516,10 +2516,13 @@ describe("llmRequestLogic", () => {
      * result no accepted request carried yet.
      */
     async function seedReads({
+      callPrefix = "",
       chatId,
       images,
       modelId = "mock-model-id",
     }: {
+      /** Tells a second seeding's calls from the first's. */
+      callPrefix?: string;
       chatId: ChatId;
       images: string[];
       modelId?: string;
@@ -2588,7 +2591,7 @@ describe("llmRequestLogic", () => {
                 width: 64,
               },
               state: "output-available",
-              toolCallId: `${index + 1}`,
+              toolCallId: `${callPrefix}${index + 1}`,
               type: "tool-read_file",
             }),
           ],
@@ -2648,8 +2651,37 @@ describe("llmRequestLogic", () => {
       for (const prompt of chat.sent.slice(1)) {
         expect(prompt).not.toContain(poisoned);
         expect(prompt).toContain(
-          "image/png omitted: the model's provider refused it",
+          "image/png omitted: the model's provider refused the request",
         );
+      }
+    });
+
+    it("sends a refused image once more when it is read again", async () => {
+      const image = poisonedPng(64);
+      const chat = await chatAnswering([
+        claudeRefusal(),
+        "accept",
+        claudeRefusal(),
+        "accept",
+        "accept",
+      ]);
+      const { chatId } = chat.testMachine;
+      await seedReads({ chatId, images: [image] });
+      await chat.step();
+      await chat.step();
+
+      // Only the new read is sent: where it was refused it stays left out.
+      await seedReads({ callPrefix: "again-", chatId, images: [image] });
+      const refusedAgain = await chat.step();
+      expect(chat.sent[2]?.split(image)).toHaveLength(2);
+      expect(chat.sent[2]).toContain("image/png omitted");
+      expect(refusedAgain.metadata.refusedMedia).toEqual([digestOf(image)]);
+
+      for (const _ of [1, 2]) {
+        expect((await chat.step()).metadata.error).toBeUndefined();
+      }
+      for (const prompt of chat.sent.slice(3)) {
+        expect(prompt).not.toContain(image);
       }
     });
 

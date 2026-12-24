@@ -158,6 +158,40 @@ describe("isCompleteImage", () => {
     expect(isCompleteImage(bytes(), mediaType)).toBe(expected);
   });
 
+  // A motion photo is a JPEG with its clip after it, and other programs append
+  // data of their own.
+  it.each([
+    { extension: "jpg", mediaType: "image/jpeg" },
+    { extension: "png", mediaType: "image/png" },
+  ])(
+    "accepts a $extension with other data after it, and not one cut short",
+    async ({ extension, mediaType }) => {
+      const file = path.join(directory, `whole.${extension}`);
+      await execa(FFMPEG_PATH, ["-y", "-i", videoPath, "-frames:v", "1", file]);
+      const whole = await fs.readFile(file);
+
+      expect(
+        isCompleteImage(Buffer.concat([whole, Buffer.alloc(5000)]), mediaType),
+      ).toBe(true);
+      expect(
+        isCompleteImage(whole.subarray(0, whole.byteLength - 20), mediaType),
+      ).toBe(false);
+    },
+  );
+
+  it("does not take the end of a JPEG's thumbnail for the picture's", () => {
+    const thumbnail = Buffer.from([
+      0xff, 0xe1, 0x00, 0x06, 0xff, 0xd8, 0xff, 0xd9,
+    ]);
+    const cutShort = Buffer.concat([
+      Buffer.from([0xff, 0xd8]),
+      thumbnail,
+      Buffer.from([0xff, 0xda]),
+      Buffer.alloc(100),
+    ]);
+    expect(isCompleteImage(cutShort, "image/jpeg")).toBe(false);
+  });
+
   it("catches a WebP whose payload is shorter than its RIFF header claims", () => {
     const webp = Buffer.alloc(64);
     webp.write("RIFF", 0, "latin1");

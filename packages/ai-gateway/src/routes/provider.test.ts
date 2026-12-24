@@ -7,7 +7,11 @@ import { Hono } from "hono";
 import { zstdDecompressSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CLIENT_SESSION_ID_HEADER, PROVIDERS_PATH } from "../constants";
+import {
+  CLIENT_SESSION_ID_HEADER,
+  CLIENT_TURN_SESSION_ID_HEADER,
+  PROVIDERS_PATH,
+} from "../constants";
 import { type HostedLimiter, type HostedRelease } from "../lib/hosted-limiter";
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
 import {
@@ -29,6 +33,7 @@ function gatewayWith(
   config: AIGatewayProviderConfig.Type,
   vars: {
     hostedLimiter?: HostedLimiter;
+    joinHostedLine?: AIGatewayEnv["Variables"]["joinHostedLine"];
     reportPlatformRefusal?: ReportPlatformRefusal;
   } = {},
 ) {
@@ -45,6 +50,9 @@ function gatewayWith(
       });
       if (vars.hostedLimiter) {
         context.set("hostedLimiter", vars.hostedLimiter);
+      }
+      if (vars.joinHostedLine) {
+        context.set("joinHostedLine", vars.joinHostedLine);
       }
       if (vars.reportPlatformRefusal) {
         context.set("reportPlatformRefusal", vars.reportPlatformRefusal);
@@ -516,6 +524,74 @@ describe("hosted request limits", () => {
     expect(release).not.toHaveBeenCalled();
     expect(await response.text()).toBe("data: one\n\n");
     expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it("says whose turn is in line until its request goes out, and keeps that from the provider", async () => {
+    const steps: string[] = [];
+    let forwarded = new Headers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>((_input, init) => {
+        steps.push("sent");
+        forwarded = new Headers(init?.headers);
+        return Promise.resolve(new Response("data: one\n\n"));
+      }),
+    );
+    const { acquire, limiter, release } = fakeLimiter();
+    acquire.mockImplementation(() => {
+      steps.push("waiting");
+      return Promise.resolve(release);
+    });
+
+    await gatewayWith(ours, {
+      hostedLimiter: limiter,
+      joinHostedLine: (sessionId) => {
+        steps.push(`${sessionId} joined`);
+        return () => steps.push(`${sessionId} left`);
+      },
+    }).request(`${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${ours.id}/responses`, {
+      body: JSON.stringify({ input: [], model: "instrument/auto" }),
+      headers: {
+        [CLIENT_SESSION_ID_HEADER]: "ses_chat",
+        [CLIENT_TURN_SESSION_ID_HEADER]: "ses_task",
+      },
+      method: "POST",
+    });
+
+    expect(steps).toEqual([
+      "ses_task joined",
+      "waiting",
+      "ses_task left",
+      "sent",
+    ]);
+    expect(forwarded.get(CLIENT_TURN_SESSION_ID_HEADER)).toBeNull();
+  });
+
+  it.each([
+    ["the chat's own reply", "ses_chat", true],
+    ["a task's turn", "ses_task", false],
+  ])("asks for %s with ahead %s", async (_whose, turnSession, ahead) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(() => Promise.resolve(new Response("data: one\n\n"))),
+    );
+    const { acquire, limiter } = fakeLimiter();
+
+    await gatewayWith(ours, { hostedLimiter: limiter }).request(
+      `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${ours.id}/responses`,
+      {
+        body: JSON.stringify({ input: [], model: "instrument/auto" }),
+        headers: {
+          [CLIENT_SESSION_ID_HEADER]: "ses_chat",
+          [CLIENT_TURN_SESSION_ID_HEADER]: turnSession,
+        },
+        method: "POST",
+      },
+    );
+
+    expect(acquire).toHaveBeenCalledWith(
+      expect.objectContaining({ ahead, key: "ses_chat" }),
+    );
   });
 
   it("asks for a decision in the priority lane", async () => {

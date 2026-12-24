@@ -1,6 +1,7 @@
 export * from "./electron";
 export type { AIGatewayApp } from "./app";
 export { aiGatewayApp } from "./app";
+export { CLIENT_TURN_SESSION_ID_HEADER } from "./constants";
 export * from "./lib/fast-model";
 export * from "./lib/fetch-ai-sdk-model";
 export {

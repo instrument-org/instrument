@@ -42,7 +42,7 @@ export function platformWebSearch({
   if (!request) {
     return unavailableWebSearchClient;
   }
-  return async ({ input, sessionId, signal }) => {
+  return async ({ ahead, input, sessionId, signal }) => {
     const sent = await request();
     if (!sent) {
       return {
@@ -53,7 +53,8 @@ export function platformWebSearch({
     }
     let lease: string | undefined;
     try {
-      lease = (await limiter?.acquire({ key: sessionId }, { signal }))?.lease;
+      lease = (await limiter?.acquire({ ahead, key: sessionId }, { signal }))
+        ?.lease;
     } catch (error) {
       // The wait rejects with the signal's reason once it aborts; a failure
       // of the call to main, such as its link closing, is not a cancel.

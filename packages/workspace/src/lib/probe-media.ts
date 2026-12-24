@@ -9,9 +9,9 @@ const PDF_HEADER_SEARCH_BYTES = 1024;
 // The cross-reference table is found by reading backwards from the end, which
 // makes the end marker the first thing an interrupted download loses.
 const PDF_TRAILER_SEARCH_BYTES = 4096;
-// Enough to clear the padding a JPEG may carry after its end-of-image marker,
-// while staying far too short for a marker in the middle of a truncated file to
-// be mistaken for the one at the end.
+// Where the end marker is looked for in a file whose parts cannot be walked:
+// enough to clear a little padding, and far too short for a marker in the middle
+// of a truncated file to be mistaken for the one at the end.
 const IMAGE_TRAILER_SEARCH_BYTES = 64;
 
 const probeOutputSchema = z.object({
@@ -81,6 +81,9 @@ export async function canDecodeMedia({
  * for free, and paying an ffmpeg decode on every image read to catch corruption
  * in the middle of a file would cost far more than it caught. `true` for a
  * format not listed here, which only means this check has no opinion.
+ *
+ * The marker is found by walking the image from its start, since what follows
+ * it can be any length: phones store a motion photo's clip after its JPEG.
  */
 export function isCompleteImage(bytes: Buffer, mediaType: string | undefined) {
   const tail = bytes.subarray(
@@ -88,12 +91,10 @@ export function isCompleteImage(bytes: Buffer, mediaType: string | undefined) {
   );
   switch (mediaType) {
     case "image/jpeg": {
-      // Scanned rather than matched at the very end: EXIF editors and scanners
-      // are free to leave padding after the end-of-image marker.
-      return tail.includes(Buffer.from([0xff, 0xd9]));
+      return jpegEnds(bytes) || tail.includes(JPEG_END);
     }
     case "image/png": {
-      return tail.includes("IEND");
+      return pngEnds(bytes) || tail.includes("IEND");
     }
     case "image/webp": {
       // RIFF declares its own payload length in bytes 4-7, so a short file
@@ -121,6 +122,38 @@ export function isReadablePdf(bytes: Buffer) {
   }
   const trailerStart = Math.max(0, bytes.byteLength - PDF_TRAILER_SEARCH_BYTES);
   return bytes.subarray(trailerStart).includes("%%EOF");
+}
+
+const JPEG_END = Buffer.from([0xff, 0xd9]);
+
+/**
+ * Whether a JPEG's own end marker follows its pixels. The segments before them
+ * are stepped over by length, since an EXIF one can hold a thumbnail with an
+ * end marker of its own. Compressed pixels never contain the marker.
+ */
+function jpegEnds(bytes: Buffer) {
+  let at = 2;
+  while (at + 4 <= bytes.byteLength && bytes[at] === 0xff) {
+    const marker = bytes[at + 1];
+    if (marker === 0xda) {
+      return bytes.includes(JPEG_END, at);
+    }
+    // A marker may be padded with any number of 0xFF before it.
+    at += marker === 0xff ? 1 : 2 + bytes.readUInt16BE(at + 2);
+  }
+  return false;
+}
+
+/** Whether a PNG's chunks, each stepped over by its length, reach its end chunk. */
+function pngEnds(bytes: Buffer) {
+  let at = 8;
+  while (at + 12 <= bytes.byteLength) {
+    if (bytes.toString("latin1", at + 4, at + 8) === "IEND") {
+      return true;
+    }
+    at += 12 + bytes.readUInt32BE(at);
+  }
+  return false;
 }
 
 function parseJson(text: string) {

@@ -12,6 +12,7 @@ import {
 import { Hono } from "hono";
 import { type ActorRefFrom, type AnyEventObject, fromCallback } from "xstate";
 
+import { joinHostedLine } from "../../lib/hosted-line";
 import { type HostedLeases, type WorkspaceConfig } from "../../types";
 import { DEFAULT_APPS_SERVER_PORT, LOOPBACK_HOST } from "./constants";
 import { setupCdpWebSocketBridge } from "./routes/cdp-sockets";
@@ -78,6 +79,7 @@ export const workspaceServerLogic = fromCallback<
         "hostedLimiter",
         limiterOverLeases(input.workspaceConfig.hostedLimiter),
       );
+      c.set("joinHostedLine", joinHostedLine);
     }
     c.set("clientInfo", {
       clientArch: process.arch,

@@ -31,6 +31,7 @@ import {
 import { setupAgent } from "../agents/create-agent";
 import { instrumentAgent } from "../agents/instrument";
 import { type AnyAgent } from "../agents/types";
+import { joinHostedLine } from "../lib/hosted-line";
 import {
   killSessionBackgroundProcesses,
   listBackgroundProcesses,
@@ -71,6 +72,12 @@ import { type WorkspaceActorRef } from "./workspace";
 vi.mock(import("ulid"));
 vi.mock(import("../lib/get-current-date"));
 vi.mock(import("dugite"));
+// Shorter than the product's, so a command a message moves to the background
+// goes there without a real wait.
+vi.mock(import("../lib/wait-interrupts"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  MESSAGE_GRACE_MS: 100,
+}));
 vi.mock(import("execa"), () => ({
   execa: vi.fn(),
 }));
@@ -1101,6 +1108,50 @@ describe("sessionMachine", () => {
         "<text state="done">I'm done.</text>",
       ]
     `);
+  });
+
+  it("starts a request's allowed silence once it leaves the app's own line", async () => {
+    const clock = new SimulatedClock();
+    const chunkTimeoutMs = 100;
+    let asked = 0;
+    const result = await createActorAndTask({
+      actorOptions: { clock },
+      aiSDKModel: new MockLanguageModelV4({
+        doStream: () => {
+          asked += 1;
+          return Promise.resolve({
+            rawCall: { rawPrompt: null, rawSettings: {} },
+            stream: createManualModelStream().stream,
+          });
+        },
+      }),
+      llmRequestChunkTimeoutMs: chunkTimeoutMs,
+    });
+    const leaveLine = joinHostedLine(result.sessionId);
+    result.actor.start();
+    await vi.waitFor(() => {
+      expect(asked).toBe(1);
+    });
+    const agentRef = result.actor.getSnapshot().context.agentRef;
+    if (!agentRef) {
+      throw new Error("Expected agent ref");
+    }
+    const isStreaming = () =>
+      agentRef.getSnapshot().matches({ LLMStreaming: "Streaming" });
+
+    clock.increment(chunkTimeoutMs);
+    clock.increment(chunkTimeoutMs - 1);
+    expect(isStreaming()).toBe(true);
+
+    leaveLine();
+    clock.increment(chunkTimeoutMs - 1);
+    expect(isStreaming()).toBe(true);
+    clock.increment(1);
+    expect(isStreaming()).toBe(false);
+
+    result.actor.send({ type: "stop" });
+    clock.increment(REQUEST_ABORT_BACKSTOP_MS);
+    await waitFor(result.actor, (state) => state.status === "done");
   });
 
   // A request held up past its backstop is left behind still running, and the

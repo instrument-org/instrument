@@ -265,7 +265,9 @@ function PathChipBody({ icon, text }: { icon: ReactNode; text: string }) {
         <span className={INLINE_CHIP_ICON_SLOT_CLASS_NAME}>{icon}</span>
         {held}
       </span>
-      <span className="wrap-anywhere">{text.slice(held.length)}</span>
+      <span className="wrap-anywhere whitespace-pre-wrap">
+        {text.slice(held.length)}
+      </span>
     </>
   );
 }

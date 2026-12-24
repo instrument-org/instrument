@@ -12,6 +12,7 @@ import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 import { createBashEnv } from "./create-bash-env";
 import { nativeTextRoutes, routeProgram } from "./shell-commands/native-text";
+import { workDir } from "./work-dir";
 import { shellPath } from "./workspace-fs-layout";
 
 /** `awk`, `jq`, `sqlite3` and `curl` as the real programs, held to the chat's rules. */
@@ -81,10 +82,9 @@ describe.skipIf(program("awk") === undefined)("awk", () => {
   });
 
   it("copies text that is not UTF-8 byte for byte", async () => {
-    const result = await run(
-      `printf 'caf\\351,1\\r\\n' > in.csv; awk -F, 1 in.csv > out.csv; cmp in.csv out.csv && echo same`,
-    );
-    expect(result.stdout).toBe("same\n");
+    await run(`printf 'caf\\351,1\\r\\n' > in.csv; awk -F, 1 in.csv > out.csv`);
+    const copy = await fs.readFile(path.join(workDir(chatId), "out.csv"));
+    expect(copy.toString("latin1")).toBe("caf\xE9,1\r\n");
   });
 
   it("names a file with forward slashes", async () => {

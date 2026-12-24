@@ -1,5 +1,6 @@
 import { APP_NAME } from "@instrument-org/shared";
 import { type BrowserWindow, systemPreferences } from "electron";
+import semver from "semver";
 
 import {
   dataAccess,
@@ -37,6 +38,15 @@ export type PrivacyPane =
 
 const SWITCH_LINE = `Find ${APP_NAME} in this list and switch it on.`;
 
+/** From macOS 27.3 an app's folders open from the ⓘ beside it; before, they are listed under it. */
+function folderLine() {
+  const version = semver.coerce(process.getSystemVersion());
+  return version && semver.gte(version, "27.3.0")
+    ? // copy: jeremy
+      `Click ⓘ next to ${APP_NAME}, then turn on the folder.`
+    : `Find ${APP_NAME} in this list and turn on the folder under it.`;
+}
+
 const dataAllowed = (kind: DataKind) => async () =>
   (await dataAccess(kind)).status === "allowed";
 const mediaAllowed = (kind: "camera" | "microphone") => () =>
@@ -71,7 +81,9 @@ const PANES: Record<
     title: "Contacts access",
   },
   FilesAndFolders: {
-    line: `Find ${APP_NAME} in this list and turn on the folder under it.`,
+    get line() {
+      return folderLine();
+    },
     title: "Folder access",
   },
   LocalNetwork: {

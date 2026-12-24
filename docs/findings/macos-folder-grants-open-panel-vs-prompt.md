@@ -71,7 +71,7 @@ Checked 2026-12-24 on macOS 27.3 (the macOS test VM), with a sandboxed app from 
 | First listing or read | `EPERM`, a "Data Access Blocked" notice, and a switch for that app under Instrument's row in Files & Folders |
 | Later listings | `EPERM`, no further notice |
 | Folder panel pick | opens the folder, and it stays open after a relaunch |
-| The switch in Files & Folders | opens the folder. It is behind the ⓘ beside Instrument, and takes a confirmation and the account password |
+| The switch in Files & Folders | opens the folder. From 27.3 it is behind the ⓘ beside Instrument (`folderLine` in `electron-main/windows/privacy-pane-steps.ts`), and it takes a confirmation and the account password |
 | Mail, Messages, Safari, Trash | `EPERM` from `access(2)` too, no notice, no switch: Full Disk Access only |
 
 - **A container is two folders.** `Containers/<id>` lists freely; `Containers/<id>/Data` is the guarded one and carries its own `com.apple.macl`. Picking the container leaves `Data` refused, so a look has to be at `Data` (`containerData` in `lib/permissions/macos.ts`) and the panel has to start there (`folderToChoose` in `shared/macos-guarded-folders.ts`). A group container has no such split.

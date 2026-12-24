@@ -164,6 +164,7 @@
       "pulls": [
         { "number": 683, "commit": "5a2414ab4fcbb3d234fa223c0705acb9918c8f20" }
       ]
-    }
+    },
+    { "name": "env exports", "diff": "env-exports-3.6.4.diff" }
   ]
 }

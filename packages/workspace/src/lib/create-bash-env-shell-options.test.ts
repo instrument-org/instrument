@@ -121,3 +121,12 @@ it.each([`run="echo hi"; $run there`, `f() { "$@"; }; f echo hi there`])(
     });
   },
 );
+
+// Guards the env exports part of the same patch.
+it("env gives the variables it names to the shell it starts", async () => {
+  expect(await run(`env GREETING=hi sh -c 'echo $GREETING'`)).toEqual({
+    exitCode: 0,
+    stderr: "",
+    stdout: "hi\n",
+  });
+});

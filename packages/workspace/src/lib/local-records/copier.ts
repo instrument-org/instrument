@@ -189,6 +189,8 @@ export function runCopier(
     steadyMs: options.steadyMs,
     takenIn: rows.takenIn,
   });
+  /** Every chat arriving since none were, those that came between two statuses too. */
+  const arrivingSeen = new Set<string>();
   const chatLayout = chatsLayout({
     arrivingDir: local.arrivingDir,
     chatsDir: local.chatsDir,
@@ -196,6 +198,9 @@ export function runCopier(
       if (!behind) {
         failed.delete(chat);
       }
+    },
+    onPlaced: (chat) => {
+      arrivingSeen.add(chat);
     },
     trashedDir: local.trashedDir,
   });
@@ -252,14 +257,21 @@ export function runCopier(
   };
   /** Whether a look finished since `syncedAt` was last stamped. */
   let lookedSinceSynced = false;
+  /** How many looks through the whole folder are running. */
+  let looks = 0;
   const lookAtAll = async () => {
     lastLook = Date.now();
-    await removeTrashed();
-    await chats.putBackWaiting();
-    await Promise.all([
-      devices.takeIn(DEVICES_KINDS),
-      chats.takeIn(chatKinds(device)),
-    ]);
+    looks += 1;
+    try {
+      await removeTrashed();
+      await chats.putBackWaiting();
+      await Promise.all([
+        devices.takeIn(DEVICES_KINDS),
+        chats.takeIn(chatKinds(device)),
+      ]);
+    } finally {
+      looks -= 1;
+    }
     lookedSinceSynced = true;
   };
 
@@ -503,8 +515,6 @@ export function runCopier(
   }, options.passEveryMs ?? PASS_EVERY_MS);
   passing.unref();
 
-  /** Every chat in `arriving` since it was last empty. */
-  const arrivingSeen = new Set<string>();
   let syncedAt: number | undefined;
   let matched = false;
   const statusNow = async (): Promise<CopyStatus> => {
@@ -520,9 +530,6 @@ export function runCopier(
         ),
       ]),
     ].toSorted();
-    if (arriving.length === 0) {
-      arrivingSeen.clear();
-    }
     for (const chat of arriving) {
       arrivingSeen.add(chat);
     }
@@ -557,6 +564,10 @@ export function runCopier(
     if (text !== said && !closed) {
       said = text;
       channel.send({ status, t: "status" });
+    }
+    // A look between two chats has none in `arriving` and more to come.
+    if (status.arriving.length === 0 && lookedOnce && looks === 0) {
+      arrivingSeen.clear();
     }
   };
   const statusTimer = setInterval(() => {

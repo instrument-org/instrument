@@ -1,0 +1,21 @@
+{
+  "slug": "google-forms",
+  "name": "Google Forms",
+  "tagline": "Forms, surveys, and their responses.",
+  "benefit": "read and sum up your form’s responses",
+  "description": "Google's forms and surveys: the forms a person made, and each one's responses as a summary or one by one. A form can send its responses to Google Sheets. Reached on the web: the user signs in to google.com in Instrument's browser.",
+  "domain": "forms.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://docs.google.com/forms/",
+  "category": "data",
+  "family": "google",
+  "signIn": "https://accounts.google.com/ServiceLogin?service=wise&continue=https://docs.google.com/forms/",
+  "addAccount": "https://accounts.google.com/AddSession?service=wise&continue=https://docs.google.com/forms/",
+  "tier": "listed",
+  "examples": [
+    "Summarize the responses to my latest form",
+    "How many people answered my form this week?",
+    "Which of my forms are still open?"
+  ]
+}

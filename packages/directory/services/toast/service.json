@@ -1,0 +1,19 @@
+{
+  "slug": "toast",
+  "name": "Toast",
+  "tagline": "Restaurant sales, menus, and employees.",
+  "benefit": "check your restaurant’s sales and top menu items",
+  "description": "Toast Web is the back office of a restaurant that runs on Toast: sales and menu reports, menus, and employees. A person needs Toast Web access from their restaurant. Ordering from a restaurant as a guest is not part of it. Reached on the web: the user signs in to toasttab.com in Instrument's browser.",
+  "domain": "toasttab.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.toasttab.com/restaurants/admin/home",
+  "category": "stores",
+  "aliases": ["toast pos", "toast tab", "toast web"],
+  "tier": "listed",
+  "examples": [
+    "What were last night’s sales?",
+    "Which menu items sold best this week?",
+    "How do this week’s sales compare to last week’s?"
+  ]
+}

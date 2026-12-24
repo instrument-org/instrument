@@ -154,7 +154,7 @@ describe("offer_feedback", () => {
       vi.restoreAllMocks();
     });
     /** Sets up a connected web app, at an address no other test suggested. */
-    async function connectedApp({ connected = true, name = "Clio" } = {}) {
+    async function connectedApp({ connected = true, name = "Casebook" } = {}) {
       const slug = name.toLowerCase();
       await writeApp({
         guide: "",
@@ -190,15 +190,15 @@ describe("offer_feedback", () => {
     it("suggests every app in one offer, each once, by its site without the person's own address", async () => {
       const last = new Date();
       await recordFeedbackOffer(last);
-      const clio = await connectedApp();
+      const casebook = await connectedApp();
       const tabwise = await connectedApp({ name: "Tabwise" });
-      expect(await offer({ apps: [clio, tabwise, clio] })).toEqual(
-        suggestion("Clio", "Tabwise"),
+      expect(await offer({ apps: [casebook, tabwise, casebook] })).toEqual(
+        suggestion("Casebook", "Tabwise"),
       );
-      expect(await offer({ apps: [clio, tabwise] })).toEqual(none);
+      expect(await offer({ apps: [casebook, tabwise] })).toEqual(none);
       expect(await lastFeedbackOffer()).toEqual(last);
       const fieldnote = await connectedApp({ name: "Fieldnote" });
-      expect(await offer({ apps: [clio, fieldnote] })).toEqual(
+      expect(await offer({ apps: [casebook, fieldnote] })).toEqual(
         suggestion("Fieldnote"),
       );
     });
@@ -226,7 +226,7 @@ describe("offer_feedback", () => {
         reason: "this-chat",
       });
       expect(await offer({ apps, userAsked: true })).toEqual(
-        suggestion("Clio"),
+        suggestion("Casebook"),
       );
     });
 
@@ -249,7 +249,7 @@ describe("offer_feedback", () => {
           {
             parts: [
               {
-                output: suggestion("Clio"),
+                output: suggestion("Casebook"),
                 state: "output-available",
                 type: "tool-offer_feedback",
               },

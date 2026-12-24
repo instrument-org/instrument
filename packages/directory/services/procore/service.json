@@ -1,0 +1,18 @@
+{
+  "slug": "procore",
+  "name": "Procore",
+  "tagline": "Construction projects, RFIs, and submittals.",
+  "benefit": "check your open items and RFIs",
+  "description": "Procore manages construction projects: each project's RFIs and submittals, and My Open Items, the list of what is assigned to the person signed in. Reached on the web: the user signs in to procore.com in Instrument's browser.",
+  "domain": "procore.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.procore.com",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "What are my open items?",
+    "Which RFIs are overdue?",
+    "Which submittals are waiting on me?"
+  ]
+}

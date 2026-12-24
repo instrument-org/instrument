@@ -10,15 +10,19 @@ const site = (slug: string, manifest: AppManifest, name = "Our app") =>
 
 describe("suggestableSite", () => {
   it.each([
-    ["clio", web("https://app.clio.com/nc/"), "app.clio.com"],
     [
-      "clio",
+      "casebook",
+      web("https://app.casebook.example.com/nc/"),
+      "app.casebook.example.com",
+    ],
+    [
+      "casebook",
       {
         auth: { kind: "oauth" },
         type: "mcp",
-        url: "https://mcp.clio.com/mcp",
+        url: "https://mcp.casebook.example.com/mcp",
       } satisfies AppManifest,
-      "clio.com",
+      "casebook.example.com",
     ],
     // Listed, by its slug or by its address.
     ["linear", web("https://linear.app"), undefined],

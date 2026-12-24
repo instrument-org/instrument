@@ -1,0 +1,20 @@
+{
+  "slug": "netsuite",
+  "name": "NetSuite",
+  "tagline": "Company finances, reports, and saved searches.",
+  "benefit": "run your saved searches and reports",
+  "description": "NetSuite is Oracle's accounting and operations software for companies: reports, saved searches, and a home dashboard, with what a person sees set by their role. Each company's own address is <account ID>.app.netsuite.com. Reached on the web: the user signs in to netsuite.com in Instrument's browser.",
+  "domain": "netsuite.com",
+  "addresses": ["https://*.app.netsuite.com"],
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://system.netsuite.com/pages/customerlogin.jsp",
+  "category": "money",
+  "aliases": ["oracle netsuite"],
+  "tier": "listed",
+  "examples": [
+    "Which invoices are overdue?",
+    "What does my dashboard show today?",
+    "Run my saved search for open orders"
+  ]
+}

@@ -1,7 +1,11 @@
 import { type OpenTarget } from "@/shared/open-target";
 import { osConventions } from "@/client/lib/utils";
 import { COMPUTER_ROOT, folderHref } from "@/shared/computer-href";
-import { type ScreenName } from "@/shared/instrument-screens";
+import {
+  type ScreenName,
+  SETTINGS_SECTIONS,
+} from "@/shared/instrument-screens";
+import { type ViewerInfo } from "@/shared/viewers";
 import { expandHomePath, namesFromHome } from "@instrument-org/shared";
 import {
   type ChatId,
@@ -118,6 +122,12 @@ export type TabLocation =
       screen: ScreenName;
     }
   | { kind: "chat"; title: string }
+  /** A viewer's page, under Skills, where its skill is. */
+  | {
+      kind: "viewer";
+      name: string;
+      viewer: Pick<ViewerInfo, "iconVersion" | "id">;
+    }
   /** A debug page, at the address the field shows and takes (`debugAddressOf`). */
   | { address: string; kind: "debug" }
   /** A page that doesn't exist, at the address it was asked for (`askedAddressOf`). */
@@ -184,6 +194,19 @@ export function locationCrumbs(
     }
     case "builtin": {
       return location.part === undefined ? [] : [{ label: location.part }];
+    }
+    // A viewer's page is under Skills, which goes to Settings › Skills.
+    case "viewer": {
+      return [
+        {
+          label: SETTINGS_SECTIONS.skills,
+          to: {
+            href: pathOf(SCREEN_ROUTES.settings, { section: "skills" }),
+            kind: "screen",
+          },
+        },
+        { label: location.name },
+      ];
     }
     // A chat hangs from the chat beside the tabs rather than from a screen
     // under one, so there is nothing above it the field could go to.
@@ -293,7 +316,8 @@ export function locationChip(location: TabLocation): BuiltInApp | undefined {
     case "missing":
     case "newChat":
     case "newTab":
-    case "page": {
+    case "page":
+    case "viewer": {
       return undefined;
     }
   }

@@ -52,6 +52,7 @@ import { BrowserExtensionButtons } from "./browser-extension-buttons";
 import { PageAgentOverlay } from "./page-agent-overlay";
 import { PageWaitBanner } from "./page-wait-banner";
 import { computerTabOf } from "@/shared/window/file-tabs";
+import { useViewersById } from "./tab-title";
 import {
   FileVersionsButton,
   FileVersionRows,
@@ -133,6 +134,7 @@ export function GroupItem({
   // bar, the file's actions.
   const { rowProps, slots } = useRowSlots();
   const taskTitles = useTaskTitles();
+  const viewers = useViewersById();
   const { chatTitles } = useShell();
   // What the screen up says it shows, which the row reads a folder's place off.
   const surface = useTabSurfaceOf(up.id);
@@ -547,7 +549,12 @@ export function GroupItem({
   // A new chat is a new tab, nowhere yet: its field is empty, with the chord
   // that takes the caret there, since the caret starts in the composer.
   const location = surfaceLocation(
-    screenIdentity(up.href, { appsBySlug, chatTitles, taskTitles }).location,
+    screenIdentity(up.href, {
+      appsBySlug,
+      chatTitles,
+      taskTitles,
+      ...(viewers ? { viewers } : {}),
+    }).location,
     surface,
   );
   // A new tab hints at a browser with bare, quiet controls and no field,

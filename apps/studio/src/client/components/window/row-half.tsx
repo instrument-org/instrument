@@ -8,7 +8,10 @@ import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { bookmarksAtom } from "@/client/bookmarks/store";
 import { versionLabel } from "@/client/lib/release-notes";
-import { type ScreenName } from "@/shared/instrument-screens";
+import {
+  type ScreenName,
+  SETTINGS_SECTIONS,
+} from "@/shared/instrument-screens";
 import { type Draft } from "@/shared/drafts";
 import { safe } from "@orpc/client";
 import { XIcon } from "@phosphor-icons/react/X";
@@ -53,7 +56,7 @@ import {
   draftOfTab,
   projectPageOf,
 } from "@/shared/window/tab-model";
-import { tabTitle } from "./tab-title";
+import { tabTitle, useViewersById } from "./tab-title";
 import { useTaskTitles } from "./task-titles";
 import { locationCrumbs, type TabLocation, tasksOfHref } from "./tab-location";
 import { useChatsUpIn, useTabDrafts } from "./window-tabs";
@@ -224,6 +227,7 @@ export function useRowLines(
 ): RowLines {
   const { chats, drafts } = useRowSources();
   const appsBySlug = useAppsBySlug();
+  const viewers = useViewersById();
   const taskTitles = useTaskTitles();
   const load = usePageLoad(tab);
   const places = useQuery(rpcClient.workspace.computer.places.queryOptions());
@@ -245,6 +249,7 @@ export function useRowLines(
     projects,
     taskTitles,
     iCloudApps,
+    ...(viewers ? { viewers } : {}),
     ...(volumes ? { volumes } : {}),
   };
   const place =
@@ -320,6 +325,9 @@ export function useRowLines(
     case "newTab":
     case "page": {
       return title === "New Tab" ? newTabLines(undefined) : quiet(title, "");
+    }
+    case "viewer": {
+      return quiet(title, SETTINGS_SECTIONS.skills);
     }
   }
 }

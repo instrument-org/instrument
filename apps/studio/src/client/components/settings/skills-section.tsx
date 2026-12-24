@@ -43,6 +43,7 @@ import { joinHostPath } from "@/shared/window/host-path";
 import { useWorkspaceFolder } from "@/client/lib/output-folder";
 import { SKILLS_FOLDER_NAME } from "@instrument-org/workspace/client";
 import { folderHref } from "@/shared/computer-href";
+import { useViewerList } from "@/client/hooks/use-viewers";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
@@ -50,6 +51,7 @@ import { WarningIcon } from "@phosphor-icons/react/Warning";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext } from "react";
 import { NEW_SKILL_ASK } from "@/client/lib/new-skill-ask";
+import { viewerPageHref } from "@/client/components/extension-viewer";
 import { skillMentionToken } from "@instrument-org/shared/skill-mention";
 import { toast } from "@/client/lib/toast";
 import { refreshSkills } from "@/client/hooks/use-refresh-skills-on-change";
@@ -74,6 +76,7 @@ export function SkillsSection() {
   const showOpenMenu = useShowOpenMenu();
   const appWindow = useContext(WindowContext);
   const workspaceFolder = useWorkspaceFolder();
+  const viewerPageOf = useViewerPageOf(workspaceFolder);
   const newSkill = ask
     ? () => {
         ask(NEW_SKILL_ASK);
@@ -131,8 +134,10 @@ export function SkillsSection() {
         // In the app window, a plain click on the list, which opens the
         // skill's folder across from it (`clickPlaceOf`).
         onOpen={(skill) => {
+          // A skill with a viewer beside it opens the viewer's page.
+          const viewerPage = viewerPageOf(skill.path);
           if (appWindow) {
-            appWindow.openScreen(folderHref(skill.path));
+            appWindow.openScreen(viewerPage ?? folderHref(skill.path));
           } else {
             void showInFolder(skill.path, { kind: "folder" });
           }
@@ -437,5 +442,21 @@ function useAsk() {
   }
   return (words: string) => {
     appWindow.ask(words, { from });
+  };
+}
+
+/** The page of the viewer beside a skill in the workspace's Skills folder, by the skill's folder, if it has one. */
+function useViewerPageOf(workspaceFolder: string | undefined) {
+  const viewers = useViewerList()?.viewers;
+  return (skillPath: string) => {
+    const viewer =
+      workspaceFolder === undefined
+        ? undefined
+        : viewers?.find(
+            (each) =>
+              joinHostPath(workspaceFolder, SKILLS_FOLDER_NAME, each.id) ===
+              skillPath,
+          );
+    return viewer && viewerPageHref(viewer.id);
   };
 }

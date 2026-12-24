@@ -6,6 +6,7 @@ import { FilePicture } from "./file-picture";
 import { isInVersionsFolder, VersionTabMark } from "./file-versions";
 import { useProjectsById } from "./projects-by-id";
 import { type ScreenNames, screenIdentity } from "./screen-presentation";
+import { useViewersById } from "./tab-title";
 
 /**
  * A screen's small mark: a picture itself, another file's type, or the number
@@ -23,6 +24,7 @@ export function ScreenMark({
   href: string;
 }) {
   const projects = useProjectsById();
+  const viewers = useViewersById();
   // The strip and the sidebar draw a file that is no picture by its name
   // alone, with the number of the version a chat's tab has up over it, and a
   // folder as a folder.
@@ -30,6 +32,7 @@ export function ScreenMark({
     appsBySlug,
     chatTitles,
     projects,
+    ...(viewers ? { viewers } : {}),
   });
   if (location.kind === "file") {
     const icon = (

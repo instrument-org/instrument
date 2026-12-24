@@ -81,6 +81,7 @@ import {
 import { keepPaneTopOfRow, PANE_TOP_ROW, usePaneTop } from "./pane-top";
 import { TabMenuAtPoint } from "./tab-menu-items";
 import { rowFold, type RowFold } from "./tab-row-folds";
+import { ViewerMark } from "./viewer-mark";
 
 /**
  * The row every tab wears: back, forward, a page's reload, home, and where
@@ -954,7 +955,8 @@ function readsInWords(location: TabLocation) {
     case "app":
     case "apps":
     case "file":
-    case "folder": {
+    case "folder":
+    case "viewer": {
       return true;
     }
     case "builtin": {
@@ -1086,6 +1088,11 @@ function locationMark(location: TabLocation): ReactNode {
         <ChartDonutIcon className="size-3.5 shrink-0 text-muted-foreground" />
       );
     }
+    case "viewer": {
+      return (
+        <ViewerMark className="size-3.5 shrink-0" viewer={location.viewer} />
+      );
+    }
   }
 }
 
@@ -1106,7 +1113,8 @@ function locationText(location: TabLocation, address: string | undefined) {
     case "context":
     case "newChat":
     case "newTab":
-    case "task": {
+    case "task":
+    case "viewer": {
       return address ?? "";
     }
     // A file is at its `file://` address, the one a browser opens it at, so

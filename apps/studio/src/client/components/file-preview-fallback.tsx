@@ -17,6 +17,7 @@ import {
   ViewerErrorContext,
 } from "./document-viewers/viewer-error";
 import { FileTypeIcon } from "./extend/file-system-icons";
+import { MakeViewerOfferContext } from "./extension-viewer";
 import { formatByteSize, formatTimestamp } from "./extend/file-system-format";
 import { itemKindLabel } from "./extend/file-system-kinds";
 import { FileActionsMenuItems } from "./file-actions-menu";
@@ -45,7 +46,8 @@ export const ShownVersionContext = createContext<
  * no preview of: the system's picture of it, or a blank page with its
  * extension, beside its name and facts, and under them the one way out,
  * opening it in the app the system would use. A file no app opens says so
- * rather than offering an Open that leads nowhere. Save as and Show in Files
+ * rather than offering an Open that leads nowhere, unless an offer to make a
+ * viewer stands there in its place (`MakeViewerOffer`). Save as and Show in Files
  * are on the file's menu. Narrower than 480px, as beside a chat, the picture
  * stands over the facts and the button runs across.
  */
@@ -59,6 +61,9 @@ export function FilePreviewFallback({
   filename: string;
 }) {
   const openControl = useFileOpenControl(file);
+  // An offer to make a viewer, which stands in the facts column in place of
+  // the line that no app opens the file.
+  const viewerOffer = useContext(MakeViewerOfferContext);
   // Set when a document viewer threw and this card stands in for it.
   const problem = describeViewerError(useContext(ViewerErrorContext));
   // A version shows what tells it from the others: its number and line, and
@@ -131,7 +136,7 @@ export function FilePreviewFallback({
             <p className="mt-2 text-sm text-muted-foreground">{problem}</p>
           )}
           {file && (
-            <div className="mt-4 w-full border-t pt-4">
+            <div className="mt-4 w-full space-y-3 border-t pt-4">
               {openControl.isPending ? (
                 // Held at the button's height while the app is looked up, so
                 // nothing moves when it arrives.
@@ -155,12 +160,13 @@ export function FilePreviewFallback({
                   labeled
                   size="sm"
                 />
-              ) : (
+              ) : viewerOffer ? null : (
                 <p className="text-sm text-muted-foreground">
                   No app on {osConventions().thisComputer} opens this kind of
                   file.
                 </p>
               )}
+              {viewerOffer}
             </div>
           )}
         </div>

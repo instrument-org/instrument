@@ -140,6 +140,7 @@ function showPage({
       guides: false,
       other_computers: flag,
       scheduled_chats: false,
+      viewers: false,
       workspace_process: false,
     });
     queryClient.setQueryData(rpcClient.preferences.getAppVersion.queryKey(), {

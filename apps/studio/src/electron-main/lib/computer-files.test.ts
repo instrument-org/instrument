@@ -151,12 +151,14 @@ describe("handleComputerFileRequest", () => {
   });
 
   it.each([
-    [true, "jpg", "public, max-age=31536000, immutable", "image/jpeg"],
-    [false, "png", "no-store", "image/png"],
+    [true, false, "jpg", "public, max-age=31536000, immutable", "image/jpeg"],
+    [false, false, "png", "no-store", "image/png"],
+    [true, true, "png", "no-cache", "image/png"],
   ] as const)(
-    "answers a versioned thumbnail drawn complete: %s as %s with %s",
-    async (complete, format, cacheControl, contentType) => {
+    "answers a versioned thumbnail drawn complete: %s, by a viewer: %s, as %s with %s",
+    async (complete, byViewer, format, cacheControl, contentType) => {
       vi.mocked(fileThumbnail).mockResolvedValueOnce({
+        byViewer,
         bytes: Buffer.from("picture"),
         complete,
         format,
@@ -181,7 +183,12 @@ describe("handleComputerFileRequest", () => {
     "draws a listed file's thumbnail without following where it leads, %s",
     async (_, version, cacheControl) => {
       vi.mocked(listedThumbnail).mockResolvedValueOnce({
-        drawn: { bytes: Buffer.from("small"), complete: true, format: "jpg" },
+        drawn: {
+          bytes: Buffer.from("small"),
+          byViewer: false,
+          complete: true,
+          format: "jpg",
+        },
         modifiedAt: mtimeMs,
       });
       vi.mocked(resolveAlias).mockClear();

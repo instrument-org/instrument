@@ -1,3 +1,4 @@
+import { useViewerList } from "@/client/hooks/use-viewers";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { type ChatId } from "@instrument-org/workspace/client";
 
@@ -26,12 +27,14 @@ export function useTabNames(chatTitles: Map<ChatId, string>) {
   const volumes = useComputerVolumes();
   const iCloudApps = useKnownICloudApps();
   const projects = useProjectsById();
+  const viewers = useViewersById();
   return {
     appsBySlug,
     chatTitles,
     iCloudApps,
     projects,
     taskTitles,
+    ...(viewers ? { viewers } : {}),
     ...(volumes ? { volumes } : {}),
   } satisfies ScreenNames;
 }
@@ -40,4 +43,10 @@ export function useTabNames(chatTitles: Map<ChatId, string>) {
 export function useTabTitle(chatTitles: Map<ChatId, string>) {
   const names = useTabNames(chatTitles);
   return (tab: WindowTab) => tabTitle(tab, names);
+}
+
+/** The workspace's viewers by id, which name a tab on a viewer's page. */
+export function useViewersById() {
+  const list = useViewerList();
+  return list && new Map(list.viewers.map((viewer) => [viewer.id, viewer]));
 }

@@ -40,6 +40,7 @@ import { updates } from "./updates";
 import { upgradeIntros } from "./upgrade-intros";
 import { user } from "./user";
 import { utils } from "./utils";
+import { viewers } from "./viewers";
 import { window } from "./window";
 import { workspaces } from "./workspaces";
 
@@ -84,6 +85,7 @@ export const router = {
   upgradeIntros,
   user,
   utils,
+  viewers,
   window,
   workspace: workspaceRouter,
   workspaces,

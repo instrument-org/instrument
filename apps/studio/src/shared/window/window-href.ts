@@ -68,6 +68,8 @@ export type Screen =
   | { kind: "skill"; name: string }
   /** The skills tasks can use, as a page of their own. */
   | { chat?: ChatId; kind: "task"; task: StoreId.Session }
+  /** A viewer an agent wrote, by its id: its page. */
+  | { id: string; kind: "viewer" }
   | { kind: "unknown" };
 
 /** The folder or file a computer tab stands at, from the computer route's search. */
@@ -107,6 +109,7 @@ export const SCREEN_ROUTES = {
   settings: "/settings/$section",
   settingsStart: "/settings/",
   task: "/tasks/$sessionId",
+  viewer: "/viewers/$id",
   whatsNew: "/help/whats-new",
 } as const satisfies Record<string, RoutePath>;
 
@@ -245,6 +248,10 @@ function readScreen(href: string): Screen {
   const app = at(SCREEN_ROUTES.app);
   if (app) {
     return { kind: "app", slug: app.slug };
+  }
+  const viewer = at(SCREEN_ROUTES.viewer);
+  if (viewer) {
+    return { id: viewer.id, kind: "viewer" };
   }
   if (at(SCREEN_ROUTES.inbox)) {
     const group = search.get("group");

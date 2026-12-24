@@ -1,8 +1,12 @@
 import { copiedFile } from "@/client/components/toast-leads";
+import { useViewersFor } from "@/client/hooks/use-viewers";
+import { BUILT_IN_VIEW } from "@/shared/viewers";
 import { DeveloperCause } from "@/client/components/developer-cause";
 import { useFoldedRowItems } from "@/client/components/window/folded-row-items";
 import { fileViewerWrapLinesAtom } from "@/client/atoms/file-viewer-wrap-lines";
+import { featuresAtom } from "@/client/atoms/features";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
+import { extensionOf } from "@/shared/rendered-kinds";
 import { ToolbarTooltip } from "@/client/components/toolbar-tooltip";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import { SoftKey } from "@/client/components/soft-key";
@@ -59,7 +63,7 @@ import { DotsThreeOutlineVerticalIcon } from "@phosphor-icons/react/DotsThreeOut
 import { PrinterIcon } from "@phosphor-icons/react/Printer";
 import { XIcon } from "@phosphor-icons/react/X";
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { motion } from "motion/react";
 import {
   lazy,
@@ -83,6 +87,11 @@ import {
   ViewerToolbarSpacer,
 } from "./document-viewers/viewer-toolbar";
 import { ViewerSurface } from "./document-viewers/viewer-surface";
+import {
+  ExtensionViewerFrame,
+  MakeViewerOffer,
+  useMakeViewer,
+} from "./extension-viewer";
 import { FileActionsMenuItems } from "./file-actions-menu";
 import { FileLoading } from "./file-loading";
 import { FilePreviewFallback } from "./file-preview-fallback";
@@ -111,6 +120,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
 import {
@@ -750,9 +762,9 @@ const VIEWERS = {
   },
   unknown: {
     hasToolbar: false,
-    render: ({ fallback }) => (
-      <div className="flex size-full items-center justify-center">
-        {fallback}
+    render: ({ fallback, file, silent }) => (
+      <div className="flex size-full flex-col items-center justify-center">
+        {silent ? fallback : <MakeViewerOffer card={fallback} file={file} />}
       </div>
     ),
     scrolls: "container",
@@ -1022,6 +1034,13 @@ export function FileViewer({
 
   const readType = useFileType(file);
   const fileType = readType ?? "unknown";
+  // A viewer an agent wrote for the file's type, drawn in place of the app's
+  // own view unless the person turned it off. A thumbnail never runs one.
+  const viewers = useViewersFor(filename, { skip: silent });
+  const extensionViewer = viewers.shown;
+  const canMakeViewer =
+    useAtomValue(featuresAtom).viewers && extensionOf(filename) !== "";
+  const makeViewer = useMakeViewer(file);
   // The source is where a file with a view of its own goes to be edited as
   // its text; it is out of the way, in the menu, because the view is how the
   // file is meant to be read and edited.
@@ -1094,7 +1113,9 @@ export function FileViewer({
     fileActions.showDownload ||
     fileActions.showReveal ||
     richView !== undefined ||
-    showsFileText;
+    showsFileText ||
+    viewers.on.length > 0 ||
+    canMakeViewer;
 
   const handleDownload = async () => {
     await downloadFile(file);
@@ -1163,11 +1184,38 @@ export function FileViewer({
     }
   };
 
-  const viewer: ViewerEntry = showsSource
+  const ownViewer: ViewerEntry = showsSource
     ? SOURCE_VIEWER
     : readType === undefined
       ? READING_VIEWER
       : VIEWERS[fileType];
+  // Edit Source stands in front of either.
+  const viewer: ViewerEntry =
+    extensionViewer && !showsSource
+      ? {
+          hasToolbar: true,
+          // A viewer that fails gives the area back to the app's own view of
+          // the type, or to the file's card where the app has none.
+          render: (context) => (
+            <ExtensionViewerFrame
+              editable={context.editable}
+              fallback={
+                fileType === "unknown"
+                  ? context.fallback
+                  : ownViewer.render(context)
+              }
+              file={file}
+              hasOwnView={fileType !== "unknown"}
+              key={`${extensionViewer.id}\0${String(extensionViewer.version)}`}
+              onShowWithout={() => {
+                viewers.choose(BUILT_IN_VIEW);
+              }}
+              viewer={extensionViewer}
+            />
+          ),
+          scrolls: "self",
+        }
+      : ownViewer;
   const viewerContext: ViewerContext = {
     ...(atPage === undefined ? {} : { atPage }),
     ...(atTime === undefined ? {} : { atTime }),
@@ -1225,6 +1273,36 @@ export function FileViewer({
     </ToolbarTooltip>
   );
 
+  // As Open With lists apps: the viewers that are on for the type, then
+  // the app's own view, or no viewer at all where the app can't show the
+  // type. It follows Open With, or leads the menu where there is none.
+  const viewWith = viewers.on.length > 0 && (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>View With</DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
+        {viewers.on.map((each) => (
+          <DropdownMenuCheckboxItem
+            checked={extensionViewer?.id === each.id}
+            key={each.id}
+            onCheckedChange={() => {
+              viewers.choose(each.id);
+            }}
+          >
+            {each.name}
+          </DropdownMenuCheckboxItem>
+        ))}
+        <DropdownMenuCheckboxItem
+          checked={extensionViewer === undefined}
+          onCheckedChange={() => {
+            viewers.choose(BUILT_IN_VIEW);
+          }}
+        >
+          {fileType === "unknown" ? "No Viewer" : "Default"}
+        </DropdownMenuCheckboxItem>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+
   // In the tab's row the menu comes first, right after the star, as it
   // acts on the file the path names.
   const actions = (
@@ -1277,6 +1355,12 @@ export function FileViewer({
             onCloseAutoFocus={folded.onCloseAutoFocus}
           >
             {isInRow && folded.items}
+            {!isInRow && viewWith && (
+              <>
+                {viewWith}
+                <DropdownMenuSeparator />
+              </>
+            )}
             {/* No key beside Info: while the file is being typed in, the
                 key is the editor's. */}
             <LinkRowItems
@@ -1289,10 +1373,13 @@ export function FileViewer({
               }}
               render={{
                 openWith: (
-                  <OpenInAppMenuItems
-                    menuComponents={dropdownMenuComponents}
-                    target={{ hostPath }}
-                  />
+                  <>
+                    <OpenInAppMenuItems
+                      menuComponents={dropdownMenuComponents}
+                      target={{ hostPath }}
+                    />
+                    {viewWith}
+                  </>
                 ),
               }}
             />
@@ -1350,6 +1437,19 @@ export function FileViewer({
                 <span>Wrap Lines</span>
               </DropdownMenuCheckboxItem>
             )}
+            {canMakeViewer &&
+              makeViewer &&
+              fileType !== "unknown" &&
+              viewers.on.length === 0 && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={makeViewer}>
+                    <span>
+                      Make a Viewer for .{extensionOf(filename)} Files…
+                    </span>
+                  </DropdownMenuItem>
+                </>
+              )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}

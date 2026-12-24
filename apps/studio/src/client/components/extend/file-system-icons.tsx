@@ -9,6 +9,7 @@ import {
   materialFileIcon,
   useMaterialFileIconSprite,
 } from "@/client/components/extend/material-file-icons";
+import { useViewerIcon } from "@/client/atoms/viewer-icons";
 import { folderGlyphUrl } from "@/client/components/icons/folder-glyph";
 import { cn } from "@/client/lib/utils";
 import {
@@ -283,6 +284,18 @@ export function FileTypeIcon({
 }) {
   // Draws again once Material's icons arrive, for the types they fill in.
   useMaterialFileIconSprite();
+  // The viewer the type is shown with draws its own icon.
+  const viewerIcon = useViewerIcon(fileName);
+  if (viewerIcon !== undefined) {
+    return (
+      <img
+        alt=""
+        className={cn("shrink-0 object-contain", className)}
+        draggable={false}
+        src={viewerIcon}
+      />
+    );
+  }
   const icon =
     contentType === undefined
       ? resolveFileTypeIcon(fileName, fallbackExtension)

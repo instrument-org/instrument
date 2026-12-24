@@ -1,3 +1,4 @@
+import { type ViewerInfo } from "@/shared/viewers";
 import { renderWithProviders } from "@/tests/render";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
@@ -65,6 +66,13 @@ vi.mock("./theme-provider", async (importOriginal) => ({
 }));
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
+    // No viewer an agent wrote, so every file shows as the app shows it.
+    viewers: {
+      list: {
+        key: () => ["viewers"],
+        queryOptions: () => ({ queryFn: () => [], queryKey: ["viewers"] }),
+      },
+    },
     files: {
       downloadMark: {
         queryOptions: ({ input }: { input: { path: string } }) => ({
@@ -102,6 +110,18 @@ vi.mock("@/client/rpc/client", async () => ({
         },
       },
     },
+  }),
+}));
+
+const agentViewers = vi.hoisted((): { shown: undefined | ViewerInfo } => ({
+  shown: undefined,
+}));
+vi.mock("@/client/hooks/use-viewers", async (importOriginal) => ({
+  ...(await importOriginal()),
+  useViewersFor: () => ({
+    choose: vi.fn(),
+    on: agentViewers.shown ? [agentViewers.shown] : [],
+    shown: agentViewers.shown,
   }),
 }));
 
@@ -264,6 +284,38 @@ describe("FileViewer for a .mts file", () => {
 
     await waitFor(() => expect(container.querySelector("video")).toBeTruthy());
     expect(screen.queryByText("code editor for clip.mts")).toBeNull();
+  });
+});
+
+describe("FileViewer with a viewer an agent wrote", () => {
+  afterEach(() => {
+    agentViewers.shown = undefined;
+  });
+
+  it("gives way to the source editor for Edit Source", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(new Response("# Notes")));
+    agentViewers.shown = {
+      edits: true,
+      extensions: ["md"],
+      folder: "Skills/outline/viewer",
+      id: "outline",
+      name: "Outline",
+      version: 1,
+    };
+    const file = {
+      filename: "notes.md",
+      hostPath: "/Users/casey/notes.md",
+      url: "instrument://computer-test/Users/casey/notes.md",
+    };
+    const view = renderWithProviders(<FileViewer editable file={file} />);
+    expect(await screen.findByTitle("Outline viewer")).toBeTruthy();
+    view.unmount();
+
+    renderWithProviders(
+      <FileViewer editable file={file} onLeaveSource={vi.fn()} />,
+    );
+    expect(await screen.findByText(/editor for notes\.md$/)).toBeTruthy();
+    expect(screen.queryByTitle("Outline viewer")).toBeNull();
   });
 });
 

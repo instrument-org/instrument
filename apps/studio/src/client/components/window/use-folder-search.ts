@@ -1,3 +1,4 @@
+import { useViewerVersions } from "@/client/hooks/use-viewers";
 import { useDebouncedValue } from "@/client/hooks/use-debounced-value";
 import {
   type FileSystemItem,
@@ -33,6 +34,9 @@ export function useFolderSearch({
   // so only the matches come here; what it lists is that moment's, while the
   // folders on screen stay current. Nothing is read for a search opened with
   // nothing typed or picked in it.
+  // The version of the viewer turned on for each extension, which draws a
+  // match's picture as it does the same file listed in a folder.
+  const viewers = useViewerVersions();
   const [searchKinds, setSearchKinds] = useState<null | SearchKinds>(null);
   const isSearching = (query ?? "").trim() !== "" || searchKinds !== null;
   const walkedFrom = expandHomePath(hostPathOf(current), homePath);
@@ -136,7 +140,7 @@ export function useFolderSearch({
       kind: "file",
       metadata: { hostPath: entry.path },
       path: `${prefix}${entry.name}`,
-      ...previewOf(entry, resolvedTheme),
+      ...previewOf(entry, resolvedTheme, viewers),
       ...(entry.size === undefined ? {} : { size: entry.size }),
     };
   });

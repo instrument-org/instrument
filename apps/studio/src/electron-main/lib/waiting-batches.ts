@@ -86,10 +86,18 @@ export function waitingBatches<Op>(
       return { files, held };
     },
 
-    /** Deletes the files whose batches were applied. */
+    /**
+     * Deletes the files whose batches were applied. One Windows still holds
+     * past the retries is left for the next launch, whose replay of a batch
+     * already applied changes nothing.
+     */
     remove(files: readonly string[]): void {
       for (const file of files) {
-        fs.rmSync(file, { force: true });
+        try {
+          fs.rmSync(file, { force: true, maxRetries: 5, retryDelay: 100 });
+        } catch {
+          // Left for the next launch.
+        }
       }
     },
   };

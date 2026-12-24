@@ -135,7 +135,7 @@ beforeAll(async () => {
   if (!runs) {
     return;
   }
-  setClaudeReplayProblemReporter((error, data) => {
+  setClaudeReplayProblemReporter(({ data, error }) => {
     problems.push(`${error.message}: ${JSON.stringify(data)}`);
   });
   const log = (line: unknown) => {

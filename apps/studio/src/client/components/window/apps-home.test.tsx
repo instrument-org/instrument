@@ -267,6 +267,7 @@ describe("AppsHome search", () => {
     fireEvent.click(await screen.findByText("Connect “monarch”"));
     expect(served.ask).toHaveBeenCalledWith("Connect monarch", {
       from: undefined,
+      isTyped: true,
     });
   });
 

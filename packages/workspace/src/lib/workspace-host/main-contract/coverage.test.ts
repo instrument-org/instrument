@@ -236,6 +236,7 @@ const ARGUMENTS: Partial<Record<keyof typeof CROSSINGS, unknown[]>> = {
   "hostedLimiter.acquire": [{ key: "" }],
   "imageModelCache.write": ["cache", []],
   "modelCache.write": ["cache", []],
+  reportUnseenError: ["error", {}],
   "tablessPages.keep": [{ chatId: "chat", tabId: StoreId.newTabId() }],
   "videoModelCache.write": ["cache", []],
 };

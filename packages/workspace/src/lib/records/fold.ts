@@ -20,7 +20,7 @@ import { isDeveloperNotePart } from "../data-part-visibility";
 import { type DeviceId } from "./device-id";
 import { parseRecordFileName } from "./file-names";
 import { FILE_START, type ReadCursor } from "./read-lines";
-import { readLog, readSettings } from "./read-records";
+import { type LogRead, readLog, readSettings } from "./read-records";
 import { inRunOrder } from "./run-order";
 import { type SessionStop, standingStop } from "./standing-stop";
 import {
@@ -191,11 +191,16 @@ type SettingState = {
   appTitle?: Newest<string>;
 };
 
+/** Why a log is not read at all. */
+type LogRefusal =
+  | "header-names-another-log"
+  | Extract<LogRead, { kind: "refused" }>["reason"];
+
 interface FileState {
   cursor: ReadCursor;
   /** A log's header, read with its first line, which places its records. */
   header?: SessionHeader;
-  refused?: "header-names-another-log" | "no-session-header";
+  refused?: LogRefusal;
   skipped: number;
   /** The last bytes folded, up to the cursor. */
   tail: Uint8Array;
@@ -230,6 +235,7 @@ export class ChatFold {
   #seen = new Set<string>();
   #sessions = new Map<string, SessionState>();
   readonly #onMidRecord: (name: string, offset: number) => void;
+  readonly #onRefused: (name: string, reason: LogRefusal) => void;
   readonly #readPart: (
     part: SessionMessagePart.Type,
   ) => SessionMessagePart.Type;
@@ -242,12 +248,15 @@ export class ChatFold {
    */
   constructor({
     onMidRecord = () => {},
+    onRefused = () => {},
     readPart = (part) => part,
   }: {
     onMidRecord?: (name: string, offset: number) => void;
+    onRefused?: (name: string, reason: LogRefusal) => void;
     readPart?: (part: SessionMessagePart.Type) => SessionMessagePart.Type;
   } = {}) {
     this.#onMidRecord = onMidRecord;
+    this.#onRefused = onRefused;
     this.#readPart = readPart;
   }
 
@@ -305,12 +314,14 @@ export class ChatFold {
     const read = readLog(fresh, file.cursor);
     if (read.kind === "refused") {
       file.refused = read.reason;
+      this.#onRefused(name, read.reason);
       return;
     }
     const first = read.records[0]?.record;
     if (file.header === undefined && first?.t === "session") {
       if (first.id !== parsed.session || first.device !== parsed.device) {
         file.refused = "header-names-another-log";
+        this.#onRefused(name, file.refused);
         return;
       }
       file.header = first;

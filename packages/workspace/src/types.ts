@@ -884,14 +884,16 @@ export interface WorkspaceConfig {
   /** Told about each hosted request our platform refused (no plan, a spent window). */
   reportPlatformRefusal?: ReportPlatformRefusal;
   /**
-   * Told of an error the person has no sign of, such as a Claude Code that
-   * leaves out a chat's history, which is sent at once where they have error
-   * reports sent automatically. `surface` names where it happened.
+   * Told of an error as bad as a crash that the person has no sign of.
+   * `shown` is what the app says of it to them, which can name a chat and is
+   * never sent; without it they are told nothing.
    */
   reportUnseenError?: (
     error: unknown,
-    surface: string,
-    context?: CaptureContext,
+    about: {
+      context?: CaptureContext;
+      shown?: { body: string; title: string };
+    },
   ) => void;
   registryDir: AbsolutePath;
   rootDir: WorkspaceDir;

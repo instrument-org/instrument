@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setChatModel } from "../../lib/chat-settings";
 import {
+  appendAnswer,
   recordAsk,
   recordQuestion,
   releaseQuestions,
@@ -16,7 +17,8 @@ import { openAsks } from "../../lib/chat/open-asks";
 import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
 import { ensureChatSession } from "../../lib/create-session";
-import { driveAsks } from "../../lib/chat/drive-asks";
+import { driveAsks, withdrawQuestion } from "../../lib/chat/drive-asks";
+import { enqueueWake } from "../../lib/chat/wake-queue";
 import { chatDir, sessionOfChat } from "../../lib/record-folders";
 import {
   ChatRecords,
@@ -201,6 +203,72 @@ it("refuses a second answer to the same question", async () => {
       { context: context() },
     ),
   ).rejects.toThrow("That question was already answered.");
+});
+
+it("takes a question down for the agent, marking its call and waking nobody", async () => {
+  const { askId, chatId, messageId, sessionId } = await chatAsking();
+
+  expect(await withdrawQuestion(chatId, askId)).toBe("Which one?");
+  await driveAsks(chatId, context().workspaceRef);
+
+  expect(await openAsks(chatId)).toEqual([]);
+  const transcript = await ChatReads.transcript({
+    chatId,
+    only: new Set([messageId]),
+    sessionId,
+  });
+  expect(transcript._unsafeUnwrap()[0]?.parts[0]).toMatchObject({
+    output: { asked: true, withdrawn: true },
+  });
+  expect(sent.filter((event) => event.value.id === chatId)).toEqual([]);
+  await expect(withdrawQuestion(chatId, askId)).rejects.toThrow(
+    "That question is no longer up.",
+  );
+});
+
+it("never takes down a question whose answer is not read yet", async () => {
+  const { askId, chatId } = await chatAsking();
+  await appendAnswer(chatId, askId, {
+    answer: { replies: [{ picked: ["Tea"] }] },
+    kind: "question",
+  });
+
+  await expect(withdrawQuestion(chatId, askId)).rejects.toThrow(
+    "The user already answered that question.",
+  );
+  await driveAsks(chatId, context().workspaceRef);
+  await vi.waitFor(() => {
+    expect(
+      sent
+        .filter((event) => event.value.id === chatId)
+        .map((event) => event.value.message?.parts.map(({ type }) => type)),
+    ).toEqual([["data-questionAnswer"]]);
+  });
+});
+
+it("tells a wake about something else which questions are open, and not one held for its turn to end", async () => {
+  const { askId, chatId, sessionId } = await chatAsking();
+  const wake = () =>
+    enqueueWake({
+      chatId,
+      part: { data: { waitedFor: "image" }, type: "data-signedIn" },
+      sessionId,
+      workspaceRef: context().workspaceRef,
+    });
+  await wake();
+  // A question the running turn asked leaves the first behind, and is not up.
+  await asksInTurn(chatId, sessionId, "Which planet?");
+  await wake();
+
+  expect(
+    sent
+      .filter((event) => event.value.id === chatId)
+      .map((event) =>
+        event.value.message?.parts.flatMap((part) =>
+          part.type === "data-openQuestions" ? part.data.questions : [],
+        ),
+      ),
+  ).toEqual([[{ ask: askId, question: "Which one?" }], []]);
 });
 
 it("keeps a permission answer from closing a question", async () => {

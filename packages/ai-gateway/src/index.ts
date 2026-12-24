@@ -4,7 +4,7 @@ export { aiGatewayApp } from "./app";
 export * from "./lib/fast-model";
 export * from "./lib/fetch-ai-sdk-model";
 export {
-  reportReplayProblem,
+  type ClaudeReplayProblem,
   setClaudeReplayProblemReporter,
 } from "./lib/providers/claude-account/replay-problems";
 export { closeClaudeAccountSessions } from "./lib/providers/claude-account/language-model";

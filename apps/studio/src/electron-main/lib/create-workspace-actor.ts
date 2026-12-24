@@ -4,6 +4,7 @@ import {
   leavePagesForQuit,
   pageDialogs,
 } from "@/electron-main/browser-view/page-dialogs";
+import { saveUnsavedDrafts } from "@/electron-main/drafts/serve-drafts";
 import { startAppSignInChecks } from "@/electron-main/lib/app-sign-in-check";
 import { writeDeviceStatusClosed } from "@/electron-main/lib/device-status";
 import { sendRecordsAndStop } from "@/electron-main/lib/quit-records";
@@ -450,6 +451,7 @@ function handleWorkspaceQuit(
           // the last moments goes to disk here: the tab groups and status
           // too, where the teardown ran out before the copier's last send.
           flushKeptState();
+          saveUnsavedDrafts();
           writeTabGroupsFileNow();
           writeSessionCookiesNow();
           writeDeviceStatusClosed();

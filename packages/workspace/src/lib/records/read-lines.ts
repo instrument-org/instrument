@@ -111,7 +111,7 @@ export function readLines<R extends { seq: number }>(
   };
 }
 
-function decode(bytes: Uint8Array): string | undefined {
+export function decode(bytes: Uint8Array): string | undefined {
   try {
     return decoder.decode(bytes);
   } catch {

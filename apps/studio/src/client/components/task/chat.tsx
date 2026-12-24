@@ -2014,7 +2014,10 @@ export function ChatConversation({
   };
   const stopped =
     isStopped && !isLookingBack && !isRunningElsewhere
-      ? { onSendFeedback: sendStopFeedback }
+      ? {
+          onSendFeedback: sendStopFeedback,
+          personFiles: messagesQuery.data?.personFiles,
+        }
       : undefined;
   const loadedIds = new Set(shownMessages.map((message) => message.id));
 

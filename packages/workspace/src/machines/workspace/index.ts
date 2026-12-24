@@ -1,6 +1,7 @@
 import {
   type AIGatewayApp,
   type AIGatewayModel,
+  setClaudeReplayProblemReporter,
 } from "@instrument-org/ai-gateway";
 import ms from "ms";
 import { omit } from "radashi";
@@ -20,6 +21,8 @@ import { createAssignEventError } from "../../lib/assign-event-error";
 import { logUnhandledEvent } from "../../lib/log-unhandled-event";
 import { registerActivityTelemetry } from "../../lib/activity/register-activity-telemetry";
 import { chatDir } from "../../lib/record-folders";
+import { reportClaudeReplayProblem } from "../../lib/report-claude-replay-problem";
+import { reportUnreadChat } from "../../lib/report-unread-chat";
 import {
   ChatRecords,
   installChatRecords,
@@ -347,10 +350,20 @@ export const workspaceMachine = setup({
           launchedAt: new Date(input.launchedAt),
         }),
         onError: workspaceConfig.captureException,
+        onUnread: (error, chatId) => {
+          void reportUnreadChat(error, chatId).catch(
+            workspaceConfig.captureException,
+          );
+        },
         workspaceRoot: workspaceConfig.rootDir,
       }),
     );
     registerActivityTelemetry();
+    setClaudeReplayProblemReporter((problem) => {
+      void reportClaudeReplayProblem(problem).catch(
+        workspaceConfig.captureException,
+      );
+    });
     return {
       config: workspaceConfig,
       sessionRefsByChatId: new Map(),

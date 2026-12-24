@@ -54,12 +54,11 @@ export function telemetryFromMain({
     reportPlatformRefusal: (...args) => {
       void rows.reportPlatformRefusal(...args);
     },
-    reportUnseenError: (error, surface, context) => {
-      void rows.reportUnseenError(
-        toCrossingWireError(error),
-        surface,
-        context && contextAsItCrosses(context),
-      );
+    reportUnseenError: (error, { context, shown }) => {
+      void rows.reportUnseenError(toCrossingWireError(error), {
+        context: context && contextAsItCrosses(context),
+        shown,
+      });
     },
   };
 }
@@ -83,8 +82,8 @@ export function reportUnseenFromHost(
 ): WorkspaceConfig["reportUnseenError"] {
   return (
     report &&
-    ((error, surface, context) => {
-      report(asItWasThrown(error), surface, context);
+    ((error, about) => {
+      report(asItWasThrown(error), about);
     })
   );
 }

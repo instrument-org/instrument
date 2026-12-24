@@ -887,7 +887,7 @@ describe("a web app's row while the chat waits on it", () => {
     ).toEqual([]);
   });
 
-  it("folds once written past, still offering the sign-in", async () => {
+  it("keeps its title and sign-in once written past, without Not now", async () => {
     mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }, "web"));
     mocks.signIn.mockResolvedValue(outlookAsk(false));
     renderCard("chat-1", {
@@ -897,11 +897,11 @@ describe("a web app's row while the chat waits on it", () => {
       state: "asked",
     });
 
-    await screen.findByText("No apps connected");
+    await screen.findByRole("button", { name: "Sign in" });
     expect(reads()).toMatchInlineSnapshot(`
       [
-        "No apps connected",
-        "Outlook",
+        "Connect Outlook",
+        "So I can read your mail.",
         "[Sign in]",
       ]
     `);
@@ -1522,9 +1522,9 @@ describe("X's row asking for the Grok plan", () => {
     show("2026-11-27-x");
 
     // Its card goes once the answer is read.
-    await screen.findByRole("button", { name: "Not now" });
+    await screen.findByText(/^Connect /);
     await waitFor(() => {
-      expect(screen.queryAllByRole("button")).toEqual([]);
+      expect(screen.queryByText(/^Connect /)).toBeNull();
     });
   });
 

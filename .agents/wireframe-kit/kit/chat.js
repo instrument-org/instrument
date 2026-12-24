@@ -1,7 +1,7 @@
 // ---- a chat ---------------------------------------------------------------------
 // A chat as one side of a tab group. The head, the composer and a new tab were measured
-// 2026-12-17 off tg-chat-alone, tg-chat-new-split, tg-new-tab and chat-plus-menu; the
-// transcript, its boxes and the cards over the composer 2026-12-23 beside the running app
+// 2026-12-24 off tg-chat-alone, tg-chat-new-split, tg-new-tab and chat-plus-menu, with a
+// reply's words and table (prose.tsx); the rest of the transcript, its boxes and the cards over the composer 2026-12-23 beside the running app
 // in both themes: a stand-in model raising each card, and the transcript, question and
 // notices debug pages. The head: chat-header.tsx, chat-crumb.tsx, chat-title.tsx,
 // feedback-button.tsx, running-work-list.tsx. The box and the line every piece of a chat
@@ -20,6 +20,9 @@
 
 /** The app's faint-foreground, a step under muted, for what stands beside the words: a name under a task's step, a count, a caret. The skin has no token for it. */
 const FAINT_INK = "text-[light-dark(rgb(28_25_23/0.62),rgb(255_255_255/0.5))]";
+/** A reply's words, and its headings, bold words and links (Tailwind Typography's body and heading colors, which prose.tsx leaves alone): slate, not the app's own ink. */
+const REPLY_INK = "text-[light-dark(oklch(0.373_0.034_259.7),oklch(0.872_0.01_258.3))]";
+const REPLY_HEAD_INK = "text-[light-dark(oklch(0.21_0.034_264.7),white)]";
 
 /** The surface every box in a chat is drawn on (globals.css chat-box): white with a hairline and a soft shadow, and in the dark theme a pale wash with its top edge lit. */
 const CHAT_BOX =
@@ -73,7 +76,7 @@ const turnMeta = ({
   mark = "instrumentglyph",
 } = {}) => {
   const [day, ...time] = when.split(" ");
-  return `<div data-row="opening" class="flex items-center justify-center gap-1.5 -mb-3 pt-1.5 pb-3 text-xs text-muted-foreground opacity-50"><span><span class="font-medium">${day}</span> ${time.join(" ")}</span><span>·</span><span class="flex items-center gap-1">${brand(mark, "size-3.5")}<span>${model}</span></span></div>`;
+  return `<div data-row="opening" class="flex items-center justify-center gap-1.5 -mb-3 pt-1.5 pb-3 text-xs text-muted-foreground opacity-50"><span><span class="font-medium">${day}</span> ${time.join(" ")}</span><span>·</span><span class="flex items-center gap-1">${brandInk(mark, "size-3.5")}<span>${model}</span></span></div>`;
 };
 
 /**
@@ -108,14 +111,17 @@ const whenDone = (messages = ["Add Help Scout too."], { hover = -1 } = {}) =>
     )
     .join("")}<p class="flex items-center justify-end gap-1.5 pt-1.5 pr-1 text-xs ${FAINT_INK}"><i class="ph ph-clock text-[14px]"></i>Sends when done</p></div>`;
 
-/** A page, file or folder that went with a sent message, over its bubble (attached-item-preview.tsx in turn-view's sent row): the bubble's 36px height, 14px words and 16px corners. `t` is a tab. Pass several to `sentChips`. */
-const sentChip = (t) =>
-  `<span class="inline-flex h-9 max-w-64 min-w-0 shrink-0 items-center gap-2 rounded-2xl bg-foreground/4 pr-3.5 pl-2.5 text-sm text-foreground ring-1 ring-border"><span class="grid size-4 shrink-0 place-items-center">${tabMark(t, "size-4 text-[8px]")}</span><span class="truncate">${tabTitle(t)}</span></span>`;
+/** A page, file or folder that went with a sent message, over its bubble (attached-item-preview.tsx in turn-view's sent row): the bubble's 36px height, 14px words and 16px corners. `t` is a tab. Several files sent together are one chip, `{ files: ["comparison", "prices"] }`: an icon for each kind among them, up to three, and "2 items" (context-chip.tsx). Pass several chips to `sentChips`. */
+const sentChip = (t) => {
+  const kinds = t.files ? [...new Set(t.files.map((key) => FILES[key].kind))].slice(0, 3) : [];
+  const marks = t.files ? kinds.map((kind) => fileMark(kind, "text-[16px]")) : [tabMark(t, "size-4 text-[8px]")];
+  return `<span class="inline-flex h-9 max-w-64 min-w-0 shrink-0 items-center gap-2 rounded-2xl bg-foreground/4 pr-3.5 pl-2.5 text-sm text-foreground ring-1 ring-border"><span class="flex shrink-0 items-center gap-1">${marks.map((mark) => `<span class="grid size-4 shrink-0 place-items-center">${mark}</span>`).join("")}</span><span class="truncate">${t.files ? `${t.files.length} items` : tabTitle(t)}</span></span>`;
+};
 /** The row of what went with a message, right-aligned 4px over `you()`. */
 const sentChips = (tabs) => `<div data-row="opening" class="-mb-3 flex w-full flex-wrap justify-end gap-1.5">${tabs.map(sentChip).join("")}</div>`;
 
-/** What the agent said (assistant-message.tsx): plain words the column's width, at 15px. */
-const agent = (text) => `<div data-row="words" class="reply w-full text-[15px] leading-[1.5]">${text}</div>`;
+/** What the agent said (assistant-message.tsx): plain words the column's width, at 15px in `REPLY_INK`. */
+const agent = (text) => `<div data-row="words" class="reply w-full text-[15px] leading-[1.5] ${REPLY_INK} [&_:is(strong,b,a,h1,h2,h3)]:text-[light-dark(oklch(0.21_0.034_264.7),white)]">${text}</div>`;
 
 /** Rate this reply's two thumbs, one up and one down (rate-reply.tsx ThumbsUpDownGlyph), as the footer draws it before a rating. */
 const thumbsUpDown = (() => {
@@ -130,7 +136,7 @@ const replyFoot = ({ took = "1m 12s", sources = [], model = "Auto", when = "9:43
   const items = [
     took && `<span>${took}</span>`,
     sources.length && `<span class="flex items-center gap-1.5">Sources<span class="flex items-center gap-1">${sources.map((s) => SITES[s].mark("size-3.5 text-[7px]")).join("")}</span></span>`,
-    model && `<span class="flex items-center gap-1">${brand("instrumentglyph", "size-3.5 opacity-70")}${model}</span>`,
+    model && `<span class="flex items-center gap-1">${brandInk("instrumentglyph", "size-3.5 opacity-70")}${model}</span>`,
     when && `<span>${when}</span>`,
   ].filter(Boolean);
   const rated = rate === "good" ? `<i class="ph ph-thumbs-up text-[14px] text-brand-600"></i>` : rate === "bad" ? `<i class="ph ph-thumbs-down text-[14px] text-destructive"></i>` : thumbsUpDown;
@@ -252,8 +258,8 @@ const pageRow = (site) => `
  */
 const chatTable = (head, rows, { short = [] } = {}) => {
   const cell = (tag, c, i, last) =>
-    `<${tag} class="border-border px-2 ${tag === "th" ? "bg-foreground/4 py-2 text-left align-bottom font-semibold" : "py-2 align-top"} ${i < head.length - 1 ? "border-r" : ""} ${last ? "" : "border-b"} ${short.includes(i) ? "whitespace-nowrap" : "max-w-[60ch]"}">${c}</${tag}>`;
-  return `<div class="w-full overflow-hidden"><table class="min-w-full border-separate border-spacing-0 overflow-hidden rounded-md border border-border text-[14px] leading-[1.5]"><thead><tr>${head.map((c, i) => cell("th", c, i, false)).join("")}</tr></thead><tbody>${rows.map((r, ri) => `<tr>${r.map((c, i) => cell("td", c, i, ri === rows.length - 1)).join("")}</tr>`).join("")}</tbody></table></div>`;
+    `<${tag} class="border-border px-2 ${tag === "th" ? `bg-foreground/4 py-2 text-left align-bottom font-semibold ${REPLY_HEAD_INK}` : "py-2 align-top"} ${i < head.length - 1 ? "border-r" : ""} ${last ? "" : "border-b"} ${short.includes(i) ? "whitespace-nowrap" : "max-w-[60ch]"}">${c}</${tag}>`;
+  return `<div class="w-full overflow-hidden"><table class="min-w-full border-separate border-spacing-0 overflow-hidden rounded-md border border-border text-[14px] leading-[1.5] ${REPLY_INK}"><thead><tr>${head.map((c, i) => cell("th", c, i, false)).join("")}</tr></thead><tbody>${rows.map((r, ri) => `<tr>${r.map((c, i) => cell("td", c, i, ri === rows.length - 1)).join("")}</tr>`).join("")}</tbody></table></div>`;
 };
 
 /** The mark after an options table's pick (options-block.tsx PickTag, .reply-pick-tag): a filled star and "Pick" in muted words inside a hairline, no fill. */
@@ -268,16 +274,16 @@ const pickTag = `<span class="ml-2.5 inline-flex items-center gap-1 rounded-[7px
  */
 const optionsTable = (head, rows, { pick = -1, stacked = false } = {}) => {
   if (stacked)
-    return `<div class="flex w-full flex-col text-[14px] leading-[1.5]">${rows
+    return `<div class="flex w-full flex-col text-[14px] leading-[1.5] ${REPLY_INK}">${rows
       .map(
         (r, ri) =>
-          `<div class="py-[1em] ${ri ? "border-t border-foreground/6" : ""}"><div class="mb-1.5 font-medium">${r[0]}${ri === pick ? pickTag : ""}</div><div class="grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-[1em] gap-y-0.5">${r
+          `<div class="py-[1em] ${ri ? "border-t border-foreground/6" : ""}"><div class="mb-1.5 font-medium ${REPLY_HEAD_INK}">${r[0]}${ri === pick ? pickTag : ""}</div><div class="grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-[1em] gap-y-0.5">${r
             .slice(1)
             .map((c, i) => `<span class="text-muted-foreground">${head[i + 1]}</span><span>${c}</span>`)
             .join("")}</div></div>`,
       )
       .join("")}</div>`;
-  return `<table class="w-full border-collapse text-left text-[14px] leading-[1.5]"><thead class="border-b border-foreground/24"><tr>${head.map((c) => `<th class="px-2 pb-2.5 font-medium first:pl-0 last:pr-0">${c}</th>`).join("")}</tr></thead><tbody>${rows
+  return `<table class="w-full border-collapse text-left text-[14px] leading-[1.5] ${REPLY_INK}"><thead class="border-b border-foreground/24 ${REPLY_HEAD_INK}"><tr>${head.map((c) => `<th class="px-2 pb-2.5 font-medium first:pl-0 last:pr-0">${c}</th>`).join("")}</tr></thead><tbody>${rows
     .map(
       (r, ri) =>
         `<tr class="${ri < rows.length - 1 ? "border-b border-foreground/6" : ""}">${r.map((c, i) => `<td class="px-2 py-2.5 align-top first:pl-0 last:pr-0">${c}${i === 0 && ri === pick ? pickTag : ""}</td>`).join("")}</tr>`,
@@ -286,7 +292,7 @@ const optionsTable = (head, rows, { pick = -1, stacked = false } = {}) => {
 };
 
 /** The plus that opens the composer's menu ("Add to this prompt", composer-add-menu.tsx): a 28px round on the muted ground. */
-const plusButton = `<span class="grid size-7 shrink-0 place-items-center rounded-full bg-[light-dark(var(--color-muted),rgb(255_255_255/0.08))]"><i class="ph ph-plus text-[16px] text-foreground/60"></i></span>`;
+const plusButton = `<span class="grid size-7 shrink-0 place-items-center rounded-full bg-[light-dark(var(--color-muted),rgb(255_255_255/0.08))]"><i class="ph ph-regular ph-plus text-[20px] text-foreground/60"></i></span>`;
 
 /** The microphone at the composer's end (dictation-controls.tsx): a 32px muted ghost round with an 18px glyph. */
 const micButton = `<span class="grid size-8 shrink-0 place-items-center text-muted-foreground"><i class="ph ph-microphone text-[18px]"></i></span>`;
@@ -316,7 +322,7 @@ const permissionCard = ({ kind = "folder", name, path = "mac-user", reason = "",
   const label = name ?? { folder: "Documents", app: "Gmail", location: "Near Austin, Texas" }[kind];
   const trail = kind === "folder" ? path.split(/\s*[›▸/]\s*/).filter(Boolean) : [];
   if (trail.at(-1) === label) trail.pop();
-  const row = `<div class="flex h-9 min-w-0 items-center gap-2 rounded-lg border ${BOX_RULE} pr-1 pl-2.5"><span class="shrink-0 text-[13px] font-medium">${label}</span><span class="flex min-w-0 flex-1 items-center gap-1 truncate text-xs ${FAINT_INK}">${trail.join(`<span class="text-[9px]">▸</span>`)}</span>${files ? button("Choose files…", { tone: "secondary", size: "xs" }) : ""}</div>`;
+  const row = `<div class="flex h-9 min-w-0 items-center gap-2 rounded-lg border ${BOX_RULE} pr-1 pl-2.5"><span class="shrink-0 text-[13px] font-medium">${label}</span><span class="flex min-w-0 flex-1 items-center truncate text-xs ${FAINT_INK}">${trail.join(pathSeparator)}</span>${files ? button("Choose files…", { tone: "secondary", size: "xs" }) : ""}</div>`;
   const card = cardBox({
     dock: true,
     icon: { folder: fileMark("folder", "text-[17px]"), app: brand("gmail", "size-4.5"), location: "map-pin" }[kind],
@@ -526,7 +532,7 @@ const replyError = ({ title = "Provider problem", line = "The model provider had
   });
 
 /** The sidebar toggle at a side's head when the sidebar is shown (sidebar-toggle): a 28px ghost button. */
-const sidebarToggle = `<span class="grid size-7 shrink-0 place-items-center text-foreground/55"><i class="ph ph-sidebar-simple text-[17px]"></i></span>`;
+const sidebarToggle = `<span class="grid size-7 shrink-0 place-items-center text-muted-foreground/70"><i class="ph ph-sidebar-simple text-[16px]"></i></span>`;
 
 /** Show Side Panel at a side's head end while the panel is hidden: the sidebar glyph turned to the right. */
 const panelToggle = `<span class="grid size-7 shrink-0 place-items-center text-foreground/55"><i class="ph ph-sidebar-simple -scale-x-100 text-[17px]"></i></span>`;
@@ -536,7 +542,7 @@ const headGlyph = (icon, { dim = false } = {}) =>
   `<span class="grid size-7 shrink-0 place-items-center rounded-lg ${dim ? "text-foreground/30" : "text-foreground/60"}"><i class="ph ph-${icon} text-[16px]"></i></span>`;
 
 /** Feedback at the end of a chat's or a task's head (feedback-button.tsx): the one word button there, 28px, outlined. */
-const feedbackButton = `<span class="mr-1 flex h-7 shrink-0 items-center rounded-lg px-2.5 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset">Feedback</span>`;
+const feedbackButton = `<span class="mr-1 flex @max-xl/head:hidden h-7 shrink-0 items-center rounded-lg px-2.5 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset">Feedback</span>`;
 
 /**
  * A chat's 40px head (chat-header.tsx, chat-crumb.tsx): the sidebar toggle (`toggle`),
@@ -553,9 +559,9 @@ const feedbackButton = `<span class="mr-1 flex h-7 shrink-0 items-center rounded
 const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", feedback = true, close = false, toggle = true, panel = false, crumbHover = false, branched = false } = {}) => {
   const t = project ? projectByName(project) : null;
   const fill = crumbHover ? "bg-foreground/5" : "";
-  const crumb = `<span class="mr-1.5 -ml-1.5 flex h-8 max-w-1/2 min-w-0 shrink-0 items-center"><span class="flex h-8 min-w-0 items-center gap-1.5 rounded-l-lg pr-1 pl-1.5 text-sm ${fill} ${t ? "text-(--project-tint-ink)" : "text-muted-foreground"}" ${t ? `style="${projectTint(t.color)}"` : ""}>${t ? projectMark(t, "md") : `<i class="ph ph-chats-circle shrink-0 text-[16px]"></i>`}<span class="max-w-40 min-w-0 truncate">${t ? t.name : "Chats"}</span></span><span class="flex h-8 w-5 shrink-0 items-center justify-center rounded-r-lg ${fill}">${crumbHover ? `<i class="ph ph-caret-down text-[12px] text-muted-foreground"></i>` : `<span class="text-sm text-foreground/30">/</span>`}</span></span>`;
+  const crumb = `<span class="mr-1.5 -ml-1.5 flex h-8 max-w-1/2 min-w-0 shrink-0 items-center"><span class="flex h-8 min-w-0 items-center gap-1.5 rounded-l-lg pr-1 pl-1.5 text-sm ${fill} ${t ? "text-(--project-tint-ink)" : "text-muted-foreground"}" ${t ? `style="${projectTint(t.color)}"` : ""}>${t ? projectMark(t, "md") : `<i class="ph ph-chats-circle shrink-0 text-[16px]"></i>`}<span class="max-w-40 min-w-0 truncate @max-[26rem]/head:hidden">${t ? t.name : "Chats"}</span></span><span class="flex h-8 w-5 shrink-0 items-center justify-center rounded-r-lg ${fill}">${crumbHover ? `<i class="ph ph-caret-down text-[12px] text-muted-foreground"></i>` : `<span class="text-sm text-foreground/30">/</span>`}</span></span>`;
   return `
-  <div class="flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background pr-1.5 pl-1.5">
+  <div class="@container/head flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background pr-1.5 pl-1.5">
     ${toggle ? `<span class="flex shrink-0 items-center pr-1">${sidebarToggle}</span>` : `<span class="w-2.5"></span>`}
     <div class="flex h-8 min-w-0 flex-1 items-center">${crumb}<span class="flex h-8 max-w-96 min-w-0 items-center text-sm font-medium">${branched ? `<i class="ph ph-git-branch mr-1 shrink-0 text-[14px] text-muted-foreground"></i>` : ""}<span class="min-w-0 truncate pr-0.5">${title}</span><span class="grid h-8 shrink-0 place-items-center px-1"><i class="ph ph-caret-down text-[12px] text-muted-foreground"></i></span></span></div>
     <div class="flex shrink-0 items-center gap-1">${right}${feedback ? feedbackButton : ""}</div>
@@ -571,9 +577,9 @@ const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", feed
  */
 const taskHead = (title = "Competitor pricing pages", { chat = PRICING_TITLE, project = "Pricing", close = false, toggle = true, panel = false } = {}) => {
   const t = project ? projectByName(project) : null;
-  const crumb = `<span class="mr-1.5 -ml-1.5 flex h-8 shrink-0 items-center"><span class="flex h-8 items-center gap-1.5 pr-1 pl-1.5 text-sm ${t ? "text-(--project-tint-ink)" : "text-muted-foreground"}" ${t ? `style="${projectTint(t.color)}"` : ""}>${t ? projectMark(t, "md") : `<i class="ph ph-chats-circle shrink-0 text-[16px]"></i>`}<span class="max-w-40 truncate">${t ? t.name : "Chats"}</span></span><span class="w-5 text-center text-sm text-foreground/30">/</span></span>`;
+  const crumb = `<span class="mr-1.5 -ml-1.5 flex h-8 shrink-0 items-center"><span class="flex h-8 items-center gap-1.5 pr-1 pl-1.5 text-sm ${t ? "text-(--project-tint-ink)" : "text-muted-foreground"}" ${t ? `style="${projectTint(t.color)}"` : ""}>${t ? projectMark(t, "md") : `<i class="ph ph-chats-circle shrink-0 text-[16px]"></i>`}<span class="max-w-40 truncate @max-[34rem]/head:hidden">${t ? t.name : "Chats"}</span></span><span class="w-5 text-center text-sm text-foreground/30">/</span></span>`;
   return `
-  <div class="flex h-10 w-full min-w-0 shrink-0 items-center gap-x-1 bg-background pr-2 pl-1.5">
+  <div class="@container/head flex h-10 w-full min-w-0 shrink-0 items-center gap-x-1 bg-background pr-2 pl-1.5">
     ${toggle ? `<span class="flex shrink-0 items-center pr-2">${sidebarToggle}</span>` : `<span class="w-2.5"></span>`}
     <div class="flex h-8 min-w-0 flex-1 items-center text-sm">${crumb}<span class="-ml-1.5 max-w-56 min-w-0 shrink truncate px-1.5 text-muted-foreground">${chat}</span><span class="w-5 shrink-0 text-center text-foreground/30">/</span><span class="flex min-w-0 items-center gap-1.5"><i class="ph ph-check-square shrink-0 text-[14px] text-muted-foreground"></i><span class="min-w-0 truncate font-medium">${title}</span></span></div>
     <div class="flex shrink-0 items-center gap-1">${feedbackButton}</div>
@@ -581,7 +587,7 @@ const taskHead = (title = "Competitor pricing pages", { chat = PRICING_TITLE, pr
   </div>`;
 };
 
-/** The line over a task's messages (task-page.tsx TaskStatusLine), centered and faint: when it started, "Done in" once done, or an outlined Stop with how long it has run while it works. */
+/** The line over a task's messages (task-page.tsx TaskStatusLine), centered and faint: when it started, "Done in" once done, or an outlined Stop with how long it has run while it works. (checked 2026-12-24) */
 const taskStatusLine = ({ when = "Today 9:42 AM", done = "", working = "" } = {}) => {
   const [day, ...time] = when.split(" ");
   return `<div class="flex items-center justify-center gap-1.5 pt-1.5 pb-1 text-xs text-muted-foreground tabular-nums"><span class="flex items-center gap-1.5 opacity-50"><span><span class="font-medium">${day}</span> ${time.join(" ")}</span>${done ? `<span>·</span><span>Done in ${done}</span>` : ""}</span>${working ? `<span class="inline-flex h-6 items-center gap-1 rounded-lg border border-[light-dark(#0000000d,#ffffff1a)] px-2 font-medium"><span class="size-2.5 rounded-[2px] bg-current"></span>Stop · ${working}</span>` : ""}</div>`;
@@ -602,19 +608,19 @@ const replyBox = ({ folded = false, ph = folded ? "Or reply here" : "Talk to Ins
   const projectChip = project
     ? p
       ? `<span class="inline-flex h-7 min-w-0 items-center rounded-full bg-(--project-tint-surface) text-xs font-medium text-(--project-tint-ink)" style="${projectTint(p.color)}"><span class="flex min-w-0 items-center gap-1.5 pr-1 pl-2.5">${projectMark(p, "md", { plain: true })}<span class="truncate">${p.name}</span></span><span class="mr-1 grid size-5 shrink-0 place-items-center rounded-full"><i class="ph ph-x text-[12px]"></i></span></span>`
-      : `<span class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground ring-1 ring-foreground/10"><i class="ph ph-cards-three text-[14px]"></i>Project<i class="ph ph-caret-down text-[10px]"></i></span>`
+      : `<span class="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs text-muted-foreground ring-1 ring-foreground/10 @max-sm/composer:w-7 @max-sm/composer:shrink-0 @max-sm/composer:justify-center @max-sm/composer:px-0"><i class="ph ph-cards-three text-[14px]"></i><span class="@max-sm/composer:hidden">Project</span><i class="ph ph-caret-down text-[10px] @max-sm/composer:hidden"></i></span>`
     : "";
   const caret = focus ? `<span class="inline-block h-4 w-px translate-y-0.5 bg-foreground"></span>` : "";
   const stop = `${micButton}<span class="grid size-8 shrink-0 place-items-center rounded-full bg-brand-600"><span class="size-[11px] rounded-[1px] bg-white"></span></span>`;
   const modelControl = model
-    ? `<span class="flex min-w-0 items-center gap-2 text-xs font-medium text-muted-foreground">${BRAND_URI[mark] ? brand(mark, "size-4 opacity-60 grayscale") : `<i class="ph ph-sparkle text-[15px]"></i>`}<span class="truncate">${model}</span><i class="ph ph-caret-down text-[11px]"></i></span>`
+    ? modelTrigger(model, { mark })
     : "";
   return `
   <div class="flex flex-col rounded-[18px] bg-[light-dark(var(--color-card),#282524)] px-3 pt-3 ${folded ? "pb-3" : "pb-2"} shadow-[0_1px_2px_rgb(0_0_0/0.05),0_4px_12px_-4px_rgb(0_0_0/0.08)] ring-1 ring-black/6${cls ? ` ${cls}` : ""}"${w ? ` style="width:${w}px"` : ""}>
     ${above ? `<div class="pb-2">${above}</div>` : ""}
     ${chips ? `<div class="flex flex-wrap items-center gap-1.5 pb-2">${chips}</div>` : ""}
     <div class="${folded ? "min-h-6" : "min-h-12"} text-sm leading-6 ${text ? "" : "text-muted-foreground"}">${text ? `${text}${caret}` : `${caret}${ph}`}</div>
-    <div class="${folded ? "hidden" : "flex"} items-end justify-between gap-2 pt-2">
+    <div class="@container/composer ${folded ? "hidden" : "flex"} items-end justify-between gap-2 pt-2">
       <div class="flex min-w-0 items-center gap-1.5">${start ?? `${plusButton}${projectChip}`}</div>
       <div class="flex min-w-0 items-center gap-4">${modelEl || modelControl}<span class="flex items-center gap-1.5">${end ?? (working ? stop : replyEnds)}</span></div>
     </div>
@@ -654,6 +660,7 @@ const chatSide = ({
  * [mark HTML, name, where]), and at its foot the line that searches the web. `lit` is
  * the row Return takes, with ↩ at its end; `held` draws the command key down, which
  * lights the search line and draws its ⌘ pressed in ⌘↩.
+ * (checked 2026-12-24)
  */
 const newTabList = ({ rows = [[SITES.zendesk.mark("size-4 text-[8px]"), "Suite plans · Zendesk", "zendesk.com/pricing"]], lit = 0, held = false, engine = "Google" } = {}) => {
   const all = [[`<span class="grid size-4 place-items-center rounded-full bg-brand-600 text-white"><i class="ph ph-arrow-up text-[10px]"></i></span>`, "Start a chat", ""], ...rows];
@@ -664,7 +671,7 @@ const newTabList = ({ rows = [[SITES.zendesk.mark("size-4 text-[8px]"), "Suite p
 };
 
 /** The quiet line under an empty new tab's box (set-up-apps-line.tsx): the services left to set up, their marks gray and their names, with a caret, centered. */
-const setUpAppsLine = ({ apps = ["slack", "openai", "claude"], words = "Set up Slack, ChatGPT and 21 more apps you use" } = {}) =>
+const setUpAppsLine = ({ apps = ["slack", "notion"], words = "Set up Slack and Notion" } = {}) =>
   `<div class="flex justify-center"><span class="flex h-8 items-center gap-2 rounded-full pr-3 pl-3 text-[13px] text-muted-foreground opacity-85 grayscale"><span class="flex shrink-0 items-center gap-1">${apps.map((a) => brand(a, "size-4")).join("")}</span><span class="truncate">${words}</span><i class="ph ph-caret-right text-[12px] opacity-60"></i></span></div>`;
 
 /**
@@ -673,14 +680,17 @@ const setUpAppsLine = ({ apps = ["slack", "openai", "claude"], words = "Set up S
  * serif, and the composer, 648 wide, with the Project chip. A picked project (`project`
  * its name) shows on that chip alone, in its tint with its × (new-chat-project-button.tsx).
  * Under the empty box, the line offering the apps left to set up (`setUp`, on while
- * nothing is typed); `list` hangs newTabList() there while `text` is typed.
+ * nothing is typed); `close` ends the row on the × of a side in a split; `list` hangs newTabList() there while `text` is typed.
  */
-const newTabSide = ({ text = "", project = true, model = "Auto", modelEl = "", toggle = true, foot = "", list = "", setUp = !text && !list } = {}) => `
+const newTabSide = ({ text = "", project = true, model = "Auto", modelEl = "", toggle = true, close = false, foot = "", list = "", setUp = !text && !list } = {}) => `
   <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-    <div class="flex h-10 shrink-0 items-center gap-0.5 pr-2 pl-1.5">${toggle ? `<span class="pr-2">${sidebarToggle}</span>` : ""}${headGlyph("arrow-left", { dim: true })}${headGlyph("arrow-right", { dim: true })}${headGlyph("arrow-clockwise", { dim: true })}<span class="flex-1"></span>${headGlyph("plus")}</div>
-    <div class="flex min-h-0 flex-1 flex-col items-center pt-[167px]">
-      <span class="grid size-18 place-items-center">${brand("instrumentglyph", "size-18 opacity-10 grayscale")}</span>
-      <h1 class="mt-5 font-serif text-3xl leading-none tracking-[-0.03em] whitespace-nowrap">How can I help?</h1>
-      <div class="relative mt-14 w-full max-w-2xl px-3">${foot}${replyBox({ text, project, model, modelEl, mark: "instrumentglyph" })}${list ? `<div class="absolute inset-x-3 top-full mt-2">${list}</div>` : setUp ? `<div class="absolute inset-x-3 top-full mt-2">${setUpAppsLine()}</div>` : ""}</div>
+    <div class="flex h-10 shrink-0 items-center gap-0.5 pr-2 pl-1.5">${toggle ? `<span class="pr-2">${sidebarToggle}</span>` : ""}${headGlyph("arrow-left", { dim: true })}${headGlyph("arrow-right", { dim: true })}${headGlyph("arrow-clockwise", { dim: true })}<span class="flex-1"></span>${headGlyph("plus")}${close ? headGlyph("x") : ""}</div>
+    <div class="@container flex min-h-0 flex-1 flex-col items-center">
+      <div class="flex min-h-fit flex-1 flex-col items-center justify-end gap-y-5 pb-12">
+        <span class="grid size-18 place-items-center p-2.5 text-[light-dark(rgb(232_227_218/0.34),rgb(86_69_56/0.34))]">${brandInk("instrumentglyph", "size-full")}</span>
+        <h1 class="font-serif text-2xl leading-none tracking-[-0.03em] whitespace-nowrap @xl:text-3xl @3xl:text-4xl">How can I help?</h1>
+      </div>
+      <div class="relative w-full max-w-2xl shrink-0 px-3">${foot}${replyBox({ text, project, model, modelEl, mark: "instrumentglyph" })}${list ? `<div class="absolute inset-x-3 top-full mt-2">${list}</div>` : setUp ? `<div class="absolute inset-x-3 top-full mt-2">${setUpAppsLine()}</div>` : ""}</div>
+      <div class="min-h-0 flex-1"></div>
     </div>
   </div>`;

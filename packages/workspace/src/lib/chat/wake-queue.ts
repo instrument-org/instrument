@@ -20,6 +20,7 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { layoutParts } from "../group-layout-parts";
 import { layoutNow } from "./window-tab";
 import { isWorking } from "./activity";
+import { openQuestions } from "./open-asks";
 import { turnsElsewhereOver } from "./open-elsewhere";
 
 /**
@@ -414,15 +415,17 @@ export async function saveNote(
             sessionId,
           })
         : []),
-      {
-        ...part,
-        metadata: {
-          createdAt,
-          id: StoreId.newPartId(),
-          messageId,
-          sessionId,
-        },
-      },
+      ...[part, ...(await openQuestionsPart(chatId, sessionId, part))].map(
+        (each) => ({
+          ...each,
+          metadata: {
+            createdAt,
+            id: StoreId.newPartId(),
+            messageId,
+            sessionId,
+          },
+        }),
+      ),
     ],
     role: "user",
   };
@@ -434,6 +437,33 @@ export async function saveNote(
     throw new Error(written.error.message);
   }
   return written.value;
+}
+
+/**
+ * The chat's questions the person has not answered, beside a note that wakes
+ * the chat about something else: what happened may have settled one, which
+ * only its agent can tell. None beside an answer to them, in a task, or for
+ * one held until the turn asking it is over.
+ */
+async function openQuestionsPart(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  { type }: WakePart,
+): Promise<
+  {
+    data: SessionMessageDataPart.OpenQuestionsDataPart;
+    type: "data-openQuestions";
+  }[]
+> {
+  if (type === "data-questionAnswer" || sessionId !== sessionOfChat(chatId)) {
+    return [];
+  }
+  const questions = (await openQuestions(chatId)).flatMap((ask) =>
+    ask.held || ask.answered ? [] : [{ ask: ask.id, question: ask.question }],
+  );
+  return questions.length > 0
+    ? [{ data: { questions }, type: "data-openQuestions" }]
+    : [];
 }
 
 /**

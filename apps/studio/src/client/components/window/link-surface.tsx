@@ -71,8 +71,8 @@ export function LinkSurface({
   /**
    * A link to a file's rows, as every link to a file has them
    * (`FILE_SURFACES.link`): a link's wording, the file's path to copy, and
-   * Preview, Info, Show in Files and Share where it is, named by the link's
-   * words.
+   * Preview, Info, Show in Files, the system's file manager and Share where
+   * it is, named by the link's words.
    */
   const fileDestinations = (
     file: LinkedFile,
@@ -112,6 +112,7 @@ export function LinkSurface({
           info: runs.info !== undefined,
           previews: runs.preview !== undefined,
           shares: runs.share !== undefined,
+          showsInFileManager: runs.showInFileManager !== undefined,
         },
         { noun: "link", words: fileRowWords() },
       ),

@@ -88,6 +88,16 @@ export function chooseInReply(output: unknown): boolean {
   return InReplyOutputSchema.safeParse(output).success;
 }
 
+const WithdrawnOutputSchema = z.object({
+  asked: z.literal(true),
+  withdrawn: z.literal(true),
+});
+
+/** Whether the agent took a `choose` call's card down before it was answered. */
+export function chooseWithdrawn(output: unknown): boolean {
+  return WithdrawnOutputSchema.safeParse(output).success;
+}
+
 /** The line the inbox and the asks list name an open card by. */
 export function askLine(questions: { question: string }[]): string {
   const [first, ...rest] = questions;

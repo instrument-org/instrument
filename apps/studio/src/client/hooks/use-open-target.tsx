@@ -21,6 +21,8 @@ import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import { copyableOf, isWebPage, type OpenTarget } from "@/shared/open-target";
 import {
   fileRowWords,
+  hasFilesView,
+  revealInFileManager,
   shareFiles,
   showInFolder,
 } from "@/client/lib/show-in-files";
@@ -571,9 +573,10 @@ function placeRuns(
 /**
  * What the rows a file or folder has on any menu outside Files do, by where
  * it is on this computer (`where`, worked out when a row is picked): Preview
- * over the window, Info at its corner, Show in Files, Copy Path and, on a
- * Mac, Share. Only in a window with places of its own, where the panel and
- * the card are drawn.
+ * over the window, Info at its corner, Show in Files, the system's file
+ * manager where the window has Files of its own, Copy Path and, on a Mac,
+ * Share. Preview and Info only in a window with places of its own, where the
+ * panel and the card are drawn.
  */
 export function useFileRowRuns() {
   const store = useStore();
@@ -624,6 +627,11 @@ export function useFileRowRuns() {
         : {}),
       ...(isMacOS()
         ? { share: act((hostPath) => shareFiles([hostPath])) }
+        : {}),
+      ...(hasFilesView()
+        ? {
+            showInFileManager: act((hostPath) => revealInFileManager(hostPath)),
+          }
         : {}),
       showInFiles: act((hostPath) => showInFolder(hostPath, { kind })),
     };
@@ -985,12 +993,16 @@ function useDestinationsFor(): (
         ...(fileRows.info ? { info: fileRows.info } : {}),
         ...(fileRows.preview ? { preview: fileRows.preview } : {}),
         ...(fileRows.share ? { share: fileRows.share } : {}),
+        ...(fileRows.showInFileManager
+          ? { showInFileManager: fileRows.showInFileManager }
+          : {}),
         ...(fileRows.showInFiles ? { showInFiles: fileRows.showInFiles } : {}),
       });
       const shows = {
         info: runs.info !== undefined,
         previews: runs.preview !== undefined,
         shares: runs.share !== undefined,
+        showsInFileManager: runs.showInFileManager !== undefined,
         showsInFiles: true,
       };
       if (!openPathOnSurface) {

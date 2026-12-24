@@ -259,6 +259,7 @@ export {
 } from "./lib/chat/chat-for-agent";
 export { watchFolder } from "./lib/folder-watch";
 export { watch } from "./lib/watcher-worker/client";
+export { leftOutNotice } from "./lib/left-out-notice";
 export { osName } from "./lib/get-system-info";
 export { getMimeType } from "./lib/get-mime-type";
 export { serveStaticFile } from "./logic/server/serve-static";

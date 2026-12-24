@@ -47,15 +47,11 @@ const DRAFT: Draft = {
   words: "Plan a picnic",
 };
 
-const closedWith = (
-  draft: string,
-  namedForDraft?: string,
-): TabsModel["recentlyClosed"][number] => ({
+const closedWith = (draft: string): TabsModel["recentlyClosed"][number] => ({
   groupTabs: [
     { group: "a", href: newChatHref(draft), id: "a1", kind: "screen" },
   ],
   id: TabIdSchema.parse(`closed-${draft}`),
-  ...(namedForDraft === undefined ? {} : { namedForDraft }),
   pathname: "/",
 });
 
@@ -121,11 +117,10 @@ it("says nothing once told on any computer", async () => {
   await window.done();
 });
 
-it("keeps the one telling for the person's own words, not a draft its group was made with", async () => {
-  const window = await windowWith(DRAFT);
-  window.close(closedWith(DRAFT.id, DRAFT.id));
-  expect(toast).not.toHaveBeenCalled();
+it("keeps the one telling for the person's own words, not a draft the app filled in", async () => {
+  const window = await windowWith({ ...DRAFT, prefilled: DRAFT.words });
   window.close(closedWith(DRAFT.id));
-  expect(toast).toHaveBeenCalledTimes(1);
+  expect(toast).not.toHaveBeenCalled();
+  expect(kept.set).toEqual([]);
   await window.done();
 });

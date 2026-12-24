@@ -4,7 +4,7 @@
 // tg-files-wide-search-open, tg-files-narrow, tg-files-narrow-searched,
 // tg-files-more-menu, tg-files-no-sidebar, tg-files-beside-chat, tg-files-opened,
 // tg-files-this-mac, files-table, files-list, files-grid, files-info,
-// files-context-menu, file-in-tab and image-fit (2026-12-17).
+// files-context-menu, file-in-tab and image-fit (2026-12-24).
 // Files has no bar of its own: its view, sort and search stand at the end of the tab's
 // toolbar row (toolbarRow's `controls`, omnibar.js), after the path, the star and ⋯ and
 // before Chat, and the row is ruled under. How many show is the row's width
@@ -25,13 +25,20 @@
 // iCloud app's folder reads "iCloud Drive / Obsidian / Personal" in `crumbs`, and
 // Downloads opens newest first.
 
-/** The views as Files names them, in its menu's order: [key, label, icon]. */
+/** An icon Files takes from Lucide (file-system-icons.tsx): `inner` in a 24 box, a 2px line, 16px. */
+const lucideIcon = (inner) =>
+  `<svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+
+/** The views as Files names them, in its menu's order: [key, label, icon HTML]. */
 const FILE_VIEWS = [
-  ["icons", "Grid", "grid-four"],
-  ["table", "Table", "list-bullets"],
-  ["columns", "Columns", "columns"],
-  ["list", "List", "rows"],
+  ["icons", "Grid", lucideIcon(`<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18M3 12h18"/>`)],
+  ["table", "Table", lucideIcon(`<path d="M3 5h.01M3 12h.01M3 19h.01M8 5h13M8 12h13M8 19h13"/>`)],
+  ["columns", "Columns", lucideIcon(`<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18M15 3v18"/>`)],
+  ["list", "List", lucideIcon(`<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M21 9H3M21 15H3"/>`)],
 ];
+
+/** The sort button's two arrows, up then down. */
+const SORT_ICON = lucideIcon(`<path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/>`);
 
 /** The row widths, in px, below which Files' controls fold (tab-row-folds.ts). */
 const FILES_ROW_FOLDS = { buttons: 800, search: 672, controls: 512 };
@@ -45,13 +52,13 @@ const viewIcon = (view) => (FILE_VIEWS.find(([k]) => k === view) ?? FILE_VIEWS[1
 const filesGlyph = (icon, { on = false } = {}) =>
   `<span class="grid size-7 shrink-0 place-items-center rounded-md ${on ? "bg-foreground/8 text-foreground" : "text-foreground/60"}"><i class="ph ph-${icon} text-[16px]"></i></span>`;
 
-/** A glyph and its small caret, a button with a menu (TOOLBAR_SELECT_TRIGGER_CLASSNAME): the view menu and sort. */
+/** An icon (HTML) and its small caret, a button with a menu (TOOLBAR_SELECT_TRIGGER_CLASSNAME): the view menu and sort. */
 const filesMenuButton = (icon, { on = false } = {}) =>
-  `<span class="flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 ${on ? "bg-foreground/8 text-foreground" : "text-foreground/60"}"><i class="ph ph-${icon} text-[16px]"></i><i class="ph ph-caret-down text-[10px] opacity-50"></i></span>`;
+  `<span class="flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 ${on ? "bg-foreground/8 text-foreground" : "text-foreground/60"}">${icon}<i class="ph ph-caret-down text-[10px] opacity-50"></i></span>`;
 
 /** The four views as buttons in a 28px well, the one shown raised white. */
 const filesViewButtons = (view) =>
-  `<span class="flex h-7 shrink-0 items-center rounded-lg bg-foreground/8 p-0.5">${FILE_VIEWS.map(([k, , icon]) => `<span class="grid h-6 place-items-center rounded-md px-2.5 ${k === view ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"}"><i class="ph ph-${icon} text-[16px]"></i></span>`).join("")}</span>`;
+  `<span class="flex h-7 shrink-0 items-center rounded-lg bg-foreground/8 p-0.5">${FILE_VIEWS.map(([k, , icon]) => `<span class="grid h-6 place-items-center rounded-md px-2.5 ${k === view ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"}">${icon}</span>`).join("")}</span>`;
 
 /**
  * The search field on the bar (FileSystemSearchField), 160px: the glass, then `words`
@@ -81,7 +88,7 @@ const filesControls = ({ view = "table", row = 680, search, searched = "", open 
   const views =
     over || row < FILES_ROW_FOLDS.controls
       ? ""
-      : `${row >= FILES_ROW_FOLDS.buttons ? filesViewButtons(view) : filesMenuButton(viewIcon(view), { on: open === "view" })}${filesMenuButton("arrows-down-up", { on: open === "sort" })}`;
+      : `${row >= FILES_ROW_FOLDS.buttons ? filesViewButtons(view) : filesMenuButton(viewIcon(view), { on: open === "view" })}${filesMenuButton(SORT_ICON, { on: open === "sort" })}`;
   const find =
     field || typing ? filesSearchField(words, { focus: typing }) : words ? filesSearchedChip(words) : filesGlyph("magnifying-glass");
   return `<span class="flex shrink-0 items-center gap-1.5">${views}${find}</span>`;
@@ -101,19 +108,22 @@ const finderSidebar = ({
   const item = (icon, name) =>
     `<div class="flex h-7 items-center gap-2 rounded-md px-2 ${name === on ? "bg-foreground/8" : ""}"><span class="flex size-4 shrink-0 items-center justify-center">${icon}</span><span class="truncate">${name}</span></div>`;
   const icon = (i) => `<i class="ph ph-${i} text-[16px] text-muted-foreground"></i>`;
-  const placeIcon = (n) => (n === "mac-user" ? icon("house") : fileMark("folder", "text-[16px]"));
+  const placeIcon = (n) => (n === "mac-user" ? icon("house") : `<span class="grid w-4.5 shrink-0 place-items-center">${fileMark("folder", "text-[14.5px]")}</span>`);
   const heading = (word) => `<p class="px-2 pb-1 text-xs font-medium text-muted-foreground">${word}</p>`;
   const list = (rows) => `<div class="flex flex-col gap-px">${rows.join("")}</div>`;
   return `
   <div class="flex w-60 shrink-0 flex-col gap-4 border-r border-foreground/7 bg-foreground/2.5 px-2 py-2 text-sm">
-    ${list([item(fileMark("output", "text-[16px]"), "Instrument")])}
+    ${list([item(`<span class="grid w-4.5 shrink-0 place-items-center">${fileMark("output", "text-[14.5px]")}</span>`, "Instrument")])}
     <div>${heading("Favorites")}${list(places.map((n) => item(placeIcon(n), n)))}</div>
     <div>${heading("Locations")}${list([item(icon("desktop"), "This Mac"), item(icon("cloud"), "iCloud Drive"), ...disks.map((d) => item(icon("hard-drive"), d))])}</div>
   </div>`;
 };
 
+/** Whether row `i` is picked: `pick` is an index, or an array of them. */
+const isPicked = (i, pick) => (Array.isArray(pick) ? pick.includes(i) : i === pick);
+
 /** A row's fill: the picked one in brand-500 with white ink, else every other row a faint stripe. */
-const rowFill = (i, pick) => (i === pick ? "bg-brand-500 text-white" : i % 2 ? "bg-foreground/[0.035]" : "");
+const rowFill = (i, pick) => (isPicked(i, pick) ? "bg-brand-500 text-white" : i % 2 ? "bg-foreground/[0.035]" : "");
 
 /** Empty stripes running on down the pane under a listing, the way Table draws its rows to the foot. */
 const stripes = (from, count, h = "h-6") =>
@@ -125,6 +135,17 @@ const TABLE_COLUMNS = [
   ["size", "Size", 88],
   ["kind", "Kind", 136],
 ];
+
+/** What leads a row in Files at 16px (file-system-row-glyph.tsx): a picture itself in small, else its kind's mark. */
+const rowMark = (kind) => (kind === "img" ? filePicture("size-4") : fileMark(kind, "text-[14px]"));
+
+/**
+ * A name in any Files view with what stands beside it (file-system-view.tsx): the filled
+ * star of a bookmarked one (`starred`, a list of names) before it, and the cloud of a file
+ * not downloaded (`cloud`, a list of names) after it.
+ */
+const fileName = (name, { starred = [], cloud = [], shown = name, size = "text-[14px]" } = {}) =>
+  `${starred.includes(name) ? `<i class="ph ph-fill ph-star mr-1 shrink-0 self-center text-[12px] text-warning-500"></i>` : ""}<span class="min-w-0 truncate">${shown}</span>${cloud.includes(name) ? `<i class="ph ph-cloud-arrow-down ml-1.5 shrink-0 self-center ${size} text-muted-foreground"></i>` : ""}`;
 
 /** The folders search results came from, as [kind, name, folder] (`--` for the folder searched). */
 const SEARCH_ROWS = [
@@ -143,9 +164,10 @@ const SEARCH_ROWS = [
  * Modified, Size, Kind), over 24px striped rows, a folder led by its disclosure caret,
  * the stripes running to the pane's foot (`fill` rows of them). Rows are
  * [kind, name, modified, size] (FOLDER_ROWS); `pick` is the picked row. `results` draws
- * search results instead: rows as SEARCH_ROWS, Name and Folder.
+ * search results instead: rows as SEARCH_ROWS, Name and Folder. `starred` and `cloud` name
+ * the rows wearing a star or a cloud (fileName), as in every view here.
  */
-const finderTable = (rows, { pick = -1, w = 505, fill = 26, results = false } = {}) => {
+const finderTable = (rows, { pick = -1, w = 505, fill = 26, results = false, starred, cloud } = {}) => {
   const data = rows ?? (results ? SEARCH_ROWS : FOLDER_ROWS);
   let room = w - 24 - 200;
   const cols = (results ? [["folder", "Folder", 176]] : TABLE_COLUMNS).filter(([, , cw]) => (room -= cw) >= 0);
@@ -160,8 +182,8 @@ const finderTable = (rows, { pick = -1, w = 505, fill = 26, results = false } = 
     ${data
       .map((r, i) => {
         const [k, n] = r;
-        const dim = i === pick ? "text-white/85" : "text-muted-foreground";
-        return `<div class="grid h-6 items-center ${i === pick ? "mx-1.5 rounded-md bg-brand-500 text-white" : `px-1.5 ${i % 2 ? "bg-foreground/[0.035]" : ""}`}" style="grid-template-columns:${tpl}"><span class="flex min-w-0 items-center gap-1.5">${k === "folder" && !results ? `<i class="ph ph-caret-right w-4 text-center text-[11px] ${dim}"></i>` : `<span class="w-4"></span>`}${fileMark(k, "text-[14px]")}<span class="truncate">${n}</span></span>${cols.map(([key]) => cell(key, results ? [k, n, r[2]] : r, dim)).join("")}</div>`;
+        const dim = isPicked(i, pick) ? "text-white/85" : "text-muted-foreground";
+        return `<div class="grid h-6 items-center ${isPicked(i, pick) ? "mx-1.5 rounded-md bg-brand-500 text-white" : `px-1.5 ${i % 2 ? "bg-foreground/[0.035]" : ""}`}" style="grid-template-columns:${tpl}"><span class="flex min-w-0 items-center gap-1.5">${k === "folder" && !results ? `<i class="ph ph-caret-right w-4 text-center text-[11px] ${dim}"></i>` : `<span class="w-4"></span>`}${rowMark(k)}<span class="flex min-w-0">${fileName(n, { starred, cloud })}</span></span>${cols.map(([key]) => cell(key, results ? [k, n, r[2]] : r, dim)).join("")}</div>`;
       })
       .join("")}
     ${stripes(data.length, fill)}
@@ -169,9 +191,8 @@ const finderTable = (rows, { pick = -1, w = 505, fill = 26, results = false } = 
 };
 
 /** A file's picture on a small white page: the page itself where the kit has one (PAGES), else grey bars. `w` is the page's width in px, 3:4. */
-const fileThumb = (name, { w = 30 } = {}) => {
+const fileThumb = (name, { w = 30, h = Math.round((w * 4) / 3) } = {}) => {
   const key = Object.keys(FILES).find((k) => FILES[k].title === name);
-  const h = Math.round((w * 4) / 3);
   const inner =
     key && PAGES[key]
       ? `<div class="absolute top-0 left-0 origin-top-left" style="width:400px;height:533px;transform:scale(${w / 400})">${PAGES[key]()}</div>`
@@ -185,16 +206,16 @@ const fileThumb = (name, { w = 30 } = {}) => {
  * line of its mark, its name (its kind when it has no title) and the modified time at
  * the line's end; a folder its big mark and name in one line with the time at the right.
  */
-const finderList = (rows = FOLDER_ROWS, { pick = -1 } = {}) => `
+const finderList = (rows = FOLDER_ROWS, { pick = -1, starred, cloud } = {}) => `
   <div class="flex flex-col px-1.5 py-1">
     ${rows
       .map(([k, n, d, , title], i) => {
-        const dim = i === pick ? "text-white/80" : "text-muted-foreground";
+        const dim = isPicked(i, pick) ? "text-white/80" : "text-muted-foreground";
         const glyph = `<span class="flex h-10 w-8 shrink-0 items-center justify-center">${k === "folder" ? fileMark("folder", "text-[30px]") : fileThumb(n)}</span>`;
         const words =
           k === "folder"
-            ? `<span class="flex min-w-0 flex-1 items-center gap-2"><span class="min-w-0 flex-1 truncate text-sm leading-5 font-medium">${n}</span><span class="shrink-0 text-xs tabular-nums ${dim}">${d}</span></span>`
-            : `<span class="flex min-w-0 flex-1 flex-col gap-0.5"><span class="truncate text-sm leading-5 font-medium">${title || n}</span><span class="flex min-w-0 items-center gap-1.5 text-xs leading-4 ${dim}"><span class="flex size-3.5 shrink-0 items-center justify-center">${fileMark(k, "text-[14px]")}</span><span class="min-w-0 flex-1 truncate">${title ? n : KIND_TEXT[k]}</span><span class="shrink-0 tabular-nums">${d}</span></span></span>`;
+            ? `<span class="flex min-w-0 flex-1 items-center gap-2"><span class="flex min-w-0 flex-1 text-sm leading-5 font-medium">${fileName(n, { starred, cloud })}</span><span class="shrink-0 text-xs tabular-nums ${dim}">${d}</span></span>`
+            : `<span class="flex min-w-0 flex-1 flex-col gap-0.5"><span class="flex min-w-0 text-sm leading-5 font-medium">${fileName(n, { starred, cloud, shown: title || n })}</span><span class="flex min-w-0 items-center gap-1.5 text-xs leading-4 ${dim}"><span class="flex size-3.5 shrink-0 items-center justify-center">${fileMark(k, "text-[14px]")}</span><span class="min-w-0 flex-1 truncate">${title ? n : KIND_TEXT[k]}</span><span class="shrink-0 tabular-nums">${d}</span></span></span>`;
         return `<div class="flex h-13 items-center gap-2.5 rounded-md pr-2 pl-1.5 ${rowFill(i, pick)}">${glyph}${words}</div>`;
       })
       .join("")}
@@ -205,12 +226,12 @@ const finderList = (rows = FOLDER_ROWS, { pick = -1 } = {}) => `
  * 12px in, each an 80×64 box with the folder's mark or the file's picture (lit gray
  * when picked) over its name in two 12px lines (on the brand's green when picked).
  */
-const finderGrid = (rows = FOLDER_ROWS, { pick = -1 } = {}) => `
+const finderGrid = (rows = FOLDER_ROWS, { pick = -1, starred = [], cloud = [] } = {}) => `
   <div class="grid gap-x-1 gap-y-3 p-3" style="grid-template-columns:repeat(auto-fill,minmax(6.5rem,1fr))">
     ${rows
       .map(
         ([k, n], i) =>
-          `<div class="flex h-[6.375rem] flex-col items-center gap-1.5"><span class="flex h-16 w-20 shrink-0 items-center justify-center rounded-lg p-1 ${i === pick ? "bg-accent" : ""}">${k === "folder" ? fileMark("folder", "text-[60px]") : fileThumb(n, { w: 48 })}</span><span class="line-clamp-2 max-w-full rounded-sm px-1.5 py-px text-center text-xs leading-tight break-words ${i === pick ? "bg-brand-500 text-white" : ""}">${n}</span></div>`,
+          `<div class="flex h-[6.375rem] flex-col items-center gap-1.5"><span class="flex h-16 w-20 shrink-0 items-center justify-center rounded-lg p-1 ${isPicked(i, pick) ? "bg-accent" : ""}">${k === "folder" ? fileMark("folder", "text-[60px]") : fileThumb(n, { w: 48 })}</span><span class="line-clamp-2 max-w-full rounded-sm px-1.5 py-px text-center text-xs leading-tight break-words ${isPicked(i, pick) ? "bg-brand-500 text-white" : ""}">${starred.includes(n) ? `<i class="ph ph-fill ph-star mr-1 text-[12px] text-warning-500"></i>` : ""}${n}${cloud.includes(n) ? `<i class="ph ph-cloud-arrow-down ml-1 text-[12px] ${isPicked(i, pick) ? "" : "text-muted-foreground"}"></i>` : ""}</span></div>`,
       )
       .join("")}
   </div>`;
@@ -220,7 +241,7 @@ const finderGrid = (rows = FOLDER_ROWS, { pick = -1 } = {}) => `
  * end; `cols` are [{ rows, pick }] (rows as FOLDER_ROWS'), and `preview` puts a file's
  * picture and Information after the last column.
  */
-const finderColumns = (cols = [{ rows: FOLDER_ROWS }], { preview = "" } = {}) => `
+const finderColumns = (cols = [{ rows: FOLDER_ROWS }], { preview = "", starred, cloud } = {}) => `
   <div class="flex h-full text-[13px]">
     ${cols
       .map(
@@ -228,7 +249,7 @@ const finderColumns = (cols = [{ rows: FOLDER_ROWS }], { preview = "" } = {}) =>
       <div class="w-[240px] shrink-0 border-r border-border p-1 pt-2 text-[14px]">${rows
         .map(
           ([k, n], i) =>
-            `<div class="flex h-7 items-center gap-2 rounded-md px-2 ${i === pick ? "bg-brand-500 text-white" : ""}">${fileMark(k, "text-[14px]")}<span class="min-w-0 flex-1 truncate">${n}</span>${k === "folder" ? `<i class="ph ph-caret-right text-[11px] ${i === pick ? "" : "text-muted-foreground"}"></i>` : ""}</div>`,
+            `<div class="flex h-7 items-center gap-2 rounded-md px-2 ${isPicked(i, pick) ? "bg-brand-500 text-white" : ""}">${rowMark(k)}<span class="flex min-w-0 flex-1">${fileName(n, { starred, cloud })}</span>${k === "folder" ? `<i class="ph ph-caret-right text-[11px] ${isPicked(i, pick) ? "" : "text-muted-foreground"}"></i>` : ""}</div>`,
         )
         .join("")}</div>`,
       )
@@ -237,12 +258,32 @@ const finderColumns = (cols = [{ rows: FOLDER_ROWS }], { preview = "" } = {}) =>
   </div>`;
 
 /**
+ * Several files and folders as a stack of what they are (file-stack.tsx), `w` wide: the
+ * first upright in front, up to two turned behind it. `files` are names; one with no dot
+ * is a folder.
+ */
+const fileStack = (files, { w = 320 } = {}) => {
+  const shown = files.slice(0, 3);
+  const poses = shown.length === 2 ? [[0, 8, 5], [-9, -9, -5]] : [[0, 0, 7], [9, 12, -3.5], [-9, -13, -7]];
+  const side = w / 1.62;
+  return `<span class="relative isolate block shrink-0" style="width:${w}px;height:${side * 1.42}px">${shown
+    .map(
+      (name, i) =>
+        `<span class="absolute inset-0 grid place-items-center" style="transform:translate(${poses[i][1]}%,${poses[i][2]}%) rotate(${poses[i][0]}deg)">${name.includes(".") ? fileThumb(name, { w: Math.round(side * 0.88) }) : `<img class="h-auto" style="width:${Math.round(side * 1.27)}px" src="${FOLDER_URI.folder}" alt="">`}</span>`,
+    )
+    .reverse()
+    .join("")}</span>`;
+};
+
+/**
  * The List's preview of the selection (files-preview.tsx), beside rows kept 340px: one
  * 40px row on the bar's ground with the file's mark and name and Open outlined at its
  * end, then the file flush with the pane's edges (`body`, its page from PAGES by
- * default). `file` is a FILES key.
+ * default). `file` is a FILES key. Several picked (`several`, their names) are a stack over
+ * their count and `size`, with no row above.
  */
-const filesPreview = ({ file = "comparison", body } = {}) => `
+const filesPreview = ({ file = "comparison", body, several, size = "120 KB in all" } = {}) => several ? `
+  <div class="flex min-w-0 flex-1 flex-col items-center justify-center gap-5 border-l border-border px-6 text-center">${fileStack(several, { w: 420 })}<div class="space-y-1"><div class="text-base font-semibold">${several.length} items</div>${size ? `<div class="text-sm text-muted-foreground">${size}</div>` : ""}</div></div>` : `
   <div class="flex min-w-0 flex-1 flex-col border-l border-border">
     <div class="flex h-10 shrink-0 items-center gap-2 px-3 text-[13px]">${fileMark(FILES[file].kind, "text-[14px]")}<span class="min-w-0 flex-1 truncate font-medium">${FILES[file].title}</span><span class="flex h-7 shrink-0 items-center rounded-lg px-2.5 font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset">Open</span></div>
     <div class="relative min-h-0 flex-1 overflow-hidden bg-white">${body ?? page({ file })}</div>
@@ -291,7 +332,7 @@ const sideTop = ({ tabs, active, toggle, end }) => {
   const lone = tabs.length === 1;
   return {
     strip: lone ? "" : tabStrip({ tabs, active, toggle, end }),
-    lead: lone && toggle ? bareGlyph("sidebar-simple") : "",
+    lead: lone && toggle ? sidebarToggle : "",
     trail: lone ? `${bareGlyph("plus")}${sideEnd(end)}` : "",
   };
 };
@@ -305,12 +346,13 @@ const sideTop = ({ tabs, active, toggle, end }) => {
  * use-places-sidebar.ts) beside the folder in `view` (columns | table | list |
  * icons), and the status bar. `rows` another folder's rows; `pick` a row picked;
  * `search` and `searched` as filesControls' (a search lists `results`, SEARCH_ROWS by
- * default, in Table); `open` a control whose menu is down. `preview` (a FILES key) puts
- * the List's preview beside its rows where the folder is 640px wide. `tabs` the side's
+ * default, in Table); `open` a control whose menu is down. `preview` (a FILES key, or an array of
+ * names for several picked) puts the List's preview beside its rows where the folder is 640px wide. `tabs` the side's
  * tabs with `active` up; one alone draws no strip, so `toggle` (the sidebar toggle) leads
  * the row and + and `end` close it, as sideEnd's (browser.js). `chat` false leaves Chat
  * off, as beside a chat; `controls` false leaves Files' controls off, as This Mac has
- * none; `row` passes more of toolbarRow's options. `body` replaces the folder's view
+ * none; `starred` and `cloud` name the rows with a star or a not-downloaded cloud
+ * (fileName); `row` passes more of toolbarRow's options. `body` replaces the folder's view
  * (thisMacView for This Mac), `foot` the status bar.
  */
 const filesSide = ({
@@ -333,6 +375,8 @@ const filesSide = ({
   foot,
   chat = true,
   controls = true,
+  starred,
+  cloud,
   field = {},
   row = {},
 } = {}) => {
@@ -347,23 +391,23 @@ const filesSide = ({
   const shown =
     body ??
     (searching
-      ? finderTable(list, { pick, w: room, results: true })
+      ? finderTable(list, { pick, w: room, results: true, starred, cloud })
       : view === "list"
         ? withPreview
-          ? `<div class="flex h-full"><div class="w-[340px] shrink-0">${finderList(rows, { pick })}</div>${filesPreview({ file: preview })}</div>`
-          : finderList(rows, { pick })
+          ? `<div class="flex h-full"><div class="w-[340px] shrink-0">${finderList(rows, { pick, starred, cloud })}</div>${filesPreview(Array.isArray(preview) ? { several: preview } : { file: preview })}</div>`
+          : finderList(rows, { pick, starred, cloud })
         : view === "icons"
-          ? finderGrid(rows, { pick })
+          ? finderGrid(rows, { pick, starred, cloud })
           : view === "table"
-            ? finderTable(rows, { pick, w: room })
-            : finderColumns([{ rows, pick }]));
+            ? finderTable(rows, { pick, w: room, starred, cloud })
+            : finderColumns([{ rows, pick }], { starred, cloud }));
   return `
   <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col">
     ${top.strip}
     ${toolbarRow(t, { lead: top.lead, trail: top.trail, chat, field: { crumbs, ...field }, controls: controls ? filesControls({ view, row: top.strip ? w - 12 : w, search, searched, open }) : "", ...row })}
     <div class="flex min-h-0 flex-1">
       ${hasPlaces ? finderSidebar({ on: folder }) : ""}
-      <div class="relative flex min-w-0 flex-1 flex-col"><div class="relative min-h-0 flex-1 overflow-hidden">${shown}</div>${foot ?? filesFoot(list.length, { picked: pick >= 0 ? 1 : 0, free: searching ? false : undefined })}</div>
+      <div class="relative flex min-w-0 flex-1 flex-col"><div class="relative min-h-0 flex-1 overflow-hidden">${shown}</div>${foot ?? filesFoot(list.length, { picked: [pick].flat().filter((i) => i >= 0).length, free: searching ? false : undefined })}</div>
     </div>
   </div>`;
 };
@@ -383,10 +427,13 @@ const sortMenu = ({ sort = "Name", up = true, group = "None", left = 806, top = 
     { left, top, ...at, w: 176 },
   );
 
-/** The search's Show only list, hung under the field at least 224px wide: the kinds, each with its mark. */
-const kindMenu = ({ kinds = ["folder", "html", "md", "csv", "pdf", "img"], left = 763, top = 88, ...at } = {}) => {
-  const words = { folder: "Folders", html: "HTML Documents", md: "Markdown Documents", csv: "CSV Documents", pdf: "PDF Documents", img: "Images", video: "Videos", audio: "Audio Files", xls: "Spreadsheets", zip: "Archives" };
-  return menu([{ head: "Show only" }, ...kinds.map((k) => ({ icon: fileMark(k, "text-[14px]"), label: words[k] ?? KIND_TEXT[k] }))], { left, top, ...at, w: 226 });
+/** The search's Show only list (file-system-search-field.tsx), hung under the field at least 224px wide: the kinds the folder and those in it have, each with its mark on a 28px row; `on` is the row the arrows are on. */
+const kindMenu = ({ kinds = ["folder", "html", "md", "csv", "txt", "pdf", "img", "video", "audio", "ppt", "xls", "zip"], on = -1, left = 763, top = 88, ...at } = {}) => {
+  const words = { folder: "Folders", html: "HTML Documents", md: "Markdown Documents", csv: "CSV Documents", txt: "Documents", pdf: "PDF Documents", img: "Images", video: "Videos", audio: "Audio Files", ppt: "Presentations", xls: "Spreadsheets", zip: "Archives" };
+  return popover(
+    `<div class="px-2 pt-1 pb-1 text-xs text-muted-foreground">Show only</div>${kinds.map((k, i) => `<div class="flex h-7 items-center gap-2 rounded-md px-2 text-sm ${i === on ? "bg-accent" : ""}">${fileMark(k, "text-[14px]")}${words[k] ?? KIND_TEXT[k]}</div>`).join("")}`,
+    { left, top, ...at, w: 224, p: 1 },
+  );
 };
 
 /** Files' ⋯ with nothing selected (folder-menu.tsx): New Folder, Open in Finder, Open With, then Hide or Show Sidebar. */
@@ -395,7 +442,7 @@ const folderMenu = ({ places = true, left = 552, top = 86, ...at } = {}) =>
     [
       { icon: "folder-plus", label: "New Folder", keys: "⇧⌘N" },
       "rule",
-      { icon: `<i class="ph ph-finder-logo text-[16px] text-[#1e88e5]"></i>`, label: "Open in Finder" },
+      { icon: finderIcon(), label: "Open in Finder" },
       { icon: "arrow-square-out", label: "Open With", sub: true },
       "rule",
       { icon: "sidebar-simple", label: places ? "Hide Sidebar" : "Show Sidebar" },
@@ -403,41 +450,50 @@ const folderMenu = ({ places = true, left = 552, top = 86, ...at } = {}) =>
     { left, top, ...at, w: 192 },
   );
 
+/** The app a web file opens in, at a menu's 16px. */
+const SAFARI_ICON = brand("safari", "size-4");
+
 /** A file's right-click menu in a listing (use-finder-file-actions.ts): the ways to open it, Trash, the edits, Bookmarks, Copy Path and Share. `app` is the Mac app it opens in. */
 const fileMenu = ({ app = "Safari", left = 758, top = 228, ...at } = {}) =>
   menu(
     [
-      { icon: "arrow-square-out", label: "Open", keys: "⌘O" },
-      { icon: "plus-square", label: "Open in New Tab" },
+      { icon: "folder-open", label: "Open", keys: "⌘O" },
+      { icon: NEW_TAB_ICON, label: "Open in New Tab" },
       { icon: "app-window", label: "Open in New Window" },
       { icon: "square-split-horizontal", label: "Open in Split" },
-      { icon: "squares-four", label: "Open in New Tab Group" },
+      { icon: TAB_GROUP_ICON, label: "Open in New Tab Group" },
       "rule",
-      { icon: "compass", label: `Open in ${app}` },
+      { icon: SAFARI_ICON, label: `Open in ${app}` },
       { icon: "arrow-square-out", label: "Open With", sub: true },
       "rule",
       { icon: `<i class="ph ph-trash text-[16px] text-destructive"></i>`, label: "Move to Trash", keys: "⌘⌫", danger: true },
       "rule",
       { icon: "pencil-simple", label: "Rename", keys: "↩" },
       { icon: "copy", label: "Copy", keys: "⌘C" },
-      { icon: "copy-simple", label: "Duplicate", keys: "⌘D" },
+      { icon: DUPLICATE_ICON, label: "Duplicate", keys: "⌘D" },
       { icon: "eye", label: "Preview", keys: "Space" },
       { icon: "info", label: "Info", keys: "⌘I" },
       "rule",
       { icon: "star", label: "Add to Bookmarks" },
-      { icon: "link", label: "Copy Path", keys: "⌥⌘C" },
+      { icon: "copy", label: "Copy Path", keys: "⌥⌘C" },
       { icon: "export", label: "Share..." },
     ],
-    { left, top, ...at, w: 214 },
+    { left, top, ...at, w: 215 },
   );
 
-/** The Info card (file-info.tsx) over a listing: the file's picture, name and kind with ×, then Title, Size, Where, Created, Modified and Opens with. `file` is a FILES key. */
-const fileInfoCard = ({ file = "comparison", title = "Our plans against three competitors", size = "40 KB", where = ["mac-user", "Instrument"], app = "Safari", left = 700, top = 136, ...at } = {}) => {
+/** The Info card (file-info.tsx) over a listing: the file's picture, name and kind with ×, then Title, Size, Where, Created, Modified and Opens with. `file` is a FILES key. Several (`several`, their names) show as a stack, "3 items" and the folder they share, then Size, `kinds`, Where and Modified. */
+const fileInfoCard = ({ file = "comparison", title = "Our plans against three competitors", size = "40 KB", where = ["mac-user", "Instrument"], app = "Safari", several, kinds = "2 HTML Documents, 1 CSV Document", left = 700, top = 136, ...at } = {}) => {
   const f = FILES[file];
-  const row = (k, v) => `<div class="flex gap-3 py-1 text-[13px]"><span class="w-20 shrink-0 text-muted-foreground">${k}</span><span class="min-w-0 flex-1">${v}</span></div>`;
-  const path = where.map((c, i) => `${i === 0 ? `<i class="ph ph-house text-[12px]"></i> ` : ""}${c}`).join(` <i class="ph ph-caret-right text-[8px] text-muted-foreground"></i> `);
+  const row = (k, v) => `<div class="flex gap-2 py-1 text-[13px] leading-[18px]"><span class="w-21 shrink-0 text-muted-foreground">${k}</span><span class="min-w-0 flex-1">${v}</span></div>`;
+  const path = where.map((c, i) => `${i === 0 ? `<i class="ph ph-house text-[12px]"></i> ` : ""}${c}`).join(pathSeparator);
+  const dates = "Dec 8, 2026 at 1:25 PM";
+  if (several)
+    return popover(
+      `<div class="flex items-center gap-3 border-b border-border p-3">${fileStack(several, { w: 44 })}<div class="min-w-0 flex-1"><div class="text-sm font-medium">${several.length} items</div><div class="truncate text-xs text-muted-foreground">In ${where.at(-1)}</div></div><i class="ph ph-x self-start text-[14px] text-muted-foreground"></i></div><div class="px-3 py-2">${row("Size", size)}${row("Kinds", kinds)}${row("Where", path)}${row("Modified", dates)}</div>`,
+      { left, top, ...at, w: 296, p: 0 },
+    );
   return popover(
-    `<div class="flex items-center gap-3 border-b border-border p-3">${fileThumb(f.title, { w: 44 })}<div class="min-w-0 flex-1"><div class="truncate text-sm font-medium">${f.title}</div><div class="text-xs text-muted-foreground">${KIND_TEXT[f.kind]}</div></div><i class="ph ph-x self-start text-[14px] text-muted-foreground"></i></div><div class="px-3 py-2">${row("Title", title)}${row("Size", size)}${row("Where", path)}${row("Created", "Dec 8, 2026 at 1:25 PM")}${row("Modified", "Dec 8, 2026 at 1:25 PM")}${row("Opens with", `<i class="ph ph-compass text-[13px] text-[#1e88e5]"></i> ${app}`)}</div>`,
+    `<div class="flex items-center gap-3 border-b border-border p-3">${fileThumb(f.title, { w: 44, h: 57 })}<div class="min-w-0 flex-1"><div class="truncate text-sm font-medium">${f.title}</div><div class="text-xs text-muted-foreground">${KIND_TEXT[f.kind]}</div></div><i class="ph ph-x self-start text-[14px] text-muted-foreground"></i></div><div class="px-3 py-2">${row("Title", title)}${row("Size", size)}${row("Where", path)}${row("Created", dates)}${row("Modified", dates)}${row("Opens with", `<span class="mr-1 inline-block align-[-2px]">${brand("safari", "size-3.5")}</span>${app}`)}</div>`,
     { left, top, ...at, w: 296, p: 0 },
   );
 };
@@ -447,13 +503,13 @@ const fileInfoCard = ({ file = "comparison", title = "Our plans against three co
  * foot with its size, zoom out, the slider, zoom in and the zoom's percentage with its
  * menu. `body` is the picture (a site's page by default, as a screenshot).
  */
-const imageView = ({ body = PAGES.zendesk(), size = "2400 × 1500 · 144 KB", zoom = "26%", at = 0.15 } = {}) => `
+const imageView = ({ body = PAGES.zendesk(), size = "2400 × 1500 · 144 KB", zoom = "26%", at = 0 } = {}) => `
   <div class="flex h-full flex-col bg-foreground/6">
     <div class="grid min-h-0 flex-1 place-items-center p-6"><div class="aspect-[8/5] w-full overflow-hidden bg-white shadow-xs ring-1 ring-black/10">${body}</div></div>
     <div class="flex h-10 shrink-0 items-center gap-2 border-t border-border/60 bg-background px-3">
       <span class="min-w-0 truncate text-xs text-muted-foreground tabular-nums">${size}</span>
       <div class="ml-auto flex shrink-0 items-center gap-1 text-muted-foreground">
-        <span class="grid size-7 place-items-center"><i class="ph ph-magnifying-glass-minus text-[16px]"></i></span>
+        <span class="grid size-7 place-items-center ${at ? "" : "opacity-50"}"><i class="ph ph-magnifying-glass-minus text-[16px]"></i></span>
         <span class="relative mx-1 flex h-5 w-32 items-center"><span class="h-1 w-full rounded-full bg-foreground/12"></span><span class="absolute left-0 h-1 rounded-full bg-foreground/45" style="width:${at * 100}%"></span><span class="absolute size-3.5 rounded-full bg-white shadow-sm ring-1 ring-foreground/20" style="left:calc(${at * 100}% - 7px)"></span></span>
         <span class="grid size-7 place-items-center"><i class="ph ph-magnifying-glass-plus text-[16px]"></i></span>
         <span class="ml-1 flex h-7 min-w-14 items-center justify-center gap-0.5 rounded-md px-1.5 text-xs text-foreground tabular-nums">${zoom}<i class="ph ph-caret-down text-[10px] opacity-60"></i></span>
@@ -478,8 +534,8 @@ const imageZoomMenu = ({ fit = true, left = 816, top = 520, ...at } = {}) =>
  * A file in its own tab (files-screen.tsx), inside its card: the toolbar row with the
  * file's path (`crumbs`, the file last), then the file itself (`body`, its page from
  * PAGES by default, imageView for a picture), with no bar between. `file` is a FILES
- * key; `tabs`, `active`, `toggle`, `end`, `chat` and `row` as filesSide's (`row: {
- * arrows: false }` for a file on its own address, with no history).
+ * key; `tabs`, `active`, `toggle`, `end`, `chat` and `row` as filesSide's (a
+ * web file's row leads with reload too: `row: { reload: true }`).
  */
 const fileSide = ({ file = "board", crumbs, body, tabs, active = 0, toggle = false, end = "panel", chat = true, field = {}, row = {} } = {}) => {
   const t = { file, title: FILES[file].title };

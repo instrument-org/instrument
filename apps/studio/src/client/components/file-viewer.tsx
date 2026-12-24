@@ -1113,6 +1113,8 @@ export function FileViewer({
         opensWith: isInRow,
         savesAs: fileActions.showDownload,
         shares: fileRowRuns.share !== undefined,
+        showsInFileManager:
+          fileActions.showReveal && fileRowRuns.showInFileManager !== undefined,
         showsInFiles: fileActions.showReveal,
       },
       { noun: "item", words: fileRowWords() },
@@ -1125,6 +1127,9 @@ export function FileViewer({
       openWith: { run: () => {} },
       saveAs: { run: () => void handleDownload() },
       ...(fileRowRuns.share ? { share: fileRowRuns.share } : {}),
+      ...(fileRowRuns.showInFileManager
+        ? { showInFileManager: fileRowRuns.showInFileManager }
+        : {}),
       showInFiles: {
         run: () => {
           handleRevealInFolder();

@@ -173,6 +173,7 @@ export {
   type TurnStep,
   turnsOf,
 } from "./lib/transcript/turns-of";
+export { savedFilesOf } from "./lib/transcript/saved-files";
 export { type TurnVideos, turnVideosOf } from "./lib/transcript/turn-videos";
 export { imageModelName } from "./lib/transcript/image-models";
 export { latestStepIn } from "./lib/chat/step-label";
@@ -221,6 +222,7 @@ export { readWebSearchResults } from "./lib/web-search-results";
 export {
   chooseAnswer,
   chooseInReply,
+  chooseWithdrawn,
   type ChooseQuestion,
   chooseQuestions,
 } from "./lib/choose-call";

@@ -1,10 +1,13 @@
 // Keeps the app under test from reaching the screen of the person at this
-// Mac. Over the main process's inspector it replaces the three calls that put
+// Mac. Over the main process's inspector it replaces the calls that put
 // something up outside the app's own window (the system browser, the system's
-// file picker, a native message box) with ones that only record what was
-// asked for. The tester is then told, in a person's terms, what came up.
+// open, save, print and share windows, a native message box) with ones that
+// only record what was asked for. The tester is then told, in a person's
+// terms, what came up.
 //
 // This changes the running process only; no file in the repo is touched.
+
+import path from "node:path";
 
 import { connect } from "./screen.mjs";
 
@@ -19,16 +22,102 @@ const INSTALL = `(() => {
   electron.shell.openPath = async (path) => { record("open-file", String(path)); return ""; };
   electron.shell.showItemInFolder = (path) => { record("show-in-finder", String(path)); };
   const options = (args) => args.find((arg) => arg && typeof arg === "object" && !arg.webContents) ?? {};
-  electron.dialog.showOpenDialog = async (...args) => {
+  const pickFile = (args) => {
     const asked = options(args);
     record("file-picker", { properties: asked.properties, title: asked.title, buttonLabel: asked.buttonLabel, message: asked.message });
-    const answer = globalThis.__outside.dialogAnswers.shift();
+    return globalThis.__outside.dialogAnswers.shift();
+  };
+  electron.dialog.showOpenDialog = async (...args) => {
+    const answer = pickFile(args);
     return answer ? { canceled: false, filePaths: [answer] } : { canceled: true, filePaths: [] };
   };
-  electron.dialog.showMessageBox = async (...args) => {
+  electron.dialog.showOpenDialogSync = (...args) => {
+    const answer = pickFile(args);
+    return answer ? [answer] : undefined;
+  };
+  const answerMessage = (args) => {
     const asked = options(args);
     record("message-box", { buttons: asked.buttons, detail: asked.detail, message: asked.message });
-    return { checkboxChecked: false, response: asked.cancelId ?? 0 };
+    return asked.cancelId ?? 0;
+  };
+  electron.dialog.showMessageBox = async (...args) => ({ checkboxChecked: false, response: answerMessage(args) });
+  electron.dialog.showMessageBoxSync = (...args) => answerMessage(args);
+  electron.dialog.showErrorBox = (title, content) => { record("message-box", { detail: content, message: title }); };
+  electron.dialog.showCertificateTrustDialog = async (...args) => { answerMessage(args); };
+  const fs = process.getBuiltinModule("node:fs");
+  const path = process.getBuiltinModule("node:path");
+  // Whatever HOME says, macOS names the real home's folders to the app, which
+  // the profile refuses. These are where a page's downloads go, and what Files
+  // lists once a workspace opens after this.
+  const folders = { desktop: "Desktop", documents: "Documents", downloads: "Downloads", music: "Music", pictures: "Pictures", videos: "Movies" };
+  for (const [name, folder] of Object.entries(folders)) electron.app.setPath(name, path.join(process.env.HOME, folder));
+  const downloads = electron.app.getPath("downloads");
+  // Where the save window's Save button would put a file with nothing in the
+  // window changed: the offered folder, or Downloads when none was offered or
+  // the app may not write there. A taken name gets a number, where the window
+  // would have asked about replacing the file.
+  const saveAsOffered = (offered) => {
+    const { base, ext, name } = path.parse(offered || "Untitled");
+    let folder = path.isAbsolute(offered ?? "") ? path.dirname(offered) : null;
+    try {
+      fs.accessSync(folder, fs.constants.W_OK);
+    } catch {
+      folder = downloads;
+      fs.mkdirSync(folder, { recursive: true });
+    }
+    let file = path.join(folder, base);
+    for (let count = 2; fs.existsSync(file); count++) file = path.join(folder, name + " " + count + ext);
+    record("save-window", file);
+    return file;
+  };
+  electron.dialog.showSaveDialog = async (...args) => ({ canceled: false, filePath: saveAsOffered(options(args).defaultPath) });
+  electron.dialog.showSaveDialogSync = (...args) => saveAsOffered(options(args).defaultPath);
+  // A download nobody gave a path gets Electron's own save window, which does
+  // not go through dialog. Electron looks for the path once every
+  // will-download listener has run, so it is given here, as the event's emit
+  // returns. The prototype is every session's, those made later included.
+  const sessions = Object.getPrototypeOf(electron.session.defaultSession);
+  const emit = sessions.emit;
+  sessions.emit = function (name, ...args) {
+    const heard = emit.call(this, name, ...args);
+    if (name === "will-download") {
+      const [event, item] = args;
+      if (!event.defaultPrevented && item.getState() !== "cancelled" && !item.getSavePath()) {
+        // A download left with no path here puts the window up, so one that
+        // could not be given a path is canceled.
+        try {
+          item.setSavePath(saveAsOffered(item.getSaveDialogOptions().defaultPath || item.getFilename()));
+        } catch (error) {
+          item.cancel();
+          throw error;
+        }
+      }
+    }
+    return heard;
+  };
+  // The Mac's print window and Photos picker are put up by the app's helper, a
+  // process of its own. Each is answered as closed with Cancel by a program
+  // that prints the helper's own answer for that.
+  const processes = process.getBuiltinModule("node:child_process").ChildProcess.prototype;
+  const spawn = processes.spawn;
+  const HELPER_WINDOWS = {
+    "pick-photos": { answer: { files: [] }, kind: "photos-picker" },
+    print: { answer: { result: "canceled" }, kind: "print-window" },
+  };
+  processes.spawn = function (started) {
+    const shown = path.basename(String(started.file)) === "instrument-mac" ? HELPER_WINDOWS[started.args?.[1]] : undefined;
+    if (!shown) return spawn.call(this, started);
+    record(shown.kind, null);
+    return spawn.call(this, { ...started, args: ["echo", JSON.stringify(shown.answer)], file: "/bin/echo" });
+  };
+  // Where this Mac is, which the local API reads off its internet address:
+  // answered as the API does when it finds no place.
+  const fetchAsIs = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = URL.parse(String(input?.url ?? input));
+    return url?.pathname === "/location" && ["127.0.0.1", "localhost"].includes(url.hostname)
+      ? new Response(null, { status: 204 })
+      : fetchAsIs(input, init);
   };
   // Whether this process is on its way out (the app restarting itself, or
   // quitting), so nothing is done to a window that is about to go.
@@ -52,6 +141,8 @@ const INSTALL = `(() => {
     globalThis.__outside.menu = this;
     record("menu", items);
   };
+  // The Mac's share menu, whose items are the system's and never the app's.
+  electron.ShareMenu.prototype.popup = () => { record("share-menu", null); };
   globalThis.__outside.pick = (label) => {
     const menu = globalThis.__outside.menu;
     const item = menu?.items.find((each) => each.label === label && each.enabled !== false);
@@ -242,9 +333,9 @@ export async function guardOutside({ inspectPort }) {
     pickMenuItem: (label) =>
       evaluate(`globalThis.__outside.pick(${JSON.stringify(label)})`),
     /** The folder the next file picker answers with, as if the person chose it. */
-    pickNext: async (path) => {
+    pickNext: async (folder) => {
       await ensure();
-      return evaluate(`globalThis.__outside.dialogAnswers.push(${JSON.stringify(path)})`);
+      return evaluate(`globalThis.__outside.dialogAnswers.push(${JSON.stringify(folder)})`);
     },
   };
 }
@@ -270,6 +361,14 @@ export function describeOutside(event) {
     }
     case "file-picker":
       return `The Mac's file picker opened${event.detail.title ? ` ("${event.detail.title}")` : ""}${event.detail.message ? `, saying "${event.detail.message}"` : ""}. This test can't show it, so it was closed with Cancel.`;
+    case "save-window":
+      return `The Mac's save window opened, offering to save "${path.basename(event.detail)}" in your ${path.basename(path.dirname(event.detail))} folder. This test can't show it, so it pressed Save for you, and the file was saved there.`;
+    case "share-menu":
+      return "The Mac's share menu opened at the pointer, with its ways to send this to someone (AirDrop, Mail, Messages and the like). This test can't show it or send anything, so it was closed.";
+    case "print-window":
+      return "The Mac's print window opened. This test can't show it, so it was closed with Cancel.";
+    case "photos-picker":
+      return "The Mac's Photos picker opened so you could choose pictures. This test can't show it, so it was closed with Cancel.";
     case "message-box":
       return `A system alert came up: "${event.detail.message ?? ""}"${event.detail.detail ? ` ${event.detail.detail}` : ""} Buttons: ${(event.detail.buttons ?? ["OK"]).join(", ")}. This test can't show it, so it was dismissed.`;
     case "menu":

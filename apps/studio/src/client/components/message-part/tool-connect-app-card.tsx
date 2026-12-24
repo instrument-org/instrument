@@ -87,8 +87,8 @@ const LIST = new Intl.ListFormat("en", { type: "conjunction" });
  * is its app's connection record, live, so it says what happened wherever it
  * is seen and long after the call returned, and it changes where it stands.
  * Once every app is answered, the card gives way to a line for each connected
- * one. Written past with apps left, it says what was connected, and the rest
- * still offer their sign-in.
+ * one. Written past, a box of one app only loses its Not now; one of several
+ * says what was connected, and the rest still offer their sign-in.
  */
 export function ConnectAppCard({
   asked,
@@ -258,9 +258,9 @@ export function ConnectAppCard({
     });
   }
 
-  // Written past with apps left: what connected, and the others still offering
-  // their sign-in.
-  if (apps.data !== undefined && isMovedPast) {
+  // Several, written past with some left: what connected, and the others
+  // still offering their sign-in.
+  if (apps.data !== undefined && isMovedPast && onlyAlone === undefined) {
     return (
       <ChatBox>
         <ChatBoxHead
@@ -361,8 +361,10 @@ export function ConnectAppCard({
             }
           : {})}
         adoptsTab={isLive && status === "open" && kindOf(row) === "web"}
-        {...(onlyAlone && { box: { notNow: skipLeft, reason, title } })}
-        isLit={row === lit}
+        {...(onlyAlone && {
+          box: { notNow: isMovedPast ? null : skipLeft, reason, title },
+        })}
+        isLit={row === lit && !isMovedPast}
         row={row}
         status={status}
       />

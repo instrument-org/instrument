@@ -3271,6 +3271,23 @@ The user's last message was being answered on Studio Mac, which stopped partway;
 ]
 `;
 
+exports[`the notes a stored data part renders > openQuestions 1`] = `
+[
+  [
+    "<user_message>",
+    "First",
+    "data-openQuestions",
+    "</user_message>",
+    "
+<instrument-system-note>
+Still open on your own card, unanswered:
+- <id>: "Which planet is your favorite?"
+Before you reply, check each against what just happened. If that settled it, so that no answer would change what you do, take it down with \`instrument question withdraw <id>\`. If their answer still decides something, leave it up: the user can still answer.
+</instrument-system-note>",
+  ],
+]
+`;
+
 exports[`the notes a stored data part renders > outputLimit 1`] = `
 [
   [

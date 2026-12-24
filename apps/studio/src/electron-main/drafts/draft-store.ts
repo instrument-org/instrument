@@ -48,6 +48,9 @@ import { freeNameIn } from "./free-name";
  */
 export const PHONE_DRAFTS_RECHECK_MS = ms("15 seconds");
 
+/** How long after a draft could not be written it is written again. */
+export const UNSAVED_RETRY_MS = ms("5 seconds");
+
 /** An id a window made, which one draft or one pasted item is known by. */
 const IdSchema = z.string().regex(/^[\w-]+$/);
 
@@ -170,6 +173,9 @@ export function createDraftStore({
    */
   const unsentAsks = new Set<string>();
   const sendingAsked = new Set<string>();
+  /** The drafts whose last write failed, by id: only this store has their latest words. */
+  const unsaved = new Set<string>();
+  let retry: NodeJS.Timeout | undefined;
 
   const snapshot = (): DraftsSnapshot => {
     const unsent = drafts.flatMap((draft) =>
@@ -286,10 +292,35 @@ export function createDraftStore({
           entry.id === draft.id ? { ...entry, folder: made.dir } : entry,
         );
       }
-      return save(draft);
+      const saved = save(draft);
+      unsaved.delete(draft.id);
+      return saved;
     } catch (error) {
-      logger.error(`Could not write draft ${draft.id}`, error);
+      if (!unsaved.has(draft.id)) {
+        logger.error(`Could not write draft ${draft.id}`, error);
+      }
+      unsaved.add(draft.id);
+      retry ??= setTimeout(saveUnsaved, UNSAVED_RETRY_MS).unref();
       return undefined;
+    }
+  };
+
+  /** Writes each draft whose last write failed, and again later those that fail again. */
+  const saveUnsaved = () => {
+    clearTimeout(retry);
+    retry = undefined;
+    const before = drafts;
+    refresh(unsaved);
+    for (const id of unsaved) {
+      const draft = drafts.find((entry) => entry.id === id);
+      if (draft === undefined) {
+        unsaved.delete(id);
+      } else {
+        write(draft, { force: false });
+      }
+    }
+    if (drafts !== before) {
+      onChange(snapshot());
     }
   };
 
@@ -583,6 +614,8 @@ export function createDraftStore({
     },
 
     reconcile,
+
+    saveUnsaved,
 
     snapshot,
 

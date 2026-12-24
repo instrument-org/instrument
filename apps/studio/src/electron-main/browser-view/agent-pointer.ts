@@ -14,10 +14,10 @@ import { isDrivenByWorkingAgent } from "./workspace-browser";
  * The agent's pointer: a dart drawn in the page where an agent works, so the
  * person watching the tab sees where it moves, clicks, types and scrolls. It
  * comes in when an agent starts working in the page, stays at the last place
- * it acted for as long as an agent with a turn running has driven the tab, a
- * light passing through it while the agent thinks, and goes once none has. It
- * ripples where it presses, gives way to a caret where the agent's typing goes,
- * and names the shortcuts it presses.
+ * it acted for as long as an agent with a turn running has driven the tab,
+ * floating with a light passing through it while the agent thinks, and goes
+ * once none has. It ripples where it presses, gives way to a caret where the
+ * agent's typing goes, and names the shortcuts it presses.
  *
  * It is drawn the way a browser extension's content script draws over a page:
  * from a world of its own, so the page's scripts cannot reach its state, into
@@ -487,10 +487,22 @@ const POINTER_SOURCE = String.raw`function (config) {
   const TAG_Y = 12.4;
   // How long a key's name stays on the tag after the press.
   const KEY_NAME_MS = 1400;
-  // While the agent thinks, a band of light crosses the resting dart, as the
-  // glint crosses the chat's working line: from this long after an act, once
-  // each GLINT_MS, in as many steps as draw it at 30 fps.
-  const GLINT_AFTER_MS = 550;
+  // How long after an act the dart starts to idle: exactly still until then,
+  // so the act lands on its point, then floating with light crossing it.
+  const IDLE_AFTER_MS = 550;
+  // The float: the dart sways, bobs and tilts on one slow loop, easing in, and
+  // back to its point by the time the shortest glide lands. Lengths are in the
+  // pointer's px, tilt in deg.
+  const FLOAT_MS = 4000;
+  const SWAY = 1.65;
+  const BOB = 1.95;
+  const LIFT = 1.65;
+  const TILT = 2.5;
+  const FLOAT_IN_MS = 800;
+  const FLOAT_OUT_MS = 140;
+  const FLOAT_FRAME_MS = 100;
+  // The glint: a band of light crosses the dart, as it crosses the chat's
+  // working line, once each GLINT_MS, in as many steps as draw it at 30 fps.
   const GLINT_MS = 1700;
   const GLINT_PASS = 0.72;
   const GLINT_STEPS = 36;
@@ -705,9 +717,10 @@ const POINTER_SOURCE = String.raw`function (config) {
     nudgeV: 0,
     raf: 0,
     last: 0,
-    // The wait before the glint, and the glint once it runs.
+    // The wait before the dart idles, and the glint and float once they run.
     rest: 0,
     glint: null,
+    floats: [],
     caretOn: false,
     caretUntil: 0,
     blink: null,
@@ -755,20 +768,62 @@ const POINTER_SOURCE = String.raw`function (config) {
     tag.style.top = (below ? -s.tagH - 4 : TAG_Y) + "px";
   };
 
-  const stopGlint = () => {
+  // The float's keyframes from one time on its loop to another, at a strength
+  // from 0 to 1 for each time.
+  const floatFrames = (from, to, strength) => {
+    const frames = [];
+    for (let ms = from; ms <= to; ms += FLOAT_FRAME_MS) {
+      const phase = (ms / FLOAT_MS) * Math.PI * 2;
+      const by = strength(ms);
+      const x = SWAY * Math.sin(phase) * by;
+      const y = (BOB * Math.cos(phase) - LIFT) * by;
+      frames.push({ translate: x + "px " + y + "px", rotate: TILT * Math.cos(phase) * by + "deg" });
+    }
+    return frames;
+  };
+  // The tag floats with the dart but stays level.
+  const animateFloat = (frames, timing) => [
+    pose.animate(frames, timing),
+    tag.animate(frames.map(({ translate }) => ({ translate })), timing),
+  ];
+  const startFloat = () => {
+    s.floats = [
+      ...animateFloat(
+        floatFrames(0, FLOAT_IN_MS, (ms) => smooth(0, FLOAT_IN_MS, ms)),
+        { duration: FLOAT_IN_MS },
+      ),
+      ...animateFloat(
+        floatFrames(FLOAT_IN_MS, FLOAT_IN_MS + FLOAT_MS, () => 1),
+        { delay: FLOAT_IN_MS, duration: FLOAT_MS, iterations: Infinity },
+      ),
+    ];
+  };
+  const stopFloat = () => {
+    if (!s.floats.length) return;
+    const { translate, rotate } = getComputedStyle(pose);
+    for (const animation of s.floats) animation.cancel();
+    s.floats = [];
+    animateFloat(
+      [{ translate, rotate }, { translate: "0px 0px", rotate: "0deg" }],
+      { duration: FLOAT_OUT_MS, easing: "ease-out" },
+    );
+  };
+  const stopIdle = () => {
     clearTimeout(s.rest);
+    stopFloat();
     glint.setAttribute("opacity", "0");
     if (s.glint) {
       s.glint.cancel();
       s.glint = null;
     }
   };
-  // The dart is still from here, and the glint starts if nothing follows. It
-  // plays on the bar alone, so a resting pointer runs no script.
+  // The dart is still from here, and idles if nothing follows. The float and
+  // the glint are animations, so an idle pointer runs no script.
   const rest = () => {
-    stopGlint();
+    stopIdle();
     s.rest = setTimeout(() => {
       if (!s.shown || s.pressed || s.flight || s.caretOn || still()) return;
+      startFloat();
       glint.setAttribute("opacity", "1");
       s.glint = bar.animate(
         [
@@ -778,7 +833,7 @@ const POINTER_SOURCE = String.raw`function (config) {
         ],
         { duration: GLINT_MS, iterations: Infinity },
       );
-    }, GLINT_AFTER_MS);
+    }, IDLE_AFTER_MS);
   };
 
   const frame = (now) => {
@@ -881,7 +936,7 @@ const POINTER_SOURCE = String.raw`function (config) {
   const fly = (x, y) =>
     new Promise((resolve) => {
       if (s.flight) s.flight.resolve();
-      stopGlint();
+      stopIdle();
       const dx = x - s.x;
       const dy = y - s.y;
       const d = Math.hypot(dx, dy);
@@ -958,7 +1013,7 @@ const POINTER_SOURCE = String.raw`function (config) {
     s.leaving = true;
     s.pressed = false;
     clearTimeout(s.unname);
-    stopGlint();
+    stopIdle();
     hideCaret();
     body.style.transition = "opacity 260ms ease-in";
     body.style.opacity = "0";

@@ -137,6 +137,8 @@ export function FileActionsMenuItems({
         previews: opening !== undefined && fileRows.preview !== undefined,
         savesAs: fileActions.showDownload,
         shares: fileRows.share !== undefined,
+        showsInFileManager:
+          fileActions.showReveal && fileRows.showInFileManager !== undefined,
         showsInFiles: fileActions.showReveal,
       },
       { noun: "item", words: fileRowWords() },
@@ -154,6 +156,9 @@ export function FileActionsMenuItems({
       ...(fileRows.preview ? { preview: fileRows.preview } : {}),
       saveAs: { run: () => void downloadFile(file) },
       ...(fileRows.share ? { share: fileRows.share } : {}),
+      ...(fileRows.showInFileManager
+        ? { showInFileManager: fileRows.showInFileManager }
+        : {}),
       showInFiles: {
         run: () => {
           void showInFolder(file.hostPath, { kind: "file" });

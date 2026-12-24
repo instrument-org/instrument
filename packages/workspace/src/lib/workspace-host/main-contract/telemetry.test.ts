@@ -69,23 +69,23 @@ describe("what the host tells main about errors and drafts", () => {
       },
     });
 
+    const shown = { body: "Check that reply.", title: "Claude missed part" };
     served.reportUnseenError?.(
       new Error("History left out", { cause: new QuotaError("cut short") }),
-      "claude-history",
-      { area: "ai-gateway", data: { given: 9, read: 7 } },
+      { context: { area: "ai-gateway", data: { given: 9, read: 7 } }, shown },
     );
 
     await expect.poll(() => reported.length).toBe(1);
-    const [error, surface, context] = reported[0] ?? [];
+    const [error, about] = reported[0] ?? [];
     expect(error).toBeInstanceOf(Error);
     expect(error).toMatchObject({
       cause: { code: "QUOTA", message: "cut short" },
       message: "History left out",
     });
-    expect([surface, context]).toEqual([
-      "claude-history",
-      { area: "ai-gateway", data: { given: 9, read: 7 } },
-    ]);
+    expect(about).toEqual({
+      context: { area: "ai-gateway", data: { given: 9, read: 7 } },
+      shown,
+    });
   });
 
   it("tells main of drafts and errors in the order the host said them", async () => {

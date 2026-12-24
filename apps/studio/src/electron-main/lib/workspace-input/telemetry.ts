@@ -1,6 +1,9 @@
 import { type WorkspaceInput } from "@instrument-org/workspace/electron";
 
-import { captureFor } from "@/electron-main/lib/capture-server-exception";
+import {
+  captureFor,
+  captureServerException,
+} from "@/electron-main/lib/capture-server-exception";
 import { recordPlatformRefusal } from "@/electron-main/lib/platform-refusals";
 import { reportUnseenError } from "@/electron-main/lib/report-unseen-error";
 
@@ -12,12 +15,11 @@ export function telemetryInput(): Pick<
   return {
     captureException: captureFor("workspace"),
     reportPlatformRefusal: recordPlatformRefusal,
-    reportUnseenError: (error, surface, context) => {
-      void reportUnseenError(
+    reportUnseenError: (error, about) => {
+      reportUnseenError(
         error instanceof Error ? error : new Error(String(error)),
-        surface,
-        context,
-      );
+        about,
+      ).catch(captureServerException);
     },
   };
 }

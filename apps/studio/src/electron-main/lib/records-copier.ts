@@ -3,6 +3,7 @@ import {
   type DeviceId,
   spawnCopier,
 } from "@instrument-org/workspace/electron";
+import { APP_NAME } from "@instrument-org/shared";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { app } from "electron";
 import ms from "ms";
@@ -10,8 +11,10 @@ import path from "node:path";
 
 import { threadPoolEnv } from "@/electron-main/thread-pool";
 import { logger } from "./electron-logger";
+import { captureServerException } from "./capture-server-exception";
 import { workspaceMachineDir } from "./get-workspace-folder";
 import { recordsCopierLauncherPath } from "./mac-native";
+import { reportUnseenError } from "./report-unseen-error";
 import { workspaceDbFileOf } from "./workspaces";
 
 /** The copier's entry, built beside the main process's own (`electron.vite.config.ts`). */
@@ -57,6 +60,15 @@ export function startRecordsCopier({
     machineDir,
     onError: (error) => {
       logger.warn("Records copier:", error);
+    },
+    onKeepsEnding: (error) => {
+      void reportUnseenError(error, {
+        context: { area: "workspace" },
+        shown: {
+          body: `Your latest chats are saved on this computer, but may be missing from your ${APP_NAME} folder and your other computers. A report helps the ${APP_NAME} team find out why.`,
+          title: "Chats aren’t syncing",
+        },
+      }).catch(captureServerException);
     },
     onNote: (message) => {
       logger.info(`Records copier: ${message}`);

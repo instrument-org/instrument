@@ -85,7 +85,7 @@ import {
   TURN_GAP,
 } from "./row-gaps";
 import { RUNNING_LINE_ROOM } from "./running-line";
-import { StoppedLine } from "./stopped-line";
+import { StoppedFiles, StoppedLine, useStoppedFiles } from "./stopped-line";
 import { useStage } from "./stage/stage-context";
 import { renderDataPart } from "./note-part";
 import { PageTakeoverNote } from "./page-takeover-note";
@@ -634,8 +634,16 @@ function TurnBody({
   const isUnderWords = shown
     .slice(cardAt + 1)
     .some((row) => row.kind === "text");
-  const card =
+  const hasStopped = turn.phase !== "working" && !isHolding;
+  const savedFiles = useStoppedFiles(turn);
+  const stoppedFiles = isLast && hasStopped ? savedFiles : [];
+  const workCard =
     isFolded || !hasCard || isUnderWords ? undefined : workCardOf(turn);
+  // The files a stopped turn saved have cards of their own under it.
+  const card =
+    workCard?.kind === "files" && stoppedFiles.length > 0
+      ? undefined
+      : workCard;
   const cardOpens = useCardOpens(card !== undefined && !isCardAway);
   const { onFoldClosed, pinnedRow } = usePinnedRow(turn, isFolded);
   const { drawn, onDraws } = useDrawnRows();
@@ -752,7 +760,6 @@ function TurnBody({
     "divider",
     turn.computerLine && <ComputerLineRow line={turn.computerLine} />,
   );
-  const hasStopped = turn.phase !== "working" && !isHolding;
   const under = [
     ...still(
       "thinking",
@@ -770,6 +777,13 @@ function TurnBody({
       ),
     ),
     ...still("stopped", "line", isLast && hasStopped && <StoppedLine />),
+    ...still(
+      "stopped-files",
+      "box",
+      stoppedFiles.length > 0 && (
+        <StoppedFiles chatId={chatId} paths={stoppedFiles} turnId={turn.id} />
+      ),
+    ),
     // Over the footer, so it stays where it is when the image it was for
     // goes on in a turn below.
     ...still(

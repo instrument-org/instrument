@@ -50,6 +50,7 @@ const LINK_ROW_ICONS: Record<
   rename: PencilSimpleIcon,
   saveAs: ArrowLineDownIcon,
   share: ExportIcon,
+  showInFileManager: RevealInFolderIcon,
   showInFiles: RevealInFolderIcon,
   showPackageContents: FolderOpenIcon,
   trash: TrashIcon,

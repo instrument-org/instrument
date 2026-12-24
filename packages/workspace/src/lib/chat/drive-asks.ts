@@ -67,9 +67,11 @@ import {
   changeAsk,
   chatAskStates,
   computerName,
+  dismissAsk,
   releaseQuestions,
   thisDevice,
 } from "./asks";
+import { askLine } from "../choose-call";
 import { isWorking } from "./activity";
 import { listChatIds } from "./chat-records";
 import { chatAskStatesOf } from "./chats";
@@ -191,7 +193,7 @@ async function step(
     // A question written past was answered in that message, which the call
     // records for the card to say.
     if (state.replied && ask.kind === "question") {
-      await markAnsweredInReply(chatId, ask);
+      await markClosedUnanswered(chatId, ask, { inReply: true });
     }
     return close(chatId, ask.id, { kind: "left" }, undefined, true);
   }
@@ -569,10 +571,14 @@ async function writeOntoCall(
   }
 }
 
-/** Writes onto a question's call that the person's message in the chat answered it. */
-async function markAnsweredInReply(
+/**
+ * Writes onto a question's call how its card closed with no answer on it: the
+ * person's message in the chat answered it, or the agent took it down.
+ */
+async function markClosedUnanswered(
   chatId: ChatId,
   ask: Extract<AskRecord, { kind: "question" }>,
+  how: { inReply: true } | { withdrawn: true },
 ): Promise<void> {
   const [asker] = ask.askers;
   if (asker === undefined) {
@@ -590,7 +596,7 @@ async function markAnsweredInReply(
       part.state === "output-available" &&
       "asked" in part.output &&
       part.output.answer === undefined
-        ? { ...part, output: { ...part.output, inReply: true as const } }
+        ? { ...part, output: { ...part.output, ...how } }
         : part,
   );
   if (written.isErr()) {
@@ -1222,6 +1228,39 @@ export async function declineSignInAsk(
   if (state.ask.device === thisDevice()) {
     await driveAsks(chatId, workspaceRef);
   }
+}
+
+/**
+ * Takes one of the chat's questions down unanswered, as its agent asks once
+ * what happened since has settled it, waking nobody, and answers the
+ * question. One with an answer given, or that no longer waits on the person,
+ * is refused. Only the question's own computer writes its call, so another's
+ * closes there saying no more than that it had no answer.
+ */
+export async function withdrawQuestion(
+  chatId: ChatId,
+  askId: string,
+): Promise<string> {
+  const state = (await chatAskStates(chatId)).find(
+    ({ ask }) => ask.kind === "question" && ask.id === askId,
+  );
+  if (state?.ask.kind !== "question") {
+    throw new Error(`No question of yours has the id ${askId}.`);
+  }
+  const { ask, live, pending } = state;
+  if (pending !== undefined || ask.stage.is === "taken") {
+    throw new Error(
+      "The user already answered that question. Their answer reaches you as a message of its own.",
+    );
+  }
+  if (!live) {
+    throw new Error("That question is no longer up.");
+  }
+  await dismissAsk(chatId, askId);
+  if (ask.device === thisDevice()) {
+    await markClosedUnanswered(chatId, ask, { withdrawn: true });
+  }
+  return askLine(ask.questions.map((question) => ({ question })));
 }
 
 /**

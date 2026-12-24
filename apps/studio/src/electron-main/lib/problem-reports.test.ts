@@ -809,6 +809,31 @@ describe("problem reports", () => {
     ).rejects.toThrow("Check your connection and try again.");
   });
 
+  // What Help says of an error can name a chat, which a report never does.
+  it("never sends what Help says of an error", async () => {
+    const send = vi.fn((_url: string, _init: RequestInit) =>
+      Promise.resolve(Response.json({ id: "r1" })),
+    );
+    vi.stubGlobal("fetch", send);
+    const problem = {
+      details: "details",
+      fingerprint: "error:f1",
+      kind: "error" as const,
+      lastAt: 5,
+      shown: { body: "Check the reply in “Trip to Oslo”.", title: "Missed" },
+      title: "History left out",
+    };
+
+    expect(await reports.sendAutomatically(problem)).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+
+    preferences.sendErrorReportsAutomatically = true;
+    expect(await reports.sendAutomatically(problem)).toBe(true);
+    const body = send.mock.calls[0]?.[1].body;
+    expect(body).toContain("History left out");
+    expect(body).not.toContain("Oslo");
+  });
+
   it("holds a problem back from sending automatically while the account is unknown", async () => {
     const send = vi.fn();
     vi.stubGlobal("fetch", send);

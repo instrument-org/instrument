@@ -1351,6 +1351,30 @@ describe("the copier, through main's client", () => {
     await client.fetched();
   });
 
+  it("says once that the copier keeps ending", async () => {
+    let starts = 0;
+    const onKeepsEnding = vi.fn();
+    const client = new CopierClient({
+      connect: () => {
+        starts += 1;
+        throw new Error("It would not start");
+      },
+      device: DEVICE_A,
+      folderDataDir: dataDir(),
+      machineDir: machineDir(),
+      onKeepsEnding,
+      restartDelaysMs: [0],
+    });
+    client.start();
+    closing.push({ close: () => client.stop() });
+
+    await expect.poll(() => starts).toBeGreaterThan(8);
+    expect(onKeepsEnding).toHaveBeenCalledOnce();
+    expect(onKeepsEnding.mock.calls[0]?.[0]).toMatchObject({
+      cause: { message: "It would not start" },
+    });
+  });
+
   // Main moves an unreadable workspace.db aside and makes it again; the
   // copier doing so too could move aside the file main just made.
   it("leaves an unreadable workspace.db where it is for main to move aside", () => {

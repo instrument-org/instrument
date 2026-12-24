@@ -168,6 +168,18 @@ describe("ToolChoose", () => {
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
   });
 
+  it("says a card the agent took down is no longer needed, while the chat's asks still list it", async () => {
+    const { container } = withAsks(
+      [{ answerable: true, askers: [{ partId, sessionId }], here: true }],
+      { asked: true, withdrawn: true },
+    );
+
+    await waitFor(() => {
+      expect(container.textContent).toContain("No longer needed");
+    });
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+  });
+
   // A question that carries its card waits by the composer, so the call
   // shows no buttons of its own.
   it.each([

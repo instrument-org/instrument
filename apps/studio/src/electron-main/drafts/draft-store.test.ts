@@ -11,7 +11,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createDraftStore, PHONE_DRAFTS_RECHECK_MS } from "./draft-store";
+import {
+  createDraftStore,
+  PHONE_DRAFTS_RECHECK_MS,
+  UNSAVED_RETRY_MS,
+} from "./draft-store";
 
 vi.mock("../lib/electron-logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
@@ -1117,6 +1121,32 @@ describe("a file the app wrote into a draft's folder", () => {
     ).toBe(false);
     expect(fs.existsSync(at)).toBe(true);
     expect(fs.existsSync(fileOf())).toBe(true);
+  });
+});
+
+describe("a draft that could not be written", () => {
+  it("is written again until it is saved, with its latest words", async () => {
+    const { apply, told } = await open();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      // A file where the drafts folder goes, so none can be made in it.
+      const inTheWay = path.join(root, ".instrument");
+      fs.writeFileSync(inTheWay, "");
+      apply({ draft: draft("a", { words: "First" }), type: "create" });
+      apply({ at: DAY, id: "a", set: { words: "Second" }, type: "update" });
+      vi.advanceTimersByTime(UNSAVED_RETRY_MS);
+      expect(tree()).toEqual([".instrument"]);
+
+      fs.rmSync(inTheWay);
+      vi.advanceTimersByTime(UNSAVED_RETRY_MS);
+
+      expect(read()).toContain("Second");
+      expect(told.at(-1)?.drafts).toMatchObject([
+        { folder: path.dirname(fileOf()), words: "Second" },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

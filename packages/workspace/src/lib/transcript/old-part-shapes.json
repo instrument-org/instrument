@@ -1,6 +1,19 @@
 [
   {
     "data": {
+      "questions": [
+        {
+          "ask": "prt_01M0000000000000000000000A",
+          "question": "Which planet is your favorite?"
+        }
+      ]
+    },
+    "note": "as written on 2026-12-24",
+    "reads": "data-openQuestions",
+    "type": "data-openQuestions"
+  },
+  {
+    "data": {
       "skills": [
         { "description": "Sends a friend an invite.", "name": "app:invite" }
       ]

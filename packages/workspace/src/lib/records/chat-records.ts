@@ -9,7 +9,7 @@ import {
   INTERRUPTED_TOOL_CALL_ERROR_TEXT,
   RESTARTED_TOOL_CALL_ERROR_TEXT,
 } from "../../constants";
-import { type ChatId } from "../../schemas/chat-id";
+import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import {
   type AnswerGiven,
   type AnswerRef,
@@ -198,6 +198,8 @@ export interface ChatRecordsOptions {
   now?: () => Date;
   /** Told of what fails where no caller is waiting: a sweep's writes, a sync on the way out. */
   onError?: (error: unknown) => void;
+  /** Told once of each damaged file, or place in one, of a chat's records that could not be read. None tells `onError`. */
+  onUnread?: (error: Error, chatId: ChatId) => void;
   /**
    * The workspace's folder on this computer, which a part's paths into it
    * are kept by their place in (`part-paths.ts`). None keeps every path as
@@ -310,16 +312,17 @@ export class ChatRecords {
   readonly #keepUnpinnedBytes: number;
   readonly #launchedAt: Date | undefined;
   #live = new Map<ChatId, Map<StoreId.Session, LiveState>>();
-  /** Each line begun inside a record that a fold reported, by folder, file and byte. */
-  readonly #midRecordReported = new Set<string>();
   readonly #now: () => Date;
   readonly #onError: (error: unknown) => void;
+  readonly #onUnread: (error: Error, chatId: ChatId) => void;
   /** Chats being trashed, which take no reads or writes (`refuse`). */
   #refused = new Set<ChatId>();
   /** Chats whose interrupted calls this process has settled. */
   #swept = new Set<ChatId>();
   #throttles = new Map<string, LiveThrottle>();
   #ticket = 0;
+  /** What `onUnread` was told of, by folder, file and what was wrong. */
+  readonly #unreadTold = new Set<string>();
   #uses = 0;
   readonly #workspaceRoot: string | undefined;
 
@@ -333,6 +336,7 @@ export class ChatRecords {
     launchedAt,
     now = getCurrentDate,
     onError = noop,
+    onUnread = onError,
     workspaceRoot,
   }: ChatRecordsOptions) {
     this.#workspaceRoot = workspaceRoot;
@@ -345,33 +349,52 @@ export class ChatRecords {
     this.#launchedAt = launchedAt;
     this.#now = now;
     this.#onError = onError;
+    this.#onUnread = onUnread;
   }
 
   /**
    * A fold that reads a part's paths into the workspace and the chat's
-   * record folder (`dir`) as this computer's, and reports each line it
-   * folds that begins inside a record, once per process: a read of the chat
-   * handed bytes from the middle of a line, which loses that record.
+   * record folder (`dir`) as this computer's, and reports what of the chat
+   * it could not read, once per process: a line that begins inside a record
+   * (a read handed bytes from the middle of one), which loses that record,
+   * and a log with no header of its own, which loses the whole log. A header
+   * another build wrote in a shape of its own is no damage.
    */
   #newFold(dir: string): ChatFold {
     const root = this.#workspaceRoot;
     return new ChatFold({
       onMidRecord: (name, offset) => {
-        const key = `${dir}\0${name}\0${offset}`;
-        if (this.#midRecordReported.has(key)) {
-          return;
-        }
-        this.#midRecordReported.add(key);
-        this.#onError(
-          new Error(
-            `Chat records: ${path.basename(dir)}/${name} has a line at byte ${offset} that begins inside a record, which was not read`,
-          ),
+        this.#tellUnread(
+          dir,
+          `Chat records: ${name} has a line at byte ${offset} that begins inside a record, which was not read`,
         );
+      },
+      onRefused: (name, reason) => {
+        if (reason !== "unknown-session-header") {
+          this.#tellUnread(
+            dir,
+            `Chat records: ${name} was not read, ${reason}`,
+          );
+        }
       },
       ...(root !== undefined && {
         readPart: (part) => localPart(part, root, dir),
       }),
     });
+  }
+
+  #tellUnread(dir: string, message: string): void {
+    const key = `${dir}\0${message}`;
+    if (this.#unreadTold.has(key)) {
+      return;
+    }
+    this.#unreadTold.add(key);
+    const chatId = ChatIdSchema.safeParse(path.basename(dir));
+    if (chatId.success) {
+      this.#onUnread(new Error(message), chatId.data);
+    } else {
+      this.#onError(new Error(message));
+    }
   }
 
   /** Folds the chat if it is not yet, and keeps it until released. */

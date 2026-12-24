@@ -30,6 +30,7 @@ export namespace SessionMessageDataPart {
   export const NameSchema = z.enum([
     "actions",
     "adminAskOpen",
+    "openQuestions",
     "appEvent",
     "asks",
     "folderChanges",
@@ -159,6 +160,9 @@ export namespace SessionMessageDataPart {
     // person wrote: the card is theirs to see, the note the agent's.
     adminAskOpen: { author: "any", cadence: "event", shown: "dev" },
     appEvent: { author: "app", cadence: "event", shown: "always" },
+    // The chat's questions still open as a wake reached it: the card is the
+    // person's to see, the note the agent's.
+    openQuestions: { author: "any", cadence: "event", shown: "dev" },
     // The places the user marked in their files, as the pills they sent.
     asks: { author: "person", cadence: "event", shown: "always" },
     attachments: { author: "person", cadence: "event", shown: "hidden" },
@@ -1325,8 +1329,9 @@ export namespace SessionMessageDataPart {
           /**
            * The questions on the chat's own cards still open as the turn
            * ended, which the person has not answered: what the chat already
-           * asked, whatever the task's words say of it. Absent when none
-           * are, and on an overdue event.
+           * asked, whatever the task's words say of it. Only on events an
+           * earlier build wrote: `data-openQuestions` beside the event says
+           * it.
            */
           chatQuestions: z.array(z.string()).optional(),
           /**
@@ -2370,6 +2375,21 @@ export namespace SessionMessageDataPart {
   >;
 
   /**
+   * The questions on the chat's own cards the person had not answered as a
+   * wake about something else reached it, each by its ask's id, which the
+   * agent takes one down by.
+   */
+  const OpenQuestionsDataPartSchema = z.object({
+    questions: z
+      .array(z.object({ ask: z.string(), question: z.string() }))
+      .min(1),
+  });
+
+  export type OpenQuestionsDataPart = z.output<
+    typeof OpenQuestionsDataPartSchema
+  >;
+
+  /**
    * Whole minutes since the user last wrote in this chat, written to a
    * message they sent after a long enough silence to mean they went away and
    * came back.
@@ -2724,6 +2744,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.folderSkills]: FolderSkillsDataPartSchema,
     [NameSchema.enum.pageTakeover]: PageTakeoverDataPartSchema,
     [NameSchema.enum.adminAskOpen]: AdminAskOpenDataPartSchema,
+    [NameSchema.enum.openQuestions]: OpenQuestionsDataPartSchema,
     [NameSchema.enum.permissionAnswer]: PermissionAnswerDataPartSchema,
     [NameSchema.enum.printAnswer]: PrintAnswerDataPartSchema,
     [NameSchema.enum.questionAnswer]: QuestionAnswerDataPartSchema,

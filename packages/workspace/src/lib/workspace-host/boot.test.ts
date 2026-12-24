@@ -463,33 +463,6 @@ describe("the host's boot", () => {
     ]);
   });
 
-  it("reports through main a Claude Code that leaves out a chat's history", async () => {
-    const main = makeMain();
-    const told: unknown[][] = [];
-    standIn.config = {
-      ...(standIn.config as ConfigFromMain),
-      reportUnseenError: (error, surface, context) => {
-        told.push([(error as Error).message, surface, context]);
-      },
-    } satisfies ConfigFromMain;
-    const { sendMainState, start } = await bootHost(main, 1);
-    const started = start();
-    await sendMainState();
-    await started;
-    // The gateway this run loaded, which a Claude account's turn tells.
-    const { reportReplayProblem } = await import("@instrument-org/ai-gateway");
-
-    reportReplayProblem("History left out", { given: 9, read: 7 });
-
-    expect(told).toEqual([
-      [
-        "History left out",
-        "claude-history",
-        { area: "ai-gateway", data: { given: 9, read: 7 } },
-      ],
-    ]);
-  });
-
   it("tells main each new context window a Claude account reports, for the model picker main serves", async () => {
     const main = makeMain();
     const told: [string, string, number][] = [];

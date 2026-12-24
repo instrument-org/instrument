@@ -3,11 +3,13 @@ import {
   type ScrollMode,
   type ScrollSettings,
   SAME_POSITION,
+  endKept,
   endOf,
   isAtEnd,
   pinned,
   scrollableOf,
   settle,
+  showsEnd,
 } from "./policy";
 
 /** What the edges show: whether there is more to scroll to at each. */
@@ -107,6 +109,12 @@ export class ScrollOwner {
   private isTakingEnd = false;
   private settleCapUntil = 0;
   private lastContentBottom = 0;
+  /**
+   * The viewport's size as last measured, and whether the end was in view at
+   * it, so a change of size keeps the end in view for a reader who had it.
+   */
+  private seen: { height: number; showedEnd: boolean; width: number } | null =
+    null;
   private slideArmed = false;
   private slideArmedTimer = 0;
   private slide: Animation | null = null;
@@ -384,6 +392,15 @@ export class ScrollOwner {
         scrollTopOf(pin.element, this.viewport) - pin.screenTop,
       );
     }
+    const size = this.viewportSize();
+    const isEndKept =
+      size !== null && this.seen?.showedEnd === true && this.isResized(size);
+    if (isEndKept) {
+      write = endKept(write, geometry);
+    }
+    if (size) {
+      this.seen = { ...size, showedEnd: showsEnd(write, geometry) };
+    }
     this.mode = write.mode;
     if (write.mode.kind !== "anchor") {
       this.anchorElement = null;
@@ -392,12 +409,11 @@ export class ScrollOwner {
     if (write.scrollTop !== undefined) {
       this.writeScroll(write.scrollTop);
     }
-    // While the end is followed, the held row goes where following puts it,
-    // and is held from there once following stops.
+    // While the end is followed or kept in view, the held row goes where that
+    // puts it, and is held from there afterwards.
     if (
       pin?.isHeld &&
-      write.mode.kind === "follow" &&
-      settings.autoScroll &&
+      (isEndKept || (write.mode.kind === "follow" && settings.autoScroll)) &&
       pin.element.isConnected
     ) {
       pin.screenTop = this.screenTopOf(pin.element) ?? pin.screenTop;
@@ -550,6 +566,11 @@ export class ScrollOwner {
       // A reader scrolling up through room the spacer left takes it away
       // behind them, so the end is never further than what is there.
       this.writeSpacer(settle(this.mode, geometry, this.settings).spacer);
+    }
+    // At a new size, the scroll can be the browser's own, clamping the position
+    // before the resize is answered (`reconcile`).
+    if (this.seen && !this.isResized(this.viewportSize())) {
+      this.seen.showedEnd = isAtEnd(geometry);
     }
     this.noteTop();
     this.publish(geometry);
@@ -771,6 +792,23 @@ export class ScrollOwner {
       topInset: Number.parseFloat(style.paddingTop) || 0,
       viewportHeight: viewport.clientHeight,
     };
+  }
+
+  /**
+   * The viewport's outer size, which a scrollbar coming in does not change, or
+   * none while it is not laid out.
+   */
+  private viewportSize() {
+    const height = this.viewport?.offsetHeight ?? 0;
+    const width = this.viewport?.offsetWidth ?? 0;
+    return height > 0 && width > 0 ? { height, width } : null;
+  }
+
+  private isResized(size: { height: number; width: number } | null): boolean {
+    return (
+      this.seen !== null &&
+      (size?.height !== this.seen.height || size.width !== this.seen.width)
+    );
   }
 
   private writeSpacer(height: number) {

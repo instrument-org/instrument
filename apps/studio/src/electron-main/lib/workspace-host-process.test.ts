@@ -94,6 +94,16 @@ async function freshMain(
 
 /** What the host calls of main here, as it crosses: a row's arguments in, its answer as main stamped it out. */
 type MainOverPort = {
+  config: {
+    browser: {
+      whenTargetDestroyed: Client<
+        Record<never, never>,
+        { args: unknown[]; signals: unknown[] },
+        unknown,
+        Error
+      >;
+    };
+  };
   services: {
     hostSetup: {
       startValues: Client<

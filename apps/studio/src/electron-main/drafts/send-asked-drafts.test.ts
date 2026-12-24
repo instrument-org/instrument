@@ -328,6 +328,7 @@ describe("startSendingAskedDrafts", () => {
       send,
       showChat: () => undefined,
       startChat,
+      storedAnyway: () => Promise.resolve(false),
       watch: (heard) => {
         listener = heard;
         heard({ acks: {}, drafts: held });

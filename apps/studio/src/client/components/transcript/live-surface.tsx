@@ -13,6 +13,7 @@ import { useMutation } from "@tanstack/react-query";
 import {
   type ReactNode,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -25,16 +26,21 @@ import { taskHref } from "../window/tab-location";
 import { useWindowTabs } from "../window/window-tabs";
 import { type TranscriptSurface, TranscriptSurfaceContext } from "./surface";
 import { LiveChatContext, useDrivenTab } from "./transcript-data";
-import { usePagePicture } from "./use-page-picture";
+import { useTakePagePictures } from "./use-page-picture";
 
 type PageTab = Extract<WindowTab, { kind: "page" }>;
 
-/** The driven page's picture, retaken after each thing that changes the page. */
+/** How long one picture takes to fade in over the last, which its animation is timed to. */
+const FADE_MS = 240;
+
+/** The driven page's picture, retaken as the page changes. */
 function LivePagePicture({
   page,
+  picture,
   sessionId,
 }: {
   page?: string;
+  picture?: string;
   sessionId: StoreId.Session;
 }) {
   const newest = useDrivenTab(sessionId);
@@ -47,6 +53,7 @@ function LivePagePicture({
       page={page}
       tab={newest}
       targetId={browserTargetOf(visitIdOf(newest))}
+      url={picture}
     />
   );
 }
@@ -55,41 +62,71 @@ function PageShot({
   page,
   tab,
   targetId,
+  url,
 }: {
   page: string | undefined;
   tab: PageTab;
   targetId: BrowserTargetId;
+  url: string | undefined;
 }) {
-  const url = usePagePicture({
-    at: tab.url ?? tab.openedUrl,
-    page,
+  useTakePagePictures({
+    page: tab.url ?? tab.openedUrl,
     tab: tab.id,
     targetId,
   });
-  // A picture already there when the card comes up is drawn at once.
-  const [hasDrawn, setHasDrawn] = useState(url !== undefined);
-  if (url === undefined && hasDrawn) {
-    setHasDrawn(false);
+  // The picture all the way in, which the next fades in over. One already
+  // there when the card comes up is drawn at once.
+  const [settled, setSettled] = useState(url);
+  const [loaded, setLoaded] = useState(url);
+  if (url === undefined && settled !== undefined) {
+    setSettled(undefined);
   }
-  // Each page's first picture fades in over the blank ground once it has
-  // drawn; a later picture of the page replaces the one before in place. It
-  // fills the width from the page's top and is cut off at the bottom, the way
-  // a browser shows a page taller than its window.
-  return url ? (
-    <img
-      alt=""
-      className={cn(
-        "block w-full transition-opacity duration-200",
-        !hasDrawn && "opacity-0",
+  useEffect(() => {
+    if (loaded === undefined || loaded !== url) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      setSettled(loaded);
+    }, FADE_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [loaded, url]);
+  // Each fills the width from the page's top and is cut off at the bottom,
+  // the way a browser shows a page taller than its window.
+  const look = "absolute inset-x-0 top-0 block w-full";
+  return url === undefined ? null : (
+    <>
+      {settled !== undefined && settled !== url && (
+        <img
+          alt=""
+          className={look}
+          draggable={false}
+          key={settled}
+          src={settled}
+        />
       )}
-      data-page-picture={page}
-      draggable={false}
-      onLoad={() => {
-        setHasDrawn(true);
-      }}
-      src={url}
-    />
-  ) : null;
+      <img
+        alt=""
+        className={cn(
+          look,
+          loaded !== url && "opacity-0",
+          // An animation, since a picture loaded before its first paint has
+          // no earlier opacity for a transition to start from.
+          loaded === url &&
+            settled !== url &&
+            "animate-in duration-[240ms] fade-in-0 motion-reduce:animate-none",
+        )}
+        data-page-picture={page}
+        draggable={false}
+        key={url}
+        onLoad={() => {
+          setLoaded(url);
+        }}
+        src={url}
+      />
+    </>
+  );
 }
 
 /** Connects a transcript to the app: its records, its window and its pages. */

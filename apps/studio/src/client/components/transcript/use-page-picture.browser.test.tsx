@@ -9,9 +9,9 @@ import {
   tabPicturesAtom,
 } from "../window/tab-pictures";
 import {
-  useHeldPage,
   useKeptPagePicture,
-  usePagePicture,
+  useShownPage,
+  useTakePagePictures,
 } from "./use-page-picture";
 
 type Kept = Omit<TabPicture, "ratio"> & { key: string };
@@ -32,7 +32,10 @@ vi.mock("@/client/rpc/client", async () => ({
 
 // The window's guest for the tab, there or not as the test says.
 const pool = vi.hoisted(() => ({
-  guest: null as null | { on: () => () => void; webContentsId: number },
+  guest: null as null | {
+    on: (event: string, change: () => void) => () => void;
+    webContentsId: number;
+  },
 }));
 vi.mock("@/client/lib/browser-pool", () => ({ getGuest: () => pool.guest }));
 vi.mock("@/client/hooks/use-browser-targets", () => ({
@@ -60,14 +63,17 @@ const pictured = (name: string, at: number, shows = ONE): Kept => ({
 const nameOf = (url: string | undefined) => url?.split("#").at(-1) ?? "none";
 const GUEST = { on: () => () => undefined, webContentsId: 7 };
 
-function Picture({ page = ONE }: { page?: string }) {
-  const url = usePagePicture({
-    at: page,
+/** A page card: the name of the page it shows, then its picture's. */
+function Card({ page = ONE }: { page?: string }) {
+  useTakePagePictures({
     page,
     tab: TAB,
     targetId: BrowserTargetIdSchema.parse(TAB),
   });
-  return <output>{nameOf(url)}</output>;
+  const shown = useShownPage({ pictureOf: TAB, title: page, url: page });
+  return (
+    <output>{`${shown?.page.title ?? ""} ${nameOf(shown?.picture)}`}</output>
+  );
 }
 
 function deferred<T>() {
@@ -92,132 +98,88 @@ afterEach(() => {
   rpc.read.mockReset();
 });
 
-describe("usePagePicture", () => {
-  it("takes a picture once the guest is ready, with nothing else happening in the page", async () => {
+describe("a page card's pictures", () => {
+  const THREE = "https://three.example/";
+
+  it("takes one once the guest is ready, with nothing else happening in the page", async () => {
     rpc.read.mockResolvedValue([]);
     rpc.capture.mockResolvedValue(pictured("first", 1));
     pool.guest = GUEST;
-    const view = await renderInBrowser(<Picture />);
-    await vi.advanceTimersByTimeAsync(500);
-    await expect.element(view.getByRole("status")).toHaveTextContent("first");
+    const view = await renderInBrowser(<Card />);
+    await vi.advanceTimersByTimeAsync(300);
+    await expect
+      .element(view.getByRole("status"))
+      .toHaveTextContent(`${ONE} first`);
   });
 
-  it("keeps a picture taken while the kept one was still being read", async () => {
+  it("keeps one taken while the kept one was still being read", async () => {
     const kept = deferred<Kept[]>();
     rpc.read.mockReturnValue(kept.promise);
     rpc.capture.mockResolvedValue(pictured("taken", 2));
-    activity.lastAt = 1;
     pool.guest = GUEST;
-    const view = await renderInBrowser(<Picture />);
-    await vi.advanceTimersByTimeAsync(500);
-    await expect
-      .poll(() => rpc.capture.mock.calls.length)
-      .toBeGreaterThanOrEqual(1);
+    const view = await renderInBrowser(<Card />);
+    await vi.advanceTimersByTimeAsync(300);
+    await expect.poll(() => rpc.capture.mock.calls.length).toBe(1);
     kept.resolve([pictured("kept", 1)]);
-    await expect.element(view.getByRole("status")).toHaveTextContent("taken");
+    await expect
+      .element(view.getByRole("status"))
+      .toHaveTextContent(`${ONE} taken`);
   });
 
-  it("shows an older picture that worked when a newer one fails", async () => {
+  it("asks again soon for one that could not be taken, a few times", async () => {
     rpc.read.mockResolvedValue([]);
-    const older = deferred<Kept | null>();
-    rpc.capture.mockReturnValueOnce(older.promise).mockResolvedValue(null);
-    activity.lastAt = 1;
+    rpc.capture.mockResolvedValue(null);
     pool.guest = GUEST;
-    const view = await renderInBrowser(<Picture />);
-    await vi.advanceTimersByTimeAsync(500);
-    await expect
-      .poll(() => rpc.capture.mock.calls.length)
-      .toBeGreaterThanOrEqual(1);
-    // Another agent command asks again while the first is on its way, and that one fails.
-    activity.lastAt = 2;
-    await view.rerender(<Picture />);
-    await vi.advanceTimersByTimeAsync(1000);
-    await expect
-      .poll(() => rpc.capture.mock.calls.length)
-      .toBeGreaterThanOrEqual(2);
-    older.resolve(pictured("older", 1));
-    await expect.element(view.getByRole("status")).toHaveTextContent("older");
+    await renderInBrowser(<Card />);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(rpc.capture).toHaveBeenCalledTimes(6);
   });
 
-  it("asks again while no picture could be taken", async () => {
+  it("takes them two seconds apart through a page that keeps changing, and one of how it ends", async () => {
     rpc.read.mockResolvedValue([]);
-    rpc.capture
-      .mockResolvedValueOnce(null)
-      .mockResolvedValue(pictured("second", 2));
-    // No agent command, so only the retry asks a second time.
-    pool.guest = GUEST;
-    const view = await renderInBrowser(<Picture />);
-    await vi.advanceTimersByTimeAsync(500);
-    await expect
-      .poll(() => rpc.capture.mock.calls.length)
-      .toBeGreaterThanOrEqual(1);
-    await vi.advanceTimersByTimeAsync(2000);
-    await expect.element(view.getByRole("status")).toHaveTextContent("second");
-    expect(rpc.capture).toHaveBeenCalledTimes(2);
+    const taken: number[] = [];
+    rpc.capture.mockImplementation(() => {
+      taken.push(performance.now());
+      return Promise.resolve(pictured("page", taken.length));
+    });
+    const changes = new Set<() => void>();
+    pool.guest = {
+      on: (_event: string, change: () => void) => {
+        changes.add(change);
+        return () => changes.delete(change);
+      },
+      webContentsId: 7,
+    };
+    await renderInBrowser(<Card />);
+    for (let at = 0; at < 6000; at += 100) {
+      for (const change of changes) {
+        change();
+      }
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    const lastChange = performance.now() - 100;
+    await vi.advanceTimersByTimeAsync(5000);
+    const gaps = taken.slice(1).map((at, index) => at - (taken[index] ?? 0));
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(1999);
+    expect(Math.max(...gaps)).toBeLessThan(2800);
+    expect(taken.at(-1)).toBeGreaterThan(lastChange);
   });
 
-  it("shows no picture of the page the tab has left until one of its new page arrives", async () => {
+  it("keeps the last page's name and picture up until there is a picture to follow it", async () => {
     rpc.read.mockResolvedValue([pictured("one", 1)]);
     const second = deferred<Kept | null>();
     rpc.capture.mockReturnValue(second.promise);
     pool.guest = GUEST;
-    const view = await renderInBrowser(<Picture page={`${ONE}#top`} />);
-    await expect.element(view.getByRole("status")).toHaveTextContent("one");
-    await view.rerender(<Picture page={TWO} />);
-    await expect.element(view.getByRole("status")).toHaveTextContent("none");
-    await vi.advanceTimersByTimeAsync(500);
-    await expect.poll(() => rpc.capture.mock.calls.length).toBeGreaterThan(0);
-    second.resolve(pictured("two", 2, TWO));
-    await expect.element(view.getByRole("status")).toHaveTextContent("two");
-  });
-
-  it("asks nothing more once the card is gone", async () => {
-    rpc.read.mockResolvedValue([]);
-    const first = deferred<Kept | null>();
-    rpc.capture.mockReturnValueOnce(first.promise);
-    pool.guest = GUEST;
-    const view = await renderInBrowser(<Picture />);
-    await vi.advanceTimersByTimeAsync(500);
-    await expect
-      .poll(() => rpc.capture.mock.calls.length)
-      .toBeGreaterThanOrEqual(1);
-    await view.unmount();
-    first.resolve(null);
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(rpc.capture).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("useHeldPage", () => {
-  function Card({ page }: { page: string }) {
-    const held = useHeldPage({ pictureOf: TAB, title: page, url: page });
-    const url = usePagePicture({
-      at: page,
-      page: held?.url,
-      tab: TAB,
-      targetId: BrowserTargetIdSchema.parse(TAB),
-    });
-    return <output>{`${held?.title ?? ""} ${nameOf(url)}`}</output>;
-  }
-
-  it("keeps the last page's name and picture through pages gone before theirs is taken", async () => {
-    rpc.read.mockResolvedValue([pictured("one", 1)]);
-    const third = deferred<Kept | null>();
-    rpc.capture.mockReturnValue(third.promise);
-    pool.guest = GUEST;
-    const THREE = "https://three.example/";
     const view = await renderInBrowser(<Card page={ONE} />);
     const card = view.getByRole("status");
     await expect.element(card).toHaveTextContent(`${ONE} one`);
     await view.rerender(<Card page={TWO} />);
-    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(3000);
     await expect.element(card).toHaveTextContent(`${ONE} one`);
-    // Each page has the whole wait to itself.
+    // The tab has left the page by the time its picture comes.
     await view.rerender(<Card page={THREE} />);
-    await vi.advanceTimersByTimeAsync(2000);
-    await expect.element(card).toHaveTextContent(`${ONE} one`);
-    third.resolve(pictured("three", 2, THREE));
-    await expect.element(card).toHaveTextContent(`${THREE} three`);
+    second.resolve(pictured("two", 2, TWO));
+    await expect.element(card).toHaveTextContent(`${TWO} two`);
   });
 
   it("goes on to a page whose picture is long in coming", async () => {
@@ -228,8 +190,22 @@ describe("useHeldPage", () => {
     const card = view.getByRole("status");
     await expect.element(card).toHaveTextContent(`${ONE} one`);
     await view.rerender(<Card page={TWO} />);
-    await vi.advanceTimersByTimeAsync(3100);
+    await vi.advanceTimersByTimeAsync(4100);
     await expect.element(card).toHaveTextContent(`${TWO} none`);
+  });
+
+  it("asks nothing more once the card is gone", async () => {
+    rpc.read.mockResolvedValue([]);
+    const first = deferred<Kept | null>();
+    rpc.capture.mockReturnValueOnce(first.promise);
+    pool.guest = GUEST;
+    const view = await renderInBrowser(<Card />);
+    await vi.advanceTimersByTimeAsync(300);
+    await expect.poll(() => rpc.capture.mock.calls.length).toBe(1);
+    await view.unmount();
+    first.resolve(null);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(rpc.capture).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -17,7 +17,7 @@ import type { TestProject } from "vitest/node";
 import { findCheckSlot } from "./check-slot.ts";
 
 const TURNS = 3;
-// Inside the ten minutes a session's shell command gets at most.
+// Most of the runs ahead end well within this; past it, one is likely stuck.
 const WAIT_SECONDS = process.env.TEST_TURN_WAIT_SECONDS ?? "300";
 /** Set once this run has a turn, for its other projects and any run inside it. */
 const HELD = "TEST_TURN_HELD";

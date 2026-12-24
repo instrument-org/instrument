@@ -5,6 +5,8 @@ export default defineConfig({
     dir: import.meta.dirname,
     // Vitest finds a relative path from where it runs, the repo root.
     globalSetup: [`${import.meta.dirname}/test-turn.ts`],
+    // Shared machine: see apps/studio/vitest.config.ts.
+    maxWorkers: process.env.CI ? undefined : "25%",
     name: "scripts",
   },
 });

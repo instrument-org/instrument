@@ -1,18 +1,18 @@
 <div align="center">
-  <a href="https://instrument.work">
+  <a href="https://instrument.work/?utm_source=github-readme&utm_content=instrument">
     <img src=".github/assets/readme-banner.png" width="100%" alt="Instrument: AI for everyday work" />
   </a>
   <br />
   <br />
   <p>
-    <a href="https://instrument.work/download"><img alt="Download for Mac, Windows and Linux" src="https://img.shields.io/badge/Download-Mac%20%C2%B7%20Windows%20%C2%B7%20Linux-0e7869?style=for-the-badge&labelColor=0a4a42&color=0e7869" /></a>
+    <a href="https://instrument.work/download?utm_source=github-readme&utm_content=instrument"><img alt="Download for Mac, Windows and Linux" src="https://img.shields.io/badge/Download-Mac%20%C2%B7%20Windows%20%C2%B7%20Linux-0e7869?style=for-the-badge&labelColor=0a4a42&color=0e7869" /></a>
     <a href="https://instrument.work/discord"><img alt="Discord" src="https://img.shields.io/badge/Discord-Join-0e7869?style=for-the-badge&labelColor=0a4a42&color=0e7869&logo=discord&logoColor=white" /></a>
     <a href="LICENSE"><img alt="Apache 2.0 license" src="https://img.shields.io/badge/License-Apache%202.0-0e7869?style=for-the-badge&labelColor=0a4a42&color=0e7869" /></a>
     <a href="https://github.com/instrument-org/instrument/commits/main"><img alt="Commits" src="https://img.shields.io/github/commit-activity/t/instrument-org/instrument?style=for-the-badge&labelColor=0a4a42&color=0e7869&label=Commits" /></a>
   </p>
   <p>
-    <a href="https://instrument.work">Website</a> ·
-    <a href="https://instrument.work/download">Download</a> ·
+    <a href="https://instrument.work/?utm_source=github-readme&utm_content=instrument">Website</a> ·
+    <a href="https://instrument.work/download?utm_source=github-readme&utm_content=instrument">Download</a> ·
     <a href="https://instrument.work/whats-new">What's new</a> ·
     <a href="https://instrument.work/discord">Discord</a> ·
     <a href="https://github.com/instrument-org/instrument/discussions">Discussions</a>

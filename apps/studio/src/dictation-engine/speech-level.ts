@@ -15,6 +15,9 @@ const QUIET_MARGIN_DB = 4;
  */
 const QUIET_MINIMUM_DB = -70;
 const LOWEST_FLOOR_DB = -90;
+/** How far above the noise floor a frame has to sit to be a voice, and its lowest level. */
+const SPEECH_MARGIN_DB = 12;
+const SPEECH_MINIMUM_DB = -55;
 /** About 3 dB a second at 50 frames a second. */
 const FLOOR_RISE_DB_PER_FRAME = 0.06;
 
@@ -51,20 +54,23 @@ function isQuietAt(level: number, floor: number): boolean {
 /**
  * Tells pauses from everything else, a frame at a time, against a noise floor
  * that falls at once and rises slowly, so the gaps between words can't drag
- * it up to the voice. Speech a few dB over a steady hum is not `quiet`, so
- * what is cut as a pause is never a soft word.
+ * it up to the voice. Speech a few dB over a steady hum is neither quiet nor
+ * speech, so what is cut as a pause is never a soft word.
  */
-export class QuietFrames {
+export class FrameLevels {
   #floorDb: number | undefined;
 
-  isQuiet(frame: Float32Array): boolean {
+  read(frame: Float32Array): { isQuiet: boolean; isSpeech: boolean } {
     const level = levelDb(frame);
     const floor =
       this.#floorDb !== undefined && level >= this.#floorDb
         ? this.#floorDb + FLOOR_RISE_DB_PER_FRAME
         : Math.max(level, LOWEST_FLOOR_DB);
     this.#floorDb = floor;
-    return isQuietAt(level, floor);
+    return {
+      isQuiet: isQuietAt(level, floor),
+      isSpeech: level > Math.max(floor + SPEECH_MARGIN_DB, SPEECH_MINIMUM_DB),
+    };
   }
 }
 

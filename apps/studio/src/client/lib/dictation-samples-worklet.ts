@@ -1,5 +1,7 @@
 // Runs in the page's audio thread: hands the microphone's samples to the
-// page a tenth of a second at a time (`dictation-capture.ts`).
+// page a tenth of a second at a time, and after Stop a frame at a time, so the
+// page can end the recording the moment the last word is over
+// (`dictation-capture.ts`).
 
 // The audio thread's own globals, which TypeScript's DOM library leaves out.
 declare class AudioWorkletProcessor {
@@ -10,18 +12,25 @@ declare function registerProcessor(
   processor: new () => AudioWorkletProcessor,
 ): void;
 
-const SAMPLES_A_MESSAGE = 1600;
+/** Room for a tenth of a second. */
+const MOST_SAMPLES = 1600;
+const SAMPLES_AFTER_STOP = 320;
 
 class DictationSamples extends AudioWorkletProcessor {
   #filled = 0;
-  #samples = new Float32Array(SAMPLES_A_MESSAGE);
+  #samplesAMessage = MOST_SAMPLES;
+  #samples = new Float32Array(MOST_SAMPLES);
 
   constructor() {
     super();
-    // Any message is Stop: what is held goes out, then word that it was all.
-    this.port.onmessage = () => {
+    this.port.onmessage = ({ data }: MessageEvent<"end" | "stop">) => {
       this.#post();
-      this.port.postMessage("end");
+      if (data === "stop") {
+        this.#samplesAMessage = SAMPLES_AFTER_STOP;
+      } else {
+        // Word that what just went out was all.
+        this.port.postMessage("end");
+      }
     };
   }
 
@@ -29,7 +38,7 @@ class DictationSamples extends AudioWorkletProcessor {
     for (const sample of input?.[0] ?? []) {
       this.#samples[this.#filled] = sample;
       this.#filled += 1;
-      if (this.#filled === SAMPLES_A_MESSAGE) {
+      if (this.#filled === this.#samplesAMessage) {
         this.#post();
       }
     }

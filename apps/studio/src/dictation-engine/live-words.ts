@@ -3,9 +3,9 @@
 
 import {
   FRAME_SAMPLES,
+  FrameLevels,
   FrameReader,
   joinSamples,
-  QuietFrames,
 } from "./speech-level.ts";
 
 /** The model reading audio as it arrives. */
@@ -31,7 +31,7 @@ const PAUSE_TAIL_FRAMES = 4_800 / FRAME_SAMPLES;
 export class LiveWords {
   readonly #frames = new FrameReader();
   #pauseSamples = 0;
-  readonly #pauses = new QuietFrames();
+  readonly #levels = new FrameLevels();
   readonly #stream: SpeechStream;
   #tail: Float32Array[] = [];
 
@@ -58,7 +58,7 @@ export class LiveWords {
 
   /** What the stream should hear once `frame` has been said. */
   #withoutLongPause(frame: Float32Array): Float32Array[] {
-    if (!this.#pauses.isQuiet(frame)) {
+    if (!this.#levels.read(frame).isQuiet) {
       this.#pauseSamples = 0;
       const held = this.#tail;
       this.#tail = [];

@@ -1,7 +1,10 @@
+import { ReleaseTail } from "@/client/lib/dictation-release-tail";
 import samplesWorkletUrl from "./dictation-samples-worklet.ts?worker&url";
 
 /** What the speech model on this computer hears at. */
 const SPEECH_SAMPLE_RATE = 16_000;
+/** How long Stop waits for a microphone that hands on nothing more. */
+const TAIL_TIMEOUT_MS = 1000;
 /** What the recorder writes, and what the API is told it is getting. */
 const RECORDING_MIME_TYPE = "audio/webm;codecs=opus";
 /** The rate the API estimates a recording's length by, and caps its size from. */
@@ -83,6 +86,7 @@ export class SampleCapture {
     readonly stream: MediaStream,
     private readonly context: AudioContext,
     private readonly port: MessagePort,
+    private readonly tail: ReleaseTail,
   ) {}
 
   /** Opens the microphone (the default when `deviceId` is not given) and starts recording. */
@@ -111,16 +115,18 @@ export class SampleCapture {
         channelCountMode: "explicit",
         numberOfOutputs: 0,
       });
+      const tail = new ReleaseTail();
       samples.port.onmessage = ({
         data,
       }: MessageEvent<Float32Array<ArrayBuffer> | "end">) => {
         if (data !== "end") {
+          tail.hear(data);
           onSamples(data);
         }
       };
       context.createMediaStreamSource(stream).connect(samples);
       await context.resume();
-      return new SampleCapture(stream, context, samples.port);
+      return new SampleCapture(stream, context, samples.port, tail);
     } catch (error) {
       stopStream(stream);
       void context.close();
@@ -138,18 +144,23 @@ export class SampleCapture {
     onStreamEnded(this.stream, callback);
   }
 
-  /** Stops recording, once the last samples have been handed on. */
+  /** Stops recording, once the word being said is over and its samples have been handed on. */
   async stop(): Promise<void> {
+    this.tail.begin();
     await new Promise<void>((resolve) => {
+      let isEnding = false;
       this.port.addEventListener("message", ({ data }) => {
         if (data === "end") {
           resolve();
+        } else if (!isEnding && this.tail.isOver) {
+          isEnding = true;
+          this.port.postMessage("end");
         }
       });
       this.port.postMessage("stop");
       // An audio thread that is gone answers nothing, and has nothing left.
       // oxlint-disable-next-line studio/no-loose-timers -- resolving twice does nothing
-      setTimeout(resolve, 500);
+      setTimeout(resolve, TAIL_TIMEOUT_MS);
     });
     this.cancel();
   }

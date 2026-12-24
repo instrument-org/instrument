@@ -18,7 +18,7 @@ A recording that belongs here is never uploaded. It has its own calls (`dictatio
 | Main | [`electron-main/dictation/`](../../apps/studio/src/electron-main/dictation/dictation-here.ts) | The model's file (`ModelDownload`) and the engine's process (`SpeechEngine`) |
 | Engine | [`dictation-engine/`](../../apps/studio/src/dictation-engine/engine.ts) | A utility process that loads the model and reads the takes |
 
-The engine is [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) through its Node binding, `transcribe-cpp`, and the model is NVIDIA's Parakeet Unified English 0.6B, 8-bit. Parts of the live words are ported from [Hex](https://github.com/anomalyco/hex), named at the top of each file.
+The engine is [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) through its Node binding, `transcribe-cpp`, and the model is NVIDIA's Parakeet Unified English 0.6B, 8-bit. The live words' pauses and the wait after Stop are ported from [Hex](https://github.com/anomalyco/hex), named at the top of each file. Hex reads with the same model file.
 
 ## The model's file
 
@@ -29,6 +29,10 @@ The engine is [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp)
 ## A take
 
 While the person talks, the engine reads the recording in pieces of about 10 seconds, each with 3 seconds of what is around it, cut at the quietest moment near the piece's end. Neighboring pieces overlap, and [`join-pieces.ts`](../../apps/studio/src/dictation-engine/join-pieces.ts) joins them by the time each word began. Stop then waits for the last piece alone, however long the recording. Reading pieces with nothing around them, cut at pauses, doubled the wrong words in noise.
+
+Stop goes on recording for a moment ([`ReleaseTail`](../../apps/studio/src/client/lib/dictation-release-tail.ts)), since people press it while the last word is still being said: 40 ms when it was already quiet, about 200 ms as a rule, and up to 600 ms for someone still talking. Without it, a Stop a quarter of a second early lost the last word of one recording in four.
+
+The microphone keeps the browser's echo cancellation, noise suppression and gain control, though the model reads as well without them, so that the sound played at Stop and anything else the speakers play stay out of the recording.
 
 On a graphics chip (Apple silicon) the box also shows words as they are heard, from the model's streaming mode. They are for showing only and are replaced at Stop: a streamed read mostly loses the last period and gets more words wrong. The engine gives the model one processor thread there: only its last step runs on the processor, and split over several threads that step now and then held Stop up for seconds on a busy computer. The model can't stream and read at the same time, so the stream is closed for each piece and starts over where the piece ends. Live words that fall more than a second behind are dropped for that take. On a processor (Windows, Linux, Intel Macs) there are none. The box says Listening… and the words arrive at Stop.
 

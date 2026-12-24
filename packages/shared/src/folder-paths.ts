@@ -313,9 +313,14 @@ function namesAlong(filePath: string): string[] {
     .filter(Boolean);
 }
 
-/** A path with its separators as `/` and none trailing, to compare by. */
+/**
+ * A path with its separators as `/`, none trailing and its drive letter in
+ * capitals, which Windows reads either way, to compare by.
+ */
 function normalizeForCompare(value: string, homeDir?: string): string {
   return (
     splitsOnBackslash(value, homeDir) ? value.replaceAll("\\", "/") : value
-  ).replace(/\/+$/, "");
+  )
+    .replace(/\/+$/, "")
+    .replace(/^[a-z]:(?=\/|$)/, (drive) => drive.toUpperCase());
 }

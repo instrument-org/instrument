@@ -242,13 +242,14 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### AB. Windows path and port bugs: `fileLinkOf` leading `/`, `files.rename` allowing `\`, `listenWithPortFallback` failing on `EACCES`, and lowercase drive letters breaking crash fingerprinting
 
-- Status: open
+- Status: fixed
 - Impact: high on Windows (broken `instrument://file/` links/bookmarks and `~` expansion in `onlyFileOfFilesLink`; directory escape on rename; startup failure on Hyper-V/WSL2 excluded ports; broken stack `inApp` classification)
 - Fix size: tiny-small
 - Where: [instrument-link.ts:127-177](/packages/shared/src/instrument-link.ts#L127-L177), [files.ts:249-315](/apps/studio/src/electron-main/rpc/routes/files.ts#L249-L315), [listen-with-port-fallback.ts:61-77](/packages/shared/src/listen-with-port-fallback.ts#L61-L77), [stack-parser.ts:173-197](/packages/shared/src/exceptions/stack-parser.ts#L173-L197), [folder-paths.ts:237-241](/packages/shared/src/folder-paths.ts#L237-L241)
 - What: (1) `fileLinkOf` returns `"/C:/..."` and `"/~/..."`, breaking Windows file links, bookmarks, broken-link checks, and `onlyFileOfFilesLink` `~` expansion on all OSes. (2) `isUsableName` in `files.rename` rejects `/` and `\0` but not `\`, letting Windows renames move files into subdirectories or traverse via `..\`. (3) `listenWithPortFallback` only retries `EADDRINUSE`, failing immediately on Windows WinNAT/Hyper-V excluded ports (`EACCES`). (4) `stack-parser.ts` tests case-sensitive `/^[A-Z]:/` and unanchored `/\/[A-Z]:/`, dropping lowercase `c:` frames from `inApp` fingerprinting, and `folder-paths.ts` `normalizeForCompare` does not fold drive-letter casing.
 - Fix: strip leading `/` before Windows drive letters and `~` in `fileLinkOf`; reject `\` in `isUsableName` and assert `path.dirname(moved) === path.dirname(input.path)`; treat non-privileged `EACCES` as taken in `isPortTaken`; anchor and case-fold drive regexes in `stack-parser.ts` and `folder-paths.ts`.
-- Verification: traced statically.
+- Verification: (1), (3) and (4) reproduced by tests; (2) is Windows-only and untested.
+- Note: `fileLinkOf` keeps the link form's leading slash, which its tests pin and `outside-links.ts` and `window-open-policy.ts` already take off. The fix is in the readers that did not: a `files` link's tab from a file address, and a bookmark's path. `broken-links.ts` and the `window` capability still hand the link form (`/~/a.md`, `/C:/a.md`) to the shell as it is. (2) refuses a backslash in a new name on Windows, in `files.rename` and `newFolder` both.
 
 ### AC. ChatGPT and Grok `grantMachine` never resets `signOutAsked` on `signedIn`, spontaneously revoking the new session ~1 hour later
 

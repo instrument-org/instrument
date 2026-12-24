@@ -32,7 +32,7 @@ it("goes on to the next port past one in use", async () => {
 });
 
 // Windows refuses a port it keeps for Hyper-V or WSL with EACCES.
-it.fails("goes on to the next port past one refused with EACCES", async () => {
+it("goes on to the next port past one refused with EACCES", async () => {
   const bound = await listenWithPortFallback({
     basePort: 9000,
     listen: serverRefusing({ 9000: "EACCES" }),

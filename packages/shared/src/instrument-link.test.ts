@@ -269,7 +269,7 @@ describe("onlyFileOfFilesLink", () => {
   });
 });
 
-it.fails("reads ~ from home in a files link whose value is a file address", () => {
+it("reads ~ from home in a files link whose value is a file address", () => {
   expect(
     onlyFileOfFilesLink(
       "instrument://files?path=instrument%3A%2F%2Ffile%2F~%2Fx.html%3Fframe%3D2",

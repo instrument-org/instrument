@@ -471,7 +471,13 @@ function tabOf(value: string): OutsideTab | undefined {
   }
   const file = fileLinkOf(value);
   if (file !== undefined) {
-    return { kind: "path", ...file };
+    // Spelled as the plain path would be: without the leading slash the link
+    // form puts in front of `~` and a drive letter.
+    return {
+      kind: "path",
+      ...file,
+      path: file.path.replace(/^\/(?=~(?:\/|$)|[a-z]:(?:\/|$))/i, ""),
+    };
   }
   // A plain path is read as written: a `?` or a `#` in it is the file's name.
   return isInstrumentAddress(value) ? undefined : { kind: "path", path: value };

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { parseStack, parseStackLine, STACK_FRAME_LIMIT } from "./stack-parser";
 
-it.fails("reads a path from a lowercase drive as the app's own code", () => {
+it("reads a path from a lowercase drive as the app's own code", () => {
   expect(
     parseStackLine("at myFunction (c:\\path\\to\\file.js:10:5)"),
   ).toMatchObject({ filename: "c:\\path\\to\\file.js", inApp: true });

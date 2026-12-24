@@ -60,7 +60,7 @@ import {
   keptRevisedMessages,
   RevisedMessagesContext,
 } from "./message-edit-sources";
-import { KeptOpen, KeptOpenContext } from "./kept-open";
+import { KeptOpen, KeptOpenContext, useKeptOpen } from "./kept-open";
 import { gapBetween, type RowKind, TURN_GAP } from "./row-gaps";
 import { RunningLine } from "./running-line";
 import { runningLineItems, type VideoSpacePlaces } from "./running-work";
@@ -97,6 +97,7 @@ export function Transcript({
   isDeveloperMode = false,
   isLoadingOlder = false,
   isRunning,
+  keptOpen: givenKeptOpen,
   messages,
   olderTurns,
   onBranch,
@@ -134,6 +135,8 @@ export function Transcript({
   isLoadingOlder?: boolean;
   /** The session is at work on its last turn, or about to be. */
   isRunning: boolean;
+  /** What the reader opened in it, where that outlasts it (`KeptTranscript`). */
+  keptOpen?: KeptOpen;
   messages: readonly TranscriptMessage[];
   /** How many turns are above these, room for which is left above them. */
   olderTurns?: number;
@@ -158,7 +161,8 @@ export function Transcript({
   };
 }) {
   const [cache] = useState<TurnsCache>(() => new Map());
-  const [keptOpen] = useState(() => new KeptOpen());
+  const [ownKeptOpen] = useState(() => new KeptOpen());
+  const keptOpen = givenKeptOpen ?? ownKeptOpen;
   const videosInTheMaking = useVideoIdsInTheMaking();
   const turns = turnsOf(
     messages,
@@ -424,14 +428,14 @@ function EarlierInTheChat({
   children: React.ReactNode;
   count: number;
 }) {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen = false, setIsOpen] = useKeptOpen("earlier");
   return (
     <>
       <MessageScrollerItem>
         <button
           className="flex w-full items-center gap-3 rounded-md text-xs text-muted-foreground hover:text-foreground"
           onClick={() => {
-            setIsOpen((open) => !open);
+            setIsOpen(!isOpen);
           }}
           type="button"
         >

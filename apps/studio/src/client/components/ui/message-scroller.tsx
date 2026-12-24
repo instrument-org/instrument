@@ -5,8 +5,9 @@ import { CaretDownIcon } from "@phosphor-icons/react/CaretDown";
 import * as React from "react";
 
 import { Button } from "./button";
-import { FarRows } from "./scroll-owner/far-rows";
+import { FarRows, type KeptRows } from "./scroll-owner/far-rows";
 import { FarRowsContext } from "./scroll-owner/far-rows-context";
+import { type ReadingPlace, rowKeyOf } from "./scroll-owner/reading-place";
 import { type ScrollOptions, ScrollOwner } from "./scroll-owner/scroll-owner";
 import { Spinner } from "./spinner";
 
@@ -40,6 +41,7 @@ function useBringBackIntoView(): ((element: HTMLElement) => void) | undefined {
 /** The commands a transcript's controls reach the scroller through. */
 function useMessageScroller(): {
   armSlide: () => void;
+  open: () => void;
   releaseAutoScroll: () => void;
   scrollToEnd: (options?: { behavior?: ScrollBehavior }) => boolean;
   scrollToMessage: (messageId: string, options?: ScrollOptions) => boolean;
@@ -48,6 +50,7 @@ function useMessageScroller(): {
   const owner = useScrollOwner();
   return {
     armSlide: owner.armSlide,
+    open: owner.open,
     releaseAutoScroll: owner.releaseAutoScroll,
     scrollToEnd: owner.scrollToEnd,
     scrollToMessage: owner.scrollToMessage,
@@ -147,18 +150,23 @@ function useMessageScrollerScrollable() {
  * Owns a transcript's scroll position (`ScrollOwner`). `autoScroll` says
  * whether anything can still arrive at the end, so following it means
  * anything; `scrollPreviousItemPeek` is the room left above a message just
- * sent, so the end of what came before stays in sight.
+ * sent, so the end of what came before stays in sight. `kept` is what an
+ * earlier drawing of the transcript left, which this one goes back to and
+ * writes as its reader moves.
  */
 function MessageScrollerProvider({
   autoScroll = false,
   children,
   defaultScrollPosition = "end",
+  kept,
   scrollPreviousItemPeek = 64,
 }: {
   autoScroll?: boolean;
   children?: React.ReactNode;
   /** Where the transcript opens, read once. */
   defaultScrollPosition?: "end" | "start";
+  /** Read once. */
+  kept?: { place: ReadingPlace | undefined; rows: KeptRows };
   scrollPreviousItemPeek?: number;
 }) {
   const [owner] = React.useState(
@@ -166,9 +174,10 @@ function MessageScrollerProvider({
       new ScrollOwner(
         { anchorRoom: scrollPreviousItemPeek, autoScroll },
         defaultScrollPosition,
+        kept,
       ),
   );
-  const [farRows] = React.useState(() => new FarRows(owner.holds));
+  const [farRows] = React.useState(() => new FarRows(owner.holds, kept?.rows));
   const isShown = useIsActiveTab();
   React.useLayoutEffect(() => {
     owner.updateSettings({ anchorRoom: scrollPreviousItemPeek, autoScroll });
@@ -371,6 +380,7 @@ function MessageScrollerItem({
 }) {
   const owner = useScrollOwner();
   const farRows = useFarRows();
+  const rowKey = turnId === undefined ? undefined : rowKeyOf(turnId, messageId);
   const elementRef = React.useRef<HTMLDivElement | null>(null);
   const attach = React.useCallback(
     (element: HTMLDivElement | null) => {
@@ -400,20 +410,18 @@ function MessageScrollerItem({
   }, [farRows, turnId]);
   React.useLayoutEffect(() => {
     const element = elementRef.current;
-    if (turnId !== undefined && element) {
-      farRows.register(turnId, element, keepDrawn);
+    if (turnId !== undefined && rowKey !== undefined && element) {
+      farRows.register(turnId, rowKey, element, keepDrawn);
     }
-  }, [farRows, keepDrawn, turnId]);
+  }, [farRows, keepDrawn, rowKey, turnId]);
   // How tall its box is while it is far from view, or none while it is drawn.
   const boxHeight = React.useSyncExternalStore(
     (listener) =>
       turnId === undefined ? noop : farRows.subscribe(turnId, listener),
-    () => {
-      const element = elementRef.current;
-      return turnId !== undefined && element && farRows.isBoxed(turnId)
-        ? farRows.boxHeightOf(element)
-        : undefined;
-    },
+    () =>
+      turnId !== undefined && rowKey !== undefined && farRows.isBoxed(turnId)
+        ? farRows.boxHeightOf(rowKey)
+        : undefined,
   );
   const isBox = boxHeight !== undefined;
   return (

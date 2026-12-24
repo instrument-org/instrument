@@ -1,4 +1,4 @@
-import { scrollTopOf } from "./scroll-owner";
+import { scrollTopOf } from "./layout-top";
 
 /**
  * Which of a transcript's turns are far from view, drawn as boxes of their
@@ -26,6 +26,9 @@ import { scrollTopOf } from "./scroll-owner";
  * the browser keeping the view where it is for that layout. When a box's
  * width changes (a zoom, a narrower window), it takes the height it measured
  * at that width before, else grows or shrinks as the drawn rows did.
+ *
+ * Given the `KeptRows` of a transcript drawn before, the turns that were boxes
+ * in it are boxes from the first render, at the heights they had there.
  */
 export class FarRows {
   private viewport: HTMLElement | null = null;
@@ -35,14 +38,15 @@ export class FarRows {
   private readonly turns = new Map<string, Set<HTMLElement>>();
   /** What else keeps a turn drawn, by who asked. */
   private readonly kept = new Map<string, ReadonlySet<string>>();
-  private readonly boxed = new Set<string>();
+  private readonly boxed: Set<string>;
   /**
    * What each boxed turn had drawn as it boxed, for finding a box by what is
    * in it: its elements' ids and its replies' words (`data-reply-row`, what
-   * a quote is taken from), whitespace aside.
+   * a quote is taken from), whitespace aside. A turn whose rows have gone
+   * stays here, for when they are drawn again.
    */
-  private readonly boxedContent = new Map<string, BoxedContent>();
-  private boxedView: ReadonlySet<string> = new Set();
+  private readonly boxedContent: Map<string, BoxedContent>;
+  private boxedView: ReadonlySet<string>;
   private readonly listeners = new Map<string, Set<() => void>>();
   private readonly boxListeners = new Set<() => void>();
   private nearObserver: IntersectionObserver | null = null;
@@ -53,7 +57,17 @@ export class FarRows {
   private isListening = false;
 
   /** Asked whether a row holds something the scroll owner is keeping still. */
-  constructor(private readonly isHeldByOwner: (row: HTMLElement) => boolean) {}
+  constructor(
+    private readonly isHeldByOwner: (row: HTMLElement) => boolean,
+    private readonly keptRows: KeptRows = {
+      boxed: new Map(),
+      states: new Map(),
+    },
+  ) {
+    this.boxedContent = keptRows.boxed;
+    this.boxed = new Set(keptRows.boxed.keys());
+    this.boxedView = new Set(this.boxed);
+  }
 
   // -- wiring -----------------------------------------------------------------
 
@@ -122,29 +136,41 @@ export class FarRows {
     }
   }
 
-  /** A row of `turn` as it mounts, or again as `keep`, which holds it drawn, changes. */
-  register(turn: string, row: HTMLElement, keep: boolean) {
+  /**
+   * A row of `turn` as it mounts, or again as `keep`, which holds it drawn,
+   * changes. `key` names the row (`rowKeyOf`).
+   */
+  register(turn: string, key: string, row: HTMLElement, keep: boolean) {
     const known = this.rows.get(row);
     if (known) {
       known.keep = keep;
       this.update(turn);
       return;
     }
-    this.rows.set(row, {
-      height: undefined,
-      inner: undefined,
-      innerAt: new Map(),
-      isNear: true,
-      width: undefined,
+    const was = this.boxedContent.has(turn)
+      ? this.keptRows.states.get(key)
+      : undefined;
+    const state: RowState = {
+      height: was?.height,
+      inner: was?.inner,
+      innerAt: new Map(was?.innerAt),
+      // One drawn before as a box is far until the observers say otherwise.
+      isNear: was === undefined,
+      width: was?.width,
       keep,
       turn,
-    });
+    };
+    this.rows.set(row, state);
+    this.keptRows.states.set(key, state);
     let rows = this.turns.get(turn);
     if (!rows) {
       rows = new Set();
       this.turns.set(turn, rows);
     }
     rows.add(row);
+    if (this.boxed.has(turn) && (keep || was?.height === undefined)) {
+      this.setBoxed(turn, false);
+    }
     this.sizes ??= new ResizeObserver((entries) => {
       this.onResize(entries);
     });
@@ -167,7 +193,9 @@ export class FarRows {
     rows?.delete(row);
     if (rows?.size === 0) {
       this.turns.delete(state.turn);
-      this.setBoxed(state.turn, false);
+      if (this.boxed.delete(state.turn)) {
+        this.tellBoxed(state.turn);
+      }
     } else if (this.isListening) {
       // Once a frame, not per row: a transcript going away takes its rows one
       // by one, and asking after each turn in between lays the page out again.
@@ -208,12 +236,12 @@ export class FarRows {
   isBoxed = (turn: string): boolean => this.boxed.has(turn);
 
   /**
-   * How tall the box inside a row far from view is drawn: the height its
-   * content had when last measured, or as estimated for a new width, so the
-   * row, its padding around the box, is as tall as it was.
+   * How tall the box inside a row far from view is drawn, by the row's key:
+   * the height its content had when last measured, or as estimated for a new
+   * width, so the row, its padding around the box, is as tall as it was.
    */
-  boxHeightOf(row: HTMLElement): number | undefined {
-    return this.rows.get(row)?.inner;
+  boxHeightOf(key: string): number | undefined {
+    return this.keptRows.states.get(key)?.inner;
   }
 
   subscribe(turn: string, listener: () => void): () => void {
@@ -451,6 +479,10 @@ export class FarRows {
       this.boxed.delete(turn);
       this.boxedContent.delete(turn);
     }
+    this.tellBoxed(turn);
+  }
+
+  private tellBoxed(turn: string) {
     this.boxedView = new Set(this.boxed);
     for (const listener of this.listeners.get(turn) ?? []) {
       listener();
@@ -501,6 +533,15 @@ const FAR_SCREENS = 3;
 
 /** How many widths a row keeps the height it measured at. */
 const KEPT_WIDTHS = 4;
+
+/**
+ * What a transcript drawn again starts from: the turns that were boxes, with
+ * what each had drawn, and every row's sizes, by its key.
+ */
+export interface KeptRows {
+  boxed: Map<string, BoxedContent>;
+  states: Map<string, RowState>;
+}
 
 interface BoxedContent {
   ids: ReadonlySet<string>;

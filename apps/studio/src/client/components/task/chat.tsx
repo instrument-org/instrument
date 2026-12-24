@@ -178,6 +178,7 @@ import { StoppedContext } from "../transcript/stopped-line";
 import { Transcript } from "../transcript/transcript";
 import { ThinkingRow } from "../transcript/turn-view";
 import { type WhenDoneActions } from "../transcript/when-done-cluster";
+import { useKeptTranscript } from "../transcript/kept-transcripts";
 import { useTranscriptFeed } from "../transcript/use-transcript-feed";
 import { UserMessage } from "../user-message";
 import { ChatSeparatorRow } from "../chat-separator";
@@ -554,6 +555,7 @@ export function ChatConversation({
   };
 
   const isDeveloperMode = useTabDeveloperMode();
+  const keptTranscript = useKeptTranscript(selectedSessionId);
   const messagesQuery = useTranscriptFeed({
     id,
     sessionId: selectedSessionId,
@@ -2077,15 +2079,17 @@ export function ChatConversation({
         <MessageScrollerProvider
           // Never while the find is up, which puts the reader on a match.
           autoScroll={isFollowingOutput && !isFindOpen}
+          kept={keptTranscript}
           key={selectedSessionId}
           scrollPreviousItemPeek={TRANSCRIPT_PREVIOUS_TURN_PEEK}
         >
           {/* The session is part of the signal: arriving in a conversation puts
-        you at its live edge the way opening one does, and switching chats
-        is arriving. Without it the transcript kept whatever offset the
-        previous chat happened to leave behind. The messages landing is the
-        other part: they are read after the conversation mounts, and the end
-        of a spinner is not the end of the chat. */}
+        you at its live edge, or where you left off above it, the way opening
+        one does, and switching chats is arriving. Without it the transcript
+        kept whatever offset the previous chat happened to leave behind. The
+        messages landing is the other part: they are read after the
+        conversation mounts, and the end of a spinner is not the end of the
+        chat. */}
           <MessageKeys
             contentRef={contentRef}
             onLeave={() => {
@@ -2204,6 +2208,7 @@ export function ChatConversation({
                                   isDeveloperMode={isDeveloperMode}
                                   isLoadingOlder={messagesQuery.isLoadingOlder}
                                   isRunning={isTranscriptRunning}
+                                  keptOpen={keptTranscript.open}
                                   messages={transcriptMessages}
                                   olderTurns={messagesQuery.data?.olderTurns}
                                   onBranch={handleBranch}

@@ -663,6 +663,8 @@ const liveFeed = base
     z.object({
       id: ChatIdSchema,
       sessionId: StoreId.SessionSchema,
+      /** Messages the first page reaches back to, where a reader left the chat. */
+      through: z.array(StoreId.MessageSchema).optional(),
     }),
   )
   .output(eventIterator(type<TranscriptFeedEvent>()))
@@ -680,7 +682,11 @@ const liveFeed = base
         })
           .map(withCopiesHere)
           .map((messages) => withVersionNumbers(input.id, messages));
-      const projection = new TranscriptProjection(input.sessionId, input.id);
+      const projection = new TranscriptProjection(
+        input.sessionId,
+        input.id,
+        input.through,
+      );
       const initial = await read();
       if (initial.isErr()) {
         throw toORPCError(initial.error, errors);

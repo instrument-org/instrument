@@ -17,6 +17,8 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { turnsReadIn } from "./kept-transcripts";
+
 interface FeedInput {
   id: ChatId;
   sessionId: StoreId.Session;
@@ -36,7 +38,7 @@ export function transcriptFeedOptions(input: FeedInput | undefined) {
         ? skipToken
         : async ({ client, signal }): Promise<TranscriptFeed> => {
             const events = await rpcClient.workspace.message.live.feed.call(
-              input,
+              { ...input, through: turnsReadIn(input.sessionId) },
               {
                 signal,
               },
@@ -166,18 +168,20 @@ export function useTranscriptFeed(
   const { id: chatId, sessionId } = input;
   useEffect(
     () => () => {
-      // Once nothing shows the feed, it keeps only the page it opens on. A
-      // chat opens at its end, and coming back draws what the query holds
-      // before the feed's first event replaces it: every page read above
-      // while scrolling back, laid out whole before any of it is boxed (8.6 s
-      // for a 300-turn chat on a Windows PC).
+      // Once nothing shows the feed, it keeps only the page it opens on, and
+      // the turns above that back to where a reader left it. Coming back
+      // draws what the query holds before the feed's first event replaces it:
+      // every page read above while scrolling back, laid out whole before any
+      // of it is boxed (8.6 s for a 300-turn chat on a Windows PC). What is
+      // kept for a reader's place comes back as boxes (`KeptRows`).
       queueMicrotask(() => {
         const { queryKey } = transcriptFeedOptions({ id: chatId, sessionId });
         const cached = client.getQueryCache().find({ exact: true, queryKey });
         if (cached?.getObserversCount() === 0) {
           client.setQueryData(
             queryKey,
-            (feed) => feed && lastPageOf(feed, sessionId),
+            (feed) =>
+              feed && lastPageOf(feed, sessionId, turnsReadIn(sessionId)),
           );
         }
       });

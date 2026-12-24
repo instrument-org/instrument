@@ -205,6 +205,69 @@ describe("WebFetch model output", () => {
     );
   });
 
+  it("starts a page over the limit at its main content, and saves it whole", async () => {
+    const menu = Array.from({ length: 40 }, (_, i) => `<li>Topic ${i}</li>`);
+    await resetMockWorkspace({ [workFolder]: {} });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Response(
+            `<nav><ul>${menu.join("")}</ul></nav><main><p>Stay up to 90 days.</p></main>`,
+            { headers: { "Content-Type": "text/html" } },
+          ),
+      ),
+    );
+    const fetchUpTo = async (maxCharacters: number) => {
+      const input = { maxCharacters, url: "https://93.184.216.34/article" };
+      const result = await runTool(WebFetch, {
+        input,
+        model,
+        partId: StoreId.newPartId(),
+        signal: AbortSignal.timeout(10_000),
+        chatId,
+      });
+      const output = result._unsafeUnwrap();
+      if (output.state !== "success") {
+        throw new Error("Expected a successful fetch");
+      }
+      const rendered = WebFetch.toModelOutput({
+        input,
+        output,
+        toolCallId: "test",
+      });
+      if (rendered.type !== "text") {
+        throw new Error("Expected the page as text");
+      }
+      return { output, rendered: rendered.value };
+    };
+
+    const { output, rendered } = await fetchUpTo(100);
+    expect(output.text).toBe("Stay up to 90 days.");
+    expect(rendered.replace(output.spillFilePath ?? "", "<saved copy>"))
+      .toMatchInlineSnapshot(`
+      "Note: the page was too long to give whole, so this starts at its main content, leaving out the 470 characters before it. The full content is saved to <saved copy>.
+
+      Everything below was retrieved from https://93.184.216.34/article.
+
+      Stay up to 90 days."
+    `);
+    const spill = await fs.readFile(
+      `${MOCK_WORKSPACE_DIRS.work}/${chatId}/${output.spillFilePath}`,
+      "utf8",
+    );
+    expect(spill).toContain("- Topic 0\n");
+    expect(spill).toContain("Stay up to 90 days.");
+
+    const cut = await fetchUpTo(10);
+    expect(cut.output).toMatchObject({ text: "Stay up to", truncated: true });
+    expect(cut.rendered).toContain("It was cut off after 10 characters.");
+
+    const whole = await fetchUpTo(5000);
+    expect(whole.output.text).toMatch(/^- Topic 0\n/);
+    expect(whole.output.spillFilePath).toBeUndefined();
+  });
+
   it("saves nothing through a link in the chat's work folder", async () => {
     const elsewhere = path.join(MOCK_WORKSPACE_ROOT, "elsewhere");
     await resetMockWorkspace({ [elsewhere]: {}, [workFolder]: {} });

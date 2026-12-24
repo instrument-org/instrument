@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { convertHTMLToMarkdown } from "./html-markdown";
+import { convertPage } from "./html-markdown";
 
-describe("convertHTMLToMarkdown", () => {
+const convertHTMLToMarkdown = (html: string) => convertPage(html).markdown;
+
+describe("convertPage", () => {
   // A converter that builds a tree and then moves the children of every
   // element left open one at a time takes minutes here and runs past the
   // test's timeout; one that reads the page once takes milliseconds.
@@ -20,6 +22,45 @@ describe("convertHTMLToMarkdown", () => {
     expect(convertHTMLToMarkdown(page)).toBe(
       "Can I return it?\n\nFor 14 days.\n\nAnd sale items?\n\nNo.",
     );
+  });
+
+  it("keeps a section hidden until found, and leaves out one hidden outright", () => {
+    expect(
+      convertHTMLToMarkdown(
+        '<div hidden="until-found">Spring lottery</div><div hidden>Menu</div><div hidden="hidden">Search</div>',
+      ),
+    ).toBe("Spring lottery");
+  });
+
+  it.each([
+    [
+      "its main element, past a heading in the header",
+      "<header><h1>Europa</h1><ul><li>Travel</li></ul></header><main><p>Stay 90 days.</p></main>",
+      "Stay 90 days.",
+    ],
+    [
+      "its first h1 where it has no main",
+      "<nav>Plan <a href='/x'>Visit</a></nav><h1>Permits</h1><p>Apply.</p><h1>Fees</h1>",
+      "# Permits\n\nApply.\n\n# Fees",
+    ],
+    [
+      "code before it left as written",
+      "<pre>a\n\n\n\nb</pre><main>Text</main>",
+      "Text",
+    ],
+    [
+      "its top where neither says",
+      "<div>Menu</div><p>Text</p>",
+      "Menu\n\nText",
+    ],
+    [
+      "its top where the heading is in a table",
+      "<p>Menu</p><table><tr><td><h1>Title</h1></td></tr></table><p>Text</p>",
+      "Menu\n\n| # Title |\n| --- |\n\nText",
+    ],
+  ])("finds where the page's content starts: %s", (_, html, content) => {
+    const { mainStart, markdown } = convertPage(html);
+    expect(markdown.slice(mainStart)).toBe(content);
   });
 
   it("leaves decimals, signs and hashtags as the page wrote them", () => {

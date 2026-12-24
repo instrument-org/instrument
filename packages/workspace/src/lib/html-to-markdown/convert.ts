@@ -1,4 +1,5 @@
 import { runInWorker, type WorkerFactory } from "../run-in-worker";
+import { type ConvertedPage } from "./html-markdown";
 import { type HtmlToMarkdownAnswer } from "./worker";
 
 /** Longest a page may take to convert before the worker is stopped. */
@@ -22,11 +23,11 @@ export async function htmlToMarkdown(
     signal,
     timeoutMs = HTML_TO_MARKDOWN_TIMEOUT_MS,
   }: { signal?: AbortSignal; timeoutMs?: number } = {},
-): Promise<string> {
+): Promise<ConvertedPage> {
   if (!factory) {
     // Loaded with the first page converted rather than with the app.
-    const { convertHTMLToMarkdown } = await import("./html-markdown");
-    return convertHTMLToMarkdown(html);
+    const { convertPage } = await import("./html-markdown");
+    return convertPage(html);
   }
   const answer = await runInWorker<HtmlToMarkdownAnswer>({
     doing: "Converting the page",
@@ -39,5 +40,5 @@ export async function htmlToMarkdown(
   if (!answer.ok) {
     throw answer.error;
   }
-  return answer.markdown;
+  return answer.page;
 }

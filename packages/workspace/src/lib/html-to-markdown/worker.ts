@@ -1,11 +1,11 @@
 import { parentPort, workerData } from "node:worker_threads";
 
 // With its extension, since a test runs this file in Node from source.
-import { convertHTMLToMarkdown } from "./html-markdown.ts";
+import { type ConvertedPage, convertPage } from "./html-markdown.ts";
 
 /** What `htmlToMarkdown` hands the worker, and what the worker answers. */
 export type HtmlToMarkdownAnswer =
-  | { markdown: string; ok: true }
+  | { ok: true; page: ConvertedPage }
   | { error: Error; ok: false };
 
 // Converts one page and answers. The converter reads a page in one pass, but
@@ -18,10 +18,7 @@ export type HtmlToMarkdownAnswer =
 if (parentPort) {
   let answer: HtmlToMarkdownAnswer;
   try {
-    answer = {
-      markdown: convertHTMLToMarkdown(workerData as string),
-      ok: true,
-    };
+    answer = { ok: true, page: convertPage(workerData as string) };
   } catch (error) {
     answer = {
       error: error instanceof Error ? error : new Error(String(error)),

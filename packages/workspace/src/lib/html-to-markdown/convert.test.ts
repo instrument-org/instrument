@@ -28,7 +28,9 @@ describe("htmlToMarkdown in a worker", () => {
     setHtmlToMarkdownWorkerFactory(startWorker);
     await expect(
       htmlToMarkdown("<h1>Parish records</h1><p>Baptisms, <b>1820</b>"),
-    ).resolves.toBe("# Parish records\n\nBaptisms, **1820**");
+    ).resolves.toMatchObject({
+      markdown: "# Parish records\n\nBaptisms, **1820**",
+    });
   });
 
   it("stops a worker that runs past its time limit", async () => {

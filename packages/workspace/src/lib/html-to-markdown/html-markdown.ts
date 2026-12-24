@@ -5,9 +5,11 @@
 // a list marker, `#` or `---` is escaped only where it opens a line, once the
 // line is whole (theirs escapes each word as it comes, mid-sentence too), and
 // a closed `<details>` keeps its text (theirs keeps the summary alone), since
-// it is there on the page for a person who opens it. A superscript that would
-// run into what it follows gets a `^` (theirs drops the tag, so 10<sup>8</sup>
-// reads 108 and $19<sup>99</sup> reads $1999).
+// it is there on the page for a person who opens it, and so does an element
+// hidden "until-found", which is a collapsed section by another name. A
+// superscript that would run into what it follows gets a `^` (theirs drops the
+// tag, so 10<sup>8</sup> reads 108 and $19<sup>99</sup> reads $1999). It also
+// says where the page's main content starts.
 // htmlparser2 is pinned to 8.0.2, as opencode pins it: 9 and later keep the
 // open tags with `unshift`, which makes a page nested thousands deep take
 // seconds.
@@ -87,8 +89,21 @@ function lineEscapeAt(line: string) {
   return (/^(\d{1,9})\.(?: |$)/.exec(line)?.[1]?.length ?? 0) || -1;
 }
 
-export function convertHTMLToMarkdown(html: string) {
+export interface ConvertedPage {
+  /**
+   * How far into `markdown` the page's `<main>` starts, or its first `<h1>`
+   * where it has none: 0 for a page with neither, with nothing after it, or
+   * with it in a table.
+   */
+  mainStart: number;
+  markdown: string;
+}
+
+export function convertPage(html: string): ConvertedPage {
   const output: Chunk[] = [];
+  /** The chunks that `<main>` and the first `<h1>` open at. */
+  let mainChunk: number | undefined;
+  let headingChunk: number | undefined;
   const stack: Frame[] = [];
   let pendingSpace = false;
   let pendingIndent = "";
@@ -391,7 +406,8 @@ export function convertHTMLToMarkdown(html: string) {
         (stack.at(-1)?.suppressed ?? false) || omitted.has(name);
       const frame: Frame = { suppressed };
       const hidden =
-        "hidden" in attributes ||
+        ("hidden" in attributes &&
+          attributes.hidden?.toLowerCase() !== "until-found") ||
         attributes["aria-hidden"]?.toLowerCase() === "true" ||
         name === "head";
       if (hidden) frame.suppressed = true;
@@ -424,6 +440,8 @@ export function convertHTMLToMarkdown(html: string) {
       }
       if (/^h[1-6]$/.test(name)) {
         block();
+        // A table's chunks are taken out and written again as it closes.
+        if (name === "h1" && tableDepth === 0) headingChunk ??= output.length;
         inline(`${"#".repeat(Number(name[1]))} `);
         return;
       }
@@ -431,6 +449,7 @@ export function convertHTMLToMarkdown(html: string) {
         suspendLink(frame);
         if (name === "p" && last === " ") return;
         block();
+        if (name === "main" && tableDepth === 0) mainChunk ??= output.length;
         return;
       }
       if (name === "br") {
@@ -770,6 +789,19 @@ export function convertHTMLToMarkdown(html: string) {
   parser.end();
   settleLead();
 
+  const markdown = sliceBytes(joinChunks(output).trim(), MAX_MARKDOWN_BYTES);
+  const before = joinChunks(
+    output.slice(0, mainChunk ?? headingChunk ?? 0),
+  ).trim();
+  const content = markdown.slice(before.length).trimStart();
+  return {
+    mainStart: content === "" ? 0 : markdown.length - content.length,
+    markdown,
+  };
+}
+
+/** The chunks as one text, with blank lines settled outside raw ones. */
+function joinChunks(chunks: Chunk[]) {
   const normalized: string[] = [];
   let pendingText = "";
   const flushText = () => {
@@ -793,7 +825,7 @@ export function convertHTMLToMarkdown(html: string) {
     );
     pendingText = "";
   };
-  for (const chunk of output) {
+  for (const chunk of chunks) {
     if (typeof chunk !== "string") {
       flushText();
       normalized.push(chunk.raw);
@@ -802,5 +834,5 @@ export function convertHTMLToMarkdown(html: string) {
     pendingText += chunk;
   }
   flushText();
-  return sliceBytes(normalized.join("").trim(), MAX_MARKDOWN_BYTES);
+  return normalized.join("");
 }

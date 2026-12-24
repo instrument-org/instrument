@@ -8,6 +8,7 @@ import { CHAT_FOLDER_NAMES, FOLDER_VARIABLES } from "../constants";
 import { absolutePathJoin } from "../lib/absolute-path-join";
 import { type PreferenceReads } from "../lib/settings/preference-reads";
 import { htmlToMarkdown } from "../lib/html-to-markdown/convert";
+import { type ConvertedPage } from "../lib/html-to-markdown/html-markdown";
 import { pageTitle } from "../lib/page-title";
 import { truncateWithoutSplitting } from "../lib/sanitize-model-text";
 import {
@@ -109,6 +110,8 @@ export const webFetchCapability = defineCapability({
     cached_age_ms: z.number().optional(),
     content_type: z.string(),
     format: z.enum(FETCH_FORMATS),
+    /** Characters of the page left out before `text`, when it was too long to give whole. */
+    skipped_characters: z.number().optional(),
     text: z.string(),
     truncated: z.boolean(),
     url: z.string(),
@@ -124,6 +127,9 @@ export const webFetchCapability = defineCapability({
         : { cached_age_ms: page.cachedAgeMs }),
       content_type: page.contentType,
       format: page.appliedFormat,
+      ...(page.skippedCharacters === undefined
+        ? {}
+        : { skipped_characters: page.skippedCharacters }),
       text: page.text,
       truncated: page.truncated,
       url: page.finalUrl,
@@ -183,6 +189,7 @@ export const webFetchCapability = defineCapability({
           contentType: result.contentType,
           format: result.appliedFormat,
           siteGuide,
+          skippedCharacters: result.skippedCharacters,
           spillFilePath,
           state: "success" as const,
           text: result.text,
@@ -208,15 +215,26 @@ export const webFetchCapability = defineCapability({
           output.spillFilePath
             ? `The full content is saved to ${output.spillFilePath}.`
             : undefined,
-          output.text.length < MAX_TEXT_CHARACTERS
+          output.truncated && output.text.length < MAX_TEXT_CHARACTERS
             ? `${INPUT_PARAMS.maxCharacters} can be raised to ${MAX_TEXT_CHARACTERS} on another fetch.`
             : undefined,
         ]
           .filter((sentence) => sentence !== undefined)
           .join(" ");
-        const truncationNote = output.truncated
-          ? `Note: the page was cut off after ${output.text.length} characters.${recovery === "" ? "" : ` ${recovery}`}\n\n`
-          : "";
+        const cut = [
+          output.skippedCharacters === undefined
+            ? undefined
+            : `the page was too long to give whole, so this starts at its main content, leaving out the ${output.skippedCharacters} characters before it.`,
+          output.truncated
+            ? `${output.skippedCharacters === undefined ? "the page" : "It"} was cut off after ${output.text.length} characters.`
+            : undefined,
+        ]
+          .filter((sentence) => sentence !== undefined)
+          .join(" ");
+        const truncationNote =
+          cut === ""
+            ? ""
+            : `Note: ${cut}${recovery === "" ? "" : ` ${recovery}`}\n\n`;
         // A reused body that arrives looking like a fresh request is a quiet
         // substitution, and this tool exists to answer questions about what is true
         // now. Saying the age lets a model discount one it thinks is too old.
@@ -242,6 +260,9 @@ export const webFetchCapability = defineCapability({
           // The line pointing at the app's guide to the page's site, when the
           // session had not been told of it lately (`site-guides.ts`).
           siteGuide: z.string().optional(),
+          // How much of the page `text` leaves out before the main content it
+          // starts at, when the page was over the limit.
+          skippedCharacters: z.number().optional(),
           spillFilePath: RelativePathSchema.optional(),
           state: z.literal("success"),
           text: z.string(),
@@ -319,6 +340,9 @@ type FetchTextualResult =
       contentType: string;
       finalUrl: string;
       ok: true;
+      /** Characters of the page before `text`, when it starts past the top. */
+      skippedCharacters?: number;
+      /** The whole page, when `text` is only part of it. */
       spillText?: string;
       text: string;
       /** The name the page gives itself, for an HTML page that gives one. */
@@ -337,9 +361,10 @@ async function convert(
   format: FetchFormat,
   pageUrl: string,
   signal?: AbortSignal,
-): Promise<string> {
+): Promise<ConvertedPage> {
+  const asSent = { mainStart: 0, markdown: content };
   if (!isHtmlMime(mime) || format === "html") {
-    return content;
+    return asSent;
   }
   try {
     return await htmlToMarkdown(withAbsoluteLinks(content, pageUrl), {
@@ -351,7 +376,7 @@ async function convert(
     }
     // Fall back to the raw HTML if conversion fails on malformed markup or
     // runs past its time limit.
-    return content;
+    return asSent;
   }
 }
 
@@ -555,8 +580,17 @@ async function renderBody({
   signal: AbortSignal;
 }): Promise<FetchTextualResult> {
   const mime = mimeType(contentType);
-  const converted = await convert(decoded, mime, format, finalUrl, signal);
-  const truncated = converted.length > maxCharacters;
+  const { mainStart, markdown } = await convert(
+    decoded,
+    mime,
+    format,
+    finalUrl,
+    signal,
+  );
+  // A page over the limit starts where its content does, since a site's menus
+  // can fill the whole of it.
+  const start = markdown.length > maxCharacters ? mainStart : 0;
+  const truncated = markdown.length - start > maxCharacters;
   const title = isHtmlMime(mime) ? pageTitle(decoded) : undefined;
   return {
     // Non-HTML content is returned as-is, so report it as raw rather than the
@@ -566,8 +600,9 @@ async function renderBody({
     contentType,
     finalUrl,
     ok: true,
-    spillText: truncated ? converted : undefined,
-    text: truncated ? converted.slice(0, maxCharacters) : converted,
+    ...(start > 0 && { skippedCharacters: start }),
+    spillText: truncated || start > 0 ? markdown : undefined,
+    text: markdown.slice(start, start + maxCharacters),
     ...(title !== undefined && { title }),
     truncated,
   };
@@ -637,9 +672,8 @@ async function failureBody(response: Response): Promise<string | undefined> {
   }
   // Always via markdown, whatever the caller asked for: nobody wants a deny
   // page's raw markup, and the sentence that matters survives the conversion.
-  const text = (await convert(body.text, mime, "markdown", response.url))
-    .replaceAll(/\s+/g, " ")
-    .trim();
+  const { markdown } = await convert(body.text, mime, "markdown", response.url);
+  const text = markdown.replaceAll(/\s+/g, " ").trim();
   if (text === "") {
     return undefined;
   }

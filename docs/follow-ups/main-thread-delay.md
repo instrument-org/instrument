@@ -1,6 +1,6 @@
 # How late the main thread runs under a quarter second
 
-**Status:** open · **Check after:** 2026-12-19, after a week on a beta that logs the line · **Last checked:** never
+**Status:** open · **Check after:** when the laptop's main log can next be read · **Last checked:** 2026-12-24, on the primary Mac only
 
 ## What we're waiting to learn
 
@@ -17,3 +17,7 @@ Add up `n` and `n × over16` per part across the lines of a day of real use, on 
 - **`agent` over16 several times `quiet`, and above a few percent:** pages lose frames while an agent works. Evidence for the process split; read which work it is from the stall lines' stacks.
 - **Both low and alike:** the shared thread is not what a page feels. Look at the per-request listeners and the guest's resize path instead.
 - **`quiet` high by itself:** something on the thread runs with no agent. Name it before anything else.
+
+## Result
+
+The primary Mac, 2026-12-09 to 2026-12-24, 2,391 lines weighted by `n`: `over16` is 0.64% with an agent working (709,995 samples) and 0.13% without (8,705,954). That is about five times as much, but far under a few percent, so this Mac gives no evidence for the process split. The laptop, the slower computer this asks about first, is still to read.

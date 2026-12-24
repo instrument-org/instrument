@@ -1,6 +1,6 @@
 # Whether copy marks stop agents rewriting a person's words
 
-**Status:** open · **Check after:** 2026-12-21
+**Status:** open · **Check after:** 2027-01-21, after four weeks with the check comparing words · **Last checked:** 2026-12-24
 
 ## What we're waiting to learn
 
@@ -25,3 +25,7 @@ Git history from the backfill commit on, and chat transcripts for the refusals.
 - **Rewrites back with no mark:** marks need a wider net than exact words.
 
 ## Result
+
+2026-12-14 to 2026-12-24. Four of 1,805 commits carry `Copy-change`, and they are the only ones in which marked words changed; all four trace to a person's ask. 53 marks were added after the backfill.
+
+The check refused five commits in this repository. In at least four the words had not changed: an agent had re-indented or moved the line, then reshaped its JSX to get past. The check compared line positions, and now compares the words. No refusal is shown to have stopped a rewrite of a person's words, which is what the next look is for.

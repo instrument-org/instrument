@@ -1,6 +1,6 @@
 # Whether CI stays near four minutes a run
 
-**Status:** open · **Check after:** 2026-12-23 · **Last checked:** 2026-12-16
+**Status:** open: about six minutes a run, because every shard grew · **Check after:** 2027-01-15 · **Last checked:** 2026-12-24
 
 ## What we're waiting to learn
 
@@ -37,3 +37,7 @@ The GitHub Actions API for this repo's CI workflow: `actions/workflows/ci.yml/ru
 2026-12-07: Browser Tests had grown to 9.5 to 10 minutes of test run on one runner (154 files) and set every run's time; the test shards were 3 to 6 minutes, Check about 3. Per the last bullet above, it is now three shards. Branch runs: 3.3 to 5.7 minutes a shard, so a run's time is set by the slowest of the browser and Linux test shards again. Main had no green run from 12-02 to 12-07, so its medians were read from failed runs. Next check: the medians on main against the 2026-11-10 baseline, and whether Linux shard 2, the slowest of the four at 4 to 6 minutes, now sets the run's time.
 
 2026-12-16: Browser Tests set the run's time again, at 3.8, 5.1 and 6.6 minutes for the three shards. Vitest deals files to shards by the hash of their path, and shard 2 had drawn four of the five slowest, 43% of the project's test time. Replaying that run's file times gave a slowest shard of 566 s with three shards, 467 s with four and 348 s with five, so there are five. The Linux test shards (2.5 to 5 minutes) restore Vitest's compiled files, which took a third off a Studio shard on a Mac (65 s to 40 s, 85 s to 54 s), and the React Compiler's check over the whole client moved from a test that timed out at 60 s to `check:react-compiler` in Check (4.6 minutes before it). Next check: the Studio suite's seconds in each Linux shard's "Time each suite" step against 100 to 204 s that day, and whether Check now sets the run's time.
+
+2026-12-24: pushes to main since 2026-12-16 take a median of 6.2 minutes (356 runs, p90 9.9) and pull requests 6.0 (53 runs), against 4.4 and 4.1. No shard stands out: Linux tests are 4.3 to 4.8 minutes, Windows 4.0 to 4.5, browser 3.3 to 4.3. The suites grew, Studio's on Linux by about half since November, and the workspace suite runs in most pushes because its package changes in most. The cache still hits when a package is unchanged. What is left is a choice between more Linux shards, trimming the slowest files, and a new baseline.
+
+Main's long tail is queueing: its runs wait for the one before. Without the wait the newest 120 are 5.6 at the median and 6.8 at p90, so measure from the first job's start.

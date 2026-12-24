@@ -1,6 +1,6 @@
 # How often and how long the main thread stalls in real use
 
-**Status:** open · **Check after:** 2026-12-24, or the first update installed on the Windows test host after that, whichever is later · **Last checked:** 2026-12-09
+**Status:** open · **Check after:** the first update installed on the Windows test host after 2026-12-24 · **Last checked:** 2026-12-24, on the primary Mac only
 
 ## What we're waiting to learn
 
@@ -106,6 +106,16 @@ The Windows test host's main log since November 20, six launches on 3.0.x: 37 st
 ## Result, 2026-12-16
 
 The first freeze attributed to an agent turn, from a person's problem report on 3.1.1 (macOS): a 48 s hang ending in a force quit. The freeze watchdog's line was `Main thread frozen for 10 s` with JavaScript on the stack, `Node.remove < HTMLElement.appendChild < parse` under `streamTool`: `web_fetch` turning a large page with unclosed tags into Markdown, quadratic in the HTML parser's fix-up of unclosed elements. That work now runs in a worker with a time limit (`lib/html-to-markdown/convert.ts`) on a linear converter, and the page-title read is linear too. It is the case the plan's step 2 waits for: JavaScript in the workspace's own code, during a turn, freezing every window. It was found by a report rather than by the stall log, so the next reading counts freeze watchdog lines under `streamTool` alongside the stall lines.
+
+## Result, 2026-12-24
+
+The primary Mac, 2026-12-09 to 2026-12-24, 37 launches on 3.0.8 to 3.1.16: 318 stalls, 83 of them a second or more, every line with `cpu=` and none with a failed stack. JavaScript was the cause of 4.
+
+- **Memory pressure:** 197 of the 318, and 48 of the 83 long ones, came within 90 seconds of a load line at pressure 2 or higher.
+- **Closing file watchers** (`FSWatcher.close`): 36, the longest 8.2 s. After `df9dc20b89` and `6379cfb4ed`, three are left from 3.1.7 on, the longest 761 ms, when a watch is stopped or its folder is replaced.
+- **Freezes:** three. One was a watcher closing during a restart, one 674 s of a computer out of memory, and one of 38.6 s has no explanation.
+
+The sort above undercounts memory: under heavy pressure `grew` is small or negative, because the app's memory leaves as fast as it returns. Read the load line's `memoryPressure` before calling a stall a blocking call.
 
 ## The foreground check as a chat finishes, on Windows
 

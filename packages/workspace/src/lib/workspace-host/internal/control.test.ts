@@ -14,10 +14,20 @@ import {
 } from "../../background-processes";
 import { type LayoutMarks } from "../../layout-marks";
 import { migrateLegacyTasks } from "../../migrate-legacy-tasks";
+import { ChatRecords } from "../../records/chat-records";
 import { stopRecordArrivals } from "../../records/take-arrivals";
+import {
+  assistantMessage,
+  at,
+  messageId,
+  partId,
+  sessionId,
+} from "../../records/test-records";
+import { openStepFacts, settleStepFacts } from "../../transcript/step-facts";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { hostClientInProcess } from "../../../test/helpers/host-client-in-process";
 import { setMainServicesOverPort } from "../../../test/helpers/main-services-over-port";
+import { withRecordsInPlace } from "../../../test/helpers/with-test-records";
 
 // The 1.x tasks' adoption into chats is the sweep's step a test makes fail.
 vi.mock(import("../../migrate-legacy-tasks"), async (importOriginal) => ({
@@ -190,5 +200,51 @@ describe("the quit", () => {
     await control().quit.stopServices();
 
     expect(await control().quit.runningJobs()).toEqual([]);
+  });
+
+  it("writes the facts of a shell call the services' stop ended before it disposes the records", async () => {
+    await withRecordsInPlace(async (records, dir) => {
+      const chatId = ChatIdSchema.parse("01kquitfacts0000000000000");
+      const session = sessionId(1);
+      const message = messageId(2);
+      const step = partId(3);
+      await records.startSession(chatId, { createdAt: at(0), id: session });
+      await records.appendMessage(
+        chatId,
+        assistantMessage(session, message, at(1)),
+      );
+      openStepFacts({
+        chatId,
+        label: undefined,
+        messageId: message,
+        sessionId: session,
+        step,
+      });
+      const touched = {
+        change: "changed",
+        path: path.join(dir, "log.txt"),
+        via: "disk",
+      } as const;
+
+      const disposed = control().quit.disposeRecords();
+      // The call's command ended with the shell, and its facts settle once
+      // what it touched has been read, after the disposal was asked for.
+      await new Promise(setImmediate);
+      settleStepFacts(step, { files: [touched] });
+      await disposed;
+
+      const next = new ChatRecords({
+        app: "0.0.0-test",
+        device: records.device,
+        dirOf: () => dir,
+        fsync: false,
+      });
+      const parts = (await next.read(chatId)).chat.sessions[0]?.messages[0]
+        ?.parts;
+      await next.dispose();
+      expect(
+        parts?.map((part) => part.type === "data-stepFacts" && part.data.files),
+      ).toEqual([[touched]]);
+    });
   });
 });

@@ -7,6 +7,7 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { type FileTouch } from "./file-changes";
 import { addImageModels } from "./image-models";
 import { withoutWww } from "@instrument-org/shared";
+import { noop } from "radashi";
 import { z } from "zod";
 
 type StepFacts = SessionMessageDataPart.StepFactsDataPart;
@@ -42,6 +43,9 @@ interface Ledger {
   sessionId: StoreId.Session;
   step: StoreId.Part;
   timer: ReturnType<typeof setTimeout> | undefined;
+  /** Resolves once the call's facts are settled and their write has landed or failed. */
+  written: Promise<void>;
+  markWritten: (landed: Promise<void> | undefined) => void;
 }
 
 /**
@@ -66,6 +70,10 @@ export function openStepFacts({
   sessionId: StoreId.Session;
   step: StoreId.Part;
 }): void {
+  let markWritten: Ledger["markWritten"] = noop;
+  const written = new Promise<void>((resolve) => {
+    markWritten = resolve;
+  });
   ledgers.set(step, {
     apps: new Map(),
     chatId,
@@ -74,6 +82,7 @@ export function openStepFacts({
     hosts: new Set(),
     imageModels: [],
     label: label?.trim() || undefined,
+    markWritten,
     messageId,
     moreFiles: undefined,
     page: undefined,
@@ -81,6 +90,7 @@ export function openStepFacts({
     sessionId,
     step,
     timer: undefined,
+    written,
   });
 }
 
@@ -163,7 +173,7 @@ export function recordStepPage(
   ledger.page = page;
   clearTimeout(ledger.timer);
   ledger.timer = undefined;
-  write(ledger, false);
+  void write(ledger, false);
 }
 
 /** The pages each session's tabs were last seen on. */
@@ -224,20 +234,30 @@ export function settleStepFacts(
   ledgers.delete(step);
   ledger.files = [...(files ?? [])];
   ledger.moreFiles = moreFiles;
-  write(ledger, true);
+  ledger.markWritten(write(ledger, true));
+}
+
+/**
+ * Resolves once the facts of every shell call open now are settled and
+ * written, for the quit to wait on before it disposes the records: a call
+ * the quit's stop of the shell ended settles its facts only once that end
+ * reaches it, after the stop.
+ */
+export async function stepFactsWritten(): Promise<void> {
+  await Promise.all([...ledgers.values()].map(({ written }) => written));
 }
 
 function soon(ledger: Ledger) {
   ledger.timer ??= setTimeout(() => {
     ledger.timer = undefined;
     if (ledgers.get(ledger.step) === ledger) {
-      write(ledger, false);
+      void write(ledger, false);
     }
   }, WRITE_EVERY_MS);
   ledger.timer.unref();
 }
 
-function write(ledger: Ledger, settled: boolean) {
+function write(ledger: Ledger, settled: boolean): Promise<void> | undefined {
   const apps = [...ledger.apps.values()].map((row) => ({ ...row }));
   const hosts = [...ledger.hosts];
   const counts = countedAs(ledger.label, apps, ledger.files);
@@ -274,7 +294,7 @@ function write(ledger: Ledger, settled: boolean) {
     },
     type: "data-stepFacts",
   };
-  void ChatWrites.savePart(part, ledger.chatId).match(
+  return ChatWrites.savePart(part, ledger.chatId).match(
     () => undefined,
     (error) => {
       getWorkspaceConfig().captureException(error);

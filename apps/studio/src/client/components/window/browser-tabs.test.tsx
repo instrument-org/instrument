@@ -1,5 +1,7 @@
+import { fileUrlOf } from "@/shared/file-url";
 import { renderWithProviders } from "@/tests/render";
 import { browserTargetOf, StoreId } from "@instrument-org/workspace/client";
+import { defaultScheduler, notifyManager } from "@tanstack/react-query";
 import { act } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
@@ -61,6 +63,7 @@ vi.mock("@/client/hooks/use-browser-targets", async () => {
       };
       return attached;
     },
+    useGuestShown: () => false,
   };
 });
 
@@ -70,7 +73,13 @@ vi.mock("@/client/components/window/browser-panel", () => ({
 vi.mock("./ask-tray", () => ({ AskTray: () => null }));
 
 vi.mock("@/client/rpc/client", async () => ({
-  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
+  rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(
+    {},
+    {
+      query: (route) =>
+        route === "files.live.info" ? { modifiedAt: 1 } : undefined,
+    },
+  ),
 }));
 
 it("keeps the tab's forward steps when another page attaches before a step back lands", () => {
@@ -223,4 +232,70 @@ it("moves a tab to the address that failed after another failed load", () => {
     pool.heard("did-fail-load", { errorCode: -3, isMainFrame: true });
   });
   expect(address()).toBe("http://missing.invalid/");
+});
+
+// At launch every file page is looked at once, and the answers can arrive
+// while the window is busy: TanStack Query then tells of each on a timer of
+// its own, all of them ahead of any render React left for its scheduler.
+it("takes in the first look at many file pages with no other work between", async () => {
+  const count = 60;
+  const told: (() => void)[] = [];
+  notifyManager.setScheduler((callback) => {
+    told.push(callback);
+  });
+  try {
+    const { queryClient, store } = renderWithProviders(
+      <BrowserTabs
+        chromeInto={null}
+        fieldInto={null}
+        ref={null}
+        reloadInto={null}
+      />,
+    );
+    act(() => {
+      store.set(seedWindowTabGroupsAtom, [GROUP]);
+      store.set(seedWindowTabsAtom, {
+        activeByGroup: { [GROUP]: PAGE },
+        groups: {},
+        tabs: [
+          {
+            group: GROUP,
+            id: PAGE,
+            kind: "page",
+            openedAt: 1,
+            url: "https://b.example/",
+          },
+          ...Array.from({ length: count }, (_, n) => ({
+            group: GROUP,
+            id: StoreId.newTabId(),
+            kind: "page" as const,
+            openedAt: 2,
+            url: fileUrlOf(`/pages/${n}.html`),
+          })),
+        ],
+      });
+    });
+    const looks = () =>
+      queryClient
+        .getQueryCache()
+        .getAll()
+        .filter((query) => query.state.data !== undefined);
+    await vi.waitFor(() => {
+      expect(looks()).toHaveLength(count);
+    });
+
+    // React's render of each is a microtask, so microtasks alone run between.
+    for (const tell of told) {
+      tell();
+      for (let turn = 0; turn < 5; turn++) {
+        await Promise.resolve();
+      }
+    }
+
+    await vi.waitFor(() => {
+      expect(looks().filter((query) => query.isActive())).toHaveLength(0);
+    });
+  } finally {
+    notifyManager.setScheduler(defaultScheduler);
+  }
 });

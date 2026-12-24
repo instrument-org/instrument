@@ -418,7 +418,14 @@ function streamStep({
           }
         }
         throwIfStopped();
-        let session = startOn(plan, replay?.onto, persistent, slot, shape);
+        let session = startOn(
+          plan,
+          replay?.onto,
+          persistent,
+          slot,
+          shape,
+          parentKey !== undefined,
+        );
         let onTranscript = replay?.onto !== undefined;
         try {
           await runStep(session, async () => {
@@ -456,6 +463,7 @@ function streamStep({
             persistent,
             slot,
             shape,
+            parentKey !== undefined,
           );
           const text = session;
           await runStep(text, () => {
@@ -582,6 +590,7 @@ function startOn(
   persistent: string | undefined,
   slot: string | undefined,
   shape: SessionShape,
+  isBranch: boolean,
 ) {
   const open = (
     planned: TranscriptStart,
@@ -606,6 +615,7 @@ function startOn(
           start.kind === "fork"
           ? { claudeSessionId, start: { ...start, kind: "read" } }
           : undefined,
+      isBranch,
     );
     if (persistent !== undefined) {
       sessions.set(created.key, created);

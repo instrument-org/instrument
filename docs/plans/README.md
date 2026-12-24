@@ -67,7 +67,6 @@ Each entry is the plan's title and the opening of its status.
 - [The onboarding setup assistant](onboarding-setup-assistant.md): Building.
 - [One tab for a local file](one-tab-for-a-local-file.md): Steps 1 to 5 built and checked in the app through the agent's own commands;
 - [Plugins](plugins.md): Phase 1 landed under another shape, phase 2 not adopted, phase 3 overtaken, phase 4 not started.
-- [A page's popup is a tab of its group](popups-as-tabs.md): open
 - [How the agent presents files, data, and artifacts](presentation-syntax.md): The file group is built and measured;
 - [Privacy-first diagnostics and feedback](privacy-first-diagnostics-and-feedback.md): In progress.
 - [Radashi → es-toolkit migration (Instrument monorepo)](radashi-to-es-toolkit-migration.md): Planned, not started (checked 2026-10-29: radashi is imported in 148 files, es-toolkit in none).
@@ -153,6 +152,7 @@ Each entry is the plan's title and the opening of its status.
 - [Oxlint / oxfmt migration](oxlint-oxfmt-migration.md): Completed.
 - [A tabbed pane the agent can open into](pane-tabs-and-the-show-command.md): Landed.
 - [Pnpm 10 -> 11 migration](pnpm-11-migration.md): Completed.
+- [A page's popup is a tab of its group](popups-as-tabs.md): Popups open as tabs of their group (cfe11ee33d), and so do an extension's windows (9ea8dbea05).
 - [Projects 3.0](projects-3-0.md): Neil's question on unpinning below is settled (the third option);
 - [Radix upgrade, and whether to move to Base UI](radix-upgrade-and-base-ui-migration.md): Phase 0 landed (`fa27ad0e2` took the July 2026 Radix releases, `894c2cdd6` the 2026-10-05 ones, `a00b6fa98` the 2026-10-12 ones);
 - [Real host paths, held to the Permissions rules](real-host-paths.md): Completed.

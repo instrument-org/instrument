@@ -126,7 +126,7 @@ export function TaskBoxView({ box }: { box: TaskBox }) {
             key="tasks"
             transition={isReduced ? { duration: 0 } : FOLD_TRANSITION}
           >
-            <ul className="mt-3 flex flex-col border-t border-border pt-1.5">
+            <ul className="mt-3 ml-7.5 flex flex-col border-t border-border pt-1.5">
               {shown.map((task) => (
                 <TaskLine key={task.row.id} now={now} task={task} />
               ))}

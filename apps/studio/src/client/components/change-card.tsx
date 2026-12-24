@@ -6,7 +6,7 @@ import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/ArrowCounterClo
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { type ReactNode, useState } from "react";
 
-import { ChatBox, ChatBoxHead } from "./chat-box";
+import { ChatBox, ChatBoxHead, ChatBoxLine } from "./chat-box";
 import { ScreenLinkButton } from "./screen-link-button";
 
 /** How many rows a card shows before the rest wait behind Show more. */
@@ -51,6 +51,37 @@ export function useChangeCardUndo({
   return { undo, undone: undoneBefore || undoneHere, undoing };
 }
 
+/** A card's right edge: Undo while its changes can be taken back, or that they were. */
+function UndoEnd({ undo, undone }: { undo?: CardUndo; undone: boolean }) {
+  if (undone) {
+    return (
+      <>
+        <CheckIcon className="size-3" />
+        Undone
+      </>
+    );
+  }
+  return (
+    undo && (
+      <Button
+        className="-my-0.5 -mr-1.5"
+        disabled={undo.busy}
+        onClick={undo.onUndo}
+        size="xs"
+        variant="ghost-muted"
+      >
+        <ArrowCounterClockwiseIcon />
+        Undo
+      </Button>
+    )
+  );
+}
+
+interface CardUndo {
+  busy: boolean;
+  onUndo: () => void;
+}
+
 /**
  * What a turn changed of one kind, as a box under the reply: an icon and a
  * heading drawn from the changes, Undo where they can be taken back, then a
@@ -74,33 +105,13 @@ export function ChangeCard({
   onShowMore?: () => void;
   slot: string;
   /** Absent where the changes cannot be taken back, or none still stands. */
-  undo?: { busy: boolean; onUndo: () => void };
+  undo?: CardUndo;
   undone?: boolean;
 }) {
   return (
     <ChatBox className="max-w-115" data-slot={slot}>
       <ChatBoxHead
-        end={
-          undone ? (
-            <>
-              <CheckIcon className="size-3" />
-              Undone
-            </>
-          ) : (
-            undo && (
-              <Button
-                className="-my-0.5 -mr-1.5"
-                disabled={undo.busy}
-                onClick={undo.onUndo}
-                size="xs"
-                variant="ghost-muted"
-              >
-                <ArrowCounterClockwiseIcon />
-                Undo
-              </Button>
-            )
-          )
-        }
+        end={<UndoEnd undone={undone} {...(undo && { undo })} />}
         icon={<HeadIcon />}
         title={
           <span className={cn(undone && "text-muted-foreground")}>
@@ -123,9 +134,69 @@ export function ChangeCard({
 }
 
 /**
+ * A card for the one thing that changed, which heads its box: its own icon,
+ * its name and a line for each change, as one app to connect heads its box.
+ */
+export function OneChangeCard({
+  icon,
+  lines,
+  name,
+  onOpen,
+  quiet = false,
+  slot,
+  undo,
+  undone = false,
+}: {
+  icon: ReactNode;
+  lines: readonly { key: string; words: ReactNode }[];
+  name: string;
+  /** What a click on the name opens. */
+  onOpen?: () => void;
+  /** For a thing gone or put back. */
+  quiet?: boolean;
+  slot: string;
+  /** Absent where the changes cannot be taken back. */
+  undo?: CardUndo;
+  undone?: boolean;
+}) {
+  const nameClassName = cn(
+    "block max-w-full min-w-0 truncate",
+    quiet && "text-muted-foreground",
+  );
+  return (
+    <ChatBox className="max-w-115" data-slot={slot}>
+      <ChatBoxHead
+        end={<UndoEnd undone={undone} {...(undo && { undo })} />}
+        icon={<span className={cn("flex", quiet && "opacity-50")}>{icon}</span>}
+        title={
+          onOpen ? (
+            <button
+              className={cn(nameClassName, "text-left hover:underline")}
+              onClick={onOpen}
+              type="button"
+            >
+              {name}
+            </button>
+          ) : (
+            <span className={nameClassName}>{name}</span>
+          )
+        }
+      >
+        {lines.map((line) => (
+          <ChatBoxLine className={cn(undone && "line-through")} key={line.key}>
+            {line.words}
+          </ChatBoxLine>
+        ))}
+      </ChatBoxHead>
+    </ChatBox>
+  );
+}
+
+/**
  * One thing a card names: its name (opening it while it is still there),
  * and a line for each change, from the edge the heading's words start at.
- * `lead` is a mark of the thing's own, which stands under the heading's icon.
+ * `lead` is a mark of the thing's own, right before the name: the heading's
+ * icon is the only one at the box's left edge.
  * `quiet` is for a thing gone or put back, and `struck` strikes its lines
  * through once the card is undone.
  */
@@ -154,16 +225,13 @@ export function ChangeRow({
     quiet ? "text-muted-foreground" : "text-foreground",
   );
   return (
-    <li className="flex min-w-0 items-start gap-2.5">
-      <span
-        className={cn(
-          "flex size-5 shrink-0 items-center justify-center",
-          quiet && "opacity-50",
+    <li className="min-w-0 pl-7.5">
+      <div className="flex min-w-0 items-center gap-1.5">
+        {lead !== undefined && (
+          <span className={cn("flex shrink-0", quiet && "opacity-50")}>
+            {lead}
+          </span>
         )}
-      >
-        {lead}
-      </span>
-      <div className="min-w-0 flex-1">
         {opens ? (
           <ScreenLinkButton
             className={cn(nameClassName, "text-left hover:underline")}
@@ -182,18 +250,18 @@ export function ChangeRow({
         ) : (
           <span className={nameClassName}>{name}</span>
         )}
-        {lines.map((line) => (
-          <span
-            className={cn(
-              "block truncate text-xs leading-4 text-faint-foreground",
-              struck && "line-through",
-            )}
-            key={line.key}
-          >
-            {line.words}
-          </span>
-        ))}
       </div>
+      {lines.map((line) => (
+        <span
+          className={cn(
+            "block truncate text-xs leading-4 text-faint-foreground",
+            struck && "line-through",
+          )}
+          key={line.key}
+        >
+          {line.words}
+        </span>
+      ))}
     </li>
   );
 }

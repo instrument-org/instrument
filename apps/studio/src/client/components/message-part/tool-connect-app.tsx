@@ -208,7 +208,7 @@ function RemoteSignInCard({
         )}
       </ChatBoxHead>
       {alone === undefined ? (
-        <div className="mt-1.5 flex flex-col divide-y divide-border">
+        <div className="mt-1.5 ml-7.5 flex flex-col divide-y divide-border">
           {ask.apps.map((app) => (
             <div className="flex items-center gap-2.5 py-2.5" key={app.slug}>
               <ChatBoxIcon>{markOf(app.slug)}</ChatBoxIcon>

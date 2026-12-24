@@ -56,38 +56,27 @@ function kindsOf(project: ChangedProject): Set<ChangeKind> {
 }
 
 /**
- * The card's heading, from what the turn did and to how many: what changed
- * when every project had the same kind of change ("Changed the icons and
- * colors of 10 projects", "Renamed 2 projects"), else how many changed. A
- * change to one project's mark or color names the project.
+ * The heading of a card of several projects, from what the turn did: what
+ * changed when every project had the same kind of change ("Changed the icons
+ * and colors of 10 projects", "Renamed 2 projects"), else how many changed.
  */
 export function projectChangesHeading(
   projects: readonly ChangedProject[],
 ): string {
-  const [only] = projects;
-  const count = projects.length;
   const kinds = new Set(projects.flatMap((project) => [...kindsOf(project)]));
   const marksOnly = [...kinds].every(
     (kind) => kind === "mark" || kind === "color",
   );
+  const projectsWord = `${projects.length.toString()} projects`;
   if (kinds.size > 0 && marksOnly) {
-    const one = count === 1;
     const what =
       kinds.size === 2
-        ? one
-          ? "icon and color"
-          : "icons and colors"
+        ? "icons and colors"
         : kinds.has("mark")
-          ? one
-            ? "icon"
-            : "icons"
-          : one
-            ? "color"
-            : "colors";
-    return `Changed the ${what} of ${one && only ? only.name : `${count.toString()} projects`}`;
+          ? "icons"
+          : "colors";
+    return `Changed the ${what} of ${projectsWord}`;
   }
-  const projectsWord =
-    count === 1 ? "a project" : `${count.toString()} projects`;
   if (kinds.size === 1) {
     const [kind] = kinds;
     const verb =

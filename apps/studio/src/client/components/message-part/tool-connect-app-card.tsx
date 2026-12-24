@@ -383,8 +383,8 @@ export function ConnectAppCard({
   );
 }
 
-/** The rows of a box's several apps, with a hairline between them. */
-const ROWS = "mt-1.5 flex flex-col divide-y divide-border empty:hidden";
+/** The rows of a box's several apps, from the edge its title starts at, with a hairline between them. */
+const ROWS = "mt-1.5 ml-7.5 flex flex-col divide-y divide-border empty:hidden";
 
 /** "Waiting for you" under a row whose site was opened from a press for its sign-in. */
 function siteSignInLine(

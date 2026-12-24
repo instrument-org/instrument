@@ -45,7 +45,7 @@ Windows is not the only place a program the agent starts runs without an operati
 
 One set of rules (`packages/workspace/src/lib/permissions/`) decides every path: the person's settings, the built-in places (including the fixed lists of sign-in places and startup files), and the app's own folders. Three places ask it:
 
-- **Shell commands** the shell runs itself (`cat`, `ls`, `sed`, ...): just-bash runs them against folders mounted at their real paths, and every read and write asks the rules first.
+- **Shell commands** the shell runs itself (`cat`, `ls`, `cp`, ...): just-bash runs them against folders mounted at their real paths, and every read and write asks the rules first.
 - **The file tools** (read, write, edit): they read and write through the same filesystem the shell uses, so a path is held to the rules where it really leads.
 - **Programs the agent starts** (python, node, git, ripgrep, ...): the operating system holds them, Seatbelt on macOS, bubblewrap on Linux and MXC on Windows, with profiles built from the same rules.
 

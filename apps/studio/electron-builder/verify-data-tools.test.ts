@@ -21,6 +21,7 @@ describe("verifyDataToolsDir", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "data-tools-verify-"));
     writeFileSync(path.join(dir, "gawk.exe"), Buffer.alloc(300_000));
     writeFileSync(path.join(dir, "jq.exe"), Buffer.alloc(300_000));
+    writeFileSync(path.join(dir, "sed.exe"), Buffer.alloc(300_000));
     expect(() =>
       verifyDataToolsDir(dir, expectedDataTools("win32"), { execute: false }),
     ).toThrow(/sqlite3\.exe not found/);

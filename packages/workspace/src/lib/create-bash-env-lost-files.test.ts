@@ -146,23 +146,6 @@ it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
   },
 );
 
-it("sed -i leaves a file that is not UTF-8 as it was, and edits one that is", async () => {
-  const clients = Buffer.from(
-    "name,city\r\nZoë,Köln\r\nJosé,Rome\r\n",
-    "latin1",
-  );
-  await fs.writeFile(path.join(docs, "clients.csv"), clients);
-  await put({ "notes.txt": "Zoë in Rome\n" });
-
-  const refused = await run("sed -i 's/Rome/Bonn/' clients.csv");
-  expect(refused.exitCode).toBe(1);
-  expect(refused.stderr).toContain("clients.csv: not edited: it is not UTF-8");
-  expect(await fs.readFile(path.join(docs, "clients.csv"))).toEqual(clients);
-
-  const edited = await run("sed -i 's/Rome/Bonn/' notes.txt");
-  expect(edited.files["notes.txt"]).toBe("Zoë in Bonn\n");
-});
-
 // Guards the empty operands part of the same patch.
 it.each(['rm -rf "$unset"', "rm -rf .", 'mv "$unset" sub'])(
   "%s leaves the folder the shell is in",

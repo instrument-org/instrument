@@ -5,7 +5,7 @@ const require = createRequire(import.meta.url);
 
 // Shared values for the build-time globals declared in
 // src/lib/ffmpeg.ts, src/lib/seven-zip.ts, src/lib/data-tools.ts and
-// src/lib/agent-browser.ts. ffmpeg, 7-Zip, gawk, jq and sqlite3 are the copies
+// src/lib/agent-browser.ts. ffmpeg, 7-Zip, gawk, jq, sed and sqlite3 are the copies
 // `pnpm --filter @instrument-org/studio ffmpeg:download`, `7zip:download`
 // and `data-tools:download` vendor. Used by vitest.config.ts
 // (via vite `define`) and by run-workspace.ts (assigned to globalThis at

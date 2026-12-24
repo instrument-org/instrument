@@ -355,15 +355,17 @@ apps = _Namespace("apps")
 class App:
     """One connected app, by its slug."""
 
-    def __init__(self, slug):
+    def __init__(self, slug, wait=True):
         self.slug = slug
+        # Under a name no tool of an app's takes the place of.
+        self._sent = {"app": slug} if wait else {"app": slug, "no_wait": True}
 
     def __repr__(self):
         return "instrument.app(%r)" % self.slug
 
     def request(self, method, path, params=None, body=None):
         """One request through an API app, the path relative to its base: the body, parsed where it is JSON."""
-        args = {"app": self.slug, "method": method, "path": path}
+        args = dict(self._sent, method=method, path=path)
         if params is not None:
             args["params"] = params
         if body is not None:
@@ -390,7 +392,7 @@ class App:
 
     def call(self, tool, args=None, **kwargs):
         """Calls one of the app's tools by its name."""
-        return call("apps.call", {"app": self.slug, "args": dict(args or {}, **kwargs), "tool": tool})
+        return call("apps.call", dict(self._sent, args=dict(args or {}, **kwargs), tool=tool))
 
     def tools(self):
         """The app's tools, a line each."""
@@ -411,9 +413,13 @@ class App:
         return run
 
 
-def app(slug):
-    """The connected app with this slug."""
-    return App(slug)
+def app(slug, wait=True):
+    """The connected app with this slug.
+
+    Its calls wait up to 45 seconds when the app refuses more for now (HTTP
+    429); with wait=False each is sent at once and raises what the app answers.
+    """
+    return App(slug, wait)
 
 
 def browser(*args, stdin=None):

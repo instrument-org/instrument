@@ -20,9 +20,11 @@ import {
 } from "../lib/apps/guide-hand-off";
 import { ampersandUse } from "../lib/background-ampersand";
 import { disksAfterFailure } from "../lib/chat-disk-space";
+import { appWaitLines } from "../model-text/notes/app-wait-line";
 import { connectionDropLine } from "../model-text/notes/connection-drop-line";
 import { UNSHOWN_REFUSALS_LEAD } from "../model-text/notes/unshown-refusals-model-text";
 import { diskSpaceLine } from "../model-text/notes/disk-space-model-text";
+import { AppWaitSchema } from "../schemas/app-wait";
 import { ConnectionDropSchema } from "../schemas/connection-drop";
 import { DiskSpaceSchema } from "../schemas/disk-space";
 import {
@@ -116,6 +118,7 @@ import {
   type WaitInterrupt,
 } from "../lib/wait-interrupts";
 import { awakeMs } from "../lib/awake-clock";
+import { appWaitsSince } from "../lib/apps/app-pace";
 import { dropsBetween } from "../lib/connection-drops";
 
 /**
@@ -276,6 +279,8 @@ const bashOutputSchema = z.object({
    * non-zero ran, so the failure reads as the connection's.
    */
   connectionDrops: z.array(ConnectionDropSchema).optional(),
+  /** The app calls that waited before they were sent while the command ran. */
+  appWaits: z.array(AppWaitSchema).optional(),
   /** Absent when the command was still running when the call returned. */
   exitCode: z.number().optional(),
   /** The cards the call's commands raised for the person to answer, by their ids. */
@@ -790,6 +795,7 @@ const bashCapability = defineCapability({
           outcome.exitCode === 0
             ? []
             : dropsBetween(startedOnClock, Date.now());
+        const appWaits = appWaitsSince(sessionId, startedOnClock);
 
         return ok({
           ...(guidesShown.length > 0 ? { appGuides: guidesShown } : {}),
@@ -800,6 +806,7 @@ const bashCapability = defineCapability({
           commands,
           ...(diskSpace.length > 0 ? { diskSpace } : {}),
           ...(connectionDrops.length > 0 ? { connectionDrops } : {}),
+          ...(appWaits.length > 0 ? { appWaits } : {}),
           durationMs,
           exitCode: outcome.exitCode,
           ...(handOffs.length > 0 ? { handOffs } : {}),
@@ -988,6 +995,7 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       ...(output.connectionDrops
         ? ["", connectionDropLine(output.connectionDrops)]
         : []),
+      ...(output.appWaits ? ["", ...appWaitLines(output.appWaits)] : []),
     ];
     // Ahead of the page, since whether the user sees it is what a reply
     // about it turns on.

@@ -187,6 +187,17 @@ print(instrument.app("beacon").list_issues(state="open"))`,
     );
   });
 
+  it("sends an app's calls and requests at once where asked not to wait", async () => {
+    const result = await run(
+      `import instrument
+beacon = instrument.app("beacon", wait=False)
+print(beacon.list_issues()["args"]["no_wait"], beacon.call("list_issues")["args"]["no_wait"])
+print(instrument.call("apps.request", dict(app="lantern", method="GET", path="/", no_wait=True))["args"]["no_wait"])`,
+    );
+    expect(result.stderr).toBe("");
+    expect(result.stdout.trim()).toBe("True True\nTrue");
+  });
+
   it("builds a capability's function from its description, with a real signature", async () => {
     const result = await run(
       `import inspect, instrument

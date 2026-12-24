@@ -10,7 +10,9 @@ import { SCRIPT_CHANNEL_ENV } from "./channel";
  * `instrument.app("<slug>")`) is an app: `.get(path, { params })` and the
  * other methods make a request through an API app, any other name calls
  * that MCP tool with one object of arguments, `.call(tool, args)` calls one
- * whatever its name, and `.tools()` and `.tool(name)` list them.
+ * whatever its name, and `.tools()` and `.tool(name)` list them. With
+ * `{ wait: false }` after the slug, its calls skip the pace the app's calls
+ * share (`lib/apps/app-pace.ts`).
  * `instrument.browser("open", url)` runs one `agent-browser` command and
  * resolves to what it printed; one that fails rejects with its `exitCode`,
  * `stderr` and `stdout`.
@@ -210,34 +212,36 @@ if (globalThis.instrument === undefined && token !== undefined) {
 
   const METHODS = ["delete", "get", "patch", "post", "put"];
   // An app's own methods hand back the body; a service's error has thrown.
-  const request = async (slug, method, path, options) => {
-    const response = await call("apps.request", { ...options, app: slug, method, path });
+  const request = async (sent, method, path, options) => {
+    const response = await call("apps.request", { ...options, ...sent, method, path });
     if (response.truncated) {
       throw new InstrumentError("The body was longer than the cap and cut: request less or paginate.");
     }
     return response.body;
   };
-  const app = (slug) =>
-    new Proxy({}, {
+  const app = (slug, { wait = true } = {}) => {
+    const sent = wait ? { app: slug } : { app: slug, no_wait: true };
+    return new Proxy({}, {
       get: (_target, key) => {
         if (typeof key !== "string" || key === "then") return undefined;
         if (METHODS.includes(key)) {
-          return (path, options = {}) => request(slug, key.toUpperCase(), path, options);
+          return (path, options = {}) => request(sent, key.toUpperCase(), path, options);
         }
         switch (key) {
           case "request":
-            return (method, path, options = {}) => request(slug, method, path, options);
+            return (method, path, options = {}) => request(sent, method, path, options);
           case "call":
-            return (tool, args = {}) => call("apps.call", { app: slug, args, tool });
+            return (tool, args = {}) => call("apps.call", { ...sent, args, tool });
           case "tools":
             return () => call("apps.tools", { app: slug });
           case "tool":
             return (tool) => call("apps.tools", { app: slug, tool });
           default:
-            return (args = {}) => call("apps.call", { app: slug, args, tool: key });
+            return (args = {}) => call("apps.call", { ...sent, args, tool: key });
         }
       },
     });
+  };
   // \`instrument.<namespace>.<verb>(...)\` calls a capability; under \`apps\`,
   // reading past the name instead makes it an app's slug.
   const verb = (namespace, key) =>

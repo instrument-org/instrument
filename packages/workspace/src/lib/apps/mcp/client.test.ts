@@ -305,6 +305,109 @@ describe("withMcpClient", () => {
   });
 });
 
+describe("withMcpClient with a kept connection", () => {
+  /** A server that keeps sessions, answering as told for one it does not know. */
+  async function sessionServer(unknownStatus: number) {
+    const transports = new Map<string, StreamableHTTPServerTransport>();
+    let calls = 0;
+    const sessions = http.createServer((req, res) => {
+      void (async () => {
+        const chunks: Buffer[] = [];
+        for await (const chunk of req) {
+          chunks.push(chunk as Buffer);
+        }
+        const body: unknown = JSON.parse(
+          Buffer.concat(chunks).toString("utf8") || "null",
+        );
+        const id = req.headers["mcp-session-id"];
+        let transport = transports.get(String(id));
+        if (!transport && id !== undefined) {
+          res.writeHead(unknownStatus);
+          res.end("No such session");
+          return;
+        }
+        if (!transport) {
+          const opened = new StreamableHTTPServerTransport({
+            onsessioninitialized: (sessionId) => {
+              transports.set(sessionId, opened);
+            },
+            sessionIdGenerator: () => `s${transports.size + 1}`,
+          });
+          transport = opened;
+          const mcp = new McpServer({ name: "mock", version: "1.0.0" });
+          mcp.registerTool("which", {}, () => {
+            calls++;
+            return {
+              content: [{ text: opened.sessionId ?? "", type: "text" }],
+            };
+          });
+          await mcp.connect(opened);
+        }
+        await transport.handleRequest(req, res, body);
+      })();
+    });
+    await new Promise<void>((resolve) => {
+      sessions.listen(0, "127.0.0.1", resolve);
+    });
+    const address = sessions.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("Expected a TCP address");
+    }
+    const url = `http://127.0.0.1:${address.port}/mcp`;
+    return {
+      calls: () => calls,
+      close: () => sessions.close(),
+      forget: () => {
+        transports.clear();
+      },
+      which: (keepAs: string, during?: () => Promise<unknown>) =>
+        withMcpClient({
+          config: { headers: {}, url },
+          keepAs,
+          run: async (client) => {
+            await during?.();
+            return (await callMcpTool(client, { args: {}, name: "which" }))
+              .text;
+          },
+        }).then((result) => result._unsafeUnwrap()),
+    };
+  }
+
+  it("runs on it under the same name alone, one operation at a time", async () => {
+    const at = await sessionServer(404);
+    expect(await at.which("one-at-a-time")).toBe("s1");
+    expect(await at.which("one-at-a-time")).toBe("s1");
+    expect(await at.which("another-account")).toBe("s2");
+    const beside = await at.which("one-at-a-time", async () => {
+      expect(await at.which("one-at-a-time")).toBe("s3");
+    });
+    expect(beside).toBe("s1");
+    at.close();
+  });
+
+  it.each([404, 400])(
+    "opens a new one where the server has forgotten it (%i), and calls once",
+    async (status) => {
+      const at = await sessionServer(status);
+      await at.which(`forgotten-${status}`);
+      at.forget();
+      expect(await at.which(`forgotten-${status}`)).toBe("s1");
+      expect(at.calls()).toBe(2);
+      at.close();
+    },
+  );
+
+  it("does not keep one an operation failed on", async () => {
+    const at = await sessionServer(404);
+    await at.which("failed");
+    await at
+      .which("failed", () => Promise.reject(new Error("broke")))
+      .catch(() => undefined);
+    expect(await at.which("failed")).toBe("s2");
+    at.close();
+  });
+});
+
 describe("withLocalMcpClient", () => {
   it("carries what a server that dies on startup wrote to stderr", async () => {
     const result = await withLocalMcpClient({

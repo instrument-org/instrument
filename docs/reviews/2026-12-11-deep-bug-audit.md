@@ -179,13 +179,14 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### V. Clicking "Restart to Update" while `idle-restart` has an automatic check or superseding download in flight silently cancels the user's update
 
-- Status: open
+- Status: fixed
 - Impact: high (user's explicit update click silently resets with no install and no feedback)
 - Fix size: small
 - Where: [create-app-updater.ts:584-650](/apps/studio/src/electron-main/lib/create-app-updater.ts#L584-L650), [create-app-updater.ts:796-822](/apps/studio/src/electron-main/lib/create-app-updater.ts#L796-L822), [idle-restart.ts:157-206](/apps/studio/src/electron-main/lib/idle-restart.ts#L157-L206)
 - What: `quitAndInstall()` deduplicates into an in-flight automatic `installRequest` without promoting `mode` to manual. When the feed check or superseding download finishes, `quiet` is still `true`, so `idle-restart`'s `confirm()` sees the app is now focused, cancels the restart, and the UI resets the button with no toast.
 - Fix: set a mutable `promotedToManual` flag when a manual caller joins `installRequest`, using `confirmQuit()` and `notifyUser: true` at lines 637 and 644.
-- Verification: traced statically.
+- Verification: reproduced by a test.
+- Note: a click that joins an automatic install makes it the person's from its next step; a click that lands while the automatic last look is out gets the quit prompt when that look declines.
 
 ### W. `ChatRecords.setting()` does not clamp `at` above the replaced setting's timestamp, freezing chat settings under multi-device clock skew
 

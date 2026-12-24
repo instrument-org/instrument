@@ -1041,7 +1041,7 @@ describe("installing while the app is not in use", () => {
     expect(confirm).toHaveBeenCalledWith(NEWER);
   });
 
-  it.fails("installs for a click made while its own check is still on its way", async () => {
+  it("installs for a click made while its own check is still on its way", async () => {
     const confirmQuit = vi.fn().mockResolvedValue(true);
     const h = createHarness({ confirmQuit });
     h.stage(STAGED);

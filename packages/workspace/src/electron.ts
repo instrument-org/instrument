@@ -278,6 +278,7 @@ export { hostedStateOf } from "./lib/workspace-host/main-state/hosted";
 export { modelsStateOf } from "./lib/workspace-host/main-state/models";
 export { preferencesStateOf } from "./lib/workspace-host/main-state/preferences";
 export { tabHostReads } from "./lib/workspace-host/main-state/tab-host";
+export { timeZoneStateOf } from "./lib/workspace-host/main-state/time-zone";
 export {
   rethrowWireErrors,
   throwWireErrors,

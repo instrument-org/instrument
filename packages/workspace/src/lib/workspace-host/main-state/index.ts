@@ -7,6 +7,7 @@ import { hostedStateOf } from "./hosted";
 import { modelsStateOf } from "./models";
 import { preferencesStateOf } from "./preferences";
 import { tabHostStateOf } from "./tab-host";
+import { timeZoneStateOf } from "./time-zone";
 
 /** The host's copy of main's state, which main sends through the inbox. */
 export const mainState = createSnapshot<MainState>("Main's state");
@@ -33,6 +34,7 @@ export function mainStateOf(config: MainStateConfig): MainState {
     ...modelsStateOf(config),
     ...preferencesStateOf(config),
     ...tabHostStateOf(config),
+    ...timeZoneStateOf(),
   };
 }
 

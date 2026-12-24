@@ -15,6 +15,7 @@ import type { HostedState } from "./main-state/hosted";
 import type { ModelsState } from "./main-state/models";
 import type { PreferencesState } from "./main-state/preferences";
 import type { TabHostState } from "./main-state/tab-host";
+import type { TimeZoneState } from "./main-state/time-zone";
 import { z } from "zod";
 
 /**
@@ -67,6 +68,7 @@ export type {
   ModelsState,
   PreferencesState,
   TabHostState,
+  TimeZoneState,
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
@@ -367,7 +369,8 @@ export type MainState = BrowserState &
   HostedState &
   ModelsState &
   PreferencesState &
-  TabHostState;
+  TabHostState &
+  TimeZoneState;
 
 /*
  * The rows: each function main serves the host, by its place in the

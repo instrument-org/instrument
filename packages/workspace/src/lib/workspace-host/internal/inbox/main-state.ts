@@ -1,4 +1,5 @@
 import { mainState } from "../../main-state";
+import { followTimeZone } from "../../main-state/time-zone";
 import { type InboxHandlers } from "./handlers";
 import { type MainState } from "../../protocol";
 
@@ -9,5 +10,8 @@ export const mainStateInbox = {
   },
   mainStateChanged: (message: { changed: Partial<MainState> }) => {
     mainState.update(message.changed);
+    if (message.changed.timeZone !== undefined) {
+      followTimeZone(message.changed.timeZone);
+    }
   },
 } satisfies InboxHandlers;

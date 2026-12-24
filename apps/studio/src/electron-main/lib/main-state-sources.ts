@@ -12,6 +12,7 @@ import { hostedState } from "./main-state/hosted";
 import { modelsState } from "./main-state/models";
 import { preferencesState } from "./main-state/preferences";
 import { tabHostState } from "./main-state/tab-host";
+import { timeZoneState } from "./main-state/time-zone";
 
 /** Where main reads each service's part of the state the host reads synchronously. */
 const sources: MainStateSource<Partial<MainState>>[] = [
@@ -22,6 +23,7 @@ const sources: MainStateSource<Partial<MainState>>[] = [
   modelsState,
   preferencesState,
   tabHostState,
+  timeZoneState,
 ];
 
 /** All of main's state the host reads synchronously: the first batch of each run. */
@@ -34,6 +36,7 @@ export function fullMainState(): MainState {
     ...modelsState.full(),
     ...preferencesState.full(),
     ...tabHostState.full(),
+    ...timeZoneState.full(),
   };
 }
 

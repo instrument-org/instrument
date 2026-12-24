@@ -92,10 +92,10 @@ Eight readers took one area each of the `workspace-host` branch, which moves the
 
 ### N. A time zone change with the app open may not reach the agent
 
-- Status: open
+- Status: fixed
 - Where: [create-bash-env.ts](/packages/workspace/src/lib/create-bash-env.ts)
 - What: Chromium follows a zone change in the browser process and renderers only, and Node rereads it only when `process.env.TZ` is assigned, so the host may keep the old zone until it restarts.
-- Note: not reproduced on a real zone change. The fix would be main telling the host the zone in its state and the host rereading it by setting and deleting `TZ`; it needs deciding how main notices the change (Electron raises no event).
+- Note: main's zone is in its state, read again on wake, window focus and once a minute; the host told another zone sets and deletes `TZ` (`followTimeZone`). Setting and deleting `TZ` was checked in Node on macOS and Windows; nobody has changed a computer's zone with the app open.
 
 ### O. Words typed during a long launch upgrade are lost on Quit Anyway
 

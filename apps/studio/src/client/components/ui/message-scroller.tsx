@@ -226,25 +226,30 @@ function MessageScroller({
 // see that content is still arriving there; the caret stays put underneath it,
 // since the button does the same thing either way. `waiting` puts an amber
 // question mark on its corner, for a question down there that the work is
-// stopped on: a plain dot reads as new messages.
+// stopped on. `unseen` puts the green dot of an unread chat there, for a reply
+// that landed out of view; the question, which needs the person, goes over it.
 function MessageScrollerButton({
   busy = false,
   children,
   className,
   direction = "end",
   onClick,
+  unseen = false,
   waiting = false,
   ...props
 }: React.ComponentProps<typeof Button> & {
   busy?: boolean;
   direction?: "end" | "start";
+  unseen?: boolean;
   waiting?: boolean;
 }) {
   const owner = useScrollOwner();
   const scrollable = useMessageScrollerScrollable();
   const isActive = direction === "start" ? scrollable.start : scrollable.end;
-  // Springs in the question mark as its question arrives.
+  // Springs in the question mark as its question arrives, and the dot as its
+  // reply does.
   const { dotRef } = useDotArrival(waiting);
+  const { dotRef: unseenRef } = useDotArrival(unseen && !waiting);
   return (
     <Button
       className={cn(
@@ -311,6 +316,13 @@ function MessageScrollerButton({
             >
               ?
             </span>
+          ) : unseen ? (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-brand-500 shadow-(--shadow-badge) ring-1 ring-background"
+              data-unseen-reply=""
+              ref={unseenRef}
+            />
           ) : null}
           <span className="sr-only">
             {direction === "end" ? "Scroll to latest" : "Scroll to start"}

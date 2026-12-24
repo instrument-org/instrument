@@ -469,7 +469,6 @@ export class ScrollOwner {
     ) {
       pin.screenTop = this.screenTopOf(pin.element) ?? pin.screenTop;
     }
-    this.notePlace();
     this.publish(geometry);
   };
 
@@ -660,7 +659,6 @@ export class ScrollOwner {
       this.seen.showedEnd = isAtEnd(geometry);
     }
     this.noteTop();
-    this.notePlace();
     this.publish(geometry);
   };
 
@@ -938,6 +936,9 @@ export class ScrollOwner {
     if (!geometry) {
       return;
     }
+    // Before the edges are told, so who hears the end was reached finds no
+    // place kept above it.
+    this.notePlace();
     const settings = this.effectiveSettings();
     const next = scrollableOf(this.mode, geometry, settings);
     // Following an end that is still growing scrolls once per line, and an

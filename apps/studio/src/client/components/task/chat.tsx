@@ -178,7 +178,13 @@ import { StoppedContext } from "../transcript/stopped-line";
 import { Transcript } from "../transcript/transcript";
 import { ThinkingRow } from "../transcript/turn-view";
 import { type WhenDoneActions } from "../transcript/when-done-cluster";
-import { useKeptTranscript } from "../transcript/kept-transcripts";
+import {
+  type KeptTranscript,
+  newestReply,
+  type NewestReply,
+  useHasUnseenReply,
+  useKeptTranscript,
+} from "../transcript/kept-transcripts";
 import { useTranscriptFeed } from "../transcript/use-transcript-feed";
 import { UserMessage } from "../user-message";
 import { ChatSeparatorRow } from "../chat-separator";
@@ -2266,7 +2272,12 @@ export function ChatConversation({
                   fully within the fade. */}
                   <div className="absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-background to-transparent" />
                   <div className="absolute inset-x-0 bottom-4 flex justify-center">
-                    <JumpToLatest busy={isAgentRunning} waiting={isWaiting} />
+                    <JumpToLatest
+                      busy={isAgentRunning}
+                      kept={keptTranscript}
+                      newestReply={messagesQuery.data && newestReply(messages)}
+                      waiting={isWaiting}
+                    />
                   </div>
                 </MessageScrollerFoot>
               </MessageScrollerViewport>
@@ -2469,16 +2480,34 @@ function madeImage(part: TranscriptPart) {
 
 /**
  * The button to the end, with a question mark for a question the chat waits
- * on. It spins while the chat works or one of its tasks does, whose card or
- * line is at the end.
+ * on, or a green dot for a reply that landed since the reader was last there.
+ * It spins while the chat works or one of its tasks does, whose card or line
+ * is at the end.
  */
-function JumpToLatest({ busy, waiting }: { busy: boolean; waiting: boolean }) {
+function JumpToLatest({
+  busy,
+  kept,
+  newestReply: newest,
+  waiting,
+}: {
+  busy: boolean;
+  kept: KeptTranscript;
+  newestReply: NewestReply;
+  waiting: boolean;
+}) {
   const isTaskWorking = useRunningWork().some((item) => item.kind === "task");
+  const scrollable = useMessageScrollerScrollable();
+  const hasUnseen = useHasUnseenReply({
+    isAtEnd: !scrollable.end,
+    kept,
+    newest,
+  });
   return (
     <MessageScrollerButton
       busy={busy || isTaskWorking}
       // A slide counts as room left to scroll while it runs.
       className="pointer-events-auto group-data-sliding/message-scroller:opacity-0"
+      unseen={hasUnseen}
       waiting={waiting}
     />
   );

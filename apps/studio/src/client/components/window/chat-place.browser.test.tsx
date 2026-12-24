@@ -22,12 +22,11 @@ import { runWindowCommand } from "./use-window-commands";
 
 const TURNS = 30;
 
-/** Puts an answered chat of `TURNS` turns where the window reads it, all of them read in. */
-function seedChat(name: string) {
-  const id = ChatIdSchema.parse(name);
+/** The messages of a chat of `turns` turns, each answered in one finished reply. */
+function messagesOf(name: string, turns: number) {
   const messages =
     buildFrames(
-      Array.from({ length: TURNS }, (_, index) => [
+      Array.from({ length: turns }, (_, index) => [
         user(`Message ${index.toString()}`),
         prose(
           Array.from(
@@ -40,6 +39,31 @@ function seedChat(name: string) {
       ]).flat(),
       Date.now() - 86_400_000,
     ).at(-1)?.messages ?? [];
+  return messages.map((message) =>
+    message.role === "assistant"
+      ? {
+          ...message,
+          metadata: {
+            ...message.metadata,
+            finishedAt: message.metadata.createdAt,
+            finishReason: "stop" as const,
+          },
+        }
+      : message,
+  );
+}
+
+/**
+ * Puts an answered chat of `TURNS` turns where the window reads it, all of them
+ * read in, and says how to land one more turn in it.
+ */
+function seedChat(name: string) {
+  const id = ChatIdSchema.parse(name);
+  const all = messagesOf(name, TURNS + 1);
+  const messages = all.slice(
+    0,
+    all.findLastIndex((message) => message.role === "user"),
+  );
   const sessionId = messages[0]?.metadata.sessionId;
   if (!sessionId) {
     throw new Error("the chat's frames have no session");
@@ -78,11 +102,19 @@ function seedChat(name: string) {
     }).queryKey,
     {},
   );
-  sharedQueryClient.setQueryData(
-    transcriptFeedOptions({ id, sessionId }).queryKey,
-    lastTurnsOf(messages, { sessionId, turns: TURNS }),
-  );
-  return id;
+  const show = (shown: typeof messages) => {
+    sharedQueryClient.setQueryData(
+      transcriptFeedOptions({ id, sessionId }).queryKey,
+      lastTurnsOf(shown, { sessionId, turns: TURNS + 1 }),
+    );
+  };
+  show(messages);
+  return {
+    id,
+    land: () => {
+      show(all);
+    },
+  };
 }
 
 function viewport() {
@@ -152,7 +184,7 @@ it.each([
     await renderAppWindow();
     const first = seedChat("harbor");
     const second = seedChat("orchard");
-    window.__studioDrive?.goto(`/chats/${first}`);
+    window.__studioDrive?.goto(`/chats/${first.id}`);
     await settled();
     await readUp(px);
     const left = place();
@@ -160,7 +192,7 @@ it.each([
 
     runWindowCommand("newChat");
     await settled();
-    window.__studioDrive?.goto(`/chats/${second}`);
+    window.__studioDrive?.goto(`/chats/${second.id}`);
     await settled();
     expect(viewport().textContent).toContain("orchard");
     expect(below()).toBeLessThan(1);
@@ -177,3 +209,51 @@ it.each([
   },
   30_000,
 );
+
+const unseenDot = () =>
+  document.querySelector("[data-group-up] [data-unseen-reply]");
+
+it("marks the button to the end while a reply that landed below is unseen", async () => {
+  await renderAppWindow();
+  const first = seedChat("harbor");
+  const second = seedChat("orchard");
+  window.__studioDrive?.goto(`/chats/${first.id}`);
+  await settled();
+  await readUp(1200);
+  expect(unseenDot()).toBeNull();
+
+  // Landed while another group's chat was up.
+  runWindowCommand("newChat");
+  await settled();
+  window.__studioDrive?.goto(`/chats/${second.id}`);
+  await settled();
+  first.land();
+  await bringUp("harbor");
+  await vi.waitFor(() => {
+    expect(unseenDot()).not.toBeNull();
+  });
+  expect(below()).toBeGreaterThan(600);
+
+  const toEnd = document.querySelector(
+    "[data-group-up] [data-slot=message-scroller-button]",
+  );
+  if (!toEnd) {
+    throw new Error("no button to the end");
+  }
+  await userEvent.click(toEnd);
+  await vi.waitFor(() => {
+    expect(below()).toBeLessThan(1);
+    expect(unseenDot()).toBeNull();
+  });
+  await readUp(1200);
+  expect(unseenDot()).toBeNull();
+
+  // Landed below a reader who is there, the chat never taken down.
+  await bringUp("orchard");
+  await readUp(1200);
+  expect(unseenDot()).toBeNull();
+  second.land();
+  await vi.waitFor(() => {
+    expect(unseenDot()).not.toBeNull();
+  });
+}, 30_000);

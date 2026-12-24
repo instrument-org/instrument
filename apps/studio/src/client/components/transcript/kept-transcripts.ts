@@ -1,7 +1,10 @@
 import { useScreenVisit } from "@/client/components/window/screen-visit";
 import { keptByTab } from "@/client/lib/kept-by-tab";
-import { StoreId } from "@instrument-org/workspace/client";
-import { useEffect, useState } from "react";
+import {
+  StoreId,
+  type TranscriptMessage,
+} from "@instrument-org/workspace/client";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { type KeptRows } from "../ui/scroll-owner/far-rows";
 import { type ReadingPlace } from "../ui/scroll-owner/reading-place";
@@ -19,6 +22,32 @@ export interface KeptTranscript {
   /** Where the reader is, written as they scroll; none at the end. */
   place: ReadingPlace | undefined;
   readonly rows: KeptRows;
+  readonly seenReply: SeenReply;
+}
+
+/** A reply's message, null for a transcript with none, and undefined while that is not known. */
+export type NewestReply = StoreId.Message | null | undefined;
+
+/** The newest reply there was when the reader was last at the end (`newestReply`). */
+class SeenReply {
+  private reply: NewestReply;
+  private readonly listeners = new Set<() => void>();
+
+  get = () => this.reply;
+
+  see(reply: NewestReply) {
+    this.reply = reply;
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
 }
 
 interface OfSession {
@@ -34,7 +63,52 @@ function newTranscript(): KeptTranscript {
     open: new KeptOpen(),
     place: undefined,
     rows: { boxed: new Map(), states: new Map() },
+    seenReply: new SeenReply(),
   };
+}
+
+/**
+ * The message the newest reply ended on, told by its own record rather than by
+ * whether the chat is at work, which a transcript just drawn has yet to hear.
+ * A step that goes on to more work is not one, nor a turn the person stopped.
+ */
+export function newestReply(
+  messages: readonly TranscriptMessage[],
+): StoreId.Message | null {
+  const reply = messages.findLast(
+    ({ metadata, role }) =>
+      role === "assistant" &&
+      metadata.finishedAt !== undefined &&
+      metadata.finishReason !== "tool-calls" &&
+      metadata.finishReason !== "aborted",
+  );
+  return reply?.id ?? null;
+}
+
+/**
+ * Whether a reply landed since the reader of `kept` was last at the end. Being
+ * there is having no place kept, which holds from the first render, before the
+ * scroller has measured anything.
+ */
+export function useHasUnseenReply({
+  isAtEnd,
+  kept,
+  newest,
+}: {
+  isAtEnd: boolean;
+  kept: KeptTranscript;
+  newest: NewestReply;
+}): boolean {
+  const { seenReply } = kept;
+  const seen = useSyncExternalStore(seenReply.subscribe, seenReply.get);
+  useEffect(() => {
+    if (isAtEnd && kept.place === undefined && newest !== undefined) {
+      seenReply.see(newest);
+    }
+  }, [isAtEnd, kept, newest, seenReply]);
+  return (
+    !isAtEnd && seen !== undefined && newest !== undefined && newest !== seen
+  );
 }
 
 /**

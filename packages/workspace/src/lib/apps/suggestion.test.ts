@@ -28,6 +28,9 @@ describe("suggestableSite", () => {
     ["linear", web("https://linear.app"), undefined],
     ["our-issues", web("https://linear.app"), undefined],
     ["twitter", web("https://twitter.com"), undefined],
+    // Co-ops share a vendor's site, each listed or not by its own host on it.
+    ["our-co-op", web("https://mtemc.smarthub.coop/ui/"), undefined],
+    ["our-co-op", web("https://city.smarthub.coop/ui/"), "city.smarthub.coop"],
     // Only this computer or its network reaches it.
     ["wiki", web("https://wiki/home"), undefined],
     ["nas", web("https://nas.local"), undefined],

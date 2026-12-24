@@ -199,13 +199,14 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### X. `mergeFile` appends lower-`seq` JSONL lines onto chat logs and settings files (losing merged records), and `putBackChat` mutates files under a live `ChatRecords`
 
-- Status: open
+- Status: fixed for `mergeFile`; `putBackChat` still moves a chat's files under a `ChatRecords` that has it open
 - Impact: high (permanent silent loss of chat settings/log records on Put Back and remote-removal conflict merges, plus stale in-memory fold)
 - Fix size: medium
 - Where: [records-copy.ts:2833-2852](/packages/workspace/src/lib/local-records/records-copy.ts#L2833-L2852), [trash-chat.ts:215-267](/packages/workspace/src/lib/trash-chat.ts#L215-L267)
 - What: `mergeFile` appends missing lines from diverged files directly onto `to` instead of creating a `-aside-<time>.jsonl` conflict copy for `diverged: "set-aside"` kinds. Appended lower-`seq` lines are permanently skipped by `readLines` (`record.seq <= lastSeq`). In addition, `putBackChat` renames and merges files on disk without calling `writingChatRecords()?.refuse(id)` first.
 - Fix: place non-prefix diverged `set-aside` files as sibling conflict copies in `mergeFile` (matching `#diverged`), and wrap `putBackChat` in `writingChatRecords()?.refuse(id)`.
-- Verification: traced statically.
+- Verification: the `mergeFile` half reproduced by a test, through a chat another device trashed and put back.
+- Note: a merge still appends lines whose `seq` is above every one in the file, as a writer that had not heard of a trash writes them; only lines a read would skip go beside it as a copy, for kinds that set aside, and that copy is sent to the workspace folder with the rest.
 
 ### Y. `RecordsCopy.#takeInOwnWhole` stamps a concurrent local write's hash as already sent after `placeNew` loses an `EEXIST` race
 

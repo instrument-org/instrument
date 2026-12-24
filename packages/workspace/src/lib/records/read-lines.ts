@@ -124,6 +124,11 @@ export function readLines<R extends { seq: number }>(
   };
 }
 
+/** The highest `seq` on any whole line of `bytes`, -1 where none has one. */
+export function highestSeqOn(bytes: Uint8Array): number {
+  return readLines(bytes, FILE_START, () => undefined).highestSeq;
+}
+
 export function decode(bytes: Uint8Array): string | undefined {
   try {
     return decoder.decode(bytes);

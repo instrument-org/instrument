@@ -70,4 +70,20 @@ describe("convertHTMLToMarkdown", () => {
   ])("reads a line across its tags: %s", (html, markdown) => {
     expect(convertHTMLToMarkdown(html)).toBe(markdown);
   });
+
+  it.each([
+    ["<p>$19<sup>99</sup></p>", "$19^99"],
+    ["<p>O(2<sup>n</sup>)</p>", "O(2^n)"],
+    ["<p>(a+b)<sup><b>2</b></sup></p>", "(a+b)**^2**"],
+    ["<p><code>10<sup>-3</sup></code></p>", "`10^-3`"],
+    ["<p>the 5<sup>th</sup> of May</p>", "the 5th of May"],
+    ["<p><sup>1</sup> See below</p>", "1 See below"],
+    ['<p>said so<sup><a href="#n1">1</a></sup></p>', "said so[1](#n1)"],
+    [
+      "<table><tr><td>5</td><td><sup>1</sup> Net</td></tr></table>",
+      "| 5 | 1 Net |\n| --- | --- |",
+    ],
+  ])("keeps a superscript apart from what it follows: %s", (html, markdown) => {
+    expect(convertHTMLToMarkdown(html)).toBe(markdown);
+  });
 });

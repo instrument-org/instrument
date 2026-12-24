@@ -176,11 +176,15 @@ async function childTaskRow(id: ChatId, task: ChatTask): Promise<ChildTask> {
   // computer to stop it.
   const working = running || (await workingElsewhere(id, task.id));
   const messages = await ownMessages(ref);
-  const step = latestStepIn(messages);
+  const step = latestStepIn(messages, task.title);
   return {
     ...task,
     slices: await readTaskSlices(ref, { messages, working }),
-    status: await taskStatus({ ...ref, isRunning: working }),
+    status: await taskStatus({
+      ...ref,
+      isRunning: working,
+      title: task.title,
+    }),
     ...(step ? { step } : {}),
     stoppable: working || (await openAsksOf(id, task.id)).length > 0,
     working,

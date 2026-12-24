@@ -117,10 +117,14 @@ export async function liveMessages(
 
 /**
  * The label on the newest tool call of a session's own, the turn's own
- * memory included, where a call still being typed is.
+ * memory included, where a call still being typed is. `title` is the task's
+ * name, where the label stands beside it (`latestStepIn`).
  */
-export async function latestStep(ref: SessionRef): Promise<string | undefined> {
-  return latestStepIn(await ownMessages(ref));
+export async function latestStep(
+  ref: SessionRef,
+  title?: string,
+): Promise<string | undefined> {
+  return latestStepIn(await ownMessages(ref), title);
 }
 
 /**
@@ -158,7 +162,10 @@ export async function chatActivity(chatId: ChatId): Promise<ChatActivity> {
   const running = await Promise.all(
     children.map(async (child) => {
       const chat = sessionOfChat(child.chatId);
-      const step = await latestStep({ sessionId: child.id, chatId });
+      const step = await latestStep(
+        { sessionId: child.id, chatId },
+        child.title,
+      );
       return {
         ...(step ? { step } : {}),
         sessionId: child.id,

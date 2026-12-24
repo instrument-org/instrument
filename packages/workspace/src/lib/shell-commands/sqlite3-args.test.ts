@@ -70,6 +70,28 @@ describe("sqlite3ProgramArgs", () => {
     ]);
   });
 
+  it.each([
+    [["-header", "-csv"], "-header"],
+    [["--header", "-noheader", "-csv"], "-noheader"],
+  ])(
+    "says the last header option of %j after the mode",
+    async (options, last) => {
+      const file = database("header.db", 2);
+      expect((await program(file, false, ...options)).slice(3)).toEqual([
+        ...options,
+        last,
+        file,
+        "select 1",
+      ]);
+      expect((await program(file, true, ...options, "--")).slice(-4)).toEqual([
+        last,
+        "--",
+        expect.stringContaining("immutable=1"),
+        "select 1",
+      ]);
+    },
+  );
+
   it("opens one it may only read by the way it keeps its writes", async () => {
     const rollback = database("rollback.db", 1);
     expect((await program(rollback, true)).slice(3)).toEqual([

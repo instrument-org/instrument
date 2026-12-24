@@ -23,31 +23,38 @@ const VALUES: Record<string, number> = {
 
 /**
  * What a sqlite3 command line opens: the database, its first operand (the
- * rest are SQL), and the file `-init` names. Options are spelled with one
- * dash or two.
+ * rest are SQL), and the file `-init` names, with where its options end and
+ * the last of them that turns the header row on or off. Options are spelled
+ * with one dash or two.
  */
 function sqlite3Command(args: string[]): {
   databaseAt?: number;
+  header?: string;
   init?: string;
+  optionsEnd: number;
 } {
+  let header: string | undefined;
   let init: string | undefined;
   for (let index = 0; index < args.length; index++) {
     const arg = args[index] ?? "";
     if (arg === "--") {
       return index + 1 < args.length
-        ? { databaseAt: index + 1, init }
-        : { init };
+        ? { databaseAt: index + 1, header, init, optionsEnd: index }
+        : { header, init, optionsEnd: index };
     }
     if (!/^-./.test(arg)) {
-      return { databaseAt: index, init };
+      return { databaseAt: index, header, init, optionsEnd: index };
     }
     const name = arg.replace(/^--?/, "");
     if (name === "init") {
       init = args[index + 1];
     }
+    if (name === "header" || name === "noheader") {
+      header = arg;
+    }
     index += VALUES[name] ?? 0;
   }
-  return { init };
+  return { header, init, optionsEnd: args.length };
 }
 
 /** The database's path, or undefined for one in memory or named by a URI. */
@@ -87,7 +94,9 @@ function decoded(uriPath: string): string {
  * the sandbox refuses and sqlite3 reports as "unable to open database file";
  * with no writes waiting in a `-wal`, the file alone is the whole database,
  * and `immutable` reads it as that. With some waiting, whoever is writing
- * keeps the `-shm` there to read.
+ * keeps the `-shm` there to read. An output mode such as `-csv` puts the
+ * header row back to that mode's own default, so `-header -csv` prints none;
+ * the header option is said again after the last of them.
  */
 export async function sqlite3ProgramArgs(
   args: string[],
@@ -97,7 +106,9 @@ export async function sqlite3ProgramArgs(
   },
   platform: NodeJS.Platform = process.platform,
 ): Promise<string[]> {
-  const { databaseAt, init } = sqlite3Command(args);
+  const { databaseAt, header, init, optionsEnd } = sqlite3Command(args);
+  const withHeader = (all: string[]) =>
+    header === undefined ? all : all.toSpliced(optionsEnd, 0, header);
   const leading = [
     "-batch",
     ...(init === undefined
@@ -110,7 +121,7 @@ export async function sqlite3ProgramArgs(
     database === undefined ||
     paths.writeRefusal(database) === undefined
   ) {
-    return [...leading, ...args];
+    return [...leading, ...withHeader(args)];
   }
   const file = paths.reached(database);
   const wal = file && paths.reached(`${file}-wal`);
@@ -121,7 +132,9 @@ export async function sqlite3ProgramArgs(
   return [
     ...leading,
     "-readonly",
-    ...(wholeInFile ? args.with(databaseAt, immutableUri(file)) : args),
+    ...withHeader(
+      wholeInFile ? args.with(databaseAt, immutableUri(file)) : args,
+    ),
   ];
 }
 

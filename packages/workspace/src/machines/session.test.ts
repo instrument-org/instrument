@@ -2213,7 +2213,7 @@ describe("sessionMachine", () => {
 
     // A stop as the turn starts calls the turn off; what is sent after the
     // stop runs as usual.
-    it.fails("answers a message sent after a stop that called the turn off as it started", async () => {
+    it("answers a message sent after a stop that called the turn off as it started", async () => {
       const result = await createActorAndTask({
         chunkSets: [finishChunks],
         queuedMessages: [],

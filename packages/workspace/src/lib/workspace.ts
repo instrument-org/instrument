@@ -307,9 +307,9 @@ export class Workspace {
   }
 
   /**
-   * A turn of the session over what it holds: its live actor runs one,
-   * unless `ifIdle` and it is live, else a fresh actor over the stored
-   * session runs it.
+   * A turn of the session over what it holds, on `model`: its live actor
+   * runs one, unless `ifIdle` and it is live, else a fresh actor over the
+   * stored session runs it.
    */
   runTurn(value: {
     id: ChatId;
@@ -321,7 +321,7 @@ export class Workspace {
       const targetRef = this.#liveSessionRef(value);
       if (targetRef) {
         if (value.ifIdle !== true) {
-          targetRef.send({ type: "runTurn" });
+          targetRef.send({ model: value.model, type: "runTurn" });
         }
         return;
       }

@@ -216,7 +216,7 @@ describe("Workspace task trashing", () => {
 });
 
 describe("Workspace turns", () => {
-  it.fails("tells a session still winding down which model a turn was asked for on", () => {
+  it("tells a session still winding down which model a turn was asked for on", () => {
     const id = ChatIdSchema.parse("2026-10-13-groceries");
     const workspace = startedWorkspace();
     const message = buildUserMessage();

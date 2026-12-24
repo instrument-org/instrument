@@ -1,0 +1,19 @@
+{
+  "slug": "scholarships360",
+  "name": "Scholarships360",
+  "tagline": "Scholarship matches and deadlines.",
+  "benefit": "check your scholarship matches",
+  "description": "Scholarships360 matches students with scholarships and gives advice on financial aid. Reached on the web: the user signs in to scholarships360.org in Instrument's browser.",
+  "domain": "scholarships360.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.scholarships360.org",
+  "signIn": "https://app.scholarships360.org/login",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which scholarships match me?",
+    "Which deadlines are coming up?",
+    "Help me outline an essay for this one"
+  ]
+}

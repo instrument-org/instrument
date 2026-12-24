@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://planetexpress.com/wp-content/uploads/2017/08/favicon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "a050a47cae4397e11752c898d7f4d6021712d84871f4742b714004450b159396",
+    "ink": {
+      "height": 0.625,
+      "light": 0.624,
+      "solidity": 0.643,
+      "width": 1,
+      "x": 0,
+      "y": 0.188
+    }
+  }
+}

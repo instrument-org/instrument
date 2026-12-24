@@ -1,0 +1,18 @@
+{
+  "slug": "coveragebook",
+  "name": "CoverageBook",
+  "tagline": "Press coverage reports.",
+  "benefit": "check and build coverage reports",
+  "description": "CoverageBook turns press and social coverage into reports with screenshots and metrics. Reached on the web: the user signs in to coveragebook.com in Instrument's browser.",
+  "domain": "coveragebook.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.coveragebook.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "What coverage did we get this month?",
+    "Which piece reached the most people?",
+    "Add these links to my report"
+  ]
+}

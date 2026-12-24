@@ -1,0 +1,18 @@
+{
+  "slug": "addevent",
+  "name": "AddEvent",
+  "tagline": "Add-to-calendar links and RSVPs.",
+  "benefit": "check your events and RSVPs",
+  "description": "AddEvent makes add-to-calendar buttons, RSVP forms, and calendars people subscribe to. Reached on the web: the user signs in to addevent.com in Instrument's browser.",
+  "domain": "addevent.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.addevent.com",
+  "category": "calendar",
+  "tier": "listed",
+  "examples": [
+    "Who has RSVP’d?",
+    "Make an add-to-calendar link for this event",
+    "How many people added our event?"
+  ]
+}

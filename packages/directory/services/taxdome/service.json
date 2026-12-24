@@ -1,0 +1,18 @@
+{
+  "slug": "taxdome",
+  "name": "TaxDome",
+  "tagline": "Clients and files for tax firms.",
+  "benefit": "check client jobs and documents",
+  "description": "TaxDome is practice management software for accounting and tax firms: clients, documents, workflows, signatures, and invoices. Reached on the web: the user signs in to taxdome.com in Instrument's browser.",
+  "domain": "taxdome.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.taxdome.com",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "Which clients haven’t sent their documents?",
+    "Which returns are waiting for a signature?",
+    "Which invoices are unpaid?"
+  ]
+}

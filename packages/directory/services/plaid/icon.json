@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://plaid.com/assets/img/favicons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "f9a98e98c41212eb89e1d92e9f2318349570001e497e1fb1cc32bc39eb2f1016",
+    "ink": {
+      "height": 1,
+      "light": 0.252,
+      "solidity": 0.797,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

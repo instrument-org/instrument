@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://static.launchdarkly.com/app/s/img/favicon-osmo-prod.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "d80bf02dfd4d3f16f67b561810a163d5b9d814e424035d33ff40da3ff7b4aae7",
+    "ink": {
+      "height": 1,
+      "light": 0.148,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

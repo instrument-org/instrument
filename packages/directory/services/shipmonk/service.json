@@ -1,0 +1,18 @@
+{
+  "slug": "shipmonk",
+  "name": "ShipMonk",
+  "tagline": "Fulfillment for online brands.",
+  "benefit": "check orders and warehouse stock",
+  "description": "ShipMonk stores, packs, and ships orders for online brands, with inventory and order tracking. Reached on the web: the user signs in to shipmonk.com in Instrument's browser.",
+  "domain": "shipmonk.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.shipmonk.com",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "Which orders haven’t shipped?",
+    "Which products need restocking?",
+    "Where is this order?"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "talkabroad",
+  "name": "TalkAbroad",
+  "tagline": "Conversations with native speakers.",
+  "benefit": "check your booked conversations",
+  "description": "TalkAbroad connects language learners with native speakers for scheduled video conversations. Reached on the web: the user signs in to talkabroad.com in Instrument's browser.",
+  "domain": "talkabroad.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.talkabroad.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "When is my next conversation?",
+    "Help me prepare questions for it",
+    "Which partners are free this week?"
+  ]
+}

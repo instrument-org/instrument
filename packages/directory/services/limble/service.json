@@ -1,0 +1,18 @@
+{
+  "slug": "limble",
+  "name": "Limble",
+  "tagline": "Equipment maintenance schedules.",
+  "benefit": "check work orders and equipment",
+  "description": "Limble is maintenance software: work orders, preventive maintenance, assets, and parts. Reached on the web: the user signs in to limblecmms.com in Instrument's browser.",
+  "domain": "limblecmms.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.limblecmms.com",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "Which work orders are open?",
+    "Which maintenance is due this week?",
+    "Which machine breaks down most?"
+  ]
+}

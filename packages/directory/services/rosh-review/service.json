@@ -1,0 +1,18 @@
+{
+  "slug": "rosh-review",
+  "name": "Rosh Review",
+  "tagline": "Medical board exam questions.",
+  "benefit": "check your practice results",
+  "description": "Rosh Review, from Blueprint, has question banks for medical board and in-training exams. Reached on the web: the user signs in to roshreview.com in Instrument's browser.",
+  "domain": "roshreview.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.roshreview.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "How am I doing by topic?",
+    "Which topics should I review?",
+    "How many questions are left?"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.hostaway.com/apple-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "ee334b816ab9a7d9d209183ae24b6bfd8317874282fb716568bac2407acfbe5a",
+    "ink": {
+      "height": 0.922,
+      "light": 1,
+      "solidity": 0.447,
+      "width": 0.859,
+      "x": 0.047,
+      "y": 0.047
+    }
+  }
+}

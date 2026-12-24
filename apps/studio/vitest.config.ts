@@ -41,7 +41,7 @@ const changedByLanding = new Set(
 //
 // `agent-browser` lives in `@instrument-org/workspace`'s deps (not studio's),
 // so resolve it relative to that package's `package.json` instead of
-// `apps/studio`. ffmpeg, 7-Zip, jq and sqlite3 are the copies
+// `apps/studio`. ffmpeg, 7-Zip, gawk, jq and sqlite3 are the copies
 // `ffmpeg:download`, `7zip:download` and `data-tools:download` vendor here.
 const workspacePkgRequire = createRequire(
   require.resolve("@instrument-org/workspace/package.json"),

@@ -1,0 +1,18 @@
+{
+  "slug": "coderpad",
+  "name": "CoderPad",
+  "tagline": "Live coding interviews.",
+  "benefit": "check your interviews and results",
+  "description": "CoderPad runs technical interviews and take-home tests in a shared code editor, for hiring teams. Reached on the web: the user signs in to coderpad.io in Instrument's browser.",
+  "domain": "coderpad.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.coderpad.io",
+  "category": "developer",
+  "tier": "listed",
+  "examples": [
+    "Which interviews are scheduled this week?",
+    "How did this candidate do?",
+    "Suggest a question for a senior engineer"
+  ]
+}

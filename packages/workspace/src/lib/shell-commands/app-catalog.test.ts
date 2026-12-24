@@ -15,7 +15,7 @@ import {
   resetServedAppCatalog,
   searchAppCatalog,
 } from "../apps/catalog";
-import { WEBSITES_LABEL } from "../capabilities/apps-setup";
+import { ALSO_LABEL, WEBSITES_LABEL } from "../capabilities/apps-setup";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import {
   TRUNCATE_HEAD_BYTES,
@@ -304,7 +304,8 @@ describe("app catalog", () => {
   // own note the only sign the directory it read was a fifth of the real one.
   // Every website by id then grew it to the edge of that cap, so a category
   // names its most used websites and counts the rest, and the listing keeps
-  // its size however many websites are added.
+  // its size however many websites are added. The other services past a
+  // category's most used go by id alone for the same reason.
   it("lists every service but the websites, and counts each category's websites", async () => {
     const text = await catalog();
     expect(truncateMiddle(text).truncated).toBe(false);
@@ -313,9 +314,13 @@ describe("app catalog", () => {
       (TRUNCATE_HEAD_BYTES + TRUNCATE_TAIL_BYTES) * 0.9,
     );
     const browsed = searchAppCatalog("");
-    const lines = new Set(
-      [...text.matchAll(/^ {2}(\S+) /gm)].map(([, first]) => first),
-    );
+    const lines = new Set([
+      ...[...text.matchAll(/^ {2}(\S+) /gm)].map(([, first]) => first),
+      ...text
+        .split("\n")
+        .filter((line) => line.startsWith(`  ${ALSO_LABEL} `))
+        .flatMap((line) => line.slice(ALSO_LABEL.length + 3).split(", ")),
+    ]);
     expect(
       browsed
         .filter((entry) => !isWebsiteEntry(entry))

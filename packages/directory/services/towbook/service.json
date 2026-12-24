@@ -1,0 +1,18 @@
+{
+  "slug": "towbook",
+  "name": "Towbook",
+  "tagline": "Dispatch for towing companies.",
+  "benefit": "check tow calls and impounds",
+  "description": "Towbook is towing software: dispatch, impounds, invoices, and reports. Reached on the web: the user signs in to towbook.com in Instrument's browser.",
+  "domain": "towbook.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.towbook.com",
+  "category": "cars",
+  "tier": "listed",
+  "examples": [
+    "Which calls are active?",
+    "Which cars are in the impound lot?",
+    "Which invoices are unpaid?"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "careerplug",
+  "name": "CareerPlug",
+  "tagline": "Hiring for franchises and local teams.",
+  "benefit": "check applicants at your locations",
+  "description": "CareerPlug is hiring software used by franchises: job posts, applicant tracking, and onboarding across locations. Reached on the web: the user signs in to careerplug.com in Instrument's browser.",
+  "domain": "careerplug.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.careerplug.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Who applied this week?",
+    "Which applicants haven’t been contacted?",
+    "Which jobs are still open?"
+  ]
+}

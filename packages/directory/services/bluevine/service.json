@@ -1,0 +1,18 @@
+{
+  "slug": "bluevine",
+  "name": "Bluevine",
+  "tagline": "Business checking and loans.",
+  "benefit": "check your business balance and payments",
+  "description": "Bluevine is online banking for small businesses: checking, bill pay, invoices, and lines of credit. Reached on the web: the user signs in to bluevine.com in Instrument's browser.",
+  "domain": "bluevine.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.bluevine.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What’s my business balance?",
+    "Which payments went out this week?",
+    "How much credit do I have available?"
+  ]
+}

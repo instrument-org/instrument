@@ -1,0 +1,32 @@
+{
+  "slug": "meltwater",
+  "name": "Meltwater",
+  "tagline": "News and social media monitoring.",
+  "benefit": "check mentions of your brand",
+  "description": "Meltwater monitors news and social media for mentions of brands and topics, with analytics and reports.",
+  "domain": "meltwater.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Meltwater MCP server",
+      "endpoint": "https://api.meltwater.com/v2/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.meltwater.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "Who mentioned us this week?",
+    "Is our coverage mostly positive?",
+    "Summarize news about our competitors"
+  ],
+  "docsUrl": "https://developer.meltwater.com/guides/meltwater-mcp/connecting"
+}

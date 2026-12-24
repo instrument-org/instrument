@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://accounts.glowforge.com/assets/favicons/favicon-180x180-63fdb3fda8fc129262745f50ad212b1ed94c34da6d2cdc3e4362d7c007fb2e92.png",
+  "license": "trademark",
+  "look": {
+    "digest": "63fdb3fda8fc129262745f50ad212b1ed94c34da6d2cdc3e4362d7c007fb2e92",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.326,
+      "width": 0.813,
+      "x": 0.094,
+      "y": 0
+    }
+  }
+}

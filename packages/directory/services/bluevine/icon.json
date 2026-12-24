@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.bluevine.com/images/favicons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "12d3368ef99ff69cc0c9dea25b280f449757e95d9c4b4d1c1a89c3df3c4fb7af",
+    "ink": {
+      "height": 1,
+      "light": 0.762,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

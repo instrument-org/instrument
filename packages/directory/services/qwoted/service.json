@@ -1,0 +1,19 @@
+{
+  "slug": "qwoted",
+  "name": "Qwoted",
+  "tagline": "Where journalists find expert sources.",
+  "benefit": "find media requests that fit you",
+  "description": "Qwoted connects journalists with experts and publicists: source requests, pitches, and profiles. Reached on the web: the user signs in to qwoted.com in Instrument's browser.",
+  "domain": "qwoted.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.qwoted.com",
+  "signIn": "https://app.qwoted.com/users/sign_in",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "Which requests match my expertise?",
+    "Did anyone answer my pitches?",
+    "Draft a pitch for this request"
+  ]
+}

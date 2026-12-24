@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.labelbox.com/icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "4ade87d7e8d6ced2e9b53ff06815f93c083ff7fe632ead7bf321d15c33cf6ca9",
+    "ink": {
+      "height": 0.875,
+      "light": 1,
+      "solidity": 0.591,
+      "width": 0.75,
+      "x": 0.125,
+      "y": 0.047
+    }
+  }
+}

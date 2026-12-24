@@ -1,0 +1,18 @@
+{
+  "slug": "hireology",
+  "name": "Hireology",
+  "tagline": "Hiring for multi-location businesses.",
+  "benefit": "check your open jobs and candidates",
+  "description": "Hireology is a recruiting platform for businesses such as auto dealers, hotels, and care facilities: job posts, candidates, interviews, and background checks. Reached on the web: the user signs in to hireology.com in Instrument's browser.",
+  "domain": "hireology.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.hireology.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which jobs are open right now?",
+    "Which candidates are new this week?",
+    "Who still needs an interview?"
+  ]
+}

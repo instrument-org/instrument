@@ -1,0 +1,33 @@
+{
+  "slug": "shiphero",
+  "name": "ShipHero",
+  "tagline": "Warehouse management software.",
+  "benefit": "check orders and warehouse stock",
+  "description": "ShipHero is warehouse management software for brands and fulfillment companies: orders, inventory, picking, and shipping.",
+  "domain": "shiphero.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "ShipHero MCP server",
+      "endpoint": "https://mcp.shiphero.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.shiphero.com",
+  "signIn": "https://app.shiphero.com/account/login",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "Which orders are waiting to ship?",
+    "Which products are low on stock?",
+    "How many orders went out yesterday?"
+  ],
+  "docsUrl": "https://www.shiphero.com/software-features/ai-toolkit"
+}

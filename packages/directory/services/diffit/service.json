@@ -1,0 +1,18 @@
+{
+  "slug": "diffit",
+  "name": "Diffit",
+  "tagline": "Readings adapted to each grade.",
+  "benefit": "find and adapt class readings",
+  "description": "Diffit adapts readings to different grade levels and makes questions and activities for teachers. Reached on the web: the user signs in to diffit.me in Instrument's browser.",
+  "domain": "diffit.me",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.diffit.me",
+  "category": "ai",
+  "tier": "listed",
+  "examples": [
+    "Make this article fit fourth grade",
+    "Find the reading I made last week",
+    "Write questions for this passage"
+  ]
+}

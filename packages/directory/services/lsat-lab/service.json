@@ -1,0 +1,18 @@
+{
+  "slug": "lsat-lab",
+  "name": "LSAT Lab",
+  "tagline": "LSAT practice and classes.",
+  "benefit": "check your scores and study plan",
+  "description": "LSAT Lab is LSAT preparation: practice questions, official PrepTests, classes, and a study plan. Reached on the web: the user signs in to lsatlab.com in Instrument's browser.",
+  "domain": "lsatlab.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.lsatlab.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What should I study today?",
+    "How have my scores changed?",
+    "Which question types do I miss most?"
+  ]
+}

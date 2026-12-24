@@ -1,0 +1,18 @@
+{
+  "slug": "glide-transactions",
+  "name": "Glide Transactions",
+  "tagline": "Real estate forms and offers.",
+  "benefit": "check your transactions and signatures",
+  "description": "Glide, from Compass, handles real estate transactions for agents: disclosures, offers, forms, and signatures. Reached on the web: the user signs in to glide.com in Instrument's browser.",
+  "domain": "glide.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.glide.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which documents still need a signature?",
+    "What’s missing from this transaction?",
+    "Compare the offers on this listing"
+  ]
+}

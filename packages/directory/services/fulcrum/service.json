@@ -1,0 +1,32 @@
+{
+  "slug": "fulcrum",
+  "name": "Fulcrum",
+  "tagline": "Field data collection.",
+  "benefit": "check records from the field",
+  "description": "Fulcrum collects data in the field with custom forms, photos, and maps.",
+  "domain": "fulcrumapp.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Fulcrum MCP server",
+      "endpoint": "https://mcp.fulcrumapp.com/",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://web.fulcrumapp.com",
+  "category": "data",
+  "tier": "listed",
+  "examples": [
+    "Which inspections were done this week?",
+    "Show records with open problems",
+    "What’s near this address?"
+  ],
+  "docsUrl": "https://docs.fulcrumapp.com/docs/mcp-ai-toolkit"
+}

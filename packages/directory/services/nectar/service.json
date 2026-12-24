@@ -1,0 +1,19 @@
+{
+  "slug": "nectar",
+  "name": "Nectar",
+  "tagline": "Employee recognition and rewards.",
+  "benefit": "see recognition and your points",
+  "description": "Nectar is employee recognition software: shoutouts between coworkers, points, rewards, and company announcements. Reached on the web: the user signs in to nectarhr.com in Instrument's browser.",
+  "domain": "nectarhr.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.nectarhr.com",
+  "category": "tasks",
+  "aliases": ["Nectar HR"],
+  "tier": "listed",
+  "examples": [
+    "How many points do I have?",
+    "Who got recognized this week?",
+    "Write a shoutout for a teammate"
+  ]
+}

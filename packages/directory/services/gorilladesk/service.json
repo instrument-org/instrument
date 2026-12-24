@@ -1,0 +1,18 @@
+{
+  "slug": "gorilladesk",
+  "name": "GorillaDesk",
+  "tagline": "Pest control schedules and invoices.",
+  "benefit": "check today’s route and invoices",
+  "description": "GorillaDesk is field service software for pest control and similar companies: schedules, routes, invoices, and renewals. Reached on the web: the user signs in to gorilladesk.com in Instrument's browser.",
+  "domain": "gorilladesk.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.gorilladesk.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "What’s on today’s route?",
+    "Which invoices are unpaid?",
+    "Which customers are due for service?"
+  ]
+}

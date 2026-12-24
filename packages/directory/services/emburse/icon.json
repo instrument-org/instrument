@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.emburse.com/favicon/emburse/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "09b47ebfde2b3b358596227f36c2d047a27693e822c28556cf0cb554e0982d49",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.979,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

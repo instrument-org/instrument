@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.hubdoc.com/apple-touch-icon-144-precomposed.png",
+  "license": "trademark",
+  "look": {
+    "digest": "a3b66418cf0564defcb5f0e7b8383912bc7c50cc5dd354ceeacfb21796aa0804",
+    "ink": {
+      "height": 1,
+      "light": 0.842,
+      "solidity": 0.979,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

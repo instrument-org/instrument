@@ -1,0 +1,18 @@
+{
+  "slug": "tripo",
+  "name": "Tripo",
+  "tagline": "AI-generated 3D models.",
+  "benefit": "find and make 3D models",
+  "description": "Tripo makes 3D models from text or images, for games, 3D printing, and animation. Reached on the web: the user signs in to tripo3d.ai in Instrument's browser.",
+  "domain": "tripo3d.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://studio.tripo3d.ai",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Show my recent models",
+    "Make a 3D model from this picture",
+    "How many credits do I have left?"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "opendns",
+  "name": "OpenDNS",
+  "tagline": "Home internet filtering.",
+  "benefit": "check your network’s filtering and activity",
+  "description": "OpenDNS, from Cisco, filters websites for a home network through its DNS settings, with activity statistics in the dashboard. Reached on the web: the user signs in to opendns.com in Instrument's browser.",
+  "domain": "opendns.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.opendns.com",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "Which sites were blocked this week?",
+    "Which categories am I blocking?",
+    "Block this website at home"
+  ]
+}

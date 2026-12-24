@@ -1,0 +1,18 @@
+{
+  "slug": "canopy",
+  "name": "Canopy",
+  "tagline": "Practice management for accountants.",
+  "benefit": "check client work and files",
+  "description": "Canopy is practice management software for accounting firms: clients, documents, tasks, billing, and a client portal. Reached on the web: the user signs in to canopytax.com in Instrument's browser.",
+  "domain": "canopytax.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.canopytax.com",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "Which tasks are due this week?",
+    "Which client requests are still open?",
+    "Which invoices are overdue?"
+  ]
+}

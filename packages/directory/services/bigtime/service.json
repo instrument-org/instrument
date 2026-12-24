@@ -1,0 +1,18 @@
+{
+  "slug": "bigtime",
+  "name": "BigTime",
+  "tagline": "Time, billing, and projects for firms.",
+  "benefit": "check hours, budgets and invoices",
+  "description": "BigTime is professional services software for firms: time and expenses, project budgets, resourcing, and invoicing. Reached on the web: the user signs in to bigtime.net in Instrument's browser.",
+  "domain": "bigtime.net",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.bigtime.net",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "Which projects are over budget?",
+    "What hours haven’t been billed?",
+    "Is my timesheet complete?"
+  ]
+}

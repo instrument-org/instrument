@@ -1,0 +1,18 @@
+{
+  "slug": "propstream",
+  "name": "PropStream",
+  "tagline": "Property data for investors.",
+  "benefit": "look up properties and lists",
+  "description": "PropStream provides real estate data across the US: owners, sales, mortgages, and lists for finding leads. Reached on the web: the user signs in to propstream.com in Instrument's browser.",
+  "domain": "propstream.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.propstream.com",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "Who owns this property?",
+    "What have homes nearby sold for?",
+    "Find vacant houses in this ZIP code"
+  ]
+}

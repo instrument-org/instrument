@@ -1,0 +1,32 @@
+{
+  "slug": "gptzero",
+  "name": "GPTZero",
+  "tagline": "Checks text for AI writing.",
+  "benefit": "check whether text reads as AI-written",
+  "description": "GPTZero estimates whether text was written by AI, sentence by sentence, and checks for plagiarism.",
+  "domain": "gptzero.me",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "GPTZero MCP server",
+      "endpoint": "https://api.gptzero.me/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.gptzero.me",
+  "category": "research",
+  "tier": "listed",
+  "examples": [
+    "Does this essay read as AI-written?",
+    "Which sentences were flagged?",
+    "Show my recent scans"
+  ],
+  "docsUrl": "https://docs.gptzero.me/mcp"
+}

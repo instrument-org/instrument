@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://redo.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "1e6f320b386ea87bb5cc58ccaccf11e3a09f48fa768585617d8ab58c3c03505c",
+    "ink": {
+      "height": 1,
+      "light": 0.085,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

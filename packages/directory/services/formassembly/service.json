@@ -1,0 +1,18 @@
+{
+  "slug": "formassembly",
+  "name": "FormAssembly",
+  "tagline": "Web forms that feed Salesforce.",
+  "benefit": "check your forms and responses",
+  "description": "FormAssembly builds secure web forms that send responses to Salesforce and other systems. Reached on the web: the user signs in to formassembly.com in Instrument's browser.",
+  "domain": "formassembly.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.formassembly.com",
+  "category": "data",
+  "tier": "listed",
+  "examples": [
+    "Which forms got responses this week?",
+    "Did any submissions fail to sync?",
+    "Show the latest responses to this form"
+  ]
+}

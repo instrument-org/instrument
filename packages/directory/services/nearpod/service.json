@@ -1,0 +1,18 @@
+{
+  "slug": "nearpod",
+  "name": "Nearpod",
+  "tagline": "Interactive lessons and activities.",
+  "benefit": "find lessons and check student results",
+  "description": "Nearpod makes interactive lessons with quizzes, polls, and activities that students join live or on their own. Reached on the web: the user signs in to nearpod.com in Instrument's browser.",
+  "domain": "nearpod.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.nearpod.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "How did my class do on the last lesson?",
+    "Find a lesson on fractions",
+    "Which students didn’t finish?"
+  ]
+}

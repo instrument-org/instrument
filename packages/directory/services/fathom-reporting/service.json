@@ -1,0 +1,33 @@
+{
+  "slug": "fathom-reporting",
+  "name": "Fathom Reporting",
+  "tagline": "Financial reports from your accounting.",
+  "benefit": "review results and forecasts",
+  "description": "Fathom turns accounting data from software such as QuickBooks and Xero into management reports, analysis, consolidations, and cash flow forecasts.",
+  "domain": "fathomhq.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Fathom Reporting MCP server",
+      "endpoint": "https://api.fathom.dev/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.fathomhq.com",
+  "category": "money",
+  "aliases": ["Fathom HQ"],
+  "tier": "listed",
+  "examples": [
+    "How did we do last month?",
+    "Which costs grew the most this year?",
+    "What does our cash forecast look like?"
+  ],
+  "docsUrl": "https://support.fathomhq.com/en/articles/18554804-use-oauth-to-connect-to-fathom-s-mcp-server"
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://cdn.prod.betterup.co/assets/favicons/favicon-160x160-56109d315ec9a994dbc92ed66ad0073de7c3451f830aef804a5a710995b82e43.png",
+  "license": "trademark",
+  "look": {
+    "digest": "8859f04b701a33df74bdae15e38c10e98398142f72f205c87a3b7345ec806e57",
+    "ink": {
+      "height": 1,
+      "light": 0.207,
+      "solidity": 0.965,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

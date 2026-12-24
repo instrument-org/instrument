@@ -1,0 +1,18 @@
+{
+  "slug": "retell-ai",
+  "name": "Retell AI",
+  "tagline": "AI phone agents.",
+  "benefit": "check your phone agents and calls",
+  "description": "Retell AI builds and tests AI voice agents that answer and place phone calls, with call history and transcripts. Reached on the web: the user signs in to retellai.com in Instrument's browser.",
+  "domain": "retellai.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.retellai.com",
+  "category": "ai",
+  "tier": "listed",
+  "examples": [
+    "What calls came in today?",
+    "Which calls went badly?",
+    "Summarize this call"
+  ]
+}

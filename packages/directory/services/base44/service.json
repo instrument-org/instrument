@@ -1,0 +1,32 @@
+{
+  "slug": "base44",
+  "name": "Base44",
+  "tagline": "Apps built by describing them.",
+  "benefit": "check on the apps you’ve built",
+  "description": "Base44 builds working apps and websites from a description, with data, sign-in, and hosting included.",
+  "domain": "base44.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Base44 MCP server",
+      "endpoint": "https://app.base44.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.base44.com",
+  "category": "ai",
+  "tier": "listed",
+  "examples": [
+    "Which apps have I built?",
+    "Add a contact form to my app",
+    "What data is stored in this app?"
+  ],
+  "docsUrl": "https://docs.base44.com/developers/backend/overview/mcp-server"
+}

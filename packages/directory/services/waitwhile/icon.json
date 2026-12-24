@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://waitwhile.com/assets/favicons/apple-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "3e69b91a61b2c1e5478f0942c431bcd42f1e65baef12cf9ca420aba5da025f70",
+    "ink": {
+      "height": 1,
+      "light": 0.167,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "hubdoc",
+  "name": "Hubdoc",
+  "tagline": "Bills and receipts for your books.",
+  "benefit": "find bills and receipts",
+  "description": "Hubdoc, from Xero, collects bills, receipts, and statements, reads the key details, and sends them to accounting software. Reached on the web: the user signs in to hubdoc.com in Instrument's browser.",
+  "domain": "hubdoc.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.hubdoc.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "Which receipts came in this month?",
+    "Which documents need review?",
+    "Find the last internet bill"
+  ]
+}

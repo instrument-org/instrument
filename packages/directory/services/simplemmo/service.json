@@ -1,0 +1,18 @@
+{
+  "slug": "simplemmo",
+  "name": "SimpleMMO",
+  "tagline": "A text role-playing game.",
+  "benefit": "check your character and quests",
+  "description": "SimpleMMO is a text-based online role-playing game played in the browser and on phones. Reached on the web: the user signs in to simple-mmo.com in Instrument's browser.",
+  "domain": "simple-mmo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.simple-mmo.com",
+  "category": "games",
+  "tier": "listed",
+  "examples": [
+    "How is my character doing?",
+    "Which quests can I do?",
+    "What should I upgrade next?"
+  ]
+}

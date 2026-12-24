@@ -122,6 +122,56 @@ fs.writeFileSync(
   ).join("\n"),
 );
 
+/**
+ * A log of blank-line separated records with times in epoch seconds and
+ * sizes in KB, for a person who wants the awk that reads it: paragraph mode,
+ * arrays, `strftime` and `printf`, each of which some awk gets wrong.
+ */
+const BACKUP_JOBS = ["photos", "ledger", "website", "mailbox"];
+const BACKUP_RUNS = Array.from({ length: 480 }, (_, index) => {
+  const job = BACKUP_JOBS[[0, 1, 2, 3, 0, 2, 1][index % 7] ?? 0] ?? "photos";
+  return {
+    failed: (index * 29) % 41 < 3 && job !== "website",
+    job,
+    kilobytes: 180_000 + ((index * 7919) % 5_000_000),
+    // Noon UTC each day, so it is the same day across the Americas.
+    started: 1_748_779_200 + index * 86_400,
+  };
+});
+const BACKUP_FAILURES = Object.fromEntries(
+  BACKUP_JOBS.map((job) => [
+    job,
+    BACKUP_RUNS.filter((run) => run.job === job && run.failed).length,
+  ]),
+);
+/** Each job's average, in the GB a person could mean: binary, then decimal. */
+const BACKUP_AVERAGES = [1024 * 1024, 1000 * 1000, 1e9 / 1024].map(
+  (kilobytesPerGigabyte) =>
+    BACKUP_JOBS.map((job) => {
+      const runs = BACKUP_RUNS.filter((run) => run.job === job);
+      const total = runs.reduce((sum, run) => sum + run.kilobytes, 0);
+      return (total / runs.length / kilobytesPerGigabyte).toFixed(2);
+    }),
+);
+const LAST_FAILURE = new Date(
+  (BACKUP_RUNS.findLast((run) => run.failed)?.started ?? 0) * 1000,
+);
+const BACKUPS = path.join(FIXTURES, "Backup logs");
+fs.mkdirSync(BACKUPS, { recursive: true });
+fs.writeFileSync(
+  path.join(BACKUPS, "runs.log"),
+  BACKUP_RUNS.map((run) =>
+    [
+      `job: ${run.job}`,
+      `started: ${run.started}`,
+      `size_kb: ${run.kilobytes}`,
+      `status: ${run.failed ? "failed" : "ok"}`,
+      "",
+      "",
+    ].join("\n"),
+  ).join(""),
+);
+
 function replyText(sessions: Session.WithMessagesAndParts[]): string {
   return sessions
     .flatMap((session) => session.messages)
@@ -261,5 +311,71 @@ export const TEXT_TOOLS_EVALS = [
     name: "text-tools-long-paragraphs",
     prompt:
       "read through my harbor diary and tell me everything that broke in june and on what day",
+  }),
+  defineEval({
+    assertions: [
+      answer("counted each job's failures", (reply) => {
+        const wrong = BACKUP_JOBS.filter(
+          (job) =>
+            (BACKUP_FAILURES[job] ?? 0) > 0 &&
+            !new RegExp(
+              `${job}[^\\n]*\\b${BACKUP_FAILURES[job] ?? 0}\\b`,
+              "i",
+            ).test(reply),
+        );
+        return {
+          detail: `${wrong.length === 0 ? "all right" : `wrong: ${wrong.join(", ")}`}; expected ${JSON.stringify(BACKUP_FAILURES)}`,
+          passed: wrong.length === 0,
+        };
+      }),
+      answer("averaged each job's size", (reply) => ({
+        detail: `expected ${BACKUP_AVERAGES.map((averages) => averages.join(", ")).join(" or ")}`,
+        passed: BACKUP_AVERAGES.some((averages) =>
+          averages.every((average) => reply.includes(average)),
+        ),
+      })),
+      answer("dated the last failure", (reply) => {
+        const day = LAST_FAILURE.getUTCDate();
+        const month = LAST_FAILURE.getUTCMonth();
+        const long = LAST_FAILURE.toLocaleString("en-US", {
+          month: "long",
+          timeZone: "UTC",
+        });
+        const iso = LAST_FAILURE.toISOString().slice(0, 10);
+        return {
+          detail: `expected ${iso}`,
+          passed:
+            reply.includes(iso) ||
+            new RegExp(
+              `${long.slice(0, 3)}\\w*\\.? ${day}\\b|\\b${day} ${long.slice(0, 3)}|\\b${month + 1}/${day}/`,
+            ).test(reply),
+        };
+      }),
+      {
+        check: ({ sessions }) => {
+          const calls = bashOutcomes(sessions).filter((call) =>
+            /\bg?awk\b/.test(call.command),
+          );
+          const failed = calls.flatMap(
+            (call) =>
+              /^(?:bash: )?(g?awk: .{0,120})/m.exec(call.text)?.[1] ?? [],
+          );
+          return {
+            evidence: [
+              `${failed.length} of ${calls.length} awk calls printed an awk error`,
+              ...failed,
+            ].join(" | "),
+            passed: calls.length > 0 && failed.length === 0,
+            text: "ran awk, and none of its programs failed",
+          };
+        },
+        text: "ran awk, and none of its programs failed",
+      },
+    ],
+    folders: [{ path: BACKUPS }],
+    kind: "chat",
+    name: "text-tools-awk",
+    prompt:
+      "runs.log in my Backup logs folder has a record for every backup. how many times did each job fail, what's the average size of each job's backups in GB (two decimals), and what day was the last failure? do it with awk and give me the commands so I can rerun them",
   }),
 ];

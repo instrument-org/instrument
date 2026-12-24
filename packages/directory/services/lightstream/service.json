@@ -1,0 +1,18 @@
+{
+  "slug": "lightstream",
+  "name": "Lightstream",
+  "tagline": "Live streaming from the browser.",
+  "benefit": "check your streaming projects",
+  "description": "Lightstream is live streaming software that runs in the browser: scenes, guests, and overlays, including for consoles. Reached on the web: the user signs in to golightstream.com in Instrument's browser.",
+  "domain": "golightstream.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://studio.golightstream.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Which projects do I have?",
+    "What’s in my starting scene?",
+    "Help me plan tonight’s stream"
+  ]
+}

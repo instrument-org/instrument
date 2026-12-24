@@ -1,0 +1,18 @@
+{
+  "slug": "altruist",
+  "name": "Altruist",
+  "tagline": "Accounts for financial advisors.",
+  "benefit": "check client accounts and performance",
+  "description": "Altruist is a custodian and portfolio platform for financial advisors: client accounts, trading, billing, and reports. Reached on the web: the user signs in to altruist.com in Instrument's browser.",
+  "domain": "altruist.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.altruist.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "Which clients have cash to invest?",
+    "Which accounts are still opening?",
+    "How did this household do this quarter?"
+  ]
+}

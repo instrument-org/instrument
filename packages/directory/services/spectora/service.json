@@ -1,0 +1,32 @@
+{
+  "slug": "spectora",
+  "name": "Spectora",
+  "tagline": "Home inspection reports.",
+  "benefit": "check your inspections and reports",
+  "description": "Spectora is software for home inspectors: scheduling, inspection reports, agreements, and payments.",
+  "domain": "spectora.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Spectora MCP server",
+      "endpoint": "https://connect.spectora.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.spectora.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which inspections are today?",
+    "Which reports aren’t published yet?",
+    "Who hasn’t signed the agreement?"
+  ],
+  "docsUrl": "https://support.spectora.com/en/articles/15468008-spectora-api-mcp-faqs"
+}

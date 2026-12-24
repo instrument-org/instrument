@@ -1,0 +1,18 @@
+{
+  "slug": "roofr",
+  "name": "Roofr",
+  "tagline": "Roof measurements and quotes.",
+  "benefit": "check your quotes and measurements",
+  "description": "Roofr is roofing software: roof measurement reports, estimates, proposals, a CRM, and payments. Reached on the web: the user signs in to roofr.com in Instrument's browser.",
+  "domain": "roofr.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.roofr.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which proposals are waiting for an answer?",
+    "Is my measurement report ready?",
+    "Which jobs closed this month?"
+  ]
+}

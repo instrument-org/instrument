@@ -1,0 +1,18 @@
+{
+  "slug": "studio-designer",
+  "name": "Studio Designer",
+  "tagline": "Interior design projects and accounting.",
+  "benefit": "check projects, orders and invoices",
+  "description": "Studio Designer is software for interior design firms: projects, product sourcing, orders, and accounting. Reached on the web: the user signs in to studiodesigner.com in Instrument's browser.",
+  "domain": "studiodesigner.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.studiodesigner.com",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Which orders are late?",
+    "Which client invoices are unpaid?",
+    "What’s left in this project’s budget?"
+  ]
+}

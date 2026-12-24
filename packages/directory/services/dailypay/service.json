@@ -1,0 +1,18 @@
+{
+  "slug": "dailypay",
+  "name": "DailyPay",
+  "tagline": "Get earned pay before payday.",
+  "benefit": "check your available pay and transfers",
+  "description": "DailyPay lets employees see and transfer pay they have already earned before payday. Reached on the web: the user signs in to dailypay.com in Instrument's browser.",
+  "domain": "dailypay.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://account.dailypay.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How much can I transfer today?",
+    "What fees did I pay this month?",
+    "When is my next payday?"
+  ]
+}

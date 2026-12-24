@@ -14,7 +14,7 @@ import { createBashEnv } from "./create-bash-env";
 import { nativeTextRoutes, routeProgram } from "./shell-commands/native-text";
 import { shellPath } from "./workspace-fs-layout";
 
-/** `jq`, `sqlite3` and `curl` as the real programs, held to the chat's rules. */
+/** `awk`, `jq`, `sqlite3` and `curl` as the real programs, held to the chat's rules. */
 
 const program = (name: string) => {
   const route = nativeTextRoutes().find((each) => each.name === name);
@@ -66,6 +66,54 @@ beforeAll(async () => {
 afterAll(async () => {
   await new Promise((resolve) => server.close(resolve));
   await removeChatsDir(tmpDir);
+});
+
+describe.skipIf(program("awk") === undefined)("awk", () => {
+  // Each of these the builtin answers wrong at exit 0, or cannot read.
+  it.each<[string, string]>([
+    [`printf 'a\\nb\\n\\nc\\n' | awk 'BEGIN{RS=""}END{print NR}'`, "2\n"],
+    [`awk 'BEGIN{printf "%05.1f", 3.14159}'`, "003.1"],
+    [`printf 'a/b\\n' | awk '/^[^/]*\\/b$/'`, "a/b\n"],
+    [`printf 'x 7\\ny INFO\\n' | awk '{s+=$2}END{print s}'`, "7\n"],
+    [`printf 'é\\n' | gawk '{print length($0)}'`, "1\n"],
+  ])("%s", async (command, stdout) => {
+    expect(await run(command)).toMatchObject({ stderr: "", stdout });
+  });
+
+  it("copies text that is not UTF-8 byte for byte", async () => {
+    const result = await run(
+      `printf 'caf\\351,1\\r\\n' > in.csv; awk -F, 1 in.csv > out.csv; cmp in.csv out.csv && echo same`,
+    );
+    expect(result.stdout).toBe("same\n");
+  });
+
+  it("names a file with forward slashes", async () => {
+    const file = path.join(tmpDir, "chats", "data-programs", "named.txt");
+    await fs.writeFile(file, "a\n");
+    const result = await run(
+      `awk '{n = split(FILENAME, parts, "/"); print parts[n]}' '${shellPath(file)}'`,
+    );
+    expect(result).toMatchObject({ stderr: "", stdout: "named.txt\n" });
+  });
+
+  it("reads and writes files its program names", async () => {
+    const result = await run(
+      `printf 'a 1\\nb 2\\n' > in.txt; awk '{print $2 > ($1 ".out")}' in.txt; cat a.out b.out`,
+    );
+    expect(result).toMatchObject({ stderr: "", stdout: "1\n2\n" });
+  });
+
+  // On Windows a chat reads nothing outside its folders.
+  it.skipIf(process.platform === "win32")(
+    "says why it could not write where the chat may only read",
+    async () => {
+      const file = shellPath(path.join(outside, "awk.txt"));
+      const result = await run(`awk 'BEGIN{print 1 > "${file}"}'`);
+      expect(result.exitCode).not.toBe(0);
+      expect(result.stderr).toContain("cannot redirect to");
+      expect(result.stderr).toContain("needs the person's yes");
+    },
+  );
 });
 
 describe.skipIf(program("jq") === undefined)("jq", () => {

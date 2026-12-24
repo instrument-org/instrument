@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.newsela.com/images/icons/apple-touch-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "ffa58a5ed12b6ea33599a449ce398daa37aa5140bc0ae7fcfa9a5196e86c206d",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

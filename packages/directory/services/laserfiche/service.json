@@ -1,0 +1,18 @@
+{
+  "slug": "laserfiche",
+  "name": "Laserfiche",
+  "tagline": "Document filing and workflows.",
+  "benefit": "find documents and open tasks",
+  "description": "Laserfiche stores documents and runs workflows and electronic forms, often for government, education, and finance. Reached on the web: the user signs in to laserfiche.com in Instrument's browser.",
+  "domain": "laserfiche.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.laserfiche.com",
+  "category": "files",
+  "tier": "listed",
+  "examples": [
+    "Find this contract",
+    "Which forms are waiting for my approval?",
+    "What changed in this folder this week?"
+  ]
+}

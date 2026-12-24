@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.order.co/assets/favicon/apple-touch-icon-6fb7f526291f803c08066e39cf666221757e84d27fad60a2cbaa0c9fd0ac529f.png",
+  "license": "trademark",
+  "look": {
+    "digest": "66a0554aca5789f823b039c820314c5518b65c283a850ed10ae4542e6ec5968c",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.429,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

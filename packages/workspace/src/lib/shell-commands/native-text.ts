@@ -40,6 +40,7 @@ import {
   curlReads,
   curlWrites,
 } from "./curl-args";
+import { awkProgramArgs, awkReads, awkUnwritten, awkWrites } from "./awk-args";
 import { jqReads } from "./jq-args";
 import { defineNativeCommand } from "./pipe-stage";
 import {
@@ -64,7 +65,7 @@ import { hostPathArgs, resolveCommandContext, subprocessStdin } from "./utils";
 type UutilsBinary = "coreutils" | "diffutils" | "find" | "grep" | "xargs";
 
 /** The programs of their own project the build bundles, by their base name. */
-const DATA_TOOLS = ["jq", "sqlite3"] as const;
+const DATA_TOOLS = ["gawk", "jq", "sqlite3"] as const;
 type DataTool = (typeof DATA_TOOLS)[number];
 
 /** What a route's hooks may ask about the paths in its arguments. */
@@ -77,7 +78,7 @@ interface RoutePaths {
 
 /**
  * A command the build's own program or the computer's answers: the GNU text
- * tools from uutils, `jq`, `sqlite3`, and the system's own, every time it runs on the platforms it lists. Which commands are
+ * tools from uutils, `awk`, `jq`, `sqlite3`, and the system's own, every time it runs on the platforms it lists. Which commands are
  * here is a fixed table rather than a decision made per call, so a command
  * answers the same way in a loop as on its own.
  */
@@ -289,13 +290,30 @@ function scanXargs(args: string[]): {
 }
 
 /**
+ * GNU awk, by the name models write most and its own. The builtin reads some
+ * programs wrong without saying so. Without a UTF-8 locale, which an app
+ * started from the Dock has none of, `length` and `substr` count bytes.
+ */
+const AWK: NativeTextRoute = {
+  binary: "gawk",
+  env: { LC_CTYPE: "en_US.UTF-8" },
+  name: "awk",
+  programArgs: (args) => awkProgramArgs(args),
+  reads: awkReads,
+  unwritten: awkUnwritten,
+  writes: awkWrites,
+  writesData: () => true,
+};
+
+/**
  * Not here, so the builtin answers: `tr` (ties the builtin and runs in
  * loops), `mktemp` (ties the builtin, and on Windows uutils 0.13.0 drops the
  * `/` before the X's of `dir/XXXXXX`, creating `dirXXXXXX` in the working
- * folder), `diff`, `sed` and `awk` (the uutils ones fail cases the builtins
- * pass).
+ * folder), `diff` and `sed` (the uutils ones fail cases the builtins pass).
  */
 const NATIVE_TEXT_ROUTES: readonly NativeTextRoute[] = [
+  AWK,
+  { ...AWK, name: "gawk" },
   { binary: "coreutils", name: "sort", writes: sortOutput },
   { binary: "coreutils", name: "uniq" },
   { binary: "coreutils", name: "comm" },
@@ -769,6 +787,7 @@ const BINARY_PROJECTS: Record<NativeTextRoute["binary"], string> = {
   coreutils: "uutils coreutils",
   diffutils: "uutils diffutils",
   find: "uutils findutils",
+  gawk: "GNU awk",
   grep: "uutils grep",
   jq: "jq",
   sqlite3: "SQLite",
@@ -916,6 +935,10 @@ function operandRefusals(
  * The arguments with the paths among them spelled as this computer does. A
  * search's pattern and the values jq binds can look like a path (`/tmp/`) and
  * stay as written.
+ *
+ * A program that is told its files can hand their names to a script (awk's
+ * `FILENAME`, jq's `input_filename`), which splits them on `/`, so on Windows
+ * they are given as `C:/Users/sam`.
  */
 function hostSpelledArgs(route: NativeTextRoute, args: string[]): string[] {
   if (route.reads !== undefined) {
@@ -923,7 +946,13 @@ function hostSpelledArgs(route: NativeTextRoute, args: string[]): string[] {
       ...route.reads(args),
       ...(route.writes?.(args) ?? []),
     ]);
-    return args.flatMap((arg) => (files.has(arg) ? hostPathArgs([arg]) : arg));
+    return args.flatMap((arg) =>
+      files.has(arg)
+        ? hostPathArgs([arg]).map((spelled) =>
+            spelled === arg ? arg : spelled.replaceAll("\\", "/"),
+          )
+        : arg,
+    );
   }
   if (route.name === "grep") {
     const paths = grepPaths(args);

@@ -1,0 +1,18 @@
+{
+  "slug": "practicepanther",
+  "name": "PracticePanther",
+  "tagline": "Law firm cases and billing.",
+  "benefit": "check matters, time and invoices",
+  "description": "PracticePanther is law practice management software: matters, contacts, calendars, time tracking, and billing. Reached on the web: the user signs in to practicepanther.com in Instrument's browser.",
+  "domain": "practicepanther.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.practicepanther.com",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "Which deadlines are this week?",
+    "What time hasn’t been billed?",
+    "Which invoices are overdue?"
+  ]
+}

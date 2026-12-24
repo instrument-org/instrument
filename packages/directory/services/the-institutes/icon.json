@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://web.theinstitutes.org/themes/ti_west/images/apple-touch-icon.png?v=rMq6q2MmJM",
+  "license": "trademark",
+  "look": {
+    "digest": "0641152735e22f3a3b32fb2c1d587d72369445ea5005b2d561548e5937a862e7",
+    "ink": {
+      "height": 1,
+      "light": 0.89,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.guesty.com/images/icon.png?v=2",
+  "license": "trademark",
+  "look": {
+    "digest": "1e97daada5aa5882fc36b02a8ec4a1eafab64e299cb9d2e1dec01caac38ed693",
+    "ink": {
+      "height": 0.844,
+      "light": 0,
+      "solidity": 0.476,
+      "width": 0.844,
+      "x": 0.078,
+      "y": 0.078
+    }
+  }
+}

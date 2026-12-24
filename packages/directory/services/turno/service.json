@@ -1,0 +1,19 @@
+{
+  "slug": "turno",
+  "name": "Turno",
+  "tagline": "Cleaners for vacation rentals.",
+  "benefit": "check your cleanings and cleaners",
+  "description": "Turno, formerly TurnoverBnB, schedules and pays cleaners for vacation rentals from the booking calendar. Reached on the web: the user signs in to turno.com in Instrument's browser.",
+  "domain": "turno.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.turno.com",
+  "category": "home",
+  "aliases": ["TurnoverBnB"],
+  "tier": "listed",
+  "examples": [
+    "Which cleanings are scheduled this week?",
+    "Has the cleaner accepted?",
+    "Did the last cleaning report any problems?"
+  ]
+}

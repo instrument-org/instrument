@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://web.treering.com/images/fav-icons/dark-mode-ico/apple-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "e09a6c79831f3a1ccbbff1b062f6fa9a125351cc58ae047bb53a4d7c10910f8b",
+    "ink": {
+      "height": 1,
+      "light": 0.862,
+      "solidity": 0.972,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

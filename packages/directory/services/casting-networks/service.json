@@ -1,0 +1,18 @@
+{
+  "slug": "casting-networks",
+  "name": "Casting Networks",
+  "tagline": "Casting calls for actors.",
+  "benefit": "check casting calls and submissions",
+  "description": "Casting Networks lists casting calls and auditions for actors and models, with profiles, submissions, and requests. Reached on the web: the user signs in to castingnetworks.com in Instrument's browser.",
+  "domain": "castingnetworks.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.castingnetworks.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which roles fit my profile?",
+    "Do I have any new audition requests?",
+    "What have I submitted to this week?"
+  ]
+}

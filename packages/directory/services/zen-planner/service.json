@@ -1,0 +1,18 @@
+{
+  "slug": "zen-planner",
+  "name": "Zen Planner",
+  "tagline": "Gym and martial arts memberships.",
+  "benefit": "check members, classes and billing",
+  "description": "Zen Planner is management software for gyms, martial arts schools, and studios: members, classes, billing, and attendance. Reached on the web: the user signs in to zenplanner.com in Instrument's browser.",
+  "domain": "zenplanner.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://studio.zenplanner.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Who hasn’t come in for two weeks?",
+    "Which payments failed this month?",
+    "Which classes are busiest?"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "slug": "candid",
+  "name": "Candid",
+  "tagline": "Nonprofit and grant data.",
+  "benefit": "look up nonprofits and funders",
+  "description": "Candid, formed from GuideStar and Foundation Center, provides nonprofit profiles, financial filings, and grant data. Reached on the web: the user signs in to candid.org in Instrument's browser.",
+  "domain": "candid.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.candid.org",
+  "signIn": "https://app.candid.org/login",
+  "category": "research",
+  "aliases": ["GuideStar"],
+  "tier": "listed",
+  "examples": [
+    "Look up this nonprofit",
+    "Which foundations fund work like ours?",
+    "What did this charity spend on programs?"
+  ]
+}

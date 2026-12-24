@@ -1,0 +1,18 @@
+{
+  "slug": "onfleet",
+  "name": "Onfleet",
+  "tagline": "Delivery routes and dispatch.",
+  "benefit": "check deliveries and drivers",
+  "description": "Onfleet is delivery software for couriers and local businesses: dispatch, routes, driver tracking, and proof of delivery. Reached on the web: the user signs in to onfleet.com in Instrument's browser.",
+  "domain": "onfleet.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.onfleet.com",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "Which deliveries are late?",
+    "Where are my drivers?",
+    "How many deliveries went out today?"
+  ]
+}

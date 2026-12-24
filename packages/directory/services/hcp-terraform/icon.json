@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://developer.hashicorp.com/favicon.svg",
+  "license": "trademark",
+  "look": {
+    "darkInk": {
+      "height": 0.906,
+      "light": 1,
+      "solidity": 0.546,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0.047
+    },
+    "digest": "5381a22fce84d47d38a1954586bc3dfd18999e1b9ef3e4b9f75fe758accf5b03",
+    "ink": {
+      "height": 0.906,
+      "light": 0,
+      "solidity": 0.546,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0.047
+    }
+  }
+}

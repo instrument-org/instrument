@@ -21,7 +21,7 @@ resources/ffmpeg/
 # Vendored 7-Zip (downloaded by scripts/download-7zip.ts)
 resources/7zip/
 
-# Vendored jq and sqlite3 (downloaded by scripts/download-data-tools.ts)
+# Vendored gawk, jq and sqlite3 (downloaded by scripts/download-data-tools.ts)
 resources/data-tools/
 
 # Vendored uutils binaries (downloaded by scripts/download-uutils.ts)

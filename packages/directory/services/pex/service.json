@@ -1,0 +1,18 @@
+{
+  "slug": "pex",
+  "name": "PEX",
+  "tagline": "Company cards and expenses.",
+  "benefit": "check card balances and transactions",
+  "description": "PEX provides prepaid and expense cards for organizations, with spending limits, receipts, and approvals. Reached on the web: the user signs in to pexcard.com in Instrument's browser.",
+  "domain": "pexcard.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.pexcard.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "Which transactions need a receipt?",
+    "What did each card spend this month?",
+    "Which cards are low on funds?"
+  ]
+}

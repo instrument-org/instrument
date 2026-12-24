@@ -1,0 +1,18 @@
+{
+  "slug": "watch-duty",
+  "name": "Watch Duty",
+  "tagline": "Wildfire maps and alerts.",
+  "benefit": "check wildfires near you",
+  "description": "Watch Duty is a nonprofit service that maps wildfires and flooding with alerts and evacuation information. Reached on the web: the user signs in to watchduty.org in Instrument's browser.",
+  "domain": "watchduty.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.watchduty.org",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Are there any fires near me?",
+    "What’s the latest on this fire?",
+    "Are there evacuations nearby?"
+  ]
+}

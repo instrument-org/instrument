@@ -1,0 +1,33 @@
+{
+  "slug": "boldtrail",
+  "name": "BoldTrail",
+  "tagline": "Leads and websites for real estate agents.",
+  "benefit": "check your contacts and follow-ups",
+  "description": "BoldTrail, formerly kvCORE, is a platform for real estate agents and brokerages: contacts, websites, marketing, and follow-ups.",
+  "domain": "boldtrail.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "BoldTrail MCP server",
+      "endpoint": "https://api.boldtrail.com/crm/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.boldtrail.com",
+  "category": "sales",
+  "aliases": ["kvCORE"],
+  "tier": "listed",
+  "examples": [
+    "Which leads should I call today?",
+    "Who’s been looking at homes this week?",
+    "Draft a follow-up for this buyer"
+  ],
+  "docsUrl": "https://help.insiderealestate.com/en/articles/17589328-boldtrail-connect-to-claude-or-chatgpt-with-boldtrail-mcp"
+}

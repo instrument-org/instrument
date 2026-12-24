@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://d327mhnbii227g.cloudfront.net/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "dee9fe9813b4c2cfef79fc8c720b5d9525cc72bf27ff89b7e2def925e10b9c6a",
+    "ink": {
+      "height": 1,
+      "light": 0.873,
+      "solidity": 0.988,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

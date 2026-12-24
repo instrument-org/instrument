@@ -1,0 +1,18 @@
+{
+  "slug": "oncehub",
+  "name": "OnceHub",
+  "tagline": "Appointment booking pages.",
+  "benefit": "check bookings and availability",
+  "description": "OnceHub is appointment scheduling software: booking pages, team calendars, chat, and phone booking. Reached on the web: the user signs in to oncehub.com in Instrument's browser.",
+  "domain": "oncehub.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.oncehub.com",
+  "category": "calendar",
+  "tier": "listed",
+  "examples": [
+    "What’s booked this week?",
+    "Who canceled recently?",
+    "Which times are open tomorrow?"
+  ]
+}

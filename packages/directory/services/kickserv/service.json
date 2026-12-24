@@ -1,0 +1,18 @@
+{
+  "slug": "kickserv",
+  "name": "Kickserv",
+  "tagline": "Jobs and invoices for service businesses.",
+  "benefit": "check your jobs and invoices",
+  "description": "Kickserv is field service software for home service businesses: jobs, customers, estimates, invoices, and payments. Reached on the web: the user signs in to kickserv.com in Instrument's browser.",
+  "domain": "kickserv.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.kickserv.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which jobs are on the schedule today?",
+    "Which invoices are overdue?",
+    "Which estimates are still open?"
+  ]
+}

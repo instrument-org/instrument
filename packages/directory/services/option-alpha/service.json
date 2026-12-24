@@ -1,0 +1,18 @@
+{
+  "slug": "option-alpha",
+  "name": "Option Alpha",
+  "tagline": "Automated options trading.",
+  "benefit": "check your bots and positions",
+  "description": "Option Alpha builds, tests, and automates options trading strategies. Reached on the web: the user signs in to optionalpha.com in Instrument's browser.",
+  "domain": "optionalpha.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.optionalpha.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How are my bots doing?",
+    "Which positions are open?",
+    "How did this strategy do in testing?"
+  ]
+}

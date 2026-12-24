@@ -1,0 +1,18 @@
+{
+  "slug": "atera",
+  "name": "Atera",
+  "tagline": "IT monitoring, tickets, and patches.",
+  "benefit": "check your tickets and device alerts",
+  "description": "Atera is an IT management platform: tickets, monitored devices, patching, automation, and security. Reached on the web: the user signs in to atera.com in Instrument's browser.",
+  "domain": "atera.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.atera.com",
+  "category": "developer",
+  "tier": "listed",
+  "examples": [
+    "Which tickets are open?",
+    "Which devices have alerts?",
+    "Which computers are missing patches?"
+  ]
+}

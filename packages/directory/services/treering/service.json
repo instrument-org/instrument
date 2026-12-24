@@ -1,0 +1,18 @@
+{
+  "slug": "treering",
+  "name": "Treering",
+  "tagline": "School yearbooks.",
+  "benefit": "check your yearbook and pages",
+  "description": "Treering makes school yearbooks with personal pages for each student. Reached on the web: the user signs in to treering.com in Instrument's browser.",
+  "domain": "treering.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.treering.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "When is the yearbook deadline?",
+    "Have I finished my child’s pages?",
+    "Which photos can I still add?"
+  ]
+}

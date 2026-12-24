@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.twilio.com/content/dam/twilio-com/core-assets/social/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "7581560d34436634899041fdc9ae63c75d6950a9b1c4965912ad22b6bddb488f",
+    "ink": {
+      "height": 1,
+      "light": 0.182,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

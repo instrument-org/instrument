@@ -1,0 +1,18 @@
+{
+  "slug": "datasite",
+  "name": "Datasite",
+  "tagline": "Data rooms for deals.",
+  "benefit": "find files in your deal rooms",
+  "description": "Datasite hosts virtual data rooms for mergers and other deals: files, permissions, questions, and activity. Reached on the web: the user signs in to datasite.com in Instrument's browser.",
+  "domain": "datasite.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.global.datasite.com",
+  "category": "files",
+  "tier": "listed",
+  "examples": [
+    "Which files were added this week?",
+    "Which questions are unanswered?",
+    "Who has viewed this folder?"
+  ]
+}

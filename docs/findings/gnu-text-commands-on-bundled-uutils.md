@@ -92,7 +92,7 @@ C loses six cases B passes because trying the builtin first keeps its silent div
 
 - **Native everywhere:** `sort`, `uniq`, `comm`, `join`, `cut`, `wc`, `head`, `tail`, `date`, `seq`, `od`, `sha256sum`, `md5sum`, `numfmt`, `realpath`, `shuf`, `dd`, `cmp`, and `xargs`. xargs starts its programs from the PATH, and Windows has no `echo` or `printf` (`xargs -I{} echo` printed `Error: Command not found` in the Windows preview), so there its PATH starts with a folder of hard links to the coreutils binary, one per utility, leaving out `expand`, `hostname`, `more`, `timeout` and `whoami`, which System32 also has.
 - **Native on macOS and Linux:** `find` (below), `stat` (uutils builds it for Unix only), `grep` (a recursive grep on Windows prints relative paths with backslashes).
-- **Builtins:** `tr` (ties the builtin and runs in 139 loops), `diff`, `sed`, `awk`, `cat`, `ls`, `cp`, `mv`.
+- **Builtins:** `tr` (ties the builtin and runs in 139 loops), `diff`, `sed`, `cat`, `ls`, `cp`, `mv`.
 
 There is no condition left. An earlier version of the table sent a recursive `grep` from the home folder to the builtin on macOS, to stop macOS's privacy dialogs; [the next section](#macos-privacy-dialogs) found their cause and closed it in the rules, and a 6 ms start removed the reason for C.
 

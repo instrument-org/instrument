@@ -1,0 +1,32 @@
+{
+  "slug": "veeqo",
+  "name": "Veeqo",
+  "tagline": "Shipping and inventory for online sellers.",
+  "benefit": "check orders, stock and shipments",
+  "description": "Veeqo, from Amazon, is free shipping and inventory software for online sellers with discounted carrier rates.",
+  "domain": "veeqo.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Veeqo MCP server",
+      "endpoint": "https://app.veeqo.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.veeqo.com",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "Which orders need to ship today?",
+    "Which products are low on stock?",
+    "What did I spend on shipping this month?"
+  ],
+  "docsUrl": "https://help.veeqo.com/en/articles/16962436-the-veeqo-mcp"
+}

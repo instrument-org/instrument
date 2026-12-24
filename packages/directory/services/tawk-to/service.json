@@ -1,0 +1,18 @@
+{
+  "slug": "tawk-to",
+  "name": "tawk.to",
+  "tagline": "Live chat and tickets for your website.",
+  "benefit": "check website chats and open tickets",
+  "description": "tawk.to is a free inbox for customer messages: live chat on a website, tickets, a knowledge base, and contacts. Reached on the web: the user signs in to tawk.to in Instrument's browser.",
+  "domain": "tawk.to",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.tawk.to",
+  "category": "mail",
+  "tier": "listed",
+  "examples": [
+    "Which chats did we miss today?",
+    "Which tickets are open?",
+    "What do visitors ask about most?"
+  ]
+}

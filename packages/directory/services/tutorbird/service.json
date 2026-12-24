@@ -1,0 +1,18 @@
+{
+  "slug": "tutorbird",
+  "name": "TutorBird",
+  "tagline": "Schedules and billing for tutors.",
+  "benefit": "check lessons, students and invoices",
+  "description": "TutorBird is management software for tutors and tutoring centers: schedules, students, invoices, and lesson notes. Reached on the web: the user signs in to tutorbird.com in Instrument's browser.",
+  "domain": "tutorbird.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.tutorbird.com",
+  "category": "calendar",
+  "tier": "listed",
+  "examples": [
+    "Which sessions do I have today?",
+    "Which families owe me?",
+    "Draft notes from today’s session"
+  ]
+}

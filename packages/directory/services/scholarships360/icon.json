@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://scholarships360.org/wp-content/uploads/2021/08/cropped-S360favicon_png-180x180.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.891,
+      "light": 0.974,
+      "solidity": 0.783,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0.047
+    },
+    "digest": "9636207ee50efc2ef1deb471d6bb6fa9420f90fb466f53712a86c37ce9ae86fc",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

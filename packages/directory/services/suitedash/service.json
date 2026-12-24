@@ -1,0 +1,32 @@
+{
+  "slug": "suitedash",
+  "name": "SuiteDash",
+  "tagline": "Client portal, projects, and invoices.",
+  "benefit": "check clients, projects and invoices",
+  "description": "SuiteDash runs a service business in one place: contacts, a client portal, projects, invoices, and automation.",
+  "domain": "suitedash.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "SuiteDash MCP server",
+      "endpoint": "https://app.suitedash.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.suitedash.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which invoices are unpaid?",
+    "Which projects are due this week?",
+    "What’s new from our clients?"
+  ],
+  "docsUrl": "https://suitedash.com/mcp-connector/"
+}

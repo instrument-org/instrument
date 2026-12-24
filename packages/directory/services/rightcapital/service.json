@@ -1,0 +1,18 @@
+{
+  "slug": "rightcapital",
+  "name": "RightCapital",
+  "tagline": "Financial plans from your advisor.",
+  "benefit": "check plans and client goals",
+  "description": "RightCapital is financial planning software for advisors and their clients: retirement, taxes, insurance, and goals. Reached on the web: the user signs in to rightcapital.com in Instrument's browser.",
+  "domain": "rightcapital.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.rightcapital.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "Am I on track to retire?",
+    "Which clients need a plan update?",
+    "What happens if I retire two years earlier?"
+  ]
+}

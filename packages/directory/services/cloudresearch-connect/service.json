@@ -1,0 +1,19 @@
+{
+  "slug": "cloudresearch-connect",
+  "name": "CloudResearch Connect",
+  "tagline": "Participants and surveys for research.",
+  "benefit": "check your studies and responses",
+  "description": "CloudResearch Connect recruits vetted participants for online research, and people take part for pay. Reached on the web: the user signs in to cloudresearch.com in Instrument's browser.",
+  "domain": "cloudresearch.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://account.cloudresearch.com",
+  "category": "research",
+  "aliases": ["CloudResearch"],
+  "tier": "listed",
+  "examples": [
+    "How many people finished my study?",
+    "Which studies are open?",
+    "Which responses should I review?"
+  ]
+}

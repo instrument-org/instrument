@@ -1,0 +1,18 @@
+{
+  "slug": "resimpli",
+  "name": "REsimpli",
+  "tagline": "Leads and deals for house investors.",
+  "benefit": "check your leads and deals",
+  "description": "REsimpli is a CRM for real estate investors: leads, calls, texts, mailings, and accounting. Reached on the web: the user signs in to resimpli.com in Instrument's browser.",
+  "domain": "resimpli.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.resimpli.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which leads need a follow-up?",
+    "Which deals are under contract?",
+    "Which marketing brings the best leads?"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "gizmo",
+  "name": "Gizmo",
+  "tagline": "Flashcards made from your notes.",
+  "benefit": "check what’s due for review",
+  "description": "Gizmo turns notes and other study material into AI flashcards and quizzes with spaced repetition. Reached on the web: the user signs in to gizmo.ai in Instrument's browser.",
+  "domain": "gizmo.ai",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.gizmo.ai",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What’s due for review today?",
+    "Make flashcards from these notes",
+    "Which topics am I weakest in?"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "spoton",
+  "name": "SpotOn",
+  "tagline": "Restaurant registers and reports.",
+  "benefit": "check sales, menus and staff",
+  "description": "SpotOn provides restaurants with a point of sale, online ordering, reservations, and team management. Reached on the web: the user signs in to spoton.com in Instrument's browser.",
+  "domain": "spoton.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.spoton.com",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "How were sales last night?",
+    "Which items sell best?",
+    "How does this week compare to last week?"
+  ]
+}

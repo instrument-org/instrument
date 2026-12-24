@@ -1,0 +1,32 @@
+{
+  "slug": "nutshell",
+  "name": "Nutshell",
+  "tagline": "A CRM for small sales teams.",
+  "benefit": "check your leads and follow-ups",
+  "description": "Nutshell is a CRM for sales teams with contacts, leads, pipelines, and email marketing.",
+  "domain": "nutshell.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Nutshell MCP server",
+      "endpoint": "https://app.nutshell.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.nutshell.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which leads need a follow-up?",
+    "What’s likely to close this month?",
+    "Summarize our history with this company"
+  ],
+  "docsUrl": "https://support.nutshell.com/en/articles/12631143-mcp-server"
+}

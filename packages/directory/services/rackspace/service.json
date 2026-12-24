@@ -1,0 +1,18 @@
+{
+  "slug": "rackspace",
+  "name": "Rackspace",
+  "tagline": "Hosted email and cloud hosting.",
+  "benefit": "check your hosted email",
+  "description": "Rackspace provides hosted business email, along with cloud and server hosting. This opens its webmail. Reached on the web: the user signs in to rackspace.com in Instrument's browser.",
+  "domain": "rackspace.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://apps.rackspace.com",
+  "category": "mail",
+  "tier": "listed",
+  "examples": [
+    "Do I have any new email?",
+    "Find the last message from our accountant",
+    "Draft a reply to this email"
+  ]
+}

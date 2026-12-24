@@ -789,8 +789,12 @@ export function installKeyboardHome() {
   for (const type of ["pointerup", "pointercancel", "blur"]) {
     window.addEventListener(
       type,
-      () => {
-        isPointerDown = false;
+      (event) => {
+        // A press on one side of a split takes the caret out of a field on the
+        // other, whose blur is heard here too and ends no press.
+        if (type !== "blur" || event.target === window) {
+          isPointerDown = false;
+        }
       },
       { capture: true, signal },
     );

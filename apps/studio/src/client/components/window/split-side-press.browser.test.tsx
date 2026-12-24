@@ -59,6 +59,10 @@ it("hands the keyboard to the other side when one of its tabs is clicked", async
 
 it("puts the caret in the other side's composer only once a press there lets go", async () => {
   await splitWithKeyboardOnRight();
+  // The press takes the caret out of this field, which ends no press.
+  expect(document.activeElement?.getAttribute("aria-label")).toBe(
+    "Search or enter address",
+  );
   const left = page.getByRole("region", { name: "Left side" }).element();
   const isCaretInLeft = () =>
     left.contains(document.activeElement) &&

@@ -7,7 +7,11 @@ import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { APP_NAME } from "@instrument-org/shared";
-import { type BellNotice, isSignInAccountType } from "@/shared/notices";
+import {
+  type BellNotice,
+  isSignInAccountType,
+  type SignInAccountType,
+} from "@/shared/notices";
 import { ExclamationMarkIcon } from "@phosphor-icons/react/ExclamationMark";
 import { MegaphoneSimpleIcon } from "@phosphor-icons/react/MegaphoneSimple";
 import { ShieldCheckIcon } from "@phosphor-icons/react/ShieldCheck";
@@ -19,7 +23,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { atom, useAtomValue } from "jotai";
 import {
   type ComponentType,
-  type ReactNode,
   useEffect,
   useRef,
   useSyncExternalStore,
@@ -243,13 +246,13 @@ type Glyph = ComponentType<{
   weight?: "bold" | "fill" | "regular";
 }>;
 
-/** How a notice looks at its left: its icon or a mark in the icon's place, its tone, and an amber badge. */
+/** How a notice looks at its left: its icon or an account's logo in the icon's place, its tone, and an amber badge. */
 export interface NoticeLook {
+  /** The account it is about, whose logo stands in the icon's place in its own colors. */
+  account?: SignInAccountType;
   /** An amber badge on the icon, for a notice that needs the person now. */
   alert?: boolean;
   icon: Glyph;
-  /** Drawn in the icon's place, on the quiet tile, in its own colors. */
-  mark?: ReactNode;
   tone: NoticeTone;
 }
 
@@ -270,9 +273,9 @@ export function noticeLook(notice: BellNotice): NoticeLook {
     isSignInAccountType(setting)
   ) {
     return {
+      account: setting,
       alert: notice.severity === "critical",
       icon: NOTICE_ICON.account,
-      mark: <AIProviderIcon className="size-4" colored type={setting} />,
       tone: "neutral",
     };
   }
@@ -299,9 +302,9 @@ const TOAST_TONE_CLASS = {
 
 /** A notice's icon in its toast, filled as the other toasts' are. */
 function NoticeToastIcon({
+  account,
   alert = false,
   icon: Icon,
-  mark,
   tone,
 }: NoticeLook) {
   return (
@@ -311,7 +314,11 @@ function NoticeToastIcon({
         TOAST_TONE_CLASS[tone],
       )}
     >
-      {mark ?? <Icon className="size-5" weight="fill" />}
+      {account ? (
+        <AIProviderIcon className="size-4" colored type={account} />
+      ) : (
+        <Icon className="size-5" weight="fill" />
+      )}
       {alert && (
         <span className="absolute -right-1 -bottom-1 grid size-3 place-items-center rounded-full bg-warning-500 text-warning-900">
           <ExclamationMarkIcon className="size-2" weight="bold" />

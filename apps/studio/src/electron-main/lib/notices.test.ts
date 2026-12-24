@@ -430,7 +430,7 @@ describe("notices", () => {
       action: { label: "Learn more" },
       kind: "security",
       severity: "important",
-      title: "Web pages in the browser aren't sandboxed",
+      title: "Web pages in the browser aren’t sandboxed",
     });
     expect(warning?.body).toContain(".deb package");
   });
@@ -511,10 +511,10 @@ describe("notices", () => {
 
     expect(notices.listNotices()).toMatchObject([
       {
-        body: "You're still on version 2.0.0-beta.106.",
+        body: "You’re still on version 2.0.0-beta.106.",
         kind: "update",
         severity: "important",
-        title: "Version 2.0.0-beta.108 didn't install",
+        title: "Version 2.0.0-beta.108 didn’t install",
       },
     ]);
 
@@ -579,7 +579,7 @@ describe("notices", () => {
       action: { label: "Open Settings", settings: "Permissions" },
       kind: "security",
       severity: "critical",
-      title: "The sandbox isn't working on this computer",
+      title: "The sandbox isn’t working on this computer",
     });
     notices.dismissNotice(warning?.id ?? "");
     expect(notices.listNotices()).toEqual([]);
@@ -594,7 +594,7 @@ describe("notices", () => {
     const [warning] = notices.listNotices();
     expect(warning).toMatchObject({
       action: { label: "Open Settings", settings: "Permissions" },
-      body: "Instrument can't use Windows' sandbox on this computer, so programs like Python scripts can reach any file you can.",
+      body: "Instrument can’t use Windows’ sandbox on this computer, so programs like Python scripts can reach any file you can.",
       kind: "security",
       severity: "critical",
       title: "Programs the agent runs can reach all your files",
@@ -638,10 +638,10 @@ describe("notices", () => {
       expect(notices.listNotices()).toMatchObject([
         {
           body: expect.stringMatching(
-            /^Instrument couldn't find your chats in “Instrument”, so it started fresh there\. If you deleted its \.instrument folder by mistake, quit Instrument, put the folder back from the .+, and open Instrument again\.$/,
+            /^Instrument couldn’t find your chats in “Instrument”, so it started fresh there\. If you deleted its \.instrument folder by mistake, quit Instrument, put the folder back from the .+, and open Instrument again\.$/,
           ),
           severity: "important",
-          title: "Your chats weren't in your folder",
+          title: "Your chats weren’t in your folder",
         },
       ]);
     });
@@ -654,9 +654,9 @@ describe("notices", () => {
 
       expect(notices.listNotices()).toMatchObject([
         {
-          body: "One chat couldn't be upgraded and isn't in your list yet. Nothing was lost, and Instrument will try again the next time it opens.",
+          body: "One chat couldn’t be upgraded and isn’t in your list yet. Nothing was lost, and Instrument will try again the next time it opens.",
           severity: "important",
-          title: "One chat couldn't be upgraded",
+          title: "One chat couldn’t be upgraded",
         },
       ]);
 
@@ -664,8 +664,8 @@ describe("notices", () => {
 
       expect(notices.listNotices()).toMatchObject([
         {
-          body: "3 chats couldn't be upgraded and aren't in your list yet. Nothing was lost, and Instrument will try again the next time it opens.",
-          title: "Some chats couldn't be upgraded",
+          body: "3 chats couldn’t be upgraded and aren’t in your list yet. Nothing was lost, and Instrument will try again the next time it opens.",
+          title: "Some chats couldn’t be upgraded",
         },
       ]);
     });
@@ -700,7 +700,7 @@ describe("notices", () => {
       notices.noteChatsLeftBehind(1);
 
       expect(notices.listNotices()).toMatchObject([
-        { title: "One chat couldn't be upgraded" },
+        { title: "One chat couldn’t be upgraded" },
       ]);
     });
   });
@@ -746,7 +746,7 @@ describe("notices", () => {
             },
             "body": "Sign in to me@example.com again to use its models.",
             "severity": "info",
-            "title": "You're signed out of ChatGPT",
+            "title": "You’re signed out of ChatGPT",
           },
           {
             "action": {
@@ -756,7 +756,7 @@ describe("notices", () => {
             },
             "body": "Sign in again to keep using Claude Opus 5.5.",
             "severity": "critical",
-            "title": "You're signed out of Claude",
+            "title": "You’re signed out of Claude",
           },
         ]
       `);

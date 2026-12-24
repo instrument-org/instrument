@@ -35,8 +35,9 @@ export function leftOutNotice(
   chat: { id: ChatId; title: string | undefined } | undefined,
 ) {
   return {
-    body: `One of its replies${chat?.title ? ` in “${chat.title}”` : ""} was written without the whole chat, so check that reply before relying on it.`,
+    body: "One of its replies was written without the whole chat, so check that reply before relying on it.",
     chatId: chat?.id,
+    chatTitle: chat?.title,
     evenIfSent: true,
     title: "Claude missed part of a chat",
   };

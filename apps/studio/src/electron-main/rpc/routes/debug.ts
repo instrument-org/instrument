@@ -236,12 +236,12 @@ const trigger = {
           setting: "claude-account",
           settings: "Providers",
         },
-        body: "Sign in again to keep using Claude's models.",
+        body: "Sign in again to keep using Claude’s models.",
         id: `simulated-account-${now}`,
         kind: "account",
         publishedAt: at(12),
         severity: "critical",
-        title: "You're signed out of Claude",
+        title: "You’re signed out of Claude",
       },
       {
         action: {

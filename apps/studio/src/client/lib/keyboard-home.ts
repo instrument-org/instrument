@@ -701,6 +701,11 @@ const FOCUSABLE =
 /** Whether the pointer is down in the window, from its press until it lets go. */
 let isPointerDown = false;
 
+/** Whether a press is under way, so nothing should move under the pointer. */
+export function isPressUnderWay(): boolean {
+  return isPointerDown;
+}
+
 /**
  * Runs `focus` now, or, while the pointer is down, once the press has let go
  * and its click has landed, and then only when the press left the keyboard

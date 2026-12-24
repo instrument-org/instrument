@@ -58,6 +58,17 @@ export const AGENT_BROWSER_CHECK_ANSWERS = [
     }
   },
   {
+    "check": "pageToPrint",
+    "cli": {
+      "origin": "http://shop.example/",
+      "result": "page"
+    },
+    "daemon": {
+      "origin": "http://shop.example/",
+      "result": "page"
+    }
+  },
+  {
     "check": "tabList",
     "cli": {
       "tabs": [

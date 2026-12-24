@@ -19,6 +19,7 @@ import { removeEntrySync } from "../move-entry";
 import { type PageCheck } from "./agent-browser-checks";
 import { FOLLOW_UP_SNAPSHOT, liveRegions } from "./agent-browser-follow-up";
 import { documentWait } from "./agent-browser-loading";
+import { PAGE_TO_PRINT } from "./agent-browser-pdf";
 import { TAB_LIST } from "./agent-browser-tab-ids";
 
 /** A page with every kind of select and listbox the fold decides about. */
@@ -137,6 +138,7 @@ const CHECKED_PAGE = `<!doctype html>
 export const RECORDED_CHECKS = {
   documentWait: documentWait({ timeoutMs: 5000 }),
   liveRegions: liveRegions({ settleMs: 0, since: 0 }),
+  pageToPrint: PAGE_TO_PRINT,
   snapshot: FOLLOW_UP_SNAPSHOT,
   tabList: TAB_LIST,
 } satisfies Record<string, PageCheck<unknown>>;
@@ -147,6 +149,7 @@ type RecordedCheck = keyof typeof RECORDED_CHECKS;
 const CHECK_STEPS: { check: RecordedCheck; press?: string }[] = [
   { check: "documentWait" },
   { check: "liveRegions" },
+  { check: "pageToPrint" },
   { check: "tabList" },
   { check: "snapshot" },
   { check: "snapshot" },

@@ -131,6 +131,11 @@ import {
   watchRequestsOf,
 } from "./agent-browser-page-requests";
 import { endPageLoad } from "../page-requests";
+import {
+  PAGE_TO_PRINT,
+  PAGE_TO_PRINT_TIMEOUT_MS,
+  PDF_REFUSALS,
+} from "./agent-browser-pdf";
 import { tabStanding } from "../capabilities/window";
 import {
   activeTabId,
@@ -1531,6 +1536,21 @@ export function createAgentBrowserCommand({
       ).catch(() => undefined);
     if (drivesPage && needsLoadedDocument(resolvedArgs)) {
       await waitForDocument();
+    }
+    if (
+      drivesPage &&
+      parseAgentBrowserArgs(resolvedArgs).subcommand === "pdf"
+    ) {
+      const shown = await check(
+        PAGE_TO_PRINT,
+        AbortSignal.any([
+          AbortSignal.timeout(PAGE_TO_PRINT_TIMEOUT_MS),
+          ...(ctx.signal ? [ctx.signal] : []),
+        ]),
+      );
+      if (shown.isOk() && shown.value !== "page") {
+        return { exitCode: 1, stderr: PDF_REFUSALS[shown.value], stdout: "" };
+      }
     }
     // A read waits for what the command before it asked the site for. After
     // the wait above, whose round trip to the page brings in the requests

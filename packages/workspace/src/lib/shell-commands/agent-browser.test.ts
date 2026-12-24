@@ -2425,6 +2425,25 @@ describe("agent-browser routing", () => {
     });
   });
 
+  it.each(["none", "error"])(
+    "saves no PDF of a tab showing no page: %s",
+    async (shows) => {
+      await answerAgentBrowser((given) => ({
+        exitCode: 0,
+        stderr: "",
+        stdout: given.includes("eval")
+          ? JSON.stringify({ data: { result: shows }, success: true })
+          : "✓ PDF saved to page.pdf\n",
+      }));
+
+      const result = await command.execute(["pdf"], commandCtx);
+
+      expect(result).toMatchObject({ exitCode: 1, stdout: "" });
+      expect(result.stderr).toContain("no PDF saved");
+      expect((await ranOnSession()).map(([name]) => name)).not.toContain("pdf");
+    },
+  );
+
   it("runs the command whatever the wait for the document came to", async () => {
     await answerAgentBrowser((given) =>
       given.includes("wait")

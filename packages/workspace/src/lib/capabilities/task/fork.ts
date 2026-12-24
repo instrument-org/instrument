@@ -25,7 +25,7 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { normalizeId } from "../../shell-commands/background-jobs";
 import { TASK_COMMAND } from "../../../model-text/commands/task-command";
 import { recordHandOff } from "../../shell-commands/task-hand-off";
-import { defineCapability } from "../define";
+import { CapabilityFailure, defineCapability } from "../define";
 import { chatModel } from "./model-choice";
 import { TASKS_ARE_THE_CHATS } from "./roles";
 
@@ -87,6 +87,22 @@ export const taskNew = defineCapability({
     }
     const jobs = handedJobs(job, chatSessionId);
     const { model, modelURI } = await chatModel("new", ctx);
+    // Loaded here: it renders what every tool returned, and this command is
+    // one the shell tool runs.
+    const { madeRoomForTasks } = await import("../../make-room-for-tasks");
+    if (
+      await madeRoomForTasks({
+        callPartId: ctx.asker.partId,
+        chatId: ctx.chatId,
+        model,
+        sessionId: chatSessionId,
+      })
+    ) {
+      throw new CapabilityFailure(
+        "not started yet. This conversation is nearly full and a task begins with a copy of it, so its older tool results were cleared first. Start the task again now, with the same brief: it will start.",
+        "refused",
+      );
+    }
     const title = name?.trim() || defaultTaskName(directive);
 
     const task = await startFork({

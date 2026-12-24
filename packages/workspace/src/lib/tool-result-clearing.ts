@@ -52,6 +52,14 @@ import { getWorkspaceConfig } from "./workspace-config";
 /** Fraction of the step a request may reach before results are cleared. */
 const CLEAR_FROM_FRACTION = 0.85;
 
+/**
+ * Fraction of the step a chat may reach before results are cleared ahead of
+ * the tasks it starts. Each task begins with a copy of the chat, so near the
+ * step every one of them would make the same clearing for itself. Lower than
+ * {@link CLEAR_FROM_FRACTION}, since what a task reads comes on top.
+ */
+const CLEAR_FOR_TASKS_FROM_FRACTION = 0.7;
+
 /** Fraction of the step a clearing aims to bring the request down to. */
 const CLEAR_TO_FRACTION = 0.45;
 
@@ -402,11 +410,14 @@ export function projectedPromptTokens({
  * {@link KEPT_NEWEST_RESULTS} calls with something to clear.
  */
 export function nextToolResultClearing({
+  fromFraction = CLEAR_FROM_FRACTION,
   projectedTokens,
   results,
   stepTokens,
   through,
 }: {
+  /** Fraction of the step the request may reach before one is due. */
+  fromFraction?: number;
   projectedTokens: number;
   /**
    * The calls in the window with something to clear, oldest first, with the
@@ -418,7 +429,7 @@ export function nextToolResultClearing({
   /** Where the clearing in force ends. */
   through: StoreId.Message | undefined;
 }): { results: number; through: StoreId.Message } | undefined {
-  if (projectedTokens < stepTokens * CLEAR_FROM_FRACTION) {
+  if (projectedTokens < stepTokens * fromFraction) {
     return undefined;
   }
   const open = results.filter(
@@ -644,19 +655,12 @@ export async function clearOldToolResults({
     if (readOnly) {
       return undefined;
     }
-    const saved = await ChatWrites.savePart(
-      {
-        data: next,
-        metadata: {
-          createdAt: new Date(),
-          id: StoreId.newPartId(),
-          messageId: newest.id,
-          sessionId,
-        },
-        type: "data-toolResultsCleared",
-      },
+    const saved = await recordClearing({
       chatId,
-    );
+      clearing: next,
+      messageId: newest.id,
+      sessionId,
+    });
     if (saved.isOk()) {
       through = next.through;
     }
@@ -683,6 +687,108 @@ export async function clearOldToolResults({
       projectedTokens !== undefined &&
       projectedTokens >= stepTokens * CLEAR_FROM_FRACTION,
   };
+}
+
+function recordClearing({
+  chatId,
+  clearing,
+  messageId,
+  sessionId,
+}: {
+  chatId: ChatId;
+  clearing: { results: number; through: StoreId.Message };
+  messageId: StoreId.Message;
+  sessionId: StoreId.Session;
+}) {
+  return ChatWrites.savePart(
+    {
+      data: clearing,
+      metadata: {
+        createdAt: new Date(),
+        id: StoreId.newPartId(),
+        messageId,
+        sessionId,
+      },
+      type: "data-toolResultsCleared",
+    },
+    chatId,
+  );
+}
+
+/**
+ * Clears old results ahead of the tasks `calling`, the chat's reply in
+ * flight, is about to start, and whether the tasks are to wait for the
+ * chat's next step: a provider's cache has the shorter history only once the
+ * chat has sent it. Worked out from the messages before the reply alone, so
+ * every task one reply starts gets the same answer, and false where nothing
+ * was cleared, or was since the last count, so the next try always starts.
+ */
+export async function clearForTasks({
+  before,
+  calling,
+  chatId,
+  model,
+  modelMessages,
+  sessionId,
+}: {
+  /** The stored messages before `calling` that the chat's request sends. */
+  before: readonly SessionMessage.WithParts[];
+  calling: SessionMessage.WithParts;
+  chatId: ChatId;
+  model: AIGatewayModel.Type;
+  /** `before` as it is sent. */
+  modelMessages: readonly ModelMessage[];
+  sessionId: StoreId.Session;
+}): Promise<boolean> {
+  if (calling.parts.some((part) => part.type === "data-toolResultsCleared")) {
+    return true;
+  }
+  const stepTokens = clearingStepOf(
+    model,
+    usableContextTokens(
+      effectiveContextLength(model),
+      undefined,
+      model.autoCompactTokenLimit,
+    ),
+  );
+  if (stepTokens === undefined || !measuredSinceClearing(before)) {
+    return false;
+  }
+  const rendered = renderedToolResults(modelMessages);
+  const tokensOf = (toolCallId: string) => {
+    const result = rendered.get(toolCallId);
+    return result === undefined ? 0 : estimatedTokens(result);
+  };
+  const projectedTokens = projectedPromptTokens({
+    messages: before,
+    modelId: model.canonicalId,
+    tokensOf,
+  });
+  const clearing =
+    projectedTokens === undefined
+      ? undefined
+      : nextToolResultClearing({
+          fromFraction: CLEAR_FOR_TASKS_FROM_FRACTION,
+          projectedTokens,
+          results: savings(
+            before,
+            clearableResults(before, rendered),
+            tokensOf,
+          ),
+          stepTokens,
+          through: toolResultsClearedThrough(before),
+        });
+  if (clearing === undefined) {
+    return false;
+  }
+  return (
+    await recordClearing({
+      chatId,
+      clearing,
+      messageId: calling.id,
+      sessionId,
+    })
+  ).isOk();
 }
 
 /**

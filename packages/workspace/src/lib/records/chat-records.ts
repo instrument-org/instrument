@@ -65,6 +65,7 @@ import { type LoadBlob, partToRecord } from "./part-blobs";
 import { localPart, portablePart } from "./part-paths";
 import {
   type LogRecord,
+  messageToRecord,
   type SettingField,
   type SettingRecord,
   type SessionHeader,
@@ -1199,7 +1200,7 @@ export class ChatRecords {
           }
         };
       },
-      record: () => ({ t: "message", at, message }),
+      record: () => ({ t: "message", at, message: messageToRecord(message) }),
     });
   }
 

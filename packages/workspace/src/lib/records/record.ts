@@ -302,6 +302,20 @@ export function recordLine(record: LogRecord | SettingRecord): string {
   return `${JSON.stringify({ t, seq, at, ...rest }, finiteNumbers)}\n`;
 }
 
+/**
+ * The message as a log keeps it: what reading its line back gives, so a field
+ * its schema does not list, which no reader would see, takes no room in the
+ * file. One that would not read back is left as it is, for the writer to
+ * refuse.
+ */
+export function messageToRecord(
+  message: SessionMessage.Type,
+): SessionMessage.Type {
+  const line: unknown = JSON.parse(JSON.stringify(message, finiteNumbers));
+  const read = MessageSchema.safeParse(line);
+  return read.success ? read.data : message;
+}
+
 /** The record a log's line holds, or nothing for a line that is not one. */
 export function parseLogLine(text: string): LogRecord | undefined {
   return parseLine(text, LogRecordSchema);

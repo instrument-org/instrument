@@ -228,10 +228,17 @@ export const llmRequestLogic = fromPromise<
 
   const providerId = input.model.params.provider;
   const modelId = input.model.canonicalId;
+  const { reasoning } = input.model;
   const assistantMessage: SessionMessage.Assistant = {
     id: StoreId.newMessageId(),
     metadata: {
-      aiGatewayModel: input.model,
+      // Without the sentences on its thinking levels, which only the model
+      // picker shows. The levels stay: a call made beside the finished reply
+      // (`next-message.ts`, `work-summary.ts`) reads how to ask from them.
+      aiGatewayModel: {
+        ...input.model,
+        ...(reasoning && { reasoning: omit(reasoning, ["descriptions"]) }),
+      },
       createdAt: getCurrentDate(),
       finishReason: "unknown",
       modelId,

@@ -47,6 +47,8 @@ A part still arriving is never a record: text or reasoning being streamed, a cal
 
 A tool's returned bytes go to a blob and the part keeps the blob's name, media type and size (`part-blobs.ts`), so a log stays text and the same image returned twice is stored once.
 
+A message's line holds only what `SessionMessage.Schema` keeps when it is read back (`messageToRecord` in `records/record.ts`), so a field that came along on an SDK's object never fills the logs unseen. A part is written with every field it has, since what providers and tools put in one is loose on purpose.
+
 A path the app puts in a part (the folders a chat was granted, what was on screen or chosen when a message was sent, the file a question was about, the files a task named) is kept by its place in the workspace when it is in it, `workspace:/Files/Plan/plan.md`, by its place in the chat's record folder when it is there (a folder sent from a draft, copied into `attachments/`), `attachments/<message>/Plan`, since each computer keeps that folder in its own machine folder, and at its own absolute path when it is in neither (`part-paths.ts`). A folder an earlier build copied from a draft is kept as `workspace:/.instrument/chats/<id>/attachments/...`, which reads as the workspace folder's copy. `ChatRecords` writes them that way and its fold reads them back as this computer's host paths, so every reader sees a path it can open, and the same record names the same file on a computer that keeps the workspace somewhere else. A file the person attached keeps its own form (`attachments.files`), and the agent's words and tool calls keep the paths it wrote.
 
 ## Reading

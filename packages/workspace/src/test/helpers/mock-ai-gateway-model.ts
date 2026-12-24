@@ -21,6 +21,7 @@ export function createMockAIGatewayModel(
     provider?: AIProviderType;
     providerConfigId?: string;
     providerId?: string;
+    reasoning?: AIGatewayModel.Reasoning;
   } = {},
 ): AIGatewayModel.Type {
   const {
@@ -52,6 +53,7 @@ export function createMockAIGatewayModel(
     },
     providerId,
     providerName: "Test Provider",
+    reasoning: options.reasoning,
     tags: ["default"],
     uri: AIGatewayModelURI.fromModel({
       author,

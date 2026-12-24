@@ -14,7 +14,7 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { ChatRecords, chatRecords, installChatRecords } from "./chat-records";
 import { logFileName } from "./file-names";
 import { foldChat } from "./fold";
-import { recordLine } from "./record";
+import { parseLogLine, recordLine } from "./record";
 import {
   assistantMessage,
   at,
@@ -450,6 +450,38 @@ describe("ChatRecords", () => {
     } finally {
       await fs.chmod(log, 0o644);
     }
+  });
+
+  it("writes of a message only what reads back, whatever object it came with", async () => {
+    await replyUnderWay();
+    const usage = {
+      inputTokenDetails: { cacheReadTokens: Number.NaN },
+      inputTokens: 10,
+      outputTokenDetails: {},
+      outputTokens: 5,
+      raw: { input_items: [3, 7] },
+      totalTokens: 15,
+    };
+    const finished = assistantMessage(chatSession, messageId(2), at(2), {
+      // What the schema refuses until it is JSON, which leaves it out.
+      completionTokensPerSecond: Number.POSITIVE_INFINITY,
+      finishedAt: at(4),
+      usage,
+    });
+    await records.service.appendMessage(CHAT, finished);
+
+    const log = await fs.readFile(
+      path.join(records.dirOf(CHAT), logFileName(chatSession, DEVICE_A)),
+      "utf8",
+    );
+    const line = log.trimEnd().split("\n").at(-1) ?? "";
+    expect(JSON.parse(line)).toMatchObject({ t: "message" });
+    expect(line).not.toContain("raw");
+    expect(parseLogLine(line)).toEqual(
+      parseLogLine(
+        recordLine({ t: "message", at: NOW, message: finished, seq: 3 }),
+      ),
+    );
   });
 
   it("refuses a write to a session the chat does not have", async () => {

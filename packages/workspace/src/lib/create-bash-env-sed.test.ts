@@ -76,6 +76,17 @@ describe.skipIf(!isGnu)("sed", () => {
     expect(await run(command)).toMatchObject({ stderr: "", stdout });
   });
 
+  // `$PPID` of the shell sed's `e` runs is sed itself.
+  it.skipIf(process.platform === "win32")(
+    "leaves nothing beside a file it was killed editing",
+    async () => {
+      const result = await run(
+        `mkdir killed; cd killed; echo a > k.txt; sed -i '1e kill -9 $PPID' k.txt; echo $?; ls -A`,
+      );
+      expect(result.stdout).toBe("137\nk.txt\n");
+    },
+  );
+
   it("edits in place in the spellings of macOS and GNU, bytes that are not UTF-8 kept", async () => {
     const result = await run(
       [

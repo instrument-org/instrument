@@ -1424,7 +1424,10 @@ export function createNativeTextCommand(
           if (ctx.signal?.aborted !== true) {
             try {
               await copies?.writeBack({
-                wasKilled: ran.exitCode === undefined || ran.isMaxBuffer,
+                wasKilled:
+                  ran.exitCode === undefined ||
+                  ran.signal !== undefined ||
+                  ran.isMaxBuffer,
               });
             } catch (error) {
               unsaved = `${route.name}: ${error instanceof Error ? error.message : String(error)}\n`;

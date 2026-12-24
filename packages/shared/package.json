@@ -43,7 +43,7 @@
     "check:types": "node ../../scripts/tsc.ts --noEmit",
     "fix:lint": "oxlint --type-aware --fix",
     "test": "vitest",
-    "test:ci": "cross-env CI=true vitest --maxWorkers=40%",
+    "test:ci": "vitest run --maxWorkers=40%",
     "turbo:check": "turbo run check:types check:lint"
   },
   "dependencies": {

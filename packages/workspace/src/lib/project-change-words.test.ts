@@ -39,13 +39,9 @@ describe("projectChangesHeading", () => {
     ["icons and colors across projects", [icon("A"), color("B"), both("C")]],
     ["only icons", [icon("A"), icon("B")]],
     ["only colors", [color("A"), color("B"), color("C")]],
-    ["one project's icon", [icon("Pricing")]],
-    ["one project's icon and color", [both("Pricing")]],
     ["renames", [renamed, { ...renamed, name: "Ops" }]],
-    ["one rename", [renamed]],
     ["deletes", [deleted, { ...deleted, name: "Old" }]],
     ["a mix", [renamed, deleted, color("Brand")]],
-    ["one new project", [created]],
     ["a new project and a changed one", [created, color("Brand")]],
   ])("%s", (_, changes) => {
     expect(projectChangesHeading(changes)).toMatchSnapshot();

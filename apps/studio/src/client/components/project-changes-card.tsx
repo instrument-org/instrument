@@ -13,10 +13,15 @@ import { useState } from "react";
 import {
   ChangeCard,
   ChangeRow,
+  OneChangeCard,
   SHOWN_ROWS,
   useChangeCardUndo,
 } from "./change-card";
-import { ProjectMark, type ProjectMarkSpec } from "./window/project-mark";
+import {
+  ProjectLineMark,
+  ProjectMark,
+  type ProjectMarkSpec,
+} from "./window/project-mark";
 
 /** A changes card's part, by where it is in its chat. */
 export type ChangesCard = NonNullable<
@@ -25,12 +30,13 @@ export type ChangesCard = NonNullable<
 
 /**
  * What a turn's `instrument projects` commands changed or made, as a card
- * under the reply in the chats card's frame: a heading drawn from the
- * changes ("Changed the icons and colors of 10 projects"), then each project
- * with its mark as it is now and a line for each kind of change: "Icon
- * updated", "Renamed from", "Deleted", "New project". Undo puts back
- * whatever still stands as the turn left it, deletes a project the turn
- * made, and the card then shows every change struck through.
+ * under the reply in the chats card's frame. One project heads the card;
+ * several are under a heading drawn from the changes ("Changed the icons and
+ * colors of 10 projects"), each with its mark as it is now and a line for
+ * each kind of change: "Icon updated", "Renamed from", "Deleted", "New
+ * project". Undo puts back whatever still stands as the turn left it,
+ * deletes a project the turn made, and the card then shows every change
+ * struck through.
  */
 export function ProjectChangesCard({
   card,
@@ -65,6 +71,36 @@ export function ProjectChangesCard({
   });
 
   const shown = expanded ? changes : changes.slice(0, SHOWN_ROWS);
+  const cardUndo = {
+    busy: undoing,
+    onUndo: () => {
+      void undo();
+    },
+  };
+  const projectOf = (change: ChangedProject) =>
+    projects.find((each) =>
+      change.project
+        ? each.id === change.project.id
+        : each.name === change.name,
+    );
+  const [only] = changes;
+  if (changes.length === 1 && only) {
+    const { lines, look, ...face } = faceOf(only, projectOf(only), undone);
+    return (
+      <OneChangeCard
+        {...face}
+        icon={<ProjectMark className="size-5 rounded-md" project={look} />}
+        // A change the app shows nowhere, such as what goes in the project,
+        // has no line of its own.
+        lines={
+          lines.length > 0 ? lines : [{ key: "updated", words: "Updated" }]
+        }
+        slot="project-changes"
+        undo={cardUndo}
+        undone={undone}
+      />
+    );
+  }
 
   return (
     <ChangeCard
@@ -75,75 +111,56 @@ export function ProjectChangesCard({
         setExpanded(true);
       }}
       slot="project-changes"
-      undo={{
-        busy: undoing,
-        onUndo: () => {
-          void undo();
-        },
-      }}
+      undo={cardUndo}
       undone={undone}
     >
-      {shown.map((change) => (
-        <ProjectRow
-          change={change}
-          key={change.name}
-          project={projects.find((each) =>
-            change.project
-              ? each.id === change.project.id
-              : each.name === change.name,
-          )}
-          undone={undone}
-        />
-      ))}
+      {shown.map((change) => {
+        const { look, ...face } = faceOf(change, projectOf(change), undone);
+        return (
+          <ChangeRow
+            {...face}
+            key={change.name}
+            lead={<ProjectLineMark project={look} />}
+            struck={undone}
+          />
+        );
+      })}
     </ChangeCard>
   );
 }
 
 /**
- * One project the turn touched: its mark and name, then a line for each
- * change. Undone, it is named and marked as it is again, before the turn,
- * with the changes struck through.
+ * How the card shows one project the turn touched: its look and name, a line
+ * for each change, and what a click on it opens. Undone, it is named and
+ * marked as it is again, before the turn.
  */
-function ProjectRow({
-  change,
-  project,
-  undone,
-}: {
-  change: ChangedProject;
+function faceOf(
+  change: ChangedProject,
   /** The project as the list has it now; absent for one gone. */
-  project: (ProjectMarkSpec & { id: string; retired?: boolean }) | undefined;
-  undone: boolean;
-}) {
+  project: (ProjectMarkSpec & { id: string; retired?: boolean }) | undefined,
+  undone: boolean,
+) {
   const { after: now, before } = projectLooks(change, { ...project });
-  const name = (undone ? before.name : now.name) ?? change.name;
-  const away = !undone && project?.retired === true;
-  return (
-    <ChangeRow
-      lead={
-        <ProjectMark
-          className="size-5 rounded-md"
-          project={undone ? before : now}
-        />
-      }
-      lines={projectChangeLines(change).map((line) => ({
-        key: line.kind,
-        words:
-          line.kind === "renamed"
-            ? undone
-              ? `Renamed to “${line.after}”`
-              : `Renamed from “${line.before}”`
-            : line.words,
-      }))}
-      name={name}
-      {...(project &&
-        !project.retired &&
-        !undone && {
-          onOpen: () => {
-            openProjectDetails(project.id);
-          },
-        })}
-      quiet={away || undone}
-      struck={undone}
-    />
-  );
+  const look = undone ? before : now;
+  return {
+    lines: projectChangeLines(change).map((line) => ({
+      key: line.kind,
+      words:
+        line.kind === "renamed"
+          ? undone
+            ? `Renamed to “${line.after}”`
+            : `Renamed from “${line.before}”`
+          : line.words,
+    })),
+    look,
+    name: look.name ?? change.name,
+    quiet: undone || project?.retired === true,
+    ...(project &&
+      !project.retired &&
+      !undone && {
+        onOpen: () => {
+          openProjectDetails(project.id);
+        },
+      }),
+  };
 }

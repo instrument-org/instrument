@@ -78,7 +78,7 @@
     "script:seed-workspace": "cross-env NODE_ENV=development tsx scripts/seed-workspace.ts",
     "script:try-local-app": "node --import tsx scripts/try-local-app.ts",
     "test": "vitest",
-    "test:ci": "cross-env CI=true vitest --maxWorkers=40%",
+    "test:ci": "vitest run --maxWorkers=40%",
     "turbo:check": "turbo run check:types check:lint",
     "turbo:check-and-test": "turbo run check:types check:lint test:ci",
     "turbo:check:lint:ci": "cross-env CI=true turbo check:lint",

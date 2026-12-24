@@ -13,6 +13,15 @@ describe("convertHTMLToMarkdown", () => {
     expect(convertHTMLToMarkdown(page)).toMatch(/^# Records\n/);
   });
 
+  it("keeps what a collapsed section says", () => {
+    const page =
+      "<details><summary>Can I return it?</summary><p>For 14 days.</p>" +
+      "<details><summary>And sale items?</summary><p>No.</p></details></details>";
+    expect(convertHTMLToMarkdown(page)).toBe(
+      "Can I return it?\n\nFor 14 days.\n\nAnd sale items?\n\nNo.",
+    );
+  });
+
   it("leaves decimals, signs and hashtags as the page wrote them", () => {
     const text =
       "From 3.25 to 4.5 in 2024. A low of -5 or +2 - room #12, run --help.";

@@ -1,4 +1,6 @@
+import { untilAborted } from "@/client/lib/keep-listening";
 import { rpcClient } from "@/client/rpc/client";
+import { WorkspaceStoppedError } from "@/client/rpc/host-link";
 import { type ChatId, type ListedAt } from "@instrument-org/workspace/client";
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 
@@ -128,12 +130,15 @@ export function chatListOptions() {
   return queryOptions({
     // Never settles while the window wants the list: a list that failed or
     // ended is read again from the start after a wait that grows with each
-    // try in a row, and the window shows what it last had meanwhile.
+    // try in a row, and the window shows what it last had meanwhile. Once no
+    // run of the host follows, nothing it last had is at work, and it is
+    // read again once a fresh host's port arrives.
     queryFn: async ({ client, signal }): Promise<Chat[]> => {
       const state = stateOf(client);
       let failures = 0;
       for (;;) {
         let missed = false;
+        let stopped: WorkspaceStoppedError | undefined;
         try {
           const events = await rpcClient.workspace.chats.live.rows.call(
             undefined,
@@ -156,11 +161,19 @@ export function chatListOptions() {
           if (signal.aborted) {
             throw error;
           }
+          if (error instanceof WorkspaceStoppedError) {
+            stopped = error;
+          }
         }
         if (signal.aborted) {
           throw signal.reason;
         }
-        if (!missed) {
+        if (stopped) {
+          state.noRunFollows = true;
+          show(client, state);
+          await untilAborted(stopped.portArrives, signal);
+          signal.throwIfAborted();
+        } else if (!missed) {
           // Failed, or ended though nothing asked it to.
           failures += 1;
           await waitToReadAgain(failures, signal);

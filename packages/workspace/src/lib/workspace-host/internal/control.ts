@@ -1,5 +1,6 @@
 import { EventPublisher, type } from "@orpc/server";
-import { noop } from "radashi";
+import ms from "ms";
+import { noop, sleep } from "radashi";
 
 import { base } from "../../../rpc/base";
 import { toWireError, type WireError } from "../../bash-worker/protocol";
@@ -48,7 +49,16 @@ import {
 import { settleWorkspaceDb } from "../../settle-workspace-db";
 import { moveSkillsToFolder } from "../../skills-move";
 import { type WorkspacePlace } from "../../synced-store/held-stores";
+import { stepFactsWritten } from "../../transcript/step-facts";
 import { mainClient } from "../main-client";
+
+/**
+ * How long the quit waits for the facts of the shell calls it ended before
+ * it disposes the records. Bounded, since a job the services' stop could not
+ * end never settles its facts, and well inside the slack main gives the
+ * disposal (`QUIT_TEARDOWN_SLACK_MS`).
+ */
+const STEP_FACTS_AT_QUIT_MS = ms("500 ms");
 
 /**
  * The launch's upgrades of the workspace folder, each the workspace's own
@@ -208,8 +218,14 @@ const quit = {
   /**
    * Every chat's records landed and synced (`chatRecords().dispose`), so
    * what the agents wrote as they stopped is on disk before the app goes.
+   * First the facts of the shell calls the services' stop ended, which those
+   * calls write as the stop reaches them (`stepFactsWritten`), waited for at
+   * most `STEP_FACTS_AT_QUIT_MS`.
    */
-  disposeRecords: base.handler(() => chatRecords().dispose()),
+  disposeRecords: base.handler(async () => {
+    await Promise.race([stepFactsWritten(), sleep(STEP_FACTS_AT_QUIT_MS)]);
+    await chatRecords().dispose();
+  }),
   /**
    * The command and the agent's own label of each job still running in any
    * chat, oldest first (`listRunningBackgroundProcesses`).

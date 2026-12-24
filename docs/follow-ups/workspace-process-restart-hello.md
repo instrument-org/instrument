@@ -1,6 +1,6 @@
 # Where the workspace process's restart spends its wait for hello
 
-**Status:** open · **Check after:** 2027-01-12, or the next time the workspace process ends and restarts on a Windows computer running a build with this line · **Last checked:** never
+**Status:** open · **Check after:** 2027-01-12, or the next time the workspace process ends and restarts on a Windows computer running a build with this line · **Last checked:** 2026-12-24
 
 ## What we're waiting to learn
 
@@ -29,4 +29,4 @@ The main log of a Windows computer that crashed the workspace process on purpose
 
 ## Result
 
-Not checked yet.
+2026-12-24, partly, on a Windows 11 ARM virtual machine (6 GB, swapping) with Defender on, running a development build. The 10 answered `hello`s over 8 launches split as A 96 to 474 ms, B 1.7 to 3.6 s and C 0.2 to 3.2 s. B was long on every run, first starts included, so loading the script is slow on this machine whatever came before. C was the part that moved: 196 to 422 ms on 5 runs, and 1.0 to 3.2 s on the other 5, among them both runs that answered after two starts in a row had timed out (2.6 and 2.4 s) and one restart after a kill (1.0 s). The 6 starts that timed out at the 10 s wait then in place answered nothing, so their split is unknown. The wait was raised to a minute afterwards (`HOST_HELLO_WAIT_MS`), so a start that slow is answered and its line splits it: the next Windows log with a restart shows whether C or B is what grows. A packaged build was not measured.

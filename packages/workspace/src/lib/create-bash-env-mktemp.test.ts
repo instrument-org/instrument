@@ -83,8 +83,8 @@ describe("temp files in the agent's shells", () => {
         line.split(" ")[1],
       ]);
     expect(read).toEqual([
-      [systemTemp, "one"],
-      [systemTemp, "two"],
+      [shellPath(systemTemp), "one"],
+      [shellPath(systemTemp), "two"],
     ]);
     const left = await fs.readdir(systemTemp);
     expect(

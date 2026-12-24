@@ -1,3 +1,4 @@
+import { systemDisplayLocale } from "@/electron-main/lib/system-country";
 import { logger } from "@/electron-main/lib/electron-logger";
 import { isQuitApproved, requestQuitByPerson } from "@/electron-main/lib/quit";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
@@ -239,6 +240,7 @@ function schedules(): TraySchedules | undefined {
   }
   return {
     here,
+    locale: systemDisplayLocale(),
     nameOf: (device) => computerNames.get(device) || undefined,
     now: Date.now(),
   };

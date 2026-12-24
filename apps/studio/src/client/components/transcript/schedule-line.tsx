@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { featuresAtom } from "@/client/atoms/features";
 import { appendToPromptAtom } from "@/client/atoms/prompt-value";
 import { Button } from "@/client/components/ui/button";
@@ -124,7 +125,7 @@ export function ScheduleLine({ chatId }: { chatId: ChatId }) {
                 {schedule.name}
               </span>
               <span className="text-xs text-muted-foreground">
-                {scheduleWords(schedule.rule, {
+                {scheduleWords(schedule.rule, displayLocale, {
                   at: next,
                   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                 })}
@@ -148,12 +149,14 @@ export function ScheduleLine({ chatId }: { chatId: ChatId }) {
                       });
                     }}
                   >
-                    <span className="w-24 shrink-0">{dayWords(at, now)}</span>
+                    <span className="w-24 shrink-0">
+                      {dayWords(at, now, displayLocale)}
+                    </span>
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">
                       {runTitle(schedule.rule, at)}
                     </span>
                     <span className="shrink-0 text-xs text-muted-foreground tabular-nums group-data-highlighted/run:hidden">
-                      {clockTime(at)}
+                      {clockTime(at, displayLocale)}
                     </span>
                     <span className="hidden shrink-0 text-xs font-medium group-data-highlighted/run:inline">
                       Skip

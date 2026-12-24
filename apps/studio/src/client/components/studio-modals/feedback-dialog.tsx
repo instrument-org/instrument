@@ -1603,7 +1603,7 @@ function FieldList({ fields }: { fields: readonly RecordField[] }) {
 
 /** The time of day an error last happened, in the person's own clock. */
 function timeOfDay(at: number) {
-  return new Date(at).toLocaleTimeString([], {
+  return new Date(at).toLocaleTimeString(displayLocale, {
     hour: "numeric",
     minute: "2-digit",
   });

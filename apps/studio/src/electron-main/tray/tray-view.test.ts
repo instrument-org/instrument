@@ -80,6 +80,7 @@ function rowsOf(view: ReturnType<typeof trayView>) {
 
 const SCHEDULES = {
   here: HERE,
+  locale: "en-US",
   nameOf: (device: string) => (device === MAC_MINI ? "Mac mini" : undefined),
   now: NOW,
 };

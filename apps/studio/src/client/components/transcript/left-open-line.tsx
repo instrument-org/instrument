@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { shownName } from "@instrument-org/shared";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
@@ -224,5 +225,8 @@ function dayOf(at: Date): string {
   if (days === 1) {
     return "yesterday";
   }
-  return at.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  return at.toLocaleDateString(displayLocale, {
+    day: "numeric",
+    month: "short",
+  });
 }

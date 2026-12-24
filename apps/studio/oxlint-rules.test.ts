@@ -1110,3 +1110,29 @@ new RuleTester({
     "const line = `Moved to ${shownName(folder)}`;",
   ],
 });
+
+const displayLocaleRule = plugin.rules["display-locale"];
+if (!displayLocaleRule) {
+  throw new Error("The plugin has no studio/display-locale rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("display-locale", displayLocaleRule, {
+  invalid: [
+    "const line = count.toLocaleString();",
+    `const at = date.toLocaleDateString(undefined, { month: "short" });`,
+    `const at = date.toLocaleTimeString([], { hour: "numeric" });`,
+    `const at = date.toLocaleTimeString("en-US", { hour: "numeric" });`,
+    `const day = new Intl.DateTimeFormat(undefined, { day: "numeric" });`,
+    `const count = Intl.NumberFormat("en-US");`,
+  ].map((code) => ({ code, errors: [{ messageId: "ignoresRegion" }] })),
+  valid: [
+    "const line = count.toLocaleString(displayLocale);",
+    "const at = date.toLocaleTimeString(locale, { timeStyle: 'short' });",
+    "const day = new Intl.DateTimeFormat(displayLocale, { day: 'numeric' });",
+    "const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;",
+    `const price = new Intl.NumberFormat("en-US", { currency: "USD", style: "currency" });`,
+    `const key = name.toLocaleLowerCase();`,
+  ],
+});

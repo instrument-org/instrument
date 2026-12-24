@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
@@ -885,7 +886,7 @@ function CertificatePage({
     rpcClient.browser.certificateOf.queryOptions({ input: { hostname } }),
   );
   const date = (ms: number) =>
-    new Date(ms).toLocaleDateString(undefined, {
+    new Date(ms).toLocaleDateString(displayLocale, {
       day: "numeric",
       month: "short",
       year: "numeric",

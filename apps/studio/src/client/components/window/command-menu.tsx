@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { featuresAtom } from "@/client/atoms/features";
 import { pastedAddressInField } from "@/client/lib/pasted-address";
 import { hasRunLeft } from "@/client/lib/schedule-times";
@@ -1375,7 +1376,7 @@ export function useCommandMenuRows({
     label:
       archivedCount === 1
         ? "1 archived chat"
-        : `${archivedCount.toLocaleString()} archived chats`,
+        : `${archivedCount.toLocaleString(displayLocale)} archived chats`,
     ranges: null,
     run: () => {
       showChatsInPanel({ place: "archived", search: words });

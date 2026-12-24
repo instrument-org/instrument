@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { shownName } from "@instrument-org/shared";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { formatByteSize } from "@/client/components/extend/file-system-format";
@@ -784,7 +785,7 @@ function lineOf(version: Version): string {
 /** `12:01 PM` today, `Nov 14, 12:01 PM` before. */
 function timeOf(at: Date): string {
   const isToday = at.toDateString() === new Date().toDateString();
-  return at.toLocaleString(undefined, {
+  return at.toLocaleString(displayLocale, {
     ...(isToday ? {} : { day: "numeric", month: "short" }),
     hour: "numeric",
     minute: "2-digit",

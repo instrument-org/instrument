@@ -1,3 +1,4 @@
+import { systemDisplayLocale } from "./system-country";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import { checkoutRoot, worktreeName } from "@/electron-main/lib/worktree-name";
 import {
@@ -380,7 +381,7 @@ export async function captureAgentNote(name: string) {
     ].filter(Boolean);
     lines.push(
       "",
-      `Taken: ${new Date(meta.takenAt).toLocaleString()}`,
+      `Taken: ${new Date(meta.takenAt).toLocaleString(systemDisplayLocale())}`,
       `Build: ${build.version} ${build.env}${checkout.length > 0 ? ` (${checkout.join(", ")})` : ""}`,
       `Screen: ${meta.screen}${meta.chatTitle ? `, chat "${meta.chatTitle}"` : ""}${meta.chatId ? ` (id ${meta.chatId})` : ""}`,
       `Window: ${meta.window.width} × ${meta.window.height} at ${Math.round(meta.zoom * 100)}% zoom, ${meta.theme} theme, ${meta.os.platform} ${meta.os.release} ${meta.os.arch}`,

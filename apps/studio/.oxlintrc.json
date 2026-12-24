@@ -196,6 +196,7 @@
         "src/test/**"
       ],
       "rules": {
+        "studio/display-locale": "off",
         "studio/shown-name": "off",
         "studio/no-word-matching": "off"
       }
@@ -776,6 +777,7 @@
     "studio/no-shared-shadow-on-float": "error",
     "studio/no-shell-open-path": "error",
     "studio/shown-name": "error",
+    "studio/display-locale": "error",
     "studio/no-stacked-doc-comments": "error",
     "studio/no-transition-colors": "error",
     "studio/no-webview-pointer-events": "error",

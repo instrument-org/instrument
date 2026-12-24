@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { Button } from "@/client/components/ui/button";
 import { formatElapsed } from "@/client/lib/format-time";
 import { cn } from "@/client/lib/utils";
@@ -15,7 +16,7 @@ import { taskHref } from "../window/tab-location";
 import { TranscriptSurfaceContext } from "./surface";
 import { LiveChatContext } from "./transcript-data";
 
-const CLOCK_TIME = new Intl.DateTimeFormat(undefined, {
+const CLOCK_TIME = new Intl.DateTimeFormat(displayLocale, {
   hour: "numeric",
   minute: "2-digit",
 });

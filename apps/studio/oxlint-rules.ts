@@ -3041,6 +3041,89 @@ const shownNameRule = defineRule({
   },
 });
 
+const LOCALE_METHODS = new Set([
+  "toLocaleDateString",
+  "toLocaleString",
+  "toLocaleTimeString",
+]);
+const LOCALE_FORMATTERS = new Set([
+  "DateTimeFormat",
+  "NumberFormat",
+  "RelativeTimeFormat",
+]);
+
+/** Whether a locale argument leaves the region out: none, `undefined`, `[]` or a fixed one. */
+const ignoresRegion = (locale: ESTree.Node | undefined) =>
+  locale === undefined ||
+  (locale.type === "Identifier" && locale.name === "undefined") ||
+  (locale.type === "ArrayExpression" && locale.elements.length === 0) ||
+  constantText(locale) !== undefined;
+
+/**
+ * `displayLocaleFor` is the locale the app writes dates and numbers in. A
+ * formatter given none follows the OS language, which writes a German month
+ * inside an English sentence; a fixed one writes 3:40 PM beside a list that
+ * says 15:40. An amount of money is left alone, since a price is written in
+ * its currency's own way, and so is a formatter made only to ask the zone.
+ */
+const displayLocaleRule = defineRule({
+  create(context) {
+    const checkFormatter = (
+      node: ESTree.CallExpression | ESTree.NewExpression,
+    ) => {
+      const { callee } = node;
+      const [locale, options] = node.arguments;
+      if (
+        callee.type !== "MemberExpression" ||
+        callee.object.type !== "Identifier" ||
+        callee.object.name !== "Intl" ||
+        !LOCALE_FORMATTERS.has(lastIdentifier(callee) ?? "") ||
+        !ignoresRegion(locale) ||
+        (node.parent.type === "MemberExpression" &&
+          lastIdentifier(node.parent) === "resolvedOptions") ||
+        isMoney(options)
+      ) {
+        return;
+      }
+      context.report({ messageId: "ignoresRegion", node });
+    };
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (
+          callee.type === "MemberExpression" &&
+          LOCALE_METHODS.has(lastIdentifier(callee) ?? "") &&
+          ignoresRegion(node.arguments[0]) &&
+          !isMoney(node.arguments[1])
+        ) {
+          context.report({ messageId: "ignoresRegion", node });
+          return;
+        }
+        checkFormatter(node);
+      },
+      NewExpression: checkFormatter,
+    };
+  },
+  meta: {
+    messages: {
+      ignoresRegion:
+        "This date or number ignores the region the computer is set to. Pass displayLocale (client/lib/display-locale) in a window, systemDisplayLocale() in main, or take the locale as an argument in shared code. Text no person reads, or whose format is fixed, takes `// oxlint-disable-next-line studio/display-locale -- <who reads it>`.",
+    },
+    schema: [],
+    type: "problem",
+  },
+});
+
+/** Whether a formatter's options write an amount of money. */
+const isMoney = (options: ESTree.Node | undefined) =>
+  options?.type === "ObjectExpression" &&
+  options.properties.some(
+    (property) =>
+      property.type === "Property" &&
+      property.key.type === "Identifier" &&
+      property.key.name === "currency",
+  );
+
 export default definePlugin({
   meta: { name: "studio" },
   rules: {
@@ -3048,6 +3131,7 @@ export default definePlugin({
     "bold-icons": boldIcons,
     "curly-apostrophes": curlyApostrophes,
     "disable-with-reason": disableWithReason,
+    "display-locale": displayLocaleRule,
     "float-outside-tab": floatOutsideTab,
     "missing-from-presence": missingFromPresence,
     "no-bare-windows-program": noBareWindowsProgram,

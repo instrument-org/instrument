@@ -7,7 +7,9 @@ import {
 import {
   cancelDictationDownload,
   dictateHere,
+  declineDictationOffer,
   dictationHereState,
+  dictationPress,
   downloadDictationModel,
   engineRunsHere,
   finishHere,
@@ -30,11 +32,7 @@ import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps
 import {
   DictationLanguageSchema,
   DictationMicrophoneSchema,
-  dictationModelFor,
-  dictationPlace,
-  type DictationPress,
   DictationSurfaceSchema,
-  offeredLanguage,
 } from "@/shared/dictation";
 import { SPEECH_MODEL_IDS } from "@instrument-org/workspace/speech-model";
 import { z } from "zod";
@@ -107,6 +105,8 @@ const here = {
   cancelDownload: base
     .input(z.object({ model: SpeechModelIdSchema }))
     .handler(({ input }) => cancelDictationDownload(input.model)),
+  /** Not now, on the microphone's offer of a download. */
+  declineOffer: base.handler(() => declineDictationOffer()),
   /** Starts a model's download, or picks a stopped one up; how it goes is in `live.state`. */
   download: base
     .errors({ UNSUPPORTED_PLATFORM: {} })
@@ -150,17 +150,7 @@ const here = {
  * last heard, so a recording that belongs on this computer is never uploaded
  * because a window had not caught up.
  */
-const press = base.handler(async (): Promise<DictationPress> => {
-  const language = getMachinePreferences().get("dictationLanguage");
-  const state = await dictationHereState();
-  const { kind: offered } =
-    state.models[dictationModelFor(offeredLanguage({ language, ...state }))];
-  return {
-    ...(language && { language }),
-    ...(offered !== "ready" && offered !== "unavailable" && { offered }),
-    place: dictationPlace({ language, models: state.models }),
-  };
-});
+const press = base.handler(() => dictationPress());
 
 /** Picks the microphone dictation records from; none means the system default. */
 const setMicrophone = base

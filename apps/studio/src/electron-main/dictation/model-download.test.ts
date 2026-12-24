@@ -112,11 +112,15 @@ describe("ModelDownload", () => {
     expect(await first.download()).toBe(false);
     expect(await first.status()).toEqual({
       kind: "stopped",
-      reason: "connection",
+      reason: "interrupted",
     });
     answer = sendAll;
     const next = open();
-    expect(await next.status()).toEqual({ kind: "absent" });
+    // Shown, so it can be finished or canceled.
+    expect(await next.status()).toEqual({
+      kind: "stopped",
+      reason: "interrupted",
+    });
     expect(await next.download()).toBe(true);
     expect(ranges).toEqual([undefined, "bytes=2000000-"]);
     expect(await files()).toEqual(["model.gguf"]);
@@ -129,7 +133,7 @@ describe("ModelDownload", () => {
     expect(await model.download()).toBe(false);
     expect(await model.status()).toEqual({
       kind: "stopped",
-      reason: "connection",
+      reason: "interrupted",
     });
   });
 
@@ -210,6 +214,25 @@ describe("ModelDownload", () => {
   });
 });
 
+it("keeps a model downloaded again after a removal that could not finish", async () => {
+  const model = open();
+  await model.download();
+  await model.remove(() => Promise.reject(new Error("in use")));
+  expect(await files()).toContain("model.gguf.removing");
+  expect(await model.download()).toBe(true);
+  expect(await open().status()).toEqual({ kind: "ready" });
+});
+
+it("downloads again after a removal nothing ever let go of", async () => {
+  const model = open({ releaseWaitMs: 20 });
+  await model.download();
+  void model.remove(() => new Promise(() => undefined));
+  await vi.waitFor(async () => {
+    expect(await model.status()).toEqual({ kind: "absent" });
+  });
+  expect(await model.download()).toBe(true);
+});
+
 describe("ModelDownload with a mirror", () => {
   it("goes to the publisher when the mirror lacks the file", async () => {
     expect(await openWithMirror().download()).toBe(true);
@@ -245,7 +268,7 @@ describe("ModelDownload with a mirror", () => {
     expect(await model.download()).toBe(false);
     expect(await model.status()).toEqual({
       kind: "stopped",
-      reason: "connection",
+      reason: "interrupted",
     });
     expect(await files()).toEqual(["model.gguf.part"]);
     // The mirror's cut-off, the publisher's 404 and the end of it.

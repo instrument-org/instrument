@@ -32,8 +32,7 @@ const mocks = vi.hoisted(() => ({
   isMacOS: true,
   hasToken: true,
   here: { feed: vi.fn(), finish: vi.fn(), listen: vi.fn(), open: vi.fn() },
-  dismissals: {} as Record<string, unknown> | undefined,
-  dismiss: vi.fn(),
+  declineOffer: vi.fn(),
   offer: {} as Record<string, unknown>,
   open: vi.fn(),
   openLink: vi.fn(),
@@ -82,6 +81,7 @@ vi.mock(import("@/client/rpc/client"), async () => ({
       feed: { call: mocks.feed },
       finish: { call: mocks.finish },
       here: {
+        declineOffer: { call: mocks.declineOffer },
         feed: { call: mocks.here.feed },
         finish: { call: mocks.here.finish },
         listen: { call: mocks.here.listen },
@@ -108,11 +108,6 @@ vi.mock(import("@/client/rpc/client"), async () => ({
 vi.mock(import("@/client/lib/utils"), async (original) => ({
   ...(await original()),
   isMacOS: () => mocks.isMacOS,
-}));
-vi.mock(import("@/client/lib/dismissals"), () => ({
-  // `as`: the hook only asks whether a key is there.
-  useDismissals: () =>
-    ({ dismiss: mocks.dismiss, dismissals: mocks.dismissals }) as never,
 }));
 vi.mock(import("@/client/lib/toast"), () => ({
   // `as`: only the calls the hook makes.
@@ -314,7 +309,6 @@ beforeEach(() => {
   mocks.billingStatus = {};
   mocks.offer = {};
   mocks.hasToken = true;
-  mocks.dismissals = { "dictation-download": { at: 1 } };
   mocks.press = { place: "account" };
   mocks.here.feed.mockResolvedValue(undefined);
   mocks.here.finish.mockResolvedValue(undefined);
@@ -1231,7 +1225,7 @@ describe("dictation on this computer", () => {
 
   it("offers the download on every press signed out", async () => {
     mocks.hasToken = false;
-    mocks.press = { offered: "absent", place: "account" };
+    mocks.press = { offer: { isDue: true }, place: "account" };
     const { result } = setup();
     await waitFor(() => {
       expect(queries?.isFetching()).toBe(0);
@@ -1248,8 +1242,7 @@ describe("dictation on this computer", () => {
   });
 
   it("offers it once signed in, and Not now records online", async () => {
-    mocks.dismissals = {};
-    mocks.press = { offered: "absent", place: "account" };
+    mocks.press = { offer: { isDue: true }, place: "account" };
     mocks.open.mockResolvedValue(fakeCapture());
     const { result } = setup();
     act(() => {
@@ -1265,9 +1258,17 @@ describe("dictation on this computer", () => {
     await waitFor(() => {
       expect(result.current.phase.kind).toBe("recording");
     });
-    expect(mocks.dismiss).toHaveBeenCalledWith("dictation-download");
+    expect(mocks.declineOffer).toHaveBeenCalledOnce();
     expect(result.current.download.isOpen).toBe(false);
   });
+});
+
+it("records at once for someone signed in when the offer isn't due", async () => {
+  mocks.press = { offer: { isDue: false }, place: "account" };
+  mocks.open.mockResolvedValue(fakeCapture());
+  const { result } = setup();
+  await startRecording(result);
+  expect(result.current.download.isOpen).toBe(false);
 });
 
 /** Lets what is under way without a wait of its own finish. */
@@ -1298,8 +1299,7 @@ describe("a press before it is known whether the engine runs here", () => {
   }) {
     mocks.isMacOS = isMacOS;
     mocks.hasToken = signedIn;
-    mocks.dismissals = {};
-    mocks.press = { offered: "absent", place: "account" };
+    mocks.press = { offer: { isDue: true }, place: "account" };
     const hook = setup();
     await waitFor(() => {
       expect(queries?.isFetching()).toBe(0);

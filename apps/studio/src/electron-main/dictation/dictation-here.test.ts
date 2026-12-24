@@ -1,6 +1,8 @@
 import { type EngineEvent } from "@/dictation-engine/protocol";
 import { type SpeechModelId } from "@instrument-org/workspace/speech-model";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { offeredLanguage } from "@/shared/dictation";
+import os from "node:os";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const model = vi.hoisted(() => ({
   arrive: (_isReady: boolean): void => undefined,
@@ -9,6 +11,9 @@ const model = vi.hoisted(() => ({
   remove: vi.fn(),
 }));
 const preferences = vi.hoisted(() => new Map<string, string>());
+const machine = vi.hoisted(() => new Map<string, unknown>());
+/** The models whose file is here. */
+const here = vi.hoisted(() => new Set<string>());
 /** The engine's process, played by the test. */
 const engine = vi.hoisted(() => ({
   end: (_code: number): void => undefined,
@@ -20,7 +25,12 @@ vi.mock("./model-download", () => ({
     cancel = model.cancel;
     download = model.download;
     remove = model.remove;
-    status = () => Promise.resolve({ kind: "absent" });
+    readonly #model: string;
+    constructor({ model: id }: { model: string }) {
+      this.#model = id;
+    }
+    status = () =>
+      Promise.resolve({ kind: here.has(this.#model) ? "ready" : "absent" });
   },
   pinnedModel: (id: string) => id,
   removeStrayModels: vi.fn(),
@@ -29,7 +39,7 @@ vi.mock("@/electron-main/stores/machine/preferences", () => ({
   getMachinePreferences: () => preferences,
 }));
 vi.mock("@/electron-main/stores/machine/state", () => ({
-  getMachineState: () => new Map(),
+  getMachineState: () => machine,
 }));
 vi.mock("@/electron-main/lib/resource-path", () => ({
   getResourcePath: (name: string) => name,
@@ -43,7 +53,9 @@ vi.mock("@/electron-main/lib/electron-logger", () => ({
 vi.mock("@instrument-org/workspace/electron", () => ({
   runtimeLayout: () => ({ dictation: "dictation" }),
 }));
-vi.mock("@/electron-main/rpc/publisher", () => ({ publisher: {} }));
+vi.mock("@/electron-main/rpc/publisher", () => ({
+  publisher: { publish: vi.fn() },
+}));
 vi.mock("electron", () => ({
   app: {
     getAppPath: () => "app",
@@ -79,6 +91,8 @@ async function start(which: SpeechModelId = "european") {
 
 beforeEach(() => {
   preferences.clear();
+  machine.clear();
+  here.clear();
   model.download.mockReset().mockImplementation(
     () =>
       new Promise<boolean>((resolve) => {
@@ -142,5 +156,125 @@ describe("downloadDictationModel", () => {
     model.arrive(true);
     await started;
     expect(preferences.has("dictationLanguage")).toBe(false);
+  });
+});
+
+describe("dictationPress", () => {
+  /** What a press meets in a new run of the app. */
+  const press = async () => {
+    vi.resetModules();
+    return (await import("./dictation-here")).dictationPress();
+  };
+
+  it("offers a download until it is answered, on this computer alone", async () => {
+    expect(await press()).toEqual({ offer: { isDue: true }, place: "account" });
+    const { declineDictationOffer } = await import("./dictation-here");
+    await declineDictationOffer();
+    expect(await press()).toEqual({
+      offer: { isDue: false },
+      place: "account",
+    });
+  });
+
+  it("offers a model that was here again before anything is uploaded, whatever was answered", async () => {
+    const { started } = await start();
+    engine.say(ready);
+    engine.end(0);
+    model.arrive(true);
+    await started;
+    here.add("european");
+    expect(await press()).toEqual({ language: "fr", place: "here" });
+    // As an update that pins another file leaves it.
+    here.clear();
+    expect(await press()).toMatchObject({ offer: { isDue: true } });
+    const { declineDictationOffer } = await import("./dictation-here");
+    await declineDictationOffer();
+    expect(await press()).toMatchObject({ offer: { isDue: false } });
+  });
+
+  it("does not offer again what the person removed", async () => {
+    machine.set("dictationModelsKept", ["european"]);
+    machine.set("dictationOfferAnswered", true);
+    preferences.set("dictationLanguage", "fr");
+    expect(await press()).toMatchObject({ offer: { isDue: true } });
+    const { removeDictationModel } = await import("./dictation-here");
+    await removeDictationModel("european");
+    expect(await press()).toMatchObject({ offer: { isDue: false } });
+  });
+
+  it("keeps offering Auto-detect's own model to someone who had it", async () => {
+    machine.set("dictationModelsKept", ["multilingual"]);
+    vi.resetModules();
+    const { dictationHereState } = await import("./dictation-here");
+    expect(
+      offeredLanguage({ language: undefined, ...(await dictationHereState()) }),
+    ).toBeUndefined();
+  });
+});
+
+describe("a graphics chip that failed", () => {
+  const { arch, platform } = process;
+  const pretend = (values: { arch: string; platform: string }) => {
+    for (const [name, value] of Object.entries(values)) {
+      Object.defineProperty(process, name, { configurable: true, value });
+    }
+  };
+  beforeEach(() => {
+    pretend({ arch: "arm64", platform: "darwin" });
+    here.add("multilingual");
+  });
+  afterEach(() => {
+    pretend({ arch, platform });
+  });
+
+  const multilingual = async () => {
+    vi.resetModules();
+    const { dictationHereState } = await import("./dictation-here");
+    return (await dictationHereState()).models.multilingual;
+  };
+  const learnedOn = `1.0.0 ${os.cpus()[0]?.model ?? ""}`;
+
+  it.each([
+    ["for another model", { chipFailures: { english: 2 }, learnedOn }],
+    ["once", { chipFailures: { multilingual: 1 }, learnedOn }],
+    [
+      "for every model, as an earlier build wrote it",
+      { learnedOn, processorOnly: true },
+    ],
+    ["in another build", { chipFailures: { multilingual: 2 }, learnedOn: "0" }],
+  ])("%s leaves Auto-detect here", async (_, stored) => {
+    machine.set("dictationEngine", stored);
+    expect(await multilingual()).toEqual({ kind: "ready" });
+  });
+
+  it("twice puts Auto-detect with the account, and its download can still be removed", async () => {
+    machine.set("dictationEngine", {
+      chipFailures: { multilingual: 2 },
+      learnedOn,
+    });
+    expect(await multilingual()).toEqual({
+      isDownloaded: true,
+      kind: "unavailable",
+    });
+  });
+
+  it("for one model is not forgotten when another's is learned", async () => {
+    machine.set("dictationEngine", {
+      chipFailures: { multilingual: 2 },
+      learnedOn,
+    });
+    vi.resetModules();
+    const { dictateHere, finishHere } = await import("./dictation-here");
+    const events = dictateHere("en", undefined);
+    const opened = await events.next();
+    const id = opened.value?.type === "open" ? opened.value.id : "";
+    engine.end(11);
+    finishHere(id);
+    engine.say({ ms: 1, seconds: 1, take: id, text: "Hi.", type: "text" });
+    expect((await events.next()).value).toEqual({ text: "Hi.", type: "text" });
+    await events.return(undefined);
+    expect(machine.get("dictationEngine")).toMatchObject({
+      chipFailures: { english: 1, multilingual: 2 },
+    });
   });
 });

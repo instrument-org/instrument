@@ -105,7 +105,7 @@ export type DictationModelStatus =
   | { kind: "ready" }
   /** `needsMb` is how much more room the disk has to have. */
   | { kind: "stopped"; needsMb: number; reason: "space" }
-  | { kind: "stopped"; reason: "connection" }
+  | { kind: "stopped"; reason: "interrupted" }
   /** This computer would take too long over a recording with it, one that was downloaded included. */
   | { isDownloaded: boolean; kind: "unavailable" };
 
@@ -164,24 +164,19 @@ export function dictationPlace({
 
 /**
  * The language a download is offered for: the one picked, or the system's
- * for someone who has neither picked one nor downloaded any model. Past that,
+ * for someone who has neither picked one nor downloaded any model yet. Past that,
  * none picked is Auto-detect.
  */
 export function offeredLanguage({
+  kept,
   language,
-  models,
   systemLanguage,
 }: {
   language: DictationLanguage | undefined;
-  models: DictationModels;
-  systemLanguage: DictationLanguage | undefined;
-}): DictationLanguage | undefined {
-  return (
-    language ??
-    (Object.values(models).some(({ kind }) => kind === "ready")
-      ? undefined
-      : systemLanguage)
-  );
+} & Pick<DictationHereState, "kept" | "systemLanguage">):
+  | DictationLanguage
+  | undefined {
+  return language ?? (kept.length > 0 ? undefined : systemLanguage);
 }
 
 /** The dictation language of a system set to `locale`, where there is one. */
@@ -196,6 +191,8 @@ export function dictationLanguageOf(
 
 /** What dictation on this computer has to work with, kept current. */
 export type DictationHereState = {
+  /** The models downloaded here and not removed by the person since, one whose file is gone included. */
+  kept: SpeechModelId[];
   models: DictationModels;
   /** What the computer is set to, where dictation has it. */
   systemLanguage: DictationLanguage | undefined;
@@ -205,8 +202,11 @@ export type DictationHereState = {
 export type DictationPress = {
   /** What is picked in Settings, which the take is read in. */
   language?: DictationLanguage;
-  /** Where the download that could be offered stands; none when nothing is left to download. */
-  offered?: Exclude<DictationModelStatus["kind"], "ready" | "unavailable">;
+  /**
+   * There is a download to offer, or one under way or stopped. `isDue` when
+   * even someone signed in, who can dictate without it, is to be shown it.
+   */
+  offer?: { isDue: boolean };
   place: "account" | "here";
 };
 

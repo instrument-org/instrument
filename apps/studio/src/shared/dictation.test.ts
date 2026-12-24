@@ -1,3 +1,4 @@
+import { type SpeechModelId } from "@instrument-org/workspace/speech-model";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -18,12 +19,12 @@ const ENGLISH: DictationModels = { ...NONE, english: { kind: "ready" } };
 describe("offeredLanguage", () => {
   it("is the computer's until a language is picked or a model is here", () => {
     const systemLanguage = "de";
-    const offered = (models: DictationModels, language?: "ja") =>
-      offeredLanguage({ language, models, systemLanguage });
-    expect(offered(NONE)).toBe("de");
-    expect(offered(NONE, "ja")).toBe("ja");
+    const offered = (kept: SpeechModelId[], language?: "ja") =>
+      offeredLanguage({ kept, language, systemLanguage });
+    expect(offered([])).toBe("de");
+    expect(offered([], "ja")).toBe("ja");
     // Past the first download, nothing picked is Auto-detect.
-    expect(offered(ENGLISH)).toBeUndefined();
+    expect(offered(["english"])).toBeUndefined();
   });
 });
 

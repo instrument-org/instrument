@@ -9,8 +9,6 @@ export const dismissalKey = {
   accountStop: (stop: string) => `account-stop/${stop}`,
   /** The start page's row offering to import bookmarks from another browser, closed: never offered again. */
   browserImport: "browser-import",
-  /** Not now, or Download, on the microphone's offer to dictate without a connection: never made again to someone signed in. */
-  dictationDownload: "dictation-download",
   /** Told that a tab closed with a draft in it keeps the draft: told once. */
   draftSaved: "draft-saved",
   /** Not now on the card for an image the agent could not make, by its call: settles that card alone. */

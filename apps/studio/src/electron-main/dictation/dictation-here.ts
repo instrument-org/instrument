@@ -14,6 +14,8 @@ import {
   type DictationLanguage,
   dictationLanguageOf,
   dictationModelFor,
+  dictationPlace,
+  type DictationPress,
   offeredLanguage,
 } from "@/shared/dictation";
 import { runtimeLayout } from "@instrument-org/workspace/electron";
@@ -180,12 +182,14 @@ export async function dictationHereState(): Promise<DictationHereState> {
     getDownload("hindi").status(),
     getDownload("multilingual").status(),
   ]);
+  const kept = new Set(getMachineState().get("dictationModelsKept"));
+  const statuses = { english, european, hindi, multilingual };
   return {
+    kept: SPEECH_MODEL_IDS.filter(
+      (id) => kept.has(id) || statuses[id].kind === "ready",
+    ),
     models: {
-      english,
-      european,
-      hindi,
-      multilingual,
+      ...statuses,
       // Whisper reads 30 seconds however short the recording: 24 seconds of
       // processor time on a fast Mac.
       ...(!getEngine("multilingual").usesChip && {
@@ -199,6 +203,46 @@ export async function dictationHereState(): Promise<DictationHereState> {
       app.getPreferredSystemLanguages()[0] ?? app.getLocale(),
     ),
   };
+}
+
+function setKept(model: SpeechModelId, isKept: boolean): void {
+  const state = getMachineState();
+  const others = (state.get("dictationModelsKept") ?? []).filter(
+    (id) => id !== model,
+  );
+  state.set("dictationModelsKept", isKept ? [...others, model] : others);
+}
+
+/** What a press of the microphone meets. */
+export async function dictationPress(): Promise<DictationPress> {
+  const language = getMachinePreferences().get("dictationLanguage");
+  const state = await dictationHereState();
+  const model = dictationModelFor(offeredLanguage({ language, ...state }));
+  const { kind } = state.models[model];
+  return {
+    ...(language && { language }),
+    ...(kind !== "ready" &&
+      kind !== "unavailable" && {
+        offer: {
+          // One that was here is missed, so its recordings aren't uploaded
+          // until the person says so.
+          isDue:
+            state.kept.includes(model) ||
+            (kind === "absent" &&
+              getMachineState().get("dictationOfferAnswered") !== true),
+        },
+      }),
+    place: dictationPlace({ language, models: state.models }),
+  };
+}
+
+/** Not now, on the microphone's offer. */
+export async function declineDictationOffer(): Promise<void> {
+  const language = getMachinePreferences().get("dictationLanguage");
+  const state = await dictationHereState();
+  getMachineState().set("dictationOfferAnswered", true);
+  setKept(dictationModelFor(offeredLanguage({ language, ...state })), false);
+  publisher.publish("dictation.model-changed", null);
 }
 
 let engineRuns: Promise<boolean> | undefined;
@@ -235,6 +279,7 @@ export function engineRunsHere(): Promise<boolean> {
 export async function downloadDictationModel(
   model: SpeechModelId,
 ): Promise<boolean> {
+  getMachineState().set("dictationOfferAnswered", true);
   const preferences = getMachinePreferences();
   const language = preferences.get("dictationLanguage");
   const offered = offeredLanguage({
@@ -245,6 +290,9 @@ export async function downloadDictationModel(
   const download = getDownload(model)
     .download()
     .then((isReady) => {
+      if (isReady && !isTakenBack) {
+        setKept(model, true);
+      }
       if (
         isReady &&
         !isTakenBack &&
@@ -278,6 +326,7 @@ export function cancelDictationDownload(model: SpeechModelId): Promise<void> {
 export async function removeDictationModel(
   model: SpeechModelId,
 ): Promise<void> {
+  setKept(model, false);
   await getDownload(model).remove(() => getEngine(model).release());
 }
 

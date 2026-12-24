@@ -2,6 +2,7 @@ import { createHash, type Hash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as setTimeoutPromise } from "node:timers/promises";
 
 import { type DictationModelStatus } from "@/shared/dictation";
 import {
@@ -47,6 +48,8 @@ export async function removeStrayModels(dir: string): Promise<void> {
 const MB = 1_000_000;
 /** Room left on the disk past the download, so it never fills the last of it. */
 const ROOM_TO_SPARE_BYTES = 200 * MB;
+/** How long Remove waits for whatever reads the model, so one that never lets go holds up nothing after it. */
+const RELEASE_WAIT_MS = ms("30 seconds");
 /** How long a host may send nothing before it is given up on. */
 const STALL_MS = ms("30 seconds");
 
@@ -56,6 +59,7 @@ type Options = {
   log: (line: string) => void;
   model: PinnedModel;
   onChange: () => void;
+  releaseWaitMs?: number;
   stallMs?: number;
 };
 
@@ -76,6 +80,7 @@ export class ModelDownload {
   constructor(options: Options) {
     this.#options = {
       freeBytes: freeBytesAt,
+      releaseWaitMs: RELEASE_WAIT_MS,
       stallMs: STALL_MS,
       ...options,
     };
@@ -121,7 +126,7 @@ export class ModelDownload {
         this.#options.log(`Dictation download stopped: ${messageOf(error)}`);
         return isOutOfSpace(error)
           ? { kind: "stopped", needsMb: 100, reason: "space" }
-          : { kind: "stopped", reason: "connection" };
+          : { kind: "stopped", reason: "interrupted" };
       })
       .then(async (status) => {
         if (abort.signal.aborted) {
@@ -151,8 +156,8 @@ export class ModelDownload {
 
   /**
    * Removes the model once `release` says nothing reads it any longer; until
-   * then it is already gone as far as anything asks, and a quit meanwhile
-   * leaves the rest to the next launch.
+   * then, or for {@link RELEASE_WAIT_MS}, it is already gone as far as anything
+   * asks, and a quit meanwhile leaves the rest to the next launch.
    */
   async remove(release: () => Promise<void>): Promise<void> {
     await this.#work;
@@ -160,7 +165,10 @@ export class ModelDownload {
       return;
     }
     await fs.writeFile(this.#removing, "");
-    this.#work = release()
+    this.#work = Promise.race([
+      release(),
+      setTimeoutPromise(this.#options.releaseWaitMs, undefined, { ref: false }),
+    ])
       .then(() => this.#deleteModel())
       .catch((error: unknown) => {
         this.#options.log(`Dictation not removed yet: ${messageOf(error)}`);
@@ -195,6 +203,10 @@ export class ModelDownload {
     // Its sum was checked before it was given this name.
     if ((await sizeOf(this.path)) === model.bytes) {
       this.#status = { kind: "ready" };
+      return;
+    }
+    if (((await sizeOf(this.#part)) ?? 0) > 0) {
+      this.#status = { kind: "stopped", reason: "interrupted" };
     }
   }
 
@@ -227,6 +239,8 @@ export class ModelDownload {
       await this.#receive(part, signal);
     }
     signal.throwIfAborted();
+    // Left by a removal that couldn't finish, it would delete this file at the next launch.
+    await fs.rm(this.#removing, { force: true });
     await fs.rename(this.#part, this.path);
     return { kind: "ready" };
   }

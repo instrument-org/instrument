@@ -1,4 +1,5 @@
 import { openLogin } from "@/client/atoms/login-modal";
+import { openSettings } from "@/client/atoms/settings-modal";
 import { Button } from "@/client/components/ui/button";
 import {
   Popover,
@@ -22,7 +23,7 @@ import {
   type SpeechModelId,
 } from "@instrument-org/workspace/speech-model";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef } from "react";
 
 /** Where the downloads for dictating on this computer stand, kept current. */
 export function useDictationModels() {
@@ -64,12 +65,16 @@ export function useOfferedDownload(): OfferedDownload | undefined {
 
 /** "Dictate in French", or "Dictate" alone for Auto-detect. */
 export function dictateIn(language: DictationLanguage | undefined): string {
+  return `Dictate${inLanguage(language)}`;
+}
+
+function inLanguage(language: DictationLanguage | undefined): string {
   if (language === undefined) {
-    return "Dictate";
+    return "";
   }
   return language === "multi"
-    ? "Dictate in several languages"
-    : `Dictate in ${DICTATION_LANGUAGES.find(({ code }) => code === language)?.name ?? language}`;
+    ? " in several languages"
+    : ` in ${DICTATION_LANGUAGES.find(({ code }) => code === language)?.name ?? language}`;
 }
 
 /** The download's own buttons, wherever it is shown. */
@@ -107,7 +112,7 @@ export function stoppedWords(
       }
     : {
         line: "Check your connection, then try again.",
-        title: "Couldn’t finish the download",
+        title: "Download interrupted",
       };
 }
 
@@ -121,6 +126,16 @@ export function DictationDownloadPopover({
   dictation: Dictation;
 }) {
   const offered = useOfferedDownload();
+  const isAnswered = offer.isOpen && offered?.status.kind === "ready";
+  const close = useEffectEvent(() => {
+    offer.close();
+  });
+  // Left open, it would come up by itself once there is something to offer again.
+  useEffect(() => {
+    if (isAnswered) {
+      close();
+    }
+  }, [isAnswered]);
   return (
     <Popover
       onOpenChange={(open) => {
@@ -215,7 +230,7 @@ function DownloadState({
     case "stopped": {
       return (
         <DownloadWords {...stoppedWords(status)}>
-          {status.reason === "connection" && (
+          {status.reason === "interrupted" && (
             <Button onClick={cancelAndClose} size="sm" variant="ghost-muted">
               Cancel
             </Button>
@@ -258,22 +273,39 @@ function DownloadWords({
   );
 }
 
-/** Says once that dictation is ready, since the person has likely moved on. */
+/**
+ * Says once that dictation is ready, since the person has likely moved on, and
+ * in which language: a download can pick the computer's for someone who had
+ * picked none.
+ */
 export function DictationReadyToast() {
   const models = useDictationModels();
-  const before = useRef(models);
+  const offered = useOfferedDownload();
+  const before = useRef({ models, offered });
   useEffect(() => {
-    if (
-      models &&
-      SPEECH_MODEL_IDS.some(
-        (id) =>
-          before.current?.[id].kind === "downloading" &&
-          models[id].kind === "ready",
-      )
-    ) {
-      toast.success("Dictation is ready", { id: "dictation-ready" });
+    const was = before.current;
+    before.current = { models, offered };
+    const ready = SPEECH_MODEL_IDS.find(
+      (id) =>
+        was.models?.[id].kind === "downloading" &&
+        models?.[id].kind === "ready",
+    );
+    if (ready === undefined) {
+      return;
     }
-    before.current = models;
-  }, [models]);
+    const isForLanguage = was.offered?.model === ready;
+    toast.success(
+      `Dictation${isForLanguage ? inLanguage(was.offered?.language) : ""} is ready`,
+      {
+        action: {
+          label: "Change language",
+          onClick: () => {
+            openSettings({ setting: "dictation-language", tab: "General" });
+          },
+        },
+        id: "dictation-ready",
+      },
+    );
+  }, [models, offered]);
   return null;
 }

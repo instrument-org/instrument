@@ -17,8 +17,6 @@ import {
   type TakeHere,
   takeHere,
 } from "@/client/lib/dictation-here";
-import { dismissalKey } from "@/client/lib/dismissal-keys";
-import { useDismissals } from "@/client/lib/dismissals";
 import {
   microphoneName,
   resolveMicrophone,
@@ -258,7 +256,6 @@ export function useDictation({
   const [isDownloadOpen, setIsDownloadOpen] = useState(false);
   // The press whose offer is open and not answered yet.
   const openOffer = useRef<Session>(undefined);
-  const { dismiss, dismissals } = useDismissals();
   // Each dictation's toasts are its own, so one box starting or landing never
   // takes away another's Try Again and strands its recording. Each toast gets
   // a fresh id: a toast shown under the id of one still up merges into it,
@@ -283,9 +280,9 @@ export function useDictation({
   const queryClient = useQueryClient();
 
   // Read when a recording starts, not when this rendered.
-  const latest = useRef({ dismissals, hasToken, onText, preferences });
+  const latest = useRef({ hasToken, onText, preferences });
   useLayoutEffect(() => {
-    latest.current = { dismissals, hasToken, onText, preferences };
+    latest.current = { hasToken, onText, preferences };
   });
 
   // The recording in progress, if any, and what it reports to.
@@ -857,7 +854,6 @@ export function useDictation({
       take.end();
     }
     const {
-      dismissals: dismissed,
       hasToken: signedIn,
       onText: deliver,
       preferences: prefs,
@@ -882,14 +878,10 @@ export function useDictation({
     }
     const isHere = press.place === "here";
     // Signed out, the download is the way to dictate, so a press always comes
-    // to it. Signed in it is offered once.
+    // to it. Signed in, only when it is due, and never on the way from Not now.
     const isOffered =
-      press.offered !== undefined &&
-      (signedIn === false ||
-        (offers &&
-          press.offered === "absent" &&
-          dismissed !== undefined &&
-          !dismissed[dismissalKey.dictationDownload]));
+      press.offer !== undefined &&
+      (signedIn === false || (offers && press.offer.isDue));
     if (isOffered) {
       const runs = safe(rpcClient.dictation.here.runs.call()).then(
         ([, answer]) => answer !== false,
@@ -1109,13 +1101,12 @@ export function useDictation({
       isOpen: isDownloadOpen,
       notNow: () => {
         openOffer.current = undefined;
-        dismiss(dismissalKey.dictationDownload);
+        void safe(rpcClient.dictation.here.declineOffer.call());
         setIsDownloadOpen(false);
         void start({ offers: false });
       },
       onDownload: () => {
         openOffer.current = undefined;
-        dismiss(dismissalKey.dictationDownload);
       },
     },
     live,

@@ -33,13 +33,20 @@ export function configOverPort(
     browser: getWorkspaceConfig().browser,
     ...config,
   } as WorkspaceConfig;
+  let isOver = false;
   const { close, config: fromMain } = configThroughMain(served, {
-    // A batch of notices that fails to post fails the test.
+    // A batch of notices that fails to post fails the test. One the test saw
+    // applied may still wait for main's answer as the channel closes.
     failed: (error) => {
-      throw error;
+      if (!isOver) {
+        throw error;
+      }
     },
     start: { ...EVERY_CAPABILITY, ...start },
   });
-  onTestFinished(close);
+  onTestFinished(() => {
+    isOver = true;
+    close();
+  });
   return fromMain;
 }

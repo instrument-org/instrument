@@ -159,6 +159,8 @@ overrides:
 
 patchedDependencies:
   "@extend-ai/react-docx@0.15.5": patches/@extend-ai__react-docx@0.15.5.patch
+  "@extend-ai/react-pptx@0.7.0": patches/@extend-ai__react-pptx@0.7.0.patch
+  "@milkdown/components@7.25.0": patches/@milkdown__components@7.25.0.patch
   "@milkdown/plugin-block@7.25.0": patches/@milkdown__plugin-block@7.25.0.patch
   # Its stream wrapper returns the cancel it passes on, which rejects when a
   # stopped request's body has already failed (`llm-request-stop.test.ts`).
@@ -166,10 +168,14 @@ patchedDependencies:
   # Divides its scrollbar drag's pointer offsets by CSS zoom, so a thumb drag
   # keeps up with the pointer under the app's zoom.
   "@radix-ui/react-scroll-area@1.4.3": patches/@radix-ui__react-scroll-area@1.4.3.patch
+  "@videojs/core@10.9.0": patches/@videojs__core@10.9.0.patch
   conf@14.0.0: patches/conf@14.0.0.patch
   # Generated, never hand-edited: `pnpm scripts:rebuild-just-bash-patch` builds it
   # from patches/just-bash-sources/ (docs/architecture/just-bash-upstream.md).
   just-bash@3.6.4: patches/just-bash@3.6.4.patch
+  # Divides the distance to a selection out of view by CSS zoom, so scrolling to
+  # it lands on it under the app's zoom.
+  prosemirror-view@1.44.4: patches/prosemirror-view@1.44.4.patch
 
 # pnpm 11 defaults this to "install", so every `pnpm run`/`pnpm exec` verifies
 # the store first and silently spawns an install when it looks stale. With

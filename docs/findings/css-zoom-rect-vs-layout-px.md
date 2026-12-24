@@ -1,6 +1,6 @@
 # CSS zoom: mixing rect (on-screen px) with layout px
 
-**Status:** guidance, with an audit heuristic. Every first-party site listed below is fixed; three third-party sites, each minor, are open (Open, below). Kept for the heuristic, which is what a new site needs. Checked 2026-10-02: `studio-command-menu.tsx`, `nav-tasks.tsx` and `welcome-modal.tsx` were deleted with the 1.x window (a73917f45); the other files named below still exist.
+**Status:** guidance, with an audit heuristic. Every site listed below is fixed. Kept for the heuristic, which is what a new site needs. Checked 2026-10-02: `studio-command-menu.tsx`, `nav-tasks.tsx` and `welcome-modal.tsx` were deleted with the 1.x window (a73917f45); the other files named below still exist.
 
 ## Symptom
 
@@ -65,13 +65,12 @@ Content inside an iframe or a `<webview>` is safe: the frame's own clientX, rect
 - Fixed: `composer-dock.tsx` eased a card taking another's place to a rect height set as a layout height.
 - Fixed: the corners a web page and an extension's side panel are cut to (`zoomedRadius`), which stayed at 1x while the frame's own grew.
 
-### Open
+- Fixed: slides (`@extend-ai/react-pptx`). Its virtualizer adds a rect delta to `scrollTop` to find where the list starts, so every resize of a scrolled deck put the start off by `(zoom - 1) x` the distance scrolled. In a 60-slide deck at 125%, a search for slide 50 landed on slide 37, and the slides on screen were blank because others were the ones drawn. The patch divides the delta by the scroller's zoom.
+- Fixed: the Markdown editor's table handles (`@milkdown/components`). A dragged row was drawn a zoom factor too tall and 52px below the pointer at 125%, and dropping it did not move the row; the line that adds a row or column was a zoom factor too long. The patch reads each rect, and the pointer, in layout px.
+- Fixed: scrolling to the caret in the Markdown editor and the composer (`prosemirror-view`'s `scrollRectIntoView`, which adds an on-screen distance to `scrollTop`). In the Markdown editor, Enter or undo with the caret scrolled away left it still out of view, up to 900px past the edge at 125%. Plain typing was fine, since the browser scrolls to that itself. The patch divides the distance by the scroller's zoom, as CodeMirror does.
+- Fixed: the video and audio player's popups (`@videojs/core`'s popover positioner). It writes on-screen px as `left` and `top` of a popup in the zoomed subtree, so at 125% the volume opened 150px to the side and below its button, off the window. The patch turns the rects into the popup's layout px.
 
-Found by reading `node_modules` at 125%, not seen by anyone:
-
-- `@milkdown/components` table block: the row or column drag preview is sized from rects and placed with `e.clientY + (offsetTop - rect.top)`, so it is `zoom x` too big and drifts off the pointer. The drop still lands right (rect-vs-rect hit test).
-- `prosemirror-view` `scrollRectIntoView` adds an on-screen distance to `scrollTop`, so a long jump to a selection overshoots by `(zoom - 1) x` the distance in the Markdown editor and the composer. CodeMirror divides by its scale here; ProseMirror does not. Not reproduced.
-- `@extend-ai/react-pptx`'s virtualizer `scrollMargin` adds a rect delta to `scrollTop`: a few px at most.
+The four patches read `currentCSSZoom`, which is 1 where nothing is zoomed. When one of these libraries moves to a new version, the browser tests that zoom the deck (`pptx-viewer.browser.test.tsx`), the editor (`floats-zoom.browser.test.tsx`) and the player (`media-player.browser.test.tsx`) say whether its patch is still needed: take it out and run them.
 
 ## References
 

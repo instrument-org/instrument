@@ -1,0 +1,84 @@
+diff --git a/dist/default/dom/ui/popover/positioner.js b/dist/default/dom/ui/popover/positioner.js
+index 6c65760c5cd1190fb79125e77cb63180b2164405..cb73e21833abe1f553a85347e0e7c670b72ef757 100644
+--- a/dist/default/dom/ui/popover/positioner.js	
++++ b/dist/default/dom/ui/popover/positioner.js	
+@@ -111,8 +111,11 @@ var PopupPositioner = class {
+ 			x: 0,
+ 			y: 0
+ 		} : getFixedContainingBlockOrigin(options.popup);
+-		const triggerRect = offsetRect(trigger.getBoundingClientRect(), origin);
+-		const boundaryRect = offsetRect(getPositioningBoundaryRect(this.#boundaryElement), origin);
++		// Rects are in on-screen px, and what the popup is placed with in its
++		// own layout px, which differ under a CSS zoom.
++		const zoom = options.popup.currentCSSZoom || 1;
++		const triggerRect = offsetRect(trigger.getBoundingClientRect(), origin, zoom);
++		const boundaryRect = offsetRect(getPositioningBoundaryRect(this.#boundaryElement), origin, zoom);
+ 		const offsets = resolveOffsets(options.popup, options.cssVars);
+ 		const preferredPosition = options.position;
+ 		const measure = () => offsetRect(getPopupPositionRect(options.popup, preferredPosition.side), origin);
+diff --git a/dist/default/dom/ui/popover/positioning.js b/dist/default/dom/ui/popover/positioning.js
+index 5db7b3e1542e1c52eb633662ed4307a36ffc1122..9c062cc193ce26b5179ed4ca40cc30ac78e46326 100644
+--- a/dist/default/dom/ui/popover/positioning.js	
++++ b/dist/default/dom/ui/popover/positioning.js	
+@@ -234,7 +234,7 @@ function isAnchorPositionStale(popup, triggerRect, opts, offsets) {
+ 	const value = computed.getPropertyValue(prop);
+ 	if (!value.endsWith("px")) return false;
+ 	let expected;
+-	if (side === "top") expected = popup.ownerDocument.documentElement.clientHeight - triggerRect.top + offsets.sideOffset;
++	if (side === "top") expected = popup.ownerDocument.documentElement.clientHeight / (popup.currentCSSZoom || 1) - triggerRect.top + offsets.sideOffset;
+ 	else if (side === "bottom") expected = triggerRect.bottom + offsets.sideOffset;
+ 	else expected = (align === "start" ? triggerRect.top : align === "end" ? triggerRect.bottom : triggerRect.top + triggerRect.height / 2) + offsets.alignOffset;
+ 	return Math.abs(Number.parseFloat(value) - expected) > ANCHOR_STALE_TOLERANCE;
+@@ -291,8 +291,8 @@ function getFixedContainingBlockOrigin(popup) {
+ 	};
+ }
+ /** Move a rect into a coordinate space whose origin sits at `origin` in the viewport. */
+-function offsetRect(rect, origin) {
+-	return createDOMRect(rect.left - origin.x, rect.top - origin.y, rect.width, rect.height);
++function offsetRect(rect, origin, zoom = 1) {
++	return createDOMRect((rect.left - origin.x) / zoom, (rect.top - origin.y) / zoom, rect.width / zoom, rect.height / zoom);
+ }
+ function opensInTopLayer(popup) {
+ 	return popup.hasAttribute("popover") && supportsPopoverAPI();
+diff --git a/dist/dev/dom/ui/popover/positioner.js b/dist/dev/dom/ui/popover/positioner.js
+index 25c624739b95ef93c4775b3130a18c9b1ea6a1e3..74c350306951028b7a873236610263cbe1183554 100644
+--- a/dist/dev/dom/ui/popover/positioner.js	
++++ b/dist/dev/dom/ui/popover/positioner.js	
+@@ -111,8 +111,11 @@ var PopupPositioner = class {
+ 			x: 0,
+ 			y: 0
+ 		} : getFixedContainingBlockOrigin(options.popup);
+-		const triggerRect = offsetRect(trigger.getBoundingClientRect(), origin);
+-		const boundaryRect = offsetRect(getPositioningBoundaryRect(this.#boundaryElement), origin);
++		// Rects are in on-screen px, and what the popup is placed with in its
++		// own layout px, which differ under a CSS zoom.
++		const zoom = options.popup.currentCSSZoom || 1;
++		const triggerRect = offsetRect(trigger.getBoundingClientRect(), origin, zoom);
++		const boundaryRect = offsetRect(getPositioningBoundaryRect(this.#boundaryElement), origin, zoom);
+ 		const offsets = resolveOffsets(options.popup, options.cssVars);
+ 		const preferredPosition = options.position;
+ 		const measure = () => offsetRect(getPopupPositionRect(options.popup, preferredPosition.side), origin);
+diff --git a/dist/dev/dom/ui/popover/positioning.js b/dist/dev/dom/ui/popover/positioning.js
+index 88e893c12f515ca3576988ec4856586ce1ec74ec..ca9aff9dbca658c1f14933e0574830c9274d1d34 100644
+--- a/dist/dev/dom/ui/popover/positioning.js	
++++ b/dist/dev/dom/ui/popover/positioning.js	
+@@ -234,7 +234,7 @@ function isAnchorPositionStale(popup, triggerRect, opts, offsets) {
+ 	const value = computed.getPropertyValue(prop);
+ 	if (!value.endsWith("px")) return false;
+ 	let expected;
+-	if (side === "top") expected = popup.ownerDocument.documentElement.clientHeight - triggerRect.top + offsets.sideOffset;
++	if (side === "top") expected = popup.ownerDocument.documentElement.clientHeight / (popup.currentCSSZoom || 1) - triggerRect.top + offsets.sideOffset;
+ 	else if (side === "bottom") expected = triggerRect.bottom + offsets.sideOffset;
+ 	else expected = (align === "start" ? triggerRect.top : align === "end" ? triggerRect.bottom : triggerRect.top + triggerRect.height / 2) + offsets.alignOffset;
+ 	return Math.abs(Number.parseFloat(value) - expected) > ANCHOR_STALE_TOLERANCE;
+@@ -291,8 +291,8 @@ function getFixedContainingBlockOrigin(popup) {
+ 	};
+ }
+ /** Move a rect into a coordinate space whose origin sits at `origin` in the viewport. */
+-function offsetRect(rect, origin) {
+-	return createDOMRect(rect.left - origin.x, rect.top - origin.y, rect.width, rect.height);
++function offsetRect(rect, origin, zoom = 1) {
++	return createDOMRect((rect.left - origin.x) / zoom, (rect.top - origin.y) / zoom, rect.width / zoom, rect.height / zoom);
+ }
+ function opensInTopLayer(popup) {
+ 	return popup.hasAttribute("popover") && supportsPopoverAPI();

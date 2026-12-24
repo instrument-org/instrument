@@ -89,6 +89,8 @@ export class Take {
   #audio = new Float32Array(60 * SAMPLE_RATE);
   readonly #language: string | undefined;
   #live: LiveWords | undefined;
+  readonly #onRead: () => void;
+  readonly #signal: AbortSignal | undefined;
   readonly #model: SpeechModel;
   readonly #pieces: Pieces;
   /** Where the pieces read so far end. */
@@ -102,21 +104,39 @@ export class Take {
     model: SpeechModel,
     language: string | undefined,
     live: LiveWords | undefined,
+    onRead: () => void,
+    signal: AbortSignal | undefined,
   ) {
     this.#model = model;
     this.#language = language;
+    this.#onRead = onRead;
+    this.#signal = signal;
     this.#live = live;
     this.#pieces = model.timesWords ? OVERLAPPING : MEETING;
   }
 
   static async start(
     model: SpeechModel,
-    { language, live }: { language?: string; live: boolean },
+    {
+      language,
+      live,
+      onRead = () => undefined,
+      signal,
+    }: {
+      language?: string;
+      live: boolean;
+      /** Told after every reading, of which a long recording takes many. */
+      onRead?: () => void;
+      /** Gives the take up before the next reading. */
+      signal?: AbortSignal;
+    },
   ): Promise<Take> {
     return new Take(
       model,
       language,
       live ? new LiveWords(await model.openStream()) : undefined,
+      onRead,
+      signal,
     );
   }
 
@@ -294,10 +314,12 @@ export class Take {
     for (const { samples, start } of this.#model.timesWords
       ? [trimSilence(audio)]
       : sentencesIn(audio, speech)) {
+      this.#signal?.throwIfAborted();
       const words = await this.#model.read(
         joinSamples([OPENING_SILENCE, samples, CLOSING_SILENCE]),
         this.#language,
       );
+      this.#onRead();
       readings.push(
         ...words.map((word) => ({
           ...word,

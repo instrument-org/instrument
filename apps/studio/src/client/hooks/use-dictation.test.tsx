@@ -14,6 +14,7 @@ import {
 } from "@/shared/dictation";
 
 import {
+  canCancelDictation,
   type DictationPhase,
   sendDuringDictation,
   useDictation,
@@ -1171,6 +1172,33 @@ describe("dictation on this computer", () => {
     expect(mocks.openLogin).not.toHaveBeenCalled();
     expect(mocks.listen).not.toHaveBeenCalled();
     expect(mocks.transcribe).not.toHaveBeenCalled();
+  });
+
+  it("can be canceled while it is read after Stop, landing nothing", async () => {
+    const { say } = hereMocks([]);
+    let answer: () => void = () => undefined;
+    mocks.here.finish.mockImplementation(
+      () => new Promise<void>((resolve) => (answer = resolve)),
+    );
+    const { onText, result } = setup();
+    await startRecording(result);
+    act(() => {
+      say(new Float32Array([1]));
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(mocks.here.finish).toHaveBeenCalled();
+    });
+    expect(canCancelDictation(result.current.phase)).toBe(true);
+    act(() => {
+      result.current.cancel();
+    });
+    expect(result.current.phase.kind).toBe("idle");
+    expect(mocks.here.listen.mock.calls[0]?.[1].signal.aborted).toBe(true);
+    answer();
+    await act(settled);
+    expect(onText).not.toHaveBeenCalled();
+    expect(mocks.toast.error).not.toHaveBeenCalled();
   });
 
   it("keeps a recording that failed and reads it again here, never by uploading it", async () => {

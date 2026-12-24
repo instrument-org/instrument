@@ -15,32 +15,40 @@ export type EngineProcess = {
   send: (request: EngineRequest) => void;
 };
 
-/** What the app remembers about running the model on this computer. */
+/** What the app remembers about running one model on this computer. */
 export type EngineMemory = {
-  /** The graphics chip failed here with this build, so it is left alone. */
-  processorOnly?: boolean;
+  /** Times in a row that the graphics chip failed and the processor then read the same take. */
+  chipFailures?: number;
 };
 
 /** How long the model stays in memory after the last take, on a computer that may have little. */
 const IDLE_MS = ms("5 minutes");
-/** How long the engine may owe an answer and say nothing before it is taken for stuck. */
-const STUCK_MS = ms("90 seconds");
+/**
+ * How long the engine may owe an answer and say nothing before it is taken for
+ * stuck. It speaks up after every reading, so this is one reading's limit. The
+ * longest is 24 s of Hindi, which took a fast Mac's processor 16 s when it was
+ * busy.
+ */
+const STUCK_ON_CHIP_MS = ms("90 seconds");
+const STUCK_ON_PROCESSOR_MS = ms("5 minutes");
 /** How long a quit waits for the graphics chip to finish what it was given. */
 export const ENGINE_QUIT_WAIT_MS = ms("5 seconds");
-/** Times a process may end under one take before the take is given up on. */
-const TRIES = 2;
+/** A take is read again after its first failure, by the processor, and given up on at this one. */
+const TAKE_FAILURES = 2;
+/** The graphics chip is left alone for the model from this many failures. */
+const CHIP_FAILURES = 2;
 
 type Take = {
   audio: Float32Array[];
+  failures: number;
   finished: boolean;
   language: string | undefined;
   onEvent: (event: DictationHereEvent) => void;
-  tries: number;
 };
 
 type Running = {
-  /** The chip or processor it reads on, once the model is loaded. */
-  device?: string;
+  /** It stands in for the chip, which failed a take, and hasn't read that take yet. */
+  afterChip: boolean;
   ended: Promise<void>;
   process: EngineProcess;
   processorOnly: boolean;
@@ -74,6 +82,12 @@ export class SpeechEngine {
     this.#options = { idleMs: IDLE_MS, ...options };
   }
 
+  /** Whether the model is read with on the graphics chip here. */
+  get usesChip(): boolean {
+    const { memory, usesGraphics } = this.#options;
+    return usesGraphics && (memory.get().chipFailures ?? 0) < CHIP_FAILURES;
+  }
+
   /** Begins a take. Its audio can be given at once, while the model loads. */
   start(
     id: string,
@@ -83,10 +97,10 @@ export class SpeechEngine {
     clearTimeout(this.#idleTimer);
     this.#takes.set(id, {
       audio: [],
+      failures: 0,
       finished: false,
       language,
       onEvent,
-      tries: 0,
     });
     this.#send({ language, live: true, take: id, type: "start" });
   }
@@ -143,28 +157,40 @@ export class SpeechEngine {
   #send(request: EngineRequest): void {
     this.#running ??= this.#begin();
     this.#running.process.send(request);
-    this.#expectAnswer();
+    this.#expectAnswer(this.#running);
   }
 
   /** Every request is answered in the end, if only with `idle`. */
-  #expectAnswer(): void {
-    this.#stuckTimer ??= setTimeout(() => {
-      this.#options.log.warn("Dictation engine is stuck");
-      this.#replace("stuck");
-    }, STUCK_MS);
+  #expectAnswer(running: Running): void {
+    this.#stuckTimer ??= setTimeout(
+      () => {
+        this.#options.log.warn("Dictation engine is stuck");
+        this.#quit(running);
+        if (running.processorOnly) {
+          running.process.kill();
+        }
+        this.#failAll();
+      },
+      running.processorOnly ? STUCK_ON_PROCESSOR_MS : STUCK_ON_CHIP_MS,
+    );
   }
 
   #begin(): Running {
-    const { connect, log, memory, modelPath, usesGraphics } = this.#options;
-    const processorOnly = !usesGraphics || memory.get().processorOnly === true;
+    const { connect, log, modelPath } = this.#options;
+    const afterChip =
+      this.usesChip &&
+      [...this.#takes.values()].some(({ failures }) => failures > 0);
+    const processorOnly = afterChip || !this.usesChip;
     const process = connect({ modelPath: modelPath(), processorOnly });
     const running: Running = {
+      afterChip,
       ended: new Promise((resolve) => {
         process.onEnd((how) => {
           resolve();
           if (this.#running === running) {
             log.warn(`Dictation engine ended: ${how}`);
-            this.#replace(how);
+            this.#letGo();
+            this.#failAll();
           }
         });
       }),
@@ -183,30 +209,40 @@ export class SpeechEngine {
     clearTimeout(this.#stuckTimer);
     this.#stuckTimer = undefined;
     if (event.type !== "idle") {
-      this.#expectAnswer();
+      this.#expectAnswer(running);
     }
     const { log } = this.#options;
     switch (event.type) {
       case "failed": {
         log.warn(`Dictation engine failed a take: ${event.message}`);
         const take = this.#takes.get(event.take);
-        if (take) {
-          this.#tryAgain(event.take, take);
+        if (!take) {
+          break;
+        }
+        take.failures += 1;
+        if (running.processorOnly) {
+          this.#readAgain(event.take, take);
+        } else {
+          this.#quit(running);
+          this.#readAllAgain();
         }
         break;
       }
       case "idle": {
-        this.#endWhenIdle();
+        this.#endWhenIdle(running);
         break;
       }
       case "ready": {
-        running.device = event.device;
         log.info(
           `Dictation engine ready on ${event.device} in ${event.loadMs} ms`,
         );
         break;
       }
+      case "progress": {
+        break;
+      }
       case "text": {
+        this.#learn(running, event.take);
         log.info(
           `Dictation of ${event.seconds.toFixed(1)} s ready ${event.ms} ms after Stop`,
         );
@@ -214,7 +250,7 @@ export class SpeechEngine {
         break;
       }
       case "unusable": {
-        // Its end follows, and with it `#replace`.
+        // Its end follows, and is the failure.
         log.warn(`Dictation engine could not load: ${event.message}`);
         break;
       }
@@ -247,45 +283,52 @@ export class SpeechEngine {
     }
   }
 
-  /** Puts a new process in place of one that ended or stuck, and gives it the takes. */
-  #replace(how: string): void {
-    const running = this.#running;
+  /** Counts the chip's failures from what the processor reads in its place: a take neither can read says nothing about the chip. */
+  #learn(running: Running, take: string): void {
+    const { log, memory } = this.#options;
+    const chipFailures = memory.get().chipFailures ?? 0;
+    if (running.afterChip && (this.#takes.get(take)?.failures ?? 0) > 0) {
+      running.afterChip = false;
+      memory.set({ chipFailures: chipFailures + 1 });
+      if (!this.usesChip) {
+        log.warn("Dictation leaves the graphics chip alone from here on");
+      }
+    } else if (!running.processorOnly && chipFailures > 0) {
+      memory.set({});
+    }
+  }
+
+  /** Forgets the process, so the next request starts another. */
+  #letGo(): void {
     this.#running = undefined;
     clearTimeout(this.#stuckTimer);
     this.#stuckTimer = undefined;
-    if (!running) {
-      return;
+  }
+
+  /** Lets go of a process and asks it to end. On the chip it is only ever asked: see `stop`. */
+  #quit(running: Running): void {
+    this.#letGo();
+    running.process.send({ type: "quit" });
+  }
+
+  /** The process went with every take in it. */
+  #failAll(): void {
+    for (const take of this.#takes.values()) {
+      take.failures += 1;
     }
-    if (how === "stuck") {
-      // Asked, not killed: see `stop`. It ends if it ever comes back.
-      running.process.send({ type: "quit" });
-      if (running.processorOnly) {
-        running.process.kill();
-      }
-    }
-    // One end can be anything. A second under the same take is the chip.
-    const again = [...this.#takes.values()].some((take) => take.tries > 0);
-    if (
-      !running.processorOnly &&
-      (again || how === "stuck" || running.device === undefined)
-    ) {
-      this.#options.memory.set({ processorOnly: true });
-      for (const take of this.#takes.values()) {
-        take.tries = 0;
-      }
-    }
+    this.#readAllAgain();
+  }
+
+  #readAllAgain(): void {
     for (const [id, take] of this.#takes) {
-      this.#tryAgain(id, take);
+      this.#readAgain(id, take);
     }
   }
 
   /** Reads a take again from its start, without the live words that may have been what failed. */
-  #tryAgain(id: string, take: Take): void {
-    take.tries += 1;
-    if (take.tries > TRIES) {
+  #readAgain(id: string, take: Take): void {
+    if (take.failures >= TAKE_FAILURES) {
       this.#forget(id);
-      // The processor failed as well, so the chip was not what was wrong.
-      this.#options.memory.set({});
       take.onEvent({ type: "failed" });
       return;
     }
@@ -303,24 +346,27 @@ export class SpeechEngine {
     }
   }
 
-  #endWhenIdle(): void {
+  #endWhenIdle(running: Running): void {
     clearTimeout(this.#idleTimer);
-    if (this.#takes.size === 0) {
-      this.#idleTimer = setTimeout(() => {
-        void this.#end();
-      }, this.#options.idleMs);
-      this.#idleTimer.unref();
+    if (this.#takes.size > 0) {
+      return;
     }
+    // The next take goes to the chip again.
+    if (running.processorOnly && this.usesChip) {
+      void this.#end();
+      return;
+    }
+    this.#idleTimer = setTimeout(() => {
+      void this.#end();
+    }, this.#options.idleMs);
+    this.#idleTimer.unref();
   }
 
   async #end(): Promise<void> {
     const running = this.#running;
-    this.#running = undefined;
     clearTimeout(this.#idleTimer);
-    clearTimeout(this.#stuckTimer);
-    this.#stuckTimer = undefined;
     if (running) {
-      running.process.send({ type: "quit" });
+      this.#quit(running);
       await running.ended;
     }
   }

@@ -34,6 +34,8 @@ export type EngineEvent =
   | { message: string; take: string; type: "failed" }
   /** Everything asked so far is done. */
   | { type: "idle" }
+  /** One more stretch has been read. */
+  | { type: "progress" }
   /** The model could not be loaded; the process ends. */
   | { message: string; type: "unusable" };
 

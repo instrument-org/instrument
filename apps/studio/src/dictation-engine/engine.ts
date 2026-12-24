@@ -52,11 +52,19 @@ let quitting = false;
 /** Ends a long read early on the way out, between two steps of the chip. */
 const quit = new AbortController();
 
+/** What gives up each take in hand or waiting, so a cancel cuts in on a long read. */
+const givingUp = new Map<string, AbortController>();
+
 function receive(request: EngineRequest): void {
   if (request.type === "quit") {
     quitting = true;
     quit.abort();
   } else {
+    if (request.type === "start") {
+      givingUp.set(request.take, new AbortController());
+    } else if (request.type === "cancel") {
+      givingUp.get(request.take)?.abort();
+    }
     inbox.push(request);
   }
   wake?.();
@@ -203,6 +211,7 @@ async function run(start: EngineStart): Promise<void> {
   const end = (id: string) => {
     takes.get(id)?.take.stopLiveWords();
     takes.delete(id);
+    givingUp.delete(id);
   };
 
   /** One request, with every stretch of audio waiting behind it heard at once. */
@@ -216,7 +225,14 @@ async function run(start: EngineStart): Promise<void> {
       }
       takes.set(request.take, {
         behind: 0,
-        take: await Take.start(model, { language: request.language, live }),
+        take: await Take.start(model, {
+          language: request.language,
+          live,
+          onRead: () => {
+            send({ type: "progress" });
+          },
+          signal: givingUp.get(request.take)?.signal,
+        }),
       });
       return;
     }

@@ -25,6 +25,7 @@ import { app, utilityProcess } from "electron";
 import os from "node:os";
 import path from "node:path";
 
+import { killProcess } from "./kill-process";
 import {
   ModelDownload,
   pinnedModel,
@@ -43,7 +44,7 @@ import {
  */
 
 /** Whether this computer has a graphics chip the engine can use. */
-const USES_GRAPHICS = process.platform === "darwin" && process.arch === "arm64";
+const HAS_CHIP = process.platform === "darwin" && process.arch === "arm64";
 
 const downloads = new Map<SpeechModelId, ModelDownload>();
 const engines = new Map<SpeechModelId, SpeechEngine>();
@@ -88,9 +89,14 @@ function getEngine(model: SpeechModelId): SpeechEngine {
           logger.warn(line);
         },
       },
-      memory: { get: readMemory, set: writeMemory },
+      memory: {
+        get: () => readMemory(model),
+        set: (memory) => {
+          writeMemory(model, memory);
+        },
+      },
       modelPath: () => getDownload(model).path,
-      usesGraphics: USES_GRAPHICS,
+      usesGraphics: HAS_CHIP,
     });
     engines.set(model, engine);
   }
@@ -98,16 +104,26 @@ function getEngine(model: SpeechModelId): SpeechEngine {
 }
 
 /** What was learned with this build on this processor; another may do better. */
-function readMemory(): EngineMemory {
-  const kept = getMachineState().get("dictationEngine");
-  return kept?.learnedOn === learnedOn() ? kept : {};
+function readMemory(model: SpeechModelId): EngineMemory {
+  return { chipFailures: chipFailures()[model] };
 }
 
-function writeMemory(memory: EngineMemory): void {
+function writeMemory(model: SpeechModelId, memory: EngineMemory): void {
   getMachineState().set("dictationEngine", {
-    ...memory,
+    chipFailures: Object.fromEntries(
+      SPEECH_MODEL_IDS.map((id) => [
+        id,
+        (id === model ? memory : readMemory(id)).chipFailures ?? 0,
+      ]),
+    ),
     learnedOn: learnedOn(),
   });
+  publisher.publish("dictation.model-changed", null);
+}
+
+function chipFailures(): Record<string, number | undefined> {
+  const kept = getMachineState().get("dictationEngine");
+  return kept?.learnedOn === learnedOn() ? (kept.chipFailures ?? {}) : {};
 }
 
 function learnedOn(): string {
@@ -135,7 +151,9 @@ function forkEngine(start: Omit<EngineStart, "detectorPath">): EngineProcess {
   });
   return {
     kill: () => {
-      child.kill();
+      if (!isEnded) {
+        killProcess(child);
+      }
     },
     onEnd: (listener) => {
       child.once("exit", (code) => {
@@ -167,9 +185,15 @@ export async function dictationHereState(): Promise<DictationHereState> {
       english,
       european,
       hindi,
+      multilingual,
       // Whisper reads 30 seconds however short the recording: 24 seconds of
       // processor time on a fast Mac.
-      multilingual: USES_GRAPHICS ? multilingual : { kind: "unavailable" },
+      ...(!getEngine("multilingual").usesChip && {
+        multilingual: {
+          isDownloaded: multilingual.kind === "ready",
+          kind: "unavailable",
+        },
+      }),
     },
     systemLanguage: dictationLanguageOf(
       app.getPreferredSystemLanguages()[0] ?? app.getLocale(),

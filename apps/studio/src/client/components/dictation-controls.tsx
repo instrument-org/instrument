@@ -15,6 +15,7 @@ import {
 } from "@/client/components/ui/tooltip";
 import {
   type Dictation,
+  canCancelDictation,
   isDictating,
   useDictation,
 } from "@/client/hooks/use-dictation";
@@ -165,8 +166,8 @@ function DownloadRing() {
 
 /**
  * Throws the recording away, as a round ✕ ahead of the wave, away from Stop.
- * Only while there is audio to lose: once it has been sent there is nothing
- * here to discard, so it goes invisible but keeps its place, and nothing
+ * Only while there is something to stop: once a recording has been sent there
+ * is nothing here to discard, so it goes invisible but keeps its place, and nothing
  * beside it moves as the words land.
  */
 function DictationCancel({
@@ -185,7 +186,7 @@ function DictationCancel({
   if (!isDictating(phase)) {
     return null;
   }
-  const spent = phase.kind === "transcribing";
+  const spent = !canCancelDictation(phase);
   return (
     <Tooltip>
       <TooltipTrigger asChild>

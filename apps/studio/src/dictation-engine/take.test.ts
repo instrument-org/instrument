@@ -155,6 +155,26 @@ describe("Take", () => {
     expect(model.read.mock.calls.length).toBeLessThan(10);
   });
 
+  it("tells of every reading, and reads no further once given up", async () => {
+    const { model } = fakeModel();
+    const giveUp = new AbortController();
+    let readings = 0;
+    const take = await Take.start(model, {
+      live: false,
+      onRead: () => {
+        readings += 1;
+        if (readings === 3) {
+          giveUp.abort();
+        }
+      },
+      signal: giveUp.signal,
+    });
+    await take.hear(recording(120, steady(120)));
+    await expect(take.finish()).rejects.toThrow();
+    expect(readings).toBe(3);
+    expect(model.read).toHaveBeenCalledTimes(3);
+  });
+
   it("does not read a silent pause again", async () => {
     const { model } = fakeModel();
     const take = await Take.start(model, { live: false });

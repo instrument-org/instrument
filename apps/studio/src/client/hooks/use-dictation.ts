@@ -161,12 +161,12 @@ export type DictationPhase =
   | { asking?: true; kind: "starting" }
   /**
    * `live` while the stream settles its last words, rather than the whole
-   * take being transcribed.
+   * take being transcribed; `here` while a take is read on this computer.
    */
-  | { kind: "transcribing"; live?: true };
+  | { here?: true; kind: "transcribing"; live?: true };
 
 export type Dictation = {
-  /** Throws the recording away. Only while starting or recording. */
+  /** Throws the recording away, while {@link canCancelDictation} says so. */
   cancel: () => void;
   /** The microphone's popover about dictating on this computer. */
   download: {
@@ -219,6 +219,15 @@ const takesUnderway = new Set<{ end: () => void }>();
 /** Whether a dictation is in progress, from the press until its words land. */
 export function isDictating(phase: DictationPhase): boolean {
   return phase.kind !== "idle";
+}
+
+/** Whether there is something Cancel would stop: a recording that has been sent is out of its hands. */
+export function canCancelDictation(phase: DictationPhase): boolean {
+  return (
+    phase.kind === "starting" ||
+    phase.kind === "recording" ||
+    (phase.kind === "transcribing" && phase.here === true)
+  );
 }
 
 /**
@@ -527,13 +536,21 @@ export function useDictation({
     report(problem, retryKept);
   };
 
+  /** The take being read on this computer after its Stop. */
+  const reading = useRef<TakeHere>(undefined);
+
   /** The words of a take on this computer, in the box or in a toast's way of getting them. */
   const landHere = async (
     take: TakeHere,
     deliver: (text: string) => void,
     onLanded?: () => void,
   ) => {
+    reading.current = take;
     const text = await take.finish();
+    if (reading.current !== take) {
+      return;
+    }
+    reading.current = undefined;
     clearLive();
     setPhase({ kind: "idle" });
     if (text === undefined) {
@@ -594,8 +611,11 @@ export function useDictation({
       return;
     }
     busy.current = true;
-    setPhase({ kind: "transcribing" });
     const { audio, deliver, onLanded } = take;
+    setPhase({
+      kind: "transcribing",
+      ...(!(audio instanceof Blob) && { here: true }),
+    });
     void (
       audio instanceof Blob
         ? transcribe(audio, deliver, onLanded)
@@ -633,6 +653,7 @@ export function useDictation({
     const streaming = stream?.status === "live";
     setPhase({
       kind: "transcribing",
+      ...(current.here && { here: true }),
       // Words already in the box stay there until the final ones land.
       ...((streaming || current.here?.hasWords()) && {
         live: true,
@@ -688,6 +709,14 @@ export function useDictation({
   };
 
   const cancel = () => {
+    if (reading.current) {
+      reading.current.cancel();
+      reading.current = undefined;
+      kept.current = undefined;
+      clearLive();
+      setPhase({ kind: "idle" });
+      return;
+    }
     const current = session.current;
     if (!current) {
       return;

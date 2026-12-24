@@ -55,13 +55,13 @@ const MachineStateSchema = z.object({
   deviceId: z.string().optional(),
   hardwareId: z.string().optional(),
   /**
-   * What running the speech model here has shown (`EngineMemory`), and the
+   * What running each speech model here has shown (`EngineMemory`), and the
    * build and processor it was shown on.
    */
   dictationEngine: z
     .object({
+      chipFailures: z.record(z.string(), z.number()).optional(),
       learnedOn: z.string(),
-      processorOnly: z.boolean().optional(),
     })
     .optional()
     .catch(undefined),

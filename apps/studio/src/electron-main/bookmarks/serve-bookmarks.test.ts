@@ -245,12 +245,15 @@ describe("a window's changes sent while a launch's upgrades run, and the app qui
       fs.mkdtempSync(path.join(os.tmpdir(), "bookmarks-waiting-")),
     );
     const { devicesDir } = workspaceLayout(main.folder);
+    // The other device's clock, which it stamps each change with.
+    let thereNow = Date.now();
     const there = createBookmarkStore({
       onChange: () => undefined,
       store: await openSyncedStore({
         device: THERE,
         devicesDir,
         domain: "bookmarks",
+        now: () => thereNow,
         watch: false,
       }),
     });
@@ -270,13 +273,12 @@ describe("a window's changes sent while a launch's upgrades run, and the app qui
       seq: 1,
     });
     // The other device renamed it after the Mac's change was made.
-    vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ["Date"] });
+    thereNow = Date.now() + 60_000;
     await there.apply({
       client: "there",
       ops: [{ id: KEPT.id, title: "From the phone", type: "rename" }],
       seq: 2,
     });
-    vi.useRealTimers();
 
     const second = await launch(Promise.resolve());
     await second.bookmarks.openBookmarks(HERE);

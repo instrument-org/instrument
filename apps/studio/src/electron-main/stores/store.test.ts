@@ -196,7 +196,7 @@ describe("remembering reads", () => {
       expect(onDisk(store)).toMatchObject({ name: "third" });
     });
 
-    it.fails("writes again after a write that failed", async () => {
+    it("writes again after a write that failed", async () => {
       const store = open();
       const rename = vi.spyOn(fs, "renameSync").mockImplementationOnce(() => {
         throw Object.assign(new Error("EPERM"), { code: "EPERM" });

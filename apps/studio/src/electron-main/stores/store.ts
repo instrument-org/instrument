@@ -41,6 +41,10 @@ const waiting = new Map<string, Waiting>();
 /** Each file's latest write, so an earlier one still on its way never lands over it. */
 const latest = new Map<string, number>();
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** Writes that failed in a row, which space out the tries after them. */
+let failuresInARow = 0;
+/** The longest wait before writing again after failed writes. */
+const RETRY_MAX_MS = 30_000;
 /** Set once the process is exiting, after which every write is made at once. */
 let isExiting = false;
 
@@ -89,12 +93,23 @@ function flushLater() {
     const isLatest = () => latest.get(file) === write;
     void writeLater(file, entry, isLatest)
       .then((isWritten) => {
+        failuresInARow = 0;
         if (isWritten && waiting.get(file) === entry) {
           waiting.delete(file);
         }
       })
       .catch((error: unknown) => {
         logger.error(`Could not write the store ${file}`, error);
+        // Tried again later, as Windows gives up a file another program
+        // holds (EBUSY, EPERM) once it lets go.
+        failuresInARow += 1;
+        if (timer === undefined) {
+          timer = setTimeout(
+            flushLater,
+            Math.min(STORE_WRITE_DELAY_MS * 2 ** failuresInARow, RETRY_MAX_MS),
+          );
+          timer.unref();
+        }
       })
       .finally(() => {
         entry.isWriting = false;

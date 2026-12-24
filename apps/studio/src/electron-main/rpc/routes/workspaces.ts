@@ -322,7 +322,11 @@ const remove = devOnly
     // say what is its own.
     const ownMachineDir = machineDirOwnedBy(getUserDataDir(), listing);
     if (listing.isReachable) {
-      await trashAndLocate(workspaceLayout(listing.path).dataDir);
+      // Gone already from a folder still there, which the Trash refuses.
+      const { dataDir } = workspaceLayout(listing.path);
+      if (fs.existsSync(dataDir)) {
+        await trashAndLocate(dataDir);
+      }
       removeFolderIfEmpty(listing.path);
     }
     // The sign-ins go with the workspace, so the platform session behind

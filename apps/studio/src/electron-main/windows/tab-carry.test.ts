@@ -1372,7 +1372,7 @@ describe("a tab moved from a menu", () => {
     expect(closeEmptiedWindow).toHaveBeenCalledWith(other);
   });
 
-  it.fails("leaves its strip settled when that window closes before the spare is up", async () => {
+  it("leaves its strip settled when that window closes before the spare is up", async () => {
     const spare = openedOnlyNow();
     const moved = moveTabNow({
       isOnlyTab: false,

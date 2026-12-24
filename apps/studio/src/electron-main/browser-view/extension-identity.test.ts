@@ -65,7 +65,7 @@ describe("launchWebAuthFlow", () => {
 
   // Electron reports the page left as a main-frame load that failed with
   // ERR_ABORTED when something in it was still loading.
-  it.fails("goes on when a page sends the person on before it has all loaded", async () => {
+  it("goes on when a page sends the person on before it has all loaded", async () => {
     const answer = `https://${ID}.chromiumapp.org/#access_token=abc`;
     const signedIn = flow?.(
       { extension: { id: ID, name: "Notes" } },

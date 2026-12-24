@@ -340,7 +340,7 @@ describe("workspaces.remove", () => {
     expect(ids()).toEqual(["default"]);
   });
 
-  it.fails("takes a workspace whose .instrument folder is gone off the list", async () => {
+  it("takes a workspace whose .instrument folder is gone off the list", async () => {
     expect(
       await place({
         create: true,

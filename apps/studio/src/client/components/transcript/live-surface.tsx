@@ -115,7 +115,8 @@ function PageShot({
           // no earlier opacity for a transition to start from.
           loaded === url &&
             settled !== url &&
-            "animate-in duration-[240ms] fade-in-0 motion-reduce:animate-none",
+            // The duration alone would have every property transition too.
+            "animate-in transition-none duration-[240ms] fade-in-0 motion-reduce:animate-none",
         )}
         data-page-picture={page}
         draggable={false}

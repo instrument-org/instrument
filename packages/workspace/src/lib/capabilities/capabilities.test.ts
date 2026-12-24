@@ -294,14 +294,36 @@ describe("the generated command line", () => {
     expect(result).toMatchObject({ exitCode, stderr, stdout: "" });
   });
 
-  it.each([[[]], [["help"]], [["echo", "--help"]], [["-h"]]])(
+  it.each([[[]], [["help"]], [["-h"]]])(
     "prints the usage for %j",
     async (args) => {
       const result = await cli(args);
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toMatch(/^ {2}instrument test echo /);
+      expect(result.stdout).toContain("instrument test cli-only");
     },
   );
+
+  it("prints one subcommand's usage for --help after it", async () => {
+    const result = await cli(["cli-only", "--help"]);
+    expect(result).toMatchObject({
+      exitCode: 0,
+      stdout: "  instrument test cli-only\n      Never in a script.\n",
+    });
+  });
+
+  it("takes the word stdin can give as a flag too, and only once", async () => {
+    const flagged = await cli(["echo", "beacon", "--data", '{"from":"flag"}']);
+    expect(JSON.parse(flagged.stdout)).toMatchObject({
+      data: { from: "flag" },
+    });
+    const twice = await cli(["echo", "beacon", "{}", "--data", "{}"]);
+    expect(twice).toMatchObject({
+      exitCode: 1,
+      stderr:
+        'instrument test: the data was given twice, as "{}" and as --data.\n',
+    });
+  });
 
   it("refuses a subcommand it does not have, with the usage", async () => {
     const result = await cli(["frob"]);

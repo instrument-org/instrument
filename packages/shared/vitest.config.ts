@@ -5,6 +5,7 @@ export default defineConfig({
     clearMocks: true,
     // Shared machine: see apps/studio/vitest.config.ts.
     maxWorkers: process.env.CI ? undefined : "25%",
+    globalSetup: ["../../scripts/test-turn.ts"],
     exclude: ["node_modules"],
   },
 });

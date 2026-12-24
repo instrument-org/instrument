@@ -113,6 +113,7 @@ export default defineConfig({
     // (every core but one per run) lets a handful of runs exhaust its memory.
     // CI has the machine to itself; `--maxWorkers` on the command line wins.
     maxWorkers: process.env.CI ? undefined : "25%",
+    globalSetup: ["../../scripts/test-turn.ts"],
     // On CI a test that passed only on a retry is named with the errors of its
     // failed attempts. It fails the run only on a landing's run and only in a
     // file the landing changes (ci.yml lists them in LANDING_CHANGED_FILES);

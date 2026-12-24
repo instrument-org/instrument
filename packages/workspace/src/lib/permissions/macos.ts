@@ -10,6 +10,7 @@ import { type Asker, type AskingCall, recordAsk } from "../chat/asks";
 import { listFolder } from "../chat/folder-look";
 import { scriptedApps } from "../mac-apps/bundled-apps";
 import { getWorkspaceConfig } from "../workspace-config";
+import { isOtherAppsContainer } from "./account-can-write";
 import { type MacApp } from "./apps";
 import { ABOVE_REPLY_BOX } from "../screen-words";
 
@@ -200,16 +201,17 @@ export function macosRefusedFolders(): string[] {
 
 /**
  * The card a folder macOS refused takes: one the person can open from the
- * card, or one only Full Disk Access opens (Mail's or Messages' folder, an
- * app's container), which Instrument never asks for, so its card offers no
- * way in.
+ * card (another app's container among them), or one only Full Disk Access
+ * opens (Mail's or Messages' folder, an Apple app's container), which
+ * Instrument never asks for, so its card offers no way in.
  */
 export function macosRefusalStatus(
   hostPath: string,
 ): "macos-private" | "macos-refused" {
-  return macosGuardedRoot(hostPath) === undefined
-    ? "macos-private"
-    : "macos-refused";
+  return macosGuardedRoot(hostPath) !== undefined ||
+    isOtherAppsContainer(hostPath)
+    ? "macos-refused"
+    : "macos-private";
 }
 
 /**

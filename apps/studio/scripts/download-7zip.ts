@@ -185,7 +185,26 @@ async function vendor(target: Target) {
       );
     }
   } finally {
-    rmSync(extractDir, { force: true, recursive: true });
+    removeScratch(extractDir);
+  }
+}
+
+/**
+ * Removes a temp folder the download used, retrying while Windows still
+ * holds a program it just ran there (Defender scans `7zr.exe` after it
+ * exits), and leaving it to the system's temp cleanup when that outlasts
+ * the retries: the binaries are already copied by then.
+ */
+function removeScratch(dir: string): void {
+  try {
+    rmSync(dir, {
+      force: true,
+      maxRetries: 10,
+      recursive: true,
+      retryDelay: 200,
+    });
+  } catch (error) {
+    console.warn(`Could not remove ${dir}: ${String(error)}`);
   }
 }
 

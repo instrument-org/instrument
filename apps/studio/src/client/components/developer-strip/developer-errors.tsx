@@ -200,14 +200,14 @@ function ErrorsPanel({
                   variant="destructive"
                 >
                   <TrashIcon />
-                  Clear all errors
+                  Clear All Errors
                 </DropdownMenuItem>
                 {onViewLog && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onSelect={onViewLog}>
                       <FileTextIcon />
-                      Open diagnostic log
+                      Open Diagnostic Log
                     </DropdownMenuItem>
                   </>
                 )}

@@ -45,6 +45,8 @@
       "files": ["src/client/**"],
       "rules": {
         "studio/curly-apostrophes": "error",
+        "studio/menu-title-case": "error",
+        "studio/settled-terms": "error",
         "studio/missing-from-presence": [
           "error",
           {
@@ -57,6 +59,19 @@
         ],
         "studio/float-outside-tab": "error",
         "studio/scroll-fade": "error"
+      }
+    },
+    {
+      // Files that list a menu's rows as data.
+      "files": [
+        "src/client/components/window/command-menu-commands.tsx",
+        "src/client/components/window/folder-menu.tsx",
+        "src/electron-main/menus/**",
+        "src/shared/link-menu.ts",
+        "src/shared/menu-actions.ts"
+      ],
+      "rules": {
+        "studio/menu-title-case": ["error", { "labels": true }]
       }
     },
     {
@@ -83,6 +98,8 @@
       "files": ["**/*.test.*"],
       "rules": {
         "studio/curly-apostrophes": "off",
+        "studio/menu-title-case": "off",
+        "studio/settled-terms": "off",
         "studio/missing-from-presence": "off"
       }
     },
@@ -91,7 +108,9 @@
       // render fixtures.
       "files": ["src/client/routes/debug/**", "**/*.test.*"],
       "rules": {
-        "studio/scroll-fade": "off"
+        "studio/menu-title-case": "off",
+        "studio/scroll-fade": "off",
+        "studio/settled-terms": "off"
       }
     },
     {

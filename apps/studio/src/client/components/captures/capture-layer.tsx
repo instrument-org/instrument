@@ -421,21 +421,21 @@ export function CaptureLayer() {
                         void copyImage(thumbnail);
                       }}
                     >
-                      Copy image
+                      Copy Image
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => {
                         void copyCaptureText(thumbnail, "agent");
                       }}
                     >
-                      Copy for an agent
+                      Copy for an Agent
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onSelect={() => {
                         void copyCaptureText(thumbnail, "path");
                       }}
                     >
-                      Copy path
+                      Copy Path
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

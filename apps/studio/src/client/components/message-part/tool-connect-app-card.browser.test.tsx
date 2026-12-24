@@ -167,7 +167,7 @@ describe.each([720, 380])("a web app's row in a %spx chat", (width) => {
 });
 
 describe.each([720, 380])("a sign-in's row in a %spx chat", (width) => {
-  it.each(["Sign in with Safari", "Sign in here"])(
+  it.each(["Sign in with Safari", "Sign in Here"])(
     "keeps the button last, off, with Cancel before it and never under a second press, after %s",
     async (way) => {
       await showCard(width, ["mail"]);

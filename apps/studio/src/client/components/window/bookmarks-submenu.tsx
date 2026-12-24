@@ -115,7 +115,7 @@ export function BookmarksSubmenu({
                 }}
               >
                 <span className="size-4" />
-                Open all in new tabs
+                Open All in New Tabs
               </DropdownMenuItem>
             </>
           )}

@@ -292,7 +292,7 @@ export function MainModelList({
   });
   return (
     <RadioGroup
-      aria-label="Main model"
+      aria-label="Default model"
       className={cn("grid-cols-[minmax(0,1fr)] gap-0", className)}
       onValueChange={choice.setPicked}
       value={chosen ?? ""}

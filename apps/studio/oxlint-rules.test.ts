@@ -1136,3 +1136,63 @@ new RuleTester({
     `const key = name.toLocaleLowerCase();`,
   ],
 });
+
+const menuTitleCase = plugin.rules["menu-title-case"];
+if (!menuTitleCase) {
+  throw new Error("The plugin has no studio/menu-title-case rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("menu-title-case", menuTitleCase, {
+  invalid: [
+    ...[
+      "const row = <DropdownMenuItem>Fit width</DropdownMenuItem>;",
+      "const row = <Menu.CheckboxMenuItem><Icon /> delete</Menu.CheckboxMenuItem>;",
+      "const row = <ContextMenuItem>{many ? `Delete ${count} rows` : 'Delete Row'}</ContextMenuItem>;",
+      "const row = <DropdownMenuSubTrigger>New skill…</DropdownMenuSubTrigger>;",
+    ].map((code) => ({ code, errors: [{ messageId: "lowercase" }] })),
+    {
+      code: `const rows = [{ label: "Close other tabs" }];`,
+      errors: [{ messageId: "lowercase" }],
+      options: [{ labels: true }],
+    },
+  ],
+  valid: [
+    "const row = <DropdownMenuItem>Open All in New Tabs</DropdownMenuItem>;",
+    "const row = <DropdownMenuItem>Open in iCloud Drive</DropdownMenuItem>;",
+    "const row = <DropdownMenuItem>Save as .csv</DropdownMenuItem>;",
+    "const row = <DropdownMenuItem>{`Rename “${name || 'column'}”`}</DropdownMenuItem>;",
+    "const row = <DropdownMenuItem disabled>No closed tabs</DropdownMenuItem>;",
+    "const row = <DropdownMenuItem>{project.name}</DropdownMenuItem>;",
+    "const row = <DropdownMenuItem><span>last used today</span></DropdownMenuItem>;",
+    "const button = <Button>Add column</Button>;",
+    `const rows = [{ label: "Close other tabs" }];`,
+  ],
+});
+
+const settledTerms = plugin.rules["settled-terms"];
+if (!settledTerms) {
+  throw new Error("The plugin has no studio/settled-terms rule");
+}
+
+new RuleTester({
+  languageOptions: { parserOptions: { lang: "tsx" } },
+}).run("settled-terms", settledTerms, {
+  invalid: [
+    "const line = <p>Programs run by the agent can see file names.</p>;",
+    "const line = <p>{listed ? 'You were logged out.' : other}</p>;",
+    "const image = <img alt='The window, as the agent saw it' />;",
+    "const row = { title: `Couldn’t log in to ${site}` };",
+    "toast.error('Couldn’t start the background task');",
+    "const line = <p>Includes our models.</p>;",
+  ].map((code) => ({ code, errors: [{ messageId: "term" }] })),
+  valid: [
+    "const line = <p>Open Instrument when you log in to this computer.</p>;",
+    "const line = <DropdownMenuItem>Copy for an Agent</DropdownMenuItem>;",
+    "const note = `Tell the agent about ${file}`;",
+    "log.info('the agent closed its tab');",
+    "const row = <Row className='log in' />;",
+    "const line = <p>Your models haven’t loaded yet.</p>;",
+  ],
+});

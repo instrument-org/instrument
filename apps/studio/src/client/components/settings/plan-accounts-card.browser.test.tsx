@@ -118,7 +118,7 @@ describe("plan account cards", () => {
       screen.getByRole("button", { name: "Other ways to sign in" }),
     );
     await userEvent.click(
-      page.getByRole("menuitem", { name: "Copy sign-in link" }),
+      page.getByRole("menuitem", { name: "Copy Sign-in Link" }),
     );
     await expect
       .element(

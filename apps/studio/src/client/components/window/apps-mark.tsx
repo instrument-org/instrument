@@ -88,7 +88,7 @@ export function AppsMark({
             }}
           >
             <ShapesIcon className="size-4 text-foreground/70" />
-            All apps
+            All Apps
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

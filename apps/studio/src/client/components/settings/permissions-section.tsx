@@ -292,7 +292,7 @@ export function PermissionsSection() {
         <Alert role="note" variant="note">
           <InfoIcon />
           <p>
-            {`On Windows, ${APP_NAME}’s built-in tools follow this list, but programs the agent runs, including its Python and Node scripts, can reach any file you can.`}{" "}
+            {`On Windows, ${APP_NAME}’s built-in tools follow this list, but programs it runs, including its Python and Node scripts, can reach any file you can.`}{" "}
             <Button asChild variant="inline-link">
               <ExternalLink
                 addReferral={false}
@@ -702,13 +702,12 @@ function EveryChatCanUse({
             {isWindows() ? (
               <p>
                 {listed
-                  ? "Programs run by the agent can see file names in Other apps’ files, and in a folder set to Ask first when you’ve allowed a folder inside it. Opening a file still requires your permission."
-                  : "Programs run by the agent can see file names in a folder set to Ask first when you’ve allowed a folder inside it. Opening a file still requires your permission."}
+                  ? `Programs run by ${APP_NAME} can see file names in Other apps’ files, and in a folder set to Ask first when you’ve allowed a folder inside it. Opening a file still requires your permission.`
+                  : `Programs run by ${APP_NAME} can see file names in a folder set to Ask first when you’ve allowed a folder inside it. Opening a file still requires your permission.`}
               </p>
             ) : listed ? (
               <p>
-                Programs run by the agent can see file names, sizes and dates in
-                Other apps’ files. Opening a file requires your permission.
+                {`Programs run by ${APP_NAME} can see file names, sizes and dates in Other apps’ files. Opening a file requires your permission.`}
               </p>
             ) : null}
           </SettingsCardPart>

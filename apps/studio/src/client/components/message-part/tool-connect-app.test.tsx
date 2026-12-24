@@ -1301,7 +1301,7 @@ describe("the card asking for several apps", () => {
 
   it.each([
     ["Sign in with Safari", "external", "Finish signing in with Safari"],
-    ["Sign in here", "app", "Finish signing in on the page that opened"],
+    ["Sign in Here", "app", "Finish signing in on the page that opened"],
   ])(
     "%s opens there and says where the wait is",
     async (name, opensIn, line) => {

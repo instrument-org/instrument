@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-24T16:44:54.000Z",
-  "entriesHash": "c117e8c5069c8651",
+  "revision": "2026-12-24T17:35:28.000Z",
+  "entriesHash": "cf7ec099cca4149e",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -203,6 +203,28 @@
         "Who signed up this week?"
       ],
       "docsUrl": "https://github.com/ActiveCampaign/activecampaign-plugin"
+    },
+    {
+      "slug": "acuity-scheduling",
+      "name": "Acuity Scheduling",
+      "tagline": "Appointments clients book themselves.",
+      "benefit": "check your appointments and open times",
+      "description": "Acuity Scheduling, from Squarespace, lets clients book and pay for appointments and classes: the calendar, availability, client details, and payments. Reached on the web: the user signs in to acuityscheduling.com in Instrument's browser.",
+      "domain": "acuityscheduling.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.acuityscheduling.com",
+      "category": "calendar",
+      "tier": "listed",
+      "examples": [
+        "Who’s booked for tomorrow?",
+        "What openings do I have this week?",
+        "Which clients haven’t booked again?"
+      ],
+      "aliases": [
+        "Acuity",
+        "Squarespace Scheduling"
+      ]
     },
     {
       "slug": "adidas",
@@ -2466,6 +2488,39 @@
       ]
     },
     {
+      "slug": "are-na",
+      "name": "Are.na",
+      "tagline": "Channels of links, images, and notes.",
+      "benefit": "search your channels and add to them",
+      "description": "Are.na is a place to save links, images, files, and text as blocks, arranged in channels that are open, closed, or private.",
+      "domain": "are.na",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Are.na MCP server",
+          "endpoint": "https://mcp.are.na/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "home": "https://www.are.na",
+      "signIn": "https://www.are.na/log-in",
+      "category": "design",
+      "tier": "listed",
+      "examples": [
+        "Which channels do I have?",
+        "What did I save most recently?",
+        "Add this link to one of my channels"
+      ],
+      "docsUrl": "https://github.com/aredotna/mcp"
+    },
+    {
       "slug": "arlo",
       "name": "Arlo",
       "tagline": "Cameras, recordings, and modes.",
@@ -2482,6 +2537,25 @@
         "What did my cameras record today?",
         "Which cameras are on my account?",
         "What mode is my system in?"
+      ]
+    },
+    {
+      "slug": "artwork-archive",
+      "name": "Artwork Archive",
+      "tagline": "An inventory for artists and collectors.",
+      "benefit": "look up your artwork, sales, and contacts",
+      "description": "Artwork Archive keeps an art inventory for artists, collectors, and organizations: pieces, locations, contacts, and sales, with a public profile and private rooms for showing work. Reached on the web: the user signs in to artworkarchive.com in Instrument's browser.",
+      "domain": "artworkarchive.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.artworkarchive.com",
+      "signIn": "https://www.artworkarchive.com/logins/sign_in",
+      "category": "design",
+      "tier": "listed",
+      "examples": [
+        "Which pieces are still available?",
+        "What did I sell this year?",
+        "Where is each piece right now?"
       ]
     },
     {
@@ -3675,6 +3749,24 @@
       ]
     },
     {
+      "slug": "big-cartel",
+      "name": "Big Cartel",
+      "tagline": "Online stores for artists and makers.",
+      "benefit": "check your orders and update products",
+      "description": "Big Cartel runs a small online store for artists and makers: products, orders, inventory, and discounts. People log in with their shop’s address or email. Reached on the web: the user signs in to bigcartel.com in Instrument's browser.",
+      "domain": "bigcartel.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://my.bigcartel.com",
+      "category": "stores",
+      "tier": "listed",
+      "examples": [
+        "Which orders still need to ship?",
+        "Which products are low in stock?",
+        "What sold best this month?"
+      ]
+    },
+    {
       "slug": "bigcommerce",
       "name": "BigCommerce",
       "tagline": "Store orders, products, and customers.",
@@ -4732,6 +4824,28 @@
       "docsUrl": "https://www.busymac.com/docs/busycontacts/mcp.md",
       "category": "mail",
       "tier": "listed"
+    },
+    {
+      "slug": "buy-me-a-coffee",
+      "name": "Buy Me a Coffee",
+      "tagline": "Support and memberships for creators.",
+      "benefit": "see your supporters and members",
+      "description": "Buy Me a Coffee lets fans pay a creator through a page of their own: one-time support, memberships, and a shop. Reached on the web: the user signs in to buymeacoffee.com in Instrument's browser.",
+      "domain": "buymeacoffee.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://studio.buymeacoffee.com",
+      "signIn": "https://buymeacoffee.com/login",
+      "category": "stores",
+      "tier": "listed",
+      "examples": [
+        "Who supported me this month?",
+        "How many members do I have?",
+        "Draft a post for my members"
+      ],
+      "aliases": [
+        "BMC"
+      ]
     },
     {
       "slug": "cal-com",
@@ -6076,6 +6190,27 @@
       ]
     },
     {
+      "slug": "clipchamp",
+      "name": "Clipchamp",
+      "tagline": "Microsoft’s video editor.",
+      "benefit": "edit videos and add captions",
+      "description": "Clipchamp is Microsoft’s online video editor: recording, templates, stock footage, AI voiceovers, and automatic captions. Personal accounts sign in at app.clipchamp.com; work and school accounts have a sign-in of their own. Reached on the web: the user signs in to clipchamp.com in Instrument's browser.",
+      "domain": "clipchamp.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.clipchamp.com",
+      "category": "design",
+      "tier": "listed",
+      "examples": [
+        "Which video projects do I have?",
+        "Add captions to my last video",
+        "Start a slideshow from these photos"
+      ],
+      "aliases": [
+        "Microsoft Clipchamp"
+      ]
+    },
+    {
       "slug": "close",
       "name": "Close",
       "tagline": "Leads, calls, and email for small sales teams.",
@@ -6702,6 +6837,25 @@
         "When is my utility bill due?",
         "How much energy did I use last month?",
         "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "cosmos",
+      "name": "Cosmos",
+      "tagline": "Saved inspiration in collections.",
+      "benefit": "find what you saved and sort it into collections",
+      "description": "Cosmos is a visual search and inspiration site: a signed-in person saves images and other finds into collections, alone or with others, and searches by color or by a similar image. Reached on the web: the user signs in to cosmos.so in Instrument's browser.",
+      "domain": "cosmos.so",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.cosmos.so",
+      "signIn": "https://www.cosmos.so/login",
+      "category": "design",
+      "tier": "listed",
+      "examples": [
+        "Which collections do I have?",
+        "What did I save this week?",
+        "Find images like the ones in my last collection"
       ]
     },
     {
@@ -8615,6 +8769,24 @@
       ]
     },
     {
+      "slug": "dropmark",
+      "name": "Dropmark",
+      "tagline": "Links, files, and notes in visual collections.",
+      "benefit": "find, add and organize what’s in your collections",
+      "description": "Dropmark keeps links, images, files, and notes in visual collections, private or shared: a signed-in person creates collections, uploads files, adds links and text, and edits titles and descriptions. Stacks need a paid plan. Reached on the web: the user signs in to dropmark.com in Instrument's browser.",
+      "domain": "dropmark.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.dropmark.com",
+      "category": "files",
+      "tier": "listed",
+      "examples": [
+        "Which collections do I have?",
+        "What did I save most recently?",
+        "Add these images to a new private collection"
+      ]
+    },
+    {
       "slug": "dropout",
       "name": "Dropout",
       "tagline": "Shows, episodes, and subscription.",
@@ -9644,6 +9816,24 @@
       ]
     },
     {
+      "slug": "faire",
+      "name": "Faire",
+      "tagline": "Wholesale buying and selling.",
+      "benefit": "track wholesale orders and find brands",
+      "description": "Faire is a wholesale marketplace: independent shops order from brands, track deliveries, and pay invoices, and brands sell to shops from a portal of their own. Reached on the web: the user signs in to faire.com in Instrument's browser.",
+      "domain": "faire.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.faire.com",
+      "category": "stores",
+      "tier": "listed",
+      "examples": [
+        "Which wholesale orders arrive this week?",
+        "Which invoices are due soon?",
+        "Reorder what I bought last time from this brand"
+      ]
+    },
+    {
       "slug": "fal",
       "name": "fal",
       "tagline": "Run image, video, and audio models and collect the file.",
@@ -10395,6 +10585,38 @@
       ]
     },
     {
+      "slug": "flodesk",
+      "name": "Flodesk",
+      "tagline": "Marketing emails and subscribers.",
+      "benefit": "see how your emails did and manage subscribers",
+      "description": "Flodesk sends marketing emails: email designs, subscribers, segments, forms, workflows, and checkouts, with results for each.",
+      "domain": "flodesk.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Flodesk MCP server",
+          "endpoint": "https://mcp.flodesk.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "home": "https://app.flodesk.com",
+      "category": "marketing",
+      "tier": "listed",
+      "examples": [
+        "How did my last email do?",
+        "Who are my most engaged subscribers?",
+        "How many subscribers joined this month?"
+      ],
+      "docsUrl": "https://www.flodesk.com/mcp"
+    },
+    {
       "slug": "flosports",
       "name": "FloSports",
       "tagline": "Live events, replays, and subscription.",
@@ -11068,6 +11290,38 @@
       ]
     },
     {
+      "slug": "genially",
+      "name": "Genially",
+      "tagline": "Interactive presentations, quizzes, and games.",
+      "benefit": "make and translate interactive presentations",
+      "description": "Genially makes interactive courses, presentations, quizzes, and games, kept in folders and shared by link. Making one with AI uses the account’s AI credits.",
+      "domain": "genially.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Genially MCP server",
+          "endpoint": "https://mcp.genially.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "home": "https://app.genially.com",
+      "category": "design",
+      "tier": "listed",
+      "examples": [
+        "Which geniallys did I edit recently?",
+        "Make a quiz from these notes",
+        "Translate my last presentation into Spanish"
+      ],
+      "docsUrl": "https://developers.genially.com/"
+    },
+    {
       "slug": "genspark",
       "name": "Genspark",
       "tagline": "Agent tasks, files, and credits.",
@@ -11341,6 +11595,38 @@
         "Why did my last pipeline fail?",
         "What issues are assigned to me?"
       ]
+    },
+    {
+      "slug": "givebutter",
+      "name": "Givebutter",
+      "tagline": "Fundraising, donations, and donors.",
+      "benefit": "check donations, donors, and campaigns",
+      "description": "Givebutter runs fundraising for nonprofits, schools, and teams: campaigns, donation forms, events, auctions, contacts, and recurring gifts. Its MCP server only reads.",
+      "domain": "givebutter.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Givebutter MCP server",
+          "endpoint": "https://mcp.givebutter.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "home": "https://dashboard.givebutter.com",
+      "category": "stores",
+      "tier": "listed",
+      "examples": [
+        "How much did we raise in the last 30 days?",
+        "Who are our newest donors?",
+        "Which campaign raised the most?"
+      ],
+      "docsUrl": "https://docs.givebutter.com/ai-connectors/overview"
     },
     {
       "slug": "glassdoor",
@@ -13510,6 +13796,24 @@
       "signIn": "https://www.homedepot.com/auth/view/signin"
     },
     {
+      "slug": "homebase",
+      "name": "Homebase",
+      "tagline": "Shifts, time clocks, and payroll.",
+      "benefit": "check your shifts, hours, and timesheets",
+      "description": "Homebase manages hourly teams at small businesses: schedules, time clocks, timesheets, payroll, and hiring. What a person sees depends on their role. Reached on the web: the user signs in to joinhomebase.com in Instrument's browser.",
+      "domain": "joinhomebase.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.joinhomebase.com",
+      "category": "tasks",
+      "tier": "listed",
+      "examples": [
+        "When do I work this week?",
+        "Who’s on the schedule tomorrow?",
+        "How many hours did the team work last week?"
+      ]
+    },
+    {
       "slug": "homes",
       "name": "Homes.com",
       "tagline": "Saved homes, searches, and alerts.",
@@ -13551,6 +13855,39 @@
         "What service is due on my car?",
         "Are there recalls on my car?"
       ]
+    },
+    {
+      "slug": "honeybook",
+      "name": "HoneyBook",
+      "tagline": "Clients, contracts, and invoices.",
+      "benefit": "check your projects, contracts, and invoices",
+      "description": "HoneyBook runs client work for small businesses: inquiries, projects, proposals, contracts, invoices, payments, and scheduling.",
+      "domain": "honeybook.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "HoneyBook MCP server",
+          "endpoint": "https://mcp.api.honeybook.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "home": "https://app.honeybook.com",
+      "signIn": "https://app.honeybook.com/app/login",
+      "category": "sales",
+      "tier": "listed",
+      "examples": [
+        "Which open invoices are overdue?",
+        "What projects do I have booked this month?",
+        "Which contracts are waiting for a signature?"
+      ],
+      "docsUrl": "https://help.honeybook.com/en/articles/16381018-set-up-the-honeybook-connector"
     },
     {
       "slug": "hoopla",
@@ -14336,6 +14673,25 @@
       ]
     },
     {
+      "slug": "instapaper",
+      "name": "Instapaper",
+      "tagline": "Articles saved to read later.",
+      "benefit": "find and sort the articles you saved",
+      "description": "Instapaper saves web pages to read later: a signed-in person has unread, liked, and archived articles, folders, and highlights. Reached on the web: the user signs in to instapaper.com in Instrument's browser.",
+      "domain": "instapaper.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.instapaper.com/u",
+      "signIn": "https://www.instapaper.com/user/login",
+      "category": "notes",
+      "tier": "listed",
+      "examples": [
+        "What’s in my unread list?",
+        "Which saved articles are quick reads?",
+        "Save this page to read later"
+      ]
+    },
+    {
       "slug": "interactive-brokers",
       "name": "Interactive Brokers",
       "tagline": "Portfolio, positions, and market data.",
@@ -14484,6 +14840,25 @@
         "Which stocks are on the IBD 50 today?",
         "What rating does IBD give my holdings?",
         "When does my subscription renew?"
+      ]
+    },
+    {
+      "slug": "invoice-simple",
+      "name": "Invoice Simple",
+      "tagline": "Invoices and estimates.",
+      "benefit": "send invoices and see who still owes you",
+      "description": "Invoice Simple makes invoices and estimates for small businesses, and keeps their clients, items, expenses, and reports. Reached on the web: the user signs in to invoicesimple.com in Instrument's browser.",
+      "domain": "invoicesimple.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.invoicesimple.com",
+      "signIn": "https://app.invoicesimple.com/login",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "Which invoices are unpaid?",
+        "Draft an invoice for my last client",
+        "How much did I bill this month?"
       ]
     },
     {
@@ -15273,6 +15648,25 @@
       "examples": [
         "Which clips did I generate this week?",
         "Find the most recent video I made."
+      ]
+    },
+    {
+      "slug": "ko-fi",
+      "name": "Ko-fi",
+      "tagline": "Tips, memberships, and a shop for creators.",
+      "benefit": "see your supporters and shop orders",
+      "description": "Ko-fi lets supporters pay a creator through a page of their own: tips, memberships, a shop, and commissions, paid out through PayPal or Stripe. Reached on the web: the user signs in to ko-fi.com in Instrument's browser.",
+      "domain": "ko-fi.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://ko-fi.com",
+      "signIn": "https://ko-fi.com/account/login",
+      "category": "stores",
+      "tier": "listed",
+      "examples": [
+        "Who supported me this month?",
+        "Do I have any new shop orders?",
+        "Draft a thank-you post for my supporters"
       ]
     },
     {
@@ -16417,6 +16811,24 @@
       ]
     },
     {
+      "slug": "manychat",
+      "name": "Manychat",
+      "tagline": "Automated replies on social apps.",
+      "benefit": "check your automations and conversations",
+      "description": "Manychat automates conversations on Instagram, WhatsApp, TikTok, and Messenger: automations, contacts, and an inbox of chats. Reached on the web: the user signs in to manychat.com in Instrument's browser.",
+      "domain": "manychat.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.manychat.com",
+      "category": "marketing",
+      "tier": "listed",
+      "examples": [
+        "Which automations are running?",
+        "Which conversations need a reply?",
+        "How many new contacts did I get this week?"
+      ]
+    },
+    {
       "slug": "marketwatch",
       "name": "MarketWatch",
       "tagline": "Watchlists, articles, and subscription.",
@@ -17218,6 +17630,24 @@
       ]
     },
     {
+      "slug": "milanote",
+      "name": "Milanote",
+      "tagline": "Visual boards for creative projects.",
+      "benefit": "add notes, links, and images to your boards",
+      "description": "Milanote organizes creative projects on visual boards of notes, images, links, files, and to-do lists, shared with a team or clients. Reached on the web: the user signs in to milanote.com in Instrument's browser.",
+      "domain": "milanote.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.milanote.com",
+      "category": "design",
+      "tier": "listed",
+      "examples": [
+        "Which boards do I have?",
+        "Summarize the notes on this board",
+        "Add these links to my moodboard"
+      ]
+    },
+    {
       "slug": "mileiq",
       "name": "MileIQ",
       "tagline": "Drives, mileage, and reports.",
@@ -17951,6 +18381,24 @@
         "Who are my newest DNA matches?",
         "What record matches came in for my tree?",
         "How many people are in my tree?"
+      ]
+    },
+    {
+      "slug": "mymind",
+      "name": "mymind",
+      "tagline": "A private place for notes, bookmarks, and images.",
+      "benefit": "find things you saved without sorting them",
+      "description": "mymind keeps notes, bookmarks, images, quotes, highlights, and articles in one private place and sorts them on its own, so a person finds them by searching. Reached on the web: the user signs in to mymind.com in Instrument's browser.",
+      "domain": "mymind.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://access.mymind.com",
+      "category": "notes",
+      "tier": "listed",
+      "examples": [
+        "What did I save this week?",
+        "Find the quotes I saved",
+        "Save this page to my mind"
       ]
     },
     {
@@ -20910,6 +21358,25 @@
       ]
     },
     {
+      "slug": "pixieset",
+      "name": "Pixieset",
+      "tagline": "Client galleries for photographers.",
+      "benefit": "check your galleries and client favorites",
+      "description": "Pixieset runs a photography business: client galleries for sharing, proofing, and selling photos, a website, and a studio manager for bookings, contracts, and invoices. Reached on the web: the user signs in to pixieset.com in Instrument's browser.",
+      "domain": "pixieset.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://galleries.pixieset.com",
+      "signIn": "https://accounts.pixieset.com/login/",
+      "category": "files",
+      "tier": "listed",
+      "examples": [
+        "Which galleries did I share recently?",
+        "Which photos did my client pick as favorites?",
+        "Do I have any new store orders?"
+      ]
+    },
+    {
       "slug": "pizza-hut",
       "name": "Pizza Hut",
       "tagline": "Orders, rewards, and saved addresses.",
@@ -20926,6 +21393,24 @@
         "What did I order last time?",
         "How many rewards points do I have?",
         "Where is my order?"
+      ]
+    },
+    {
+      "slug": "plan-to-eat",
+      "name": "Plan to Eat",
+      "tagline": "Recipes, meal plans, and grocery lists.",
+      "benefit": "plan your meals and build a grocery list",
+      "description": "Plan to Eat saves recipes from any website, plans meals on a calendar, and makes a grocery list sorted by aisle. Needs a subscription after a free trial. Reached on the web: the user signs in to plantoeat.com in Instrument's browser.",
+      "domain": "plantoeat.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.plantoeat.com",
+      "category": "food",
+      "tier": "listed",
+      "examples": [
+        "What’s planned for dinner this week?",
+        "What’s on my grocery list?",
+        "Save this recipe and plan it for Friday"
       ]
     },
     {
@@ -21777,6 +22262,24 @@
       "category": "passwords",
       "tier": "listed",
       "rank": 16
+    },
+    {
+      "slug": "prowritingaid",
+      "name": "ProWritingAid",
+      "tagline": "Grammar checks and writing reports.",
+      "benefit": "check your grammar, style, and pacing",
+      "description": "ProWritingAid helps storytellers plan, write, and edit: grammar checks, writing reports, rephrasing, and critiques of a chapter or a whole story. Reached on the web: the user signs in to prowritingaid.com in Instrument's browser.",
+      "domain": "prowritingaid.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.prowritingaid.com",
+      "category": "notes",
+      "tier": "listed",
+      "examples": [
+        "Check this chapter for grammar mistakes",
+        "Which words do I overuse?",
+        "What did my last critique say?"
+      ]
     },
     {
       "slug": "proxyman",
@@ -22635,6 +23138,25 @@
       ]
     },
     {
+      "slug": "reedsy",
+      "name": "Reedsy",
+      "tagline": "A writing studio and marketplace for authors.",
+      "benefit": "outline, draft, and format your book",
+      "description": "Reedsy is for authors: Reedsy Studio plans, drafts, edits, and typesets a book, and the marketplace finds editors, designers, and marketers. Reached on the web: the user signs in to reedsy.com in Instrument's browser.",
+      "domain": "reedsy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://reedsy.com",
+      "signIn": "https://auth.reedsy.com",
+      "category": "notes",
+      "tier": "listed",
+      "examples": [
+        "Summarize the chapters I’ve drafted",
+        "What’s on my outline board?",
+        "Do I have replies from any editors?"
+      ]
+    },
+    {
       "slug": "reelshort",
       "name": "ReelShort",
       "tagline": "Dramas, episodes, and coins.",
@@ -22740,6 +23262,24 @@
         "When is my electric bill due?",
         "How much electricity did I use last month?",
         "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "remarkable",
+      "name": "reMarkable",
+      "tagline": "Documents from your paper tablet.",
+      "benefit": "find and send files to your paper tablet",
+      "description": "reMarkable makes paper tablets for notes and documents: a signed-in person sees the files synced from their tablet, and imports more to it. Reached on the web: the user signs in to remarkable.com in Instrument's browser.",
+      "domain": "remarkable.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://my.remarkable.com",
+      "category": "notes",
+      "tier": "listed",
+      "examples": [
+        "Which notebooks did I change this week?",
+        "Send this PDF to my tablet",
+        "Find my notes from Monday’s meeting"
       ]
     },
     {
@@ -23701,6 +24241,39 @@
       ]
     },
     {
+      "slug": "savee",
+      "name": "Savee",
+      "tagline": "Visual inspiration on boards.",
+      "benefit": "search your saves and build boards",
+      "description": "Savee is a curated place for visual inspiration: a signed-in person saves images and video to boards, follows people, and searches the public library. Its MCP server needs a paid Savee plan.",
+      "domain": "savee.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste. Needs a paid Savee plan."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Savee MCP server",
+          "endpoint": "https://mcp.savee.com/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "home": "https://savee.com",
+      "signIn": "https://savee.com/login/",
+      "category": "design",
+      "tier": "listed",
+      "examples": [
+        "What have I been saving lately?",
+        "Which boards do I have?",
+        "Describe the style of my newest board"
+      ],
+      "docsUrl": "https://docs.savee.com/mcp/install"
+    },
+    {
       "slug": "scite",
       "name": "Scite",
       "tagline": "Citations in context: how a paper has been cited.",
@@ -24159,6 +24732,24 @@
         "Where is my order?",
         "What did I order last time?",
         "When does my membership renew?"
+      ]
+    },
+    {
+      "slug": "shootproof",
+      "name": "ShootProof",
+      "tagline": "Photo galleries, sales, and contracts.",
+      "benefit": "check your galleries, orders, and invoices",
+      "description": "ShootProof helps photographers deliver and sell photos: client galleries, orders, invoices, and contracts. Reached on the web: the user signs in to shootproof.com in Instrument's browser.",
+      "domain": "shootproof.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://studio.shootproof.com",
+      "category": "files",
+      "tier": "listed",
+      "examples": [
+        "Which galleries are expiring soon?",
+        "What orders came in this week?",
+        "Which invoices are unpaid?"
       ]
     },
     {
@@ -24892,6 +25483,25 @@
       ]
     },
     {
+      "slug": "smugmug",
+      "name": "SmugMug",
+      "tagline": "Photo storage, galleries, and sales.",
+      "benefit": "organize your galleries and check your sales",
+      "description": "SmugMug stores photos in galleries and folders on a person’s own site, private or shared, and sells prints and downloads. Reached on the web: the user signs in to smugmug.com in Instrument's browser.",
+      "domain": "smugmug.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.smugmug.com",
+      "signIn": "https://www.smugmug.com/auth/login",
+      "category": "files",
+      "tier": "listed",
+      "examples": [
+        "Which galleries do I have?",
+        "Which galleries are public?",
+        "What sold this month?"
+      ]
+    },
+    {
       "slug": "smule",
       "name": "Smule",
       "tagline": "Recordings, profile, and subscription.",
@@ -25601,6 +26211,24 @@
         "When is my electric bill due?",
         "How much electricity did I use last month?",
         "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "standard-notes",
+      "name": "Standard Notes",
+      "tagline": "End-to-end encrypted notes.",
+      "benefit": "find and write your private notes",
+      "description": "Standard Notes is an end-to-end encrypted notes app: plain and rich text, tasks, spreadsheets, code, and files, organized with tags and synced between devices. Its web app opens without an account, and signing in brings a person’s notes. Reached on the web: the user signs in to standardnotes.com in Instrument's browser.",
+      "domain": "standardnotes.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.standardnotes.com",
+      "category": "notes",
+      "tier": "listed",
+      "examples": [
+        "Find my note about the lease",
+        "Which notes did I change this week?",
+        "Start a checklist for my trip"
       ]
     },
     {
@@ -28029,6 +28657,38 @@
       ]
     },
     {
+      "slug": "ticket-tailor",
+      "name": "Ticket Tailor",
+      "tagline": "Event tickets and check-ins.",
+      "benefit": "check ticket sales and manage your events",
+      "description": "Ticket Tailor sells event tickets from a person’s own box office: events, ticket types, orders, discounts, and check-ins.",
+      "domain": "tickettailor.com",
+      "authMethods": [
+        {
+          "type": "oauth2",
+          "label": "OAuth 2.0",
+          "note": "Signs in with OAuth in the browser. Its page asks for a Ticket Tailor API key, made in Settings > API."
+        }
+      ],
+      "interfaces": [
+        {
+          "format": "mcp",
+          "name": "Ticket Tailor MCP server",
+          "endpoint": "https://mcp.tickettailor.ai/mcp",
+          "auth": "oauth"
+        }
+      ],
+      "home": "https://app.tickettailor.com",
+      "category": "stores",
+      "tier": "listed",
+      "examples": [
+        "How many tickets have I sold?",
+        "Which events are coming up?",
+        "Who ordered tickets today?"
+      ],
+      "docsUrl": "https://developers.tickettailor.com/docs/mcp/"
+    },
+    {
       "slug": "ticketmaster",
       "name": "Ticketmaster",
       "tagline": "Tickets, orders, and favorite artists.",
@@ -28568,6 +29228,24 @@
         "What's on my watchlist?",
         "Which alerts do I have set?",
         "What chart layouts have I saved?"
+      ]
+    },
+    {
+      "slug": "trainingpeaks",
+      "name": "TrainingPeaks",
+      "tagline": "Training plans and workout data.",
+      "benefit": "check your training plan and recent workouts",
+      "description": "TrainingPeaks is for endurance athletes and coaches: a calendar of planned and finished workouts, training plans, and charts of fitness and fatigue. Reached on the web: the user signs in to trainingpeaks.com in Instrument's browser.",
+      "domain": "trainingpeaks.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.trainingpeaks.com",
+      "category": "life",
+      "tier": "listed",
+      "examples": [
+        "What’s my workout today?",
+        "How did last week’s training go?",
+        "What does my coach have planned this week?"
       ]
     },
     {

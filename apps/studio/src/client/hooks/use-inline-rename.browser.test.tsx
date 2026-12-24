@@ -16,7 +16,7 @@ function Name({ onSave }: { onSave: (next: string) => Promise<void> }) {
   );
 }
 
-it.fails("saves a name once when Return is pressed in the field", async () => {
+it("saves a name once when Return is pressed in the field", async () => {
   let saved = () => {};
   const onSave = vi.fn(
     () =>
@@ -39,4 +39,18 @@ it.fails("saves a name once when Return is pressed in the field", async () => {
     .element(page.getByRole("button", { name: "Rename" }))
     .toBeVisible();
   expect(onSave).toHaveBeenCalledOnce();
+});
+
+it("puts the name back when the field is left blank", async () => {
+  const onSave = vi.fn(() => Promise.resolve());
+  await renderInBrowser(<Name onSave={onSave} />);
+  await userEvent.click(page.getByRole("button", { name: "Rename" }));
+  await userEvent.clear(page.getByLabelText("Name"));
+
+  await userEvent.click(document.body);
+
+  await expect
+    .element(page.getByRole("button", { name: "Rename" }))
+    .toBeVisible();
+  expect(onSave).not.toHaveBeenCalled();
 });

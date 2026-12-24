@@ -339,14 +339,16 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### AK. Duplicate submits on `NewChatView`/`HelpPage` and `ChatConversation`, plus unconditional capture-phase `Cmd+E` swallow and `useInlineRename` bugs
 
-- Status: open
+- Status: (2) and (3) fixed; (1)'s re-sent file comments and (4) open
 - Impact: medium (duplicate chats and duplicate file-comment sends; broken Milkdown inline-code `Cmd+E` and modal bypass; double rename RPCs and stuck-open blank rename input)
 - Fix size: tiny-small
 - Where: [help-page.tsx:167-190](/apps/studio/src/client/components/help/help-page.tsx#L167-L190), [new-chat-view.tsx:997-1075](/apps/studio/src/client/components/window/new-chat-view.tsx#L997-L1075), [chat.tsx:1402-1523](/apps/studio/src/client/components/task/chat.tsx#L1402-L1523), [use-window-commands.ts:267-275](/apps/studio/src/client/components/window/use-window-commands.ts#L267-L275), [use-inline-rename.ts:46-84](/apps/studio/src/client/hooks/use-inline-rename.ts#L46-L84), [use-dictation.ts:469-521](/apps/studio/src/client/hooks/use-dictation.ts#L469-L521)
 - What: (1) `HelpPage` and `NewChatView` pass `isLoading={false}`, `startingIds` is async `useState`, and `HelpPage` mints a fresh `ulid()` on every submit, so rapid double-Enter spawns two chats and two runs; in `ChatConversation`, `asks` pills stay live and `isLoading={false}` during async `sendContext()`, letting a second Enter re-send the same file comments. (2) `useWindowCommands` calls capture-phase `event.preventDefault()` on `CmdOrCtrl+E` unconditionally without checking whether `editPage` exists or `!isWindowHeld()`, breaking Milkdown `Mod-e` inline code everywhere and toggling `editPage` behind modals. (3) `useInlineRename` lacks a synchronous save guard (Enter disables the focused input, firing `onBlur` -> second `save()`) and leaves a cleared non-blank rename input stuck open on blur. (4) `useDictation` retains `onLanded` across retries (auto-sending retried transcriptions without review) and leaves `sendWhenLanded` armed across draft switches.
 - Fix: guard `startChat` with a synchronous ref keyed by draft/tab and hide taken asks during `sendContext()`; gate `Cmd+E` on `!isWindowHeld()` and an existing `editPage` handler; add a `savingRef` guard and `cancel()` on blank blur in `useInlineRename`; drop `onLanded` in `kept.current` and clear `sendWhenLanded` on draft change.
 - Verification: traced statically.
-- Note: (1)'s double Enter on a new tab or Help is fixed in `73d5eb1fa`; (1)'s re-sent file comments and (2) to (4) are still open.
+- Note: (1)'s double Enter on a new tab or Help is fixed in `73d5eb1fa`; (1)'s re-sent file comments and (4) are still open.
+- Note: (2) went with the page editor (`9e58d65f0`): no window chord takes Cmd+E. (3) is fixed and reproduced by browser tests: one save for Return, and a blank name put back as the field is left.
+- Decision (2026-12-23): (4)'s retried take sending on its own once it lands stays as it is.
 
 ### AL. Smaller verified reliability bugs in Electron main and browser views
 

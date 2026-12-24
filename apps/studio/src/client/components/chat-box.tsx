@@ -33,7 +33,8 @@ export function ChatBox({
 
 /**
  * A box's icon, its title and what is under it. The icon stands bare in 20px,
- * drawn at 18px or as an app's own logo.
+ * drawn at 18px or as an app's own logo. A box with none starts its words at
+ * its own edge.
  */
 export function ChatBoxHead({
   children,
@@ -48,14 +49,14 @@ export function ChatBoxHead({
   className?: string;
   /** What stands at the right edge: a time, a count, a way to close it. */
   end?: ReactNode;
-  icon: ReactNode;
+  icon?: ReactNode;
   /** Sets `end` in the middle of the box's height rather than beside the title. */
   isCentered?: boolean;
   title: ReactNode;
 }) {
   return (
     <div className={cn("flex min-w-0 items-start gap-2.5", className)}>
-      <ChatBoxIcon>{icon}</ChatBoxIcon>
+      {icon === undefined ? null : <ChatBoxIcon>{icon}</ChatBoxIcon>}
       <div className="min-w-0 flex-1">
         <div className="text-sm leading-5 font-medium text-pretty">{title}</div>
         {children}

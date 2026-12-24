@@ -50,6 +50,10 @@ export async function copyFolderPath(hostPath: string) {
   }
 }
 
+/** A row with a thin edge naming one thing in a chat's box: its icon in 28px, its name, and a line under it. */
+export const OUTLINED_ROW_CLASS =
+  "flex min-h-12.5 min-w-0 items-center gap-2.5 rounded-lg border border-border py-1.5 pr-3 pl-2";
+
 /**
  * A folder wherever a list names one: its mark and its own name over its
  * path, the control the list needs at the end, and one menu that opens it in
@@ -61,9 +65,9 @@ export async function copyFolderPath(hostPath: string) {
  * that is more than one folder, or that names itself, passes its own `mark`
  * and `line`; `indent` sets a folder under the place it is in.
  * `variant="settings"` makes it a row of a settings card, as `SettingsRow`
- * draws one, and `variant="outlined"` a one-line row with a thin edge, its
- * path after its name and no mark, for a box in a chat whose own icon is the
- * folder's (Show in Files is at that row's end); `showInFilesButton={false}` leaves out the button a row
+ * draws one, and `variant="outlined"` a row with a thin edge, for a box in a
+ * chat (`OUTLINED_ROW_CLASS`), whose name takes a second line where it needs
+ * one; `showInFilesButton={false}` leaves out the button a row
  * without `onOpen` shows under the pointer, for a list with its own ⋯.
  */
 export function FolderRow({
@@ -103,13 +107,11 @@ export function FolderRow({
   const rowClass = settings
     ? cn(SETTINGS_ROW_CLASS, "min-w-0")
     : outlined
-      ? "flex h-9 min-w-0 items-center gap-2 rounded-lg border border-border pr-1 pl-2.5"
+      ? OUTLINED_ROW_CLASS
       : "flex min-w-0 items-center gap-3 p-3";
   const lineClass = settings
     ? "text-caption text-muted-foreground"
-    : outlined
-      ? "min-w-16 flex-1 basis-0 text-xs text-faint-foreground"
-      : "text-xs text-muted-foreground";
+    : "text-xs text-muted-foreground";
   const iCloudName = useICloudFolderName(path);
   const label = name ?? iCloudName ?? folderLabel(path);
   const openInFiles = () => {
@@ -134,8 +136,8 @@ export function FolderRow({
       </Tooltip>
     ) : null;
   const nameClass = cn(
-    "truncate",
-    outlined ? "text-[13px] font-medium" : "text-sm",
+    "text-sm",
+    outlined ? "line-clamp-2 leading-5 wrap-anywhere" : "truncate",
     settings && "leading-5 font-medium",
   );
   const body = (
@@ -143,18 +145,17 @@ export function FolderRow({
       {indent ? (
         <ArrowElbowDownRightIcon className="-mr-1 ml-4 size-3.5 shrink-0 text-muted-foreground/60" />
       ) : null}
-      {outlined ? null : (
-        <span className="flex w-7 shrink-0 justify-center">
-          {mark ?? <FolderMark path={path} size="row" />}
-        </span>
-      )}
+      <span className="flex w-7 shrink-0 justify-center">
+        {mark ?? <FolderMark path={path} size="row" />}
+      </span>
       <span
         className={cn(
           "flex min-w-0 flex-1 text-left",
-          outlined ? "items-center gap-2" : "flex-col gap-0.5",
+          "flex-col",
+          !outlined && "gap-0.5",
         )}
       >
-        {showInFiles && !outlined ? (
+        {showInFiles ? (
           <span className="flex min-w-0 items-center gap-1">
             <span className={nameClass}>{label}</span>
             {showInFiles}
@@ -165,7 +166,6 @@ export function FolderRow({
         {line === undefined ? (
           <FolderTrail
             className={lineClass}
-            endsAtParent={outlined}
             // The row's own menu is the last folder's.
             lastHasMenu={!actions}
             path={path}
@@ -178,7 +178,6 @@ export function FolderRow({
             {note}
           </span>
         ) : null}
-        {outlined ? showInFiles : null}
       </span>
     </>
   );

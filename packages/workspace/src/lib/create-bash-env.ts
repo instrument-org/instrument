@@ -1260,7 +1260,9 @@ export async function createLocalBashEnv({
       }
     },
     // A redirect into a folder that does not exist fails, as in bash, rather
-    // than making the folder on the disk.
+    // than making the folder on the disk, and so do `touch`, `tee`, `cp` and
+    // `mv`.
+    commandsCreateDirectories: false,
     redirectCreatesDirectories: false,
   });
 

@@ -162,6 +162,11 @@
       ]
     },
     { "name": "env exports", "diff": "env-exports-3.6.4.diff" },
-    { "name": "yq in place", "diff": "yq-in-place-3.6.4.diff" }
+    { "name": "yq in place", "diff": "yq-in-place-3.6.4.diff" },
+    {
+      "name": "command directories",
+      "diff": "command-directories-3.6.4.diff",
+      "ports": [691, 398]
+    }
   ]
 }

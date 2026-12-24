@@ -1,0 +1,18 @@
+{
+  "slug": "dropmark",
+  "name": "Dropmark",
+  "tagline": "Links, files, and notes in visual collections.",
+  "benefit": "find, add and organize what’s in your collections",
+  "description": "Dropmark keeps links, images, files, and notes in visual collections, private or shared: a signed-in person creates collections, uploads files, adds links and text, and edits titles and descriptions. Stacks need a paid plan. Reached on the web: the user signs in to dropmark.com in Instrument's browser.",
+  "domain": "dropmark.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.dropmark.com",
+  "category": "files",
+  "tier": "listed",
+  "examples": [
+    "Which collections do I have?",
+    "What did I save most recently?",
+    "Add these images to a new private collection"
+  ]
+}

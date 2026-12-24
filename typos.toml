@@ -46,6 +46,8 @@ ontext = "ontext"
 ba = "ba"
 # tasklist's output-format switch, `/FO CSV`.
 FO = "FO"
+# The ending of "2nd", which schedule dates add to the number.
+nd = "nd"
 # xargs' `-P` with its count attached, written `-PN`.
 PN = "PN"
 # The plural of PNG, which typos splits into "PN" + "Gs" and "corrects" to ONGs.

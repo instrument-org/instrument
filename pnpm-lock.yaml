@@ -83,7 +83,7 @@ patchedDependencies:
   '@openrouter/ai-sdk-provider@3.1.0': 77b20f8d66122bc047bb8fcfbc842cb8fc154048b98d182417217f3b1e3ff60c
   '@radix-ui/react-scroll-area@1.4.3': 604b432c92115e8564e1c6964ef0b1851c9b5e790d6d19cc9fcbf2a8ac3f4e22
   conf@14.0.0: 56254a98f20461a96d6b30db95d31a459ca15443a73844e166da79dcb6392d02
-  just-bash@3.6.4: 40c02e73148160e9e7d2004020093718efc741e34e9ee9abd993bd221e700178
+  just-bash@3.6.4: c741833e5d646dabaa6790839b59faf6bcbf2d28d38a0ece7c0705e251b0b3ac
 
 importers:
 
@@ -226,7 +226,7 @@ importers:
         version: 6.0.0
       just-bash:
         specifier: ^3.6.4
-        version: 3.6.4(patch_hash=40c02e73148160e9e7d2004020093718efc741e34e9ee9abd993bd221e700178)(supports-color@10.1.0)
+        version: 3.6.4(patch_hash=c741833e5d646dabaa6790839b59faf6bcbf2d28d38a0ece7c0705e251b0b3ac)(supports-color@10.1.0)
       koffi:
         specifier: 3.5.0
         version: 3.5.0
@@ -1062,7 +1062,7 @@ importers:
         version: 6.0.0
       just-bash:
         specifier: ^3.6.4
-        version: 3.6.4(patch_hash=40c02e73148160e9e7d2004020093718efc741e34e9ee9abd993bd221e700178)(supports-color@10.1.0)
+        version: 3.6.4(patch_hash=c741833e5d646dabaa6790839b59faf6bcbf2d28d38a0ece7c0705e251b0b3ac)(supports-color@10.1.0)
       lru-cache:
         specifier: ^11.6.0
         version: 11.6.0
@@ -16691,7 +16691,7 @@ snapshots:
 
   jsonrepair@3.15.0: {}
 
-  just-bash@3.6.4(patch_hash=40c02e73148160e9e7d2004020093718efc741e34e9ee9abd993bd221e700178)(supports-color@10.1.0):
+  just-bash@3.6.4(patch_hash=c741833e5d646dabaa6790839b59faf6bcbf2d28d38a0ece7c0705e251b0b3ac)(supports-color@10.1.0):
     dependencies:
       diff: 8.0.4
       fast-xml-parser: 5.12.1

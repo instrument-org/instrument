@@ -90,8 +90,7 @@ function sameSlugs(a: Set<string>, b: Set<string>): boolean {
  * rather than a queue of patches.
  * The reading starts with its first follower and stops with its last, so
  * nothing is read, watched or kept while no one follows it; the phone's
- * file follows it for as long as the app runs, and a workspace that starts
- * for its first minute (`readChatListAhead`).
+ * file follows it for as long as the app runs.
  */
 export async function* liveChatRows(
   signal: AbortSignal | undefined,
@@ -166,28 +165,6 @@ async function* followChatRows(
     signal?.removeEventListener("abort", leave);
     leave();
   }
-}
-
-/** How long `readChatListAhead` keeps the list read for a first follower. */
-const READ_AHEAD_MS = 60 * 1000;
-
-/**
- * Starts reading the list before anyone follows it, and keeps it read for
- * `READ_AHEAD_MS`: as the workspace starts, when a window is about to ask
- * for it.
- */
-export function readChatListAhead(): void {
-  void (async () => {
-    try {
-      const rows = followChatRows(AbortSignal.timeout(READ_AHEAD_MS));
-      while (!(await rows.next()).done) {
-        // Each event is let go: a follower of its own starts from a snapshot.
-      }
-    } catch {
-      // A read that fails fails the followers it has by then, and the next
-      // one starts it again.
-    }
-  })();
 }
 
 /** The chats, oldest first, whole after every change: `liveChatRows` folded. */

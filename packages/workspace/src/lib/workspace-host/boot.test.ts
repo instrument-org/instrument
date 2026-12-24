@@ -71,11 +71,6 @@ vi.mock(import("./copier-from-main"), () => ({
     standIn.installCopier();
   },
 }));
-// Goes on past a test's end, in the folder the test removes.
-vi.mock(import("../chat/live-chat-list"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  readChatListAhead: () => undefined,
-}));
 vi.mock(import("../chat/next-message"), async (importOriginal) => ({
   ...(await importOriginal()),
   nextMessageSettingChanged: () => {

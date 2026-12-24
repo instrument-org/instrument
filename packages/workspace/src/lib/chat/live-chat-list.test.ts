@@ -87,7 +87,7 @@ vi.mock("../host-events", () => ({
 
 const { knownAppSlugs, listedChats } = await import("./chats");
 const { appListChanges } = await import("../host-events");
-const { liveChatList, readChatListAhead } = await import("./live-chat-list");
+const { liveChatList } = await import("./live-chat-list");
 
 /** The chats each read asked for, leaving out the reads that asked for none. */
 function rowsRead() {
@@ -95,32 +95,6 @@ function rowsRead() {
     .mocked(listedChats)
     .mock.calls.flatMap(([read]) => (read.length === 0 ? [] : [[...read]]));
 }
-
-describe("the live chat list read ahead", () => {
-  it("is not read again for the first follower, and stops a minute on", async () => {
-    vi.mocked(listedChats).mockClear();
-    vi.mocked(appListChanges).mockClear();
-    const timeout = new AbortController();
-    vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(timeout.signal);
-    ids.listed = ["a", "b"];
-
-    readChatListAhead();
-    await vi.waitFor(() => {
-      expect(rowsRead()).toEqual([["b", "a"]]);
-    });
-
-    const controller = new AbortController();
-    const list = liveChatList(controller.signal);
-    expect(idsIn(await list.next())).toEqual(["a", "b"]);
-    expect(rowsRead()).toEqual([["b", "a"]]);
-
-    const [listening] = vi.mocked(appListChanges).mock.calls.at(-1) ?? [];
-    controller.abort();
-    expect(listening?.aborted).toBe(false);
-    timeout.abort();
-    expect(listening?.aborted).toBe(true);
-  });
-});
 
 describe("the live chat list on a change to the apps", () => {
   it("reads every row again only when the apps the workspace has change", async () => {

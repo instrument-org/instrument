@@ -40,6 +40,12 @@
         },
         {
           "text": "Turn on Activate MCP Server in Tyme’s Settings › AI & MCP, and copy the token shown there.",
+          "inApp": [
+            { "text": "Open Settings" },
+            { "text": "Choose AI & MCP" },
+            { "text": "Turn on Activate MCP Server" },
+            { "text": "Copy the token" }
+          ],
           "action": {
             "openApp": "com.tyme-app.Tyme3-macOS"
           }

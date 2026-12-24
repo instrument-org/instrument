@@ -1,10 +1,23 @@
 import { wayOfApp } from "./app-way";
 import { appChanged } from "./changed";
 import { readConnection, recordStepsTaken } from "./connection";
-import { type StepState, stepStates, stepsTakenAmong } from "./step-checks";
+import { type McpConnectionError } from "./mcp/client";
+import {
+  isTakenOnTrust,
+  type StepState,
+  stepStates,
+  stepsTakenAmong,
+} from "./step-checks";
 import { stepProbesHere } from "./step-probes";
 import { loadApp } from "./store";
 import { runAppTest } from "./test-app";
+
+/**
+ * The tests under way that the last step done started, by app. The card
+ * beside the other app and the window behind it both look at the steps, and
+ * a second look waits on the first one's test.
+ */
+const testing = new Map<string, Promise<void>>();
 
 /**
  * Where the steps of an app's way stand now, or undefined for an app with
@@ -37,10 +50,12 @@ export async function appSteps(
       return step !== undefined && step.check === undefined ? [step.text] : [];
     }),
   );
-  const all = await stepStates(way, {
-    ...(await stepProbesHere(way)),
-    taken: stepsTakenAmong(way, (await readConnection(app.slug))?.stepsTaken),
-  });
+  const look = async () =>
+    stepStates(way, {
+      ...(await stepProbesHere(way)),
+      taken: stepsTakenAmong(way, (await readConnection(app.slug))?.stepsTaken),
+    });
+  let all = await look();
   const before = all.filter((each) => each.index < way.before);
   const isDone = before.every((each) => each.state === "done");
   // The steps that come before connecting decide where the app stands: the
@@ -52,15 +67,23 @@ export async function appSteps(
       ? status === "needs-steps" || status === undefined
       : status === "connected")
   ) {
-    const { passed } = await runAppTest({ signal, slug });
-    // The last step done is the person connecting the app, which a chat
-    // waiting on its card hears as it hears a sign-in.
-    await appChanged(app.slug, passed ? { event: "connected" } : undefined);
+    const test =
+      testing.get(app.slug) ??
+      (async () => {
+        const { passed } = await runAppTest({ signal, slug });
+        // The last step done is the person connecting the app, which a chat
+        // waiting on its card hears as it hears a sign-in.
+        await appChanged(app.slug, passed ? { event: "connected" } : undefined);
+      })().finally(() => testing.delete(app.slug));
+    testing.set(app.slug, test);
+    await test;
+    // A server that did not start asks for a step taken on trust again.
+    all = await look();
   }
   // Connected, what is left to show is what the person may still do.
   return (await readConnection(app.slug))?.status === "connected"
     ? all.filter((each) => each.index >= way.before)
-    : before;
+    : all.filter((each) => each.index < way.before);
 }
 
 /** How long a look at an app's steps after a failed call may take. */
@@ -73,21 +96,37 @@ const AFTER_FAILED_CALL_MS = 30_000;
  * steps, where its card asks for them, and that step's words are returned.
  * Undefined for an app that stays connected, was not connected, or has no
  * steps; a look that fails changes nothing.
+ *
+ * A step nothing can check reads as done whatever became of it, so where the
+ * server did not start (`connect`) the app is tested, which asks for that
+ * step again if it still does not.
  */
 export async function stepUndoneAfterFailedCall(
   slug: string,
   signal?: AbortSignal,
+  reason?: McpConnectionError["reason"],
 ): Promise<string | undefined> {
   if ((await readConnection(slug))?.status !== "connected") {
     return undefined;
   }
   const deadline = AbortSignal.timeout(AFTER_FAILED_CALL_MS);
-  const states = await appSteps(
-    slug,
-    signal ? AbortSignal.any([signal, deadline]) : deadline,
-  ).catch(() => undefined);
+  const lookSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
+  if (reason === "connect" && (await hasStepTakenOnTrust(slug))) {
+    await runAppTest({ signal: lookSignal, slug }).catch(() => undefined);
+  }
+  const states = await appSteps(slug, lookSignal).catch(() => undefined);
   if ((await readConnection(slug))?.status === "connected") {
     return undefined;
   }
   return states?.find((each) => each.state === "next")?.step.text;
+}
+
+async function hasStepTakenOnTrust(slug: string): Promise<boolean> {
+  const loaded = await loadApp(slug);
+  if (loaded.isErr()) {
+    return false;
+  }
+  const { manifest, name, slug: appSlug } = loaded.value;
+  const way = wayOfApp(appSlug, manifest, name);
+  return way?.steps.slice(0, way.before).some(isTakenOnTrust) ?? false;
 }

@@ -1223,7 +1223,7 @@ async function withInspectorClient<T>({
     // A server that is not there may be an app whose step is undone again
     // (the app quit, its setting turned off): the app goes back on its
     // steps, and its page asks for them.
-    await stepUndoneAfterFailedCall(slug, signal);
+    await stepUndoneAfterFailedCall(slug, signal, result.error.reason);
     // Carried as the cause so a server that is not there (a desktop app's
     // local server while the app is closed, a service that is down) is
     // known as a network failure: the page offers a retry, and nothing is
@@ -2142,25 +2142,33 @@ function showStepBeside(
         }
       },
       opener,
-      ...(step.check && {
-        watch: async () => {
-          const states = await appSteps(slug, AbortSignal.timeout(60_000));
-          const state = states?.find((each) => each.index === index);
-          if (!states || (state && state.state !== "done")) {
-            return undefined;
-          }
-          return {
-            button: { action: "back", label: `Back to ${APP_NAME}` },
-            // A connected app's list leaves out the steps that came before
-            // it connected.
-            done: state
-              ? `Done. The next step is in ${APP_NAME}.`
-              : `${name} is connected.`,
-            ...(state && { isPartway: true }),
-            title,
-          };
-        },
-      }),
+      watch: async () => {
+        // A step nothing can check is tried as done on each look, which
+        // starts a server the person has let run. Only the app connecting
+        // says it was.
+        const states = await appSteps(
+          slug,
+          AbortSignal.timeout(60_000),
+          step.check ? undefined : new Set([index]),
+        );
+        const state = states?.find((each) => each.index === index);
+        if (
+          !states ||
+          (state && (state.state !== "done" || step.check === undefined))
+        ) {
+          return undefined;
+        }
+        return {
+          button: { action: "back", label: `Back to ${APP_NAME}` },
+          // A connected app's list leaves out the steps that came before
+          // it connected.
+          done: state
+            ? `Done. The next step is in ${APP_NAME}.`
+            : `${name} is connected.`,
+          ...(state && { isPartway: true }),
+          title,
+        };
+      },
     },
   );
   if (card) {

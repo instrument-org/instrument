@@ -502,6 +502,7 @@ describe("inspect", () => {
     expect(mocks.stepUndoneAfterFailedCall).toHaveBeenCalledWith(
       "signed-in",
       undefined,
+      "connect",
     );
   });
 

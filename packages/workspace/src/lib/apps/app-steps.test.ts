@@ -1,4 +1,4 @@
-import { ok } from "neverthrow";
+import { err, ok } from "neverthrow";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 
 import { stopwatchEntry } from "../../test/helpers/keyed-app-server";
@@ -276,6 +276,62 @@ it("keeps a step the person marked done, through the go-ahead to run and a look 
   expect(
     (await appSteps("busycontacts", signal))?.map((each) => each.state),
   ).toEqual(["done", "done"]);
+});
+
+it("asks again for a step nothing can check when the server does not start, and connects once it does", async () => {
+  await setUpFromDirectory({ signal, slug: "day-one", way: "app" });
+  const { manifestHash } = (await loadApp("day-one"))._unsafeUnwrap();
+  await recordConnection("day-one", {
+    approvedManifestHash: manifestHash,
+    status: "needs-steps",
+  });
+  here.installed = ["com.bloombuilt.dayone-mac"];
+  const isStarting = { value: false };
+  vi.mocked(withAppMcpClient).mockImplementation(() =>
+    Promise.resolve(
+      isStarting.value
+        ? ok([])
+        : err({
+            cause: undefined,
+            message: "Connection closed",
+            reason: "connect" as const,
+          }),
+    ),
+  );
+  onTestFinished(() => {
+    vi.mocked(withAppMcpClient).mockReset();
+  });
+  const tried = () => appSteps("day-one", signal, new Set([1]));
+
+  // The card beside the app and the window behind it look together.
+  const [states] = await Promise.all([tried(), tried()]);
+  expect(states?.map((each) => each.state)).toEqual(["done", "next"]);
+  expect(await statusOf("day-one")).toBe("needs-steps");
+  expect(vi.mocked(withAppMcpClient)).toHaveBeenCalledOnce();
+
+  isStarting.value = true;
+  expect(await tried()).toEqual([]);
+  expect(await statusOf("day-one")).toBe("connected");
+
+  // The setting still on, a call that failed otherwise leaves it connected.
+  expect(
+    await stepUndoneAfterFailedCall("day-one", signal, "connect"),
+  ).toBeUndefined();
+  expect(await statusOf("day-one")).toBe("connected");
+
+  isStarting.value = false;
+  expect(
+    await stepUndoneAfterFailedCall("day-one", signal, "connect"),
+  ).toContain("MCP Access Control");
+  expect(await statusOf("day-one")).toBe("needs-steps");
+});
+
+it("asks for the key of a server its app serves once its steps are done", async () => {
+  await setUpFromDirectory({ signal, slug: "logseq" });
+  here.installed = ["com.logseq.logseq"];
+  here.answering = ["http://127.0.0.1:12315/mcp"];
+  await appSteps("logseq", signal);
+  expect(await statusOf("logseq")).toBe("needs-key");
 });
 
 // `app_key` is an auth method no build before the key reads, so those skip

@@ -1,6 +1,6 @@
 # How the workspace's host process does in real use
 
-**Status:** open · **Check after:** 2027-01-13, once beta builds with the host have run on the team's computers for three weeks · **Last checked:** never
+**Status:** open · **Check after:** 2027-01-13, once beta builds with the host have run on the team's computers for three weeks · **Last checked:** 2026-12-23
 
 ## What we're waiting to learn
 
@@ -37,3 +37,11 @@ Main's log on the team's Macs (Apple silicon and Intel) and Windows computers ru
 - **Nothing:** close it, and leave code signing, the fuse and the event-queue input for a time a change needs them.
 
 ## Result
+
+2026-12-23, questions 1 and 3, on an Intel MacBook Pro (4 cores, 16 GB) running a development build with a stand-in model. Each chat's turn streamed text in ten steps that each ended in a shell call, about a minute a turn. The other questions, and real use on this kind of computer, still wait for the beta.
+
+**Many chats at once (3).** 20 rounds over 7 boots, each of 1, 3 or 7 chats working together. Leaving out each boot's first round, the longest the host's event loop was held in a round was 28 to 118 ms (the median of those maxima 73 ms with 1 chat, 61 ms with 3 and 82 ms with 7), and its 99th percentile delay grew with the count, from 7.5 ms with 1 chat to 9.6 ms with 3 and 14.6 ms with 7. The host's heap peaked at 110 to 133 MB with 1 or 3 chats and 142 to 185 MB with 7, and was back at 91 to 108 MB after garbage collection in every round, so nothing built up across a boot; its resident memory peaked at 230 to 369 MB. Main's event loop was held at most 52 to 85 ms whatever the count. Stop was answered in 49 to 110 ms and the chat was idle 147 to 272 ms after it. No round logged a stall line.
+
+**A development build's first turn.** Each boot's first round held the host once for 210 to 258 ms. The development script starts the app with `NODE_OPTIONS=--enable-source-maps` (`dev` in `apps/studio/package.json`, and `studio-drive boot`), the host's process takes main's environment (`threadPoolEnv`), and the first error stack the host builds makes Node parse the bundle's source map: a profile of one first round put about three quarters of a 243 ms hold in Node's source map parsing. The first message of 7 of the 15 quit boots below logged a `Host thread stalled` line of 271 to 379 ms, and the one whose stack was taken was in that parse. So first-turn timings from a development build read high.
+
+**Quit under memory pressure (1).** 15 quits by SIGTERM (`studio-drive stop`) with 7 chats working 20 s into their turns: 5 with no memory pressure, 5 with the kernel's pressure level held at warning by another process (5 to 7.5 GB held) and 5 at warning with 1.5 GB more (7 to 8.25 GB). The teardown (`Quit teardown: started` to `exiting`) took 247 to 387 ms with no pressure, 262 to 358 ms at warning and 278 to 494 ms with more: 1 of 15 went past 400 ms, none past 2 s, and nothing was killed. Stopping the agents took 140 to 313 ms of it, the host shut down in 45 to 77 ms, and every process of the app was gone 0.9 to 1.2 s after `studio-drive stop` started. The one long hold under pressure was main's, 1111 ms of major garbage collection with no call in flight. In 4 of the 15 quits the host logged two `The chat records are closed` errors: a shell call the quit stopped settled its step facts after the records were disposed, and the stopped step lost the list of files it changed. The quit's disposal of the records waits for those facts (`stepFactsWritten`).

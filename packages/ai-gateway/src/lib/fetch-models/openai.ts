@@ -8,7 +8,7 @@ import { addHeuristicTags } from "../add-heuristic-tags";
 import { TypedError } from "../errors";
 import { fetchJson } from "../fetch-json";
 import { generateModelName } from "../generate-model-name";
-import { getModelFeatures } from "../get-model-features";
+import { featuresByModelId } from "../get-model-features";
 import { isModelNew } from "../is-model-new";
 import { modelReleaseDate } from "../parse-model-date";
 import { apiURL } from "../providers/api-url";
@@ -49,7 +49,6 @@ export function fetchAndParseOpenAIModels(
       const author = "openai";
       const modelName = generateModelName(canonicalId);
 
-      const features = getModelFeatures(canonicalId);
       const tags: AIGatewayModel.ModelTag[] = [];
       const isNew = isModelNew(model.created);
       if (isNew) {
@@ -64,7 +63,7 @@ export function fetchAndParseOpenAIModels(
         {
           author,
           canonicalId,
-          features,
+          ...featuresByModelId(canonicalId),
           name: modelName,
           params,
           providerId,

@@ -7,7 +7,7 @@ import { type AIGatewayProviderConfig } from "../../schemas/provider-config";
 import { addHeuristicTags } from "../add-heuristic-tags";
 import { TypedError } from "../errors";
 import { generateModelName } from "../generate-model-name";
-import { getModelFeatures } from "../get-model-features";
+import { featuresByModelId } from "../get-model-features";
 import { openCodeAuthor } from "../opencode";
 import { getProviderMetadata } from "../providers/metadata";
 import { fetchOpenAICompatibleModels } from "./openai-compatible";
@@ -45,7 +45,7 @@ export function fetchAndParseOpenCodeModels(
         {
           author,
           canonicalId,
-          features: getModelFeatures(canonicalId),
+          ...featuresByModelId(canonicalId),
           name: generateModelName(canonicalId),
           params,
           providerId,

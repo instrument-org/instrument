@@ -322,6 +322,11 @@ export namespace SessionMessage {
      * one file, or is a 400 nothing names.
      */
     refusedMedia: z.array(z.string()).optional(),
+    /**
+     * Set on a reply whose request carried an image and was refused because
+     * the model takes none: later requests to that model leave them out.
+     */
+    refusedImageInput: z.boolean().optional(),
     finishedAt: z.date().optional(),
     finishReason: z
       .enum([

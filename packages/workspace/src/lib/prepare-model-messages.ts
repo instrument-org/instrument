@@ -58,7 +58,11 @@ import { checklistTicksSinceTold } from "./checklist-ticks";
 import { limitModelImages } from "./limit-model-images";
 import { normalizeModelImages } from "./normalize-model-images";
 import { normalizeToolCallIds } from "./normalize-tool-call-ids";
-import { dropRefusedMedia, standingRefusals } from "./refused-media";
+import {
+  dropRefusedMedia,
+  modelAsRefused,
+  standingRefusals,
+} from "./refused-media";
 import { chatDir, shellChatsCopy } from "./record-folders";
 import { ownHistory } from "./records/fold";
 import { removeCrossModelReasoningDetails } from "./remove-cross-model-reasoning-details";
@@ -557,6 +561,7 @@ export async function prepareModelMessages({
   // Read before failed replies are dropped below, since a refusal is recorded
   // on the reply that failed.
   const refusedMedia = standingRefusals(messages);
+  const modelHere = modelAsRefused(model, messages);
 
   const storedNonContextMessages = messages.filter(
     (message) => message.role !== "session-context",
@@ -862,7 +867,7 @@ export async function prepareModelMessages({
 
   const filteredMessages = await filterUnsupportedMedia({
     messages: splitMessages,
-    model,
+    model: modelHere,
   });
 
   // After filtering, so we never spend a resize on an image this model was

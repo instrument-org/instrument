@@ -114,7 +114,8 @@ export function errorOutcomeOf(
   const isRetriedAway =
     (classification === "rate-limit" ||
       classification === "transient" ||
-      (metadata.refusedMedia?.length ?? 0) > 0) &&
+      (metadata.refusedMedia?.length ?? 0) > 0 ||
+      metadata.refusedImageInput === true) &&
     !isLastMessage &&
     !endedTurn;
   if (isRetriedAway) {

@@ -8,7 +8,7 @@ import { addHeuristicTags } from "../add-heuristic-tags";
 import { TypedError } from "../errors";
 import { fetchJson } from "../fetch-json";
 import { generateModelName } from "../generate-model-name";
-import { getModelFeatures } from "../get-model-features";
+import { featuresByModelId } from "../get-model-features";
 import { isModelNew } from "../is-model-new";
 import { modelReleaseDate } from "../parse-model-date";
 import { getProviderMetadata } from "../providers/metadata";
@@ -57,7 +57,7 @@ export function fetchAndParseXAIModels(config: AIGatewayProviderConfig.Type) {
         {
           author: AUTHOR,
           canonicalId,
-          features: getModelFeatures(canonicalId),
+          ...featuresByModelId(canonicalId),
           name: generateModelName(canonicalId),
           params,
           providerId: AIGatewayModel.ProviderIdSchema.parse(model.id),

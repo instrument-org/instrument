@@ -29,7 +29,10 @@ import {
 import { fromPromise } from "xstate";
 
 import { type AnyAgent } from "../agents/types";
-import { classifyProviderError } from "../lib/classify-provider-error";
+import {
+  classifyProviderError,
+  refusesImageInput,
+} from "../lib/classify-provider-error";
 import { fetchWithActivity } from "../lib/fetch-activity";
 import { readRetryHeaders } from "../lib/provider-retry";
 import {
@@ -49,7 +52,7 @@ import {
   requestNote,
   requestNotesIn,
 } from "../lib/prepare-model-messages";
-import { refusalCandidates, suspectsRefusedMedia } from "../lib/refused-media";
+import { blamedMedia, carriesImage } from "../lib/refused-media";
 import { summarizeBeforePriceStep } from "../lib/price-step-summary";
 import { shellCommandFromToolName } from "../lib/repair-shell-command-tool-call";
 import { repairArgumentKinds } from "../lib/repair-tool-argument-kinds";
@@ -1330,9 +1333,15 @@ export const llmRequestLogic = fromPromise<
     // The refused part is in the records and every later request replays it,
     // so the media this request newly carried is blamed here, and left out of
     // the next request (`lib/refused-media.ts`). Nothing to blame when it
-    // newly carried no media, and the error is handled as any other.
+    // newly carried no media, and the error is handled as any other. A model
+    // that says it takes no images at all is sent none after this.
     if (
-      suspectsRefusedMedia({
+      refusesImageInput(error) &&
+      (await carriesImage(messagesResult.value))
+    ) {
+      assistantMessage.metadata.refusedImageInput = true;
+    } else {
+      const refused = await blamedMedia({
         error,
         history: await ChatReads.history({
           chatId: input.chatId,
@@ -1340,10 +1349,9 @@ export const llmRequestLogic = fromPromise<
         })
           .map(({ messages }) => messages)
           .unwrapOr([]),
+        messages: messagesResult.value,
         model: input.model,
-      })
-    ) {
-      const refused = await refusalCandidates(messagesResult.value);
+      });
       if (refused.length > 0) {
         assistantMessage.metadata.refusedMedia = refused;
       }

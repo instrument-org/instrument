@@ -101,10 +101,37 @@ export function servedPriceStep(
         ?.higherPriceFromPromptTokens;
 }
 
-/** What the model reads beside text, from the features its own list gives. */
-function listedInputs(features: AIGatewayModel.ModelFeatures[]) {
+/**
+ * The model with whether it reads images as our API serves it, where its own
+ * list left that to a guess.
+ */
+export function withServedImageInput(
+  model: AIGatewayModel.Type,
+): AIGatewayModel.Type {
+  const inputs = model.assumesImageInput
+    ? servedEntry(model.params.provider, model.providerId)?.inputs
+    : undefined;
+  if (inputs === undefined) {
+    return model;
+  }
+  const { assumesImageInput: _settled, ...settled } = model;
+  return inputs.includes("image")
+    ? settled
+    : {
+        ...settled,
+        features: model.features.filter((feature) => feature !== "inputImage"),
+      };
+}
+
+/** What the model reads beside text, as far as its own list says. */
+function listedInputs({
+  assumesImageInput,
+  features,
+}: Pick<AIGatewayModel.Type, "assumesImageInput" | "features">) {
   return [
-    ...(features.includes("inputImage") ? (["image"] as const) : []),
+    ...(features.includes("inputImage") && !assumesImageInput
+      ? (["image"] as const)
+      : []),
     ...(features.includes("inputFile") ? (["pdf"] as const) : []),
     ...(features.includes("inputAudio") ? (["audio"] as const) : []),
     ...(features.includes("inputVideo") ? (["video"] as const) : []),
@@ -138,7 +165,7 @@ export function modelDetailsFor(
     ...((model.description ?? entry?.description) && {
       description: model.description ?? entry?.description,
     }),
-    inputs: entry?.inputs ?? listedInputs(model.features),
+    inputs: entry?.inputs ?? listedInputs(model),
     ...(isOpenRouter && {
       openRouterUrl: `https://openrouter.ai/${model.providerId}`,
     }),

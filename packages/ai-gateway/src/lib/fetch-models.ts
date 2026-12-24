@@ -24,6 +24,7 @@ import { isWorkersAiProviderConfig } from "./fetch-models/parse-workers-ai-base-
 import { fetchModelsForVercel } from "./fetch-models/vercel";
 import { fetchAndParseWorkersAiModels } from "./fetch-models/workers-ai";
 import { fetchAndParseXAIModels } from "./fetch-models/xai";
+import { withServedImageInput } from "./model-details";
 import { type ModelCache } from "./model-cache";
 
 const capturedErrors = new Set<string>();
@@ -37,94 +38,98 @@ export function fetchModelsForProvider(
     modelCache,
   }: { captureException: CaptureExceptionFunction; modelCache: ModelCache },
 ) {
-  return Result.fromAsyncCatching(
-    async () => {
-      switch (config.type) {
-        case "anthropic": {
-          return fetchAndParseAnthropicModels(config);
-        }
-        case "chatgpt-account": {
-          return fetchAndParseChatGPTAccountModels(config);
-        }
-        case "claude-account": {
-          const { fetchClaudeAccountModels } =
-            await import("./providers/claude-account/models");
-          return fetchClaudeAccountModels(config);
-        }
-        case "google": {
-          return fetchAndParseGoogleModels(config);
-        }
-        case "openai": {
-          return fetchAndParseOpenAIModels(config);
-        }
-        case "openai-compatible": {
-          if (isWorkersAiProviderConfig(config)) {
-            return fetchAndParseWorkersAiModels(config);
+  return (
+    Result.fromAsyncCatching(
+      async () => {
+        switch (config.type) {
+          case "anthropic": {
+            return fetchAndParseAnthropicModels(config);
           }
-          return fetchAndParseOpenAICompatibleModels(config);
+          case "chatgpt-account": {
+            return fetchAndParseChatGPTAccountModels(config);
+          }
+          case "claude-account": {
+            const { fetchClaudeAccountModels } =
+              await import("./providers/claude-account/models");
+            return fetchClaudeAccountModels(config);
+          }
+          case "google": {
+            return fetchAndParseGoogleModels(config);
+          }
+          case "openai": {
+            return fetchAndParseOpenAIModels(config);
+          }
+          case "openai-compatible": {
+            if (isWorkersAiProviderConfig(config)) {
+              return fetchAndParseWorkersAiModels(config);
+            }
+            return fetchAndParseOpenAICompatibleModels(config);
+          }
+          case "opencode-go":
+          case "opencode-zen": {
+            return fetchAndParseOpenCodeModels(config);
+          }
+          case "openrouter":
+          case OUR_PROVIDER_CONFIG.type: {
+            return fetchModelsForOpenRouter(config);
+          }
+          case "vercel": {
+            return fetchModelsForVercel(config);
+          }
+          case "grok-account":
+          case "x-ai": {
+            return fetchAndParseXAIModels(config);
+          }
+          default: {
+            return fetchAndParseOpenAICompatibleModels(config);
+          }
         }
-        case "opencode-go":
-        case "opencode-zen": {
-          return fetchAndParseOpenCodeModels(config);
-        }
-        case "openrouter":
-        case OUR_PROVIDER_CONFIG.type: {
-          return fetchModelsForOpenRouter(config);
-        }
-        case "vercel": {
-          return fetchModelsForVercel(config);
-        }
-        case "grok-account":
-        case "x-ai": {
-          return fetchAndParseXAIModels(config);
-        }
-        default: {
-          return fetchAndParseOpenAICompatibleModels(config);
-        }
-      }
-    },
-    (error) => {
-      return new TypedError.Unknown("Failed to fetch models for provider", {
-        cause: error,
-      });
-    },
-  )
-    .map((rawModels) => {
-      // The one place that holds a provider's whole list, which is what the
-      // variant, supersession and replacement rules need to see, and it runs
-      // before the cache write so a cached read carries the same tags a fresh
-      // fetch would.
-      // Variants go first, so a Pro or Fast build cannot stand as its series'
-      // current release and demote the base model it is a step up from.
-      const models = markReplacedModels(
-        demoteSupersededModels(
-          demoteVariantsOfListedModels(
-            representableModels(rawModels, config, captureException),
+      },
+      (error) => {
+        return new TypedError.Unknown("Failed to fetch models for provider", {
+          cause: error,
+        });
+      },
+    )
+      .map((rawModels) => {
+        // The one place that holds a provider's whole list, which is what the
+        // variant, supersession and replacement rules need to see, and it runs
+        // before the cache write so a cached read carries the same tags a fresh
+        // fetch would.
+        // Variants go first, so a Pro or Fast build cannot stand as its series'
+        // current release and demote the base model it is a step up from.
+        const models = markReplacedModels(
+          demoteSupersededModels(
+            demoteVariantsOfListedModels(
+              representableModels(rawModels, config, captureException),
+            ),
           ),
-        ),
-      ).map(withClaudeAutoCompactLimit);
+        ).map(withClaudeAutoCompactLimit);
 
-      // Don't cache an empty list: a transient empty (or filtered-to-nothing)
-      // response would otherwise clobber the last-known-good models and defeat
-      // the fallback below.
-      if (models.length > 0) {
-        modelCache.write(config.cacheIdentifier, models);
-      }
-      return models;
-    })
-    .onFailure((error) => {
-      // An offline machine or a DNS miss is the user's network, not a bug.
-      if (!isExpectedNetworkError(error)) {
-        captureOnce(config, error, captureException);
-      }
-    })
-    .recover((error) => {
-      const cached = modelCache.read(config.cacheIdentifier);
-      if (cached && shouldUseCachedModels(error)) {
-        return Result.ok(cached);
-      }
-      return Result.error(error);
-    });
+        // Don't cache an empty list: a transient empty (or filtered-to-nothing)
+        // response would otherwise clobber the last-known-good models and defeat
+        // the fallback below.
+        if (models.length > 0) {
+          modelCache.write(config.cacheIdentifier, models);
+        }
+        return models;
+      })
+      .onFailure((error) => {
+        // An offline machine or a DNS miss is the user's network, not a bug.
+        if (!isExpectedNetworkError(error)) {
+          captureOnce(config, error, captureException);
+        }
+      })
+      .recover((error) => {
+        const cached = modelCache.read(config.cacheIdentifier);
+        if (cached && shouldUseCachedModels(error)) {
+          return Result.ok(cached);
+        }
+        return Result.error(error);
+      })
+      // Last, so a list kept from an earlier fetch reads what is served today.
+      .map((models) => models.map(withServedImageInput))
+  );
 }
 
 // Once per provider and message, so a catalog that keeps serving the same bad

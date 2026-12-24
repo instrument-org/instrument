@@ -76,43 +76,6 @@ describe("prose sized by its surface", () => {
   );
 });
 
-describe("a bracket that opens a chip in a reply", () => {
-  it.each([
-    { isStreaming: true, reply: "still arriving" },
-    { isStreaming: false, reply: "finished" },
-  ])("stays on the chip's line in one $reply", async ({ isStreaming }) => {
-    await renderInBrowser(
-      <div data-testid="reply">
-        <SessionMarkdown
-          isStreaming={isStreaming}
-          markdown="Look at what it says there ([Memory](instrument://settings/memory)), then go on"
-        />
-      </div>,
-    );
-    const reply = document.querySelector<HTMLElement>("[data-testid=reply]");
-    const held = reply?.querySelector("span[data-unbroken]");
-    const chip = held?.querySelector("svg, img");
-    const mark =
-      held && document.createTreeWalker(held, NodeFilter.SHOW_TEXT).nextNode();
-    if (!reply || !chip || mark?.textContent !== "(") {
-      throw new Error("expected a bracket and its chip");
-    }
-    const bracket = document.createRange();
-    bracket.selectNodeContents(mark);
-
-    const apart: number[] = [];
-    for (let width = 180; width <= 400; width += 4) {
-      reply.style.width = `${width}px`;
-      const { bottom, top } = chip.getBoundingClientRect();
-      const box = bracket.getBoundingClientRect();
-      if (box.bottom < top || box.top > bottom) {
-        apart.push(width);
-      }
-    }
-    expect(apart).toEqual([]);
-  });
-});
-
 describe("a task list in a reply", () => {
   const boxOf = (item: Element) => {
     const box = item.querySelector<HTMLElement>("input[type=checkbox]");

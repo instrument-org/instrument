@@ -3475,7 +3475,7 @@ span[data-unbroken] {
   white-space: nowrap;
 }
 
-span[data-unbroken] > :not(span[data-stream-word]) {
+span[data-unbroken] > :not(span[data-stream-word], code[data-unbroken]) {
   white-space: normal;
 }
 

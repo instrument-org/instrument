@@ -22,6 +22,13 @@ const open: EditorSession[] = [];
  * `afterEach(closeMarkdownEditors)`.
  */
 export async function openMarkdownEditor(
+  ...args: Parameters<typeof openMarkdownSession>
+) {
+  return (await openMarkdownSession(...args)).view();
+}
+
+/** The same, for a test that works the session around the view. */
+export async function openMarkdownSession(
   markdown: string,
   {
     hostPath = "/notes.md",
@@ -59,7 +66,7 @@ export async function openMarkdownEditor(
     root,
   });
   open.push(session);
-  return session.view();
+  return session;
 }
 
 /** Tear down every editor a test opened, and what they drew. */

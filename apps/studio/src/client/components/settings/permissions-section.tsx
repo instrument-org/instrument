@@ -54,8 +54,8 @@ import {
   SelectValue,
 } from "@/client/components/ui/select";
 import { useComputerVolumes } from "@/client/components/window/computer-volumes";
-import { isInside, nameOf } from "@/shared/window/host-path";
-import { displayPath } from "@/client/lib/path-utils";
+import { isInside } from "@/shared/window/host-path";
+import { folderLabel, displayPath } from "@/client/lib/path-utils";
 import { privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { isLinux, isMacOS, isWindows } from "@/client/lib/utils";
 import { toast } from "@/client/lib/toast";
@@ -247,7 +247,7 @@ export function PermissionsSection() {
         variant="settings"
         end={
           <LevelSelect
-            label={nameOf(folder.path)}
+            label={folderLabel(folder.path)}
             level={folder.level}
             onRemove={remove}
             onSelect={(level) => {

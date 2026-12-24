@@ -12,7 +12,7 @@ import {
 import { type NamedCloudService } from "@/shared/icloud-file";
 import { downloadFile } from "@/client/lib/file-actions";
 import { getFileKindLabel, getFileType } from "@/shared/get-file-type";
-import { displayPath } from "@/client/lib/path-utils";
+import { folderLabel, displayPath } from "@/client/lib/path-utils";
 import { cn } from "@/client/lib/utils";
 import { nameOfPath } from "@instrument-org/workspace/client";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
@@ -156,7 +156,7 @@ export function FolderRowCard({
   onClick: () => void;
   path: string;
 }) {
-  const name = nameOfPath(path);
+  const name = folderLabel(path);
   const { count, ref, size } = useFolderSummary(hostPath);
   return (
     <div className={ROW_CARD} ref={ref}>

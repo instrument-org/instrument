@@ -24,6 +24,7 @@ import {
 } from "@/shared/sandbox-off";
 import { modelNameFromURI, readModelURI } from "@instrument-org/ai-gateway";
 import {
+  folderNameFromPath,
   APP_FLAVOR,
   APP_NAME,
   BROWSER_SANDBOX_OFF_URL,
@@ -40,7 +41,6 @@ import {
 } from "@instrument-org/workspace/electron";
 import { app } from "electron";
 import fs from "node:fs";
-import path from "node:path";
 
 import { createScopedLogger } from "./electron-logger";
 import { gpuFallbackAt } from "./gpu-drawing";
@@ -609,7 +609,7 @@ function startedOverNotice({
 }: NonNullable<NoticesStore["startedOver"]>): Omit<BellNotice, "seen"> {
   const { trash } = osConventionsFor(process.platform);
   return {
-    body: `${APP_NAME} couldn't find your chats in “${path.basename(dir)}”, so it started fresh there. If you deleted its .instrument folder by mistake, quit ${APP_NAME}, put the folder back from the ${trash}, and open ${APP_NAME} again.`,
+    body: `${APP_NAME} couldn't find your chats in “${folderNameFromPath(dir)}”, so it started fresh there. If you deleted its .instrument folder by mistake, quit ${APP_NAME}, put the folder back from the ${trash}, and open ${APP_NAME} again.`,
     id: `started-over-${at}`,
     kind: "announcement",
     publishedAt: new Date(at).toISOString(),

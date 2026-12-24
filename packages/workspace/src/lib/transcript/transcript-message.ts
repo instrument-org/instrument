@@ -2,7 +2,11 @@ import {
   HANDOFF_NOTES_FOLDER_NAME,
   isInterruptedByClosing,
 } from "../../constants";
-import { withoutWww, MARKDOWN_EXTENSIONS } from "@instrument-org/shared";
+import {
+  folderNameFromPath,
+  withoutWww,
+  MARKDOWN_EXTENSIONS,
+} from "@instrument-org/shared";
 import { z } from "zod";
 
 import { type SessionMessage } from "../../schemas/session/message";
@@ -339,7 +343,7 @@ function couldntOf(part: SessionMessagePart.ToolPart): string | undefined {
   if (part.type === "tool-ask_permission" && blockedOf(part)) {
     return part.input.kind === "app"
       ? `Couldn’t use ${part.input.target}`
-      : `Couldn’t open ${nameOf(part.input.target)}`;
+      : `Couldn’t open ${folderNameFromPath(part.input.target)}`;
   }
   return part.type === "tool-read_file" &&
     part.output.state === "does-not-exist"

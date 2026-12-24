@@ -1,3 +1,4 @@
+import { cloudStorageFolder } from "@instrument-org/shared";
 import { execFile } from "node:child_process";
 import { watch as fsWatch } from "node:fs";
 import fs from "node:fs/promises";
@@ -65,14 +66,6 @@ const KNOWN_FOLDERS: [KnownFolder, string][] =
         ["music", "Music"],
         ["videos", "Videos"],
       ];
-
-/** What a cloud service's folder under `~/Library/CloudStorage` is called by the service's own name. */
-const CLOUD_STORAGE_NAMES: Record<string, string> = {
-  Box: "Box",
-  Dropbox: "Dropbox",
-  GoogleDrive: "Google Drive",
-  OneDrive: "OneDrive",
-};
 
 /**
  * Where the computer is entered from: the folder Instrument keeps its own
@@ -351,14 +344,10 @@ async function cloudStoragePlaces(home: string): Promise<ComputerPlace[]> {
   } catch {
     return [];
   }
-  const parsed = names.map((name) => {
-    const [service = name, ...account] = name.split("-");
-    return {
-      account: account.join("-"),
-      folder: name,
-      service: CLOUD_STORAGE_NAMES[service] ?? service,
-    };
-  });
+  const parsed = names.map((name) => ({
+    ...cloudStorageFolder(name),
+    folder: name,
+  }));
   return parsed
     .map(
       ({ account, folder, service }): ComputerPlace => ({

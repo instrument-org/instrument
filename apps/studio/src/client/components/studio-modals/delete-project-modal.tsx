@@ -1,3 +1,4 @@
+import { folderLabel } from "@/client/lib/path-utils";
 import { displayLocale } from "@/client/lib/display-locale";
 import { deleteProjectModalAtom } from "@/client/atoms/delete-project-modal";
 import { FolderTrail } from "@/client/components/folder-trail";
@@ -77,11 +78,6 @@ function workingLine(working: number, chats: number) {
     : `${working.toString()} are still working.`;
 }
 
-/** A folder's own name, the last in its path. */
-function folderNameOf(folder: string) {
-  return folder.split(/[\\/]/).findLast((name) => name !== "") ?? folder;
-}
-
 function DeleteProjectSheet({
   onClose,
   project,
@@ -119,7 +115,7 @@ function DeleteProjectSheet({
     (chat, index) =>
       isTurnRunning(chat) || (running[index]?.data?.length ?? 0) > 0,
   ).length;
-  const folderName = folder === undefined ? undefined : folderNameOf(folder);
+  const folderName = folder === undefined ? undefined : folderLabel(folder);
   const isFolderGoing = folderName !== undefined && isFolderChecked;
   const isChatsGoing = chats.length > 0 && isChatsChecked;
   return (

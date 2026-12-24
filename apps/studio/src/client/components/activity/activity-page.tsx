@@ -1,3 +1,4 @@
+import { folderLabel } from "@/client/lib/path-utils";
 import { useRecentPages } from "@/client/hooks/use-browser-history";
 import { PAGE_TOP_RULE_CLASS } from "@/client/components/page-sidebar";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
@@ -107,7 +108,7 @@ import {
   useContentDrag,
 } from "@/client/components/window/drag/content-drag";
 import { pressPlace } from "@/client/components/window/drag/press-bookmark";
-import { nameOf } from "@/shared/window/host-path";
+
 import { toast } from "@/client/lib/toast";
 import {
   cn,
@@ -883,7 +884,7 @@ function heldOf(
   const content = contentOfAddress(address, title);
   if (content.kind === "file" && address.endsWith("/")) {
     return {
-      place: { name: nameOf(content.hostPath), path: content.hostPath },
+      place: { name: folderLabel(content.hostPath), path: content.hostPath },
     };
   }
   return { content };

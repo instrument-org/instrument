@@ -1,3 +1,4 @@
+import { folderNameFromPath } from "@instrument-org/shared";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { Button } from "@/client/components/ui/button";
 import { Progress } from "@/client/components/ui/progress";
@@ -13,7 +14,7 @@ import { CloudSlashIcon } from "@phosphor-icons/react/CloudSlash";
 import { FileDashedIcon } from "@phosphor-icons/react/FileDashed";
 import { FolderDashedIcon } from "@phosphor-icons/react/FolderDashed";
 
-import { parentFolderOf, segmentsOf } from "@/shared/window/host-path";
+import { parentFolderOf } from "@/shared/window/host-path";
 
 /**
  * A file or folder a tab shows that is not where the tab says, drawn where it
@@ -33,7 +34,7 @@ export function NotFound({
   onShowFolder: () => void;
   onTryAgain: () => void;
 }) {
-  const name = segmentsOf(hostPath).at(-1) ?? hostPath;
+  const name = folderNameFromPath(hostPath);
   const Glyph = kind === "file" ? FileDashedIcon : FolderDashedIcon;
   return (
     <div className="flex size-full items-center justify-center p-8">
@@ -89,7 +90,7 @@ export function ICloudFileWait({
   size?: number;
   stage: "downloading" | "not-synced" | "waiting";
 }) {
-  const name = segmentsOf(hostPath).at(-1) ?? hostPath;
+  const name = folderNameFromPath(hostPath);
   if (stage === "not-synced") {
     return (
       <div className="flex size-full items-center justify-center p-8">

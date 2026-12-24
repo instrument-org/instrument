@@ -1,3 +1,4 @@
+import { folderNameFromPath } from "@instrument-org/shared";
 import { FileOpenContext } from "@/client/components/file-open-context";
 import { PageOpenContext } from "@/client/components/page-open-context";
 import { SystemFolderIcon } from "@/client/components/icons/folder-glyph";
@@ -203,7 +204,7 @@ function marksOf(tabs: readonly LeftOpenTab[]): LeftOpenTab[] {
 
 /** A tab by the title it had, else by its file's or folder's name. */
 function titleOf(tab: LeftOpenTab): string {
-  return tab.title || nameOf(tab.address);
+  return tab.title || folderNameFromPath(tab.address);
 }
 
 function hostOf(address: string): string {

@@ -2,7 +2,11 @@ import { type OpenTarget } from "@/shared/open-target";
 import { osConventions } from "@/client/lib/utils";
 import { COMPUTER_ROOT, folderHref } from "@/shared/computer-href";
 import { type ScreenName } from "@/shared/instrument-screens";
-import { expandHomePath, namesFromHome } from "@instrument-org/shared";
+import {
+  cloudFolderOf,
+  expandHomePath,
+  namesFromHome,
+} from "@instrument-org/shared";
 import {
   type ChatId,
   ChatIdSchema,
@@ -346,7 +350,10 @@ function pathCrumbs(path: string, places: PathPlaces): LocationCrumb[] {
   }
   // A place kept inside the home folder, iCloud Drive or a cloud service's
   // folder, is named for itself rather than walked to from home.
-  const named = volumeOf(hostPath, volumes);
+  // One the volumes don't list (still being read, or on the computer a chat
+  // ran on) is named from the path.
+  const cloud = cloudFolderOf(hostPath);
+  const named = volumeOf(hostPath, cloud ? [...volumes, cloud] : volumes);
   const fromHome =
     named && named.path !== home && isInside(named.path, home)
       ? undefined

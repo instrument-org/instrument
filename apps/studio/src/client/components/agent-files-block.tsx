@@ -1,3 +1,4 @@
+import { folderLabel } from "@/client/lib/path-utils";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import {
@@ -485,7 +486,7 @@ function FolderLine({
   return (
     <OutsideHintTooltip
       app={gestures.outsideApp}
-      detail={nameOfPath(path)}
+      detail={folderLabel(path)}
       maxWidth="24rem"
     >
       <button
@@ -498,7 +499,7 @@ function FolderLine({
       >
         <SystemFolderIcon className="size-4 shrink-0" />
         <span className="flex min-w-0 flex-1">
-          <MiddleTruncate text={nameOfPath(path)} />
+          <MiddleTruncate text={folderLabel(path)} />
         </span>
         <span className="shrink-0 text-[10px] text-muted-foreground">
           Folder

@@ -14,7 +14,8 @@
 /**
  * A path the way it reads on screen: in the home folder, from that folder's own
  * name (`sam/Documents`), which is what the file manager calls it on every
- * platform; anywhere else, as it is. Keeps the separators it was given.
+ * platform; in a cloud service's folder, from the service (`iCloud Drive/Taxes`);
+ * anywhere else, as it is. Keeps the separators it was given.
  *
  * For the screen only: what reaches the model names a folder from its path
  * alone ({@link folderNameFromPath}), the same on every computer.
@@ -23,6 +24,10 @@ export function displayHostPath(
   filePath: string,
   homeDir: string | undefined,
 ): string {
+  const cloud = cloudFolderOf(filePath);
+  if (cloud) {
+    return [...cloud.trail, ...cloud.below].join("/");
+  }
   const names = namesFromHome(filePath, homeDir);
   const separator =
     splitsOnBackslash(filePath, homeDir) && filePath.includes("\\")
@@ -58,23 +63,81 @@ export function expandHomePath(
 
 /**
  * What the user calls a folder: its own name, never any name we assigned it.
- * An app's folder in iCloud (`Mobile Documents/iCloud~com~example~Notes`)
- * goes by its app's name, as the Finder shows it.
+ * A folder a Mac keeps for a cloud service goes by the name the Finder shows
+ * ({@link cloudFolderOf}).
  */
 export function folderNameFromPath(folderPath: string): string {
-  const names = namesAlong(folderPath);
-  const own = names.at(-1);
-  if (own === undefined) {
-    return folderPath;
-  }
-  const container = ICLOUD_CONTAINER.exec(own);
-  return container?.[1] !== undefined && names.at(-2) === "Mobile Documents"
-    ? appNameFromId(container[1].replaceAll("~", "."))
-    : own;
+  return namesShown(folderPath).at(-1) ?? folderPath;
 }
 
-/** An app's iCloud folder's name, the app's id after `iCloud` or its developer's team, `~` for each dot. */
-const ICLOUD_CONTAINER = /^(?:iCloud|[A-Z0-9]{10})~(.+)$/;
+/** An app's iCloud folder's name, the app's id after `iCloud`, `com~apple` or its developer's team, `~` for each dot. */
+const ICLOUD_CONTAINER = /^(?:iCloud|com~apple|[A-Z0-9]{10})~(.+)$/;
+
+/** What a service's folder under `~/Library/CloudStorage` starts with, where that is not its name. */
+const CLOUD_STORAGE_NAMES = new Map([["GoogleDrive", "Google Drive"]]);
+
+/** The service and account a folder under `~/Library/CloudStorage` is for: `GoogleDrive-sam@example.com`. */
+export function cloudStorageFolder(folderName: string): {
+  account: string;
+  service: string;
+} {
+  const [service = folderName, ...account] = folderName.split("-");
+  return {
+    account: account.join("-"),
+    service: CLOUD_STORAGE_NAMES.get(service) ?? service,
+  };
+}
+
+/**
+ * The cloud folder a path on a Mac is or is in, by the name the Finder shows
+ * in place of the one on disk: iCloud Drive itself, an app's folder in it (its
+ * container, or the Documents folder in there), or a service's folder under
+ * `~/Library/CloudStorage`. `trail` is the names that lead to it on screen and
+ * `below` the names under it. Read from the path alone, so an app is named by
+ * its id's last word. Undefined for any other path.
+ */
+export function cloudFolderOf(
+  filePath: string,
+):
+  | { below: string[]; name: string; path: string; trail: string[] }
+  | undefined {
+  const names = filePath.split("/");
+  // Anyone's home folder: a chat shows other computers' paths too.
+  const home =
+    names[0] === "~" ? 1 : names[0] === "" && names[1] === "Users" ? 3 : 0;
+  const [library, kind, own, ...rest] = names.slice(home);
+  if (
+    home === 0 ||
+    library !== "Library" ||
+    (kind !== "Mobile Documents" && kind !== "CloudStorage") ||
+    !own
+  ) {
+    return undefined;
+  }
+  const folder = names.slice(0, home + 3).join("/");
+  const below = rest.filter(Boolean);
+  if (kind === "CloudStorage") {
+    const { service } = cloudStorageFolder(own);
+    return { below, name: service, path: folder, trail: [service] };
+  }
+  if (own === "com~apple~CloudDocs") {
+    return { below, name: ICLOUD_DRIVE, path: folder, trail: [ICLOUD_DRIVE] };
+  }
+  const id = ICLOUD_CONTAINER.exec(own)?.[1];
+  if (id === undefined) {
+    return undefined;
+  }
+  const name = appNameFromId(id.replaceAll("~", "."));
+  const inDocuments = below[0] === "Documents";
+  return {
+    below: inDocuments ? below.slice(1) : below,
+    name,
+    path: inDocuments ? `${folder}/Documents` : folder,
+    trail: [ICLOUD_DRIVE, name],
+  };
+}
+
+const ICLOUD_DRIVE = "iCloud Drive";
 
 /** Words an id ends on that name a platform rather than the app: `app.example.ios`. */
 const PLATFORM_WORDS = new Set([
@@ -154,7 +217,7 @@ export function namesFromHome(
 
 /** The folder one level up, or undefined at a filesystem root. */
 export function parentSegmentFromPath(folderPath: string): string | undefined {
-  const segments = namesAlong(folderPath);
+  const segments = namesShown(folderPath);
   return segments.length >= 2 ? segments.at(-2) : undefined;
 }
 
@@ -224,6 +287,12 @@ function splitsOnBackslash(filePath: string, homeDir?: string): boolean {
       homeDir !== undefined &&
       isWindowsPath(homeDir))
   );
+}
+
+/** Every name along a path as a person sees them, from the cloud folder it is in where it is in one. */
+function namesShown(filePath: string): string[] {
+  const cloud = cloudFolderOf(filePath);
+  return cloud ? [...cloud.trail, ...cloud.below] : namesAlong(filePath);
 }
 
 /** Every name along a path, in order. */

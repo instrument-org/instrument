@@ -1,3 +1,5 @@
+import { folderOf } from "@/shared/window/host-path";
+import { folderLabel } from "@/client/lib/path-utils";
 import { FileRowPicture } from "@/client/components/file-row-picture";
 import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
 import { aboutFiles } from "@/client/components/toast-leads";
@@ -173,7 +175,7 @@ export function UndoReplyFiles({
                   <div className="min-w-0">
                     <p className="truncate text-sm">{nameOfPath(file)}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {nameOfPath(file.slice(0, -nameOfPath(file).length - 1))}
+                      {folderLabel(folderOf(file))}
                     </p>
                   </div>
                 </li>

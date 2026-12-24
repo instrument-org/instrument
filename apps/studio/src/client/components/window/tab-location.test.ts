@@ -208,6 +208,21 @@ describe("locationCrumbs", () => {
     `);
   });
 
+  it.each([
+    ["Mobile Documents/com~apple~CloudDocs/Taxes", ["iCloud Drive", "Taxes"]],
+    [
+      "CloudStorage/GoogleDrive-casey@example.com/My Drive",
+      ["Google Drive", "My Drive"],
+    ],
+  ])("names another computer's cloud folder in Library/%s", (below, names) => {
+    expect(
+      locationCrumbs(
+        { kind: "folder", path: `/Users/other-mac-user/Library/${below}` },
+        { home: HOME, volumes: [{ name: "Macintosh HD", path: "/" }] },
+      ).map((crumb) => crumb.label),
+    ).toEqual(names);
+  });
+
   it("walks a folder up from the root of the disk", () => {
     expect(readable({ kind: "folder", path: "/Volumes/Backup/Photos" }))
       .toMatchInlineSnapshot(`

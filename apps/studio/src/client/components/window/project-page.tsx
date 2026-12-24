@@ -1,3 +1,4 @@
+import { displayHostPath } from "@instrument-org/shared";
 import { fileLine } from "@/client/components/toast-leads";
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { refreshProjects } from "@/client/hooks/use-refresh-projects-on-change";
@@ -288,7 +289,7 @@ function MissingFolder({
     details.folder === undefined
       ? shown === undefined
         ? details.hints?.folderName
-        : `~/${shown}`
+        : displayHostPath(`~/${shown}`, undefined)
       : displayPath(details.folder);
   return (
     <section

@@ -1092,6 +1092,16 @@ export const agentMachine = setup({
      * The saved messages are a new request, so the loop goes straight to the
      * model rather than asking whether the last reply left anything to do.
      */
+    SteeringMessagesSaved: {
+      always: [
+        {
+          guard: ({ context }) => context.steeringMessages.length > 0,
+          target: "SavingSteeringMessages",
+        },
+        { target: "MaybeStartingLLMRequest" },
+      ],
+    },
+
     SavingSteeringMessages: {
       invoke: {
         input: ({ context }) => ({
@@ -1099,6 +1109,8 @@ export const agentMachine = setup({
           savedIds: context.savedSteerIds,
           chatId: context.chatId,
         }),
+        // Only what was written leaves: a message that arrived meanwhile is
+        // written next, before the request that answers them all.
         onDone: {
           actions: [
             ({ context, event }) => {
@@ -1107,9 +1119,16 @@ export const agentMachine = setup({
                 value: { messageIds: event.output },
               });
             },
-            assign({ savedSteerIds: [], steeringMessages: [] }),
+            assign(({ context, event }) => ({
+              savedSteerIds: context.savedSteerIds.filter(
+                (id) => !event.output.includes(id),
+              ),
+              steeringMessages: context.steeringMessages.filter(
+                (message) => !event.output.includes(message.id),
+              ),
+            })),
           ],
-          target: "MaybeStartingLLMRequest",
+          target: "SteeringMessagesSaved",
         },
         onError: {
           actions: "assignEventError",

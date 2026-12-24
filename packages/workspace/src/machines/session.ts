@@ -573,12 +573,18 @@ export const sessionMachine = setup({
       initial: "Running",
 
       on: {
+        // The agent stays up after its turn, so it is stopped here: a message
+        // sent before the next turn starts is not for it.
         "agent.done": {
-          actions: ({ event }) => {
-            if (event.value.error) {
-              report(event.value.error);
-            }
-          },
+          actions: [
+            ({ event }) => {
+              if (event.value.error) {
+                report(event.value.error);
+              }
+            },
+            "forceStopAgent",
+            "clearAgentRef",
+          ],
           target: ".AgentDone",
         },
         // A stop of a running turn, the person's, the agent's `task stop` or

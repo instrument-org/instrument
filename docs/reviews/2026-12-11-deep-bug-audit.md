@@ -93,13 +93,14 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### N. `agentMachine` wipes newly arrived steering messages in `SavingSteeringMessages.onDone`, and stale active `agentRef` drops queued messages on `interrupt` or model switch
 
-- Status: open
+- Status: fixed
 - Impact: high (duplicate turns, API prefill errors, or silently ignored user messages)
 - Fix size: small
 - Where: [agent.ts:1010-1035](/packages/workspace/src/machines/agent.ts#L1010-L1035), [session.ts:361-397](/packages/workspace/src/machines/session.ts#L361-L397), [session.ts:450-466](/packages/workspace/src/machines/session.ts#L450-L466)
 - What: two linked steering/lifecycle races. First, if message `M2` arrives while `saveSteeringMessages` is writing `M1`, `onDone` notifies `sessionMachine` only of `[M1.id]` and resets `steeringMessages: []`, erasing `M2` from `agentMachine` while leaving it in `sessionMachine.queuedMessages` (so Turn 1 reads `M2` from disk and answers it, then `sessionMachine` spawns a duplicate Turn 2). Second, `agentMachine`'s `Done` is non-final (`status === "active"`) and `Agent.on["agent.done"]` leaves `context.agentRef` set; an `interrupt` or model-switch message arriving during `SavingMessageAndSpawningAgent` raises `superseded` stop into root `stop`, which runs `holdQueued` and silently drops all queued messages unanswered.
 - Fix: filter only `event.output` ids out of `steeringMessages`/`savedSteerIds` and route `SavingSteeringMessages.onDone` back to `MaybeSteering`; stop and clear `agentRef` on `agent.done` and do not hold queued messages on `reason === "superseded"` in root `stop`.
 - Verification: traced statically.
+- Note: both halves reproduced by a test. The agent writes what arrived while it wrote the others before its next request, and the session stops the agent when its turn ends, so a message sent before the next turn starts is queued for that turn.
 
 ### O. `AIGatewayModelURI.parseURIParts` truncates `canonicalId` at the first `/`, breaking `org/model` providers
 

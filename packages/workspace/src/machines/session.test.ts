@@ -1893,7 +1893,7 @@ describe("sessionMachine", () => {
 
       // The next request reads it from the store beside the first one, so
       // the reply answers both.
-      it.fails("is answered once when it arrives as the one before it joins the turn", async () => {
+      it("is answered once when it arrives as the one before it joins the turn", async () => {
         answersAsChat();
         const result = await startTurn([
           writeFileChunks,
@@ -1934,7 +1934,7 @@ describe("sessionMachine", () => {
 
       // The turn before has ended, so there is no reply for the message to
       // supersede.
-      it.fails("is answered when it is sent on another model as the next turn starts", async () => {
+      it("is answered when it is sent on another model as the next turn starts", async () => {
         answersAsChat();
         const result = await startTurn([
           writeFileChunks,

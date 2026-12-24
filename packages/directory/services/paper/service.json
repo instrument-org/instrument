@@ -20,7 +20,29 @@
       "auth": "none",
       "steps": [
         {
+          "text": "Install Paper Desktop, and open it.",
+          "on": ["mac"],
+          "check": {
+            "file": "~/Library/Application Support/Paper"
+          },
+          "action": {
+            "open": "https://paper.design/downloads"
+          },
+          "label": "Get Paper"
+        },
+        {
+          "text": "Open a file in Paper, and keep Paper open.",
+          "on": ["mac"],
+          "check": {
+            "answers": "http://127.0.0.1:29979/mcp"
+          },
+          "action": {
+            "openApp": "com.todesktop.2601167vjw8xe"
+          }
+        },
+        {
           "text": "Install Paper Desktop, open it, and open a file in it.",
+          "on": ["windows", "linux"],
           "check": {
             "answers": "http://127.0.0.1:29979/mcp"
           },
@@ -32,6 +54,7 @@
       ]
     }
   ],
+  "macBundleIds": ["com.todesktop.2601167vjw8xe"],
   "docsUrl": "https://paper.design/docs/mcp",
   "home": "https://paper.design",
   "category": "design",

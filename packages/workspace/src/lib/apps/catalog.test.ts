@@ -856,6 +856,14 @@ describe("what the directory offers on each platform", () => {
     expect(isOfferedOn(entry(slug))).toBe(true);
   });
 
+  it("reaches a server its app serves off the Mac, where only its Mac steps open the app", () => {
+    on("darwin");
+    const onMac = catalogWayIn(entry("paper"));
+    on("win32");
+    expect(onMac.kind).not.toBe("web");
+    expect(catalogWayIn(entry("paper"))).toEqual(onMac);
+  });
+
   it("reaches Apple's own app on the Mac and its iCloud page elsewhere", () => {
     on("darwin");
     expect(catalogWayIn(entry("apple-notes")).kind).toBe("mac-app");

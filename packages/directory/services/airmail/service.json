@@ -37,6 +37,11 @@
         },
         {
           "text": "Turn on the MCP server in Airmail’s settings, and keep Airmail open.",
+          "inApp": [
+            { "text": "Open Settings" },
+            { "text": "Choose MCP" },
+            { "text": "Turn on the MCP server" }
+          ],
           "check": {
             "answers": "http://127.0.0.1:9876/mcp/health"
           },

@@ -356,6 +356,13 @@ async function runCatalog(
  */
 const WEBSITES_NAMED = 9;
 
+/**
+ * How many of a category's services, websites aside, get a line of their own
+ * in the whole listing. The rest go by id on one line, so the listing fits the
+ * output a command is allowed as the directory grows.
+ */
+const SERVICES_DESCRIBED = 12;
+
 /** The category a query names by its id or its label, if it names one. */
 function categoryNamed(query: string) {
   const word = query.toLowerCase();
@@ -395,9 +402,16 @@ function listByCategory(entries: AppCatalogEntry[]) {
     // line, and the category's word lists the rest, so the listing stays
     // the same size however many websites the directory grows to.
     const websites = inCategory.filter(isWebsiteEntry);
-    const lines = inCategory
-      .filter((entry) => !isWebsiteEntry(entry))
+    const services = inCategory.filter((entry) => !isWebsiteEntry(entry));
+    const lines = services
+      .slice(0, SERVICES_DESCRIBED)
       .map(summarizeCatalogEntry);
+    const others = services.slice(SERVICES_DESCRIBED);
+    if (others.length > 0) {
+      lines.push(
+        `  ${ALSO_LABEL} ${others.map(({ slug }) => slug).join(", ")}`,
+      );
+    }
     if (websites.length > 0) {
       const named = websites.slice(0, WEBSITES_NAMED).map(({ slug }) => slug);
       const more = websites.length - named.length;
@@ -407,7 +421,7 @@ function listByCategory(entries: AppCatalogEntry[]) {
     }
     return [`${label}\n${lines.join("\n")}`];
   });
-  return `${entries.length} services, by category, most used first; websites the user signs in to come last in each, the most used by id. \`${APP_COMMAND.name} catalog <words>\` for what one is, how it is reached, and the line that sets it up; \`${APP_COMMAND.name} catalog <category>\` for every service in one.\n\n${groups.join("\n\n")}\n`;
+  return `${entries.length} services, by category, most used first; after \`${ALSO_LABEL}\`, services by id alone; websites the user signs in to come last in each, the most used by id. \`${APP_COMMAND.name} catalog <words>\` for what one is, how it is reached, and the line that sets it up; \`${APP_COMMAND.name} catalog <category>\` for every service in one.\n\n${groups.join("\n\n")}\n`;
 }
 
 async function runDisconnect(slug: string) {
@@ -1189,6 +1203,9 @@ async function runTest(slug: string, signal: AbortSignal | undefined) {
 
 /** What opens the line of a category's websites in a listing nobody narrowed. */
 export const WEBSITES_LABEL = "websites:";
+
+/** What opens the line of a category's services past the ones described. */
+export const ALSO_LABEL = "also:";
 
 /**
  * One entry on one line, for a listing too long to render in full. The way in

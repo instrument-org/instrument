@@ -143,7 +143,10 @@ class AskBadge extends WidgetType {
     const badge = document.createElement("span");
     badge.className = "cm-ask-badge";
     badge.textContent = String(this.n);
-    return badge;
+    const slot = document.createElement("span");
+    slot.className = "cm-ask-slot";
+    slot.append(badge);
+    return slot;
   }
 }
 

@@ -182,10 +182,14 @@ export function ChipBody({
   leavesApp?: boolean;
 }) {
   const arrow = leavesApp && (
-    <ArrowUpRightIcon
-      aria-hidden
-      className="ml-0.5 inline size-2.5 align-[-1px] text-muted-foreground"
-    />
+    // Out of the line, in room kept for it, since a line can break between a
+    // picture in it and the bracket or comma after the chip.
+    <span className="relative pl-3">
+      <ArrowUpRightIcon
+        aria-hidden
+        className="absolute top-1/2 right-0 size-2.5 -translate-y-1/2 text-muted-foreground"
+      />
+    </span>
   );
   const slot = <span className={INLINE_CHIP_ICON_SLOT_CLASS_NAME}>{icon}</span>;
   if (labelLength(children) <= UNBROKEN_LABEL_MAX) {
@@ -208,14 +212,39 @@ export function ChipBody({
     );
   }
   return (
-    <span className="whitespace-normal">
+    <span className="wrap-anywhere whitespace-normal">
       <span className="whitespace-nowrap">
         {slot}
         {first}
       </span>
-      {rest}
-      {arrow}
+      {arrow ? <EndingWith mark={arrow}>{rest}</EndingWith> : rest}
     </span>
+  );
+}
+
+/** A label's words with a mark after them, held to the last word where that is text. */
+function EndingWith({
+  children,
+  mark,
+}: {
+  children: ReactNode;
+  mark: ReactNode;
+}) {
+  const pieces = Children.toArray(children);
+  const end = pieces.at(-1);
+  const last = typeof end === "string" ? (/\S+$/.exec(end)?.[0] ?? "") : "";
+  const held =
+    last.length <= HELD_WORD_MAX ? last : (/.$/u.exec(last)?.[0] ?? "");
+  return (
+    <>
+      {typeof end === "string"
+        ? [...pieces.slice(0, -1), end.slice(0, end.length - held.length)]
+        : pieces}
+      <span className="whitespace-nowrap">
+        {held}
+        {mark}
+      </span>
+    </>
   );
 }
 
@@ -233,10 +262,15 @@ function labelLength(children: ReactNode): number {
   );
 }
 
+/** The longest word a label keeps whole beside its icon or its arrow. */
+const HELD_WORD_MAX = 16;
+
 /**
  * A label's first word and what follows it, for a label that starts with
  * text (a string, or a list of children whose first is one, the way Markdown
- * hands a link's label over). Nothing to split for any other label.
+ * hands a link's label over). Nothing to split for any other label. A long
+ * first word, such as a file's name, gives only its first letter, so the rest
+ * can break where the line runs out rather than run out of the reply.
  */
 function splitFirstWord(
   children: ReactNode,
@@ -247,10 +281,10 @@ function splitFirstWord(
   if (typeof head !== "string") {
     return [undefined, undefined];
   }
-  const at = head.search(/\s/);
-  return at === -1
-    ? [head, tail]
-    : [head.slice(0, at), [head.slice(at), ...tail]];
+  const [word = ""] = /^\S*/.exec(head) ?? [];
+  const held =
+    word.length <= HELD_WORD_MAX ? word : (/^./u.exec(word) ?? [""])[0];
+  return [held, [head.slice(held.length), ...tail]];
 }
 
 /**

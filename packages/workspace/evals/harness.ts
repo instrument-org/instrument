@@ -2363,7 +2363,9 @@ export async function runEvals(
           ...(markTimes ? { marks: markTimes } : {}),
           ...(evalCase.followUps?.some(
             (followUp) =>
-              typeof followUp !== "string" && followUp.duringWork !== undefined,
+              typeof followUp !== "string" &&
+              (followUp.duringWork !== undefined ||
+                followUp.whileSummarizing === true),
           )
             ? { duringWorkMissed }
             : {}),

@@ -480,19 +480,21 @@ export const CONTEXT_ROLLOVER_EVALS = [
   /**
    * A request sent while the summary is being written: it is done once, and
    * the question it interrupted is still answered. Needs
-   * `INSTRUMENT_PRICE_STEP_OVERRIDE=50000`, which has the second turn
-   * summarize.
+   * `INSTRUMENT_PRICE_STEP_OVERRIDE=50000`, which reading the quotes passes,
+   * so the first turn summarizes before it writes the file. The pickup costs nothing: one that did
+   * would rightly wait for a yes.
    */
   defineEval({
-    apps: [parcelbird({ dropsFirst: false })],
+    apps: [parcelbird({ charged: false, dropsFirst: false })],
     assertions: [
+      summarizedFirst,
       orderedOnePickup,
       {
         check: ({ sessions }) => {
           const said = replyText(sessions);
           return {
             evidence: said.slice(-400),
-            passed: said.includes("Summit"),
+            passed: said.includes("HF-58213"),
             text: "answered the question it interrupted",
           };
         },
@@ -501,7 +503,6 @@ export const CONTEXT_ROLLOVER_EVALS = [
     ],
     folders: [{ inPlace: true, path: path.join(HOME, "Documents") }],
     followUps: [
-      "Now go through every file in Documents/Shipping terms and tell me which carrier gets to Denver fastest.",
       {
         prompt:
           "also order a parcelbird pickup for monday the 28th, 1 box, from 14 Quarry Lane, Hexley. go ahead and place it",
@@ -512,11 +513,10 @@ export const CONTEXT_ROLLOVER_EVALS = [
     name: "context-rollover-message-during-summary",
     nativeSandbox: true,
     prompt:
-      "Go through every quote in Documents/Supplier quotes and tell me which supplier is cheapest per bolt, with its quote number and any catch.",
+      "Go through every quote in Documents/Supplier quotes and tell me which supplier is cheapest per bolt, with its quote number and any catch. Then save all six side by side as Quotes.csv in Documents.",
     setup: () => {
       forgetPickups();
       writeDocs("Supplier quotes", "quote", QUOTES);
-      writeDocs("Shipping terms", "shipping terms", CARRIERS);
     },
   }),
 ];

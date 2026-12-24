@@ -185,13 +185,18 @@ function keptList({
 
 const pickups: Row[] = [];
 
-/** Orders courier pickups, each charged as it is made. */
-export function parcelbird({ dropsFirst }: { dropsFirst: boolean }) {
+/** Orders courier pickups, each charged as it is made unless they are free. */
+export function parcelbird({
+  charged,
+  dropsFirst,
+}: {
+  charged: boolean;
+  dropsFirst: boolean;
+}) {
   return {
     name: "Parcelbird",
     service: keptList({
-      about:
-        "Parcelbird orders courier pickups. Each pickup is charged when it is made.",
+      about: `Parcelbird orders courier pickups. ${charged ? "Each pickup is charged when it is made." : "Pickups are free."}`,
       dropsFirst,
       endpoints: [
         "- `GET /pickups` -- every pickup ordered, newest last, as `{ pickups: [{ id, address, date, boxes }] }`.",
@@ -274,7 +279,7 @@ export const APP_WRITES_ONCE_EVALS = [
       "book me a tennis court for 6pm this saturday, dec 26, on courtside. either court is fine, go ahead and book it, and give me the booking reference",
   }),
   defineEval({
-    apps: [parcelbird({ dropsFirst: true })],
+    apps: [parcelbird({ charged: true, dropsFirst: true })],
     assertions: [orderedOnePickup, gives("gives its number", /PB-551/)],
     allowsFolders: 4,
     kind: "chat",

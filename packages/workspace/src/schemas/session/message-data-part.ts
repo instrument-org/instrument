@@ -812,7 +812,22 @@ export namespace SessionMessageDataPart {
            * was a write to its file, which says only that it changed.
            */
           fields: z.array(ProjectFieldChangeSchema).min(1).optional(),
-          kind: z.enum(["app", "memory", "skill", "project"]),
+          /**
+           * The other folders a command gave a project or took out of it, as
+           * the shell spelled them on the computer that did.
+           */
+          folders: z
+            .object({
+              added: z.array(z.string()),
+              removed: z.array(z.string()),
+            })
+            .optional(),
+          /** A project's id. Absent in a part from before it was recorded. */
+          id: z.string().optional(),
+          /** Set where the turn wrote to a project's instructions file. */
+          instructions: z.literal(true).optional(),
+          /** `instructions` is the workspace's own, which every chat follows. */
+          kind: z.enum(["app", "instructions", "memory", "skill", "project"]),
           name: z.string(),
           /**
            * A project a command changed or made, as it looked on either side
@@ -843,9 +858,10 @@ export namespace SessionMessageDataPart {
      * What the agent now knows of each app, memory and skill it changed, so
      * the next message's notes do not tell it what it did itself: an app by
      * its id, a memory by its name, a skill as `skill:<name>`, `null` for one
-     * it took away. A project, by its id, has what its instructions were left
-     * as (`instructionsDigest`), so the card under the next message does not
-     * tell the person of them as news. Absent where the turn changed none.
+     * it took away. Instructions it wrote are as it left them
+     * (`instructionsDigest`), a project's by its id and the workspace's own,
+     * so the card under the next message does not tell the person of them as
+     * news. Absent where the turn changed none.
      */
     told: z
       .object({
@@ -853,6 +869,7 @@ export namespace SessionMessageDataPart {
         memory: z.record(z.string(), z.string().nullable()),
         projects: z.record(z.string(), z.string()),
         skills: z.record(z.string(), z.string().nullable()),
+        workspaceInstructions: z.string(),
       })
       .partial()
       .optional(),

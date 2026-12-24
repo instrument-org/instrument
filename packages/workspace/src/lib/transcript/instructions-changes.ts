@@ -1,5 +1,6 @@
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
+import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
 import { opensTurn } from "./turns-of";
 
@@ -51,33 +52,35 @@ interface Picture {
  * computer that runs it), and messages sent with it as one turn (`sentWith`)
  * count as that message's.
  *
- * Project instructions one of the session's own turns wrote are left out,
- * since that turn's reply says so: a change is the turn's where it is to the
- * text the turn's `data-setupChanges` part says it left. One the person made
- * after that is to another text, and is told.
+ * What one of the session's own turns did is left out, since that turn's
+ * reply says so. It is read from what the turn recorded of its own writes
+ * and commands (`madeByTurn`), never worked out here: instructions are the
+ * turn's where they are the text it left, so one the person wrote after that
+ * is told. `chatId` is whose moves between projects are the chat's own;
+ * without it none is taken for the turn's.
  */
 export function instructionsChanges(
   messages: readonly SessionMessage.WithParts[],
+  chatId?: ChatId,
 ): Map<StoreId.Message, InstructionsChange[]> {
   const changes = new Map<StoreId.Message, InstructionsChange[]>();
   let opener: StoreId.Message | undefined;
   let before: Picture = {};
   let now: Picture = {};
   let movedComputer = false;
-  const leftByTurns = messages.map(projectsLeftBy);
+  const records = messages.map((message) => madeByTurn(message, chatId));
+  const nextRecord = firstFromEach(records);
   let openerAt = 0;
   let previousOpenerAt = 0;
   const settle = () => {
-    // The first record after the message before: a turn's comes at its end,
-    // which can be after a message sent while it ran.
-    const id = now.project?.id;
-    const left =
-      id === undefined
-        ? undefined
-        : leftByTurns
-            .slice(previousOpenerAt)
-            .find((projects) => projects?.[id] !== undefined)?.[id];
-    const found = changesBetween(before, now, { left, movedComputer });
+    // The turns since the message before, which can be several (a task that
+    // ended wakes the chat), and the next to end after this one: a turn's
+    // record is on its last message, after any sent while it ran.
+    const made = [
+      ...records.slice(previousOpenerAt, openerAt),
+      nextRecord[openerAt],
+    ].filter((record) => record !== undefined);
+    const found = changesBetween(before, now, { made, movedComputer });
     if (opener !== undefined && found.length > 0) {
       changes.set(opener, found);
     }
@@ -137,16 +140,58 @@ export function instructionsDigest(instructions: string | undefined): string {
   return `${text.length.toString(36)}-${(hash >>> 0).toString(36)}`;
 }
 
-/** The instructions a turn that ended with this message left, a digest per project it changed. */
-function projectsLeftBy(
+/** What a turn recorded of its own changes to what this module compares. */
+interface MadeByTurn {
+  /** Each project's other folders it added or removed, by the project's id. */
+  folders: Map<string | undefined, { added: string[]; removed: string[] }>;
+  /** The project it filed the chat under, `null` for none. */
+  filed?: string | null;
+  /** What it left each project's instructions as (`instructionsDigest`), by id. */
+  projects: Record<string, string>;
+  /** What it left the workspace's own instructions as. */
+  workspace?: string;
+}
+
+/** For each place in a list, the first value at it or after it. */
+function firstFromEach<T>(values: readonly (T | undefined)[]) {
+  let next: T | undefined;
+  return values
+    .toReversed()
+    .map((value) => (next = value ?? next))
+    .toReversed();
+}
+
+/** What a turn that ended with this message recorded of its own changes. */
+function madeByTurn(
   message: SessionMessage.WithParts,
-): Record<string, string> | undefined {
+  chatId: ChatId | undefined,
+): MadeByTurn | undefined {
+  let made: MadeByTurn | undefined;
   for (const part of message.parts) {
     if (part.type === "data-setupChanges") {
-      return part.data.told?.projects;
+      const { changes, told } = part.data;
+      made = {
+        ...made,
+        folders: new Map(
+          changes.flatMap(({ folders, id }) =>
+            folders ? [[id, folders]] : [],
+          ),
+        ),
+        projects: told?.projects ?? {},
+        ...(told?.workspaceInstructions !== undefined && {
+          workspace: told.workspaceInstructions,
+        }),
+      };
+    } else if (part.type === "data-chatChanges" && part.data.by !== "person") {
+      const move = part.data.changes.find(
+        (change) => change.field === "project" && change.chat === chatId,
+      );
+      if (move?.field === "project") {
+        made = { folders: new Map(), projects: {}, ...made, filed: move.after };
+      }
     }
   }
-  return undefined;
+  return made;
 }
 
 /**
@@ -173,8 +218,8 @@ function projectAsKnown(
 }
 
 interface ChangeContext {
-  /** What one of the session's own turns left the project's instructions as (`instructionsDigest`). */
-  left: string | undefined;
+  /** What the session's own turns did, which is no news. */
+  made: readonly MadeByTurn[];
   /** A project's folders are each computer's own, so a move compares none. */
   movedComputer: boolean;
 }
@@ -186,7 +231,11 @@ function changesBetween(
 ): InstructionsChange[] {
   return [
     // The order the agent is told them in.
-    ...(before.workspace === undefined || before.workspace === now.workspace
+    ...(before.workspace === undefined ||
+    before.workspace === now.workspace ||
+    context.made.some(
+      ({ workspace }) => workspace === instructionsDigest(now.workspace),
+    )
       ? []
       : [
           {
@@ -205,23 +254,39 @@ function changesBetween(
 function projectChanges(
   before: NonNullable<Picture["project"]> | null,
   after: NonNullable<Picture["project"]> | null,
-  { left, movedComputer }: ChangeContext,
+  { made, movedComputer }: ChangeContext,
 ): InstructionsChange[] {
+  const isFiledByTurn = made.some(
+    ({ filed }) => filed !== undefined && filed === (after?.id ?? null),
+  );
   if (after === null) {
-    return before ? [{ kind: "unfiled", project: named(before) }] : [];
+    return before && !isFiledByTurn
+      ? [{ kind: "unfiled", project: named(before) }]
+      : [];
   }
   if (before === null || !isSameProject(before, after)) {
-    return [{ kind: "filed", project: named(after) }];
+    return isFiledByTurn ? [] : [{ kind: "filed", project: named(after) }];
   }
   const was = new Set(movedComputer ? [] : before.folders);
   const is = new Set(movedComputer ? [] : after.folders);
-  const foldersAdded = [...is].filter((folder) => !was.has(folder)).length;
-  const foldersRemoved = [...was].filter((folder) => !is.has(folder)).length;
+  const own = made.flatMap(({ folders }) => folders.get(after.id) ?? []);
+  const foldersAdded = [...is].filter(
+    (folder) =>
+      !was.has(folder) && !own.some(({ added }) => added.includes(folder)),
+  ).length;
+  const foldersRemoved = [...was].filter(
+    (folder) =>
+      !is.has(folder) && !own.some(({ removed }) => removed.includes(folder)),
+  ).length;
   const instructionsChanged =
     !before.unread &&
     !after.unread &&
     (before.instructions ?? "") !== (after.instructions ?? "") &&
-    left !== instructionsDigest(after.instructions);
+    !made.some(
+      ({ projects }) =>
+        after.id !== undefined &&
+        projects[after.id] === instructionsDigest(after.instructions),
+    );
   if (!instructionsChanged && foldersAdded === 0 && foldersRemoved === 0) {
     return [];
   }

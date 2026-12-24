@@ -649,7 +649,7 @@ async function instructionsIn({
 }): Promise<InstructionsChangesByMessage | undefined> {
   const history = await ChatReads.history({ chatId: id, sessionId });
   return history.isOk()
-    ? instructionsChanges(history.value.messages)
+    ? instructionsChanges(history.value.messages, id)
     : undefined;
 }
 
@@ -725,7 +725,11 @@ const liveFeed = base
             messages.some(
               (message) =>
                 message.role === "user" ||
-                message.parts.some((part) => part.type === "data-setupChanges"),
+                message.parts.some(
+                  (part) =>
+                    part.type === "data-setupChanges" ||
+                    part.type === "data-chatChanges",
+                ),
             )
               ? await instructionsIn(input)
               : undefined,
@@ -765,6 +769,7 @@ const older = base
     }
     return lastTurnsOf(messages.value, {
       ...input,
+      chatId: input.id,
       writtenOn: await writtenOnFor(input.id, messages.value),
     });
   });
@@ -797,7 +802,7 @@ const version = base
       sessionId: input.sessionId,
     });
     const instructions = history.isOk()
-      ? instructionsChanges(history.value)
+      ? instructionsChanges(history.value, input.id)
       : undefined;
     return messages.value.flatMap((message) => {
       const light = transcriptMessage(message, {

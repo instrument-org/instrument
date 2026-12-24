@@ -9,6 +9,7 @@ import { type SetupChange } from "./setup-changes";
 import { type SetupSnapshot, snapshotSetup } from "./setup-snapshot";
 import { instructionsDigest } from "./transcript/instructions-changes";
 import { getWorkspaceConfig } from "./workspace-config";
+import { readWorkspaceInstructions } from "./workspace-instructions";
 
 /**
  * The kinds the agent is told about here. Memories, projects and apps have
@@ -133,32 +134,44 @@ export async function skillsToldByTurn(
 }
 
 /**
- * What the session's own turn left the instructions of each project it
- * changed as, by the project's id, for the turn's `data-setupChanges` part
- * to carry (`instructionsChanges` reads it). One that cannot be read just
- * now is left out.
+ * What the session's own turn left the instructions it wrote as, for the
+ * turn's `data-setupChanges` part to carry (`instructionsChanges` reads it):
+ * each project's by its id, and the workspace's own. Only ones it wrote,
+ * and none that cannot be read just now.
  */
-export async function projectsToldByTurn(
-  changes: SetupChange[],
-): Promise<Record<string, string> | undefined> {
-  const own = new Set(
-    changes
-      .filter(({ change, kind }) => kind === "project" && change !== "removed")
-      .map(({ name }) => name),
+export async function instructionsToldByTurn(changes: SetupChange[]): Promise<{
+  projects?: Record<string, string>;
+  workspaceInstructions?: string;
+}> {
+  const wrote = new Set(
+    changes.flatMap(({ change, id, instructions }) =>
+      instructions && change !== "removed" ? [id] : [],
+    ),
   );
-  if (own.size === 0) {
-    return undefined;
-  }
-  return Object.fromEntries(
-    (await listProjects())
-      .filter(
-        (project) =>
-          own.has(project.name) &&
-          !project.retired &&
-          !project.instructionsNotRead,
-      )
-      .map(({ id, instructions }) => [id, instructionsDigest(instructions)]),
-  );
+  const projects =
+    wrote.size === 0
+      ? []
+      : (await listProjects()).filter(
+          ({ id, instructionsNotRead }) =>
+            wrote.has(id) && !instructionsNotRead,
+        );
+  const workspace = changes.some(({ kind }) => kind === "instructions")
+    ? await readWorkspaceInstructions()
+    : undefined;
+  return {
+    ...(projects.length > 0 && {
+      projects: Object.fromEntries(
+        projects.map(({ id, instructions }) => [
+          id,
+          instructionsDigest(instructions),
+        ]),
+      ),
+    }),
+    ...(workspace &&
+      !workspace.notAtHand && {
+        workspaceInstructions: instructionsDigest(workspace.instructions),
+      }),
+  };
 }
 
 function changesBetween(

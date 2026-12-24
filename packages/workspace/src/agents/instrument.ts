@@ -54,7 +54,7 @@ import { memoryToldByTurn } from "../lib/create-memory-part";
 import { grantedFolders } from "../lib/folder-changes";
 import {
   currentSkills,
-  projectsToldByTurn,
+  instructionsToldByTurn,
   skillsToldByTurn,
 } from "../lib/setup-news";
 import { type SessionMessage } from "../schemas/session/message";
@@ -256,13 +256,12 @@ export const instrumentAgent = setupAgent({
         told: lastToldApps(yield* ChatReads.history({ chatId, sessionId })),
       });
       const memory = await memoryToldByTurn(changes);
-      const projects = await projectsToldByTurn(changes);
       const skills = await skillsToldByTurn(changes);
       const told = {
         ...(apps && { apps }),
         ...(memory && { memory }),
-        ...(projects && { projects }),
         ...(skills && { skills }),
+        ...(await instructionsToldByTurn(changes)),
       };
 
       yield* ChatWrites.savePart(

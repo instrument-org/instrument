@@ -30,7 +30,11 @@ import { canonicalizeThroughMissing, withoutDataVolume } from "../host-path";
 import { chatReach } from "../permissions/chat-rules";
 import { folderAsk } from "../permissions/rules-fs";
 import { ABOVE_REPLY_BOX } from "../screen-words";
-import { recordProjectChange, recordSetupTouch } from "../setup-changes";
+import {
+  recordProjectChange,
+  recordProjectFolder,
+  recordSetupTouch,
+} from "../setup-changes";
 import { hostPathOf, shellPath } from "../workspace-fs-layout";
 import { type CapabilityContext, defineCapability, type Gate } from "./define";
 
@@ -529,6 +533,7 @@ export const projectsAddFolder = defineCapability({
     await updateProject(found.id, {
       folders: [...others, added].map((each) => ({ path: each })),
     });
+    recordProjectFolder(found.id, "added", shellPath(added));
     return `Added ${shellPath(added)}/ to ${found.name}'s folders. Every chat under it reaches it from its next command.`;
   },
   summary:
@@ -570,6 +575,7 @@ export const projectsRemoveFolder = defineCapability({
         .filter((each) => each !== removed)
         .map((each) => ({ path: each })),
     });
+    recordProjectFolder(found.id, "removed", shellPath(removed));
     return `Took ${shellPath(removed)}/ out of ${found.name}'s folders; the folder itself is left as it is.`;
   },
   summary:

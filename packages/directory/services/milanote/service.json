@@ -1,0 +1,18 @@
+{
+  "slug": "milanote",
+  "name": "Milanote",
+  "tagline": "Visual boards for creative projects.",
+  "benefit": "add notes, links, and images to your boards",
+  "description": "Milanote organizes creative projects on visual boards of notes, images, links, files, and to-do lists, shared with a team or clients. Reached on the web: the user signs in to milanote.com in Instrument's browser.",
+  "domain": "milanote.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.milanote.com",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Which boards do I have?",
+    "Summarize the notes on this board",
+    "Add these links to my moodboard"
+  ]
+}

@@ -199,7 +199,9 @@ import { type WalkBudget } from "./walk-budget";
 import { roleLayout } from "./session-layout";
 import { SANDBOX_MAX_BYTES, shellFs } from "./shell-fs";
 import { type ShellExecResult } from "./shell-output-spill";
+import { grantMadeFolder } from "./chat/grants";
 import { keepOriginal } from "./chat/turn-originals";
+import { WINDOW_ID } from "../schemas/window-id";
 import { type KeepOriginal } from "./original-keeping-fs";
 import { appExecPath } from "./app-exec-path";
 
@@ -1045,6 +1047,9 @@ export async function createLocalBashEnv({
   const changedNotes = new Set<string>();
   // Refusals heard during one exec are told to the agent after its output.
   const { fs, homeWalkBudget, listings, refusals } = await shellFs(layout, {
+    ...(chatId !== WINDOW_ID && {
+      grantMade: (folder: string) => grantMadeFolder({ chatId, path: folder }),
+    }),
     // A session's writes keep what they replace for its turn's Undo; on the
     // shell's own thread, `keepOriginal` hands them to the main one.
     keep: async (before: Parameters<KeepOriginal>[0]) => {

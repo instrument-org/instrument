@@ -166,6 +166,18 @@
     {
       "name": "process substitution folder",
       "diff": "process-substitution-dir-3.6.4.diff"
-    }
+    },
+    {
+      "name": "awk length",
+      "pulls": [
+        {
+          "number": 648,
+          "commit": "43afc2c92410d52e49ffd41d366c803bfbf1d255"
+        }
+      ],
+      "diff": "awk-length-3.6.4.diff",
+      "ports": [616]
+    },
+    { "name": "empty operands", "diff": "empty-operands-3.6.4.diff" }
   ]
 }

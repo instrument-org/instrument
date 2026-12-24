@@ -1,0 +1,19 @@
+{
+  "slug": "invoice-simple",
+  "name": "Invoice Simple",
+  "tagline": "Invoices and estimates.",
+  "benefit": "send invoices and see who still owes you",
+  "description": "Invoice Simple makes invoices and estimates for small businesses, and keeps their clients, items, expenses, and reports. Reached on the web: the user signs in to invoicesimple.com in Instrument's browser.",
+  "domain": "invoicesimple.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.invoicesimple.com",
+  "signIn": "https://app.invoicesimple.com/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "Which invoices are unpaid?",
+    "Draft an invoice for my last client",
+    "How much did I bill this month?"
+  ]
+}

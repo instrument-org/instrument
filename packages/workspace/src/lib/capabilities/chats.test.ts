@@ -862,6 +862,7 @@ describe("instrument chats archive and unarchive", () => {
             "notice": {
               "by": "person",
               "wakesChat": true,
+              "wholeChat": true,
             },
           },
         },
@@ -1060,6 +1061,7 @@ describe("instrument chats stop", () => {
             "notice": {
               "by": "person",
               "wakesChat": true,
+              "wholeChat": true,
             },
           },
         },

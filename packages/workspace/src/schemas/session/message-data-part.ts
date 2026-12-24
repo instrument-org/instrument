@@ -1335,6 +1335,20 @@ export namespace SessionMessageDataPart {
    * because a wake that names only the last finisher loses the rest.
    */
   export const TaskEventDataPartSchema = z.object({
+    /**
+     * On the note that wakes the chat once a box of tasks is through, the
+     * handles of those that finished before it, each told in a quiet note the
+     * chat has not been woken for: the answer to give covers them too.
+     */
+    earlier: z.array(z.string()).optional(),
+    /**
+     * Written without waking the chat, since others in the task's box are
+     * still working (`stillWorking`). It starts no turn; any turn begun
+     * meanwhile reads it.
+     */
+    quiet: z.literal(true).optional(),
+    /** The handles of the tasks in the same box still working as it was written. */
+    stillWorking: z.array(z.string()).optional(),
     events: z
       .array(
         z.object({

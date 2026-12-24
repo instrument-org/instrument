@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://ko-fi.com/android-icon-192x192.png",
+  "license": "trademark",
+  "look": {
+    "digest": "b7a59adb5ca2924a2c6f82fd176345db97c5a7201444ca212fb3125f49aa911d",
+    "ink": {
+      "height": 1,
+      "light": 0.919,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

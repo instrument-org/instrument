@@ -173,6 +173,12 @@ export {
   type TurnStep,
   turnsOf,
 } from "./lib/transcript/turns-of";
+export {
+  doneCount,
+  type TaskBox,
+  taskBoxesOf,
+  type TaskRow,
+} from "./lib/transcript/task-boxes";
 export { savedFilesOf } from "./lib/transcript/saved-files";
 export { type TurnVideos, turnVideosOf } from "./lib/transcript/turn-videos";
 export { imageModelName } from "./lib/transcript/image-models";

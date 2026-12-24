@@ -36,6 +36,7 @@ import { listChildTasks } from "./children";
 import { deviceAskStates } from "./tasks-elsewhere";
 import { restsOnCard, turnEndedAt } from "./turn-ended-at";
 import { latestStepIn } from "./step-label";
+import { taskBoxLine } from "./task-box-line";
 import { shownTitleFrom } from "./shown-title";
 import { excerptOf } from "./reply-excerpt";
 import { isProject } from "./projects";
@@ -757,12 +758,22 @@ async function chatFor(
     ? (latestStepIn(await liveMessages({ chatId, sessionId: session.id })) ??
       digest.stepInTurn)
     : undefined;
+  const boxLine =
+    status === "working" && ownStep === undefined && lead
+      ? await taskBoxLine({
+          chatId,
+          lead: lead.id,
+          running: new Set(runningTasks.map((task) => task.id)),
+          sessionId: session.id,
+        })
+      : undefined;
   const latest = latestFor({
     ask,
     digest,
     // The chat's own turn names its step first, as the line under its title
-    // does; a task at work, its step or else its name.
-    step: ownStep ?? lead?.step ?? lead?.title,
+    // does; then how many of the tasks boxed together are done; then a task
+    // at work, its step or else its name.
+    step: ownStep ?? boxLine ?? lead?.step ?? lead?.title,
     status,
   });
 

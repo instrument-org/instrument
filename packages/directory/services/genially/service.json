@@ -1,0 +1,32 @@
+{
+  "slug": "genially",
+  "name": "Genially",
+  "tagline": "Interactive presentations, quizzes, and games.",
+  "benefit": "make and translate interactive presentations",
+  "description": "Genially makes interactive courses, presentations, quizzes, and games, kept in folders and shared by link. Making one with AI uses the account’s AI credits.",
+  "domain": "genially.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Genially MCP server",
+      "endpoint": "https://mcp.genially.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.genially.com",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Which geniallys did I edit recently?",
+    "Make a quiz from these notes",
+    "Translate my last presentation into Spanish"
+  ],
+  "docsUrl": "https://developers.genially.com/"
+}

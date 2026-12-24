@@ -52,6 +52,29 @@ export async function grantFile({
   return addGrant(chatId, { kind: "file", path, source });
 }
 
+/** Where a shell on another thread sends the grant of a folder it made, to be written on the host. */
+let forwardMadeFolder: ((made: MadeFolder) => Promise<void>) | undefined;
+
+export type MadeFolder = { chatId: ChatId; path: string };
+
+export function setMadeFolderForwarder(
+  next: (made: MadeFolder) => Promise<void>,
+): void {
+  forwardMadeFolder = next;
+}
+
+/**
+ * Grants a chat the new folder its own command made directly in the home
+ * folder (`newHomeFolder`), as a card's yes would.
+ */
+export async function grantMadeFolder(made: MadeFolder): Promise<void> {
+  if (forwardMadeFolder) {
+    await forwardMadeFolder(made);
+    return;
+  }
+  await addGrant(made.chatId, { path: made.path, source: "made" });
+}
+
 async function addGrant(
   chatId: ChatId,
   {

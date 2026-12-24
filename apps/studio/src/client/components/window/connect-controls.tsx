@@ -492,7 +492,7 @@ export function ConnectControls({
   }
   return (
     <ol className="flex flex-col gap-3">
-      <KeyStep number={1}>
+      <KeyStep isCompact={isCompact} number={1}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <div className="min-w-0 flex-1">
             <p className="text-[13px] leading-6">
@@ -523,7 +523,7 @@ export function ConnectControls({
           </Button>
         </div>
       </KeyStep>
-      <KeyStep number={2}>
+      <KeyStep isCompact={isCompact} number={2}>
         <p className="text-[13px] leading-6">Copy it and paste it here.</p>
         {form}
       </KeyStep>
@@ -534,14 +534,22 @@ export function ConnectControls({
 /** One numbered step of making a key and pasting it. */
 function KeyStep({
   children,
+  isCompact,
   number,
 }: {
   children: ReactNode;
+  /** In a chat's box, whose icon column is 20px. */
+  isCompact: boolean;
   number: number;
 }) {
   return (
-    <li className="flex gap-3">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums">
+    <li className={cn("flex", isCompact ? "gap-2.5" : "gap-3")}>
+      <span
+        className={cn(
+          "flex shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums",
+          isCompact ? "mt-0.5 size-5" : "size-6",
+        )}
+      >
         {number}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">{children}</div>

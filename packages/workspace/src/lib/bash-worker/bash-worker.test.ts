@@ -12,6 +12,8 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type ChannelAnswer } from "../capabilities/channel";
 import { setChatProject } from "../chat/chats";
 import { createProject } from "../chat/projects";
+import { folderReach } from "../chat/folder-reach";
+import { chatGrants } from "../chat/grants";
 import { beginTurnFileVersions, takeOriginals } from "../chat/turn-originals";
 import { keptReader } from "../chat/version-records";
 import { writingChatRecords } from "../records/chat-records";
@@ -326,6 +328,29 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
       "before\n",
     );
     await expect(fs.readFile(file, "utf8")).resolves.toBe("after\n");
+  });
+
+  it("grants the chat a new home folder on main before the line goes on", async () => {
+    const home = path.join(root, "home");
+    await fs.mkdir(home, { recursive: true });
+    vi.stubEnv("HOME", home);
+    // Where Windows reads the home folder from.
+    vi.stubEnv("USERPROFILE", home);
+    try {
+      const folder = path.join(home, "bakery-site");
+      const result = await remoteBash({
+        ...options(),
+        folders: await folderReach(chatId),
+      }).exec(
+        `mkdir ${shellPath(folder)} && echo hi > ${shellPath(folder)}/a.txt`,
+      );
+      expect(result).toMatchObject({ exitCode: 0, stderr: "" });
+      expect(
+        (await chatGrants(chatId)).map((grant) => [grant.path, grant.source]),
+      ).toEqual([[folder, "made"]]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it.skipIf(process.platform === "win32")(

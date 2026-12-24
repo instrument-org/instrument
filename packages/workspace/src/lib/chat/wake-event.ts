@@ -51,6 +51,19 @@ export function isStopNote(message: NoteLike): boolean {
   return namesOnlyTasksStoppedBy(message, ["app", "person"]);
 }
 
+/**
+ * Whether a message is a note of tasks that finished while others in their
+ * box work on. It starts no turn, and nothing in the chat shows it.
+ */
+export function isQuietTaskNote(message: NoteLike): boolean {
+  return (
+    isTaskNote(message) &&
+    message.parts.every(
+      (part) => part.type === "data-taskEvent" && part.data.quiet === true,
+    )
+  );
+}
+
 /** Whether a message is the note naming the tasks the app's closing cut off. */
 export function isAppClosedNote(message: NoteLike): boolean {
   return namesOnlyTasksStoppedBy(message, ["app"]);
@@ -78,6 +91,8 @@ function namesOnlyTasksStoppedBy(
     message.parts.every(
       (part) =>
         part.type === "data-taskEvent" &&
+        // One that ends a box others finished in wakes the chat for them.
+        part.data.earlier === undefined &&
         part.data.events.length > 0 &&
         part.data.events.every(
           ({ stoppedBy }) =>
@@ -156,7 +171,7 @@ export function isRestartedOn({
 
 /**
  * Where a session's conversation got to: its last message, past the notes the
- * app's closing leaves after it. A reply the app closed on is still the one to
+ * app's closing leaves after it and those of tasks whose box works on. A reply the app closed on is still the one to
  * carry on from when all that follows is news of tasks or arrived before the
  * app closed, as a message typed while the reply was being written does.
  */
@@ -174,5 +189,7 @@ export function lastBeforeClosing<T extends ReplyLike>(
           isTaskNote(message) || message.metadata.createdAt <= closedAt,
       )
     ? reply
-    : messages.findLast((message) => !isAppClosedNote(message));
+    : messages.findLast(
+        (message) => !isAppClosedNote(message) && !isQuietTaskNote(message),
+      );
 }

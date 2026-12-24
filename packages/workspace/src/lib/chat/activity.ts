@@ -1,3 +1,4 @@
+import { sort } from "radashi";
 import { z } from "zod";
 
 import { type SessionMessage } from "../../schemas/session/message";
@@ -117,10 +118,14 @@ export async function liveMessages(
 
 /**
  * The label on the newest tool call of a session's own, the turn's own
- * memory included, where a call still being typed is.
+ * memory included, where a call still being typed is. `title` is the task's
+ * name, where the label stands beside it (`latestStepIn`).
  */
-export async function latestStep(ref: SessionRef): Promise<string | undefined> {
-  return latestStepIn(await ownMessages(ref));
+export async function latestStep(
+  ref: SessionRef,
+  title?: string,
+): Promise<string | undefined> {
+  return latestStepIn(await ownMessages(ref), title);
 }
 
 /**
@@ -144,7 +149,9 @@ export function leftRunning(
 
 /**
  * What is happening behind the conversation right now: each task of the
- * chat's that is at work, and the label on its latest step. The
+ * chat's that is at work, oldest first, and the label on its latest step.
+ * The first is the one a line with room for one task names, so the order
+ * never turns on which of them wrote last. The
  * conversation shows this under its transcript, so a reply that handed the
  * work off does not read as the end of it.
  */
@@ -154,11 +161,15 @@ export async function chatActivity(chatId: ChatId): Promise<ChatActivity> {
   if (!isWorking(chatId)) {
     return { running: [] };
   }
-  const children = await listChildTasks(chatId, (id) => isWorking(chatId, id));
+  const working = await listChildTasks(chatId, (id) => isWorking(chatId, id));
+  const children = sort(working, (child) => child.createdAt.getTime());
   const running = await Promise.all(
     children.map(async (child) => {
       const chat = sessionOfChat(child.chatId);
-      const step = await latestStep({ sessionId: child.id, chatId });
+      const step = await latestStep(
+        { sessionId: child.id, chatId },
+        child.title,
+      );
       return {
         ...(step ? { step } : {}),
         sessionId: child.id,

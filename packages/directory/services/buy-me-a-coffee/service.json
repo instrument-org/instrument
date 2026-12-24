@@ -1,0 +1,20 @@
+{
+  "slug": "buy-me-a-coffee",
+  "name": "Buy Me a Coffee",
+  "tagline": "Support and memberships for creators.",
+  "benefit": "see your supporters and members",
+  "description": "Buy Me a Coffee lets fans pay a creator through a page of their own: one-time support, memberships, and a shop. Reached on the web: the user signs in to buymeacoffee.com in Instrument's browser.",
+  "domain": "buymeacoffee.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://studio.buymeacoffee.com",
+  "signIn": "https://buymeacoffee.com/login",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "Who supported me this month?",
+    "How many members do I have?",
+    "Draft a post for my members"
+  ],
+  "aliases": ["BMC"]
+}

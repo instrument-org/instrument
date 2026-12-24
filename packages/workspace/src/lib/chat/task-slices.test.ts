@@ -45,6 +45,7 @@ function step(
   {
     activity,
     failed,
+    finished = until,
     said,
     summary,
     summaryAt = until,
@@ -52,6 +53,8 @@ function step(
     activity: string;
     /** It ended on a model error. */
     failed?: true;
+    /** When the model finished it, its call still running. */
+    finished?: number;
     said?: string;
     summary?: string;
     /** When the separate call after the turn wrote the summary. */
@@ -67,7 +70,7 @@ function step(
         error: { kind: "disk-full" as const, message: "No space left" },
       }),
       finishReason: said === undefined ? "tool-calls" : "stop",
-      finishedAt: at(until),
+      finishedAt: at(finished),
       modelId: "mock-model",
       providerId: "mock-provider",
       sessionId,
@@ -252,6 +255,18 @@ describe("taskSlices", () => {
       line: "Reading pricing pages",
       span: "09:00-09:02",
     });
+    expect(slices.map((slice) => slice.handedOn)).toStrictEqual([
+      true,
+      undefined,
+    ]);
+  });
+
+  it("marks a slice handed on when the model had finished but its call ran past the send", () => {
+    const slices = taskSlices([
+      fromChat("assignment", "Compare the three pricing pages.", 0),
+      step(0, 5, { activity: "Reading pricing pages", finished: 1 }),
+      fromChat("message", "Include Freshdesk's add-ons.", 2),
+    ]);
     expect(slices.map((slice) => slice.handedOn)).toStrictEqual([
       true,
       undefined,

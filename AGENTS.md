@@ -221,6 +221,7 @@ A test earns its place by the break it catches, so before keeping one you write:
 Before giving a flaking test more time (a longer timeout, a `vi.waitFor`), read the code it drives and settle whether the state it failed on is a slow one or a different ordering. A different ordering that the product accepts gets an assertion that holds in every ordering; one it doesn't is a bug in the code, not the test.
 
 - Run one file, a directory, or a whole package **from the repo root**, with the package-relative path: `pnpm --filter @instrument-org/workspace exec vitest run [src/path/to/file.test.ts]` (`@instrument-org/studio` for `apps/studio`).
+- A run of more than one test file waits for one of three test turns every checkout on the computer shares (`scripts/test-turn.ts`), so `waiting for a tests slot` is a line, not a hang: leave it, and don't start it again.
 - Never `cd packages/<name> && …`: the shell keeps its working directory, so the next one fails. Where a command has to run inside a package, `cd` to its absolute path.
 - Prefer `toMatchInlineSnapshot` so expected output stays visible in the test file. Generate it empty and let the run fill it in.
 - Use `it.each` for repetitive cases.
@@ -246,7 +247,6 @@ Durable, versioned docs are the system of record; prefer them over chat/history.
 - `docs/follow-ups/`: checks we owe later, each with the signal to look for and a date to look. A change that ships logging, a counter or a cap to learn from later adds one in the same commit. When working in an area, check its index for a follow-up past its date.
 - `docs/principles/`: the standing rules behind many decisions. Before raising a product or design question, check here; if one answers it, cite it and go.
 - `docs/decisions/` — why we chose one approach over another, dated. One file per decision.
-- `docs/changes/`: dated, screenshot-backed summaries of user-facing changes for design follow-up and possible changelog input.
 - `docs/reviews/`: code reviews, the range each read and what came of each finding. Read before reviewing; a fix for a finding carries a `Review:` trailer.
 
 ## Additional guidance

@@ -178,6 +178,7 @@ export async function stopChat(
       notice: {
         by: "person",
         ...(takeBack ? { takesBack: true } : {}),
+        ...(sessionId === undefined ? { wholeChat: true } : {}),
         wakesChat: true,
       },
       ...(sessionId ? { sessionId } : {}),
@@ -202,9 +203,9 @@ export async function stopChat(
   // Not waited on, as a turn's end is not: its note waits out the
   // processes the stop ends.
   for (const task of waitingOnCard) {
-    noteTaskStoppedOnCard(chatId, task, workspaceRef, "person").catch(
-      captureException,
-    );
+    noteTaskStoppedOnCard(chatId, task, workspaceRef, "person", {
+      wholeChat: sessionId === undefined,
+    }).catch(captureException);
   }
   const draftIds = [
     ...(taken?.draftIds ?? []),

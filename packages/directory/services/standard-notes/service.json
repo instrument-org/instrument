@@ -1,0 +1,18 @@
+{
+  "slug": "standard-notes",
+  "name": "Standard Notes",
+  "tagline": "End-to-end encrypted notes.",
+  "benefit": "find and write your private notes",
+  "description": "Standard Notes is an end-to-end encrypted notes app: plain and rich text, tasks, spreadsheets, code, and files, organized with tags and synced between devices. Its web app opens without an account, and signing in brings a person’s notes. Reached on the web: the user signs in to standardnotes.com in Instrument's browser.",
+  "domain": "standardnotes.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.standardnotes.com",
+  "category": "notes",
+  "tier": "listed",
+  "examples": [
+    "Find my note about the lease",
+    "Which notes did I change this week?",
+    "Start a checklist for my trip"
+  ]
+}

@@ -4,6 +4,7 @@ import { rpcClient } from "@/client/rpc/client";
 import { FolderRow, OUTLINED_ROW_CLASS } from "@/client/components/folder-row";
 import { useICloudFolderName } from "@/client/components/window/computer-volumes";
 import { FileTypeIcon } from "@/client/components/extend/file-system-icons";
+import { folderToChoose } from "@/shared/macos-guarded-folders";
 import { isInside, segmentsOf } from "@/shared/window/host-path";
 import { tabNamed } from "@/shared/window/tab-model";
 import { toast } from "@/client/lib/toast";
@@ -1411,12 +1412,13 @@ function MacFixes({
       window.removeEventListener("focus", tryAgain);
     };
   });
-  const name = useAskTargetName(ask.kind, ask.target);
+  const folder = folderToChoose(ask.target);
+  const name = useAskTargetName(ask.kind, folder);
   const choose = async () => {
     const picked = await rpcClient.utils.showFolderPicker.call({
       buttonLabel: "Allow",
       message: `Choose ${name} to allow Instrument to access this folder.`,
-      startingAt: ask.target,
+      startingAt: folder,
     });
     if (picked) {
       tryAgain();

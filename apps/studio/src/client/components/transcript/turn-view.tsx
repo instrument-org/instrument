@@ -15,6 +15,7 @@ import {
   SUMMARIZING_LINE,
   type Turn,
   type TurnOpener,
+  taskBoxesOf,
   type TurnRow,
   type TurnVideos,
 } from "@instrument-org/workspace/client";
@@ -91,6 +92,7 @@ import { renderDataPart } from "./note-part";
 import { PageTakeoverNote } from "./page-takeover-note";
 import { WorkCardView } from "./work-card";
 import { TranscriptActionsContext } from "./transcript-actions";
+import { TaskBoxView } from "./task-box";
 import { TaskCardRow } from "./task-card";
 import { usePassed, useTicking } from "./time";
 import { useWorkingFloor } from "./use-working-floor";
@@ -630,6 +632,7 @@ function TurnBody({
   const shown = turn.rows
     .slice(0, heldFrom)
     .filter((row) => row.kind !== "note" || !personStopOf(row.part));
+  const boxes = taskBoxesOf(shown);
   const cardAt = shown.findLastIndex((row) => row.kind === "activity");
   const isUnderWords = shown
     .slice(cardAt + 1)
@@ -673,6 +676,10 @@ function TurnBody({
     if (isFolded && turn.foldedRowIds.has(row.id)) {
       return pieces;
     }
+    const box = boxes.find((each) => each.rowIds.has(row.id));
+    if (box && box.id !== row.id) {
+      return pieces;
+    }
     const live =
       turn.live?.kind === "activity" && turn.live.activityId === row.id
         ? turn.live
@@ -691,16 +698,20 @@ function TurnBody({
           onDraws={onDraws}
           opens={row.kind !== "text"}
         >
-          <RowView
-            chatId={chatId}
-            isLast={isLast}
-            isLive={live !== undefined}
-            isNewest={isLast && index === turn.rows.length - 1}
-            isSummarizing={live?.summarizing === true}
-            row={row}
-            thought={live?.thought}
-            videos={videos}
-          />
+          {box ? (
+            <TaskBoxView box={box} />
+          ) : (
+            <RowView
+              chatId={chatId}
+              isLast={isLast}
+              isLive={live !== undefined}
+              isNewest={isLast && index === turn.rows.length - 1}
+              isSummarizing={live?.summarizing === true}
+              row={row}
+              thought={live?.thought}
+              videos={videos}
+            />
+          )}
         </FoldingRow>
       ),
       expected,

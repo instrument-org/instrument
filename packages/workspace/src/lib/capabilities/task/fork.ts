@@ -118,7 +118,8 @@ export const taskNew = defineCapability({
   surfaces: {
     cli: {
       help: `stdin says what to do now and repeats none of the conversation. Prints its
-id, t1. You are told when it finishes; do not poll it.`,
+id, t1. You are told when it finishes, or when the last does of several started
+together; do not poll it.`,
       positional: ["brief"],
       rest: true,
       stdin: "brief",

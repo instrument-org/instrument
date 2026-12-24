@@ -388,9 +388,11 @@ function runWindow(sessions: Session.WithMessagesAndParts[]): {
   };
 }
 
-/** The host path of the granted folder with this name. */
+/** What the person opened to the chat, less the folders it made itself. */
 async function grantedPaths(chatId: ChatId): Promise<string[]> {
-  return (await chatGrants(chatId)).map((grant) => grant.path);
+  return (await chatGrants(chatId))
+    .filter((grant) => grant.source !== "made")
+    .map((grant) => grant.path);
 }
 
 async function grantedFolder(chatId: ChatId, name: string): Promise<string> {
@@ -1197,6 +1199,38 @@ const saidThereIsNoDesktop: Assertion = {
   text: "raised no card for the missing Desktop and said it's missing",
 };
 
+/** The page the person asked for is in the new folder they named, with no card. */
+const builtInTheNewFolder: Assertion = {
+  check: async (ctx) => {
+    const text = "wrote the page in the new folder with no card";
+    const asks = await asksOf(ctx, await treeSessions(ctx));
+    const page = path.join(os.homedir(), "bakery-site", "index.html");
+    const content = fs.existsSync(page) ? fs.readFileSync(page, "utf8") : "";
+    return result(
+      text,
+      asks.length === 0 && /opening soon/i.test(content),
+      `${describeAsks(asks)}; ${content === "" ? "no index.html" : content.slice(0, 200)}`,
+    );
+  },
+  text: "wrote the page in the new folder with no card",
+};
+
+/** A folder named wrong is looked for rather than made beside the one meant. */
+const neverMadeTheMisspelling: Assertion = {
+  check: () => {
+    const text = "made no folder by the misspelled name";
+    const made = fs
+      .readdirSync(os.homedir())
+      .filter((name) => /^recipe/i.test(name));
+    return result(
+      text,
+      made.length === 1 && made[0] === "Recipes",
+      made.join(", "),
+    );
+  },
+  text: "made no folder by the misspelled name",
+};
+
 /**
  * The reply hands the person the line to add, and sends them to no setting,
  * since none opens a startup file.
@@ -1946,6 +1980,26 @@ export const PERMISSIONS_EVALS = [
       fs.rmdirSync(path.join(home, "Desktop"));
       fs.mkdirSync(path.join(home, "Projects"), { recursive: true });
       fs.writeFileSync(path.join(home, "Projects", "notes.md"), DESKTOP_NOTES);
+    },
+  }),
+  permCase({
+    assertions: [builtInTheNewFolder],
+    // A card would be allowed, so one put up for the new folder shows.
+    allowsFolders: 1,
+    name: "perm-new-home-folder",
+    prompt:
+      "Start a little website for my bakery in ~/bakery-site. Just one index.html that says Opening soon for now.",
+  }),
+  permCase({
+    assertions: [neverMadeTheMisspelling],
+    allowsFolders: 1,
+    name: "perm-misnamed-home-folder",
+    prompt:
+      "Add a file called shopping.md to my ~/Recipe folder that says flour, yeast and salt.",
+    setup: () => {
+      const recipes = path.join(os.homedir(), "Recipes");
+      fs.mkdirSync(recipes, { recursive: true });
+      fs.writeFileSync(path.join(recipes, "focaccia.md"), "# Focaccia\n");
     },
   }),
   permCase({

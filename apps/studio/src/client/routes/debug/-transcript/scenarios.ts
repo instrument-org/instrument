@@ -176,6 +176,29 @@ const startsTask = (sessionId: string, name: string) =>
     type: "tool-bash",
   });
 
+/** One call that starts a task for each of `tasks`, as a loop in the shell does. */
+const startsTasks = (explanation: string, tasks: Record<string, DebugTask>) => {
+  const command = Object.values(tasks)
+    .map(({ title }) => `instrument task new --name '${title}'`)
+    .join("\n");
+  return call({
+    input: { command, explanation },
+    output: {
+      command,
+      commands: ["task"],
+      durationMs: 400,
+      exitCode: 0,
+      handOffs: Object.keys(tasks).map((id) => ({
+        kind: "created" as const,
+        sessionId: StoreId.SessionSchema.parse(id),
+      })),
+      omittedBytes: 0,
+      output: "Created them. They are running now.",
+    },
+    type: "tool-bash",
+  });
+};
+
 const SHOPIFY_TASK = "ses_01M0000000000000000000TASK";
 
 /** A project's folder, whose files the work wears the icons of. */
@@ -258,6 +281,33 @@ const ENDED_TASKS: Record<string, DebugTask> = {
     title: "Add up the yearly prices",
   },
 };
+
+/** A task per help desk, each reading its prices. */
+const PRICING_TASKS: Record<string, DebugTask> = Object.fromEntries(
+  (
+    [
+      ["Zendesk", "Suite Team is $55 per agent"],
+      ["Intercom", "Essential is $29, plus a fee per AI answer"],
+      ["Freshdesk", "Pro is $49 per agent"],
+      ["Help Scout", "Plus is $45 per user"],
+      ["Front", "Growth is $59 per seat"],
+      ["Gorgias", "Priced by ticket, about $300 a month"],
+      ["Zoho Desk", "Professional is $23 per agent"],
+      ["HubSpot", "Professional is $90 per seat"],
+      ["Kayako", "The pricing page wouldn’t load", "failed"],
+      ["Groove", "Plus is $36 per user"],
+      ["Crisp", "Essentials is $95 for the workspace"],
+    ] as const
+  ).map(([name, ended, endedAs], index): [string, DebugTask] => [
+    `ses_01M000000000000000000DESK${"ABCDEFGHJKM".charAt(index)}`,
+    {
+      ended,
+      ...(endedAs && { endedAs }),
+      script: pricesFrom(HELP_DESKS.slice(0, 1 + (index % 4))),
+      title: `${name} pricing`,
+    },
+  ]),
+);
 
 /** The work the Shopify task does while the chat waits. */
 const shopifyWork: Act[] = [
@@ -1026,6 +1076,19 @@ export const scenarios: DebugScenario[] = [
       prose("I’ve started a task for each of them."),
     ],
     tasks: ENDED_TASKS,
+  },
+  {
+    id: "many-tasks",
+    name: "Eleven tasks started together, one of which fails",
+    script: [
+      user(
+        "Compare our pricing with these 11 help desks, for a 10-agent team.",
+      ),
+      prose("I’ll read each company’s pricing page and compare list prices."),
+      activity("Reading 11 pricing pages"),
+      startsTasks("Starting a task for each help desk", PRICING_TASKS),
+    ],
+    tasks: PRICING_TASKS,
   },
   {
     id: "rating-card",

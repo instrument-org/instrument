@@ -162,3 +162,13 @@ it("sed -i leaves a file that is not UTF-8 as it was, and edits one that is", as
   const edited = await run("sed -i 's/Rome/Bonn/' notes.txt");
   expect(edited.files["notes.txt"]).toBe("Zoë in Bonn\n");
 });
+
+// Guards the empty operands part of the same patch.
+it.each(['rm -rf "$unset"', "rm -rf .", 'mv "$unset" sub'])(
+  "%s leaves the folder the shell is in",
+  async (command) => {
+    const files = { "a.txt": "A", "sub/b.txt": "B" };
+    await put(files);
+    expect((await run(command)).files).toEqual(files);
+  },
+);

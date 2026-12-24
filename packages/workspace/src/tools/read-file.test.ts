@@ -215,7 +215,7 @@ describe("ReadFile", () => {
     // content that is already saved and replayed on every later turn.
     const filePath = await probe(
       "long-line-probe.txt",
-      `${"a".repeat(1999)}🙈${"b".repeat(50)}\n`,
+      `${"a".repeat(1999)}🙈${"b".repeat(60_000)}\n`,
     );
     const { content } = await readText({ filePath });
     expect(Buffer.from(content, "utf8").toString("utf8")).toStrictEqual(
@@ -224,12 +224,24 @@ describe("ReadFile", () => {
     expect(content.split("\n")[0]).toBe("a".repeat(1999));
   });
 
+  it("shows a paragraph kept on one long line whole", async () => {
+    const paragraph = "word ".repeat(2000).trim();
+    const filePath = await probe(
+      "journal-probe.md",
+      `# Monday\n${paragraph}\n`,
+    );
+    expect(await readText({ filePath })).toMatchObject({
+      content: `# Monday\n${paragraph}\n`,
+      hasMoreLines: false,
+    });
+  });
+
   it("says a line was cut on a line of its own, never in the file's text", async () => {
     // A marker inside the line read as part of it: a model copying what it
     // read wrote the `...` back into JSON and CSV.
     const filePath = await probe(
       "cut-line-probe.json",
-      `{\n  "data": "${"x".repeat(2400)}"\n}\n`,
+      `{\n  "data": "${"x".repeat(60_000)}"\n}\n`,
     );
     const value = await readText({ filePath });
     expect(value.content.split("\n")[1]).toBe(`  "data": "${"x".repeat(1989)}`);
@@ -247,7 +259,7 @@ describe("ReadFile", () => {
       <content>
          1→{
          2→  "data": "<1989 x>
-      [line 2 is 2KB; only its first 2000 characters are shown above]
+      [line 2 is 59KB; only its first 2000 characters are shown above]
          3→}
          4→
       </content>"

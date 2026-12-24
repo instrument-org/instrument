@@ -1,0 +1,19 @@
+{
+  "slug": "reedsy",
+  "name": "Reedsy",
+  "tagline": "A writing studio and marketplace for authors.",
+  "benefit": "outline, draft, and format your book",
+  "description": "Reedsy is for authors: Reedsy Studio plans, drafts, edits, and typesets a book, and the marketplace finds editors, designers, and marketers. Reached on the web: the user signs in to reedsy.com in Instrument's browser.",
+  "domain": "reedsy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://reedsy.com",
+  "signIn": "https://auth.reedsy.com",
+  "category": "notes",
+  "tier": "listed",
+  "examples": [
+    "Summarize the chapters I’ve drafted",
+    "What’s on my outline board?",
+    "Do I have replies from any editors?"
+  ]
+}

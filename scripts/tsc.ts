@@ -7,26 +7,16 @@
 // The slots come from this checkout's agent-hooks, or the primary checkout's
 // for a worktree that has not installed since. With neither, tsc runs without
 // a slot.
-import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
-import path from "node:path";
+import { spawnSync } from "node:child_process";
+
+import { findCheckSlot } from "./check-slot.ts";
 
 const SLOTS = 2;
 // A checker holds types of its own, so each one adds memory. Two check these
 // packages about as fast as the default four.
 const CHECKERS = 2;
 
-const commonDir = execFileSync(
-  "git",
-  ["rev-parse", "--path-format=absolute", "--git-common-dir"],
-  { encoding: "utf8" },
-).trim();
-const checkSlot = [path.dirname(import.meta.dirname), path.dirname(commonDir)]
-  .map((root) =>
-    path.join(root, "node_modules/@instrument-org/agent-hooks/check-slot.mjs"),
-  )
-  .find((file) => existsSync(file));
-
+const checkSlot = findCheckSlot();
 const tsc = ["tsc", ...process.argv.slice(2), "--checkers", String(CHECKERS)];
 const [command = "tsc", ...args] = checkSlot
   ? [process.execPath, checkSlot, "types", String(SLOTS), ...tsc]

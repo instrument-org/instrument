@@ -1293,6 +1293,42 @@ describe("the work card", () => {
     ).toHaveLength(2);
   });
 
+  // Tasks started together end one by one, and only the last wakes the chat.
+  it("opens no turn for a task's finish while its box works on, and one for the wake that answers", () => {
+    const event = (more: Record<string, unknown>) =>
+      message("user", (id) => [
+        {
+          data: {
+            events: [
+              { sessionId: StoreId.newSessionId(), status: "done", title: "T" },
+            ],
+            ...more,
+          },
+          metadata: meta(id),
+          type: "data-taskEvent",
+        } as SessionMessagePart.Type,
+      ]);
+    const started = [
+      typed("Compare these"),
+      message("assistant", (id) => [said(id, "Started both.")]),
+    ];
+    const quiet = event({ quiet: true, stillWorking: ["t2"] });
+    const before = turnsOf(started, { isRunning: false });
+
+    expect(turnsOf([...started, quiet], { isRunning: false })).toEqual(before);
+    expect(
+      turnsOf(
+        [
+          ...started,
+          quiet,
+          event({ earlier: ["t1"] }),
+          message("assistant", (id) => [said(id, "Front is cheaper.")]),
+        ],
+        { isRunning: false },
+      ).map(shape),
+    ).toEqual([["text: Started both."], ["text: Front is cheaper."]]);
+  });
+
   it("carries a wake after the answer on in a turn of its own, and keeps one while the agent works", () => {
     const wake = () =>
       message("user", (id) => [
@@ -2086,15 +2122,32 @@ describe("the work card", () => {
         isRunning: true,
       })[0]?.rows.map((row) =>
         row.kind === "task"
-          ? { id: row.id, name: row.name, sessionId: row.sessionId }
+          ? {
+              activity: row.activity,
+              id: row.id,
+              name: row.name,
+              sessionId: row.sessionId,
+            }
           : row.kind,
       );
     expect(rowsAt(undefined, "input-streaming")).toStrictEqual([
-      { id: step, name: "Price check", sessionId: undefined },
+      {
+        activity: "Starting a task",
+        id: step,
+        name: "Price check",
+        sessionId: undefined,
+      },
     ]);
     expect(
       rowsAt({ exitCode: 0, handOffs: [{ kind: "created", sessionId: task }] }),
-    ).toStrictEqual([{ id: step, name: "Price check", sessionId: task }]);
+    ).toStrictEqual([
+      {
+        activity: "Starting a task",
+        id: step,
+        name: "Price check",
+        sessionId: task,
+      },
+    ]);
     expect(rowsAt({ exitCode: 1 })).toStrictEqual(["activity"]);
   });
 

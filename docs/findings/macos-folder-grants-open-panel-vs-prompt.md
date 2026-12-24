@@ -60,3 +60,22 @@ A minimal "let the person fix it", as a recommendation:
 2. **Record each pick of a guarded folder** (path and when) where Settings › Permissions can read it, and show it there: "You opened this folder to Instrument from its folder panel. System Settings doesn't list it." That is the one fact that explains the mismatch, and the app is the only one holding it.
 3. **Never offer System Settings as the way to close a folder.** Turning a switch off, removing the app's row and `tccutil reset` all leave a picked folder readable. Instrument's own per-folder rules are the gate a person can actually close.
 4. **Decide whether a card's panel should open at the whole guarded folder.** "Choose Desktop…" hands over all of Desktop for good, with no way back in System Settings. Opening at the folder the agent actually needs grants less. This is a product call, not a bug.
+
+## E. Another app's folder on macOS 27
+
+Checked 2026-12-24 on macOS 27.3 (the macOS test VM), with a sandboxed app from another developer, against its `~/Library/Containers/<id>` and its `~/Library/Group Containers/<id>`. The service is `kTCCServiceSystemPolicyAppDataDetailed`, one answer per app whose data it is. macOS never prompts for it.
+
+| | What happens |
+| --- | --- |
+| `access(2)` on the folder | silent. Answers yes while nothing has been decided, `EPERM` after a refusal, yes after a pick or a grant |
+| First listing or read | `EPERM`, a "Data Access Blocked" notice, and a switch for that app under Instrument's row in Files & Folders |
+| Later listings | `EPERM`, no further notice |
+| Folder panel pick | opens the folder, and it stays open after a relaunch |
+| The switch in Files & Folders | opens the folder. It is behind the ⓘ beside Instrument, and takes a confirmation and the account password |
+| Mail, Messages, Safari, Trash | `EPERM` from `access(2)` too, no notice, no switch: Full Disk Access only |
+
+- **A container is two folders.** `Containers/<id>` lists freely; `Containers/<id>/Data` is the guarded one and carries its own `com.apple.macl`. Picking the container leaves `Data` refused, so a look has to be at `Data` (`containerData` in `lib/permissions/macos.ts`) and the panel has to start there (`folderToChoose` in `shared/macos-guarded-folders.ts`). A group container has no such split.
+- **Not every container is guarded.** An app extension's container, whose `Data` had no `com.apple.macl`, read freely with no grant.
+- **So the notice can wait for the person's Allow.** `ask_permission` checks with `access(2)` alone, the chat's card comes first, and the look that raises macOS's notice happens after Allow. Either way of opening the folder closes the card when the person comes back, and the chat goes on.
+
+Not checked: macOS 26, where the same look raises a system prompt.

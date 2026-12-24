@@ -1,4 +1,5 @@
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
+import { lstatSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
@@ -45,7 +46,8 @@ const ChatGrantSchema = z.object({
   grantedAt: z.coerce.date(),
   kind: z.literal("file").optional(),
   path: AbsolutePathSchema,
-  source: z.enum(["attached", "card"]),
+  /** `made` is a new folder the chat made directly in the home folder. */
+  source: z.enum(["attached", "card", "made"]),
 });
 
 /** A Mac app the agent may control in one chat, by the name a script tells it by. */
@@ -675,16 +677,61 @@ function fold(value: string): string {
 }
 
 /**
+ * Opens a folder in rules already held, for a chat granted it while a
+ * command runs: whoever holds `rules` meets it from here on, in a list of
+ * its own so what was worked out from the last one is worked out again.
+ */
+export function openFolder(rules: Rules, folder: string): void {
+  rules.rules = [
+    ...rules.rules,
+    { level: "allow", path: folder, source: "grant" },
+  ];
+}
+
+/**
+ * The folder directly in the home folder that making `hostPath` would make
+ * first, where the chat may make it without the person's yes: a visible
+ * name that nothing has yet, and that no rule in the home folder keeps or
+ * holds anything inside. A rule above it, such as one for the drive the home
+ * folder is on, says nothing of the name. A new, empty folder changes nothing the person has, and what they
+ * already have still asks.
+ */
+export function newHomeFolder(
+  rules: Rules,
+  hostPath: string,
+): string | undefined {
+  const [, name] =
+    hostPathWithin(rules.home, path.resolve(hostPath))?.split("/") ?? [];
+  if (!name || name.startsWith(".")) {
+    return undefined;
+  }
+  const folder = path.join(rules.home, name);
+  const reach = reachOf(rules, folder, "write");
+  if (
+    reach.level !== "ask" ||
+    (reach.rule && hostPathWithin(rules.home, reach.rule.path) !== null) ||
+    rules.rules.some(
+      (rule) =>
+        rule.level !== "allow" && hostPathWithin(folder, rule.path) !== null,
+    )
+  ) {
+    return undefined;
+  }
+  // A link that leads nowhere is still the person's.
+  return lstatSync(folder, { throwIfNoEntry: false }) ? undefined : folder;
+}
+
+/**
  * The rules as plain string prefixes, made once per set: a shell asks of
  * every entry a walk passes, tens of thousands of times a call.
  */
 const compiledRules = new WeakMap<
-  Rules,
+  Rule[],
   { depth: number; prefix: string; root: string; rule: Rule }[]
 >();
 
 function compiled(rules: Rules) {
-  let known = compiledRules.get(rules);
+  let known = compiledRules.get(rules.rules);
   if (!known) {
     // A rule holds its folder by the path it names and by where that path
     // really is: a path read through a link (`/tmp` on macOS is
@@ -709,7 +756,7 @@ function compiled(rules: Rules) {
         rule,
       }));
     });
-    compiledRules.set(rules, known);
+    compiledRules.set(rules.rules, known);
   }
   return known;
 }

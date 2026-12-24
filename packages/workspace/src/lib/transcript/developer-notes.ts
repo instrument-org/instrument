@@ -10,6 +10,7 @@ import { dataPartVisibility } from "../data-part-visibility";
 import { layoutChangesLine } from "../group-layout";
 import { errorOutcomeOf } from "./error-outcome";
 import { thoughtText, transcriptMessage } from "./transcript-message";
+import { taskBoxesOf } from "./task-boxes";
 import { type Turn, type TurnRow, turnsOf } from "./turns-of";
 
 /** What a margin note stands for. */
@@ -589,9 +590,11 @@ function rowLabelOf(row: TurnRow): string {
 /** The row each stored part draws in, for the rows that stand for a part. */
 function rowsByPart(rows: readonly TurnRow[]): Map<string, Place> {
   const found = new Map<string, Place>();
+  const boxes = taskBoxesOf(rows);
   for (const row of rows) {
     const place = {
-      row: row.id,
+      // Tasks boxed together are one row on the page.
+      row: boxes.find((box) => box.rowIds.has(row.id))?.id ?? row.id,
       rowKind: row.kind,
       rowLabel: rowLabelOf(row),
     };

@@ -1,0 +1,32 @@
+{
+  "slug": "flodesk",
+  "name": "Flodesk",
+  "tagline": "Marketing emails and subscribers.",
+  "benefit": "see how your emails did and manage subscribers",
+  "description": "Flodesk sends marketing emails: email designs, subscribers, segments, forms, workflows, and checkouts, with results for each.",
+  "domain": "flodesk.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Flodesk MCP server",
+      "endpoint": "https://mcp.flodesk.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.flodesk.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "How did my last email do?",
+    "Who are my most engaged subscribers?",
+    "How many subscribers joined this month?"
+  ],
+  "docsUrl": "https://www.flodesk.com/mcp"
+}

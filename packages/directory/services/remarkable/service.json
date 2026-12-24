@@ -1,0 +1,18 @@
+{
+  "slug": "remarkable",
+  "name": "reMarkable",
+  "tagline": "Documents from your paper tablet.",
+  "benefit": "find and send files to your paper tablet",
+  "description": "reMarkable makes paper tablets for notes and documents: a signed-in person sees the files synced from their tablet, and imports more to it. Reached on the web: the user signs in to remarkable.com in Instrument's browser.",
+  "domain": "remarkable.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.remarkable.com",
+  "category": "notes",
+  "tier": "listed",
+  "examples": [
+    "Which notebooks did I change this week?",
+    "Send this PDF to my tablet",
+    "Find my notes from Monday’s meeting"
+  ]
+}

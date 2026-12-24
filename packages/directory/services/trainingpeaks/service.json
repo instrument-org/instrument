@@ -1,0 +1,18 @@
+{
+  "slug": "trainingpeaks",
+  "name": "TrainingPeaks",
+  "tagline": "Training plans and workout data.",
+  "benefit": "check your training plan and recent workouts",
+  "description": "TrainingPeaks is for endurance athletes and coaches: a calendar of planned and finished workouts, training plans, and charts of fitness and fatigue. Reached on the web: the user signs in to trainingpeaks.com in Instrument's browser.",
+  "domain": "trainingpeaks.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.trainingpeaks.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What’s my workout today?",
+    "How did last week’s training go?",
+    "What does my coach have planned this week?"
+  ]
+}

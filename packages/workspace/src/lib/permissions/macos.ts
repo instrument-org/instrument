@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import os from "node:os";
 import nodePath from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -215,6 +216,18 @@ export function macosRefusalStatus(
 }
 
 /**
+ * Where to look to tell whether macOS lets the app into `folder`: a
+ * sandboxed app's container lists to anyone, and macOS guards the `Data`
+ * folder in it.
+ */
+function containerData(folder: string): string {
+  const data = nodePath.posix.join(folder, "Data");
+  return /\/Library\/Containers\/[^/]+$/.test(folder) && existsSync(data)
+    ? data
+    : folder;
+}
+
+/**
  * A look inside `folder` as the app, which waits as long as macOS is asking
  * the person about it: `onAsking` runs once when macOS's prompt shows while
  * a look into a folder macOS guards waits, and the look still settles on
@@ -224,7 +237,7 @@ export async function lookAsTheApp(
   folder: string,
   onAsking: () => Promise<void>,
 ): ReturnType<typeof listFolder> {
-  const look = listFolder(folder).then((looked) => {
+  const look = listFolder(containerData(folder)).then((looked) => {
     if (looked === "open" || looked === "system") {
       noteMacosFolderAnswer(folder, looked === "open" ? "allowed" : "denied");
     }

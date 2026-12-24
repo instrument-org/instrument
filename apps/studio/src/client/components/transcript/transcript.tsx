@@ -235,7 +235,7 @@ export function Transcript({
   const isTaskRunning =
     chatEnd !== undefined && running.some((item) => item.kind === "task");
   const spaces = videoSpacesIn(turns, videos);
-  const inLine = runningLineItems(running, last?.rows.at(-1), spaces);
+  const inLine = runningLineItems(running, last?.rows ?? [], spaces);
   const drawsRunningLine =
     chatEnd !== undefined &&
     !chatEnd.isWaiting &&

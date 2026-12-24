@@ -48,11 +48,21 @@ vi.mock(import("./wake-queue"), async (importOriginal) => {
   };
 });
 
+/** The sessions with a turn running, which a case sets. */
+const atWork = vi.hoisted(() => new Set<string>());
+
 // What a task has running lives in this process's process table, which a
 // test has none of; a case names it.
 vi.mock(import("./activity"), async (importOriginal) => {
   const original = await importOriginal();
-  return { ...original, leftRunning: vi.fn(original.leftRunning) };
+  return {
+    ...original,
+    isWorking: vi.fn(
+      (_chatId: ChatId, sessionId?: StoreId.Session) =>
+        sessionId !== undefined && atWork.has(sessionId),
+    ),
+    leftRunning: vi.fn(original.leftRunning),
+  };
 });
 
 // A wake gives up on the chat's model after about two minutes of retries;
@@ -781,6 +791,209 @@ describe("a task's finish", () => {
     expect(
       wakesOf(chatId).map((each) => (each as { summary: string }).summary),
     ).toEqual(["done", "done"]);
+  });
+});
+
+describe("tasks started together", () => {
+  /** A chat whose agent started three tasks in one call, all at work. */
+  async function chatWithBox() {
+    const { chatId, taskSession } = await chatWithTask();
+    const tasks = [
+      taskSession,
+      await chatTaskFor(chatId, { title: "Sort the inbox" }),
+      await chatTaskFor(chatId, { title: "List the shelves" }),
+    ] as const;
+    const sessionId = sessionOfChat(chatId) ?? taskSession;
+    const now = new Date();
+    const messageId = StoreId.newMessageId();
+    const partMetadata = () => ({
+      createdAt: now,
+      endedAt: now,
+      id: StoreId.newPartId(),
+      messageId,
+      sessionId,
+    });
+    const written = await ChatWrites.saveMessageWithParts(
+      {
+        id: messageId,
+        metadata: {
+          createdAt: now,
+          finishedAt: now,
+          finishReason: "stop",
+          modelId: "glm-5.3-flash",
+          providerId: "openai-compatible",
+          sessionId,
+        },
+        parts: [
+          {
+            input: {
+              command: "instrument task new",
+              explanation: "Start the tasks",
+              yieldMs: 1000,
+            },
+            metadata: partMetadata(),
+            output: {
+              command: "instrument task new",
+              commands: ["instrument task new"],
+              durationMs: 0,
+              exitCode: 0,
+              handOffs: tasks.map((id) => ({
+                kind: "created" as const,
+                sessionId: id,
+              })),
+              omittedBytes: 0,
+              output: "",
+            },
+            state: "output-available",
+            toolCallId: "call_1",
+            type: "tool-bash",
+          },
+          {
+            metadata: partMetadata(),
+            text: "Started all three.",
+            type: "text",
+          },
+        ],
+        role: "assistant",
+      },
+      chatId,
+    );
+    expect(written.isOk()).toBe(true);
+    for (const id of tasks) {
+      atWork.add(id);
+    }
+    return { chatId, tasks };
+  }
+
+  async function finishes(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    text: string,
+  ) {
+    await saidByTask(chatId, sessionId, text);
+    atWork.delete(sessionId);
+    publisher.publish("session.done", { id: chatId, sessionId });
+  }
+
+  function stopped(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    wholeChat: boolean,
+  ) {
+    atWork.delete(sessionId);
+    publisher.publish("session.done", {
+      id: chatId,
+      notice: {
+        by: "person",
+        wakesChat: true,
+        ...(wholeChat ? { wholeChat } : {}),
+      },
+      sessionId,
+    });
+  }
+
+  /** The task notes in the chat, once there are `count`. */
+  async function partsIn(chatId: ChatId, count: number) {
+    return vi.waitFor(async () => {
+      const messages = await ChatReads.transcript({
+        chatId,
+        sessionId: sessionOfChat(chatId) ?? StoreId.newSessionId(),
+      });
+      const parts = messages
+        ._unsafeUnwrap()
+        .flatMap((message) => message.parts)
+        .flatMap((part) => (part.type === "data-taskEvent" ? [part.data] : []));
+      expect(parts).toHaveLength(count);
+      return parts;
+    }, 5000);
+  }
+
+  it("wake the chat once, as the last of them finishes, for what all of them found", async () => {
+    const { chatId, tasks } = await chatWithBox();
+
+    await finishes(chatId, tasks[1], "The inbox is sorted.");
+    await partsIn(chatId, 1);
+    await finishes(chatId, tasks[0], "The vault is tidy.");
+    await partsIn(chatId, 2);
+    expect(hasWakeOnItsWay(chatId)).toBe(false);
+    expect(wakesOf(chatId)).toEqual([]);
+
+    await finishes(chatId, tasks[2], "Nine shelves.");
+    const parts = await partsIn(chatId, 3);
+    expect(
+      parts.map(({ earlier, quiet, stillWorking }) => ({
+        earlier,
+        quiet,
+        stillWorking,
+      })),
+    ).toEqual([
+      { quiet: true, stillWorking: ["t1", "t3"] },
+      { quiet: true, stillWorking: ["t3"] },
+      { earlier: ["t1", "t2"] },
+    ]);
+    await vi.waitFor(() => {
+      expect(wakesOf(chatId)).toHaveLength(1);
+    });
+  });
+
+  // Sent on after its box was answered for, a task is news of its own.
+  it("name only the tasks no wake has answered for", async () => {
+    const { chatId, tasks } = await chatWithBox();
+    await finishes(chatId, tasks[0], "The vault is tidy.");
+    await partsIn(chatId, 1);
+    await finishes(chatId, tasks[1], "The inbox is sorted.");
+    await partsIn(chatId, 2);
+    await finishes(chatId, tasks[2], "Nine shelves.");
+    await partsIn(chatId, 3);
+
+    await finishes(chatId, tasks[2], "Ten shelves.");
+    expect((await partsIn(chatId, 4)).at(-1)).not.toHaveProperty("earlier");
+  });
+
+  it("wake the chat at once for one that needs something, and hold the rest", async () => {
+    const { chatId, tasks } = await chatWithBox();
+
+    await finishes(
+      chatId,
+      tasks[0],
+      "Which vault?\n\n```needs\nwhich vault to tidy\n```",
+    );
+    const [part] = await partsIn(chatId, 1);
+    expect(part).toMatchObject({
+      events: [{ needs: ["which vault to tidy"] }],
+      stillWorking: ["t2", "t3"],
+    });
+    expect(part).not.toHaveProperty("quiet");
+  });
+
+  it("wake the chat for the finished ones when the person stops the last", async () => {
+    const { chatId, tasks } = await chatWithBox();
+    await finishes(chatId, tasks[0], "The vault is tidy.");
+    await partsIn(chatId, 1);
+    stopped(chatId, tasks[1], false);
+    await partsIn(chatId, 2);
+    expect(wakesOf(chatId)).toEqual([]);
+
+    stopped(chatId, tasks[2], false);
+    expect((await partsIn(chatId, 3)).at(-1)).toMatchObject({
+      earlier: ["t1"],
+      events: [{ stoppedBy: "person" }],
+    });
+    await vi.waitFor(() => {
+      expect(wakesOf(chatId)).toHaveLength(1);
+    });
+  });
+
+  it("wake nothing when the person stops the whole chat", async () => {
+    const { chatId, tasks } = await chatWithBox();
+    await finishes(chatId, tasks[0], "The vault is tidy.");
+    await partsIn(chatId, 1);
+
+    stopped(chatId, tasks[1], true);
+    stopped(chatId, tasks[2], true);
+    await partsIn(chatId, 3);
+    expect(hasWakeOnItsWay(chatId)).toBe(false);
+    expect(wakesOf(chatId)).toEqual([]);
   });
 });
 

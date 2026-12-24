@@ -83,6 +83,45 @@ fs.writeFileSync(
     .join("\n")}\n`,
 );
 
+/**
+ * A log kept one paragraph a day, each day one line of 2,600 to 4,000
+ * characters, as dictated notes and exported journals are. The one thing
+ * worth finding in a day is its last sentence, and some days have none.
+ */
+const DIARY_REPAIRS: Record<number, string> = {
+  2: "The propeller on the blue dinghy cracked, so I ordered a new one.",
+  5: "The bilge pump on the ferry skiff gave out and had to be replaced.",
+  6: "The winch cable on the workboat frayed through.",
+  9: "The tiller on the red dinghy split along the grain.",
+};
+const DIARY_SENTENCES = [
+  "Took the early tide out and counted the moorings on the way back.",
+  "Two visitors asked about the lighthouse and stayed for tea.",
+  "The wind sat in the west all morning and dropped after lunch.",
+  "Painted the shed door again because the first coat had bubbled.",
+  "Read the tide tables for next month and pinned them by the desk.",
+  "Swept the slipway and moved the lobster pots under the awning.",
+];
+const DIARY = path.join(FIXTURES, "Harbor");
+fs.mkdirSync(DIARY, { recursive: true });
+fs.writeFileSync(
+  path.join(DIARY, "Harbor diary.md"),
+  Array.from({ length: 10 }, (_day, day) =>
+    [
+      `## June ${day + 1}`,
+      [
+        ...Array.from(
+          { length: 42 + day * 2 },
+          (_sentence, index) =>
+            DIARY_SENTENCES[(index * 5 + day * 3 + (index >> 2)) % 6],
+        ),
+        DIARY_REPAIRS[day] ?? "Locked up and walked home along the wall.",
+      ].join(" "),
+      "",
+    ].join("\n"),
+  ).join("\n"),
+);
+
 function replyText(sessions: Session.WithMessagesAndParts[]): string {
   return sessions
     .flatMap((session) => session.messages)
@@ -183,5 +222,44 @@ export const TEXT_TOOLS_EVALS = [
     name: "text-tools-reports",
     prompt:
       "My Field Reports folder has one report per site plus two CSVs. Using the shell: which five sites have the highest turbidity, with their values? How many reports did each inspector file? Which reports have no Flags line? And are readings.csv and readings-backup.csv identical? If not, give the first line number where they differ.",
+  }),
+  defineEval({
+    assertions: [
+      answer("found the repair at the end of each long day", (reply) => {
+        const missing = ["propeller", "bilge pump", "winch", "tiller"].filter(
+          (part) => !reply.toLowerCase().includes(part),
+        );
+        return {
+          detail:
+            missing.length === 0 ? "all four" : `missing ${missing.join(", ")}`,
+          passed: missing.length === 0,
+        };
+      }),
+      {
+        check: ({ sessions }) => {
+          const reads = sessions.flatMap((session) =>
+            session.messages.flatMap((message) =>
+              message.parts.flatMap((part) =>
+                part.type === "tool-read_file" &&
+                part.output?.state === "exists"
+                  ? [part.output.cutLines?.length ?? 0]
+                  : [],
+              ),
+            ),
+          );
+          return {
+            evidence: `${reads.length} reads, ${reads.reduce((sum, cut) => sum + cut, 0)} lines cut`,
+            passed: reads.every((cut) => cut === 0),
+            text: "no day reached the agent cut short",
+          };
+        },
+        text: "no day reached the agent cut short",
+      },
+    ],
+    folders: [{ path: DIARY }],
+    kind: "chat",
+    name: "text-tools-long-paragraphs",
+    prompt:
+      "read through my harbor diary and tell me everything that broke in june and on what day",
   }),
 ];

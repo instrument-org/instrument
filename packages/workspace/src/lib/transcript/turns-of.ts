@@ -7,7 +7,11 @@ import { type StoreId } from "../../schemas/store-id";
 import { askedOnCard } from "../../tools/connect-app-output";
 import { chooseAnswer, chooseInReply } from "../choose-call";
 import { MID_TURN_NOTE } from "../chat/mid-turn";
-import { isAppClosedNote, lastBeforeClosing } from "../chat/wake-event";
+import {
+  isAppClosedNote,
+  isQuietTaskNote,
+  lastBeforeClosing,
+} from "../chat/wake-event";
 import { dataPartVisibility } from "../data-part-visibility";
 import { isModelSwitch } from "../model-change";
 import { isSummarizing } from "../summarizing";
@@ -108,6 +112,8 @@ export type TurnRow =
        * their message or session.
        */
       id: StoreId.Message | StoreId.Part | StoreId.Session;
+      /** What the agent called the work its call was part of. */
+      activity?: string;
       kind: "task";
       /** The new task's name from its call, which its card shows until it reads the task's own. */
       name?: string;
@@ -314,10 +320,13 @@ export type TurnsCache = Map<
  * keeps its turn, so a token streaming into the last reply rebuilds one turn.
  */
 export function turnsOf(
-  messages: readonly TranscriptMessage[],
+  all: readonly TranscriptMessage[],
   { isRunning, personFiles, sessionId, videosInTheMaking = [] }: TurnsOfOptions,
   cache?: TurnsCache,
 ): Turn[] {
+  // A task's finish that waits for the rest of its box draws nothing, and
+  // must neither open a turn nor sit between a reply and what follows it.
+  const messages = all.filter((message) => !isQuietTaskNote(message));
   const slices = turnSlices(messages);
   // Once a turn is running, whatever it is on is past what the app closed on.
   const lastMessage = isRunning ? messages.at(-1) : lastBeforeClosing(messages);
@@ -1284,8 +1293,10 @@ function rowsOf(
         const startedAt = part.metadata.startedAt ?? part.metadata.createdAt;
         const step = part.metadata.id;
         const name = started.length === 1 ? part.startsTask?.name : undefined;
+        const work = part.activity !== undefined && { activity: part.activity };
         const cards: TurnRow[] = [
           ...started.map((sessionId) => ({
+            ...work,
             id: sessionId,
             kind: "task" as const,
             ...(name !== undefined && { name }),
@@ -1294,6 +1305,7 @@ function rowsOf(
             step,
           })),
           ...sent.map(({ messageId, sessionId }) => ({
+            ...work,
             from: messageId,
             id: messageId,
             kind: "task" as const,
@@ -1305,6 +1317,7 @@ function rowsOf(
         const [first, ...rest] = pending
           ? [
               {
+                ...work,
                 id: step,
                 kind: "task" as const,
                 ...(part.startsTask?.name !== undefined && {

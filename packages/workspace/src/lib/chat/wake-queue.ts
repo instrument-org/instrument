@@ -442,20 +442,25 @@ export async function saveNote(
 /**
  * The chat's questions the person has not answered, beside a note that wakes
  * the chat about something else: what happened may have settled one, which
- * only its agent can tell. None beside an answer to them, in a task, or for
- * one held until the turn asking it is over.
+ * only its agent can tell. None beside an answer to them, beside a note that
+ * wakes nobody because more of its tasks work on, in a task, or for one held
+ * until the turn asking it is over.
  */
 async function openQuestionsPart(
   chatId: ChatId,
   sessionId: StoreId.Session,
-  { type }: WakePart,
+  { data, type }: WakePart,
 ): Promise<
   {
     data: SessionMessageDataPart.OpenQuestionsDataPart;
     type: "data-openQuestions";
   }[]
 > {
-  if (type === "data-questionAnswer" || sessionId !== sessionOfChat(chatId)) {
+  if (
+    type === "data-questionAnswer" ||
+    ("quiet" in data && data.quiet) ||
+    sessionId !== sessionOfChat(chatId)
+  ) {
     return [];
   }
   const questions = (await openQuestions(chatId)).flatMap((ask) =>

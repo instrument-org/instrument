@@ -4,7 +4,11 @@ import path from "node:path";
 import { COMMAND_LINE_TOOLS_INSTALLER } from "../command-line-tools-env";
 import { hostPathWithin } from "../host-path";
 import { REACHABLE_APPS } from "../permissions/apps";
-import { levelAllowingEveryFolder, ruleRank } from "../permissions/rules";
+import {
+  levelAllowingEveryFolder,
+  type Rule,
+  ruleRank,
+} from "../permissions/rules";
 import { getWorkspaceConfig } from "../workspace-config";
 import { appEnv, depthOf, resolveReal, spellings, toolCaches } from "./host";
 import { probeSandbox, type ProbeResult } from "./probe";
@@ -396,16 +400,18 @@ export function withInstallerClosed(
 
 /**
  * A reach's profile, built once: a shell makes its reach once per call, so a
- * loop of native commands builds it once rather than per command.
+ * loop of native commands builds it once rather than per command. Built
+ * again once the call opens a folder (`openFolder`), which changes its rules.
  */
-const profiles = new WeakMap<NativeReach, string>();
+const profiles = new WeakMap<NativeReach, { profile: string; rules: Rule[] }>();
 function profileOf(reach: NativeReach): string {
-  let profile = profiles.get(reach);
-  if (profile === undefined) {
-    profile = seatbeltProfile(reach);
-    profiles.set(reach, profile);
+  const { rules } = reach.rules;
+  let built = profiles.get(reach);
+  if (built?.rules !== rules) {
+    built = { profile: seatbeltProfile(reach), rules };
+    profiles.set(reach, built);
   }
-  return profile;
+  return built.profile;
 }
 
 /**

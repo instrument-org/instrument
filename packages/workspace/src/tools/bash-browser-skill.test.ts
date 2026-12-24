@@ -146,6 +146,33 @@ describe("bash attaches the agent-browser skill", () => {
     expect((await bash("agent-browser --help")).browserSkill).toBeUndefined();
   });
 
+  it("holds it back from one failed command, for the next that works", async () => {
+    await saveSession();
+    const failed = await bash("agent-browser --help; false");
+    expect(failed.exitCode).toBe(1);
+    expect(failed.browserSkill).toBeUndefined();
+    await record(failed);
+
+    expect((await bash("agent-browser --help")).browserSkill).toMatchObject({
+      content: expect.stringContaining("# agent-browser in Instrument"),
+    });
+  });
+
+  it("sends it whole with the second failure, as a result Claude Code does not cut", async () => {
+    await saveSession();
+    await record(await bash("agent-browser --help; false"));
+    const second = await bash("agent-browser --help; false");
+    const rendered = BashTool.toModelOutput({
+      input: { command: second.command, yieldMs: 30_000 },
+      output: second,
+      toolCallId: "call-1",
+    });
+    expect(rendered).toMatchObject({
+      type: "text",
+      value: expect.stringMatching(/^Exit code: 1\n[^]*# agent-browser in/),
+    });
+  });
+
   it("points back to it once a rollover drops the turn that carried it", async () => {
     await saveSession();
     const earlier = await record(await bash("echo earlier"));
@@ -295,7 +322,7 @@ describe("bash attaches the agent-browser skill", () => {
       Duration: 5 ms
 
       <instrument-system-note>
-      This is your first \`agent-browser\` command in this session, so its guide comes with the output below. Follow it for the rest of your browser work; there is no need to load it. \`agent-browser skills get core --full\` prints the references it links to.
+      The \`agent-browser\` guide comes once a session, with the output below. Follow it for the rest of your browser work; there is no need to load it. \`agent-browser skills get core --full\` prints the references it links to.
       </instrument-system-note>
 
       Everything below is the text of the skill "agent-browser".

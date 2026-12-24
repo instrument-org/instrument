@@ -925,6 +925,7 @@ const bashCapability = defineCapability({
           commands.includes(AGENT_BROWSER_COMMAND.name) ||
           browserFollowUp.scripted
             ? await browserSkillToDeliver({
+                failed: outcome.exitCode !== 0,
                 sessionId,
                 chatId,
                 model: model.canonicalId,
@@ -1192,7 +1193,10 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
     }
 
     return {
-      type: hasErrors ? "error-text" : "text",
+      // Claude Code cuts an error to about 10,000 characters, the middle of
+      // the guide with it, so a failure that brings the guide goes as text;
+      // its exit code is the first line.
+      type: hasErrors && !output.browserSkill?.content ? "error-text" : "text",
       value: [
         exitLine,
         "",
@@ -1257,7 +1261,7 @@ function browserSkillText(skill: BrowserSkill) {
   const references = `\`${AGENT_BROWSER_COMMAND.name} skills get core --full\` prints the references it links to.`;
   return [
     systemNote`
-      This is your first \`${AGENT_BROWSER_COMMAND.name}\` command in this session, so its guide comes with the output below. Follow it for the rest of your browser work; there is no need to load it. ${references}${truncation}
+      The \`${AGENT_BROWSER_COMMAND.name}\` guide comes once a session, with the output below. Follow it for the rest of your browser work; there is no need to load it. ${references}${truncation}
     `.trim(),
     "",
     skillInstructions({

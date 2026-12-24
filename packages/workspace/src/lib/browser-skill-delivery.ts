@@ -9,6 +9,7 @@ import {
   agentBrowserGuide,
 } from "../model-text/guides/agent-browser-guide";
 import { ChatReads } from "./chat-reads";
+import { AGENT_BROWSER_COMMAND } from "./shell-commands/agent-browser";
 import { modelWindow } from "./model-window";
 import { SKILL_ORIGINS } from "./skill-provenance";
 import { truncateSkillContent } from "./skills";
@@ -44,15 +45,23 @@ export type BrowserSkill = z.output<typeof BrowserSkillSchema>;
  * brings only a pointer to it (`earlier`): sent whole after every rollover,
  * the guide takes a fixed slice of each fresh window, and a long browser job
  * rolls over many times. The rollover's summary says how the work was going,
- * and `load_skill` shows the guide again when the model needs it. Best effort
+ * and `load_skill` shows the guide again when the model needs it.
+ *
+ * A command that failed brings no guide the first time, so its error is read
+ * on its own and the next one that works brings it. A second failure brings
+ * it all the same, since a session whose browser commands keep failing is
+ * the one that needs it. Best effort
  * throughout, since a missing attachment costs a `load_skill` call and a
  * failed bash result costs the command.
  */
 export async function browserSkillToDeliver({
+  failed,
   sessionId,
   chatId,
   model,
 }: {
+  /** Whether the call ended in an error. */
+  failed: boolean;
   sessionId: StoreId.Session;
   chatId: ChatId;
   /** The canonical id of the model the call answers to. */
@@ -77,10 +86,15 @@ export async function browserSkillToDeliver({
     if (window.some((message) => carries(message, () => true))) {
       return undefined;
     }
-    return messages.some((message) =>
-      carries(message, (skill) => skill.earlier !== true),
-    )
-      ? earlierBrowserSkill()
+    if (
+      messages.some((message) =>
+        carries(message, (skill) => skill.earlier !== true),
+      )
+    ) {
+      return earlierBrowserSkill();
+    }
+    return failed && !window.some(holdsFailedBrowserCommand)
+      ? undefined
       : loadBrowserSkill();
   } catch (error) {
     report(error);
@@ -112,6 +126,16 @@ function carries(
     }
     return false;
   });
+}
+
+function holdsFailedBrowserCommand(message: SessionMessage.WithParts): boolean {
+  return message.parts.some(
+    (part) =>
+      part.type === "tool-bash" &&
+      part.state === "output-available" &&
+      part.output.commands.includes(AGENT_BROWSER_COMMAND.name) &&
+      Boolean(part.output.exitCode),
+  );
 }
 
 /** The guide as the installed CLI ships it, led by what differs here (`agent-browser-guide.ts`). */

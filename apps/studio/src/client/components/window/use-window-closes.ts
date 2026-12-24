@@ -24,6 +24,7 @@ import {
   withSideClosed,
   withTabClosed,
 } from "@/shared/window/closed-tabs";
+import { useDraftSavedToast } from "./use-draft-saved-toast";
 import { useStopBeforeClosing } from "./stop-before-closing";
 import { useSetAtom, useStore } from "jotai";
 import { useEffect, useEffectEvent } from "react";
@@ -45,15 +46,19 @@ import { type useWindowTabs, windowTabsAtom } from "./window-tabs";
 export function useWindowCloses({
   groupList,
   groups,
+  reopenClosed,
   windowTabs,
 }: {
   groupList: ReturnType<typeof useOpenGroups>;
   groups: ReturnType<typeof useTabGroupActions>;
+  /** Brings an entry of the closed list back, for the toast a close shows. */
+  reopenClosed: (id: TabId) => void;
   windowTabs: ReturnType<typeof useWindowTabs>;
 }) {
   const store = useStore();
   const removeDraft = useSetAtom(removeDraftAtom);
-  /** A close onto the window's closed list, as `close` puts it on an empty one; a close that keeps nothing puts nothing there. */
+  const sayDraftSaved = useDraftSavedToast({ reopenClosed });
+  /** A close onto the window's closed list, as `close` puts it on an empty one; a close that keeps nothing puts nothing there. Answers the entries it made. */
   const listClosed = (close: (closed: TabsModel) => TabsModel) => {
     const { recentlyClosed: added } = close(emptyTabsModel());
     if (added.length > 0) {
@@ -62,6 +67,7 @@ export function useWindowCloses({
         appTabCommand("closedChanged", { added, forgotten: [] }),
       );
     }
+    return added;
   };
   /** Where a group is listed in this window's sidebar, for a closed entry to list it there again. */
   const listedPlaceOf = (group: string) =>
@@ -70,22 +76,21 @@ export function useWindowCloses({
    * A group onto the window's closed list whole, as it stands now, so
    * Shift+Cmd+T brings it back as it was, where `keeps` says so of its tabs
    * as they are kept; a group of only blank new tabs leaves nothing to bring
-   * back. Answers the entry it made.
+   * back. Answers the entry it made, if any.
    */
   const listClosedGroup = (
     group: string,
     keeps: (kept: WindowTab[]) => boolean,
-  ): TabId | undefined => {
+  ) => {
     const state = store.get(windowTabsAtom);
     const kept = keptOf(tabsIn(state, group), closingAsWritten);
     if (kept.length === 0 || !keeps(kept)) {
-      return undefined;
+      return [];
     }
-    const id = freshTabId();
     const own = state.groups?.[group];
-    listClosed((current) =>
+    return listClosed((current) =>
       withGroupClosed(current, groupLayoutOf(state, group), kept, {
-        id,
+        id: freshTabId(),
         name: own?.name,
         namedByLink: own?.namedByLink,
         namedForDraft: own?.namedForDraft,
@@ -95,7 +100,6 @@ export function useWindowCloses({
         sidebarPlace: listedPlaceOf(group),
       }),
     );
-    return id;
   };
   // Closing a group stops none of its chats here: the person's close has
   // stopped them once asked (`askToCloseGroups`), and an agent's leaves them
@@ -114,14 +118,16 @@ export function useWindowCloses({
     // An agent's close of a group of only agents' own tabs
     // (`agentCloseKeeps`) the person has not pinned leaves nothing to bring
     // back.
-    const entries = closed.flatMap(
-      (group) =>
-        listClosedGroup(group, (kept) => {
-          const isPinned =
-            store.get(windowTabsAtom).groups?.[group]?.pinned === true;
-          return !byAgent || isPinned || agentCloseKeeps(kept, personPressed);
-        }) ?? [],
+    const entries = closed.flatMap((group) =>
+      listClosedGroup(group, (kept) => {
+        const isPinned =
+          store.get(windowTabsAtom).groups?.[group]?.pinned === true;
+        return !byAgent || isPinned || agentCloseKeeps(kept, personPressed);
+      }),
     );
+    if (!byAgent) {
+      sayDraftSaved(entries);
+    }
     if (keep === undefined) {
       for (const group of closed) {
         groups.close(group, groupList.open);
@@ -129,7 +135,7 @@ export function useWindowCloses({
     } else {
       groups.closeAll(closed, keep);
     }
-    return entries;
+    return entries.map((entry) => entry.id);
   };
   /**
    * A new chat's tab as it closes, at the address of the draft words typed
@@ -188,13 +194,16 @@ export function useWindowCloses({
       (!byAgent || agentCloseKeeps([closedAs], personPressed))
     ) {
       const { group } = tab;
-      listClosed((current) =>
+      const entries = listClosed((current) =>
         withTabClosed(current, windowTabs.layoutOf(group), closedAs, {
           id: freshTabId(),
           pathname: groupHref(group),
           sidebarPlace: listedPlaceOf(group),
         }),
       );
+      if (!byAgent) {
+        sayDraftSaved(entries);
+      }
     }
     windowTabs.close(id, up === undefined ? {} : { up });
   };
@@ -215,13 +224,14 @@ export function useWindowCloses({
       return;
     }
     const kept = keptOf(layout.sides[side]?.tabs ?? [], closingAsWritten);
-    listClosed((current) =>
+    const entries = listClosed((current) =>
       withSideClosed(current, layout, side, kept, {
         id: freshTabId(),
         pathname: groupHref(group),
         sidebarPlace: listedPlaceOf(group),
       }),
     );
+    sayDraftSaved(entries);
     windowTabs.closeSide(group, side);
   };
   // The person's closes ask first when they stop a chat at work or waiting

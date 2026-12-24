@@ -350,7 +350,14 @@ export function WindowShell({
     askToCloseTab,
     closingAsWritten,
     stopping,
-  } = useWindowCloses({ groupList, groups, windowTabs });
+  } = useWindowCloses({
+    groupList,
+    groups,
+    reopenClosed: (id) => {
+      reopenClosed(id);
+    },
+    windowTabs,
+  });
   // A page's dismissed agent chip comes back with the next turn there.
   useForgetDismissedChips();
   // What the window's arrows and chords walk: the tab up's history.

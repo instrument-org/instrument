@@ -21,13 +21,17 @@ import { keyboardSide } from "@/client/lib/keyboard-place";
 import { SCREENS } from "@/shared/instrument-screens";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/ClockCounterClockwise";
+import { draftsAtom } from "@/client/drafts/store";
+import { draftOfTab } from "@/shared/window/tab-model";
 import { useAtomValue } from "jotai";
 import { type ReactNode, useRef, useState } from "react";
 
 import { recentlyClosedAtom } from "./app-tabs";
 import { useAppsBySlug } from "./apps-by-slug";
 import { type ClosedGroup, closedGroupsOf } from "./closed-groups";
-import { GroupRowLines } from "./group-row-lines";
+import { ClosedGroupLines } from "./closed-group-lines";
+import { draftName } from "./chats";
+import { DraftWord } from "./draft-word";
 import { GROUP_PICTURE_LOOK } from "./hover-picture";
 import {
   OtherComputersRows,
@@ -41,6 +45,7 @@ import {
   SidebarPopoverAnchor,
 } from "./sidebar-popover";
 import { useTabTitle } from "./tab-title";
+import { type WindowTab } from "@/shared/window/window-tab";
 import { useClosedGroupPicture } from "./use-closed-group-picture";
 import { useRecentlyClosed } from "./window-space-menu";
 import { RECENTLY_CLOSED } from "@instrument-org/workspace/client";
@@ -74,6 +79,11 @@ export function RecentlyClosedMenu() {
   const closed = useRecentlyClosed().slice(0, MOST_LISTED);
   const appsBySlug = useAppsBySlug();
   const titleOf = useTabTitle(shell.chatTitles);
+  const drafts = useAtomValue(draftsAtom);
+  const draftIn = (tab: WindowTab) => {
+    const id = draftOfTab(tab);
+    return drafts.find((draft) => draft.id === id);
+  };
   const hasPicked = useRef(false);
   const rows = (
     <>
@@ -81,34 +91,42 @@ export function RecentlyClosedMenu() {
       {closed.length === 0 ? (
         <ContextMenuItem disabled>No closed tabs</ContextMenuItem>
       ) : (
-        closed.map((entry, index) => (
-          <ContextMenuItem
-            key={entry.id}
-            onClick={() => {
-              hasPicked.current = true;
-              shell.reopenClosed(entry.id);
-            }}
-          >
-            <span className="flex size-4 shrink-0 items-center justify-center">
-              <TabMark
-                appsBySlug={appsBySlug}
-                chatTitles={shell.chatTitles}
-                tab={entry.tab}
-              />
-            </span>
-            <span className="truncate">{titleOf(entry.tab)}</span>
-            {entry.tabCount > 1 ? (
-              <span className="shrink-0 text-muted-foreground">
-                {entry.tabCount} tabs
+        closed.map((entry, index) => {
+          const draft = draftIn(entry.tab);
+          return (
+            <ContextMenuItem
+              key={entry.id}
+              onClick={() => {
+                hasPicked.current = true;
+                shell.reopenClosed(entry.id);
+              }}
+            >
+              <span className="flex size-4 shrink-0 items-center justify-center">
+                <TabMark
+                  appsBySlug={appsBySlug}
+                  chatTitles={shell.chatTitles}
+                  tab={entry.tab}
+                />
               </span>
-            ) : null}
-            {index === 0 ? (
-              <ContextMenuShortcut className="pl-4">
-                {formatAcceleratorText(WINDOW_SHORTCUTS.reopenTab.accelerator)}
-              </ContextMenuShortcut>
-            ) : null}
-          </ContextMenuItem>
-        ))
+              <span className="truncate">
+                {(draft && draftName(draft)) ?? titleOf(entry.tab)}
+              </span>
+              {draft && <DraftWord />}
+              {entry.tabCount > 1 ? (
+                <span className="shrink-0 text-muted-foreground">
+                  {entry.tabCount} tabs
+                </span>
+              ) : null}
+              {index === 0 ? (
+                <ContextMenuShortcut className="pl-4">
+                  {formatAcceleratorText(
+                    WINDOW_SHORTCUTS.reopenTab.accelerator,
+                  )}
+                </ContextMenuShortcut>
+              ) : null}
+            </ContextMenuItem>
+          );
+        })
       )}
       <ContextMenuSeparator />
       <ContextMenuItem
@@ -285,11 +303,7 @@ function ClosedGroupRow({
       type="button"
       {...useClosedGroupPicture(group, GROUP_PICTURE_LOOK)}
     >
-      <GroupRowLines
-        chatTitles={chatTitles}
-        isOnScreen={false}
-        sides={group.sides}
-      />
+      <ClosedGroupLines chatTitles={chatTitles} sides={group.sides} />
     </button>
   );
 }

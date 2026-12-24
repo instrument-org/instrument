@@ -9,6 +9,8 @@ export const dismissalKey = {
   accountStop: (stop: string) => `account-stop/${stop}`,
   /** The start page's row offering to import bookmarks from another browser, closed: never offered again. */
   browserImport: "browser-import",
+  /** Told that a tab closed with a draft in it keeps the draft: told once. */
+  draftSaved: "draft-saved",
   /** Not now on the card for an image the agent could not make, by its call: settles that card alone. */
   imageOffer: imageOfferKey,
   /** The note that a Claude plan runs on extra usage, with the run (`extraUsageRun`) as `about`: hidden until the next run. */

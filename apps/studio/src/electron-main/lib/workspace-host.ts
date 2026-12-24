@@ -34,6 +34,7 @@ import {
   type SupervisedEnd,
   HostSupervisor,
 } from "./workspace-host-supervisor";
+import { noteEndByApp, takeEndByApp } from "./process-ends-by-app";
 import { getLocalWorkspace } from "./workspace-run";
 
 /** The host's own lines: what it writes to stderr. */
@@ -372,6 +373,7 @@ function forkHost({
     }
     isEnded = true;
     clearTimeout(settleTimer);
+    takeEndByApp(serviceName);
     app.off("child-process-gone", onGone);
     port.close();
     const how = gone ?? { exitCode: exitCode ?? null, reason: "exited" };
@@ -419,6 +421,9 @@ function forkHost({
     }
   });
   const kill = () => {
+    // The supervisor says why it ended the host (`HostSupervisor`), and the
+    // host's faults reach Help through `FAULTS`.
+    noteEndByApp(serviceName);
     const { pid } = child;
     if (pid !== undefined && process.platform !== "win32") {
       try {

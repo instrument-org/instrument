@@ -11,6 +11,7 @@ import {
 
 import { describeGpuDrawing } from "./gpu-drawing";
 import { type MinidumpFacts } from "./minidump";
+import { noteEndByApp } from "./process-ends-by-app";
 import {
   noteSystemEndingSession,
   registerCrashDiagnostics,
@@ -337,6 +338,30 @@ describe("registerCrashDiagnostics", () => {
 
     expect(log.error).toHaveBeenCalledWith(
       "child-process-gone type=Utility name=Network Service reason=crashed exitCode=5",
+    );
+  });
+
+  it("files no crash for a process the app killed itself, and files the next end by that name", () => {
+    const { app, emit } = createFakeApp();
+    registerCrashDiagnostics(app);
+    const killed = {
+      exitCode: 9,
+      name: "Instrument Workspace default",
+      reason: "killed",
+      serviceName: "node.mojom.NodeService",
+      type: "Utility",
+    };
+
+    noteEndByApp(killed.name);
+    emit("child-process-gone", {}, killed);
+    expect(log.error).not.toHaveBeenCalled();
+    expect(log.info).toHaveBeenCalledWith(
+      "child-process-gone type=Utility name=Instrument Workspace default reason=killed exitCode=9",
+    );
+
+    emit("child-process-gone", {}, killed);
+    expect(log.error).toHaveBeenCalledWith(
+      "child-process-gone type=Utility name=Instrument Workspace default reason=killed exitCode=9",
     );
   });
 

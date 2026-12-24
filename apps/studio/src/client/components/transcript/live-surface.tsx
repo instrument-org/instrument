@@ -30,7 +30,13 @@ import { usePagePicture } from "./use-page-picture";
 type PageTab = Extract<WindowTab, { kind: "page" }>;
 
 /** The driven page's picture, retaken after each thing that changes the page. */
-function LivePagePicture({ sessionId }: { sessionId: StoreId.Session }) {
+function LivePagePicture({
+  page,
+  sessionId,
+}: {
+  page?: string;
+  sessionId: StoreId.Session;
+}) {
   const newest = useDrivenTab(sessionId);
   if (!newest) {
     return null;
@@ -38,6 +44,7 @@ function LivePagePicture({ sessionId }: { sessionId: StoreId.Session }) {
   return (
     <PageShot
       key={newest.id}
+      page={page}
       tab={newest}
       targetId={browserTargetOf(visitIdOf(newest))}
     />
@@ -45,14 +52,20 @@ function LivePagePicture({ sessionId }: { sessionId: StoreId.Session }) {
 }
 
 function PageShot({
+  page,
   tab,
   targetId,
 }: {
+  page: string | undefined;
   tab: PageTab;
   targetId: BrowserTargetId;
 }) {
-  const page = tab.url ?? tab.openedUrl;
-  const url = usePagePicture(tab.id, targetId, page);
+  const url = usePagePicture({
+    at: tab.url ?? tab.openedUrl,
+    page,
+    tab: tab.id,
+    targetId,
+  });
   // A picture already there when the card comes up is drawn at once.
   const [hasDrawn, setHasDrawn] = useState(url !== undefined);
   if (url === undefined && hasDrawn) {

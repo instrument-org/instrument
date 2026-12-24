@@ -25,13 +25,13 @@ for (const folder of ["Desktop", "Music"]) {
 writeFileSync(path.join(home, "notes.md"), "");
 vi.spyOn(os, "homedir").mockReturnValue(home);
 
-// The folders macOS keeps to their own app, refusing without asking.
+// The folders macOS refuses the app.
 const macosPrivate = vi.hoisted(() => new Set<string>());
 vi.mock(
   import("../lib/permissions/account-can-write"),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    macosRefusesUnasked: (folder: string) => macosPrivate.has(folder),
+    macosKeepsOut: (folder: string) => macosPrivate.has(folder),
   }),
 );
 // What a look inside a folder waits on, by the folder, and every folder
@@ -284,6 +284,25 @@ describe("ask_permission", () => {
         state: "refused",
       });
       expect(await openAsks(chatId)).toEqual([]);
+    },
+  );
+
+  it.runIf(process.platform === "darwin")(
+    "asks for another app's container, which the person can open",
+    async () => {
+      const chatId = await chatNamed("ask-permission-container");
+      const container = path.join(
+        home,
+        "Library/Group Containers/A1B2C3.recipes",
+      );
+      mkdirSync(container, { recursive: true });
+      macosPrivate.add(container);
+      lookedInside.clear();
+      expect(await ask(chatId, "folder", container)).toMatchObject({
+        state: "asked",
+        target: container,
+      });
+      expect([...lookedInside]).toEqual([]);
     },
   );
 

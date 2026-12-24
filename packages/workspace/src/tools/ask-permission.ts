@@ -13,10 +13,9 @@ import { recordAsk } from "../lib/chat/asks";
 import {
   lookAsTheApp,
   macosAppCard,
-  macosGuardedRoot,
   macosRefusalStatus,
 } from "../lib/permissions/macos";
-import { macosRefusesUnasked } from "../lib/permissions/account-can-write";
+import { macosKeepsOut } from "../lib/permissions/account-can-write";
 import { withoutDataVolume } from "../lib/host-path";
 import { macAppWithBundleId } from "../lib/mac-apps/bundled-apps";
 import {
@@ -285,8 +284,8 @@ async function folderToAsk(
   }
   if (
     !decided.file &&
-    macosGuardedRoot(decided.folder) === undefined &&
-    macosRefusesUnasked(decided.folder)
+    macosRefusalStatus(decided.folder) === "macos-private" &&
+    macosKeepsOut(decided.folder)
   ) {
     return {
       message: `macOS keeps ${JSON.stringify(shellPath(decided.folder))} to its own app, so no card can open it. ${decided.folder === nodePath.join(home, ".Trash") ? `${APP_NAME} moves things to the Trash itself, so a command that couldn't isn't helped by asking. ` : ""}Say in a line what you can't do without it.`,

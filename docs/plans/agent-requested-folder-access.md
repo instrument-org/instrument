@@ -40,7 +40,7 @@ Measured on macOS 26.6 from a process verified to lack Full Disk Access:
 | --- | --- | --- |
 | Unsandboxed app data | `~/Library/Application Support/<bundle-id>/`, `~/Library/Preferences/` | **None.** Free read, no prompt |
 | Installed-app metadata | `/Applications` listing, any `Contents/Info.plist` | **None** |
-| Sandboxed app data | `~/Library/Containers/<id>/Data`, `~/Library/Group Containers/<id>` | `kTCCServiceSystemPolicyAppData`, new in macOS 26. One global prompt, `NSAppDataUsageDescription` |
+| Sandboxed app data | `~/Library/Containers/<id>/Data`, `~/Library/Group Containers/<id>` | `kTCCServiceSystemPolicyAppData`, new in macOS 26. One global prompt, `NSAppDataUsageDescription`. On macOS 27, refused with no prompt and a "Data Access Blocked" notice, with a switch per app in Files & Folders after the first refusal. A pick in the folder panel opened Chrome's profile folder, under the same protection, on 27.3; not tried on a container |
 | User folders | Desktop, Documents, Downloads | Per-folder TCC, `NS<Name>FolderUsageDescription` |
 | Removable and network volumes | | `NSRemovableVolumesUsageDescription`, `NSNetworkVolumesUsageDescription` |
 | Apple-protected | Safari, Mail, Messages, the Photos library, the TCC database, some Apple app containers | **Full Disk Access only.** No prompt is offered |

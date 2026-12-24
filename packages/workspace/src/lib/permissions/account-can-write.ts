@@ -1,6 +1,5 @@
 import { APP_NAME } from "@instrument-org/shared";
 import { accessSync, constants, existsSync } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import { pathIsWithin } from "../path-is-within";
@@ -51,7 +50,7 @@ export function accountCanWrite(hostPath: string): boolean {
  * `access` is answered without a word to the person. Opening the folder is
  * not: macOS then shows its prompt, or its "Data Access Blocked" notice.
  */
-function macosKeepsOut(hostPath: string): boolean {
+export function macosKeepsOut(hostPath: string): boolean {
   if (process.platform !== "darwin") {
     return false;
   }
@@ -76,25 +75,16 @@ export function isMacosPrivate(hostPath: string): boolean {
   return APPLE_STORAGE.test(hostPath) && macosKeepsOut(hostPath);
 }
 
-/** Darwin's major version on macOS 27. */
-const DARWIN_27 = 27;
-
 /**
- * Whether macOS keeps the app out of `folder` and would refuse it without
- * asking the person, so a yes on a card could not open it. Before macOS 27,
- * macOS asks the person about another app's container.
+ * Whether `hostPath` is in another developer's app's container, which the
+ * person can open to the app from its folder panel or System Settings, as
+ * they can't Apple's own.
  */
-export function macosRefusesUnasked(
-  folder: string,
-  release: string = os.release(),
-): boolean {
-  if (
-    Number.parseInt(release, 10) < DARWIN_27 &&
-    /\/Library\/(?:Group )?Containers\//.test(folder)
-  ) {
-    return false;
-  }
-  return macosKeepsOut(folder);
+export function isOtherAppsContainer(hostPath: string): boolean {
+  return (
+    /\/Library\/(?:Group )?Containers\/[^/]/.test(hostPath) &&
+    !APPLE_STORAGE.test(hostPath)
+  );
 }
 
 /** `hostPath`, or the first folder above it that is on disk. */

@@ -7,6 +7,7 @@ import { getWorkspaceConfig } from "../workspace-config";
 import {
   macAppStatus,
   macosGuardedRoot,
+  macosRefusalStatus,
   noteMacosFolderAnswer,
   setMacosForwarder,
   watchForMacosAsking,
@@ -155,5 +156,18 @@ describe("macosGuardedRoot", () => {
     expect(
       macosGuardedRoot("/Users/mac-user/Desktop", { home, platform: "linux" }),
     ).toBeUndefined();
+  });
+});
+
+describe.runIf(process.platform === "darwin")("macosRefusalStatus", () => {
+  it.each([
+    ["Library/Group Containers/A1B2C3.recipes", "macos-refused"],
+    ["Library/Containers/com.example.recipes/Data", "macos-refused"],
+    ["Library/Containers/com.apple.mail", "macos-private"],
+    ["Library/Group Containers/group.com.apple.notes", "macos-private"],
+    ["Library/Containers", "macos-private"],
+    [".Trash", "macos-private"],
+  ])("%s is %s", (folder, status) => {
+    expect(macosRefusalStatus(`/Users/mac-user/${folder}`)).toBe(status);
   });
 });

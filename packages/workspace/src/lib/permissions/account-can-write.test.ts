@@ -1,28 +1,9 @@
 import { chmodSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
-import {
-  accountCanWrite,
-  isMacosPrivate,
-  macosRefusesUnasked,
-} from "./account-can-write";
-
-// Folders macOS's privacy protection refuses, which no fixture can make.
-const refused = vi.hoisted(() => new Set<string>());
-vi.mock(import("node:fs"), async (importOriginal) => {
-  const original = await importOriginal();
-  return {
-    ...original,
-    accessSync: (at, mode) => {
-      if (refused.has(String(at))) {
-        throw Object.assign(new Error("EPERM"), { code: "EPERM" });
-      }
-      original.accessSync(at, mode);
-    },
-  };
-});
+import { accountCanWrite, isMacosPrivate } from "./account-can-write";
 
 describe.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
   "accountCanWrite",
@@ -56,31 +37,6 @@ describe.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
       chmodSync(at, mode);
       expect(isMacosPrivate(at)).toBe(false);
       chmodSync(at, 0o755);
-    });
-
-    it.runIf(process.platform === "darwin").each([
-      ["a container on macOS 27", "Library/Containers/com.foo", "27.0.0", true],
-      [
-        "a container on macOS 26",
-        "Library/Containers/com.foo",
-        "25.6.0",
-        false,
-      ],
-      [
-        "a group on macOS 26",
-        "Library/Group Containers/A.foo",
-        "25.6.0",
-        false,
-      ],
-      ["the Trash on macOS 26", ".Trash", "25.6.0", true],
-    ])("refuses unasked: %s", (_name, target, release, expected) => {
-      const at = path.join(root, target);
-      mkdirSync(at, { recursive: true });
-      refused.add(at);
-      onTestFinished(() => {
-        refused.delete(at);
-      });
-      expect(macosRefusesUnasked(at, release)).toBe(expected);
     });
   },
 );

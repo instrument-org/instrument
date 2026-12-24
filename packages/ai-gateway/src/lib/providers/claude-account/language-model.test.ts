@@ -16,6 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
+import { z } from "zod";
 
 import { SESSION_CWD } from "./resume-record";
 
@@ -144,8 +145,13 @@ const SECOND_TURN: LanguageModelV4Message[] = [
 ];
 
 /** The model as a launch of the app has it, with no process or sweep yet. */
-async function launch(configDir: string) {
+async function launch(
+  configDir: string,
+  report: (error: Error, data: object) => void = () => {},
+) {
   vi.resetModules();
+  const { setClaudeReplayProblemReporter } = await import("./replay-problems");
+  setClaudeReplayProblemReporter(report);
   const { createClaudeAccountLanguageModel } = await import("./language-model");
   return createClaudeAccountLanguageModel({
     configDir,
@@ -560,11 +566,12 @@ it.each([
 /** A step on a transcript of ours, whose process `fail`s before any reply. */
 async function failedReplay(
   fail: (process: FakeProcess, stop: AbortController) => void,
+  report?: (error: Error, data: object) => void,
 ) {
   const configDir = await mkdtemp(join(tmpdir(), "language-model-"));
   const stop = new AbortController();
   const { parts, process } = await startStep(
-    await launch(configDir),
+    await launch(configDir, report),
     SECOND_TURN,
     stop.signal,
   );
@@ -574,6 +581,7 @@ async function failedReplay(
 }
 
 it("goes on as text in the same step when Claude Code does not read the transcript written for it", async () => {
+  const report = vi.fn();
   const { parts, started } = await failedReplay((process) => {
     process.emit({
       errors: ["No message found with message.uuid of: x"],
@@ -582,7 +590,7 @@ it("goes on as text in the same step when Claude Code does not read the transcri
       subtype: "error_during_execution",
       type: "result",
     });
-  });
+  }, report);
   await vi.waitFor(() => {
     expect(cli.started).toHaveLength(started + 1);
   });
@@ -595,6 +603,56 @@ it("goes on as text in the same step when Claude Code does not read the transcri
   expect((await parts).map((part) => part.type)).not.toContain("error");
   expect(text.options.resume).toBeUndefined();
   expect(JSON.stringify(text.received)).toMatch(/hi.*hello.*again/);
+  expect(report).toHaveBeenCalledExactlyOnceWith(
+    new Error("Claude Code did not start on the history written for it"),
+    { claudeCode: "claude", messages: 3 },
+  );
+});
+
+it("reports a Claude Code that leaves out history, and gives the next step all of it as text", async () => {
+  const configDir = await mkdtemp(join(tmpdir(), "language-model-"));
+  const report = vi.fn();
+  const model = await launch(configDir, report);
+  const { parts, process } = await startStep(model, SECOND_TURN);
+  await vi.waitFor(() => {
+    expect(process.received).toHaveLength(1);
+  });
+  // It read "hello" and passed over "hi".
+  const sent = z.object({ uuid: z.string() }).parse(process.received[0]);
+  const claudeSessionId = await startTranscript(configDir, process);
+  await writeFile(
+    transcriptFile(configDir, claudeSessionId),
+    [
+      { role: "assistant", text: "hello", uuid: "copied" },
+      { role: "user", text: "again", uuid: sent.uuid },
+    ]
+      .map(
+        ({ role, text, uuid }) =>
+          `${JSON.stringify({ message: { content: [{ text, type: "text" }], role }, type: role, uuid })}\n`,
+      )
+      .join(""),
+  );
+  reply(process, "leaf-1");
+  await parts;
+
+  expect(report).toHaveBeenCalledExactlyOnceWith(
+    new Error("Claude Code left out part of the history written for it"),
+    { blocks: 2, claudeCode: "claude", unread: 1 },
+  );
+
+  const next = await startStep(model, [
+    ...SECOND_TURN,
+    { content: [{ text: "hello", type: "text" }], role: "assistant" },
+    { content: [{ text: "more", type: "text" }], role: "user" },
+  ]);
+  expect(next.process.options.resume).toBeUndefined();
+  await vi.waitFor(() => {
+    expect(JSON.stringify(next.process.received)).toMatch(
+      /hi.*hello.*again.*more/,
+    );
+  });
+  reply(next.process, "leaf-2");
+  await next.parts;
 });
 
 it.each([

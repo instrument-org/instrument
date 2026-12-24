@@ -95,7 +95,10 @@ import {
 } from "@/shared/dev-instance-colors";
 import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
 import { optimizer } from "@electron-toolkit/utils";
-import { setClaudeCodeSystemProxy } from "@instrument-org/ai-gateway";
+import {
+  setClaudeCodeSystemProxy,
+  setClaudeReplayProblemReporter,
+} from "@instrument-org/ai-gateway";
 import { APP_NAME, APP_FLAVOR, APP_PROTOCOL } from "@instrument-org/shared";
 import {
   closeAgentBrowserSessionsOfEndedApps,
@@ -143,6 +146,7 @@ import { startAppCatalog } from "./lib/app-catalog";
 import { startModelSettings } from "./lib/model-settings";
 import { startNotices } from "./lib/notices";
 import { sendPendingAutomatically } from "./lib/problem-reports";
+import { reportUnseenError } from "./lib/report-unseen-error";
 import { requestQuitApproval, withdrawQuitApproval } from "./lib/quit";
 import { keepTrapFatal } from "./lib/take-signal";
 import { registerUnattendedQuit } from "./lib/unattended-quit";
@@ -471,6 +475,12 @@ async function bootstrapPrimaryInstance() {
   // Claude Code reads only the proxy environment variables, so each process
   // of it is started with the proxy the system names for its API.
   setClaudeCodeSystemProxy(lastKnownSystemProxyFor);
+  setClaudeReplayProblemReporter((error, data) => {
+    void reportUnseenError(error, "claude-history", {
+      area: "ai-gateway",
+      data,
+    });
+  });
 
   // A workspace with a folder starts before any window, whose preload reads
   // its drafts as it loads. A first launch's starts once

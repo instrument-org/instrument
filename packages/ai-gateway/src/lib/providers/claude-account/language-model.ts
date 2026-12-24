@@ -23,14 +23,17 @@ import {
 } from "./continuation";
 import {
   coldStartContent,
+  type ReplayFrame,
   replayFrames,
   splitSystemPrompt,
   turnContent,
 } from "./prompt";
 import {
   type TranscriptEntry,
+  unreadHistory,
   writeReplayTranscript,
 } from "./replay-transcript";
+import { reportReplayProblem } from "./replay-problems";
 import {
   readResumeRecord,
   removeResumeRecord,
@@ -416,6 +419,7 @@ function streamStep({
         }
         throwIfStopped();
         let session = startOn(plan, replay?.onto, persistent, slot, shape);
+        let onTranscript = replay?.onto !== undefined;
         try {
           await runStep(session, async () => {
             if (plan.kind === "live") {
@@ -444,6 +448,7 @@ function streamStep({
           console.warn(
             `[claude-account] session ${session.key} did not start on the transcript written for it, replaying as text: ${String(error)}`,
           );
+          onTranscript = false;
           session.close();
           session = startOn(
             { kind: "cold", why: { detail: String(error), tag: "transcript" } },
@@ -457,6 +462,26 @@ function streamStep({
             text.noteGiven(rest, { newTurn: true });
             text.send(coldStartContent(rest));
           });
+          // Only now that the text went through, since a Claude Code that
+          // starts on nothing would fail on a transcript too.
+          reportReplayProblem(
+            "Claude Code did not start on the history written for it",
+            { claudeCode: executablePath, messages: rest.length },
+            error,
+          );
+        }
+        const lost =
+          onTranscript &&
+          persistent !== undefined &&
+          (await lostHistory(configDir, executablePath, replay, session));
+        if (lost) {
+          // The next step starts over from our own records, as text, rather
+          // than going on from a conversation with a hole in it.
+          session.close();
+          dropTranscript(
+            configDir,
+            await removeResumeRecord(configDir, persistent),
+          );
         }
         if (shape.fast && session.fastMode) {
           const { disabledReason, state } = session.fastMode;
@@ -477,6 +502,7 @@ function streamStep({
         // Only a finished step moves the record on: one stopped or failed
         // leaves it naming the step before, which the next request resumes.
         if (
+          !lost &&
           persistent !== undefined &&
           session.transcript &&
           session.leaf !== undefined
@@ -630,6 +656,8 @@ function startOn(
 
 /** History of ours a step starts by replaying. */
 interface Replay {
+  /** The messages `onto` was written with. */
+  history: ReplayFrame[];
   how: "native" | "text";
   /**
    * The transcript written with everything but the last message, when there
@@ -640,21 +668,70 @@ interface Replay {
   send: ContentBlockParam[];
 }
 
+/**
+ * Whether this process met a Claude Code that passes over part of a
+ * transcript written for it. History goes to it as text from then on.
+ */
+let passesOverHistory = false;
+
+/** Whether Claude Code answered without some of the history it was given. */
+async function lostHistory(
+  configDir: string | undefined,
+  executablePath: string,
+  replay: Replay | undefined,
+  { forkPoint, transcript }: ClaudeCodeSession,
+) {
+  if (
+    replay === undefined ||
+    forkPoint === undefined ||
+    transcript === undefined
+  ) {
+    return false;
+  }
+  const read = await unreadHistory(configDir, replay.history, {
+    at: forkPoint,
+    claudeSessionId: transcript.claudeSessionId,
+  });
+  if (read === undefined) {
+    console.warn(
+      `[claude-account] could not tell whether Claude Code read all of the history written for it`,
+    );
+    return false;
+  }
+  if (read.unread === 0) {
+    return false;
+  }
+  passesOverHistory = true;
+  reportReplayProblem(
+    "Claude Code left out part of the history written for it",
+    {
+      ...read,
+      claudeCode: executablePath,
+    },
+  );
+  return true;
+}
+
 /** Replays frames after an entry of a transcript, or on their own. */
 async function nativeReplay(
   configDir: string | undefined,
-  frames: ReturnType<typeof replayFrames>,
+  frames: ReplayFrame[],
   after?: TranscriptEntry,
 ): Promise<Replay> {
   const last = frames.at(-1);
   if (last === undefined) {
     throw new Error("There is nothing to replay.");
   }
+  const history = frames.slice(0, -1);
+  if (history.length > 0 && passesOverHistory) {
+    throw new Error("This Claude Code passes over part of a transcript.");
+  }
   return {
+    history,
     how: "native",
     // One message starts the step on the entry the plan names.
     ...(frames.length > 1 && {
-      onto: await writeReplayTranscript(configDir, frames.slice(0, -1), after),
+      onto: await writeReplayTranscript(configDir, history, after),
     }),
     send: last.content,
   };
@@ -724,7 +801,7 @@ async function coldReplay(
     console.warn(
       `[claude-account] native replay refused, replaying as text: ${String(error)}`,
     );
-    return { how: "text", send: coldStartContent(rest) };
+    return { history: [], how: "text", send: coldStartContent(rest) };
   }
 }
 

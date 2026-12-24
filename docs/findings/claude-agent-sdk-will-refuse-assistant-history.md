@@ -18,8 +18,12 @@ A step replays history whenever its Claude Code process has not seen all of the 
 
 `resume` and moving a transcript file between computers are documented. The entries are not, so a Claude Code release can read them differently:
 
-- **It reads none of them, or not the last.** Claude Code fails on the entry it was told to start at, before any reply, and the same step goes on as text (`coldStartContent`). The log says "did not start on the transcript written for it". Renaming an entry's `message` or changing its `type` ends here.
-- **It passes over some and still starts.** Nothing says so, and the model answers from less history. Renaming `uuid`, `parentUuid` or a user message's `content` ends here. Only `replay-transcript-claude-code.test.ts` catches it, by reading what Claude Code sends the model.
+- **It reads none of them, or not the last.** Claude Code fails on the entry it was told to start at, before any reply, and the same step goes on as text (`coldStartContent`). The log says "did not start on the transcript written for it", and the app reports it once the text went through. Renaming an entry's `message` or changing its `type` ends here.
+- **It passes over some and still starts.** Claude Code says nothing of it, and the model answers from less history. Renaming `uuid`, `parentUuid` or a user message's `content` ends here. `replay-transcript-claude-code.test.ts` catches it before a release ships, by reading what Claude Code sends the model.
+
+On a person's computer, `unreadHistory` looks for the second after each replay that keeps a transcript: Claude Code writes the conversation it read into its new transcript, so a block of ours missing there never reached the model. That one answer has already been given from less history. The app then reports how many blocks were left out, drops the session, and gives Claude Code all history as text until it restarts. One-off requests (a title, a question asked beside a chat) keep no transcript and are not checked, and neither is a picture or thinking left out on its own.
+
+Both reports go through [`report-unseen-error.ts`](../../apps/studio/src/electron-main/lib/report-unseen-error.ts): kept on the computer with the other recent errors, and sent to us at once where the person has error reports sent automatically.
 
 The app runs only the Claude Code its Agent SDK names, or, until that one is downloaded, an older one no older than `OLDEST_CLAUDE_CODE`. It never runs a newer one, so the format changes under it only when we bump the SDK.
 

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { z } from "zod";
 
 import { type ReplayFrame } from "./prompt";
 import { SESSION_CWD, transcriptPath } from "./resume-record";
@@ -23,7 +25,8 @@ export interface TranscriptEntry {
  * chain and the message as the API takes it. The caller resumes at the entry
  * returned: when Claude Code read no such entry it fails, where a resume that
  * names none would go on as an empty conversation. It says nothing of an entry
- * it reads and passes over, which `replay-transcript-claude-code.test.ts` looks for.
+ * it reads and passes over, which `replay-transcript-claude-code.test.ts` looks
+ * for before a release ships, and `unreadHistory` once it has.
  */
 export async function writeReplayTranscript(
   configDir: string | undefined,
@@ -73,6 +76,91 @@ export async function writeReplayTranscript(
     mode: 0o600,
   });
   return { at: parentUuid, claudeSessionId };
+}
+
+const BlocksSchema = z.array(z.looseObject({ type: z.string() }));
+const MessageEntrySchema = z.object({
+  message: z.object({
+    content: BlocksSchema.or(
+      z.string().transform((text) => [{ text, type: "text" }]),
+    ),
+  }),
+  uuid: z.string(),
+});
+
+/** The messages in a transcript Claude Code may still be writing. */
+async function messageEntries(file: string) {
+  const text = await readFile(file, "utf8").catch(() => "");
+  return text.split("\n").flatMap((line) => {
+    let entry: unknown;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      return [];
+    }
+    const parsed = MessageEntrySchema.safeParse(entry);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
+/** What tells a message's blocks apart: a call's or result's id, or the words. */
+function blockKeys(blocks: z.output<typeof BlocksSchema>) {
+  return blocks.flatMap((block) => {
+    switch (block.type) {
+      case "text": {
+        const text = String(block.text).trim();
+        return text === "" ? [] : [`text ${text}`];
+      }
+      case "tool_result": {
+        return [`result ${String(block.tool_use_id)}`];
+      }
+      case "tool_use": {
+        return [`call ${String(block.id)}`];
+      }
+      // Claude Code leaves out thinking it has no use for.
+      default: {
+        return [];
+      }
+    }
+  });
+}
+
+/** How long Claude Code has to write the entries of a step that has ended. */
+const WRITTEN_WITHIN_MS = 2000;
+
+/**
+ * How many blocks of `frames`, history a process started on, Claude Code did
+ * not read. It writes the conversation it read into the transcript of the
+ * session it goes on in, ahead of `sent`, the message it was then given, so
+ * what is not there the model never saw. Undefined when the transcript does
+ * not hold `sent` in time, which says nothing either way.
+ */
+export async function unreadHistory(
+  configDir: string | undefined,
+  frames: ReplayFrame[],
+  sent: TranscriptEntry,
+): Promise<{ blocks: number; unread: number } | undefined> {
+  const file = fileOf(configDir, sent.claudeSessionId);
+  const deadline = Date.now() + WRITTEN_WITHIN_MS;
+  let kept = await messageEntries(file);
+  // Its notes on the session name `sent` before the messages are written.
+  while (!kept.some((entry) => entry.uuid === sent.at)) {
+    if (Date.now() > deadline) {
+      return undefined;
+    }
+    await sleep(50);
+    kept = await messageEntries(file);
+  }
+  const read = new Set(
+    kept.flatMap((entry) => blockKeys(entry.message.content)),
+  );
+  const keys = frames.flatMap((frame) =>
+    blockKeys(BlocksSchema.parse(frame.content)),
+  );
+  return {
+    blocks: keys.length,
+    unread: keys.filter((key) => !read.has(key)).length,
+  };
 }
 
 function fileOf(configDir: string | undefined, claudeSessionId: string) {

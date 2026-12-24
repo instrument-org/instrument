@@ -14,6 +14,7 @@ import {
   closeClaudeAccountSessions,
   createClaudeAccountLanguageModel,
 } from "./language-model";
+import { setClaudeReplayProblemReporter } from "./replay-problems";
 import { TOOL_PREFIX } from "./session";
 import { shippedClaudeCode } from "./shipped-claude-code";
 
@@ -128,11 +129,15 @@ const server = createServer((request, response) => {
 let configDir = "";
 let executablePath = "";
 const logged: string[] = [];
+const problems: string[] = [];
 
 beforeAll(async () => {
   if (!runs) {
     return;
   }
+  setClaudeReplayProblemReporter((error, data) => {
+    problems.push(`${error.message}: ${JSON.stringify(data)}`);
+  });
   const log = (line: unknown) => {
     logged.push(String(line));
   };
@@ -441,6 +446,9 @@ it.skipIf(!runs)(
         "[claude-account] session forked its parent's Claude Code transcript",
       ]
     `);
+
+    // What the app watches for on a person's computer raises no false alarm.
+    expect(problems).toEqual([]);
 
     // The transcripts written for a step go with it: what is left is the
     // chat's and the task's.

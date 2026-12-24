@@ -240,14 +240,13 @@ function atLineStart(name: string): string {
  * or no answer. Run here runs it on this computer, gone once pressed;
  * Choose model picks another of that computer's models where it lists any;
  * Try again asks once more. A message moved from a computer that finished
- * it first offers to run on the new one too. One moved here that this
- * computer refused (`here`) has a single way on: a model to choose while the
- * chat's is missing here, and to run once it is not.
+ * it first offers to run on the new one too. One this computer
+ * refused (`isHere`) is only offered to run here.
  */
 export function turnElsewhereNote({
   asleep,
   canChooseModel,
-  here,
+  isHere,
   isRunningHere,
   modelName,
   name,
@@ -262,8 +261,8 @@ export function turnElsewhereNote({
   asleep: boolean;
   /** The computer lists models this build reads, one of which can be chosen. */
   canChooseModel: boolean;
-  /** Set for a turn this computer refused: whether the chat's model is on it now. */
-  here?: { hasModel: boolean } | undefined;
+  /** Whether the computer asked is this one. */
+  isHere: boolean;
   /** What the model it was asked for on is called. */
   modelName?: string | undefined;
   /** The computer the message was moved from, for one moved. */
@@ -284,25 +283,21 @@ export function turnElsewhereNote({
     fromName: atLineStart(fromName),
     modelName,
   });
-  if (turn.status === "refused" && here && turn.reason !== "finished") {
-    const lacksModel = turn.reason === "no-model" && !here.hasModel;
+  if (turn.status === "refused" && isHere && turn.reason !== "finished") {
     return {
       holdsSend: false,
       rank: "quiet",
       render: () => (
         <ReplyNote
           action={
-            <ReplyNoteButton
-              kind="filled"
-              onClick={lacksModel ? onChooseModel : onRunHere}
-            >
-              {lacksModel ? "Choose model" : "Run here"}
+            <ReplyNoteButton kind="filled" onClick={onRunHere}>
+              Run here
             </ReplyNoteButton>
           }
-          icon={lacksModel ? WarningIcon : LaptopIcon}
-          tone={lacksModel ? "warn" : "neutral"}
+          icon={LaptopIcon}
+          tone="neutral"
         >
-          {turn.reason === "no-model" && !lacksModel
+          {turn.reason === "no-model"
             ? `${atLineStart(name)} couldn’t run this message`
             : refused}
         </ReplyNote>

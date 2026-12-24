@@ -499,7 +499,7 @@ describe("a turn asked of this computer", () => {
     expect(failed).toEqual([chat.chatId]);
   });
 
-  it("runs on this computer's default model when the ask names none", async () => {
+  it("runs on this computer's default model when the ask names none, or one it lacks", async () => {
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       defaultModelURI: () =>
@@ -512,9 +512,10 @@ describe("a turn asked of this computer", () => {
     // The model is read without the actor.
     const workspaceRef = {} as unknown as WorkspaceActorRef;
 
-    expect(await askActionsFor(workspaceRef).turnModel(undefined)).toBe(
-      RUNNABLE,
-    );
+    const { turnModel } = askActionsFor(workspaceRef);
+    expect(await turnModel(undefined)).toBe(RUNNABLE);
+    // This computer has no connection that lists it.
+    expect(await turnModel(SONNET)).toBe(RUNNABLE);
   });
 
   it("writes its notes after a message from a computer whose clock is ahead", async () => {

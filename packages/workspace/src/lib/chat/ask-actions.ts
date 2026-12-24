@@ -117,6 +117,6 @@ export function askActionsFor(workspaceRef: WorkspaceActorRef): AskActions {
       isWorking(chatId, sessionId) ||
       (await openAsksOf(chatId, sessionId)).length > 0,
     turnModel: async (listed) =>
-      listed ? await modelForListed(listed) : await defaultModelHere(),
+      (listed && (await modelForListed(listed))) ?? (await defaultModelHere()),
   };
 }

@@ -1032,7 +1032,8 @@ async function runAskedTurnHereNow({
   }
   const model =
     (newest.ask.turn.model && (await modelForListed(newest.ask.turn.model))) ??
-    (await chatModelHere(chatId));
+    (await chatModelHere(chatId)) ??
+    (await defaultModelHere());
   if (!model) {
     throw new TypedError.NotFound("No model on this computer runs this chat");
   }
@@ -1092,7 +1093,10 @@ async function chatModelHere(
   return await modelHere(await chatModelURI(chatId));
 }
 
-/** This computer's default model, which a turn asked with no model runs on. */
+/**
+ * This computer's default model, which a turn runs on when it was asked with
+ * no model, or with one this computer lacks.
+ */
 export async function defaultModelHere(): Promise<
   AIGatewayModel.Type | undefined
 > {

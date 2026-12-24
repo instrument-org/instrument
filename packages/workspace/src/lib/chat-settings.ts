@@ -1,8 +1,10 @@
 import {
   AIGatewayModelURI,
   type ModelChoice,
+  readModelURI,
+  routeModel,
 } from "@instrument-org/ai-gateway";
-import { errAsync, type ResultAsync } from "neverthrow";
+import { errAsync, ResultAsync } from "neverthrow";
 
 import { type ChatId } from "../schemas/chat-id";
 import { type Schedule } from "../schemas/schedule";
@@ -11,13 +13,16 @@ import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
 import { TypedError } from "./errors";
 import { sessionOfChat } from "./record-folders";
+import { getWorkspaceConfig } from "./workspace-config";
 
 /**
  * The model a chat's sessions run on, its tasks' included: the one the
  * composer last sent with, from the `model` setting on the chat's own
  * session. Undefined for a chat nobody has sent a message in yet, and for a
  * URI this build cannot parse (a provider since renamed or removed), so the
- * chat opens on the default model rather than failing to open.
+ * chat opens on the default model rather than failing to open. One chosen on
+ * another computer that nothing here reaches is this computer's default
+ * instead, so the chat goes on here on what this computer has.
  */
 export async function chatModelURI(
   chatId: ChatId,
@@ -43,10 +48,68 @@ export function readChatModelURI(
       new TypedError.NotFound(`Chat ${chatId} has no session of its own`),
     );
   }
-  return ChatReads.settings({ chatId, sessionId }).map((settings) => {
-    const parsed = AIGatewayModelURI.Schema.safeParse(settings.model?.value);
-    return parsed.success ? parsed.data : undefined;
+  return ChatReads.settings({ chatId, sessionId }).andThen(({ model }) => {
+    const parsed = AIGatewayModelURI.Schema.safeParse(model?.value);
+    const uri = parsed.success ? parsed.data : undefined;
+    return ResultAsync.fromSafePromise(
+      uri === undefined ||
+        model?.device === getWorkspaceConfig().deviceId ||
+        isReachableHere(uri)
+        ? Promise.resolve(uri)
+        : defaultModelOr(uri),
+    );
   });
+}
+
+/**
+ * The model last chosen for the chat, on any computer, where `chatModelURI`
+ * answers with this computer's default in its place: what a message sent to
+ * another computer asks for.
+ */
+export async function chatModelURIElsewhere(
+  chatId: ChatId,
+): Promise<AIGatewayModelURI.Type | undefined> {
+  const sessionId = sessionOfChat(chatId);
+  if (!sessionId) {
+    return undefined;
+  }
+  const settings = await ChatReads.settings({ chatId, sessionId });
+  const parsed = AIGatewayModelURI.Schema.safeParse(
+    settings.isOk() ? settings.value.model?.value : undefined,
+  );
+  return parsed.success && parsed.data !== (await chatModelURI(chatId))
+    ? parsed.data
+    : undefined;
+}
+
+async function defaultModelOr(
+  uri: AIGatewayModelURI.Type,
+): Promise<AIGatewayModelURI.Type> {
+  return (await getWorkspaceConfig().defaultModelURI?.()) ?? uri;
+}
+
+/**
+ * Whether a connection of this computer runs the model, by the lists it has
+ * cached. One of the model's kind with no list yet may turn out to.
+ */
+function isReachableHere(uri: AIGatewayModelURI.Type): boolean {
+  const { getAIProviderConfigs, modelCache, modelRoutes } =
+    getWorkspaceConfig();
+  const connections = getAIProviderConfigs();
+  const provider = readModelURI(uri)?.provider;
+  const lists = connections
+    .filter(({ type }) => type === provider)
+    .map(({ cacheIdentifier }) => modelCache.read(cacheIdentifier));
+  return (
+    lists.includes(undefined) ||
+    routeModel({
+      connections,
+      models: lists.flatMap((models) => models ?? []),
+      routes: modelRoutes?.read() ?? {},
+      unavailable: modelRoutes?.unavailable(),
+      uri,
+    }).kind !== "none"
+  );
 }
 
 /** What the person chose for the chat's model, or nothing for its defaults. */

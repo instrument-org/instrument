@@ -11,7 +11,12 @@ import { TypedError } from "./errors";
 import { getChatDirTimestamps } from "./chat-dir-timestamps";
 import { isChatId } from "./is-chat-id";
 import { chatDir, chatIds, resolveChat, sessionOfChat } from "./record-folders";
-import { chatComputer, chatModelChoice, chatModelURI } from "./chat-settings";
+import {
+  chatComputer,
+  chatModelChoice,
+  chatModelURI,
+  chatModelURIElsewhere,
+} from "./chat-settings";
 import { ChatReads } from "./chat-reads";
 import { shownTitle } from "./chat/shown-title";
 import { writingChatRecords } from "./records/chat-records";
@@ -73,6 +78,7 @@ async function readChatInfo({ dir }: { dir: ChatDir }) {
 
   const title = await chatTitle(parsed.data);
   const modelURI = await chatModelURI(parsed.data);
+  const modelURIElsewhere = await chatModelURIElsewhere(parsed.data);
   const modelChoice = await chatModelChoice(parsed.data);
   const computer = await chatComputer(parsed.data);
   const info: ChatInfo = {
@@ -81,6 +87,7 @@ async function readChatInfo({ dir }: { dir: ChatDir }) {
     id: parsed.data,
     ...(modelChoice ? { modelChoice } : {}),
     ...(modelURI ? { modelURI } : {}),
+    ...(modelURIElsewhere ? { modelURIElsewhere } : {}),
     title: title ?? rawFolderName,
   };
   return ok(info);

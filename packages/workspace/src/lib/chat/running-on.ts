@@ -10,7 +10,7 @@ import { chatTitle } from "../chat-info";
 import { chatIds, chatLoggedSince, sessionOfChat } from "../record-folders";
 import { getCurrentDate } from "../get-current-date";
 import { deviceAskStates, workingElsewhere } from "./tasks-elsewhere";
-import { turnEndedAt } from "./turn-ended-at";
+import { restsOnCard, turnEndedAt } from "./turn-ended-at";
 
 /**
  * A task or a chat's turn another computer of the workspace was asked to
@@ -112,5 +112,9 @@ async function turnRunning(
     session.isOk() && session.value.stoppedBy
       ? { at: session.value.updatedAt ?? session.value.createdAt }
       : undefined;
-  return turnEndedAt(messages.slice(at), stopped) === undefined;
+  const cards = await ChatReads.asks(ref);
+  return (
+    turnEndedAt(messages.slice(at), stopped) === undefined &&
+    !(cards.isOk() && restsOnCard(messages.slice(at), cards.value.asks))
+  );
 }

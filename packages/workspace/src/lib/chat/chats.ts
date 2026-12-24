@@ -34,7 +34,7 @@ import {
 import { listChatIds } from "./chat-records";
 import { listChildTasks } from "./children";
 import { deviceAskStates } from "./tasks-elsewhere";
-import { turnEndedAt } from "./turn-ended-at";
+import { restsOnCard, turnEndedAt } from "./turn-ended-at";
 import { latestStepIn } from "./step-label";
 import { shownTitleFrom } from "./shown-title";
 import { excerptOf } from "./reply-excerpt";
@@ -1046,9 +1046,9 @@ async function openTurnOf(
  * The chat's own turn while another of the person's computers runs it, as
  * the records that computer wrote last said: which computer, and when it
  * last started a part of the turn. None while this computer runs the turn,
- * or once the turn ended. A computer that quit or lost power mid-turn
- * leaves its turn open in the records, so how long ago it was last heard
- * from is the measure of whether it still runs.
+ * or once the turn ended or came to rest on a card. A computer that quit or
+ * lost power mid-turn leaves its turn open in the records, so how long ago it
+ * was last heard from is the measure of whether it still runs.
  */
 export async function chatTurnElsewhere(
   chatId: ChatId,
@@ -1058,9 +1058,16 @@ export async function chatTurnElsewhere(
     return undefined;
   }
   const open = (await chatDigest(chatId, sessionId))?.openTurn;
-  return open !== undefined && open.device !== chatRecords().device
-    ? open
-    : undefined;
+  if (open === undefined || open.device === chatRecords().device) {
+    return undefined;
+  }
+  const history = await ChatReads.history({ chatId, sessionId });
+  const cards = await ChatReads.asks({ chatId, sessionId });
+  return history.isOk() &&
+    cards.isOk() &&
+    restsOnCard(history.value.messages, cards.value.asks)
+    ? undefined
+    : open;
 }
 
 /** The connection a reply ran on, by its provider config id. */

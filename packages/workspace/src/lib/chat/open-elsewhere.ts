@@ -12,7 +12,7 @@ import { chatRecords } from "../records/chat-records";
 import { isWorking } from "./activity";
 import { joinedMidTurn } from "./mid-turn";
 import { startsTurn } from "./starts-turn";
-import { turnEndedAt } from "./turn-ended-at";
+import { restsOnCard, turnEndedAt } from "./turn-ended-at";
 
 /**
  * A session's turn that another of the person's computers has under way, as
@@ -43,7 +43,8 @@ const ASLEEP_HELD_MS = ms("1 day");
  * go on, has one: a quit ends its turns, and one that says nothing of how
  * it stands can't be told from one long gone. One whose build doesn't say
  * when it launched has none either: a turn it is on can't be told from one
- * a crash cut off.
+ * a crash cut off. The chat's own turn at rest on a card it put up is over
+ * too: nothing runs there, and the chat can go on anywhere.
  */
 export async function openTurnsElsewhere(
   chatId: ChatId,
@@ -65,7 +66,8 @@ export async function openTurnsElsewhere(
   const history = await ChatReads.history(ref);
   const stops = await ChatReads.stops(ref);
   const asks = await ChatReads.deviceAsks({ chatId, sessionId: chatSessionId });
-  if (history.isErr() || stops.isErr() || asks.isErr()) {
+  const cards = await ChatReads.asks({ chatId, sessionId: chatSessionId });
+  if (history.isErr() || stops.isErr() || asks.isErr() || cards.isErr()) {
     return [];
   }
   const messages = history.value.own;
@@ -90,6 +92,7 @@ export async function openTurnsElsewhere(
         wrote.slice(at),
         stops.value.findLast((stop) => stop.device === device),
       ) !== undefined ||
+      (sessionId === chatSessionId && restsOnCard(wrote, cards.value.asks)) ||
       // Written there for a computer it was asked of, which may be another.
       asks.value.some(
         ({ ask }) => askOfKind(ask, "turn")?.turn.message === opener.id,

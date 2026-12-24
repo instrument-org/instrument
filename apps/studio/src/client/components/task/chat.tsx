@@ -79,6 +79,7 @@ import {
 } from "@/client/components/question-dock";
 import { rpcClient } from "@/client/rpc/client";
 import {
+  type AIGatewayModel,
   type AIGatewayModelURI,
   type ModelChoice,
 } from "@instrument-org/ai-gateway/client";
@@ -119,7 +120,9 @@ import { ComposerDraftContext } from "../composer-draft-context";
 import {
   ComputerMenu,
   ComputerPicker,
+  kindOfURI,
   lineNameOf,
+  modelNameOn,
   modelToMoveOn,
   newModelOn,
   useComputerChoice,
@@ -982,6 +985,37 @@ export function ChatConversation({
       : isAgentRunning
         ? computerChoice.here
         : undefined;
+  // What the chat's model is called: by this computer's list, or another
+  // computer's where nothing here lists it.
+  const modelHere = reachModel(modelsData, selectedModelURI).model;
+  const ownModelName =
+    modelHere?.name ??
+    modelNameOn(computerChoice.computers, kindOfURI(selectedModelURI));
+  const isTurnRefusedHere =
+    turnElsewhere?.status === "refused" &&
+    turnElsewhere.device === computerChoice.here;
+  // Runs a turn this computer refused, on the model the box has now.
+  const runRefusedHere = (model: AIGatewayModel.Type | undefined) => {
+    askAgain({
+      id: chatId,
+      ...(model && {
+        model: {
+          id: model.canonicalId,
+          name: model.name,
+          provider: model.params.provider,
+        },
+      }),
+    });
+  };
+  // Picked while the box says this computer lacks the model: the message
+  // runs on the one picked, as it does for another computer's.
+  const pickModelInBox = (modelURI: AIGatewayModelURI.Type) => {
+    pickModel(modelURI);
+    const { model } = reachModel(modelsData, modelURI);
+    if (isTurnRefusedHere && turnElsewhere.reason === "no-model" && model) {
+      runRefusedHere(model);
+    }
+  };
   const moveTo = (device: string) => {
     const computer = computerChoice.computers.find(
       (each) => each.device === device,
@@ -993,6 +1027,7 @@ export function ChatConversation({
     const model = modelToMoveOn({
       asked: turnElsewhere?.model,
       computer,
+      ownName: ownModelName,
       ownURI: selectedModelURI,
     });
     moveTurn({ device, id: chatId, ...(model && { model }) });
@@ -1006,9 +1041,7 @@ export function ChatConversation({
             newModelOn({
               asked: turnElsewhere?.model,
               computer,
-              ownName: modelsData?.models.find(
-                (model) => model.uri === selectedModelURI,
-              )?.name,
+              ownName: ownModelName,
               ownURI: selectedModelURI,
             }),
           onlyHere: keptHereBy(messages, workspaceFolder),
@@ -1047,10 +1080,17 @@ export function ChatConversation({
         asleep: isElsewhereAsleep,
         // The picker over the box lists that computer's models.
         canChooseModel:
-          computerChoice.sendsOn === turnElsewhere.device &&
-          (modelPickerThere.pickerProps.models?.length ?? 0) > 0,
+          isTurnRefusedHere ||
+          (computerChoice.sendsOn === turnElsewhere.device &&
+            (modelPickerThere.pickerProps.models?.length ?? 0) > 0),
         fromName: lineNameOf(turnElsewhere.movedFrom ?? "", computerChoice),
+        ...(isTurnRefusedHere && {
+          here: { hasModel: modelHere !== undefined },
+        }),
         isRunningHere,
+        modelName:
+          modelNameOn(computerChoice.computers, turnElsewhere.model) ??
+          turnElsewhere.model?.name,
         name: elsewhereName,
         ...(awakeComputer && {
           offer: {
@@ -1061,12 +1101,20 @@ export function ChatConversation({
           },
         }),
         onChooseModel: () => {
-          setComputerModelsOpen(true);
+          if (isTurnRefusedHere) {
+            chooseModel();
+          } else {
+            setComputerModelsOpen(true);
+          }
         },
         onDismiss: () => {
           setDismissedAsk(turnElsewhere.askId);
         },
         onRunHere: () => {
+          if (isTurnRefusedHere) {
+            runRefusedHere(modelHere);
+            return;
+          }
           // Another computer may have begun on it, which stops it there.
           if (turnElsewhere.movedFrom && computerChoice.here !== undefined) {
             moveTo(computerChoice.here);
@@ -1849,7 +1897,7 @@ export function ChatConversation({
       onDictatingChange={setComposerDictating}
       onItemRemoved={draftKey.scope === "chat" ? staging.removeItem : undefined}
       onItemsChange={draftKey.scope === "chat" ? staging.keepItems : undefined}
-      onModelChange={pickModel}
+      onModelChange={pickModelInBox}
       onModelChoiceChange={pickModelChoice}
       onShowQuote={(words) => {
         void quoteSelectionRef.current?.show(words);

@@ -998,6 +998,8 @@ interface FollowUpTiming {
    */
   duringWork?: { afterToolCalls: number; command?: RegExp };
   settled?: boolean;
+  /** Sent while the turn in progress is writing a summary of the chat. */
+  whileSummarizing?: true;
 }
 
 export function defineEval(evalCase: EvalCase): EvalCase {
@@ -1515,6 +1517,7 @@ export async function runEvals(
               workWaiter?.command?.test(command),
             ));
         let duringWorkMissed = 0;
+        let summaryWaiter: (() => void) | undefined;
         // See `EvalCase.marks`. Each is timed from when its message is sent.
         const marks: {
           after?: string;
@@ -1879,6 +1882,10 @@ export async function runEvals(
                 }
               }
 
+              if (part.type === "data-summarizing") {
+                summaryWaiter?.();
+              }
+
               if (isToolPart(part)) {
                 if (
                   part.state === "output-available" ||
@@ -1998,7 +2005,9 @@ export async function runEvals(
           typeof followUp === "string" ? { prompt: followUp } : followUp,
         );
         const isTimed = (followUp?: FollowUp) =>
-          followUp?.afterMs !== undefined || followUp?.duringWork !== undefined;
+          followUp?.afterMs !== undefined ||
+          followUp?.duringWork !== undefined ||
+          followUp?.whileSummarizing === true;
         // Counted from each message sent, so a `duringWork` follow-up waits on
         // tool calls of the turn it is meant to land in.
         let toolsAtLastSend = 0;
@@ -2104,6 +2113,19 @@ export async function runEvals(
             const first = await Promise.race([inFlight, turn]);
             workWaiter = undefined;
             if (first !== "in flight") {
+              duringWorkMissed += 1;
+            }
+          } else if (followUp.whileSummarizing) {
+            const first = await Promise.race([
+              new Promise<"summarizing">((resolve) => {
+                summaryWaiter = () => {
+                  resolve("summarizing");
+                };
+              }),
+              turn,
+            ]);
+            summaryWaiter = undefined;
+            if (first !== "summarizing") {
               duringWorkMissed += 1;
             }
           } else if (followUp.afterMs !== undefined) {

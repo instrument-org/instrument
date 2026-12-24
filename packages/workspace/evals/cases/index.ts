@@ -1,3 +1,5 @@
+import { APP_WRITES_ONCE_EVALS } from "./app-writes-once";
+import { SHELL_FILES_EVALS } from "./shell-files";
 import { ADMIN_SETTINGS_EVALS } from "./admin-settings";
 import { SETTINGS_LINKS_EVALS } from "./settings-links";
 import { FILES_FOLDER_EVALS } from "./files-folder";
@@ -276,4 +278,6 @@ export const EVALS = [
   ...WINDOW_WORKED_IN_EVALS,
   ...WORKER_EVALS,
   ...WORK_FOLDER_EVALS,
+  ...APP_WRITES_ONCE_EVALS,
+  ...SHELL_FILES_EVALS,
 ];

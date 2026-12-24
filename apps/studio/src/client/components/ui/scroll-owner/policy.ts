@@ -187,6 +187,43 @@ export function pinned(
 }
 
 /**
+ * The write that keeps the end in view as the viewport changes size, for a
+ * reader who had it in view: a pane narrowed by a split wraps its rows taller,
+ * and a reply box that grows leaves less room, neither of which is the reader
+ * leaving the end. A write that still shows the end stands.
+ */
+export function endKept(
+  write: ScrollWrite,
+  geometry: ScrollGeometry,
+): ScrollWrite {
+  if (gapBelow(write, geometry) <= SAME_POSITION) {
+    return write;
+  }
+  return {
+    // The message has given up its place near the top, so the end is what is held.
+    mode: write.mode.kind === "anchor" ? { kind: "follow" } : write.mode,
+    scrollTop: endOf(geometry),
+    spacer: 0,
+  };
+}
+
+/** Whether the end is in view once a write is made. */
+export function showsEnd(
+  write: ScrollWrite,
+  geometry: ScrollGeometry,
+): boolean {
+  return gapBelow(write, geometry) <= EDGE_THRESHOLD;
+}
+
+/** How much content is left below the view once a write is made. */
+function gapBelow(write: ScrollWrite, geometry: ScrollGeometry): number {
+  return (
+    geometry.contentBottom -
+    ((write.scrollTop ?? geometry.scrollTop) + geometry.viewportHeight)
+  );
+}
+
+/**
  * The spacer a reader who took over keeps: only as much as their position still
  * needs, so it shrinks as the reply grows into it or the reader scrolls up, and
  * never grows.

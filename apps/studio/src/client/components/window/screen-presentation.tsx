@@ -32,7 +32,7 @@ import { FolderMark } from "./folder-mark";
 import { joinHostPath, segmentsOf } from "@/shared/window/host-path";
 import { askedAddressOf } from "@/shared/window/missing-page";
 import { type Project } from "./chats";
-import { ProjectMark } from "./project-mark";
+import { ProjectLineMark } from "./project-mark";
 import {
   type ICloudApp,
   locationCrumbs,
@@ -167,7 +167,7 @@ export function screenIdentity(
           : projects?.get(screen.project);
       if (project) {
         return {
-          icon: <ProjectMark project={project} size="sm" />,
+          icon: <ProjectLineMark project={project} />,
           location: { kind: "newChat" },
           title: project.name,
         };

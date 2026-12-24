@@ -1,7 +1,7 @@
 {
   "generatedFrom": "integrations.sh curated catalog",
-  "revision": "2026-12-24T15:01:35.000Z",
-  "entriesHash": "32580e711d2df021",
+  "revision": "2026-12-24T16:36:03.000Z",
+  "entriesHash": "7419ad57f49f56b6",
   "entries": [
     {
       "slug": "1-800-contacts",
@@ -358,6 +358,9 @@
       "home": "https://workforcenow.adp.com",
       "signIn": "https://signin.adp.com/",
       "category": "money",
+      "aliases": [
+        "adp workforce now"
+      ],
       "tier": "listed",
       "rank": 85,
       "examples": [
@@ -407,6 +410,44 @@
         "When is my next flight?",
         "How many points do I have?",
         "What seat am I in?"
+      ]
+    },
+    {
+      "slug": "aes-indiana",
+      "name": "AES Indiana",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "AES Indiana is an electric utility in Indiana. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to aesindiana.com in Instrument's browser.",
+      "domain": "aesindiana.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.aesindiana.com",
+      "signIn": "https://myaccount.aesindiana.com/",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "aes-ohio",
+      "name": "AES Ohio",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "AES Ohio is an electric utility in Ohio. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to aes-ohio.com in Instrument's browser.",
+      "domain": "aes-ohio.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myprofile.aes-ohio.com",
+      "signIn": "https://myprofile.aes-ohio.com/",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -638,6 +679,9 @@
       "home": "https://www.airbnb.com",
       "signIn": "https://www.airbnb.com/login",
       "category": "travel",
+      "aliases": [
+        "airbnb host"
+      ],
       "tier": "listed",
       "rank": 10,
       "examples": [
@@ -771,6 +815,25 @@
         "What’s on my plate today?",
         "What’s still sitting in my inbox?",
         "What did I get done this week?"
+      ]
+    },
+    {
+      "slug": "alabama-power",
+      "name": "Alabama Power",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Alabama Power is an electric utility in Alabama. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to alabamapower.com in Instrument's browser.",
+      "domain": "alabamapower.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.alabamapower.com",
+      "signIn": "https://customerservice2.southerncompany.com/Login?mnuOpco=APC",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -957,6 +1020,28 @@
         "When is my next flight?",
         "What's my confirmation number?",
         "How many rewards points do I have?"
+      ]
+    },
+    {
+      "slug": "alliant-energy",
+      "name": "Alliant Energy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "Alliant Energy is an electric and gas utility in Wisconsin and Iowa. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to alliantenergy.com in Instrument's browser.",
+      "domain": "alliantenergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.alliantenergy.com",
+      "signIn": "https://myaccount.alliantenergy.com/portal/",
+      "category": "home",
+      "aliases": [
+        "alliant"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -1155,6 +1240,50 @@
       ]
     },
     {
+      "slug": "amazon-seller-central",
+      "name": "Amazon Seller Central",
+      "tagline": "Orders, inventory, and payments.",
+      "benefit": "check your orders and low stock",
+      "description": "Where a business sells on Amazon: orders, inventory, and payments. This is the US site; some other countries have their own address. Reached on the web: the user signs in to sellercentral.amazon.com in Instrument's browser.",
+      "domain": "sellercentral.amazon.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://sellercentral.amazon.com/home",
+      "category": "stores",
+      "aliases": [
+        "seller central",
+        "amazon seller"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which orders haven’t shipped?",
+        "Which products are low on stock?",
+        "When is my next payout?"
+      ]
+    },
+    {
+      "slug": "ambit-energy",
+      "name": "Ambit Energy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "Ambit Energy is an electricity and natural gas provider in Texas and other states, with bills online for Texas customers. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to ambitenergy.com in Instrument's browser.",
+      "domain": "ambitenergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.ambitenergy.com",
+      "signIn": "https://myaccount.ambitenergy.com/login",
+      "category": "home",
+      "aliases": [
+        "myambit"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "amc-theatres",
       "name": "AMC Theatres",
       "tagline": "Tickets, A-List, and AMC Stubs.",
@@ -1175,6 +1304,29 @@
         "What tickets do I have coming up?",
         "How many Stubs points do I have?",
         "What movies have I seen lately?"
+      ]
+    },
+    {
+      "slug": "ameren",
+      "name": "Ameren",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "Ameren is an electric and gas utility in Illinois and Missouri. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to ameren.com in Instrument's browser.",
+      "domain": "ameren.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.ameren.com",
+      "signIn": "https://www.ameren.com/login-page/",
+      "category": "home",
+      "aliases": [
+        "ameren missouri",
+        "ameren illinois"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -1290,6 +1442,39 @@
         "What's my balance?",
         "What funds do I own?",
         "What did my account earn this year?"
+      ]
+    },
+    {
+      "slug": "american-water",
+      "name": "American Water",
+      "tagline": "Bills, payments, and autopay.",
+      "benefit": "find your water bills and payments",
+      "description": "American Water is a water utility in 14 states, including Pennsylvania, New Jersey, and Missouri. A signed-in person has their bills, payments, and autopay settings. Reached on the web: the user signs in to amwater.com in Instrument's browser.",
+      "domain": "amwater.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://login.amwater.com",
+      "signIn": "https://login.amwater.com/",
+      "category": "home",
+      "aliases": [
+        "new jersey american water",
+        "pennsylvania american water",
+        "missouri american water",
+        "illinois american water",
+        "california american water",
+        "indiana american water",
+        "west virginia american water",
+        "virginia american water",
+        "kentucky american water",
+        "tennessee american water",
+        "iowa american water",
+        "maryland american water"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my water bill due?",
+        "How does this bill compare with last month's?",
+        "Is autopay on for my account?"
       ]
     },
     {
@@ -1635,11 +1820,37 @@
       "interfaces": [],
       "home": "https://appstoreconnect.apple.com/apps",
       "category": "developer",
+      "aliases": [
+        "testflight"
+      ],
       "tier": "listed",
       "rank": 105,
       "examples": [
         "Which of my apps are waiting for review?",
         "What’s the status of my latest submission?"
+      ]
+    },
+    {
+      "slug": "appalachian-power",
+      "name": "Appalachian Power",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Appalachian Power is an electric utility in Virginia, West Virginia, and Tennessee. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to appalachianpower.com in Instrument's browser.",
+      "domain": "appalachianpower.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.appalachianpower.com",
+      "signIn": "https://www.appalachianpower.com/account/login/",
+      "category": "home",
+      "aliases": [
+        "apco",
+        "aep appalachian power"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -2179,6 +2390,50 @@
       ]
     },
     {
+      "slug": "aps",
+      "name": "APS",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "APS is an electric utility in Arizona. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to aps.com in Instrument's browser.",
+      "domain": "aps.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.aps.com",
+      "signIn": "https://www.aps.com/en/Authorization/Login",
+      "category": "home",
+      "aliases": [
+        "arizona public service"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "aqua",
+      "name": "Aqua",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your water bills and usage",
+      "description": "Aqua is a water utility in Pennsylvania, Ohio, Illinois, Texas, New Jersey, North Carolina, Virginia, and Indiana. A signed-in person has their bills, payment history, and water usage. Reached on the web: the user signs in to aquaeportal.com in Instrument's browser.",
+      "domain": "aquawater.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.aquaeportal.com",
+      "signIn": "https://www.aquaeportal.com/eportal/",
+      "category": "home",
+      "aliases": [
+        "aqua eportal"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my water bill due?",
+        "How much water did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "arbys",
       "name": "Arby’s",
       "tagline": "Orders, rewards, and favorites.",
@@ -2275,6 +2530,46 @@
       "rank": 10
     },
     {
+      "slug": "ashby",
+      "name": "Ashby",
+      "tagline": "Open jobs, candidates, and interviews.",
+      "benefit": "review candidates for your open jobs",
+      "description": "Recruiting software for hiring teams: open jobs, candidates, and interviews. Reached on the web: the user signs in to ashbyhq.com in Instrument's browser.",
+      "domain": "ashbyhq.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.ashbyhq.com",
+      "category": "sales",
+      "aliases": [
+        "ashbyhq"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which candidates are waiting on me?",
+        "Who applied this week?",
+        "Which interviews do I have tomorrow?"
+      ]
+    },
+    {
+      "slug": "atlantic-city-electric",
+      "name": "Atlantic City Electric",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Atlantic City Electric is an electric utility in New Jersey. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to atlanticcityelectric.com in Instrument's browser.",
+      "domain": "atlanticcityelectric.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.atlanticcityelectric.com",
+      "signIn": "https://secure.atlanticcityelectric.com/Pages/Login.aspx",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "atlassian",
       "name": "Atlassian",
       "tagline": "Jira issues and Confluence pages over one sign-in.",
@@ -2300,6 +2595,9 @@
       "category": "tasks",
       "aliases": [
         "jira",
+        "jira software",
+        "jira service management",
+        "jira cloud",
         "confluence",
         "compass",
         "loom"
@@ -2467,6 +2765,28 @@
       ]
     },
     {
+      "slug": "autocad",
+      "name": "AutoCAD",
+      "tagline": "Drawings in the browser.",
+      "benefit": "open and look over your drawings",
+      "description": "Autodesk's drafting software, in its web version: opens and edits a person's CAD drawings. Reached on the web: the user signs in to web.autocad.com in Instrument's browser.",
+      "domain": "web.autocad.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://web.autocad.com",
+      "category": "design",
+      "aliases": [
+        "autodesk",
+        "autocad web"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which drawings did I open last?",
+        "What layers are in this drawing?",
+        "Find the latest floor plan"
+      ]
+    },
+    {
       "slug": "autotrader",
       "name": "Autotrader",
       "tagline": "Saved cars, searches, and alerts.",
@@ -2534,6 +2854,28 @@
       ]
     },
     {
+      "slug": "avista",
+      "name": "Avista",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "Avista is an electric and gas utility in Washington, Idaho, and Oregon. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to myavista.com in Instrument's browser.",
+      "domain": "myavista.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.myavista.com",
+      "signIn": "https://www.myavista.com/sign-in",
+      "category": "home",
+      "aliases": [
+        "avista utilities"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "aws",
       "name": "AWS",
       "tagline": "Console, resources, and billing.",
@@ -2546,7 +2888,11 @@
       "category": "developer",
       "aliases": [
         "amazon web services",
-        "aws console"
+        "aws console",
+        "s3",
+        "ec2",
+        "cloudwatch",
+        "redshift"
       ],
       "tier": "listed",
       "rank": 800,
@@ -2606,6 +2952,45 @@
         "What tickets do I have coming up?",
         "What orders have I placed this year?",
         "When is my next event?"
+      ]
+    },
+    {
+      "slug": "azure",
+      "name": "Microsoft Azure",
+      "tagline": "Cloud resources, costs, and alerts.",
+      "benefit": "check your resources and what they cost",
+      "description": "The Azure portal, where a person manages Microsoft's cloud: resources, virtual machines, and costs. Reached on the web: the user signs in to microsoft.com in Instrument's browser.",
+      "domain": "portal.azure.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://portal.azure.com",
+      "category": "developer",
+      "family": "microsoft",
+      "tier": "listed",
+      "examples": [
+        "What did we spend this month?",
+        "Which virtual machines are running?",
+        "Which resources were added this week?"
+      ]
+    },
+    {
+      "slug": "azure-devops",
+      "name": "Azure DevOps",
+      "tagline": "Boards, repos, and pipelines.",
+      "benefit": "check your work items and pipeline runs",
+      "description": "Microsoft's tools for software teams: boards of work items, code repositories, and pipelines. Each organization is at dev.azure.com/<organization>. Reached on the web: the user signs in to microsoft.com in Instrument's browser.",
+      "domain": "dev.azure.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://dev.azure.com",
+      "category": "developer",
+      "family": "microsoft",
+      "signIn": "https://aex.dev.azure.com/me",
+      "tier": "listed",
+      "examples": [
+        "Which work items are assigned to me?",
+        "Which pipelines failed today?",
+        "Which pull requests are waiting on me?"
       ]
     },
     {
@@ -2708,6 +3093,27 @@
         "Who liked me this week?",
         "Which chats haven't I answered?",
         "What does my bio say?"
+      ]
+    },
+    {
+      "slug": "bamboohr",
+      "name": "BambooHR",
+      "tagline": "Time off, your HR record, and coworkers.",
+      "benefit": "check your time off and request a day",
+      "description": "BambooHR is the HR service many employers use: a signed-in employee has their time off balances and requests and their own HR record. Each company's own address is <company>.bamboohr.com; the sign-in page asks for that name first. Reached on the web: the user signs in to bamboohr.com in Instrument's browser.",
+      "domain": "bamboohr.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.bamboohr.com/login/",
+      "category": "money",
+      "aliases": [
+        "bamboo hr"
+      ],
+      "tier": "listed",
+      "examples": [
+        "How much time off do I have left?",
+        "Which of my time off requests are approved?",
+        "Who is out this week?"
       ]
     },
     {
@@ -3121,6 +3527,24 @@
       "home": "https://app.beehiiv.com"
     },
     {
+      "slug": "behance",
+      "name": "Behance",
+      "tagline": "Portfolios and creative projects.",
+      "benefit": "look over your projects and find work you like",
+      "description": "Adobe's site for creative portfolios: a person's own projects and the work they follow. Reached on the web: the user signs in to behance.net in Instrument's browser.",
+      "domain": "behance.net",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.behance.net",
+      "category": "design",
+      "tier": "listed",
+      "examples": [
+        "Which of my projects got the most views?",
+        "Which projects did I save?",
+        "Find packaging design projects like mine"
+      ]
+    },
+    {
       "slug": "belk",
       "name": "Belk",
       "tagline": "Orders, rewards, and wish lists.",
@@ -3221,6 +3645,67 @@
       ]
     },
     {
+      "slug": "bge",
+      "name": "BGE",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "BGE is an electric and gas utility in Maryland. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to bge.com in Instrument's browser.",
+      "domain": "bge.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.bge.com",
+      "signIn": "https://secure.bge.com/MyAccount/MyBillUsage/pages/secure/MyBillUsage.aspx",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "bigcommerce",
+      "name": "BigCommerce",
+      "tagline": "Store orders, products, and customers.",
+      "benefit": "check your orders and products",
+      "description": "Runs an online store: orders, products, and customers. Reached on the web: the user signs in to bigcommerce.com in Instrument's browser.",
+      "domain": "bigcommerce.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://login.bigcommerce.com",
+      "category": "stores",
+      "aliases": [
+        "big commerce"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which orders haven’t shipped?",
+        "What sold best this week?",
+        "Which products are out of stock?"
+      ]
+    },
+    {
+      "slug": "bill",
+      "name": "BILL",
+      "tagline": "Bills, invoices, and approvals.",
+      "benefit": "see bills waiting for your approval",
+      "description": "A business's bills and invoices: what is owed, what is waiting for approval, and what was paid. Reached on the web: the user signs in to bill.com in Instrument's browser.",
+      "domain": "bill.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.bill.com",
+      "category": "money",
+      "aliases": [
+        "bill.com"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which bills are waiting for my approval?",
+        "Which bills are due this week?",
+        "Which invoices are unpaid?"
+      ]
+    },
+    {
       "slug": "bilt",
       "name": "Bilt",
       "tagline": "Rent, points, and payments.",
@@ -3241,6 +3726,25 @@
         "How many Bilt points do I have?",
         "When is my rent due?",
         "What was my last rent payment?"
+      ]
+    },
+    {
+      "slug": "bitbucket",
+      "name": "Bitbucket",
+      "tagline": "Repositories and pull requests.",
+      "benefit": "check pull requests waiting on you",
+      "description": "Atlassian's code hosting: workspaces, repositories, and pull requests. Signs in with an Atlassian account. Reached on the web: the user signs in to bitbucket.org in Instrument's browser.",
+      "domain": "bitbucket.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://bitbucket.org/account/workspaces/",
+      "category": "developer",
+      "family": "atlassian",
+      "tier": "listed",
+      "examples": [
+        "Which pull requests are waiting on me?",
+        "What was merged this week?",
+        "Which of my pull requests are open?"
       ]
     },
     {
@@ -3315,6 +3819,25 @@
         "Which orders arrive this week?",
         "When does my membership renew?",
         "What have I bought this year?"
+      ]
+    },
+    {
+      "slug": "black-hills-energy",
+      "name": "Black Hills Energy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "Black Hills Energy is a gas and electric utility in Colorado, Nebraska, Arkansas, Wyoming, Iowa, Kansas, and South Dakota. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to blackhillsenergy.com in Instrument's browser.",
+      "domain": "blackhillsenergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.blackhillsenergy.com",
+      "signIn": "https://www.blackhillsenergy.com/my-account/",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -3692,6 +4215,27 @@
       "signIn": "https://account.box.com/login"
     },
     {
+      "slug": "braintree",
+      "name": "Braintree",
+      "tagline": "Card transactions for your business.",
+      "benefit": "look up transactions",
+      "description": "PayPal's payment processing for businesses: the Control Panel, where a person looks up transactions. Reached on the web: the user signs in to braintreegateway.com in Instrument's browser.",
+      "domain": "braintreegateway.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.braintreegateway.com/login",
+      "category": "money",
+      "aliases": [
+        "paypal braintree"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What did we take in yesterday?",
+        "Find the transaction for this order",
+        "Which transactions were declined today?"
+      ]
+    },
+    {
       "slug": "bread-financial",
       "name": "Bread Financial",
       "tagline": "Store cards, balances, and payments.",
@@ -3979,6 +4523,45 @@
       "docsUrl": "https://developers.buffer.com/guides/integrations/mcp.html"
     },
     {
+      "slug": "buildertrend",
+      "name": "Buildertrend",
+      "tagline": "Home building schedules and daily logs.",
+      "benefit": "check your job schedule and daily logs",
+      "description": "Construction management for home builders and remodelers: schedules, daily logs, and estimates. Reached on the web: the user signs in to buildertrend.net in Instrument's browser.",
+      "domain": "buildertrend.net",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://buildertrend.net",
+      "category": "tasks",
+      "aliases": [
+        "builder trend"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What’s on the schedule this week?",
+        "What did yesterday’s daily logs say?",
+        "Which estimates are still open?"
+      ]
+    },
+    {
+      "slug": "buildium",
+      "name": "Buildium",
+      "tagline": "Rent, leases, and tenants.",
+      "benefit": "see who owes rent and which leases end soon",
+      "description": "Property management software: tenants, leases, and rent. Each company's own address is <company>.managebuilding.com. Reached on the web: the user signs in to managebuilding.com in Instrument's browser.",
+      "domain": "managebuilding.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://signin.managebuilding.com",
+      "category": "sales",
+      "tier": "listed",
+      "examples": [
+        "Who is late on rent?",
+        "Which leases end in the next 60 days?",
+        "Which repair requests are open?"
+      ]
+    },
+    {
       "slug": "buildkite",
       "name": "Buildkite",
       "tagline": "Pipelines, builds, and their logs.",
@@ -4114,8 +4697,19 @@
             },
             {
               "text": "Turn on Automation in BusyContacts’ Settings › Automation, and keep BusyContacts open.",
+              "inApp": [
+                {
+                  "text": "Open Settings"
+                },
+                {
+                  "text": "Choose Automation"
+                },
+                {
+                  "text": "Turn on Automation"
+                }
+              ],
               "action": {
-                "confirm": true
+                "openApp": "com.busymac.busycontacts"
               }
             }
           ]
@@ -4197,6 +4791,29 @@
       "category": "calendar",
       "tier": "featured",
       "rank": 14
+    },
+    {
+      "slug": "california-water-service",
+      "name": "California Water Service",
+      "tagline": "Bills, payments, and autopay.",
+      "benefit": "find your water bills and payments",
+      "description": "California Water Service is a water utility in California. A signed-in person has their bills, payment history, and autopay settings. Reached on the web: the user signs in to calwater.com in Instrument's browser.",
+      "domain": "calwater.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.calwater.com",
+      "signIn": "https://myaccount.calwater.com/",
+      "category": "home",
+      "aliases": [
+        "cal water",
+        "calwater"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my water bill due?",
+        "How does this bill compare with last month's?",
+        "Is autopay on for my account?"
+      ]
     },
     {
       "slug": "calm",
@@ -4669,6 +5286,47 @@
       ]
     },
     {
+      "slug": "centerpoint-energy",
+      "name": "CenterPoint Energy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "CenterPoint Energy is a gas and electric utility in Texas, Minnesota, and Indiana. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to centerpointenergy.com in Instrument's browser.",
+      "domain": "centerpointenergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.centerpointenergy.com",
+      "signIn": "https://myaccount.centerpointenergy.com/",
+      "category": "home",
+      "aliases": [
+        "centerpoint"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "central-maine-power",
+      "name": "Central Maine Power",
+      "tagline": "Bills, payments, and autopay.",
+      "benefit": "find your electric bills and payments",
+      "description": "Central Maine Power is an electric utility in Maine. A signed-in person has their bills, payments, and autopay settings. Reached on the web: the user signs in to cmpco.com in Instrument's browser.",
+      "domain": "cmpco.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.cmpco.com",
+      "signIn": "https://sso.cmpco.com/login",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How does this bill compare with last month's?",
+        "Is autopay on for my account?"
+      ]
+    },
+    {
       "slug": "chargepoint",
       "name": "ChargePoint",
       "tagline": "Charging sessions, statements, and stations.",
@@ -4699,7 +5357,8 @@
       "home": "https://client.schwab.com",
       "category": "money",
       "aliases": [
-        "schwab"
+        "schwab",
+        "td ameritrade"
       ],
       "tier": "listed",
       "rank": 51,
@@ -5096,6 +5755,28 @@
       "docsUrl": "https://circleback.ai/integrations/mcp"
     },
     {
+      "slug": "cirro-energy",
+      "name": "Cirro Energy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Cirro Energy is an electricity provider in Texas. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to cirroenergy.com in Instrument's browser.",
+      "domain": "cirroenergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.cirroenergy.com",
+      "signIn": "https://www.cirroenergy.com/my",
+      "category": "home",
+      "aliases": [
+        "cirro"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "citi",
       "name": "Citi",
       "tagline": "Accounts, cards, and statements.",
@@ -5140,6 +5821,30 @@
       ]
     },
     {
+      "slug": "city-of-austin-utilities",
+      "name": "City of Austin Utilities",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "City of Austin Utilities is the one account for Austin Energy, Austin Water, and the city's trash service in Austin, Texas. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to coautilities.com in Instrument's browser.",
+      "domain": "coautilities.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://coautilities.com",
+      "signIn": "https://coautilities.com/wps/myportal/occ/login",
+      "category": "home",
+      "aliases": [
+        "austin energy",
+        "austin water",
+        "coa utilities"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "classpass",
       "name": "ClassPass",
       "tagline": "Classes, credits, and bookings.",
@@ -5178,7 +5883,8 @@
       "home": "https://claude.ai",
       "category": "ai",
       "aliases": [
-        "anthropic"
+        "anthropic",
+        "claude code"
       ],
       "tier": "featured",
       "rank": 6,
@@ -5333,6 +6039,32 @@
       ]
     },
     {
+      "slug": "clio",
+      "name": "Clio",
+      "tagline": "Matters, tasks, time, and bills.",
+      "benefit": "check your matters, tasks, and unbilled time",
+      "description": "Clio Manage is practice management for law firms: matters, tasks, time and expenses, bills, and reports. A firm's account is in one region, each with its own address: app.clio.com in the US, ca.app.clio.com, eu.app.clio.com, or au.app.clio.com. Reached on the web: the user signs in to clio.com in Instrument's browser.",
+      "domain": "clio.com",
+      "addresses": [
+        "https://ca.app.clio.com",
+        "https://eu.app.clio.com",
+        "https://au.app.clio.com"
+      ],
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.clio.com",
+      "category": "tasks",
+      "aliases": [
+        "clio manage"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which tasks are due this week?",
+        "How many hours did I bill this month?",
+        "Which bills are unpaid?"
+      ]
+    },
+    {
       "slug": "close",
       "name": "Close",
       "tagline": "Leads, calls, and email for small sales teams.",
@@ -5469,6 +6201,30 @@
       "examples": [
         "Which library books are due soon?",
         "What do I have on hold?"
+      ]
+    },
+    {
+      "slug": "clover",
+      "name": "Clover",
+      "tagline": "Sales, orders, payments, and employees.",
+      "benefit": "check your sales and orders",
+      "description": "Clover's Web Dashboard is where a business that takes payments on Clover sees its sales reports, orders, payments, and employees. Businesses in Europe use www.eu.clover.com. Reached on the web: the user signs in to clover.com in Instrument's browser.",
+      "domain": "clover.com",
+      "addresses": [
+        "https://www.eu.clover.com"
+      ],
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.clover.com/dashboard",
+      "category": "stores",
+      "aliases": [
+        "clover pos"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What were yesterday’s sales?",
+        "What sold best this week?",
+        "How much did we refund this week?"
       ]
     },
     {
@@ -5642,6 +6398,64 @@
       ]
     },
     {
+      "slug": "columbia-gas",
+      "name": "Columbia Gas",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Columbia Gas is a natural gas utility in Ohio, Pennsylvania, Virginia, Kentucky, and Maryland. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to columbiagasohio.com in Instrument's browser.",
+      "domain": "columbiagasohio.com",
+      "addresses": [
+        "https://www.columbiagaspa.com",
+        "https://myaccount.columbiagaspa.com",
+        "https://www.columbiagasva.com",
+        "https://myaccount.columbiagasva.com",
+        "https://www.columbiagasky.com",
+        "https://myaccount.columbiagasky.com",
+        "https://www.columbiagasmd.com",
+        "https://myaccount.columbiagasmd.com"
+      ],
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.columbiagasohio.com",
+      "signIn": "https://myaccount.columbiagasohio.com/login",
+      "category": "home",
+      "aliases": [
+        "columbia gas of ohio",
+        "columbia gas of pennsylvania",
+        "columbia gas of virginia",
+        "columbia gas of kentucky",
+        "columbia gas of maryland"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "comed",
+      "name": "ComEd",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "ComEd is an electric utility in Illinois. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to comed.com in Instrument's browser.",
+      "domain": "comed.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.comed.com",
+      "signIn": "https://secure.comed.com/Pages/Login.aspx",
+      "category": "home",
+      "aliases": [
+        "commonwealth edison"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "common-app",
       "name": "Common App",
       "tagline": "Applications, deadlines, and recommenders.",
@@ -5714,6 +6528,24 @@
       "rank": 50
     },
     {
+      "slug": "constant-contact",
+      "name": "Constant Contact",
+      "tagline": "Email campaigns, contacts, and open rates.",
+      "benefit": "check how your last campaign did",
+      "description": "Constant Contact is email marketing for small businesses: campaigns, contact lists, and reports of who opened and clicked. Reached on the web: the user signs in to constantcontact.com in Instrument's browser.",
+      "domain": "constantcontact.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.constantcontact.com",
+      "category": "marketing",
+      "tier": "listed",
+      "examples": [
+        "How did my last campaign do?",
+        "Who opened my last campaign?",
+        "Which links got the most clicks?"
+      ]
+    },
+    {
       "slug": "consumer-cellular",
       "name": "Consumer Cellular",
       "tagline": "Bill, plan, and data usage.",
@@ -5752,6 +6584,25 @@
         "Which products have I saved?",
         "Are there recalls on products I own?",
         "When does my membership renew?"
+      ]
+    },
+    {
+      "slug": "consumers-energy",
+      "name": "Consumers Energy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "Consumers Energy is a gas and electric utility in Michigan. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to consumersenergy.com in Instrument's browser.",
+      "domain": "consumersenergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.consumersenergy.com",
+      "signIn": "https://www.consumersenergy.com/login",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -5817,6 +6668,29 @@
         "What did I spend last month?",
         "Which subscriptions do I pay for?",
         "What's my net worth?"
+      ]
+    },
+    {
+      "slug": "coserv",
+      "name": "CoServ",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "CoServ is an electric cooperative and gas company in Texas. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to coserv.smarthub.coop in Instrument's browser.",
+      "domain": "coserv.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://coserv.smarthub.coop",
+      "signIn": "https://coserv.smarthub.coop/ui/",
+      "category": "home",
+      "aliases": [
+        "coserv electric",
+        "coserv gas"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -6295,6 +7169,51 @@
       "rank": 13
     },
     {
+      "slug": "data-studio",
+      "name": "Data Studio",
+      "tagline": "Reports and data sources.",
+      "benefit": "read your reports and sum up what changed",
+      "description": "Google's report builder, called Looker Studio until its old name came back: reports and the data sources behind them. Reached on the web: the user signs in to google.com in Instrument's browser.",
+      "domain": "datastudio.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://datastudio.google.com",
+      "category": "data",
+      "aliases": [
+        "google data studio",
+        "looker studio"
+      ],
+      "family": "google",
+      "signIn": "https://accounts.google.com/ServiceLogin?continue=https://datastudio.google.com/",
+      "tier": "listed",
+      "examples": [
+        "What does my latest report show?",
+        "Which reports were shared with me?",
+        "Which data sources do my reports use?"
+      ]
+    },
+    {
+      "slug": "databricks",
+      "name": "Databricks",
+      "tagline": "Notebooks, jobs, and dashboards.",
+      "benefit": "check your jobs and notebooks",
+      "description": "Databricks is a data and AI platform: notebooks, jobs, and dashboards in a company's workspace. Each workspace has its own address, such as <workspace>.cloud.databricks.com on AWS; login.databricks.com finds a person's workspaces. Reached on the web: the user signs in to databricks.com in Instrument's browser.",
+      "domain": "databricks.com",
+      "addresses": [
+        "https://*.cloud.databricks.com"
+      ],
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://login.databricks.com",
+      "category": "data",
+      "tier": "listed",
+      "examples": [
+        "Which jobs failed today?",
+        "What does my newest notebook do?",
+        "Which dashboards did I open last?"
+      ]
+    },
+    {
       "authMethods": [],
       "interfaces": [],
       "tier": "listed",
@@ -6410,8 +7329,19 @@
             },
             {
               "text": "Open MCP Access Control under Labs in Day One’s settings, and allow each journal a chat may use.",
+              "inApp": [
+                {
+                  "text": "Open Settings"
+                },
+                {
+                  "text": "Choose Labs"
+                },
+                {
+                  "text": "Under MCP Access Control, allow each journal a chat may use"
+                }
+              ],
               "action": {
-                "confirm": true
+                "openApp": "com.bloombuilt.dayone-mac"
               }
             }
           ]
@@ -6495,6 +7425,24 @@
         "What comics was I reading?",
         "What's on my reading list?",
         "When does my subscription renew?"
+      ]
+    },
+    {
+      "slug": "deel",
+      "name": "Deel",
+      "tagline": "Contracts, payslips, invoices, and time off.",
+      "benefit": "check your payslips and time off",
+      "description": "Deel pays contractors and employees around the world: a signed-in worker has their contract, payslips or invoices, expenses, and time off. Reached on the web: the user signs in to deel.com in Instrument's browser.",
+      "domain": "deel.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.deel.com/login",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "When is my next payment?",
+        "How much time off do I have left?",
+        "Which invoices are still unpaid?"
       ]
     },
     {
@@ -6624,6 +7572,28 @@
       ]
     },
     {
+      "slug": "delmarva-power",
+      "name": "Delmarva Power",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "Delmarva Power is an electric and gas utility in Delaware and Maryland. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to delmarva.com in Instrument's browser.",
+      "domain": "delmarva.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.delmarva.com",
+      "signIn": "https://secure.delmarva.com/accounts/login",
+      "category": "home",
+      "aliases": [
+        "delmarva"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "delta",
       "name": "Delta Air Lines",
       "tagline": "Trips, SkyMiles, and boarding passes.",
@@ -6644,6 +7614,28 @@
         "When is my next trip?",
         "How many miles do I have?",
         "What trips have I taken this year?"
+      ]
+    },
+    {
+      "slug": "delta-utilities",
+      "name": "Delta Utilities",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Delta Utilities is a natural gas utility in Louisiana and Mississippi. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to mydu.com in Instrument's browser.",
+      "domain": "deltautilities.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://mydu.com",
+      "signIn": "https://mydu.com/signin",
+      "category": "home",
+      "aliases": [
+        "mydu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -7347,6 +8339,49 @@
       ]
     },
     {
+      "slug": "doordash-merchant",
+      "name": "DoorDash Merchant Portal",
+      "tagline": "Restaurant orders, menus, and sales.",
+      "benefit": "check your DoorDash orders and sales",
+      "description": "Where a restaurant or store runs its DoorDash business: orders, menus, and sales. Ordering food is the DoorDash app's. Reached on the web: the user signs in to merchant-portal.doordash.com in Instrument's browser.",
+      "domain": "merchant-portal.doordash.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://merchant-portal.doordash.com",
+      "category": "stores",
+      "aliases": [
+        "doordash merchant",
+        "doordash for merchants"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What were my DoorDash sales last week?",
+        "Which items sold best?",
+        "Which orders were canceled this week?"
+      ]
+    },
+    {
+      "slug": "dotloop",
+      "name": "Dotloop",
+      "tagline": "Real estate deals and documents.",
+      "benefit": "check what your deals are missing",
+      "description": "Real estate paperwork: a loop for each deal, with its documents. Signs in with a Zillow Pro account. Reached on the web: the user signs in to dotloop.com in Instrument's browser.",
+      "domain": "dotloop.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.dotloop.com/my/loops",
+      "category": "sales",
+      "aliases": [
+        "dot loop"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which deals are closing this month?",
+        "Which documents still need a signature?",
+        "What’s missing from this loop?"
+      ]
+    },
+    {
       "slug": "dovetail",
       "name": "Dovetail",
       "tagline": "Customer research: interviews, highlights, and insights.",
@@ -7548,6 +8583,27 @@
       "rank": 52
     },
     {
+      "slug": "dropbox-sign",
+      "name": "Dropbox Sign",
+      "tagline": "Signature requests and templates.",
+      "benefit": "see who still has to sign",
+      "description": "Dropbox's electronic signatures, once called HelloSign: documents sent for signature and templates. Reached on the web: the user signs in to sign.dropbox.com in Instrument's browser.",
+      "domain": "sign.dropbox.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.hellosign.com",
+      "category": "notes",
+      "aliases": [
+        "hellosign"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Who hasn’t signed yet?",
+        "Which documents are waiting for me to sign?",
+        "Which templates do I have?"
+      ]
+    },
+    {
       "slug": "dropout",
       "name": "Dropout",
       "tagline": "Shows, episodes, and subscription.",
@@ -7564,6 +8620,28 @@
         "Which episode was I watching?",
         "What new episodes came out this week?",
         "When does my subscription renew?"
+      ]
+    },
+    {
+      "slug": "dte-energy",
+      "name": "DTE Energy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "DTE Energy is an electric and gas utility in Michigan. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to dteenergy.com in Instrument's browser.",
+      "domain": "dteenergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.dteenergy.com",
+      "signIn": "https://registration.dteenergy.com/login",
+      "category": "home",
+      "aliases": [
+        "dte"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -7627,6 +8705,28 @@
       ]
     },
     {
+      "slug": "duquesne-light",
+      "name": "Duquesne Light",
+      "tagline": "Bills, payments, and autopay.",
+      "benefit": "find your electric bills and payments",
+      "description": "Duquesne Light is an electric utility in Pennsylvania. A signed-in person has their bills, payments, and autopay settings. Reached on the web: the user signs in to duquesnelight.com in Instrument's browser.",
+      "domain": "duquesnelight.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.duquesnelight.com",
+      "signIn": "https://www.duquesnelight.com/login",
+      "category": "home",
+      "aliases": [
+        "duquesne light company"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How does this bill compare with last month's?",
+        "Is autopay on for my account?"
+      ]
+    },
+    {
       "slug": "ea",
       "name": "EA",
       "tagline": "Games, purchases, and subscriptions.",
@@ -7659,6 +8759,9 @@
       "interfaces": [],
       "home": "https://www.ebay.com",
       "category": "shopping",
+      "aliases": [
+        "seller hub"
+      ],
       "tier": "listed",
       "rank": 13,
       "examples": [
@@ -7706,6 +8809,25 @@
         "What did I order last time?",
         "Which rewards can I use?",
         "How many points do I have?"
+      ]
+    },
+    {
+      "slug": "el-paso-electric",
+      "name": "El Paso Electric",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "El Paso Electric is an electric utility in Texas and New Mexico. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to epelectric.com in Instrument's browser.",
+      "domain": "epelectric.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.epelectric.com",
+      "signIn": "https://myaccount.epelectric.com/",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -7842,6 +8964,31 @@
       ]
     },
     {
+      "slug": "enbridge-gas",
+      "name": "Enbridge Gas",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Enbridge Gas is a natural gas utility in Ohio, Utah, North Carolina, Wyoming, and Idaho. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to enbridgegas.com in Instrument's browser.",
+      "domain": "enbridgegas.com",
+      "addresses": [
+        "https://ocidm.enbridgegas.com"
+      ],
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.enbridgegas.com",
+      "signIn": "https://portal.enbridgegas.com/WSS/servlet/CMMainControllerServlet?action=CMSignInAction",
+      "category": "home",
+      "aliases": [
+        "enbridge gas ohio"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "enpass",
       "name": "Enpass",
       "tagline": "Passwords kept on your own devices.",
@@ -7858,6 +9005,35 @@
       "category": "passwords",
       "tier": "listed",
       "rank": 17
+    },
+    {
+      "slug": "entergy",
+      "name": "Entergy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Entergy is an electric utility in Louisiana, Arkansas, Texas, and Mississippi. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to entergy.com in Instrument's browser.",
+      "domain": "entergy.com",
+      "addresses": [
+        "https://www.entergyarkansas.com",
+        "https://www.entergylouisiana.com",
+        "https://www.entergymississippi.com",
+        "https://www.entergyneworleans.com",
+        "https://www.entergytexas.com"
+      ],
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.myentergy.com",
+      "signIn": "https://www.myentergy.com/s/login/",
+      "category": "home",
+      "aliases": [
+        "myentergy"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
     },
     {
       "slug": "enterprise-rent-a-car",
@@ -8040,6 +9216,9 @@
       "interfaces": [],
       "home": "https://www.etsy.com",
       "category": "shopping",
+      "aliases": [
+        "etsy seller"
+      ],
       "tier": "listed",
       "rank": 15,
       "examples": [
@@ -8088,6 +9267,30 @@
         "What tickets do I have coming up?",
         "What events have I saved?",
         "What events have I attended this year?"
+      ]
+    },
+    {
+      "slug": "evergy",
+      "name": "Evergy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Evergy is an electric utility in Kansas and Missouri. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to evergy.com in Instrument's browser.",
+      "domain": "evergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.evergy.com",
+      "signIn": "https://www.evergy.com/log-in",
+      "category": "home",
+      "aliases": [
+        "kcp&l",
+        "kcpl",
+        "westar energy"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -8395,7 +9598,8 @@
       "signIn": "https://www.facebook.com/login/",
       "category": "social",
       "aliases": [
-        "fb"
+        "fb",
+        "facebook marketplace"
       ],
       "tier": "listed",
       "rank": 10,
@@ -8853,6 +10057,10 @@
       ],
       "home": "https://www.figma.com/files",
       "category": "design",
+      "aliases": [
+        "figjam",
+        "figma slides"
+      ],
       "tier": "featured",
       "rank": 7,
       "registryName": "com.figma.mcp/mcp",
@@ -9000,6 +10208,38 @@
         "How many points do I have?",
         "What did I order last time?",
         "What rewards can I redeem?"
+      ]
+    },
+    {
+      "slug": "firstenergy",
+      "name": "FirstEnergy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "FirstEnergy is an electric utility in Ohio, Pennsylvania, New Jersey, West Virginia, Maryland, and New York. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to firstenergycorp.com in Instrument's browser.",
+      "domain": "firstenergycorp.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.firstenergycorp.com",
+      "signIn": "https://www.firstenergycorp.com/log_in.html",
+      "category": "home",
+      "aliases": [
+        "first energy",
+        "ohio edison",
+        "the illuminating company",
+        "toledo edison",
+        "met-ed",
+        "penelec",
+        "penn power",
+        "west penn power",
+        "jersey central power & light",
+        "mon power",
+        "potomac edison"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -9312,6 +10552,27 @@
       ]
     },
     {
+      "slug": "frame-io",
+      "name": "Frame.io",
+      "tagline": "Video review, projects, and comments.",
+      "benefit": "gather the comments on your latest cut",
+      "description": "Adobe's tool for reviewing video with clients and teammates: projects, files, and comments. Reached on the web: the user signs in to frame.io in Instrument's browser.",
+      "domain": "frame.io",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://next.frame.io",
+      "category": "design",
+      "aliases": [
+        "frameio"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What comments are on the latest cut?",
+        "Which comments are still open?",
+        "What was uploaded this week?"
+      ]
+    },
+    {
       "slug": "framer",
       "name": "Framer",
       "tagline": "Websites you design and publish.",
@@ -9370,6 +10631,27 @@
       ],
       "home": "https://my.freshbooks.com",
       "docsUrl": "https://support.freshbooks.com/hc/en-us/articles/47907329443597"
+    },
+    {
+      "slug": "freshdesk",
+      "name": "Freshdesk",
+      "tagline": "Support tickets and customers.",
+      "benefit": "check your tickets and draft replies",
+      "description": "Freshworks' customer support tool, for the people who answer tickets. Each company's own address is <company>.freshdesk.com; the sign-in page takes an email address or that name. Reached on the web: the user signs in to freshdesk.com in Instrument's browser.",
+      "domain": "freshdesk.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://freshdesk.com/login",
+      "category": "mail",
+      "aliases": [
+        "freshworks"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which tickets are assigned to me?",
+        "Which tickets are overdue?",
+        "What are customers asking about this week?"
+      ]
     },
     {
       "slug": "front",
@@ -9644,6 +10926,25 @@
       ]
     },
     {
+      "slug": "gas-south",
+      "name": "Gas South",
+      "tagline": "Bills, payments, and autopay.",
+      "benefit": "find your gas bills and payments",
+      "description": "Gas South is a natural gas provider in Georgia. A signed-in person has their bills, payment history, and autopay settings. Reached on the web: the user signs in to gassouth.com in Instrument's browser.",
+      "domain": "gassouth.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://manage.gassouth.com",
+      "signIn": "https://manage.gassouth.com/login/",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How does this bill compare with last month's?",
+        "Is autopay on for my account?"
+      ]
+    },
+    {
       "slug": "gasbuddy",
       "name": "GasBuddy",
       "tagline": "Savings, favorites, and price alerts.",
@@ -9794,6 +11095,47 @@
       ]
     },
     {
+      "slug": "georgia-natural-gas",
+      "name": "Georgia Natural Gas",
+      "tagline": "Bills, payments, and autopay.",
+      "benefit": "find your gas bills and payments",
+      "description": "Georgia Natural Gas is a natural gas provider in Georgia. A signed-in person has their bills, payments, and autopay settings. Reached on the web: the user signs in to gng.com in Instrument's browser.",
+      "domain": "gng.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://gng.com",
+      "signIn": "https://gng.com/my-gng",
+      "category": "home",
+      "aliases": [
+        "gng"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How does this bill compare with last month's?",
+        "Is autopay on for my account?"
+      ]
+    },
+    {
+      "slug": "georgia-power",
+      "name": "Georgia Power",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Georgia Power is an electric utility in Georgia. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to georgiapower.com in Instrument's browser.",
+      "domain": "georgiapower.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.georgiapower.com",
+      "signIn": "https://customerservice2.southerncompany.com/Login?mnuOpco=GPC",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "getyourguide",
       "name": "GetYourGuide",
       "tagline": "Bookings, activities, and wishlist.",
@@ -9810,6 +11152,28 @@
         "What activities have I booked for my trip?",
         "Can I still cancel my tour for free?",
         "What is on my wishlist?"
+      ]
+    },
+    {
+      "slug": "gexa-energy",
+      "name": "Gexa Energy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Gexa Energy is an electricity provider in Texas. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to gexaenergy.com in Instrument's browser.",
+      "domain": "gexaenergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.gexaenergy.com",
+      "signIn": "https://myaccount.gexaenergy.com/",
+      "category": "home",
+      "aliases": [
+        "gexa"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -10193,6 +11557,27 @@
       ]
     },
     {
+      "slug": "gong",
+      "name": "Gong",
+      "tagline": "Sales calls, transcripts, and deals.",
+      "benefit": "sum up your sales calls",
+      "description": "Recordings and transcripts of a sales team's calls, tied to their deals. Reached on the web: the user signs in to gong.io in Instrument's browser.",
+      "domain": "gong.io",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.gong.io",
+      "category": "sales",
+      "aliases": [
+        "gong.io"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Summarize my last call",
+        "What objections came up this week?",
+        "What next steps did I promise?"
+      ]
+    },
+    {
       "slug": "goodlinks",
       "name": "GoodLinks",
       "tagline": "Saved links, highlights and tags in GoodLinks.",
@@ -10348,12 +11733,35 @@
       "interfaces": [],
       "home": "https://ads.google.com/aw/overview",
       "category": "marketing",
+      "aliases": [
+        "adwords"
+      ],
       "family": "google",
       "tier": "listed",
       "rank": 18,
       "examples": [
         "How much did my campaigns spend this week?",
         "Which ad got the most clicks?"
+      ]
+    },
+    {
+      "slug": "google-adsense",
+      "name": "Google AdSense",
+      "tagline": "Ad earnings, reports, and payments.",
+      "benefit": "check your ad earnings",
+      "description": "Google's ads for website owners: earnings, reports, and payments. Reached on the web: the user signs in to google.com in Instrument's browser.",
+      "domain": "adsense.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://adsense.google.com",
+      "category": "marketing",
+      "family": "google",
+      "signIn": "https://www.google.com/adsense/signin",
+      "tier": "listed",
+      "examples": [
+        "How much did I earn this month?",
+        "Which pages earned the most?",
+        "When is my next payment?"
       ]
     },
     {
@@ -10398,6 +11806,28 @@
       "examples": [
         "How many visitors did my site get last week?",
         "Where is my traffic coming from?"
+      ]
+    },
+    {
+      "slug": "google-business-profile",
+      "name": "Google Business Profile",
+      "tagline": "Reviews, photos, and hours.",
+      "benefit": "read your new Google reviews and draft replies",
+      "description": "A business's listing on Google Search and Maps: its hours, photos, and customer reviews. Reached on the web: the user signs in to google.com in Instrument's browser.",
+      "domain": "business.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://business.google.com/locations",
+      "category": "marketing",
+      "aliases": [
+        "google my business"
+      ],
+      "family": "google",
+      "tier": "listed",
+      "examples": [
+        "Which new reviews need a reply?",
+        "What do my reviews complain about most?",
+        "Are my holiday hours set?"
       ]
     },
     {
@@ -10490,7 +11920,9 @@
       "category": "developer",
       "aliases": [
         "gcp",
-        "google cloud platform"
+        "google cloud platform",
+        "bigquery",
+        "vertex ai"
       ],
       "family": "google",
       "tier": "listed",
@@ -10598,6 +12030,11 @@
         "com.google.drivefs"
       ],
       "category": "files",
+      "aliases": [
+        "google workspace",
+        "g suite",
+        "gsuite"
+      ],
       "family": "google",
       "tier": "featured",
       "rank": 1,
@@ -10623,6 +12060,27 @@
       "examples": [
         "Which clips did I make this week?",
         "Find the latest clip in my current project."
+      ]
+    },
+    {
+      "slug": "google-forms",
+      "name": "Google Forms",
+      "tagline": "Forms, surveys, and their responses.",
+      "benefit": "read and sum up your form’s responses",
+      "description": "Google's forms and surveys: the forms a person made, and each one's responses as a summary or one by one. A form can send its responses to Google Sheets. Reached on the web: the user signs in to google.com in Instrument's browser.",
+      "domain": "forms.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://docs.google.com/forms/",
+      "category": "data",
+      "family": "google",
+      "signIn": "https://accounts.google.com/ServiceLogin?service=wise&continue=https://docs.google.com/forms/",
+      "addAccount": "https://accounts.google.com/AddSession?service=wise&continue=https://docs.google.com/forms/",
+      "tier": "listed",
+      "examples": [
+        "Summarize the responses to my latest form",
+        "How many people answered my form this week?",
+        "Which of my forms are still open?"
       ]
     },
     {
@@ -10704,6 +12162,26 @@
       "examples": [
         "What’s my next Google Meet?",
         "Find the link for my first meeting tomorrow."
+      ]
+    },
+    {
+      "slug": "google-merchant-center",
+      "name": "Google Merchant Center",
+      "tagline": "Product listings on Google.",
+      "benefit": "find products Google won’t show and why",
+      "description": "Where a store manages the products it shows on Google. Reached on the web: the user signs in to google.com in Instrument's browser.",
+      "domain": "merchants.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://merchants.google.com",
+      "category": "stores",
+      "family": "google",
+      "signIn": "https://accounts.google.com/ServiceLogin?continue=https://merchants.google.com/",
+      "tier": "listed",
+      "examples": [
+        "Which products need attention?",
+        "How many of my products are showing on Google?",
+        "Why was this product disapproved?"
       ]
     },
     {
@@ -10897,6 +12375,28 @@
       "accountHomeTakes": "email"
     },
     {
+      "slug": "google-tag-manager",
+      "name": "Google Tag Manager",
+      "tagline": "Website tags, triggers, and containers.",
+      "benefit": "check which tags run on your site",
+      "description": "Google's tool for the measurement and ad tags on a website: containers, tags, triggers, and the versions published. Reached on the web: the user signs in to google.com in Instrument's browser.",
+      "domain": "tagmanager.google.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://tagmanager.google.com",
+      "category": "marketing",
+      "aliases": [
+        "gtm"
+      ],
+      "family": "google",
+      "tier": "listed",
+      "examples": [
+        "Which tags are in my container?",
+        "What changed in the last published version?",
+        "Which tags have no trigger?"
+      ]
+    },
+    {
       "slug": "google-tasks",
       "name": "Google Tasks",
       "tagline": "To-dos and task lists.",
@@ -10977,6 +12477,46 @@
         "Where is my order?",
         "What did I order last time?",
         "When does my membership renew?"
+      ]
+    },
+    {
+      "slug": "gorgias",
+      "name": "Gorgias",
+      "tagline": "Support tickets for online stores.",
+      "benefit": "check your tickets and draft replies",
+      "description": "A customer support tool for online stores: tickets beside the customer's orders. Each store's own address is <store>.gorgias.com; the sign-in page asks for that name first. Reached on the web: the user signs in to gorgias.com in Instrument's browser.",
+      "domain": "gorgias.com",
+      "interfaces": [],
+      "home": "https://www.gorgias.com/login",
+      "homePathOnly": true,
+      "category": "mail",
+      "tier": "listed",
+      "examples": [
+        "Which tickets are still open?",
+        "Who is asking where their order is?",
+        "What are customers asking about this week?"
+      ]
+    },
+    {
+      "slug": "goto-meeting",
+      "name": "GoTo Meeting",
+      "tagline": "Online meetings and recordings.",
+      "benefit": "find your meetings and recordings",
+      "description": "GoTo's online meetings and their recordings. Reached on the web: the user signs in to goto.com in Instrument's browser.",
+      "domain": "goto.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.goto.com/meetings",
+      "category": "calendar",
+      "aliases": [
+        "gotomeeting",
+        "goto"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which meetings do I have today?",
+        "Find the recording from last week",
+        "What’s the link for my next meeting?"
       ]
     },
     {
@@ -11504,6 +13044,25 @@
       ]
     },
     {
+      "slug": "hawaiian-electric",
+      "name": "Hawaiian Electric",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Hawaiian Electric is an electric utility in Hawaii. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to hawaiianelectric.com in Instrument's browser.",
+      "domain": "hawaiianelectric.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://eservice.hawaiianelectric.com",
+      "signIn": "https://eservice.hawaiianelectric.com/bdisu/logon.sap",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "hbo-max",
       "name": "HBO Max",
       "tagline": "My List, watch history, and plan.",
@@ -11582,6 +13141,27 @@
         "What's in my next box?",
         "When is my next delivery?",
         "What meals did I get last time?"
+      ]
+    },
+    {
+      "slug": "help-scout",
+      "name": "Help Scout",
+      "tagline": "Support inboxes and conversations.",
+      "benefit": "check your conversations and draft replies",
+      "description": "A shared support inbox, for the people who answer customers: inboxes, conversations, and customer profiles. Reached on the web: the user signs in to helpscout.net in Instrument's browser.",
+      "domain": "helpscout.net",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.helpscout.net",
+      "category": "mail",
+      "aliases": [
+        "helpscout"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which conversations are assigned to me?",
+        "Which customers are still waiting?",
+        "What are customers asking about this week?"
       ]
     },
     {
@@ -11984,6 +13564,24 @@
       ]
     },
     {
+      "slug": "hootsuite",
+      "name": "Hootsuite",
+      "tagline": "Scheduled posts, messages, and analytics.",
+      "benefit": "check your scheduled posts and results",
+      "description": "Hootsuite schedules and tracks a business's social media posts: the content calendar, streams of posts and mentions, messages, and analytics across its connected accounts. Reached on the web: the user signs in to hootsuite.com in Instrument's browser.",
+      "domain": "hootsuite.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://hootsuite.com/dashboard",
+      "category": "marketing",
+      "tier": "listed",
+      "examples": [
+        "Which posts are scheduled this week?",
+        "How did last week’s posts do?",
+        "Which messages need a reply?"
+      ]
+    },
+    {
       "slug": "hopper",
       "name": "Hopper",
       "tagline": "Trips, bookings, and price watches.",
@@ -12082,6 +13680,48 @@
         "When is my next trip?",
         "What trips have I taken this year?",
         "What's my confirmation number?"
+      ]
+    },
+    {
+      "slug": "hotjar",
+      "name": "Hotjar",
+      "tagline": "Heatmaps, recordings, and surveys.",
+      "benefit": "see where visitors get stuck",
+      "description": "Shows how people use a website: heatmaps, recordings of visits, and surveys. Part of Contentsquare. Reached on the web: the user signs in to hotjar.com in Instrument's browser.",
+      "domain": "hotjar.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://insights.hotjar.com",
+      "category": "data",
+      "aliases": [
+        "contentsquare"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Where do visitors stop scrolling?",
+        "What did people say in my latest survey?",
+        "Which recordings show someone getting stuck?"
+      ]
+    },
+    {
+      "slug": "housecall-pro",
+      "name": "Housecall Pro",
+      "tagline": "Schedule, estimates, and invoices.",
+      "benefit": "check your schedule and unpaid invoices",
+      "description": "Runs a home service business such as plumbing, cleaning, or heating: the schedule, estimates, and invoices. Reached on the web: the user signs in to housecallpro.com in Instrument's browser.",
+      "domain": "housecallpro.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://pro.housecallpro.com",
+      "category": "sales",
+      "aliases": [
+        "housecall"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which jobs are on the schedule today?",
+        "Which estimates are waiting for an answer?",
+        "Which invoices are unpaid?"
       ]
     },
     {
@@ -12190,6 +13830,9 @@
       ],
       "home": "https://app.hubspot.com",
       "category": "sales",
+      "aliases": [
+        "hubspot crm"
+      ],
       "tier": "featured",
       "rank": 6,
       "signIn": "https://app.hubspot.com/login"
@@ -12351,6 +13994,25 @@
         "What files did I add this week?",
         "What photos did I take last month?",
         "What reminders are due today?"
+      ]
+    },
+    {
+      "slug": "idaho-power",
+      "name": "Idaho Power",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Idaho Power is an electric utility in Idaho and Oregon. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to idahopower.com in Instrument's browser.",
+      "domain": "idahopower.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.idahopower.com",
+      "signIn": "https://tools.idahopower.com/MyAccount",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -12567,6 +14229,28 @@
       ]
     },
     {
+      "slug": "indiana-michigan-power",
+      "name": "Indiana Michigan Power",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Indiana Michigan Power is an electric utility in Indiana and Michigan. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to indianamichiganpower.com in Instrument's browser.",
+      "domain": "indianamichiganpower.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.indianamichiganpower.com",
+      "signIn": "https://www.indianamichiganpower.com/account/login/",
+      "category": "home",
+      "aliases": [
+        "i&m"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "insight-timer",
       "name": "Insight Timer",
       "tagline": "Meditations, courses, and library.",
@@ -12703,6 +14387,28 @@
         "What conversations are waiting on a reply?",
         "What are customers asking about most?",
         "Summarize today’s conversations"
+      ]
+    },
+    {
+      "slug": "intermountain-gas",
+      "name": "Intermountain Gas",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Intermountain Gas is a natural gas utility in Idaho. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to intgas.com in Instrument's browser.",
+      "domain": "intgas.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://customer.intgas.com",
+      "signIn": "https://customer.intgas.com/login",
+      "category": "home",
+      "aliases": [
+        "intermountain gas company"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -12928,6 +14634,25 @@
       ]
     },
     {
+      "slug": "jea",
+      "name": "JEA",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "JEA is an electric and water utility in Florida. A signed-in person has their bills, payments, energy usage, and water usage. Reached on the web: the user signs in to jea.com in Instrument's browser.",
+      "domain": "jea.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.jea.com",
+      "signIn": "https://www.jea.com/Authentication/SignUp",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "jersey-mikes",
       "name": "Jersey Mike’s",
       "tagline": "Orders, rewards, and favorites.",
@@ -12993,6 +14718,24 @@
       ]
     },
     {
+      "slug": "jobber",
+      "name": "Jobber",
+      "tagline": "Schedule, quotes, jobs, and invoices.",
+      "benefit": "check your schedule and unpaid invoices",
+      "description": "Jobber runs a home service business such as landscaping, cleaning, or plumbing: the schedule, client requests, quotes, jobs, and invoices. What a person sees depends on their role. Reached on the web: the user signs in to getjobber.com in Instrument's browser.",
+      "domain": "getjobber.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.getjobber.com/login",
+      "category": "sales",
+      "tier": "listed",
+      "examples": [
+        "Which jobs are on the schedule today?",
+        "Which quotes are waiting for an answer?",
+        "Which invoices are overdue?"
+      ]
+    },
+    {
       "slug": "jotform",
       "name": "Jotform",
       "tagline": "Forms, submissions, and approvals.",
@@ -13022,6 +14765,43 @@
       "examples": [
         "Which forms got new submissions this week?",
         "Summarize my latest form responses"
+      ]
+    },
+    {
+      "slug": "just-energy",
+      "name": "Just Energy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Just Energy is an electricity provider in Texas. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to justenergy.com in Instrument's browser.",
+      "domain": "justenergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.justenergy.com",
+      "signIn": "https://myaccount.justenergy.com/login",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "justworks",
+      "name": "Justworks",
+      "tagline": "Pay and benefits.",
+      "benefit": "check your pay and benefits",
+      "description": "Payroll and benefits for small businesses, for the people who run it and the employees it pays. Reached on the web: the user signs in to justworks.com in Instrument's browser.",
+      "domain": "justworks.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://secure.justworks.com/login",
+      "category": "money",
+      "tier": "listed",
+      "examples": [
+        "What was my last paycheck?",
+        "Which benefits am I enrolled in?",
+        "When is the next payday?"
       ]
     },
     {
@@ -13077,6 +14857,25 @@
         "How many people joined my courses this month?",
         "Which members haven’t logged in lately?",
         "What were my sales last week?"
+      ]
+    },
+    {
+      "slug": "kansas-gas-service",
+      "name": "Kansas Gas Service",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Kansas Gas Service is a natural gas utility in Kansas. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to kansasgasservice.com in Instrument's browser.",
+      "domain": "kansasgasservice.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.kansasgasservice.com",
+      "signIn": "https://www.kansasgasservice.com/login",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -13291,6 +15090,28 @@
         "What books are in my library?",
         "What have I highlighted lately?",
         "What am I reading right now?"
+      ]
+    },
+    {
+      "slug": "kindle-direct-publishing",
+      "name": "Kindle Direct Publishing",
+      "tagline": "Your books, reports, and royalties.",
+      "benefit": "check your book sales and royalties",
+      "description": "Amazon's self-publishing service: an author's bookshelf, sales reports, and royalties. Reached on the web: the user signs in to kdp.amazon.com in Instrument's browser.",
+      "domain": "kdp.amazon.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://kdp.amazon.com/en_US/bookshelf",
+      "category": "stores",
+      "aliases": [
+        "kdp",
+        "amazon kdp"
+      ],
+      "tier": "listed",
+      "examples": [
+        "How many copies did I sell this month?",
+        "What royalties did I earn?",
+        "Which books are still in draft?"
       ]
     },
     {
@@ -13709,6 +15530,27 @@
       "rank": 12
     },
     {
+      "slug": "later",
+      "name": "Later",
+      "tagline": "Social posts, calendar, and analytics.",
+      "benefit": "check your scheduled posts and results",
+      "description": "Schedules a business's or creator's social media posts: a content calendar and analytics. Reached on the web: the user signs in to later.com in Instrument's browser.",
+      "domain": "later.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.later.com",
+      "category": "marketing",
+      "aliases": [
+        "later social"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which posts are scheduled this week?",
+        "Which post did best last month?",
+        "Which days have nothing scheduled?"
+      ]
+    },
+    {
       "authMethods": [],
       "interfaces": [],
       "tier": "listed",
@@ -13792,6 +15634,31 @@
       ]
     },
     {
+      "slug": "lge-ku",
+      "name": "LG&E and KU",
+      "tagline": "Bills, payments, and autopay.",
+      "benefit": "find your utility bills and payments",
+      "description": "LG&E and KU are electric and gas utilities in Kentucky and Virginia. A signed-in person has their bills, payment history, and autopay settings. Reached on the web: the user signs in to lge-ku.com in Instrument's browser.",
+      "domain": "lge-ku.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://lge-ku.com",
+      "signIn": "https://my.lge-ku.com/cs/logon.sap",
+      "category": "home",
+      "aliases": [
+        "lg&e",
+        "louisville gas and electric",
+        "kentucky utilities",
+        "old dominion power"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How does this bill compare with last month's?",
+        "Is autopay on for my account?"
+      ]
+    },
+    {
       "slug": "libby",
       "name": "Libby",
       "tagline": "Loans, holds, and shelf.",
@@ -13811,6 +15678,28 @@
         "What books do I have on loan?",
         "When are my loans due?",
         "Where am I in line on my holds?"
+      ]
+    },
+    {
+      "slug": "liberty",
+      "name": "Liberty",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "Liberty is an electric, gas, and water utility in 13 states, including Missouri, New Hampshire, and California. A signed-in person has their bills, payments, energy usage, and water usage. Reached on the web: the user signs in to libertyenergyandwater.com in Instrument's browser.",
+      "domain": "libertyutilities.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.libertyenergyandwater.com/portal/",
+      "signIn": "https://myaccount.libertyenergyandwater.com/portal/",
+      "category": "home",
+      "aliases": [
+        "liberty utilities"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -13938,6 +15827,9 @@
       "home": "https://www.linkedin.com/feed/",
       "signIn": "https://www.linkedin.com/login/",
       "category": "social",
+      "aliases": [
+        "sales navigator"
+      ],
       "tier": "listed",
       "rank": 14,
       "examples": [
@@ -15139,6 +17031,29 @@
       "rank": 40
     },
     {
+      "slug": "microsoft-forms",
+      "name": "Microsoft Forms",
+      "tagline": "Surveys, quizzes, and responses.",
+      "benefit": "read and sum up your form’s responses",
+      "description": "Microsoft's surveys and quizzes, and the responses to them. Reached on the web: the user signs in to microsoft.com in Instrument's browser.",
+      "domain": "forms.office.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://forms.office.com",
+      "category": "data",
+      "aliases": [
+        "ms forms"
+      ],
+      "family": "microsoft",
+      "signIn": "https://forms.office.com/Pages/DesignPageV2.aspx",
+      "tier": "listed",
+      "examples": [
+        "Summarize the responses to my latest form",
+        "How many people answered my survey?",
+        "Which of my forms are still open?"
+      ]
+    },
+    {
       "slug": "microsoft-learn",
       "name": "Microsoft Learn",
       "tagline": "Microsoft and Azure documentation, searched and read.",
@@ -15158,6 +17073,47 @@
       "tier": "hidden",
       "rank": 25,
       "registryName": "com.microsoft/microsoft-learn-mcp"
+    },
+    {
+      "slug": "microsoft-loop",
+      "name": "Microsoft Loop",
+      "tagline": "Shared workspaces and pages.",
+      "benefit": "find your pages and catch up on them",
+      "description": "Microsoft's shared notes: workspaces, pages, and components that stay in sync wherever they are pasted. Reached on the web: the user signs in to microsoft.com in Instrument's browser.",
+      "domain": "loop.cloud.microsoft",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://loop.cloud.microsoft/home",
+      "category": "notes",
+      "family": "microsoft",
+      "tier": "listed",
+      "examples": [
+        "What changed in my workspaces this week?",
+        "Find the page with our launch plan",
+        "Summarize my latest page"
+      ]
+    },
+    {
+      "slug": "microsoft-planner",
+      "name": "Microsoft Planner",
+      "tagline": "Plans, tasks, and buckets.",
+      "benefit": "check the tasks assigned to you",
+      "description": "Microsoft's task boards for teams: plans, buckets, and the tasks assigned to a person. Reached on the web: the user signs in to microsoft.com in Instrument's browser.",
+      "domain": "planner.cloud.microsoft",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://planner.cloud.microsoft",
+      "category": "tasks",
+      "aliases": [
+        "ms planner"
+      ],
+      "family": "microsoft",
+      "tier": "listed",
+      "examples": [
+        "Which tasks are assigned to me?",
+        "What’s due this week?",
+        "Which tasks are late?"
+      ]
     },
     {
       "slug": "microsoft-to-do",
@@ -15180,6 +17136,52 @@
         "What's on my list for today?",
         "Which tasks are overdue?",
         "What's in my groceries list?"
+      ]
+    },
+    {
+      "slug": "midamerican",
+      "name": "MidAmerican Energy",
+      "tagline": "Payments, usage, and autopay.",
+      "benefit": "check your payments and energy usage",
+      "description": "MidAmerican Energy is an electric and gas utility in Iowa, Illinois, South Dakota, and Nebraska. A signed-in person has their payments, energy usage, and autopay settings. Reached on the web: the user signs in to midamericanenergy.com in Instrument's browser.",
+      "domain": "midamericanenergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.midamericanenergy.com",
+      "signIn": "https://www.midamericanenergy.com/ecss/Profile/LogIn",
+      "category": "home",
+      "aliases": [
+        "midamerican"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my next payment due?",
+        "How much energy did I use last month?",
+        "Is autopay on for my account?"
+      ]
+    },
+    {
+      "slug": "middle-tennessee-electric",
+      "name": "Middle Tennessee Electric",
+      "tagline": "Payments, usage, and autopay.",
+      "benefit": "check your payments and energy usage",
+      "description": "Middle Tennessee Electric is an electric cooperative in Tennessee. A signed-in person has their payments, energy usage, and autopay settings. Reached on the web: the user signs in to mtemc.smarthub.coop in Instrument's browser.",
+      "domain": "mte.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://mtemc.smarthub.coop",
+      "signIn": "https://mtemc.smarthub.coop/",
+      "category": "home",
+      "aliases": [
+        "mte",
+        "mymte",
+        "mtemc"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my next payment due?",
+        "How much electricity did I use last month?",
+        "Is autopay on for my account?"
       ]
     },
     {
@@ -15456,6 +17458,29 @@
       ]
     },
     {
+      "slug": "mlgw",
+      "name": "MLGW",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "MLGW is an electric, gas, and water utility in Memphis, Tennessee. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to mlgw.org in Instrument's browser.",
+      "domain": "mlgw.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://mymlgw.mlgw.org",
+      "signIn": "https://mymlgw.mlgw.org/",
+      "category": "home",
+      "aliases": [
+        "memphis light gas and water",
+        "memphis light"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "mobbin",
       "name": "Mobbin",
       "tagline": "Screens and flows from real apps.",
@@ -15674,6 +17699,27 @@
       ]
     },
     {
+      "slug": "moz",
+      "name": "Moz",
+      "tagline": "Search rankings and keywords.",
+      "benefit": "check how your search rankings changed",
+      "description": "Moz Pro tracks how a website does in search: campaigns, keywords, and rankings. Reached on the web: the user signs in to moz.com in Instrument's browser.",
+      "domain": "moz.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.moz.com/pro",
+      "category": "marketing",
+      "aliases": [
+        "moz pro"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which keywords moved this week?",
+        "Which pages have problems to fix?",
+        "How do we rank against competitors?"
+      ]
+    },
+    {
       "slug": "ms-now",
       "name": "MS NOW",
       "tagline": "Livestream, episodes, and membership.",
@@ -15715,6 +17761,24 @@
         "When does my cruise leave?",
         "Which excursions have I booked?",
         "How many Voyagers Club points do I have?"
+      ]
+    },
+    {
+      "slug": "mural",
+      "name": "Mural",
+      "tagline": "Whiteboards, sticky notes, and templates.",
+      "benefit": "sum up the sticky notes on a board",
+      "description": "A shared online whiteboard: murals of sticky notes and drawings, and templates to start from. Reached on the web: the user signs in to mural.co in Instrument's browser.",
+      "domain": "mural.co",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.mural.co",
+      "category": "design",
+      "tier": "listed",
+      "examples": [
+        "Summarize the sticky notes on my latest mural",
+        "Which murals were shared with me?",
+        "Group these notes by theme"
       ]
     },
     {
@@ -15818,6 +17882,27 @@
       ]
     },
     {
+      "slug": "mycase",
+      "name": "MyCase",
+      "tagline": "Cases, tasks, and invoices.",
+      "benefit": "check your cases and what’s due",
+      "description": "Practice management for law firms: cases, tasks, and invoices. Reached on the web: the user signs in to mycase.com in Instrument's browser.",
+      "domain": "mycase.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://auth.mycase.com",
+      "category": "tasks",
+      "aliases": [
+        "my case"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which tasks are due this week?",
+        "Which invoices are unpaid?",
+        "What’s new on my cases?"
+      ]
+    },
+    {
       "slug": "myfitnesspal",
       "name": "MyFitnessPal",
       "tagline": "Food diary, calories, and goals.",
@@ -15914,6 +17999,25 @@
       "signIn": "https://app.n8n.cloud/login"
     },
     {
+      "slug": "nashville-electric-service",
+      "name": "Nashville Electric Service",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Nashville Electric Service is an electric utility in Nashville, Tennessee. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to nespower.com in Instrument's browser.",
+      "domain": "nespower.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.nespower.com",
+      "signIn": "https://www.nespower.com/my-account/",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "national-car-rental",
       "name": "National Car Rental",
       "tagline": "Trips, receipts, and rental credits.",
@@ -15934,6 +18038,28 @@
         "When is my next rental?",
         "How many rental credits do I have?",
         "Where's the receipt for my last rental?"
+      ]
+    },
+    {
+      "slug": "national-fuel",
+      "name": "National Fuel",
+      "tagline": "Bills, payments, and autopay.",
+      "benefit": "find your gas bills and payments",
+      "description": "National Fuel is a natural gas utility in New York and Pennsylvania. A signed-in person has their bills, payment history, and autopay settings. Reached on the web: the user signs in to natfuel.com in Instrument's browser.",
+      "domain": "nationalfuel.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.nationalfuel.com",
+      "signIn": "https://apps.natfuel.com/cp",
+      "category": "home",
+      "aliases": [
+        "national fuel gas"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How does this bill compare with last month's?",
+        "Is autopay on for my account?"
       ]
     },
     {
@@ -16184,6 +18310,96 @@
       ]
     },
     {
+      "slug": "netsuite",
+      "name": "NetSuite",
+      "tagline": "Company finances, reports, and saved searches.",
+      "benefit": "run your saved searches and reports",
+      "description": "NetSuite is Oracle's accounting and operations software for companies: reports, saved searches, and a home dashboard, with what a person sees set by their role. Each company's own address is <account ID>.app.netsuite.com. Reached on the web: the user signs in to netsuite.com in Instrument's browser.",
+      "domain": "netsuite.com",
+      "addresses": [
+        "https://*.app.netsuite.com"
+      ],
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://system.netsuite.com/pages/customerlogin.jsp",
+      "category": "money",
+      "aliases": [
+        "oracle netsuite"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which invoices are overdue?",
+        "What does my dashboard show today?",
+        "Run my saved search for open orders"
+      ]
+    },
+    {
+      "slug": "new-jersey-natural-gas",
+      "name": "New Jersey Natural Gas",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "New Jersey Natural Gas is a natural gas utility in New Jersey. A signed-in person has their bills, payments, and gas usage. Reached on the web: the user signs in to njng.com in Instrument's browser.",
+      "domain": "njng.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.njng.com",
+      "signIn": "https://myaccount.njng.com/Portal/default.aspx",
+      "category": "home",
+      "aliases": [
+        "njng"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "new-mexico-gas",
+      "name": "New Mexico Gas Company",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "New Mexico Gas Company is a natural gas utility in New Mexico. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to nmgco.com in Instrument's browser.",
+      "domain": "nmgco.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.nmgco.com",
+      "signIn": "https://www.nmgco.com/Account/Login",
+      "category": "home",
+      "aliases": [
+        "nmgc",
+        "new mexico gas"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "new-relic",
+      "name": "New Relic",
+      "tagline": "Alerts, logs, and dashboards.",
+      "benefit": "check your alerts and search logs",
+      "description": "Monitoring for software teams: alerts, logs, and dashboards. Reached on the web: the user signs in to newrelic.com in Instrument's browser.",
+      "domain": "newrelic.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://one.newrelic.com",
+      "category": "developer",
+      "aliases": [
+        "newrelic"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which alerts are open?",
+        "What errors spiked today?",
+        "What does my main dashboard show?"
+      ]
+    },
+    {
       "slug": "newegg",
       "name": "Newegg",
       "tagline": "Orders, returns, and wishlists.",
@@ -16311,6 +18527,28 @@
       ]
     },
     {
+      "slug": "nicor-gas",
+      "name": "Nicor Gas",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Nicor Gas is a natural gas utility in Illinois. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to nicorgas.com in Instrument's browser.",
+      "domain": "nicorgas.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.nicorgas.com",
+      "signIn": "https://customerportal.southerncompany.com/User/Login?LDC=7",
+      "category": "home",
+      "aliases": [
+        "nicor"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "nike",
       "name": "Nike",
       "tagline": "Orders, favorites, and membership.",
@@ -16351,6 +18589,28 @@
         "What games have I bought?",
         "When does my Switch Online membership renew?",
         "What have I played lately?"
+      ]
+    },
+    {
+      "slug": "nipsco",
+      "name": "NIPSCO",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "NIPSCO is a gas and electric utility in Indiana. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to nipsco.com in Instrument's browser.",
+      "domain": "nipsco.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.nipsco.com",
+      "signIn": "https://myaccount.nipsco.com/login",
+      "category": "home",
+      "aliases": [
+        "northern indiana public service company"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -16437,6 +18697,25 @@
         "Which orders arrive this week?",
         "What can I still return?",
         "How many Nordy Club points do I have?"
+      ]
+    },
+    {
+      "slug": "northwestern-energy",
+      "name": "NorthWestern Energy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "NorthWestern Energy is an electric and gas utility in Montana, South Dakota, and Nebraska. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to northwesternenergy.com in Instrument's browser.",
+      "domain": "northwesternenergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.northwesternenergy.com",
+      "signIn": "https://myaccount.northwesternenergy.com/NWESSP/Index.aspx",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -16608,6 +18887,27 @@
       "registryName": "com.notion/mcp"
     },
     {
+      "slug": "notion-calendar",
+      "name": "Notion Calendar",
+      "tagline": "Events, availability, and scheduling.",
+      "benefit": "check your day and share times you’re free",
+      "description": "Notion's calendar, which shows a person's connected calendars and shares their availability. Reached on the web: the user signs in to calendar.notion.so in Instrument's browser.",
+      "domain": "calendar.notion.so",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://calendar.notion.so",
+      "category": "calendar",
+      "aliases": [
+        "cron calendar"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What’s on my calendar today?",
+        "When am I free this week?",
+        "Which meetings overlap tomorrow?"
+      ]
+    },
+    {
       "slug": "nugs",
       "name": "nugs",
       "tagline": "Live shows, livestreams, and library.",
@@ -16627,6 +18927,73 @@
         "What shows have I saved?",
         "Which livestreams are coming up?",
         "When does my plan renew?"
+      ]
+    },
+    {
+      "slug": "nv-energy",
+      "name": "NV Energy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "NV Energy is an electric and gas utility in Nevada. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to nvenergy.com in Instrument's browser.",
+      "domain": "nvenergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.nvenergy.com",
+      "signIn": "https://www.nvenergy.com/login",
+      "category": "home",
+      "aliases": [
+        "nvenergy"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "nw-natural",
+      "name": "NW Natural",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "NW Natural is a natural gas utility in Oregon and Washington. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to nwnatural.com in Instrument's browser.",
+      "domain": "nwnatural.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.nwnatural.com",
+      "signIn": "https://www.nwnatural.com/identity/login/NWNatural/NWNIdentityServer",
+      "category": "home",
+      "aliases": [
+        "northwest natural"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "nyseg",
+      "name": "NYSEG",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "NYSEG is an electric and gas utility in New York. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to nyseg.com in Instrument's browser.",
+      "domain": "nyseg.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.nyseg.com",
+      "signIn": "https://www.nyseg.com/account",
+      "category": "home",
+      "aliases": [
+        "new york state electric & gas",
+        "new york state electric and gas"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -16751,6 +19118,51 @@
       ]
     },
     {
+      "slug": "oge",
+      "name": "OG&E",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "OG&E is an electric utility in Oklahoma and Arkansas. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to oge.com in Instrument's browser.",
+      "domain": "oge.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.oge.com",
+      "signIn": "https://www.oge.com/web/portal/label_ord/signin",
+      "category": "home",
+      "aliases": [
+        "oge"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "ohio-power",
+      "name": "Ohio Power Company",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Ohio Power Company is an electric utility in Ohio. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to aepohio.com in Instrument's browser.",
+      "domain": "aepohio.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.aepohio.com",
+      "signIn": "https://www.aepohio.com/account/login/",
+      "category": "home",
+      "aliases": [
+        "aep ohio",
+        "ohio power"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "okcupid",
       "name": "OkCupid",
       "tagline": "Matches, messages, and questions.",
@@ -16770,6 +19182,46 @@
         "Who liked me this week?",
         "Which conversations are waiting on me?",
         "Who are my highest-percentage matches?"
+      ]
+    },
+    {
+      "slug": "oklahoma-natural-gas",
+      "name": "Oklahoma Natural Gas",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Oklahoma Natural Gas is a natural gas utility in Oklahoma. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to oklahomanaturalgas.com in Instrument's browser.",
+      "domain": "oklahomanaturalgas.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.oklahomanaturalgas.com",
+      "signIn": "https://www.oklahomanaturalgas.com/login",
+      "category": "home",
+      "aliases": [
+        "ong"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "okta",
+      "name": "Okta",
+      "tagline": "Your work apps in one place.",
+      "benefit": "open your work apps",
+      "description": "The sign-in service many employers use. A signed-in employee has a dashboard of their work apps. Each company's own address is <company>.okta.com; the sign-in page asks for that name first. Reached on the web: the user signs in to okta.com in Instrument's browser.",
+      "domain": "okta.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://login.okta.com",
+      "category": "passwords",
+      "tier": "listed",
+      "examples": [
+        "Which apps do I have?",
+        "Open my expense app",
+        "Is there an app for booking travel?"
       ]
     },
     {
@@ -16808,6 +19260,24 @@
         "What did I order last time?",
         "Which dishes have I saved as favorites?",
         "Where is my to-go order?"
+      ]
+    },
+    {
+      "slug": "omnisend",
+      "name": "Omnisend",
+      "tagline": "Email campaigns, automations, and contacts.",
+      "benefit": "check how your last campaign did",
+      "description": "Email and text marketing for online stores: campaigns, automations, and contacts. Reached on the web: the user signs in to omnisend.com in Instrument's browser.",
+      "domain": "omnisend.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.omnisend.com",
+      "category": "marketing",
+      "tier": "listed",
+      "examples": [
+        "How did my last campaign do?",
+        "Which automations are running?",
+        "How many contacts joined this month?"
       ]
     },
     {
@@ -16882,7 +19352,9 @@
         "sharepoint",
         "excel",
         "word",
-        "powerpoint"
+        "powerpoint",
+        "office 365",
+        "microsoft office"
       ],
       "family": "microsoft",
       "tier": "featured",
@@ -17074,6 +19546,29 @@
       "tier": "listed",
       "rank": 800,
       "registryName": "org.openweathermap/agents"
+    },
+    {
+      "slug": "oppd",
+      "name": "OPPD",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "OPPD is an electric utility in Nebraska. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to oppd.com in Instrument's browser.",
+      "domain": "oppd.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.myoppd.com",
+      "signIn": "https://www.myoppd.com/portal/login",
+      "category": "home",
+      "aliases": [
+        "omaha public power district",
+        "myoppd"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
     },
     {
       "slug": "opusclip",
@@ -17284,11 +19779,33 @@
       "aliases": [
         "microsoft outlook",
         "hotmail",
-        "outlook.com"
+        "outlook.com",
+        "office 365"
       ],
       "family": "microsoft",
       "tier": "featured",
       "rank": 13
+    },
+    {
+      "slug": "outreach",
+      "name": "Outreach",
+      "tagline": "Sequences, prospects, and deals.",
+      "benefit": "check your sequences and who replied",
+      "description": "Software for sales teams: sequences of emails and calls, prospects, and deals. Reached on the web: the user signs in to outreach.io in Instrument's browser.",
+      "domain": "outreach.io",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://accounts.outreach.io",
+      "category": "sales",
+      "aliases": [
+        "outreach.io"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Who replied to my sequences today?",
+        "Which prospects should I follow up with?",
+        "Which deals are at risk?"
+      ]
     },
     {
       "slug": "overleaf",
@@ -17361,6 +19878,25 @@
         "When is my bill due?",
         "How much was last month's bill?",
         "How much energy did I use?"
+      ]
+    },
+    {
+      "slug": "pacific-power",
+      "name": "Pacific Power",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Pacific Power is an electric utility in Oregon, Washington, and California. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to pacificpower.net in Instrument's browser.",
+      "domain": "pacificpower.net",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://csapps.pacificpower.net",
+      "signIn": "https://csapps.pacificpower.net/idm/login",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -17912,6 +20448,47 @@
       ]
     },
     {
+      "slug": "peco",
+      "name": "PECO",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "PECO is an electric and gas utility in Pennsylvania. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to peco.com in Instrument's browser.",
+      "domain": "peco.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.peco.com",
+      "signIn": "https://secure.peco.com/MyAccount/MyBillUsage/pages/secure/MyBillUsage.aspx",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "pedernales-electric",
+      "name": "Pedernales Electric Cooperative",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Pedernales Electric Cooperative is an electric cooperative in Texas. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to pec.smarthub.coop in Instrument's browser.",
+      "domain": "mypec.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://pec.smarthub.coop",
+      "signIn": "https://pec.smarthub.coop/ui/",
+      "category": "home",
+      "aliases": [
+        "pedernales electric"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "peloton",
       "name": "Peloton",
       "tagline": "Classes, and a training plan built out of them.",
@@ -17933,6 +20510,88 @@
       "rank": 800,
       "examples": [
         "Find a 20-minute low-impact ride"
+      ]
+    },
+    {
+      "slug": "peoples-gas-chicago",
+      "name": "Peoples Gas Chicago",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Peoples Gas Chicago is a natural gas utility in Chicago, Illinois. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to peoplesgasdelivery.com in Instrument's browser.",
+      "domain": "peoplesgasdelivery.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.peoplesgasdelivery.com",
+      "signIn": "https://www.peoplesgasdelivery.com/secure/auth/l/acct/summary_accounts.aspx",
+      "category": "home",
+      "aliases": [
+        "peoples gas"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "peoples-gas-florida",
+      "name": "Peoples Gas Florida",
+      "tagline": "Bills, payments, and autopay.",
+      "benefit": "find your gas bills and payments",
+      "description": "Peoples Gas Florida is a natural gas utility in Florida. A signed-in person has their bills, payments, and autopay settings. Reached on the web: the user signs in to peoplesgas.com in Instrument's browser.",
+      "domain": "peoplesgas.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.peoplesgas.com",
+      "signIn": "https://account.tecoenergy.com/",
+      "category": "home",
+      "aliases": [
+        "teco peoples gas"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How does this bill compare with last month's?",
+        "Is autopay on for my account?"
+      ]
+    },
+    {
+      "slug": "peoples-natural-gas",
+      "name": "Peoples Natural Gas",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Peoples Natural Gas is a natural gas utility in Pennsylvania. A signed-in person has their bills, payments, and gas usage. Reached on the web: the user signs in to peopleseaccount.com in Instrument's browser.",
+      "domain": "peoples-gas.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://peopleseaccount.com/Portal/",
+      "signIn": "https://peopleseaccount.com/Portal/",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "pepco",
+      "name": "Pepco",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Pepco is an electric utility in Maryland and the District of Columbia. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to pepco.com in Instrument's browser.",
+      "domain": "pepco.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.pepco.com",
+      "signIn": "https://secure.pepco.com/Pages/Login.aspx",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -17976,6 +20635,28 @@
         "Which orders arrive this week?",
         "What Autoship orders do I have?",
         "What appointments do I have coming up?"
+      ]
+    },
+    {
+      "slug": "pgw",
+      "name": "Philadelphia Gas Works",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Philadelphia Gas Works is a natural gas utility in Philadelphia, Pennsylvania. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to pgworks.com in Instrument's browser.",
+      "domain": "pgworks.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.pgworks.com",
+      "signIn": "https://myaccount.pgworks.com/portal/",
+      "category": "home",
+      "aliases": [
+        "pgw"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -18049,6 +20730,28 @@
       "examples": [
         "Which projects did I edit this week?",
         "Find the collage I made last month."
+      ]
+    },
+    {
+      "slug": "piedmont-natural-gas",
+      "name": "Piedmont Natural Gas",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Piedmont Natural Gas is a natural gas utility in North Carolina and South Carolina. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to piedmontng.com in Instrument's browser.",
+      "domain": "piedmontng.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.piedmontng.com",
+      "signIn": "https://cass.piedmontng.com/account",
+      "category": "home",
+      "aliases": [
+        "piedmont gas"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -18362,6 +21065,28 @@
       ]
     },
     {
+      "slug": "pnm",
+      "name": "PNM",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "PNM is an electric utility in New Mexico. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to pnm.com in Instrument's browser.",
+      "domain": "pnm.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.pnm.com",
+      "signIn": "https://www.pnm.com/c/portal/login",
+      "category": "home",
+      "aliases": [
+        "public service company of new mexico"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "pocket-fm",
       "name": "Pocket FM",
       "tagline": "Audio series, episodes, and coins.",
@@ -18506,6 +21231,28 @@
       "registryName": "com.porkbun/mcp"
     },
     {
+      "slug": "portland-general-electric",
+      "name": "Portland General Electric",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Portland General Electric is an electric utility in Oregon. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to portlandgeneral.com in Instrument's browser.",
+      "domain": "portlandgeneral.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://portlandgeneral.com",
+      "signIn": "https://portlandgeneral.com/auth/sign-in",
+      "category": "home",
+      "aliases": [
+        "portland general"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "poshmark",
       "name": "Poshmark",
       "tagline": "Orders, likes, and closet.",
@@ -18638,6 +21385,74 @@
       ]
     },
     {
+      "slug": "power-automate",
+      "name": "Power Automate",
+      "tagline": "Flows and approvals.",
+      "benefit": "check your flows and pending approvals",
+      "description": "Microsoft's automation tool: the flows a person made or shares, and approvals waiting on them. Reached on the web: the user signs in to microsoft.com in Instrument's browser.",
+      "domain": "make.powerautomate.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://make.powerautomate.com",
+      "category": "automation",
+      "aliases": [
+        "microsoft flow",
+        "microsoft power automate"
+      ],
+      "family": "microsoft",
+      "tier": "listed",
+      "examples": [
+        "Which flows failed this week?",
+        "Which approvals are waiting on me?",
+        "What does this flow do?"
+      ]
+    },
+    {
+      "slug": "power-bi",
+      "name": "Power BI",
+      "tagline": "Reports, dashboards, and workspaces.",
+      "benefit": "read your reports and sum up what changed",
+      "description": "Microsoft's reports and dashboards for a company's data, shared in workspaces. Reached on the web: the user signs in to microsoft.com in Instrument's browser.",
+      "domain": "app.powerbi.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.powerbi.com",
+      "category": "data",
+      "aliases": [
+        "microsoft power bi"
+      ],
+      "family": "microsoft",
+      "tier": "listed",
+      "examples": [
+        "What does my sales dashboard show today?",
+        "Which reports were shared with me?",
+        "What changed since last month?"
+      ]
+    },
+    {
+      "slug": "ppl-electric",
+      "name": "PPL Electric Utilities",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "PPL Electric Utilities is an electric utility in Pennsylvania. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to pplelectric.com in Instrument's browser.",
+      "domain": "pplelectric.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.pplelectric.com",
+      "signIn": "https://selfserve.pplelectric.com/sign-in",
+      "category": "home",
+      "aliases": [
+        "ppl",
+        "ppl electric"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "priceline",
       "name": "Priceline",
       "tagline": "Trips, bookings, and saved deals.",
@@ -18724,6 +21539,24 @@
       ]
     },
     {
+      "slug": "printful",
+      "name": "Printful",
+      "tagline": "Print-on-demand orders and products.",
+      "benefit": "check your orders and designs",
+      "description": "Prints and ships products to order: a store's orders, products, and designs. Reached on the web: the user signs in to printful.com in Instrument's browser.",
+      "domain": "printful.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.printful.com/dashboard",
+      "category": "stores",
+      "tier": "listed",
+      "examples": [
+        "Which orders are still being made?",
+        "What did my orders cost this month?",
+        "Which products are in my store?"
+      ]
+    },
+    {
       "slug": "priority-pass",
       "name": "Priority Pass",
       "tagline": "Membership card, renewals, and payments.",
@@ -18771,6 +21604,24 @@
       "examples": [
         "Describe my database schema",
         "How many rows does each table have?"
+      ]
+    },
+    {
+      "slug": "procore",
+      "name": "Procore",
+      "tagline": "Construction projects, RFIs, and submittals.",
+      "benefit": "check your open items and RFIs",
+      "description": "Procore manages construction projects: each project's RFIs and submittals, and My Open Items, the list of what is assigned to the person signed in. Reached on the web: the user signs in to procore.com in Instrument's browser.",
+      "domain": "procore.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.procore.com",
+      "category": "tasks",
+      "tier": "listed",
+      "examples": [
+        "What are my open items?",
+        "Which RFIs are overdue?",
+        "Which submittals are waiting on me?"
       ]
     },
     {
@@ -18974,6 +21825,74 @@
       ]
     },
     {
+      "slug": "pseg",
+      "name": "PSE&G",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "PSE&G is an electric and gas utility in New Jersey. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to pseg.com in Instrument's browser.",
+      "domain": "pseg.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://nj.myaccount.pseg.com",
+      "signIn": "https://nj.myaccount.pseg.com/user/login",
+      "category": "home",
+      "aliases": [
+        "pseg",
+        "public service electric and gas"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "pseg-long-island",
+      "name": "PSEG Long Island",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "PSEG Long Island is an electric utility on Long Island and in the Rockaways, New York. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to psegliny.com in Instrument's browser.",
+      "domain": "psegliny.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.psegliny.com",
+      "signIn": "https://myaccount.psegliny.com/user/login",
+      "category": "home",
+      "aliases": [
+        "psegli",
+        "pseg li"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "pso",
+      "name": "PSO",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "PSO is an electric utility in Oklahoma. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to psoklahoma.com in Instrument's browser.",
+      "domain": "psoklahoma.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.psoklahoma.com",
+      "signIn": "https://www.psoklahoma.com/account/login/",
+      "category": "home",
+      "aliases": [
+        "public service company of oklahoma"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "authMethods": [],
       "interfaces": [],
       "tier": "listed",
@@ -19032,6 +21951,28 @@
         "Which orders arrive this week?",
         "What did I order last time?",
         "What's on my shopping list?"
+      ]
+    },
+    {
+      "slug": "puget-sound-energy",
+      "name": "Puget Sound Energy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "Puget Sound Energy is an electric and gas utility in Washington. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to pse.com in Instrument's browser.",
+      "domain": "pse.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.pse.com",
+      "signIn": "https://www.pse.com/login",
+      "category": "home",
+      "aliases": [
+        "pse"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -19117,7 +22058,9 @@
       "home": "https://app.qbo.intuit.com",
       "category": "money",
       "aliases": [
-        "intuit"
+        "intuit",
+        "quickbooks online",
+        "qbo"
       ],
       "tier": "listed",
       "rank": 45,
@@ -19735,6 +22678,28 @@
       ]
     },
     {
+      "slug": "reliant",
+      "name": "Reliant",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Reliant is an electricity provider in Texas. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to reliant.com in Instrument's browser.",
+      "domain": "reliant.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.reliant.com",
+      "signIn": "https://myaccount.reliant.com/protected/login.htm",
+      "category": "home",
+      "aliases": [
+        "reliant energy"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "remitly",
       "name": "Remitly",
       "tagline": "Transfers, recipients, and receipts.",
@@ -19876,6 +22841,25 @@
       "docsUrl": "https://docs.replit.com/platforms/mcp-server"
     },
     {
+      "slug": "republic-services",
+      "name": "Republic Services",
+      "tagline": "Bills, payments, and pickup days.",
+      "benefit": "check your bill and next pickup",
+      "description": "Republic Services is a trash and recycling company across most of the US. A signed-in person has their bills, payment history, and pickup schedule. Reached on the web: the user signs in to republicservices.com in Instrument's browser.",
+      "domain": "republicservices.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.republicservices.com",
+      "signIn": "https://www.republicservices.com/universal-login",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my next pickup?",
+        "When is my trash bill due?",
+        "Did my last payment go through?"
+      ]
+    },
+    {
       "slug": "resend",
       "name": "Resend",
       "tagline": "Email sent through one API key.",
@@ -19956,6 +22940,24 @@
       ]
     },
     {
+      "slug": "retool",
+      "name": "Retool",
+      "tagline": "Internal apps and workflows.",
+      "benefit": "open your company’s internal apps",
+      "description": "Where companies build their internal tools: apps and workflows. Each company's own address is <company>.retool.com, which the shared sign-in page leads to. Reached on the web: the user signs in to retool.com in Instrument's browser.",
+      "domain": "retool.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://login.retool.com",
+      "category": "developer",
+      "tier": "listed",
+      "examples": [
+        "Which apps can I open?",
+        "Which workflows failed today?",
+        "What does this app’s query do?"
+      ]
+    },
+    {
       "slug": "reverb",
       "name": "Reverb",
       "tagline": "Music gear orders, offers, and listings.",
@@ -20008,6 +23010,50 @@
         "Which orders arrive this week?",
         "What have I bought this year?",
         "What can I still return?"
+      ]
+    },
+    {
+      "slug": "rge",
+      "name": "RG&E",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "RG&E is an electric and gas utility in New York. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to rge.com in Instrument's browser.",
+      "domain": "rge.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.rge.com",
+      "signIn": "https://www.rge.com/account",
+      "category": "home",
+      "aliases": [
+        "rochester gas and electric"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "rhode-island-energy",
+      "name": "Rhode Island Energy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "Rhode Island Energy is an electric and gas utility in Rhode Island. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to rienergy.com in Instrument's browser.",
+      "domain": "rienergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.rienergy.com",
+      "signIn": "https://selfserve.rienergy.com/sign-in",
+      "category": "home",
+      "aliases": [
+        "ri energy"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -20260,6 +23306,25 @@
       ]
     },
     {
+      "slug": "rocky-mountain-power",
+      "name": "Rocky Mountain Power",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Rocky Mountain Power is an electric utility in Utah, Wyoming, and Idaho. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to rockymountainpower.net in Instrument's browser.",
+      "domain": "rockymountainpower.net",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.rockymountainpower.net",
+      "signIn": "https://csapps.rockymountainpower.net/idm/login",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "roku",
       "name": "Roku",
       "tagline": "Devices, channels, and subscriptions.",
@@ -20461,11 +23526,36 @@
       "interfaces": [],
       "home": "https://login.salesforce.com",
       "category": "sales",
+      "aliases": [
+        "sales cloud",
+        "service cloud"
+      ],
       "tier": "listed",
       "examples": [
         "Which opportunities close this month?",
         "What tasks are due today?",
         "What changed on my accounts this week?"
+      ]
+    },
+    {
+      "slug": "salesloft",
+      "name": "Salesloft",
+      "tagline": "Cadences, emails, and deals.",
+      "benefit": "check your cadences and who replied",
+      "description": "Software for sales teams: cadences of emails and calls, and deals. Reached on the web: the user signs in to salesloft.com in Instrument's browser.",
+      "domain": "salesloft.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.salesloft.com",
+      "category": "sales",
+      "aliases": [
+        "sales loft"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which cadence steps are due today?",
+        "Who replied this week?",
+        "Which deals moved this month?"
       ]
     },
     {
@@ -20637,6 +23727,31 @@
       ]
     },
     {
+      "slug": "sdge",
+      "name": "SDG&E",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "SDG&E is an electric and gas utility in California. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to myenergycenter.com in Instrument's browser.",
+      "domain": "sdge.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myenergycenter.com",
+      "signIn": "https://myenergycenter.com/portal/PreLogin/Validate",
+      "category": "home",
+      "aliases": [
+        "sdge",
+        "san diego gas & electric",
+        "san diego gas and electric",
+        "my energy center"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "seatgeek",
       "name": "SeatGeek",
       "tagline": "Tickets, favorites, and orders.",
@@ -20653,6 +23768,29 @@
         "What tickets do I have coming up?",
         "What events have I been to?",
         "Which teams do I follow?"
+      ]
+    },
+    {
+      "slug": "seattle-city-light",
+      "name": "Seattle City Light",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Seattle City Light is Seattle's electric utility. Its account is on the city's utility site, which also has Seattle Public Utilities' water, sewer, and trash bills. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to myutilities.seattle.gov in Instrument's browser.",
+      "domain": "myutilities.seattle.gov",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myutilities.seattle.gov/eportal/",
+      "signIn": "https://myutilities.seattle.gov/eportal/",
+      "category": "home",
+      "aliases": [
+        "seattle public utilities",
+        "seattle utility services"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -20811,6 +23949,27 @@
       ]
     },
     {
+      "slug": "servicetitan",
+      "name": "ServiceTitan",
+      "tagline": "Calls, dispatch, jobs, and invoices.",
+      "benefit": "check the dispatch board and job reports",
+      "description": "ServiceTitan runs a trades business such as plumbing, heating, or electrical work: call booking, the dispatch board, jobs, invoices, and reports. A person signs in with the account their company gave them. Reached on the web: the user signs in to servicetitan.com in Instrument's browser.",
+      "domain": "servicetitan.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://go.servicetitan.com",
+      "category": "sales",
+      "aliases": [
+        "service titan"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which jobs are on the dispatch board today?",
+        "Which technicians are free this afternoon?",
+        "How did this week’s sales compare to last week’s?"
+      ]
+    },
+    {
       "slug": "sezzle",
       "name": "Sezzle",
       "tagline": "Orders, payments, and due dates.",
@@ -20916,6 +24075,27 @@
       "examples": [
         "Where are my packages right now?",
         "What did I ship this week?"
+      ]
+    },
+    {
+      "slug": "shipstation",
+      "name": "ShipStation",
+      "tagline": "Orders, shipments, and labels.",
+      "benefit": "see which orders still have to ship",
+      "description": "Shipping for online stores: orders from every store in one place, shipments, and labels. Reached on the web: the user signs in to shipstation.com in Instrument's browser.",
+      "domain": "shipstation.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://ship.shipstation.com",
+      "category": "stores",
+      "aliases": [
+        "ship station"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which orders haven’t shipped?",
+        "What did we spend on shipping this month?",
+        "Find the tracking number for this order"
       ]
     },
     {
@@ -21441,6 +24621,27 @@
       ]
     },
     {
+      "slug": "skyslope",
+      "name": "SkySlope",
+      "tagline": "Real estate transactions and checklists.",
+      "benefit": "check what your transactions are missing",
+      "description": "Real estate transaction management: each transaction's documents and checklist. Reached on the web: the user signs in to skyslope.com in Instrument's browser.",
+      "domain": "skyslope.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.skyslope.com",
+      "category": "sales",
+      "aliases": [
+        "sky slope"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which transactions are closing this month?",
+        "Which documents are missing?",
+        "What’s left on this checklist?"
+      ]
+    },
+    {
       "slug": "slack",
       "name": "Slack",
       "tagline": "Read, search, and send messages where your team already works.",
@@ -21626,6 +24827,28 @@
       ]
     },
     {
+      "slug": "smud",
+      "name": "SMUD",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "SMUD is an electric utility in California. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to smud.org in Instrument's browser.",
+      "domain": "smud.org",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.smud.org",
+      "signIn": "https://myaccount.smud.org/signin",
+      "category": "home",
+      "aliases": [
+        "sacramento municipal utility district"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "smule",
       "name": "Smule",
       "tagline": "Recordings, profile, and subscription.",
@@ -21660,6 +24883,50 @@
         "Which messages haven't I answered?",
         "Who are my friends?",
         "What did I miss in my notifications?"
+      ]
+    },
+    {
+      "slug": "snohomish-pud",
+      "name": "Snohomish County PUD",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "Snohomish County PUD is an electric and water utility in Washington. A signed-in person has their bills, payment history, energy usage, and water usage. Reached on the web: the user signs in to snopud.com in Instrument's browser.",
+      "domain": "snopud.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://my.snopud.com",
+      "signIn": "https://my.snopud.com/",
+      "category": "home",
+      "aliases": [
+        "snopud",
+        "snohomish pud"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
+      "slug": "snowflake",
+      "name": "Snowflake",
+      "tagline": "Databases, queries, and query history.",
+      "benefit": "query your data and check past queries",
+      "description": "Snowflake is a cloud data warehouse, used on the web through Snowsight: worksheets that run SQL or Python, databases, and query history. The sign-in page asks for the company's account identifier first. Reached on the web: the user signs in to snowflake.com in Instrument's browser.",
+      "domain": "snowflake.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.snowflake.com",
+      "category": "data",
+      "aliases": [
+        "snowsight"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which of my queries failed today?",
+        "Which of my queries took longest this week?",
+        "What tables can I query?"
       ]
     },
     {
@@ -21799,6 +25066,28 @@
       ]
     },
     {
+      "slug": "south-jersey-gas",
+      "name": "South Jersey Gas",
+      "tagline": "Bills, payments, and autopay.",
+      "benefit": "find your gas bills and payments",
+      "description": "South Jersey Gas is a natural gas utility in New Jersey. A signed-in person has their bills, payments, and autopay settings. Reached on the web: the user signs in to southjerseygas.com in Instrument's browser.",
+      "domain": "southjerseygas.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.southjerseygas.com",
+      "signIn": "https://myaccount.southjerseygas.com/",
+      "category": "home",
+      "aliases": [
+        "sjg"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How does this bill compare with last month's?",
+        "Is autopay on for my account?"
+      ]
+    },
+    {
       "slug": "southern-california-edison",
       "name": "Southern California Edison",
       "tagline": "Bills, usage, and outage alerts.",
@@ -21842,6 +25131,28 @@
         "When is my next trip?",
         "How many points do I have?",
         "What trips have I taken this year?"
+      ]
+    },
+    {
+      "slug": "southwest-gas",
+      "name": "Southwest Gas",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Southwest Gas is a natural gas utility in Arizona, Nevada, and California. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to swgas.com in Instrument's browser.",
+      "domain": "swgas.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.swgas.com",
+      "signIn": "https://myaccount.swgas.com/Portal/",
+      "category": "home",
+      "aliases": [
+        "swgas"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -21966,6 +25277,28 @@
         "What's in my Speechify library?",
         "Which documents did I add this week?",
         "Is my Speechify Premium still active?"
+      ]
+    },
+    {
+      "slug": "spire",
+      "name": "Spire",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Spire is a natural gas utility in Missouri, Alabama, and Mississippi. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to spireenergy.com in Instrument's browser.",
+      "domain": "spireenergy.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.spireenergy.com",
+      "signIn": "https://myaccount.spireenergy.com/web/customer/registration/",
+      "category": "home",
+      "aliases": [
+        "spire energy"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -22136,6 +25469,27 @@
       "signIn": "https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F"
     },
     {
+      "slug": "sprout-social",
+      "name": "Sprout Social",
+      "tagline": "Scheduled posts, inbox, and reports.",
+      "benefit": "check your scheduled posts and messages",
+      "description": "Social media management for businesses: publishing, an inbox of messages, and reports. Reached on the web: the user signs in to sproutsocial.com in Instrument's browser.",
+      "domain": "sproutsocial.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://app.sproutsocial.com",
+      "category": "marketing",
+      "aliases": [
+        "sprout"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which posts are scheduled this week?",
+        "Which messages need a reply?",
+        "How did last month’s posts do?"
+      ]
+    },
+    {
       "slug": "square",
       "name": "Square",
       "tagline": "Payments, catalog, orders, and customers.",
@@ -22182,6 +25536,28 @@
       "examples": [
         "How many people visited my site this month?",
         "When does my domain renew?"
+      ]
+    },
+    {
+      "slug": "srp",
+      "name": "SRP",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "SRP is an electric utility in Arizona. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to srpnet.com in Instrument's browser.",
+      "domain": "srpnet.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.srpnet.com",
+      "signIn": "https://myaccount.srpnet.com/power/",
+      "category": "home",
+      "aliases": [
+        "salt river project"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -22496,6 +25872,25 @@
       ]
     },
     {
+      "slug": "summit-utilities",
+      "name": "Summit Utilities",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Summit Utilities is a natural gas utility in Arkansas, Oklahoma, and Texas. A signed-in person has their bills, payments, and gas usage. Reached on the web: the user signs in to summitutilities.com in Instrument's browser.",
+      "domain": "summitutilities.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://myaccount.summitutilities.com",
+      "signIn": "https://myaccount.summitutilities.com/",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "suno",
       "name": "Suno",
       "tagline": "Songs, credits, and plan.",
@@ -22679,6 +26074,28 @@
       ]
     },
     {
+      "slug": "swepco",
+      "name": "SWEPCO",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "SWEPCO is an electric utility in Louisiana, Texas, and Arkansas. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to swepco.com in Instrument's browser.",
+      "domain": "swepco.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.swepco.com",
+      "signIn": "https://www.swepco.com/account/login/",
+      "category": "home",
+      "aliases": [
+        "southwestern electric power company"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "swingu",
       "name": "SwingU",
       "tagline": "Rounds, stats, and handicap.",
@@ -22808,6 +26225,31 @@
         "What's my balance?",
         "What funds do I own?",
         "What did my account earn this year?"
+      ]
+    },
+    {
+      "slug": "tableau",
+      "name": "Tableau",
+      "tagline": "Dashboards, workbooks, and views.",
+      "benefit": "open your dashboards and read what changed",
+      "description": "Tableau Cloud is where a company's Tableau dashboards live on the web: views, workbooks, favorites, recents, and subscriptions. A company that runs its own Tableau Server has a different address. Reached on the web: the user signs in to tableau.com in Instrument's browser.",
+      "domain": "tableau.com",
+      "addresses": [
+        "https://*.online.tableau.com"
+      ],
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://online.tableau.com",
+      "category": "data",
+      "aliases": [
+        "tableau cloud",
+        "tableau online"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What does my favorite dashboard show today?",
+        "Which views did I open recently?",
+        "Which workbooks were updated this week?"
       ]
     },
     {
@@ -22942,6 +26384,29 @@
       "home": "https://tally.so/dashboard",
       "signIn": "https://tally.so/login",
       "docsUrl": "https://tally.so/help/claude-connector"
+    },
+    {
+      "slug": "tampa-electric",
+      "name": "Tampa Electric",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Tampa Electric is an electric utility in Florida. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to tampaelectric.com in Instrument's browser.",
+      "domain": "tampaelectric.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.tampaelectric.com",
+      "signIn": "https://account.tecoenergy.com/",
+      "category": "home",
+      "aliases": [
+        "teco",
+        "tampa electric company"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
     },
     {
       "slug": "tana",
@@ -23168,7 +26633,8 @@
       ],
       "category": "mail",
       "aliases": [
-        "microsoft teams"
+        "microsoft teams",
+        "ms teams"
       ],
       "family": "microsoft",
       "tier": "listed",
@@ -23306,6 +26772,25 @@
         "What's the status of my order?",
         "What service have I had done?",
         "What Tesla products do I own?"
+      ]
+    },
+    {
+      "slug": "texas-gas-service",
+      "name": "Texas Gas Service",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Texas Gas Service is a natural gas utility in Texas. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to texasgasservice.com in Instrument's browser.",
+      "domain": "texasgasservice.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.texasgasservice.com",
+      "signIn": "https://www.texasgasservice.com/login",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -24865,6 +28350,29 @@
       "home": "https://tldv.io/app"
     },
     {
+      "slug": "toast",
+      "name": "Toast",
+      "tagline": "Restaurant sales, menus, and employees.",
+      "benefit": "check your restaurant’s sales and top menu items",
+      "description": "Toast Web is the back office of a restaurant that runs on Toast: sales and menu reports, menus, and employees. A person needs Toast Web access from their restaurant. Ordering from a restaurant as a guest is not part of it. Reached on the web: the user signs in to toasttab.com in Instrument's browser.",
+      "domain": "toasttab.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.toasttab.com/restaurants/admin/home",
+      "category": "stores",
+      "aliases": [
+        "toast pos",
+        "toast tab",
+        "toast web"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What were last night’s sales?",
+        "Which menu items sold best this week?",
+        "How do this week’s sales compare to last week’s?"
+      ]
+    },
+    {
       "slug": "todoist",
       "name": "Todoist",
       "tagline": "Tasks, projects, and reminders.",
@@ -25283,6 +28791,28 @@
       ]
     },
     {
+      "slug": "tucson-electric-power",
+      "name": "Tucson Electric Power",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "Tucson Electric Power is an electric utility in Arizona. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to tep.com in Instrument's browser.",
+      "domain": "tep.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.tep.com",
+      "signIn": "https://account.tep.com/MyAccount/Login",
+      "category": "home",
+      "aliases": [
+        "tep"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "tumblr",
       "name": "Tumblr",
       "tagline": "Dashboard, blogs, and messages.",
@@ -25422,6 +28952,28 @@
       ]
     },
     {
+      "slug": "txu-energy",
+      "name": "TXU Energy",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your electric bills and usage",
+      "description": "TXU Energy is an electricity provider in Texas. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to txu.com in Instrument's browser.",
+      "domain": "txu.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.txu.com",
+      "signIn": "https://www.txu.com/signin",
+      "category": "home",
+      "aliases": [
+        "txu"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How much electricity did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "tyme",
       "name": "Tyme",
       "tagline": "Tracked time, projects and timers in Tyme.",
@@ -25463,6 +29015,20 @@
             },
             {
               "text": "Turn on Activate MCP Server in Tyme’s Settings › AI & MCP, and copy the token shown there.",
+              "inApp": [
+                {
+                  "text": "Open Settings"
+                },
+                {
+                  "text": "Choose AI & MCP"
+                },
+                {
+                  "text": "Turn on Activate MCP Server"
+                },
+                {
+                  "text": "Copy the token"
+                }
+              ],
               "action": {
                 "openApp": "com.tyme-app.Tyme3-macOS"
               }
@@ -25608,6 +29174,27 @@
       ]
     },
     {
+      "slug": "uber-eats-manager",
+      "name": "Uber Eats Manager",
+      "tagline": "Restaurant orders and menus.",
+      "benefit": "check your Uber Eats orders",
+      "description": "Where a restaurant or store runs its Uber Eats business: orders and menus. Ordering food is the Uber Eats app's. Reached on the web: the user signs in to merchants.ubereats.com in Instrument's browser.",
+      "domain": "merchants.ubereats.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://merchants.ubereats.com/manager",
+      "category": "stores",
+      "aliases": [
+        "uber eats for merchants"
+      ],
+      "tier": "listed",
+      "examples": [
+        "How many Uber Eats orders did we get this week?",
+        "Which items are marked sold out?",
+        "Which orders had a problem?"
+      ]
+    },
+    {
       "slug": "udemy",
       "name": "Udemy",
       "tagline": "Courses, progress, and wishlist.",
@@ -25666,6 +29253,28 @@
         "What fights are on this weekend?",
         "Which pay-per-views have I bought?",
         "When does my Fight Pass renew?"
+      ]
+    },
+    {
+      "slug": "ugi",
+      "name": "UGI Utilities",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "UGI Utilities is a gas and electric utility in Pennsylvania and Maryland. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to ugi.com in Instrument's browser.",
+      "domain": "ugi.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.ugi.com",
+      "signIn": "https://onlineaccount.ugi.com/portal/",
+      "category": "home",
+      "aliases": [
+        "ugi"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -25753,6 +29362,28 @@
         "When is my next flight?",
         "How many miles do I have?",
         "What's my confirmation number?"
+      ]
+    },
+    {
+      "slug": "united-illuminating",
+      "name": "United Illuminating",
+      "tagline": "Bills, payments, and autopay.",
+      "benefit": "find your electric bills and payments",
+      "description": "United Illuminating is an electric utility in Connecticut. A signed-in person has their bills, payments, and autopay settings. Reached on the web: the user signs in to uinet.com in Instrument's browser.",
+      "domain": "uinet.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.uinet.com",
+      "signIn": "https://www.uinet.com/account",
+      "category": "home",
+      "aliases": [
+        "the united illuminating company"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my electric bill due?",
+        "How does this bill compare with last month's?",
+        "Is autopay on for my account?"
       ]
     },
     {
@@ -26567,6 +30198,29 @@
       ]
     },
     {
+      "slug": "washington-gas",
+      "name": "Washington Gas",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your gas bills and usage",
+      "description": "Washington Gas is a natural gas utility in Virginia, Maryland, and the District of Columbia. A signed-in person has their bills, payments, and gas usage. Reached on the web: the user signs in to washingtongas.com in Instrument's browser.",
+      "domain": "washingtongas.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://my.washingtongas.com",
+      "signIn": "https://my.washingtongas.com/portal/",
+      "category": "home",
+      "aliases": [
+        "wgl",
+        "washgas"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my gas bill due?",
+        "How much gas did I use last month?",
+        "How does this bill compare with last month's?"
+      ]
+    },
+    {
       "slug": "wattpad",
       "name": "Wattpad",
       "tagline": "Library, reading lists, and messages.",
@@ -26643,6 +30297,25 @@
       "examples": [
         "How long will it take to drive to work right now?",
         "Is there traffic on my way home?"
+      ]
+    },
+    {
+      "slug": "we-energies",
+      "name": "We Energies",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "We Energies is an electric and gas utility in Wisconsin and Michigan. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to we-energies.com in Instrument's browser.",
+      "domain": "we-energies.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.we-energies.com",
+      "signIn": "https://www.we-energies.com/secure/auth/l/acct/summary_accounts.aspx",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -26862,6 +30535,27 @@
       ]
     },
     {
+      "slug": "westlaw",
+      "name": "Westlaw",
+      "tagline": "Case law, folders, and history.",
+      "benefit": "search case law and check your folders",
+      "description": "Thomson Reuters' legal research service: case law, and a person's folders and search history. Reached on the web: the user signs in to westlaw.com in Instrument's browser.",
+      "domain": "westlaw.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://1.next.westlaw.com",
+      "category": "research",
+      "aliases": [
+        "westlaw edge"
+      ],
+      "tier": "listed",
+      "examples": [
+        "What did I research last week?",
+        "Find cases on this question",
+        "What’s in my folder for this matter?"
+      ]
+    },
+    {
       "slug": "wetransfer",
       "name": "WeTransfer",
       "tagline": "Big files sent as links.",
@@ -26977,7 +30671,8 @@
       "home": "https://web.whatsapp.com",
       "category": "mail",
       "aliases": [
-        "whatsapp web"
+        "whatsapp web",
+        "whatsapp business"
       ],
       "tier": "listed",
       "rank": 5,
@@ -27075,6 +30770,25 @@
         "What did I order last time?",
         "Where is my order?",
         "How many rewards points do I have?"
+      ]
+    },
+    {
+      "slug": "wisconsin-public-service",
+      "name": "Wisconsin Public Service",
+      "tagline": "Bills, usage, and payments.",
+      "benefit": "find your utility bills and usage",
+      "description": "Wisconsin Public Service is an electric and gas utility in Wisconsin. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to wisconsinpublicservice.com in Instrument's browser.",
+      "domain": "wisconsinpublicservice.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.wisconsinpublicservice.com",
+      "signIn": "https://www.wisconsinpublicservice.com/secure/auth/l/acct/summary_accounts",
+      "category": "home",
+      "tier": "listed",
+      "examples": [
+        "When is my utility bill due?",
+        "How much energy did I use last month?",
+        "How does this bill compare with last month's?"
       ]
     },
     {
@@ -27188,6 +30902,30 @@
       ]
     },
     {
+      "slug": "wm",
+      "name": "WM",
+      "tagline": "Bills, payments, and pickup days.",
+      "benefit": "check your bill and next pickup",
+      "description": "WM is a trash and recycling company across most of the US. A signed-in person has their bills, payment history, and pickup schedule. Reached on the web: the user signs in to wm.com in Instrument's browser.",
+      "domain": "wm.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://www.wm.com",
+      "signIn": "https://www.wm.com/us/en/user/login",
+      "category": "home",
+      "aliases": [
+        "waste management",
+        "my wm",
+        "mywm"
+      ],
+      "tier": "listed",
+      "examples": [
+        "When is my next pickup?",
+        "When is my trash bill due?",
+        "Did my last payment go through?"
+      ]
+    },
+    {
       "slug": "wolfram",
       "name": "Wolfram",
       "tagline": "Computation, math, and curated data.",
@@ -27265,6 +31003,24 @@
       ],
       "home": "https://wordpress.com/home",
       "docsUrl": "https://developer.wordpress.com/docs/mcp/"
+    },
+    {
+      "slug": "workable",
+      "name": "Workable",
+      "tagline": "Open jobs, candidates, and interviews.",
+      "benefit": "review candidates for your open jobs",
+      "description": "Recruiting and HR software: open jobs, candidates, and interviews. Reached on the web: the user signs in to workable.com in Instrument's browser.",
+      "domain": "workable.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://workable.com/signin",
+      "category": "sales",
+      "tier": "listed",
+      "examples": [
+        "Who applied this week?",
+        "Which candidates need a reply?",
+        "Which jobs are still open?"
+      ]
     },
     {
       "slug": "workflowy",
@@ -27452,7 +31208,8 @@
       "home": "https://x.com",
       "category": "social",
       "aliases": [
-        "twitter"
+        "twitter",
+        "tweetdeck"
       ],
       "tier": "listed",
       "rank": 800
@@ -27596,6 +31353,27 @@
         "What have I saved?",
         "Which reviews have I written?",
         "What did I miss in my notifications?"
+      ]
+    },
+    {
+      "slug": "yelp-for-business",
+      "name": "Yelp for Business",
+      "tagline": "Reviews, messages, and leads.",
+      "benefit": "read your new reviews and draft replies",
+      "description": "The owner's side of a business's Yelp page: reviews, messages, and leads. Reached on the web: the user signs in to biz.yelp.com in Instrument's browser.",
+      "domain": "biz.yelp.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://biz.yelp.com/login",
+      "category": "marketing",
+      "aliases": [
+        "yelp business"
+      ],
+      "tier": "listed",
+      "examples": [
+        "Which new reviews need a reply?",
+        "Which messages are unanswered?",
+        "How many leads came in this month?"
       ]
     },
     {
@@ -27831,6 +31609,44 @@
         "Which jobs have I applied to?",
         "What jobs have I saved?",
         "Which job alerts do I have?"
+      ]
+    },
+    {
+      "slug": "zoho-books",
+      "name": "Zoho Books",
+      "tagline": "Invoices, expenses, and accounts.",
+      "benefit": "check unpaid invoices and expenses",
+      "description": "Zoho's accounting software: invoices and expenses. This is the US address; accounts in other regions have their own. Reached on the web: the user signs in to books.zoho.com in Instrument's browser.",
+      "domain": "books.zoho.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://books.zoho.com",
+      "category": "money",
+      "signIn": "https://accounts.zoho.com/signin?servicename=ZohoBooks",
+      "tier": "listed",
+      "examples": [
+        "Which invoices are overdue?",
+        "What did we spend last month?",
+        "Who owes us the most?"
+      ]
+    },
+    {
+      "slug": "zoho-crm",
+      "name": "Zoho CRM",
+      "tagline": "Leads, contacts, and deals.",
+      "benefit": "look up leads and open deals",
+      "description": "Zoho's customer records for sales teams: leads, contacts, and deals. This is the US address; accounts in other regions have their own. Reached on the web: the user signs in to crm.zoho.com in Instrument's browser.",
+      "domain": "crm.zoho.com",
+      "authMethods": [],
+      "interfaces": [],
+      "home": "https://crm.zoho.com",
+      "category": "sales",
+      "signIn": "https://accounts.zoho.com/signin?servicename=ZohoCRM",
+      "tier": "listed",
+      "examples": [
+        "Which deals close this month?",
+        "Which leads came in this week?",
+        "Which contacts haven’t I followed up with?"
       ]
     },
     {

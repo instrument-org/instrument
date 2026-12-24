@@ -179,3 +179,16 @@ it("writes a here-document's quotes and backslashes as they are", async () => {
   const { files } = await run(`cat > a.py <<EOF\n${script}EOF`);
   expect(files["a.py"]).toBe(script);
 });
+
+// Guards the yq in place part of the same patch.
+it("yq -i changes only what was asked, or refuses", async () => {
+  const text = `# the shop\nid: 01234 # as printed\nopen: "yes"\nn: 1\n`;
+  await put({ "a.yaml": text });
+  expect((await run(`yq -i '.n = 2' a.yaml`)).files).toEqual({
+    "a.yaml": text.replace("n: 1", "n: 2"),
+  });
+  const refused = await run(`yq -i 'del(.id) | keys' a.yaml`);
+  expect(refused.exitCode).not.toBe(0);
+  expect(refused.stderr).toContain("would drop the file's comments");
+  expect(refused.files["a.yaml"]).toBe(text.replace("n: 1", "n: 2"));
+});

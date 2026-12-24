@@ -1,0 +1,623 @@
+diff --git a/packages/just-bash/src/commands/yq/formats.ts b/packages/just-bash/src/commands/yq/formats.ts
+--- a/packages/just-bash/src/commands/yq/formats.ts
++++ b/packages/just-bash/src/commands/yq/formats.ts
+@@ -8,7 +8,7 @@ import { XMLBuilder, XMLParser } from "fast-xml-parser";
+ import * as ini from "ini";
+ import Papa from "papaparse";
+ import * as TOML from "smol-toml";
+-import YAML from "yaml";
++import YAML, { type Tags } from "yaml";
+ import { BoundedStringBuilder } from "../../bounded-builder.js";
+ import { utf8ByteLength } from "../../encoding.js";
+ import { ExecutionLimitError } from "../../interpreter/errors.js";
+@@ -19,6 +19,30 @@ import {
+   sanitizeParsedData,
+ } from "../query-engine/safe-object.js";
+ 
++/** Digits after a leading zero (a postal code, a file mode) are text: as a number they would lose it. */
++const LEADING_ZERO = /^[-+]?0[0-9]+$/;
++
++export function yamlTags(tags: Tags): Tags {
++  return tags.map((tag) =>
++    typeof tag === "object" &&
++    !tag.collection &&
++    tag.tag === "tag:yaml.org,2002:int" &&
++    tag.format === undefined
++      ? { ...tag, test: /^[-+]?(?:0|[1-9][0-9]*)$/ }
++      : tag,
++  );
++}
++
++/** How every YAML input is read. */
++export const YAML_OPTIONS: {
++  maxAliasCount: number;
++  customTags: (tags: Tags) => Tags;
++} = {
++  // SECURITY: maxAliasCount limits YAML alias expansion (billion-laughs defense).
++  maxAliasCount: 100,
++  customTags: yamlTags,
++};
++
+ export type InputFormat = "yaml" | "xml" | "json" | "ini" | "csv" | "toml";
+ export type OutputFormat = "yaml" | "json" | "xml" | "ini" | "csv" | "toml";
+ 
+@@ -178,10 +202,9 @@ export function parseInput(
+ 
+   switch (options.inputFormat) {
+     case "yaml":
+-      // SECURITY: maxAliasCount limits YAML alias expansion (billion-laughs defense).
+       // Default schema is 'core' which does NOT resolve !!js/function or other
+       // code-execution tags (those are only in 'yaml-1.1' schema).
+-      return sanitize(YAML.parse(trimmed, { maxAliasCount: 100 }));
++      return sanitize(YAML.parse(trimmed, YAML_OPTIONS));
+ 
+     case "json":
+       // SECURITY: JSON.parse returns plain objects — sanitizeParsedData converts
+@@ -262,7 +285,7 @@ export function parseAllYamlDocuments(
+     if (lineEnd === -1) break;
+     lineStart = lineEnd + 1;
+   }
+-  const docs = YAML.parseAllDocuments(input);
++  const docs = YAML.parseAllDocuments(input, YAML_OPTIONS);
+   if (docs.length > maxDocuments) {
+     throw new ExecutionLimitError(
+       `query input document limit exceeded (${maxDocuments})`,
+@@ -301,7 +324,7 @@ export function extractFrontMatter(
+       const remaining = trimmed.slice(endMatch.index + 3 + endMatch[0].length);
+       return {
+         frontMatter: sanitizeParsedData(
+-          YAML.parse(yamlContent, { maxAliasCount: 100 }),
++          YAML.parse(yamlContent, YAML_OPTIONS),
+           limits,
+         ),
+         content: remaining,
+@@ -357,6 +380,10 @@ export function formatOutput(
+   let serialized: string;
+   switch (options.outputFormat) {
+     case "yaml":
++      if (typeof value === "string" && LEADING_ZERO.test(value)) {
++        serialized = value;
++        break;
++      }
+       serialized = YAML.stringify(value, {
+         indent: options.indent,
+       }).trimEnd();
+diff --git a/packages/just-bash/src/commands/yq/update.ts b/packages/just-bash/src/commands/yq/update.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/just-bash/src/commands/yq/update.ts
+@@ -0,0 +1,272 @@
++/**
++ * In-place edits for yq: a changed value written back into the text it was
++ * read from.
++ */
++
++import YAML, {
++  type Document,
++  isAlias,
++  isMap,
++  isScalar,
++  isSeq,
++  type Node,
++  type Pair,
++  type Scalar,
++  type YAMLMap,
++  type YAMLSeq,
++} from "yaml";
++import type { QueryValue } from "../query-engine/index.js";
++import {
++  type FormatOptions,
++  parseInput,
++  YAML_OPTIONS,
++  yamlTags,
++} from "./formats.js";
++
++/** Thrown where a comment has no place in the changed document. */
++class CommentLost extends Error {}
++
++/** The same for two values only when they, and the order of their keys, are equal. */
++function fingerprint(value: unknown): string {
++  return JSON.stringify(value ?? null, (_key, item: unknown) =>
++    typeof item === "number" && !Number.isFinite(item)
++      ? `\0${String(item)}`
++      : item,
++  );
++}
++
++function isRecord(value: unknown): value is Record<string, unknown> {
++  return typeof value === "object" && value !== null && !Array.isArray(value);
++}
++
++function hasComments(node: unknown): boolean {
++  if (typeof node !== "object" || node === null) return false;
++  let found = false;
++  YAML.visit(node as Node, {
++    Node(_key, each) {
++      if (each.comment || each.commentBefore) {
++        found = true;
++        return YAML.visit.BREAK;
++      }
++    },
++  });
++  return found;
++}
++
++function pairHasComments(pair: Pair): boolean {
++  return hasComments(pair.key) || hasComments(pair.value);
++}
++
++/** A node for `after` in the place of `node`, with the comments around it. */
++function replaced(doc: Document, node: Node | null, after: unknown): Node {
++  const fresh = doc.createNode(after) as Node;
++  if (!node) return fresh;
++  const wasScalar = isScalar(node) || isAlias(node);
++  if (!wasScalar && hasComments(node)) throw new CommentLost();
++  fresh.commentBefore = node.commentBefore;
++  fresh.spaceBefore = node.spaceBefore;
++  fresh.comment = node.comment;
++  if (isScalar(node) && isScalar(fresh)) {
++    fresh.anchor = node.anchor;
++    // Quotes and blocks are kept where the new value is text too.
++    if (typeof node.value === "string" && typeof fresh.value === "string") {
++      fresh.type = node.type as Scalar.Type;
++      fresh.tag = node.tag;
++    }
++  }
++  return fresh;
++}
++
++function updateMap(
++  doc: Document,
++  node: YAMLMap,
++  before: Record<string, unknown>,
++  after: Record<string, unknown>,
++): void {
++  const pairs = new Map<string, Pair>();
++  for (const pair of node.items) {
++    if (!isScalar(pair.key)) throw new CommentLost();
++    pairs.set(String(pair.key.value ?? ""), pair);
++  }
++  const added = Object.keys(after).filter((key) => !pairs.has(key));
++  const removed = Object.keys(before).filter(
++    (key) => !Object.hasOwn(after, key),
++  );
++  // A comment on a renamed key would go with the old name.
++  if (
++    added.length > 0 &&
++    removed.some((key) => {
++      const pair = pairs.get(key);
++      return pair !== undefined && pairHasComments(pair);
++    })
++  ) {
++    throw new CommentLost();
++  }
++  for (const key of removed) pairs.delete(key);
++  for (const key of Object.keys(after)) {
++    const pair = pairs.get(key);
++    if (pair) {
++      pair.value = updated(
++        doc,
++        pair.value as Node | null,
++        before[key],
++        after[key],
++      );
++    } else {
++      pairs.set(key, doc.createPair(key, after[key]));
++    }
++  }
++  const kept = (value: object) =>
++    Object.keys(value).filter(
++      (key) => Object.hasOwn(before, key) && Object.hasOwn(after, key),
++    );
++  const order =
++    fingerprint(kept(before)) === fingerprint(kept(after))
++      ? [...pairs.keys()]
++      : Object.keys(after);
++  node.items = order.map((key) => pairs.get(key) as Pair);
++}
++
++function updateSeq(
++  doc: Document,
++  node: YAMLSeq,
++  before: unknown[],
++  after: unknown[],
++): void {
++  const places = new Map<string, number[]>();
++  before.forEach((item, index) => {
++    const print = fingerprint(item);
++    const same = places.get(print);
++    if (same) same.push(index);
++    else places.set(print, [index]);
++  });
++  // An item that only moved, or stayed, brings its comments along.
++  const from = after.map((item) => places.get(fingerprint(item))?.shift());
++  const used = new Set(from);
++  const changed = before.flatMap((_, index) =>
++    used.has(index) ? [] : [index],
++  );
++  const isPaired =
++    changed.length === from.filter((place) => place === undefined).length;
++  if (
++    !isPaired &&
++    used.has(undefined) &&
++    changed.some((index) => hasComments(node.items[index]))
++  ) {
++    throw new CommentLost();
++  }
++  const items = node.items as (Node | null)[];
++  node.items = after.map((item, index) => {
++    const place = from[index] ?? (isPaired ? changed.shift() : undefined);
++    return place === undefined
++      ? doc.createNode(item)
++      : updated(doc, items[place] ?? null, before[place], item);
++  });
++}
++
++function updated(
++  doc: Document,
++  node: Node | null,
++  before: unknown,
++  after: unknown,
++): Node | null {
++  if (fingerprint(before) === fingerprint(after)) return node;
++  if (isMap(node) && isRecord(before) && isRecord(after)) {
++    updateMap(doc, node, before, after);
++    return node;
++  }
++  if (isSeq(node) && Array.isArray(before) && Array.isArray(after)) {
++    updateSeq(doc, node, before, after);
++    return node;
++  }
++  return replaced(doc, node, after);
++}
++
++/** How the file is laid out, for the lines the edit leaves alone to stay as they are. */
++function layoutOf(input: string, indent: number) {
++  const nested = /^[^\s#-][^\n]*:[ \t]*\n( +)[^\s#-]/m.exec(input);
++  return {
++    indent: nested ? nested[1].length : indent,
++    indentSeq: !/^( *)[^\s#-][^\n]*:[ \t]*\n\1- /m.test(input),
++    flowCollectionPadding: /[[{] +[^\s\]}]/.test(input),
++    lineWidth: 0,
++  };
++}
++
++/**
++ * The YAML text with `before`, the value read from it, changed to `after`:
++ * comments, quotes and numbers as written stay where nothing changed.
++ * Undefined where that cannot be done and read back as `after`.
++ */
++export function updateYaml(
++  input: string,
++  before: QueryValue,
++  after: QueryValue,
++  options: FormatOptions,
++): string | undefined {
++  try {
++    const text = input.replaceAll("\r\n", "\n");
++    const doc = YAML.parseDocument(text, {
++      ...YAML_OPTIONS,
++      // A number is written as it was, `1e3` and twenty digits included.
++      customTags: (tags) =>
++        yamlTags(tags).map((tag) =>
++          typeof tag === "object" &&
++          !tag.collection &&
++          tag.tag.match(/:(?:int|float)$/)
++            ? {
++                ...tag,
++                stringify: (item, ...rest) =>
++                  item.source ?? tag.stringify?.(item, ...rest) ?? "",
++              }
++            : tag,
++        ),
++    });
++    doc.contents = updated(doc, doc.contents, before, after) as never;
++    const output = doc.toString(layoutOf(text, options.indent));
++    if (fingerprint(parseInput(output, options)) !== fingerprint(after)) {
++      return undefined;
++    }
++    return input.includes("\r\n") ? output.replaceAll("\n", "\r\n") : output;
++  } catch (error) {
++    if (
++      error instanceof CommentLost ||
++      error instanceof ReferenceError // an alias whose anchor is gone
++    ) {
++      return undefined;
++    }
++    throw error;
++  }
++}
++
++/** Whether the input holds comments, which writing its value back would drop. */
++export function losesComments(input: string, options: FormatOptions): boolean {
++  switch (options.inputFormat) {
++    case "yaml":
++      return YAML.parseAllDocuments(input).some(
++        (doc) =>
++          "contents" in doc &&
++          (!!doc.comment || !!doc.commentBefore || hasComments(doc.contents)),
++      );
++    case "toml":
++      return hasMark(
++        input.matchAll(
++          /"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'[^'\n]*'|(#)/g,
++        ),
++      );
++    case "ini":
++      return hasMark(input.matchAll(/\\.|"(?:\\.|[^"\\\n])*"|([;#])/g));
++    case "xml":
++      return input.includes("<!--");
++    default:
++      return false;
++  }
++}
++
++/** Whether the pattern's group matched anywhere its other branches pass over. */
++function hasMark(matches: Iterable<RegExpMatchArray>): boolean {
++  for (const match of matches) {
++    if (match[1] !== undefined) return true;
++  }
++  return false;
++}
+diff --git a/packages/just-bash/src/commands/yq/yq.inplace.test.ts b/packages/just-bash/src/commands/yq/yq.inplace.test.ts
+new file mode 100644
+--- /dev/null
++++ b/packages/just-bash/src/commands/yq/yq.inplace.test.ts
+@@ -0,0 +1,111 @@
++import { describe, expect, it } from "vitest";
++import { Bash } from "../../Bash.js";
++
++const CONFIG = `# Shipping settings
++name: orders  # shown on labels
++zip: 01234
++rate: 1.50
++
++# Where parcels go
++regions:
++- west   # first
++- 'east'
++hosts:
++  main: {port: 80, tls: true}  # public
++  spare:
++    port: 0x1F
++big: 12345678901234567890
++`;
++
++/** The file after `yq -i`, or what yq said. */
++async function edit(filter: string, content = CONFIG, name = "/c.yaml") {
++  const bash = new Bash({ files: { [name]: content } });
++  const result = await bash.exec(`yq -i '${filter}' ${name}`);
++  const after = await bash.readFile(name);
++  if (result.exitCode !== 0) {
++    expect(after).toBe(content);
++    return result.stderr;
++  }
++  return after;
++}
++
++describe("yq -i on YAML", () => {
++  it.each([
++    ['.name = "parcels"', "name: orders", "name: parcels"],
++    [".rate = 2", "rate: 1.50", "rate: 2"],
++    ['.regions[1] = "north"', "'east'", "'north'"],
++    ['.regions += ["south"]', "- 'east'\n", "- 'east'\n- south\n"],
++    ["del(.regions[0])", "- west   # first\n", ""],
++    [".hosts.spare.port = 8080", "0x1F", "8080"],
++    [".hosts.main.port = 81", "port: 80", "port: 81"],
++    ["del(.rate)", "rate: 1.50\n", ""],
++    ['.note = "x"', "7890\n", "7890\nnote: x\n"],
++  ])("%s changes that alone", async (filter, from, to) => {
++    // Comments and spaces beside a value may be set differently.
++    const plain = (text: string) => text.replaceAll(/ +#/g, " #");
++    expect(plain(await edit(filter))).toBe(plain(CONFIG.replace(from, to)));
++  });
++
++  it("keeps each comment by its item when a list is sorted", async () => {
++    expect(await edit(".a |= sort", "a:\n  - c # third\n  - a # first\n")).toBe(
++      "a:\n  - a # first\n  - c # third\n",
++    );
++  });
++
++  it("keeps CRLF", async () => {
++    expect(await edit(".a = 2", "a: 1 # one\r\nb: 2\r\n")).toBe(
++      "a: 2 # one\r\nb: 2\r\n",
++    );
++  });
++
++  it("changes an aliased value in one place, or not at all", async () => {
++    expect(await edit(".b.x = 2", "a: &a\n  x: 1 # base\nb: *a\n")).toBe(
++      "a: &a\n  x: 1 # base\nb:\n  x: 2\n",
++    );
++    expect(await edit(".a.x = 2", "a: &a\n  x: 1 # base\nb: *a\n")).toContain(
++      "not edited",
++    );
++  });
++
++  it("refuses a change that would drop a comment", async () => {
++    expect(await edit(".regions")).toContain("would drop the file's comments");
++    expect(await edit(".b = .a | del(.a)", "a: 1 # the count\n")).toContain(
++      "would drop the file's comments",
++    );
++    expect(await edit(".a = 2", "# x\na = 1\n", "/c.toml")).toContain(
++      "would drop the file's comments",
++    );
++    expect(await edit(".s.a = 2", "[s]\n; x\na=1\n", "/c.ini")).toContain(
++      "would drop the file's comments",
++    );
++  });
++
++  it("writes a file that has none as before", async () => {
++    expect(await edit(".a = 2", 'a = 1\nb = "#1"\n', "/c.toml")).toBe(
++      'a = 2\nb = "#1"\n',
++    );
++    expect(await edit(".a", "a:\n  b: 1\n")).toBe("b: 1\n");
++    expect(await edit(".a = 2", '{"a": 1}\n', "/c.json")).toBe(
++      '{\n  "a": 2\n}\n',
++    );
++  });
++
++  it("refuses to leave only a page's front matter", async () => {
++    const page = "---\ntitle: a\n---\nBody\n";
++    const bash = new Bash({ files: { "/p.md": page } });
++    const result = await bash.exec("yq -i -f '.title = \"b\"' /p.md");
++    expect(result.exitCode).toBe(1);
++    expect(await bash.readFile("/p.md")).toBe(page);
++  });
++});
++
++describe("a number with a leading zero", () => {
++  it.each([
++    ["yq .zip /c.yaml", "01234\n"],
++    ["yq -o json -c '[.zip]' /c.yaml", '["01234"]\n'],
++    ["yq '{zip}' /c.yaml", 'zip: "01234"\n'],
++  ])("%s keeps it", async (command, stdout) => {
++    const bash = new Bash({ files: { "/c.yaml": CONFIG } });
++    expect((await bash.exec(command)).stdout).toBe(stdout);
++  });
++});
+diff --git a/packages/just-bash/src/commands/yq/yq.ts b/packages/just-bash/src/commands/yq/yq.ts
+--- a/packages/just-bash/src/commands/yq/yq.ts
++++ b/packages/just-bash/src/commands/yq/yq.ts
+@@ -41,6 +41,7 @@ import {
+   parseAllYamlDocuments,
+   parseInput,
+ } from "./formats.js";
++import { losesComments, updateYaml } from "./update.js";
+ 
+ const yqHelp = {
+   name: "yq",
+@@ -159,6 +160,7 @@ interface ParsedArgs {
+   filter: string;
+   files: string[];
+   inputFormatExplicit: boolean;
++  outputFormatExplicit: boolean;
+ }
+ 
+ function parseArgs(args: string[]): ParsedArgs | ExecResult {
+@@ -172,6 +174,7 @@ function parseArgs(args: string[]): ParsedArgs | ExecResult {
+     frontMatter: false,
+   };
+   let inputFormatExplicit = false;
++  let outputFormatExplicit = false;
+ 
+   let filter = ".";
+   let filterSet = false;
+@@ -194,6 +197,7 @@ function parseArgs(args: string[]): ParsedArgs | ExecResult {
+         return unknownOption("yq", `--output-format=${format}`);
+       }
+       options.outputFormat = format;
++      outputFormatExplicit = true;
+     } else if (a.startsWith("--indent=")) {
+       const indentValue = a.slice(9);
+       const indent = parseIndent(indentValue);
+@@ -222,6 +226,7 @@ function parseArgs(args: string[]): ParsedArgs | ExecResult {
+         return unknownOption("yq", `${a} ${format}`);
+       }
+       options.outputFormat = format;
++      outputFormatExplicit = true;
+     } else if (a === "-I" || a === "--indent") {
+       const indentValue = args[++i];
+       const indent = parseIndent(indentValue);
+@@ -271,7 +276,13 @@ function parseArgs(args: string[]): ParsedArgs | ExecResult {
+     }
+   }
+ 
+-  return { options, filter, files, inputFormatExplicit };
++  return {
++    options,
++    filter,
++    files,
++    inputFormatExplicit,
++    outputFormatExplicit,
++  };
+ }
+ 
+ export const yqCommand: RuntimeCommand = {
+@@ -293,7 +304,13 @@ export const yqCommand: RuntimeCommand = {
+     const parsed = parseArgs(args);
+     if ("exitCode" in parsed) return parsed;
+ 
+-    const { options, filter, files, inputFormatExplicit } = parsed;
++    const {
++      options,
++      filter,
++      files,
++      inputFormatExplicit,
++      outputFormatExplicit,
++    } = parsed;
+ 
+     // Auto-detect format from file extension if not explicitly set
+     if (!inputFormatExplicit && files.length > 0 && files[0] !== "-") {
+@@ -303,6 +320,11 @@ export const yqCommand: RuntimeCommand = {
+       }
+     }
+ 
++    // A file edited in place stays in its own format.
++    if (options.inplace && !outputFormatExplicit) {
++      options.outputFormat = options.inputFormat;
++    }
++
+     // Inplace requires a file
+     if (options.inplace && (files.length === 0 || files[0] === "-")) {
+       return {
+@@ -312,6 +334,14 @@ export const yqCommand: RuntimeCommand = {
+       };
+     }
+ 
++    if (options.inplace && options.frontMatter) {
++      return {
++        stdout: "",
++        stderr: `yq: ${files[0]}: not edited: -i with --front-matter would leave only the front matter in the file. Edit its text instead, with sed or an editor.\n`,
++        exitCode: 1,
++      };
++    }
++
+     // Read input. yq parses YAML/JSON/etc — stdin bytes from a piped command
+     // arrive latin1-shaped, so decode to UTF-8 before handing to the parser.
+     // File reads use default utf8 decoding already.
+@@ -347,6 +377,7 @@ export const yqCommand: RuntimeCommand = {
+         maxSourceLength: ctx.limits.maxStringLength,
+       });
+       let values: QueryValue[];
++      let read: QueryValue = null;
+ 
+       const evalOptions: EvaluateOptions = {
+         limits: ctx.limits
+@@ -392,8 +423,8 @@ export const yqCommand: RuntimeCommand = {
+         }
+         values = evaluate(items, ast, evalOptions);
+       } else {
+-        const parsed = parseInput(input, options, dataLimits);
+-        values = evaluate(parsed, ast, evalOptions);
++        read = parseInput(input, options, dataLimits);
++        values = evaluate(read, ast, evalOptions);
+       }
+ 
+       // Format output
+@@ -457,8 +488,25 @@ export const yqCommand: RuntimeCommand = {
+ 
+       // Handle inplace mode
+       if (options.inplace && filePath) {
++        const updated =
++          values.length === 1 &&
++          !options.slurp &&
++          options.inputFormat === "yaml" &&
++          options.outputFormat === "yaml"
++            ? updateYaml(input, read, values[0], options)
++            : undefined;
++        if (updated === undefined && losesComments(input, options)) {
++          return {
++            stdout: "",
++            stderr: `yq: ${files[0]}: not edited: writing this change would drop the file's comments. Edit its text instead, with sed or an editor.\n`,
++            exitCode: 1,
++          };
++        }
+         await withDefenseContext("in-place write", () =>
+-          ctx.fs.writeFile(filePath, finalOutput),
++          ctx.fs.writeFile(
++            filePath,
++            updated ?? finalOutput.replace(/\n+$/, "\n"),
++          ),
+         );
+         return { stdout: "", stderr: "", exitCode: 0 };
+       }

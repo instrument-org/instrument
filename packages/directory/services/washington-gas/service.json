@@ -1,0 +1,20 @@
+{
+  "slug": "washington-gas",
+  "name": "Washington Gas",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your gas bills and usage",
+  "description": "Washington Gas is a natural gas utility in Virginia, Maryland, and the District of Columbia. A signed-in person has their bills, payments, and gas usage. Reached on the web: the user signs in to washingtongas.com in Instrument's browser.",
+  "domain": "washingtongas.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.washingtongas.com",
+  "signIn": "https://my.washingtongas.com/portal/",
+  "category": "home",
+  "aliases": ["wgl", "washgas"],
+  "tier": "listed",
+  "examples": [
+    "When is my gas bill due?",
+    "How much gas did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

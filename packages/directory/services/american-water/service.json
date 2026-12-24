@@ -1,0 +1,33 @@
+{
+  "slug": "american-water",
+  "name": "American Water",
+  "tagline": "Bills, payments, and autopay.",
+  "benefit": "find your water bills and payments",
+  "description": "American Water is a water utility in 14 states, including Pennsylvania, New Jersey, and Missouri. A signed-in person has their bills, payments, and autopay settings. Reached on the web: the user signs in to amwater.com in Instrument's browser.",
+  "domain": "amwater.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://login.amwater.com",
+  "signIn": "https://login.amwater.com/",
+  "category": "home",
+  "aliases": [
+    "new jersey american water",
+    "pennsylvania american water",
+    "missouri american water",
+    "illinois american water",
+    "california american water",
+    "indiana american water",
+    "west virginia american water",
+    "virginia american water",
+    "kentucky american water",
+    "tennessee american water",
+    "iowa american water",
+    "maryland american water"
+  ],
+  "tier": "listed",
+  "examples": [
+    "When is my water bill due?",
+    "How does this bill compare with last month's?",
+    "Is autopay on for my account?"
+  ]
+}

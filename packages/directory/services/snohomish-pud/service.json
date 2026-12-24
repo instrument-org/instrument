@@ -1,0 +1,20 @@
+{
+  "slug": "snohomish-pud",
+  "name": "Snohomish County PUD",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your utility bills and usage",
+  "description": "Snohomish County PUD is an electric and water utility in Washington. A signed-in person has their bills, payment history, energy usage, and water usage. Reached on the web: the user signs in to snopud.com in Instrument's browser.",
+  "domain": "snopud.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://my.snopud.com",
+  "signIn": "https://my.snopud.com/",
+  "category": "home",
+  "aliases": ["snopud", "snohomish pud"],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How much energy did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

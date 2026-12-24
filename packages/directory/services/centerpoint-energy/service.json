@@ -1,0 +1,20 @@
+{
+  "slug": "centerpoint-energy",
+  "name": "CenterPoint Energy",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your utility bills and usage",
+  "description": "CenterPoint Energy is a gas and electric utility in Texas, Minnesota, and Indiana. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to centerpointenergy.com in Instrument's browser.",
+  "domain": "centerpointenergy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.centerpointenergy.com",
+  "signIn": "https://myaccount.centerpointenergy.com/",
+  "category": "home",
+  "aliases": ["centerpoint"],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How much energy did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

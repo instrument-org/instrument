@@ -1,0 +1,20 @@
+{
+  "slug": "pgw",
+  "name": "Philadelphia Gas Works",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your gas bills and usage",
+  "description": "Philadelphia Gas Works is a natural gas utility in Philadelphia, Pennsylvania. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to pgworks.com in Instrument's browser.",
+  "domain": "pgworks.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.pgworks.com",
+  "signIn": "https://myaccount.pgworks.com/portal/",
+  "category": "home",
+  "aliases": ["pgw"],
+  "tier": "listed",
+  "examples": [
+    "When is my gas bill due?",
+    "How much gas did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "slug": "georgia-power",
+  "name": "Georgia Power",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your electric bills and usage",
+  "description": "Georgia Power is an electric utility in Georgia. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to georgiapower.com in Instrument's browser.",
+  "domain": "georgiapower.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.georgiapower.com",
+  "signIn": "https://customerservice2.southerncompany.com/Login?mnuOpco=GPC",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "When is my electric bill due?",
+    "How much electricity did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

@@ -24,7 +24,7 @@ A service is listed when all three hold:
 
 1. **A person has their own account there.** Something of theirs lives in it: messages, orders, files, a library, bookings, history. A site that only offers the same thing to everyone needs no listing, since a chat can already read any public page.
 2. **Instrument can reach that account.** At least one of: an MCP server or API the vendor publishes; the service's own app on the Mac; a web version the person signs in to in Instrument's browser and can do real things on (not only billing or settings); or a browser extension that runs in Instrument's browser.
-3. **People really use it.** It appears in a public measure of use: the Chrome UX Report's US site ranks, App Store top charts in the US, the Claude connector directory or Zapier's app popularity. Being small is not a reason to leave a service out once it passes the first two tests.
+3. **People really use it.** It appears in a public measure of use: the Chrome UX Report's US site ranks, App Store top charts in the US, the Claude connector directory or Zapier's app popularity. A utility's measure is its count of residential customers, which the US government publishes for every electric and gas company: 300,000 is enough by itself. Being small is not a reason to leave a service out once it passes the first two tests.
 
 ## What is left out, and why
 
@@ -39,7 +39,7 @@ Each rule names a kind of service, never a company. A service is left out when i
 | Children's products and graded school work | The account holder is a child or the work is graded; neither should be done by an agent. |
 | Partisan and religious organizations | A listing would read as taking a side. |
 | Tools no individual signs in to as themselves | A listing is for a login of the person's own. One they got through their job counts, so a tool they use at work is listed; a tool a business reaches only through a shared account or a key has no account of theirs to work in. |
-| Health portals, insurers and government services | Held until each has a category of its own, with rules suited to records that sensitive. |
+| Health portals, insurers and government services | Held until each has a category of its own, with rules suited to records that sensitive. A power, gas or water company that a city or public district owns is a utility, not a government service. |
 | Sites that refuse Instrument's browser | A listing that can't work is worse than none. Recorded with the reason, and listed once the site works. |
 
 ## Listed, but never featured
@@ -49,6 +49,7 @@ Services that move money (banks, cards, brokerages, crypto) or hold health recor
 ## How a row is written
 
 - From the service's own pages: its sign-in page, its help center and what a signed-in person sees. Never copied from a list's description, and never from memory.
+- A company is listed by the name on its customers' bills, never its holding company's or the sign-in vendor's: each co-op on SmartHub is a row of its own, with its own SmartHub address as `home`.
 - A row claims only the product's own address. A product on a company's subdomain gets that host; a product sharing a company's domain with others is limited to its own path (`homePathOnly`), so the directory never names a page as a service it isn't.
 - `addresses` names where else people's own copies of the service live, each an origin whose first label may be `*` for the part that is theirs: Sanity's row has `https://*.sanity.studio`. The site card and the banner recognize the service there, and Add saves the origin the person is on (`knownAddressAt`) in place of `home`. A host the vendor shares with other products or gives to anyone's sites is never one. Builds that don't know the field drop it and offer nothing there.
 - A row's `home` is never a plain `http://` address on the local network: builds before web apps could be at one still offer the service, and their Add fails.
@@ -66,6 +67,7 @@ The Apps page shows each category's first nine services and names its first thre
 | Openly licensed lists of sites with accounts (2fa.directory, JustDeleteMe, Apple's password-manager-resources, Station, Ferdium), ranked by the Chrome UX Report | Established websites |
 | App Store top charts, US, every genre, free and grossing, iPhone and Mac | App-first and new services, AI above all |
 | The official MCP Registry and the Claude connector directory | Services with a server for agents |
+| The US Energy Information Administration's yearly counts of each utility's customers (forms EIA-861 and EIA-176), checked once a year | Electric and gas companies |
 | Reports from people using the app, and services a chat looked for and didn't find | What the lists miss |
 
 A chart pass compares the charts with the directory by the seller's domain, never by name alone, since names collide ("Copilot" is three products).

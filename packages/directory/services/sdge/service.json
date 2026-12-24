@@ -1,0 +1,25 @@
+{
+  "slug": "sdge",
+  "name": "SDG&E",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your utility bills and usage",
+  "description": "SDG&E is an electric and gas utility in California. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to myenergycenter.com in Instrument's browser.",
+  "domain": "sdge.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myenergycenter.com",
+  "signIn": "https://myenergycenter.com/portal/PreLogin/Validate",
+  "category": "home",
+  "aliases": [
+    "sdge",
+    "san diego gas & electric",
+    "san diego gas and electric",
+    "my energy center"
+  ],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How much energy did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

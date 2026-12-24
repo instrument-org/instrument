@@ -1,0 +1,19 @@
+{
+  "slug": "northwestern-energy",
+  "name": "NorthWestern Energy",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your utility bills and usage",
+  "description": "NorthWestern Energy is an electric and gas utility in Montana, South Dakota, and Nebraska. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to northwesternenergy.com in Instrument's browser.",
+  "domain": "northwesternenergy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.northwesternenergy.com",
+  "signIn": "https://myaccount.northwesternenergy.com/NWESSP/Index.aspx",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How much energy did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

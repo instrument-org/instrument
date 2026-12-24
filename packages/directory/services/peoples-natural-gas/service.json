@@ -1,0 +1,19 @@
+{
+  "slug": "peoples-natural-gas",
+  "name": "Peoples Natural Gas",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your gas bills and usage",
+  "description": "Peoples Natural Gas is a natural gas utility in Pennsylvania. A signed-in person has their bills, payments, and gas usage. Reached on the web: the user signs in to peopleseaccount.com in Instrument's browser.",
+  "domain": "peoples-gas.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://peopleseaccount.com/Portal/",
+  "signIn": "https://peopleseaccount.com/Portal/",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "When is my gas bill due?",
+    "How much gas did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.mlgw.com/apple-touch-icon-precomposed.png",
+  "license": "trademark",
+  "look": {
+    "digest": "5bbfb786126fb2a4e57eddb8110575acc01b83da15e17815f88a4de51348511b",
+    "ink": {
+      "height": 0.969,
+      "light": 0.426,
+      "solidity": 0.27,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0.031
+    }
+  }
+}

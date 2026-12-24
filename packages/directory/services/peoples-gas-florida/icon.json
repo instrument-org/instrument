@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.peoplesgas.com/Assets/static/images/favicon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "8938c8422ef27504fc856701639af85f08f2fe53043dbce028b42cce1b764888",
+    "ink": {
+      "height": 1,
+      "light": 0.243,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

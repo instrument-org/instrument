@@ -19,14 +19,15 @@ A step replays history whenever its Claude Code process has not seen all of the 
 `resume` and moving a transcript file between computers are documented. The entries are not, so a Claude Code release can read them differently:
 
 - **It reads none of them, or not the last.** Claude Code fails on the entry it was told to start at, before any reply, and the same step goes on as text (`coldStartContent`). The log says "did not start on the transcript written for it". Renaming an entry's `message` or changing its `type` ends here.
-- **It passes over some and still starts.** Nothing says so, and the model answers from less history. Renaming `uuid`, `parentUuid` or a user message's `content` ends here. Only `replay-transcript.live.test.ts` catches it, by reading what Claude Code sends the model.
+- **It passes over some and still starts.** Nothing says so, and the model answers from less history. Renaming `uuid`, `parentUuid` or a user message's `content` ends here. Only `replay-transcript-claude-code.test.ts` catches it, by reading what Claude Code sends the model.
 
-The app runs only the Claude Code its Agent SDK names, or another it downloaded that is no older than `OLDEST_CLAUDE_CODE`, so the format changes under it only when we bump the SDK.
+The app runs only the Claude Code its Agent SDK names, or, until that one is downloaded, an older one no older than `OLDEST_CLAUDE_CODE`. It never runs a newer one, so the format changes under it only when we bump the SDK.
 
 ## Before any bump of the SDK
 
-1. Run `CLAUDE_ACCOUNT_LIVE=1 pnpm --filter @instrument-org/ai-gateway exec vitest run src/lib/providers/claude-account/replay-transcript.live.test.ts` with the new SDK installed. It drives the real Claude Code against a stand-in for Claude's API, so it needs no account and spends nothing.
-2. Run `continuity.live.test.ts` beside it on a computer signed in to Claude Code, where Claude has to answer from the replayed history.
+`replay-transcript-claude-code.test.ts` drives the real Claude Code against a stand-in for Claude's API, so it needs no account and spends nothing. CI runs it on Linux and Windows, and `scripts/land.sh` runs it before a change to the SDK's version lands. To run it by hand: `CLAUDE_ACCOUNT_LIVE=1 pnpm --filter @instrument-org/ai-gateway exec vitest run src/lib/providers/claude-account/replay-transcript-claude-code.test.ts`.
+
+Then run `continuity.live.test.ts` beside it on a computer signed in to Claude Code, where Claude has to answer from the replayed history.
 
 The unit tests fake the SDK and pass whatever it does.
 

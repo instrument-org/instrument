@@ -23,7 +23,7 @@ export interface TranscriptEntry {
  * chain and the message as the API takes it. The caller resumes at the entry
  * returned: when Claude Code read no such entry it fails, where a resume that
  * names none would go on as an empty conversation. It says nothing of an entry
- * it reads and passes over, which `replay-transcript.live.test.ts` looks for.
+ * it reads and passes over, which `replay-transcript-claude-code.test.ts` looks for.
  */
 export async function writeReplayTranscript(
   configDir: string | undefined,

@@ -9,15 +9,16 @@ import {
   renameSync,
   rmSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { claudeCodeRelease } from "./release";
 
-/** Where the live suites keep the copies they download, one folder per version. */
-const CACHE = fileURLToPath(
-  new URL("../../../../node_modules/.cache/claude-code", import.meta.url),
-);
+/**
+ * Where the suites that run Claude Code keep the copies they download, one
+ * folder per version, for every checkout on the computer: a copy is 300 MB.
+ */
+const CACHE = join(homedir(), ".cache", "instrument-claude-code");
 
 /**
  * The Claude Code the app runs: the release the Agent SDK's manifest names,
@@ -46,24 +47,21 @@ export function shippedClaudeCode() {
   mkdirSync(CACHE, { recursive: true });
   const staging = mkdtempSync(`${folder}.download-`);
   try {
+    // Run in the folder with no path of ours to pass: npm is a script on
+    // Windows, which only a shell runs, and a GNU tar there reads `C:` as a
+    // remote host.
     const tarball = execFileSync(
       "npm",
-      [
-        "pack",
-        `${release.packageName}@${release.packageVersion}`,
-        "--pack-destination",
-        staging,
-        "--silent",
-      ],
-      { encoding: "utf8" },
+      ["pack", `${release.packageName}@${release.packageVersion}`, "--silent"],
+      {
+        cwd: staging,
+        encoding: "utf8",
+        shell: process.platform === "win32",
+      },
     ).trim();
-    execFileSync("tar", [
-      "-xzf",
-      join(staging, tarball),
-      "-C",
-      staging,
-      `package/${release.binary}`,
-    ]);
+    execFileSync("tar", ["-xzf", tarball, `package/${release.binary}`], {
+      cwd: staging,
+    });
     const extracted = join(staging, "package", release.binary);
     const checksum = createHash("sha256")
       .update(readFileSync(extracted))

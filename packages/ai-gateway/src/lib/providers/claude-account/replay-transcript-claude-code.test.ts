@@ -2,8 +2,8 @@ import {
   type LanguageModelV4FunctionTool,
   type LanguageModelV4Message,
 } from "@ai-sdk/provider";
-import { chmodSync, readdirSync, readFileSync } from "node:fs";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { readdirSync, readFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,12 +19,14 @@ import { shippedClaudeCode } from "./shipped-claude-code";
 
 // What the Claude Code the app ships sends the model for a conversation it
 // was given as a transcript of ours: every message, in order, whole. The
-// transcript's format is Claude Code's own and undocumented, so this runs on
-// each Agent SDK or Claude Code bump, with the suites that spend a plan's
-// usage (CLAUDE_ACCOUNT_LIVE=1), though it needs no account: Claude Code asks
-// a server here in place of Claude's API. CLAUDE_CODE_CLI names another build.
-const live =
-  process.env.CLAUDE_ACCOUNT_LIVE === "1" && process.platform !== "win32";
+// transcript's format is Claude Code's own and undocumented, and a release
+// that skips part of one says nothing, so this is all that stands between an
+// Agent SDK bump and chats that quietly lose their history. CI runs it on
+// Linux and Windows, and scripts/land-checks.sh before a bump lands. It needs
+// no account: Claude Code asks a server here in place of Claude's API. Run
+// elsewhere it is skipped, since its first run downloads Claude Code;
+// CLAUDE_ACCOUNT_LIVE=1 runs it. CLAUDE_CODE_CLI names another build.
+const runs = Boolean(process.env.CI) || process.env.CLAUDE_ACCOUNT_LIVE === "1";
 
 const BlockSchema = z.looseObject({ type: z.string() });
 const RequestSchema = z.object({
@@ -37,11 +39,27 @@ const RequestSchema = z.object({
   model: z.string(),
 });
 
-/** What the model answers next, and every request it was sent. */
+/** What the model answers next, every request it was sent, and where it is. */
 const api = {
   replies: [] as Record<string, unknown>[][],
   requests: [] as z.output<typeof RequestSchema>[],
+  url: "",
 };
+
+// The provider keeps a key and an endpoint of the environment's from Claude
+// Code, so they are set past it.
+vi.mock("./environment", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./environment")>();
+  return {
+    ...original,
+    claudeCodeEnvironment: (configDir: string | undefined) => ({
+      ...original.claudeCodeEnvironment(configDir),
+      ANTHROPIC_API_KEY: "none",
+      ANTHROPIC_BASE_URL: api.url,
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+    }),
+  };
+});
 
 /** Claude's API, as far as one streamed reply goes. */
 const server = createServer((request, response) => {
@@ -112,7 +130,7 @@ let executablePath = "";
 const logged: string[] = [];
 
 beforeAll(async () => {
-  if (!live) {
+  if (!runs) {
     return;
   }
   const log = (line: unknown) => {
@@ -125,25 +143,19 @@ beforeAll(async () => {
   });
   const address = server.address();
   const port = typeof address === "object" ? address?.port : undefined;
+  api.url = `http://127.0.0.1:${port}`;
   configDir = await mkdtemp(join(tmpdir(), "replay-transcript-"));
-  // The provider keeps a key and an endpoint of the environment's from Claude
-  // Code, so they are set past it.
-  executablePath = join(configDir, "claude");
-  await writeFile(
-    executablePath,
-    `#!/bin/sh
-export ANTHROPIC_API_KEY=none ANTHROPIC_BASE_URL=http://127.0.0.1:${port}
-export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
-exec "${shippedClaudeCode()}" "$@"
-`,
-  );
-  chmodSync(executablePath, 0o755);
+  executablePath = shippedClaudeCode();
 }, 300_000);
 
 afterAll(async () => {
   await closeClaudeAccountSessions();
   server.close();
   vi.restoreAllMocks();
+  if (configDir) {
+    // Windows holds a file a moment after the process that had it open exits.
+    await rm(configDir, { force: true, maxRetries: 10, recursive: true });
+  }
 });
 
 const PICTURE =
@@ -321,7 +333,7 @@ const FIRST: LanguageModelV4Message[] = [
   user("Now two more."),
 ];
 
-it.skipIf(!live)(
+it.skipIf(!runs)(
   "sends the model every message of a conversation it did not write",
   { timeout: 120_000 },
   async () => {

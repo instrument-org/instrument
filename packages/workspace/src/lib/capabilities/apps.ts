@@ -31,6 +31,13 @@ import {
   recordAppGuideHandOff,
 } from "../apps/guide-hand-off";
 import {
+  type FileAnswer,
+  keepAppFile,
+  recordAppBeside,
+  recordFileAnswer,
+} from "../apps/kept-files";
+import { type AnswerFile, wordsBesides } from "../apps/mcp/answer";
+import {
   callMcpTool,
   callUnanswered,
   clientRefused,
@@ -666,6 +673,9 @@ async function xToolsListing(
   };
 }
 
+/** How much of what an answer says beside its data is shown before the rest is a file's. */
+const SAID_BESIDES_MAX = 1000;
+
 export const appsCall = defineCapability({
   gate: (input, ctx) => callGate(input, ctx),
   input: z.object({
@@ -718,6 +728,13 @@ export const appsCall = defineCapability({
     const keys = await keysFor(app.slug, manifest, ctx.role);
     const redact = await redactorFor(app.slug, manifest, keys);
     const timeoutMs = macApp ? MAC_APP_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
+    const kept: FileAnswer[] = [];
+    const keepFile = async (file: AnswerFile) => {
+      kept.push(file);
+      return redact(
+        await keepAppFile({ ...file, chatId: ctx.chatId, slug: app.slug }),
+      );
+    };
     const result = await atPaceOf(app, ctx, no_wait, (paced) => {
       // Counted from here, so waiting in line takes none of it.
       const signal = withTimeout(ctx.signal, timeoutMs);
@@ -740,8 +757,10 @@ export const appsCall = defineCapability({
           let name = tool;
           let called = await callMcpTool(client, {
             args: withSlackPageCards(manifest, name, sent),
+            keepFile,
             name,
             signal,
+            slug: app.slug,
             timeoutMs,
           });
           // A Mac app's files were checked under the name given, so only that
@@ -754,8 +773,10 @@ export const appsCall = defineCapability({
             name = spelled;
             called = await callMcpTool(client, {
               args: withSlackPageCards(manifest, name, sent),
+              keepFile,
               name,
               signal,
+              slug: app.slug,
               timeoutMs,
             });
           }
@@ -816,8 +837,19 @@ export const appsCall = defineCapability({
                 : (next[result.error.reason] ?? "");
       throw new CapabilityFailure(`${redact(result.error.message)}${hint}`);
     }
-    const { argumentProblem, isError, meta, name, structured, text } =
-      result.value;
+    const {
+      argumentProblem,
+      files,
+      isError,
+      meta,
+      name,
+      structured,
+      text,
+      words,
+    } = result.value;
+    for (const file of files) {
+      recordAppBeside(file);
+    }
     // macOS's refusal, as the app's own server names it, is its card, never
     // the tool's words.
     const card = macApp
@@ -838,9 +870,31 @@ export const appsCall = defineCapability({
         `${redact(text)}\n${undone === undefined ? refusalHint({ argumentProblem, redact, slug: app.slug, tool: name }) : stepUndoneHint(undone)}`,
       );
     }
-    return structured
-      ? z.json().parse(redactValue(structured, redact))
-      : jsonOrText(redact(text));
+    if (structured) {
+      const said = redact(wordsBesides(structured, words));
+      if (said !== "") {
+        recordAppBeside(
+          `${app.slug} ${name} also said: ${
+            said.length <= SAID_BESIDES_MAX
+              ? said
+              : `${cutText(said, SAID_BESIDES_MAX, "the rest is in the file")} ${await keepAppFile(
+                  {
+                    bytes: Buffer.from(said),
+                    chatId: ctx.chatId,
+                    mimeType: "text/plain",
+                    slug: app.slug,
+                  },
+                )}`
+          }`,
+        );
+      }
+      return z.json().parse(redactValue(structured, redact));
+    }
+    const [only] = kept;
+    if (only && kept.length === 1 && words === "") {
+      recordFileAnswer(only);
+    }
+    return jsonOrText(redact(text));
   },
   summary: "Run one tool of a connected MCP app, or of an app on x.com.",
   surfaces: {
@@ -1230,11 +1284,27 @@ export const appsRequest = defineCapability({
       throw new CapabilityFailure(redact(result.error.message));
     }
     const response = result.value;
-    const text = redact(response.bodyText);
+    const { file } = response;
+    const kept =
+      file &&
+      redact(
+        await keepAppFile({
+          bytes: file,
+          chatId: ctx.chatId,
+          mimeType: response.contentType.split(";")[0]?.trim() || undefined,
+          slug: app.slug,
+          uri: redact(response.url),
+        }),
+      );
+    if (kept !== undefined) {
+      recordAppBeside(kept);
+    }
+    const text = kept ?? redact(response.bodyText);
     const output: Response = {
-      body: response.contentType.includes("json")
-        ? z.json().parse(redactValue(jsonOrText(text), redact))
-        : text,
+      body:
+        response.contentType.includes("json") && kept === undefined
+          ? z.json().parse(redactValue(jsonOrText(text), redact))
+          : text,
       ...(response.contentType ? { content_type: response.contentType } : {}),
       status: response.status,
       truncated: response.truncated,
@@ -1258,6 +1328,9 @@ export const appsRequest = defineCapability({
       throw new CapabilityFailure(
         `${statusLine(method, output)}${text}\n${output.truncated ? TRUNCATED_NOTE : ""}${next}`,
       );
+    }
+    if (file) {
+      recordFileAnswer({ bytes: file, mimeType: output.content_type });
     }
     return output;
   },
@@ -1285,9 +1358,11 @@ function bodyText(body: unknown): string {
   return typeof body === "string" ? body : JSON.stringify(body);
 }
 
-/** A response body as the service sent it, so a JSON string keeps its quotes for jq. */
-function responseText({ body, content_type }: Response): string {
-  return typeof body === "string" && content_type?.includes("json")
+/** A response body as the service sent it, so a JSON string keeps its quotes for jq, and one cut off gets none. */
+function responseText({ body, content_type, truncated }: Response): string {
+  return typeof body === "string" &&
+    content_type?.includes("json") &&
+    !truncated
     ? JSON.stringify(body)
     : bodyText(body);
 }
@@ -1417,8 +1492,8 @@ export const appsRead = defineCapability({
       }),
   }),
   name: "apps.read",
-  // Each text part as the server sent it, and each binary part named by its
-  // type and size.
+  // Each text part as the server sent it, and each binary part by where it was
+  // saved.
   output: z.string(),
   async run({ app: slug, uri }, ctx) {
     const app = await gatedApp(slug, "mcp", ctx.role);
@@ -1452,13 +1527,23 @@ export const appsRead = defineCapability({
         new CapabilityFailure(redact(result.error.message))
       );
     }
-    return result.value
-      .map((part) =>
-        "text" in part
-          ? redact(part.text)
-          : `[${part.mimeType ?? "binary"}, ${part.bytes.byteLength} bytes]`,
-      )
-      .join("\n\n");
+    const parts = await Promise.all(
+      result.value.map(async (part) => {
+        if ("text" in part) {
+          return redact(part.text);
+        }
+        const file = redact(
+          await keepAppFile({ ...part, chatId: ctx.chatId, slug: app.slug }),
+        );
+        recordAppBeside(file);
+        return file;
+      }),
+    );
+    const [only] = result.value;
+    if (only && "bytes" in only && result.value.length === 1) {
+      recordFileAnswer(only);
+    }
+    return parts.join("\n\n");
   },
   summary: "Read one document a connected MCP app's server offers.",
   surfaces: {

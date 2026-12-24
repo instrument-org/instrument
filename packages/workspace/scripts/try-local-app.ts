@@ -148,6 +148,11 @@ async function main(): Promise<number> {
       manifestHash,
       run: (client) =>
         callMcpTool(client, {
+          keepFile: ({ bytes, mimeType }) =>
+            Promise.resolve(
+              `[${mimeType ?? "a file"}, ${bytes.byteLength} bytes]`,
+            ),
+          slug,
           args: JSON.parse(callArgs) as Record<string, unknown>,
           name: callTool,
         }),

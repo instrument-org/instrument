@@ -16,8 +16,6 @@ import {
 } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import { type Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import {
-  CallToolResultSchema,
-  type CallToolResult,
   ErrorCode,
   McpError,
   type Tool,
@@ -26,10 +24,11 @@ import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv
 import { type JsonSchemaType } from "@modelcontextprotocol/sdk/validation";
 import { err, ok, type Result } from "neverthrow";
 import { isPlainObject, noop } from "radashi";
+import { type z } from "zod";
 
-import { formatBytes } from "../../format-bytes";
 import { AppPausedError, type PacedCall } from "../app-pace";
 import { checkAppUrl } from "../safe-url";
+import { type AnswerFile, answerParts, ToolAnswerSchema } from "./answer";
 import { fetchForMcp } from "./fetch";
 import {
   keepConnection,
@@ -69,12 +68,17 @@ export interface McpConnectionError {
 }
 
 interface McpCallResult {
+  /** The answer's pictures and documents, each as `keepFile` named it. */
+  files: string[];
   isError: boolean;
   /** The result's `_meta`, as the server sent it. */
   meta: unknown;
   /** The tool's `structuredContent`, where the server sent one: the result as data rather than prose. */
   structured?: object;
+  /** The whole answer in order: its words, and each file as `keepFile` named it. */
   text: string;
+  /** The answer's words alone. */
+  words: string;
 }
 
 interface McpToolSummary {
@@ -93,19 +97,26 @@ interface McpToolSummary {
 
 /**
  * Call one MCP tool and flatten its content to text for the agent, keeping
- * its structured result beside the text where the server sent one.
+ * its structured result beside the text where the server sent one, and each
+ * picture or document in it where `keepFile` puts one.
  */
 export async function callMcpTool(
   client: Client,
   {
     args,
+    keepFile,
     name,
     signal,
+    slug,
     timeoutMs,
   }: {
     args: Record<string, unknown>;
+    /** Puts a file the answer has where the agent can open it, and says where. */
+    keepFile: (file: AnswerFile) => Promise<string>;
     name: string;
     signal?: AbortSignal;
+    /** The app, as the agent's commands name it. */
+    slug: string;
     /** How long to wait for the answer, where the SDK's own minute is not it. */
     timeoutMs?: number;
   },
@@ -121,7 +132,7 @@ export async function callMcpTool(
     stop();
   }
   signal?.addEventListener("abort", stop);
-  let result: CallToolResult;
+  let result: z.output<typeof ToolAnswerSchema>;
   try {
     // A plain request, since the SDK's `callTool` throws where the answer
     // does not fit the output schema the server lists for the tool: the tool
@@ -129,7 +140,7 @@ export async function callMcpTool(
     // An abort tells the server the call is canceled, so it stops the work too.
     result = await client.request(
       { method: "tools/call", params: { arguments: args, name } },
-      CallToolResultSchema,
+      ToolAnswerSchema,
       { signal: stopped.signal, timeout: timeoutMs },
     );
   } catch (error) {
@@ -139,21 +150,30 @@ export async function callMcpTool(
       error instanceof McpError &&
       error.code === Number(ErrorCode.InvalidParams)
     ) {
+      const refusal = describeMcpFailure(error);
       return {
+        files: [],
         isError: true,
         meta: undefined,
-        text: describeMcpFailure(error),
+        text: refusal,
+        words: refusal,
       };
     }
     throw error;
   } finally {
     signal?.removeEventListener("abort", stop);
   }
-  const text = result.content.map(contentText).join("\n");
-  const structured = isPlainObject(result.structuredContent)
-    ? result.structuredContent
-    : undefined;
+  const parts = await Promise.all(
+    answerParts(result.content ?? [], { slug }).map(async (part) =>
+      "file" in part
+        ? { file: await keepFile(part.file) }
+        : { words: part.words },
+    ),
+  );
+  const structured = structuredOf(result.structuredContent);
+  const text = parts.map((part) => part.file ?? part.words).join("\n");
   return {
+    files: parts.flatMap((part) => part.file ?? []),
     isError: result.isError === true,
     meta: result._meta,
     structured,
@@ -161,48 +181,15 @@ export async function callMcpTool(
     // data still has said something.
     text:
       text === "" && structured ? JSON.stringify(structured, null, 2) : text,
+    words: parts.flatMap((part) => part.words ?? []).join("\n"),
   };
 }
 
-/**
- * One item of a tool's answer as text: words as they are, a link by its name
- * and address, and what is not text by what it is, so an answer the agent
- * can't see in full says so.
- */
-function contentText(item: CallToolResult["content"][number]): string {
-  switch (item.type) {
-    case "text": {
-      return item.text;
-    }
-    case "resource": {
-      const { resource } = item;
-      return "text" in resource
-        ? resource.text
-        : notShown("file", resource.blob, resource.mimeType, resource.uri);
-    }
-    case "resource_link": {
-      const about = item.description ? ` (${item.description})` : "";
-      return `${item.title ?? item.name}: ${item.uri}${about}`;
-    }
-    case "audio":
-    case "image": {
-      return notShown(item.type, item.data, item.mimeType);
-    }
-  }
-}
-
-function notShown(
-  what: string,
-  base64: string,
-  mimeType: string | undefined,
-  uri?: string,
-): string {
-  const about = [
-    ...(uri === undefined ? [] : [uri]),
-    ...(mimeType === undefined ? [] : [mimeType]),
-    formatBytes(Buffer.byteLength(base64, "base64")),
-  ].join(", ");
-  return `[The answer has ${what === "file" ? "a" : "an"} ${what} that is not shown here: ${about}]`;
+/** The structured result, which the protocol has be an object and some servers make a list. */
+function structuredOf(value: unknown): object | undefined {
+  return Array.isArray(value) || isPlainObject(value)
+    ? (value satisfies object)
+    : undefined;
 }
 
 /**

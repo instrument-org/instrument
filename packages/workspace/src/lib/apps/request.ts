@@ -1,14 +1,18 @@
 import { err, ok, type Result } from "neverthrow";
+import { isUtf8 } from "node:buffer";
 
 import { AppPausedError, type PacedCall } from "./app-pace";
 import { appKeySlots, type KeyPlacement, type PlacedKey } from "./keys";
 import { type ApiAppManifest } from "./manifest";
+import { formatBytes } from "../format-bytes";
 import { checkAppUrl } from "./safe-url";
 
 const MAX_REDIRECTS = 5;
 // Cap response bodies read into memory; larger payloads are truncated with a
 // marker so the agent knows to narrow the request.
 const MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+/** A picture or document is saved rather than read whole, so it may be larger. */
+const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
 export interface AppRequestError {
   message: string;
@@ -17,13 +21,17 @@ export interface AppRequestError {
     | "invalid-path"
     | "network"
     | "paused"
+    | "too-large"
     | "too-many-redirects"
     | "unsafe-url";
 }
 
 export interface AppResponse {
+  /** Empty where the body is a `file`. */
   bodyText: string;
   contentType: string;
+  /** The body as it came, where it is not text. */
+  file?: Uint8Array;
   status: number;
   truncated: boolean;
   url: string;
@@ -232,10 +240,17 @@ export async function performAppRequest({
     }
 
     try {
-      const { bodyText, truncated } = await readBodyCapped(response);
+      const contentType = response.headers.get("content-type") ?? "";
+      const { truncated, ...read } = await readBody(response, contentType);
+      if (read.file && truncated) {
+        return err({
+          message: `The file at ${displayUrl(url, queryParams)} is over ${formatBytes(MAX_FILE_BYTES)}, so none of it was kept.`,
+          reason: "too-large",
+        });
+      }
       return ok({
-        bodyText,
-        contentType: response.headers.get("content-type") ?? "",
+        ...read,
+        contentType,
         status: response.status,
         truncated,
         // Strip the query-auth credential from the display URL at the source;
@@ -405,17 +420,56 @@ function displayUrl(url: URL, queryParams: string[]): string {
   return copy.toString();
 }
 
+/** Types that are text, whatever their bytes. */
+const TEXT_TYPES =
+  /^(?:text\/|application\/(?:json|xml|javascript|x-www-form-urlencoded|x-ndjson|yaml|x-yaml)\b|[^;]*\+(?:json|xml)\b)/i;
+/** Types that are never text, though a small one may read as some. */
+const FILE_TYPES = /^(?:(?:audio|font|image|video)\/|application\/pdf\b)/i;
+
+/**
+ * A response's body: its text, or the bytes where it is a picture, a document
+ * or anything else that is not text. A type that says neither, or none at
+ * all, is settled by whether the bytes read as text.
+ */
+async function readBody(
+  response: Response,
+  contentType: string,
+): Promise<Pick<AppResponse, "bodyText" | "file" | "truncated">> {
+  if (TEXT_TYPES.test(contentType)) {
+    return readBodyCapped(response, MAX_RESPONSE_BYTES);
+  }
+  const { bytes, truncated } = await readBytesCapped(response, MAX_FILE_BYTES);
+  if (
+    bytes.byteLength > 0 &&
+    (FILE_TYPES.test(contentType) || !(isUtf8(bytes) && !bytes.includes(0)))
+  ) {
+    return { bodyText: "", file: bytes, truncated };
+  }
+  return {
+    bodyText: new TextDecoder().decode(bytes.subarray(0, MAX_RESPONSE_BYTES)),
+    truncated: bytes.byteLength > MAX_RESPONSE_BYTES,
+  };
+}
+
 /** A response's text up to a size, reading no more of it than that. */
 export async function readBodyCapped(
   response: Response,
-  maxBytes = MAX_RESPONSE_BYTES,
+  maxBytes: number,
 ): Promise<{
   bodyText: string;
   truncated: boolean;
 }> {
+  const { bytes, truncated } = await readBytesCapped(response, maxBytes);
+  return { bodyText: new TextDecoder().decode(bytes), truncated };
+}
+
+async function readBytesCapped(
+  response: Response,
+  maxBytes: number,
+): Promise<{ bytes: Uint8Array; truncated: boolean }> {
   const reader = response.body?.getReader();
   if (!reader) {
-    return { bodyText: "", truncated: false };
+    return { bytes: new Uint8Array(), truncated: false };
   }
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -434,10 +488,7 @@ export async function readBodyCapped(
     }
     chunks.push(value);
   }
-  return {
-    bodyText: new TextDecoder().decode(Buffer.concat(chunks)),
-    truncated,
-  };
+  return { bytes: Buffer.concat(chunks), truncated };
 }
 
 /** Per-hop guard, mapping the shared URL check onto this tool's error shape. */

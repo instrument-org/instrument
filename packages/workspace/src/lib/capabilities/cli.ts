@@ -1,3 +1,4 @@
+import { type FileAnswer, withFileAnswer } from "../apps/kept-files";
 import { type Command, defineCommand, type ExecResult } from "just-bash";
 import { isPlainObject } from "radashi";
 import { z } from "zod";
@@ -470,12 +471,15 @@ function cliSubcommand(
       // for the bash call, so `--out` writes the picture rather than the
       // words that point the model at it.
       const pictures: WindowPictures = {};
-      const answer = await withWindowPictures(pictures, () =>
-        dispatch(
-          capability.name,
-          rawInput(capability, input, shell.stdin),
-          ctx,
-          registry,
+      const file: { file?: FileAnswer } = {};
+      const answer = await withFileAnswer(file, () =>
+        withWindowPictures(pictures, () =>
+          dispatch(
+            capability.name,
+            rawInput(capability, input, shell.stdin),
+            ctx,
+            registry,
+          ),
         ),
       );
       if (pictures.last !== undefined) {
@@ -515,6 +519,21 @@ function cliSubcommand(
           stdout: `Wrote ${out}: ${describePicture(pictures.last)}.\n${used.text(answer.output)}\n`,
         };
       }
+      if (out !== undefined && file.file !== undefined) {
+        const { bytes, mimeType } = file.file;
+        try {
+          await shell.fs.writeFile(shell.fs.resolvePath(shell.cwd, out), bytes);
+        } catch (error) {
+          throw new Error(
+            `cannot write ${out}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+        return {
+          exitCode,
+          stderr: rendered?.stderr ?? "",
+          stdout: `Wrote ${out}: ${mimeType ?? "a file"}, ${bytes.byteLength} bytes.\n`,
+        };
+      }
       if (out !== undefined) {
         const body = withNewline(
           input.has("json")
@@ -530,7 +549,7 @@ function cliSubcommand(
         }
         return {
           exitCode,
-          stderr: "",
+          stderr: rendered?.stderr ?? "",
           stdout: `Wrote ${out}: ${describeWritten(body.trimEnd())}, ${Buffer.byteLength(body.trimEnd())} bytes.\n`,
         };
       }

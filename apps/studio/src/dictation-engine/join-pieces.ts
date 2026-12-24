@@ -44,3 +44,18 @@ export function joinReadings(
 function plain(word: string): string {
   return word.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, "");
 }
+
+/** Han and kana, and the marks written with them, take no space between them. */
+const SPACELESS = String.raw`[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff00-\uffef]`;
+const SPACELESS_START = new RegExp(`^${SPACELESS}`, "u");
+const SPACELESS_END = new RegExp(`${SPACELESS}$`, "u");
+
+/** What the readings say, with a space between them where their script has one. */
+export function joinText(words: readonly Word[]): string {
+  let all = "";
+  for (const { text } of words) {
+    const isSpaceless = SPACELESS_END.test(all) && SPACELESS_START.test(text);
+    all += all && text && !isSpaceless ? ` ${text}` : text;
+  }
+  return all;
+}

@@ -2,7 +2,8 @@ import { displayLocale } from "@/client/lib/display-locale";
 import { ShortcutKeys } from "@/client/components/shortcut-keys";
 import {
   DictationDownloadPopover,
-  useDictationModel,
+  useDictationModels,
+  useOfferedDownload,
 } from "@/client/components/dictation-download";
 import { Button } from "@/client/components/ui/button";
 import { Spinner } from "@/client/components/ui/spinner";
@@ -27,11 +28,7 @@ import { createWaveLevel, rmsOf } from "@/client/lib/dictation-wave-level";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import {
-  DICTATION_MODEL_MB,
-  dictationPlace,
-  type DictationSurface,
-} from "@/shared/dictation";
+import { dictationPlace, type DictationSurface } from "@/shared/dictation";
 import { useQuery } from "@tanstack/react-query";
 import { type ShortcutAccelerator } from "@/shared/shortcuts";
 import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
@@ -140,10 +137,11 @@ function DictationButton({
 
 /** How far along the download is, drawn around the microphone while it runs. */
 function DownloadRing() {
-  const model = useDictationModel();
-  if (model?.kind !== "downloading") {
+  const offered = useOfferedDownload();
+  if (offered?.status.kind !== "downloading") {
     return null;
   }
+  const done = offered.status.receivedMb / offered.mb;
   const radius = 14;
   const length = 2 * Math.PI * radius;
   const circle = { cx: 16, cy: 16, fill: "none", r: radius, strokeWidth: 2 };
@@ -158,7 +156,7 @@ function DownloadRing() {
         {...circle}
         className="stroke-brand-500 transition-[stroke-dashoffset] duration-200"
         strokeDasharray={length}
-        strokeDashoffset={length * (1 - model.receivedMb / DICTATION_MODEL_MB)}
+        strokeDashoffset={length * (1 - done)}
         strokeLinecap="round"
       />
     </svg>
@@ -504,7 +502,7 @@ export function useCanDictate() {
   );
   const place = dictationPlace({
     language: preferences?.dictationLanguage,
-    model: useDictationModel()?.kind,
+    models: useDictationModels(),
   });
   return (
     place === "here" ||

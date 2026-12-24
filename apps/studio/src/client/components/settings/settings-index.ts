@@ -129,7 +129,7 @@ export const SETTINGS_INDEX = [
   },
   {
     detail:
-      "Download what it takes to dictate in English without an account or a connection, or remove it.",
+      "Download what it takes to dictate without an account or a connection, or remove it.",
     id: "dictation-here",
     tab: "General",
     title: "Dictation on this computer",

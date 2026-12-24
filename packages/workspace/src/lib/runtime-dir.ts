@@ -51,7 +51,7 @@ export function runtimeLayout(runtimeDir: string) {
      */
     darkline: path.join(runtimeDir, "darkline"),
     /**
-     * The speech model English dictation runs on this computer, which the
+     * The speech models dictation reads with on this computer, which the
      * person downloads (`electron-main/dictation/model-download.ts`).
      */
     dictation: path.join(runtimeDir, "dictation"),

@@ -314,7 +314,7 @@ beforeEach(() => {
   mocks.offer = {};
   mocks.hasToken = true;
   mocks.dismissals = { "dictation-download": { at: 1 } };
-  mocks.press = { canOfferModel: false, model: "absent", place: "account" };
+  mocks.press = { place: "account" };
   mocks.here.feed.mockResolvedValue(undefined);
   mocks.here.finish.mockResolvedValue(undefined);
   mocks.preferences = {};
@@ -1114,7 +1114,7 @@ describe("sendDuringDictation", () => {
  */
 function hereMocks(answers: DictationHereEvent[]) {
   let say: (samples: Float32Array) => void = () => undefined;
-  mocks.press = { canOfferModel: false, model: "ready", place: "here" };
+  mocks.press = { language: "fr", place: "here" };
   mocks.here.open.mockImplementation(
     (_device: string | undefined, onSamples: typeof say) => {
       say = onSamples;
@@ -1194,12 +1194,16 @@ describe("dictation on this computer", () => {
       expect(onText).toHaveBeenCalledWith("Second time lucky.");
     });
     expect(await heardBy("take-2")).toEqual([[1, 2]]);
+    expect(mocks.here.listen.mock.calls.map(([input]) => input)).toEqual([
+      { language: "fr" },
+      { language: "fr" },
+    ]);
     expect(mocks.transcribe).not.toHaveBeenCalled();
   });
 
   it("offers the download on every press signed out", async () => {
     mocks.hasToken = false;
-    mocks.press = { canOfferModel: true, model: "absent", place: "account" };
+    mocks.press = { offered: "absent", place: "account" };
     const { result } = setup();
     await waitFor(() => {
       expect(queries?.isFetching()).toBe(0);
@@ -1217,7 +1221,7 @@ describe("dictation on this computer", () => {
 
   it("offers it once signed in, and Not now records online", async () => {
     mocks.dismissals = {};
-    mocks.press = { canOfferModel: true, model: "absent", place: "account" };
+    mocks.press = { offered: "absent", place: "account" };
     mocks.open.mockResolvedValue(fakeCapture());
     const { result } = setup();
     act(() => {
@@ -1267,7 +1271,7 @@ describe("a press before it is known whether the engine runs here", () => {
     mocks.isMacOS = isMacOS;
     mocks.hasToken = signedIn;
     mocks.dismissals = {};
-    mocks.press = { canOfferModel: true, model: "absent", place: "account" };
+    mocks.press = { offered: "absent", place: "account" };
     const hook = setup();
     await waitFor(() => {
       expect(queries?.isFetching()).toBe(0);

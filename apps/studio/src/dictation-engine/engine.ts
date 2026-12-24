@@ -92,7 +92,7 @@ type Heard = {
 async function load(
   modelPath: string,
   { detectorPath, processorOnly }: EngineStart,
-): Promise<{ device: string; model: SpeechModel }> {
+): Promise<{ device: string; isLive: boolean; model: SpeechModel }> {
   const detector = await TranscribeModel.load(detectorPath, { backend: "cpu" });
   const detection = detector.createVadSession();
   const model = await TranscribeModel.load(modelPath, {
@@ -105,9 +105,16 @@ async function load(
     ? {}
     : { nThreads: 1 };
   const reads = model.createSession(session);
+  const { maxTimestampKind, supportsStreaming } = model.capabilities;
+  const timesWords =
+    maxTimestampKind === "word" || maxTimestampKind === "token";
+  // Parakeet hears the language for itself, and refuses to be told.
+  const takesHint = !timesWords;
   let streams: Session | undefined;
   return {
     device: model.backend,
+    // Only a graphics chip keeps up with a voice.
+    isLive: supportsStreaming && !model.backend.toLowerCase().includes("cpu"),
     model: {
       openStream: async () => {
         streams ??= model.createSession(session);
@@ -128,24 +135,30 @@ async function load(
           },
         };
       },
-      read: async (samples) => {
-        const { words } = await reads.run(samples, {
+      read: async (samples, language) => {
+        const reading = await reads.run(samples, {
+          ...(takesHint && language !== undefined && { language }),
           signal: quit.signal,
-          timestamps: "word",
+          // Whisper drops whole sentences less often when it times them.
+          timestamps: timesWords ? "word" : maxTimestampKind,
         });
-        return words.map(({ t0Ms, text }) => ({
+        if (!timesWords) {
+          const all = reading.text.trim();
+          return all ? [{ start: 0, text: all }] : [];
+        }
+        return reading.words.map(({ t0Ms, text }) => ({
           start: (t0Ms * SAMPLE_RATE) / 1000,
           text,
         }));
       },
       speechIn: async (samples) => {
         const { segments } = await detection.run(samples, DETECTION);
-        return segments.reduce(
-          (total, { endSample, startSample }) =>
-            total + endSample - startSample,
-          0,
-        );
+        return segments.map(({ endSample, startSample }) => ({
+          end: endSample,
+          start: startSample,
+        }));
       },
+      timesWords,
     },
   };
 }
@@ -179,13 +192,12 @@ async function run(start: EngineStart): Promise<void> {
     });
     return;
   }
-  const { device, model } = await load(start.modelPath, start);
+  const { device, isLive, model } = await load(start.modelPath, start);
   send({
     device,
     loadMs: Math.round(performance.now() - started),
     type: "ready",
   });
-  const isProcessor = device.toLowerCase().includes("cpu");
 
   const takes = new Map<string, Heard>();
   const end = (id: string) => {
@@ -196,15 +208,15 @@ async function run(start: EngineStart): Promise<void> {
   /** One request, with every stretch of audio waiting behind it heard at once. */
   const handle = async (request: TakeRequest) => {
     if (request.type === "start") {
-      // Only a graphics chip keeps up with a voice, and the model reads
-      // nothing else while it does, so two takes at once go without.
-      const live = request.live && !isProcessor && takes.size === 0;
+      // The model reads nothing else while it hears a take live, so two takes
+      // at once go without.
+      const live = request.live && isLive && takes.size === 0;
       for (const other of takes.values()) {
         other.take.stopLiveWords();
       }
       takes.set(request.take, {
         behind: 0,
-        take: await Take.start(model, { live }),
+        take: await Take.start(model, { language: request.language, live }),
       });
       return;
     }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { joinReadings } from "./join-pieces";
+import { joinReadings, joinText } from "./join-pieces";
 
 /** Words a tenth of a second apart, starting at `from` seconds. */
 const said = (from: number, words: string) =>
@@ -36,4 +36,14 @@ describe("joinReadings", () => {
       "no no no more",
     );
   });
+});
+
+it("joins Japanese without spaces, and keeps them beside other scripts", () => {
+  const joined = (...texts: string[]) =>
+    joinText(texts.map((each) => ({ start: 0, text: each })));
+  expect(joined("明日は休みです。", "また来週。")).toBe(
+    "明日は休みです。また来週。",
+  );
+  expect(joined("会議は", "Zoom", "です")).toBe("会議は Zoom です");
+  expect(joined("कल मिलते हैं।", "धन्यवाद")).toBe("कल मिलते हैं। धन्यवाद");
 });

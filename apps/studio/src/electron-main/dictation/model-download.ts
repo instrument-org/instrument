@@ -5,24 +5,44 @@ import path from "node:path";
 
 import { type DictationModelStatus } from "@/shared/dictation";
 import {
-  SPEECH_MODEL,
-  speechModelDownloadUrls,
+  SPEECH_MODEL_IDS,
+  SPEECH_MODELS,
+  type SpeechModelId,
 } from "@instrument-org/workspace/speech-model";
+import { speechModelDownloadUrls } from "@instrument-org/workspace/speech-model-urls";
 import ms from "ms";
 
-/** The speech model, pinned: only a file with this size and sum is ever used. */
-const MODEL = {
-  bytes: SPEECH_MODEL.bytes,
-  // The sum is in the name, so a build that pins another file never takes
-  // this one for its own, and removes it.
-  name: SPEECH_MODEL.file.replace(
-    /(?=\.gguf$)/,
-    `-${SPEECH_MODEL.sha256.slice(0, 8)}`,
-  ),
-  sha256: SPEECH_MODEL.sha256,
+/** A pinned speech model: only a file with this size and sum is ever used. */
+type PinnedModel = {
+  bytes: number;
+  name: string;
+  sha256: string;
   /** Tried in turn: Instrument's mirror, then the publisher. */
-  urls: speechModelDownloadUrls(),
+  urls: string[];
 };
+
+export function pinnedModel(id: SpeechModelId): PinnedModel {
+  const { bytes, file, sha256 } = SPEECH_MODELS[id];
+  return {
+    bytes,
+    // The sum is in the name, so a build that pins another file never takes
+    // this one for its own, and removes it.
+    name: file.replace(/(?=\.gguf$)/, `-${sha256.slice(0, 8)}`),
+    sha256,
+    urls: speechModelDownloadUrls(id),
+  };
+}
+
+/** Deletes what is in `dir` and belongs to no model this build pins. */
+export async function removeStrayModels(dir: string): Promise<void> {
+  const pinned = SPEECH_MODEL_IDS.map((id) => pinnedModel(id).name);
+  const names = await fs.readdir(dir).catch((): string[] => []);
+  await Promise.all(
+    names
+      .filter((name) => !pinned.some((model) => name.startsWith(model)))
+      .map((name) => fs.rm(path.join(dir, name), { force: true })),
+  );
+}
 
 const MB = 1_000_000;
 /** Room left on the disk past the download, so it never fills the last of it. */
@@ -34,13 +54,13 @@ type Options = {
   dir: string;
   freeBytes?: (dir: string) => Promise<number>;
   log: (line: string) => void;
-  model?: typeof MODEL;
+  model: PinnedModel;
   onChange: () => void;
   stallMs?: number;
 };
 
 /**
- * The speech model's file on this computer: downloading it, picking a stopped
+ * One speech model's file on this computer: downloading it, picking a stopped
  * download up where it was, and removing it. What has arrived is kept beside
  * it as `<name>.part`, across a quit too, until Cancel.
  */
@@ -56,7 +76,6 @@ export class ModelDownload {
   constructor(options: Options) {
     this.#options = {
       freeBytes: freeBytesAt,
-      model: MODEL,
       stallMs: STALL_MS,
       ...options,
     };
@@ -166,16 +185,10 @@ export class ModelDownload {
     this.#options.onChange();
   }
 
-  /** Finds what an earlier run left, and deletes what is not this model's. */
+  /** Finds what an earlier run left. */
   async #look(): Promise<void> {
-    const { dir, model } = this.#options;
-    const names = await fs.readdir(dir).catch((): string[] => []);
-    await Promise.all(
-      names
-        .filter((name) => !name.startsWith(model.name))
-        .map((name) => fs.rm(path.join(dir, name), { force: true })),
-    );
-    if (names.includes(path.basename(this.#removing))) {
+    const { model } = this.#options;
+    if ((await sizeOf(this.#removing)) !== undefined) {
       await this.#deleteModel().catch(() => undefined);
       return;
     }

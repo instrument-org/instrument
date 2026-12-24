@@ -10,17 +10,66 @@ import { type Dictation } from "@/client/hooks/use-dictation";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
 import {
-  DICTATION_MODEL_MB,
+  DICTATION_LANGUAGES,
+  type DictationLanguage,
+  dictationModelFor,
+  dictationModelMb,
   type DictationModelStatus,
+  offeredLanguage,
 } from "@/shared/dictation";
+import {
+  SPEECH_MODEL_IDS,
+  type SpeechModelId,
+} from "@instrument-org/workspace/speech-model";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
 
-/** Where the download for dictating on this computer stands, kept current. */
-export function useDictationModel(): DictationModelStatus | undefined {
+/** Where the downloads for dictating on this computer stand, kept current. */
+export function useDictationModels() {
   return useQuery(
-    rpcClient.dictation.here.live.model.experimental_liveOptions(),
-  ).data;
+    rpcClient.dictation.here.live.state.experimental_liveOptions(),
+  ).data?.models;
+}
+
+/** The download for the language dictation is set to, and where it stands. */
+export type OfferedDownload = {
+  /** None is Auto-detect. */
+  language: DictationLanguage | undefined;
+  mb: number;
+  model: SpeechModelId;
+  status: Exclude<DictationModelStatus, { kind: "unavailable" }>;
+};
+
+/** None where this computer can't use the one for that language. */
+export function useOfferedDownload(): OfferedDownload | undefined {
+  const { data: state } = useQuery(
+    rpcClient.dictation.here.live.state.experimental_liveOptions(),
+  );
+  const { data: preferences } = useQuery(
+    rpcClient.preferences.live.get.experimental_liveOptions(),
+  );
+  if (!state || !preferences) {
+    return undefined;
+  }
+  const language = offeredLanguage({
+    language: preferences.dictationLanguage,
+    ...state,
+  });
+  const model = dictationModelFor(language);
+  const status = state.models[model];
+  return status.kind === "unavailable"
+    ? undefined
+    : { language, mb: dictationModelMb(model), model, status };
+}
+
+/** "Dictate in French", or "Dictate" alone for Auto-detect. */
+export function dictateIn(language: DictationLanguage | undefined): string {
+  if (language === undefined) {
+    return "Dictate";
+  }
+  return language === "multi"
+    ? "Dictate in several languages"
+    : `Dictate in ${DICTATION_LANGUAGES.find(({ code }) => code === language)?.name ?? language}`;
 }
 
 /** The download's own buttons, wherever it is shown. */
@@ -36,16 +85,16 @@ export function useDictationDownload() {
     rpcClient.dictation.here.cancelDownload.mutationOptions(),
   );
   return {
-    cancel: () => {
-      cancel.mutate(undefined);
+    cancel: (model: SpeechModelId) => {
+      cancel.mutate({ model });
     },
-    download: () => {
-      download.mutate(undefined);
+    download: (model: SpeechModelId) => {
+      download.mutate({ model });
     },
   };
 }
 
-export const DOWNLOAD_LABEL = `Download (${DICTATION_MODEL_MB} MB)`;
+export const downloadLabel = (mb: number) => `Download (${mb} MB)`;
 
 /** What a stopped download says, at the microphone and in Settings. */
 export function stoppedWords(
@@ -71,7 +120,7 @@ export function DictationDownloadPopover({
   children: ReactNode;
   dictation: Dictation;
 }) {
-  const status = useDictationModel();
+  const offered = useOfferedDownload();
   return (
     <Popover
       onOpenChange={(open) => {
@@ -79,11 +128,13 @@ export function DictationDownloadPopover({
           offer.close();
         }
       }}
-      open={offer.isOpen && status !== undefined && status.kind !== "ready"}
+      open={
+        offer.isOpen && offered !== undefined && offered.status.kind !== "ready"
+      }
     >
       <PopoverAnchor asChild>{children}</PopoverAnchor>
       <PopoverContent align="end" className="w-80" side="top" sideOffset={8}>
-        {status && <DownloadState offer={offer} status={status} />}
+        {offered && <DownloadState offer={offer} offered={offered} />}
       </PopoverContent>
     </Popover>
   );
@@ -91,17 +142,17 @@ export function DictationDownloadPopover({
 
 function DownloadState({
   offer,
-  status,
+  offered: { language, mb, model, status },
 }: {
   offer: Dictation["download"];
-  status: DictationModelStatus;
+  offered: OfferedDownload;
 }) {
   const { cancel, download } = useDictationDownload();
   const { data: hasToken } = useQuery(
     rpcClient.auth.live.hasToken.experimental_liveOptions(),
   );
   const cancelAndClose = () => {
-    cancel();
+    cancel(model);
     offer.close();
   };
   switch (status.kind) {
@@ -109,7 +160,7 @@ function DownloadState({
       const isSignedOut = hasToken === false;
       return (
         <DownloadWords
-          line={`Dictate in English without ${isSignedOut ? "an account" : "a connection"}. Your recordings stay on this computer.`}
+          line={`${dictateIn(language)} without ${isSignedOut ? "an account" : "a connection"}. Your recordings stay on this computer.`}
           title="Download dictation"
         >
           <Button
@@ -129,12 +180,12 @@ function DownloadState({
           <Button
             onClick={() => {
               offer.onDownload();
-              download();
+              download(model);
             }}
             size="sm"
             variant="brand"
           >
-            {DOWNLOAD_LABEL}
+            {downloadLabel(mb)}
           </Button>
         </DownloadWords>
       );
@@ -142,12 +193,12 @@ function DownloadState({
     case "downloading": {
       return (
         <DownloadWords
-          line={`${status.receivedMb} of ${DICTATION_MODEL_MB} MB`}
+          line={`${status.receivedMb} of ${mb} MB`}
           meter={
             <Progress
               aria-label="Downloading dictation"
               className="mt-3 h-1.5"
-              value={(status.receivedMb / DICTATION_MODEL_MB) * 100}
+              value={(status.receivedMb / mb) * 100}
             />
           }
           title="Downloading dictation"
@@ -169,7 +220,13 @@ function DownloadState({
               Cancel
             </Button>
           )}
-          <Button onClick={download} size="sm" variant="outline">
+          <Button
+            onClick={() => {
+              download(model);
+            }}
+            size="sm"
+            variant="outline"
+          >
             Try again
           </Button>
         </DownloadWords>
@@ -203,13 +260,20 @@ function DownloadWords({
 
 /** Says once that dictation is ready, since the person has likely moved on. */
 export function DictationReadyToast() {
-  const kind = useDictationModel()?.kind;
-  const before = useRef(kind);
+  const models = useDictationModels();
+  const before = useRef(models);
   useEffect(() => {
-    if (before.current === "downloading" && kind === "ready") {
+    if (
+      models &&
+      SPEECH_MODEL_IDS.some(
+        (id) =>
+          before.current?.[id].kind === "downloading" &&
+          models[id].kind === "ready",
+      )
+    ) {
       toast.success("Dictation is ready", { id: "dictation-ready" });
     }
-    before.current = kind;
-  }, [kind]);
+    before.current = models;
+  }, [models]);
   return null;
 }

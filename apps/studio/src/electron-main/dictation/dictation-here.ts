@@ -10,14 +10,26 @@ import { getMachinePreferences } from "@/electron-main/stores/machine/preference
 import { getMachineState } from "@/electron-main/stores/machine/state";
 import {
   type DictationHereEvent,
-  type DictationModelStatus,
+  type DictationHereState,
+  type DictationLanguage,
+  dictationLanguageOf,
+  dictationModelFor,
+  offeredLanguage,
 } from "@/shared/dictation";
 import { runtimeLayout } from "@instrument-org/workspace/electron";
+import {
+  SPEECH_MODEL_IDS,
+  type SpeechModelId,
+} from "@instrument-org/workspace/speech-model";
 import { app, utilityProcess } from "electron";
 import os from "node:os";
 import path from "node:path";
 
-import { ModelDownload } from "./model-download";
+import {
+  ModelDownload,
+  pinnedModel,
+  removeStrayModels,
+} from "./model-download";
 import {
   type EngineMemory,
   type EngineProcess,
@@ -25,42 +37,63 @@ import {
 } from "./speech-engine";
 
 /**
- * Dictation on this computer: the model's file and the engine that reads with
- * it. Nothing here reaches the network but the download the person asks for,
+ * Dictation on this computer: the models' files and the engines that read with
+ * them. Nothing here reaches the network but the download the person asks for,
  * and no recording leaves through it.
  */
 
-let model: ModelDownload | undefined;
-let engine: SpeechEngine | undefined;
+/** Whether this computer has a graphics chip the engine can use. */
+const USES_GRAPHICS = process.platform === "darwin" && process.arch === "arm64";
 
-function getModel(): ModelDownload {
-  model ??= new ModelDownload({
-    dir: runtimeLayout(getRuntimeDir()).dictation,
-    log: (line) => {
-      logger.info(line);
-    },
-    onChange: () => {
-      publisher.publish("dictation.model-changed", null);
-    },
-  });
-  return model;
+const downloads = new Map<SpeechModelId, ModelDownload>();
+const engines = new Map<SpeechModelId, SpeechEngine>();
+
+function getDownload(model: SpeechModelId): ModelDownload {
+  if (downloads.size === 0) {
+    const dir = runtimeLayout(getRuntimeDir()).dictation;
+    void removeStrayModels(dir);
+    for (const id of SPEECH_MODEL_IDS) {
+      downloads.set(
+        id,
+        new ModelDownload({
+          dir,
+          log: (line) => {
+            logger.info(line);
+          },
+          model: pinnedModel(id),
+          onChange: () => {
+            publisher.publish("dictation.model-changed", null);
+          },
+        }),
+      );
+    }
+  }
+  const download = downloads.get(model);
+  if (!download) {
+    throw new Error(`No speech model ${model}`);
+  }
+  return download;
 }
 
-function getEngine(): SpeechEngine {
-  engine ??= new SpeechEngine({
-    connect: forkEngine,
-    log: {
-      info: (line) => {
-        logger.info(line);
+function getEngine(model: SpeechModelId): SpeechEngine {
+  let engine = engines.get(model);
+  if (!engine) {
+    engine = new SpeechEngine({
+      connect: forkEngine,
+      log: {
+        info: (line) => {
+          logger.info(line);
+        },
+        warn: (line) => {
+          logger.warn(line);
+        },
       },
-      warn: (line) => {
-        logger.warn(line);
-      },
-    },
-    memory: { get: readMemory, set: writeMemory },
-    modelPath: () => getModel().path,
-    usesGraphics: process.platform === "darwin" && process.arch === "arm64",
-  });
+      memory: { get: readMemory, set: writeMemory },
+      modelPath: () => getDownload(model).path,
+      usesGraphics: USES_GRAPHICS,
+    });
+    engines.set(model, engine);
+  }
   return engine;
 }
 
@@ -122,8 +155,26 @@ function forkEngine(start: Omit<EngineStart, "detectorPath">): EngineProcess {
   };
 }
 
-export function dictationModelStatus(): Promise<DictationModelStatus> {
-  return getModel().status();
+export async function dictationHereState(): Promise<DictationHereState> {
+  const [english, european, hindi, multilingual] = await Promise.all([
+    getDownload("english").status(),
+    getDownload("european").status(),
+    getDownload("hindi").status(),
+    getDownload("multilingual").status(),
+  ]);
+  return {
+    models: {
+      english,
+      european,
+      hindi,
+      // Whisper reads 30 seconds however short the recording: 24 seconds of
+      // processor time on a fast Mac.
+      multilingual: USES_GRAPHICS ? multilingual : { kind: "unavailable" },
+    },
+    systemLanguage: dictationLanguageOf(
+      app.getPreferredSystemLanguages()[0] ?? app.getLocale(),
+    ),
+  };
 }
 
 let engineRuns: Promise<boolean> | undefined;
@@ -151,26 +202,33 @@ export function engineRunsHere(): Promise<boolean> {
 }
 
 /**
- * Starts downloading the model, and settles with whether this computer can
- * run what reads with it: a download nothing here could use is taken back.
- * The engine is tried alongside, so what makes its first load on a computer
- * slow is over before the first recording. Once the model is here, English,
- * the one language it knows, is picked, unless the person changed the
- * language meanwhile.
+ * Starts downloading a model, and settles with whether this computer can run
+ * what reads with it: a download nothing here could use is taken back. The
+ * engine is tried alongside, so what makes its first load on a computer slow
+ * is over before the first recording. Once the model is here, the language it
+ * was offered for is picked, unless the person changed the language meanwhile.
  */
-export async function downloadDictationModel(): Promise<boolean> {
+export async function downloadDictationModel(
+  model: SpeechModelId,
+): Promise<boolean> {
   const preferences = getMachinePreferences();
   const language = preferences.get("dictationLanguage");
+  const offered = offeredLanguage({
+    language,
+    ...(await dictationHereState()),
+  });
   let isTakenBack = false;
-  const download = getModel()
+  const download = getDownload(model)
     .download()
     .then((isReady) => {
       if (
         isReady &&
         !isTakenBack &&
+        offered !== undefined &&
+        dictationModelFor(offered) === model &&
         preferences.get("dictationLanguage") === language
       ) {
-        preferences.set("dictationLanguage", "en");
+        preferences.set("dictationLanguage", offered);
       }
       return isReady;
     });
@@ -178,9 +236,9 @@ export async function downloadDictationModel(): Promise<boolean> {
     return true;
   }
   isTakenBack = true;
-  await getModel().cancel();
+  await getDownload(model).cancel();
   if (await download) {
-    await removeDictationModel();
+    await removeDictationModel(model);
     if (language === undefined) {
       preferences.delete("dictationLanguage");
     }
@@ -188,27 +246,43 @@ export async function downloadDictationModel(): Promise<boolean> {
   return false;
 }
 
-export function cancelDictationDownload(): Promise<void> {
-  return getModel().cancel();
+export function cancelDictationDownload(model: SpeechModelId): Promise<void> {
+  return getDownload(model).cancel();
 }
 
-/** Removes the model once the takes under way have their words. */
-export async function removeDictationModel(): Promise<void> {
-  await getModel().remove(() => getEngine().release());
+/** Removes a model once the takes under way have their words. */
+export async function removeDictationModel(
+  model: SpeechModelId,
+): Promise<void> {
+  await getDownload(model).remove(() => getEngine(model).release());
 }
+
+/** The engine with the take of each id. */
+const enginesOfTakes = new Map<string, SpeechEngine>();
 
 /**
- * Turns one recording into words here, yielding them as they come. Its audio
- * is given to {@link hearHere} and its Stop to {@link finishHere}, by the id
- * `open` gives. `signal` throws the take away.
+ * Turns one recording in `language`, or in whichever it turns out to be, into
+ * words here, yielding them as they come. Its audio is given to
+ * {@link hearHere} and its Stop to {@link finishHere}, by the id `open`
+ * gives. `signal` throws the take away.
  */
 export async function* dictateHere(
+  language: DictationLanguage | undefined,
   signal: AbortSignal | undefined,
 ): AsyncGenerator<DictationHereEvent> {
   const id = crypto.randomUUID();
   const queue: DictationHereEvent[] = [{ id, type: "open" }];
   let wake: (() => void) | undefined;
-  getEngine().start(id, (event) => {
+  const engine = getEngine(dictationModelFor(language));
+  // One model in memory is enough. Another engine ends once its takes have
+  // their words.
+  for (const other of engines.values()) {
+    if (other !== engine) {
+      void other.release();
+    }
+  }
+  enginesOfTakes.set(id, engine);
+  engine.start(id, languageHint(language), (event) => {
     queue.push(event);
     wake?.();
   });
@@ -233,20 +307,30 @@ export async function* dictateHere(
     }
   } finally {
     signal?.removeEventListener("abort", abort);
-    getEngine().cancel(id);
+    engine.cancel(id);
+    enginesOfTakes.delete(id);
   }
+}
+
+/** The language as a model is told it, without its region; none has the model listen for it. */
+function languageHint(
+  language: DictationLanguage | undefined,
+): string | undefined {
+  return language === "multi" ? undefined : language?.split("-")[0];
 }
 
 /** The next stretch of a take's audio, as 16 kHz mono floats. */
 export async function hearHere(id: string, samples: Blob): Promise<void> {
-  getEngine().hear(id, new Float32Array(await samples.arrayBuffer()));
+  enginesOfTakes
+    .get(id)
+    ?.hear(id, new Float32Array(await samples.arrayBuffer()));
 }
 
 export function finishHere(id: string): void {
-  getEngine().finish(id);
+  enginesOfTakes.get(id)?.finish(id);
 }
 
-/** Lets the engine finish its step and end, before the app does. */
+/** Lets each engine finish its step and end, before the app does. */
 export async function stopDictationEngine(): Promise<void> {
-  await engine?.stop();
+  await Promise.all([...engines.values()].map((engine) => engine.stop()));
 }

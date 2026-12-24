@@ -33,6 +33,7 @@ const TRIES = 2;
 type Take = {
   audio: Float32Array[];
   finished: boolean;
+  language: string | undefined;
   onEvent: (event: DictationHereEvent) => void;
   tries: number;
 };
@@ -74,11 +75,20 @@ export class SpeechEngine {
   }
 
   /** Begins a take. Its audio can be given at once, while the model loads. */
-  start(id: string, onEvent: (event: DictationHereEvent) => void): void {
+  start(
+    id: string,
+    language: string | undefined,
+    onEvent: (event: DictationHereEvent) => void,
+  ): void {
     clearTimeout(this.#idleTimer);
-    const take: Take = { audio: [], finished: false, onEvent, tries: 0 };
-    this.#takes.set(id, take);
-    this.#send({ live: true, take: id, type: "start" });
+    this.#takes.set(id, {
+      audio: [],
+      finished: false,
+      language,
+      onEvent,
+      tries: 0,
+    });
+    this.#send({ language, live: true, take: id, type: "start" });
   }
 
   hear(id: string, samples: Float32Array): void {
@@ -279,7 +289,12 @@ export class SpeechEngine {
       take.onEvent({ type: "failed" });
       return;
     }
-    this.#send({ live: false, take: id, type: "start" });
+    this.#send({
+      language: take.language,
+      live: false,
+      take: id,
+      type: "start",
+    });
     for (const samples of take.audio) {
       this.#send({ samples, take: id, type: "audio" });
     }

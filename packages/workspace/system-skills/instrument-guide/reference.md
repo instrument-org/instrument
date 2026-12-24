@@ -17,7 +17,7 @@ How Instrument looks, notifications, suggested messages, and dictation: its micr
 - **Notify when tasks finish** (`notifications`): Show a desktop notification when a task finishes. You can change it. On it: Send a test notification (`test-notification`).
 - **Alert when a chat needs you** (`app-icon-alert`): Bounce or flash the app icon when a chat asks you something. You can change it.
 - **Badge the app icon** (`app-icon-badge`): Show how many chats are waiting for your answer on the app icon. You can change it.
-- **Dictation on this computer** (`dictation-here`): Download what it takes to dictate in English without an account or a connection, or remove it.
+- **Dictation on this computer** (`dictation-here`): Download what it takes to dictate without an account or a connection, or remove it.
 - **Dictation microphone** (`dictation-microphone`): Pick the microphone you dictate into. You can change it.
 - **Dictation language** (`dictation-language`): Pick the language you speak, or let dictation detect it. You can change it.
 - **Dictation sounds** (`dictation-sounds`): A sound when dictation starts and stops. You can change it.

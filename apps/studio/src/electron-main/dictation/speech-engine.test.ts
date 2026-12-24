@@ -74,7 +74,7 @@ function setup() {
 /** A take of two stretches, stopped, and what it reported. */
 function dictate(engine: SpeechEngine, id = "a") {
   const events: DictationHereEvent[] = [];
-  engine.start(id, (event) => events.push(event));
+  engine.start(id, undefined, (event) => events.push(event));
   engine.hear(id, new Float32Array([1]));
   engine.hear(id, new Float32Array([2]));
   engine.finish(id);
@@ -141,7 +141,7 @@ describe("SpeechEngine", () => {
 
   it("lets the model go after a spell with no take, and not during one", async () => {
     const engine = setup();
-    engine.start("a", () => undefined);
+    engine.start("a", undefined, () => undefined);
     processes[0]?.say({ type: "idle" });
     await vi.advanceTimersByTimeAsync(20 * 60_000);
     expect(types(processes[0])).not.toContain("quit");

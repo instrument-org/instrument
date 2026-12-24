@@ -1,4 +1,5 @@
 import { rpcClient } from "@/client/rpc/client";
+import { type DictationLanguage } from "@/shared/dictation";
 import { safe } from "@orpc/client";
 
 /** A take being turned into words on this computer. */
@@ -10,16 +11,23 @@ export type TakeHere = {
   /** Whether any words have been shown while it was recorded. */
   hasWords: () => boolean;
   hear: (samples: Float32Array<ArrayBuffer>) => void;
-  /** Everything it has heard, for another try. */
+  heard: HeardHere;
+};
+
+/** Everything a take has heard, for another try. */
+export type HeardHere = {
+  /** What it is read in; absent, the model listens for the language itself. */
+  language: DictationLanguage | undefined;
   samples: Float32Array<ArrayBuffer>[];
 };
 
 /**
- * Begins a take on this computer, which starts the speech engine if it isn't
+ * Begins a take in `language` on this computer, which starts the speech engine if it isn't
  * running. Audio can be given at once: what comes before the engine is ready
  * waits for it.
  */
 export function takeHere(
+  language: DictationLanguage | undefined,
   onWords: (words: { interim: string; settled: string }) => void,
 ): TakeHere {
   const abort = new AbortController();
@@ -31,9 +39,10 @@ export function takeHere(
   });
   const text = (async () => {
     try {
-      const events = await rpcClient.dictation.here.listen.call(undefined, {
-        signal: abort.signal,
-      });
+      const events = await rpcClient.dictation.here.listen.call(
+        { language },
+        { signal: abort.signal },
+      );
       for await (const event of events) {
         switch (event.type) {
           case "failed": {
@@ -87,6 +96,6 @@ export function takeHere(
         ),
       );
     },
-    samples,
+    heard: { language, samples },
   };
 }

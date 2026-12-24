@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import { type PlanRefusal } from "@instrument-org/shared";
+import {
+  SPEECH_MODELS,
+  type SpeechModelId,
+} from "@instrument-org/workspace/speech-model";
 
 /**
  * Where a dictation was made, sent with it so the API can say which surfaces
@@ -94,42 +98,115 @@ export type DictationStreamEvent =
     }
   | { type: "lost" };
 
-/** What the download weighs, as the app writes it. */
-export const DICTATION_MODEL_MB = 731;
-
-/** Where the speech model that dictates in English on this computer stands. */
+/** Where one speech model stands on this computer. */
 export type DictationModelStatus =
   | { kind: "absent" }
   | { kind: "downloading"; receivedMb: number }
   | { kind: "ready" }
   /** `needsMb` is how much more room the disk has to have. */
   | { kind: "stopped"; needsMb: number; reason: "space" }
-  | { kind: "stopped"; reason: "connection" };
+  | { kind: "stopped"; reason: "connection" }
+  /** This computer would take too long over a recording with it. */
+  | { kind: "unavailable" };
+
+export type DictationModels = Record<SpeechModelId, DictationModelStatus>;
+
+/**
+ * The speech model that reads each language on this computer, as Hex
+ * recommends them; `auto` is for no language picked. A model writes nonsense
+ * for a language it doesn't know, without saying so, so this is the one place
+ * that pairs them.
+ */
+const MODEL_FOR = {
+  auto: "multilingual",
+  de: "european",
+  en: "english",
+  es: "european",
+  "es-419": "european",
+  fr: "european",
+  "fr-CA": "european",
+  hi: "hindi",
+  it: "european",
+  ja: "multilingual",
+  multi: "multilingual",
+  nl: "european",
+  pt: "european",
+  "pt-BR": "european",
+  ru: "european",
+} satisfies Record<"auto" | DictationLanguage, SpeechModelId>;
+
+export function dictationModelFor(
+  language: DictationLanguage | undefined,
+): SpeechModelId {
+  return MODEL_FOR[language ?? "auto"];
+}
+
+/** What a model's download weighs, as the app writes it. */
+export function dictationModelMb(model: SpeechModelId): number {
+  return Math.floor(SPEECH_MODELS[model].bytes / 1_000_000);
+}
 
 /**
  * Where a recording made now is turned into words: `here`, on this computer,
- * or `account`, by the API. Only English is ever dictated here, since the
- * model writes nonsense for any other language without saying so. This is the
- * one place that chooses.
+ * or `account`, by the API. This is the one place that chooses.
  */
 export function dictationPlace({
   language,
-  model,
+  models,
 }: {
   language: DictationLanguage | undefined;
-  model: DictationModelStatus["kind"] | undefined;
+  models: DictationModels | undefined;
 }): "account" | "here" {
-  return language === "en" && model === "ready" ? "here" : "account";
+  return models?.[dictationModelFor(language)].kind === "ready"
+    ? "here"
+    : "account";
 }
+
+/**
+ * The language a download is offered for: the one picked, or the system's
+ * for someone who has neither picked one nor downloaded any model. Past that,
+ * none picked is Auto-detect.
+ */
+export function offeredLanguage({
+  language,
+  models,
+  systemLanguage,
+}: {
+  language: DictationLanguage | undefined;
+  models: DictationModels;
+  systemLanguage: DictationLanguage | undefined;
+}): DictationLanguage | undefined {
+  return (
+    language ??
+    (Object.values(models).some(({ kind }) => kind === "ready")
+      ? undefined
+      : systemLanguage)
+  );
+}
+
+/** The dictation language of a system set to `locale`, where there is one. */
+export function dictationLanguageOf(
+  locale: string,
+): DictationLanguage | undefined {
+  const exact = DictationLanguageSchema.safeParse(locale);
+  return exact.success
+    ? exact.data
+    : DictationLanguageSchema.safeParse(locale.split("-")[0]).data;
+}
+
+/** What dictation on this computer has to work with, kept current. */
+export type DictationHereState = {
+  models: DictationModels;
+  /** What the computer is set to, where dictation has it. */
+  systemLanguage: DictationLanguage | undefined;
+};
 
 /** What a press of the microphone meets, read by main at the press. */
 export type DictationPress = {
-  /**
-   * The download could be offered: it isn't here, and it would dictate the
-   * language chosen.
-   */
-  canOfferModel: boolean;
-  model: DictationModelStatus["kind"];
+  /** What is picked in Settings, which the take is read in. */
+  language?: DictationLanguage;
+  /** Where the download that could be offered stands; none when nothing is left to download. */
+  offered?: Exclude<DictationModelStatus["kind"], "ready" | "unavailable">;
   place: "account" | "here";
 };
 

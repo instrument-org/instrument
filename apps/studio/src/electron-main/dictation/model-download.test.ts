@@ -6,7 +6,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ModelDownload } from "./model-download";
+import {
+  ModelDownload,
+  pinnedModel,
+  removeStrayModels,
+} from "./model-download";
 
 const CONTENT = Buffer.alloc(3_000_000, "speech model ");
 const MODEL = {
@@ -292,4 +296,16 @@ describe("ModelDownload with a mirror", () => {
     // Only that the download stopped: no host failed.
     expect(logged).toHaveLength(1);
   });
+});
+
+it("deletes files of models this build doesn't pin, and none of those it does", async () => {
+  const kept = [
+    pinnedModel("english").name,
+    `${pinnedModel("european").name}.part`,
+  ];
+  for (const name of [...kept, "older-model-1234abcd.gguf"]) {
+    await fs.writeFile(path.join(dir, name), "");
+  }
+  await removeStrayModels(dir);
+  expect(await files()).toEqual(kept.toSorted());
 });

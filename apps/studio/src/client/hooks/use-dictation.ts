@@ -12,7 +12,11 @@ import {
   MicrophoneError,
   SampleCapture,
 } from "@/client/lib/dictation-capture";
-import { type TakeHere, takeHere } from "@/client/lib/dictation-here";
+import {
+  type HeardHere,
+  type TakeHere,
+  takeHere,
+} from "@/client/lib/dictation-here";
 import { dismissalKey } from "@/client/lib/dismissal-keys";
 import { useDismissals } from "@/client/lib/dismissals";
 import {
@@ -280,7 +284,7 @@ export function useDictation({
   // A take that failed to send for a reason that might pass, for Try Again.
   const kept = useRef<{
     /** What to send again, or for a take on this computer, to read again. */
-    audio: Blob | TakeHere["samples"];
+    audio: Blob | HeardHere;
     deliver: (text: string) => void;
     onLanded?: () => void;
   }>(undefined);
@@ -533,7 +537,7 @@ export function useDictation({
     clearLive();
     setPhase({ kind: "idle" });
     if (text === undefined) {
-      kept.current = { audio: take.samples, deliver, onLanded };
+      kept.current = { audio: take.heard, deliver, onLanded };
       report({ kind: "failed-here" }, retryKept);
       return;
     }
@@ -545,11 +549,11 @@ export function useDictation({
   };
 
   const readAgainHere = (
-    samples: TakeHere["samples"],
+    { language, samples }: HeardHere,
     deliver: (text: string) => void,
     onLanded?: () => void,
   ) => {
-    const take = takeHere(() => undefined);
+    const take = takeHere(language, () => undefined);
     for (const heard of samples) {
       take.hear(heard);
     }
@@ -851,10 +855,10 @@ export function useDictation({
     // Signed out, the download is the way to dictate, so a press always comes
     // to it. Signed in it is offered once.
     const isOffered =
-      press.canOfferModel &&
+      press.offered !== undefined &&
       (signedIn === false ||
         (offers &&
-          press.model === "absent" &&
+          press.offered === "absent" &&
           dismissed !== undefined &&
           !dismissed[dismissalKey.dictationDownload]));
     if (isOffered) {
@@ -966,7 +970,7 @@ export function useDictation({
     // The stream opens while the microphone does, or the engine on this
     // computer starts, and hears the take from its first sample once ready.
     if (isHere) {
-      const take = takeHere((words) => {
+      const take = takeHere(press.language, (words) => {
         if (shownHere.current === take) {
           setLive({ ...words, here: true, status: "live" });
         }

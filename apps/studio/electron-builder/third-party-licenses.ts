@@ -371,16 +371,46 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     version: packageVersion,
   },
   {
-    // Not in the app: dictation downloads it when asked. Its license asks that
-    // whoever passes it on includes the license and the notice.
+    // Not in the app, as the three after it: dictation downloads them when
+    // asked. Whoever passes them on includes the license and the notice.
     checkedIn: ["LICENSE", "NOTICE"],
     files: [],
     id: "parakeet",
     license: () => "NVIDIA Open Model License",
-    name: "Parakeet Unified English 0.6B, the speech model dictation downloads",
+    name: "Parakeet Unified English 0.6B, the speech model dictation downloads for English",
     origin: { from: "studio", package: "transcribe-cpp" },
     ships: [],
     version: () => "0.6B, 8-bit, for transcribe.cpp",
+  },
+  {
+    checkedIn: ["LICENSE", "NOTICE"],
+    files: [],
+    id: "parakeet-v3",
+    license: () => "CC-BY-4.0",
+    name: "Parakeet TDT 0.6B v3, the speech model dictation downloads for other European languages",
+    origin: { from: "studio", package: "transcribe-cpp" },
+    ships: [],
+    version: () => "0.6B v3, 8-bit, for transcribe.cpp",
+  },
+  {
+    checkedIn: ["LICENSE", "NOTICE"],
+    files: [],
+    id: "qwen3-asr",
+    license: () => "Apache-2.0",
+    name: "Qwen3-ASR 0.6B, the speech model dictation downloads for Hindi",
+    origin: { from: "studio", package: "transcribe-cpp" },
+    ships: [],
+    version: () => "0.6B, 8-bit, for transcribe.cpp",
+  },
+  {
+    checkedIn: ["LICENSE", "NOTICE"],
+    files: [],
+    id: "whisper",
+    license: () => "MIT",
+    name: "Whisper large-v3-turbo, the speech model dictation downloads for Japanese and Auto-detect",
+    origin: { from: "studio", package: "transcribe-cpp" },
+    ships: [],
+    version: () => "large-v3-turbo, 8-bit, for transcribe.cpp",
   },
   {
     // Source files ported into src/dictation-engine, each naming where from.

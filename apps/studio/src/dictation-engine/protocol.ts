@@ -5,7 +5,13 @@
  */
 export type EngineRequest =
   /** `live` turns on words while the person talks, which only a graphics chip shows. */
-  | { live: boolean; take: string; type: "start" }
+  | {
+      /** What is spoken, for a model that takes a hint; absent, it listens for the language itself. */
+      language?: string;
+      live: boolean;
+      take: string;
+      type: "start";
+    }
   /** The next stretch of a take: 16 kHz mono samples. */
   | { samples: Float32Array; take: string; type: "audio" }
   | { take: string; type: "finish" }

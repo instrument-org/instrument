@@ -7,7 +7,7 @@ import {
 import {
   cancelDictationDownload,
   dictateHere,
-  dictationModelStatus,
+  dictationHereState,
   downloadDictationModel,
   engineRunsHere,
   finishHere,
@@ -30,11 +30,16 @@ import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps
 import {
   DictationLanguageSchema,
   DictationMicrophoneSchema,
+  dictationModelFor,
   dictationPlace,
   type DictationPress,
   DictationSurfaceSchema,
+  offeredLanguage,
 } from "@/shared/dictation";
+import { SPEECH_MODEL_IDS } from "@instrument-org/workspace/speech-model";
 import { z } from "zod";
+
+const SpeechModelIdSchema = z.enum(SPEECH_MODEL_IDS);
 
 /**
  * Turns one recording into text. The recording arrives whole, as a Blob,
@@ -99,12 +104,15 @@ const finish = base.input(z.object({ id: z.string() })).handler(({ input }) => {
  * has no way to the ones that upload.
  */
 const here = {
-  cancelDownload: base.handler(() => cancelDictationDownload()),
-  /** Starts the download, or picks a stopped one up; how it goes is in `live.model`. */
+  cancelDownload: base
+    .input(z.object({ model: SpeechModelIdSchema }))
+    .handler(({ input }) => cancelDictationDownload(input.model)),
+  /** Starts a model's download, or picks a stopped one up; how it goes is in `live.state`. */
   download: base
     .errors({ UNSUPPORTED_PLATFORM: {} })
-    .handler(async ({ errors }) => {
-      if (!(await downloadDictationModel())) {
+    .input(z.object({ model: SpeechModelIdSchema }))
+    .handler(async ({ errors, input }) => {
+      if (!(await downloadDictationModel(input.model))) {
         throw errors.UNSUPPORTED_PLATFORM();
       }
     }),
@@ -116,18 +124,22 @@ const here = {
     finishHere(input.id);
   }),
   /** Yields a take's words, throwing it away when the caller stops listening. */
-  listen: base.handler(async function* ({ signal }) {
-    yield* dictateHere(signal);
-  }),
+  listen: base
+    .input(z.object({ language: DictationLanguageSchema.optional() }))
+    .handler(async function* ({ input, signal }) {
+      yield* dictateHere(input.language, signal);
+    }),
   live: {
-    model: base.handler(async function* ({ signal }) {
+    state: base.handler(async function* ({ signal }) {
       yield* liveRead({
         changes: [publisher.subscribe("dictation.model-changed", { signal })],
-        read: dictationModelStatus,
+        read: dictationHereState,
       });
     }),
   },
-  remove: base.handler(() => removeDictationModel()),
+  remove: base
+    .input(z.object({ model: SpeechModelIdSchema }))
+    .handler(({ input }) => removeDictationModel(input.model)),
   /** Whether the engine runs on this computer, asked before offering the download. */
   runs: base.handler(() => engineRunsHere()),
 };
@@ -140,12 +152,13 @@ const here = {
  */
 const press = base.handler(async (): Promise<DictationPress> => {
   const language = getMachinePreferences().get("dictationLanguage");
-  const { kind: model } = await dictationModelStatus();
+  const state = await dictationHereState();
+  const { kind: offered } =
+    state.models[dictationModelFor(offeredLanguage({ language, ...state }))];
   return {
-    canOfferModel:
-      model !== "ready" && (language === undefined || language === "en"),
-    model,
-    place: dictationPlace({ language, model }),
+    ...(language && { language }),
+    ...(offered !== "ready" && offered !== "unavailable" && { offered }),
+    place: dictationPlace({ language, models: state.models }),
   };
 });
 

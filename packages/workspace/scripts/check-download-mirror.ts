@@ -1,5 +1,5 @@
 // Says which pinned downloads (the Darkline and LibreOffice builds, and the
-// speech model with the license it is passed on under) are missing from
+// speech models with the licenses they are passed on under) are missing from
 // Instrument's download mirror. The app falls back to the original host for
 // a missing one, so this warns rather than fails. The "Sync download mirror"
 // workflow uploads what it lists (`--json` prints each missing file's
@@ -17,10 +17,14 @@ import {
 import { OFFICE_MANIFEST } from "../src/lib/office/manifest.generated";
 import { officeDownloadUrls } from "../src/lib/office/manifest";
 import {
-  SPEECH_MODEL,
+  SPEECH_MODEL_IDS,
+  SPEECH_MODELS,
+  type SpeechModelId,
+} from "../src/lib/speech-model";
+import {
   speechModelDownloadUrls,
   speechModelMirrorUrl,
-} from "../src/lib/speech-model";
+} from "../src/lib/speech-model-urls";
 
 type Pinned = { mirror: string; origin: string; sha256: string };
 
@@ -34,14 +38,14 @@ function pinned(urls: string[], sha256: string): Pinned {
   return { mirror, origin, sha256 };
 }
 
-/** The license files the app ships with the model, uploaded from this checkout. */
-function modelLicense(file: string): Pinned {
+/** A license file the app ships for a model, uploaded from this checkout. */
+function modelLicense(id: SpeechModelId, file: string): Pinned {
   const origin = new URL(
-    `../../../apps/studio/licenses/parakeet/${file}`,
+    `../../../apps/studio/licenses/${SPEECH_MODELS[id].license}/${file}`,
     import.meta.url,
   );
   return {
-    mirror: speechModelMirrorUrl(file),
+    mirror: speechModelMirrorUrl(id, file),
     origin: origin.href,
     sha256: createHash("sha256").update(readFileSync(origin)).digest("hex"),
   };
@@ -54,10 +58,12 @@ const downloads = [
   ...Object.values(OFFICE_MANIFEST.artifacts).map((artifact) =>
     pinned(officeDownloadUrls(artifact), artifact.sha256),
   ),
-  // The license first, so the model is never there without it.
-  modelLicense("LICENSE"),
-  modelLicense("NOTICE"),
-  pinned(speechModelDownloadUrls(), SPEECH_MODEL.sha256),
+  // The license first, so a model is never there without it.
+  ...SPEECH_MODEL_IDS.flatMap((id) => [
+    modelLicense(id, "LICENSE"),
+    modelLicense(id, "NOTICE"),
+    pinned(speechModelDownloadUrls(id), SPEECH_MODELS[id].sha256),
+  ]),
 ];
 
 const missing: (Pinned & { status: number })[] = [];

@@ -9,6 +9,7 @@
 //   --speed <n>        how fast the audio arrives; 0 sends it all at once
 //   --no-live          without live words
 //   --processor-only   without the graphics chip
+//   --language <code>  tells the model what is spoken
 import { fork } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -24,6 +25,7 @@ import type {
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
+    language: { type: "string" },
     "no-live": { default: false, type: "boolean" },
     "processor-only": { default: false, type: "boolean" },
     speed: { default: "1", type: "string" },
@@ -84,7 +86,12 @@ for (const { id, words } of list[set] ?? []) {
       }
     };
   });
-  send({ live: !values["no-live"], take: id, type: "start" });
+  send({
+    language: values.language,
+    live: !values["no-live"],
+    take: id,
+    type: "start",
+  });
   for (let at = 0; at < samples.length; at += STEP) {
     if (speed > 0) {
       await sleep(

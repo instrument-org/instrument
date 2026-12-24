@@ -57,15 +57,24 @@ function fakeModel(read: SpeechModel["read"] = async (s) => wordsIn(s)) {
           words: () => ({ interim: "", settled: heard.join(" ") }),
         };
       },
-      read: vi.fn(async (samples: Float32Array) => {
+      read: vi.fn(async (samples: Float32Array, language?: string) => {
         // The library refuses to.
         if (isStreaming) {
           throw new Error("a stream is active on this model");
         }
-        return read(samples);
+        return read(samples, language);
       }),
-      speechIn: async (samples: Float32Array) =>
-        wordsIn(samples).length * WORD_SAMPLES,
+      speechIn: async (samples: Float32Array) => {
+        // So does the detector.
+        if (samples.length === 0) {
+          throw new Error("PCM is empty");
+        }
+        return wordsIn(samples).map(({ start }) => ({
+          end: start + WORD_SAMPLES,
+          start,
+        }));
+      },
+      timesWords: true,
     },
   };
 }
@@ -110,9 +119,36 @@ describe("Take", () => {
     expect(await take.finish()).toBe(numbered(starts));
   });
 
+  // The real European model gives nothing for most readings that open in the
+  // middle of a word, and for some that open right on one.
+  it("begins every reading in a quiet moment before a whole word", async () => {
+    const { model } = fakeModel();
+    const take = await Take.start(model, { live: false });
+    const starts = Array.from({ length: 149 }, (_, n) => n * 0.4);
+    await say(take, recording(60, starts));
+    expect(await take.finish()).toBe(numbered(starts));
+    for (const [samples] of model.read.mock.calls) {
+      const first = wordsIn(samples)[0]?.start ?? 0;
+      expect(first).toBeGreaterThan(SAMPLE_RATE / 5);
+      const level = samples[first];
+      expect(samples[first + WORD_SAMPLES - 2]).toBe(level);
+    }
+  });
+
+  it("reads a skipped stretch again when its only pause is its end", async () => {
+    let readings = 0;
+    const { model } = fakeModel(async (samples) =>
+      (readings += 1) === 1 ? [] : wordsIn(samples),
+    );
+    const take = await Take.start(model, { live: false });
+    const starts = Array.from({ length: 13 }, (_, n) => n * 0.2);
+    await take.hear(recording(3.2, starts));
+    expect(await take.finish()).toBe(numbered(starts));
+  });
+
   it("gives up on speech the model has no words for", async () => {
     const { model } = fakeModel(async () => []);
-    model.speechIn = async (samples) => samples.length;
+    model.speechIn = async (samples) => [{ end: samples.length, start: 0 }];
     const take = await Take.start(model, { live: false });
     await take.hear(recording(9, steady(9)));
     expect(await take.finish()).toBe("");
@@ -148,5 +184,59 @@ describe("Take", () => {
     expect(fed.flatMap((samples) => wordsIn(samples)).length).toBeGreaterThan(
       1,
     );
+  });
+
+  describe("with a model that doesn't time its words", () => {
+    const untimed = () => {
+      const { model } = fakeModel(async (samples) => [
+        {
+          start: 0,
+          text: wordsIn(samples)
+            .map(({ text }) => text)
+            .join(" "),
+        },
+      ]);
+      return { ...model, timesWords: false };
+    };
+
+    it("gives every word of a long recording once, from pieces that only meet", async () => {
+      const model = untimed();
+      const take = await Take.start(model, { language: "ja", live: false });
+      const starts = steady(120);
+      await say(take, recording(120, starts));
+      expect(await take.finish()).toBe(numbered(starts));
+      expect(model.read.mock.calls.every(([, code]) => code === "ja")).toBe(
+        true,
+      );
+      // The most Whisper hears at once.
+      for (const [samples] of model.read.mock.calls) {
+        expect(samples.length).toBeLessThan(30 * SAMPLE_RATE);
+      }
+    });
+
+    // Whisper drops a whole sentence on one side of a long pause.
+    it("reads what is said after a long pause on its own", async () => {
+      const model = untimed();
+      const take = await Take.start(model, { live: false });
+      const starts = [...steady(7), ...steady(7).map((at) => at + 9)];
+      await say(take, recording(17, starts));
+      expect(await take.finish()).toBe(numbered(starts));
+      expect(model.read).toHaveBeenCalledTimes(2);
+    });
+
+    it("reads the speech without the noise around it", async () => {
+      const model = untimed();
+      const take = await Take.start(model, { live: false });
+      const audio = recording(12, [5, 6]);
+      // A sound at the start that isn't speech.
+      for (let at = 0; at < SAMPLE_RATE; at += 1) {
+        audio[at] = at % 2 ? 0.04 : -0.04;
+      }
+      await say(take, audio);
+      expect(await take.finish()).toBe("w0 w1");
+      expect(model.read.mock.calls[0]?.[0].length).toBeLessThan(
+        4 * SAMPLE_RATE,
+      );
+    });
   });
 });

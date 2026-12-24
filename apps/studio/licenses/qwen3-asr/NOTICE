@@ -1,0 +1,9 @@
+Qwen3-ASR 0.6B by Alibaba Cloud, licensed under the Apache License, Version
+2.0
+
+Modifications: handy-computer converted
+https://huggingface.co/Qwen/Qwen3-ASR-0.6B at commit 5eb1441 to
+GGUF for transcribe.cpp (https://github.com/handy-computer/transcribe.cpp).
+Conversion repackages the weights, renaming and re-laying-out tensors; the
+quantized files (Q8_0, Q6_K, Q5_K_M, Q4_K_M) also store them at reduced
+numeric precision. The weights were not retrained or fine-tuned.

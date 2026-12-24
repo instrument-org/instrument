@@ -509,9 +509,9 @@ export function runEndedUnder(error: unknown): boolean {
 }
 
 /**
- * Makes `call`, idempotent and through `hostControl()`, and once more where
- * the run it reached ended under it (`runEndedUnder`), which then reaches
- * the next run to link.
+ * Makes `call`, idempotent and through `hostControl()` or `hostClient()`,
+ * and once more where the run it reached ended under it (`runEndedUnder`),
+ * which then reaches the next run to link or to start.
  */
 export async function againOnNextRun<T>(call: () => Promise<T>): Promise<T> {
   try {

@@ -53,7 +53,8 @@ import { mainClient } from "../main-client";
 /**
  * The launch's upgrades of the workspace folder, each the workspace's own
  * step of that name. Those over the folder answer before the workspace
- * starts; those over the synced stores, once the records copier has looked.
+ * starts; main asks for those over the synced stores once the records
+ * copier has looked and the run has started, which installs it here.
  */
 const bootMigrations = {
   adoptProjectFolders: base

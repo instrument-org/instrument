@@ -28,11 +28,13 @@ import { noteChatsLeftBehind } from "@/electron-main/lib/notices";
 import {
   leaveUpgradesToNextLaunch,
   upgradeWorkspace,
+  upgradeWorkspaceStores,
 } from "./upgrade-workspace";
 import {
   againOnNextRun,
   bindHostRun,
   expectHostRuns,
+  noteHostStarted,
   stopHost,
   withheldChats,
   withholdChatsFromNextRuns,
@@ -281,6 +283,29 @@ function answeringAt(
   return wrap(client, []);
 }
 
+/** `client`, the path of each procedure called through it noted in `asked`. */
+function notingCalls(client: HostClient, asked: string[]): HostClient {
+  const wrap = <T extends object>(node: T, at: string[]): T =>
+    new Proxy(node, {
+      apply: (target, self, args) => {
+        asked.push(at.join("."));
+        // `as`: oRPC's client answers every name along a path with a function.
+        return Reflect.apply(
+          target as (...args: unknown[]) => unknown,
+          self,
+          args,
+        );
+      },
+      get: (target, key) => {
+        const child: unknown = Reflect.get(target, key);
+        return typeof child === "function" && typeof key === "string"
+          ? wrap(child, [...at, key])
+          : child;
+      },
+    });
+  return wrap(client, []);
+}
+
 it("makes the upgrades again on the next run where the host ended under converting the chats", async () => {
   // A launch before this one that never put every chat on its records.
   const {
@@ -488,4 +513,41 @@ it("runs no step after a quit approved during the upgrades, and reports none", a
 
   expect(captureServerException).not.toHaveBeenCalled();
   expect(fs.existsSync(draft)).toBe(true);
+});
+
+it("makes the steps over the synced stores on a run only once it has started, its copier installed", async () => {
+  const host = hostRunInThisProcess(
+    { layoutMarks: layoutMarksService() },
+    (error) => {
+      throw error;
+    },
+  );
+  /** The procedures the run was asked for, by path. */
+  const asked: string[] = [];
+  await bindHostRun({
+    client: notingCalls(host.client, asked),
+    closed: host.closed,
+    run: 3000,
+    // `as`: the upgrades read none of main's state.
+    state: {} as never,
+  });
+  try {
+    const upgraded = upgradeWorkspaceStores({
+      deviceId: DEVICE,
+      records: { lookedOnce: () => Promise.resolve() },
+      rootDir,
+    });
+    // Linked, and not yet started: its start has yet to install the copier.
+    await new Promise(setImmediate);
+    expect(asked.filter((at) => at.includes("bootMigrations"))).toEqual([]);
+
+    noteHostStarted(3000);
+    await upgraded;
+
+    expect(asked).toContain(
+      "internal.control.bootMigrations.restoreProjectNames",
+    );
+  } finally {
+    host.close();
+  }
 });

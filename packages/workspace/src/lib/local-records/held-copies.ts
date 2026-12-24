@@ -31,6 +31,9 @@ export function refuseRecordsCopiesHere(): void {
   copiesRefused = true;
 }
 
+const REFUSED =
+  "The workspace's host has no records copier installed, and copies only through the one main started";
+
 /** One copy per workspace and device in the process, started on first use, with its watch's stop. */
 const copies = new Map<string, { copy: RecordsCopy; stopWatch: () => void }>();
 
@@ -60,10 +63,10 @@ export function installedRecordsCopier(): RecordsCopier | undefined {
  * as the device it runs as: the only workspace whose machine folder and
  * `workspace.db` it knows. The app's copier, for its workspace and device;
  * with none installed, one in this process (tests, scripts), except in the
- * workspace's host, where it throws (`refuseRecordsCopiesHere`). Undefined for
- * any other workspace or device (tests and scripts that name a folder of
- * their own, or write as another device), which is then read and written
- * where it is.
+ * workspace's host, where it throws for any place (`refuseRecordsCopiesHere`).
+ * Undefined for any other workspace or device (tests and scripts that name a
+ * folder of their own, or write as another device), which is then read and
+ * written where it is.
  */
 export function recordsCopyOf({
   device,
@@ -78,6 +81,12 @@ export function recordsCopyOf({
       path.resolve(workspaceLayout(rootDir).devicesDir)
   ) {
     return installed;
+  }
+  // The host runs no workspace but the one main's copier copies, and until
+  // its start installs that copier it has no config either, so a place read
+  // where it is would write the workspace folder beside the copier.
+  if (copiesRefused && !installed) {
+    throw new Error(REFUSED);
   }
   if (!hasWorkspaceConfig()) {
     return undefined;
@@ -94,9 +103,7 @@ export function recordsCopyOf({
   let held = copies.get(key);
   if (!held) {
     if (copiesRefused) {
-      throw new Error(
-        "The workspace's host has no records copier installed, and copies only through the one main started",
-      );
+      throw new Error(REFUSED);
     }
     const copy = new RecordsCopy({
       device,

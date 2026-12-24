@@ -30,6 +30,7 @@ import {
 } from "./get-workspace-folder";
 import { withQuitReason } from "./quit-reasons";
 import {
+  hostClient,
   hostControl,
   runEndedUnder,
   withholdChats,
@@ -394,7 +395,7 @@ async function markProjectFoldersSeen() {
  */
 async function adoptedProjectFolders(): Promise<boolean> {
   try {
-    return await hostControl().bootMigrations.projectFoldersAdopted({
+    return await storeSteps().projectFoldersAdopted({
       machineDir: workspaceMachineDir(),
     });
   } catch (error) {
@@ -404,12 +405,21 @@ async function adoptedProjectFolders(): Promise<boolean> {
 }
 
 /**
+ * The boot migrations of the started run, which the steps over the synced
+ * stores are made on: the run's start installs the copier they open their
+ * stores on, and before it a run has none to open them on.
+ */
+function storeSteps(): ReturnType<typeof hostControl>["bootMigrations"] {
+  return hostClient().internal.control.bootMigrations;
+}
+
+/**
  * The launch's steps over the synced stores, in order, once the copier is
- * installed and has looked through the workspace folder: what earlier
- * builds kept in files, and what `upgradeWorkspace` held for a store, goes
- * into the projects store. Each opens
- * its stores on the local copy, which then has every device's lines the
- * workspace folder had: the first look on a first launch can take as long as
+ * installed and has looked through the workspace folder, each on the
+ * started run (`storeSteps`): what earlier builds kept in files, and what
+ * `upgradeWorkspace` held for a store, goes into the projects store. Each
+ * opens its stores on the local copy, which then has every device's lines
+ * the workspace folder had: the first look on a first launch can take as long as
  * the folder takes to download, and a step that ran on an empty local copy
  * would write over what another device already did. So none of them holds
  * up the launch: the app runs from the start without them, a project
@@ -482,11 +492,10 @@ export async function upgradeWorkspaceStores({
  */
 async function makeLegacyProjects(deviceId: DeviceId, rootDir: string) {
   try {
-    const { left, made } =
-      await hostControl().bootMigrations.makeHeldLegacyProjects({
-        machineDir: workspaceMachineDir(),
-        place: { device: deviceId, rootDir },
-      });
+    const { left, made } = await storeSteps().makeHeldLegacyProjects({
+      machineDir: workspaceMachineDir(),
+      place: { device: deviceId, rootDir },
+    });
     if (made > 0) {
       logger.info(`Projects: made ${made} project(s) from 1.x projects`);
     }
@@ -508,7 +517,7 @@ async function makeLegacyProjects(deviceId: DeviceId, rootDir: string) {
  */
 async function adoptProjects(deviceId: DeviceId, rootDir: string) {
   try {
-    const adopted = await hostControl().bootMigrations.adoptProjectFolders({
+    const adopted = await storeSteps().adoptProjectFolders({
       machineDir: workspaceMachineDir(),
       place: { device: deviceId, rootDir },
     });
@@ -531,12 +540,10 @@ async function giveBackProjectNames(
   rootDir: string,
 ): Promise<void> {
   try {
-    const { restored } = await hostControl().bootMigrations.restoreProjectNames(
-      {
-        device: deviceId,
-        rootDir,
-      },
-    );
+    const { restored } = await storeSteps().restoreProjectNames({
+      device: deviceId,
+      rootDir,
+    });
     if (restored.length > 0) {
       logger.info(
         `Projects: gave back the name a build before 3.0 wrote over to ${restored.join(", ")}`,
@@ -549,7 +556,7 @@ async function giveBackProjectNames(
 
 async function moveProjectFolderGrants(deviceId: DeviceId, rootDir: string) {
   try {
-    const { moved } = await hostControl().bootMigrations.moveProjectFolders({
+    const { moved } = await storeSteps().moveProjectFolders({
       machineDir: workspaceMachineDir(),
       place: { device: deviceId, rootDir },
     });
@@ -715,7 +722,7 @@ async function moveFolderOut(what: string, move: () => Promise<FolderMoved>) {
 async function convertProjectFiles(deviceId: DeviceId, rootDir: string) {
   try {
     logProjectSteps(
-      await hostControl().bootMigrations.convertProjectsToProjectFiles({
+      await storeSteps().convertProjectsToProjectFiles({
         device: deviceId,
         rootDir,
       }),

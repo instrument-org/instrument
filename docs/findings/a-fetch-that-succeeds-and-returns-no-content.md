@@ -1,6 +1,6 @@
 # A fetch that succeeds and returns no content
 
-**Status:** open. The mechanism is measured and understood. The fix belongs in what `web_fetch` reports, and which signal actually changes an agent's behavior is an open question for the eval harness rather than something to guess at. The first candidate below shipped in a301cca52 (the URL rule in `main.ts` now says resolving a relative link on a fetched page is following it), without an eval run; `web_fetch` still returns `success` for a page that is only navigation. Last checked 2026-10-02. The task prompt `main.ts` is gone; the URL rule is in `agents/instrument.ts`, the one agent, still counting a page's relative link, and there is no brief to paraphrase a skill since tasks are forks that inherit the conversation.
+**Status:** open. The mechanism is measured and understood. The fix belongs in what `web_fetch` reports, and which signal actually changes an agent's behavior is an open question for the eval harness rather than something to guess at. The first candidate below shipped in a301cca52 (the URL rule in `main.ts` now says resolving a relative link on a fetched page is following it), without an eval run; `web_fetch` still returns `success` for a page that is only navigation, or an error page sent with a 200. A page whose Markdown is empty is the exception, reported as a failure (below). Last checked 2026-12-24. The task prompt `main.ts` is gone; the URL rule is in `agents/instrument.ts`, the one agent, still counting a page's relative link, and there is no brief to paraphrase a skill since tasks are forks that inherit the conversation.
 
 A user pointed the conversation's agent at a skill kept in a public repository, by pasting the URL of its directory. Three tasks were told to use it. All three reported success. None of them read it, and none of them said they could not.
 
@@ -55,6 +55,12 @@ Public clone and fetch over http(s) is a documented sandbox capability (see `age
 The failing pages do not produce *too little* text. They produce ten to fifteen thousand characters of navigation. The gap between 4% and 22% is real but the spread among legitimate pages is far wider, and a threshold drawn through seven samples is the same overfitting in numeric clothing.
 
 Worth noting from the same measurement: the `Accept: text/markdown;q=1.0` header already earns `text/markdown` or `text/plain` from docs sites that offer it, at 100% yield. That path is working.
+
+## The empty page is a plain fact
+
+A page that is only a shell for its scripts converts to nothing at all, and that needs no ratio and no guess. The EU's page on ETIAS travel permits is 1,543 characters of HTML and no Markdown, and `web_fetch` returned it as a success with only the line naming its address. That case is a failure: the message says no readable text came back, which usually means scripts build the page, and `agent-browser` can open it.
+
+An error page sent with a 200 stays a success. A park service page answered "Temporary Server Error (503)" that way in three runs of one job, one of which noticed, and telling it apart would mean matching words in the page.
 
 ## What it cost
 

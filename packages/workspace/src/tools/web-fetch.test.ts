@@ -371,6 +371,18 @@ describe("WebFetch failures", () => {
     expect(message).toContain("Access to this page has been denied");
   });
 
+  it("says a page that is only a shell for scripts has no text", async () => {
+    const message = await fetchFailing(
+      new Response(
+        '<html><head><title>Travel permits</title></head><body><div id="app"></div><script>start()</script></body></html>',
+        { headers: { "Content-Type": "text/html" } },
+      ),
+    );
+    expect(message).toMatchInlineSnapshot(
+      `"https://93.184.216.34/article returned no readable text, which usually means scripts build the page. \`agent-browser\` can open it."`,
+    );
+  });
+
   it("says only what it knows when the body is not text", async () => {
     const message = await fetchFailing(
       new Response(new Uint8Array([0, 1, 2]), {

@@ -28,6 +28,7 @@ import { ConnectionDropSchema } from "../schemas/connection-drop";
 import { connectionDropLine } from "../model-text/notes/connection-drop-line";
 import { dropsBetween } from "../lib/connection-drops";
 import { siteGuideNoteFor } from "../lib/site-guides";
+import { AGENT_BROWSER_COMMAND } from "../lib/shell-commands/agent-browser";
 
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024;
 // Converted pages can run to hundreds of thousands of characters (a single
@@ -587,6 +588,14 @@ async function renderBody({
     finalUrl,
     signal,
   );
+  // Said as a failure, since a success with nothing under it reads as a page
+  // that was read.
+  if (isHtmlMime(mime) && markdown.trim() === "") {
+    return {
+      error: `${finalUrl} returned no readable text, which usually means scripts build the page. \`${AGENT_BROWSER_COMMAND.name}\` can open it.`,
+      ok: false,
+    };
+  }
   // A page over the limit starts where its content does, since a site's menus
   // can fill the whole of it.
   const start = markdown.length > maxCharacters ? mainStart : 0;

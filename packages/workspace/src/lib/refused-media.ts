@@ -28,13 +28,21 @@ import { mapModelMessageParts } from "./model-message-parts";
  * finished without an error (`standingRefusals`). So a wrong guess costs one
  * request, and a right one keeps the media out of every later request, with
  * no probe.
+ *
+ * One request can newly carry several files with only one of them at fault,
+ * and the person can move the chat to a model that takes what the last one
+ * refused. So a refusal covers the media where it was, not the file: read
+ * again by a later call, the same bytes are sent again, and refused again they
+ * are blamed again.
  */
 export function mediaDigest(bytes: Buffer) {
   return crypto.createHash("sha256").update(bytes).digest("hex");
 }
 
 /**
- * The digests every request leaves out, read from the stored history.
+ * The digests every request leaves out, read from the stored history, each
+ * with the tool calls made since it was last refused: past the first of them,
+ * the media is there because it was read again.
  *
  * A refused reply's blame applies to the request right after it, which has no
  * assistant message after the refused one yet. Once there is one, the blame
@@ -48,18 +56,29 @@ export function standingRefusals(
     messages.filter((message) => message.role === "assistant"),
     (message) => message.id,
   );
-  const standing = new Set<string>();
+  const standing: StandingRefusals = new Map();
   replies.forEach((reply, index) => {
     const refused = reply.metadata.refusedMedia ?? [];
     const next = replies[index + 1];
-    if (next === undefined || isAccepted(next)) {
+    if (refused.length > 0 && (next === undefined || isAccepted(next))) {
+      const callsSince = new Set(
+        replies
+          .slice(index + 1)
+          .flatMap(({ parts }) =>
+            parts.flatMap((part) =>
+              "toolCallId" in part ? [part.toolCallId] : [],
+            ),
+          ),
+      );
       for (const digest of refused) {
-        standing.add(digest);
+        standing.set(digest, callsSince);
       }
     }
   });
   return standing;
 }
+
+type StandingRefusals = Map<string, ReadonlySet<string>>;
 
 /**
  * Whether a failed request's error is worth blaming on the media it newly
@@ -120,23 +139,39 @@ export function refusalCandidates(messages: ModelMessage[]) {
   return digestsIn(messages.slice(lastReply + 1));
 }
 
-/** Leave out every media part whose bytes a provider refused before. */
-export function dropRefusedMedia(
+/** Leave out the media a provider refused, everywhere it was before it was read again. */
+export async function dropRefusedMedia(
   messages: ModelMessage[],
-  refused: ReadonlySet<string>,
+  refusals: Readonly<StandingRefusals>,
 ) {
-  if (refused.size === 0) {
-    return Promise.resolve(messages);
+  if (refusals.size === 0) {
+    return messages;
   }
-  return mapModelMessageParts(messages, {
-    media: ({ bytes, mediaType }) =>
-      bytes !== undefined && refused.has(mediaDigest(bytes))
-        ? {
-            note: `[${mediaType ?? "Media"} omitted: the model's provider refused it, so it was left out of this conversation. Tell the user it could not be sent.]`,
-            state: "dropped",
+  const standing = new Map(refusals);
+  const kept: ModelMessage[] = [];
+  for (const message of messages) {
+    if (message.role === "assistant" && typeof message.content !== "string") {
+      for (const part of message.content) {
+        for (const [digest, callsSince] of standing) {
+          if (part.type === "tool-call" && callsSince.has(part.toolCallId)) {
+            standing.delete(digest);
           }
-        : { state: "unchanged" },
-  });
+        }
+      }
+    }
+    kept.push(
+      ...(await mapModelMessageParts([message], {
+        media: ({ bytes, mediaType }) =>
+          bytes !== undefined && standing.has(mediaDigest(bytes))
+            ? {
+                note: `[${mediaType ?? "Media"} omitted: the model's provider refused the request that carried it. If other files were in that request, one of those may be the one it refused: read this one again, by itself, to send it once more. If it is omitted again, convert it to another format and read that, or tell the user it could not be sent.]`,
+                state: "dropped",
+              }
+            : { state: "unchanged" },
+      })),
+    );
+  }
+  return kept;
 }
 
 /** A reply the model finished, to a request the provider accepted. */

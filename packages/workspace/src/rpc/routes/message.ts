@@ -722,7 +722,11 @@ const liveFeed = base
           ...(ids?.isOk() ? { ids: ids.value } : {}),
           instructions:
             removed.length > 0 ||
-            messages.some((message) => message.role === "user")
+            messages.some(
+              (message) =>
+                message.role === "user" ||
+                message.parts.some((part) => part.type === "data-setupChanges"),
+            )
               ? await instructionsIn(input)
               : undefined,
           removed,

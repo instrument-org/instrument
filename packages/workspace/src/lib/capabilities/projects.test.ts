@@ -21,6 +21,8 @@ import {
   beginSetupChangeTracking,
   consumeSetupChanges,
 } from "../setup-changes";
+import { projectsToldByTurn } from "../setup-news";
+import { instructionsDigest } from "../transcript/instructions-changes";
 import { withTurnContext } from "../turn-context";
 import { shellPath } from "../shell-path";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -450,6 +452,11 @@ EOF`);
       "Vegetarian only.\n",
     );
     expect((await project("Kitchen"))?.instructions).toBe("Vegetarian only.");
+    // What the next message's card is compared with.
+    await expect(projectsToldByTurn(changes)).resolves.toEqual({
+      [(await project("Kitchen"))?.id ?? ""]:
+        instructionsDigest("Vegetarian only."),
+    });
     expect(changes).toEqual([
       { change: "changed", kind: "project", name: "Kitchen" },
     ]);

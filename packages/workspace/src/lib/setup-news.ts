@@ -3,9 +3,11 @@ import { type SessionMessageDataPart } from "../schemas/session/message-data-par
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ToldDigests } from "../schemas/told";
+import { listProjects } from "./chat/projects";
 import { baselineRecorded, partsAfter } from "./last-told";
 import { type SetupChange } from "./setup-changes";
 import { type SetupSnapshot, snapshotSetup } from "./setup-snapshot";
+import { instructionsDigest } from "./transcript/instructions-changes";
 import { getWorkspaceConfig } from "./workspace-config";
 
 /**
@@ -127,6 +129,35 @@ export async function skillsToldByTurn(
       const key = `${kind}:${name}`;
       return [key, now[key] ?? null];
     }),
+  );
+}
+
+/**
+ * What the session's own turn left the instructions of each project it
+ * changed as, by the project's id, for the turn's `data-setupChanges` part
+ * to carry (`instructionsChanges` reads it). One that cannot be read just
+ * now is left out.
+ */
+export async function projectsToldByTurn(
+  changes: SetupChange[],
+): Promise<Record<string, string> | undefined> {
+  const own = new Set(
+    changes
+      .filter(({ change, kind }) => kind === "project" && change !== "removed")
+      .map(({ name }) => name),
+  );
+  if (own.size === 0) {
+    return undefined;
+  }
+  return Object.fromEntries(
+    (await listProjects())
+      .filter(
+        (project) =>
+          own.has(project.name) &&
+          !project.retired &&
+          !project.instructionsNotRead,
+      )
+      .map(({ id, instructions }) => [id, instructionsDigest(instructions)]),
   );
 }
 

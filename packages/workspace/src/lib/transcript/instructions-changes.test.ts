@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { StoreId } from "../../schemas/store-id";
-import { instructionsChanges } from "./instructions-changes";
+import {
+  instructionsChanges,
+  instructionsDigest,
+} from "./instructions-changes";
 
 const sessionId = StoreId.newSessionId();
 
@@ -85,6 +88,38 @@ const changesOf = (pictures: Picture[]) => {
   const messages = pictures.map(sent);
   const changes = instructionsChanges(messages);
   return messages.map((message) => changes.get(message.id) ?? []);
+};
+
+/** The end of a turn that wrote the project's instructions. */
+const wrote = (instructions: string): SessionMessage.WithParts => {
+  const id = StoreId.newMessageId();
+  const createdAt = new Date("2026-11-08T12:00:00Z");
+  return {
+    id,
+    metadata: {
+      createdAt,
+      finishReason: "stop",
+      modelId: "mock-model",
+      providerId: "instrument",
+      sessionId,
+    },
+    parts: [
+      {
+        data: {
+          changes: [{ change: "changed", kind: "project", name: "Gaming" }],
+          told: { projects: { p1: instructionsDigest(instructions) } },
+        },
+        metadata: {
+          createdAt,
+          id: StoreId.newPartId(),
+          messageId: id,
+          sessionId,
+        },
+        type: "data-setupChanges",
+      },
+    ],
+    role: "assistant",
+  };
 };
 
 const gaming = { id: "p1", name: "Gaming" };
@@ -230,6 +265,31 @@ describe("instructionsChanges", () => {
         { computer: "Laptop", project: at("/home/a/raids") },
       ]),
     ).toEqual([[], []]);
+  });
+
+  it("leaves out what the chat's own turn wrote, and tells what the person wrote after it", () => {
+    const told = (messages: SessionMessage.WithParts[]) => {
+      const changes = instructionsChanges(messages);
+      return messages.flatMap(({ id }, at) => (changes.has(id) ? [at] : []));
+    };
+    const saying = (instructions: string) =>
+      sent({ project: { ...gaming, instructions } });
+    expect(told([saying("WoW"), wrote("Raids"), saying("Raids")])).toEqual([]);
+    expect(told([saying("WoW"), wrote("Raids"), saying("Chess")])).toEqual([2]);
+    // The person takes the turn's words out, then puts them back.
+    expect(
+      told([
+        saying("WoW"),
+        wrote("Raids"),
+        saying("Raids"),
+        saying("WoW"),
+        saying("Raids"),
+      ]),
+    ).toEqual([3, 4]);
+    // Sent while the turn that wrote them was running.
+    expect(
+      told([saying("WoW"), saying("Raids"), saying("Raids"), wrote("Raids")]),
+    ).toEqual([]);
   });
 
   it("gives a message what the app and the messages sent with it brought", () => {

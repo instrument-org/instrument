@@ -50,6 +50,11 @@ interface Picture {
  * What the app writes after a message, before its turn (the notes of the
  * computer that runs it), and messages sent with it as one turn (`sentWith`)
  * count as that message's.
+ *
+ * Project instructions one of the session's own turns wrote are left out,
+ * since that turn's reply says so: a change is the turn's where it is to the
+ * text the turn's `data-setupChanges` part says it left. One the person made
+ * after that is to another text, and is told.
  */
 export function instructionsChanges(
   messages: readonly SessionMessage.WithParts[],
@@ -59,14 +64,26 @@ export function instructionsChanges(
   let before: Picture = {};
   let now: Picture = {};
   let movedComputer = false;
+  const leftByTurns = messages.map(projectsLeftBy);
+  let openerAt = 0;
+  let previousOpenerAt = 0;
   const settle = () => {
-    const found = changesBetween(before, now, { movedComputer });
+    // The first record after the message before: a turn's comes at its end,
+    // which can be after a message sent while it ran.
+    const id = now.project?.id;
+    const left =
+      id === undefined
+        ? undefined
+        : leftByTurns
+            .slice(previousOpenerAt)
+            .find((projects) => projects?.[id] !== undefined)?.[id];
+    const found = changesBetween(before, now, { left, movedComputer });
     if (opener !== undefined && found.length > 0) {
       changes.set(opener, found);
     }
   };
 
-  for (const message of messages) {
+  for (const [at, message] of messages.entries()) {
     if (message.role !== "user") {
       continue;
     }
@@ -82,6 +99,8 @@ export function instructionsChanges(
       now = before;
       movedComputer = false;
       opener = message.id;
+      previousOpenerAt = openerAt;
+      openerAt = at;
     }
     for (const part of message.parts) {
       if (part.type === "data-project") {
@@ -102,6 +121,32 @@ export function instructionsChanges(
   }
   settle();
   return changes;
+}
+
+/**
+ * A fingerprint of a project's instructions, for a turn to record what it
+ * left them as. Written by hand since the window reads this module too,
+ * where Node's `crypto` is not there: FNV-1a, with the length.
+ */
+export function instructionsDigest(instructions: string | undefined): string {
+  const text = instructions ?? "";
+  let hash = 0x811c9dc5;
+  for (let at = 0; at < text.length; at += 1) {
+    hash = Math.imul(hash ^ text.charCodeAt(at), 0x01000193);
+  }
+  return `${text.length.toString(36)}-${(hash >>> 0).toString(36)}`;
+}
+
+/** The instructions a turn that ended with this message left, a digest per project it changed. */
+function projectsLeftBy(
+  message: SessionMessage.WithParts,
+): Record<string, string> | undefined {
+  for (const part of message.parts) {
+    if (part.type === "data-setupChanges") {
+      return part.data.told?.projects;
+    }
+  }
+  return undefined;
 }
 
 /**
@@ -127,10 +172,17 @@ function projectAsKnown(
   };
 }
 
+interface ChangeContext {
+  /** What one of the session's own turns left the project's instructions as (`instructionsDigest`). */
+  left: string | undefined;
+  /** A project's folders are each computer's own, so a move compares none. */
+  movedComputer: boolean;
+}
+
 function changesBetween(
   before: Picture,
   now: Picture,
-  { movedComputer }: { movedComputer: boolean },
+  context: ChangeContext,
 ): InstructionsChange[] {
   return [
     // The order the agent is told them in.
@@ -146,19 +198,14 @@ function changesBetween(
         ]),
     ...(before.project === undefined || now.project === undefined
       ? []
-      : projectChanges(before.project, now.project, { movedComputer })),
+      : projectChanges(before.project, now.project, context)),
   ];
 }
 
 function projectChanges(
   before: NonNullable<Picture["project"]> | null,
   after: NonNullable<Picture["project"]> | null,
-  {
-    movedComputer,
-  }: {
-    /** A project's folders are each computer's own, so a move compares none. */
-    movedComputer: boolean;
-  },
+  { left, movedComputer }: ChangeContext,
 ): InstructionsChange[] {
   if (after === null) {
     return before ? [{ kind: "unfiled", project: named(before) }] : [];
@@ -173,7 +220,8 @@ function projectChanges(
   const instructionsChanged =
     !before.unread &&
     !after.unread &&
-    (before.instructions ?? "") !== (after.instructions ?? "");
+    (before.instructions ?? "") !== (after.instructions ?? "") &&
+    left !== instructionsDigest(after.instructions);
   if (!instructionsChanged && foldersAdded === 0 && foldersRemoved === 0) {
     return [];
   }

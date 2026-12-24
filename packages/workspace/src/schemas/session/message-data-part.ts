@@ -843,12 +843,15 @@ export namespace SessionMessageDataPart {
      * What the agent now knows of each app, memory and skill it changed, so
      * the next message's notes do not tell it what it did itself: an app by
      * its id, a memory by its name, a skill as `skill:<name>`, `null` for one
-     * it took away. Absent where the turn changed none of them.
+     * it took away. A project, by its id, has what its instructions were left
+     * as (`instructionsDigest`), so the card under the next message does not
+     * tell the person of them as news. Absent where the turn changed none.
      */
     told: z
       .object({
         apps: z.record(z.string(), ToldAppsSchema.valueType.nullable()),
         memory: z.record(z.string(), z.string().nullable()),
+        projects: z.record(z.string(), z.string()),
         skills: z.record(z.string(), z.string().nullable()),
       })
       .partial()

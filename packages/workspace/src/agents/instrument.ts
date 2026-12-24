@@ -52,7 +52,11 @@ import {
 } from "../lib/chat-app-changes";
 import { memoryToldByTurn } from "../lib/create-memory-part";
 import { grantedFolders } from "../lib/folder-changes";
-import { currentSkills, skillsToldByTurn } from "../lib/setup-news";
+import {
+  currentSkills,
+  projectsToldByTurn,
+  skillsToldByTurn,
+} from "../lib/setup-news";
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
 import { TOOLS } from "../tools/all";
@@ -252,10 +256,12 @@ export const instrumentAgent = setupAgent({
         told: lastToldApps(yield* ChatReads.history({ chatId, sessionId })),
       });
       const memory = await memoryToldByTurn(changes);
+      const projects = await projectsToldByTurn(changes);
       const skills = await skillsToldByTurn(changes);
       const told = {
         ...(apps && { apps }),
         ...(memory && { memory }),
+        ...(projects && { projects }),
         ...(skills && { skills }),
       };
 

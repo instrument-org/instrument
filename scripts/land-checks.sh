@@ -119,7 +119,20 @@ run_checks() {
       fail "the React Compiler skips or lets go of more than apps/studio/scripts/react-compiler-skips.ts records; fix what is printed"
   fi
 
+  check_claude_code
   related_tests "$changed"
+}
+
+# Whether the Claude Code a new Agent SDK brings still reads the transcripts
+# the app writes for it. A bump changes no source file, so no test is related
+# to it, and a release that skips part of a chat's history says nothing.
+check_claude_code() {
+  local manifests
+  manifests=$(git diff "$target"...HEAD -- pnpm-lock.yaml '*package.json')
+  grep -qE '^[+-].*@anthropic-ai/claude-agent-sdk' <<< "$manifests" || return 0
+  (cd packages/ai-gateway && CI=true pnpm exec vitest run \
+    src/lib/providers/claude-account/replay-transcript-claude-code.test.ts) ||
+    fail "the new Agent SDK's Claude Code does not send the model all of the history we write for it; see docs/findings/claude-agent-sdk-will-refuse-assistant-history.md"
 }
 
 # Appends a line to the shared check-slots log, as agent-hooks' check-slots.sh

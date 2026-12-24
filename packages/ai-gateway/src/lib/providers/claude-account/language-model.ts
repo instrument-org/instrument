@@ -8,6 +8,7 @@ import {
   type LanguageModelV4StreamPart,
 } from "@ai-sdk/provider";
 import { type EffortLevel } from "@anthropic-ai/claude-agent-sdk";
+import { type ContentBlockParam } from "@anthropic-ai/sdk/resources/messages";
 import { createHash, randomUUID } from "node:crypto";
 
 import { CLIENT_SESSION_ID_HEADER } from "../../../constants";
@@ -25,7 +26,14 @@ import {
   type ReplayFrame,
   replayFrames,
   splitSystemPrompt,
+  turnContent,
 } from "./prompt";
+import {
+  type TranscriptEntry,
+  unreadHistory,
+  writeReplayTranscript,
+} from "./replay-transcript";
+import { reportReplayProblem } from "./replay-problems";
 import {
   readResumeRecord,
   removeResumeRecord,
@@ -276,6 +284,25 @@ function streamStep({
       const persistent = existing?.busy === true ? undefined : slot;
       const prompt = splitPrompt(options.prompt);
       let planned: StepStart<ClaudeCodeSession>["kind"] | undefined;
+      let replay: Replay | undefined;
+      const runStep = async (
+        session: ClaudeCodeSession,
+        begin: () => Promise<void> | void,
+      ) => {
+        running = session;
+        session.beginStep(prompt.keptPrints);
+        try {
+          // Before the step starts, so it runs on the model and effort now
+          // asked for.
+          await session.useModel(modelId);
+          await session.useEffort(shape.effort);
+          await session.useFast(shape.fast ?? false);
+          await begin();
+          await pumpStep(session, controller);
+        } finally {
+          session.endStep();
+        }
+      };
       const onAbort = () => {
         running?.close();
       };
@@ -301,7 +328,8 @@ function streamStep({
         // A live process for this slot, or else the transcript its last one
         // left, resumed at its last finished step, or else for a branch's
         // first step, its parent's transcript forked where it branched off.
-        const { frames, plan } = withResumeFrames(
+        const resumed = await withResumeReplay(
+          configDir,
           await planStep(
             {
               live: persistent === undefined ? undefined : existing,
@@ -332,6 +360,8 @@ function streamStep({
             prompt,
           ),
         );
+        const { plan } = resumed;
+        ({ replay } = resumed);
         throwIfStopped();
         if (aside && plan.kind !== "resume") {
           // Asked again from nothing, an aside would cost what the whole
@@ -370,69 +400,109 @@ function streamStep({
           // finished step.
           existing?.close();
         }
+        if (plan.kind === "cold") {
+          replay = await coldReplay(configDir, rest);
+          // A replay re-sends the history uncached and loses what Claude
+          // Code's own tools found, so each one says why it happened.
+          const why = coldStartReason({
+            busy: slot !== undefined && persistent === undefined,
+            changedShape,
+            kept: prompt.kept,
+            oneOff: slot === undefined,
+            why: plan.why,
+          });
+          if (why !== undefined && slot !== undefined) {
+            console.warn(
+              `[claude-account] session ${slot} cold start (${why.tag}), ${replay.how} replay of ${rest.length} messages: ${why.detail}`,
+            );
+          }
+        }
         throwIfStopped();
-        const session = startOn(plan, persistent, slot, shape);
-        running = session;
-        session.beginStep(prompt.keptPrints);
+        let session = startOn(plan, replay?.onto, persistent, slot, shape);
+        let onTranscript = replay?.onto !== undefined;
         try {
-          // Before the step starts, so it runs on the model and effort now
-          // asked for.
-          await session.useModel(modelId);
-          await session.useEffort(shape.effort);
-          await session.useFast(shape.fast ?? false);
-          if (plan.kind === "cold") {
-            session.noteGiven(rest, { newTurn: true });
-            const how = await coldStart(session, rest);
-            // A replay re-sends the history uncached and loses what Claude
-            // Code's own tools found, so each one says why it happened.
-            const why = coldStartReason({
-              busy: slot !== undefined && persistent === undefined,
-              changedShape,
-              kept: prompt.kept,
-              oneOff: slot === undefined,
-              why: plan.why,
-            });
-            if (why !== undefined && slot !== undefined) {
-              console.warn(
-                `[claude-account] session ${slot} cold start (${why.tag}), ${how} replay of ${rest.length} messages: ${why.detail}`,
-              );
+          await runStep(session, async () => {
+            if (plan.kind === "live") {
+              await session.continueWith(plan.continuation);
+              return;
             }
-          } else if (
-            plan.kind === "resume" ||
-            (plan.kind === "fork" && frames.length > 0)
+            const messages = plan.kind === "cold" ? rest : plan.messages;
+            session.noteGiven(messages, { newTurn: true });
+            session.send(replay?.send ?? turnContent(messages));
+          });
+        } catch (error) {
+          // Claude Code did not get as far as a reply on the transcript
+          // written for it, as when a release reads another format, and would
+          // not on the next step's either, so the step goes on as text. A
+          // spent plan or a refused sign-in, which the text would meet too,
+          // is reported as a reply.
+          if (
+            replay?.onto === undefined ||
+            aside ||
+            session.replied ||
+            session.closed
           ) {
-            session.noteGiven(plan.messages, { newTurn: true });
-            await session.replay(frames);
-          } else {
-            await session.continueWith(
-              plan.kind === "live"
-                ? plan.continuation
-                : { kind: "turn", messages: plan.messages },
-            );
+            throw error;
           }
-          await pumpStep(session, controller);
-          if (shape.fast && session.fastMode) {
-            const { disabledReason, state } = session.fastMode;
-            // A pause after a rate limit ends by itself, so it is no reason.
-            noteReportedFastMode(
-              providerConfigId,
-              state === "off" ? (disabledReason ?? "unknown") : undefined,
-            );
-          }
-          if (session.contextWindow !== undefined) {
-            // Claude Code's own word on the window, which the context budget
-            // reads in place of the catalog's from the next request on.
-            noteReportedContextLength(
-              { params: { providerConfigId }, providerId: modelId },
-              session.contextWindow,
-            );
-          }
-        } finally {
-          session.endStep();
+          throwIfStopped();
+          console.warn(
+            `[claude-account] session ${session.key} did not start on the transcript written for it, replaying as text: ${String(error)}`,
+          );
+          onTranscript = false;
+          session.close();
+          session = startOn(
+            { kind: "cold", why: { detail: String(error), tag: "transcript" } },
+            undefined,
+            persistent,
+            slot,
+            shape,
+          );
+          const text = session;
+          await runStep(text, () => {
+            text.noteGiven(rest, { newTurn: true });
+            text.send(coldStartContent(rest));
+          });
+          // Only now that the text went through, since a Claude Code that
+          // starts on nothing would fail on a transcript too.
+          reportReplayProblem(
+            "Claude Code did not start on the history written for it",
+            { claudeCode: executablePath, messages: rest.length },
+            error,
+          );
+        }
+        const lost =
+          onTranscript &&
+          persistent !== undefined &&
+          (await lostHistory(configDir, executablePath, replay, session));
+        if (lost) {
+          // The next step starts over from our own records, as text, rather
+          // than going on from a conversation with a hole in it.
+          session.close();
+          dropTranscript(
+            configDir,
+            await removeResumeRecord(configDir, persistent),
+          );
+        }
+        if (shape.fast && session.fastMode) {
+          const { disabledReason, state } = session.fastMode;
+          // A pause after a rate limit ends by itself, so it is no reason.
+          noteReportedFastMode(
+            providerConfigId,
+            state === "off" ? (disabledReason ?? "unknown") : undefined,
+          );
+        }
+        if (session.contextWindow !== undefined) {
+          // Claude Code's own word on the window, which the context budget
+          // reads in place of the catalog's from the next request on.
+          noteReportedContextLength(
+            { params: { providerConfigId }, providerId: modelId },
+            session.contextWindow,
+          );
         }
         // Only a finished step moves the record on: one stopped or failed
         // leaves it naming the step before, which the next request resumes.
         if (
+          !lost &&
           persistent !== undefined &&
           session.transcript &&
           session.leaf !== undefined
@@ -487,6 +557,9 @@ function streamStep({
         controller.enqueue({ error, type: "error" });
         controller.close();
       } finally {
+        // The process the transcript was written for has read it into one of
+        // its own by the end of its step.
+        dropTranscript(configDir, replay?.onto?.claudeSessionId);
         options.abortSignal?.removeEventListener("abort", onAbort);
       }
     },
@@ -495,19 +568,25 @@ function streamStep({
 
 /**
  * The process a step starts on: the live one, or a new one on the transcript
- * the plan names, or on a new transcript for a cold start. A one-off's keeps
- * no transcript, and is not among the live processes.
+ * the plan names, or on a new transcript for a cold start, or in place of
+ * either on the entry of the one written for a replay. A one-off's keeps no
+ * transcript, and is not among the live processes.
  */
 function startOn(
   plan: StepStart<ClaudeCodeSession>,
+  written: TranscriptEntry | undefined,
   persistent: string | undefined,
   slot: string | undefined,
   shape: SessionShape,
 ) {
   const open = (
-    start: TranscriptStart,
+    planned: TranscriptStart,
     claudeSessionId: string = randomUUID(),
   ) => {
+    const start: TranscriptStart =
+      written === undefined
+        ? planned
+        : { at: written.at, from: written.claudeSessionId, kind: "fork" };
     const created = new ClaudeCodeSession(
       slot ?? randomUUID(),
       shape,
@@ -575,15 +654,98 @@ function startOn(
   }
 }
 
+/** History of ours a step starts by replaying. */
+interface Replay {
+  /** The messages `onto` was written with. */
+  history: ReplayFrame[];
+  how: "native" | "text";
+  /**
+   * The transcript written with everything but the last message, when there
+   * is anything else.
+   */
+  onto?: TranscriptEntry;
+  /** The last message, which starts the step. */
+  send: ContentBlockParam[];
+}
+
 /**
- * The frames a resume, or a fork adding its parent's step, replays onto its
- * transcript, or a cold start in its place when what the request adds cannot
- * be told as frames.
+ * Whether this process met a Claude Code that passes over part of a
+ * transcript written for it. History goes to it as text from then on.
  */
-function withResumeFrames(plan: StepStart<ClaudeCodeSession>): {
-  frames: ReplayFrame[];
-  plan: StepStart<ClaudeCodeSession>;
-} {
+let passesOverHistory = false;
+
+/** Whether Claude Code answered without some of the history it was given. */
+async function lostHistory(
+  configDir: string | undefined,
+  executablePath: string,
+  replay: Replay | undefined,
+  { forkPoint, transcript }: ClaudeCodeSession,
+) {
+  if (
+    replay === undefined ||
+    forkPoint === undefined ||
+    transcript === undefined
+  ) {
+    return false;
+  }
+  const read = await unreadHistory(configDir, replay.history, {
+    at: forkPoint,
+    claudeSessionId: transcript.claudeSessionId,
+  });
+  if (read === undefined) {
+    console.warn(
+      `[claude-account] could not tell whether Claude Code read all of the history written for it`,
+    );
+    return false;
+  }
+  if (read.unread === 0) {
+    return false;
+  }
+  passesOverHistory = true;
+  reportReplayProblem(
+    "Claude Code left out part of the history written for it",
+    {
+      ...read,
+      claudeCode: executablePath,
+    },
+  );
+  return true;
+}
+
+/** Replays frames after an entry of a transcript, or on their own. */
+async function nativeReplay(
+  configDir: string | undefined,
+  frames: ReplayFrame[],
+  after?: TranscriptEntry,
+): Promise<Replay> {
+  const last = frames.at(-1);
+  if (last === undefined) {
+    throw new Error("There is nothing to replay.");
+  }
+  const history = frames.slice(0, -1);
+  if (history.length > 0 && passesOverHistory) {
+    throw new Error("This Claude Code passes over part of a transcript.");
+  }
+  return {
+    history,
+    how: "native",
+    // One message starts the step on the entry the plan names.
+    ...(frames.length > 1 && {
+      onto: await writeReplayTranscript(configDir, history, after),
+    }),
+    send: last.content,
+  };
+}
+
+/**
+ * What a resume, or a fork adding its parent's step, replays onto its
+ * transcript, or a cold start in its place when what the request adds cannot
+ * be told that way.
+ */
+async function withResumeReplay(
+  configDir: string | undefined,
+  plan: StepStart<ClaudeCodeSession>,
+): Promise<{ plan: StepStart<ClaudeCodeSession>; replay?: Replay }> {
   // A fork adding only said messages sends them as a turn; one adding its
   // parent's step replays it.
   if (
@@ -591,22 +753,26 @@ function withResumeFrames(plan: StepStart<ClaudeCodeSession>): {
     plan.kind === "cold" ||
     (plan.kind === "fork" && branchIsSaid(plan.messages))
   ) {
-    return { frames: [], plan };
+    return { plan };
   }
   try {
+    const frames = replayFrames(
+      plan.messages,
+      TOOL_PREFIX,
+      plan.kind === "resume" ? plan.awaitingToolCallIds : [],
+      plan.kind === "fork",
+    );
     return {
-      frames: replayFrames(
-        plan.messages,
-        TOOL_PREFIX,
-        plan.kind === "resume" ? plan.awaitingToolCallIds : [],
-        plan.kind === "fork",
-      ),
       plan,
+      replay: await nativeReplay(configDir, frames, {
+        at: plan.at,
+        claudeSessionId:
+          plan.kind === "fork" ? plan.from : plan.claudeSessionId,
+      }),
     };
   } catch (error) {
     const detail = `what follows its transcript cannot be replayed: ${String(error)}`;
     return {
-      frames: [],
       plan: {
         kind: "cold",
         why:
@@ -621,34 +787,22 @@ function withResumeFrames(plan: StepStart<ClaudeCodeSession>): {
 }
 
 /**
- * Starts a process that has seen nothing on the request's messages: natively,
- * as turns of its own, when the history can be told that way, else as the
- * lossy text of `coldStartContent`. Says which.
+ * How a process that has seen nothing is given the request's messages:
+ * natively, as turns of its own, when the history can be told that way, else
+ * as the lossy text of `coldStartContent`.
  */
-async function coldStart(
-  session: ClaudeCodeSession,
+async function coldReplay(
+  configDir: string | undefined,
   rest: LanguageModelV4Message[],
-): Promise<"native" | "text"> {
-  let frames: ReturnType<typeof replayFrames> | undefined;
+): Promise<Replay> {
   try {
-    frames = replayFrames(rest, TOOL_PREFIX);
+    return await nativeReplay(configDir, replayFrames(rest, TOOL_PREFIX));
   } catch (error) {
     console.warn(
       `[claude-account] native replay refused, replaying as text: ${String(error)}`,
     );
+    return { history: [], how: "text", send: coldStartContent(rest) };
   }
-  if (frames === undefined) {
-    session.send(coldStartContent(rest));
-    return "text";
-  }
-  const started = performance.now();
-  await session.replay(frames);
-  if (frames.length > 1) {
-    console.info(
-      `[claude-account] replayed ${frames.length} frames in ${Math.round(performance.now() - started)}ms`,
-    );
-  }
-  return "native";
 }
 
 /**

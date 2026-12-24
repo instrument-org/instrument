@@ -565,6 +565,7 @@ export const tabHostRows = {
 export const telemetryRows = {
   captureException: "notice",
   reportPlatformRefusal: "notice",
+  reportUnseenError: "notice",
 } as const satisfies RowTable<WorkspaceConfig>;
 
 /** Moving things to the Trash, and putting them back. */
@@ -902,6 +903,7 @@ export const WHY_IN_MAIN = {
   "config.refreshExpiredCredentials": "secret",
   "config.replaceRefusedCredential": "secret",
   "config.reportPlatformRefusal": "secret",
+  "config.reportUnseenError": "secret",
   "config.tablessPages.backToNoGroup": "main-store",
   "config.tablessPages.keep": "main-store",
   "config.trashItem": "electron",

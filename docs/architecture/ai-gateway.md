@@ -20,7 +20,7 @@ Provider configs (which carry the API keys) originate in Studio's main-process s
 
 Before changing the Claude account provider ([`providers/claude-account/`](../../packages/ai-gateway/src/lib/providers/claude-account)), whether resume, records, transcripts or CLI errors, read how the `opencode` and `t3code` references (`agent-reference get <name>`) handle the same problem, and describe what you take by mechanism only.
 
-A bump of `@anthropic-ai/claude-agent-sdk` moves the Claude Code release the app downloads, so it runs the provider's live suites first: `CLAUDE_ACCOUNT_LIVE=1 pnpm --filter @instrument-org/ai-gateway exec vitest run src/lib/providers/claude-account`, on a computer signed in to Claude Code. Among them, `model-list-requests.live.test.ts` fails when listing the account's models, which the app does every hour, sends a model request on the person's plan.
+A bump of `@anthropic-ai/claude-agent-sdk` moves the Claude Code release the app downloads, so it runs the provider's live suites first: `CLAUDE_ACCOUNT_LIVE=1 pnpm --filter @instrument-org/ai-gateway exec vitest run src/lib/providers/claude-account`, on a computer signed in to Claude Code. `replay-transcript-claude-code.test.ts` among them checks that the new release still reads the transcripts we write for it ([why](../findings/claude-agent-sdk-will-refuse-assistant-history.md)); it needs no sign-in, so CI and `scripts/land.sh` run it on a bump too. `model-list-requests.live.test.ts` fails when listing the account's models, which the app does every hour, sends a model request on the person's plan.
 
 ## The library
 

@@ -108,6 +108,12 @@ jobs:
         with:
           key: ${{ steps.transforms.outputs.cache-primary-key }}
           path: node_modules/.vitest-cache
+      # The one ai-gateway test that runs the real Claude Code. The Linux
+      # shards run it with its suite; Windows keeps transcripts under other
+      # folder names and runs another binary.
+      - if: ${{ !cancelled() && runner.os == 'Windows' && matrix.shard == 1 }}
+        name: Check Claude Code reads the transcripts we write
+        run: pnpm --filter @instrument-org/ai-gateway exec vitest run src/lib/providers/claude-account/replay-transcript-claude-code.test.ts
       # What each suite took, so balancing the shards never needs a failed
       # run's output to read it from.
       - if: ${{ !cancelled() }}

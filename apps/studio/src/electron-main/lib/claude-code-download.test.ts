@@ -151,6 +151,15 @@ describe("installedCopy", () => {
     fs.rmSync(path.join(root(), "2.1.286"), { recursive: true });
     expect(await installedCopy()).toBeUndefined();
   });
+
+  // Someone who goes back to an older version of the app has a Claude Code
+  // that version was never checked against.
+  it("never runs a copy newer than the wanted one", async () => {
+    place("2.1.301");
+    expect(await installedCopy()).toBeUndefined();
+    place("2.1.290");
+    expect(await installedCopy()).toBe(path.join(root(), "2.1.290", BINARY));
+  });
 });
 
 describe("currentCopy", () => {

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -22,6 +22,7 @@ const home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ask-home-")));
 for (const folder of ["Desktop", "Music"]) {
   mkdirSync(path.join(home, folder));
 }
+writeFileSync(path.join(home, "notes.md"), "");
 vi.spyOn(os, "homedir").mockReturnValue(home);
 
 // The folders macOS keeps to their own app, which a look inside as the app
@@ -108,6 +109,10 @@ describe("ask_permission", () => {
       "~/Music/Loops",
       "~",
       "~/notes.md",
+      // Not there, as a folder, a file or something inside one.
+      "~/Invoices",
+      "~/new.md",
+      "~/Invoices/2026/a.pdf",
       "Desktop",
     ]) {
       decided[target] = await ask(chatId, "folder", target);
@@ -135,11 +140,26 @@ describe("ask_permission", () => {
           "state": "asked",
           "target": "~/Desktop",
         },
+        "~/Invoices": {
+          "message": ""~/Invoices" does not exist, so no card can ask for it. List "~" to check the name. A new file or folder can't go directly in the home folder: make it in your work folder or in a folder the person already has.",
+          "state": "refused",
+          "why": "That file or folder doesn’t exist.",
+        },
+        "~/Invoices/2026/a.pdf": {
+          "message": ""~/Invoices" does not exist, so no card can ask for it. List "~" to check the name. A new file or folder can't go directly in the home folder: make it in your work folder or in a folder the person already has.",
+          "state": "refused",
+          "why": "That file or folder doesn’t exist.",
+        },
         "~/Music/Loops": {
           "agentTarget": "~/Music",
           "kind": "folder",
           "state": "asked",
           "target": "~/Music",
+        },
+        "~/new.md": {
+          "message": ""~/new.md" does not exist, so no card can ask for it. List "~" to check the name. A new file or folder can't go directly in the home folder: make it in your work folder or in a folder the person already has.",
+          "state": "refused",
+          "why": "That file or folder doesn’t exist.",
         },
         "~/notes.md": {
           "agentTarget": "~/notes.md",

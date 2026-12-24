@@ -19,8 +19,9 @@ export async function chatGrants(chatId: ChatId): Promise<ChatGrant[]> {
 }
 
 /**
- * Grants a chat a folder, read and write. A path already granted keeps the
- * grant it has, so a folder sent again keeps its access.
+ * Grants a chat a folder, read and write. A folder already granted keeps the
+ * grant it has. A grant of a file at the same path opens nothing in the
+ * folder, so the folder's takes its place.
  */
 export async function grantFolder({
   chatId,
@@ -62,8 +63,9 @@ async function addGrant(
   const wanted = AbsolutePathSchema.parse(path);
   let granted: ChatGrant | undefined;
   await updateChatPermissions(chatId, (held) => {
-    granted = held.grants.find((grant) => isGrantOf(grant, wanted));
-    if (granted) {
+    const there = held.grants.find((grant) => isGrantOf(grant, wanted));
+    if (there && (there.kind === undefined || kind === "file")) {
+      granted = there;
       return held;
     }
     granted = {
@@ -72,7 +74,10 @@ async function addGrant(
       path: wanted,
       source,
     };
-    return { ...held, grants: [...held.grants, granted] };
+    return {
+      ...held,
+      grants: [...held.grants.filter((grant) => grant !== there), granted],
+    };
   });
   if (!granted) {
     throw new Error(`${path} was not granted`);

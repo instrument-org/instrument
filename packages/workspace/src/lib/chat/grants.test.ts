@@ -9,7 +9,7 @@ import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config"
 import { chatDir } from "../record-folders";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { readChatPermissions } from "../permissions/rules";
-import { chatGrants, grantFolder } from "./grants";
+import { chatGrants, grantFile, grantFolder } from "./grants";
 
 let chatId: ChatId;
 let root: string;
@@ -47,6 +47,18 @@ describe("grantFolder", () => {
 
     expect(second).toEqual(first);
     expect(await chatGrants(chatId)).toEqual([first]);
+  });
+
+  // A file's grant opens its own path only, so kept for a folder now at that
+  // path it would leave every later yes opening nothing.
+  it("takes the place of a file's grant at the same path", async () => {
+    const notes = path.join(root, "Notes");
+    await grantFile({ chatId, path: notes, source: "card" });
+
+    const folder = await grantFolder({ chatId, path: notes, source: "card" });
+
+    expect(folder).not.toHaveProperty("kind");
+    expect(await chatGrants(chatId)).toEqual([folder]);
   });
 
   // Kept on this computer, not beside the chat: a grant names a folder here,

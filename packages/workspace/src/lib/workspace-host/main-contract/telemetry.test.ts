@@ -60,6 +60,34 @@ describe("what the host tells main about errors and drafts", () => {
     });
   });
 
+  it("reports an error no one sees in main as it was thrown, with where it happened", async () => {
+    const reported: unknown[][] = [];
+    const served = configOverPort({
+      captureException: () => undefined,
+      reportUnseenError: (...args) => {
+        reported.push(args);
+      },
+    });
+
+    served.reportUnseenError?.(
+      new Error("History left out", { cause: new QuotaError("cut short") }),
+      "claude-history",
+      { area: "ai-gateway", data: { given: 9, read: 7 } },
+    );
+
+    await expect.poll(() => reported.length).toBe(1);
+    const [error, surface, context] = reported[0] ?? [];
+    expect(error).toBeInstanceOf(Error);
+    expect(error).toMatchObject({
+      cause: { code: "QUOTA", message: "cut short" },
+      message: "History left out",
+    });
+    expect([surface, context]).toEqual([
+      "claude-history",
+      { area: "ai-gateway", data: { given: 9, read: 7 } },
+    ]);
+  });
+
   it("tells main of drafts and errors in the order the host said them", async () => {
     const messageId = StoreId.newMessageId();
     const told: string[] = [];

@@ -15,7 +15,10 @@ import {
   type ReasoningEffort,
   type VideoModelCache,
 } from "@instrument-org/ai-gateway";
-import { type CaptureExceptionFunction } from "@instrument-org/shared";
+import {
+  type CaptureContext,
+  type CaptureExceptionFunction,
+} from "@instrument-org/shared";
 
 import { type HistoryAction } from "./lib/actions/schema";
 import { type AppSettings } from "./lib/app-settings";
@@ -880,6 +883,16 @@ export interface WorkspaceConfig {
   platformSearchRequest?: () => Promise<PlatformSearchRequest | undefined>;
   /** Told about each hosted request our platform refused (no plan, a spent window). */
   reportPlatformRefusal?: ReportPlatformRefusal;
+  /**
+   * Told of an error the person has no sign of, such as a Claude Code that
+   * leaves out a chat's history, which is sent at once where they have error
+   * reports sent automatically. `surface` names where it happened.
+   */
+  reportUnseenError?: (
+    error: unknown,
+    surface: string,
+    context?: CaptureContext,
+  ) => void;
   registryDir: AbsolutePath;
   rootDir: WorkspaceDir;
   /**

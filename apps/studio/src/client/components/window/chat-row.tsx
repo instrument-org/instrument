@@ -16,6 +16,7 @@ import {
   useWindowPlaces,
 } from "@/client/hooks/use-open-target";
 import { PlaceItems } from "./place-items";
+import { DraftWord } from "./draft-word";
 import { withoutPathQuotes } from "@/client/lib/path-text";
 import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
@@ -275,11 +276,7 @@ export function ChatRow({
         />
         {isTitleAtWork && <ShimmerSweep text={chat.title} />}
       </span>
-      {hasDraft && (
-        <span className="shrink-0 text-[13px] text-error-700 dark:text-error-300">
-          Draft
-        </span>
-      )}
+      {hasDraft && <DraftWord />}
       {/* A one-line row has no line for the question or the stop, and here
         no mark. */}
       {density === "one" &&

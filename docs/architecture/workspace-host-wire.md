@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-106 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+107 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -95,6 +95,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `config.refreshExpiredCredentials` | call | secret |
 | `config.replaceRefusedCredential` | call | secret |
 | `config.reportPlatformRefusal` | notice | secret |
+| `config.reportUnseenError` | notice | secret |
 | `config.tablessPages.backToNoGroup` | notice | main-store |
 | `config.tablessPages.keep` | notice | main-store |
 | `config.trashItem` | call | electron |

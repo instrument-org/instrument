@@ -30,6 +30,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A task cannot look at what it drew](a-task-cannot-look-at-what-it-drew.md): harness gap fixed in 95af4cfc3 (`hasNoWindow`;
 - [A copier started from Terminal or SSH cannot ask iCloud to download](a-terminal-launched-copier-cannot-ask-icloud-to-download.md): open, affects testing only.
 - [A thumbnail request nobody wants is still drawn](a-thumbnail-request-nobody-wants-is-still-drawn.md): contained, checked 2026-10-27.
+- [A utility process with one inherited stream crashes main on Windows](a-utility-process-with-one-inherited-stream-crashes-windows.md): fixed for the workspace host, which ignores stdout and pipes stderr.
 - [A context or prop value the React Compiler cannot keep renders everything that reads it](a-value-the-react-compiler-cannot-keep.md): open, recorded 2026-12-19.
 - [A window stuck above other apps that macOS reports as normal](a-window-stuck-above-other-apps.md): open, seen twice, on 2.1.0-beta.22 (macOS 27.0) and 3.0.10-beta.0 (macOS 27.0.1, 2026-12-10), and not reproduced.
 - [Acting on another device through file sync: claims, at most once, and what it means for sends to other computers](acting-on-another-device-through-file-sync.md): research.
@@ -62,7 +63,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A ChatGPT account cannot generate images, so a plan-only user has no image tool](chatgpt-account-cannot-generate-images.md): known, by design upstream.
 - [OpenAI models cite our search results in ChatGPT's private-use encoding, and the fix costs more than the bug](chatgpt-citation-markers-in-model-output.md): known, deliberately not fixed.
 - [A ChatGPT account's default thinking level is its own](chatgpt-default-reasoning-level-differs-by-account.md): working as designed, measured 2026-12-16 on 3.1.3;
-- [The Claude Agent SDK is going to refuse the history a Claude account chat replays](claude-agent-sdk-will-refuse-assistant-history.md): open, checked 2026-12-23.
+- [The Claude Agent SDK is going to refuse the history a Claude account chat replays](claude-agent-sdk-will-refuse-assistant-history.md): contained, checked 2026-12-23 against Agent SDK 0.3.354, which we pin, and 0.3.357.
 - [The tab groups introduction shows over setup's notifications step](coach-marks-show-over-setup.md): resolved: the window counts a page setup holds on screen as setup being up, and the introduction waits under setup.
 - [Command-drag never drops in Electron on the Mac](command-drag-never-drops-in-electron-on-mac.md)
 - [Connector authentication: technical notes](connector-authentication-technical-notes.md): reference, partly overtaken.

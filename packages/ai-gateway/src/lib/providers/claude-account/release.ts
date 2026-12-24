@@ -21,11 +21,11 @@ const ManifestSchema = z.object({
 
 /**
  * The oldest Claude Code this build runs. When a session's process starts over,
- * the provider hands the new one the conversation as turns of its own, and an
- * older build took them in the wrong order (2.1.220 did); 2.1.285 is the
- * oldest that replay was checked against, on macOS and Windows.
+ * the provider hands the new one the conversation as a transcript it wrote
+ * itself (`replay-transcript.ts`), in Claude Code's undocumented format;
+ * 2.1.285 is the oldest that was checked against.
  */
-export const OLDEST_CLAUDE_CODE = "2.1.285";
+const OLDEST_CLAUDE_CODE = "2.1.285";
 
 /** Orders two Claude Code versions, `2.1.285` before `2.1.300`. */
 export function compareClaudeCodeVersions(a: string, b: string) {

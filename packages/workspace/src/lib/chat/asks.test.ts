@@ -1,3 +1,4 @@
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { expect, it, vi } from "vitest";
@@ -33,9 +34,13 @@ const settings = {
   dangerouslyAllowEveryFolder: false,
 };
 
+/** A home folder on this disk, with a Documents folder and a file in it. */
+const home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "asks-home-")));
+mkdirSync(path.join(home, "Documents"));
+writeFileSync(path.join(home, "notes.md"), "");
+
 it("names the folder to ask for, and raises no card itself", async () => {
   const chatId = createMockChatConfig(ChatIdSchema.parse("asks-test"));
-  const home = os.homedir();
   const rules = {
     ...rulesFor({ home, settings }),
     asker: { chatId, sessionId: StoreId.newSessionId() },
@@ -232,7 +237,6 @@ it("stops counting a session as waiting once it asks with a call that ends its t
 });
 
 it("never asks for the home folder whole, and asks for a file directly in it alone", () => {
-  const home = os.homedir();
   const refusalFor = (hostPath: string, isDirectory: boolean) =>
     ruleRefusal({
       hostPath,

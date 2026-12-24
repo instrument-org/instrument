@@ -30,7 +30,11 @@ import {
   type StartValues,
 } from "../protocol";
 import { tabHostFromMain } from "./tab-host";
-import { captureFromHost, telemetryFromMain } from "./telemetry";
+import {
+  captureFromHost,
+  reportUnseenFromHost,
+  telemetryFromMain,
+} from "./telemetry";
 import { trashFromMain } from "./trash";
 
 /** Main's services as the workspace reaches them (`mainClient()`). */
@@ -67,7 +71,8 @@ function serveMain({
  * What main serves the host for the workspace config it built, or the
  * input it builds it from, and for its services where given: each config
  * row calls `config`'s own function, but for an exception the host
- * captured, which is rebuilt from how it crossed (`captureFromHost`). A
+ * captured or reports, which is rebuilt from how it crossed
+ * (`captureFromHost`, `reportUnseenFromHost`). A
  * notice that fails is captured through `config.captureException`.
  */
 export function serveConfigAsMain(
@@ -84,6 +89,7 @@ export function serveConfigAsMain(
     config: {
       ...config,
       captureException: captureFromHost(config.captureException),
+      reportUnseenError: reportUnseenFromHost(config.reportUnseenError),
     },
     ...(services && { services }),
   });

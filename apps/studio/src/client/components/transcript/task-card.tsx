@@ -5,6 +5,7 @@ import {
   type StoreId,
   turnsOf,
 } from "@instrument-org/workspace/client";
+import { ArrowDownIcon } from "@phosphor-icons/react/ArrowDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { PauseIcon } from "@phosphor-icons/react/Pause";
 import { StopIcon } from "@phosphor-icons/react/Stop";
@@ -14,6 +15,7 @@ import { type ReactNode, use, useState } from "react";
 
 import { ChatBox, ChatBoxHead } from "../chat-box";
 import { WorkingMark } from "../icons/working-mark";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ShimmerSweep } from "../shimmer-sweep";
 import { WarningMark } from "../warning-mark";
 import { taskHref } from "../window/tab-location";
@@ -202,7 +204,9 @@ function LiveTaskCard({
           <PauseIcon className="size-4 text-faint-foreground" />
         ) : facts?.stopped ? (
           <StopCircleIcon className="size-4 text-faint-foreground" />
-        ) : facts?.handedOn || facts?.gone ? null : (
+        ) : facts?.handedOn ? (
+          <ContinuedMark />
+        ) : facts?.gone ? null : (
           // Only a task that finished wears the check.
           <CheckIcon className="size-4 text-faint-foreground" />
         )
@@ -233,6 +237,25 @@ function LiveTaskCard({
         )}
       </AnimatePresence>
     </TaskCardFace>
+  );
+}
+
+/** The mark of a card whose task went on in a later card, named on hover. */
+function ContinuedMark() {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* Over the button's reach, so it answers the pointer. */}
+        <span
+          aria-label="Continued below"
+          className="relative z-10 flex"
+          role="img"
+        >
+          <ArrowDownIcon className="size-4 text-faint-foreground" />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>Continued below</TooltipContent>
+    </Tooltip>
   );
 }
 

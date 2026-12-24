@@ -12,16 +12,20 @@ export function SystemPicture({
   className,
   fallback,
   hostPath,
+  version,
 }: {
   className?: string;
   fallback: ReactNode;
   hostPath: string;
+  /** Which bytes it is a picture of (`getComputerFileUrl`). */
+  version: number | string;
 }) {
   const { resolvedTheme } = useTheme();
   const picture = getComputerThumbnailUrl({
     hostPath,
     size: 512,
     theme: resolvedTheme,
+    version,
   });
   const [failed, setFailed] = useState<string>();
   const [loaded, setLoaded] = useState<string>();

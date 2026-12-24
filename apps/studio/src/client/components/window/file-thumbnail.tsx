@@ -1,3 +1,4 @@
+import { useShownSince } from "@/client/hooks/use-shown-since";
 import { FileViewer } from "@/client/components/file-viewer";
 import { useTheme } from "@/client/components/theme-provider";
 import {
@@ -36,11 +37,12 @@ export function FileThumbnail({
   version?: string;
 }) {
   const { resolvedTheme } = useTheme();
+  const since = useShownSince();
   const picture = getComputerThumbnailUrl({
     hostPath,
     size: 512,
     theme: resolvedTheme,
-    version,
+    version: version ?? since,
   });
   const [failed, setFailed] = useState<string>();
   const { ref, src } = useSeenSrc(
@@ -70,7 +72,8 @@ export function FileThumbnail({
         file={{
           filename: name,
           hostPath,
-          url: url ?? getComputerFileUrl({ hostPath }),
+          url:
+            url ?? getComputerFileUrl({ hostPath, version: version ?? since }),
         }}
         silent
       />

@@ -1,3 +1,4 @@
+import { useShownSince } from "@/client/hooks/use-shown-since";
 import { shownName } from "@instrument-org/shared";
 import { displayLocale } from "@/client/lib/display-locale";
 import { computerHiddenFilesAtom } from "@/client/atoms/window";
@@ -335,7 +336,7 @@ export function PathInfo({
   const name = shownName(hostPath);
   const picture =
     kind === "file" ? (
-      // Asked for by its path alone, so the address does not change as
+      // Asked for as of when it is shown, so the address does not change as
       // the file's details arrive and the picture loads once.
       <LargePicture hostPath={hostPath} name={name} />
     ) : null;
@@ -402,6 +403,7 @@ function LargePicture({ hostPath, name }: { hostPath: string; name: string }) {
     hostPath,
     size: 512,
     theme: resolvedTheme === "dark" ? "dark" : "light",
+    version: useShownSince(),
   });
   const [failed, setFailed] = useState<string | undefined>();
   const [loaded, setLoaded] = useState<string | undefined>();

@@ -24,7 +24,7 @@ import {
   fetchedImageSrc,
   useFileImageKinds,
 } from "@/client/hooks/use-file-image-kinds";
-import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import { getComputerFileAddress } from "@/client/lib/computer-file-url";
 import { type ImageSourceKind } from "@/client/lib/image-policy";
 import { registerFileFlush } from "@/client/lib/file-flush";
 import { fileUrlOf, hostPathOfFileUrl } from "@/shared/file-url";
@@ -638,7 +638,7 @@ function resolveImageSrc(src: string, folder: string): string {
       path = undefined;
     }
   }
-  return path === undefined ? "" : getComputerFileUrl({ hostPath: path });
+  return path === undefined ? "" : getComputerFileAddress(path);
 }
 
 /** How long the editor keeps where it found an image, so one in a paragraph being typed in is not looked for on every key. */
@@ -667,7 +667,7 @@ function imageFinder(
     const url = rpcClient.files.findImage
       .call({ file: hostPath, src: path })
       .then(
-        (image) => getComputerFileUrl({ hostPath: image.path }),
+        (image) => getComputerFileAddress(image.path),
         () => resolved,
       );
     found.set(src, { at: Date.now(), url });

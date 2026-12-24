@@ -1,4 +1,5 @@
 import {
+  getComputerFileAddress,
   getComputerFileUrl,
   resolveComputerFileBase,
 } from "@/client/lib/computer-file-url";
@@ -79,7 +80,7 @@ const shown = (view: { dom: HTMLElement }) =>
 
 it("loads a picture once its file is written", async () => {
   const view = await openMarkdownEditor("![shot](shot.png)\n", {
-    resolveSrc: () => getComputerFileUrl({ hostPath: "/no-such/shot.png" }),
+    resolveSrc: () => getComputerFileAddress("/no-such/shot.png"),
   });
   await vi.waitFor(() => {
     expect(
@@ -100,7 +101,7 @@ it("loads a picture once its file is written", async () => {
 
 it("loads a picture again when its file is written over", async () => {
   const view = await openMarkdownEditor("![icon](icon.png)\n", {
-    resolveSrc: () => getComputerFileUrl({ hostPath: ICON }),
+    resolveSrc: () => getComputerFileAddress(ICON),
   });
   fileIs({ modifiedAt: 42 });
   await vi.waitFor(() => {
@@ -120,7 +121,7 @@ it("loads a picture again when its file is written over", async () => {
 it("says which file an <img> in HTML is missing, and loads it once written", async () => {
   const view = await openMarkdownEditor(
     '<p align="center"><img src="shot.png" alt="A shot"></p>\n',
-    { resolveSrc: () => getComputerFileUrl({ hostPath: "/no-such/shot.png" }) },
+    { resolveSrc: () => getComputerFileAddress("/no-such/shot.png") },
   );
   await vi.waitFor(() => {
     expect(view.dom.querySelector(".md-html-image-missing")?.textContent).toBe(
@@ -149,7 +150,7 @@ it("says a picture whose file iCloud Drive hasn't delivered is waiting for it", 
       : fetch(input, init),
   );
   const view = await openMarkdownEditor("![shot](shot.png)\n", {
-    resolveSrc: () => getComputerFileUrl({ hostPath: "/no-such/shot.png" }),
+    resolveSrc: () => getComputerFileAddress("/no-such/shot.png"),
   });
   await vi.waitFor(() => {
     expect(view.dom.querySelector(".md-image-missing")?.textContent).toBe(

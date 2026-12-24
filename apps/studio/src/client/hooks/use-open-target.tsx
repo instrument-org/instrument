@@ -54,7 +54,7 @@ import { safe } from "@orpc/client";
 import { useStore } from "jotai";
 import { useContext } from "react";
 import { toast } from "@/client/lib/toast";
-import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import { getComputerFileAddress } from "@/client/lib/computer-file-url";
 import {
   fileAbsenceAt,
   fileNotHereLine,
@@ -598,7 +598,7 @@ export function useFileRowRuns() {
               found === undefined
                 ? undefined
                 : await fileAbsenceAt(
-                    getComputerFileUrl({ hostPath: found }),
+                    getComputerFileAddress(found),
                     AbortSignal.timeout(FILE_ABSENCE_ASK_MS),
                   ).catch(() => undefined);
             toast.error(fileNotHereLine(absent), { cause: error });

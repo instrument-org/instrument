@@ -1,6 +1,6 @@
 import { FilePicture } from "@/client/components/window/file-picture";
 import { useImageArrival } from "@/client/hooks/use-image-arrival";
-import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import { useWatchedFileUrl } from "@/client/hooks/use-watched-file-url";
 import { hostPathOfFileUrl } from "@/shared/file-url";
 import {
   markIconlessThisSession,
@@ -226,35 +226,52 @@ export function PageFavicon({
   }
   const filePath = hostPathOfFileUrl(url);
   if (filePath !== undefined) {
-    // The icon a local page names is a file beside it, which the renderer
-    // reads through the computer's file channel rather than at its address.
-    const iconPath = hostPathOfFileUrl(favicon);
-    const iconSrc =
-      iconPath === undefined ? "" : getComputerFileUrl({ hostPath: iconPath });
-    if (iconSrc && failed !== iconSrc) {
-      return (
-        <img
-          alt=""
-          className={cn("size-4 shrink-0 rounded-sm", className)}
-          draggable={false}
-          onError={() => {
-            setFailed(iconSrc);
-          }}
-          src={iconSrc}
-        />
-      );
-    }
     return (
-      <FilePicture
-        className={cn("size-4 shrink-0", className)}
-        hostPath={filePath}
-        name={shownName(filePath)}
+      <LocalPageIcon
+        className={className}
+        filePath={filePath}
+        iconPath={hostPathOfFileUrl(favicon)}
       />
     );
   }
   return (
     <GlobeIcon
       className={cn("size-4 shrink-0 text-muted-foreground", className)}
+    />
+  );
+}
+
+/**
+ * The icon a page on this computer names, a file beside it which the renderer
+ * reads through the computer's file channel rather than at its address, at
+ * each version of it; the page's own picture where it names none that loads.
+ */
+function LocalPageIcon({
+  className,
+  filePath,
+  iconPath,
+}: {
+  className?: string;
+  filePath: string;
+  iconPath: string | undefined;
+}) {
+  const src = useWatchedFileUrl(iconPath);
+  const [failed, setFailed] = useState<string>();
+  return src && failed !== src ? (
+    <img
+      alt=""
+      className={cn("size-4 shrink-0 rounded-sm", className)}
+      draggable={false}
+      onError={() => {
+        setFailed(src);
+      }}
+      src={src}
+    />
+  ) : (
+    <FilePicture
+      className={cn("size-4 shrink-0", className)}
+      hostPath={filePath}
+      name={shownName(filePath)}
     />
   );
 }

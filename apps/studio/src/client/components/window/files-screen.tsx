@@ -11,7 +11,11 @@ import {
   useWatchedFileGone,
   useWatchedFileUrl,
 } from "@/client/hooks/use-watched-file-url";
-import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import {
+  getComputerFileAddress,
+  getComputerFileUrl,
+  KEPT_COPY,
+} from "@/client/lib/computer-file-url";
 import { fileUrlOf } from "@/shared/file-url";
 import { COMPUTER_FILE_REFUSAL_HEADER } from "@/shared/computer-file-refusal";
 import { getFileType } from "@/shared/get-file-type";
@@ -720,7 +724,7 @@ export function FilesScreen({
             file={{
               filename: shownName(copy),
               hostPath: copy,
-              url: getComputerFileUrl({ hostPath: copy }),
+              url: getComputerFileUrl({ hostPath: copy, version: KEPT_COPY }),
             }}
           />
         </ShownVersion>
@@ -859,7 +863,7 @@ export function FilesScreen({
  */
 async function firstByteOf(hostPath: string, signal: AbortSignal) {
   try {
-    return await fetch(getComputerFileUrl({ hostPath }), {
+    return await fetch(getComputerFileAddress(hostPath), {
       headers: { Range: "bytes=0-0" },
       signal,
     });

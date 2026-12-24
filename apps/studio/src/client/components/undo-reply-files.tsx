@@ -1,3 +1,4 @@
+import { KEPT_COPY } from "@/client/lib/computer-file-url";
 import { shownName } from "@instrument-org/shared";
 import { folderOf } from "@/shared/window/host-path";
 import { FileRowPicture } from "@/client/components/file-row-picture";
@@ -166,7 +167,7 @@ export function UndoReplyFiles({
                       version={undoable.dataUpdatedAt}
                     />
                     <ArrowRightIcon className="size-3 text-muted-foreground" />
-                    <FileRowPicture hostPath={copy} />
+                    <FileRowPicture hostPath={copy} version={KEPT_COPY} />
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-sm">{shownName(file)}</p>

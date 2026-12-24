@@ -32,7 +32,7 @@ import {
   fileAbsenceLabel,
   useFilePresence,
 } from "@/client/hooks/use-file-presence";
-import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import { getComputerFileAddress } from "@/client/lib/computer-file-url";
 import { shownName, expandHomePath } from "@instrument-org/shared";
 import { type TypedPath, typedFileName } from "@/shared/typed-path";
 import { fileHref, folderHref, missingPathHref } from "@/shared/computer-href";
@@ -75,7 +75,7 @@ function fileUrlOf(path: TypedPath) {
     window.electron.process.platform === "win32"
       ? /^(?:[a-z]:[\\/]|\\\\)/i.test(hostPath)
       : hostPath.startsWith("/");
-  return isHostPath ? getComputerFileUrl({ hostPath }) || undefined : undefined;
+  return isHostPath ? getComputerFileAddress(hostPath) || undefined : undefined;
 }
 
 /**

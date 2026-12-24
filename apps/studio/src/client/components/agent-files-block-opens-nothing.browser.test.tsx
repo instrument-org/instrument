@@ -29,7 +29,8 @@ vi.mock("@/client/hooks/use-host-paths", () => ({
 vi.mock("@/client/hooks/use-computers-holding", () => ({
   useComputersHolding: () => ({}),
 }));
-vi.mock("@/client/lib/computer-file-url", () => ({
+vi.mock(import("@/client/lib/computer-file-url"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getComputerFileUrl: ({ hostPath }: { hostPath: string }) =>
     `http://files.example.test${hostPath}`,
   getComputerThumbnailUrl: () => "",

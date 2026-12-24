@@ -1,3 +1,4 @@
+import { useShownSince } from "@/client/hooks/use-shown-since";
 import { MARKDOWN_EXTENSIONS as MARKDOWN } from "@instrument-org/shared";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
 import { cn } from "@/client/lib/utils";
@@ -357,11 +358,12 @@ function FilePicture({
   picture: WorkCardPicture;
 }) {
   const { resolvedTheme } = useTheme();
+  const since = useShownSince();
   const src = getComputerThumbnailUrl({
     hostPath: place,
     size: 1024,
     theme: resolvedTheme,
-    ...(version !== undefined && { version }),
+    version: version ?? since,
   });
   const [shown, setShown] = useState<{ place: string; src: string }>();
   useEffect(() => {

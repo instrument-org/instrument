@@ -1,3 +1,4 @@
+import { useShownSince } from "@/client/hooks/use-shown-since";
 import { shownName } from "@instrument-org/shared";
 import { CircleDashedIcon } from "@phosphor-icons/react/CircleDashed";
 import {
@@ -182,6 +183,7 @@ export function LeadTile({
 /** The thumbnail of a file that is an image on this computer, and what to do when it doesn't load; no `src` for anything else. */
 function useOwnPicture({ isFolder, isThere, path, version }: FileSubject) {
   const theme = useScreenTheme();
+  const since = useShownSince();
   const [failed, setFailed] = useState(false);
   const isImage =
     isThere &&
@@ -193,7 +195,12 @@ function useOwnPicture({ isFolder, isThere, path, version }: FileSubject) {
     },
     src:
       isImage && !failed
-        ? getComputerThumbnailUrl({ hostPath: path, size: 512, theme, version })
+        ? getComputerThumbnailUrl({
+            hostPath: path,
+            size: 512,
+            theme,
+            version: version ?? since,
+          })
         : "",
   };
 }

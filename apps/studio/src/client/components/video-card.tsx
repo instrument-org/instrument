@@ -4,6 +4,7 @@ import { useFilePresence } from "@/client/hooks/use-file-presence";
 import {
   getComputerFileUrl,
   getComputerThumbnailUrl,
+  versionOfComputerFileUrl,
 } from "@/client/lib/computer-file-url";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
@@ -126,7 +127,7 @@ export function VideoCard({
     hostPath,
     size: 1024,
     theme: resolvedTheme,
-    version: URL.parse(url)?.searchParams.get("version") ?? undefined,
+    version: versionOfComputerFileUrl(url),
   });
   const [failedStill, setFailedStill] = useState<string>();
   const hasStill = still !== "" && failedStill !== still;

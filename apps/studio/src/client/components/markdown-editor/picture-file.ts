@@ -1,4 +1,5 @@
 import {
+  getComputerFileAddress,
   getComputerFileUrl,
   hostPathOfComputerFileUrl,
 } from "@/client/lib/computer-file-url";
@@ -46,7 +47,7 @@ export function followPictureFile(
   let waitingSince: number | undefined;
   const lookAgain = () => {
     clearTimeout(recheck);
-    void fileAbsenceAt(getComputerFileUrl({ hostPath }), controller.signal)
+    void fileAbsenceAt(getComputerFileAddress(hostPath), controller.signal)
       .then((found) => {
         if (controller.signal.aborted) {
           return;

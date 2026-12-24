@@ -28,7 +28,7 @@ import {
 import { VersionMark, VersionTag } from "@/client/components/version-tag";
 import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
-import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import { getComputerFileUrl, KEPT_COPY } from "@/client/lib/computer-file-url";
 import { getFileType } from "@/shared/get-file-type";
 import { takeInFileWrites } from "@/client/lib/live-file";
 import { aboutFile, fileLine } from "@/client/components/toast-leads";
@@ -286,7 +286,10 @@ function VersionRow({
           <img
             alt=""
             className="size-full object-cover"
-            src={getComputerFileUrl({ hostPath: version.copy })}
+            src={getComputerFileUrl({
+              hostPath: version.copy,
+              version: KEPT_COPY,
+            })}
           />
         ) : version.copy !== undefined &&
           getFileType({ filename: name }) === "unknown" ? (
@@ -296,6 +299,7 @@ function VersionRow({
             className="size-full"
             fallback={mark}
             hostPath={version.copy}
+            version={KEPT_COPY}
           />
         ) : (
           mark
@@ -535,7 +539,7 @@ function VersionModeRow({
             file={{
               filename: name,
               hostPath: copy,
-              url: getComputerFileUrl({ hostPath: copy }),
+              url: getComputerFileUrl({ hostPath: copy, version: KEPT_COPY }),
             }}
             menuComponents={dropdownMenuComponents}
           />

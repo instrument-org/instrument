@@ -10,7 +10,9 @@ import { FilePicture } from "./file-picture";
 const pictureUrl = vi.hoisted(() =>
   vi.fn<(asked: { version: number | string }) => string>(),
 );
-vi.mock("@/client/lib/computer-file-url", () => ({
+vi.mock(import("@/client/lib/computer-file-url"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  getComputerFileAddress: (hostPath: string) => hostPath,
   getComputerFileUrl: ({ hostPath }: { hostPath: string }) => hostPath,
   getComputerThumbnailUrl: pictureUrl,
   thumbnailUrlAtSize: (url: string) => url,

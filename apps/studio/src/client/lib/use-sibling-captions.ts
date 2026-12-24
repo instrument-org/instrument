@@ -1,7 +1,7 @@
 import { nameOnDisk } from "@instrument-org/shared";
 import { useQuery } from "@tanstack/react-query";
 
-import { getComputerFileUrl } from "./computer-file-url";
+import { getComputerFileAddress } from "./computer-file-url";
 import {
   captionCandidates,
   type SiblingCaptions,
@@ -18,7 +18,7 @@ async function readSiblingCaptions(
   signal: AbortSignal,
 ): Promise<null | SiblingCaptions> {
   for (const candidate of captionCandidates(hostPath)) {
-    const url = getComputerFileUrl({ hostPath: candidate });
+    const url = getComputerFileAddress(candidate);
     if (!url) {
       return null;
     }

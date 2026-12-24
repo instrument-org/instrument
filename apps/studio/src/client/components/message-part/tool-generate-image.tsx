@@ -643,5 +643,7 @@ function useChatImageSrc(
   const hostPath = useHostPaths(id, filePath === undefined ? [] : [filePath])[
     filePath ?? ""
   ];
-  return hostPath ? getComputerFileUrl({ hostPath, version: modifiedAt }) : "";
+  return hostPath && modifiedAt !== undefined
+    ? getComputerFileUrl({ hostPath, version: modifiedAt })
+    : "";
 }

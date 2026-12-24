@@ -1,3 +1,4 @@
+import { useShownSince } from "@/client/hooks/use-shown-since";
 import { lookAtAtom, lookTargetOf } from "@/client/components/window/look-at";
 import { appendToPromptAtom } from "@/client/atoms/prompt-value";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
@@ -712,7 +713,8 @@ const ChatFileLink = ({
   /** The place in a page's file the link named, its query and fragment. */
   place?: string;
 }) => {
-  const { chatId } = useContext(MarkdownChatContext);
+  const { assetVersion, chatId } = useContext(MarkdownChatContext);
+  const since = useShownSince();
   const filePath = chatFilePathFromHref(href);
   const filename = shownName(filePath);
   // A link to a page in a PDF opens the file there, and one to a place in a
@@ -834,7 +836,7 @@ const ChatFileLink = ({
     filename,
     hostPath,
     chatFile: { filePath, chatId },
-    url: getComputerFileUrl({ hostPath }),
+    url: getComputerFileUrl({ hostPath, version: assetVersion ?? since }),
   };
 
   return (
@@ -1240,6 +1242,7 @@ const MarkdownImage = ({
   ) => void;
 }) => {
   const { assetVersion, isStreaming, chatId } = useContext(MarkdownChatContext);
+  const since = useShownSince();
   const isLone = useContext(LonePictureContext);
   const [failedSrc, setFailedSrc] = useState<null | string>(null);
   const hostPath = useTranscriptHostPaths(filePath ? [filePath] : [], chatId)[
@@ -1259,7 +1262,7 @@ const MarkdownImage = ({
     filePath === undefined
       ? (documentPictureSrc ?? src)
       : hostPath
-        ? getComputerFileUrl({ hostPath, version: assetVersion })
+        ? getComputerFileUrl({ hostPath, version: assetVersion ?? since })
         : undefined;
 
   if (resolvedSrc === undefined) {

@@ -1,3 +1,4 @@
+import { useShownSince } from "@/client/hooks/use-shown-since";
 import { shownName } from "@instrument-org/shared";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
@@ -11,7 +12,7 @@ import {
   useOpenGestures,
 } from "@/client/hooks/use-open-target";
 import { useShowChatFile } from "@/client/hooks/use-show-chat-file";
-import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import { getComputerFileUrl, KEPT_COPY } from "@/client/lib/computer-file-url";
 import { getFileKindLabel, getFileType } from "@/shared/get-file-type";
 import { cn } from "@/client/lib/utils";
 import {
@@ -176,6 +177,7 @@ export function FilePathsGrid({
     setWasHeld(true);
   }
   const { assetVersion, chatId } = useContext(MarkdownChatContext);
+  const since = useShownSince();
   const versions = useContext(CardFileVersionsContext);
   const layout = useContext(FilesLayoutContext);
   const showChatFile = useShowChatFile();
@@ -221,7 +223,7 @@ export function FilePathsGrid({
         filename: shownName(filePath),
         hostPath: version.copy,
         chatFile: { filePath: version.copy, chatId },
-        url: getComputerFileUrl({ hostPath: version.copy }),
+        url: getComputerFileUrl({ hostPath: version.copy, version: KEPT_COPY }),
       };
     }
     const hostPath = hostPaths[filePath];
@@ -232,7 +234,7 @@ export function FilePathsGrid({
       filename: shownName(filePath),
       hostPath,
       chatFile: { filePath, chatId },
-      url: getComputerFileUrl({ hostPath, version: assetVersion }),
+      url: getComputerFileUrl({ hostPath, version: assetVersion ?? since }),
     };
   };
 

@@ -1904,11 +1904,16 @@ export class RecordsCopy implements DevicesCopy {
       void this.#fetch(file);
       return "later";
     }
-    await placeNew(
+    const placed = await placeNew(
       this.localPath(file),
       (temp) => this.#copyFromFolder(file, temp, stats.size),
       this.#makeLocalDir,
     );
+    // Written here meanwhile: that is the file, still to be sent.
+    if (!placed) {
+      this.wrote(file);
+      return "same";
+    }
     const bytes = await fs.promises.readFile(this.localPath(file));
     this.#positions.set(file, { size: bytes.length, tail: wholeHash(bytes) });
     this.#takenIn.set(file, { mtimeMs: stats.mtimeMs, size: stats.size });
@@ -3018,25 +3023,33 @@ async function makeDirs(dir: string): Promise<void> {
  * one, never over one that appeared meanwhile: a write here that got in
  * first is kept, and sending settles the two. The file is on disk before
  * it takes its name, so one a power loss cut short is never read as whole.
- * `makeDir` makes its folder.
+ * `makeDir` makes its folder. False when one was there first.
  */
 async function placeNew(
   file: string,
   fill: (temp: string) => Promise<void>,
   makeDir: (dir: string) => Promise<void> = makeDirs,
-): Promise<void> {
+): Promise<boolean> {
   await makeDir(path.dirname(file));
   const temp = tempBeside(file);
   try {
     await fill(temp);
     await syncFile(temp);
-    await fs.promises.link(temp, file).catch((error: unknown) => {
-      if (
-        !(error instanceof Error && "code" in error && error.code === "EEXIST")
-      ) {
-        throw error;
-      }
-    });
+    return await fs.promises.link(temp, file).then(
+      () => true,
+      (error: unknown) => {
+        if (
+          !(
+            error instanceof Error &&
+            "code" in error &&
+            error.code === "EEXIST"
+          )
+        ) {
+          throw error;
+        }
+        return false;
+      },
+    );
   } finally {
     await fs.promises.rm(temp, { force: true });
   }

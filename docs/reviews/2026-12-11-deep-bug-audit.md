@@ -209,13 +209,13 @@ Added after a second reader spot-checked D, I, J, L, M, O, W, AF and AH against 
 
 ### Y. `RecordsCopy.#takeInOwnWhole` stamps a concurrent local write's hash as already sent after `placeNew` loses an `EEXIST` race
 
-- Status: open
+- Status: fixed
 - Impact: medium-high (permanent split-brain for `tab-groups.json`, `chat-list.json`, `status.json`, `state.<device>.json`, or handoff notes until rewritten)
 - Fix size: tiny
 - Where: [records-copy.ts:1745-1778](/packages/workspace/src/lib/local-records/records-copy.ts#L1745-L1778), [records-copy.ts:2781-2801](/packages/workspace/src/lib/local-records/records-copy.ts#L2781-L2801)
 - What: `placeNew` swallows `EEXIST` when main wrote `B_new` concurrently with seeding `B_old` from the workspace folder, but `#takeInOwnWhole` unconditionally reads `localPath(file)` (`B_new`) and records `wholeHash(B_new)` in `#positions` plus `B_old`'s mtime in `#takenIn`. `#sendWhole` then sees `B_new` as already sent and skips syncing it.
 - Fix: return `boolean` from `placeNew` (`false` on `EEXIST`) and call `this.wrote(file)` instead of updating `#positions`/`#takenIn`.
-- Verification: traced statically.
+- Verification: reproduced by a test.
 
 ### Z. `ChatRecords.catchUp()` refold overwrites `chat.fold` without coordinating with in-flight own writes
 

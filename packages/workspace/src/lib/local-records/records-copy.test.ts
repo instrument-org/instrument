@@ -781,7 +781,7 @@ describe("seeding", () => {
     expect(read(local(OWN)).split("\n")[1]).toContain('"seq":1');
   });
 
-  it.fails("sends a whole file written here while the folder's is copied in", async () => {
+  it("sends a whole file written here while the folder's is copied in", async () => {
     const file = `${DEVICE_A}/tab-groups.json`;
     write(folder(file), "from the folder");
     let isWritten = false;

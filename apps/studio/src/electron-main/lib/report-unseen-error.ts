@@ -12,6 +12,9 @@ import {
   sendAutomatically,
 } from "./problem-reports";
 
+/** The errors sent since the app opened, by fingerprint: each is sent once. */
+const sent = new Set<string>();
+
 /**
  * Captures an error that did real harm the person has no sign of, such as a
  * wrong answer or work not saved. A capture alone stays on the computer, so
@@ -23,7 +26,9 @@ import {
  * them, and what to do about it. It can name a chat, and is never sent.
  * Without it Help says nothing, for an error that cost the person nothing.
  *
- * Keep it to errors as bad as a crash: each lights the dot a crash does.
+ * Keep it to what we did not expect and have to hear of to fix: as bad for
+ * the person as a crash, and a bug of ours. A failure we know can happen (a
+ * full disk, a folder that is gone) is handled where it happens instead.
  */
 export async function reportUnseenError(
   error: Error,
@@ -43,7 +48,12 @@ export async function reportUnseenError(
     title: error.message,
     version: app.getVersion(),
   };
-  if (!(await sendAutomatically(problem)) && shown) {
+  if (sent.has(problem.fingerprint)) {
+    return;
+  }
+  if (await sendAutomatically(problem)) {
+    sent.add(problem.fingerprint);
+  } else if (shown) {
     addPendingProblem(problem);
   }
 }

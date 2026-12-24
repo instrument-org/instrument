@@ -22,6 +22,7 @@ import { logUnhandledEvent } from "../../lib/log-unhandled-event";
 import { registerActivityTelemetry } from "../../lib/activity/record";
 import { chatDir } from "../../lib/record-folders";
 import { reportClaudeReplayProblem } from "../../lib/report-claude-replay-problem";
+import { reportUnreadChat } from "../../lib/report-unread-chat";
 import {
   ChatRecords,
   installChatRecords,
@@ -331,6 +332,11 @@ export const workspaceMachine = setup({
         device: workspaceConfig.deviceId,
         dirOf: chatDir,
         onError: workspaceConfig.captureException,
+        onUnread: (error, chatId) => {
+          void reportUnreadChat(error, chatId).catch(
+            workspaceConfig.captureException,
+          );
+        },
         workspaceRoot: workspaceConfig.rootDir,
       }),
     );

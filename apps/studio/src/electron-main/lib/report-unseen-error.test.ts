@@ -4,13 +4,17 @@ import { reportUnseenError } from "./report-unseen-error";
 
 const state = vi.hoisted(() => ({
   add: vi.fn(),
+  fingerprint: "f1",
   record: vi.fn(),
-  sends: true,
+  send: vi.fn(() => Promise.resolve(false)),
 }));
 
 vi.mock("electron", () => ({ app: { getVersion: () => "3.0.0" } }));
 vi.mock("./capture-server-exception", () => ({
-  buildMainExceptionEvent: () => ({ fingerprint: "f1", lastAt: 5 }),
+  buildMainExceptionEvent: () => ({
+    fingerprint: state.fingerprint,
+    lastAt: 5,
+  }),
   recordExceptionEvent: state.record,
 }));
 vi.mock("./problem-reports", () => ({
@@ -19,13 +23,13 @@ vi.mock("./problem-reports", () => ({
     details: "details",
     events: [lead],
   }),
-  sendAutomatically: () => Promise.resolve(state.sends),
+  sendAutomatically: state.send,
 }));
 
 const SHOWN = { body: "Check that reply.", title: "Claude missed part" };
 
 beforeEach(() => {
-  state.sends = false;
+  state.send.mockResolvedValue(false);
 });
 
 it("waits in Help when it was not sent", async () => {
@@ -48,10 +52,21 @@ it.each([
   { name: "it was sent", sends: true, shown: SHOWN },
   { name: "it cost the person nothing", sends: false, shown: undefined },
 ])("says nothing in Help when $name", async ({ sends, shown }) => {
-  state.sends = sends;
+  state.send.mockResolvedValue(sends);
 
   await reportUnseenError(new Error("History left out"), { shown });
 
   expect(state.record).toHaveBeenCalledOnce();
   expect(state.add).not.toHaveBeenCalled();
+});
+
+it("sends one error once, however often it is met", async () => {
+  state.fingerprint = "f2";
+  state.send.mockResolvedValue(true);
+
+  await reportUnseenError(new Error("Result not saved"), {});
+  await reportUnseenError(new Error("Result not saved"), {});
+
+  expect(state.record).toHaveBeenCalledTimes(2);
+  expect(state.send).toHaveBeenCalledOnce();
 });

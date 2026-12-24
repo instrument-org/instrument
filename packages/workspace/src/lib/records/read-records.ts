@@ -50,8 +50,15 @@ export interface RecordsRead<R> {
 
 export type LogRead =
   | ({ kind: "read" } & RecordsRead<LogRecord>)
-  /** The file's first line is not a session header, so it is not a log to read. */
-  | { kind: "refused"; reason: "no-session-header" };
+  /**
+   * The file's first line is not a session header this build can read, so it
+   * is not a log to read: one another build wrote in a shape of its own, or
+   * no header at all.
+   */
+  | {
+      kind: "refused";
+      reason: "no-session-header" | "unknown-session-header";
+    };
 
 /**
  * Reads a log from `cursor` on; `bytes` is the file from that offset. A
@@ -68,7 +75,12 @@ export function readLog(bytes: Uint8Array, cursor = FILE_START): LogRead {
     read.cursor.offset > 0 &&
     read.records[0]?.offset !== 0;
   return headerless
-    ? { kind: "refused", reason: "no-session-header" }
+    ? {
+        kind: "refused",
+        reason: saysSession(decode(bytes.subarray(0, bytes.indexOf(0x0a))))
+          ? "unknown-session-header"
+          : "no-session-header",
+      }
     : { kind: "read", ...read };
 }
 
@@ -86,6 +98,21 @@ export function readSettings(
 const decoder = new TextDecoder("utf-8", { fatal: true });
 
 const OPEN_BRACE = 0x7b;
+
+/** Whether a line is a JSON record that says it is a session header, whatever else is in it. */
+function saysSession(text: string | undefined): boolean {
+  try {
+    const parsed: unknown = JSON.parse(text ?? "");
+    return (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      "t" in parsed &&
+      parsed.t === "session"
+    );
+  } catch {
+    return false;
+  }
+}
 
 /** The `seq` of a JSON record line this build does not otherwise read. */
 function seqOf(text: string): number | undefined {

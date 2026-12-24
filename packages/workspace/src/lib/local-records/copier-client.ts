@@ -45,6 +45,8 @@ export interface CopierClientOptions {
   folderDataDir: string;
   machineDir: string;
   onError?: (error: unknown) => void;
+  /** Told once, when the copier has ended soon after each of several starts in a row: nothing is being copied. */
+  onKeepsEnding?: (error: Error) => void;
   /** Told what the copier says of its work, for the log. */
   onNote?: (message: string) => void;
   /** How long after each end the copier is started again, the last repeated. */
@@ -55,6 +57,8 @@ const RESTART_DELAYS_MS = [ms("1 second"), ms("5 seconds"), ms("30 seconds")];
 const CALL_WAIT_MS = ms("1 minute");
 /** A copier that ran this long before it ended starts again at the first delay. */
 const RAN_WELL_MS = ms("2 minutes");
+/** How many ends in a row, none after running well, are a copier that keeps ending. */
+const KEEPS_ENDING = 5;
 
 /**
  * The main process's side of the copier (`copier.ts`): what the synced
@@ -80,6 +84,7 @@ export class CopierClient implements DevicesCopy {
   readonly #layout: ReturnType<typeof localRecordsLayout>;
   #nextId = 0;
   readonly #onError: (error: unknown) => void;
+  #onKeepsEnding: ((error: Error) => void) | undefined;
   readonly #onNote: (message: string) => void;
   readonly #pending = new Map<
     number,
@@ -99,6 +104,7 @@ export class CopierClient implements DevicesCopy {
     this.#callWaitMs = options.callWaitMs ?? CALL_WAIT_MS;
     this.#connect = options.connect;
     this.#onError = options.onError ?? (() => undefined);
+    this.#onKeepsEnding = options.onKeepsEnding;
     this.#onNote = options.onNote ?? (() => undefined);
     this.#restartDelaysMs = options.restartDelaysMs ?? RESTART_DELAYS_MS;
   }
@@ -140,7 +146,7 @@ export class CopierClient implements DevicesCopy {
       connection = this.#connect();
     } catch (error) {
       this.#onError(error);
-      this.#ended(startedAt);
+      this.#ended(startedAt, error);
       return;
     }
     this.#connection = connection;
@@ -150,8 +156,9 @@ export class CopierClient implements DevicesCopy {
     connection.onExit((exit) => {
       if (this.#connection === connection) {
         this.#connection = undefined;
-        this.#onError(endedError(Date.now() - startedAt, exit));
-        this.#ended(startedAt);
+        const error = endedError(Date.now() - startedAt, exit);
+        this.#onError(error);
+        this.#ended(startedAt, error);
       }
     });
   }
@@ -430,12 +437,18 @@ export class CopierClient implements DevicesCopy {
   }
 
   /** The copier ended on its own: what it had under way fails, and it starts again after a while. */
-  #ended(startedAt: number): void {
+  #ended(startedAt: number, error: unknown): void {
     this.#failPending();
     if (this.#stopped) {
       return;
     }
     this.#ends = Date.now() - startedAt >= RAN_WELL_MS ? 1 : this.#ends + 1;
+    if (this.#ends === KEEPS_ENDING) {
+      this.#onKeepsEnding?.(
+        new Error("The records copier keeps ending", { cause: error }),
+      );
+      this.#onKeepsEnding = undefined;
+    }
     const delays = this.#restartDelaysMs;
     const delay = delays[Math.min(this.#ends - 1, delays.length - 1)] ?? 0;
     this.#restartTimer = setTimeout(() => {

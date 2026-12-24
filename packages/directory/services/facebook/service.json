@@ -10,7 +10,7 @@
   "home": "https://www.facebook.com",
   "signIn": "https://www.facebook.com/login/",
   "category": "social",
-  "aliases": ["fb"],
+  "aliases": ["fb", "facebook marketplace"],
   "tier": "listed",
   "rank": 10,
   "examples": [

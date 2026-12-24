@@ -42,6 +42,7 @@
   ],
   "macBundleIds": ["com.google.drivefs"],
   "category": "files",
+  "aliases": ["google workspace", "g suite", "gsuite"],
   "family": "google",
   "tier": "featured",
   "rank": 1,

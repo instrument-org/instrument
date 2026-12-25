@@ -118,7 +118,7 @@ type Output = { failed?: boolean; lines: string[]; problems: string[] };
 
 class UsageError extends Error {}
 
-/** `--name value` and positionals, for a subcommand's arguments. */
+/** `--name value` and positionals, for a subcommand's arguments. `-o` is `--out`. */
 function parseArgs(
   args: string[],
   valued: readonly string[],
@@ -127,7 +127,7 @@ function parseArgs(
   const options = new Map<string, string>();
   const positional: string[] = [];
   for (let i = 0; i < args.length; i++) {
-    const arg = args[i] ?? "";
+    const arg = args[i] === "-o" ? "--out" : (args[i] ?? "");
     const [name, inline] = arg.startsWith("--")
       ? arg.split(/=(.*)/s, 2)
       : [arg];

@@ -84,10 +84,13 @@ describe("office render", () => {
     await removeChatsDir(path.dirname(chatRoot));
   });
 
-  async function render() {
+  async function render(options = "") {
     const result = await runTool(BashTool, {
       chatId,
-      input: { command: "office render work/report.docx", yieldMs: 30_000 },
+      input: {
+        command: `office render work/report.docx${options}`,
+        yieldMs: 30_000,
+      },
       model,
       sessionId: StoreId.newSessionId(),
       signal: new AbortController().signal,
@@ -108,6 +111,19 @@ describe("office render", () => {
     const { output } = await render();
 
     expect(output).toContain("(replaced the report.pdf that was there)");
+  });
+
+  it("reads -o as --out", async () => {
+    const { exitCode } = await render(" -o drawn");
+
+    expect(exitCode).toBe(0);
+    expect(await fs.readdir(path.join(chatRoot, "drawn"))).toEqual([
+      "report-pages",
+      "report.pdf",
+    ]);
+    expect(await fs.readdir(path.join(chatRoot, "work"))).toEqual([
+      "report.docx",
+    ]);
   });
 
   it("fails when LibreOffice leaves the PDF that was there as it was", async () => {

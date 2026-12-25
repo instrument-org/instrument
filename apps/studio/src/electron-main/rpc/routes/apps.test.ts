@@ -262,7 +262,7 @@ describe("setCredential", () => {
       },
     ]);
     // It may be another account's than the last key.
-    expect(mocks.forgetAccount).toHaveBeenCalledWith("keyed");
+    expect(mocks.forgetAccount).toHaveBeenCalledWith("keyed", undefined);
   });
 
   it("stores the key for the other addresses the card showed, and refuses it for one it did not", async () => {
@@ -360,7 +360,11 @@ describe("setCredential over a saved key", () => {
       },
       options,
     );
-  const answers = (report: { keyRefused?: boolean; passed: boolean }) => {
+  const answers = (report: {
+    account?: string;
+    keyRefused?: boolean;
+    passed: boolean;
+  }) => {
     mocks.runAppTest.mockResolvedValueOnce({
       checks: [],
       slug: "keyed",
@@ -401,10 +405,14 @@ describe("setCredential over a saved key", () => {
   );
 
   it("keeps the new one once it has passed, tested the once, and tells the chat", async () => {
-    answers({ passed: true });
+    answers({ account: "sam@example.com", passed: true });
 
     await expect(paste()).resolves.toEqual({ outcome: "saved" });
     expect(mocks.runAppTest).toHaveBeenCalledOnce();
+    expect(mocks.forgetAccount).toHaveBeenCalledWith(
+      "keyed",
+      "sam@example.com",
+    );
     expect(mocks.setAppCredentials).toHaveBeenCalledWith("keyed", [
       expect.objectContaining({ value: "n3w" }),
     ]);

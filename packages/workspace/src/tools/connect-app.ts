@@ -30,6 +30,7 @@ import { setUpCommand } from "../lib/apps/set-up";
 import { setUpListedWay } from "../lib/apps/way-offer";
 import { onSameSite } from "../lib/apps/same-site";
 import { appSiteFor } from "../lib/apps/site";
+import { recordSetupTouch } from "../lib/setup-changes";
 import { webSignInStanding } from "../lib/apps/browser-site-data";
 import { runAppTest } from "../lib/apps/test-app";
 import {
@@ -197,6 +198,15 @@ async function askFor(
   // So is a way the directory lists for an app already here (`linear.api`).
   if ((await loadApp(requested)).isErr()) {
     await setUpListedWay(requested);
+    const added = await loadApp(requested);
+    if (added.isOk()) {
+      // This turn's own doing, which the next message has no news of.
+      recordSetupTouch({
+        existedBefore: true,
+        kind: "app",
+        name: added.value.name,
+      });
+    }
   }
   const loaded = await loadApp(requested);
   if (loaded.isErr()) {

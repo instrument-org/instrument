@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { z } from "zod";
 
 import { ChatReads } from "./chat-reads";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
-import { type ToldApps } from "../schemas/told";
+import { type ToldApps, ToldAppsSchema } from "../schemas/told";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
+import { forgetApps, seedApp } from "../test/helpers/seed-app";
 import { AppSlugSchema } from "./apps/manifest";
 import { createMemoryAppsConfig } from "./apps/memory-config";
 import { loadApp, writeApp } from "./apps/store";
@@ -120,6 +122,124 @@ describe("detectChatAppChanges", () => {
     );
 
     expect(await detect()).toBeUndefined();
+  });
+
+  it("tells a further connection of an app made mid-chat once, as its own", async () => {
+    onTestFinished(forgetApps);
+    const chatId = createMockChatConfig(ChatIdSchema.parse("app-further-way"));
+    const sessionId = StoreId.newSessionId();
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(),
+      id: sessionId,
+    });
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      apps: createMemoryAppsConfig(),
+    });
+    await seedApp("asana", {
+      name: "Asana",
+      setup: {
+        auth: { kind: "oauth" },
+        type: "mcp",
+        url: "https://mcp.asana.com/v2/mcp",
+      },
+    });
+    const told = await currentChatApps();
+    // An app with one connection is told as it was before any had more, so
+    // the chats told of it hear nothing.
+    expect(told["asana"]).not.toHaveProperty("ways");
+    await ChatWrites.saveMessageWithParts(baseline(sessionId, told), chatId);
+
+    await seedApp("asana.api", {
+      name: "Asana",
+      setup: {
+        auth: { kind: "bearer" },
+        test: { path: "/users/me" },
+        type: "api",
+        url: "https://app.asana.com/api/1.0",
+      },
+    });
+    await getWorkspaceConfig().apps.connections.set("asana.api", {
+      account: "sam@example.com",
+      manifestHash: (await loadApp("asana.api"))._unsafeUnwrap().manifestHash,
+      status: "connected",
+      updatedAt: 1,
+    });
+
+    const detect = async () =>
+      detectChatAppChanges({
+        history: (
+          await ChatReads.history({ chatId, sessionId })
+        )._unsafeUnwrap(),
+        messageId: StoreId.newMessageId(),
+        sessionId,
+      });
+    const first = await detect();
+    if (first?.type !== "data-appEvent") {
+      throw new Error("expected an app note");
+    }
+    expect(first.data).toMatchObject({
+      apps: {
+        asana: {
+          connected: false,
+          ways: {
+            api: { account: "sam@example.com", api: true, connected: true },
+          },
+        },
+      },
+      events: [
+        {
+          account: "sam@example.com",
+          api: true,
+          event: "connected",
+          name: "Asana",
+          slug: "asana.api",
+        },
+      ],
+    });
+    expect(first.data.events).toHaveLength(1);
+    await ChatWrites.saveMessageWithParts(
+      {
+        id: first.metadata.messageId,
+        metadata: { createdAt: new Date(), sessionId },
+        parts: [first],
+        role: "user",
+      },
+      chatId,
+    );
+
+    expect(await detect()).toBeUndefined();
+  });
+
+  it("is read by a build that knows of one connection an app", () => {
+    const entry = {
+      connected: true,
+      device: MAC,
+      fingerprint: "a",
+      name: "Asana",
+    };
+    const told = ToldAppsSchema.parse({
+      asana: { ...entry, ways: { api: { api: true, connected: false } } },
+    });
+    expect(told["asana"]?.ways).toEqual({
+      api: { api: true, connected: false },
+    });
+
+    // The entry as v3.1.17 and the releases before it read one, kept as it
+    // was: a chat's records are read by them too.
+    const released = z.record(
+      z.string(),
+      z.object({
+        account: z.string().optional(),
+        connected: z.boolean(),
+        device: DeviceIdSchema.optional(),
+        fingerprint: z.string(),
+        name: z.string(),
+        signedInFrom: z.enum(["app", "external"]).optional(),
+        web: z.string().optional(),
+      }),
+    );
+    expect(released.parse(told)).toEqual({ asana: entry });
   });
 });
 
@@ -272,6 +392,91 @@ describe("appEventsBetween", () => {
         a: { connected: false, device: PC, fingerprint: "a", name: "A" },
         b: { connected: true, device: PC, fingerprint: "b", name: "B" },
       },
+      [],
+    ],
+  ])("tells %s", (_case, before, after, expected) => {
+    expect(appEventsBetween(before, after)).toEqual(expected);
+  });
+});
+
+describe("appEventsBetween, for an app with several connections", () => {
+  const app = (ways: ToldApps[string]["ways"], device = MAC): ToldApps => ({
+    asana: {
+      connected: true,
+      device,
+      fingerprint: "a",
+      name: "Asana",
+      ...(ways && { ways }),
+    },
+  });
+  const API = { api: true as const, name: "Asana", slug: "asana.api" };
+  const on = { api: true as const, connected: true };
+  const off = { api: true as const, connected: false };
+
+  it.each([
+    [
+      "one connected since",
+      app({ api: off }),
+      app({ api: on }),
+      [{ ...API, event: "connected" }],
+    ],
+    [
+      "one signed in as someone else",
+      app({ api: { ...on, account: "sam@example.com" } }),
+      app({ api: { ...on, account: "club@example.com" } }),
+      [{ ...API, account: "club@example.com", event: "connected" }],
+    ],
+    [
+      "one that stopped working",
+      app({ api: on }),
+      app({ api: off }),
+      [{ ...API, event: "disconnected" }],
+    ],
+    [
+      "one added and waiting, of an app told with none",
+      app(undefined),
+      app({ api: off }),
+      [{ ...API, event: "added" }],
+    ],
+    [
+      "one taken away",
+      app({ api: off }),
+      app(undefined),
+      [{ ...API, event: "removed" }],
+    ],
+    [
+      "those of an app new to the chat, after it",
+      {},
+      app({ tools: { connected: true } }),
+      [
+        { event: "connected", name: "Asana", slug: "asana" },
+        { event: "connected", name: "Asana", slug: "asana.tools" },
+      ],
+    ],
+    // One removed with its app is the app's own line.
+    [
+      "an app removed with its connections",
+      app({ api: on }),
+      {},
+      [{ event: "removed", name: "Asana", slug: "asana" }],
+    ],
+    // Set up on the computer it waits on alone, so this one lacks nothing.
+    [
+      "nothing of one waiting on another computer",
+      app({ api: off }),
+      app(undefined, PC),
+      [],
+    ],
+    [
+      "one connected on another computer and set up nowhere since",
+      app({ api: on }),
+      app(undefined, PC),
+      [{ ...API, event: "removed" }],
+    ],
+    [
+      "nothing of one standing otherwise on another computer",
+      app({ api: on }),
+      app({ api: off }, PC),
       [],
     ],
   ])("tells %s", (_case, before, after, expected) => {

@@ -8,6 +8,7 @@ import {
   FAILED_SIGN_IN_OFFERS,
   type FailedSignIn,
 } from "../../lib/apps/failed-sign-in";
+import { splitWay } from "../../lib/apps/app-ways";
 import { webInsteadCommand } from "../../lib/apps/web-instead";
 import {
   signInProgressLine,
@@ -27,7 +28,8 @@ import { systemNote } from "./system-note";
 export function appEventModelNote(
   data: SessionMessageDataPart.AppEventDataPart,
 ) {
-  const lines = data.events.map((event) => {
+  const lines = data.events.map((each) => {
+    const event = { ...each, name: connectionName(each) };
     // The detail is a sentence of the app's own where it has one, so the
     // period the clause around it ends with is already there.
     const detail = event.detail?.replace(/\.$/, "");
@@ -43,7 +45,7 @@ export function appEventModelNote(
         // asked for it, never a note carried on a message about something else.
         const cookies = data.carried ? "" : cookieSitesLine(event);
         const suggest =
-          event.suggest && !data.carried ? ` ${suggestAppLine(event)}` : "";
+          event.suggest && !data.carried ? ` ${suggestAppLine(each)}` : "";
         if (event.plan !== undefined) {
           return `- The user signed in to their Grok subscription on this computer, which ${event.name} (${event.slug}) searches on: \`${APP_COMMAND.name} tools ${event.slug}\` lists its tools, \`${APP_COMMAND.name} call ${event.slug} search '{"query": "..."}'\` runs one. Signing in to ${event.web ?? "x.com"} itself is separate, in ${APP_NAME}'s browser.`;
         }
@@ -127,6 +129,17 @@ function signedInWhere(from: AppEventLine["signedInFrom"]): string {
 
 type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
 
+/** An app by its name, and a further way of one by what it is on: "Asana's API". */
+function connectionName({
+  api,
+  name,
+  slug,
+}: Pick<AppEventLine, "api" | "name" | "slug">): string {
+  return splitWay(slug).way === undefined
+    ? name
+    : `${name}'s ${api ? "API" : "tools"}`;
+}
+
 /**
  * The apps the card's call named that never got a row on it, which the user
  * may take as handled unless the reply says otherwise.
@@ -202,17 +215,32 @@ function failedSignInNext(
 function onThisComputer(
   apps: SessionMessageDataPart.AppEventDataPart["apps"],
 ): string[] {
+  // Each app, and after it its further ways.
+  const connections = Object.entries(apps).flatMap(([slug, app]) => [
+    { account: app.account, connected: app.connected, name: app.name, slug },
+    ...Object.entries(app.ways ?? {}).map(
+      ([id, { account, api, connected }]) => {
+        const way = `${slug}.${id}`;
+        return {
+          account,
+          connected,
+          name: connectionName({ api, name: app.name, slug: way }),
+          slug: way,
+        };
+      },
+    ),
+  ]);
   const named = (connected: boolean) =>
-    Object.entries(apps)
-      .filter(([, app]) => app.connected === connected)
+    connections
+      .filter((app) => app.connected === connected)
       .map(
-        ([slug, app]) =>
-          `${app.name} (${slug})${connected && app.account !== undefined ? ` as ${app.account}` : ""}`,
+        (app) =>
+          `${app.name} (${app.slug})${connected && app.account !== undefined ? ` as ${app.account}` : ""}`,
       )
       .join(", ");
   const connected = named(true);
   const not = named(false);
-  const isUnnamed = Object.values(apps).some(
+  const isUnnamed = connections.some(
     (app) => app.connected && app.account === undefined,
   );
   return [

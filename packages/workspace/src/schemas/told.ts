@@ -10,6 +10,20 @@ import { DeviceIdSchema } from "./device-id";
  */
 
 /**
+ * One of an app's further connections (`lib/apps/app-ways.ts`) as a chat's
+ * agent was told of it, read on its app's `device`.
+ */
+const ToldWaySchema = z.object({
+  /** Whom it is signed in as on `device`, when that is named. */
+  account: z.string().optional(),
+  /** On the service's API, where one without it is on a server's tools. */
+  api: z.literal(true).optional(),
+  connected: z.boolean(),
+});
+
+export type ToldWay = z.output<typeof ToldWaySchema>;
+
+/**
  * The workspace's apps as a chat's agent was told of them, by id. An app's
  * folder is the workspace's, the same on every computer, but its connection
  * is one computer's (its key or sign-in and its connection record stay
@@ -36,6 +50,12 @@ export const ToldAppsSchema = z.record(
     name: z.string(),
     /** Where the app's own sign-in went through, as the app event tells it. */
     signedInFrom: z.enum(["app", "external"]).optional(),
+    /**
+     * Its further connections, by id (`api` for `asana.api`): a field of the
+     * app's, since a build that knows none reads an entry of its own as an
+     * app that was removed. None where the agent was told of none.
+     */
+    ways: z.record(z.string(), ToldWaySchema).optional(),
     web: z.string().optional(),
   }),
 );

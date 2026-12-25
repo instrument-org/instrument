@@ -451,4 +451,65 @@ describe("the note an app event wakes the chat with", () => {
       </instrument-system-note>"
     `);
   });
+
+  it("tells an app's further connections as its API and its tools, each by its own name", () => {
+    const ways = [
+      { api: true as const, name: "Asana", slug: "asana.api" },
+      { name: "Garden Planner", slug: "garden-planner.tools" },
+    ];
+    expect(
+      (["connected", "added", "disconnected", "removed"] as const).map(
+        (event) =>
+          appEventModelNote({
+            apps: {},
+            carried: true,
+            events: ways.map((way) => ({ ...way, event })),
+          })
+            .split("\n")
+            .filter((line) => line.startsWith("- "))
+            .join("\n"),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "- The user signed in to Asana's API (asana.api). It is connected. Use it now: \`instrument app request asana.api GET /path\`. Its account is not named yet: before you reply, ask the service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account asana.api '<account>'\`.
+      - The user signed in to Garden Planner's tools (garden-planner.tools). It is connected. Use it now: \`instrument app tools garden-planner.tools\`, then \`instrument app call\`. Its account is not named yet: before you reply, ask the service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account garden-planner.tools '<account>'\`.",
+        "- Asana's API (asana.api) was set up outside this conversation, so your list of apps does not show it. \`instrument app list\` says where it stands.
+      - Garden Planner's tools (garden-planner.tools) was set up outside this conversation, so your list of apps does not show it. \`instrument app list\` says where it stands.",
+        "- Asana's API (asana.api) was disconnected. Its tools and requests will refuse until it is connected again.
+      - Garden Planner's tools (garden-planner.tools) was disconnected. Its tools and requests will refuse until it is connected again.",
+        "- Asana's API (asana.api) was removed, along with its sign-in or key. Set it up again with \`instrument app new\` only if the user asks for it.
+      - Garden Planner's tools (garden-planner.tools) was removed, along with its sign-in or key. Set it up again with \`instrument app new\` only if the user asks for it.",
+      ]
+    `);
+  });
+
+  it("lists an app's further connections after it on another computer", () => {
+    expect(
+      appEventModelNote({
+        apps: {
+          asana: {
+            account: "sam@example.com",
+            connected: true,
+            fingerprint: "a",
+            name: "Asana",
+            ways: {
+              api: { api: true, connected: true },
+              tools: { connected: false },
+            },
+          },
+        },
+        carried: true,
+        events: [],
+        otherComputer: true,
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      You were last told about apps on another computer. Each computer has its own sign-ins and keys; on this one:
+      - Connected: Asana (asana) as sam@example.com, Asana's API (asana.api). One with no account here is not named on this computer: any account you were told for it is the other computer's.
+      - Not connected here: Asana's tools (asana.tools).
+      It is only so you know: answer what the user wrote.
+      </instrument-system-note>"
+    `);
+  });
 });

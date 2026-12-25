@@ -26,6 +26,11 @@ import { AppSlugSchema } from "../lib/apps/manifest";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { runTool } from "../test/helpers/run-tool";
 import { ChatWrites } from "../lib/chat-writes";
+import {
+  beginSetupChangeTracking,
+  consumeSetupChanges,
+} from "../lib/setup-changes";
+import { withTurnContext } from "../lib/turn-context";
 import { ConnectApp } from "./connect-app";
 
 // The apps this computer has installed, in place of the ones really on it.
@@ -160,9 +165,18 @@ describe("connect_app", () => {
       slug: AppSlugSchema.parse("asana"),
     });
 
-    expect(await ask(await chat(), ["asana.api"])).toMatchObject({
+    const asking = await chat();
+    const turn = { id: asking.chatId, sessionId: asking.sessionId };
+    beginSetupChangeTracking(turn);
+    expect(
+      await withTurnContext(turn, () => ask(asking, ["asana.api"])),
+    ).toMatchObject({
       apps: [{ kind: "key", name: "Asana", slug: "asana.api", state: "asked" }],
     });
+    // The turn's own doing, so no later message tells it as somebody else's.
+    expect(await consumeSetupChanges(turn)).toEqual([
+      expect.objectContaining({ kind: "app", name: "Asana" }),
+    ]);
     expect((await loadApp("asana"))._unsafeUnwrap()).toMatchObject({
       manifest: { type: "mcp" },
       ways: ["api"],

@@ -261,10 +261,10 @@ async function step(
   ) {
     // Not now from another device: this computer turns down every app on
     // the card not connected or turned down already, as read now, as its
-    // own Not now does, and the card settles. A row asking for a Grok plan,
-    // or for an app's key to go to further addresses, is turned down on the
-    // card alone (`refreshSignIn`): the app's connection, which it never
-    // asked for, stays as it is.
+    // own Not now does, and the card settles. Turning down a row asking for
+    // a Grok plan, or for an app's key to go to further addresses, leaves the
+    // app connected: the addresses are kept as turned down beside its
+    // connection, and the plan on the card alone (`refreshSignIn`).
     for (const app of (await signInProgress(ask.apps)) ?? []) {
       if (app.standing !== "connected" && app.standing !== "declined") {
         if (app.hosts !== undefined) {
@@ -1103,8 +1103,8 @@ export async function refreshSignIn(
   const { ask } = state;
   const taken = ask.stage.is === "taken" ? ask.stage.answer : undefined;
   // The decline of a row asking for a Grok plan, or for a key to go to
-  // further addresses, is kept on the card, never on the app's own
-  // connection: Not now from any device (the ask taken) turns it down, and
+  // further addresses, is read from the card, since the app itself stays
+  // connected: Not now from any device (the ask taken) turns it down, and
   // so does the event of the same row turned down.
   const asked = ask.apps.map((app) =>
     (app.plan !== undefined || app.hosts !== undefined) &&

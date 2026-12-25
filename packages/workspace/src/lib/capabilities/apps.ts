@@ -84,7 +84,7 @@ import {
 } from "../apps/store";
 import { catalogEntryForApp } from "../apps/catalog";
 import { ownWayId, reachWord, splitWay, waySlug } from "../apps/app-ways";
-import { addressesOf } from "../apps/way-reference";
+import { addressesOf, guideToWrite, wayReference } from "../apps/way-reference";
 import { listedWay } from "../apps/set-up";
 import {
   siteBeside,
@@ -112,10 +112,13 @@ import {
   APPS_ARE_THE_CHATS,
 } from "../../model-text/commands/app-command";
 import {
+  type AppReading,
   type CapabilityContext,
   CapabilityFailure,
   defineCapability,
   type Gate,
+  type GuidePart,
+  partsText,
   type Role,
   ServiceFailure,
 } from "./define";
@@ -428,20 +431,16 @@ function stepUndoneHint(step: string): string {
 const SERVER_INSTRUCTIONS_LIMIT = 8000;
 
 /**
- * An MCP app's guide as the model is handed it: its own guide, then what its server says about itself (its instructions, and that it
- * offers documents), so the guide is what the server says today and a
- * change to it hands the guide over again. Nothing where neither has words.
+ * What an MCP app's server says about itself, as the model is handed it after
+ * the app's guide: its instructions, and that it offers documents. Counted as
+ * read apart from the guide, so a change to either hands over that one again.
+ * Nothing where the server says neither.
  */
-function mcpGuide({
-  app,
-  guidance,
-  guide,
-}: {
-  app: AppInfo;
-  guidance: McpServerGuidance;
-  guide: null | string;
-}): string | undefined {
-  const parts = guide?.trim() ? [guide.trim()] : [];
+function serverWords(
+  app: AppInfo,
+  guidance: McpServerGuidance,
+): string | undefined {
+  const parts: string[] = [];
   if (guidance.instructions !== undefined) {
     const instructions = withoutUnseen(guidance.instructions);
     const shown = cutText(
@@ -459,6 +458,49 @@ function mcpGuide({
     );
   }
   return parts.length > 0 ? parts.join("\n\n") : undefined;
+}
+
+/** The name a server's words are counted as read under, apart from its app's guide. */
+function serverWordsName({ slug }: AppInfo): string {
+  return splitWay(slug).way === undefined ? waySlug(slug, "tools") : slug;
+}
+
+/** An app's guide, and what its server says after it, each a part the model reads once. */
+async function serverParts(
+  app: AppInfo,
+  guidance: McpServerGuidance,
+): Promise<GuidePart[]> {
+  return partsOf(app, serverWordsName(app), serverWords(app, guidance));
+}
+
+/** An app's guide, and what is said of a further API beside it, each a part the model reads once. */
+async function apiParts(app: AppInfo): Promise<GuidePart[]> {
+  return partsOf(app, app.slug, wayReference(app));
+}
+
+async function partsOf(
+  app: AppInfo,
+  beside: string,
+  words: string | undefined,
+): Promise<GuidePart[]> {
+  const guide = await readAppGuide(app.slug);
+  return [
+    ...(guide === null ? [] : [{ app: splitWay(app.slug).app, guide }]),
+    ...(words === undefined ? [] : [{ app: beside, guide: words }]),
+  ];
+}
+
+/** Those of the parts no bash call in the session's model window handed over as they are now. */
+async function unreadParts(
+  parts: GuidePart[],
+  ctx: CapabilityContext,
+): Promise<GuidePart[]> {
+  const messages = await ctx.modelWindow();
+  return messages === undefined
+    ? parts
+    : parts.filter(
+        ({ app, guide }) => !appGuideHandedOver(messages, app, guide),
+      );
 }
 
 /**
@@ -501,33 +543,36 @@ async function serverGuidance(
 }
 
 /**
- * An MCP app's guide before its first call: where the model has none of
- * this app's guides yet, the call is not made and the guide comes back.
- * Any version handed over will do here, since the listing hands over a
- * changed one and a server whose words change on every connection must not
- * stop every call.
+ * An MCP app's guide, and what its server says of itself, before its first
+ * call: where the model has not had one of them, the call is not made and it
+ * comes back. Any version handed over will do here, since the listing hands
+ * over a changed one and a server whose words change on every connection must
+ * not stop every call. For the app's own server its guide is enough, however
+ * it was read; a further server's words are read before it is used.
  */
 async function mcpGuideGate(
   app: AppInfo,
   ctx: CapabilityContext,
 ): Promise<Gate> {
   const messages = await ctx.modelWindow();
-  if (messages !== undefined && anyAppGuideHandedOver(messages, app.slug)) {
+  const had = (name: string) =>
+    messages !== undefined && anyAppGuideHandedOver(messages, name);
+  const { app: base, way } = splitWay(app.slug);
+  const hadGuide = had(base);
+  const hadWords = (way === undefined && hadGuide) || had(serverWordsName(app));
+  if (hadGuide && hadWords) {
     return { kind: "allowed" };
   }
   const guidance = await serverGuidance(app, ctx);
   if (guidance === undefined) {
     return { kind: "allowed" };
   }
-  const guide = mcpGuide({
-    app,
-    guidance,
-    guide: await readAppGuide(app.slug),
-  });
-  if (guide === undefined || (await guideInWindow(app, guide, ctx))) {
-    return { kind: "allowed" };
-  }
-  return { guides: [{ app: app.slug, guide }], kind: "read-first" };
+  const parts = (await serverParts(app, guidance)).filter((part) =>
+    part.app === base ? !hadGuide : !hadWords,
+  );
+  return parts.length === 0
+    ? { kind: "allowed" }
+    : { guides: [{ app: app.slug, parts }], kind: "read-first" };
 }
 
 /**
@@ -684,10 +729,8 @@ async function xGuideGate(app: AppInfo, ctx: CapabilityContext): Promise<Gate> {
   if (messages !== undefined && anyAppGuideHandedOver(messages, app.slug)) {
     return { kind: "allowed" };
   }
-  const guide = await xGuide(app);
-  return (await guideInWindow(app, guide, ctx))
-    ? { kind: "allowed" }
-    : { guides: [{ app: app.slug, guide }], kind: "read-first" };
+  const parts = [{ app: app.slug, guide: await xGuide(app) }];
+  return { guides: [{ app: app.slug, parts }], kind: "read-first" };
 }
 
 /**
@@ -758,6 +801,21 @@ async function runXTool(
   }
 }
 
+/** Parts as a listing opens with them, recorded as handed over by its call; nothing where there are none. */
+function handOver(
+  parts: GuidePart[],
+  redact: (said: string) => string = (said) => said,
+): string | undefined {
+  if (parts.length === 0) {
+    return undefined;
+  }
+  const text = redact(partsText(parts));
+  for (const part of parts) {
+    recordAppGuideHandOff({ ...part, printed: text });
+  }
+  return text;
+}
+
 /** An X app's tools, listed as `apps.tools` lists a server's. */
 async function xToolsListing(
   app: AppInfo,
@@ -777,17 +835,15 @@ async function xToolsListing(
       ],
     };
   }
-  const guide = ctx.surface === "cli" ? await xGuide(app) : undefined;
-  const handOff =
-    guide !== undefined && !(await guideInWindow(app, guide, ctx))
-      ? guide
+  const guide =
+    ctx.surface === "cli"
+      ? handOver(
+          await unreadParts([{ app: app.slug, guide: await xGuide(app) }], ctx),
+        )
       : undefined;
-  if (handOff !== undefined) {
-    recordAppGuideHandOff({ app: app.slug, guide: handOff, printed: handOff });
-  }
   return {
     app: app.slug,
-    ...(handOff !== undefined && { guide: handOff }),
+    ...(guide !== undefined && { guide }),
     tools: X_TOOLS.map((tool) => ({
       description: firstSentence(tool.capability.summary),
       name: tool.name,
@@ -1126,19 +1182,11 @@ export const appsTools = defineCapability({
       // line the guide comes first in it when the model does not have it.
       const guide =
         ctx.surface === "cli"
-          ? mcpGuide({ app, guidance, guide: await readAppGuide(app.slug) })
+          ? handOver(
+              await unreadParts(await serverParts(app, guidance), ctx),
+              redact,
+            )
           : undefined;
-      const handOff =
-        guide !== undefined && !(await guideInWindow(app, guide, ctx))
-          ? guide
-          : undefined;
-      if (handOff !== undefined) {
-        recordAppGuideHandOff({
-          app: app.slug,
-          guide: handOff,
-          printed: redact(handOff),
-        });
-      }
       const site = webInsteadUrl(app.slug, app.manifest);
       const api = await apiBeside(app, ctx.role);
       const unnamed = accountUnnamed(
@@ -1147,7 +1195,7 @@ export const appsTools = defineCapability({
       );
       return {
         app: app.slug,
-        ...(handOff !== undefined && { guide: redact(handOff) }),
+        ...(guide !== undefined && { guide }),
         ...(api !== undefined && { api }),
         ...(site !== undefined && { site }),
         tools: tools.map((tool) => ({
@@ -1350,48 +1398,49 @@ function isReadable(named: string, ctx: CapabilityContext): Promise<boolean> {
   );
 }
 
-/** Whether a bash call in the session's model window handed this guide over. */
-async function guideInWindow(
-  app: AppInfo,
-  guide: string,
+/**
+ * What the model has yet to read of each of these APIs, an app's guide once
+ * however many of them are the app's.
+ */
+async function apiReadings(
+  apps: readonly AppInfo[],
   ctx: CapabilityContext,
-): Promise<boolean> {
-  const messages = await ctx.modelWindow();
-  return (
-    messages !== undefined && appGuideHandedOver(messages, app.slug, guide)
-  );
+): Promise<AppReading[]> {
+  const readings: AppReading[] = [];
+  const read = new Set<string>();
+  for (const app of apps) {
+    const parts = (await unreadParts(await apiParts(app), ctx)).filter(
+      (part) => !read.has(part.app),
+    );
+    if (parts.length > 0) {
+      parts.forEach((part) => read.add(part.app));
+      readings.push({
+        app: app.slug,
+        beside: await addressesOf(app),
+        parts,
+      });
+    }
+  }
+  return readings;
 }
 
 /**
- * Every other connected API whose guide the model does not have, an app's own
- * or a further way of one, for a script stopped on one app's guide: a script
- * that uses several reads them all at the first stop rather than one per
- * rerun.
+ * Every other connected API, an app's own or a further way of one, for a
+ * script stopped on one app's guide: a script that uses several reads them all
+ * at the first stop rather than one per rerun.
  */
-async function otherGuidesToRead(
-  slug: string,
-  ctx: CapabilityContext,
-): Promise<{ app: string; beside: string; guide: string }[]> {
+async function otherApis(slug: string): Promise<AppInfo[]> {
   const config = getWorkspaceConfig();
   const [{ apps }, connections] = await Promise.all([
     listApps(),
     config.apps.connections.list(),
   ]);
-  const others = (await withWays(apps)).filter(
+  return (await withWays(apps)).filter(
     (app) =>
       app.slug !== slug &&
       app.manifest.type === "api" &&
       isConnected(connections[app.slug], app.manifestHash),
   );
-  const guides = await Promise.all(
-    others.map(async (app) => {
-      const guide = await readAppGuide(app.slug);
-      return guide === null || (await guideInWindow(app, guide, ctx))
-        ? []
-        : [{ app: app.slug, beside: await addressesOf(app), guide }];
-    }),
-  );
-  return guides.flat();
 }
 
 export const appsRequest = defineCapability({
@@ -1402,23 +1451,24 @@ export const appsRequest = defineCapability({
     }
     // The guide is the app's only documentation, so it enters the context
     // before the first real request the session makes.
-    const guide = await readAppGuide(app.slug);
-    if (guide === null) {
+    if (guideToWrite(app, await readAppGuide(app.slug)).missing) {
+      const { app: base } = splitWay(app.slug);
       return {
         kind: "refused",
-        message: `"${app.slug}" has no guide. Write one with \`${APP_COMMAND.name} guide ${app.slug} <<'EOF'\`: the endpoints and conventions a request needs.`,
+        message:
+          ctx.role === "chat"
+            ? `"${base}" has no guide. Write one with \`${APP_COMMAND.name} guide ${base} <<'EOF'\`: the endpoints and conventions a request needs.`
+            : `"${base}" has no guide yet. ${APPS_ARE_THE_CHATS}`,
       };
     }
-    if (await guideInWindow(app, guide, ctx)) {
+    if ((await apiReadings([app], ctx)).length === 0) {
       return { kind: "allowed" };
     }
     return {
-      guides: [
-        { app: app.slug, beside: await addressesOf(app), guide },
-        ...(ctx.surface === "script"
-          ? await otherGuidesToRead(app.slug, ctx)
-          : []),
-      ],
+      guides: await apiReadings(
+        [app, ...(ctx.surface === "script" ? await otherApis(app.slug) : [])],
+        ctx,
+      ),
       kind: "read-first",
     };
   },

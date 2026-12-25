@@ -640,14 +640,60 @@ describe("app request and the app's guide", () => {
     expect(one).not.toContain(second);
   });
 
-  it("hands a script the guide of a further connection with the rest", async () => {
-    const first = `guide-${chats}`;
-    await connectedApiApp(first);
-    await seedApp(`${first}-b`, {
+  /** An app on its site with an API of its own id beside it, both by names no one has. */
+  async function withFurtherApi(slug: string) {
+    await seedApp(slug, {
+      guide: `The garden ${slug}.`,
       name: "Plotwise",
       setup: { type: "web", url: "https://plotwise.example" },
     });
-    await connectedApiApp(`${first}-b.api`);
+    await connectedApiApp(`${slug}.api`);
+  }
+
+  it("hands an app's guide over once however it is reached, and each API's reference by itself", async () => {
+    const slug = `guide-${chats}`;
+    await withFurtherApi(slug);
+
+    const first = await app(["request", slug, "GET", "/me"]);
+    expect(first.exitCode).toBe(3);
+    expect(first.stderr).toContain(`The garden ${slug}.`);
+    expect(first.stderr).toContain(
+      `Its API is at https://api.unknown.invalid/v1: \`instrument app request ${slug} GET /path\``,
+    );
+    expect(await handsOver(slug)).toBe(false);
+
+    await connectedApiApp(`${slug}.reports`);
+    const other = await app(["request", `${slug}.reports`, "GET", "/me"]);
+    expect(other.exitCode).toBe(3);
+    expect(other.stderr).not.toContain(`The garden ${slug}.`);
+    expect(other.stderr).toContain(`request ${slug}.reports GET /path`);
+  });
+
+  it("prints the guide as it is stored, so it goes back in unchanged, and the rest on stderr", async () => {
+    const slug = `guide-${chats}`;
+    await withFurtherApi(slug);
+
+    for (const name of [slug, `${slug}.api`]) {
+      const read = await app(["guide", name]);
+      expect(read.stdout).toBe(`The garden ${slug}.\n`);
+      const wrote = await app(["guide", name], {
+        stdin: encodeUtf8ToBytes(read.stdout),
+      });
+      expect(wrote.exitCode).toBe(0);
+      expect((await app(["guide", name])).stdout).toBe(read.stdout);
+    }
+    expect((await app(["guide", slug])).stderr).toBe(
+      `What a request to ${slug}.api takes: \`instrument app guide ${slug}.api\`.\n`,
+    );
+    // Both parts were shown above, so nothing is left to read.
+    expect(await handsOver(slug)).toBe(false);
+  });
+
+  it("hands a script every further API at its first stop, each app's guide once", async () => {
+    const first = `guide-${chats}`;
+    await connectedApiApp(first);
+    await withFurtherApi(`${first}-b`);
+    await connectedApiApp(`${first}-b.reports`);
 
     const answer = await dispatch(
       "apps.request",
@@ -655,9 +701,10 @@ describe("app request and the app's guide", () => {
       capabilityContexts({ chatId, role: "task", sessionId }, "script")(),
     );
 
-    expect("error" in answer && answer.error.message).toContain(
-      `--- the guide to "${first}-b.api" ---`,
-    );
+    const message = "error" in answer ? answer.error.message : "";
+    expect(message).toContain(`--- the guide to "${first}-b.api" ---`);
+    expect(message).toContain(`--- the guide to "${first}-b.reports" ---`);
+    expect(message.split(`The garden ${first}-b.`)).toHaveLength(2);
   });
 
   it("tells a script what the service answered an error with", async () => {

@@ -41,7 +41,7 @@ export function apiBarred(service: string): string {
   return `${service}'s terms bar asking people for a key to its API, so its API is not a way to do this. Never ask the user for one.`;
 }
 
-/** What the directory says of an app's further API, which comes before its first request. */
+/** What a request by an app's further API takes, which comes before the first: where it is, and what the directory says of it. */
 export function apiReference({
   app,
   conventions,
@@ -49,11 +49,23 @@ export function apiReference({
   url,
 }: {
   app: string;
-  conventions: string;
-  endpoints: string;
+  conventions: string | undefined;
+  endpoints: string | undefined;
   url: string;
 }): string {
-  return `Its API is at ${url}: \`${APP_COMMAND.name} request ${app} GET /path\`, a body after the path: \`POST /path '<json>'\`.\n\n## Endpoints\n\n${endpoints}\n\n## Conventions\n\n${conventions}\n`;
+  const section = (title: string, text: string | undefined) =>
+    text === undefined ? "" : `\n## ${title}\n\n${text}\n`;
+  return `Its API is at ${url}: \`${APP_COMMAND.name} request ${app} GET /path\`, a body after the path: \`POST /path '<json>'\`.\n${section("Endpoints", endpoints)}${section("Conventions", conventions)}`;
+}
+
+/** Where what an app's further API takes is read, beside the app's guide. */
+export function guideOfWay(slug: string): string {
+  return `What a request to ${slug} takes: \`${APP_COMMAND.name} guide ${slug}\`.`;
+}
+
+/** Where what a further API the directory does not have takes is kept. */
+export function writeInGuide(app: string): string {
+  return `What its requests take belongs in the app's guide: \`${APP_COMMAND.name} guide ${app}\` prints it, and the same with the whole guide on stdin writes it.`;
 }
 
 /** Why a way is not added: the app reaches that address already, under the name given. */

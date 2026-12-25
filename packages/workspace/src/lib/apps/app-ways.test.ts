@@ -139,7 +139,6 @@ describe("an app's key", () => {
 
     await connectWay();
     expect(await read()).toEqual(before);
-    await writeAppGuide(NOTES_API, "GET /notes");
     await setAppAccount(NOTES_API, "sam@example.com");
     expect(await read()).toEqual(before);
     await removeApp(NOTES_API);
@@ -168,7 +167,7 @@ describe("an app's key", () => {
 });
 
 describe("an app's further ways", () => {
-  it("are each loaded as an app is, with a guide of its own", async () => {
+  it("are each loaded as an app is, and share its one guide", async () => {
     await connectWay();
     await writeAppGuide(NOTES_API, "GET /notes");
 
@@ -178,7 +177,8 @@ describe("an app's further ways", () => {
       slug: "notes.api",
     });
     expect(await readAppGuide(NOTES_API)).toBe("GET /notes\n");
-    expect(await readAppGuide(NOTES)).toBe("What the tools are for.\n");
+    expect(await readAppGuide(NOTES)).toBe("GET /notes\n");
+    expect((await appsStore()).get("way/notes.api")).toEqual({ setup: API });
   });
 
   it("are both there when two computers each add one", async () => {

@@ -94,8 +94,12 @@ import {
   splitWay,
   wayTakes,
 } from "../apps/app-ways";
-import { addressesOf } from "../apps/way-reference";
-import { DIFFERENT_ACCOUNTS } from "../../model-text/commands/app-ways-model-text";
+import { addressesOf, guideToWrite, wayReference } from "../apps/way-reference";
+import {
+  DIFFERENT_ACCOUNTS,
+  guideOfWay,
+  writeInGuide,
+} from "../../model-text/commands/app-ways-model-text";
 import { catalogWays } from "../apps/ways";
 import { APP_SCRIPTS_FORMAT } from "../mac-apps/app-scripts";
 import { macAppNamed } from "../mac-apps/bundled-apps";
@@ -467,29 +471,55 @@ async function runGuide(slug: string, text: string | undefined, role: Role) {
         `guide: not written, it has a secret in it (${secrets.join(", ")}). A guide never keeps a key, token or password: write how the service works without it. The app's key is kept apart from its guide and added to each request.`,
       );
     }
+    // One guide for the app, whichever of its ways was named.
+    const { app: base } = splitWay(app.slug);
     await writeAppGuide(app.slug, written);
     recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
     const stored = await readAppGuide(app.slug);
     if (stored !== null) {
-      recordAppGuideHandOff({ app: app.slug, guide: stored });
+      recordAppGuideHandOff({ app: base, guide: stored });
     }
-    const left = guidePlaceholdersLeft(app.manifest, written);
-    return ok(
-      left.length > 0
-        ? `Wrote the guide, but these prompts are still in it: ${left.map((prompt) => `"${prompt}"`).join(" ")} Replace each with its answer and write it again.\n`
-        : `Wrote the guide. Run \`${APP_COMMAND.name} test ${app.slug}\`, or ask with ${TOOL_NAMES.connectApp}.\n`,
-    );
+    const left = guideToWrite(app, written).prompts;
+    return {
+      text:
+        left.length > 0
+          ? `Wrote the guide, but these prompts are still in it: ${left.map((prompt) => `"${prompt}"`).join(" ")} Replace each with its answer and write it again.\n`
+          : `Wrote the guide. Run \`${APP_COMMAND.name} test ${app.slug}\`, or ask with ${TOOL_NAMES.connectApp}.\n`,
+    };
   }
+  return guideAndBeside(app);
+}
+
+/**
+ * The app's guide as it is stored, so what prints goes back in unchanged, and
+ * beside it what is not stored: what the API named takes and the service's
+ * other addresses, or where the app's further ways say as much.
+ */
+async function guideAndBeside(app: AppInfo) {
+  const { app: base, way } = splitWay(app.slug);
   const guide = await readAppGuide(app.slug);
-  if (guide === null) {
+  const reference = wayReference(app);
+  if (guide === null && reference === undefined) {
     throw new Error(
-      `"${app.slug}" has no guide. Write one with \`${APP_COMMAND.name} guide ${app.slug} <<'EOF'\`.`,
+      `"${base}" has no guide. Write one with \`${APP_COMMAND.name} guide ${base} <<'EOF'\`.`,
     );
   }
-  const [, ...ways] = await withWays([app]);
-  const printed = `${guide.trimEnd()}\n${await addressesOf(app)}${ways.map((way) => `\nIts ${reachWord(way.manifest)} has a guide of its own: \`${APP_COMMAND.name} guide ${way.slug}\`.\n`).join("")}`;
-  recordAppGuideHandOff({ app: app.slug, guide, printed });
-  return ok(printed);
+  const [, ...ways] = way === undefined ? await withWays([app]) : [];
+  const beside = `${reference ?? ""}${await addressesOf(app)}${ways
+    .filter((each) => wayReference(each) !== undefined)
+    .map((each) => `${guideOfWay(each.slug)}\n`)
+    .join("")}`;
+  if (guide !== null) {
+    recordAppGuideHandOff({ app: base, guide, printed: guide });
+  }
+  if (reference !== undefined) {
+    recordAppGuideHandOff({
+      app: app.slug,
+      guide: reference,
+      printed: reference,
+    });
+  }
+  return { ...(beside !== "" && { beside }), text: guide ?? "" };
 }
 
 async function runIcon(
@@ -1087,7 +1117,8 @@ async function runNew(input: z.output<typeof NewInput>) {
     manifest,
     signInSupport,
   );
-  const guide = guideSkeleton(manifest, entry, slug);
+  // A way has its app's guide.
+  const guide = way === undefined ? guideSkeleton(manifest, entry, slug) : "";
   // A guide written for another way in describes tools this one does not have.
   const reachChanged =
     existing.isOk() && existing.value.manifest.type !== manifest.type;
@@ -1154,6 +1185,16 @@ async function runNew(input: z.output<typeof NewInput>) {
     siblings.length > 0
       ? await nameUnnamedToo(siblings, `before ${TOOL_NAMES.connectApp}`)
       : "";
+  if (way !== undefined) {
+    return ok(
+      `Wrote ${slug}, ${named}'s ${reachWord(manifest)}: its setup, beside the app's one guide.${signedOut}${
+        manifest.type === "api" &&
+        guideToWrite({ manifest, slug }, null).missing
+          ? ` ${writeInGuide(base)}`
+          : ""
+      } ${next}\n`,
+    );
+  }
   return ok(
     `Wrote ${slug} (${named}): its setup, ${existing.isOk() && !reachChanged ? "keeping the guide it had" : "and its guide"}.${signedOut}${another}${unnamed}${!existing.isOk() && prompts.length > 0 ? ` The guide has ${prompts.length} prompts to answer before it connects: read it with \`${APP_COMMAND.name} guide ${slug}\`, then write the whole guide back with \`${APP_COMMAND.name} guide ${slug} <<'EOF'\`, a few lines each from what you know about the service.` : ""}${iconLine} ${next}\n`,
   );
@@ -1467,7 +1508,15 @@ export const appsGuide = defineCapability({
     text: z.string().optional(),
   }),
   name: "apps.guide",
-  output: Said,
+  output: z.object({
+    /** What is said beside the guide and is no part of it. */
+    beside: z.string().optional(),
+    text: z.string(),
+  }),
+  render: ({ beside, text }) => ({
+    ...(beside !== undefined && { stderr: beside }),
+    stdout: text,
+  }),
   run: ({ app, text }, ctx) => runGuide(app, text, ctx.role),
   summary:
     "The app's guide: what it is for, and what a request or a tool call has to get right.",
@@ -1479,7 +1528,7 @@ export const appsGuide = defineCapability({
       words: ["app", "guide"],
     },
   },
-  text: (said) => said,
+  text: ({ text }) => text,
 });
 
 export const appsSetup = defineCapability({

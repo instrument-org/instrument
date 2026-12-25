@@ -14,7 +14,7 @@ import {
 } from "../apps/catalog";
 import { createMemoryAppsConfig } from "../apps/memory-config";
 import { recordHostsAnswered } from "../apps/connection";
-import { loadApp } from "../apps/store";
+import { loadApp, localAppsStore } from "../apps/store";
 import { addWay } from "../apps/set-up";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
@@ -176,12 +176,12 @@ describe("one app with several ways", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const guide = await app("guide", "plotwise.api");
-    expect(guide.stdout).toContain("PUT /plots/<number>/reminder");
+    expect(guide.stdout).toBe("The community garden.\n");
+    expect(guide.stderr).toContain("PUT /plots/<number>/reminder");
     const first = await app("request", "plotwise", "PUT", "/plots/14/reminder");
-    // The API's guide, not the tools', comes before the first request.
     expect(first.exitCode).toBe(3);
     expect(first.stderr).toContain("PUT /plots/<number>/reminder");
-    expect(first.stderr).not.toContain("The community garden.");
+    expect(fetchMock).not.toHaveBeenCalled();
     expect((await app("list")).stdout).toContain(
       "API (plotwise.api), connected",
     );
@@ -190,6 +190,13 @@ describe("one app with several ways", () => {
   it("adds a way under the app's own name, and refuses one it has or misnames", async () => {
     const made = await app("new", "plotwise.api", ...API_FLAGS);
     expect(made.stderr).toBe("");
+    expect(made.stdout).toMatchInlineSnapshot(`
+      "Wrote plotwise.api, Plotwise's API: its setup, beside the app's one guide. A key for this app is already stored for https://api.plotwise.example: run \`instrument app test plotwise.api\` to try this setup with what is stored, without asking the user again. Ask for it again with connect_app only once every placement has been refused.
+      "
+    `);
+    expect((await localAppsStore()).get("way/plotwise.api")).not.toHaveProperty(
+      "guide",
+    );
     expect((await loadApp("plotwise"))._unsafeUnwrap()).toMatchObject({
       name: "Plotwise",
       ways: ["api"],

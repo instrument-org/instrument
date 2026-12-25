@@ -11,7 +11,7 @@ import {
   recordConnection,
   recordSiteSeen,
 } from "../lib/apps/connection";
-import { waySlug } from "../lib/apps/app-ways";
+import { splitWay, waySlug } from "../lib/apps/app-ways";
 import { rowAsk } from "../lib/apps/card-row";
 import {
   keyAddress,
@@ -34,12 +34,12 @@ import {
   commandStanding,
 } from "../lib/apps/command-sign-ins";
 import { addWay, setUpCommand } from "../lib/apps/set-up";
-import { splitWay } from "../lib/apps/app-ways";
 import { onSameSite } from "../lib/apps/same-site";
 import { appSiteFor } from "../lib/apps/site";
 import { recordSetupTouch } from "../lib/setup-changes";
 import { webSignInStanding } from "../lib/apps/browser-site-data";
 import { runAppTest } from "../lib/apps/test-app";
+import { guideToWrite } from "../lib/apps/way-reference";
 import { appKeySlots } from "../lib/apps/keys";
 import {
   addressCardUp,
@@ -56,7 +56,6 @@ import {
 import { type ChatId } from "../schemas/chat-id";
 import {
   type AppInfo,
-  guidePlaceholdersLeft,
   listApps,
   loadApp,
   readAppGuide,
@@ -328,15 +327,13 @@ async function askFor(
   // failure in front of the user, after their click, as something they
   // cannot fix.
   const guide = await readAppGuide(slug);
-  const unanswered =
-    guide === null ? [] : guidePlaceholdersLeft(manifest, guide);
-  if (manifest.type === "api" && (guide === null || unanswered.length > 0)) {
-    const write = `Write it yourself with \`${APP_COMMAND.name} guide ${slug} <<'EOF'\` (the whole guide on stdin), then ask again.`;
+  const { missing, prompts } = guideToWrite(loaded.value, guide);
+  if (missing || prompts.length > 0) {
+    const write = `Write it yourself with \`${APP_COMMAND.name} guide ${splitWay(slug).app} <<'EOF'\` (the whole guide on stdin), then ask again.`;
     return {
-      message:
-        guide === null
-          ? `The guide is missing: what ${name} is for, the endpoints a request needs, and what a request has to get right. ${write}`
-          : `The guide still has prompts \`${APP_COMMAND.name} new\` left, a few lines each from what you know about ${name}. ${write} Still there: ${unanswered.map((prompt) => `"${prompt}"`).join(" ")}`,
+      message: missing
+        ? `The guide is missing: what ${name} is for, the endpoints a request needs, and what a request has to get right. ${write}`
+        : `The guide still has prompts \`${APP_COMMAND.name} new\` left, a few lines each from what you know about ${name}. ${write} Still there: ${prompts.map((prompt) => `"${prompt}"`).join(" ")}`,
       slug,
       state: "failure",
     };

@@ -128,11 +128,28 @@ export type Gate =
   /** A card is already up (macOS's own question); the turn ends after the bash call. */
   | { askId: string; kind: "card"; message: string }
   /** Apps' guides, handed over before the session's first request to each. */
-  | {
-      /** `beside` is what the app itself says after the guide, no part of what is stored. */
-      guides: { app: string; beside?: string; guide: string }[];
-      kind: "read-first";
-    };
+  | { guides: AppReading[]; kind: "read-first" };
+
+/** What the model reads before it first uses one app. */
+export interface AppReading {
+  /** The app as the call named it, or one of its ways. */
+  app: string;
+  /** What the app itself says after them, no part of what counts as read. */
+  beside?: string;
+  /** What it does not have yet, each part counted as read under its own name. */
+  parts: GuidePart[];
+}
+
+/** An app's guide under the app's name, or what one of its ways says beside it under the way's. */
+export interface GuidePart {
+  app: string;
+  guide: string;
+}
+
+/** An app's guide and what its way says beside it, as they are printed. */
+export function partsText(parts: readonly GuidePart[]): string {
+  return parts.map(({ guide }) => guide.trimEnd()).join("\n\n");
+}
 
 /** How an error reply names what went wrong, which picks the exception a script gets. */
 export type CapabilityErrorKind =

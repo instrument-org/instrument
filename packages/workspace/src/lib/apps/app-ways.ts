@@ -70,6 +70,12 @@ export function waySlug(app: string, way: string): AppSlug {
   return AppSlugSchema.parse(`${splitWay(app).app}.${way}`);
 }
 
+/** The name requests go by for an app's API: the app's own, but for one of another id. */
+export function requestedAs(slug: string): string {
+  const { app, way } = splitWay(slug);
+  return way === "api" ? app : slug;
+}
+
 /** What a manifest reaches its service by, in a sentence about the app. */
 export function reachWord({ type }: Pick<AppManifest, "type">): string {
   switch (type) {

@@ -37,7 +37,6 @@ import {
 } from "./manifest";
 import { isXApp } from "./x-site";
 import { ownWayId, splitWay, wayTakes } from "./app-ways";
-import { wayReference } from "./way-reference";
 
 /**
  * The workspace's apps: the `apps` synced store (`docs/architecture/synced-stores.md`),
@@ -102,9 +101,8 @@ const AppValueSchema = z.looseObject({
 
 type AppValue = z.output<typeof AppValueSchema>;
 
-/** A further way's value: its setup, and its guide. Its name and service are its app's. */
+/** A further way's value: its setup alone. Its name, service and guide are its app's. */
 const WayValueSchema = z.looseObject({
-  guide: z.string().default(""),
   setup: z.record(z.string(), z.unknown()).default({}),
 });
 
@@ -261,7 +259,7 @@ export function appKey(slug: string): string {
 
 /**
  * What a store has for an app, or for one of its further ways as if it were
- * an app: the app's name and service, and the way's own setup and guide.
+ * an app: the app's name, service and guide, and the way's own setup.
  * Nothing for a way whose app is not there, or whose app's own setup is that
  * way (an earlier build moved the app onto it).
  */
@@ -290,6 +288,7 @@ function valueIn(
   }
   return {
     ...found.data,
+    guide: base.guide,
     name: base.name,
     setup: { ...found.data.setup, ...serviceOf(base) },
   };
@@ -314,11 +313,10 @@ function setOps(
   const { app, way } = splitWay(slug);
   if (way !== undefined) {
     const base = valueIn(stores, holding(stores, app), app);
-    const { guide, name: _name, setup, ...others } = value;
+    const { guide: _guide, name: _name, setup, ...others } = value;
     const isOfApp = base !== undefined && setup.service === base.setup.service;
     return wayOps(stores, store, slug, {
       ...others,
-      ...(guide !== "" && { guide }),
       setup: isOfApp ? omit(setup, ["service"]) : setup,
     });
   }
@@ -593,23 +591,15 @@ export async function loadApp(
 }
 
 /**
- * The app's guide, or nothing where it has none. A way with none of its own
- * has what the directory says of it (`wayReference`).
+ * The app's guide, or nothing where it has none: one for the app, whichever
+ * of its ways is named. What a further API's requests take is the
+ * directory's to say beside it (`wayReference`).
  */
 export async function readAppGuide(slug: AppSlug): Promise<null | string> {
+  const { app } = splitWay(slug);
   const stores = await appStores();
-  const value = valueIn(stores, holding(stores, slug), slug);
-  const guide = value?.guide.trim() ?? "";
-  if (guide !== "") {
-    return `${guide}\n`;
-  }
-  const read =
-    value === undefined || splitWay(slug).way === undefined
-      ? undefined
-      : readValue(slug, value);
-  return read?.kind === "app"
-    ? (wayReference({ manifest: read.app.manifest, slug }) ?? null)
-    : null;
+  const guide = valueIn(stores, holding(stores, app), app)?.guide.trim() ?? "";
+  return guide === "" ? null : `${guide}\n`;
 }
 
 /**
@@ -623,8 +613,9 @@ export async function readAppSetup(
   return valueIn(stores, holding(stores, slug), slug)?.setup;
 }
 
-/** Writes the app's guide, keeping everything else about it. */
-export async function writeAppGuide(slug: AppSlug, guide: string) {
+/** Writes the app's guide, whichever of its ways is named, keeping everything else about it. */
+export async function writeAppGuide(named: AppSlug, guide: string) {
+  const slug = splitWay(named).app;
   const stores = await appStores();
   await writeApps(
     (store) => {

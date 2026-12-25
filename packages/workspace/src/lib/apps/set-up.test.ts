@@ -35,6 +35,7 @@ import { runAppTest } from "./test-app";
 import { appUpdate } from "./update-connection";
 import { AppSlugSchema, manifestHash } from "./manifest";
 import { appHomeFor } from "./site";
+import { wayReference } from "./way-reference";
 
 // An open server is tested on the spot; here the test stands in for it.
 vi.mock("./test-app", () => ({
@@ -508,8 +509,9 @@ describe("addWay", () => {
   it("reads an added API's reference from the directory as it stands", async () => {
     await plotwise({ api: KEYED });
     await addWay("plotwise", "api");
-    expect(await readAppGuide(AppSlugSchema.parse("plotwise.api")))
-      .toMatchInlineSnapshot(`
+    const reference = async () =>
+      wayReference((await loadApp("plotwise.api"))._unsafeUnwrap());
+    expect(await reference()).toMatchInlineSnapshot(`
       "Its API is at https://api.plotwise.example: \`instrument app request plotwise GET /path\`, a body after the path: \`POST /path '<json>'\`.
 
       ## Endpoints
@@ -523,9 +525,7 @@ describe("addWay", () => {
     `);
 
     await plotwise({ api: { ...KEYED, endpoints: "- `GET /beds`" } });
-    expect(await readAppGuide(AppSlugSchema.parse("plotwise.api"))).toContain(
-      "GET /beds",
-    );
+    expect(await reference()).toContain("GET /beds");
   });
 
   it("makes the API the setup of an app that has connected nowhere, keeping its account", async () => {

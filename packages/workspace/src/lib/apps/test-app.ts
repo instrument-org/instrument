@@ -35,6 +35,7 @@ import { bearerKey, type GivenKey, type PlacedKey } from "./keys";
 import { credentialOrigin } from "./origin-bound";
 import { performSignedInRequest, SignInNeededError } from "./api-oauth";
 import { webInsteadUrl } from "./site";
+import { guideToWrite } from "./way-reference";
 import { webInsteadCommand } from "./web-instead";
 import { performAppRequest, redactKeys } from "./request";
 import { scanAppRecord } from "./secret-scan";
@@ -48,13 +49,7 @@ import {
 } from "./command-sign-ins";
 import { isTakenOnTrust, stepStates, stepsTakenAmong } from "./step-checks";
 import { stepProbesHere } from "./step-probes";
-import {
-  type AppInfo,
-  guidePlaceholdersLeft,
-  loadApp,
-  readAppGuide,
-  readAppSetup,
-} from "./store";
+import { type AppInfo, loadApp, readAppGuide, readAppSetup } from "./store";
 
 export interface AppTestReport {
   /** Whom the service said the keys are, where the directory says how its answer names them (`accountNamed`). */
@@ -188,12 +183,11 @@ export async function runAppTest({
   // it are the questions about this service nobody wrote down. Only an API
   // app's guide is handed to a request; an MCP app's tools describe
   // themselves.
-  const unanswered =
-    guide === null ? [] : guidePlaceholdersLeft(app.manifest, guide);
+  const { missing: noGuide, prompts: unanswered } = guideToWrite(app, guide);
   const write = `Write it with \`${APP_COMMAND.name} guide ${slug} <<'EOF'\`, the whole guide on stdin.`;
   checks.push(
     app.manifest.type === "api"
-      ? guide === null
+      ? noGuide
         ? {
             name: "guide",
             ...failure(

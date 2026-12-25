@@ -13,12 +13,14 @@ import {
 import { refusedForRole, unavailableReason } from "./admit";
 import { noteRoleRefusal } from "./role-refusals";
 import {
+  type AppReading,
   type Capability,
   type CapabilityContext,
   type CapabilityErrorReply,
   CapabilityFailure,
   CommandFailure,
   type Gate,
+  partsText,
   ServiceFailure,
 } from "./define";
 import { CAPABILITIES } from "./registry";
@@ -95,7 +97,7 @@ function issueText(issue: z.core.$ZodIssue): string {
  * a guide counts only where its output is shown.
  */
 function guidesMessage(
-  guides: readonly { app: string; beside?: string; guide: string }[],
+  guides: readonly AppReading[],
   { asker, surface }: Pick<CapabilityContext, "asker" | "surface">,
 ): string {
   const next =
@@ -118,15 +120,15 @@ function guidesMessage(
     "A guide counts as read only where its output is shown: this one, or `instrument app guide <slug>` printed whole. One sent to /dev/null or cut with head does not count, and the next request stops here again.";
   const [only] = guides;
   if (guides.length === 1 && only) {
-    return `${next} "${only.app}", its guide. Read it, then ${then}. ${shown}\n\n${only.guide.trimEnd()}\n${only.beside ?? ""}`;
+    return `${next} "${only.app}", its guide. Read it, then ${then}. ${shown}\n\n${partsText(only.parts)}\n${only.beside ?? ""}`;
   }
   const names = new Intl.ListFormat("en", { type: "conjunction" }).format(
     guides.map(({ app }) => `"${app}"`),
   );
   return `${next} ${names}, the connected API apps whose guides are not read yet. Read them, then ${then}. ${shown}\n\n${guides
     .map(
-      ({ app, beside = "", guide }) =>
-        `--- the guide to "${app}" ---\n\n${guide.trimEnd()}\n${beside}`,
+      ({ app, beside = "", parts }) =>
+        `--- the guide to "${app}" ---\n\n${partsText(parts)}\n${beside}`,
     )
     .join("\n")}`;
 }
@@ -148,7 +150,7 @@ function gateError(
       const message = guidesMessage(gate.guides, ctx);
       // A hand-off counts once the model is shown it whole in the bash
       // call's output, which is where an uncaught exception prints it.
-      for (const { app, guide } of gate.guides) {
+      for (const { app, guide } of gate.guides.flatMap(({ parts }) => parts)) {
         recordAppGuideHandOff({ app, guide, printed: message });
       }
       return { kind: "read-first", message };

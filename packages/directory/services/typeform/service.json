@@ -21,7 +21,7 @@
     }
   ],
   "api": {
-    "adds": "Delete responses and organize workspaces",
+    "adds": "Organize workspaces and delete responses",
     "endpoint": "https://api.typeform.com",
     "hosts": ["https://api.eu.typeform.com"],
     "auth": "pat",

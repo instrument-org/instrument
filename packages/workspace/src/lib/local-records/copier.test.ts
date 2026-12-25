@@ -1099,6 +1099,49 @@ describe("the copier, through main's client", () => {
     expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0) + logLine(1));
   });
 
+  it("keeps the lines this device had not sent of a chat that leaves the folder again before it has all come back", async () => {
+    const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
+    const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;
+    const theirLine = (seq: number) =>
+      recordLine(header(seq, { device: DEVICE_B, id: sessionId(2) }));
+    write(dataDir("chats", CHAT, theirs), theirLine(0));
+    write(
+      dataDir("chats", "2026-12-01-another-chat-2abc", theirs),
+      theirLine(0),
+    );
+    write(path.join(local().chatsDir, CHAT, mine), logLine(0));
+    const { client, copier, evicted } = copierAndClient({
+      download: () => Promise.resolve(),
+    });
+    await client.settled();
+
+    // Written here, not sent yet, as the other device trashes the chat.
+    fs.appendFileSync(path.join(local().chatsDir, CHAT, mine), logLine(1));
+    fs.rmSync(dataDir("chats", CHAT), { recursive: true });
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+
+    // Back in the folder with their log still to download, and gone again.
+    const theirLog = dataDir("chats", CHAT, theirs);
+    write(theirLog, theirLine(0) + theirLine(1));
+    evicted.add(theirLog);
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    expect(fs.existsSync(path.join(local().chatsDir, CHAT))).toBe(false);
+    fs.rmSync(dataDir("chats", CHAT), { recursive: true });
+    evicted.delete(theirLog);
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+
+    // Put back there: the folder has the chat again as that device kept it.
+    write(theirLog, theirLine(0) + theirLine(1));
+    write(dataDir("chats", CHAT, mine), logLine(0));
+    await copier()?.chats.takeIn(chatKinds(DEVICE_A));
+    await client.settled();
+
+    expect(read(path.join(local().chatsDir, CHAT, mine))).toBe(
+      logLine(0) + logLine(1),
+    );
+    expect(read(dataDir("chats", CHAT, mine))).toBe(logLine(0) + logLine(1));
+  });
+
   it("keeps a line written here as another device's trash takes the chat out, and sends it once the chat is put back", async () => {
     const mine = `${sessionId(1)}.${DEVICE_A}.jsonl`;
     const theirs = `${sessionId(2)}.${DEVICE_B}.jsonl`;

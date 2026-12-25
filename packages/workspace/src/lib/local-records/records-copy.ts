@@ -113,8 +113,8 @@ export interface CopiedLayout {
     group: string,
     behind: { any: boolean; records: boolean },
   ): Promise<void>;
-  /** Told of every group the folder lists, once a look listed them. */
-  listed?(groups: ReadonlySet<string>): Promise<void>;
+  /** Every group on its way into the local copy, whose folder there is not made yet. */
+  arriving?(): Promise<string[]>;
   /**
    * Whether a group the folder no longer lists goes from the local copy
    * too, once some file of it was sent or taken in: a chat trashed on
@@ -1470,7 +1470,6 @@ export class RecordsCopy implements DevicesCopy {
     behind ||= listed === undefined;
     const groups = (listed ?? []).filter((name) => this.#layout.isGroup(name));
     if (!onlyGroup && listed !== undefined) {
-      await this.#layout.listed?.(new Set(groups));
       // A folder that lists none is followed only where it is there to
       // list: one missing (a sync service that has not made it yet, a
       // disk not mounted) says nothing of what was removed.
@@ -1583,8 +1582,8 @@ export class RecordsCopy implements DevicesCopy {
 
   /**
    * Moves out of the local copy each group the folder no longer lists that
-   * was sent or taken in before, or only `onlyGroup`: another device
-   * removed it.
+   * was sent or taken in before or is still arriving, or only `onlyGroup`:
+   * another device removed it.
    */
   async #followRemovals(
     listed: ReadonlySet<string>,
@@ -1596,9 +1595,12 @@ export class RecordsCopy implements DevicesCopy {
         this.#notDownloaded.delete(file);
       }
     }
+    const arriving = new Set(await this.#layout.arriving?.());
     const local =
-      onlyGroup === undefined ? await namesIn(this.localDir) : [onlyGroup];
-    for (const group of local ?? []) {
+      onlyGroup === undefined
+        ? [...((await namesIn(this.localDir)) ?? []), ...arriving]
+        : [onlyGroup];
+    for (const group of local) {
       if (
         listed.has(group) ||
         !(await exists(this.localPath(group))) ||
@@ -1612,6 +1614,7 @@ export class RecordsCopy implements DevicesCopy {
       }
       const prefix = `${group}/`;
       if (
+        arriving.has(group) ||
         this.#positions.hasUnder(prefix) ||
         this.#takenIn.hasUnder(prefix) ||
         (await this.#wasRemoved(group))

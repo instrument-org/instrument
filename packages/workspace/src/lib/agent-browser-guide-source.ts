@@ -17,6 +17,10 @@ import path from "node:path";
 
 /** The upstream sections left out, by their exact heading. */
 export const LEFT_OUT_SECTIONS = [
+  // Snapshots after every open and action and adds `--observe`, where a call
+  // here ends with `Page after`; and covers WebMCP, which the CLI explains
+  // itself when a page announces tools.
+  "## The core loop",
   // Names a session with `session id` and `--session`, both refused: the app
   // gives each chat's session its own.
   "## Always use your own session",

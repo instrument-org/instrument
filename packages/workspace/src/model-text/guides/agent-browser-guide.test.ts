@@ -127,7 +127,7 @@ describe("the agent-browser guide", () => {
     for (const left of LEFT_OUT_SECTIONS) {
       expect(headingsOf(guide)).not.toContain(left);
     }
-    expect(headingsOf(guide)).toContain("## The core loop");
+    expect(headingsOf(guide)).toContain("## Reading a page");
   });
 
   it("names each reference it carries in the addendum, by the name --ref takes", () => {

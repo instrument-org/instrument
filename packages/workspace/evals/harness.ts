@@ -116,6 +116,7 @@ import {
   createStandInWindow,
   type ListedBookmark,
 } from "./lib/stand-in-window";
+import { systemTmpdir } from "./lib/eval-tmpdir";
 import { EVAL_MACHINE_DIR_NAME, recordRun } from "./lib/run-record";
 import { grantCaseFolders, startRun } from "./lib/start-run";
 import { type StartsTask } from "./lib/start-task";
@@ -1319,9 +1320,7 @@ export async function runEvals(
         // `memory forget` an agent runs.
         trashItem: (target) =>
           fs.promises.rm(target, { force: true, recursive: true }),
-        uvBinPath: await uvInItsOwnFolder(
-          path.join(workspaceRootDir, EVAL_MACHINE_DIR_NAME, "uv-bin"),
-        ),
+        uvBinPath: await uvInItsOwnFolder(),
         // The uutils Studio vendors, so the shell's GNU text commands are the
         // app's; EVAL_BUILTINS_ONLY=1 leaves them the shell's own, to compare.
         ...(process.env.EVAL_BUILTINS_ONLY === "1" || !fs.existsSync(UUTILS_DIR)
@@ -2636,17 +2635,25 @@ function privateFoldersFor(evalCase: EvalCase) {
  * This computer's `uv`, linked in a folder with nothing else in it, as the
  * app ships it: the shell looks for programs beside `uv` first, and beside
  * Homebrew's is everything Homebrew installed, ahead of a case's stand-ins.
+ *
+ * The folder is in the system's temp folder, one for every run, since the
+ * sandbox closes other drives and the home folder, where `INSTRUMENT_EVAL_TMPDIR`
+ * may point: a `uv` there is refused, and every `pip install` with it.
  */
-async function uvInItsOwnFolder(folder: string): Promise<string> {
+async function uvInItsOwnFolder(): Promise<string> {
   const { stdout } = await execa({ reject: false })`which uv`;
   const found = stdout.trim();
   if (!found) {
     return "uv";
   }
+  const folder = path.join(systemTmpdir(), `${APP_NAME_SLUG}-eval-uv`);
   fs.mkdirSync(folder, { recursive: true });
   const link = path.join(folder, path.basename(found));
-  fs.rmSync(link, { force: true });
-  fs.symlinkSync(fs.realpathSync(found), link);
+  // Swapped in whole, since another run may be starting `uv` by it.
+  const fresh = `${folder}-${process.pid}`;
+  fs.rmSync(fresh, { force: true });
+  fs.symlinkSync(fs.realpathSync(found), fresh);
+  fs.renameSync(fresh, link);
   return link;
 }
 

@@ -1198,6 +1198,98 @@ export class ChatRecords {
   }
 
   /**
+   * That the person deleted the chat, in its own session's log, with what
+   * this device had read of the session: every write here landed, every file
+   * caught up on, and what that comes to taken in the tick the record is
+   * queued. A message or a put back that comes in after it is one the delete
+   * had not read, and keeps the chat listed (`deletion.ts`).
+   *
+   * Resolves once the line is synced, and rejects where it was not written,
+   * so the chat is deleted when this says so and not before. The `archived`
+   * line it names, which older builds go by, is written after it: where that
+   * one fails the chat is deleted all the same.
+   */
+  async deleted(chatId: ChatId, sessionId: StoreId.Session): Promise<void> {
+    await this.landed(chatId);
+    await this.catchUp(chatId);
+    await this.#with(chatId, async (chat) => {
+      const standing = this.#archivedIn(chat, sessionId);
+      const at = this.#now();
+      const archived =
+        standing?.value === true
+          ? { at: standing.at, wrote: false }
+          : { at: newerThan(at, standing?.at), wrote: true };
+      const read = chat.fold.seqsRead(sessionId);
+      await this.#log(chat, sessionId, {
+        changed: noop,
+        commit: true,
+        hold: () => noop,
+        record: () => ({ t: "delete", at, archived, read }),
+      });
+      if (archived.wrote) {
+        await this.#archive(chat, sessionId, { at: archived.at, value: true });
+      }
+    });
+  }
+
+  /**
+   * That the person put the deleted chat back, in its own session's log,
+   * then an `archived` line for older builds unless the person had archived
+   * the chat before it was deleted. Resolves once the record is synced, and
+   * rejects where it was not written.
+   */
+  async putBack(chatId: ChatId, sessionId: StoreId.Session): Promise<void> {
+    await this.landed(chatId);
+    await this.catchUp(chatId);
+    await this.#with(chatId, async (chat) => {
+      const standing = this.#archivedIn(chat, sessionId);
+      const named = foldedSession(chat, sessionId)?.deletion?.deletes;
+      const at = this.#now();
+      await this.#log(chat, sessionId, {
+        changed: noop,
+        commit: true,
+        hold: () => noop,
+        record: () => ({ t: "putBack", at }),
+      });
+      if (standing?.value !== true) {
+        // A delete whose own line is still on its way here is named all the same.
+        const past = newerThan(at, named?.archivedAt);
+        await this.#archive(chat, sessionId, {
+          at: newerThan(past, standing?.at),
+          value: false,
+        });
+      }
+    });
+  }
+
+  /** The session's `archived` line, one a delete wrote read as not archived. */
+  #archivedIn(chat: OpenChat, sessionId: StoreId.Session) {
+    return this.#asRead(chat).sessions.find(({ id }) => id === sessionId)
+      ?.settings.archived;
+  }
+
+  /** Writes the `archived` line of a delete or a put back, reporting one that fails. */
+  async #archive(
+    chat: OpenChat,
+    sessionId: StoreId.Session,
+    { at, value }: { at: Date; value: boolean },
+  ): Promise<void> {
+    const record: Unsequenced<SettingRecord> = {
+      at,
+      device: this.device,
+      field: "archived",
+      session: sessionId,
+      t: "set",
+      value,
+    };
+    const file = this.#settingsFile(chat);
+    await this.#track(
+      chat,
+      this.#append(chat, "settings", file, () => record, true),
+    ).catch(this.#onError);
+  }
+
+  /**
    * The session's running turn, held in memory for the window and never
    * written: a reply streaming in, a call whose input is still arriving.
    */
@@ -1974,6 +2066,11 @@ export function chatRecords(): ChatRecords {
     });
   }
   return made;
+}
+
+/** `at`, or just past `other` where that is as late: a computer's clock may run ahead of this one's. */
+function newerThan(at: Date, other: Date | undefined): Date {
+  return new Date(Math.max(at.getTime(), other ? other.getTime() + 1 : 0));
 }
 
 /** Whether a message is one whose line is synced once written. */

@@ -926,6 +926,7 @@ const bashCapability = defineCapability({
           browserFollowUp.scripted
             ? await browserSkillToDeliver({
                 failed: outcome.exitCode !== 0,
+                wanted: browserFollowUp.wantsGuide,
                 sessionId,
                 chatId,
                 model: model.canonicalId,

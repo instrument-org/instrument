@@ -12,7 +12,10 @@ import {
 import { workspacePlaces } from "../workspace-places";
 import { workspaceLayout } from "../workspace-layout";
 import { buildWorkspaceFsLayout, shellPath } from "../workspace-fs-layout";
-import { rewriteNavigationArgToFileUrl } from "./agent-browser-file-url";
+import {
+  printsLocalFile,
+  rewriteNavigationArgToFileUrl,
+} from "./agent-browser-file-url";
 
 // The folders as this computer spells them (`C:\Users\me\...` on Windows),
 // and as the agent's shell does, which is the spelling it hands the command.
@@ -223,5 +226,24 @@ describe("rewriteNavigationArgToFileUrl", () => {
     ]);
 
     expect(result.slice(2)).toEqual(["--timeout", "5000"]);
+  });
+});
+
+describe("printsLocalFile", () => {
+  it.each<[string[], boolean]>([
+    [["open", "output/report.html"], true],
+    [["--json", "tab", "new", "output/report.html"], true],
+    [["open", "file:///Users/me/page.html"], true],
+    [["pdf", "report.pdf"], true],
+    [["tab", "close"], true],
+    [["open", "example.com/pricing"], false],
+    [["open", "http://localhost:3000"], false],
+    [["read", "output/report.html"], false],
+    [["tab", "list"], false],
+    [["eval", "document.title"], false],
+    [["reload"], false],
+    [["open"], false],
+  ])("%j is %s", async (args, expected) => {
+    expect(await printsLocalFile(args, await makeCtx())).toBe(expected);
   });
 });

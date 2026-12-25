@@ -173,6 +173,30 @@ describe("bash attaches the agent-browser skill", () => {
     });
   });
 
+  // Nothing answers these here, so `true` stands in for their having worked.
+  it("holds it while a session only prints a local file", async () => {
+    await saveSession();
+    const printed = await bash(
+      "echo '<p>Hi</p>' > page.html; agent-browser open page.html; agent-browser wait 1; agent-browser pdf page.pdf; agent-browser screenshot page.png; agent-browser tab close; true",
+    );
+    expect(printed.commands).toContain("agent-browser");
+    expect(printed.browserSkill).toBeUndefined();
+    await record(printed);
+
+    expect(
+      (await bash("agent-browser wait 1; agent-browser get title; true"))
+        .browserSkill,
+    ).toBeDefined();
+  });
+
+  it("sends it with a second failure to print a local file", async () => {
+    await saveSession();
+    await record(await bash("agent-browser pdf page.pdf; false"));
+    expect(
+      (await bash("agent-browser pdf page.pdf; false")).browserSkill,
+    ).toBeDefined();
+  });
+
   it("points back to it once a rollover drops the turn that carried it", async () => {
     await saveSession();
     const earlier = await record(await bash("echo earlier"));

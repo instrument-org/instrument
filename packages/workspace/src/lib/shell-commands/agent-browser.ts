@@ -74,7 +74,10 @@ import {
   parseAgentBrowserArgs,
   roleFindOf,
 } from "./agent-browser-args";
-import { rewriteNavigationArgToFileUrl } from "./agent-browser-file-url";
+import {
+  printsLocalFile,
+  rewriteNavigationArgToFileUrl,
+} from "./agent-browser-file-url";
 import {
   askForAnswerArgs,
   awaitRunningScript,
@@ -173,7 +176,7 @@ export const AGENT_BROWSER_COMMAND = {
 
 export function agentBrowserCommandDescription() {
   return [
-    `Control the in-app browser, the only browser available (never the user's own Chrome, profiles or logins). The first agent-browser command that works in a session also returns its guide, led by what differs in this app, so start with the command you need and read the guide before the next (\`agent-browser skills get core\` only prints it again).`,
+    `Control the in-app browser, the only browser available (never the user's own Chrome, profiles or logins). The first agent-browser command that works in a session, past opening and printing a local file, also returns its guide, led by what differs in this app, so start with the command you need and read the guide before the next (\`agent-browser skills get core\` only prints it again).`,
     `A call ending on a page-changing command (open, click, press, select, ...) returns the page's refs or what changed: act on those rather than running \`snapshot -i\`.`,
   ].join("\n");
 }
@@ -1962,12 +1965,16 @@ export function createAgentBrowserCommand({
   // unknown (`agent-browser-focus-guard.ts`).
   let focusLostAt: string | undefined;
   return defineCommand(AGENT_BROWSER_COMMAND.name, async (givenArgs, ctx) => {
+    const followUp = currentBrowserFollowUp();
+    if (followUp && !(await printsLocalFile(givenArgs, ctx))) {
+      followUp.wantsGuide = true;
+    }
     if (focusLostAt !== undefined && sendsToFocus(givenArgs)) {
       const stdout = focusUnknownSkipModelText({
         failed: focusLostAt,
         skipped: describeInvocation(givenArgs),
       });
-      currentBrowserFollowUp()?.noteFailure(givenArgs, stdout.trim());
+      followUp?.noteFailure(givenArgs, stdout.trim());
       return { exitCode: 1, stderr: "", stdout };
     }
     const answer = await runCommand(givenArgs, ctx);

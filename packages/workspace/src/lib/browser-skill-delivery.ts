@@ -39,7 +39,9 @@ export type BrowserSkill = z.output<typeof BrowserSkillSchema>;
  * The instructions to attach to a bash result that ran `agent-browser`, or
  * nothing when the model can already see them.
  *
- * Whole once per session: the first browser command brings the guide. A
+ * Whole once per session: the first browser command past printing a local file
+ * brings the guide. Opening a file, `wait`, `pdf`, `screenshot` and closing
+ * the tab are what the document skills teach, and need nothing in it. A
  * context rollover drops every assistant turn before its boundary, the
  * delivery with them (`modelWindow`), and the next browser command then
  * brings only a pointer to it (`earlier`): sent whole after every rollover,
@@ -49,9 +51,8 @@ export type BrowserSkill = z.output<typeof BrowserSkillSchema>;
  *
  * A command that failed brings no guide the first time, so its error is read
  * on its own and the next one that works brings it. A second failure brings
- * it all the same, since a session whose browser commands keep failing is
- * the one that needs it. Best effort
- * throughout, since a missing attachment costs a `load_skill` call and a
+ * it whatever the command was, since a session whose browser commands keep
+ * failing is the one that needs it. Best effort throughout, since a missing attachment costs a `load_skill` call and a
  * failed bash result costs the command.
  */
 export async function browserSkillToDeliver({
@@ -59,6 +60,7 @@ export async function browserSkillToDeliver({
   sessionId,
   chatId,
   model,
+  wanted,
 }: {
   /** Whether the call ended in an error. */
   failed: boolean;
@@ -66,6 +68,8 @@ export async function browserSkillToDeliver({
   chatId: ChatId;
   /** The canonical id of the model the call answers to. */
   model: string | undefined;
+  /** Whether the call ran a command the guide is for (`BrowserFollowUp.wantsGuide`). */
+  wanted: boolean;
 }): Promise<BrowserSkill | undefined> {
   try {
     const [history, session] = await Promise.all([
@@ -86,6 +90,10 @@ export async function browserSkillToDeliver({
     if (window.some((message) => carries(message, () => true))) {
       return undefined;
     }
+    const failedAgain = failed && window.some(holdsFailedBrowserCommand);
+    if (!wanted && !failedAgain) {
+      return undefined;
+    }
     if (
       messages.some((message) =>
         carries(message, (skill) => skill.earlier !== true),
@@ -93,9 +101,7 @@ export async function browserSkillToDeliver({
     ) {
       return earlierBrowserSkill();
     }
-    return failed && !window.some(holdsFailedBrowserCommand)
-      ? undefined
-      : loadBrowserSkill();
+    return failed && !failedAgain ? undefined : loadBrowserSkill();
   } catch (error) {
     report(error);
     return undefined;

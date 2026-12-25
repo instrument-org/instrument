@@ -7,6 +7,7 @@ import {
   type WorkspaceFsLayout,
 } from "../workspace-fs-layout";
 import { parseAgentBrowserArgs } from "./agent-browser-args";
+import { isTabClose } from "./agent-browser-tab-ids";
 
 /**
  * Subcommands whose first positional is a URL to load, besides `tab new`,
@@ -17,7 +18,59 @@ import { parseAgentBrowserArgs } from "./agent-browser-args";
  */
 const NAVIGATION_SUBCOMMANDS = new Set(["goto", "navigate", "open", "read"]);
 
+/** The shell a command's paths are read in. */
+interface SandboxContext {
+  cwd: string;
+  fs: {
+    exists(path: string): Promise<boolean>;
+    resolvePath(cwd: string, path: string): string;
+  };
+}
+
 const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
+
+/** What a navigation command is told to load, or nothing for any other command. */
+function navigationTarget(args: string[]) {
+  const { subArgs, subcommand } = parseAgentBrowserArgs(args);
+  // `tab new <url>` opens a tab at its address, the URL after `new`.
+  const opensTab = subcommand === "tab" && subArgs[1]?.value === "new";
+  if (
+    subcommand === undefined ||
+    (!opensTab && !NAVIGATION_SUBCOMMANDS.has(subcommand))
+  ) {
+    return undefined;
+  }
+  // `--` rather than `-`, matching how the CLI itself picks the URL out of a
+  // navigation command's remaining args, so the rewrite lands on exactly the
+  // argument the browser will be told to load.
+  return subArgs
+    .slice(opensTab ? 2 : 1)
+    .find(({ value }) => !value.startsWith("--"));
+}
+
+/** Commands that look at the page already open, and act on nothing in it. */
+const PRINTS = new Set(["pdf", "screenshot", "wait"]);
+
+/**
+ * Whether a command is one of those that turn a file into a printed page or a
+ * picture: opening a file on this computer, waiting for it, `pdf`,
+ * `screenshot` and closing its tab.
+ */
+export async function printsLocalFile(
+  args: string[],
+  ctx: SandboxContext,
+): Promise<boolean> {
+  const { subcommand = "" } = parseAgentBrowserArgs(args);
+  if (PRINTS.has(subcommand) || isTabClose(args)) {
+    return true;
+  }
+  const target = subcommand === "read" ? undefined : navigationTarget(args);
+  return (
+    target !== undefined &&
+    (/^file:/i.test(target.value) ||
+      (await parseSandboxTarget(target.value, ctx)) !== undefined)
+  );
+}
 
 /**
  * Point the browser at a file the agent can reach, by the address the person
@@ -34,30 +87,9 @@ const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:/i;
 export async function rewriteNavigationArgToFileUrl(
   args: string[],
   layout: WorkspaceFsLayout,
-  ctx: {
-    cwd: string;
-    fs: {
-      exists(path: string): Promise<boolean>;
-      resolvePath(cwd: string, path: string): string;
-    };
-  },
+  ctx: SandboxContext,
 ): Promise<{ args: string[] } | { error: string }> {
-  const { subArgs, subcommand } = parseAgentBrowserArgs(args);
-  // `tab new <url>` opens a tab at its address, the URL after `new`.
-  const opensTab = subcommand === "tab" && subArgs[1]?.value === "new";
-  if (
-    subcommand === undefined ||
-    (!opensTab && !NAVIGATION_SUBCOMMANDS.has(subcommand))
-  ) {
-    return { args };
-  }
-
-  // `--` rather than `-`, matching how the CLI itself picks the URL out of a
-  // navigation command's remaining args, so the rewrite lands on exactly the
-  // argument the browser will be told to load.
-  const target = subArgs
-    .slice(opensTab ? 2 : 1)
-    .find(({ value }) => !value.startsWith("--"));
+  const target = navigationTarget(args);
   if (target === undefined) {
     return { args };
   }
@@ -94,13 +126,7 @@ export async function rewriteNavigationArgToFileUrl(
 
 async function parseSandboxTarget(
   arg: string,
-  ctx: {
-    cwd: string;
-    fs: {
-      exists(path: string): Promise<boolean>;
-      resolvePath(cwd: string, path: string): string;
-    };
-  },
+  ctx: SandboxContext,
 ): Promise<undefined | { isFileUrl: boolean; suffix: string; path: string }> {
   if (arg.toLowerCase().startsWith("file:")) {
     let url: URL;

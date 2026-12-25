@@ -779,6 +779,12 @@ export class BrowserFollowUp {
   scripted = false;
 
   /**
+   * Whether the call ran a command past printing a local file
+   * (`printsLocalFile`), the kind the browser guide is for.
+   */
+  wantsGuide = false;
+
+  /**
    * Keeps a line a command ends its output with (who else used the tab, a
    * popup the page opened) for the end of the call, where the call's output
    * may not show it.

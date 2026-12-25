@@ -24,7 +24,7 @@ export interface LogCursor {
 }
 
 /** How many of a file's last bytes its tail hash covers. */
-const TAIL_BYTES = 4096;
+export const TAIL_BYTES = 4096;
 
 const NEWLINE = 0x0a;
 
@@ -140,13 +140,13 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
   #tail: Uint8Array;
 
   /**
-   * @param file What the caller read of the file: its bytes so far and the
-   *   last `seq` in them.
+   * @param file What the caller read of the file: its bytes so far, or its
+   *   last `TAIL_BYTES` and the `size` of it all, and the last `seq` in it.
    */
   constructor(
     path: string,
     format: RecordFormat<R>,
-    file: { bytes: Uint8Array; lastSeq: number },
+    file: { bytes: Uint8Array; lastSeq: number; size?: number },
     {
       onCommit,
       onWrite,
@@ -161,7 +161,7 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
     this.#lastSeq = file.lastSeq;
     this.#onCommit = onCommit;
     this.#onWrite = onWrite;
-    this.#size = file.bytes.length;
+    this.#size = file.size ?? file.bytes.length;
     this.#tail = Buffer.from(file.bytes.subarray(-TAIL_BYTES));
   }
 

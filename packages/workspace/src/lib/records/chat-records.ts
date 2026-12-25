@@ -1516,6 +1516,7 @@ export class ChatRecords {
           const last = ownLogCursor(chat.id, sessionId);
           return openLog({
             dir: chat.dir,
+            fileRead: (name) => chat.fold.fileRead(name),
             header: header ?? this.#header(chat, sessionId),
             ...(last && { last }),
             // Kept once the lines are on disk, so the row never says more

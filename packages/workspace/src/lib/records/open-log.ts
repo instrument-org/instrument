@@ -7,6 +7,7 @@ import {
   parseRecordFileName,
   settingsFileName,
 } from "./file-names";
+import { type FileRead } from "./fold";
 import { readLog, readSettings } from "./read-records";
 import {
   type LogRecord,
@@ -19,6 +20,7 @@ import {
   type OnWrite,
   chatRecordFormat,
   RecordWriter,
+  TAIL_BYTES,
   tailHash,
   type Unsequenced,
 } from "./record-writer";
@@ -47,6 +49,11 @@ type Header = Omit<SessionHeader, "at" | "format" | "seq" | "t">;
 export interface OpenLogOptions {
   /** The chat's record folder. */
   dir: string;
+  /**
+   * What the chat's fold has read of a file (`fileRead`), which spares a log
+   * that is still as it was read being read whole again.
+   */
+  fileRead?: (name: string) => FileRead | undefined;
   /**
    * What this device's log of the session says first, with everything the
    * device has read of the session's logs as `continues` (`continuesFor` on
@@ -82,6 +89,7 @@ export interface OpenLogOptions {
  */
 export async function openLog({
   dir,
+  fileRead,
   header,
   last,
   onCommit,
@@ -111,7 +119,17 @@ export async function openLog({
   // A cursor for an older log than the newest says nothing about the newest,
   // which the index has not seen yet; its header is checked all the same.
   const cursor = last?.name === newest.name ? last.cursor : undefined;
-  const current = await readOwnLog(dir, newest, header, cursor);
+  const read = fileRead?.(newest.name);
+  const current =
+    read?.header && (await isAsRead(path.join(dir, newest.name), read, cursor))
+      ? {
+          bytes: read.tail,
+          header: read.header,
+          kind: "log" as const,
+          lastSeq: read.lastSeq,
+          size: read.size,
+        }
+      : await readOwnLog(dir, newest, header, cursor);
   if (current.kind === "unrecognized") {
     return start(cursor ? { [newest.stem]: cursor.lastSeq } : {});
   }
@@ -211,6 +229,40 @@ async function readOwnLog(
     return { kind: "unrecognized" };
   }
   return { bytes, header: first, kind: "log", lastSeq: read.highestSeq };
+}
+
+/**
+ * Whether a log is as long as when it was read and still ends in the bytes
+ * it ended in, and where the device last left it still has what it had
+ * there: all that `readOwnLog` would find, from the two places it could
+ * differ in.
+ */
+async function isAsRead(
+  file: string,
+  { size, tail }: FileRead,
+  cursor: LogCursor | undefined,
+): Promise<boolean> {
+  // One that cannot be opened is `readOwnLog`'s to say why.
+  const handle = await fs.open(file, "r").catch(() => undefined);
+  if (!handle) {
+    return false;
+  }
+  try {
+    const before = async (end: number, count: number) => {
+      const bytes = Buffer.alloc(Math.min(end, count));
+      await handle.read(bytes, 0, bytes.length, end - bytes.length);
+      return bytes;
+    };
+    return (
+      (await handle.stat()).size === size &&
+      (await before(size, tail.length)).equals(tail) &&
+      (cursor === undefined ||
+        (cursor.size <= size &&
+          tailHash(await before(cursor.size, TAIL_BYTES)) === cursor.tailHash))
+    );
+  } finally {
+    await handle.close();
+  }
 }
 
 /** Whether the device has read more of other devices' logs than its log's header says. */

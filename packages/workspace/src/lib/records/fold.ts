@@ -36,6 +36,7 @@ import {
   readSettings,
   type UnreadLine,
 } from "./read-records";
+import { TAIL_BYTES } from "./record-writer";
 import { type TurnRecord } from "./recorded-turns";
 import { inRunOrder } from "./run-order";
 import { type SessionStop, standingStop } from "./standing-stop";
@@ -264,8 +265,22 @@ type LogRefusal =
   | "header-names-another-log"
   | Extract<LogRead, { kind: "refused" }>["reason"];
 
+/** What a fold has read of a file. */
+export interface FileRead {
+  /** A log's header; none for a log it does not read, or a settings file. */
+  header?: SessionHeader;
+  /** The highest `seq` in it, of a line this build reads or not. */
+  lastSeq: number;
+  /** How many bytes of it were read, up to the end of its last whole line. */
+  size: number;
+  /** The last of those bytes, `TAIL_BYTES` at most. */
+  tail: Uint8Array;
+}
+
 interface FileState {
   cursor: ReadCursor;
+  /** The highest `seq` in what was read, of a line this build reads or not. */
+  highestSeq: number;
   /** A log's header, read with its first line, which places its records. */
   header?: SessionHeader;
   refused?: LogRefusal;
@@ -276,11 +291,12 @@ interface FileState {
 
 const NO_BYTES = new Uint8Array();
 
-/** How many of the last bytes folded of a file are kept, to tell one that grew from one replaced. */
-const TAIL_BYTES = 4096;
-
 /** Moves a file's cursor past what a read took of `bytes`, which start at it. */
-function moveCursor(file: FileState, to: ReadCursor, bytes: Uint8Array): void {
+function moveCursor(
+  file: FileState,
+  { cursor: to, highestSeq }: { cursor: ReadCursor; highestSeq: number },
+  bytes: Uint8Array,
+): void {
   const taken = bytes.subarray(0, to.offset - file.cursor.offset);
   // Copied, so a file's few last bytes never keep the whole of a read.
   file.tail = Buffer.concat([
@@ -290,6 +306,7 @@ function moveCursor(file: FileState, to: ReadCursor, bytes: Uint8Array): void {
     taken.subarray(Math.max(0, taken.length - TAIL_BYTES)),
   ]);
   file.cursor = to;
+  file.highestSeq = Math.max(file.highestSeq, highestSeq);
 }
 
 export class ChatFold {
@@ -342,6 +359,19 @@ export class ChatFold {
     return this.#files.get(name)?.tail ?? NO_BYTES;
   }
 
+  /** What has been read of a file, for whoever goes on to append to it. */
+  fileRead(name: string): FileRead | undefined {
+    const file = this.#files.get(name);
+    return (
+      file && {
+        ...(file.header && { header: file.header }),
+        lastSeq: file.highestSeq,
+        size: file.cursor.offset,
+        tail: file.tail,
+      }
+    );
+  }
+
   /**
    * Folds a file's bytes that start `at` bytes into it: the whole file at 0,
    * or what it grew by from where a read began. Bytes before the cursor were
@@ -357,6 +387,7 @@ export class ChatFold {
     }
     const file = this.#files.get(name) ?? {
       cursor: FILE_START,
+      highestSeq: -1,
       skipped: 0,
       tail: NO_BYTES,
     };
@@ -372,7 +403,7 @@ export class ChatFold {
     const fresh = bytes.subarray(alreadyRead);
     if (parsed.kind === "settings") {
       const read = readSettings(fresh, file.cursor);
-      moveCursor(file, read.cursor, fresh);
+      moveCursor(file, read, fresh);
       file.skipped += read.skipped;
       this.#tellMidRecord(name, read.midRecord);
       for (const { line, record } of read.records) {
@@ -405,7 +436,7 @@ export class ChatFold {
       }
       file.header = first;
     }
-    moveCursor(file, read.cursor, fresh);
+    moveCursor(file, read, fresh);
     file.skipped += read.skipped;
     this.#tellMidRecord(name, read.midRecord);
     const { header } = file;

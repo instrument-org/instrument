@@ -362,13 +362,15 @@ export function SettingsCardPart({
  * A row of a list in a card (a memory, a skill): an optional `lead` such as
  * its box, a body of its own words that `button` makes one press, and a `menu`
  * (its ⋯) at the end, shown under the pointer, with the keyboard in the row,
- * or while its menu is open. `revealLead` shows the lead only the same way.
+ * or while its menu is open. `end` is a control of its own that always shows
+ * there. `revealLead` shows the lead only the same way.
  * `selected` tints it.
  */
 export function SettingsListRow({
   button,
   children,
   className,
+  end,
   lead,
   menu,
   revealLead = false,
@@ -379,6 +381,7 @@ export function SettingsListRow({
   button?: Omit<ComponentProps<"button">, "children" | "className">;
   /** The row's words. */
   children: ReactNode;
+  end?: ReactNode;
   lead?: ReactNode;
   menu?: ReactNode;
   revealLead?: boolean;
@@ -387,7 +390,7 @@ export function SettingsListRow({
   const bodyClass = cn(
     "block min-w-0 flex-1 py-2.5 text-left",
     lead ? "pl-3" : "pl-4",
-    menu ? "pr-1" : "pr-4",
+    end ? "pr-3" : menu ? "pr-1" : "pr-4",
   );
   return (
     <div
@@ -423,6 +426,7 @@ export function SettingsListRow({
       ) : (
         <div className={bodyClass}>{children}</div>
       )}
+      {end ? <span className="shrink-0 pr-4">{end}</span> : null}
       {menu ? (
         <span className="shrink-0 pr-2 opacity-0 group-focus-within/list-row:opacity-100 group-hover/list-row:opacity-100 has-data-[state=open]:opacity-100">
           {menu}

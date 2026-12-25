@@ -11,9 +11,10 @@ import { type WorkspaceConfig } from "../types";
 import { absolutePathJoin } from "./absolute-path-join";
 import { listChatBackgroundProcesses } from "./background-processes";
 import { listedChats } from "./chat/chats";
+import { createWriteQueue } from "./create-write-queue";
 import { TypedError } from "./errors";
 import { pathExists } from "./path-exists";
-import { resolveChat } from "./record-folders";
+import { isChatDeleted, recordsDir, resolveChat } from "./record-folders";
 import { rmrf, toTrash } from "./trash-chat";
 import { ownWorkFolder, workDir, workFoldersRoot } from "./work-dir";
 import { getWorkspaceConfig } from "./workspace-config";
@@ -92,6 +93,31 @@ export async function listWorkingFiles(
   return sized
     .filter((each) => each !== undefined)
     .toSorted((a, b) => b.bytes - a.bytes);
+}
+
+/** Deleted chats sized one at a time, since a screen asks for each one it shows. */
+const sizing = createWriteQueue();
+
+/** The bytes of all a deleted chat has on this computer, its records and its work folder; none for any other chat. */
+export function deletedChatBytes(id: ChatId): Promise<number> {
+  return sizing("deleted", async () => {
+    if (!isChatDeleted(id)) {
+      return 0;
+    }
+    const work = workDir(id);
+    const isOwn = (() => {
+      try {
+        ownWorkFolder(work);
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+    return (
+      (await folderBytes(recordsDir(id))) +
+      (isOwn ? await folderBytes(work) : 0)
+    );
+  });
 }
 
 /**

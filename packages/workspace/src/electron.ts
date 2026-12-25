@@ -196,7 +196,9 @@ export {
   readAppGuide,
   removeApp,
   renameApp,
+  withWays,
 } from "./lib/apps/store";
+export { splitWay } from "./lib/apps/app-ways";
 export { shownAppName } from "./lib/apps/app-file";
 export { grokPlanSignedInHere, grokPlanSwitchedOnHere } from "./lib/apps/x-app";
 export { isXApp } from "./lib/apps/x-site";

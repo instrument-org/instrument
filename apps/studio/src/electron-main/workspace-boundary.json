@@ -192,6 +192,7 @@
     "shownAppName",
     "siteOf",
     "spawnCopier",
+    "splitWay",
     "startLoginShellPath",
     "startedByShellPathProbe",
     "startupPaths",
@@ -387,7 +388,7 @@
       "lib/app-connection.ts",
       "rpc/routes/browsing-data.ts"
     ],
-    "recordSiteSeen": ["rpc/routes/apps.ts"],
+    "recordSiteSeen": ["rpc/routes/apps.ts", "rpc/routes/browsing-data.ts"],
     "registerInstalledApps": ["lib/create-workspace-actor.ts"],
     "removeApp": ["rpc/routes/apps.ts"],
     "removeLocalServer": ["rpc/routes/apps.ts"],
@@ -444,6 +445,7 @@
     "warmBashWorker": ["lib/create-workspace-actor.ts"],
     "withAppMcpClient": ["rpc/routes/apps.ts"],
     "withholdChats": ["lib/upgrade-workspace.ts"],
+    "withWays": ["browser-view/browser-sites.ts"],
     "workDir": ["rpc/routes/utils.ts"],
     "workspaceMachine": ["lib/create-workspace-actor.ts"],
     "workspaceRouter": [

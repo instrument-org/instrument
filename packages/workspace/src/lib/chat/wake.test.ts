@@ -2,7 +2,7 @@ import { AIGatewayModelURI, fetchModel } from "@instrument-org/ai-gateway";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { type WorkspaceActorRef } from "../../machines/workspace";
 import { publisher } from "../../rpc/publisher";
@@ -34,6 +34,9 @@ import {
 } from "./wake";
 import { hasWakeOnItsWay } from "./wake-queue";
 
+/** How long a wake waits for more news, which a case that needs one still waiting lengthens. */
+const wait = vi.hoisted(() => ({ ms: 20 }));
+
 // A wake waits out the app's debounce for more news; here a shorter one.
 vi.mock(import("./wake-queue"), async (importOriginal) => {
   const original = await importOriginal();
@@ -42,7 +45,7 @@ vi.mock(import("./wake-queue"), async (importOriginal) => {
     enqueueWake: (wake) =>
       original.enqueueWake({
         ...wake,
-        debounceMs: wake.debounceMs && Math.min(wake.debounceMs, 20),
+        debounceMs: wake.debounceMs && wait.ms,
       }),
   };
 });
@@ -619,6 +622,39 @@ describe("a task whose turn ended on a card", () => {
     expect(
       await taskStatus({ chatId, isRunning: false, sessionId: taskSession }),
     ).toMatchObject({ kind: "waiting" });
+  });
+
+  // The stall was noticed just before the turn ended, and still waits out the
+  // debounce as the quiet note is written.
+  it("takes back the news that it stalled, and still tells of another's", async () => {
+    const { chatId, taskSession } = await chatWithTask();
+    const other = await chatTaskFor(chatId, { title: "Sort the inbox" });
+    const stalled = (sessionId: StoreId.Session) => ({
+      sessionId,
+      status: "overdue" as const,
+      title: "",
+    });
+    wait.ms = 60_000;
+    onTestFinished(() => {
+      wait.ms = 20;
+    });
+    wakeChatWithTaskEvent(chatId, stalled(taskSession), workspaceRef);
+    await askedByTask(chatId, taskSession, "folder", "/Users/me/Pantry");
+    publisher.publish("session.done", { id: chatId, sessionId: taskSession });
+    await partsIn(chatId, 1);
+    await vi.waitFor(() => {
+      expect(hasWakeOnItsWay(chatId)).toBe(false);
+    });
+
+    wakeChatWithTaskEvent(chatId, stalled(taskSession), workspaceRef);
+    wakeChatWithTaskEvent(chatId, stalled(other), workspaceRef);
+    publisher.publish("session.done", { id: chatId, sessionId: taskSession });
+    await partsIn(chatId, 2);
+    wait.ms = 20;
+    wakeChatWithTaskEvent(chatId, stalled(other), workspaceRef);
+    await vi.waitFor(() => {
+      expect(wakesOf(chatId)).toMatchObject([{ sessionId: other }]);
+    });
   });
 
   // Its task often has other work the chat can send it back to.

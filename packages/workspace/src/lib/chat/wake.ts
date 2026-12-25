@@ -50,7 +50,13 @@ import { appClosedLine, cutShort, endedWithoutWords } from "./task-status";
 import { trajectorySince } from "./steps";
 import { type CallWaitMs, lastProgressAt, stallWatch } from "./stall";
 import { replacesPendingEvent } from "./wake-event";
-import { enqueueWake, holdWake, saveNote, type WakePart } from "./wake-queue";
+import {
+  enqueueWake,
+  holdWake,
+  reviseWaitingWake,
+  saveNote,
+  type WakePart,
+} from "./wake-queue";
 import { WAKE_SUMMARY_MAX_LENGTH } from "./wake-summary";
 import { TASK_COMMAND } from "../../model-text/commands/task-command";
 import { type ChatId } from "../../schemas/chat-id";
@@ -610,6 +616,7 @@ async function onSessionDone(
   if (!chatId || !task) {
     return;
   }
+  dropWaitingStall(chatId, sessionId);
   const ref = { sessionId, chatId };
   // Read as the turn ends rather than at delivery, a debounce later: a process
   // that exits in between was the task's own doing and is not news. A stop of
@@ -971,6 +978,27 @@ export function wakeChatOnceStopped(
   });
 }
 
+/** The key a chat's task events wait out the debounce together under. */
+const TASKS_WAKE_KEY = "tasks";
+
+/**
+ * Takes a task's stall out of the wake waiting to tell its chat of it: its
+ * turn ended meanwhile, and what the end leaves the chat may wake nothing.
+ */
+function dropWaitingStall(chatId: ChatId, sessionId: StoreId.Session) {
+  reviseWaitingWake({ chatId, key: TASKS_WAKE_KEY }, (part) => {
+    if (part.type !== "data-taskEvent") {
+      return part;
+    }
+    const events = part.data.events.filter(
+      (event) => event.sessionId !== sessionId || event.status !== "overdue",
+    );
+    return events.length > 0
+      ? { ...part, data: { ...part.data, events } }
+      : undefined;
+  });
+}
+
 function schedule(
   chatId: ChatId,
   event: TaskEvent,
@@ -983,7 +1011,7 @@ function schedule(
   void enqueueWake({
     chatId,
     debounceMs: WAKE_DEBOUNCE_MS,
-    key: "tasks",
+    key: TASKS_WAKE_KEY,
     merge: mergeTaskEvents,
     part: { data: { ...box, events: [event] }, type: "data-taskEvent" },
     workspaceRef,

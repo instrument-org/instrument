@@ -24,11 +24,12 @@ import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 
 const model = createMockAIGatewayModel();
 
-// Shorter than the product's, so a command that outlives it need not run long.
+// Shorter than the product's, so a command that outlives one need not run long.
 const TEST_GRACE_MS = 1000;
 vi.mock(import("../lib/wait-interrupts"), async (importOriginal) => ({
   ...(await importOriginal()),
   MESSAGE_GRACE_MS: 1000,
+  MIN_YIELD_MS: 250,
 }));
 
 // A command naming RAISE raises a card and hands work to a task as its

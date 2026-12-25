@@ -123,6 +123,7 @@ import {
   interruptedByUser,
   interruptibleWait,
   MESSAGE_GRACE_MS,
+  MIN_YIELD_MS,
   type WaitInterrupt,
 } from "../lib/wait-interrupts";
 import { awakeMs } from "../lib/awake-clock";
@@ -135,7 +136,6 @@ import { dropsBetween } from "../lib/connection-drops";
  * that costs a second call to wait out.
  */
 const DEFAULT_YIELD_MS = ms("2 minutes");
-const MIN_YIELD_MS = 250;
 /**
  * Beyond this, holding a tool call open is worse than polling. Chosen to still
  * cover a cold dependency install inline, the longest thing a foreground call

@@ -10,6 +10,7 @@ import { RelativeTime } from "@/client/components/relative-time";
 import { bookmarkedChatsAtom, keptPathsAtom } from "@/client/bookmarks/store";
 import { InstrumentGlyph } from "@/client/components/wordmark";
 import { AddressMark } from "@/client/components/window/app-chip";
+import { chatHref } from "@/shared/window/window-href";
 import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import {
   commandMenuAllTabsAtom,
@@ -19,6 +20,10 @@ import {
   commandMenuMovingTabAtom,
   commandMenuPageAtom,
 } from "@/client/atoms/command-menu";
+import {
+  type ChatId,
+  type DeletedChat,
+} from "@instrument-org/workspace/client";
 import { safe } from "@orpc/client";
 import { openBuiltInPage } from "@/client/atoms/page-requests";
 import { openSettings } from "@/client/atoms/settings-modal";
@@ -26,7 +31,6 @@ import { SCREENS } from "@/shared/instrument-screens";
 import { openClearBrowsingData } from "@/client/atoms/clear-browsing-data-modal";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { openShortcutGuide } from "@/client/atoms/shortcut-guide-modal";
-import { CHATS_HREF } from "@/client/atoms/window";
 import { APPS_HREF } from "@/shared/window/window-tab";
 import { openAddressBy } from "@/client/bookmarks/open-address";
 import { noteHttpsByDefault } from "@/client/hooks/use-browser-history";
@@ -1375,6 +1379,16 @@ export function useCommandMenuRows({
             label: "Chats",
           });
 
+  // Under everything else the words find, a web search for them included, so
+  // a deleted chat is never the row Return takes while there is another.
+  const deletedItems = isSearch
+    ? findNamed(sources.deletedChats, folded)
+        .slice(0, PER_KIND_SHOWN)
+        .map((found) =>
+          deletedChatItem(found.entry.value, rangesOf(found, folded)),
+        )
+    : [];
+
   // The chats this window's groups have a tab on.
   const openChats = new Set(
     sources.groupRows.flatMap((row) =>
@@ -1543,6 +1557,7 @@ export function useCommandMenuRows({
                 },
               ]
             : []),
+          { items: deletedItems, label: "Deleted chats" },
         ];
 
   function appItem(
@@ -1741,10 +1756,34 @@ export function useCommandMenuRows({
         if ((place === "here" || isOpen) && showChatGroup(chat.id)) {
           return;
         }
-        openScreen(
-          `${CHATS_HREF}/${chat.id}`,
-          place === "here" && chatPickMakesGroup(frontTab) ? "newGroup" : place,
-        );
+        openChatAt(chat.id, place);
+      },
+      type: "item",
+    };
+  }
+
+  function openChatAt(id: ChatId, place: PickPlace) {
+    openScreen(
+      chatHref(id),
+      place === "here" && chatPickMakesGroup(frontTab) ? "newGroup" : place,
+    );
+  }
+
+  // A deleted chat opens as any chat does, to be read and put back there.
+  function deletedChatItem(
+    { id, title }: DeletedChat,
+    ranges: null | number[],
+  ): Item {
+    return {
+      icon: <ChatCircleIcon />,
+      id: `chat:${id}`,
+      label: title,
+      navigates: true,
+      ranges,
+      run: (place = "here") => {
+        if (place !== "here" || !showChatGroup(id)) {
+          openChatAt(id, place);
+        }
       },
       type: "item",
     };

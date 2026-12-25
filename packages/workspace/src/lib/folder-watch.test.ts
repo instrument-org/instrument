@@ -159,6 +159,8 @@ async function write(relative: string, text: string) {
 }
 
 describe("watchFolder", () => {
+  // Only the watchers report here, and macOS hands them their events seconds
+  // late on a busy computer (up to 8 seen), so this waits longer than most.
   it("hears a file saved in an item's folder, and not a save that changed nothing", async () => {
     await write("tidy/SKILL.md", "one\n");
     const watch = listen();
@@ -169,11 +171,11 @@ describe("watchFolder", () => {
     await settled();
     expect(watch.heard).toBe(0);
 
-    const changed = watch.next();
+    const changed = watch.next(15_000);
     await write("tidy/SKILL.md", "two\n");
     await changed;
     expect(watch.heard).toBe(1);
-  });
+  }, 20_000);
 
   it("finds a change deeper than it watches on its regular read", async () => {
     await write("tidy/SKILL.md", "one\n");

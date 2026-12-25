@@ -43,6 +43,7 @@ import { describeErrorCause } from "../lib/describe-error-cause";
 import { extraUsageOf } from "../lib/extra-usage";
 import { getCurrentDate } from "../lib/get-current-date";
 import { onLeftHostedLine } from "../lib/hosted-line";
+import { savedReplyFile } from "../lib/reply-files";
 import { isStorageFullError } from "../lib/is-storage-full-error";
 import { writingChatRecords } from "../lib/records/chat-records";
 import { isToolPart } from "../lib/is-tool-part";
@@ -441,8 +442,8 @@ export const llmRequestLogic = fromPromise<
   // closes every block only when the step finishes. Words before a search and
   // after it are separate paragraphs the model wrote, streamed back to back
   // with nothing between them, so a search ends the text part and the words
-  // after it start another.
-  let isTextCutBySearch = false;
+  // after it start another. A picture the model draws does the same.
+  let isTextCut = false;
   const startTextPart = (
     providerMetadata: SessionMessagePart.TextPart["providerMetadata"],
   ): SessionMessagePart.TextPart => ({
@@ -475,6 +476,8 @@ export const llmRequestLogic = fromPromise<
     }
     currentTextPart = undefined;
   };
+  /** What each file the model sent is shown as, so one sent again is not shown twice. */
+  const shownFiles = new Set<string>();
   const reasoningMap: Record<string, SessionMessagePart.ReasoningPart> = {};
   let msToFirstChunk: number | undefined;
   let msToFinish: number | undefined;
@@ -643,6 +646,7 @@ export const llmRequestLogic = fromPromise<
         repliedWithContent = true;
       }
       if (
+        part.type === "file" ||
         part.type === "tool-input-start" ||
         part.type === "tool-call" ||
         (part.type === "text-delta" && part.text.trim() !== "")
@@ -652,7 +656,7 @@ export const llmRequestLogic = fromPromise<
       if (isNativeSearchPart(part, request.ownToolNames, nativeCallIds)) {
         if (currentTextPart) {
           await endTextPart();
-          isTextCutBySearch = true;
+          isTextCut = true;
         }
         continue;
       }
@@ -720,7 +724,25 @@ export const llmRequestLogic = fromPromise<
           break;
         }
         case "file": {
-          // Not supported yet
+          const shown = await savedReplyFile({
+            bytes: part.file.uint8Array,
+            chatId: input.chatId,
+            mediaType: part.file.mediaType,
+          });
+          if (shownFiles.has(shown)) {
+            break;
+          }
+          shownFiles.add(shown);
+          if (currentTextPart) {
+            await endTextPart();
+            isTextCut = true;
+          }
+          await endSupersededReasoning();
+          await writes.savePart({
+            ...startTextPart(undefined),
+            state: "done",
+            text: shown,
+          });
           break;
         }
         case "finish-step": {
@@ -900,9 +922,9 @@ export const llmRequestLogic = fromPromise<
           break;
         }
         case "text-delta": {
-          if (!currentTextPart && isTextCutBySearch) {
+          if (!currentTextPart && isTextCut) {
             currentTextPart = startTextPart(part.providerMetadata);
-            isTextCutBySearch = false;
+            isTextCut = false;
           }
           if (currentTextPart) {
             const textPart = currentTextPart;
@@ -919,12 +941,12 @@ export const llmRequestLogic = fromPromise<
         }
         case "text-end": {
           await endTextPart(part.providerMetadata);
-          isTextCutBySearch = false;
+          isTextCut = false;
           break;
         }
         case "text-start": {
           currentTextPart = startTextPart(part.providerMetadata);
-          isTextCutBySearch = false;
+          isTextCut = false;
           break;
         }
         case "steering-message": {

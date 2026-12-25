@@ -223,7 +223,7 @@ describe("one app with several ways", () => {
   });
 
   it("says when naming an account leaves two connections signed in as different ones", async () => {
-    await setUpListedWay("plotwise.api");
+    await addWay("plotwise", "api");
     await connect("plotwise.api");
     const differ = "signed in as different accounts";
 

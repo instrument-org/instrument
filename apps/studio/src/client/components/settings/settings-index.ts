@@ -383,6 +383,13 @@ export const SETTINGS_INDEX = [
     title: "Working files",
   },
   {
+    detail:
+      "Chats you deleted, when, how much each takes up, and putting one back",
+    id: "deleted-chats",
+    tab: "Storage",
+    title: "Deleted chats",
+  },
+  {
     detail: "Switch between, make, and delete workspaces.",
     developerOnly: true,
     id: "workspaces",
@@ -538,7 +545,7 @@ export const SETTINGS_PAGES: Record<
   },
   Storage: {
     detail:
-      "Where your Instrument folder is, how this computer’s chats sync with it, and chats in it that can’t be opened.",
+      "Where your Instrument folder is, how this computer’s chats sync with it, the chats you deleted, and chats that can’t be opened.",
   },
   Computers: {
     detail: `The computers using your ${APP_NAME} folder, and whether each is awake.`,

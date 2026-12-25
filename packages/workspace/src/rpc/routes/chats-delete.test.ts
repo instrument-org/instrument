@@ -26,6 +26,7 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { type WorkspaceRPCContext } from "../base";
 import { chats } from "./chats";
 import { message } from "./message";
+import { storage } from "./storage";
 
 const dir = withTempDir("chats-delete");
 let context: WorkspaceRPCContext;
@@ -192,4 +193,26 @@ it("keeps in History, under the chat's title, that it was deleted and put back",
     { did: "trashed", id, name: "Plum jam" },
     { did: "put back", id, name: "Plum jam" },
   ]);
+});
+
+it("sizes a deleted chat by its records and its work folder, and no other chat", async () => {
+  const { id } = await chatTitled("Plum jam");
+  await fs.mkdir(workDir(id), { recursive: true });
+  await fs.writeFile(path.join(workDir(id), "labels.csv"), "x".repeat(50_000));
+  const size = async () =>
+    (await call(storage.deletedChats.size, { id }, { context })).bytes;
+  expect(await size()).toBe(0);
+
+  await erase(id);
+
+  const records = await fs.readdir(path.join(dir.path, "chats", id));
+  const sizes = await Promise.all(
+    records.map(
+      async (name) =>
+        (await fs.stat(path.join(dir.path, "chats", id, name))).size,
+    ),
+  );
+  expect(await size()).toBe(
+    50_000 + sizes.reduce((sum, bytes) => sum + bytes, 0),
+  );
 });

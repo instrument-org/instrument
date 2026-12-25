@@ -3,6 +3,10 @@ import { APP_NAME, HOME_FOLDERS } from "@instrument-org/shared";
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import {
+  WindowContext,
+  type WindowContextValue,
+} from "@/client/components/window/context";
 import { StorageSection } from "./storage-section";
 
 // Paths shorten against the home directory the dom setup pins on the preload
@@ -172,5 +176,75 @@ describe("FolderSync", () => {
     fireEvent.click(screen.getByRole("button", { name: "Details" }));
     expect(await screen.findByText("Files in iCloud Drive")).toBeDefined();
     expect(screen.getByText("4 downloading")).toBeDefined();
+  });
+});
+
+describe("DeletedChatsSection", () => {
+  const chatsDeleted = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      deletedAt: Date.now() - index * 3_600_000 - 60_000,
+      id: `2026-12-03-jam-${index}`,
+      title: `Jam ${index}`,
+    }));
+  const rows = () =>
+    screen
+      .getAllByRole("listitem")
+      .map((row) => row.textContent)
+      .filter((text) => text.includes("Jam"));
+
+  it("lists the deleted chats with when each was deleted and its size, and puts one back", async () => {
+    const putBack = vi.fn();
+    calls.set("workspace.chats.putBack", putBack);
+    data.set("workspace.chats.live.deleted", chatsDeleted(2));
+    data.set("workspace.storage.deletedChats.size", { bytes: 2_400_000 });
+    renderWithProviders(<StorageSection />);
+
+    await screen.findAllByText("2.4 MB");
+    expect(rows()).toMatchInlineSnapshot(`
+      [
+        "Jam 0Deleted 1 minute ago2.4 MBPut Back",
+        "Jam 1Deleted 1 hour ago2.4 MBPut Back",
+      ]
+    `);
+    fireEvent.click(screen.getAllByRole("button", { name: "Put Back" })[1]!);
+
+    await vi.waitFor(() => {
+      expect(putBack).toHaveBeenCalledWith({ id: "2026-12-03-jam-1" });
+    });
+  });
+
+  it("opens a deleted chat to read", async () => {
+    data.set("workspace.chats.live.deleted", chatsDeleted(1));
+    const openScreen = vi.fn();
+    renderWithProviders(
+      // `as`: all of the window that opening a chat reads.
+      <WindowContext value={{ openScreen } as unknown as WindowContextValue}>
+        <StorageSection />
+      </WindowContext>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Jam 0/ }));
+
+    expect(openScreen.mock.calls[0]?.[0]).toBe("/chats/2026-12-03-jam-0");
+  });
+
+  it("shows the ones deleted last, then every one with a search", async () => {
+    data.set("workspace.chats.live.deleted", chatsDeleted(11));
+    renderWithProviders(<StorageSection />);
+
+    await screen.findByText("3 more chats");
+    expect(rows()).toHaveLength(8);
+    fireEvent.click(screen.getByRole("button", { name: /Show all/ }));
+    expect(rows()).toHaveLength(11);
+    fireEvent.change(screen.getByPlaceholderText("Search deleted chats"), {
+      target: { value: "jam 10" },
+    });
+    expect(rows()).toHaveLength(1);
+  });
+
+  it("says there are none, in the section's place", async () => {
+    data.set("workspace.chats.live.deleted", []);
+    renderWithProviders(<StorageSection />);
+
+    expect(await screen.findByText("No deleted chats")).toBeDefined();
   });
 });

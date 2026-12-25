@@ -14,6 +14,7 @@ import {
   SettingsRowIcon,
   SettingsSection,
 } from "@/client/components/settings/settings-layout";
+import { DeletedChatsSection } from "@/client/components/settings/deleted-chats";
 import { FolderSync } from "@/client/components/settings/storage-sync";
 import { StorageWorkspaces } from "@/client/components/settings/storage-workspaces";
 import { WorkingFilesSection } from "@/client/components/settings/working-files";
@@ -76,6 +77,7 @@ export function StorageSection() {
       </SettingsPageHead>
       <InstrumentFolder />
       <WorkingFilesSection />
+      <DeletedChatsSection />
       <StorageWorkspaces />
       <OfficeDownload />
       <UnrecognizedFolders />

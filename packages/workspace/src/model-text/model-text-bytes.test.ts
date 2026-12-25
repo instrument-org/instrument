@@ -626,6 +626,16 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
           type: "tool-generate_video",
         } as SessionMessagePart.Type),
       ),
+      supersededVideoStoredByOlderBuild: errorText(
+        stoppedToolCall.withStoppedToolCallModelText({
+          ...tool({
+            errorText:
+              "This action was interrupted by a newer message from the user, and may not have finished.",
+            state: "output-error",
+          }),
+          type: "tool-generate_video",
+        } as SessionMessagePart.Type),
+      ),
       timeZoneRegion: environmentModelText.timeZoneRegion("Europe/Berlin"),
       xGuide: xGuide.xToolsGuide("x"),
       unanswered: errorText(

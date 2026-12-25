@@ -1587,7 +1587,7 @@ describe("sessionMachine", () => {
           "<assistant finishReason="stop" tokens="13" model="mock-model-id" provider="instrument">",
           "<step-start step="1" />",
           "<tool tool="write_file" state="output-error" callId="test-call-2">",
-          "<error>This action was interrupted by a newer message from the user, and may not have finished.</error>",
+          "<error>This action was interrupted by a newer message, and may not have finished.</error>",
           "<user>",
           "<text>Make it about a submarine captain instead.</text>",
           "<data-modelChange from="mock-model-id" to="switched-model-id" />",

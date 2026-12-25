@@ -248,9 +248,12 @@ export const CUT_OFF_TOOL_CALL_ERROR_TEXT =
  */
 export const STOPPED_TOOL_CALL_ERROR_TEXT = "This action was stopped by you.";
 
-/** The words on a call cut off as the person wrote again and the reply started over. */
+/**
+ * The words on a call cut off by a newer message: the user's in a chat, or
+ * the chat's to its task (`instrument task send --now`).
+ */
 export const SUPERSEDED_TOOL_CALL_ERROR_TEXT =
-  "This action was interrupted by a newer message from the user, and may not have finished.";
+  "This action was interrupted by a newer message, and may not have finished.";
 
 /** What a tool call reads when it ran past the time its tool gives it. */
 export const TIMED_OUT_TOOL_CALL_ERROR_TEXT =

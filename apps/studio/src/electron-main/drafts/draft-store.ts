@@ -25,8 +25,11 @@ import {
   readDrafts,
   removeDraft,
   removeSentFromDraft,
+  removeUnfinished,
+  renameWhenAllowed,
   trashLeftInDraft,
   renderDraftFile,
+  unfinishedPath,
   writeDraftFile,
 } from "@instrument-org/workspace/drafts";
 import { watchFolder } from "@instrument-org/workspace/electron";
@@ -146,6 +149,10 @@ export function createDraftStore({
   const onDisk = new Map<string, OnDisk>();
   /** The drafts finished while the store runs, by id: each stays gone. */
   const finished = new Set<string>();
+  /** What each draft taken away said, by id, which tells a copy of it that says something else. */
+  const lastWords = new Map<string, string>();
+  /** The copies of drafts on their way to the Trash, by file, which a look passes over. */
+  const leaving = new Set<string>();
   /**
    * The drafts this app has on its way, by id: a file read while one is in
    * flight does not take it off its way, since the file is only as far
@@ -346,11 +353,11 @@ export function createDraftStore({
 
   /**
    * A draft taken away: every file holding it, conflict copies too, and its
-   * folder once that leaves it empty. What a finished draft's message
-   * carried is taken out of the folder first, since the chat has its own
-   * copy; whatever is left there, of a finished draft or a thrown-away one,
-   * goes to the Trash, since it may be the only copy of something the person
-   * put there.
+   * folder once that leaves it empty. A copy with other words goes to the
+   * Trash ({@link throwAway}). What a finished draft's message carried is
+   * taken out of the folder first, since the chat has its own copy; whatever
+   * is left there, of a finished draft or a thrown-away one, goes to the
+   * Trash, since it may be the only copy of something the person put there.
    *
    * The files are the one this store wrote, as it wrote it, and the others
    * the latest look found holding the draft: synchronous, since a quit runs
@@ -359,6 +366,7 @@ export function createDraftStore({
   const forget = (draft: Draft) => {
     const id = draft.id;
     const known = onDisk.get(id);
+    lastWords.set(id, draft.words);
     onDisk.delete(id);
     sending.delete(id);
     const sent = finished.has(id) ? carried.get(id) : undefined;
@@ -400,15 +408,26 @@ export function createDraftStore({
   const trashLeftBy = (id: string, target: string) =>
     moveToTrash(target, { mayPrompt: !finished.has(id) });
 
-  /** A draft's file taken away, and what its folder still had to the Trash. */
+  /**
+   * A draft's file taken away, and what its folder still had to the Trash. A
+   * sync engine's copy with words the draft did not have when it went goes to
+   * the Trash too: another computer's edit may be nowhere else.
+   */
   const throwAway = (entry: DraftOnDisk) => {
-    const left = removeDraft(entry);
+    const words = entry.draft.words.trim();
+    const isOther =
+      words !== "" && words !== (lastWords.get(entry.draft.id) ?? "").trim();
+    const left = removeDraft(entry, { keepFile: isOther });
     changes += 1;
+    if (isOther) {
+      leaving.add(entry.file);
+    }
     void trashLeftInDraft({
       dir: entry.dir,
       left,
       moveToTrash: (target) => trashLeftBy(entry.draft.id, target),
     }).then((kept) => {
+      leaving.delete(entry.file);
       for (const { error, path: where } of kept) {
         logger.error(`Could not move ${where} to the Trash`, error);
       }
@@ -423,7 +442,9 @@ export function createDraftStore({
   const look = async (): Promise<Map<string, DraftOnDisk[]>> => {
     for (;;) {
       const at = changes;
-      const found = byDraft(await readDrafts(rootDir));
+      const found = byDraft(
+        (await readDrafts(rootDir)).filter(({ file }) => !leaving.has(file)),
+      );
       if (at === changes) {
         seen = found;
         return found;
@@ -618,10 +639,11 @@ export function createDraftStore({
     },
 
     /** Every draft in the folder, read once as the store opens. */
-    load(): Promise<void> {
+    async load(): Promise<void> {
       drafts = [];
       onDisk.clear();
-      return reconcile();
+      await removeUnfinished(rootDir);
+      await reconcile();
     },
 
     reconcile,
@@ -656,17 +678,40 @@ export function createDraftStore({
           .filter((other) => path.dirname(other) === where.dir)
           .map((other) => path.basename(other)),
       );
-      const file =
-        was !== undefined && path.dirname(was) === where.dir
-          ? was
-          : path.join(where.dir, freeNameIn(where.dir, request.name, pasted));
+      const isAgain = was !== undefined && path.dirname(was) === where.dir;
+      const nameIn = () =>
+        path.join(where.dir, freeNameIn(where.dir, request.name, pasted));
+      let file = isAgain ? was : nameIn();
       staged.set(item, file);
       const bytes = Buffer.from(request.content, "base64");
-      await fs.promises.writeFile(file, bytes);
+      // Under its own name only once whole: a write a full disk or a crash
+      // cut short would go with the message as the person's picture.
+      const unfinished = unfinishedPath(file);
+      try {
+        await fs.promises.writeFile(unfinished, bytes);
+        if (!isAgain && fs.existsSync(file)) {
+          // Something else took the name meanwhile.
+          file = nameIn();
+          if (staged.has(item)) {
+            staged.set(item, file);
+          }
+        }
+        await renameWhenAllowed(unfinished, file);
+      } catch (error) {
+        if (!isAgain) {
+          staged.delete(item);
+        }
+        await fs.promises.rm(unfinished, { force: true });
+        throw error;
+      }
       // The draft was thrown away while its bytes were written: they go to
       // the Trash with the rest of what it had.
       if (!staged.has(item)) {
-        await trashLeftBy(request.draftId, file);
+        await trashLeftInDraft({
+          dir: where.dir,
+          left: [{ kind: "file", path: file }],
+          moveToTrash: (target) => trashLeftBy(request.draftId, target),
+        });
         throw new Error(`Draft ${request.draftId} was thrown away`);
       }
       return { path: file, size: bytes.byteLength };
@@ -877,7 +922,14 @@ async function moveFile(from: string, to: string): Promise<void> {
     if ((error as NodeJS.ErrnoException).code !== "EXDEV") {
       throw error;
     }
-    await fs.promises.copyFile(from, to);
+    const unfinished = unfinishedPath(to);
+    try {
+      await fs.promises.copyFile(from, unfinished);
+      await renameWhenAllowed(unfinished, to);
+    } catch (copyError) {
+      await fs.promises.rm(unfinished, { force: true });
+      throw copyError;
+    }
     await fs.promises.rm(from, { force: true });
   }
 }

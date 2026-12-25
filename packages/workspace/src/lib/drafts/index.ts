@@ -24,6 +24,7 @@ export {
   parseDraftFile,
   renderDraftFile,
 } from "./draft-file";
+export { renameWhenAllowed } from "../json-record-file";
 export { isSystemClutter } from "../system-clutter";
 export { removeSentFromDraft, type SentFromDraft } from "./send-from-folder";
 export {
@@ -39,6 +40,8 @@ export {
   ownsDraftFolder,
   readDrafts,
   removeDraft,
+  removeUnfinished,
   trashLeftInDraft,
+  unfinishedPath,
   writeDraftFile,
 } from "./draft-folder";

@@ -747,6 +747,32 @@ describe("a sync engine's conflict copy", () => {
 
     expect(fs.existsSync(copy)).toBe(false);
     expect(store.snapshot().drafts).toEqual([]);
+    expect(trashed()).toEqual(["DRAFT 2.md"]);
+    expect(
+      fs.readFileSync(path.join(trashDir, "DRAFT 2.md"), "utf8"),
+    ).toContain("theirs");
+    expect(fs.existsSync(path.dirname(copy))).toBe(false);
+  });
+
+  it("goes to the Trash when it arrives after the draft was sent, and never shows as a draft meanwhile", async () => {
+    const { apply, store, told } = await open();
+    apply({ draft: draft("a", { words: "mine" }), type: "create" });
+    apply({ at: DAY, chatId: CHAT, id: "a", type: "claim", words: "mine" });
+    const theirs = read().replace("mine", "theirs");
+    apply({ id: "a", messageId: "m1", type: "sent" });
+    apply({ id: "a", type: "finish" });
+    await store.reconcile();
+
+    const copy = path.join(path.dirname(fileOf()), "DRAFT 2.md");
+    fs.mkdirSync(path.dirname(copy), { recursive: true });
+    fs.writeFileSync(copy, theirs);
+    told.length = 0;
+    await store.reconcile();
+    await store.reconcile();
+
+    expect(told.flatMap((snapshot) => snapshot.drafts)).toEqual([]);
+    expect(trashed()).toEqual(["DRAFT 2.md"]);
+    expect(tree()).toEqual([]);
   });
 });
 
@@ -831,6 +857,81 @@ describe("a paste into a draft", () => {
       ).rejects.toThrow();
     },
   );
+
+  it("leaves nothing behind when the disk fills partway through it", async () => {
+    const { apply, store } = await open();
+    apply({ draft: draft("d6", { words: "see this" }), type: "create" });
+    vi.spyOn(fs.promises, "writeFile").mockImplementationOnce((file) => {
+      fs.writeFileSync(file as string, "not re");
+      return Promise.reject(
+        Object.assign(new Error("ENOSPC: no space left"), { code: "ENOSPC" }),
+      );
+    });
+    const paste = () =>
+      store.stage({
+        content: PNG,
+        draftId: "d6",
+        itemId: "a",
+        name: "a.png",
+      });
+
+    await expect(paste()).rejects.toThrow("ENOSPC");
+    expect(tree()).toEqual([".instrument/drafts/2026-10-19/DRAFT.md"]);
+
+    expect(path.basename((await paste()).path)).toBe("a.png");
+  });
+
+  it("is under its own name only once whole, and what a crash left of one is gone at the next launch", async () => {
+    const { apply, store } = await open();
+    apply({ draft: draft("d7", { words: "see this" }), type: "create" });
+    const folder = path.dirname(fileOf());
+    const write = fs.promises.writeFile;
+    let left: string[] = [];
+    vi.spyOn(fs.promises, "writeFile").mockImplementationOnce(
+      async (file, data) => {
+        await write(file, "not re");
+        left = fs.readdirSync(folder).filter((name) => name !== "DRAFT.md");
+        await write(file, data);
+      },
+    );
+    await store.stage({
+      content: PNG,
+      draftId: "d7",
+      itemId: "a",
+      name: "a.png",
+    });
+    expect(left).toHaveLength(1);
+    expect(left).not.toContain("a.png");
+
+    fs.writeFileSync(path.join(folder, left[0] ?? ""), "not re");
+    const next = await open();
+    expect(next.store.snapshot().drafts[0]?.words).toBe("see this");
+    expect(fs.readdirSync(folder).toSorted()).toEqual(["DRAFT.md", "a.png"]);
+  });
+
+  it("takes another name when a file takes its own while it is written", async () => {
+    const { apply, store } = await open();
+    apply({ draft: draft("d8", { words: "see this" }), type: "create" });
+    const folder = path.dirname(fileOf());
+    const write = fs.promises.writeFile;
+    vi.spyOn(fs.promises, "writeFile").mockImplementationOnce(
+      async (file, data) => {
+        fs.writeFileSync(path.join(folder, "a.png"), "the person's own");
+        await write(file, data);
+      },
+    );
+    const { path: at } = await store.stage({
+      content: PNG,
+      draftId: "d8",
+      itemId: "a",
+      name: "a.png",
+    });
+
+    expect(path.basename(at)).toBe("a 2.png");
+    expect(fs.readFileSync(path.join(folder, "a.png"), "utf8")).toBe(
+      "the person's own",
+    );
+  });
 
   it("goes with its draft even when the draft was thrown away before it said so", async () => {
     const { apply, store } = await open();

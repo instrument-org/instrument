@@ -574,6 +574,25 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     expect(performance.now() - started).toBeLessThan(10_000);
   });
 
+  it("answers a check while a command runs", async () => {
+    const run = remoteBash().exec("sleep 1");
+    const worker = currentWorker();
+    const answered = new Promise<void>((resolve) => {
+      const onMessage = (message: FromWorker) => {
+        if (message.type === "pong") {
+          worker.off("message", onMessage);
+          resolve();
+        }
+      };
+      worker.on("message", onMessage);
+    });
+    worker.postMessage({ type: "ping" });
+    expect(await Promise.race([answered.then(() => "check"), run])).toBe(
+      "check",
+    );
+    await run;
+  });
+
   it("ends a dead worker's process trees and starts a fresh worker", async () => {
     await fs.writeFile(
       path.join(workDir(chatId), "work", "idle.js"),

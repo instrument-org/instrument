@@ -109,6 +109,8 @@ export type FromWorker =
       hostPath: string;
       type: "macos-folder-answer";
     }
+  /** Answers a `ping`. */
+  | { type: "pong" }
   | { id: number; result: WireResult; type: "result" }
   /**
    * What answered each command so far, whole: sent when a run adds a row,
@@ -179,6 +181,8 @@ export type ToWorker =
   | { callId: number; error: WireError; type: "call-error" }
   | { callId: number; result: WireResult; type: "call-result" }
   | { id: number; type: "abort" }
+  /** Asks whether the worker still answers, while it runs a command. */
+  | { type: "ping" }
   /** The app is quitting: the worker exits, running its own exit handlers. */
   | { type: "shutdown" }
   | { callId: number; reply: ChannelReply; type: "capability-reply" }

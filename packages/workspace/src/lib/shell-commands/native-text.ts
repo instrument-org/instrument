@@ -661,7 +661,10 @@ function coreutilsLinks(): string | null {
   );
   try {
     mkdirSync(dir, { recursive: true });
-    const names = execFileSync(coreutils, ["--list"], { encoding: "utf8" })
+    const names = execFileSync(coreutils, ["--list"], {
+      encoding: "utf8",
+      timeout: 5000,
+    })
       .split(/\s+/)
       .filter((name) => /^[\w-]+$/.test(name) && !SYSTEM32_NAMES.has(name));
     const size = statSync(coreutils).size;

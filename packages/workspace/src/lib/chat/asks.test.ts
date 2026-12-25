@@ -297,6 +297,16 @@ it("names a connected app's card for a further address by the address, once no a
     throw new Error("expected the sign-in card up");
   }
   expect(cardLine(card)).toBe("Waiting for you to connect Linear");
+  // Its API beside it is a row of its own, under the same name.
+  expect(
+    cardLine({
+      ...card,
+      apps: [
+        ...card.apps,
+        { name: "Linear", slug: "linear.api", standing: "waiting" },
+      ],
+    }),
+  ).toBe("Waiting for you to connect Linear");
   expect(
     cardLine({
       ...card,

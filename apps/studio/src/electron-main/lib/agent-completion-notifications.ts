@@ -33,7 +33,7 @@ import {
   sendKeyTitle,
 } from "@instrument-org/shared/key-address-copy";
 import { app, BrowserWindow, Notification, powerMonitor } from "electron";
-import { sleep } from "radashi";
+import { sleep, unique } from "radashi";
 
 import { createChatNotifications } from "./chat-notifications";
 import { deleteNotice, saveNotice } from "./mac-native";
@@ -156,8 +156,9 @@ export function cardNotice(
 
 /** What a sign-in card asks for: the apps to connect, or only for keys to go further. */
 function signInLine(apps: Extract<Ask, { kind: "sign-in" }>["apps"]): string {
-  const names = apps.flatMap(({ hosts, name }) =>
-    hosts === undefined ? [name] : [],
+  // An app and a further connection of it are a row each, under one name.
+  const names = unique(
+    apps.flatMap(({ hosts, name }) => (hosts === undefined ? [name] : [])),
   );
   const [only] = apps;
   if (names.length === 0 && only?.hosts !== undefined) {

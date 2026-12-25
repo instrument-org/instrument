@@ -153,6 +153,14 @@ describe("cardNotice", () => {
     ).toBe("Connect 3 apps");
   });
 
+  it("names an app once for a row of its own and one for its API", () => {
+    const app = { name: "Slack", slug: "slack", standing: "waiting" } as const;
+    expect(
+      cardNotice(signInAsk({ apps: [app, { ...app, slug: "slack.api" }] }))
+        ?.line,
+    ).toBe("Connect Slack");
+  });
+
   it("names the address a saved key is asked to go to, and no app that is connected already", () => {
     const row: SignInAsk["apps"][number] = {
       hosts: ["https://uploads.shelfmark.example"],

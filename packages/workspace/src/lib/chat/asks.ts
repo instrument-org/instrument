@@ -3,6 +3,7 @@ import {
   SEND_KEYS_TITLE,
   sendKeyTitle,
 } from "@instrument-org/shared/key-address-copy";
+import { unique } from "radashi";
 import { ulid } from "ulid";
 
 import {
@@ -944,7 +945,8 @@ export function cardLine(
         ? sendKeyTitle({ app: first.name, hosts: first.hosts })
         : SEND_KEYS_TITLE;
     }
-    return `Waiting for you to connect ${apps.map((app) => app.name).join(", ")}`;
+    // An app and a further connection of it are a row each, under one name.
+    return `Waiting for you to connect ${unique(apps.map((app) => app.name)).join(", ")}`;
   }
   const kind = card.kind === "permission" ? card.on : card.kind;
   const status =

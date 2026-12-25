@@ -119,7 +119,7 @@ describe("ModelDownload", () => {
     // Shown, so it can be finished or canceled.
     expect(await next.status()).toEqual({
       kind: "stopped",
-      reason: "interrupted",
+      reason: "unfinished",
     });
     expect(await next.download()).toBe(true);
     expect(ranges).toEqual([undefined, "bytes=2000000-"]);

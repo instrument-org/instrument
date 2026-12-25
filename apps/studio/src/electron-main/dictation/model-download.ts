@@ -206,7 +206,7 @@ export class ModelDownload {
       return;
     }
     if (((await sizeOf(this.#part)) ?? 0) > 0) {
-      this.#status = { kind: "stopped", reason: "interrupted" };
+      this.#status = { kind: "stopped", reason: "unfinished" };
     }
   }
 

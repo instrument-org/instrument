@@ -105,15 +105,26 @@ export const downloadLabel = (mb: number) => `Download (${mb} MB)`;
 export function stoppedWords(
   status: Extract<DictationModelStatus, { kind: "stopped" }>,
 ): { line: string; title: string } {
-  return status.reason === "space"
-    ? {
-        line: `Free up ${status.needsMb} MB, then try again.`,
-        title: "Not enough space for dictation",
-      }
-    : {
+  switch (status.reason) {
+    case "interrupted": {
+      return {
         line: "Check your connection, then try again.",
         title: "Download interrupted",
       };
+    }
+    case "space": {
+      return {
+        line: `Free up ${status.needsMb} MB, then try again.`,
+        title: "Not enough space for dictation",
+      };
+    }
+    case "unfinished": {
+      return {
+        line: "Try again to pick up where it left off.",
+        title: "Download didn’t finish",
+      };
+    }
+  }
 }
 
 /** The popover at the microphone that offers the download and follows it. */
@@ -230,7 +241,7 @@ function DownloadState({
     case "stopped": {
       return (
         <DownloadWords {...stoppedWords(status)}>
-          {status.reason === "interrupted" && (
+          {status.reason !== "space" && (
             <Button onClick={cancelAndClose} size="sm" variant="ghost-muted">
               Cancel
             </Button>

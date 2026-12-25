@@ -11,7 +11,7 @@ For someone who has picked no language and has no model yet, the offer is for th
 
 A recording that belongs here is never uploaded. It has its own calls (`dictation.here.*`), and a failure keeps the audio and offers to read it here again.
 
-Someone signed in is offered the download at a press until they answer it with Not now or Download, on this computer alone (`dictationOfferAnswered` in the machine state). An interrupted download isn't brought up at a press either. Signed out, every press comes to the offer, since there is no other way to dictate.
+Someone signed in is offered the download at a press until they answer it with Not now or Download, on this computer alone (`dictationOfferAnswered` in the machine state). A download that stopped isn't brought up at a press either. Signed out, every press comes to the offer, since there is no other way to dictate.
 
 A model that has been here is remembered as kept (`dictationModelsKept`), until Remove. When its file is missing, as after an update that pins another, a press offers the download again whatever was answered before, so recordings don't start going to the account unannounced. Not now ends that too.
 
@@ -45,7 +45,7 @@ Whisper always reads 30 seconds, padded with silence, so a two-word reply costs 
 
 `<userData>/runtime/dictation/` holds them, so they belong to the computer and not to a workspace. Each one's revision, size and SHA-256 are pinned in [`speech-model.ts`](../../packages/workspace/src/lib/speech-model.ts), and a file there that is no pinned model's is deleted. It comes from Instrument's download mirror first and Hugging Face second, signed in or not. The second host goes on from the bytes the first gave, since the file is the same at both. When the finished file's checksum is wrong nobody can say whose bytes were bad, so it is deleted and the next host, or Hugging Face again when it only sent the end, sends the whole of it. The log says which host failed and why. The model's license and notice are on the mirror beside it.
 
-[`ModelDownload`](../../apps/studio/src/electron-main/dictation/model-download.ts) checks for space first, goes to a `.part` file, resumes from what is there by a Range request, and takes the final name only once its checksum is right. The transfer lives in main, so it goes on with Settings or its window closed. A `.part` file found at launch counts as an interrupted download, with Try again and Cancel. Remove waits for the recordings under way to have their words, then ends the engine, which has the file open. It waits up to 30 seconds, so an engine that never ends doesn't hold up a later download. Settings shows the row for the language picked, and under it a row for any other model that takes up room.
+[`ModelDownload`](../../apps/studio/src/electron-main/dictation/model-download.ts) checks for space first, goes to a `.part` file, resumes from what is there by a Range request, and takes the final name only once its checksum is right. The transfer lives in main, so it goes on with Settings or its window closed. A `.part` file found at launch is a download that didn't finish, shown with Try again, which picks it up, and Cancel. Remove waits for the recordings under way to have their words, then ends the engine, which has the file open. It waits up to 30 seconds, so an engine that never ends doesn't hold up a later download. Settings shows the row for the language picked, and under it a row for any other model that takes up room.
 
 ## A take
 

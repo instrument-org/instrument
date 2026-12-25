@@ -108,3 +108,22 @@ it("closes the offer once the download is ready, so it can't come up by itself l
     expect(close).toHaveBeenCalled();
   });
 });
+
+it("says a download a quit cut short can be picked up, without blaming the connection", async () => {
+  mocks.state = german({ kind: "stopped", reason: "unfinished" });
+  // `as`: the popover reads the offer alone.
+  const dictation = {
+    download: { close: vi.fn(), isOpen: true },
+  } as unknown as Dictation;
+  renderWithProviders(
+    <DictationDownloadPopover dictation={dictation}>
+      <button type="button">Dictate</button>
+    </DictationDownloadPopover>,
+  );
+  await screen.findByText("Download didn’t finish");
+  expect(
+    screen.getByText("Try again to pick up where it left off."),
+  ).toBeDefined();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
+});

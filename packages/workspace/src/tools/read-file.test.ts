@@ -544,6 +544,15 @@ describe("ReadFile", () => {
       expect(value.mimeType).toBe("image/png");
     }, 60_000);
 
+    it("shows an iPhone's HEIC photo as a format models take", async () => {
+      const heic = path.join(
+        import.meta.dirname,
+        "../../fixtures/assets/photo.heic",
+      );
+      const filePath = await probe("photo.heic", await fs.readFile(heic));
+      expect((await readImage({ filePath })).mimeType).toBe("image/png");
+    }, 60_000);
+
     it("refuses an image whose bytes cannot be decoded", async () => {
       // An interrupted download or a truncated write leaves a file that opens
       // as an image and is not one. Handing those bytes to the provider gets

@@ -199,16 +199,6 @@ async function handleMediaFile({
     );
   }
 
-  if (state === "image" && !SUPPORTED_IMAGE_FORMATS.includes(mimeType)) {
-    return ok({
-      filePath: fixedPath,
-      mimeType,
-      modifiedAt,
-      reason: "unsupported-image-format" as const,
-      state: "unsupported-format" as const,
-    });
-  }
-
   if (fileBytes > config.maxSize) {
     return executeError(
       [
@@ -826,6 +816,7 @@ const readFileCapability = defineCapability({
             };
           }
 
+          // Only in a read by a build that converted no formats itself.
           if (output.reason === "unsupported-image-format") {
             const supportedFormatsText = SUPPORTED_IMAGE_FORMATS.map(
               (format) => `'${format}'`,
@@ -861,7 +852,9 @@ const readFileCapability = defineCapability({
             const config = MEDIA_CONFIG[output.state];
 
             const size =
-              output.state === "image" ? describeImageSize(output) : "";
+              output.state === "image"
+                ? `${describeImageSize(output)}${getMimeType(output.filePath) === "image/gif" ? ". A GIF is shown as its first frame, whether or not it moves" : ""}`
+                : "";
 
             return {
               type: "content",

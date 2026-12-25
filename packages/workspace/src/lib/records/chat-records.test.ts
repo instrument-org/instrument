@@ -125,7 +125,57 @@ function changes() {
   return { heard, unsubscribe };
 }
 
+/**
+ * Leaves the disk `room` bytes: a write past them lands only as far as they
+ * go, as the system answers one on a full disk, and the next lands not at all.
+ */
+async function leaveRoom(room: number) {
+  const probe = await fs.open(records.dirOf(CHAT), "r");
+  const proto = Object.getPrototypeOf(probe) as FileHandle;
+  await probe.close();
+  const write = proto.write;
+  let left = room;
+  return vi.spyOn(proto, "write").mockImplementation(async function (
+    this: FileHandle,
+    bytes: string | Uint8Array,
+  ) {
+    const fits = Buffer.from(bytes).subarray(0, left);
+    if (fits.length === 0) {
+      throw Object.assign(new Error("no space left on device"), {
+        code: "ENOSPC",
+      });
+    }
+    left -= fits.length;
+    return Reflect.apply(write, this, [fits]);
+  });
+}
+
 describe("ChatRecords", () => {
+  // A message left without its words named the draft it was sent from, so the
+  // next launch took the draft for sent and deleted the only copy.
+  it("leaves nothing of a message whose words the disk has no room for, and takes the next one", async () => {
+    const service = records.service;
+    await service.startSession(CHAT, { createdAt: at(0), id: chatSession });
+    const send = (n: number, words: string) =>
+      service.appendMessageWithParts(CHAT, {
+        ...userMessage(chatSession, messageId(n), at(n)),
+        parts: [textPart(chatSession, messageId(n), partId(n), words, at(n))],
+      });
+    const full = await leaveRoom(1000);
+
+    await expect(send(1, "Water the beds. ".repeat(200))).rejects.toThrow();
+    full.mockRestore();
+    expect((await foldedFromDisk()).sessions[0]?.messages).toEqual([]);
+
+    await send(2, "Weed them too.");
+    expect(
+      (await foldedFromDisk()).sessions[0]?.messages.map(({ id, parts }) => [
+        id,
+        parts.length,
+      ]),
+    ).toEqual([[messageId(2), 1]]);
+  });
+
   it("reads every write in the tick it is asked for, as a fresh fold of its folder reads it once landed", async () => {
     const service = records.service;
     const release = await service.open(CHAT);

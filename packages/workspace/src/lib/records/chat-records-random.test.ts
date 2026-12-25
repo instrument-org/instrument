@@ -249,6 +249,15 @@ function askedById({ sessions }: FoldedChat): FoldedChat {
   };
 }
 
+function isWhole(line: string): boolean {
+  try {
+    JSON.parse(line);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function lastSeq(bytes: Buffer | undefined): number {
   const seqs = (bytes?.toString() ?? "")
     .split("\n")
@@ -521,8 +530,8 @@ async function checkAtRest(run: Run): Promise<void> {
       .toString()
       .split("\n")
       // A line cut short is none, and the next may have its `seq`.
-      .flatMap((line) => /^\{"t":"\w+","seq":(\d+),.*\}$/.exec(line)?.[1] ?? [])
-      .map(Number);
+      .filter(isWhole)
+      .map((line) => Number(/^\{"t":"\w+","seq":(\d+)/.exec(line)?.[1]));
     expect(given).toEqual([...new Set(given)].toSorted((a, b) => a - b));
     if (bytes.toString().startsWith('{"t":"session"') && given.length > 0) {
       expect([name, readTo?.get(name)]).toEqual([
@@ -863,10 +872,11 @@ function crash(run: Run, random: Random): Run {
   );
   if (own.length > 0 && random.chance(0.6)) {
     const file = path.join(dir, random.pick(own));
-    const { size } = nodeFs.statSync(file);
-    // Never its last newline alone: the line would be whole, and read, once
+    const bytes = nodeFs.readFileSync(file);
+    const end = Math.max(0, bytes.length - random.int(1, 400));
+    // Never a line's newline alone: the line would be whole, and read, once
     // the next is written after it.
-    nodeFs.truncateSync(file, Math.max(0, size - random.int(2, 400)));
+    nodeFs.truncateSync(file, bytes[end] === 10 ? Math.max(0, end - 1) : end);
   }
   return newRun(dir, DEVICE_A, run);
 }

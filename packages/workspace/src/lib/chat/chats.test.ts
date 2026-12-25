@@ -1906,6 +1906,26 @@ describe("listChats", () => {
     expect(cutOff?.status).not.toBe("stopped");
   });
 
+  it("says nothing of the person's Stop once Try again starts a turn on the same message", async () => {
+    const sessionId = await session(await freshChat(), "Seedlings", 1);
+    const chatId = await chatFor(sessionId);
+    await userSays(chatId, sessionId, "when do I pot these on?", 1);
+    await markChatStopped(chatId, at(2));
+    expect((await listChats())[0]?.status).toBe("stopped");
+
+    const messages = await ChatReads.transcript({ chatId, sessionId });
+    const [asked] = messages._unsafeUnwrap();
+    if (!asked) {
+      throw new Error("the message was not written");
+    }
+    const began = await ChatWrites.turnBegan(chatId, sessionId, {
+      after: asked.id,
+    });
+    const ended = await ChatWrites.turnEnded(chatId, sessionId, "finished");
+    expect([began.isOk(), ended.isOk()]).toEqual([true, true]);
+    expect((await listChats())[0]?.status).toBe("idle");
+  });
+
   it("reads a reply that is only the files it handed over by what it wrote", async () => {
     const chatId = await freshChat();
     const sessionId = await session(chatId, "Compare");

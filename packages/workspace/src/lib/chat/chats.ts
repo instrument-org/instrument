@@ -24,6 +24,7 @@ import { cardLine, sortAsks } from "./asks";
 import { sessionOfChat } from "../record-folders";
 import { askOfKind } from "../../schemas/device-ask";
 import { getWorkspaceConfig } from "../workspace-config";
+import { type SessionTurn } from "../records/session-turns";
 import { indexedByRecords, kept, unkept } from "../workspace-index";
 import {
   type ChatActivity,
@@ -859,12 +860,13 @@ function chatDigest(
     const stop = await ChatReads.stopped({ chatId, sessionId });
     const asks = await ChatReads.asks({ chatId, sessionId });
     const tasks = (await listChildTasks(chatId)).map((task) => task.id);
+    const turns = (await ChatReads.turns({ chatId, sessionId })).unwrapOr([]);
     const openTurn = messages.isOk()
-      ? await openTurnOf(chatId, sessionId, messages.value)
+      ? await openTurnOf(chatId, sessionId, messages.value, turns)
       : undefined;
     return messages.isOk() && stop.isOk() && asks.isOk()
       ? kept({
-          ...digestOf(session.value, messages.value, stop.value),
+          ...digestOf(session.value, messages.value, stop.value, turns),
           ...(openTurn && { openTurn }),
           tasks,
           asks: askStates({
@@ -882,6 +884,7 @@ function digestOf(
   messages: SessionMessage.WithParts[],
   /** The session's newest stop, whatever came after it. */
   stop: { at: Date; by: Stopper } | undefined,
+  turns: readonly SessionTurn[],
 ): Omit<ChatDigest, "asks" | "tasks"> {
   // Every chat is listed: the first thing the user sent opens it, whether
   // words, files, or an ask marked on a file.
@@ -963,10 +966,12 @@ function digestOf(
       : undefined;
   // The user's Stop, rather than what it left behind: a turn stopped before
   // it began left only the message no turn took up, and one stopped between
-  // steps left nothing at all.
+  // steps left nothing at all. Try again starts a turn on the same message,
+  // so only the turn's begin says it came after the Stop.
   const stopped =
     stop?.by === "person" &&
-    (lastOpener === undefined || stop.at >= lastOpener.metadata.createdAt);
+    (lastOpener === undefined || stop.at >= lastOpener.metadata.createdAt) &&
+    !turns.some(({ at }) => at > stop.at);
   return {
     branched: messages.some(
       (message) =>
@@ -1008,6 +1013,7 @@ async function openTurnOf(
   chatId: ChatId,
   sessionId: StoreId.Session,
   messages: readonly SessionMessage.WithParts[],
+  turns: readonly SessionTurn[],
 ): Promise<ChatDigest["openTurn"]> {
   const last = messages.at(-1);
   const started = messages.findLast(startsTurn);
@@ -1026,7 +1032,6 @@ async function openTurnOf(
       askOfKind(state.ask, "turn")?.turn.message === message &&
       (state.status === "taken" || state.status === "pending"),
   );
-  const turns = (await ChatReads.turns({ chatId, sessionId })).unwrapOr([]);
   const turn = asked
     ? turns.findLast(
         ({ ask, device }) =>

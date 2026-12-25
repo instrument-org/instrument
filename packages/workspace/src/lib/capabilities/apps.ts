@@ -73,7 +73,14 @@ import {
 } from "../apps/request";
 import { getMimeType } from "../get-mime-type";
 import { blobOfReached } from "../reached-fs";
-import { type AppInfo, listApps, loadApp, readAppGuide } from "../apps/store";
+import {
+  type AppInfo,
+  listApps,
+  loadApp,
+  readAppGuide,
+  waysByApp,
+  withWays,
+} from "../apps/store";
 import { ownWayId, reachWord, splitWay, waySlug } from "../apps/app-ways";
 import { addressesOf, listedWay } from "../apps/way-offer";
 import {
@@ -87,13 +94,7 @@ import {
   toolsToAsk,
   wayMissing,
 } from "../../model-text/commands/app-ways-model-text";
-import {
-  accountNote,
-  accountUnnamed,
-  appStanding,
-  standingElsewhere,
-  standingOfWays,
-} from "../apps/context";
+import { accountNote, accountUnnamed, standingWithWays } from "../apps/context";
 import { webSignInStanding } from "../apps/browser-site-data";
 import { connectedElsewhere } from "../apps/elsewhere";
 import { siteOfSignIn, webInsteadUrl } from "../apps/site";
@@ -1344,9 +1345,10 @@ async function guideInWindow(
 }
 
 /**
- * Every other connected API app whose guide the model does not have, for a
- * script stopped on one app's guide: a script that uses several reads them
- * all at the first stop rather than one per rerun.
+ * Every other connected API whose guide the model does not have, an app's own
+ * or a further way of one, for a script stopped on one app's guide: a script
+ * that uses several reads them all at the first stop rather than one per
+ * rerun.
  */
 async function otherGuidesToRead(
   slug: string,
@@ -1357,7 +1359,7 @@ async function otherGuidesToRead(
     listApps(),
     config.apps.connections.list(),
   ]);
-  const others = apps.filter(
+  const others = (await withWays(apps)).filter(
     (app) =>
       app.slug !== slug &&
       app.manifest.type === "api" &&
@@ -1860,7 +1862,9 @@ export const appsList = defineCapability({
       listApps(),
       config.apps.connections.list(),
     ]);
-    const connections = await connectionsAsMacosSays(apps, recorded);
+    const everyWay = await withWays(apps);
+    const waysOf = waysByApp(everyWay);
+    const connections = await connectionsAsMacosSays(everyWay, recorded);
     const elsewhere = await connectedElsewhere(apps);
     const noSignInAt = await Promise.all(
       apps.map(async ({ manifest, slug }) =>
@@ -1871,17 +1875,22 @@ export const appsList = defineCapability({
           : undefined,
       ),
     );
-    const ways = await Promise.all(
-      apps.map((app) => standingOfWays(app, connections)),
-    );
     return {
       apps: apps.map((app, index) => ({
         account: accountHere(app, connections[app.slug]),
-        accountNote: accountNote(app, connections[app.slug]),
+        // With further ways, `status` says each connection's.
+        accountNote: waysOf.has(app.slug)
+          ? undefined
+          : accountNote(app, connections[app.slug]),
         connected: isConnected(connections[app.slug], app.manifestHash),
         name: app.name,
         slug: app.slug,
-        status: `${appStanding(app, connections[app.slug], { noSignInAt: noSignInAt[index] })}${standingElsewhere(app, connections, elsewhere)}${ways[index] ?? ""}`,
+        status: standingWithWays(app, {
+          connections,
+          elsewhere,
+          noSignInAt: noSignInAt[index],
+          ways: waysOf.get(app.slug) ?? [],
+        }),
         type: app.manifest.type,
       })),
       invalid: invalid.map(({ message, slug }) => ({ message, slug })),

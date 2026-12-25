@@ -163,7 +163,9 @@ describe("one app with several ways", () => {
     expect(first.exitCode).toBe(3);
     expect(first.stderr).toContain("PUT /plots/<number>/reminder");
     expect(first.stderr).not.toContain("The community garden.");
-    expect((await app("list")).stdout).toContain("its API: connected");
+    expect((await app("list")).stdout).toContain(
+      "API (plotwise.api), connected",
+    );
   });
 
   it("adds a way under the app's own name, and refuses one it has or misnames", async () => {
@@ -215,6 +217,20 @@ describe("one app with several ways", () => {
     const loaded = (await loadApp(waySlug("plotwise", "api")))._unsafeUnwrap();
     expect(loaded.manifest).toMatchObject({ hosts: [uploads] });
     // Naming it changes nothing the app is connected as.
-    expect((await app("list")).stdout).toContain("its API: connected");
+    expect((await app("list")).stdout).toContain(
+      "API (plotwise.api), connected",
+    );
+  });
+
+  it("says when naming an account leaves two connections signed in as different ones", async () => {
+    await setUpListedWay("plotwise.api");
+    await connect("plotwise.api");
+    const differ = "signed in as different accounts";
+
+    const first = await app("account", "plotwise.api", "sam@example.com");
+    expect(first.stderr).toBe("");
+    expect(first.stdout).not.toContain(differ);
+    const second = await app("account", "plotwise", "club@example.com");
+    expect(second.stdout).toContain(differ);
   });
 });

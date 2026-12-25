@@ -17,6 +17,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { knowChat } from "../../test/helpers/mock-chat-config";
+import { seedApp } from "../../test/helpers/seed-app";
 import { writeBaseline, writeMessage } from "../../test/helpers/told-history";
 import { currentChatApps } from "../chat-app-changes";
 import {
@@ -637,6 +638,26 @@ describe("app request and the app's guide", () => {
       /^Not sent \(exit 3\): before the first request to "[^"]+", its guide\./,
     );
     expect(one).not.toContain(second);
+  });
+
+  it("hands a script the guide of a further connection with the rest", async () => {
+    const first = `guide-${chats}`;
+    await connectedApiApp(first);
+    await seedApp(`${first}-b`, {
+      name: "Plotwise",
+      setup: { type: "web", url: "https://plotwise.example" },
+    });
+    await connectedApiApp(`${first}-b.api`);
+
+    const answer = await dispatch(
+      "apps.request",
+      { app: first, method: "GET", path: "/me" },
+      capabilityContexts({ chatId, role: "task", sessionId }, "script")(),
+    );
+
+    expect("error" in answer && answer.error.message).toContain(
+      `--- the guide to "${first}-b.api" ---`,
+    );
   });
 
   it("counts writing the guide as having it", async () => {

@@ -6,10 +6,21 @@ import { APP_COMMAND } from "./app-command";
  * beside the one it is using, and of one it does not have yet.
  */
 
-/** Where one of an app's further ways stands, as the end of the app's row in a list. */
-export function wayStanding(words: string, standing: string): string {
-  return `; its ${words}: ${standing}`;
+/**
+ * Where each connection of an app with several stands, as the end of its row
+ * in a list: `tools, connected; API, not connected`.
+ */
+export function severalStandings(
+  connections: readonly { reach: string; said: readonly string[] }[],
+): string {
+  return connections
+    .map(({ reach, said }) => [reach, ...said].join(", "))
+    .join("; ");
 }
+
+/** The mark on an app whose connections are signed in here under different names. */
+export const DIFFERENT_ACCOUNTS =
+  "different accounts, so tell the user before using both";
 
 /** How the API beside an app's tools is used, connected. */
 export function apiConnected(app: string): string {

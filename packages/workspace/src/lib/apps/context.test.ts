@@ -9,7 +9,7 @@ import {
   READ_THE_GUIDE_FIRST,
   WEB_APPS_UNCHECKED,
 } from "../../model-text/commands/app-command";
-import { nameAppAccount } from "./connection";
+import { type AppConnection, nameAppAccount } from "./connection";
 import { AppSlugSchema } from "./manifest";
 import { buildAppsContextText } from "./context";
 import { createMemoryAppsConfig } from "./memory-config";
@@ -478,6 +478,174 @@ describe("the apps a session starts with", () => {
     });
 
     expect(await buildAppsContextText()).not.toContain("signed in from");
+  });
+});
+
+/** Seeds an app, or a way of one, and has this computer's connection to it stand as given, on its manifest. */
+async function seedConnection(
+  slug: string,
+  name: string,
+  setup: Record<string, unknown>,
+  connection?: Partial<AppConnection>,
+) {
+  await seedApp(slug, { name, setup });
+  if (connection) {
+    const app = (await loadApp(slug))._unsafeUnwrap();
+    await getWorkspaceConfig().apps.connections.set(slug, {
+      manifestHash: app.manifestHash,
+      status: "connected",
+      updatedAt: 0,
+      ...connection,
+    });
+  }
+}
+
+/** The list of apps, without the directory that follows it. */
+const listed = async () =>
+  (await buildAppsContextText()).split("\nThe directory")[0];
+
+const OAUTH = { auth: { kind: "oauth" }, type: "mcp" };
+const KEYED = {
+  auth: { kind: "bearer" },
+  test: { path: "/me" },
+  type: "api",
+};
+
+describe("apps with one connection each", () => {
+  // Kept whole: this text opens every chat's prompt, so a changed byte misses
+  // each one's cache.
+  it("reads as pinned", async () => {
+    await seedConnection(
+      "asana",
+      "Asana",
+      { ...OAUTH, url: "https://mcp.asana.com/v2/mcp" },
+      { account: "sam@example.com", signedInFrom: "app", toolCount: 44 },
+    );
+    await seedConnection(
+      "billing",
+      "Billing",
+      { ...KEYED, url: "https://api.billing.example" },
+      {},
+    );
+    await seedConnection(
+      "craft",
+      "Craft",
+      { ...OAUTH, account: "old@example.com", url: "https://mcp.craft.do/mcp" },
+      { connectedAt: 1, status: "needs-sign-in" },
+    );
+    await seedConnection("etsy", "Etsy", {
+      type: "web",
+      url: "https://www.etsy.com",
+    });
+    await seedConnection(
+      "github-cli",
+      "GitHub CLI",
+      { command: "gh", type: "cli" },
+      {},
+    );
+    await seedConnection(
+      "keyless",
+      "Keyless",
+      { ...KEYED, url: "https://api.keyless.example" },
+      { status: "needs-key" },
+    );
+    await seedConnection("tella", "Tella", {
+      ...OAUTH,
+      url: "https://api.tella.com/mcp",
+    });
+    await publishSignIn(OTHER_COMPUTER, "tella", {
+      account: "sam@example.com",
+      manifestHash: (await loadApp("tella"))._unsafeUnwrap().manifestHash,
+      status: "connected",
+      updatedAt: 1,
+    });
+
+    expect(await listed()).toMatchInlineSnapshot(`
+      "Apps in this workspace, by the id the \`instrument app\` command names each by (\`instrument app list\` for the current standing):
+      - asana (Asana, mcp): connected as sam@example.com, signed in from Instrument's browser, 44 tools
+      - billing (Billing, api, account not named): connected
+      - craft (Craft, mcp, named old@example.com): its sign-in needs the user again; https://docs.craft.do may still be signed in in Instrument's browser
+      - etsy (Etsy, web at https://www.etsy.com): not checked on this computer yet
+      - github-cli (GitHub CLI, the \`gh\` command on this computer): connected
+      - keyless (Keyless, api): needs a key from the user
+      - tella (Tella, mcp): not connected; connected on another computer as sam@example.com
+      Before first using an app, read its guide: \`instrument app guide <app>\`, printed whole. It says how the app is worked and what earlier chats found out. A web app's guide comes before opening its site.
+      For a web app marked not checked on this computer yet, the user may already be signed in on its site in Instrument's browser."
+    `);
+  });
+});
+
+describe("an app with several connections", () => {
+  const TOOLS = { ...OAUTH, url: "https://mcp.asana.com/v2/mcp" };
+  const API = { ...KEYED, url: "https://app.asana.com/api/1.0" };
+  const row = async () =>
+    (await listed())?.split("\n").find((line) => line.startsWith("- "));
+
+  it.each([
+    [
+      "one account",
+      { account: "sam@example.com" },
+      { account: "Sam@example.com" },
+      "- asana (Asana): tools, connected as sam@example.com; API, connected as Sam@example.com",
+    ],
+    [
+      "two accounts",
+      { account: "sam@example.com" },
+      { account: "club@example.com" },
+      "- asana (Asana): tools, connected as sam@example.com; API, connected as club@example.com; different accounts, so tell the user before using both",
+    ],
+    // One account, as each side names it.
+    [
+      "an email and a workspace's name",
+      { account: "sam@example.com" },
+      { account: "Garden Club" },
+      "- asana (Asana): tools, connected as sam@example.com; API, connected as Garden Club",
+    ],
+    [
+      "an account on a connection that lapsed",
+      { account: "sam@example.com", status: "needs-sign-in" as const },
+      { account: "club@example.com" },
+      "- asana (Asana): tools, needs the user to sign in, named sam@example.com; API, connected as club@example.com",
+    ],
+    [
+      "an account not named",
+      {},
+      { account: "sam@example.com" },
+      "- asana (Asana): tools, connected, account not named; API, connected as sam@example.com",
+    ],
+  ])(
+    "says each one's standing and account: %s",
+    async (_, tools, api, line) => {
+      await seedConnection("asana", "Asana", TOOLS, tools);
+      await seedConnection("asana.api", "Asana", API, api);
+
+      expect(await row()).toBe(line);
+    },
+  );
+
+  it("says a site by its address, a way of an unusual id by its name, and another computer's per connection", async () => {
+    await seedConnection("asana", "Asana", {
+      type: "web",
+      url: "https://app.asana.com",
+    });
+    await seedConnection("asana.api", "Asana", API);
+    // Lapsed, with the site to work on already named as the app's own.
+    await seedConnection(
+      "asana.reports",
+      "Asana",
+      { ...TOOLS, service: "asana" },
+      { connectedAt: 1, status: "needs-sign-in" },
+    );
+    await publishSignIn(OTHER_COMPUTER, "asana.api", {
+      account: "sam@example.com",
+      manifestHash: (await loadApp("asana.api"))._unsafeUnwrap().manifestHash,
+      status: "connected",
+      updatedAt: 1,
+    });
+
+    expect(await row()).toMatchInlineSnapshot(
+      `"- asana (Asana): site at https://app.asana.com, not checked on this computer yet; API, not connected, connected on another computer as sam@example.com; tools (asana.reports), needs the user to sign in"`,
+    );
   });
 });
 

@@ -13,6 +13,7 @@ import { accountHere, accountLabel } from "../apps/account";
 import { appChanged } from "../apps/changed";
 import { isXApp } from "../apps/x-site";
 import { recordSetupTouch } from "../setup-changes";
+import { accountsDiffer } from "../apps/context";
 import {
   type AppCatalogEntry,
   catalogApiSignInClient,
@@ -95,7 +96,10 @@ import {
   wayTakes,
 } from "../apps/app-ways";
 import { addressesOf } from "../apps/way-offer";
-import { hostAdded } from "../../model-text/commands/app-ways-model-text";
+import {
+  DIFFERENT_ACCOUNTS,
+  hostAdded,
+} from "../../model-text/commands/app-ways-model-text";
 import { catalogWays } from "../apps/ways";
 import { APP_SCRIPTS_FORMAT } from "../mac-apps/app-scripts";
 import { macAppNamed } from "../mac-apps/bundled-apps";
@@ -606,8 +610,19 @@ async function runAccount(
       ? ` It opens at ${manifest.url}, that account's own address.`
       : "";
   return ok(
-    `${app.slug} is ${app.name} (${named}) wherever it appears now.${moved}${await nameUnnamedToo(siblings, "before you reply")}\n`,
+    `${app.slug} is ${app.name} (${named}) wherever it appears now.${moved}${await besideAnotherAccount(app.slug)}${await nameUnnamedToo(siblings, "before you reply")}\n`,
   );
+}
+
+/** What naming an account shows of the app's other connections here: that one is signed in as somebody else. */
+async function besideAnotherAccount(slug: AppSlug): Promise<string> {
+  const app = await requireApp(splitWay(slug).app, { connected: false });
+  return accountsDiffer(
+    await withWays([app]),
+    await getWorkspaceConfig().apps.connections.list(),
+  )
+    ? ` ${app.name}'s connections are signed in as ${DIFFERENT_ACCOUNTS}.`
+    : "";
 }
 
 /** Whether an app is signed in to an account, on its site or by a sign-in or key. */

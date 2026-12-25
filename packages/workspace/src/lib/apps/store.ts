@@ -484,6 +484,18 @@ export async function withWays(apps: readonly AppInfo[]): Promise<AppInfo[]> {
   return apps.flatMap((app) => [app, ...waysOf(stores, app.slug, named)]);
 }
 
+/** Each app's further ways, by its slug, out of a list with both (`withWays`). */
+export function waysByApp(apps: readonly AppInfo[]): Map<string, AppInfo[]> {
+  const ways = new Map<string, AppInfo[]>();
+  for (const each of apps) {
+    const { app, way } = splitWay(each.slug);
+    if (way !== undefined) {
+      ways.set(app, [...(ways.get(app) ?? []), each]);
+    }
+  }
+  return ways;
+}
+
 /** Every further way of every app. */
 export async function listWays(): Promise<AppInfo[]> {
   const stores = await appStores();

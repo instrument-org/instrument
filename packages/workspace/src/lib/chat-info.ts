@@ -10,7 +10,13 @@ import { type StoreId } from "../schemas/store-id";
 import { TypedError } from "./errors";
 import { getChatDirTimestamps } from "./chat-dir-timestamps";
 import { isChatId } from "./is-chat-id";
-import { chatDir, chatIds, resolveChat, sessionOfChat } from "./record-folders";
+import {
+  chatDir,
+  chatIds,
+  isChatDeleted,
+  resolveChat,
+  sessionOfChat,
+} from "./record-folders";
 import {
   chatComputer,
   chatModelChoice,
@@ -145,10 +151,10 @@ function sessionTitle(session: FoldedSession): string {
   );
 }
 
-/** The chat as its records stand, or undefined where they cannot be read. */
+/** The chat as its records stand, or undefined where they cannot be read or it is deleted. */
 async function foldedChat(chatId: ChatId): Promise<FoldedChat | undefined> {
   const records = writingChatRecords();
-  if (!records) {
+  if (!records || isChatDeleted(chatId)) {
     return undefined;
   }
   try {

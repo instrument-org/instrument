@@ -26,7 +26,7 @@ import { getCurrentDate } from "../get-current-date";
 import { isToolPart } from "../is-tool-part";
 import { publisher } from "../../rpc/publisher";
 import { recordChanged, recordMessageChanged } from "../record-changes";
-import { chatDir } from "../record-folders";
+import { recordsDir } from "../record-folders";
 import { getWorkspaceConfig } from "../workspace-config";
 import { isArriving } from "./arriving";
 import { blobPath, readBlobPromptly, writeBlob } from "./blobs";
@@ -1122,6 +1122,25 @@ export class ChatRecords {
     });
   }
 
+  /**
+   * Writes the `archived` line the deleted chat's deletes name where none as
+   * new stands. A crash or a full disk between a `delete` and its line leaves
+   * a chat that older builds go on listing.
+   */
+  async finishDelete(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+  ): Promise<void> {
+    await this.#with(chatId, async (chat) => {
+      const standing = foldedSession(chat, sessionId)?.settings.archived;
+      const named = foldedSession(chat, sessionId)?.deletion?.deletes
+        ?.archivedAt;
+      if (named && (standing === undefined || standing.at < named)) {
+        await this.#archive(chat, sessionId, { at: named, value: true });
+      }
+    });
+  }
+
   /** Writes the `archived` line of a delete or a put back, reporting one that fails. */
   async #archive(
     chat: OpenChat,
@@ -2054,7 +2073,7 @@ export function chatRecords(): ChatRecords {
     made = new ChatRecords({
       app: config.appVersion,
       device: config.deviceId,
-      dirOf: chatDir,
+      dirOf: recordsDir,
       onError: (error) => {
         config.captureException(error);
       },

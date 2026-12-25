@@ -8,6 +8,7 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { chatFor } from "../test/helpers/chat-record";
 import { chatTaskFor, writtenIn } from "../test/helpers/chat-task";
+import { fakeWorkspaceRef } from "../test/helpers/fake-workspace-ref";
 import { grantFolder } from "./chat/grants";
 import { ChatReads } from "./chat-reads";
 import { setDenied } from "./permissions/denials";
@@ -26,37 +27,7 @@ import { removeChatsDir } from "../test/helpers/remove-chats-dir";
 let rootDir: string;
 let trashed: string[];
 
-/**
- * A workspace machine with no session running unless `running` says one is
- * still active, which answers the browser teardown at once and notes each
- * event it is sent in `sent`.
- */
-function fakeWorkspaceRef({
-  running = () => false,
-  sent = [],
-  trashing = [],
-}: { running?: () => boolean; sent?: string[]; trashing?: string[] } = {}) {
-  const session = {
-    getSnapshot: () => ({ status: running() ? "active" : "done" }),
-  };
-  return {
-    getSnapshot: () => ({
-      context: {
-        chatsBeingTrashed: trashing,
-        sessionRefsByChatId: { get: () => [session] },
-      },
-    }),
-    send: (event: {
-      type: string;
-      value?: { onBrowserReaped?: () => void };
-    }) => {
-      sent.push(event.type);
-      event.value?.onBrowserReaped?.();
-    },
-  };
-}
-
-const workspaceRef = fakeWorkspaceRef() as never;
+const workspaceRef = fakeWorkspaceRef();
 
 beforeEach(async () => {
   rootDir = await fs.mkdtemp(path.join(os.tmpdir(), "trash-chat-"));
@@ -276,7 +247,7 @@ describe("trashChat", () => {
     const pending = trashChat({
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: fakeWorkspaceRef({ sent }) as never,
+      workspaceRef: fakeWorkspaceRef({ sent }),
     });
     let settled = false;
     void pending.finally(() => {
@@ -300,7 +271,7 @@ describe("trashChat", () => {
     const result = await trashChat({
       id: chat,
       workspaceConfig: getWorkspaceConfig(),
-      workspaceRef: fakeWorkspaceRef({ sent, trashing: [chat] }) as never,
+      workspaceRef: fakeWorkspaceRef({ sent, trashing: [chat] }),
     });
 
     expect(result.isErr()).toBe(true);
@@ -328,7 +299,7 @@ describe("trashChat", () => {
       workspaceConfig: getWorkspaceConfig(),
       workspaceRef: fakeWorkspaceRef({
         running: () => running,
-      }) as never,
+      }),
     });
 
     expect(result.isOk()).toBe(true);

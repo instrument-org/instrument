@@ -87,7 +87,8 @@ import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 /**
  * A deleted chat keeps its folder, so each of these would still find it there
  * if it looked for itself. All of them ask the index (`record-folders.ts`)
- * instead, and none may tell a deleted chat from one whose folder is gone.
+ * instead, and none may tell a deleted chat from one whose folder is gone,
+ * but for a tab on it, which shows the conversation with a way to put it back.
  * Three chats with the same in them: one kept, one deleted, one whose folder
  * went.
  */
@@ -597,11 +598,6 @@ describe("a deleted chat", () => {
         }),
     ],
     [
-      "rpc/routes/message",
-      ({ id, session }) =>
-        call(messageRoutes.list, { id, sessionId: session }, { context }),
-    ],
-    [
       "rpc/routes/debug",
       ({ id, session }) =>
         call(
@@ -630,6 +626,21 @@ describe("a deleted chat", () => {
 
     expect(answers[1]).toBe(answers[2]);
     expect(answers[0]).not.toBe(answers[2]);
+  });
+
+  it("has its conversation read by a tab on it", async () => {
+    const { id, session } = deleted;
+
+    const messages = await call(
+      messageRoutes.list,
+      { id, sessionId: session },
+      { context },
+    );
+    expect(messages.map((message) => message.role)).toEqual([
+      "user",
+      "user",
+      "assistant",
+    ]);
   });
 
   /** The names and bytes of all a chat has: its records and its work folder. */

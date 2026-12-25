@@ -7,6 +7,7 @@ import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { markChat, purgeChat, readWhole } from "../../test/helpers/chat-marks";
+import { fakeWorkspaceRef } from "../../test/helpers/fake-workspace-ref";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { archiveChat } from "../chat/chats";
 import { ChatReads } from "../chat-reads";
@@ -24,6 +25,7 @@ import {
   loadChatIndex,
 } from "../record-folders";
 import { syncedFileName } from "../synced-store/synced-record";
+import { setWorkspaceActorRef } from "../workspace-actor-ref";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { chatRecords } from "./chat-records";
 import {
@@ -32,7 +34,7 @@ import {
   stopRecordArrivals,
 } from "./take-arrivals";
 import { DeviceIdSchema } from "./device-id";
-import { logFileName } from "./file-names";
+import { logFileName, settingsFileName } from "./file-names";
 import { recordLine } from "./record";
 import { DEVICE_B, header, messageRecord, userMessage } from "./test-records";
 
@@ -52,6 +54,7 @@ beforeEach(async () => {
       path.join(dir.path, "machine"),
     ),
   });
+  setWorkspaceActorRef(fakeWorkspaceRef());
   forgetChatFolders();
   await fs.mkdir(local().chatsDir, { recursive: true });
   const session = StoreId.newSessionId();
@@ -196,7 +199,70 @@ describe("a delete another computer made", () => {
     await arrivals.look();
 
     expect(where()).toEqual({ deleted: [], listed: [] });
-    expect(said).toEqual(["removed"]);
+    // Once for the lists, and once for what lists the deleted ones.
+    expect(said).toEqual(["removed", "removed"]);
+  });
+
+  it("stops the chat's work here while it is still a chat, which leaves the lists after", async () => {
+    let running = true;
+    const sent: string[] = [];
+    setWorkspaceActorRef(fakeWorkspaceRef({ running: () => running, sent }));
+    const arrivals = await start();
+    await markChat(chatDir(CHAT), "delete");
+
+    const looking = arrivals.look();
+    await vi.waitFor(() => {
+      expect(sent).toEqual(["prepareToTrashChat"]);
+    });
+    expect(where()).toEqual(LISTED);
+    running = false;
+    await looking;
+
+    expect(where()).toEqual(DELETED);
+    expect(sent).toEqual(["prepareToTrashChat", "removeChatBeingTrashed"]);
+  });
+
+  it("stops nothing where a message here that it had not read keeps the chat", async () => {
+    const sent: string[] = [];
+    setWorkspaceActorRef(fakeWorkspaceRef({ sent }));
+    const folder = chatDir(CHAT);
+    const arrivals = await start();
+    const { own } = await readWhole(folder);
+    await markChat(folder, "delete");
+    await says(own.id);
+
+    await arrivals.look();
+
+    expect(where()).toEqual(LISTED);
+    expect(sent).toEqual([]);
+  });
+
+  it("is archived for older builds at the next launch where the app went before that line was written", async () => {
+    const folder = chatDir(CHAT);
+    const { own } = await readWhole(folder);
+    await chatRecords().deleted(CHAT, own.id);
+    const settings = path.join(folder, settingsFileName(chatRecords().device));
+    const whole = await fs.readFile(settings, "utf8");
+    const archived = whole.trimEnd().split("\n").at(-1) ?? "";
+    expect(JSON.parse(archived)).toMatchObject({
+      field: "archived",
+      value: true,
+    });
+    await fs.writeFile(settings, whole.slice(0, -archived.length - 1));
+    await chatRecords().close(CHAT);
+    await loadChatIndex();
+
+    await start();
+
+    await vi.waitFor(async () => {
+      const lines = (await fs.readFile(settings, "utf8")).trimEnd().split("\n");
+      expect(JSON.parse(lines.at(-1) ?? "")).toMatchObject({
+        at: JSON.parse(archived).at,
+        field: "archived",
+        value: true,
+      });
+    });
+    expect(where()).toEqual(DELETED);
   });
 
   it("is taken in where it, or a put back, came after the index was read and before arrivals were noticed", async () => {

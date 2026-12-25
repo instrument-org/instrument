@@ -7,8 +7,6 @@ import { type ChatId } from "../schemas/chat-id";
 import { type AbsolutePath } from "../schemas/paths";
 import { type WorkspaceConfig } from "../types";
 import { absolutePathJoin } from "./absolute-path-join";
-import { keepAnswersOf } from "./actions/read";
-import { killChatBackgroundProcesses } from "./background-processes";
 import { TypedError } from "./errors";
 import { pathExists } from "./path-exists";
 import { forgetChatPermissions } from "./permissions/rules";
@@ -16,24 +14,10 @@ import { chatGone } from "./chat-gone";
 import { recordChanged } from "./record-changes";
 import { installedRecordsCopier } from "./local-records/held-copies";
 import { putBackRecords, trashRecords } from "./local-records/chat-trash";
-import { chatDir, resolveChat, sessionOfChat } from "./record-folders";
-import { closeAgentBrowserSessionsForSessions } from "./agent-browser-cleanup";
+import { chatDir, resolveChat } from "./record-folders";
 import { writingChatRecords } from "./records/chat-records";
+import { withChatStopped } from "./with-chat-stopped";
 import { ownWorkFolder, workDir } from "./work-dir";
-import { listChildTasks } from "./chat/children";
-import { closeChatTabs } from "./chat/tab-cap";
-import { forgetSessions } from "./tab-activity";
-import { STOP_FAILSAFE_MS } from "../machines/session";
-
-/**
- * How long the trash waits for the chat's sessions to end once told to
- * stop: past the failsafe that tears down an agent that will not, with room
- * for the cut-off turn it then writes.
- */
-const SESSIONS_END_MS = STOP_FAILSAFE_MS + ms("3 seconds");
-
-/** How often the trash looks whether the chat's sessions have ended. */
-const SESSIONS_POLL_MS = 50;
 
 /**
  * Waits between tries at deleting a folder or moving it to the trash. On
@@ -73,46 +57,8 @@ export async function trashChat({
     );
   }
   return ResultAsync.fromPromise(
-    (async () => {
-      workspaceRef.send({ type: "prepareToTrashChat", value: { id } });
+    withChatStopped({ id, workspaceConfig, workspaceRef }, async () => {
       let releaseRecords: (() => void) | undefined;
-
-      // Background processes outlive the turn that started them, so the chat
-      // going away is what ends them. Wait for that here: their logs live inside
-      // the work folder about to be deleted, and an orphaned dev server would go
-      // on writing into the trashed folder and holding its port.
-      const backgroundCleanedUp = killChatBackgroundProcesses(id);
-
-      // Awaited rather than raced, because it is already bounded and its logs are
-      // about to be deleted. A process that will not confirm it stopped is still
-      // recorded rather than thrown, so it cannot make the chat undeletable.
-      await backgroundCleanedUp.catch((error: unknown) => {
-        workspaceConfig.captureException(error);
-      });
-      // A stopped session still writes how its turn ended and lets go of
-      // what its commands had open, so the folders go once every session
-      // has ended. One that has not by the deadline is past its own
-      // failsafe, and its records are refused below all the same.
-      await sessionsEnded(workspaceRef, id);
-      // Every session's agent-browser daemons, read before the store goes.
-      const sessions = [
-        sessionOfChat(id),
-        ...(await listChildTasks(id)).map((task) => task.id),
-      ].filter((session) => session !== undefined);
-      await closeAgentBrowserSessionsForSessions(sessions).catch(
-        (error: unknown) => {
-          workspaceConfig.captureException(error);
-        },
-      );
-      // And every tab its agents opened, the ones the person used too, since
-      // the chat they belong to is gone.
-      await closeChatTabs(id, { trashed: true }).done.catch(
-        (error: unknown) => {
-          workspaceConfig.captureException(error);
-        },
-      );
-      forgetSessions(sessions);
-
       try {
         const chatId = id;
 
@@ -143,12 +89,6 @@ export async function trashChat({
             workspaceConfig.captureException(error);
           });
         }
-
-        // What it was allowed and refused is let go with it below; the
-        // answers go into the action log first, read while its title is.
-        await keepAnswersOf([chatId]).catch((error: unknown) => {
-          workspaceConfig.captureException(error);
-        });
 
         // Its records let go once every session of it has stopped, and take
         // nothing more until the index has forgotten the chat: an append
@@ -189,12 +129,8 @@ export async function trashChat({
         return { id, putBack };
       } finally {
         releaseRecords?.();
-        workspaceRef.send({
-          type: "removeChatBeingTrashed",
-          value: { id },
-        });
       }
-    })(),
+    }),
     (error: unknown) =>
       new TypedError.FileSystem(
         error instanceof Error ? error.message : "Unknown error",
@@ -243,22 +179,6 @@ export async function putBackChat({
   // chats by their changes (the scheduler among them) reads it again.
   if (resolveChat(id) !== undefined) {
     recordChanged(id, "session");
-  }
-}
-
-/**
- * Resolves once no session of the chat is still running, or at the
- * deadline. A session that has ended drops out of the chat's refs, and one
- * on its way out reports itself no longer active.
- */
-async function sessionsEnded(workspaceRef: WorkspaceActorRef, id: ChatId) {
-  const deadline = Date.now() + SESSIONS_END_MS;
-  const running = () =>
-    (workspaceRef.getSnapshot().context.sessionRefsByChatId.get(id) ?? []).some(
-      (ref) => ref.getSnapshot().status === "active",
-    );
-  while (running() && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, SESSIONS_POLL_MS));
   }
 }
 

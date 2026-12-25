@@ -19,12 +19,9 @@ import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
-import {
-  agentMachine,
-  REQUEST_ABORT_BACKSTOP_MS,
-  type ShouldContinueResult,
-} from "./agent";
+import { agentMachine, type ShouldContinueResult } from "./agent";
 import { executeToolCallMachine } from "./execute-tool-call";
+import { REQUEST_ABORT_BACKSTOP_MS } from "./stop-deadlines";
 import { llmRequestLogic } from "../logic/llm-request";
 
 describe("agentMachine", () => {

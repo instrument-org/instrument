@@ -2,11 +2,11 @@ import {
   type LocalNetworkAccess,
   LOCAL_NETWORK_RULES_PATH,
   readLocalNetworkAccess,
+  watch,
 } from "@instrument-org/workspace/electron";
 import { APP_BUNDLE_ID } from "@instrument-org/shared";
 import { execFile } from "node:child_process";
 import { createSocket } from "node:dgram";
-import { watch } from "node:fs/promises";
 import { connect } from "node:net";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -21,7 +21,9 @@ export function localNetworkAccess(): Promise<LocalNetworkAccess> {
 /**
  * Each time macOS rewrites its Local Network rules, as a switch in Privacy &
  * Security or an answer to the dialog does. It writes a new file in place of
- * the old, so the folder is watched for the file's name. Nothing off a Mac.
+ * the old, so the folder is watched for the file's name, in the watcher
+ * worker (`watch`), where the watch's close at `signal` holds no window.
+ * Nothing off a Mac.
  */
 export async function* localNetworkRuleChanges(
   signal: AbortSignal,
@@ -30,18 +32,47 @@ export async function* localNetworkRuleChanges(
     return;
   }
   const name = path.basename(LOCAL_NETWORK_RULES_PATH);
+  let rewrites = 0;
+  let failed: Error | undefined;
+  let wake: (() => void) | undefined;
+  const nudge = () => wake?.();
+  let watcher: ReturnType<typeof watch> | undefined;
+  signal.addEventListener("abort", nudge);
   try {
-    for await (const event of watch(path.dirname(LOCAL_NETWORK_RULES_PATH), {
-      signal,
-    })) {
-      if (event.filename === name) {
-        yield;
+    watcher = watch(
+      path.dirname(LOCAL_NETWORK_RULES_PATH),
+      (_event, filename) => {
+        if (filename === name) {
+          rewrites += 1;
+          nudge();
+        }
+      },
+    );
+    watcher.on("error", (error) => {
+      failed = error;
+      nudge();
+    });
+    while (!signal.aborted) {
+      if (failed) {
+        throw failed;
       }
+      if (rewrites > 0) {
+        rewrites -= 1;
+        yield;
+        continue;
+      }
+      await new Promise<void>((resolve) => {
+        wake = resolve;
+      });
+      wake = undefined;
     }
   } catch (error) {
     if (!signal.aborted) {
       throw error;
     }
+  } finally {
+    signal.removeEventListener("abort", nudge);
+    watcher?.close();
   }
 }
 

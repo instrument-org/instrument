@@ -16,6 +16,7 @@ import { type BrowserSite } from "../../schemas/browser-site";
 import { type HistoryAction } from "../actions/schema";
 import { type Chat } from "../chat/chats";
 import { type Project } from "../chat/projects";
+import { configOverPort } from "../../test/helpers/config-over-port";
 import { createTablessPagesHost } from "../../test/helpers/tabless-pages-host";
 import { tabStanding } from "../capabilities/window";
 import { actsIn, pageOfTab } from "../tab-activity";
@@ -670,7 +671,7 @@ beforeEach(() => {
     browser: {
       ...config.browser,
       getLoadedDocumentUrl: () =>
-        pageUrls.length > 1 ? pageUrls.shift() : pageUrls[0],
+        Promise.resolve(pageUrls.length > 1 ? pageUrls.shift() : pageUrls[0]),
     },
     tablessPages: tabless.tablessPages,
   });
@@ -1293,6 +1294,31 @@ describe("window close, show and read on a tab", () => {
     );
   });
 
+  it("refuses to read a tab whose page main could not read across the link", async () => {
+    const config = getWorkspaceConfig();
+    const fromMain = configOverPort({
+      browser: {
+        ...config.browser,
+        getLoadedDocumentUrl: () =>
+          Promise.reject(new Error("The page went away")),
+      },
+      captureException: () => undefined,
+    });
+    setWorkspaceConfig({
+      ...config,
+      browser: {
+        ...config.browser,
+        getLoadedDocumentUrl: fromMain.browser.getLoadedDocumentUrl,
+      },
+    });
+
+    const result = await run({}, "read", pageTab);
+
+    expect(asked).toEqual([]);
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe("");
+  });
+
   // A page can send its own tab to another file while the window reads it.
   it("withholds the text when the tab moved outside the chat's folders during the read", async () => {
     pageUrls = ["https://example.com/", "file:///Users/"];
@@ -1359,7 +1385,8 @@ describe("a tab on an HTML file", () => {
       ...config,
       browser: {
         ...config.browser,
-        getLoadedDocumentUrl: (targetId) => addresses[targetId],
+        getLoadedDocumentUrl: (targetId) =>
+          Promise.resolve(addresses[targetId]),
         getTargetAddress: (targetId) => addresses[targetId],
       },
     });
@@ -2565,7 +2592,7 @@ describe("history --site", () => {
   beforeEach(() => {
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
-      readPersonHistory: ({ limit }) => PAGES.slice(0, limit),
+      readPersonHistory: ({ limit }) => Promise.resolve(PAGES.slice(0, limit)),
     });
   });
 
@@ -2621,7 +2648,7 @@ describe("history --site", () => {
       ...getWorkspaceConfig(),
       readPersonHistory: ({ limit }) => {
         limits.push(limit);
-        return rows.slice(0, limit);
+        return Promise.resolve(rows.slice(0, limit));
       },
     });
 

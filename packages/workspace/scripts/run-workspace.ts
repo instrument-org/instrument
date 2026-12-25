@@ -14,12 +14,10 @@ import { execa } from "execa";
 import path from "node:path";
 import readline from "node:readline";
 import { ulid } from "ulid";
-import { createActor } from "xstate";
 
 import { type ChatId } from "../src/client";
-import { workspaceMachine } from "../src/electron";
-import { loadChatIndex } from "../src/lib/record-folders";
-import { workspaceLayout } from "../src/lib/workspace-layout";
+import { workspaceConfigOf } from "../src/machines/workspace";
+import { startWorkspaceActor } from "../src/lib/workspace-host/start-workspace-actor";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
 import { defaultTaskName } from "../src/lib/default-task-name";
 import { claimWorkFolders } from "../src/lib/work-folders";
@@ -114,83 +112,83 @@ const registryDir = env.APP_REGISTRY_DIR_PATH
   ? path.resolve(env.APP_REGISTRY_DIR_PATH)
   : path.resolve("../../registry");
 const rootDir = path.resolve("../../../workspace.local");
-await loadChatIndex(workspaceLayout(rootDir).chatsDir);
-const actor = createActor(workspaceMachine, {
-  input: {
-    aiGatewayApp,
-    apps: createMemoryAppsConfig(),
-    appVersion: "0.0.0-test",
-    browser: createStubBrowserConfig(),
-    captureException: (...args: unknown[]) => {
-      console.error("captureException", args);
-    },
-    deviceId: newDeviceId(),
-    getAIProviderConfigs: () => PROVIDER_CONFIGS,
-    modelCache: noopModelCache,
-    nodeExecEnv: {},
-    nativeSandbox: true,
-    pnpmBinPath: await execa({ reject: false })`which pnpm`.then(
-      (result) => result.stdout.trim() || "pnpm",
-    ),
-    registryDir,
-    // Sibling directory to monorepo to avoid using same pnpm and git
-    rootDir,
-    runtimeDir: path.resolve("../../../workspace.local/runtime"),
-    userDataDir: path.resolve("../../../workspace.local/machine"),
-    workspaceMachineDir: path.resolve("../../../workspace.local/machine"),
-    // Settled as a launch settles them: in the home folder's data folder, or
-    // under INSTRUMENT_DATA_HOME.
-    workFoldersDir: claimWorkFolders({
-      label: () => "workspace-local",
-      machineDir: path.resolve("../../../workspace.local/machine"),
-      workspaceId: () => undefined,
-    }).workFoldersDir,
-    systemSkillsDir: path.resolve(import.meta.dirname, "../system-skills"),
-    trashItem: () => Promise.reject(new Error("Not implemented")),
-    uvBinPath: await execa({ reject: false })`which uv`.then(
-      (result) => result.stdout.trim() || "uv",
-    ),
-    webSearch: unavailableWebSearchClient,
+const config = workspaceConfigOf({
+  apps: createMemoryAppsConfig(),
+  appVersion: "0.0.0-test",
+  browser: createStubBrowserConfig(),
+  captureException: (...args: unknown[]) => {
+    console.error("captureException", args);
   },
-  inspect(event) {
-    switch (event.type) {
-      case "@xstate.action": {
-        if (
-          !event.action.type.startsWith("xstate.") &&
-          event.action.type !== "actions"
-        ) {
-          console.log("action", event.action.type);
-        }
-
-        break;
-      }
-      case "@xstate.event": {
-        if (!event.event.type.startsWith("xstate.")) {
-          if (event.event.type === "taskEvent.tool-call-request-delta") {
-            // Just log a single period per event with write not log
-            process.stdout.write(".");
-            return;
-          }
-          if (event.event.type.toLowerCase().includes("heartbeat")) {
-            // Too verbose to log
-            return;
-          }
-          console.log(
-            "event",
-            event.event.type,
-            "value" in event.event ? event.event.value : event.event,
-          );
-        }
-
-        break;
-      }
-      default: {
-        break;
-      }
-    }
-  },
+  deviceId: newDeviceId(),
+  getAIProviderConfigs: () => PROVIDER_CONFIGS,
+  modelCache: noopModelCache,
+  nodeExecEnv: {},
+  nativeSandbox: true,
+  pnpmBinPath: await execa({ reject: false })`which pnpm`.then(
+    (result) => result.stdout.trim() || "pnpm",
+  ),
+  registryDir,
+  // Sibling directory to monorepo to avoid using same pnpm and git
+  rootDir,
+  runtimeDir: path.resolve("../../../workspace.local/runtime"),
+  userDataDir: path.resolve("../../../workspace.local/machine"),
+  workspaceMachineDir: path.resolve("../../../workspace.local/machine"),
+  // Settled as a launch settles them: in the home folder's data folder, or
+  // under INSTRUMENT_DATA_HOME.
+  workFoldersDir: claimWorkFolders({
+    label: () => "workspace-local",
+    machineDir: path.resolve("../../../workspace.local/machine"),
+    workspaceId: () => undefined,
+  }).workFoldersDir,
+  systemSkillsDir: path.resolve(import.meta.dirname, "../system-skills"),
+  trashItem: () => Promise.reject(new Error("Not implemented")),
+  uvBinPath: await execa({ reject: false })`which uv`.then(
+    (result) => result.stdout.trim() || "uv",
+  ),
+  webSearch: unavailableWebSearchClient,
 });
-actor.start();
+const { workspaceRef: actor } = await startWorkspaceActor(
+  { aiGatewayApp, config },
+  {
+    inspect(event) {
+      switch (event.type) {
+        case "@xstate.action": {
+          if (
+            !event.action.type.startsWith("xstate.") &&
+            event.action.type !== "actions"
+          ) {
+            console.log("action", event.action.type);
+          }
+
+          break;
+        }
+        case "@xstate.event": {
+          if (!event.event.type.startsWith("xstate.")) {
+            if (event.event.type === "taskEvent.tool-call-request-delta") {
+              // Just log a single period per event with write not log
+              process.stdout.write(".");
+              return;
+            }
+            if (event.event.type.toLowerCase().includes("heartbeat")) {
+              // Too verbose to log
+              return;
+            }
+            console.log(
+              "event",
+              event.event.type,
+              "value" in event.event ? event.event.value : event.event,
+            );
+          }
+
+          break;
+        }
+        default: {
+          break;
+        }
+      }
+    },
+  },
+);
 
 const rl = readline.createInterface({
   input: process.stdin,

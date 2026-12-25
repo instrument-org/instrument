@@ -73,7 +73,7 @@ export function commandLineToolsEnv(): Record<string, string> {
 function hasDeveloperDirectory(): boolean {
   if (!developerDirectoryFound) {
     try {
-      const developerDir = execFileSync("xcode-select", ["-p"], {
+      const developerDir = execFileSync("/usr/bin/xcode-select", ["-p"], {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
       }).trim();

@@ -19,10 +19,8 @@ vi.mock("./capture-server-exception", () => ({
 }));
 vi.mock("./problem-reports", () => ({
   addPendingProblem: state.add,
-  describeProblem: ({ lead }: { lead: object }) => ({
-    details: "details",
-    events: [lead],
-  }),
+  describeProblem: ({ lead }: { lead: object }) =>
+    Promise.resolve({ details: "details", events: [lead] }),
   sendAutomatically: state.send,
 }));
 

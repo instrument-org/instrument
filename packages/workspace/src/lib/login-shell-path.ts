@@ -4,15 +4,16 @@ import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
 import { readJsonRecordSync, updateJsonRecord } from "./json-record-file";
+import { launchPath, setProgramSearchPath } from "./program-search-path";
 import { shellPathProbeEnv } from "./shell-path-probe";
 
 // An app started from the Dock, Finder or a desktop entry gets the session's
 // bare PATH (`/usr/bin:/bin:/usr/sbin:/sbin` on macOS), not the one the
 // person's shell builds, so Homebrew, nvm, pyenv and the rest are missing from
 // every program the agent starts. The login shell's PATH is read in the
-// background and applied to this process; until it arrives, the copy saved
-// from the last read stands in, and the first spawns that reach a person's
-// programs wait on `shellPathReady`.
+// background and goes into the PATH programs run with (`programSearchPath`);
+// until it arrives, the copy saved from the last read stands in, and the
+// first spawns that reach a person's programs wait on `shellPathReady`.
 
 export const SHELL_PATH_MARKER = "_INSTRUMENT_SHELL_PATH_";
 
@@ -175,28 +176,95 @@ export function readLoginShellPath({
 }
 
 let ready: Promise<void> = Promise.resolve();
+let answered = true;
 
 /**
- * Settles once the login shell's PATH is on this process, or once reading it
- * has failed or timed out. Already settled when no read was started (Windows,
- * tests, scripts), so awaiting it before a spawn is always safe.
+ * Settles once the login shell's PATH is in `programSearchPath`, or once
+ * reading it has failed or timed out. Already settled when no read was
+ * started (Windows, tests, scripts), so awaiting it before a spawn is always
+ * safe.
  */
 export function shellPathReady(): Promise<void> {
   return ready;
 }
 
 /**
- * Puts the saved PATH on this process now, without spawning anything, and
- * starts reading the login shell's in the background. Call once, as early as
- * the cache file's folder is known.
+ * Whether `shellPathReady` has settled: false only while a read
+ * `startLoginShellPath` started, or the answer `adoptProgramSearchPath`
+ * waits for, is still to come.
+ */
+export function loginShellAnswered(): boolean {
+  return answered;
+}
+
+/** Settles the wait `adoptProgramSearchPath` started, once. */
+let settleAdopted: (() => void) | undefined;
+
+/**
+ * Takes the PATH programs run with from the process that reads the login
+ * shell, in place of reading it here, so the person's rc files run once per
+ * launch: the workspace's host takes main's (`hostSetup.startValues`).
+ * `path` is that PATH now. While `answered` is false, `shellPathReady`
+ * waits for `adoptLoginShellPath` to bring the PATH the read settled on, or
+ * for as long as a read here would have taken, after which the PATH given
+ * now stands, as main's own does when its read fails.
+ */
+export function adoptProgramSearchPath({
+  answered: alreadyAnswered,
+  path: given,
+  timeoutMs = SHELL_PATH_TIMEOUT_MS,
+}: {
+  answered: boolean;
+  path: string;
+  timeoutMs?: number;
+}): void {
+  if (given) {
+    setProgramSearchPath(given);
+  }
+  settleAdopted?.();
+  if (alreadyAnswered) {
+    return;
+  }
+  answered = false;
+  ready = new Promise((resolve) => {
+    const timer = setTimeout(settle, timeoutMs);
+    // A wait for main never keeps this process up by itself.
+    timer.unref();
+    function settle() {
+      clearTimeout(timer);
+      settleAdopted = undefined;
+      answered = true;
+      resolve();
+    }
+    settleAdopted = settle;
+  });
+}
+
+/**
+ * The PATH the login shell's read settled on, from the process that read it
+ * (`adoptProgramSearchPath`): programs here run with it from now on, and
+ * `shellPathReady` settles.
+ */
+export function adoptLoginShellPath(given: string): void {
+  if (given) {
+    setProgramSearchPath(given);
+  }
+  settleAdopted?.();
+}
+
+/**
+ * Sets the PATH programs run with (`programSearchPath`) now, from the saved
+ * PATH and without spawning anything, and starts reading the login shell's
+ * in the background. Call once, as early as the cache file's folder is known.
+ * On Windows, whose GUI apps get the user's PATH, it reads no shell.
  *
- * What a read applies is the shell's PATH, after any folder this process put
- * at the front since (the app's own `bin/`) and before the PATH it was
- * launched with, so nothing the app or its launcher set is lost.
+ * `appBinDir`, the runtime `bin/`, goes first, then the shell's PATH, then
+ * the PATH this process was launched with, so nothing the launcher set is
+ * lost. This process's own PATH is left as it was launched with.
  *
  * `appBinDir` is left out of the launch PATH. A launch an earlier run of the
- * app started (a relaunch) inherits that run's PATH, its `bin/` first, and a
- * login shell that ran `node` from there would start the app again.
+ * app started (a relaunch) can inherit that run's PATH, its `bin/` first,
+ * and a login shell that ran `node` from there would start the app again.
  */
 export function startLoginShellPath({
   appBinDir,
@@ -211,20 +279,25 @@ export function startLoginShellPath({
   shell?: string;
   timeoutMs?: number;
 }): void {
-  if (process.platform === "win32") {
-    return;
-  }
+  const bin = appBinDir === undefined ? undefined : [appBinDir];
   const launched =
-    process.env.PATH?.split(path.delimiter)
+    launchPath()
+      ?.split(path.delimiter)
       .filter((entry) => entry !== appBinDir)
       .join(path.delimiter) || undefined;
+  if (process.platform === "win32") {
+    setProgramSearchPath(joinPaths(bin, launched));
+    return;
+  }
   const saved = readSavedPath(cacheFile);
-  const startup = saved
-    ? joinPaths(saved, launched)
-    : joinPaths(launched, commonProgramDirs());
-  process.env.PATH = startup;
+  setProgramSearchPath(
+    saved
+      ? joinPaths(bin, saved, launched)
+      : joinPaths(bin, launched, commonProgramDirs()),
+  );
 
   const started = Date.now();
+  answered = false;
   ready = readLoginShellPath({
     // The shell builds its PATH from the one the app was launched with, so
     // what it prints never depends on the saved copy.
@@ -238,12 +311,8 @@ export function startLoginShellPath({
       );
       return;
     }
-    process.env.PATH = applyShellPath({
-      current: process.env.PATH,
-      launched,
-      shell: result.path,
-      startup,
-    });
+    // The saved copy and the fallback folders only stood in, so they go.
+    setProgramSearchPath(joinPaths(bin, result.path, launched));
     log(`Login shell PATH read from ${shell} in ${Date.now() - started} ms`);
     if (result.path !== saved) {
       await savePath(cacheFile, result.path).catch((error: unknown) => {
@@ -253,27 +322,10 @@ export function startLoginShellPath({
       });
     }
   });
-}
-
-/**
- * The PATH once the shell's has arrived: folders put on `current` since
- * startup first, then the shell's, then what the process was launched with.
- * The saved copy and the fallback folders only stood in, so they go.
- */
-export function applyShellPath({
-  current,
-  launched,
-  shell,
-  startup,
-}: {
-  current: string | undefined;
-  launched: string | undefined;
-  shell: string;
-  startup: string;
-}): string {
-  const before = new Set(startup.split(path.delimiter));
-  const added = (current ?? "")
-    .split(path.delimiter)
-    .filter((entry) => !before.has(entry));
-  return joinPaths(added, shell, launched);
+  const reading = ready;
+  void reading.then(() => {
+    if (ready === reading) {
+      answered = true;
+    }
+  });
 }

@@ -1,8 +1,4 @@
-import {
-  accountSignedIn,
-  ChatIdSchema,
-  StoreId,
-} from "@instrument-org/workspace/electron";
+import { ChatIdSchema, StoreId } from "@instrument-org/workspace/electron";
 import { describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ base: "https://api.instrument.work" }));
@@ -79,10 +75,7 @@ vi.mock("better-auth/client", () => ({
     },
   }),
 }));
-vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  accountSignedIn: vi.fn(),
-}));
+vi.mock("../lib/workspace-host-client", () => ({ postToHost: vi.fn() }));
 vi.mock("../lib/capture-server-exception", () => ({
   captureServerException: vi.fn(),
 }));
@@ -93,6 +86,7 @@ import {
   signInSocial,
   signOut,
 } from "./client";
+import { postToHost } from "../lib/workspace-host-client";
 
 describe("signInSocial", () => {
   it.each([
@@ -129,7 +123,10 @@ describe("signInSocial", () => {
       vi.unstubAllGlobals();
       expect(await signIn).toBe(outcome);
       // What wakes the session whose card for an image was pressed.
-      expect(accountSignedIn).toHaveBeenLastCalledWith(forImage);
+      expect(postToHost).toHaveBeenLastCalledWith({
+        forImage,
+        type: "accountSignedIn",
+      });
       expect(page).toEqual({
         email: "sam@example.com",
         ...(next && { next }),

@@ -1,4 +1,4 @@
-import { type PlatformRefusal } from "@instrument-org/ai-gateway";
+import { type PlatformRefusal } from "@instrument-org/ai-gateway/electron";
 
 import { getToken } from "../platform-api/utils";
 import { noteHostedRefusal } from "./hosted-features";

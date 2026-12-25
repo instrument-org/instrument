@@ -1,9 +1,8 @@
 import {
   AIGatewayModelURI,
   type ModelChoice,
-  readModelURI,
-  routeModel,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/schemas";
+import { readModelURI, routeModel } from "@instrument-org/ai-gateway/client";
 import { errAsync, ResultAsync } from "neverthrow";
 
 import { type ChatId } from "../schemas/chat-id";

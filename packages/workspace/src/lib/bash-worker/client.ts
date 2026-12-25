@@ -15,6 +15,7 @@ import { grantMadeFolder } from "../chat/grants";
 import { keepOriginal } from "../chat/turn-originals";
 import { type KeptAnswer } from "../original-keeping-fs";
 import { ensurePythonEnvironmentHere } from "../skill-environments";
+import { programSearchPath } from "../program-search-path";
 import { refreshPythonBaseIfDue } from "../python-base";
 import {
   type CommandRuns,
@@ -37,6 +38,7 @@ import {
 import { raiseProtectionCard } from "../permissions/windows-protection";
 import { recordSetupTouch } from "../setup-changes";
 import { installedRoute } from "../system-proxy";
+import { timeZoneStateOf } from "../workspace-host/main-state/time-zone";
 import {
   fromWireError,
   type FromWorker,
@@ -118,11 +120,10 @@ let stopped = false;
 
 /**
  * Whether `createBashEnv` runs the interpreter in the worker: whenever the host
- * has said how to start one, unless `INSTRUMENT_BASH_WORKER=0` keeps it on this
- * thread.
+ * has said how to start one.
  */
 export function bashWorkerEnabled(): boolean {
-  return factory !== undefined && process.env.INSTRUMENT_BASH_WORKER !== "0";
+  return factory !== undefined;
 }
 
 /**
@@ -178,7 +179,14 @@ export function createRemoteBash(
   answerScript?: ChannelAnswer,
 ): BashRunner {
   return {
-    exec: async (command, { signal, ...execOptions }: ExecOptions = {}) => {
+    exec: async (
+      command,
+      {
+        signal,
+        spillTo,
+        ...execOptions
+      }: ExecOptions & { spillTo?: string } = {},
+    ) => {
       // Read here, where the projects store is: the worker has none.
       const projects = await shellProjects(options.chatId);
       return new Promise((resolve, reject) => {
@@ -228,17 +236,15 @@ export function createRemoteBash(
           instance.post({
             bashEnv: omit(options, ["remainingYieldMs"]),
             command,
-            config: {
-              ...pick(getWorkspaceConfig(), WORKER_CONFIG_KEYS),
-              schedulesChats:
-                getWorkspaceConfig().mayScheduleChats?.() === true,
-            },
+            config: pick(getWorkspaceConfig(), WORKER_CONFIG_KEYS),
             execOptions,
             id,
             chat: chatId ? { dir: chatDir(chatId), id: chatId } : undefined,
-            path: process.env.PATH,
+            path: programSearchPath(),
             projects,
+            ...(spillTo !== undefined && { spillTo }),
             stream: sink !== undefined,
+            timeZone: timeZoneStateOf().timeZone,
             type: "exec",
           });
         } catch (error) {

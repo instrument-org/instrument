@@ -1,14 +1,11 @@
 import { logger } from "@/electron-main/lib/electron-logger";
-import { getWorkspaceRun } from "@/electron-main/lib/workspace-run";
-import {
-  type WorkspaceActorRef,
-  type WorkspaceConfig,
-} from "@instrument-org/workspace/electron";
+import { isReportableRPCError } from "@instrument-org/workspace/electron";
 import { RPCHandler } from "@orpc/server/message-port";
 import { ipcMain, type MessagePortMain, type WebContents } from "electron";
 import { EventEmitter } from "node:events";
 
 import { recordPersonAction } from "../lib/actions";
+import { getAppSession } from "../lib/app-session";
 import { breadcrumbRPC } from "../lib/breadcrumbs";
 import { captureServerException } from "../lib/capture-server-exception";
 import { trackRPCForStalls } from "../lib/main-thread-stalls";
@@ -17,7 +14,6 @@ import { type AppUpdaterHandle } from "../lib/create-app-updater";
 import { type InitialRPCContext } from "./context";
 import { createErrorClientInterceptor } from "./error-interceptor";
 import { actionsOfCall } from "./person-actions";
-import { isReportableRPCError } from "./report-policy";
 import { router } from "./routes";
 
 // We expect more than the default of 10 active listeners
@@ -74,22 +70,6 @@ const handler = new RPCHandler<InitialRPCContext>(router, {
   ],
 });
 
-/**
- * A stand-in for a part of the workspace a connection made before it
- * started can't reach, which throws on any use. A first launch's window
- * connects before setup places the workspace, draws only setup, and reloads
- * once the workspace runs, so nothing it asks for reaches one of these.
- */
-function notStarted<T extends object>(): T {
-  // Typed as the part it stands in for: no route that reads one gets past
-  // its first property.
-  return new Proxy({} as T, {
-    get: () => {
-      throw new Error("The workspace was asked for before it started");
-    },
-  });
-}
-
 /** Set by `initializeRPC`; until then a window's port waits in `early`. */
 let appUpdater: AppUpdaterHandle | null = null;
 const early: { port: MessagePortMain; sender: WebContents }[] = [];
@@ -107,6 +87,17 @@ ipcMain.on("start-orpc-server", (event) => {
     logger.scope("rpc").error("Ignoring RPC port from a subframe");
     return;
   }
+  // The app's own windows alone, never a page in a tab: those are `webview`
+  // contents, and the app's windows share the app's session.
+  if (
+    event.sender.getType() !== "window" ||
+    event.sender.session !== getAppSession()
+  ) {
+    logger
+      .scope("rpc")
+      .error("Ignoring RPC port from outside the app's windows");
+    return;
+  }
 
   const [serverPort] = event.ports;
 
@@ -122,18 +113,12 @@ ipcMain.on("start-orpc-server", (event) => {
   connect(serverPort, event.sender.id, appUpdater);
 });
 
-/**
- * Opens the router to a window's port, with the running workspace in its
- * context, or the stand-ins for a window that connects before the workspace
- * starts.
- */
+/** Opens main's router to a window's port. */
 function connect(
   serverPort: MessagePortMain,
   webContentsId: number,
   updater: AppUpdaterHandle,
 ) {
-  const run = getWorkspaceRun();
-
   meterRPCPayloads(serverPort, webContentsId);
   // Said whatever closed it, since the page reloading or closing looks the
   // same from here as a port lost under a page still open, which the
@@ -142,19 +127,7 @@ function connect(
     logger.scope("rpc").info(`Window ${webContentsId}'s RPC port closed`);
   });
   handler.upgrade(serverPort, {
-    context: {
-      appUpdater: updater,
-      webContentsId,
-      ...(run.kind === "started"
-        ? {
-            workspaceConfig: run.workspaceConfig,
-            workspaceRef: run.workspaceRef,
-          }
-        : {
-            workspaceConfig: notStarted<WorkspaceConfig>(),
-            workspaceRef: notStarted<WorkspaceActorRef>(),
-          }),
-    },
+    context: { appUpdater: updater, webContentsId },
   });
   serverPort.start();
 }

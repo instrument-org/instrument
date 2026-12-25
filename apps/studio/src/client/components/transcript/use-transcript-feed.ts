@@ -48,15 +48,21 @@ export function transcriptFeedOptions(input: FeedInput | undefined) {
               if (signal.aborted) {
                 throw signal.reason;
               }
-              if (event.kind === "reset") {
+              // From what the query holds, which has the older turns asked for since.
+              const held = client.getQueryData<TranscriptFeed>(queryKey);
+              // A reset after this call's first event goes on from what the
+              // reader holds: the stream called again on the host's next run,
+              // or the session read whole after a read that failed.
+              feed = applyFeedEvent(held, event, {
+                keepAbove: feed !== undefined,
+              });
+              if (
+                event.kind === "reset" &&
+                feed.messages[0]?.id !== held?.messages[0]?.id
+              ) {
                 // A page asked for before this holds a place it no longer has.
                 olderPages.get(client)?.delete(hashKey(queryKey));
               }
-              // From what the query holds, which has the older turns asked for since.
-              feed = applyFeedEvent(
-                client.getQueryData<TranscriptFeed>(queryKey),
-                event,
-              );
               client.setQueryData(queryKey, feed);
             }
             if (!feed) {

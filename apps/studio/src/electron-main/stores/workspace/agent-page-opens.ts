@@ -9,6 +9,7 @@ import { chatOfAddress } from "@/shared/tab-identity";
 import { workingTabOf } from "@/shared/working-tab";
 import {
   type ChatId,
+  ChatIdSchema,
   StoreId,
   type WindowTabRequest,
 } from "@instrument-org/workspace/electron";
@@ -137,6 +138,50 @@ export function groupsWorkedIn(
     return isOpen;
   }
   return (group) => isOpen(group) || isInClosedWindow(group);
+}
+
+/**
+ * The tab each chat's agent works from (`workingTabOf` among the groups it
+ * works in, `groupsWorkedIn`), by its id, for every chat with a tab in a
+ * group. Each chat is read among its own tabs in groups, the only ones
+ * `workingTabOf` counts for it, so each address is read once.
+ */
+export function workingTabsOf(
+  tabs: readonly WindowTab[],
+  lists: {
+    isInClosedWindow: (group: string) => boolean;
+    isOpen: (group: string) => boolean;
+  },
+): Record<string, string> {
+  const tabsOfChat = new Map<ChatId, WindowTab[]>();
+  for (const tab of tabs) {
+    const chat = ChatIdSchema.safeParse(
+      tab.kind === "screen" && tab.group !== undefined
+        ? chatOfAddress(tab.href)
+        : undefined,
+    );
+    if (!chat.success) {
+      continue;
+    }
+    const own = tabsOfChat.get(chat.data);
+    if (own === undefined) {
+      tabsOfChat.set(chat.data, [tab]);
+    } else {
+      own.push(tab);
+    }
+  }
+  const working: Record<string, string> = {};
+  for (const [chat, own] of tabsOfChat) {
+    const workingTab = workingTabOf(
+      own,
+      chat,
+      groupsWorkedIn(own, chat, lists),
+    );
+    if (workingTab !== undefined) {
+      working[chat] = workingTab.id;
+    }
+  }
+  return working;
 }
 
 /**

@@ -221,6 +221,9 @@ export function problemTitle(problem: PendingProblem): string {
   if (problem.windowOnly) {
     return "A window crashed";
   }
+  if (problem.hostOnly) {
+    return `${APP_NAME} ran into a problem`;
+  }
   return problem.kind === "crash"
     ? `${APP_NAME} quit unexpectedly`
     : `${APP_NAME} didn’t close properly`;

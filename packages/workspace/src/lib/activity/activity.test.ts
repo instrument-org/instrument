@@ -22,7 +22,8 @@ import { DeviceIdSchema } from "../records/device-id";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { closeWorkspaceDb } from "../workspace-db";
 import { lineOf, rowOf } from "./log-file";
-import { activityTelemetry, registerActivityTelemetry } from "./record";
+import { activityTelemetry } from "./record";
+import { registerActivityTelemetry } from "./register-activity-telemetry";
 import { type ActivityEntry } from "./schema";
 import {
   activityCsv,
@@ -441,6 +442,10 @@ describe("the log in the workspace", () => {
       `${OTHER}:01THEIRS0000000000000000B`,
     ]);
 
+    // As at a relaunch: a look's take-in left running would open the
+    // database again while it is being removed, and fail that open.
+    await settleRecordsCopies();
+    closeRecordsCopies();
     closeWorkspaceDb();
     await fs.rm(path.join(dir, "workspace.db"));
 

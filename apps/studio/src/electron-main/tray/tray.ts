@@ -1,13 +1,12 @@
 import { systemDisplayLocale } from "@/electron-main/lib/system-country";
 import { logger } from "@/electron-main/lib/electron-logger";
 import { isQuitApproved, requestQuitByPerson } from "@/electron-main/lib/quit";
+import { followHost } from "@/electron-main/lib/follow-host";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
+import { onHostStoppedForGood } from "@/electron-main/lib/workspace-host-runs";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { countScheduledHere } from "@/electron-main/schedules/scheduled-here";
 import { getMachineState } from "@/electron-main/stores/machine/state";
-import {
-  getWorkspaceFeatures,
-  getWorkspacePreferences,
-} from "@/electron-main/stores/workspace/preferences";
 import {
   getAppWindows,
   openAppNewScheduledChat,
@@ -22,11 +21,9 @@ import {
 import { OS_CONVENTIONS, osOf } from "@/shared/os-conventions";
 import { APP_FLAVOR, APP_NAME } from "@instrument-org/shared";
 import {
-  type Chat,
   type ChatId,
-  computerName,
   type DeviceId,
-  liveChatList,
+  type TrayChat,
 } from "@instrument-org/workspace/electron";
 import {
   app,
@@ -50,8 +47,7 @@ import workingWhite from "../../../resources/menu-bar/working-white.png?asset";
 import workingWhite2x from "../../../resources/menu-bar/working-white@2x.png?asset";
 
 import { createDockIcon } from "./dock-icon";
-import { keepsRunning, mayRunInBackground } from "./keeps-running";
-import { opensAtLogin, setOpensAtLogin } from "./login-item";
+import { keepsRunning, onMayRunInBackgroundChange } from "./keeps-running";
 import { createMenuAhead } from "./menu-ahead";
 import { trayGuidOf } from "./tray-guid";
 import { trayHostPresent, watchTrayHost } from "./tray-host";
@@ -63,6 +59,7 @@ import {
   setTrayUp,
 } from "./tray-up";
 import {
+  chatsAfterRunEnded,
   type TrayIcon,
   type TraySchedules,
   type TraySection,
@@ -93,7 +90,7 @@ let following: AbortController | null = null;
 let hostWatch: ReturnType<typeof watchTrayHost> | null = null;
 /** Reads the clock again for a menu set ahead, whose rows say when a chat runs next. */
 let clockWatch: NodeJS.Timeout | undefined;
-let chats: readonly Chat[] = [];
+let chats: readonly TrayChat[] = [];
 let shownIcon: TrayIcon | undefined;
 let reveal: ((id: ChatId) => void) | undefined;
 let here: DeviceId | undefined;
@@ -104,7 +101,7 @@ const computerNames = new Map<DeviceId, string>();
 /** Windows Quit put away to keep running, which Open Instrument brings back as they were. */
 const hiddenByQuit = new Set<BrowserWindow>();
 
-/** The still-running notice, kept reachable until it goes so its events stay alive. */
+/** The notices put up here, each kept reachable until it goes so its events stay alive. */
 const liveNotices = new Set<Notification>();
 
 /**
@@ -196,18 +193,14 @@ function buildMenu(sections: TraySection[]): Menu {
     ...(sections.length > 0
       ? [...sections.flatMap(sectionRows), { type: "separator" } as const]
       : []),
-    ...(getWorkspaceFeatures().scheduled_chats
-      ? [
-          {
-            click: () => {
-              comeBack();
-              openAppNewScheduledChat();
-              comeForward();
-            },
-            label: IS_MAC ? "New Scheduled Chat…" : "New Scheduled Chat",
-          },
-        ]
-      : []),
+    {
+      click: () => {
+        comeBack();
+        openAppNewScheduledChat();
+        comeForward();
+      },
+      label: IS_MAC ? "New Scheduled Chat…" : "New Scheduled Chat",
+    },
     { click: openInstrument, label: `Open ${APP_NAME}` },
     {
       click: () => {
@@ -231,11 +224,11 @@ function buildMenu(sections: TraySection[]): Menu {
 }
 
 /**
- * What the menu reads of scheduled chats while they are switched on: this
- * computer, the names of the others as they come in, and the time now.
+ * What the menu reads of scheduled chats: this computer, the names of the
+ * others as they come in, and the time now.
  */
 function schedules(): TraySchedules | undefined {
-  if (here === undefined || !getWorkspaceFeatures().scheduled_chats) {
+  if (here === undefined) {
     return undefined;
   }
   return {
@@ -246,11 +239,9 @@ function schedules(): TraySchedules | undefined {
   };
 }
 
-/** How many chats this computer runs on a schedule, while scheduled chats are switched on. */
+/** How many chats this computer runs on a schedule. */
 function scheduledHere(): number {
-  return here !== undefined && schedules() !== undefined
-    ? countScheduledHere(chats, here, Date.now())
-    : 0;
+  return here !== undefined ? countScheduledHere(chats, here, Date.now()) : 0;
 }
 
 /**
@@ -323,19 +314,29 @@ function refresh() {
   }
 }
 
-/** Follows the chat list for the icon and the menu, until `signal` stops it. */
-async function followChats(signal: AbortSignal) {
-  try {
-    for await (const list of liveChatList(signal)) {
-      chats = list;
-      readComputerNames();
-      refresh();
-    }
-  } catch (error) {
-    if (!signal.aborted) {
-      log.error("The menu bar icon stopped following the chats", error);
-    }
-  }
+/**
+ * Follows the chats the menu can show (`internal.tray.view`) for the icon
+ * and the menu, whole again on each run of the workspace's host process,
+ * until `signal` stops it.
+ */
+function followChats(signal: AbortSignal) {
+  followHost(
+    (host, opened) => host.internal.tray.view(undefined, { signal: opened }),
+    {
+      each: (list) => {
+        chats = list;
+        readComputerNames();
+        refresh();
+      },
+      // Where no run follows, the icon stays idle rather than working.
+      lost: () => {
+        chats = chatsAfterRunEnded(chats);
+        refresh();
+      },
+      signal,
+      what: "the chats for the menu bar icon",
+    },
+  );
 }
 
 /** Reads the name of each other computer a scheduled chat runs on, once. */
@@ -347,16 +348,18 @@ function readComputerNames() {
     }
     // Empty while it is read, so it is read once.
     computerNames.set(device, "");
-    computerName(device).then(
-      (name) => {
-        computerNames.set(device, name);
-        refresh();
-      },
-      (error: unknown) => {
-        computerNames.delete(device);
-        log.warn(`Could not read the name of ${device}`, error);
-      },
-    );
+    hostClient()
+      .internal.tray.computerName({ device })
+      .then(
+        (name) => {
+          computerNames.set(device, name);
+          refresh();
+        },
+        (error: unknown) => {
+          computerNames.delete(device);
+          log.warn(`Could not read the name of ${device}`, error);
+        },
+      );
   }
 }
 
@@ -366,7 +369,7 @@ function showTray() {
   }
   setTrayUp(true);
   following = new AbortController();
-  void followChats(following.signal);
+  followChats(following.signal);
   if (setsMenuAhead()) {
     clockWatch = setInterval(refresh, CLOCK_MS);
     clockWatch.unref();
@@ -512,6 +515,35 @@ function noteStillRunning() {
 }
 
 /**
+ * Says, once the workspace's host process stops for good with no window
+ * up, that this computer's scheduled chats can't run until the app
+ * restarts: the notice that offers the restart is in the windows.
+ */
+function noteChatsStopped() {
+  if (scheduledHere() === 0 || anyWindowUp() || !Notification.isSupported()) {
+    return;
+  }
+  // Its sibling notice's title (`chatsStoppedNotice`).
+  const title = `${APP_NAME} needs to restart`;
+  const body = `${APP_NAME} ran into a problem and can’t run your scheduled chats until it restarts.`;
+  if (keepsOffScreen()) {
+    log.info(`Notice held off screen: ${title}. ${body}`);
+    return;
+  }
+  const notice = new Notification({ body, title });
+  liveNotices.add(notice);
+  const forget = () => {
+    liveNotices.delete(notice);
+  };
+  notice.on("click", () => {
+    forget();
+    openInstrument();
+  });
+  notice.on("close", forget);
+  notice.show();
+}
+
+/**
  * Puts back what the person left on screen before bringing the app back:
  * the Dock icon, windows waiting off screen since a launch from login, and
  * the windows Quit put away, the one in front last. Whether any came back.
@@ -572,12 +604,42 @@ function quitOrKeepRunning() {
   dockIcon?.sync();
 }
 
-/** Follows a window's comings and goings for the Dock icon and the notice. */
+/**
+ * Puts the icon up while the app keeps running (`keepsRunning`), and takes
+ * it away once it does not, bringing back the windows Quit put away. With
+ * no window up the icon stays until one comes up (`watchWindow`): it is
+ * then the only way back to the app and to its Quit, and the last scheduled
+ * chat can go with every window closed, as a one-off's run starts or
+ * another computer stops it.
+ */
+function applyKeepsRunning() {
+  if (keepsRunning()) {
+    showTray();
+    return;
+  }
+  if (isTrayUp() && !anyWindowUp() && !(IS_MAC && app.isHidden())) {
+    return;
+  }
+  hideTray();
+  // Windows Quit put away come back rather than stay out of reach.
+  if (hiddenByQuit.size > 0) {
+    openInstrument();
+  }
+  dockIcon?.show();
+}
+
+/**
+ * Follows a window's comings and goings for the Dock icon, the notice and
+ * an icon kept up only until a window came up (`applyKeepsRunning`).
+ */
 function watchWindow(window: BrowserWindow) {
   const changed = () => {
     // A closed window is destroyed by the time it says so.
     if (window.isDestroyed() || window.isVisible()) {
       hiddenByQuit.delete(window);
+    }
+    if (isTrayUp() && !keepsRunning()) {
+      applyKeepsRunning();
     }
     dockIcon?.sync();
   };
@@ -592,10 +654,13 @@ function watchWindow(window: BrowserWindow) {
 
 /**
  * Starts the menu bar icon (the tray icon off the Mac), which lists the
- * chats at work and the scheduled ones, brings the app back and quits it, and keeps the app running with its windows
- * gone: Cmd+Q on a Mac puts them away, and closing the last one leaves the
- * app running everywhere. Follows the setting and the Scheduled Chats
- * feature it comes with, so turning either off takes the icon away and brings back what Quit put away. Called once the workspace
+ * chats at work and the scheduled ones, brings the app back and quits it,
+ * and keeps the app running with its windows gone: Cmd+Q on a Mac puts them
+ * away, and closing the last one leaves the app running everywhere. Up
+ * while Keep running is on and the workspace has a scheduled chat
+ * (`keepsRunning`), following both, so turning the setting off or the last
+ * scheduled chat going takes the icon away, once a window is up, and brings
+ * back what Quit put away (`applyKeepsRunning`). Called once the workspace
  * has started, since the menu reads its chats.
  */
 export function startTray({
@@ -614,39 +679,12 @@ export function startTray({
           void requestQuitByPerson();
         },
   );
-  const apply = () => {
-    if (keepsRunning()) {
-      showTray();
-    } else {
-      hideTray();
-      // Windows Quit put away come back rather than stay out of reach.
-      if (hiddenByQuit.size > 0) {
-        openInstrument();
-      }
-      dockIcon?.show();
-    }
-  };
   const changed = () => {
-    apply();
+    applyKeepsRunning();
     dockIcon?.sync();
   };
   getMachinePreferences().onDidChange("keepRunning", changed);
-  let mayRun = mayRunInBackground();
-  getWorkspacePreferences().onDidChange("features", () => {
-    const may = mayRunInBackground();
-    if (may === mayRun) {
-      return;
-    }
-    mayRun = may;
-    // Its switch goes with the feature, so what it set would be left with
-    // nothing in the app to undo it.
-    if (!may && opensAtLogin()) {
-      setOpensAtLogin(false).catch((error: unknown) => {
-        log.warn("Could not stop opening at login", error);
-      });
-    }
-    changed();
-  });
+  onMayRunInBackgroundChange(changed);
   nativeTheme.on("updated", () => {
     shownIcon = undefined;
     refresh();
@@ -657,5 +695,6 @@ export function startTray({
   app.on("browser-window-created", (_event, window) => {
     watchWindow(window);
   });
-  apply();
+  onHostStoppedForGood(noteChatsStopped);
+  applyKeepsRunning();
 }

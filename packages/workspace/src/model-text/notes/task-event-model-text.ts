@@ -175,6 +175,21 @@ export function taskEventModelNote(
     `;
   }
 
+  // Written as the next run of the workspace's host process found the tasks
+  // a crash of the one before cut off, the app open throughout; it starts
+  // no turn, as the quit's does.
+  if (
+    data.events.every(
+      (event) => event.stoppedBy === "app" && event.restarted === true,
+    )
+  ) {
+    return systemNote`
+      ${data.events.length === 1 ? "Instrument ran into a problem while a task you created was working: the process that runs chats crashed and started again, with the app open throughout." : "Instrument ran into a problem while tasks you created were working: the process that runs chats crashed and started again, with the app open throughout."}
+      ${lines.join("\n")}
+      Pick up what the user still wants before starting anything over.
+    `;
+  }
+
   // Written as the app quit and read with the chat's next turn after
   // relaunch, which is why it starts none.
   if (data.events.every((event) => event.stoppedBy === "app")) {

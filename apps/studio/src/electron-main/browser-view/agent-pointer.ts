@@ -1,9 +1,6 @@
 import type { WebContents } from "electron";
 
-import {
-  isDrivenByWorkingAgent,
-  isPageWork,
-} from "@instrument-org/workspace/electron";
+import { isPageWork } from "@instrument-org/workspace/electron";
 import { getAppZoom } from "@/electron-main/stores/workspace/window-state";
 import { osConventionsFor } from "@/shared/os-conventions";
 import { noop } from "radashi";
@@ -11,6 +8,7 @@ import { noop } from "radashi";
 import type { BrowserEntry } from "./entry";
 
 import { emulationScaleOf } from "./device-emulation";
+import { isDrivenByWorkingAgent } from "./workspace-browser";
 
 /**
  * The agent's pointer: a dart drawn in the page where an agent works, so the
@@ -311,16 +309,29 @@ export async function withoutAgentPointer<T>(
   entry: BrowserEntry,
   take: () => Promise<T>,
 ): Promise<T> {
-  const state = pointers.get(entry);
-  if (!state?.present) {
-    return await take();
-  }
-  await send(entry, state, { kind: "hide" });
+  const unhide = await hideAgentPointer(entry);
   try {
     return await take();
   } finally {
-    void send(entry, state, { kind: "unhide" });
+    unhide();
   }
+}
+
+/**
+ * Hides the pointer, for a capture taken over several commands
+ * (`holdCapture`), resolving once the page has; answers what shows it again.
+ */
+export async function hideAgentPointer(
+  entry: BrowserEntry,
+): Promise<() => void> {
+  const state = pointers.get(entry);
+  if (!state?.present) {
+    return noop;
+  }
+  await send(entry, state, { kind: "hide" });
+  return () => {
+    void send(entry, state, { kind: "unhide" });
+  };
 }
 
 /** Queues an act for the page; resolves once the page has done it, or given up on. */

@@ -3,10 +3,14 @@ import {
   type AbsolutePath,
   type BrowserTargetId,
   browserTargetOf,
+  DocumentChangedError,
   StoreId,
 } from "@instrument-org/workspace/electron";
 import { type WebContents } from "electron";
 import { EventEmitter } from "node:events";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { registerExtensionTab } from "./extensions";
@@ -14,7 +18,9 @@ import { getBrowserViewManager, SESSION_STORAGE_READ_MS } from "./manager";
 import { askBeforeClosingPage, pageMayAskToLeave } from "./page-dialogs";
 import { guests } from "./guest-registry";
 import { SPARE_DELAY_MS } from "./spare-guests";
+import { notePersonUsedTab } from "./workspace-browser";
 import { publisher } from "@/electron-main/rpc/publisher";
+import { keptOpenerOfTab } from "@/electron-main/stores/workspace/kept-state";
 
 vi.mock("electron", () => ({
   BrowserWindow: { fromWebContents: () => null },
@@ -38,12 +44,17 @@ vi.mock("./page-dialogs", () => ({
   servePageDialogs: vi.fn(),
   takePageDialogs: vi.fn(),
 }));
-// Keeping a tab the person used reads the workspace's config, which none here has.
+// What the in-app browser tells the workspace, which none here has started.
+vi.mock(import("./workspace-browser"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  notePersonUsedTab: vi.fn(),
+}));
+// Which chat's agent opened each tab, as the tabs are kept.
 vi.mock(
-  import("@instrument-org/workspace/electron"),
+  import("@/electron-main/stores/workspace/kept-state"),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    notePersonUsedTab: vi.fn(),
+    keptOpenerOfTab: vi.fn(() => undefined),
   }),
 );
 vi.mock("./page-guides", () => ({ serveGuides: vi.fn() }));
@@ -81,12 +92,12 @@ vi.mock("./extensions", () => ({
 vi.mock("../windows/on-screen", () => ({ isDrivenInstance: () => false }));
 // The tabs' histories kept for the next launch, in a folder of the run's own.
 vi.mock("@/electron-main/lib/get-workspace-folder", async () => {
-  const [fs, os, path] = await Promise.all([
+  const [fs, { tmpdir }, { join }] = await Promise.all([
     import("node:fs"),
     import("node:os"),
     import("node:path"),
   ]);
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "manager-browser-"));
+  const dir = fs.mkdtempSync(join(tmpdir(), "manager-browser-"));
   return { workspaceBrowserDir: () => dir, workspaceWindowDir: () => dir };
 });
 vi.mock(
@@ -117,6 +128,25 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
+
+/** Calls `detached` once the target's debugger lets go of its guest, as its events say. */
+async function hearDetach(
+  manager: ReturnType<typeof getBrowserViewManager>,
+  targetId: BrowserTargetId,
+  detached: () => void,
+) {
+  const events = await manager.browser.events(
+    targetId,
+    new AbortController().signal,
+  );
+  void (async () => {
+    for await (const event of events) {
+      if (event.type === "detached") {
+        detached();
+      }
+    }
+  })();
+}
 
 describe("getBrowserViewManager", () => {
   // A first launch opens the window during setup, before any workspace has
@@ -640,6 +670,34 @@ describe("getBrowserViewManager", () => {
       hidden.emit("destroyed");
     });
 
+    it("sends a judged command only while the page has the document it was judged against", async () => {
+      const host = hostWith(1301);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1301 })
+        .catch(() => undefined);
+      const { calls } = attachGuest(host, targetId, 13001);
+      const judgedOn = (url?: string) =>
+        manager.browser.sendCommand(
+          targetId,
+          "Runtime.evaluate",
+          {},
+          undefined,
+          url === undefined ? {} : { url },
+        );
+
+      const refused = await judgedOn("https://a.example/").catch(
+        (error: unknown) => error,
+      );
+      expect(refused).toBeInstanceOf(DocumentChangedError);
+      expect(refused).toMatchObject({ documentUrl: undefined });
+      expect(calls).not.toContain("Runtime.evaluate");
+
+      await judgedOn();
+      expect(calls).toContain("Runtime.evaluate");
+    });
+
     it("opens a page's tab in front until an agent has used the page, however late the tab comes", async () => {
       const host = Object.assign(hostWith(1251), {
         isDestroyed: () => true,
@@ -682,6 +740,39 @@ describe("getBrowserViewManager", () => {
       expect(opensInFront()).toBe(false);
       guest.emit("before-mouse-event", {}, { type: "mouseDown" });
       expect(opensInFront()).toBe(true);
+    });
+
+    it("tells the workspace once of a burst of the person's scrolling in a page, and again once it opens anew", () => {
+      const host = hostWith(1401);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1401 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 14001);
+      vi.mocked(notePersonUsedTab).mockClear();
+      vi.mocked(keptOpenerOfTab).mockClear();
+      const scroll = () => {
+        for (let wheel = 0; wheel < 20; wheel += 1) {
+          guest.emit("input-event", {}, { type: "mouseWheel" });
+        }
+      };
+
+      scroll();
+      expect(notePersonUsedTab).toHaveBeenCalledOnce();
+      expect(keptOpenerOfTab).toHaveBeenCalledOnce();
+
+      // The tab's page opened again, whose use is not on record.
+      guest.emit("destroyed");
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1401 })
+        .catch(() => undefined);
+      attachGuest(host, targetId, 14002).guest.emit(
+        "input-event",
+        {},
+        { type: "mouseWheel" },
+      );
+      expect(notePersonUsedTab).toHaveBeenCalledTimes(2);
     });
 
     it("leaves the keyboard in a page the person comes to while an agent works in it", async () => {
@@ -824,7 +915,7 @@ describe("getBrowserViewManager", () => {
         .createTarget(targetId, partition, { webContentsId: 601 })
         .catch(() => undefined);
       const gone = vi.fn();
-      manager.browser.onTargetDestroyed(targetId, gone);
+      manager.onTargetDestroyed(targetId, gone);
 
       void manager.handOffGuest(targetId, 602);
       await vi.advanceTimersByTimeAsync(0);
@@ -833,6 +924,30 @@ describe("getBrowserViewManager", () => {
       void manager.browser.closeTarget(targetId).catch(() => undefined);
       await vi.advanceTimersByTimeAsync(0);
       expect(gone).toHaveBeenCalledTimes(1);
+    });
+
+    it("ends a watch for its end once the watch is stopped, so the call the host made of it ends too", async () => {
+      hostWith(641);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 641 })
+        .catch(() => undefined);
+      const stop = new AbortController();
+      let ended: unknown;
+      manager.browser.whenTargetDestroyed(targetId, stop.signal).then(
+        () => {
+          ended = "destroyed";
+        },
+        (error: unknown) => {
+          ended = error;
+        },
+      );
+
+      stop.abort();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(ended).toMatchObject({ cause: stop.signal.reason });
     });
 
     it("sends nothing to a page as it closes, so what its watchers send as they hear it go wakes nothing", async () => {
@@ -844,7 +959,7 @@ describe("getBrowserViewManager", () => {
         .catch(() => undefined);
       attachGuest(host, targetId, 6201);
       const sent: Promise<unknown>[] = [];
-      manager.browser.onTargetDestroyed(targetId, () => {
+      manager.onTargetDestroyed(targetId, () => {
         sent.push(manager.browser.sendCommand(targetId, "Fetch.disable", {}));
       });
 
@@ -852,37 +967,6 @@ describe("getBrowserViewManager", () => {
 
       expect(sent).toHaveLength(1);
       await expect(sent[0]).rejects.toThrow("Browser target closing");
-    });
-
-    it("keeps a page asleep for what is sent as an agent leaves it, and wakes it for a command that needs it drawing", async () => {
-      const host = hostWith(622);
-      const manager = getBrowserViewManager();
-      const targetId = browserTargetOf(StoreId.newTabId());
-      void manager.browser
-        .createTarget(targetId, partition, { webContentsId: 622 })
-        .catch(() => undefined);
-      const { guest } = attachGuest(host, targetId, 6202);
-      guests.track(guest as unknown as WebContents, "webview");
-      Object.assign(guest, {
-        isAudioMuted: () => true,
-        isCurrentlyAudible: () => false,
-        isDevToolsOpened: () => false,
-      });
-      manager.browser.sleepGuest(targetId);
-      expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
-
-      void manager.browser
-        .sendCommand(targetId, "Target.setAutoAttach", { autoAttach: false })
-        .catch(() => undefined);
-      void manager.browser
-        .sendCommand(targetId, "Accessibility.disable", {})
-        .catch(() => undefined);
-      expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
-
-      void manager.browser
-        .sendCommand(targetId, "Runtime.evaluate", { expression: "1" })
-        .catch(() => undefined);
-      expect(manager.browser.isGuestAsleep(targetId)).toBe(false);
     });
 
     it("lets a closing tab's page run its leave handlers before its guest goes", async () => {
@@ -921,7 +1005,7 @@ describe("getBrowserViewManager", () => {
         { live: true, withDebugger: true },
       );
       const detached = vi.fn();
-      manager.browser.subscribeEvents(targetId, detached, vi.fn());
+      await hearDetach(manager, targetId, detached);
       if (!("attach" in pageDebugger)) {
         throw new Error("expected a debugger that attaches");
       }
@@ -1000,8 +1084,7 @@ describe("getBrowserViewManager", () => {
         .createTarget(targetId, partition, { webContentsId: 611 })
         .catch(() => undefined);
       const detached = vi.fn();
-      const events = vi.fn();
-      manager.browser.subscribeEvents(targetId, detached, events);
+      await hearDetach(manager, targetId, detached);
 
       void manager.handOffGuest(targetId, 612);
       await vi.advanceTimersByTimeAsync(0);
@@ -1029,6 +1112,269 @@ describe("getBrowserViewManager", () => {
       // have it shown there instead.
       expect(manager.isHostOf(501, targetId)).toBe(false);
       expect(manager.isHostOf(502, targetId)).toBe(true);
+    });
+
+    /** A guest that may sleep: silent, with DevTools closed. */
+    const quietGuest = (
+      host: EventEmitter,
+      targetId: BrowserTargetId,
+      guestId: number,
+    ) => {
+      const attached = attachGuest(host, targetId, guestId);
+      guests.track(attached.guest as unknown as WebContents, "webview");
+      Object.assign(attached.guest, {
+        isAudioMuted: () => true,
+        isCurrentlyAudible: () => false,
+        isDevToolsOpened: () => false,
+      });
+      return attached;
+    };
+
+    it("tells what watches the guests as a guest sleeps, sounds, navigates, opens DevTools or is used by a person", () => {
+      // Gone, so a person's input names no window in its log line.
+      const host = Object.assign(hostWith(1461), { isDestroyed: () => true });
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1461 })
+        .catch(() => undefined);
+      const { guest } = quietGuest(host, targetId, 14601);
+      const changed = vi.fn();
+      const stop = manager.onGuestsChanged(changed);
+      const tells = (change: () => void) => {
+        changed.mockClear();
+        change();
+        return changed.mock.calls.length > 0;
+      };
+
+      expect({
+        devTools: tells(() => guest.emit("devtools-opened")),
+        loadFailed: tells(() =>
+          // Called off, which asks nothing of the network.
+          guest.emit("did-fail-load", {}, -3, "", "https://a.example/", true),
+        ),
+        movedInPage: tells(() =>
+          guest.emit("did-navigate-in-page", {}, "https://a.example/#b", true),
+        ),
+        navigated: tells(() =>
+          guest.emit(
+            "did-frame-navigate",
+            {},
+            "https://a.example/",
+            200,
+            "OK",
+            true,
+            1,
+            1,
+          ),
+        ),
+        personInput: tells(() =>
+          guest.emit(
+            "before-mouse-event",
+            {},
+            { type: "mouseDown", x: 1, y: 1 },
+          ),
+        ),
+        sleeps: tells(() => {
+          manager.browser.sleepGuest(targetId);
+        }),
+        sound: tells(() =>
+          guest.emit("audio-state-changed", { audible: false }),
+        ),
+      }).toEqual({
+        devTools: true,
+        loadFailed: true,
+        movedInPage: true,
+        navigated: true,
+        personInput: true,
+        sleeps: true,
+        sound: true,
+      });
+      expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
+
+      stop();
+      expect(tells(() => guest.emit("devtools-closed"))).toBe(false);
+    });
+
+    it("ends what a link to the host left running on a page once the link closes", async () => {
+      const host = hostWith(1471);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1471 })
+        .catch(() => undefined);
+      const { calls, guest, sendCommand } = quietGuest(host, targetId, 14701);
+      const closing = new AbortController();
+      const linked = manager.browserOverLink(closing.signal);
+      const work = path.join(os.tmpdir(), "linked-agent", "work");
+      const outside = pathToFileURL(
+        path.join(os.tmpdir(), "linked-agent", "elsewhere.txt"),
+      ).href;
+      /** Whether the page may take its tab to `outside`, as a link on it would. */
+      const mayLeave = () => {
+        const preventDefault = vi.fn();
+        guest.emit("will-frame-navigate", {
+          isMainFrame: true,
+          preventDefault,
+          url: outside,
+        });
+        return preventDefault.mock.calls.length === 0;
+      };
+
+      const events = (
+        await linked.events(targetId, new AbortController().signal)
+      )[Symbol.asyncIterator]();
+      const ended = events.next();
+      await linked.sendCommand(targetId, "Page.startScreencast", {});
+      await linked.sendCommand(
+        targetId,
+        "Page.addScriptToEvaluateOnNewDocument",
+        { source: "void 0" },
+      );
+      await linked.sendCommand(
+        targetId,
+        "Security.setIgnoreCertificateErrors",
+        { ignore: true },
+      );
+      await linked.sendCommand(
+        targetId,
+        "Runtime.addBinding",
+        { name: "toAgent" },
+        "frame-session",
+      );
+      await linked.setAgentFileRoots(targetId, [work]);
+      // A page being cast stays awake.
+      linked.sleepGuest(targetId);
+      expect({
+        asleep: manager.browser.isGuestAsleep(targetId),
+        mayLeave: mayLeave(),
+      }).toEqual({ asleep: false, mayLeave: false });
+      calls.length = 0;
+      sendCommand.mockClear();
+
+      closing.abort();
+      await vi.advanceTimersByTimeAsync(0);
+
+      await expect(ended).resolves.toEqual({ done: true, value: undefined });
+      const sentTo = (frameSession?: string) =>
+        sendCommand.mock.calls
+          .filter((call) => Reflect.get(call, 2) === frameSession)
+          .map(([method]) => method);
+      expect({ frame: sentTo("frame-session"), page: sentTo() }).toEqual({
+        frame: ["Runtime.removeBinding"],
+        // First, since it waits on no wake.
+        page: [
+          "Target.setAutoAttach",
+          "Page.removeScriptToEvaluateOnNewDocument",
+          "Security.setIgnoreCertificateErrors",
+        ],
+      });
+      manager.browser.sleepGuest(targetId);
+      expect({
+        asleep: manager.browser.isGuestAsleep(targetId),
+        mayLeave: mayLeave(),
+      }).toEqual({ asleep: true, mayLeave: true });
+    });
+
+    it("keeps a page asleep for what is sent as an agent leaves it, and wakes it for a command that needs it drawing", async () => {
+      const host = hostWith(1482);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1482 })
+        .catch(() => undefined);
+      quietGuest(host, targetId, 14802);
+      manager.browser.sleepGuest(targetId);
+      expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
+
+      void manager.browser
+        .sendCommand(targetId, "Target.setAutoAttach", { autoAttach: false })
+        .catch(() => undefined);
+      void manager.browser
+        .sendCommand(targetId, "Accessibility.disable", {})
+        .catch(() => undefined);
+      expect(manager.browser.isGuestAsleep(targetId)).toBe(true);
+
+      void manager.browser
+        .sendCommand(targetId, "Runtime.evaluate", { expression: "1" })
+        .catch(() => undefined);
+      expect(manager.browser.isGuestAsleep(targetId)).toBe(false);
+    });
+
+    it("tells what watches the guests after a link's navigation and capture holds, not after its other commands", async () => {
+      const host = Object.assign(hostWith(1481), {
+        isDestroyed: () => false,
+        isFocused: () => false,
+      });
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1481 })
+        .catch(() => undefined);
+      quietGuest(host, targetId, 14801);
+      const linked = manager.browserOverLink(new AbortController().signal);
+      const changed = vi.fn();
+      const stop = manager.onGuestsChanged(changed);
+      const tells = async (change: () => Promise<unknown> | void) => {
+        changed.mockClear();
+        await change();
+        return changed.mock.calls.length > 0;
+      };
+
+      expect({
+        evaluate: await tells(() =>
+          linked.sendCommand(targetId, "Runtime.evaluate", {
+            expression: "1",
+          }),
+        ),
+        navigate: await tells(() =>
+          linked.sendCommand(targetId, "Page.navigate", {
+            url: "https://a.example/",
+          }),
+        ),
+        hold: await tells(() => linked.capture?.hold(targetId)),
+        release: await tells(() => linked.capture?.release(targetId)),
+      }).toEqual({
+        evaluate: false,
+        hold: true,
+        navigate: true,
+        release: true,
+      });
+      stop();
+    });
+
+    it("keeps a page a link holds for a capture busy until the link lets go or closes", async () => {
+      const host = hostWith(1491);
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1491 })
+        .catch(() => undefined);
+      quietGuest(host, targetId, 14901);
+      const closing = new AbortController();
+      const linked = manager.browserOverLink(closing.signal);
+      // The manager's own link always has its capture rows.
+      const capture = linked.capture!;
+      const busy = () => manager.browser.isGuestBusy(targetId);
+
+      await capture.hold(targetId);
+      await capture.hold(targetId);
+      const heldTwice = busy();
+      capture.release(targetId);
+      const heldOnce = busy();
+      // A release the link never held lets go of nothing.
+      capture.release(targetId);
+      capture.release(targetId);
+      const released = busy();
+      await capture.hold(targetId);
+      closing.abort();
+
+      expect({ closed: busy(), heldOnce, heldTwice, released }).toEqual({
+        closed: false,
+        heldOnce: true,
+        heldTwice: true,
+        released: false,
+      });
     });
 
     describe("keeping a spare guest for the next page tab", () => {

@@ -18,8 +18,7 @@ import { setDeviceEmulation } from "./device-emulation";
 import { type BrowserEntry, createEntry } from "./entry";
 
 const driven = vi.hoisted(() => ({ value: true }));
-vi.mock("@instrument-org/workspace/electron", async (original) => ({
-  ...(await original<object>()),
+vi.mock("./workspace-browser", () => ({
   isDrivenByWorkingAgent: () => Promise.resolve(driven.value),
 }));
 

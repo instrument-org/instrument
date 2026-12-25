@@ -95,13 +95,9 @@ import {
 } from "@/shared/dev-instance-colors";
 import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
 import { optimizer } from "@electron-toolkit/utils";
-import { setClaudeCodeSystemProxy } from "@instrument-org/ai-gateway";
+import { setClaudeCodeSystemProxy } from "@instrument-org/ai-gateway/electron";
 import { APP_NAME, APP_FLAVOR, APP_PROTOCOL } from "@instrument-org/shared";
-import {
-  closeAgentBrowserSessionsOfEndedApps,
-  listProjects,
-  recordChanges,
-} from "@instrument-org/workspace/electron";
+import { closeAgentBrowserSessionsOfEndedApps } from "@instrument-org/workspace/electron";
 import {
   BrowserWindow,
   app,
@@ -115,7 +111,10 @@ import {
 import { serveDrafts } from "./drafts/serve-drafts";
 import { serveKeptState } from "./stores/workspace/kept-state";
 import { serveTabAsks } from "./stores/workspace/serve-tab-asks";
-import { followTabsWithGuests } from "./stores/workspace/tab-guests";
+import {
+  followTabsWithGuests,
+  registerGuestsWithEachRun,
+} from "./stores/workspace/tab-guests";
 import { servePageHost } from "./windows/page-host";
 import { serveSetupState } from "./lib/serve-setup-state";
 import { adoptSystemSidebarOnce } from "./lib/system-sidebar";
@@ -144,15 +143,23 @@ import { startModelSettings } from "./lib/model-settings";
 import { startNotices } from "./lib/notices";
 import { sendPendingAutomatically } from "./lib/problem-reports";
 import { requestQuitApproval, withdrawQuitApproval } from "./lib/quit";
+import {
+  whenWorkspaceQuitIsHandled,
+  workspaceQuitIsHandled,
+} from "./lib/workspace-quit-handled";
 import { keepTrapFatal } from "./lib/take-signal";
 import { registerUnattendedQuit } from "./lib/unattended-quit";
 import { getWorkspaceRefusal } from "./lib/workspace-refusal";
 import { getWorkspaceRun } from "./lib/workspace-run";
 import {
+  openWindowsWhileStarting,
+  startBrowserSession,
   startWorkspace,
   whenWorkspaceActorStarted,
 } from "./lib/start-workspace";
 import { showWorkspaceRefusal } from "./lib/workspace-refusal-window";
+import { followHost } from "./lib/follow-host";
+import { hostClient } from "./lib/workspace-host-client";
 import { setupBinDirectory } from "./lib/setup-bin-directory";
 import {
   serveResolvedTheme,
@@ -167,7 +174,10 @@ import {
   noteAppInFront,
   watchMainThreadStalls,
 } from "./lib/main-thread-stalls";
-import { watchMainThreadDelay } from "./lib/main-thread-delay";
+import {
+  AGENT_WORK_NOTE_MS,
+  watchMainThreadDelay,
+} from "./lib/main-thread-delay";
 import { watchProcessCpu } from "./lib/process-cpu";
 import { noteBusyPages } from "./browser-view/busy-pages";
 import { testCopy } from "@instrument-org/workspace/test-copy";
@@ -402,6 +412,7 @@ async function bootstrapPrimaryInstance() {
   serveKeptState();
   serveTabAsks();
   followTabsWithGuests();
+  registerGuestsWithEachRun();
   servePageHost();
   serveDrafts();
   serveBookmarks();
@@ -472,53 +483,17 @@ async function bootstrapPrimaryInstance() {
   // of it is started with the proxy the system names for its API.
   setClaudeCodeSystemProxy(lastKnownSystemProxyFor);
 
-  // A workspace with a folder starts before any window, whose preload reads
-  // its drafts as it loads. A first launch's starts once
-  // setup's first step places it (`workspaces.place`).
-  if (getWorkspaceRun().kind === "placed") {
-    await startWorkspace();
+  // A workspace with a folder starts now, and the launch's windows come up
+  // while it does, below. A first launch's starts once setup's first step
+  // places it (`workspaces.place`).
+  const workspaceStarted =
+    getWorkspaceRun().kind === "placed" ? startWorkspace() : undefined;
+  // Its failure is the launch's, once the windows are up.
+  workspaceStarted?.catch(() => undefined);
+  if (workspaceStarted) {
+    // Before any window's tab loads a page.
+    await startBrowserSession();
   }
-
-  timeBootStepSync("startAccounts", () => {
-    // A signed-in ChatGPT account's access token lasts an hour.
-    scheduleChatGPTAccountRefresh();
-    powerMonitor.on("resume", refreshChatGPTAccountAfterWake);
-    scheduleGrokRefresh();
-    powerMonitor.on("resume", refreshGrokAfterWake);
-
-    // The Claude account is whatever the CLI says: someone installs it or signs
-    // in from a terminal, then comes back to the app.
-    // A workspace with no model chosen yet runs on the subscription it found,
-    // else on what its sign-ins list, picked as signing in picks. Setup
-    // chooses as each account connects, so with none set this waits until it
-    // can no longer ask. One set that doesn't count as chosen gives way
-    // either way.
-    void (async () => {
-      const found = await refreshClaudeAccountStatus();
-      if (
-        found.kind === "signed-in" &&
-        !(await isDefaultModelChosen("launch"))
-      ) {
-        await setClaudeAccountDefaultModel();
-      }
-      if (!setupStillAsks() || getDefaultModelURI() !== undefined) {
-        await setDefaultModel({ atLaunch: true, replacing: "nothing" });
-      }
-    })().catch(captureServerException);
-    startVideoProviderWatch();
-    // A workspace with no image or video model yet takes the first that
-    // something connected makes, so Settings names the one each is made with.
-    try {
-      storeFirstImageModel();
-      storeFirstVideoModel();
-    } catch (error) {
-      captureServerException(error);
-    }
-    void keepClaudeCodeCurrent();
-    app.on("browser-window-focus", () => {
-      void refreshClaudeAccountStatus();
-    });
-  });
 
   // Development only: stage a made-up update and install it by restarting,
   // to exercise the automatic restart without a signed build.
@@ -592,15 +567,19 @@ async function bootstrapPrimaryInstance() {
     stackOf: freezeWatchdog.stackOf,
   });
   const delay = watchMainThreadDelay();
-  void (async () => {
-    const transcriptChanges = recordChanges(undefined, {
-      keep: (change) => change.kind === "messages",
-      live: true,
-    });
-    for await (const _changes of transcriptChanges) {
-      delay.noteAgentWork();
-    }
-  })();
+  followHost(
+    (host, signal) =>
+      host.internal.events.recordChanges(
+        { everyMs: AGENT_WORK_NOTE_MS, kinds: ["messages"], live: true },
+        { signal },
+      ),
+    {
+      each: () => {
+        delay.noteAgentWork();
+      },
+      what: "the transcripts' changes for the delay sampler",
+    },
+  );
   const noteInFront = (isFront: boolean) => {
     noteAppInFront(isFront);
     // A development build is driven off screen, where no window of it ever
@@ -622,15 +601,73 @@ async function bootstrapPrimaryInstance() {
   }
   watchProcessCpu(noteBusyPages);
 
-  await timeBootStep("initializeRPC", () => {
-    initializeRPC({ appUpdater: updater });
-  });
-
   // The window opens at setup's size or its own, so it waits for setup's
   // slow facts (a few seconds at most, and never once setup is finished).
   await timeBootStep("setupStateKnown", setupStateKnown);
-  launch.openWindows();
-  logBootMark("restoreAppWindows");
+  // Their pages load while the workspace starts. Nothing of the workspace a
+  // window reads in main is there before the start is done: its calls to
+  // main's routes wait for their port to be served (`initializeRPC`), its
+  // changes to the drafts and bookmarks wait for the start
+  // (`whenStartSettled`), and its calls to the host wait for a run.
+  await openWindowsWhileStarting({
+    openWindows: () => {
+      launch.openWindows();
+      logBootMark("restoreAppWindows");
+    },
+    quits: {
+      app,
+      handled: whenWorkspaceQuitIsHandled(),
+      isHandled: workspaceQuitIsHandled,
+    },
+    serveRoutes: () =>
+      timeBootStep("initializeRPC", () => {
+        initializeRPC({ appUpdater: updater });
+      }),
+    started: workspaceStarted?.then(() => {
+      logBootMark("workspaceStarted");
+    }),
+  });
+
+  timeBootStepSync("startAccounts", () => {
+    // A signed-in ChatGPT account's access token lasts an hour.
+    scheduleChatGPTAccountRefresh();
+    powerMonitor.on("resume", refreshChatGPTAccountAfterWake);
+    scheduleGrokRefresh();
+    powerMonitor.on("resume", refreshGrokAfterWake);
+
+    // The Claude account is whatever the CLI says: someone installs it or signs
+    // in from a terminal, then comes back to the app.
+    // A workspace with no model chosen yet runs on the subscription it found,
+    // else on what its sign-ins list, picked as signing in picks. Setup
+    // chooses as each account connects, so with none set this waits until it
+    // can no longer ask. One set that doesn't count as chosen gives way
+    // either way.
+    void (async () => {
+      const found = await refreshClaudeAccountStatus();
+      if (
+        found.kind === "signed-in" &&
+        !(await isDefaultModelChosen("launch"))
+      ) {
+        await setClaudeAccountDefaultModel();
+      }
+      if (!setupStillAsks() || getDefaultModelURI() !== undefined) {
+        await setDefaultModel({ atLaunch: true, replacing: "nothing" });
+      }
+    })().catch(captureServerException);
+    startVideoProviderWatch();
+    // A workspace with no image or video model yet takes the first that
+    // something connected makes, so Settings names the one each is made with.
+    try {
+      storeFirstImageModel();
+      storeFirstVideoModel();
+    } catch (error) {
+      captureServerException(error);
+    }
+    void keepClaudeCodeCurrent();
+    app.on("browser-window-focus", () => {
+      void refreshClaudeAccountStatus();
+    });
+  });
 
   // Let the initial window render before running the best-effort cache warmup.
   setTimeout(() => {
@@ -723,7 +760,7 @@ function handleDeepLink(url: string) {
     checks: {
       projects: async () => {
         await whenWorkspaceActorStarted();
-        return listProjects();
+        return hostClient().internal.chats.listProjects();
       },
     },
     comeForward: launch.comeForward,

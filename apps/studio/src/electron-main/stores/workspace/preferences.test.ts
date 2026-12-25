@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   getDefaultModelStandsInFor,
+  getWorkspaceFeatures,
+  getWorkspacePreferences,
   setDefaultModelURI,
+  setWorkspaceFeature,
   WorkspacePreferencesSchema,
 } from "./preferences";
 
@@ -53,8 +56,32 @@ describe("the feature flags in a workspace's preferences", () => {
       frame_profiler: false,
       guides: false,
       other_computers: false,
-      workspace_process: false,
-      scheduled_chats: false,
+    });
+  });
+
+  it("keeps a flag an earlier build still reads as it was stored, through every write", () => {
+    const stored = { context_ring: true, scheduled_chats: true };
+    const read = WorkspacePreferencesSchema.parse({ features: stored });
+    expect(read.features).toEqual({
+      context_ring: true,
+      frame_profiler: false,
+      guides: false,
+      other_computers: false,
+      scheduled_chats: true,
+    });
+
+    getWorkspacePreferences().set("features", read.features);
+    setWorkspaceFeature("guides", true);
+
+    expect(getWorkspacePreferences().get("features")).toMatchObject({
+      guides: true,
+      scheduled_chats: true,
+    });
+    expect(getWorkspaceFeatures()).toEqual({
+      context_ring: true,
+      frame_profiler: false,
+      guides: true,
+      other_computers: false,
     });
   });
 
@@ -67,8 +94,6 @@ describe("the feature flags in a workspace's preferences", () => {
       frame_profiler: false,
       guides: false,
       other_computers: false,
-      scheduled_chats: false,
-      workspace_process: false,
     });
   });
 
@@ -78,8 +103,6 @@ describe("the feature flags in a workspace's preferences", () => {
       frame_profiler: false,
       guides: false,
       other_computers: false,
-      workspace_process: false,
-      scheduled_chats: false,
     });
   });
 });

@@ -1,4 +1,3 @@
-import { featuresAtom } from "@/client/atoms/features";
 import { renderInBrowser } from "@/tests/render-browser";
 import {
   ChatIdSchema,
@@ -88,10 +87,6 @@ vi.mock("../window/chat-list-query", () => ({
 
 function showLine() {
   const store = createStore();
-  store.set(featuresAtom, (features) => ({
-    ...features,
-    scheduled_chats: true,
-  }));
   return renderInBrowser(
     <MessageScrollerProvider>
       <MessageScroller style={{ height: 400 }}>
@@ -176,17 +171,6 @@ describe("the waiting bubble", () => {
       ["chats"],
       [{ archived: true, id: CHAT, schedule: GAME }],
     );
-    await expect.element(bubble).not.toBeInTheDocument();
-  });
-
-  it("goes when scheduled chats are switched off", async () => {
-    const { store } = await showLine();
-    const bubble = page.getByText("vs. Tampa Bay");
-    await expect.element(bubble).toBeVisible();
-    store.set(featuresAtom, (features) => ({
-      ...features,
-      scheduled_chats: false,
-    }));
     await expect.element(bubble).not.toBeInTheDocument();
   });
 

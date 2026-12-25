@@ -85,12 +85,6 @@ export function checkScheduleRule(
   return { rule };
 }
 
-/** Whether a schedule runs more than once an hour, which its line shows the end of. */
-export function runsOften(rule: ScheduleRule, nowMs: number): boolean {
-  const gap = shortestGapMs(rule, nowMs, GAP_SAMPLE);
-  return gap !== undefined && gap < OFTEN_RUN_GAP_MS;
-}
-
 /**
  * The shortest gap among the schedule's first {@link GAP_SAMPLE} runs, and
  * among each of its rules' own first runs: a rule that starts late (only in

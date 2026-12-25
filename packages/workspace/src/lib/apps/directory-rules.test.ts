@@ -20,7 +20,8 @@ import {
 } from "./catalog";
 import { isLoopbackHost, isWebAppAddress } from "./app-address";
 import { AppManifestSchema, AppSlugSchema } from "./manifest";
-import { catalogOtherWays, manifestFor, setUpWayIn } from "./set-up";
+import { catalogOtherWays, manifestFor } from "./catalog-setups";
+import { setUpWayIn } from "./set-up";
 import { guidePlaceholdersLeft, guideSkeleton } from "./store";
 import { catalogKeyPlacement, parseAuth } from "./way-in";
 import { catalogWays } from "./ways";

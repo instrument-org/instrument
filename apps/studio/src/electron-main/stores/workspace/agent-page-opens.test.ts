@@ -1,4 +1,5 @@
 import { type WindowTab } from "@/shared/window/window-tab";
+import { workingTabOf } from "@/shared/working-tab";
 import { NO_CHAT_TAB } from "@/shared/window/agent-opens";
 import { joinTabGroups, splitTabGroups } from "@/shared/window/tab-members";
 import {
@@ -13,6 +14,8 @@ import {
   agentPageInNamedGroup,
   agentPageOpen,
   chatGroupGiven,
+  groupsWorkedIn,
+  workingTabsOf,
 } from "./agent-page-opens";
 
 const CHAT = "chat-a" as ChatId;
@@ -285,5 +288,63 @@ describe("a chat's group given with no window open", () => {
     expect(
       chatGroupGiven(tabs, CHAT, { group: "group:c", id: ID }),
     ).toBeUndefined();
+  });
+});
+
+describe("the tab each chat's agent works from, as the host reads it", () => {
+  const other = "chat-b" as ChatId;
+  const none = "chat-c" as ChatId;
+  /** Each chat's tab as main reads it for one chat at a time (`agentChatTab`). */
+  function oneByOne(
+    kept: readonly WindowTab[],
+    lists: Parameters<typeof workingTabsOf>[1],
+  ) {
+    return Object.fromEntries(
+      [CHAT, other, none].flatMap((chat) => {
+        const tab = workingTabOf(kept, chat, groupsWorkedIn(kept, chat, lists));
+        return tab === undefined ? [] : [[chat, tab.id]];
+      }),
+    );
+  }
+
+  it("follows a tab group change", () => {
+    const open = new Set(["group:a", "group:b"]);
+    const closed = new Set(["group:c"]);
+    const lists = {
+      isInClosedWindow: (group: string) => closed.has(group),
+      isOpen: (group: string) => open.has(group),
+    };
+    const before: WindowTab[] = [
+      ...tabs,
+      {
+        group: "group:b",
+        href: `/chats/${CHAT}`,
+        id: "later",
+        kind: "screen",
+        promptedAt: 9,
+      },
+      {
+        group: "group:c",
+        href: `/chats/${other}`,
+        id: "waiting",
+        kind: "screen",
+      },
+      { href: `/chats/${none}`, id: "no-group", kind: "screen" },
+    ];
+    // The chat's tab sent from last moves to a group only a closed window lists.
+    const after = before.map((tab) =>
+      tab.id === "later" ? { ...tab, group: "group:c" } : tab,
+    );
+
+    expect(workingTabsOf(before, lists)).toEqual({
+      [CHAT]: "later",
+      [other]: "waiting",
+    });
+    expect(workingTabsOf(before, lists)).toEqual(oneByOne(before, lists));
+    expect(workingTabsOf(after, lists)).toEqual({
+      [CHAT]: "chat-tab",
+      [other]: "waiting",
+    });
+    expect(workingTabsOf(after, lists)).toEqual(oneByOne(after, lists));
   });
 });

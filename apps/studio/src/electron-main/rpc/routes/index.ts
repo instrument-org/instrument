@@ -1,4 +1,4 @@
-import { workspaceRouter } from "@instrument-org/workspace/electron";
+import { type WorkspaceRouter } from "@instrument-org/workspace/workspace-host-protocol";
 
 import { accountCheck } from "./account-check";
 import { actions } from "./actions";
@@ -85,6 +85,12 @@ export const router = {
   user,
   utils,
   window,
-  workspace: workspaceRouter,
   workspaces,
 };
+
+/**
+ * Every route a window calls: main's own (`router`), and the workspace's,
+ * which the window reaches in the workspace's host process over a port of
+ * its own (`routeWorkspaceToHost`).
+ */
+export type WindowRouter = typeof router & { workspace: WorkspaceRouter };

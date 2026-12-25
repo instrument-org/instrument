@@ -2,6 +2,7 @@ import type { Protocol } from "devtools-protocol";
 
 import { WebSocket } from "ws";
 
+import { watchBrowserEvents } from "../../../lib/browser-events";
 import { isLocalAddress } from "../../../lib/local-page-address";
 import { chatDir, resolveChat } from "../../../lib/record-folders";
 import { askWindow } from "../../../lib/chat/window-tab";
@@ -41,7 +42,6 @@ import {
   createLocalFileGate,
   filesOfCommand,
   isExtensionPage,
-  isLivenessCheck,
   notYourFile,
   notYourFiles,
   notYourPage,
@@ -49,6 +49,7 @@ import {
   parseCdpMessage,
   type TargetSession,
 } from "./cdp-bridge";
+import { isLivenessCheck, isPageWork } from "./cdp-page-commands";
 
 /** A tab of the chat's, by the id the agent and the conversation both name it by. */
 interface Tab {
@@ -316,13 +317,12 @@ export function handleTaskCdpClient(
       return "The browser did not open a page. Try again.";
     }
     const tab: Tab = { tabId, targetId, title: "", url: "about:blank" };
-    const stop = browser.subscribeEvents(
-      targetId,
-      () => {
+    const stop = watchBrowserEvents(browser, targetId, {
+      onDetach: () => {
         pending.get(tabId)?.stop();
         pending.delete(tabId);
       },
-      (method, params, frame) => {
+      onEvent: (method, params, frame) => {
         if (
           frame === undefined &&
           method === "Page.frameNavigated" &&
@@ -334,7 +334,7 @@ export function handleTaskCdpClient(
             .catch(workspaceConfig.captureException);
         }
       },
-    );
+    });
     pending.set(tabId, { stop, tab });
     // Its navigations are what make it the chat's, whether or not the agent
     // switches the Page domain on.
@@ -452,10 +452,8 @@ export function handleTaskCdpClient(
     const tell = () => {
       queue = queue.then(told).catch(workspaceConfig.captureException);
     };
-    const stopEvents = browser.subscribeEvents(
-      tab.targetId,
-      noop,
-      (method, params, frame) => {
+    const stop = watchBrowserEvents(browser, tab.targetId, {
+      onEvent: (method, params, frame) => {
         if (frame !== undefined) {
           return;
         }
@@ -466,12 +464,9 @@ export function handleTaskCdpClient(
           tell();
         }
       },
-    );
-    const stopTitle = browser.subscribeTitle?.(tab.targetId, tell) ?? noop;
-    watches.set(tab.tabId, () => {
-      stopEvents();
-      stopTitle();
+      onTitle: tell,
     });
+    watches.set(tab.tabId, stop);
   };
 
   const open = (entry: Attached): TargetSession => {
@@ -720,6 +715,29 @@ export function handleTaskCdpClient(
         await createTarget(id, params);
         return;
       }
+      case "Target.getTargetInfo": {
+        // The tab it names, or the tab of the session it came on, as
+        // agent-browser's recording asks before attaching a session of its
+        // own. With neither it asks about the browser, which is no target
+        // here.
+        const named = (params as undefined | { targetId?: unknown })?.targetId;
+        const tab =
+          typeof named === "string"
+            ? (await reconcile()).find((each) => each.tabId === named)
+            : [...attached.values()].find((each) =>
+                each.session
+                  ? each.session.owns(message.sessionId ?? "")
+                  : each.sessionId === message.sessionId,
+              )?.tab;
+        if (!tab) {
+          refuse(id, "No tab of this chat is that target");
+          return;
+        }
+        answer(id, {
+          targetInfo: targetInfo(tab, await liveTabTitles(browser)),
+        } satisfies Protocol.Target.GetTargetInfoResponse);
+        return;
+      }
       case "Target.getTargets": {
         const now = await reconcile();
         const titles = await liveTabTitles(browser);
@@ -966,39 +984,6 @@ export function handleTaskCdpClient(
 /** What a command hears that would have gone to a tab its agent never picked. */
 function notYourTab({ tabId }: Tab): string {
   return `This did nothing: the tab you were in is gone, and this would have gone to tab ${tabId}, which you did not pick. Pick a tab first: \`agent-browser tab <id>\` for an open one (\`agent-browser tab\` lists them), or \`agent-browser tab new <url>\`.`;
-}
-
-/** Domains whose every command acts on or reads the page, their switches aside. */
-const PAGE_DOMAINS = ["Accessibility.", "DOM.", "DOMSnapshot.", "Input."];
-
-/** Page and Runtime commands that act on or read the page. */
-const PAGE_COMMANDS = new Set([
-  "Page.captureScreenshot",
-  "Page.navigate",
-  "Page.navigateToHistoryEntry",
-  "Page.printToPDF",
-  "Page.reload",
-  "Runtime.callFunctionOn",
-  "Runtime.evaluate",
-]);
-
-/**
- * Whether a command is a session's work in a page (a navigation, input, a
- * script, a snapshot or a read), which another session's next result names,
- * rather than agent-browser's bookkeeping: switching domains on or off,
- * attaching, and the `1` it evaluates to see whether a page answers.
- */
-export function isPageWork(method: string, params: unknown): boolean {
-  if (method.endsWith(".enable") || method.endsWith(".disable")) {
-    return false;
-  }
-  if (method === "Runtime.evaluate") {
-    return !isLivenessCheck(method, params);
-  }
-  return (
-    PAGE_COMMANDS.has(method) ||
-    PAGE_DOMAINS.some((domain) => method.startsWith(domain))
-  );
 }
 
 /**

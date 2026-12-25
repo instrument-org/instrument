@@ -9,10 +9,11 @@
 // `out/` in the same checkout keeps its files.
 //
 // The banned packages are the guard: a banned package is moved behind an
-// `import()` where it is first used rather than unbanned. Each budget sits
-// about 20% above what loads today, so it catches an accident (a large
-// package pulled into startup) and ordinary growth passes; the sizes print on
-// every run.
+// `import()` where it is first used rather than unbanned. Main also bans
+// the modules that run the workspace, which runs in its host process alone.
+// Each budget sits about 20% above what loads today, so it catches an
+// accident (a large package pulled into startup) and ordinary growth
+// passes; the sizes print on every run.
 
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -29,21 +30,47 @@ const OUT_DIR = path.join(STUDIO_DIR, "out", "startup-check");
 
 const MB = 1024 * 1024;
 
+/**
+ * What main's startup leaves out: packages it loads with `import()` where
+ * first used, and the workspace's actor, machines, routers and host, which
+ * run in the host process alone. Module patterns match paths from the repo
+ * root. `startup-imports.test.ts` checks main's source against both, so a
+ * break shows without a build.
+ */
+export const MAIN_STARTUP_BANS = {
+  modules: [
+    /^packages\/workspace\/src\/machines\//,
+    /^packages\/workspace\/src\/rpc\/(index\.ts|routes\/)/,
+    /^packages\/workspace\/src\/lib\/workspace-host\/(boot|copier-from-main|host(-[a-z-]+)?|shell-from-main|start-workspace-actor)\.ts$/,
+    /^packages\/workspace\/src\/lib\/workspace-host\/internal\//,
+  ],
+  packages: [
+    "@ai-sdk/gateway",
+    "@anthropic-ai/claude-agent-sdk",
+    "@ghostery/adblocker",
+    "@milkdown/crepe",
+    "@modelcontextprotocol/sdk",
+    "@zip.js/zip.js",
+    "ai",
+    "htmlparser2",
+    "just-bash",
+    "katex",
+    "parse5",
+  ],
+};
+
 const STARTUP = {
   // Everything main evaluates to start: `boot.ts`, `before-ready.ts` and
-  // `index.ts`. just-bash is not banned yet: the workspace's file layers
-  // import it throughout.
+  // `index.ts`.
   main: {
-    banned: [
-      "@anthropic-ai/claude-agent-sdk",
-      "@ghostery/adblocker",
-      "@milkdown/crepe",
-      "@zip.js/zip.js",
-      "katex",
-      "htmlparser2",
-      "parse5",
-    ],
-    budgetBytes: 14.4 * MB,
+    banned: MAIN_STARTUP_BANS.packages,
+    // Importing anything from the package's barrel keeps every module it
+    // re-exports that does something as it loads, so a re-export of one
+    // would load the workspace in main with no import of it there.
+    bannedModules: MAIN_STARTUP_BANS.modules,
+    budgetBytes: 9.2 * MB,
+    moduleHint:
+      "The workspace runs in its host process alone: keep it out of what main imports from @instrument-org/workspace, re-exports included.",
   },
   // What main evaluates before its first window is up: `boot.ts` and
   // `before-ready.ts`, which settle the workspace's folders and make the
@@ -54,6 +81,13 @@ const STARTUP = {
     banned: ["@modelcontextprotocol/sdk", "ai", "just-bash"],
     budgetBytes: 1.35 * MB,
     hint: "Load it from `index.ts` or with `import()` once the window is up, or import the workspace from `@instrument-org/workspace/launch`.",
+  },
+  // Everything the workspace's host evaluates to start, from `host-main.ts`.
+  // HTML is read into Markdown in a worker of its own.
+  "main workspace-host": {
+    banned: ["htmlparser2"],
+    budgetBytes: 10.9 * MB,
+    hint: "Import it with `import()` where it is first used, or keep it in the worker that uses it.",
   },
   preload: {
     banned: [],
@@ -76,7 +110,13 @@ const STARTUP = {
 } satisfies Partial<
   Record<
     BundleName | `${BundleName} ${string}`,
-    { banned: string[]; budgetBytes: number; hint?: string }
+    {
+      banned: string[];
+      bannedModules?: RegExp[];
+      budgetBytes: number;
+      hint?: string;
+      moduleHint?: string;
+    }
   >
 >;
 
@@ -86,9 +126,17 @@ export function startupProblems(
   startup: StartupBundle,
   {
     banned,
+    bannedModules = [],
     budgetBytes,
     hint = "Import it with `import()` where it is first used.",
-  }: { banned: string[]; budgetBytes: number; hint?: string },
+    moduleHint = hint,
+  }: {
+    banned: string[];
+    bannedModules?: RegExp[];
+    budgetBytes: number;
+    hint?: string;
+    moduleHint?: string;
+  },
 ) {
   const problems: string[] = [];
   if (startup.bytes > budgetBytes) {
@@ -107,6 +155,11 @@ export function startupProblems(
   for (const pkg of banned) {
     if (loaded.has(pkg)) {
       problems.push(`${name}: ${pkg} loads at startup. ${hint}`);
+    }
+  }
+  for (const module of startup.packageModules) {
+    if (bannedModules.some((pattern) => pattern.test(module))) {
+      problems.push(`${name}: ${module} loads at startup. ${moduleHint}`);
     }
   }
   return problems;

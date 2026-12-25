@@ -1,3 +1,4 @@
+import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -8,6 +9,26 @@ import { legacyTaskRecordsDir } from "./migrate-legacy-tasks";
 import { movedOutputOf } from "./moved-outputs";
 import { upgradeLeftoversDir } from "./upgrade-leftovers";
 import { workspaceLayout } from "./workspace-layout";
+
+/** Whether the next path rewrite ends the process instead, as a launch cut off before it. */
+const cut = vi.hoisted(() => ({ beforeRewrite: false }));
+
+vi.mock("./rewrite-stored-paths", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("./rewrite-stored-paths")>();
+  return {
+    ...actual,
+    rewriteStoredPaths: (
+      ...args: Parameters<typeof actual.rewriteStoredPaths>
+    ) => {
+      if (cut.beforeRewrite) {
+        cut.beforeRewrite = false;
+        throw new Error("cut off");
+      }
+      return actual.rewriteStoredPaths(...args);
+    },
+  };
+});
 
 let base: string;
 let rootDir: string;
@@ -244,5 +265,24 @@ describe("moveLegacyOutputsToFiles", () => {
 
     expect(move()).toEqual({ done: [], failed: 0 });
     expect(listed(filesDir)).toEqual(["Squares", "Squares/squares.pdf"]);
+  });
+
+  it("writes a stored path where a sweep cut off after its move took it", () => {
+    write(path.join(filesDir, "Squares", "squares.pdf"), "mine");
+    convertedChat("squares", "Squares", { "output/squares.pdf": "pdf" });
+    const was = path.join(workFoldersDir, "squares", "output", "squares.pdf");
+    const permissions = path.join(
+      machineDir,
+      WORKSPACE_MACHINE_ENTRIES.permissions,
+    );
+    write(permissions, JSON.stringify({ folders: [{ path: was }] }));
+    cut.beforeRewrite = true;
+
+    expect(move).toThrow("cut off");
+    move();
+
+    expect(JSON.parse(fs.readFileSync(permissions, "utf8"))).toEqual({
+      folders: [{ path: path.join(filesDir, "Squares", "squares-2.pdf") }],
+    });
   });
 });

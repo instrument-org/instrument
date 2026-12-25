@@ -110,7 +110,7 @@ export async function runToolCall({
                 }) as SessionMessagePart.Type,
             ));
         if (saved.isErr()) {
-          await reportUnsavedResult(saved.error, part.type);
+          reportUnsavedResult(saved.error, part.type);
         }
       }
     }
@@ -137,7 +137,7 @@ export async function runToolCall({
         }) as SessionMessagePart.Type,
     );
     if (saved.isErr()) {
-      await reportUnsavedResult(saved.error, part.type);
+      reportUnsavedResult(saved.error, part.type);
     }
   }
 }
@@ -146,16 +146,15 @@ export async function runToolCall({
  * Reports a call that ran and whose result was not saved, so the agent may
  * run it again. A full disk is the person's to see to, and is said elsewhere.
  */
-async function reportUnsavedResult(
+function reportUnsavedResult(
   cause: Error,
   type: SessionMessagePart.ToolPart["type"],
 ) {
   if (isStorageFullError(cause)) {
     return;
   }
-  const { captureException, reportUnseenError } = getWorkspaceConfig();
-  await reportUnseenError?.(
+  getWorkspaceConfig().reportUnseenError?.(
     new Error("The result of a tool call was not saved", { cause }),
     { context: { area: "workspace", toolName: type } },
-  ).catch(captureException);
+  );
 }

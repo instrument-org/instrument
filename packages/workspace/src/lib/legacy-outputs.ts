@@ -10,7 +10,11 @@ import {
   removeIfEmptySync,
 } from "./move-entry";
 import { LEGACY_OUTPUT_DIR_NAME, recordMovedOutputs } from "./moved-outputs";
-import { type PathMove, rewriteStoredPaths } from "./rewrite-stored-paths";
+import {
+  noteMovesAhead,
+  type PathMove,
+  rewriteStoredPaths,
+} from "./rewrite-stored-paths";
 import { type ChatRecordsSplit } from "./split-chat-records";
 import { workspaceLayout } from "./workspace-layout";
 
@@ -31,7 +35,9 @@ import { workspaceLayout } from "./workspace-layout";
  * Each entry's new place is written down before it moves, by the path the
  * chat's messages name it by (`output/<name>`), for the person's views to
  * find it (`movedOutputOf`), and the paths stored elsewhere are written
- * where they went (`rewriteStoredPaths`). An entry that could not move is
+ * where they went (`rewriteStoredPaths`), each move said ahead first
+ * (`noteMovesAhead`), so a sweep cut off between a move and that rewrite
+ * leaves it for the next launch's first one. An entry that could not move is
  * counted and left for the next sweep. Synchronous, with no store open.
  */
 export function moveLegacyOutputsToFiles({
@@ -78,6 +84,7 @@ export function moveLegacyOutputsToFiles({
           machineDir,
           moved: { [`${LEGACY_OUTPUT_DIR_NAME}/${entry}`]: placed },
         });
+        result.done.push(...noteMovesAhead(machineDir, [{ from, to: placed }]));
         moveEntrySync(from, placed);
         moves.push({ from, to: placed });
         count++;

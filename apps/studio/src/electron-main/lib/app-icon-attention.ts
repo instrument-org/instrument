@@ -1,15 +1,11 @@
 import { logger } from "@/electron-main/lib/electron-logger";
 import { getWorkspacePreferences } from "@/electron-main/stores/workspace/preferences";
-import {
-  chatAskStatesOf,
-  type ChatId,
-  openAsks,
-  recordChanges,
-} from "@instrument-org/workspace/electron";
+import { type Ask, type ChatId } from "@instrument-org/workspace/electron";
 import { app, BrowserWindow, nativeImage, type NativeImage } from "electron";
-import { sleep } from "radashi";
 
 import { cardToAnswer } from "./agent-completion-notifications";
+import { followHost } from "./follow-host";
+import { hostClient } from "./workspace-host-client";
 
 /**
  * The app icon's part in telling the person a chat is stuck on them. While
@@ -25,8 +21,6 @@ import { cardToAnswer } from "./agent-completion-notifications";
  * answered; the chat still shows it, but it does not need the person now.
  */
 
-const SUBSCRIPTION_RETRY_DELAY_MS = 1000;
-
 /**
  * Which chats wait on a card this computer can answer, raised at or after
  * `since`, by the card each waits on, and which cards have already had the
@@ -38,6 +32,10 @@ export function createWaitingChats({ since }: { since: number }) {
   return {
     get count() {
       return waiting.size;
+    },
+    /** The chats waiting on a card now. */
+    ids() {
+      return [...waiting.keys()];
     },
     /**
      * Notes the card a chat waits on now, none once it waits on nothing or
@@ -97,53 +95,70 @@ export function startAppIconAttention({
     }
   };
 
-  const readChat = async (id: ChatId) => {
-    const card = await cardRaisedSince(id, since).catch((error: unknown) => {
+  /**
+   * Chats whose cards could not be read, as when the run died under the
+   * read: they stand as they were until the next run reads them.
+   */
+  const unread = new Set<ChatId>();
+
+  /** Notes the card each chat waits on now, read in one call to the host. */
+  const readChats = async (ids: ChatId[]) => {
+    let raised: { asks: Ask[]; chatId: ChatId }[];
+    try {
+      raised = await hostClient().internal.chats.asksRaisedSince({
+        chatIds: ids,
+        since,
+      });
+    } catch (error) {
       logger
         .scope("appIconAttention")
-        .warn("Failed to read the chat's cards", error);
-      return undefined;
-    });
-    // A chat that can't be read, a removed one among them, waits on nothing.
-    if (chats.note(id, card)) {
-      callForAttention();
+        .warn("Failed to read the chats' cards", error);
+      for (const id of ids) {
+        unread.add(id);
+      }
+      return;
+    }
+    for (const id of ids) {
+      unread.delete(id);
+    }
+    const asksOf = new Map(raised.map(({ asks, chatId }) => [chatId, asks]));
+    for (const id of ids) {
+      // A chat that can't be read, a removed one among them, waits on nothing.
+      if (chats.note(id, cardToAnswer(asksOf.get(id) ?? []))) {
+        callForAttention();
+      }
     }
   };
 
-  async function watch() {
-    const changes = recordChanges(undefined, {
-      // A card and its answers are session records; a question is in the
-      // transcript, written once its call is.
-      keep: (change) =>
-        change.kind === "messages" ||
-        change.kind === "session" ||
-        change.kind === "removed",
-      live: false,
-    });
-    try {
-      for await (const batch of changes) {
-        for (const id of new Set(batch.map((change) => change.id))) {
-          await readChat(id);
-        }
+  followHost(
+    (host, signal) =>
+      host.internal.events.recordChanges(
+        {
+          // A card and its answers are session records; a question is in
+          // the transcript, written once its call is.
+          kinds: ["messages", "session", "removed"],
+          live: false,
+        },
+        { signal },
+      ),
+    {
+      each: async (batch) => {
+        await readChats([...new Set(batch.map((change) => change.id))]);
         showBadge();
-      }
-    } finally {
-      await changes.return();
-    }
-  }
-
-  void (async () => {
-    while (true) {
-      try {
-        await watch();
-      } catch (error) {
-        logger
-          .scope("appIconAttention")
-          .error("App icon attention subscription failed", error);
-      }
-      await sleep(SUBSCRIPTION_RETRY_DELAY_MS);
-    }
-  })();
+      },
+      // A card answered while none was open, between two runs of the
+      // workspace's host process, was heard by nothing: the chats that wait,
+      // and those whose read failed, are read again once the changes are
+      // heard.
+      opened: () => {
+        const waiting = [...new Set([...chats.ids(), ...unread])];
+        if (waiting.length > 0) {
+          void readChats(waiting).then(showBadge);
+        }
+      },
+      what: "the chats' records for the app icon",
+    },
+  );
 
   preferences.onDidChange("appIconBadge", showBadge);
   if (process.platform !== "darwin") {
@@ -159,24 +174,6 @@ export function startAppIconAttention({
       );
     });
   }
-}
-
-/**
- * The first card this computer can answer among the chat's raised at or
- * after `since`. The chat's digest, kept beside the chat list's, says
- * whether one is up at all, so a change to a chat with none reads no more
- * of its records.
- */
-async function cardRaisedSince(id: ChatId, since: number) {
-  const raised = (await chatAskStatesOf(id)).some(
-    ({ ask, live }) => live && ask.askedAt.getTime() >= since,
-  );
-  if (!raised) {
-    return undefined;
-  }
-  return cardToAnswer(
-    (await openAsks(id)).filter((ask) => ask.askedAt.getTime() >= since),
-  );
 }
 
 /** Puts the dot over a window's taskbar button while chats wait, and takes it off after. */

@@ -18,6 +18,7 @@ import {
   agentPageOpen,
   chatGroupGiven,
   groupsWorkedIn,
+  workingTabsOf,
 } from "@/electron-main/stores/workspace/agent-page-opens";
 import { agentGroupChange } from "@/electron-main/stores/workspace/agent-group-changes";
 import {
@@ -110,6 +111,29 @@ export async function answerAgentTabAsk(
  */
 export function agentChatTab(chat: ChatId): string | undefined {
   return workingTabOf(keptGroupsTabs(), chat, groupsWorkedInBy(chat))?.id;
+}
+
+/**
+ * The tab each chat's agent works from (`agentChatTab`), by chat, for every
+ * chat with one: what the host reads `chatTabOf` from.
+ */
+export function agentChatTabs(): Record<string, string> {
+  const once = (read: (group: string) => boolean) => {
+    const answers = new Map<string, boolean>();
+    return (group: string) => {
+      const known = answers.get(group);
+      if (known !== undefined) {
+        return known;
+      }
+      const answer = read(group);
+      answers.set(group, answer);
+      return answer;
+    };
+  };
+  return workingTabsOf(keptGroupsTabs(), {
+    isInClosedWindow: once(isGroupInClosedWindow),
+    isOpen: once(isWorkedIn),
+  });
 }
 
 /** The asks main answers whether or not a window is open (`answerAgentTabAsk`). */

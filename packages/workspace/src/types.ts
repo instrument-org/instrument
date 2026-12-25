@@ -6,10 +6,11 @@ import {
   type AIGatewayEnv,
   type AIGatewayModelURI,
   type GetProviderConfigs,
-  type HostedLimiter,
+  type HostedLane,
   type ImageModelCache,
   type ModelCache,
   type ModelRoutes,
+  type PlatformRefusal,
   type ReportPlatformRefusal,
   type ReasoningEffort,
   type VideoModelCache,
@@ -27,6 +28,8 @@ import { type StoredAppKey } from "./lib/apps/origin-bound";
 import { type FinderEntry } from "./lib/chat/finder-entries";
 import { type SentFromDraft } from "./lib/drafts/send-from-folder";
 import { type DeviceId } from "./lib/records/device-id";
+import { type WindowPixels } from "./lib/pictures/masked-window";
+import { type Bitmap } from "./lib/pictures/png";
 import { type SkillFeature } from "./lib/skill-features";
 import { type MemoryLevel } from "./machines/page-lifetime";
 import { type BrowserSite } from "./schemas/browser-site";
@@ -40,7 +43,10 @@ import {
   type VisitId,
 } from "./schemas/browser-target-id";
 import { StoreId } from "./schemas/store-id";
-import { type WebSearchClient } from "./schemas/web-search";
+import {
+  type PlatformSearchRequest,
+  type WebSearchClient,
+} from "./schemas/web-search";
 import { type WindowBox } from "./schemas/window-look";
 import {
   type WindowTabAnswer,
@@ -85,6 +91,52 @@ export interface TabSound {
 export type TabSoundNews = "mutedByPerson" | "startedMuted" | "unmutedByPerson";
 
 export interface BrowserConfig {
+  /**
+   * What only the app can do toward a picture or a PDF of a guest, which
+   * the CDP bridge turns into the answers to `Page.captureScreenshot` and
+   * `Page.printToPDF` (`answerCapture`): the app takes the picture or prints
+   * the PDF, and the workspace encodes, joins and writes them. Unset where
+   * no app is behind the browser (tests, the eval harness), where those
+   * commands go to `sendCommand` as any other does.
+   */
+  capture?: {
+    /**
+     * What the guest shows now, as its pixels, taken from its surface with
+     * the agent's pointer hidden; a guest the window does not show is made
+     * to draw. `judged` is as `sendCommand` takes it.
+     */
+    frame: (
+      targetId: BrowserTargetId,
+      judged?: JudgedDocument,
+    ) => Promise<Bitmap>;
+    /**
+     * Keeps the guest awake and the agent's pointer hidden while a capture
+     * is taken a piece at a time, until as many `release`s; answers the
+     * page's zoom, which the pieces are measured under.
+     */
+    hold: (targetId: BrowserTargetId) => Promise<{ pageZoom: number }>;
+    /**
+     * The page as a PDF, printed as `Page.printToPDF`'s params ask, with
+     * the agent's pointer hidden. `judged` is as `sendCommand` takes it.
+     */
+    printToPDF: (
+      targetId: BrowserTargetId,
+      params: unknown,
+      judged?: JudgedDocument,
+    ) => Promise<Uint8Array>;
+    release: (targetId: BrowserTargetId) => void;
+    /**
+     * A frame of the guest's screencast as its pixels: the part of the page
+     * at its top left that `rect` measures, in the page's own coordinates,
+     * with the agent's pointer as the person sees it; a guest the window
+     * does not show is made to draw. `judged` is as `sendCommand` takes it.
+     */
+    screencastFrame: (
+      targetId: BrowserTargetId,
+      rect: { height: number; width: number },
+      judged?: JudgedDocument,
+    ) => Promise<Bitmap>;
+  };
   closeTarget: (targetId: BrowserTargetId) => Promise<void>;
   createTarget: (
     targetId: BrowserTargetId,
@@ -116,11 +168,13 @@ export interface BrowserConfig {
   /**
    * The address of the document in the guest's main frame, as the main process
    * saw it arrive; undefined for a target with no live guest. What the CDP
-   * bridge judges a command against, rather than the last navigation event it
-   * happened to see, and never an address a page gave itself with
-   * `history.pushState`.
+   * bridge judges a command against (`sendCommand`'s `judged`), rather than
+   * the last navigation event it happened to see, and never an address a
+   * page gave itself with `history.pushState`.
    */
-  getLoadedDocumentUrl: (targetId: BrowserTargetId) => string | undefined;
+  getLoadedDocumentUrl: (
+    targetId: BrowserTargetId,
+  ) => Promise<string | undefined>;
   /**
    * True where there is no window behind this config, so a task should be left
    * to start a browser of its own rather than pointed at the CDP bridge.
@@ -227,7 +281,7 @@ export interface BrowserConfig {
   contentBlocking: (
     targets: readonly BrowserTargetId[],
     blocking?: boolean,
-  ) => { task: boolean; workspace: boolean };
+  ) => Promise<{ task: boolean; workspace: boolean }>;
   /**
    * A tab's sound, and with `muted` the agent muting or unmuting it
    * (`agent-browser mute`/`unmute`). Undefined for a tab with no page up.
@@ -235,15 +289,20 @@ export interface BrowserConfig {
   tabSound: (
     targetId: BrowserTargetId,
     muted?: boolean,
-  ) => TabSound | undefined;
+  ) => Promise<TabSound | undefined>;
   /** The tabs whose sound changed in a way the agent has not been told, without taking it. */
   tabsWithSoundNews: () => BrowserTargetId[];
   /** What changed in a tab's sound that the agent has not been told, once. */
-  takeTabSoundNews: (targetId: BrowserTargetId) => TabSoundNews[];
-  onTargetDestroyed: (
+  takeTabSoundNews: (targetId: BrowserTargetId) => Promise<TabSoundNews[]>;
+  /**
+   * Resolves once the target's guest is destroyed, and at once for a target
+   * with none. Never resolves once `signal` aborts first: main's rejects,
+   * so the call it serves ends, and the host's never settles.
+   */
+  whenTargetDestroyed: (
     targetId: BrowserTargetId,
-    listener: () => void,
-  ) => () => void;
+    signal: AbortSignal,
+  ) => Promise<void>;
   sendCommand<M extends CdpMethod>(
     targetId: BrowserTargetId,
     method: M,
@@ -252,13 +311,17 @@ export interface BrowserConfig {
   /**
    * `frameSession` sends the command to a frame of the page that runs in a
    * process of its own, by the session id the guest's debugger attached it
-   * under (`Target.attachedToTarget`), rather than to the page.
+   * under (`Target.attachedToTarget`), rather than to the page. `judged` is
+   * the document of the guest's main frame the command was judged against
+   * (`getLoadedDocumentUrl`): where main has another loaded, the command is
+   * refused with a `DocumentChangedError` naming it.
    */
   sendCommand(
     targetId: BrowserTargetId,
     method: string,
     params: unknown,
     frameSession?: string,
+    judged?: JudgedDocument,
   ): Promise<unknown>;
   /**
    * Stops a guest drawing while no slot shows it: no frames, no animation
@@ -272,32 +335,55 @@ export interface BrowserConfig {
    * once no agent is connected. While they are set, a page the agent can read
    * may not take the tab to a file outside them (a link, a script setting
    * `location`), so the agent cannot use a page of its own to open a file it
-   * could not open itself.
+   * could not open itself. Resolves once they are set.
    */
   setAgentFileRoots: (
     targetId: BrowserTargetId,
     roots: null | readonly string[],
-  ) => void;
+  ) => Promise<void>;
   stopScreencast: (targetId: BrowserTargetId) => void;
   /**
-   * Every event of the guest's debugger. `frameSession` is set on an event
-   * from a frame attached under a session of its own (see `sendCommand`), and
-   * absent on the page's own.
+   * What the guest tells, in the order it happened, until `signal` aborts
+   * (`BrowserEvent`): every event of its debugger, the page setting its
+   * title where `titles` asks for that, and last its debugger letting go of
+   * it. Hearing starts as this is called, so a command sent after it is
+   * heard; a target with no guest is let go of at once.
    */
-  subscribeEvents: (
+  events: (
     targetId: BrowserTargetId,
-    onDetach: () => void,
-    onEvent: (method: string, params: unknown, frameSession?: string) => void,
-  ) => () => void;
-  /**
-   * Calls `onTitle` each time the guest's page sets its title, by a load or
-   * from script, which no event of its debugger says. Answers what stops it.
-   */
-  subscribeTitle?: (
-    targetId: BrowserTargetId,
-    onTitle: () => void,
-  ) => () => void;
+    signal: AbortSignal,
+    options?: { documents?: boolean; titles?: boolean },
+  ) => Promise<AsyncIterable<BrowserEvent>>;
 }
+
+/** The document of a guest's main frame a command was judged against; `url` absent for none. */
+export interface JudgedDocument {
+  url?: string;
+}
+
+/** What a guest tells an agent's connection (`BrowserConfig.events`). */
+export type BrowserEvent =
+  /**
+   * An event of the guest's debugger. `frameSession` is set on an event from
+   * a frame attached under a session of its own (see `sendCommand`), and
+   * absent on the page's own. `document` is the document of the guest's main
+   * frame as main had it when it heard the event (`getLoadedDocumentUrl`),
+   * set where `documents` asks for it.
+   */
+  | {
+      document?: JudgedDocument;
+      frameSession?: string;
+      method: string;
+      params: unknown;
+      type: "cdp";
+    }
+  /**
+   * The debugger let go of the guest: its tab closed, or another window
+   * took its page. Nothing follows it.
+   */
+  | { type: "detached" }
+  /** The page set its title, by a load or from script, which no event of its debugger says. */
+  | { type: "title" };
 
 export interface BrowserTarget {
   id: BrowserTargetId;
@@ -344,15 +430,10 @@ export interface WorkspaceAppsConfig {
   };
 }
 
-/** What of a window's picture is blanked; the rest is shown as drawn. */
-export interface WindowMask {
-  blanked: WindowBox[];
-}
-
-/** A frame of a window, kept where it was taken until it is blanked. */
+/** A frame of a window, kept where it was taken until it is given (`WindowCamera.frame`). */
 interface WindowFrame {
-  /** The frame as a PNG with every part the mask names blanked, and the pointer drawn where it is. */
-  masked: (mask: WindowMask) => Buffer;
+  /** Names the frame to `WindowCamera.frame`. */
+  frameId: string;
   /** Where the mouse pointer is, as fractions of the window's width and height; undefined when it is outside the window. */
   pointer?: { x: number; y: number };
 }
@@ -363,6 +444,12 @@ export interface WindowCamera {
    * gone, hidden or minimized, or has no frame to give.
    */
   capture: (window: number) => Promise<undefined | WindowFrame>;
+  /**
+   * The frame `capture` named `frameId`, as its pixels, which the workspace
+   * blanks, draws the pointer on and encodes (`maskedWindow`). Each frame
+   * is given once; undefined for one given already or let go of.
+   */
+  frame: (frameId: string) => Promise<undefined | WindowPixels>;
   /**
    * What a page's guest shows: the document of every frame in it, as the
    * main process saw each load, where its main frame's password, one-time
@@ -375,6 +462,39 @@ export interface WindowCamera {
     | undefined
     | { documents: string[]; fields: WindowBox[]; hasFrameField: boolean }
   >;
+}
+
+/**
+ * The hosted limiter (`HostedLimiter`) as the workspace reaches it: a request
+ * acquires a lease, which it releases when it ends.
+ */
+export interface HostedLeases {
+  /**
+   * Resolves once the request may go out, with the lease it holds. Rejects
+   * with the signal's reason if `signal` aborts first, which takes it out of
+   * the queue, as releasing its lease does.
+   */
+  acquire(
+    request: {
+      /** Goes ahead of the requests in its queue that are not `ahead`. */
+      ahead?: boolean;
+      /** The queue it waits in: the chat's session, or "" for none. */
+      key: string;
+      /** `agent` (the default) is paced under the per-minute limit. */
+      lane?: HostedLane;
+      /**
+       * The lease it holds once granted, named by the caller so it can
+       * release a grant it never read; one is picked when this is left out.
+       */
+      lease?: string;
+    },
+    options?: { signal?: AbortSignal },
+  ): Promise<{ lease: string }>;
+  /**
+   * Frees the lease's slot; `refusal` is the code our platform refused the
+   * request with, if it did (`HostedRelease`).
+   */
+  release(ended: { lease: string; refusal?: string }): void;
 }
 
 export interface WorkspaceConfig {
@@ -423,10 +543,7 @@ export interface WorkspaceConfig {
    */
   answerTabAsk?: (
     request: Omit<WindowTabRequest, "requestId">,
-  ) =>
-    | Omit<WindowTabAnswer, "requestId">
-    | Promise<Omit<WindowTabAnswer, "requestId"> | undefined>
-    | undefined;
+  ) => Promise<Omit<WindowTabAnswer, "requestId"> | undefined>;
   /** Takes the picture of a window `instrument window look` shows the agent. Absent where there is no window to take one of. */
   windowCamera?: WindowCamera;
   /**
@@ -541,12 +658,6 @@ export interface WorkspaceConfig {
    */
   maySuggestNextMessage?: () => boolean;
   /**
-   * Whether this computer runs scheduled chats, which the agent's
-   * `instrument chats schedule` and its line in the system information
-   * follow. Absent means it doesn't.
-   */
-  mayScheduleChats?: () => boolean;
-  /**
    * Whether the person lets the chat's agent hear what they did in the app
    * (`lib/actions/`): the note on each message they type and
    * `instrument activity`. Absent means it may.
@@ -564,14 +675,14 @@ export interface WorkspaceConfig {
    * rather than the action log (`lib/actions/`): the pages they visited in
    * their own tabs, the files they opened, in the app or in another app from
    * it, and the files they downloaded. Those from
-   * `since` to `until`, both included, newest first, at most `limit` of them
-   * (all of them without one). Absent, there are none.
+   * `since` to `until`, both included, newest first, at most `limit` of them.
+   * Absent, there are none.
    */
   readPersonHistory?: (range: {
-    limit?: number;
+    limit: number;
     since: number;
     until: number;
-  }) => HistoryAction[];
+  }) => Promise<HistoryAction[]>;
   /**
    * Every site the in-app browser has cookies, site data or visits for,
    * read from its profile and history, which only the app can open: `window
@@ -595,33 +706,16 @@ export interface WorkspaceConfig {
   browserHasSiteData?: (addresses: readonly string[]) => Promise<boolean>;
   /**
    * What the `printers` commands need of the app: Chromium to turn a page
-   * into the PDF it prints, and PDFium to show each page as a picture.
-   * Absent where no app is behind the workspace.
+   * into the PDF it prints, and on Windows to print a page. Absent where no
+   * app is behind the workspace.
    */
   printing?: {
     /** A page as the PDF Chromium prints from it: its CSS page size, no margins of Chromium's own. */
     pdfOfPage: (hostPath: string) => Promise<Uint8Array>;
     /**
-     * Each page of a PDF as a PNG at `dpi`, with its size in points, whether
-     * anything on it is in color, and the box around everything drawn on it
-     * (points from its top left corner; absent on a blank page).
-     */
-    pagePictures: (
-      pdf: Uint8Array,
-      dpi: number,
-    ) => Promise<
-      {
-        color: boolean;
-        height: number;
-        ink?: { bottom: number; left: number; right: number; top: number };
-        png: Uint8Array;
-        width: number;
-      }[]
-    >;
-    /**
-     * Prints an HTML page or a PDF on Windows with no dialog, through
-     * Chromium, each page laid on the paper at its size (`paper` in points),
-     * resolving once Windows has the job.
+     * Prints an HTML page on Windows with no dialog, through Chromium, each
+     * page laid on the paper at its size (`paper` in points), resolving once
+     * Windows has the job.
      */
     printSilently: (job: {
       copies: number;
@@ -756,9 +850,39 @@ export interface WorkspaceConfig {
   }) => Promise<SessionMessageDataPart.GuideStepDataPart | undefined>;
   /**
    * Paces the model proxy's requests to our own platform under what it
-   * admits at once and a minute, shared with the app's other hosted calls.
+   * admits at once and a minute, shared with the app's other hosted calls
+   * (`HostedLimiter`), by lease.
    */
-  hostedLimiter?: HostedLimiter;
+  hostedLimiter?: HostedLeases;
+  /**
+   * Told of a web search our platform refused for the account's plan, so
+   * the plan's status is read again (`platformWebSearch`).
+   */
+  noteHostedRefusal?: (refusal: PlatformRefusal) => void;
+  /**
+   * Told whenever the window a provider reports serving a model in changes,
+   * as a Claude account's Claude Code says at the end of a turn, so the
+   * model picker main serves shows that window (`noteReportedContextLength`).
+   */
+  noteReportedContextLength?: (
+    model: { params: { providerConfigId: string }; providerId: string },
+    tokens: number,
+  ) => void;
+  /**
+   * Told whenever a Claude account's Claude Code says Fast is off for a
+   * connection, or on again (`undefined`), so the model picker main serves
+   * offers what the account can run (`noteReportedFastMode`).
+   */
+  noteReportedFastMode?: (
+    providerConfigId: string,
+    disabledReason: string | undefined,
+  ) => void;
+  /**
+   * What a web search through the platform is sent with, asked for each
+   * search (`platformWebSearch`); undefined while no one is signed in to
+   * Instrument.
+   */
+  platformSearchRequest?: () => Promise<PlatformSearchRequest | undefined>;
   /** Told about each hosted request our platform refused (no plan, a spent window). */
   reportPlatformRefusal?: ReportPlatformRefusal;
   /**
@@ -769,7 +893,7 @@ export interface WorkspaceConfig {
    * the report goes on its own; the rest is then left unsaid.
    */
   reportUnseenError?: (
-    error: Error,
+    error: unknown,
     about: {
       context?: CaptureContext;
       shown?: {
@@ -780,7 +904,7 @@ export interface WorkspaceConfig {
         title: string;
       };
     },
-  ) => Promise<void>;
+  ) => void;
   registryDir: AbsolutePath;
   rootDir: WorkspaceDir;
   /**

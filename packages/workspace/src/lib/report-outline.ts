@@ -19,7 +19,7 @@ import {
 } from "just-bash";
 
 /** The most of a tool's error a report keeps: its end, where the error is. */
-export const OUTLINE_KEPT_OUTPUT = 2000;
+const OUTLINE_KEPT_OUTPUT = 2000;
 
 /** A quoted word in a command longer than this goes as its length. */
 const LONG_WORD = 80;

@@ -1,3 +1,4 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { platformApiBaseUrl } from "@/electron-main/platform-api/base-url";
 import { getPlatformApiHeaders } from "@/electron-main/platform-api/headers";
 import {
@@ -6,12 +7,13 @@ import {
   subscriptionAddress,
 } from "@/electron-main/lib/get-signed-in-user";
 import { hasToken } from "@/electron-main/platform-api/utils";
-import { AIGatewayModelURI } from "@instrument-org/ai-gateway";
+import { AIGatewayModelURI } from "@instrument-org/ai-gateway/electron";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { getMachinePreferences } from "@/electron-main/stores/machine/preferences";
 import { getProblemsStore } from "@/electron-main/stores/machine/problems";
 import { lastKnownSystemProxyFor } from "@/electron-main/lib/system-proxy";
 import { appsReady } from "@/electron-main/lib/apps";
+import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
 import {
   FEEDBACK_ACTIONS_MS,
   FEEDBACK_TOO_LARGE,
@@ -36,20 +38,7 @@ import {
   type ExceptionEvent,
   formatExceptionEvent,
 } from "@instrument-org/shared/exceptions";
-import {
-  type Action,
-  chatDir,
-  type ChatId,
-  chatIds,
-  chatModelURI,
-  chatSessions,
-  chatStartedWithApp,
-  listMemories,
-  memoryDir,
-  namedAppAccounts,
-  readActions,
-  runningDevicesFolder,
-} from "@instrument-org/workspace/electron";
+import { type Action, type ChatId } from "@instrument-org/workspace/electron";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -57,6 +46,8 @@ import path from "node:path";
 import { z } from "zod";
 
 import { createScopedLogger, getMainLogFilePath } from "./electron-logger";
+import { mainDevicesFolder } from "./main-place";
+import { hostClient, isWorkspaceNotStarted } from "./workspace-host-client";
 import { workspaceCloudService } from "./workspace-cloud";
 import { listExceptionEvents } from "./exception-store";
 import { describeGpuDrawing, gpuFallbackAt } from "./gpu-drawing";
@@ -84,7 +75,7 @@ import {
   FEEDBACK_LOG_PATH,
   jsonBytes,
   redactEvent,
-} from "./feedback-description";
+} from "./feedback-report";
 import createFeedbackWorker from "./feedback-description-worker?nodeWorker";
 
 const log = createScopedLogger("ProblemReports");
@@ -120,7 +111,9 @@ export async function pendingProblemsAsShown(): Promise<PendingProblem[]> {
     return shown;
   }
   const known = await reportAccounts();
-  return shown.map((problem) => redactProblem(problem, known));
+  return await Promise.all(
+    shown.map((problem) => redactProblem(problem, known)),
+  );
 }
 
 /**
@@ -129,7 +122,7 @@ export async function pendingProblemsAsShown(): Promise<PendingProblem[]> {
  * query, and Show details never shows it, so it is redacted as the log is.
  */
 export async function reportTitleAsSent(title: string): Promise<string> {
-  return reportRedactor(await reportAccounts()).log(title);
+  return (await reportRedactor(await reportAccounts())).log(title);
 }
 
 /**
@@ -151,11 +144,11 @@ export async function reportAccounts(): Promise<
   };
 }
 
-function redactProblem<T extends NewProblem>(
+async function redactProblem<T extends NewProblem>(
   problem: T,
   { accounts, people }: Pick<ReportKnownValues, "accounts" | "people">,
-): T {
-  const redactor = reportRedactor({ accounts, people });
+): Promise<T> {
+  const redactor = await reportRedactor({ accounts, people });
   return {
     ...problem,
     details: redactor.log(problem.details),
@@ -239,7 +232,7 @@ export type EndedSession = {
  * reloading main ends every session that way, so a hang with no freeze on
  * record is only recorded for a packaged build.
  */
-export function recordEndedSession(session: EndedSession) {
+export async function recordEndedSession(session: EndedSession) {
   if (!session.unclean) {
     return;
   }
@@ -277,7 +270,7 @@ export function recordEndedSession(session: EndedSession) {
           kind: "hang" as const,
           title: "Instrument didn't close properly",
         };
-  const { details, events } = describeProblem({
+  const { details, events } = await describeProblem({
     ended: freeze
       ? `stopped responding, its main thread frozen for ${describeFreeze(freeze)}`
       : crashed
@@ -304,7 +297,7 @@ export function recordEndedSession(session: EndedSession) {
     details,
     events,
     lastAt: session.endedAt,
-    title: reportRedactor({}).text(problem.title),
+    title: (await reportRedactor({})).text(problem.title),
     version: session.previousVersion,
   });
 }
@@ -322,7 +315,7 @@ const windowCrashesRecorded = new Set<string>();
  * once. It waits in Help, and is sent on its own only by the launch-time
  * send when the person turned on sending error reports automatically.
  */
-export function recordWindowCrash({
+export async function recordWindowCrash({
   dump,
   event,
   reason,
@@ -337,7 +330,7 @@ export function recordWindowCrash({
   }
   windowCrashesRecorded.add(fingerprint);
   const crashed = `${reason}${dump ? `, ${describeDump(dump, process.pid)}` : ""}`;
-  const { details, events } = describeProblem({
+  const { details, events } = await describeProblem({
     found: [`windowCrashed: ${crashed}`],
     lead: event,
     surface: "crash",
@@ -348,9 +341,60 @@ export function recordWindowCrash({
     fingerprint,
     kind: "crash",
     lastAt: event.lastAt,
-    title: reportRedactor({}).text(`A window crashed (${crashed})`),
+    title: (await reportRedactor({})).text(`A window crashed (${crashed})`),
     version: app.getVersion(),
     windowOnly: true,
+  });
+}
+
+const hostCrashesRecorded = new Set<string>();
+
+/**
+ * Puts an end of the workspace's host process that was its own fault in
+ * Help: a crash, running out of memory, or the heartbeat's kill of a host
+ * that stopped answering. It carries the last lines the host wrote to
+ * stderr, where V8 says what it ran out of. Once a cause a launch, since
+ * the host is started again and may end the same way; Help counts the
+ * launches.
+ */
+export async function recordHostCrash({
+  exitCode,
+  lines,
+  reason,
+  run,
+}: {
+  exitCode: number | null;
+  lines: readonly string[];
+  reason: string;
+  run: number;
+}) {
+  const fingerprint = `crash:workspace-host:${reason}`;
+  if (hostCrashesRecorded.has(fingerprint)) {
+    return;
+  }
+  hostCrashesRecorded.add(fingerprint);
+  const ended = `${reason}${exitCode === null ? "" : `, code ${exitCode}`}`;
+  const { details, events } = await describeProblem({
+    found: [
+      `workspaceProcessEnded: ${ended}, run ${run}`,
+      ...(lines.length > 0
+        ? [`Last workspace process lines:\n${lines.join("\n")}`]
+        : []),
+    ],
+    surface: "crash",
+  });
+  addPendingProblem({
+    details,
+    events,
+    fingerprint,
+    hostOnly: true,
+    kind: "crash",
+    lastAt: Date.now(),
+    title:
+      reason === "unresponsive"
+        ? `${APP_NAME} stopped responding`
+        : `${APP_NAME} ran into a problem (${ended})`,
+    version: app.getVersion(),
   });
 }
 
@@ -360,8 +404,8 @@ export function recordWindowCrash({
  * offers the report once the app has started again
  * (`pendingProblemsAsShown`), so it never competes with the restart.
  */
-export function recordSlowdown(event: ExceptionEvent) {
-  const { details, events } = describeProblem({
+export async function recordSlowdown(event: ExceptionEvent) {
+  const { details, events } = await describeProblem({
     lead: event,
     surface: "crash",
   });
@@ -433,7 +477,7 @@ export async function sendAutomatically(problem: NewProblem): Promise<boolean> {
     log.info("Holding a report back until the account is known");
     return false;
   }
-  const redacted = redactProblem(problem, { accounts, people });
+  const redacted = await redactProblem(problem, { accounts, people });
   try {
     await sendReport(
       {
@@ -468,7 +512,7 @@ export async function sendAutomatically(problem: NewProblem): Promise<boolean> {
  * secret are taken out of the details and the events. Which account sent it is the reports service's to
  * know, from the token the request carries.
  */
-export function describeProblem({
+export async function describeProblem({
   accounts,
   ended,
   found = [],
@@ -487,7 +531,7 @@ export function describeProblem({
   people?: ReportKnownValues["people"];
   surface: string;
   version?: string;
-}): { details: string; events: ExceptionEvent[] } {
+}): Promise<{ details: string; events: ExceptionEvent[] }> {
   const others = listExceptionEvents()
     .filter((event) => event.fingerprint !== lead?.fingerprint)
     .toSorted((a, b) => b.lastAt - a.lastAt);
@@ -504,7 +548,7 @@ export function describeProblem({
     ...found,
   ].join("\n");
   const tail = readLogLines(LOG_TAIL_BYTES).slice(-LOG_TAIL_LINES);
-  const redactor = reportRedactor({ accounts, people });
+  const redactor = await reportRedactor({ accounts, people });
   const logLines =
     tail.length > 0
       ? ["Last log lines:", redactor.log(tail.join("\n"))].join("\n")
@@ -549,12 +593,11 @@ export function describeProblem({
  * waiting, unless the caller asked), the home folder and the login, every
  * chat's id, and whatever the caller adds.
  */
-function reportKnownValues({
+async function reportKnownValues({
   people = knownSignedInPeople(),
   ...extra
-}: Pick<ReportKnownValues, "accounts" | "memories" | "people">): Omit<
-  ReportKnownValues,
-  "chatId"
+}: Pick<ReportKnownValues, "accounts" | "memories" | "people">): Promise<
+  Omit<ReportKnownValues, "chatId">
 > {
   let login: string | undefined;
   try {
@@ -562,15 +605,16 @@ function reportKnownValues({
   } catch {
     // No user record for this process's uid, as in some containers.
   }
-  let chats: string[] = [];
+  let chats: string[] | undefined;
   try {
-    chats = chatIds();
+    chats = await hostClient().internal.activity.chatIds();
   } catch {
-    // No workspace open yet, as on a report from setup.
+    // No workspace open yet, as on a report from setup, or none answering:
+    // chats stopped, or a run of the host process ended mid-report.
   }
   return {
     ...extra,
-    chatIds: chats,
+    ...(chats ? { chatIds: chats } : { chatIdsUnread: true }),
     computers: [os.hostname(), ...workspaceComputerNames()],
     home: os.homedir(),
     login,
@@ -578,10 +622,10 @@ function reportKnownValues({
   };
 }
 
-function reportRedactor(
+async function reportRedactor(
   values: Pick<ReportKnownValues, "accounts" | "people">,
-): ReportRedactor {
-  return createReportRedactor(reportKnownValues(values));
+): Promise<ReportRedactor> {
+  return createReportRedactor(await reportKnownValues(values));
 }
 
 /**
@@ -626,7 +670,7 @@ function workspaceCloudField(): { workspace?: { syncedBy: string } } {
 function workspaceComputerNames(): string[] {
   try {
     // The local copy, on this computer's disk.
-    const { devicesDir } = runningDevicesFolder();
+    const { devicesDir } = mainDevicesFolder();
     return fs.readdirSync(devicesDir).flatMap((device) => {
       try {
         const file: unknown = JSON.parse(
@@ -840,12 +884,20 @@ export async function describeFeedback(
   chatId: ChatId | undefined,
   onScreen?: OnScreen,
 ): Promise<FeedbackDescription> {
+  const host = hostClient().internal;
   const [{ accounts, people }, memories, actions] = await Promise.all([
     reportAccounts(),
-    listMemories(memoryDir()),
+    // None while chats are stopped, when a report is most likely about that.
+    host.activity.memories().catch((error: unknown) => {
+      if (isWorkspaceNotStarted(error)) {
+        return [];
+      }
+      throw error;
+    }),
     recentActions(),
   ]);
   const drawing = describeGpuDrawing();
+  const chat = chatId && (await chatOfFeedback(chatId));
   return describeInWorker(createFeedbackWorker, {
     about: {
       app: { version: app.getVersion(), packaged: app.isPackaged },
@@ -867,17 +919,12 @@ export async function describeFeedback(
       },
     },
     actions,
-    chat: chatId && {
-      dir: chatDir(chatId),
-      id: chatId,
-      sessions: await chatSessions(chatId),
-      startedWith: await chatStartedWithApp(chatId),
-    },
+    chat,
     events: listExceptionEvents()
       .toSorted((a, b) => b.lastAt - a.lastAt)
       .slice(0, MAX_REPORT_EVENTS)
       .map(withProblemBreadcrumbs),
-    known: reportKnownValues({
+    known: await reportKnownValues({
       accounts,
       memories: memories.map(({ name, text }) => ({ name, text })),
       people,
@@ -890,39 +937,88 @@ export async function describeFeedback(
   });
 }
 
+/**
+ * Where feedback finds the chat it is about; none while no run of the
+ * workspace answers, as while chats are stopped, when the rest of the
+ * report still goes.
+ */
+async function chatOfFeedback(chatId: ChatId) {
+  const host = hostClient().internal;
+  try {
+    return {
+      dir: await host.activity.chatDir({ chatId }),
+      id: chatId,
+      sessions: await host.activity.chatSessions({ chatId }),
+      startedWith: await host.chatInfo.chatStartedWithApp({ chatId }),
+    };
+  } catch (error) {
+    if (isWorkspaceNotStarted(error)) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+/** The model a chat runs on; none for a chat with no model set, or before a workspace runs. */
+async function chatModelOf(
+  chatId: ChatId,
+): Promise<AIGatewayModelURI.Type | undefined> {
+  try {
+    return await hostClient().internal.chatInfo.chatModelURI({ chatId });
+  } catch {
+    return undefined;
+  }
+}
+
 /** What the person did in the app in the last `FEEDBACK_ACTIONS_MS`, oldest first; none before a workspace runs. */
 async function recentActions(): Promise<Action[]> {
   try {
-    return await readActions({ since: Date.now() - FEEDBACK_ACTIONS_MS });
+    return await hostClient().internal.activity.readActions({
+      since: Date.now() - FEEDBACK_ACTIONS_MS,
+    });
   } catch {
     return [];
   }
 }
 
+/** The accounts the host last named for the workspace's apps, this launch. */
+let lastNamedAppAccounts: string[] = [];
+
 /**
  * The accounts the workspace's apps are named with, on this computer and the
  * others, which the prompt names, for the redactor to take out with the person's own: an address as
  * one of `people`, any other account name (a handle, a workspace) in `names`.
+ * While no run of the host answers, as while chats are stopped, the ones it
+ * last named and this computer's own sign-ins, which main keeps.
  */
 async function appAccounts(): Promise<{
   names: string[];
   people: { email: string }[];
 }> {
-  const none = { names: [], people: [] };
   if (!appsReady()) {
-    return none;
+    return { names: [], people: [] };
   }
+  let accounts: string[];
   try {
-    const accounts = await namedAppAccounts();
-    return {
-      names: accounts.filter((account) => !account.includes("@")),
-      people: accounts
-        .filter((account) => account.includes("@"))
-        .map((email) => ({ email })),
-    };
+    accounts = await hostClient().internal.appConnections.namedAppAccounts();
+    lastNamedAppAccounts = accounts;
   } catch {
-    return none;
+    const here = await appConnectionStore.list().catch(() => ({}));
+    accounts = [
+      ...new Set([
+        ...lastNamedAppAccounts,
+        ...Object.values(here).flatMap(({ account }) =>
+          account === undefined ? [] : [account],
+        ),
+      ]),
+    ];
   }
+  return {
+    names: accounts.filter((account) => !account.includes("@")),
+    people: accounts
+      .filter((account) => account.includes("@"))
+      .map((email) => ({ email })),
+  };
 }
 
 /** The breadcrumb levels feedback's recent errors keep. */
@@ -953,9 +1049,7 @@ export async function feedbackReplyAddress(
   if (hasToken()) {
     return null;
   }
-  const model = chatId
-    ? await chatModelURI(chatId).catch(() => undefined)
-    : undefined;
+  const model = chatId ? await chatModelOf(chatId) : undefined;
   const parsed = model ? AIGatewayModelURI.parse(model) : undefined;
   return {
     address: subscriptionAddress(

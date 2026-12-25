@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { DEVICE_ID_PATTERN } from "../records/device-id";
 import { watchedFolderGone } from "../watched-folder-gone";
+import { type Watcher, watch } from "../watcher-worker/client";
 
 const DEVICE_FOLDER = new RegExp(`^${DEVICE_ID_PATTERN}$`);
 
@@ -89,9 +90,9 @@ function watchOne(
   onEvent: (filename: null | string) => void,
   onError: (error: unknown) => void,
 ): () => void {
-  let watcher: fs.FSWatcher;
+  let watcher: Watcher;
   try {
-    watcher = fs.watch(dir, options, (_event, filename) => {
+    watcher = watch(dir, options, (_event, filename) => {
       if (watchedFolderGone(dir, filename)) {
         onError(new Error(`${dir} is gone`));
         watcher.close();

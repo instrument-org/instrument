@@ -7,6 +7,8 @@ import {
   FeatureNameSchema,
   type Features,
   FeaturesSchema,
+  RETIRED_FEATURE_NAMES,
+  type RetiredFeatureName,
 } from "@/shared/features";
 import {
   AIGatewayModelURI,
@@ -18,6 +20,7 @@ import {
   SearchEngineIdSchema,
 } from "@/shared/search-engines";
 import Store from "@/electron-main/stores/store";
+import { omit } from "radashi";
 import { z } from "zod";
 
 // "unfocused" notifies only when Instrument is not the active window, and
@@ -43,6 +46,20 @@ function featuresAllOff(): Features {
   return FeaturesSchema.parse(
     Object.fromEntries(FeatureNameSchema.options.map((name) => [name, false])),
   );
+}
+
+/** The retired flags a stored `features` has, as they were stored. */
+function retiredFeaturesOf(
+  stored: Record<string, unknown>,
+): Partial<Record<RetiredFeatureName, boolean>> {
+  const kept: Partial<Record<RetiredFeatureName, boolean>> = {};
+  for (const name of RETIRED_FEATURE_NAMES) {
+    const value = stored[name];
+    if (typeof value === "boolean") {
+      kept[name] = value;
+    }
+  }
+  return kept;
 }
 
 /**
@@ -87,13 +104,14 @@ export const WorkspacePreferencesSchema = z.object({
    * for the workspace like the rest of these, and one file is one read, one
    * write and one event. Read flag by flag, so a file from a build with
    * fewer flags keeps the ones it has, and one this build does not know is
-   * dropped.
+   * dropped, except a retired one an earlier build still reads
+   * (`RETIRED_FEATURE_NAMES`), which every write keeps as it was stored.
    */
   features: z
     .record(z.string(), z.unknown())
     .catch({})
-    .transform((stored) =>
-      FeaturesSchema.parse({
+    .transform((stored) => ({
+      ...FeaturesSchema.parse({
         ...featuresAllOff(),
         ...Object.fromEntries(
           Object.entries(stored).filter(
@@ -103,7 +121,8 @@ export const WorkspacePreferencesSchema = z.object({
           ),
         ),
       }),
-    ),
+      ...retiredFeaturesOf(stored),
+    })),
   // Whether the app keeps a history of what the person does in it: the
   // action log, the browser history's visits and the files opened, and the
   // AI requests; see `mayKeepHistory` in the workspace's config.
@@ -225,16 +244,19 @@ export function setDefaultModelURI(
 export function getWorkspaceFeatures(): Features {
   return FeaturesSchema.parse({
     ...featuresAllOff(),
-    ...getWorkspacePreferences().get("features"),
+    ...omit(getWorkspacePreferences().get("features"), RETIRED_FEATURE_NAMES),
   });
 }
 
+/** Turns one flag on or off, keeping the retired ones as they were stored. */
 export function setWorkspaceFeature(
   feature: FeatureName,
   enabled: boolean,
 ): void {
-  getWorkspacePreferences().set("features", {
+  const preferences = getWorkspacePreferences();
+  preferences.set("features", {
     ...getWorkspaceFeatures(),
+    ...retiredFeaturesOf(preferences.get("features")),
     [feature]: enabled,
   });
 }

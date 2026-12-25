@@ -1,10 +1,11 @@
-import { mediaModelCache } from "@/electron-main/stores/machine/media-model-cache";
 import {
-  AIGatewayImageModel,
-  type ImageModelCache,
-} from "@instrument-org/ai-gateway";
+  type DiskMediaModelCache,
+  mediaModelCache,
+} from "@/electron-main/stores/machine/media-model-cache";
+import { AIGatewayImageModel } from "@instrument-org/ai-gateway/electron";
 
-export const diskImageModelCache: ImageModelCache = mediaModelCache({
-  model: AIGatewayImageModel.Schema,
-  name: "image-model-cache",
-});
+export const diskImageModelCache: DiskMediaModelCache<AIGatewayImageModel.Type> =
+  mediaModelCache({
+    model: AIGatewayImageModel.Schema,
+    name: "image-model-cache",
+  });

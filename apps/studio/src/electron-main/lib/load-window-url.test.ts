@@ -61,9 +61,10 @@ describe("loadWindowURL", () => {
     );
   });
 
+  // The name is empty where the other navigation came before this one began.
   it("treats a load superseded by another navigation as routine", async () => {
     const { webContents } = createFakeWebContents(
-      Promise.reject(createLoadError("ERR_ABORTED", -3)),
+      Promise.reject(createLoadError("", -3)),
     );
 
     loadWindowURL(webContents, "http://localhost:5173/renderer/index.html#/");

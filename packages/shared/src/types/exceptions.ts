@@ -1,3 +1,5 @@
+import type { Breadcrumb } from "../exceptions/schema";
+
 /**
  * What the code capturing an exception knows about it, beyond the error
  * itself. Every key is optional: a bare capture is complete, since the event
@@ -7,6 +9,12 @@
 export type CaptureContext = {
   /** Which part of the app it was in, where that is not the binding's own. */
   area?: string;
+  /**
+   * What happened just before in the process the error was captured in,
+   * where that is not the one building the event (the workspace's host
+   * process): put beside the builder's own, by time.
+   */
+  breadcrumbs?: readonly Breadcrumb[];
   chatId?: string;
   /** The React component stack an error boundary saw. */
   componentStack?: string;

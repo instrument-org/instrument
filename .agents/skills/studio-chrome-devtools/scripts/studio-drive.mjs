@@ -77,6 +77,9 @@
 //
 // `--inspect <port>` also opens the main process's V8 inspector on that port,
 // which is what `main-stalls.mjs` measures the main thread through.
+// `--inspect-host <port>` opens the workspace host process's on its own port
+// (`INSTRUMENT_INSPECT_HOST`), and holds off the heartbeat's kill of a host
+// a debugger has stopped.
 //
 // `--own-privacy` (macOS) boots an instance macOS answers with its own privacy
 // grants rather than the terminal's, which otherwise hand it Full Disk Access,
@@ -99,6 +102,13 @@
 //
 //   node studio-drive.mjs boot --purpose "document viewer" --workspace documents
 //   node studio-drive.mjs shot task.png --workspace documents
+//
+// `--feature <name>[,<name>=off]` turns a Labs flag on (or off) in a fixture's
+// workspace preferences before the boot, as Settings › Labs would, for a
+// flag that takes effect only after a restart. The flag keeps its last
+// setting across boots that do not name it.
+//
+//   node studio-drive.mjs boot --purpose "run cards" --workspace documents --feature run_cards
 //
 // `--clean-room <name>` boots a blank workspace instead, as a second process on
 // the developer's own application data pinned with INSTRUMENT_WORKSPACE: the
@@ -167,6 +177,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { DEV_INSTANCE_COLORS } from "../../../../apps/studio/src/shared/dev-instance-colors.ts";
 import { SETUP_STEPS } from "../../../../apps/studio/src/shared/setup.ts";
 import { registerStub } from "./drive/model-stub.mjs";
+import { endTree, treeAlive } from "./drive/process-tree.mjs";
 import {
   callRpc,
   CHECKOUT_KEY,
@@ -258,12 +269,14 @@ const FLAGS = new Set([
   "--close",
   "--depth",
   "--double",
+  "--feature",
   "--file",
   "--fresh",
   "--frozen",
   "--hot",
   "--idle",
   "--inspect",
+  "--inspect-host",
   "--keep-tabs",
   "--new-tab",
   "--no-model",
@@ -435,7 +448,7 @@ function touchFixture(name) {
  * fixture has changed since last time. `dirName` names the directory when it
  * is not the fixture's own (a scenario's).
  */
-function prepareWorkspace(name, { dirName = name, fresh, keepTabs }) {
+function prepareWorkspace(name, { dirName = name, features, fresh, keepTabs }) {
   reapStaleWorkspaces();
 
   const { home, userDataDir } = fixtureDirs(dirName);
@@ -459,8 +472,44 @@ function prepareWorkspace(name, { dirName = name, fresh, keepTabs }) {
   if (machineDir) {
     repinSettings(name, machineDir);
   }
+  if (features) {
+    if (!machineDir) {
+      fail(
+        `--feature found no machine folder for the ${name} fixture's workspace, which the app makes on its first boot. Boot it once without --feature, stop it, then boot with it.`,
+      );
+    }
+    setFeatures(machineDir, features);
+  }
 
   return { home, tasks: result.tasks, userDataDir };
+}
+
+/**
+ * Sets Labs flags in the workspace's preferences (`preferences.json` in its
+ * machine folder, `features`), each `name` on or `name=off` off, merged over
+ * what is there.
+ */
+function setFeatures(machineDir, features) {
+  const file = path.join(machineDir, "preferences.json");
+  let current = {};
+  try {
+    current = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    // Not written yet: the flags are the whole file.
+  }
+  const set = Object.fromEntries(
+    features
+      .split(",")
+      .filter(Boolean)
+      .map((entry) => {
+        const [name, value] = entry.split("=");
+        return [name, value !== "off"];
+      }),
+  );
+  writeFileSync(
+    file,
+    `${JSON.stringify({ ...current, features: { ...current.features, ...set } }, undefined, "\t")}\n`,
+  );
 }
 
 /**
@@ -1647,10 +1696,12 @@ async function cmdBoot(
   {
     account: accountFile,
     built,
+    features,
     fresh,
     frozen,
     hot,
     inspect,
+    inspectHost,
     keepTabs,
     noModel,
     ownPrivacy,
@@ -1671,6 +1722,9 @@ async function cmdBoot(
     fail(
       "--with-sign-ins copies your sign-ins into a fixture (--workspace) or a clean room (--clean-room). Your own workspace has them already, and a scenario names its own (signIns in its file).",
     );
+  }
+  if (features && !WORKSPACE) {
+    fail("--feature sets a flag in a fixture's workspace (--workspace).");
   }
   if (withSignIns && accountFile) {
     fail("Pass --with-sign-ins or --account, not both: each brings the session the instance runs on.");
@@ -1813,7 +1867,7 @@ async function cmdBoot(
     refuseWhenDiskIsLow();
   }
   const workspace = WORKSPACE
-    ? prepareWorkspace(WORKSPACE, { dirName: FIXTURE_DIR, fresh, keepTabs })
+    ? prepareWorkspace(WORKSPACE, { dirName: FIXTURE_DIR, features, fresh, keepTabs })
     : undefined;
   if (CLEAN_ROOM && fresh) {
     for (const dir of [
@@ -1917,6 +1971,7 @@ async function cmdBoot(
         // Set by some editor integrations; leaving it on makes Electron run as
         // plain Node and exit without ever opening a window.
         ELECTRON_RUN_AS_NODE: undefined,
+        INSTRUMENT_INSPECT_HOST: inspectHost,
         NODE_OPTIONS: "--enable-source-maps",
         // `pnpm run` puts these in front of PATH, and a booted app inherits it
         // all the way down to the commands an agent runs. Kept identical so a
@@ -2150,32 +2205,17 @@ async function cmdStop() {
   if (!session) {
     return { stopped: false };
   }
-  const groupAlive = () => {
-    try {
-      process.kill(-session.pid, 0);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  const signal = (name) => {
-    try {
-      // The dev server is the process group leader; the Electron app is its child.
-      process.kill(-session.pid, name);
-    } catch {
-      // Already gone.
-    }
-  };
+  // The dev server leads the tree; the Electron app is its child.
   const settled = async (ms) => {
     for (const end = Date.now() + ms; Date.now() < end; ) {
-      if (!groupAlive() && !(await isPortLive(session.port))) {
+      if (!treeAlive(session.pid) && !(await isPortLive(session.port))) {
         return true;
       }
       await sleep(200);
     }
     return false;
   };
-  signal("SIGTERM");
+  endTree(session.pid, { port: session.port });
   if (session.standIn?.pid) {
     try {
       process.kill(session.standIn.pid, "SIGTERM");
@@ -2185,7 +2225,7 @@ async function cmdStop() {
   }
   let forced = false;
   if (!(await settled(10_000))) {
-    signal("SIGKILL");
+    endTree(session.pid, { force: true });
     forced = true;
     await settled(5000);
   }
@@ -2587,10 +2627,12 @@ try {
         await cmdBoot(flag(argv, "--port"), {
           account: flag(argv, "--account"),
           built: flag(argv, "--built"),
+          features: flag(argv, "--feature"),
           fresh: argv.includes("--fresh"),
           hot: argv.includes("--hot"),
           frozen: argv.includes("--frozen"),
           inspect: flag(argv, "--inspect"),
+          inspectHost: flag(argv, "--inspect-host"),
           keepTabs: argv.includes("--keep-tabs"),
           noModel: argv.includes("--no-model"),
           ownPrivacy: argv.includes("--own-privacy"),
@@ -2647,6 +2689,17 @@ try {
   }
   process.exitCode = 1;
 }
+
+// The command is over once its result is written. Electron on Linux can answer
+// the close frame of the connection `boot` holds and leave the connection
+// open, and Node's WebSocket waits for the app to end it, so without this the
+// process stays up after printing its result.
+await Promise.all(
+  [process.stdout, process.stderr].map(
+    (stream) => new Promise((resolve) => stream.write("", resolve)),
+  ),
+);
+process.exit();
 
 /**
  * Says so when the app has reloaded since the last command ran against it.

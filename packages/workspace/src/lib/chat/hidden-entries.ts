@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import { promisify } from "node:util";
 
 import { MAC_CUSTOM_ICON } from "../system-clutter";
+import { windowsSystemProgram } from "../windows-system-program";
 
 const run = promisify(execFile);
 
@@ -75,7 +76,7 @@ export async function hiddenEntryNames(
 async function askWindows(folder: string): Promise<ReadonlySet<string>> {
   try {
     const { stdout } = await run(
-      "cmd.exe",
+      windowsSystemProgram("cmd"),
       ["/d", "/u", "/c", `dir /b /a:h "${folder}"`],
       {
         encoding: "buffer",

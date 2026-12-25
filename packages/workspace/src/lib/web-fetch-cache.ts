@@ -44,8 +44,8 @@ const TTL_MS = ms(`${CACHE_TTL_SECONDS} seconds`);
  * character and anything else at two. Four million characters split across
  * sixteen entries measured 3.9 MB of heap as ASCII and 7.8 MB with every
  * character outside Latin-1, so 8 MB is the real worst case and the typical
- * case is half of it. Both are noise beside an Electron main process, and both
- * are bounded rather than growing.
+ * case is half of it. Both are noise beside the workspace host's heap, which
+ * is capped at 2 GB, and both are bounded rather than growing.
  */
 const MAX_CHARACTERS = 4_000_000;
 

@@ -22,6 +22,9 @@ const config: KnipConfig = {
   // exports it never uses included, so its releases apply to them.
   ignoreIssues: {
     "packages/electron-chrome-*/src/**": ["exports", "types", "enumMembers"],
+    // Vitest loads each in place of the package it is named after, so the
+    // package's importers read these exports.
+    "packages/workspace/__mocks__/*": ["exports", "types"],
   },
   // Namespace members are exported for organization (see AGENTS.md), not always
   // consumed cross-file. knip 5 did not check them; keep that scope under knip 6.
@@ -109,6 +112,9 @@ const config: KnipConfig = {
     },
     "packages/typescript-config": {},
     "packages/workspace": {
+      // Its entries are what Studio may import, so an export nothing imports
+      // is reported there too.
+      includeEntryExports: true,
       // The eval and script trees are reached through package.json scripts, which
       // knip drops in production mode; name them so only tests get dropped there.
       // The default run calls `evals/cli.ts!` redundant for that reason: keep it.
@@ -127,6 +133,8 @@ const config: KnipConfig = {
         "scripts/*.ts!",
         // Started by path as the Mac apps' stand-in server, by the tests and the evals.
         "src/test/helpers/mac-apps-stand-in.ts",
+        // Run by path through `studio-drive run`, by the same-behavior check's Studio mode.
+        "evals/same-behavior/driver.ts",
       ],
       ignore: ["fixtures/**/*", "evals/fixtures/**/*"],
       ignoreBinaries: [
@@ -134,6 +142,7 @@ const config: KnipConfig = {
         "reg.exe", // Windows' registry tool, for the build the MXC canary's verdict is kept per (src/lib/mxc-canary.ts)
         "mkfifo", // Makes the FIFO a tier B uutils file must not be (unsandboxed-uutils-operand.test.ts)
         "chflags", // macOS tool that locks the file the locked-file eval case writes to (evals/cases/permissions.ts)
+        "diff", // Shows how two runs of the same-behavior check differ (evals/same-behavior/compare.ts)
         "openssl", // Makes the certificate the evals' site stand-ins serve (evals/lib/site-stand-ins.ts)
         "uv", // Finds a managed Python for the instrument module's test (src/lib/capabilities/python-runtime.test.ts)
         "msiexec", // Windows Installer, which unpacks the LibreOffice MSI (src/lib/office/unpack.ts)

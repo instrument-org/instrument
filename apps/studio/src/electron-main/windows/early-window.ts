@@ -22,6 +22,7 @@ import {
   isHeldOffScreen,
   putOnScreen,
 } from "@/electron-main/windows/on-screen";
+import { workspaceQuitIsHandled } from "@/electron-main/lib/workspace-quit-handled";
 import { setTrafficLightForZoom } from "@/electron-main/windows/traffic-lights";
 import { WINDOW_CARD_GAP } from "@/shared/constants";
 import { app, BrowserWindow } from "electron";
@@ -82,6 +83,7 @@ export function showEarlyWindow() {
   }
   early.letGo = holdThroughBoot(window, {
     canFocus: () => !isHeldOffScreen(window),
+    quitIsHandled: workspaceQuitIsHandled,
   });
   logBootMark(`window ${id} on screen`);
 }

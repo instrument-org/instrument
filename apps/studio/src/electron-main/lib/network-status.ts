@@ -6,12 +6,12 @@ import {
   type Reachability,
   startPlatformApiReachability,
 } from "@/electron-main/platform-api/reachability";
+import { postToHost } from "@/electron-main/lib/workspace-host-client";
 import { publisher } from "@/electron-main/rpc/publisher";
 import {
   type NetworkStatus,
   NetworkStatusSchema,
 } from "@/shared/network-status";
-import { noteConnection } from "@instrument-org/workspace/electron";
 import { app, net, powerMonitor } from "electron";
 import ms from "ms";
 
@@ -130,7 +130,11 @@ function update() {
   const previous = status;
   status = next;
   // An Instrument server that does not answer is not the computer offline.
-  noteConnection(next !== "offline");
+  postToHost({
+    at: Date.now(),
+    connected: next !== "offline",
+    type: "noteConnection",
+  });
   logger.info(
     `Network status ${previous} -> ${next} (system ${isOnline ? "online" : "offline"}, platform API ${platformApi})`,
   );

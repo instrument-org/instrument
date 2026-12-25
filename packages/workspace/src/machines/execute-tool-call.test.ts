@@ -527,7 +527,7 @@ describe("executeToolCallMachine", () => {
   ])(
     "reports a result that was not saved $reports times, for $cause.message",
     async ({ cause, reports }) => {
-      const reportUnseenError = vi.fn(() => Promise.resolve());
+      const reportUnseenError = vi.fn();
       setWorkspaceConfig({ ...getWorkspaceConfig(), reportUnseenError });
       const part = createShellCommandPart("pnpm install");
       await ChatWrites.savePart(part, taskConfig);

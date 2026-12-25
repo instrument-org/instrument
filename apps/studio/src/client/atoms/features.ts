@@ -9,8 +9,6 @@ const defaultFeatures: Features = {
   frame_profiler: false,
   guides: false,
   other_computers: false,
-  workspace_process: false,
-  scheduled_chats: false,
 };
 
 async function listen(

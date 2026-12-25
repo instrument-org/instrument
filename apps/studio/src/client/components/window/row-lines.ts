@@ -182,6 +182,7 @@ const STOPPED_FOR_LINES = {
   closing: "Interrupted",
   payment: "Payment failed",
   plan: "Needs a plan",
+  restarted: "Interrupted",
   usage: "Limit reached",
 } as const;
 

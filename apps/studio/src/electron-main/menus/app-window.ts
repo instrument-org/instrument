@@ -649,8 +649,6 @@ type OpenWindowRow = {
 export interface WindowMenuActions {
   canMerge: boolean;
   canReopenClosed: boolean;
-  /** Whether scheduled chats are on, which adds New Scheduled Chat… under New Tab Group. */
-  hasScheduledChats: boolean;
   /** Whether the focused window has something to act on for a chord's item (`isMenuItemAnswered`); the rest are gray. */
   isAnswered: (id: WindowShortcutId | undefined) => boolean;
   mergeAll: () => void;
@@ -689,16 +687,12 @@ export function createAppWindowMenu(
     // keep them.
     submenu: [
       ...menuItems(FILE_CHORDS.slice(0, 1), windows),
-      ...(windows.hasScheduledChats
-        ? [
-            {
-              click: () => {
-                windows.openNewScheduledChat();
-              },
-              label: "New Scheduled Chat…",
-            },
-          ]
-        : []),
+      {
+        click: () => {
+          windows.openNewScheduledChat();
+        },
+        label: "New Scheduled Chat…",
+      },
       ...menuItems(TAB_CHORDS.slice(0, 1), windows),
       {
         ...resolvedMenuShortcut(WINDOW_MENU_SHORTCUTS.newWindow),

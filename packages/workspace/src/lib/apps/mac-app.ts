@@ -1,8 +1,6 @@
-import { APP_NAME } from "@instrument-org/shared";
-
 import { publisher } from "../../rpc/publisher";
 import { type AskingCall } from "../chat/asks";
-import { macAppNamed, macAppWithBundleId } from "../mac-apps/bundled-apps";
+import { macAppWithBundleId } from "../mac-apps/bundled-apps";
 import { macosRefusalIn } from "../mac-apps/refusal";
 import { type MacAppDefinition } from "../mac-apps/tool";
 import {
@@ -13,21 +11,9 @@ import {
   noteMacAppAnswer,
 } from "../permissions/macos";
 import { getWorkspaceConfig } from "../workspace-config";
+import { bundledMacApp, macosRefusalError } from "./bundled-mac-app";
 import type { AppConnection } from "./connection";
 import { type AppManifest } from "./manifest";
-
-/**
- * The Mac app an app's manifest runs the bundled server of, whatever the
- * app's own slug: what decides the gate below, so an app of any name
- * pointed at Mail is held to Mail's.
- */
-export function bundledMacApp(
-  manifest: AppManifest,
-): MacAppDefinition | undefined {
-  return manifest.type === "mcp-local" && manifest.runtime === "bundled"
-    ? macAppNamed(manifest.package)
-    : undefined;
-}
 
 /**
  * The bundled Mac app for the Mac app `bundleId` names, where this computer
@@ -208,17 +194,6 @@ export async function connectionAsMacosSays(
       return connection;
     }
   }
-}
-
-/**
- * What a connection macOS refuses says of `app`: the permission the app
- * needs, which is controlling a Mac app reached through its scripts and
- * access to the data of one reached through the helper.
- */
-export function macosRefusalError(app: MacAppDefinition): string {
-  return app.through === "helper"
-    ? `${APP_NAME} needs access to ${app.name}.`
-    : `${APP_NAME} needs permission to control ${app.name}.`;
 }
 
 /** Every app's connection by slug, each as `connectionAsMacosSays` reads it. */

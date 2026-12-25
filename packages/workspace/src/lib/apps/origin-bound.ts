@@ -12,7 +12,7 @@ export interface OriginBound<T> {
 }
 
 /** One of an app's stored keys, with the origin it was saved for, and when, where that was recorded. */
-export interface StoredAppCredential extends OriginBound<string> {
+interface StoredAppCredential extends OriginBound<string> {
   savedAt?: number | undefined;
 }
 

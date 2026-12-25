@@ -18,7 +18,6 @@ import {
 import { runtimeLayout } from "../runtime-dir";
 import { withRaisedAsks } from "../shell-commands/raised-asks";
 import {
-  recordWindowPicture,
   type WindowPictures,
   withWindowPictures,
 } from "../shell-commands/window-pictures";
@@ -156,8 +155,8 @@ const picture = defineCapability({
   input: z.object({}),
   name: "test.picture",
   output: z.object({}),
-  run: () => {
-    recordWindowPicture(PICTURE);
+  run: (_input, ctx) => {
+    ctx.windowPicture(PICTURE);
     return Promise.resolve({});
   },
   summary: "Takes a picture.",

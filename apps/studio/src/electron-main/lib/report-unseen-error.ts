@@ -42,7 +42,7 @@ export async function reportUnseenError(
   const event = buildMainExceptionEvent(error, context);
   recordExceptionEvent(event);
   const problem = {
-    ...describeProblem({ lead: event, surface: "error" }),
+    ...(await describeProblem({ lead: event, surface: "error" })),
     fingerprint: `error:${event.fingerprint}`,
     kind: "error" as const,
     lastAt: event.lastAt,

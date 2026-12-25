@@ -2,23 +2,37 @@ import {
   type ActionInput,
   type LoggedAction,
   LoggedActionSchema,
-  recordAction,
 } from "@instrument-org/workspace/electron";
+import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import { RECORD_ACTION_CHANNEL, WINDOW_ACTION_KINDS } from "@/shared/actions";
 import { ipcMain } from "electron";
 
+import { captureServerException } from "./capture-server-exception";
 import { writeDevLogEntry } from "./dev-file-logger";
+import { hostClient, isWorkspaceNotStarted } from "./workspace-host-client";
 
 /**
  * Records one thing the person did in the app in the running workspace's
  * action log. A development run also writes it to the dev log under scope
  * `Actions`, so a reader of that log sees what the person did between the
- * main process's own lines. Answers whether a workspace was running to
- * take it (`recordAction`). Never throws.
+ * main process's own lines. Answers whether a workspace had started to
+ * take it. Never throws; one that finds no workspace running, as once its
+ * process stopped for good, is dropped.
  */
 export function recordPersonAction(action: ActionInput): boolean {
   writeDevLogEntry("info", [action], { scope: "Actions" });
-  return recordAction(action);
+  let host: HostClient;
+  try {
+    host = hostClient();
+  } catch {
+    return false;
+  }
+  host.internal.activity.recordAction({ action }).catch((error: unknown) => {
+    if (!isWorkspaceNotStarted(error)) {
+      captureServerException(error);
+    }
+  });
+  return true;
 }
 
 /** An update installed since this computer last ran the app, until a workspace's log takes it. */

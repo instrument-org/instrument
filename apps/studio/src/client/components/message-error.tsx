@@ -11,6 +11,7 @@ import {
 import {
   type ChatId,
   describeMessageError,
+  isRestartedOn,
   type SessionMessage,
 } from "@instrument-org/workspace/client";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
@@ -175,6 +176,9 @@ export function MessageError({
   if (draws === "cut-off") {
     return (
       <AppClosedLine
+        // A transcript's reply carries its parts, which this prop's type
+        // leaves out; a call a restart cut off is read from them.
+        isRestart={isRestartedOn({ parts: [], ...message })}
         onContinue={
           isAgentRunning || chatStatus === "stopped" || !onRunAgain
             ? undefined
@@ -801,17 +805,22 @@ function providerSentence(error: MessageErrorData): string {
 }
 
 /**
- * A reply the app closed on, by a quit or a crash, with the way on: the turn
- * runs again from where its records end, only when the person asks.
+ * A reply the app closed on, by a quit or a crash, or that chats restarting
+ * ended while the window stayed open (`isRestart`), with the way on: the
+ * turn runs again from where its records end, only when the person asks.
  */
 function AppClosedLine({
+  isRestart,
   onContinue,
 }: {
+  isRestart: boolean;
   onContinue: (() => void) | undefined;
 }) {
   return (
     <StopRow mark={<PauseCircleIcon />}>
-      {APP_NAME} closed before this reply finished.
+      {isRestart
+        ? `${APP_NAME} ran into a problem before this reply finished.`
+        : `${APP_NAME} closed before this reply finished.`}
       {onContinue && (
         <Button
           className="-my-1 font-medium text-foreground"

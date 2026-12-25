@@ -53,6 +53,9 @@ const GLOBAL_DEFINES = {
   ),
   __DATA_TOOLS_DIR__: path.resolve(__dirname, "resources/data-tools"),
   __FFMPEG_DIR__: path.resolve(__dirname, "resources/ffmpeg"),
+  __PDFIUM_WASM_PATH__: workspacePkgRequire.resolve(
+    "@embedpdf/pdfium/pdfium.wasm",
+  ),
   __SEVEN_ZIP_DIR__: path.resolve(__dirname, "resources/7zip"),
 } as const;
 

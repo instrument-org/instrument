@@ -36,6 +36,7 @@ import {
   takeConnection,
 } from "./kept-connections";
 import { type LocalServerLaunch } from "./local-server";
+import { SignInAgainError } from "./sign-in-again-error";
 
 /**
  * How to reach and authenticate to an MCP server: its address, and the
@@ -445,7 +446,8 @@ export async function withMcpClient<T>({
   // When present (OAuth apps), the SDK reads/refreshes tokens through the
   // provider and injects the Authorization header itself; config.headers are
   // ignored. On a missing/expired token with no interactive follow-up the
-  // connect throws UnauthorizedError, surfaced here as `unauthorized`.
+  // connect throws UnauthorizedError, or the provider's SignInAgainError,
+  // surfaced here as `unauthorized`.
   authProvider?: OAuthClientProvider;
   config: McpConnectionConfig;
   /** Everything two operations must share to run on one connection: the app, who is signed in, and the session asking. */
@@ -626,7 +628,8 @@ function describeMcpFailureWhole(error: unknown): string {
 }
 
 /**
- * Whether the server refused who is asking, from the SDK's own error types.
+ * Whether the server refused who is asking, from the SDK's own error types
+ * and the sign-in this app's OAuth provider found gone (`SignInAgainError`).
  * The token endpoint's `invalid_grant` (a refresh token revoked or expired)
  * reaches here only after the SDK has cleared the tokens and retried, so a new
  * sign-in is what fixes it. `invalid_client` and `unauthorized_client` reach
@@ -637,6 +640,7 @@ function describeMcpFailureWhole(error: unknown): string {
 function authFailure(error: unknown): "forbidden" | "unauthorized" | undefined {
   if (
     error instanceof UnauthorizedError ||
+    error instanceof SignInAgainError ||
     error instanceof InvalidGrantError ||
     error instanceof InvalidTokenError
   ) {

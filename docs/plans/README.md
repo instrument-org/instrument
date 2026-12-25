@@ -31,7 +31,6 @@ Each entry is the plan's title and the opening of its status.
 - [An agent pointer in the in-app browser](agent-browser-cursor.md): The pointer is built;
 - [Cut the harness cost of an agent driving Studio](agent-driving-studio-friction.md): Proposal, largely addressed.
 - [The agent prints for the person](agent-printing.md): Steps 1 to 5 are built on macOS and Windows: `printers print` puts up a print card (page strip, printer, pages, copies and sides set in place, Print, Don’t p...
-- [Move the agent turn off the Electron main thread](agent-turn-off-the-main-thread.md): Active.
 - [The app directory, made connectable and drawn well](app-directory-uplift.md): In progress.
 - [App-state scenarios](app-state-scenarios.md): Started.
 - [An app has ways to connect, and a way is a list of steps](app-ways-and-steps.md): Phases 1 and 2 are built, and of 3 and 4 the part a command needs: a `cli` app, its `needs-steps` status, `setUpFromDirectory` taking `token` and `site` as w...
@@ -74,7 +73,7 @@ Each entry is the plan's title and the opening of its status.
 - [The code React Compiler never sees](react-compiler-blind-spots.md): Proposal, mostly not started (checked 2026-10-29).
 - [Letting a task look at what it made](render-a-file-to-look-at-it.md): Proposed, 2026-09-07.
 - [The agent asks to run a command as administrator](run-as-administrator.md): Built on macOS and Windows, checked with unit tests, evals (the card's other choices included) and the running app, and run through the real macOS password p...
-- [Scheduled chats](scheduled-chats.md): Phase one is built behind the Scheduled Chats feature flag (developer strip), not developer mode: the scheduler with catch-up and its start queue, the run ch...
+- [Scheduled chats](scheduled-chats.md): Phase one is built: the scheduler with catch-up and its start queue, the run check and nudges, the cap on a chat's messages to a task, the `schedule` command...
 - [Seeded, disposable workspaces for driving and testing Studio](seeded-test-workspaces.md): Corpus (`fixtures/workspaces/`), seeder (`pnpm workspace:seed`), recorder and `studio-drive --workspace` wiring landed, on the 2.0 chat layout.
 - [Seeded workspaces on the Windows test host](seeded-workspaces-on-windows.md): The helper side has landed;
 - [Semantic prompt composer](semantic-prompt-composer.md): Landed for skills and apps, deferred for the rest.
@@ -88,7 +87,7 @@ Each entry is the plan's title and the opening of its status.
 - [Windows sandbox: MXC behind `wrapNativeCommand`](windows-sandbox-mxc.md): Active.
 - [Put Instrument in winget with the first stable release](winget-first-submission.md): The first submission (step 4) is open as microsoft/winget-pkgs#500292, OldHabit.Instrument 3.1.5 (bumped in place from 3.0.4 by way of 3.1.2), with the contr...
 - [The workspace as a host every client attaches to](workspace-host-and-protocol.md): Proposed.
-- [Run the workspace in its host process](workspace-in-its-host-process.md): Planned.
+- [Run the workspace in its host process](workspace-in-its-host-process.md): Stages A to F are built: main always runs the workspace in its host process, with no flag, and Scheduled Chats has no flag either.
 - [The workspace is a folder you pick; this machine keeps the rest](workspace-layout.md): Built and landed on main (through 17a6cf898).
 
 ### Done
@@ -100,6 +99,7 @@ Each entry is the plan's title and the opening of its status.
 - [Agent browsing across several tabs](agent-browser-multiple-tabs.md): Landed.
 - [One agent-browser Command via an Instrument Browser Provider Plugin](agent-browser-provider-unification.md): Complete.
 - [Agent `chats` command](agent-chats-command.md): The note was built without the wireframe the plan asks for;
+- [Move the agent turn off the Electron main thread](agent-turn-off-the-main-thread.md): The agent's shell runs in a process of its own (first as a worker thread in `57faeef2c`, below), and main is watched by the freeze watchdog and stall monitor...
 - [An AI usage panel in Settings](ai-usage-panel.md): Landed in full (`427559098` and the commits after it).
 - [Anchor the turn you just sent at the top of the transcript](anchor-the-submitted-turn.md): Landed.
 - [App-level tabs in the 2.0 window](app-level-tabs.md): Landed in `7e84c5a88` (v2.0.0-beta.33);

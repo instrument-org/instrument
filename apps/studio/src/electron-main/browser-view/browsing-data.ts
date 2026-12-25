@@ -1,4 +1,4 @@
-import { getBrowserSessionDir } from "@instrument-org/workspace/electron";
+import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { getExternalAppLinksStore } from "@/electron-main/stores/workspace/external-app-links";
 import { type Cookie, type Session } from "electron";
 
@@ -13,7 +13,7 @@ import { forgetSessionCookies } from "./session-cookies";
 
 /** The in-app browser's session, opened if no page has opened it yet this run. */
 export function browserSession(): Session {
-  return configureGuestSession(getBrowserSessionDir());
+  return configureGuestSession(browserSessionDir());
 }
 
 /**

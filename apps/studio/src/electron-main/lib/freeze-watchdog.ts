@@ -1,5 +1,9 @@
 import { alarms } from "@instrument-org/shared/alarms";
 import { measureHoldsWith } from "@instrument-org/shared/process-holds";
+import {
+  type StackTaken,
+  type ThreadStack,
+} from "@instrument-org/shared/thread-stacks";
 import { app } from "electron";
 import path from "node:path";
 
@@ -12,16 +16,24 @@ import {
   type FreezeRecovered,
   type FreezeWatchdogData,
 } from "./main-thread-freezes";
-import { type MainStack, type StackTaken } from "./main-thread-stacks";
+import { createStallTally, type StallTally } from "./main-thread-stalls";
 
 const log = createScopedLogger("mainThread");
 
 /** How many stacks wait for the stall monitor to ask for them. */
 const STACKS_KEPT = 8;
 
+/** Every freeze main came back from since launch. */
+const freezes = createStallTally();
+
+/** The freezes main came back from since launch: how many, how long in all, and the longest. */
+export function freezesSinceLaunch(): StallTally {
+  return freezes.read();
+}
+
 /**
  * Starts the worker that notices a frozen main thread (`main-thread-freezes.ts`)
- * and takes a stalled one's stack (`main-thread-stacks.ts`), and gives back
+ * and takes a stalled one's stack (`@instrument-org/shared/thread-stacks`), and gives back
  * the heartbeat it watches, for a timer on the main thread to call. The
  * worker is unref'd, so it never keeps the app from exiting.
  *
@@ -35,7 +47,7 @@ const STACKS_KEPT = 8;
  */
 export function startFreezeWatchdog(): {
   beat: () => number;
-  stackOf: (beats: number) => MainStack | undefined;
+  stackOf: (beats: number) => ThreadStack | undefined;
 } {
   const buffer = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT);
   const beats = new Int32Array(buffer);
@@ -45,8 +57,8 @@ export function startFreezeWatchdog(): {
   const heldBuffer = new SharedArrayBuffer(BigInt64Array.BYTES_PER_ELEMENT);
   const held = new BigInt64Array(heldBuffer);
   measureHoldsWith(() => Number(Atomics.load(held, 0)));
-  const stacks = new Map<number, MainStack>();
-  let noStacks: MainStack | undefined;
+  const stacks = new Map<number, ThreadStack>();
+  let noStacks: ThreadStack | undefined;
   try {
     const worker = createFreezeWorker({
       name: "freeze-watchdog",
@@ -76,6 +88,7 @@ export function startFreezeWatchdog(): {
         stacks.set(message.stack.beats, message.stack);
         return;
       }
+      freezes.add(message.recovered.frozenMs);
       alarms.raise(
         "main-thread-freeze",
         () =>

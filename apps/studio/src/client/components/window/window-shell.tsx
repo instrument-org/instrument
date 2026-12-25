@@ -129,6 +129,9 @@ import { useShellWays, useSidebarWays } from "./use-shell-ways";
 import { NewProjectDialog, type NewProject } from "./new-project-dialog";
 import { UpdateCheckToast } from "./update-check-toast";
 
+/** How long a window may take to open before it shows that it is still opening. */
+const SLOW_OPENING_MS = 2000;
+
 export function WindowShell({
   routers,
   tabs,
@@ -531,12 +534,16 @@ export function WindowShell({
   }
 
   if (!screens) {
+    // A window that takes longer than a launch should to open (its workspace
+    // host slow to start) gets a spinner over the shape, late enough that an
+    // ordinary launch never shows it.
     return (
-      <WindowFrame>
-        <div className="flex h-full flex-1 items-center justify-center">
-          <Spinner className="size-6" />
+      <>
+        <WindowFrame isOpening />
+        <div className="pointer-events-none fixed inset-0 flex items-center justify-center">
+          <Spinner className="size-6" delay={SLOW_OPENING_MS} />
         </div>
-      </WindowFrame>
+      </>
     );
   }
 

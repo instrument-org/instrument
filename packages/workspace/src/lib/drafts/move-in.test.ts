@@ -5,6 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { draftsFolderDir, readDrafts } from "./draft-folder";
+import { noteMovesAhead } from "../rewrite-stored-paths";
 import { moveTopLevelDrafts } from "./move-in";
 
 /**
@@ -132,6 +133,34 @@ describe("moving the top-level drafts in", () => {
     expect(JSON.parse(fs.readFileSync(permissions, "utf8"))).toEqual({
       folders: [{ path: path.join(draftsFolderDir(rootDir), "2026-10-14") }],
     });
+  });
+
+  it("writes a stored path where a launch cut off after its move took it", () => {
+    draft(path.join(draftsFolderDir(rootDir), "2026-10-14"), "here");
+    const was = path.join(rootDir, "Drafts", "2026-10-14");
+    draft(was, "there");
+    const permissions = path.join(
+      machineDir,
+      WORKSPACE_MACHINE_ENTRIES.permissions,
+    );
+    write(permissions, JSON.stringify({ folders: [{ path: was }] }));
+    // What a launch did before it was cut off: said the move ahead and made
+    // it under a numbered name, removed `Drafts/`, and wrote no path.
+    const to = path.join(draftsFolderDir(rootDir), "2026-10-14 2");
+    noteMovesAhead(machineDir, [{ from: was, to }]);
+    fs.renameSync(was, to);
+    fs.rmdirSync(path.join(rootDir, "Drafts"));
+
+    move();
+
+    expect(JSON.parse(fs.readFileSync(permissions, "utf8"))).toEqual({
+      folders: [{ path: to }],
+    });
+    expect(
+      fs.existsSync(
+        path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.storedPathMoves),
+      ),
+    ).toBe(false);
   });
 
   it("does nothing where there is no top-level Drafts/", () => {

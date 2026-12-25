@@ -14,7 +14,7 @@ import {
   KEY_STORE_NAMES,
 } from "@/electron-main/lib/key-file";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway";
+import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway/electron";
 import {
   AIProviderConfigIdSchema,
   APP_NAME,
@@ -825,27 +825,30 @@ const EXPIRED_REFRESH_WAIT_MS = 10 * 1000;
  * closed for over an hour finds every token expired and the refresh timers
  * not yet fired, so a request read from the configs right away would carry a
  * token the API refuses. An id that names no account, such as another
- * provider's config, waits on nothing.
+ * provider's config, waits on nothing. Answers whether any token had
+ * expired, so a refresh was asked for.
  */
-export async function refreshExpiredTokens(accountId?: string): Promise<void> {
-  await Promise.all(
-    registrations()
-      .filter(
-        (registration) =>
-          (accountId === undefined || registration.id === accountId) &&
-          registration.refreshToken &&
-          (registration.expiresAt ?? 0) <= Date.now(),
-      )
-      .map(async (registration) => {
-        const grant = grantOf(registration.id);
-        grant.send({ type: "refreshDue" });
-        await waitFor(
-          grant,
-          (snapshot) => !snapshot.matches({ active: "refreshing" }),
-          { timeout: EXPIRED_REFRESH_WAIT_MS },
-        ).catch(noop);
-      }),
+export async function refreshExpiredTokens(
+  accountId?: string,
+): Promise<boolean> {
+  const expired = registrations().filter(
+    (registration) =>
+      (accountId === undefined || registration.id === accountId) &&
+      registration.refreshToken &&
+      (registration.expiresAt ?? 0) <= Date.now(),
   );
+  await Promise.all(
+    expired.map(async (registration) => {
+      const grant = grantOf(registration.id);
+      grant.send({ type: "refreshDue" });
+      await waitFor(
+        grant,
+        (snapshot) => !snapshot.matches({ active: "refreshing" }),
+        { timeout: EXPIRED_REFRESH_WAIT_MS },
+      ).catch(noop);
+    }),
+  );
+  return expired.length > 0;
 }
 
 /**

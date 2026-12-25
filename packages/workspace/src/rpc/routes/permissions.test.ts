@@ -244,6 +244,20 @@ it("keeps in History each rule changed, and what a chat was refused before a res
   ]);
 });
 
+it("names the chats folder of the workspace the call is served for", async () => {
+  const chatsDir = AbsolutePathSchema.parse(
+    path.join(os.tmpdir(), "served-workspace", "chats"),
+  );
+  const context = {
+    ...createContext(),
+    workspaceConfig: { ...getWorkspaceConfig(), chatsDir },
+  };
+
+  const { alwaysOpen } = await call(permissions.get, undefined, { context });
+
+  expect(alwaysOpen.chats).toBe(chatsDir);
+});
+
 it("says the rules are untouched until one differs from a new install's", async () => {
   const context = { context: createContext() };
   const untouched = async () =>

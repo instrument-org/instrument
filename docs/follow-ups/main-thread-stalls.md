@@ -4,7 +4,7 @@
 
 ## What we're waiting to learn
 
-How often the main process stalls during real agent work, for how long, under which RPC procedures, and what the thread was doing: running JavaScript (and which), collecting garbage, blocked in a native call, or waiting on memory the system had swapped out. Most stalls are outside RPC, where the procedures name nothing, so the last question is the one the process split turns on. 7d42233f6 turned the stall log on in every build "so the numbers come from real use before deciding whether the workspace should leave the main process". That decision is step 2 of [`agent-turn-off-the-main-thread.md`](../plans/agent-turn-off-the-main-thread.md). Its own open question: whether an open native menu or dialog reads as a stall.
+How often the main process stalls in real use, for how long, under which RPC procedures, and what the thread was doing: running JavaScript (and which), collecting garbage, blocked in a native call, or waiting on memory the system had swapped out. Most stalls are outside RPC, where the procedures name nothing, so the last question is the one that says what to fix. Main hands every key and click to the windows, so a stall here is a window that does not answer. The agent runs in the workspace's host, whose stalls have lines of their own ([workspace-host-in-real-use.md](workspace-host-in-real-use.md)); what main does for the host is named under `host.` ([host-calls-on-main.md](host-calls-on-main.md)). Its own open question: whether an open native menu or dialog reads as a stall.
 
 ## The signal
 
@@ -36,17 +36,16 @@ The installed app's main log on the primary Mac and on the test hosts, from the 
 
 ## What each answer means
 
-- **Stalls of a second or more during agent turns, attributed to workspace calls:** evidence for moving the workspace off the main thread. Take it into the plan's step 2.
-- **Only short stalls (under 1 s), or mostly outside RPC:** the plan's step 2 loses its urgency. Look at what runs outside RPC (file watching, window events) before moving anything.
+- **Stalls of a second or more under `host.` calls:** what main does for the host holds the windows; take them to [host-calls-on-main.md](host-calls-on-main.md).
+- **Only short stalls (under 1 s), or mostly outside RPC:** look at what runs outside RPC (file watching, window events, program starts) by the stacks.
 - **Stalls lining up with an open menu or dialog:** the log is measuring a modal loop, not work. Exclude those times and read again.
 
 By cause, on lines that carry one:
 
-- **Mostly JavaScript, in the workspace's own code** (the actor, the stores, message yields): the work the process split moves. This is the evidence for step 2, weighed by how many and how long.
-- **Mostly JavaScript in Studio's own code** (windows, menus, the browser view manager): the split would not move it. Fix the named functions where they are.
-- **Mostly blocking calls:** the split turns each into a slow workspace instead of a frozen window only when the handler is workspace code; either way the fix is the async form of the call the frames point at ([async access to the synced workspace folder](../plans/async-workspace-file-access.md)).
-- **Mostly garbage collection:** a heap problem. Moving the workspace's heap out of main would shrink the collections, which argues for the split on different grounds; look at what main keeps alive first.
-- **Mostly memory brought back in, on coming forward:** the system had compressed or swapped the app out while it was away. Moving code between processes does not change what has to come back; a smaller main process does.
+- **Mostly JavaScript in Studio's own code** (windows, menus, the browser view manager): fix the named functions where they are.
+- **Mostly blocking calls:** the fix is the async form of the call the frames point at ([async access to the synced workspace folder](../plans/async-workspace-file-access.md)), or the program runner's worker for a program started synchronously.
+- **Mostly garbage collection:** a heap problem; look at what main keeps alive.
+- **Mostly memory brought back in, on coming forward:** the system had compressed or swapped the app out while it was away. A smaller main process is what brings less back.
 - **Mostly waiting with nothing running:** check those times against an open menu or dialog first, as above.
 - **Mostly unknown:** the sampler is not working where the stalls are. Fix that before reading anything else from the lines.
 
@@ -125,6 +124,6 @@ The sort above undercounts memory: under heavy pressure `grew` is small or negat
 
 On the laptop, after a week on a beta carrying the held-time commit: expect a handful of stalls a week, none of minutes. Many long stalls clustered on dark wakes would mean holds the watchdog does not see (under 2 s each, or a watchdog that failed to start: look for `Could not start the freeze watchdog`).
 
-On the primary Mac, after a week on the first beta whose stall lines carry `cpu=`: first that the lines end in a stack and no `Could not take the main thread's stack` warning is in the log, on Windows and Linux too. Then sort the stalls by cause as above and take the counts, with the longest of each, to the plan's step 2. Close this once the causes are counted, unless stalls of a second or more keep turning up that the line cannot explain.
+On the primary Mac, after a week on the first beta whose stall lines carry `cpu=`: first that the lines end in a stack and no `Could not take the main thread's stack` warning is in the log, on Windows and Linux too. Then sort the stalls by cause as above and take the counts, with the longest of each. Close this once the causes are counted, unless stalls of a second or more keep turning up that the line cannot explain.
 
 On the Windows test host, in the first minutes after an update to a build with the 2026-12-09 changes: no `execFileSync` from the canary and no `spawn` from Python setup. The stores write behind (`stores/store.ts`: a set lands in memory and on disk 250 ms later, off the main thread, flushed on exit), so electron-store's write or `closeSync` should not appear in a stall's stack; one that does names a write made at once (before the app is ready, a key store with no keyring, or the exit's flush).

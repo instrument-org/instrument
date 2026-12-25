@@ -22,7 +22,10 @@ import {
   SANDBOX_OFF_COPY,
   WINDOWS_SANDBOX_OFF_COPY,
 } from "@/shared/sandbox-off";
-import { modelNameFromURI, readModelURI } from "@instrument-org/ai-gateway";
+import {
+  modelNameFromURI,
+  readModelURI,
+} from "@instrument-org/ai-gateway/electron";
 import {
   shownName,
   APP_FLAVOR,
@@ -35,14 +38,12 @@ import {
   diskSpaceOf,
   isLowOnSpace,
 } from "@instrument-org/workspace/disk-space";
-import {
-  nativeSandboxOff,
-  type SandboxOff,
-} from "@instrument-org/workspace/electron";
+import { type SandboxOff } from "@instrument-org/workspace/electron";
 import { app } from "electron";
 import fs from "node:fs";
 
 import { createScopedLogger } from "./electron-logger";
+import { hostClientNow, isWorkspaceNotStarted } from "./workspace-host-client";
 import { gpuFallbackAt } from "./gpu-drawing";
 import { canRelaunch } from "./relaunch";
 import {
@@ -50,6 +51,7 @@ import {
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
 import { getWorkspaceRun } from "./workspace-run";
+import { workspaceProcessStoppedAt } from "./workspace-host";
 import { testCopy } from "@instrument-org/workspace/test-copy";
 
 const log = createScopedLogger("Notices");
@@ -281,8 +283,39 @@ export function startNotices() {
   });
 }
 
+/** How long Help waits for the workspace to say whether a sandbox holds the agent's programs. */
+const SANDBOX_OFF_WAIT_MS = 2000;
+
+/**
+ * Why no system sandbox holds the agent's programs, if none does. Where no
+ * workspace answers now (`isWorkspaceNotStarted`) nothing is reported:
+ * before it starts, nothing has run a command, and between two runs of the
+ * host process Help does not wait for the next. Nor does it wait past
+ * `SANDBOX_OFF_WAIT_MS` on a run that answers nothing, as one whose
+ * thread is held does until the heartbeat ends it.
+ */
+async function sandboxOff(): Promise<SandboxOff | undefined> {
+  const wait = new AbortController();
+  const timer = setTimeout(() => {
+    wait.abort();
+  }, SANDBOX_OFF_WAIT_MS);
+  try {
+    return await hostClientNow().internal.settings.sandboxOff(undefined, {
+      signal: wait.signal,
+    });
+  } catch (error) {
+    if (isWorkspaceNotStarted(error) || wait.signal.aborted) {
+      return undefined;
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** The notices Help shows: not dismissed and not past their end. */
-export function listNotices(now = Date.now()): BellNotice[] {
+export async function listNotices(now = Date.now()): Promise<BellNotice[]> {
+  const off = await sandboxOff();
   const { installFailed, marks, notices } = getNoticesStore().store;
   const all: Omit<BellNotice, "seen">[] = notices
     .filter((notice) => !notice.id.startsWith(STUCK_BUILD_PREFIX))
@@ -290,7 +323,6 @@ export function listNotices(now = Date.now()): BellNotice[] {
   if (installFailed && installFailed.from === app.getVersion()) {
     all.push(installFailedNotice(installFailed));
   }
-  const off = nativeSandboxOff();
   if (off === "windows") {
     all.push(windowsSandboxOffNotice());
   } else if (off) {
@@ -302,6 +334,10 @@ export function listNotices(now = Date.now()): BellNotice[] {
   const slowSince = gpuFallbackAt();
   if (slowSince) {
     all.push(runningSlowlyNotice(slowSince));
+  }
+  const chatsStoppedAt = workspaceProcessStoppedAt();
+  if (chatsStoppedAt) {
+    all.push(chatsStoppedNotice(chatsStoppedAt));
   }
   const { chatsLeftBehind, diskLow, startedOver } = getNoticesStore().store;
   if (diskLow) {
@@ -450,18 +486,36 @@ function runningSlowlyNotice(since: string): Omit<BellNotice, "seen"> {
 }
 
 /**
+ * The notice for a workspace host process that stopped for good this run
+ * (`workspaceProcessStoppedAt`): no chat runs until the app restarts.
+ * Critical, so it toasts and stays until closed. Its report, if the host
+ * crashed, waits in Help (`recordHostCrash`).
+ */
+function chatsStoppedNotice(since: string): Omit<BellNotice, "seen"> {
+  return {
+    ...(canRelaunch() && { action: { label: "Restart", restart: true } }),
+    body: `${APP_NAME} ran into a problem and can’t continue your chats until it restarts.`,
+    id: `chats-stopped-${since}`,
+    kind: "slowdown",
+    publishedAt: since,
+    severity: "critical",
+    title: `${APP_NAME} needs to restart`,
+  };
+}
+
+/**
  * What a report about a condition says the app found, read here at the time
  * of the report, and the fingerprint that makes every report of the same
  * cause one problem.
  */
-export function describeCondition(condition: Condition): {
+export async function describeCondition(condition: Condition): Promise<{
   fingerprint: string;
   found: string[];
-} {
+}> {
   switch (condition) {
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- one condition so far; the switch takes the next
     case "sandbox-off": {
-      const off = nativeSandboxOff() ?? "none";
+      const off = (await sandboxOff()) ?? "none";
       return {
         fingerprint: `condition:sandbox-off:${off}`,
         found: [
@@ -785,9 +839,9 @@ export function markNoticesSeen(ids: string[]) {
  * as the service's do. Saying yes records it, so each notice toasts once,
  * ever.
  */
-export function claimNoticeToast(id: string): boolean {
+export async function claimNoticeToast(id: string): Promise<boolean> {
+  const notice = (await listNotices()).find((n) => n.id === id);
   const { marks } = getNoticesStore().store;
-  const notice = listNotices().find((n) => n.id === id);
   if (
     !notice ||
     notice.severity === "info" ||

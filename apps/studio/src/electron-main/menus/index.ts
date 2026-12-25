@@ -1,7 +1,6 @@
 import { offerNewWindowTask } from "@/electron-main/lib/new-window-task";
 import { isSetupUp } from "@/electron-main/lib/setup-state";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import {
   askWindow,
   canMergeWindows,
@@ -108,7 +107,6 @@ function updateApplicationMenu(): void {
       : createAppWindowMenu({
           canMerge: canMergeWindows(),
           canReopenClosed: canReopenClosedAppWindow(),
-          hasScheduledChats: getWorkspaceFeatures().scheduled_chats,
           // The window in front when none is focused, as one held off
           // screen is: its items show what it would act on.
           isAnswered: (id) =>

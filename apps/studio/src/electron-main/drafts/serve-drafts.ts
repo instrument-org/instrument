@@ -1,21 +1,30 @@
 import { isOpBatch } from "@/shared/op-batch";
 import {
   getWorkspaceFolder,
+  workspaceMachineDir,
   workspaceWindowDir,
 } from "@/electron-main/lib/get-workspace-folder";
 import {
+  type Draft,
   DRAFTS_CHANNEL,
   type DraftOp,
   type DraftsSnapshot,
   type DraftStageRequest,
   type DraftUnstageRequest,
 } from "@/shared/drafts";
+import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import {
   type DeviceId,
-  runningDevicesFolder,
   whenWorkspaceHasPhone,
 } from "@instrument-org/workspace/electron";
+import { mainDevicesFolder } from "@/electron-main/lib/main-place";
+import {
+  type HeldBatch,
+  waitingBatches,
+} from "@/electron-main/lib/waiting-batches";
+import { whenStartSettled } from "@/electron-main/lib/workspace-run";
 import { BrowserWindow, ipcMain } from "electron";
+import path from "node:path";
 
 import { logger } from "../lib/electron-logger";
 import { trashAndLocate } from "../lib/trash-journaled";
@@ -40,6 +49,35 @@ function shown(snapshot: DraftsSnapshot): DraftsSnapshot {
 
 /** Main's own readers of the drafts, told of each change as the windows are. */
 const listeners = new Set<(snapshot: DraftsSnapshot) => void>();
+
+/** The windows' batches sent before the drafts were open, kept until applied. */
+const WAITING = waitingBatches<DraftOp>(() =>
+  path.join(
+    workspaceMachineDir(),
+    WORKSPACE_MACHINE_ENTRIES.waitingOps,
+    "drafts",
+  ),
+);
+
+/**
+ * Settles once the kept batches are applied as the drafts open
+ * (`applyWaiting`), and fails where they could not be, which leaves them kept
+ * for the next launch.
+ */
+let settleWaiting: { done: () => void; fail: (cause: unknown) => void } = {
+  done: () => undefined,
+  fail: () => undefined,
+};
+const waitingApplied = new Promise<void>((resolve, reject) => {
+  settleWaiting = {
+    done: resolve,
+    fail: (cause) => {
+      reject(new Error("The drafts' kept changes were not applied", { cause }));
+    },
+  };
+});
+// A launch with no batch waiting on it has no one to hear it fail.
+waitingApplied.catch(() => undefined);
 
 /** The batches main sends as a writer of its own, numbered as a window's are. */
 const MAIN_CLIENT = "main";
@@ -83,13 +121,23 @@ export function openDrafts(deviceId: DeviceId) {
   // for this. A read that failed is over too: there is nothing more to wait for.
   void store
     .load()
-    .then(() => {
+    .then(async () => {
+      try {
+        await applyWaiting(store, newTabDrafts);
+        settleWaiting.done();
+      } catch (error) {
+        logger.error("Could not apply the drafts' kept changes", error);
+        settleWaiting.fail(error);
+      }
       // Off the launch: nothing waits for what closed tabs left.
       store
         .discard(newTabDrafts.lost(store.snapshot().drafts))
         .catch(couldNotRead);
     })
-    .catch(couldNotRead)
+    .catch((error: unknown) => {
+      couldNotRead(error);
+      settleWaiting.fail(error);
+    })
     .finally(() => {
       isLoaded = true;
       tell(store.snapshot());
@@ -101,11 +149,52 @@ export function openDrafts(deviceId: DeviceId) {
     {
       hasPhone: (signal) =>
         whenWorkspaceHasPhone({
-          devicesDir: runningDevicesFolder().devicesDir,
+          devicesDir: mainDevicesFolder().devicesDir,
           signal,
         }),
     },
   );
+}
+
+/**
+ * Applies the batches windows sent before the drafts were open, this
+ * launch's and those an earlier launch quit before applying, in the order
+ * they came, then deletes them. Each is applied as the window sent it, so
+ * its acks reach a window of this launch that is waiting on one. An op on a
+ * draft changed since the batch came (on another device, or by a build that
+ * reads no such file) is passed over, as the newer change wins, which also makes a
+ * batch applied twice change nothing the second time. An earlier launch's
+ * claim is passed over too: the window that sent it wrote no message, so
+ * the draft stays the person's.
+ */
+async function applyWaiting(
+  store: ReturnType<typeof createDraftStore>,
+  newTabDrafts: ReturnType<typeof createNewTabDrafts>,
+): Promise<void> {
+  const { files, held } = await WAITING.read();
+  const found = store.snapshot().drafts;
+  for (const each of held) {
+    const batch = {
+      ...each.batch,
+      ops: each.batch.ops.filter((op) => isStillToApply(op, each, found)),
+    };
+    store.apply(batch);
+    newTabDrafts.applied(batch, store.snapshot().drafts);
+  }
+  WAITING.remove(files);
+}
+
+function isStillToApply(
+  op: DraftOp,
+  { at, isEarlier }: HeldBatch<DraftOp>,
+  found: readonly Draft[],
+): boolean {
+  if (isEarlier && op.type === "claim") {
+    return false;
+  }
+  const id = op.type === "create" ? op.draft.id : op.id;
+  const draft = found.find((each) => each.id === id);
+  return draft === undefined || draft.updatedAt <= at;
 }
 
 function couldNotRead(error: unknown) {
@@ -205,18 +294,43 @@ export function serveDrafts() {
   ipcMain.on(DRAFTS_CHANNEL.load, (event) => {
     event.returnValue = STORE ? shown(STORE.snapshot()) : NO_DRAFTS;
   });
-  ipcMain.handle(DRAFTS_CHANNEL.apply, (_event, batch: unknown) => {
+  // A window opens while the workspace starts, and its changes wait until
+  // the drafts are open, in the order it sent them, kept in the machine
+  // folder meanwhile, since a quit during the launch's upgrades ends the app
+  // with the drafts never opened.
+  ipcMain.handle(DRAFTS_CHANNEL.apply, async (_event, batch: unknown) => {
     if (!isOpBatch<DraftOp>(batch)) {
       throw new Error("Not a batch of draft changes");
     }
+    if (STORE === null && WAITING.hold(batch)) {
+      await waitingApplied;
+      return;
+    }
+    await whenOpsApply();
     const store = getStore();
     store.apply(batch);
     NEW_TAB_DRAFTS?.applied(batch, store.snapshot().drafts);
   });
-  ipcMain.handle(DRAFTS_CHANNEL.stage, (_event, request: unknown) => {
+  ipcMain.handle(DRAFTS_CHANNEL.stage, async (_event, request: unknown) => {
+    await whenOpsApply();
     return getStore().stage(request);
   });
-  ipcMain.handle(DRAFTS_CHANNEL.trash, (_event, request: unknown) =>
-    getStore().trash(request),
-  );
+  ipcMain.handle(DRAFTS_CHANNEL.trash, async (_event, request: unknown) => {
+    await whenOpsApply();
+    return getStore().trash(request);
+  });
+}
+
+/**
+ * Settles once a window's change can be applied: the start settled and,
+ * where the drafts opened, the batches held before they did replayed
+ * (`applyWaiting`), so a change sent after one of those lands after it.
+ * A replay that failed holds nothing back: its batches stay kept for the
+ * next launch.
+ */
+async function whenOpsApply(): Promise<void> {
+  await whenStartSettled();
+  if (STORE) {
+    await waitingApplied.catch(() => undefined);
+  }
 }

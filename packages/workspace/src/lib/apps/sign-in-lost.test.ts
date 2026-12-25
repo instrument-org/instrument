@@ -8,7 +8,7 @@ import { type AppManifest, AppSlugSchema } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
 import { type McpOAuthStore } from "./mcp/oauth-provider";
 import { withAppMcpClient } from "./mcp/run";
-import { SignInAgainError } from "./mcp/tool-auth";
+import { SignInAgainError } from "./mcp/sign-in-again-error";
 import { checkAppSignIns, noteSignInLost, signInLost } from "./sign-in-lost";
 import { loadApp, writeApp } from "./store";
 

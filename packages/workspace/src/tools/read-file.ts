@@ -652,8 +652,8 @@ const readFileCapability = defineCapability({
 
         // A file past what is read whole is opened, once the rules have
         // allowed the read, and its text read a chunk at a time: read_file
-        // runs on the main process, where a large file read, decoded and
-        // split whole holds the window.
+        // runs on the thread every chat runs on, where a large file read,
+        // decoded and split whole holds every chat.
         let opened: { bytes: Buffer } | { handle: FileHandle };
         try {
           const bytes = await files.fs.readFileBuffer(target);

@@ -266,9 +266,9 @@ type Replacer = (
 
 /**
  * How much work one loose matcher may do on one edit, counted in characters
- * compared and Levenshtein cells. Edits run on the app's main thread,
- * so a matcher that would need more gives up and finds nothing: no
- * oldString can hold the app for long, and whether an edit matches never
+ * compared and Levenshtein cells. Edits run on the thread every chat runs
+ * on, so a matcher that would need more gives up and finds nothing: no
+ * oldString can hold every chat for long, and whether an edit matches never
  * depends on how fast the computer is.
  */
 const LOOSE_MATCH_BUDGET = 8_000_000;
@@ -919,7 +919,7 @@ function changedLines(before: string, after: string) {
 /**
  * Most lines a diff of an edit may add and remove before it is drawn as
  * one block. The diff's cost grows with the square of this, and it runs on
- * the app's main thread: a 5,000-line rewrite took two seconds.
+ * the thread every chat runs on: a 5,000-line rewrite took two seconds.
  */
 const DIFF_MAX_EDIT_LENGTH = 1000;
 

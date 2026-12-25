@@ -17,6 +17,7 @@ import {
 import { type useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { holdSendsUntilOpened } from "@/client/lib/message-sends";
 import { rpcClient } from "@/client/rpc/client";
+import { LinkClosedError } from "@/client/rpc/host-link";
 import {
   type AIGatewayModelURI,
   type ModelChoice,
@@ -485,7 +486,17 @@ export function useDrafts({
           }),
         });
       } catch (error) {
-        failed = { error };
+        // A run of the host that ended under the send (`LinkClosedError`)
+        // may have stored the message first, and then the draft is on its
+        // way: the chat, read from the next run, says which.
+        if (
+          !(
+            error instanceof LinkClosedError &&
+            (await hasMessage(chatId, sessionId))
+          )
+        ) {
+          failed = { error };
+        }
       }
       if (failed) {
         releaseDraft(id);
@@ -567,6 +578,22 @@ function withoutKey<K, T>(map: ReadonlyMap<K, T>, key: K): ReadonlyMap<K, T> {
   const next = new Map(map);
   next.delete(key);
   return next;
+}
+
+/** Whether the chat a first send made has a message; not where it can't be read. */
+async function hasMessage(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<boolean> {
+  try {
+    const messages = await rpcClient.workspace.message.list.call({
+      id: chatId,
+      sessionId,
+    });
+    return messages.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 /**

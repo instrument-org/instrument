@@ -1,7 +1,6 @@
 import { type InitialRPCContext } from "@/electron-main/rpc/context";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { gateway } from "@/electron-main/rpc/routes/gateway";
-import { videoProviderConnected } from "@instrument-org/workspace/electron";
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import { type RouterClient } from "@orpc/server";
@@ -9,6 +8,7 @@ import { RPCHandler } from "@orpc/server/message-port";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { holdVideoWake, startVideoProviderWatch } from "./video-provider-watch";
+import { postToHost } from "./workspace-host-client";
 
 const connected = vi.hoisted(() => ({ types: [] as string[] }));
 
@@ -27,15 +27,13 @@ vi.mock("@/electron-main/lib/grok-account", () => ({
 vi.mock("./get-ai-provider-configs", () => ({
   getAIProviderConfigs: () => connected.types.map((type) => ({ type })),
 }));
-vi.mock(
-  import("@instrument-org/workspace/electron"),
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    videoProviderConnected: vi.fn(),
-  }),
-);
+vi.mock("./workspace-host-client", () => ({ postToHost: vi.fn() }));
 
-const wakes = () => vi.mocked(videoProviderConnected).mock.calls.length;
+const wakes = () =>
+  vi
+    .mocked(postToHost)
+    .mock.calls.filter(([{ type }]) => type === "videoProviderConnected")
+    .length;
 /** Leaves these connected, and answers how many times the chats were woken so far. */
 const connect = (...types: string[]) => {
   connected.types = types;
@@ -47,7 +45,7 @@ startVideoProviderWatch();
 
 beforeEach(() => {
   connect();
-  vi.mocked(videoProviderConnected).mockClear();
+  vi.mocked(postToHost).mockClear();
 });
 
 it("wakes the chats waiting on a video when the first connection that makes one is there, and again after the last is gone", () => {

@@ -1,9 +1,9 @@
 import { nextRunOf } from "@/electron-main/schedules/scheduled-here";
 import { runTimeWords } from "@/shared/run-time-words";
 import {
-  type Chat,
   type DeviceId,
   nextRunTimes,
+  type TrayChat,
 } from "@instrument-org/workspace/electron";
 import { alphabetical, sort } from "radashi";
 
@@ -21,7 +21,7 @@ export type TrayIcon = "idle" | "working";
  * out.
  */
 export type TraySection = {
-  chats: { id: Chat["id"]; line?: string; title: string }[];
+  chats: { id: TrayChat["id"]; line?: string; title: string }[];
   label: "Scheduled" | "Working";
   more: number;
 };
@@ -38,7 +38,7 @@ export type TraySchedules = {
 };
 
 /** The chats at work, newest first, each with the step it is on. */
-function workingSection(list: Chat[]): TraySection[] {
+function workingSection(list: TrayChat[]): TraySection[] {
   if (list.length === 0) {
     return [];
   }
@@ -51,7 +51,7 @@ function workingSection(list: Chat[]): TraySection[] {
     {
       chats: newest.slice(0, WORKING_ROWS).map((chat) => ({
         id: chat.id,
-        line: (chat.ownStep ?? chat.latest?.text)?.split("\n")[0],
+        line: chat.step ?? chat.latest?.text,
         title: chat.title,
       })),
       label: "Working",
@@ -64,14 +64,14 @@ function workingSection(list: Chat[]): TraySection[] {
  * What a scheduled chat's last run asks the person, until its next run comes
  * due: a card left from before that says nothing of how the schedule stands.
  */
-function askOfLastRun(chat: Chat, now: number): string | undefined {
+function askOfLastRun(chat: TrayChat, now: number): string | undefined {
   if (chat.status !== "waiting" || !chat.schedule || !chat.latest) {
     return undefined;
   }
   const following = nextRunTimes(chat.schedule.rule, chat.latest.at, 1)[0];
   return following !== undefined && following <= now
     ? undefined
-    : chat.latest.text.split("\n")[0];
+    : chat.latest.text;
 }
 
 /**
@@ -82,7 +82,7 @@ function askOfLastRun(chat: Chat, now: number): string | undefined {
  * left out.
  */
 function scheduledSection(
-  list: Chat[],
+  list: TrayChat[],
   { here, locale, nameOf, now }: TraySchedules,
 ): TraySection[] {
   const waiting: TraySection["chats"] = [];
@@ -125,28 +125,38 @@ function scheduledSection(
 }
 
 /**
- * What the menu bar shows of the chats, archived ones left out: the ones at
- * work, then with `schedules` the scheduled ones not at work, and the icon,
+ * The chats a run of the workspace's process listed, once that run ended:
+ * its turns ended with it, so none it listed as working still is, until the
+ * next run's list says where each stands.
+ */
+export function chatsAfterRunEnded(chats: readonly TrayChat[]): TrayChat[] {
+  return chats.map((chat) =>
+    chat.status === "working" ? { ...chat, status: "stopped" } : chat,
+  );
+}
+
+/**
+ * What the menu bar shows of the chats it can show (`trayChatsOf`): the
+ * ones at work, then with `schedules` the scheduled ones not at work, and the icon,
  * with a green dot while one works. A chat waiting on the person is listed
  * only as a scheduled one: a card left unanswered stays open for good, and
  * its notification and the app's own lists already show it.
  */
 export function trayView(
-  chats: readonly Chat[],
+  chats: readonly TrayChat[],
   schedules?: TraySchedules,
 ): {
   icon: TrayIcon;
   sections: TraySection[];
 } {
-  const listed = chats.filter((chat) => !chat.archived);
-  const working = listed.filter((chat) => chat.status === "working");
+  const working = chats.filter((chat) => chat.status === "working");
   return {
     icon: working.length > 0 ? "working" : "idle",
     sections: [
       ...workingSection(working),
       ...(schedules
         ? scheduledSection(
-            listed.filter((chat) => chat.status !== "working"),
+            chats.filter((chat) => chat.status !== "working"),
             schedules,
           )
         : []),

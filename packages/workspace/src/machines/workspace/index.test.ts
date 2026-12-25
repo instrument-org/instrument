@@ -13,7 +13,7 @@ import {
   createStubBrowserConfig,
   MOCK_WORKSPACE_DIRS,
 } from "../../test/helpers/mock-chat-config";
-import { workspaceMachine } from "./index";
+import { workspaceConfigOf, workspaceMachine } from "./index";
 import { newDeviceId } from "../../lib/records/device-id";
 import { getWorkspaceConfig } from "../../lib/workspace-config";
 
@@ -38,30 +38,28 @@ function createWorkspaceActor(
   machine = testMachine,
   deviceId = newDeviceId(),
 ) {
-  return createActor(machine, {
-    input: {
-      aiGatewayApp,
-      apps: createMemoryAppsConfig(),
-      appVersion: "0.0.0-test",
-      browser: createStubBrowserConfig(),
-      captureException: noop,
-      deviceId,
-      getAIProviderConfigs: () => [],
-      modelCache: noopModelCache,
-      nodeExecEnv: {},
-      pnpmBinPath: "/tmp/pnpm",
-      registryDir: MOCK_WORKSPACE_DIRS.registry,
-      rootDir,
-      runtimeDir: "/tmp/workspace/runtime",
-      systemSkillsDir: MOCK_WORKSPACE_DIRS.systemSkills,
-      trashItem: () => Promise.resolve(),
-      uvBinPath: "/tmp/uv",
-      webSearch: unavailableWebSearchClient,
-      userDataDir: MOCK_WORKSPACE_DIRS.machine,
-      workspaceMachineDir: MOCK_WORKSPACE_DIRS.machine,
-      workFoldersDir: MOCK_WORKSPACE_DIRS.work,
-    },
+  const config = workspaceConfigOf({
+    apps: createMemoryAppsConfig(),
+    appVersion: "0.0.0-test",
+    browser: createStubBrowserConfig(),
+    captureException: noop,
+    deviceId,
+    getAIProviderConfigs: () => [],
+    modelCache: noopModelCache,
+    nodeExecEnv: {},
+    pnpmBinPath: "/tmp/pnpm",
+    registryDir: MOCK_WORKSPACE_DIRS.registry,
+    rootDir,
+    runtimeDir: "/tmp/workspace/runtime",
+    systemSkillsDir: MOCK_WORKSPACE_DIRS.systemSkills,
+    trashItem: () => Promise.resolve(),
+    uvBinPath: "/tmp/uv",
+    webSearch: unavailableWebSearchClient,
+    userDataDir: MOCK_WORKSPACE_DIRS.machine,
+    workspaceMachineDir: MOCK_WORKSPACE_DIRS.machine,
+    workFoldersDir: MOCK_WORKSPACE_DIRS.work,
   });
+  return createActor(machine, { input: { aiGatewayApp, config } });
 }
 
 const buildUserMessage = (): SessionMessage.UserWithParts => {
@@ -102,13 +100,14 @@ const spawnSession = (
 };
 
 describe("workspaceMachine config", () => {
-  it("writes records as the device it was started as", () => {
+  it("runs on the config it is given, leaving the one its process published", () => {
+    const published = getWorkspaceConfig();
     const deviceId = newDeviceId();
     const actor = createWorkspaceActor(undefined, testMachine, deviceId);
     actor.start();
 
     expect(actor.getSnapshot().context.config.deviceId).toBe(deviceId);
-    expect(getWorkspaceConfig().deviceId).toBe(deviceId);
+    expect(getWorkspaceConfig()).toBe(published);
     actor.stop();
   });
 });

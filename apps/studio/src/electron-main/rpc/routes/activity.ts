@@ -4,6 +4,7 @@ import {
 } from "@/electron-main/browser-view/download-list";
 import { getHistoryStore } from "@/electron-main/browser-view/history-store";
 import { activityExportCsv } from "@/electron-main/lib/activity-csv";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { isListedAction, showOfAction, SHOWS } from "@/shared/history-show";
@@ -11,13 +12,7 @@ import { APP_NAME } from "@instrument-org/shared";
 import {
   type Action,
   ActionSchema,
-  actionLog,
-  activityCsv,
-  clearOwnActivity,
-  countOwnActivity,
   LoggedActionSchema,
-  readActions,
-  removeOwnActivity,
   REPEAT_WINDOW_MS,
 } from "@instrument-org/workspace/electron";
 import { app, dialog } from "electron";
@@ -56,11 +51,18 @@ const saveCsv = base
       return { status: "canceled" as const };
     }
     try {
+      const log = hostClient().internal.activity;
       const csv = activityExportCsv({
         actions:
           show === "ai"
             ? undefined
-            : (await readActions({ since: 0 }))
+            : (
+                await log.readActions({
+                  // The person's whole history.
+                  limit: Number.MAX_SAFE_INTEGER,
+                  since: 0,
+                })
+              )
                 .filter(isListedAction)
                 .filter(
                   (action) =>
@@ -69,7 +71,7 @@ const saveCsv = base
                 .toReversed(),
         requests:
           show === undefined || show === "ai"
-            ? await activityCsv({})
+            ? await log.activityCsv({ filter: {} })
             : undefined,
       });
       await fs.writeFile(result.filePath, csv);
@@ -85,14 +87,12 @@ const SinceSchema = z.object({
 });
 
 /**
- * Which box of the Clear dialog takes an action: what the person opened, what
- * they changed, or neither. The pages they visited are the browser's history,
- * which Clear browsing data takes, and a permission answered is a rule of its
- * chat's, which stays. A line saying where the log stopped goes with the kind
- * it left out.
+ * Which box of the Clear dialog takes an action of `kind`: what the person
+ * opened, what they changed, or neither. The pages they visited are the
+ * browser's history, which Clear browsing data takes, and a permission
+ * answered is a rule of its chat's, which stays.
  */
-function boxOf(action: Action): "changes" | "opened" | undefined {
-  const kind = action.kind === "capped" ? action.of : action.kind;
+function boxOf(kind: string): "changes" | "opened" | undefined {
   if (kind === "permission") {
     return undefined;
   }
@@ -105,6 +105,20 @@ function boxOf(action: Action): "changes" | "opened" | undefined {
       ? "changes"
       : "opened";
 }
+
+/** The kind an action is about: a line saying where the log stopped, the kind it left out. */
+function kindOf(action: Action): string {
+  return action.kind === "capped" ? action.of : action.kind;
+}
+
+/**
+ * Every kind of line the action log takes, as its schema tells its lines
+ * apart (Zod's own list of the discriminator's values, nested unions and
+ * enums included).
+ */
+const LOGGED_KINDS = [...(LoggedActionSchema._zod.propValues.kind ?? [])].map(
+  String,
+);
 
 /**
  * What clearing from `since` would take, for the Clear dialog: how many
@@ -121,11 +135,18 @@ const summary = base
     }),
   )
   .handler(async ({ input }) => {
+    const log = hostClient().internal.activity;
     const [actions, requests] = await Promise.all([
-      readActions({ since: input.since ?? 0 }),
-      countOwnActivity(input.since),
+      log.readActions({
+        // The person's whole history.
+        limit: Number.MAX_SAFE_INTEGER,
+        since: input.since ?? 0,
+      }),
+      log.countOwnActivity({ since: input.since }),
     ]);
-    const listed = actions.filter(isListedAction).map(boxOf);
+    const listed = actions
+      .filter(isListedAction)
+      .map((action) => boxOf(kindOf(action)));
     return {
       changes: listed.filter((box) => box === "changes").length,
       opened: listed.filter((box) => box === "opened").length,
@@ -153,10 +174,20 @@ const clear = base
   .handler(async ({ input }) => {
     const { changes, opened } = input;
     if (changes || opened) {
-      // A permission row is in neither box, so even both keep it.
-      actionLog().clear(input.since, (action) => {
-        const box = boxOf(action);
+      const takes = (kind: string) => {
+        const box = boxOf(kind);
         return box === "changes" ? changes : box === "opened" && opened;
+      };
+      // A permission row is in neither box, so even both keep it. Any kind
+      // not in the log's list (the "day" a capped line names when it stopped
+      // the whole day, or one a newer build writes) goes by the box "day"
+      // is in.
+      await hostClient().internal.activity.clearActions({
+        kinds: Object.fromEntries(
+          LOGGED_KINDS.map((kind) => [kind, takes(kind)]),
+        ),
+        otherKinds: takes("day"),
+        since: input.since,
       });
     }
     if (opened) {
@@ -164,7 +195,9 @@ const clear = base
       clearDownloads(input.since);
     }
     if (input.requests) {
-      await clearOwnActivity(input.since);
+      await hostClient().internal.activity.clearOwnActivity({
+        since: input.since,
+      });
     }
   });
 
@@ -226,10 +259,11 @@ const remove = base
         }
       }
     }
-    actionLog().remove(logged);
+    const log = hostClient().internal.activity;
+    await log.removeActions({ actions: logged });
     getHistoryStore().removeOpenings(openings);
     removeDownloadsAt(downloads);
-    const { removed } = await removeOwnActivity(input.requests);
+    const { removed } = await log.removeOwnActivity({ ids: input.requests });
     // Another computer's requests are its own to write, so they stay.
     return { requestsKept: input.requests.length - removed };
   });

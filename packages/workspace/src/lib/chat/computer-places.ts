@@ -1,6 +1,5 @@
 import { cloudStorageFolder } from "@instrument-org/shared";
 import { execFile } from "node:child_process";
-import { watch as fsWatch } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -8,11 +7,11 @@ import { promisify } from "node:util";
 import { unique } from "radashi";
 import { z } from "zod";
 
-import { type KnownFolder } from "../../types";
+import { type KnownFolder, type WorkspaceConfig } from "../../types";
 import { isSystemClutter } from "../system-clutter";
+import { watch as fsWatch } from "../watcher-worker/client";
 import { hasWorkspaceConfig, getWorkspaceConfig } from "../workspace-config";
 import { iCloudContainersPath, iCloudDrivePath } from "./icloud-drive";
-import { outputFolderPath } from "./output-folder";
 
 const ComputerPlaceSchema = z.object({
   /**
@@ -77,17 +76,27 @@ const KNOWN_FOLDERS: [KnownFolder, string][] =
  * Nothing here reads inside a folder macOS guards: a guarded place is only
  * looked at from outside, so listing the places never asks the person for
  * anything. Opening one is when macOS asks.
+ *
+ * `outputDir` is the output folder (`outputFolderPath`), `knownFolders`
+ * where the system keeps the folders a person keeps things in (each in the
+ * home folder by its name where not given), and `driveNames` how File
+ * Explorer names the drives (each by its letter where not given).
  */
-export async function computerPlaces(): Promise<ComputerPlaces> {
+export async function computerPlaces({
+  driveNames,
+  knownFolders: known,
+  outputDir,
+}: {
+  driveNames?: WorkspaceConfig["driveNames"] | undefined;
+  knownFolders?: WorkspaceConfig["knownFolders"] | undefined;
+  outputDir: string;
+}): Promise<ComputerPlaces> {
   const home = os.homedir();
-  const known = hasWorkspaceConfig()
-    ? getWorkspaceConfig().knownFolders
-    : undefined;
   const candidates: ComputerPlace[] = [
     {
       kind: "output",
-      name: path.basename(outputFolderPath()),
-      path: outputFolderPath(),
+      name: path.basename(outputDir),
+      path: outputDir,
     },
     { kind: "home", name: path.basename(home), path: home },
     ...KNOWN_FOLDERS.map(
@@ -102,7 +111,7 @@ export async function computerPlaces(): Promise<ComputerPlaces> {
     present(candidates),
     iCloudDrivePlace(),
     cloudPlaces(home),
-    drivePlaces(home),
+    drivePlaces(home, driveNames),
   ]);
   return {
     // A known folder the system points at home itself is home, once.
@@ -219,7 +228,10 @@ export async function* volumeChanges(
  * A disk that has not answered in a moment is listed without its space.
  */
 export async function computerDrives(): Promise<ComputerDrive[]> {
-  const drives = await drivePlaces(os.homedir());
+  const drives = await drivePlaces(
+    os.homedir(),
+    hasWorkspaceConfig() ? getWorkspaceConfig().driveNames : undefined,
+  );
   return Promise.all(
     drives.map(async ({ name, path: at }): Promise<ComputerDrive> => {
       const space = await inAMoment(at, spaceOf, checkingSpace);
@@ -368,7 +380,10 @@ async function cloudStoragePlaces(home: string): Promise<ComputerPlace[]> {
  * disk behind it, and on Linux the root and whatever the desktop mounted for
  * the person.
  */
-async function drivePlaces(home: string): Promise<ComputerPlace[]> {
+async function drivePlaces(
+  home: string,
+  driveNames: WorkspaceConfig["driveNames"],
+): Promise<ComputerPlace[]> {
   if (process.platform === "darwin") {
     // The boot volume is a link to `/`; the others are themselves.
     const [volumes, hidden] = await Promise.all([
@@ -390,7 +405,10 @@ async function drivePlaces(home: string): Promise<ComputerPlace[]> {
       }),
     );
     const drives = found.filter((drive) => drive !== undefined);
-    const names = await windowsDriveNames(drives.map((drive) => drive.path));
+    const names = await windowsDriveNames(
+      drives.map((drive) => drive.path),
+      driveNames,
+    );
     return drives.map((drive) => ({
       ...drive,
       name: names[drive.path] ?? drive.name,
@@ -493,15 +511,13 @@ async function hasDrive(root: string): Promise<boolean> {
 
 /**
  * What File Explorer calls each drive at `roots`, by its root, as far as the
- * app has read it from the system by now; nothing when the app gives no way
- * to ask or the asking fails, and each drive then goes by its letter.
+ * app has read it from the system by now (`ask`); nothing when the app gives
+ * no way to ask or the asking fails, and each drive then goes by its letter.
  */
 async function windowsDriveNames(
   roots: string[],
+  ask: WorkspaceConfig["driveNames"],
 ): Promise<Record<string, string>> {
-  const ask = hasWorkspaceConfig()
-    ? getWorkspaceConfig().driveNames
-    : undefined;
   return (await ask?.(roots).catch(() => undefined)) ?? {};
 }
 

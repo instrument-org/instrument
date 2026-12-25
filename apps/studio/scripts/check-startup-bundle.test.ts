@@ -72,6 +72,9 @@ describe("measureStartup", () => {
           "entry.js",
           "shared.js",
         ],
+        "packageModules": [
+          "packages/shared/src/index.ts",
+        ],
         "packages": {
           "(app)": 10,
           "@instrument-org/shared": 5,
@@ -98,6 +101,10 @@ describe("startupProblems", () => {
     bytes: 3 * 1024 * 1024,
     externals: ["just-bash"],
     files: ["entry.js"],
+    packageModules: [
+      "packages/workspace/src/lib/titles.ts",
+      "packages/workspace/src/machines/workspace/index.ts",
+    ],
     packages: { "(app)": 2 * 1024 * 1024, katex: 1024 * 1024 },
   };
 
@@ -112,6 +119,24 @@ describe("startupProblems", () => {
         "renderer: 3.00 MB loads at startup, over its 2.00 MB budget. Largest: (app) 2.00 MB, katex 1.00 MB.",
         "renderer: katex loads at startup. Import it with \`import()\` where it is first used.",
         "renderer: just-bash loads at startup. Import it with \`import()\` where it is first used.",
+      ]
+    `);
+  });
+
+  it("names each banned module on the startup path", () => {
+    expect(
+      startupProblems("main", startup, {
+        banned: [],
+        bannedModules: [
+          /^packages\/workspace\/src\/machines\//,
+          /^packages\/workspace\/src\/rpc\/index\.ts$/,
+        ],
+        budgetBytes: 4 * 1024 * 1024,
+        moduleHint: "Keep it in the host.",
+      }),
+    ).toMatchInlineSnapshot(`
+      [
+        "main: packages/workspace/src/machines/workspace/index.ts loads at startup. Keep it in the host.",
       ]
     `);
   });

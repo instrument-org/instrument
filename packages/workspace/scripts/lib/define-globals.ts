@@ -4,12 +4,13 @@ import path from "node:path";
 const require = createRequire(import.meta.url);
 
 // Shared values for the build-time globals declared in
-// src/lib/ffmpeg.ts, src/lib/seven-zip.ts, src/lib/data-tools.ts and
-// src/lib/agent-browser.ts. ffmpeg, 7-Zip, gawk, jq, sed and sqlite3 are the copies
-// `pnpm --filter @instrument-org/studio ffmpeg:download`, `7zip:download`
-// and `data-tools:download` vendor. Used by vitest.config.ts
-// (via vite `define`) and by run-workspace.ts (assigned to globalThis at
-// runtime since tsx doesn't process `define`).
+// src/lib/ffmpeg.ts, src/lib/seven-zip.ts, src/lib/data-tools.ts,
+// src/lib/agent-browser.ts and src/lib/pictures/pdfium-wasm.ts. ffmpeg,
+// 7-Zip, gawk, jq, sed and sqlite3 are the copies `pnpm --filter
+// @instrument-org/studio ffmpeg:download`, `7zip:download` and
+// `data-tools:download` vendor. Used by
+// vitest.config.ts (via vite `define`) and by run-workspace.ts (assigned to
+// globalThis at runtime since tsx doesn't process `define`).
 export const GLOBAL_DEFINES = {
   __AGENT_BROWSER_DIR__: path.dirname(
     require.resolve("agent-browser/package.json"),
@@ -22,6 +23,7 @@ export const GLOBAL_DEFINES = {
     import.meta.dirname,
     "../../../../apps/studio/resources/ffmpeg",
   ),
+  __PDFIUM_WASM_PATH__: require.resolve("@embedpdf/pdfium/pdfium.wasm"),
   __SEVEN_ZIP_DIR__: path.resolve(
     import.meta.dirname,
     "../../../../apps/studio/resources/7zip",

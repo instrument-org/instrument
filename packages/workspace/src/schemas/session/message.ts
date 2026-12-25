@@ -1,4 +1,4 @@
-import { AIGatewayModel } from "@instrument-org/ai-gateway";
+import { AIGatewayModel } from "@instrument-org/ai-gateway/schemas";
 import {
   ProviderErrorKindSchema,
   type SyntheticModelId,
@@ -9,12 +9,7 @@ import {
   renderSkillMentionsAsText,
   skillMentionLabel,
 } from "@instrument-org/shared/skill-mention";
-import {
-  convertToModelMessages,
-  type ModelMessage,
-  type ToolSet,
-  type UIMessage,
-} from "ai";
+import { type ModelMessage, type ToolSet, type UIMessage } from "ai";
 import { dedent } from "radashi";
 import { z } from "zod";
 
@@ -132,6 +127,13 @@ export namespace SessionMessage {
        * reason `unknown`.
        */
       appClosed: z.literal(true).optional(),
+      /**
+       * With `appClosed`, what ended the reply was a run of the workspace's
+       * host process ending while the app stayed open, which the next run's
+       * sweep writes. An earlier build reads `appClosed` alone, as the app
+       * closing.
+       */
+      restarted: z.literal(true).optional(),
       /** Absent on a reply cut off before the reason was kept. */
       reason: AbortReasonSchema.optional(),
     }),
@@ -518,6 +520,9 @@ export namespace SessionMessage {
       })),
       options,
     );
+    // Loaded here, so a process that reads records without calling a model
+    // (main) loads none of the AI SDK.
+    const { convertToModelMessages } = await import("ai");
     return withHandOffResults(
       await convertToModelMessages(
         handOff.messages.flatMap((message, index) => [

@@ -51,34 +51,30 @@ describe("lookUpReplyLinkTitles", () => {
 });
 
 describe("startReplyLinkTitles", () => {
-  it("reads only what the turn that ended wrote, and goes on after a chat it can't read", async () => {
+  it("looks up the links in the replies of the turn that ended, and goes on after a chat it can't read", async () => {
     const ended = {
       id: ChatIdSchema.parse("2026-12-23-spring-market"),
       sessionId: StoreId.newSessionId(),
     };
     const lookUp = vi.fn();
-    const messagesIn = vi
+    const repliesIn = vi
       .fn()
       .mockRejectedValueOnce(new Error("gone"))
-      .mockResolvedValue([
-        { parts: [{ text: "earlier", type: "text" }], role: "assistant" },
-        { parts: [{ text: "share it", type: "text" }], role: "user" },
-        {
-          parts: [{ type: "step-start" }, { text: PAGE, type: "text" }],
-          role: "assistant",
-        },
-      ]);
+      .mockResolvedValue([PAGE]);
     startReplyLinkTitles({
-      lookUp,
-      messagesIn,
-      turnEnds: async function* () {
-        yield await Promise.resolve(ended);
-        yield ended;
+      followTurnEnds: (each) => {
+        void (async () => {
+          await each(ended);
+          await each(ended);
+        })();
       },
+      lookUp,
+      repliesIn,
     });
     await vi.waitFor(() => {
       expect(lookUp).toHaveBeenCalled();
     });
+    expect(repliesIn.mock.calls).toEqual([[ended], [ended]]);
     expect(lookUp.mock.calls).toEqual([[[PAGE]]]);
   });
 });

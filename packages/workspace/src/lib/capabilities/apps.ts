@@ -11,8 +11,8 @@ import {
 } from "../apps/connection";
 import { accountHere } from "../apps/account";
 import { isMcpManifest } from "../apps/manifest";
+import { bundledMacApp } from "../apps/bundled-mac-app";
 import {
-  bundledMacApp,
   callNeedsAutomation,
   connectionsAsMacosSays,
   toolOnlyControlsApp,
@@ -52,9 +52,10 @@ import {
 import { withSlackPageCards } from "../apps/slack-page-cards";
 import { noteServerGuidance, notedServerGuidance } from "../apps/mcp/guidance";
 import { withAppMcpClient } from "../apps/mcp/run";
-import { SignInAgainError } from "../apps/mcp/tool-auth";
+import { SignInAgainError } from "../apps/mcp/sign-in-again-error";
 import { AppPausedError, atAppPace, type PacedCall } from "../apps/app-pace";
-import { performSignedInRequest, SignInNeededError } from "../apps/api-oauth";
+import { performSignedInRequest } from "../apps/api-oauth";
+import { SignInNeededError } from "../apps/sign-in-needed-error";
 import { stepUndoneAfterFailedCall } from "../apps/app-steps";
 import { noteIfSignInLost, noteSignInLost } from "../apps/sign-in-lost";
 import { bearerKey, type PlacedKey } from "../apps/keys";

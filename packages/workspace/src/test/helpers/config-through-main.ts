@@ -1,0 +1,161 @@
+import { isEqual } from "radashi";
+import { MessageChannel } from "node:worker_threads";
+
+import { overPort, serveOnPort } from "../../lib/workspace-host/link";
+import {
+  configFromMain,
+  type ConfigFromMain,
+  type MainClient,
+  mainClientOver,
+  mainLinkOver,
+  serveConfigAsMain,
+} from "../../lib/workspace-host/main-contract";
+import { type FromMain } from "../../lib/workspace-host/main-contract/from-main";
+import { mainStateOf } from "../../lib/workspace-host/main-state";
+import { browserStateOf } from "../../lib/workspace-host/main-state/browser";
+import {
+  rethrowWireErrors,
+  throwWireErrors,
+} from "../../lib/workspace-host/wire-error";
+import { createSnapshot } from "../../lib/snapshot";
+import { type BrowserTargetId } from "../../types";
+import {
+  type MainServices,
+  type MainState,
+} from "../../lib/workspace-host/protocol";
+
+/** What main has beyond what every main has, read from the config it serves, as main's own leaves out what it lacks. */
+function startOf(config: ConfigFromMain): FromMain["start"] {
+  return {
+    canAnswerTabAsks: config.answerTabAsk !== undefined,
+    hasCamera: config.windowCamera !== undefined,
+    hasPersonHistory: config.readPersonHistory !== undefined,
+    hasWindow: !config.browser.hasNoWindow,
+  };
+}
+
+/**
+ * `host` with each function left out that `main` has none at, as a group
+ * whose functions are all left out: the host gives the rest of the
+ * config's functions whatever main has, since Studio's main has them all,
+ * so this stands in for a main whose config leaves one out.
+ */
+function leaveOutWhatMainLacks<T extends object>(
+  host: T | undefined,
+  main: unknown,
+): T {
+  const kept: Record<string, unknown> = {};
+  // Nothing, from a test that stands in for `configFromMain` before it has
+  // a config to answer (`boot.test.ts`).
+  const members: [string, unknown][] = Object.entries(host ?? {});
+  for (const [name, member] of members) {
+    const mains: unknown =
+      typeof main === "object" && main !== null
+        ? Reflect.get(main, name)
+        : undefined;
+    if (typeof member === "function") {
+      if (typeof mains === "function") {
+        kept[name] = member;
+      }
+    } else if (
+      typeof member === "object" &&
+      member !== null &&
+      Object.getPrototypeOf(member) === Object.prototype
+    ) {
+      const group = leaveOutWhatMainLacks(member, mains);
+      if (mains !== undefined || Object.keys(group).length > 0) {
+        kept[name] = group;
+      }
+    } else {
+      kept[name] = member;
+    }
+  }
+  // The same members as `host`, less the ones main lacks.
+  return kept as T;
+}
+
+/**
+ * `config` as the workspace's host has it from a main serving it, in this
+ * process over a node MessageChannel: served with `serveConfigAsMain`, and
+ * `services` with it where given, then read back through `configFromMain`.
+ * The host's copy of main's state is read from `config`'s own functions, the
+ * browser's for each target it was asked to create, and read again after
+ * each call and notice main answers, as main pushes a change to it before
+ * that answer arrives. `start` says what main has beyond every main, by
+ * default what `config` has. A function `config` leaves out, the host's
+ * config leaves out too. Answers the host's config, its client of
+ * main's services, and `close`, which closes the channel. A batch of
+ * notices that fails to post goes to `failed`.
+ */
+export function configThroughMain(
+  config: ConfigFromMain,
+  {
+    failed,
+    services,
+    start = startOf(config),
+  }: {
+    failed: (error: unknown) => void;
+    services?: MainServices;
+    start?: FromMain["start"];
+  },
+): {
+  close: () => void;
+  config: ReturnType<typeof configFromMain>;
+  main: MainClient;
+} {
+  const targets = new Set<BrowserTargetId>();
+  const served: ConfigFromMain = {
+    ...config,
+    browser: {
+      ...config.browser,
+      createTarget: (targetId, ...rest) => {
+        targets.add(targetId);
+        return config.browser.createTarget(targetId, ...rest);
+      },
+    },
+  };
+  const stateNow = (): MainState => ({
+    ...mainStateOf(config),
+    ...browserStateOf(config, [...targets]),
+  });
+  const state = createSnapshot<MainState>("Main's state");
+  state.set(stateNow());
+
+  const channel = new MessageChannel();
+  // Held open by nothing but the calls on it, as a call in process is.
+  channel.port1.unref();
+  channel.port2.unref();
+  serveOnPort(
+    serveConfigAsMain(served, services),
+    channel.port2,
+    {},
+    {
+      interceptors: [
+        throwWireErrors,
+        async ({ next }) => {
+          const answer = await next();
+          const now = stateNow();
+          if (!isEqual(now, state.current())) {
+            state.set(now);
+          }
+          return answer;
+        },
+      ],
+    },
+  );
+  const { client } = overPort(channel.port1, {
+    interceptors: [rethrowWireErrors],
+  });
+  const main = mainLinkOver(client, failed);
+  return {
+    close: () => {
+      channel.port1.close();
+      channel.port2.close();
+    },
+    config: leaveOutWhatMainLacks(
+      configFromMain({ main, start, state }),
+      config,
+    ),
+    main: mainClientOver(main),
+  };
+}

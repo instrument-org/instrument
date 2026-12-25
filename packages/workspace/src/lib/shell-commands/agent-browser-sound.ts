@@ -70,7 +70,7 @@ export async function setTabSound({
   const targetId =
     tab === undefined ? null : parseBrowserTargetId(tab.targetId);
   const sound =
-    targetId === null ? undefined : browser.tabSound(targetId, muted);
+    targetId === null ? undefined : await browser.tabSound(targetId, muted);
   if (tab === undefined || sound === undefined) {
     return {
       exitCode: 1,
@@ -97,16 +97,16 @@ export async function setTabSound({
 }
 
 /** The sound label of the tab agents name `id`, or none for a silent one. */
-function labelOf(
+async function labelOf(
   browser: Browser,
   pages: readonly ChatPageTab[] | undefined,
   id: string,
-): string | undefined {
+): Promise<string | undefined> {
   const tab = pageTabNamed(pages, id);
   const targetId =
     tab === undefined ? null : parseBrowserTargetId(tab.targetId);
   const state =
-    targetId === null ? undefined : browser.tabSound(targetId)?.state;
+    targetId === null ? undefined : (await browser.tabSound(targetId))?.state;
   return state === undefined ? undefined : tabSoundLabel(state);
 }
 
@@ -116,13 +116,17 @@ export async function withTabSound(
   { browser, chatId }: { browser: Browser; chatId: ChatId },
 ): Promise<string> {
   const pages = await chatPageTabs(chatId);
-  return text.replace(
-    /^(.*\[(tab_[^\]]+)\].*?)$/gm,
-    (line, _all, id: string) => {
-      const label = labelOf(browser, pages, id);
-      return label === undefined ? line : `${line} · sound: ${label}`;
-    },
-  );
+  const tabLine = /^(.*\[(tab_[^\]]+)\].*?)$/gm;
+  const labels = new Map<string, string | undefined>();
+  for (const [, , id] of text.matchAll(tabLine)) {
+    if (id !== undefined && !labels.has(id)) {
+      labels.set(id, await labelOf(browser, pages, id));
+    }
+  }
+  return text.replace(tabLine, (line, _all, id: string) => {
+    const label = labels.get(id);
+    return label === undefined ? line : `${line} · sound: ${label}`;
+  });
 }
 
 /** What `tab list --json` says of each tab that this reads: the window's id for it. */
@@ -144,10 +148,12 @@ export async function jsonWithTabSound(
     return json;
   }
   const pages = await chatPageTabs(chatId);
-  const tabs = parsed.data.tabs.map((tab) => {
-    const sound = labelOf(browser, pages, tab.targetId);
-    return sound === undefined ? tab : { ...tab, sound };
-  });
+  const tabs = await Promise.all(
+    parsed.data.tabs.map(async (tab) => {
+      const sound = await labelOf(browser, pages, tab.targetId);
+      return sound === undefined ? tab : { ...tab, sound };
+    }),
+  );
   return `${JSON.stringify({ ...parsed, data: { ...parsed.data, tabs } })}\n`;
 }
 
@@ -168,14 +174,13 @@ export async function tabSoundNote({
     return undefined;
   }
   const pages = await chatPageTabs(chatId);
-  const lines = (pages ?? []).flatMap((tab) => {
+  const lines: string[] = [];
+  for (const tab of pages ?? []) {
     const targetId = parseBrowserTargetId(tab.targetId);
-    if (targetId === null || !waiting.includes(targetId)) {
-      return [];
+    if (targetId !== null && waiting.includes(targetId)) {
+      const news = await browser.takeTabSoundNews(targetId);
+      lines.push(...news.map((each) => tabSoundNewsModelText(tab.id, each)));
     }
-    return browser
-      .takeTabSoundNews(targetId)
-      .map((news) => tabSoundNewsModelText(tab.id, news));
-  });
+  }
   return lines.length === 0 ? undefined : `${lines.join("\n")}\n`;
 }

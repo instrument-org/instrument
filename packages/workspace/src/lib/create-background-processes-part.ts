@@ -1,7 +1,7 @@
 import { type ChatId } from "../schemas/chat-id";
+import { thisDevice } from "./chat/asks";
 import { ChatReads } from "./chat-reads";
 import { listComputers } from "./computers";
-import { chatRecords } from "./records/chat-records";
 import { type SessionHistory } from "./records/fold";
 import { type SessionMessageDataPart } from "../schemas/session/message-data-part";
 import { type SessionMessagePart } from "../schemas/session/message-part";
@@ -53,7 +53,7 @@ async function toldProcesses(
 }> {
   const notes = partsAfter(history.own, ["data-backgroundProcesses"]);
   const writers = notes.length > 0 && (await ChatReads.writers({ chatId }));
-  const here = chatRecords().device;
+  const here = thisDevice();
   const writerOf = (note: ProcessNote) =>
     (writers && writers.isOk()
       ? writers.value.get(note.metadata.messageId)

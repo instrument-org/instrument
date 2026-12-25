@@ -1,10 +1,15 @@
 import { liveRead } from "@instrument-org/workspace/electron";
+import { captureFor } from "@/electron-main/lib/capture-server-exception";
 import { refreshExpiredTokens } from "@/electron-main/lib/chatgpt-account";
 import { claudeAccountStatusKnown } from "@/electron-main/lib/claude-account";
+import { getAIProviderConfigs } from "@/electron-main/lib/get-ai-provider-configs";
 import { refreshExpiredGrokTokens } from "@/electron-main/lib/grok-account";
 import { holdVideoWake } from "@/electron-main/lib/video-provider-watch";
 import { base } from "@/electron-main/rpc/base";
-import { type InitialRPCContext } from "@/electron-main/rpc/context";
+import { diskImageModelCache } from "@/electron-main/stores/machine/image-model-cache";
+import { diskModelCache } from "@/electron-main/stores/machine/model-cache";
+import { diskVideoModelCache } from "@/electron-main/stores/machine/video-model-cache";
+import { workspaceModelRoutes } from "@/electron-main/stores/workspace/state";
 import {
   AIGatewayImageModel,
   AIGatewayModel,
@@ -20,8 +25,7 @@ import {
   makesVideo,
   modelChoicesFor,
   modelDetailsFor,
-  type ModelRoutes,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { eventIterator } from "@orpc/server";
 import { Result } from "typescript-result";
 import { z } from "zod";
@@ -63,32 +67,30 @@ function withChoices(models: AIGatewayModel.Type[]) {
 }
 
 /** What the list says about this computer, beside the models. */
-function routing(
-  providers: AIGatewayProviderConfig.Type[],
-  routes: ModelRoutes | undefined,
-) {
+function routing(providers: AIGatewayProviderConfig.Type[]) {
   return {
     connections: providers.map(({ id, type }) => ({ id, type })),
-    routes: { ...routes?.read() },
+    routes: { ...workspaceModelRoutes.read() },
   };
 }
+
+/** Where a failed model list is reported, as the workspace's own are. */
+const captureException = captureFor("workspace");
 
 /**
  * Every connection's models, fetched or cached. Read by the list and by its
  * live stream, whose own output validation is the only one it goes through.
  */
-async function listModels(
-  context: InitialRPCContext,
-): Promise<z.output<typeof ListSchema>> {
+async function listModels(): Promise<z.output<typeof ListSchema>> {
   await Promise.all([
     refreshExpiredTokens(),
     refreshExpiredGrokTokens(),
     claudeAccountStatusKnown(),
   ]);
-  const providers = context.workspaceConfig.getAIProviderConfigs();
+  const providers = getAIProviderConfigs();
   const modelsForProviders = await fetchModelResultsForProviders(providers, {
-    captureException: context.workspaceConfig.captureException,
-    modelCache: context.workspaceConfig.modelCache,
+    captureException,
+    modelCache: diskModelCache,
   });
 
   const errors: ListErrors = [];
@@ -108,7 +110,7 @@ async function listModels(
   return {
     errors,
     models: withChoices(models),
-    ...routing(providers, context.workspaceConfig.modelRoutes),
+    ...routing(providers),
   };
 }
 
@@ -118,11 +120,10 @@ const list = base
     PARSE_ERROR: {},
   })
   .output(ListSchema)
-  .handler(({ context }) => listModels(context));
+  .handler(() => listModels());
 
 const live = {
   list: base.output(eventIterator(ListSchema)).handler(async function* ({
-    context,
     signal,
   }) {
     // Subscribed before anything is read, so a change that lands while the
@@ -139,23 +140,22 @@ const live = {
     await claudeAccountStatusKnown();
 
     // Serve stale cached models while the fresh fetch runs.
-    const providers = context.workspaceConfig.getAIProviderConfigs();
+    const providers = getAIProviderConfigs();
     const cachedModels = providers.flatMap(
-      (config) =>
-        context.workspaceConfig.modelCache.read(config.cacheIdentifier) ?? [],
+      (config) => diskModelCache.read(config.cacheIdentifier) ?? [],
     );
     if (cachedModels.length > 0) {
       yield {
         errors: [],
         models: withChoices(cachedModels),
-        ...routing(providers, context.workspaceConfig.modelRoutes),
+        ...routing(providers),
       };
     }
 
     // Fetch fresh data. fetchModelsForProvider writes to cache on success.
     yield* liveRead({
       changes,
-      read: () => listModels(context),
+      read: () => listModels(),
     });
   }),
 };
@@ -181,14 +181,12 @@ function mediaModelRoutes<Model extends Stored, Stored>({
    * undefined where that was never read, and "kept" where the app keeps them.
    */
   cached: (
-    context: InitialRPCContext,
     config: AIGatewayProviderConfig.Type,
   ) => "kept" | undefined | Model[];
   firstURI: (
     configs: AIGatewayProviderConfig.Type[],
   ) => AIGatewayModelURI.Type | undefined;
   list: (
-    context: InitialRPCContext,
     config: AIGatewayProviderConfig.Type,
   ) => Promise<Result<Model[], Error>>;
   makes: (type: AIGatewayProviderConfig.Type["type"]) => boolean;
@@ -217,10 +215,8 @@ function mediaModelRoutes<Model extends Stored, Stored>({
     models: z.array(model),
   });
 
-  const connectionsOf = (context: InitialRPCContext) =>
-    context.workspaceConfig
-      .getAIProviderConfigs()
-      .filter((config) => makes(config.type));
+  const connectionsOf = () =>
+    getAIProviderConfigs().filter((config) => makes(config.type));
 
   const answer = (
     results: {
@@ -251,13 +247,13 @@ function mediaModelRoutes<Model extends Stored, Stored>({
     models: results.flatMap(({ result }) => (result.ok ? result.value : [])),
   });
 
-  const read = async (context: InitialRPCContext) => {
+  const read = async () => {
     await Promise.all([refreshExpiredTokens(), refreshExpiredGrokTokens()]);
     return answer(
       await Promise.all(
-        connectionsOf(context).map(async (config) => ({
+        connectionsOf().map(async (config) => ({
           config,
-          result: await listModelsOf(context, config),
+          result: await listModelsOf(config),
         })),
       ),
     );
@@ -268,72 +264,61 @@ function mediaModelRoutes<Model extends Stored, Stored>({
    * and a catalog's as last read. Undefined while one has never been read,
    * so the stream waits for the fresh list rather than show it missing.
    */
-  const readCached = async (context: InitialRPCContext) => {
+  const readCached = async () => {
     const results = [];
-    for (const config of connectionsOf(context)) {
-      const last = cached(context, config);
+    for (const config of connectionsOf()) {
+      const last = cached(config);
       if (last === undefined) {
         return undefined;
       }
       results.push({
         config,
-        result:
-          last === "kept"
-            ? await listModelsOf(context, config)
-            : Result.ok(last),
+        result: last === "kept" ? await listModelsOf(config) : Result.ok(last),
       });
     }
     return answer(results);
   };
 
   return {
-    list: base.output(MediaListSchema).handler(({ context }) => read(context)),
+    list: base.output(MediaListSchema).handler(() => read()),
     live: {
       list: base
         .output(eventIterator(MediaListSchema))
-        .handler(async function* ({ context, signal }) {
+        .handler(async function* ({ signal }) {
           // Subscribed before anything is read, as the chat models' stream is.
           const changes = [
             publisher.subscribe("provider-config.updated", { signal }),
             publisher.subscribe("session.apiBearerToken.updated", { signal }),
           ];
           // Serve the lists known without reading while the fresh read runs.
-          const known = await readCached(context);
+          const known = await readCached();
           if (known) {
             yield known;
           }
-          yield* liveRead({ changes, read: () => read(context) });
+          yield* liveRead({ changes, read: () => read() });
         }),
     },
   };
 }
 
 const imageModels = mediaModelRoutes({
-  cached: ({ workspaceConfig }, { cacheIdentifier, type }) =>
-    type === "openrouter"
-      ? workspaceConfig.imageModelCache?.read(cacheIdentifier)
-      : "kept",
+  cached: ({ cacheIdentifier, type }) =>
+    type === "openrouter" ? diskImageModelCache.read(cacheIdentifier) : "kept",
   firstURI: firstImageModelURI,
-  list: ({ workspaceConfig }, config) =>
-    listImageModels(config, {
-      cache: workspaceConfig.imageModelCache,
-      captureException: workspaceConfig.captureException,
-    }),
+  list: (config) =>
+    listImageModels(config, { cache: diskImageModelCache, captureException }),
   makes: makesImages,
   model: AIGatewayImageModel.Schema,
 });
 
 const videoModels = mediaModelRoutes({
-  cached: ({ workspaceConfig }, { cacheIdentifier, type }) =>
+  cached: ({ cacheIdentifier, type }) =>
     type === "openrouter" || type === "vercel"
-      ? workspaceConfig.videoModelCache?.read(cacheIdentifier)
+      ? diskVideoModelCache.read(cacheIdentifier)
       : "kept",
   firstURI: firstVideoModelURI,
-  list: ({ workspaceConfig }, config) =>
-    listVideoModels(config, {
-      cache: workspaceConfig.videoModelCache,
-      captureException: workspaceConfig.captureException,
-    }),
+  list: (config) =>
+    listVideoModels(config, { cache: diskVideoModelCache, captureException }),
   makes: makesVideo,
   model: AIGatewayVideoModel.Schema,
 });

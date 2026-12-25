@@ -1,8 +1,5 @@
 import { forgetClosedPictures } from "@/electron-main/windows/closed-pictures";
-import {
-  allowProgramsWithoutSandbox,
-  liveRead,
-} from "@instrument-org/workspace/electron";
+import { liveRead } from "@instrument-org/workspace/electron";
 import { showAgentCompletionTestNotification } from "@/electron-main/lib/agent-completion-notifications";
 import {
   notificationSettingsTarget,
@@ -29,7 +26,9 @@ import { showPrivacyPaneSteps } from "@/electron-main/windows/privacy-pane-steps
 import { canRelaunch, relaunchApp } from "@/electron-main/lib/relaunch";
 import { noteUpdateAsker } from "@/electron-main/lib/update-asker";
 import { isNewerVersion } from "@/electron-main/lib/update-status";
-import { opensAtLogin, setOpensAtLogin } from "@/electron-main/tray/login-item";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
+import { chooseOpenAtLogin } from "@/electron-main/tray/keeps-running";
+import { opensAtLogin } from "@/electron-main/tray/login-item";
 import { trayHostPresent } from "@/electron-main/tray/tray-host";
 import {
   buildDefaultPlatformApiBaseUrl,
@@ -65,7 +64,7 @@ import {
 import {
   AIGatewayModelURI,
   ModelChoiceSchema,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { APP_FLAVOR } from "@instrument-org/shared";
 import { call, eventIterator } from "@orpc/server";
 import { app } from "electron";
@@ -170,9 +169,11 @@ const removeFavoritePlace = base
  */
 const setRunProgramsWithoutSandbox = base
   .input(z.object({ enabled: z.boolean() }))
-  .handler(({ input }) => {
+  .handler(async ({ input }) => {
     getMachinePreferences().set("runProgramsWithoutSandbox", input.enabled);
-    allowProgramsWithoutSandbox(input.enabled);
+    await hostClient().internal.settings.allowProgramsWithoutSandbox({
+      allowed: input.enabled,
+    });
     publisher.publish("notices.updated", null);
   });
 
@@ -231,7 +232,7 @@ const setOpenAtLogin = base
   .input(z.object({ enabled: z.boolean() }))
   .output(z.boolean())
   .handler(async ({ input }) => {
-    await setOpensAtLogin(input.enabled);
+    await chooseOpenAtLogin(input.enabled);
     return opensAtLogin();
   });
 

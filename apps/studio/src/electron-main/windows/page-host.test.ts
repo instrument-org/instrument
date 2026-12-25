@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   discarded: [] as string[],
+  guarded: [] as number[],
+  opens: [] as (() => { action: string })[],
   mayRunInBackground: true,
   publish: undefined as (() => void) | undefined,
   targets: [] as { asleep: boolean; id: string }[],
@@ -9,7 +11,12 @@ const state = vi.hoisted(() => ({
 
 vi.mock("electron", () => ({
   BrowserWindow: class {
-    webContents = { id: 7 };
+    webContents = {
+      id: 7,
+      setWindowOpenHandler: (handler: () => { action: string }) => {
+        state.opens.push(handler);
+      },
+    };
     destroy = vi.fn();
     isDestroyed = () => false;
     on = vi.fn();
@@ -41,6 +48,11 @@ vi.mock("@/electron-main/rpc/publisher", () => ({
         }
       },
     }),
+  },
+}));
+vi.mock("@/electron-main/lib/guard-navigation", () => ({
+  guardNavigation: (contents: { id: number }) => {
+    state.guarded.push(contents.id);
   },
 }));
 vi.mock("@/electron-main/lib/load-window-url", () => ({
@@ -123,5 +135,12 @@ describe("the window out of sight", () => {
     expect(state.discarded).toEqual([]);
     await vi.advanceTimersByTimeAsync(5 * 60_000);
     expect(state.discarded).toEqual(["a"]);
+  });
+
+  it("opens no window and goes nowhere off the app's page", () => {
+    expect(state.opens.map((handler) => handler())).toEqual([
+      { action: "deny" },
+    ]);
+    expect(state.guarded).toEqual([7]);
   });
 });

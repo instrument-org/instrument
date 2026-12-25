@@ -26,6 +26,11 @@ export { runtimeLayout } from "./lib/runtime-dir";
 export {
   ASIDE_INFIX,
   asidesOf,
+  /**
+   * What `studio/no-junction-following-fs` asks for in place of `fs.cpSync`.
+   *
+   * @public
+   */
   copyEntrySync,
   entryExists,
   isDirectorySync,
@@ -41,5 +46,7 @@ export { placePaths, startupPaths } from "./lib/permissions/places";
 export {
   type PathMove,
   registerStoredPaths,
+  rewriteStores,
   rewriteStoredPaths,
+  type StoredPathRewrite,
 } from "./lib/rewrite-stored-paths";

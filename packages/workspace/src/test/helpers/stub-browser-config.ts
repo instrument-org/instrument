@@ -1,6 +1,7 @@
 import { noop } from "radashi";
 
-import { type BrowserConfig } from "../../types";
+import { createEventStream } from "../../lib/event-stream";
+import { type BrowserConfig, type BrowserEvent } from "../../types";
 
 /**
  * A browser with no guest ever live, for code that runs a workspace without
@@ -12,10 +13,10 @@ export function createStubBrowserConfig(): BrowserConfig {
     closeTarget: () => Promise.resolve(),
     discardTarget: () => Promise.resolve(),
     createTarget: () => Promise.resolve(),
-    contentBlocking: () => ({ task: true, workspace: true }),
-    tabSound: () => ({ state: "silent" }),
+    contentBlocking: () => Promise.resolve({ task: true, workspace: true }),
+    tabSound: () => Promise.resolve({ state: "silent" }),
     tabsWithSoundNews: () => [],
-    takeTabSoundNews: () => [],
+    takeTabSoundNews: () => Promise.resolve([]),
     getTargetMeta: () => null,
     hasNoWindow: false,
     guestCost: () => null,
@@ -27,17 +28,16 @@ export function createStubBrowserConfig(): BrowserConfig {
       // No guest is ever live here, so there is no address to report.
       return;
     },
-    getLoadedDocumentUrl: (): string | undefined => {
-      // No guest is ever live here, so there is no address to report.
-      return;
-    },
+    // No guest is ever live here, so there is no address to report.
+    getLoadedDocumentUrl: () => Promise.resolve(undefined),
     listTargets: () => Promise.resolve([]),
     loadPage: () => Promise.resolve(),
-    onTargetDestroyed: () => noop,
+    whenTargetDestroyed: () => new Promise(noop),
     sendCommand: () => Promise.resolve({}),
-    setAgentFileRoots: noop,
+    setAgentFileRoots: () => Promise.resolve(),
     sleepGuest: noop,
     stopScreencast: noop,
-    subscribeEvents: () => noop,
+    events: (_targetId, signal) =>
+      Promise.resolve(createEventStream<BrowserEvent>(signal).stream),
   };
 }

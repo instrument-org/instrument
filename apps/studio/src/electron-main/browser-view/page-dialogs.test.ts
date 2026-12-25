@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BrowserEntry } from "./entry";
 
 vi.mock("electron", () => ({ ipcMain: { on: vi.fn() } }));
-vi.mock("@instrument-org/workspace/electron", () => ({
+vi.mock("./workspace-browser", () => ({
   isDrivenByWorkingAgent: () => Promise.resolve(false),
 }));
 vi.mock("@/electron-main/rpc/publisher", () => ({

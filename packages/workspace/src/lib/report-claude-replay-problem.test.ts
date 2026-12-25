@@ -10,7 +10,7 @@ const ERROR = new Error("History left out");
 const DATA = { messages: 4 };
 
 it("tells the person which chat a reply was written without all of", async () => {
-  const reportUnseenError = vi.fn(() => Promise.resolve());
+  const reportUnseenError = vi.fn();
   setWorkspaceConfig({ ...getWorkspaceConfig(), reportUnseenError });
   const sessionId = StoreId.newSessionId();
   const chat = await chatFor(sessionId);

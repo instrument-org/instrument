@@ -50,6 +50,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether extension native helpers stay one per connection](extension-native-helpers.md): closed 2026-12-20: one helper per connection holds · Check after: 2026-12-16 · Last checked: 2026-12-19
 - [Whether agents choose from a closed select's folded options as well as from option lines](folded-select-options.md): closed 2026-12-22: agents choose from the folded line and rarely look for more · Check after: 2026-12-15, or at the next agent-browser upgrade · Last checked...
 - [How often drawing falls back to software, and what ends the GPU process](gpu-fallbacks.md): open · Check after: 2027-01-11, once a build that records causes has been out for two weeks · Last checked: never
+- [What the workspace process's calls cost main](host-calls-on-main.md): open · Check after: 2027-01-12, or once a beta with the workspace process has run on the team's computers for a week · Last checked: never
 - [Whether the bundled jq and sqlite3 need newer releases](jq-sqlite-security-releases.md): open · Check after: 2027-03-15 · Last checked: 2026-12-23
 - [Keys that go nowhere](keys-that-go-nowhere.md): open · Check after: 2027-01-05, or the next report of keys that stop working · Last checked: 2026-12-15
 - [Whether batched landings save more than their failures cost](landing-batches.md): open · Check after: 2027-01-05, after two more weeks of landings · Last checked: 2026-12-19
@@ -94,6 +95,8 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether a release can be withdrawn](withdrawing-a-release.md): closed 2026-12-24: every release since 3.1.8-beta.0 kept its feeds, and the workflow lists them going back · Last checked: 2026-12-24
 - [Whether react-docx saves an edited Word document without losing parts of it](word-editing-save-fidelity.md): open · Check after: 2027-01-19, or at the next react-docx release whose notes mention editing or export · Last checked: 2026-12-19
 - [Whether the Worked row's line earns its model call](work-summary-line.md): closed 2026-12-10 · Check after: 2026-11-26 · Last checked: 2026-12-10
+- [How the workspace's host process does in real use](workspace-host-in-real-use.md): open · Check after: 2027-01-13, once beta builds with the host have run on the team's computers for three weeks · Last checked: 2026-12-24
+- [Where the workspace process's restart spends its wait for hello](workspace-process-restart-hello.md): closed 2026-12-24 · Check after: 2027-01-12, or the next time the workspace process ends and restarts on a Windows computer running a build with this line ·...
 - [Whether two seconds is the right wait for an evicted workspace record](workspace-record-launch-wait.md): open · Check after: 2027-01-18, once a build with the wait has been out for a few weeks · Last checked: never
 
 <!-- index:end -->

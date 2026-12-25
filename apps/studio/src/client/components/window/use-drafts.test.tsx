@@ -1,6 +1,11 @@
 import { type WindowTab } from "@/shared/window/window-tab";
 import { makeNewChatDraftAtom } from "@/client/drafts/new-chat-box";
-import { applyDraftOpsAtom, updateDraftAtom } from "@/client/drafts/store";
+import {
+  applyDraftOpsAtom,
+  draftsAtom,
+  updateDraftAtom,
+} from "@/client/drafts/store";
+import { LinkClosedError } from "@/client/rpc/host-link";
 import { renderWithProviders } from "@/tests/render";
 import { AIGatewayModelURI } from "@instrument-org/ai-gateway/schemas";
 import { type ChatId, ChatIdSchema } from "@instrument-org/workspace/client";
@@ -292,6 +297,7 @@ describe("a first send that fails", () => {
       words: "Plan the trip",
     });
     drafts?.startChat(id, { modelURI: MODEL, prompt: "Plan the trip" }, TAB.id);
+    return { drafts: () => drafts, id, store };
   }
 
   it("takes away the chat it made when nothing was stored in it", async () => {
@@ -305,6 +311,26 @@ describe("a first send that fails", () => {
         unsent: true,
       });
     });
+  });
+
+  it("goes on as sent when the host's run ended under it after it stored the message", async () => {
+    calls.create.mockRejectedValueOnce(new LinkClosedError());
+    calls.listed.mockResolvedValueOnce([{ id: "message" }]);
+    calls.trash.mockClear();
+    calls.turn.mockClear();
+    const { drafts, id, store } = send();
+    await waitFor(() => {
+      expect(drafts()?.arrivedId).toBe(calls.chat);
+    });
+    expect(
+      store.get(draftsAtom).find((draft) => draft.id === id)?.send,
+    ).toMatchObject({
+      chatId: calls.chat,
+    });
+    expect(calls.turn).toHaveBeenLastCalledWith(
+      chatHref(ChatIdSchema.parse(calls.chat)),
+    );
+    expect(calls.trash).not.toHaveBeenCalled();
   });
 
   it("keeps the chat when the send stored its message before failing", async () => {

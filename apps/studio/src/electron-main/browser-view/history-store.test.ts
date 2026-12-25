@@ -433,7 +433,9 @@ describe("opened files", () => {
     expect(history.openedFiles(10)).toEqual([
       { at: 1, openCount: 1, path: "/a/one.txt" },
     ]);
-    expect(history.personHistory({ since: 0, until: 10 })).toHaveLength(1);
+    expect(
+      history.personHistory({ limit: 10, since: 0, until: 10 }),
+    ).toHaveLength(1);
     history.clearFileOpens();
     expect(history.openedFiles(10)).toEqual([]);
   });
@@ -466,7 +468,7 @@ describe("what the person did, as the activity readers take it", () => {
     history.addFileOpen({ at: 15, path: "/a/budget.xlsx", via: "external" });
     history.addFileOpen({ at: 99, path: "/a/later.txt", via: "tab" });
 
-    expect(history.personHistory({ since: 10, until: 15 }))
+    expect(history.personHistory({ limit: 10, since: 10, until: 15 }))
       .toMatchInlineSnapshot(`
         [
           {
@@ -521,15 +523,17 @@ describe("what the person did, as the activity readers take it", () => {
         path: "/a/b.xlsx",
         via: "external",
       });
-      expect(history.personHistory({ since: 0, until: 10 })).toEqual([
-        {
-          app: "Numbers",
-          at: new Date(6).toISOString(),
-          kind: "open-with",
-          path: "/a/b.xlsx",
-        },
-        { at: new Date(5).toISOString(), kind: "file", path: "/a/kept.txt" },
-      ]);
+      expect(history.personHistory({ limit: 10, since: 0, until: 10 })).toEqual(
+        [
+          {
+            app: "Numbers",
+            at: new Date(6).toISOString(),
+            kind: "open-with",
+            path: "/a/b.xlsx",
+          },
+          { at: new Date(5).toISOString(), kind: "file", path: "/a/kept.txt" },
+        ],
+      );
       history.close();
     } finally {
       fs.rmSync(dir, { force: true, recursive: true });
@@ -562,10 +566,12 @@ describe("taking openings out of Activity", () => {
       ]),
     ).toEqual({ removed: 4 });
     expect(
-      history.personHistory({ since: 0, until: 100 }).map((each) => ({
-        at: Date.parse(each.at),
-        kind: each.kind,
-      })),
+      history
+        .personHistory({ limit: 10, since: 0, until: 100 })
+        .map((each) => ({
+          at: Date.parse(each.at),
+          kind: each.kind,
+        })),
     ).toEqual([
       { at: 80, kind: "open-with" },
       { at: 60, kind: "page" },
@@ -592,9 +598,9 @@ describe("taking another app's open out of Activity", () => {
     history.removeOpenings([
       { app: "Acrobat", at: 40, kind: "open-with", path: "/a/r.pdf", since: 0 },
     ]);
-    expect(history.personHistory({ since: 0, until: 100 })).toMatchObject([
-      { app: "Preview", kind: "open-with" },
-    ]);
+    expect(
+      history.personHistory({ limit: 10, since: 0, until: 100 }),
+    ).toMatchObject([{ app: "Preview", kind: "open-with" }]);
   });
 });
 

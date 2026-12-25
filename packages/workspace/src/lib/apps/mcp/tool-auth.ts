@@ -1,8 +1,5 @@
 import { TOOL_NAMES } from "../../../tools/name";
-import {
-  type OAuthClientProvider,
-  UnauthorizedError,
-} from "@modelcontextprotocol/sdk/client/auth.js";
+import { type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 
 import { getWorkspaceConfig } from "../../workspace-config";
 import { type McpAppManifest } from "../manifest";
@@ -10,29 +7,11 @@ import { credentialOrigin } from "../origin-bound";
 import { webInsteadUrl } from "../site";
 import { webInsteadCommand } from "../web-instead";
 import {
-  type AuthorizationWhy,
   createMcpOAuthProvider,
   mcpSignInClient,
   type McpOAuthStore,
 } from "./oauth-provider";
-
-/**
- * What a command meets when an MCP app's sign-in is gone and only the user can
- * give it again: its message says how, and where to go when that sign-in will
- * not take.
- */
-export class SignInAgainError extends UnauthorizedError {
-  constructor(
-    message: string,
-    /** What left the app without a sign-in it can use. */
-    readonly why: Exclude<
-      AuthorizationWhy,
-      "refresh-unanswered"
-    > = "no-sign-in",
-  ) {
-    super(message);
-  }
-}
+import { SignInAgainError } from "./sign-in-again-error";
 
 /**
  * What a command meets when the stored sign-in's refresh failed without the

@@ -1,4 +1,3 @@
-import { featuresAtom } from "@/client/atoms/features";
 import { displayLocale } from "@/client/lib/display-locale";
 import { BookmarksIcon } from "@phosphor-icons/react/Bookmarks";
 import { PageTooltip } from "@/client/components/window/page-tooltip";
@@ -1501,7 +1500,6 @@ function ScheduledSection({
   open: OpenAddress;
 }) {
   const { data } = useQuery(chatListOptions());
-  const isOn = useAtomValue(featuresAtom).scheduled_chats;
   const appWindow = useWindow();
   const openChat = useOpenChat(group, open);
   const [isAll, setAll] = useAtom(sidePanelScheduledWholeAtom(group));
@@ -1542,9 +1540,6 @@ function ScheduledSection({
     const computer = computers[devices.indexOf(schedule.runsOn)]?.data;
     return computer?.here === false ? computer.name : undefined;
   };
-  if (!isOn) {
-    return null;
-  }
   if (scheduled.length === 0) {
     return (
       <div className="flex shrink-0 flex-col">

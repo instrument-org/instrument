@@ -9,24 +9,21 @@ import {
   setupStillAsks,
 } from "@/electron-main/lib/setup-state";
 import { changeProjectWells } from "@/electron-main/stores/workspace/kept-state";
-import { getWorkspaceFeatures } from "@/electron-main/stores/workspace/preferences";
 import { listGettingStarted } from "@/electron-main/windows/app-window";
 import { type Draft, type DraftOp } from "@/shared/drafts";
 import { projectWellCommand } from "@/shared/project-wells";
 import {
-  createProject,
   type DeviceId,
   DeviceIdSchema,
-  listProjects,
-  listServicesToSetUp,
   openSyncedStore,
-  projectDetails,
   readDeviceFile,
-  runningDevicesFolder,
-  storeFolders,
   type SyncedStore,
-  updateProject,
 } from "@instrument-org/workspace/electron";
+import {
+  mainDevicesFolder,
+  mainStoreFolders,
+} from "@/electron-main/lib/main-place";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { app } from "electron";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -59,7 +56,7 @@ import {
  * once (`showHere`), since pins and tab groups are each computer's own.
  */
 
-let place: undefined | { device: DeviceId; rootDir: string };
+let place: undefined | { device: DeviceId };
 /** Whether this launch began with setup never finished: someone new, whose window comes up on the first group. */
 let isNew = false;
 let store: Promise<SyncedStore> | undefined;
@@ -80,13 +77,11 @@ const UNPACKAGED_PAGES_DIR = path.resolve(
 export function startGettingStarted({
   device,
   records,
-  rootDir,
 }: {
   device: DeviceId;
   records: { lookedOnce: () => Promise<void> };
-  rootDir: string;
 }): void {
-  place = { device, rootDir };
+  place = { device };
   isNew = setupStillAsks();
   void records
     .lookedOnce()
@@ -157,9 +152,9 @@ function onboardingStore(): Promise<SyncedStore> {
   if (place === undefined) {
     return Promise.reject(new Error("The workspace is not open yet"));
   }
-  const { device, rootDir } = place;
+  const { device } = place;
   store ??= openSyncedStore({
-    ...storeFolders("onboarding", { device, rootDir }),
+    ...mainStoreFolders("onboarding"),
     device,
     domain: "onboarding",
     onError: (error) => {
@@ -193,8 +188,7 @@ async function make(
   }
   const { device } = place;
   const groups = groupsForPicks({
-    scheduledChats: getWorkspaceFeatures().scheduled_chats,
-    toSetUp: await listServicesToSetUp(),
+    toSetUp: await hostClient().internal.appStore.listServicesToSetUp(),
   });
   const project = await projectFor(previous?.project, groups, refresh);
   changeProjectWells(projectWellCommand("pin", { id: project }));
@@ -252,7 +246,7 @@ async function showHere(synced: SyncedStore): Promise<void> {
   if (!isOwedHere(synced, device)) {
     return;
   }
-  const project = (await listProjects()).find(
+  const project = (await hostClient().internal.chats.listProjects()).find(
     (each) =>
       each.id === made.project &&
       each.aliasOf === undefined &&
@@ -285,7 +279,7 @@ async function showHere(synced: SyncedStore): Promise<void> {
  * whose `device.json` names a computer, this one included, and no phone.
  */
 async function computersUsingWorkspace(): Promise<string[]> {
-  const { devicesDir } = runningDevicesFolder();
+  const { devicesDir } = mainDevicesFolder();
   const folders = await fs.readdir(devicesDir).catch(() => []);
   const computers = await Promise.all(
     folders.map(async (folder) => {
@@ -338,19 +332,23 @@ async function projectFor(
   groups: readonly GettingStartedGroup[],
   refresh: boolean,
 ): Promise<string> {
-  const projects = await listProjects();
+  const host = hostClient();
+  const projects = await host.internal.chats.listProjects();
   const kept = projects.find(
     (project) => project.id === previous && project.aliasOf === undefined,
   );
   if (kept !== undefined) {
-    await updateProject(kept.id, {
-      // Make again takes up a changed mark, as it does changed groups.
-      ...(refresh && {
-        color: GETTING_STARTED.color,
-        icon: GETTING_STARTED.icon,
-      }),
-      instructions: await placeAndInstruct(kept.folder, groups, refresh),
-      retired: false,
+    await host.internal.projects.updateProject({
+      change: {
+        // Make again takes up a changed mark, as it does changed groups.
+        ...(refresh && {
+          color: GETTING_STARTED.color,
+          icon: GETTING_STARTED.icon,
+        }),
+        instructions: await placeAndInstruct(kept.folder, groups, refresh),
+        retired: false,
+      },
+      projectId: kept.id,
     });
     return kept.id;
   }
@@ -358,13 +356,15 @@ async function projectFor(
     (project) =>
       project.name.toLowerCase() === GETTING_STARTED.name.toLowerCase(),
   );
-  const created = await createProject({
+  const created = await host.internal.projects.createProject({
     color: GETTING_STARTED.color,
     icon: GETTING_STARTED.icon,
     name: GETTING_STARTED.name,
   });
   if (!isNamed) {
-    const details = await projectDetails(created.id);
+    const details = await host.internal.projects.projectDetails({
+      projectId: created.id,
+    });
     const instructions = await placeAndInstruct(
       details?.folder ?? created.folder,
       groups,
@@ -373,7 +373,10 @@ async function projectFor(
     // A folder that was already there keeps any instructions file in it,
     // which may be the person's.
     if (details?.instructionsPath === undefined) {
-      await updateProject(created.id, { instructions });
+      await host.internal.projects.updateProject({
+        change: { instructions },
+        projectId: created.id,
+      });
     }
   }
   return created.id;

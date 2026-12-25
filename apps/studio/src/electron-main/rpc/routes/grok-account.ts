@@ -1,11 +1,7 @@
 import {
-  appChanged,
   ChatIdSchema,
-  grokPlanSignedInHere,
   liveRead,
   StoreId,
-  videoProviderConnected,
-  waitInChat,
 } from "@instrument-org/workspace/electron";
 import { captureServerException } from "@/electron-main/lib/capture-server-exception";
 import { getAllAIProviderConfigs } from "@/electron-main/lib/get-ai-provider-configs";
@@ -20,6 +16,10 @@ import {
   signOutOfGrok,
 } from "@/electron-main/lib/grok-account";
 import { PlanSignInOpensInSchema } from "@/electron-main/lib/plan-sign-in-page";
+import {
+  hostClient,
+  postToHost,
+} from "@/electron-main/lib/workspace-host-client";
 import { base } from "@/electron-main/rpc/base";
 import { setProviderConfigEnabled } from "@/electron-main/stores/workspace/provider-configs";
 import { AIProviderConfigIdSchema } from "@instrument-org/shared";
@@ -66,7 +66,11 @@ const signIn = base
     }): Promise<GrokSignInResult | { error: string; outcome: "failed" }> => {
       try {
         if (forApp !== undefined && chatId !== undefined) {
-          await waitInChat(forApp, chatId, { plan: "grok" });
+          await hostClient().internal.chatInfo.waitInChat({
+            chatId,
+            plan: "grok",
+            slug: forApp,
+          });
         }
         const result = await signInWithGrok({ opensIn });
         if (
@@ -74,19 +78,31 @@ const signIn = base
           result.account?.state === "signed-in"
         ) {
           if (forVideo) {
-            videoProviderConnected(forVideo);
+            postToHost({
+              forSession: forVideo,
+              type: "videoProviderConnected",
+            });
           }
-          await grokPlanSignedInHere().catch((error: unknown) => {
-            captureServerException(
-              new Error("Setting up X after a Grok sign-in failed", {
-                cause: error,
-              }),
-              { area: "auth" },
-            );
-          });
+          // In the chain, so a workspace not started yet is caught below as
+          // X's setup failing.
+          await Promise.resolve()
+            .then(() =>
+              hostClient().internal.appConnections.grokPlanSignedInHere(),
+            )
+            .catch((error: unknown) => {
+              captureServerException(
+                new Error("Setting up X after a Grok sign-in failed", {
+                  cause: error,
+                }),
+                { area: "auth" },
+              );
+            });
         }
         if (result.outcome === "declined" && forApp !== undefined) {
-          await appChanged(forApp, { event: "declined", plan: "grok" });
+          await hostClient().internal.appStore.appChanged({
+            happened: { event: "declined", plan: "grok" },
+            slug: forApp,
+          });
         }
         return result;
       } catch (error) {

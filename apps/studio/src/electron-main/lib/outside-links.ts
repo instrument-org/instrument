@@ -7,11 +7,11 @@ import {
   PAGES_DOMAIN,
   projectOfLink,
 } from "@instrument-org/shared";
-import { listProjects } from "@instrument-org/workspace/electron";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import type { listProjects } from "@instrument-org/workspace/electron";
 import { folderHref, missingPathHref } from "@/shared/computer-href";
 
 import {
@@ -25,6 +25,7 @@ import { logger } from "./electron-logger";
 import { fetchHostedPage, keepHostedPage } from "./hosted-page";
 import { fromHome } from "./link-home";
 import { isRefusedFile } from "./refused-files";
+import { hostClient } from "./workspace-host-client";
 
 /**
  * Links from outside the app: a browser, another app, a note. The OS hands
@@ -215,7 +216,7 @@ async function projectOfFilesLink(
   {
     home = os.homedir(),
     hostPaths = path,
-    projects = listProjects,
+    projects = () => hostClient().internal.chats.listProjects(),
   }: PathChecks,
 ): Promise<string | undefined> {
   if (project === undefined && cwd === undefined) {

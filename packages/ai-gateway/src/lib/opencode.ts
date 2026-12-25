@@ -3,7 +3,6 @@ import {
   type AIProviderType,
   type WorkspaceServerURL,
 } from "@instrument-org/shared";
-import { defaultSettingsMiddleware, wrapLanguageModel } from "ai";
 import { Result } from "typescript-result";
 
 import { type AIGatewayProviderConfig } from "../schemas/provider-config";
@@ -132,11 +131,13 @@ export async function createOpenCodeLanguageModel(
     { createGoogle },
     { createOpenAI },
     { createOpenAICompatible },
+    { defaultSettingsMiddleware, wrapLanguageModel },
   ] = await Promise.all([
     import("@ai-sdk/anthropic"),
     import("@ai-sdk/google"),
     import("@ai-sdk/openai"),
     import("@ai-sdk/openai-compatible"),
+    import("ai"),
   ]);
   const anthropic = createAnthropic(settings);
   const google = createGoogle(settings);

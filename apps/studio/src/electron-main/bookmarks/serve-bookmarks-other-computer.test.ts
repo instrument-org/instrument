@@ -1,19 +1,25 @@
-import { BOOKMARKS_CHANNEL, type BookmarksSnapshot } from "@/shared/bookmarks";
 import {
+  BOOKMARKS_CHANNEL,
+  type BookmarkOpBatch,
+  type BookmarksSnapshot,
+} from "@/shared/bookmarks";
+import {
+  type CopierClient,
   newDeviceId,
   openSyncedStore,
 } from "@instrument-org/workspace/electron";
-import { workspaceLayout } from "@instrument-org/workspace/layout";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, expect, it, vi } from "vitest";
 
+import { startMainPlace } from "@/tests/main-place";
+
 import { createBookmarkStore } from "./bookmark-store";
 import { openBookmarks, serveBookmarks } from "./serve-bookmarks";
 
-type Handler = (event: { returnValue?: unknown }) => unknown;
+type Handler = (event: { returnValue?: unknown }, batch?: unknown) => unknown;
 
 const main = vi.hoisted(() => ({
   folder: "",
@@ -31,14 +37,9 @@ vi.mock("electron", () => ({
     },
   },
 }));
-vi.mock("@instrument-org/workspace/electron", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@instrument-org/workspace/electron")
-  >()),
-  runningDevicesFolder: () => workspaceLayout(main.folder),
-}));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   getWorkspaceFolder: () => main.folder,
+  workspaceMachineDir: () => path.join(main.folder, "machine"),
 }));
 vi.mock("../lib/electron-logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
@@ -47,15 +48,20 @@ vi.mock("../lib/electron-logger", () => ({
 const HERE = newDeviceId();
 const THERE = newDeviceId();
 
+let copier: CopierClient | undefined;
+
 afterEach(() => {
+  copier?.stop();
   fs.rmSync(main.folder, { force: true, recursive: true });
 });
 
-it("serves a bookmark another computer kept to its file at the same file here", async () => {
+it("serves a bookmark another computer kept to its file at the same file here, and keeps one added here, in main's place", async () => {
   main.folder = fs.realpathSync(
     fs.mkdtempSync(path.join(os.tmpdir(), "bookmarks-elsewhere-")),
   );
-  const { devicesDir } = workspaceLayout(main.folder);
+  // Main's place, with no workspace config set.
+  copier = startMainPlace({ device: HERE, rootDir: main.folder });
+  const devicesDir = copier.localDir;
   const otherWorkspace = "/Users/other-mac-user/Instrument";
   fs.mkdirSync(path.join(devicesDir, THERE), { recursive: true });
   fs.writeFileSync(
@@ -111,4 +117,23 @@ it("serves a bookmark another computer kept to its file at the same file here", 
     pathToFileURL(path.join(main.folder, "Files", "Plan B.html")).href,
     "https://example.com/",
   ]);
+
+  await main.handlers.get(BOOKMARKS_CHANNEL.apply)?.({}, {
+    client: "window",
+    ops: [
+      {
+        bookmark: {
+          id: "here",
+          order: 2,
+          title: "Here",
+          url: "https://here.example/",
+        },
+        type: "add",
+      },
+    ],
+    seq: 1,
+  } satisfies BookmarkOpBatch);
+  expect(
+    fs.readFileSync(path.join(devicesDir, HERE, "bookmarks.jsonl"), "utf8"),
+  ).toContain("https://here.example/");
 });

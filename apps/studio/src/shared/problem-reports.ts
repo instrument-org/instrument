@@ -200,6 +200,8 @@ export const PendingProblemSchema = z.object({
   events: z.array(ExceptionEventSchema).optional(),
   fingerprint: z.string(),
   firstAt: z.number(),
+  /** Whether only the workspace's host process ended, the app running on. */
+  hostOnly: z.boolean().optional(),
   kind: z.enum(["crash", "error", "hang"]),
   lastAt: z.number(),
   /** Whether the report went on its own, so Help offers no way to send one. */

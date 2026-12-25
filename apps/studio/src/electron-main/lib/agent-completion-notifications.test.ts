@@ -1,20 +1,61 @@
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-
-import { type Ask } from "@instrument-org/workspace/electron";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  type Ask,
+  type Chat,
+  type ChatAtWork,
+  ChatIdSchema,
+  chatsAtWorkOf,
+} from "@instrument-org/workspace/electron";
+
+import { answerRunsUnderWay } from "../schedules/runs-under-way";
+
+/** The notifications put up, as title and body, and what the app and the setting say. */
+const electron = vi.hoisted(() => ({
+  inFront: false,
+  mode: "unfocused" as "always" | "never" | "unfocused",
+  shown: [] as string[],
+}));
+
+vi.mock("electron", () => ({
+  app: { isPackaged: true, on: () => undefined },
+  BrowserWindow: {},
+  Notification: class {
+    static isSupported() {
+      return true;
+    }
+    readonly #shows: string;
+    constructor({ body, title }: { body: string; title: string }) {
+      this.#shows = `${title}: ${body}`;
+    }
+    on() {}
+    once() {}
+    show() {
+      electron.shown.push(this.#shows);
+    }
+  },
+  powerMonitor: {},
+}));
+vi.mock("@/electron-main/windows/app-in-front", () => ({
+  isAppInFront: () => Promise.resolve(electron.inFront),
+}));
+vi.mock("@/electron-main/stores/workspace/preferences", () => ({
+  getWorkspacePreferences: () => ({ get: () => electron.mode }),
+}));
+
+const {
   cardNotice,
   cardsAtRest,
   cardToAnswer,
-  finalReplyText,
+  createChatsAtWork,
   needsYouNotice,
-  notificationText,
+  notifyTurnsCutOff,
   phoneNotice,
   settledNotice,
   shouldShowAgentCompletionNotification,
-} from "./agent-completion-notifications";
+} = await import("./agent-completion-notifications");
 
 const base = {
   askedAt: new Date(0),
@@ -355,44 +396,6 @@ describe("shouldShowAgentCompletionNotification", () => {
   });
 });
 
-describe("notificationText", () => {
-  it.each([
-    [
-      "a message fence by its body",
-      "Here it is.\n\n```message\n---\nmessage: chat\nto: Team\nvia: Slack\n---\nI also **worked** on it.\n```",
-      "Here it is. I also worked on it.",
-    ],
-    [
-      "past a files fence",
-      "Done.\n\n```files\n/Users/mac-user/report.html\n```",
-      "Done.",
-    ],
-  ])("reads %s", (_label, reply, expected) => {
-    expect(notificationText(reply)).toBe(expected);
-  });
-});
-
-describe("finalReplyText", () => {
-  it.each([
-    [
-      "the answer, past the preamble before the work",
-      [
-        "I'll compare the newest raw and clean transcripts.",
-        "Yes, that was a transcription error.",
-      ],
-      "Yes, that was a transcription error.",
-    ],
-    [
-      "the last words when the last step only shows files",
-      ["Here's the report.", "```files\n/Users/mac-user/report.html\n```"],
-      "Here's the report.",
-    ],
-    ["nothing when the turn only acted", [], undefined],
-  ])("reads %s", (_label, texts, expected) => {
-    expect(finalReplyText(texts)).toBe(expected);
-  });
-});
-
 describe("cardToAnswer", () => {
   it("is the first card this computer can answer", () => {
     const elsewhere = folderAsk({ answerable: false, id: "ask-0" });
@@ -422,5 +425,87 @@ describe("phoneNotice", () => {
     expect(
       phoneNotice({ asks: [], body: undefined, told: new Set() }),
     ).toBeUndefined();
+  });
+});
+
+/** A chat at work as the host says it. */
+function chatAtWork(title: string): ChatAtWork {
+  return { id: ChatIdSchema.parse(`2026-12-23-${title.toLowerCase()}`), title };
+}
+
+/** A chat in the host's list, with only what `chatsAtWorkOf` reads set. */
+function listed(
+  title: string,
+  { status, working }: Pick<Chat, "status" | "working">,
+): Chat {
+  // A test double: the fields left out are filler `chatsAtWorkOf` never reads.
+  return { ...chatAtWork(title), status, working } as Chat;
+}
+
+describe("the turns a crash of the host cuts off", () => {
+  beforeEach(() => {
+    electron.inFront = false;
+    electron.mode = "unfocused";
+    electron.shown.length = 0;
+    answerRunsUnderWay(() => false);
+  });
+
+  /** What the notifications say once a run of the host ends as `end`, the chats being `chats`. */
+  async function notifiedAfter(
+    atWork: ReturnType<typeof createChatsAtWork>,
+    end: { cutOff?: true },
+  ) {
+    await notifyTurnsCutOff({
+      canRevealChat: () => true,
+      chats: atWork.ended(end),
+      revealChat: () => undefined,
+    });
+    return [...electron.shown];
+  }
+
+  it("tells of each chat at work once, for the run it cut off", async () => {
+    const atWork = createChatsAtWork();
+    atWork.note([chatAtWork("Flights"), chatAtWork("Recipes")]);
+
+    expect(await notifiedAfter(atWork, { cutOff: true })).toEqual([
+      "Flights: Interrupted when Instrument ran into a problem",
+      "Recipes: Interrupted when Instrument ran into a problem",
+    ]);
+    // The next run crashed before its list said anything.
+    expect(await notifiedAfter(atWork, { cutOff: true })).toHaveLength(2);
+  });
+
+  it("tells of nothing after the quit", async () => {
+    const atWork = createChatsAtWork();
+    atWork.note([chatAtWork("Flights")]);
+
+    expect(await notifiedAfter(atWork, {})).toEqual([]);
+  });
+
+  it("tells of a chat waiting on a question while a task of its works, and of no other waiting chat", async () => {
+    const atWork = createChatsAtWork();
+    atWork.note(
+      chatsAtWorkOf([
+        listed("Flights", { status: "waiting", working: true }),
+        listed("Garden", { status: "waiting", working: false }),
+        listed("Recipes", { status: "stopped", working: false }),
+      ]),
+    );
+
+    expect(await notifiedAfter(atWork, { cutOff: true })).toEqual([
+      "Flights: Interrupted when Instrument ran into a problem",
+    ]);
+  });
+
+  it("tells of nothing with the app in front, but a scheduled run", async () => {
+    electron.inFront = true;
+    const atWork = createChatsAtWork();
+    const daily = chatAtWork("Daily");
+    atWork.note([chatAtWork("Flights"), daily]);
+    answerRunsUnderWay((id) => id === daily.id);
+
+    expect(await notifiedAfter(atWork, { cutOff: true })).toEqual([
+      "Daily: Interrupted when Instrument ran into a problem",
+    ]);
   });
 });

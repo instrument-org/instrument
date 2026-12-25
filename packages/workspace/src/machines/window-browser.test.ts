@@ -1,9 +1,12 @@
 import ms from "ms";
+import path from "node:path";
+import { eventsOf, whenDestroyedOf } from "../test/helpers/browser-events";
 import { noop } from "radashi";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createActor } from "xstate";
 
 import { noteBrowserAgentActivity } from "../lib/browser-agent-activity";
+import { AbsolutePathSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import {
   type BrowserConfig,
@@ -26,6 +29,8 @@ import {
   windowBrowserLogic,
 } from "./window-browser";
 
+const PROFILE = AbsolutePathSchema.parse(path.resolve("/tmp/profile"));
+
 /** A browser whose guests live until closed, with the closes and sleeps it was asked for. */
 function makeBrowser() {
   const destroyed = new Map<BrowserTargetId, () => void>();
@@ -41,14 +46,15 @@ function makeBrowser() {
       destroyed.get(targetId)?.();
       return Promise.resolve();
     },
-    contentBlocking: () => ({ task: true, workspace: true }),
-    tabSound: () => ({ state: "silent" }),
+    contentBlocking: () => Promise.resolve({ task: true, workspace: true }),
+    tabSound: () => Promise.resolve({ state: "silent" }),
     tabsWithSoundNews: () => [],
-    takeTabSoundNews: () => [],
+    takeTabSoundNews: () => Promise.resolve([]),
     createTarget: () => Promise.resolve(),
-    getTargetMeta: () => null,
+    // Every guest is live until the browser tells of its end.
+    getTargetMeta: () => ({ partitionDir: PROFILE }),
     getTargetAddress: () => undefined,
-    getLoadedDocumentUrl: () => undefined,
+    getLoadedDocumentUrl: () => Promise.resolve(undefined),
     hasNoWindow: false,
     guestCost: () => null,
     isGuestAsleep: (targetId) => asleep.has(targetId),
@@ -57,20 +63,20 @@ function makeBrowser() {
     isGuestEdited: (targetId) => edited.has(targetId),
     listTargets: () => Promise.resolve([]),
     loadPage: () => Promise.resolve(),
-    onTargetDestroyed: (targetId, listener) => {
+    whenTargetDestroyed: whenDestroyedOf((targetId, listener) => {
       destroyed.set(targetId, listener);
       return () => {
         destroyed.delete(targetId);
       };
-    },
+    }),
     sendCommand: () => Promise.resolve({}),
-    setAgentFileRoots: noop,
+    setAgentFileRoots: () => Promise.resolve(),
     sleepGuest: (targetId) => {
       slept.push(targetId);
       asleep.add(targetId);
     },
     stopScreencast: noop,
-    subscribeEvents: () => noop,
+    events: eventsOf(() => noop),
   };
   return {
     asleep,

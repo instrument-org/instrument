@@ -7,9 +7,11 @@ import {
   browserTargetOrNull,
   ChatIdSchema,
   StoreId,
+} from "@instrument-org/workspace/electron";
+import {
   type TablessPage,
   type WorkspaceConfig,
-} from "@instrument-org/workspace/electron";
+} from "@instrument-org/workspace/workspace-host-protocol";
 
 import { keptTabsOf } from "./kept-state";
 import { askTabsInMain } from "./serve-tab-asks";
@@ -37,14 +39,11 @@ function keep({
     op: "keepPageWithNoGroup",
   });
   // A page that went already answers at once, and its tab goes with it.
-  getBrowserViewManager().browser.onTargetDestroyed(
-    browserTargetOf(tabId),
-    () => {
-      if (list().some((page) => page.tabId === tabId)) {
-        askTabsInMain({ args: [tabId], op: "closeTab" });
-      }
-    },
-  );
+  getBrowserViewManager().onTargetDestroyed(browserTargetOf(tabId), () => {
+    if (list().some((page) => page.tabId === tabId)) {
+      askTabsInMain({ args: [tabId], op: "closeTab" });
+    }
+  });
 }
 
 /**

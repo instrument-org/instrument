@@ -11,6 +11,7 @@ import {
   withSystemCertificates,
   withSystemProxy,
 } from "./native-env";
+import { programEnv } from "./program-search-path";
 import {
   launchNative,
   type NativeReach,
@@ -18,6 +19,7 @@ import {
 } from "./native-sandbox";
 import { getWorkspaceConfig } from "./workspace-config";
 import { workDir } from "./work-dir";
+import { appExecPath } from "./app-exec-path";
 
 export function execaNodeForChat<
   OptionsType extends Omit<Options, "cwd"> = Omit<Options, "cwd">,
@@ -38,7 +40,7 @@ export function execaNodeForChat<
   // would put process.execPath in front of sandbox-exec, is replaced by
   // naming it in the arguments.
   const spawned = wrapNativeCommand(
-    process.execPath,
+    appExecPath(),
     [file instanceof URL ? fileURLToPath(file) : file, ...arguments_],
     reach ?? null,
   );
@@ -46,7 +48,7 @@ export function execaNodeForChat<
   // Only what a program needs of the app's own environment; see native-env.
   const env = withSystemCertificates(
     withSystemProxy({
-      ...inheritedEnv(process.env, spawned),
+      ...inheritedEnv(programEnv(), spawned),
       ...baseEnv,
       // Covers what resolveCommandContext cannot: the user's own app processes
       // (spawn-runtime) and anything else spawned for a task. A build script

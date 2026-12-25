@@ -139,8 +139,6 @@ function showPage({
       frame_profiler: false,
       guides: false,
       other_computers: flag,
-      scheduled_chats: false,
-      workspace_process: false,
     });
     queryClient.setQueryData(rpcClient.preferences.getAppVersion.queryKey(), {
       version: "3.1.8",

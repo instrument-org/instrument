@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { checkAccount, connectAccount } from "./account-check";
 
 const mocks = vi.hoisted(() => ({
-  checkAccountWithRequest: vi.fn(),
+  checkAccountInHost: vi.fn(),
   checkGrokSubscriptions: vi.fn(),
   chatGPTAccounts: [] as { id: string; state: string }[],
   claudeStatus: vi.fn(),
@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   setChatGPT: vi.fn(),
   setClaude: vi.fn(),
   setGrok: vi.fn(),
+  told: [] as string[],
 }));
 
 vi.mock("@/electron-main/stores/machine/model-cache", () => ({
@@ -46,24 +47,38 @@ vi.mock("./set-default-model", () => ({
   setClaudeAccountDefaultModel: mocks.setClaude,
   setGrokAccountDefaultModel: mocks.setGrok,
 }));
-vi.mock("@instrument-org/ai-gateway", () => ({
+vi.mock("@instrument-org/ai-gateway/electron", () => ({
   chatGPTAccountDefaultModel: (models: { uri: string }[]) => models[0],
   fetchModelResultsForProviders: mocks.models,
 }));
-vi.mock("@instrument-org/workspace/electron", () => ({
-  checkAccountWithRequest: mocks.checkAccountWithRequest,
+vi.mock("./workspace-host-client", () => ({
+  hostClientAfterInbox: () => {
+    mocks.told.push("asked");
+    return Promise.resolve({
+      client: {
+        internal: { settings: { checkAccount: mocks.checkAccountInHost } },
+      },
+      inboxSeq: 7,
+    });
+  },
+}));
+vi.mock("./main-state-sources", () => ({
+  checkMainState: () => {
+    mocks.told.push("state");
+  },
 }));
 
 const never = () => new Promise<never>(() => {});
 
 beforeEach(() => {
+  mocks.told = [];
   mocks.chatGPTAccounts = [{ id: "gpt-1", state: "signed-in" }];
   mocks.grokAccounts = [];
   mocks.defaultModel = undefined;
   mocks.models.mockResolvedValue([
     { ok: true, value: [{ tags: ["default"], uri: "gpt/model" }] },
   ]);
-  mocks.checkAccountWithRequest.mockResolvedValue({ state: "ready" });
+  mocks.checkAccountInHost.mockResolvedValue({ state: "ready" });
   mocks.claudeStatus.mockResolvedValue({
     accounts: [{ id: "claude", kind: "signed-in", plan: "max" }],
     kind: "signed-in",
@@ -95,9 +110,18 @@ describe("checkAccount", () => {
       expected: { kind: "failed", message: "upstream broke" },
     },
   ])("reads ChatGPT's $check.state as $expected.kind", async (row) => {
-    mocks.checkAccountWithRequest.mockResolvedValue(row.check);
+    mocks.checkAccountInHost.mockResolvedValue(row.check);
     await expect(checkAccount({ provider: "chatgpt" })).resolves.toEqual(
       row.expected,
+    );
+  });
+
+  it("asks the host process to check the plan's model once it has main's state as it is now", async () => {
+    await checkAccount({ provider: "chatgpt" });
+    expect(mocks.told).toEqual(["state", "asked"]);
+    expect(mocks.checkAccountInHost).toHaveBeenLastCalledWith(
+      { atInboxSeq: 7, modelURI: "gpt/model" },
+      { signal: expect.any(AbortSignal) },
     );
   });
 
@@ -106,7 +130,7 @@ describe("checkAccount", () => {
     await expect(checkAccount({ provider: "chatgpt" })).resolves.toEqual({
       kind: "declined",
     });
-    expect(mocks.checkAccountWithRequest).not.toHaveBeenCalled();
+    expect(mocks.checkAccountInHost).not.toHaveBeenCalled();
   });
 
   it("answers a plan that lists no models as no-plan", async () => {
@@ -128,12 +152,12 @@ describe("checkAccount", () => {
       kind: "ready",
       plan: "max",
     });
-    expect(mocks.checkAccountWithRequest).toHaveBeenCalledOnce();
+    expect(mocks.checkAccountInHost).toHaveBeenCalledOnce();
     expect(mocks.claudeUsage).not.toHaveBeenCalled();
   });
 
   it("answers a refused Claude request out of usage until the last full window resets", async () => {
-    mocks.checkAccountWithRequest.mockResolvedValue({ state: "out-of-usage" });
+    mocks.checkAccountInHost.mockResolvedValue({ state: "out-of-usage" });
     mocks.claudeUsage.mockResolvedValue({
       windows: [
         { label: "5-hour", resetsAt: "2026-10-21T15:40:00Z", used: 100 },
@@ -148,7 +172,7 @@ describe("checkAccount", () => {
   });
 
   it("answers a refused Claude request out of usage when its usage can't be read", async () => {
-    mocks.checkAccountWithRequest.mockResolvedValue({ state: "out-of-usage" });
+    mocks.checkAccountInHost.mockResolvedValue({ state: "out-of-usage" });
     mocks.claudeUsage.mockRejectedValue(new Error("no usage"));
     await expect(checkAccount({ provider: "claude" })).resolves.toEqual({
       kind: "out-of-usage",
@@ -223,8 +247,8 @@ describe("checkAccount", () => {
 
   it("answers timed-out at its deadline, and ends the request", async () => {
     let requestSignal: AbortSignal | undefined;
-    mocks.checkAccountWithRequest.mockImplementation(
-      ({ signal }: { signal: AbortSignal }) => {
+    mocks.checkAccountInHost.mockImplementation(
+      (_input: unknown, { signal }: { signal: AbortSignal }) => {
         requestSignal = signal;
         return never();
       },
@@ -267,7 +291,7 @@ describe("connectAccount", () => {
     { check: { state: "not-eligible" } },
     { check: { state: "signed-out" } },
   ])("never makes a $check.state account the default", async ({ check }) => {
-    mocks.checkAccountWithRequest.mockResolvedValue(check);
+    mocks.checkAccountInHost.mockResolvedValue(check);
     const { modelName } = await connectAccount({ provider: "chatgpt" });
     expect(modelName).toBeUndefined();
     expect(mocks.setChatGPT).not.toHaveBeenCalled();
@@ -279,7 +303,7 @@ describe("connectAccount", () => {
   ])(
     "makes a $check.state account the default only when none is chosen",
     async ({ check }) => {
-      mocks.checkAccountWithRequest.mockResolvedValue(check);
+      mocks.checkAccountInHost.mockResolvedValue(check);
       mocks.defaultModel = "someone/else";
       await connectAccount({ provider: "chatgpt" });
       expect(mocks.setChatGPT).not.toHaveBeenCalled();

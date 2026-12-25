@@ -3,7 +3,7 @@ import path from "node:path";
 import { type DeviceId } from "../records/device-id";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "../workspace-config";
 import { workspaceLayout } from "../workspace-layout";
-import { type CopierClient } from "./copier-client";
+import { type RecordsCopier } from "./copier-client";
 import { DEVICES_KINDS } from "./device-files";
 import { localRecordsLayout } from "./local-layout";
 import { type DevicesCopy, RecordsCopy } from "./records-copy";
@@ -15,8 +15,24 @@ export function localDevicesDir(machineDir: string): string {
   return localRecordsLayout(machineDir).devicesDir;
 }
 
-/** The copier the app started for the workspace it runs (`installRecordsCopier`). */
-let installed: CopierClient | undefined;
+/** The copier of the workspace this process runs (`installRecordsCopier`). */
+let installed: RecordsCopier | undefined;
+
+/** Whether this process is the workspace's host (`refuseRecordsCopiesHere`). */
+let copiesRefused = false;
+
+/**
+ * Says this process is the workspace's host, where the copier main started
+ * is the one sender of what the workspace writes: with none installed,
+ * `recordsCopyOf` throws rather than building a copy of its own, which
+ * would send beside the copier and duplicate or tear its lines.
+ */
+export function refuseRecordsCopiesHere(): void {
+  copiesRefused = true;
+}
+
+const REFUSED =
+  "The workspace's host has no records copier installed, and copies only through the one main started";
 
 /** One copy per workspace and device in the process, started on first use, with its watch's stop. */
 const copies = new Map<string, { copy: RecordsCopy; stopWatch: () => void }>();
@@ -25,9 +41,10 @@ const copies = new Map<string, { copy: RecordsCopy; stopWatch: () => void }>();
  * Says which copier the workspace this process runs is copied by: the app
  * starts one in a process of its own once the launch's upgrades of the
  * workspace folder are done, before anything opens a synced store, and
- * stops it at quit. Answers the uninstall.
+ * stops it at quit. In the workspace's host, the one that reaches main's
+ * (`copier-from-main.ts`). Answers the uninstall.
  */
-export function installRecordsCopier(client: CopierClient): () => void {
+export function installRecordsCopier(client: RecordsCopier): () => void {
   installed = client;
   return () => {
     if (installed === client) {
@@ -36,8 +53,8 @@ export function installRecordsCopier(client: CopierClient): () => void {
   };
 }
 
-/** The copier the app started, for what only it does: a chat trashed, how far it is behind. */
-export function installedRecordsCopier(): CopierClient | undefined {
+/** The copier installed, for what only it does: a chat trashed, how far it is behind. */
+export function installedRecordsCopier(): RecordsCopier | undefined {
   return installed;
 }
 
@@ -45,10 +62,11 @@ export function installedRecordsCopier(): CopierClient | undefined {
  * The local copy of the devices folder of the workspace this process runs,
  * as the device it runs as: the only workspace whose machine folder and
  * `workspace.db` it knows. The app's copier, for its workspace and device;
- * with none installed, one in this process (tests, scripts). Undefined for
- * any other workspace or device (tests and scripts that name a folder of
- * their own, or write as another device), which is then read and written
- * where it is.
+ * with none installed, one in this process (tests, scripts), except in the
+ * workspace's host, where it throws for any place (`refuseRecordsCopiesHere`).
+ * Undefined for any other workspace or device (tests and scripts that name a
+ * folder of their own, or write as another device), which is then read and
+ * written where it is.
  */
 export function recordsCopyOf({
   device,
@@ -64,6 +82,12 @@ export function recordsCopyOf({
   ) {
     return installed;
   }
+  // The host runs no workspace but the one main's copier copies, and until
+  // its start installs that copier it has no config either, so a place read
+  // where it is would write the workspace folder beside the copier.
+  if (copiesRefused && !installed) {
+    throw new Error(REFUSED);
+  }
   if (!hasWorkspaceConfig()) {
     return undefined;
   }
@@ -78,6 +102,9 @@ export function recordsCopyOf({
   const key = `${path.resolve(rootDir)}\0${local}\0${device}`;
   let held = copies.get(key);
   if (!held) {
+    if (copiesRefused) {
+      throw new Error(REFUSED);
+    }
     const copy = new RecordsCopy({
       device,
       folderDir: workspaceLayout(rootDir).devicesDir,

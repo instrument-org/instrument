@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({
   forgetImageModelOf: vi.fn(),
   forgetVideoModelOf: vi.fn(),
   grokPlanSignedInHere: vi.fn(() => Promise.resolve(undefined)),
+  postToHost: vi.fn(),
   signInWithGrok: vi.fn(),
-  videoProviderConnected: vi.fn(),
   waitInChat: vi.fn(() => Promise.resolve()),
 }));
 
@@ -39,16 +39,16 @@ vi.mock("@/electron-main/lib/image-model", () => ({
 vi.mock("@/electron-main/lib/video-model", () => ({
   forgetVideoModelOf: mocks.forgetVideoModelOf,
 }));
-vi.mock(
-  import("@instrument-org/workspace/electron"),
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    appChanged: mocks.appChanged,
-    grokPlanSignedInHere: mocks.grokPlanSignedInHere,
-    videoProviderConnected: mocks.videoProviderConnected,
-    waitInChat: mocks.waitInChat,
+vi.mock("@/electron-main/lib/workspace-host-client", () => ({
+  hostClient: () => ({
+    internal: {
+      appConnections: { grokPlanSignedInHere: mocks.grokPlanSignedInHere },
+      appStore: { appChanged: mocks.appChanged },
+      chatInfo: { waitInChat: mocks.waitInChat },
+    },
   }),
-);
+  postToHost: mocks.postToHost,
+}));
 
 // Nothing of the context is read on these paths.
 const options = { context: {} as unknown as InitialRPCContext };
@@ -94,9 +94,9 @@ describe("grokAccount.signIn", () => {
     await call(grokAccount.signIn, { forApp: "x", opensIn: "app" }, options);
 
     // The plan's, never the site's connection.
-    expect(mocks.appChanged).toHaveBeenCalledWith("x", {
-      event: "declined",
-      plan: "grok",
+    expect(mocks.appChanged).toHaveBeenCalledWith({
+      happened: { event: "declined", plan: "grok" },
+      slug: "x",
     });
   });
 
@@ -115,7 +115,7 @@ describe("grokAccount.signIn", () => {
     await call(grokAccount.signIn, { opensIn: "app" }, options);
 
     expect(mocks.waitInChat.mock.calls).toEqual([
-      ["x", "2026-11-27-x", { plan: "grok" }],
+      [{ chatId: "2026-11-27-x", plan: "grok", slug: "x" }],
     ]);
   });
 
@@ -136,7 +136,10 @@ describe("grokAccount.signIn from a video's card", () => {
   };
 
   it.each([
-    { state: "signed-in", woken: [[forVideo]] },
+    {
+      state: "signed-in",
+      woken: [[{ forSession: forVideo, type: "videoProviderConnected" }]],
+    },
     // An account with no subscription makes no video.
     { state: "no-subscription", woken: [] },
   ] as const)(
@@ -147,7 +150,7 @@ describe("grokAccount.signIn from a video's card", () => {
         outcome: "signed-in",
       });
       await call(grokAccount.signIn, { forVideo, opensIn: "app" }, options);
-      expect(mocks.videoProviderConnected.mock.calls).toEqual(woken);
+      expect(mocks.postToHost.mock.calls).toEqual(woken);
     },
   );
 });

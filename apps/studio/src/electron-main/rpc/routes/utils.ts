@@ -1,9 +1,5 @@
 import { WINDOW_CARD_GAP } from "@/shared/constants";
-import {
-  workDir,
-  ChatIdSchema,
-  liveRead,
-} from "@instrument-org/workspace/electron";
+import { ChatIdSchema, liveRead } from "@instrument-org/workspace/electron";
 import { recordFileOpen } from "@/electron-main/browser-view/history-store";
 import { storeFileOpenNativeImage } from "@/electron-main/lib/app-protocol";
 import { computerFileBase as computerFileBaseUrl } from "@/electron-main/lib/computer-files";
@@ -46,6 +42,7 @@ import {
   isOnlyAppWindow,
 } from "@/electron-main/windows/app-window";
 import { getAppZoom } from "@/electron-main/stores/workspace/window-state";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { macStartWindowDrag } from "@/electron-main/lib/mac-native";
 import { syncCaptionOverlay } from "@/electron-main/windows/caption-buttons";
@@ -661,7 +658,7 @@ const saveTextFile = base
 const chatWorkFolderPath = base
   .input(z.object({ id: ChatIdSchema }))
   .handler(async ({ input }) => {
-    const dir = workDir(input.id);
+    const dir = await hostClient().internal.chats.workDir({ chatId: input.id });
     await fs.mkdir(dir, { recursive: true });
     return dir;
   });

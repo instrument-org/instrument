@@ -7,6 +7,7 @@ import { isEqual, noop } from "radashi";
 import {
   CUT_OFF_TOOL_CALL_ERROR_TEXT,
   INTERRUPTED_TOOL_CALL_ERROR_TEXT,
+  RESTARTED_TOOL_CALL_ERROR_TEXT,
 } from "../../constants";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import {
@@ -188,6 +189,13 @@ export interface ChatRecordsOptions {
    * at most; the chat used last stays folded whatever its size.
    */
   keepUnpinnedBytes?: number;
+  /**
+   * When the app launched, where this process is a run of the workspace's
+   * host process: what this device left in flight from then on was cut
+   * off by a run of it that ended while the app stayed open, which the
+   * sweep says as chats restarting rather than the app closing.
+   */
+  launchedAt?: Date;
   now?: () => Date;
   /** Told of what fails where no caller is waiting: a sweep's writes, a sync on the way out. */
   onError?: (error: unknown) => void;
@@ -303,6 +311,7 @@ export class ChatRecords {
   readonly #fsync: boolean;
   readonly #keepUnpinned: number;
   readonly #keepUnpinnedBytes: number;
+  readonly #launchedAt: Date | undefined;
   #live = new Map<ChatId, Map<StoreId.Session, LiveState>>();
   readonly #now: () => Date;
   readonly #onError: (error: unknown) => void;
@@ -325,6 +334,7 @@ export class ChatRecords {
     fsync = true,
     keepUnpinned = KEEP_UNPINNED,
     keepUnpinnedBytes = KEEP_UNPINNED_BYTES,
+    launchedAt,
     now = getCurrentDate,
     onError = noop,
     onUnread = onError,
@@ -337,6 +347,7 @@ export class ChatRecords {
     this.#fsync = fsync;
     this.#keepUnpinned = keepUnpinned;
     this.#keepUnpinnedBytes = keepUnpinnedBytes;
+    this.#launchedAt = launchedAt;
     this.#now = now;
     this.#onError = onError;
     this.#onUnread = onUnread;
@@ -1547,7 +1558,9 @@ export class ChatRecords {
   /**
    * Settles what a process of this device's that is gone left in flight in
    * each session: the calls in its newest reply that never finished, as
-   * interrupted, and the reply itself, as cut off. Another device's are its
+   * interrupted, and the reply itself, as cut off, by the app closing or,
+   * for a reply since this launch (`launchedAt`), by chats restarting.
+   * Another device's are its
    * own to settle, since that device may still be at work. Once the replies
    * are settled it names their sessions on `sessions.cutOff`, which is how
    * a chat hears of a task a crash ended (`lib/chat/wake.ts`).
@@ -1566,6 +1579,9 @@ export class ChatRecords {
         continue;
       }
       const { parts, ...message } = own;
+      const restarted =
+        this.#launchedAt !== undefined &&
+        message.metadata.createdAt >= this.#launchedAt;
       // A step's reply is finished once it asks for its calls, so a call
       // still going is a cut-off turn on its own.
       let wasCutOff = false;
@@ -1581,7 +1597,9 @@ export class ChatRecords {
               chat,
               SessionMessagePart.coerce({
                 ...part,
-                errorText: INTERRUPTED_TOOL_CALL_ERROR_TEXT,
+                errorText: restarted
+                  ? RESTARTED_TOOL_CALL_ERROR_TEXT
+                  : INTERRUPTED_TOOL_CALL_ERROR_TEXT,
                 metadata: { ...part.metadata, endedAt: now },
                 state: "output-error",
               }),
@@ -1605,6 +1623,7 @@ export class ChatRecords {
                   kind: "aborted",
                   message: "Aborted",
                   reason: "unknown",
+                  ...(restarted && { restarted: true }),
                 },
                 finishedAt: now,
                 finishReason: "aborted",
@@ -1766,6 +1785,8 @@ interface LiveState {
 
 let made: ChatRecords | undefined;
 let keptOnMain = false;
+/** Whether the workspace's host process writes and reads the records (`refuseChatRecordsHere`). */
+let keptInHost = false;
 
 /**
  * Said by a process that is not main's, where `isMainThread` is true and
@@ -1776,11 +1797,26 @@ export function keepRecordsOnMain(): void {
 }
 
 /**
+ * Said by main where the workspace runs in its host process, which is then
+ * the one writer and reader of the chats' records: records made here would
+ * write this device's logs beside the host's.
+ */
+export function refuseChatRecordsHere(): void {
+  keptInHost = true;
+}
+
+/**
  * This process's chat records, made from the workspace's config the first
  * time they are asked for, and again for a config that names another
- * device. Only the main process's main thread writes or reads records.
+ * device. Only the main thread of the process the workspace runs in writes
+ * or reads records.
  */
 export function chatRecords(): ChatRecords {
+  if (keptInHost) {
+    throw new Error(
+      "Chat records are written and read in the workspace's host process",
+    );
+  }
   if (!isMainThread || keptOnMain) {
     throw new Error("Chat records are written and read on the main thread");
   }

@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { shellPathReady } from "../login-shell-path";
 import { inheritedEnv } from "../native-env";
+import { programEnv, programSearchPath } from "../program-search-path";
 import {
   heldNativeReach,
   type NativeReach,
@@ -176,7 +177,7 @@ async function ownProgram(
 ): Promise<OwnProgram | undefined> {
   await shellPathReady();
   const [found] = await programsOnPath(signIn.command, {
-    path: process.env.PATH,
+    path: programSearchPath(),
   });
   return found === undefined
     ? undefined
@@ -241,7 +242,7 @@ async function ask({ path: program }: OwnProgram, args: readonly string[]) {
   return execa(program, [...args], {
     cancelSignal: AbortSignal.timeout(ASK_TIMEOUT_MS),
     cwd: os.homedir(),
-    env: inheritedEnv(process.env),
+    env: inheritedEnv(programEnv()),
     extendEnv: false,
     reject: false,
     stdin: "ignore",

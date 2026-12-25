@@ -7,12 +7,8 @@ import {
 } from "@/electron-main/browser-view/browsing-data";
 import { registrableDomainOf } from "@/electron-main/browser-view/group-sites";
 import { getBrowserViewManager } from "@/electron-main/browser-view/manager";
-import {
-  catalogEntryForApp,
-  listApps,
-  readConnection,
-  recordConnection,
-} from "@instrument-org/workspace/electron";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
+import { catalogEntryForApp } from "@instrument-org/workspace/electron";
 import { z } from "zod";
 
 import { base } from "../base";
@@ -93,12 +89,13 @@ const deleteSite = base
  * of all sites was cleared.
  */
 async function signOutWebAppsOn(deletedSite: string | undefined) {
-  const { apps } = await listApps();
+  const { appConnections, appStore } = hostClient().internal;
+  const { apps } = await appStore.listApps();
   for (const { manifest, slug } of apps) {
     if (manifest.type !== "web") {
       continue;
     }
-    const connection = await readConnection(slug);
+    const connection = await appStore.readConnection({ slug });
     if (connection?.status !== "connected") {
       continue;
     }
@@ -121,9 +118,12 @@ async function signOutWebAppsOn(deletedSite: string | undefined) {
       ),
     ]);
     if (deletedSite === undefined || sites.has(deletedSite)) {
-      await recordConnection(slug, {
-        site: { at: Date.now(), by: "person", state: "signed-out" },
-        status: "needs-sign-in",
+      await appConnections.recordConnection({
+        patch: {
+          site: { at: Date.now(), by: "person", state: "signed-out" },
+          status: "needs-sign-in",
+        },
+        slug,
       });
     }
   }

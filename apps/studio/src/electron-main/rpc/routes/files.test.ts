@@ -119,27 +119,40 @@ const protection = vi.hoisted(() => ({
   // Each list of programs Windows was asked to let through.
   letThrough: [] as string[][],
 }));
-vi.mock(
-  import("@instrument-org/workspace/electron"),
-  async (importOriginal) => {
-    const real = await importOriginal();
-    return {
-      ...real,
-      allowThroughProtection: (programs: readonly string[]) => {
-        protection.letThrough.push([...programs]);
-        return Promise.resolve("allowed" as const);
-      },
-      confirmedBlock: () => Promise.resolve(protection.block),
-      // The app's install and runtime folders, as a Windows install has them.
-      isOurProgram: (program: string) =>
-        real.isOurProgram(program, {
-          installDir: String.raw`C:\Users\windows-user\AppData\Local\Instrument\current`,
-          runtimeDir: String.raw`C:\Users\windows-user\.instrument\runtime`,
-        }),
-      listProjects: () => Promise.resolve(listed.projects),
-    };
-  },
-);
+vi.mock("@instrument-org/workspace/electron", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@instrument-org/workspace/electron")>();
+  return {
+    ...real,
+    allowThroughProtection: (programs: readonly string[]) => {
+      protection.letThrough.push([...programs]);
+      return Promise.resolve("allowed" as const);
+    },
+    confirmedBlock: () => Promise.resolve(protection.block),
+    // The app's install folder, as a Windows install has it.
+    isOurProgram: (
+      program: string,
+      where: Parameters<typeof real.isOurProgram>[1],
+    ) =>
+      real.isOurProgram(program, {
+        ...where,
+        installDir: String.raw`C:\Users\windows-user\AppData\Local\Instrument\current`,
+      }),
+  };
+});
+vi.mock("@/electron-main/lib/workspace-host-client", () => ({
+  hostClient: () => ({
+    internal: {
+      activity: { recordAction: () => Promise.resolve() },
+      chats: { listProjects: () => Promise.resolve(listed.projects) },
+    },
+  }),
+}));
+
+// The app's runtime folder, as a Windows install has it.
+vi.mock("@/electron-main/lib/runtime-dir", () => ({
+  getRuntimeDir: () => String.raw`C:\Users\windows-user\.instrument\runtime`,
+}));
 
 // The home folder, a folder of the test's own, so a refusal that failed
 // would change that one and never the developer's.

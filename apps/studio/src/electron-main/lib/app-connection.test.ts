@@ -11,16 +11,23 @@ const mocks = vi.hoisted(() => ({
   calls: [] as unknown[],
 }));
 
-vi.mock("@instrument-org/workspace/electron", () => ({
-  appChanged: (...args: unknown[]) => {
-    mocks.calls.push(["appChanged", ...args]);
-    return Promise.resolve();
-  },
-  recordConnection: (...args: unknown[]) => {
-    mocks.calls.push(["recordConnection", ...args]);
-    return Promise.resolve();
-  },
-}));
+vi.mock("@/electron-main/lib/workspace-host-client", () => {
+  const internal = {
+    appConnections: {
+      recordConnection: ({ patch, slug }: { patch: unknown; slug: string }) => {
+        mocks.calls.push(["recordConnection", slug, patch]);
+        return Promise.resolve();
+      },
+    },
+    appStore: {
+      appChanged: ({ happened, slug }: { happened: unknown; slug: string }) => {
+        mocks.calls.push(["appChanged", slug, happened]);
+        return Promise.resolve();
+      },
+    },
+  };
+  return { hostClient: () => ({ internal }) };
+});
 vi.mock("@/electron-main/browser-view/sign-in-cookies", () => ({
   dropSignInCookies: (...args: unknown[]) => {
     mocks.calls.push(["dropSignInCookies", ...args]);

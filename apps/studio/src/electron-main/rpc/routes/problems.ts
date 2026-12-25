@@ -99,9 +99,14 @@ const describe = base
   .handler(async ({ input }) => {
     const { accounts, people } = await reportAccounts();
     if (input.condition) {
-      const { fingerprint, found } = describeCondition(input.condition);
+      const { fingerprint, found } = await describeCondition(input.condition);
       return {
-        ...describeProblem({ accounts, found, people, surface: input.surface }),
+        ...(await describeProblem({
+          accounts,
+          found,
+          people,
+          surface: input.surface,
+        })),
         fingerprint,
       };
     }
@@ -109,7 +114,12 @@ const describe = base
       ? findExceptionEvent(input.exception)
       : undefined;
     return {
-      ...describeProblem({ accounts, lead, people, surface: input.surface }),
+      ...(await describeProblem({
+        accounts,
+        lead,
+        people,
+        surface: input.surface,
+      })),
       fingerprint: lead ? `error:${lead.fingerprint}` : undefined,
     };
   });

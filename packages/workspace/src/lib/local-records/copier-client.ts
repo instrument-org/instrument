@@ -55,6 +55,51 @@ export interface CopierClientOptions {
   restartDelaysMs?: readonly number[];
 }
 
+/**
+ * The records copier as the workspace reaches it: in its host, one that
+ * reaches main's own client of the copier (`CopierClient`) through main
+ * (`copier-from-main.ts`), so the copier stays the one sender of what this
+ * device writes; in the package's tests and evals, a client of its own.
+ */
+export interface RecordsCopier extends DevicesCopy {
+  readonly device: DeviceId;
+  /** How far behind the copier last said it is; none before it first said. */
+  readonly status: CopyStatus | undefined;
+  /** Says a chat `chatTrashing` named is back in the local copy, or never left it. */
+  chatPutBack(chat: string): void;
+  /** Says the local copy of a chat `chatTrashing` named is in the Trash. */
+  chatTrashed(chat: string): void;
+  /** Says a chat is going to the Trash here, before its local copy goes. */
+  chatTrashing(chat: string): void;
+  /** Asks the copier to look at the workspace folder. */
+  look(): void;
+  /** Answers once a copier has looked through the whole workspace folder. */
+  lookedOnce(): Promise<void>;
+  /** Hears of this device's files of a chat the copier took in or set aside; answers the stop. */
+  onOwnChatFiles(listener: (files: readonly string[]) => void): () => void;
+  /** Hears each status the copier says; answers the stop. */
+  onStatus(listener: (status: CopyStatus) => void): () => void;
+  /** Answers once the copier has nothing waiting; for tests. */
+  settled(): Promise<void>;
+}
+
+/**
+ * Writes the note in the local copy that keeps the copier from taking a
+ * chat in again or sending it while it goes to the Trash (`chatTrashing`).
+ */
+export function writeTrashedNote(machineDir: string, chat: string): void {
+  const { trashedDir } = localRecordsLayout(machineDir);
+  fs.mkdirSync(trashedDir, { recursive: true });
+  fs.writeFileSync(path.join(trashedDir, chat), "");
+}
+
+/** Removes the note `writeTrashedNote` wrote, where there is one (`chatPutBack`). */
+export function removeTrashedNote(machineDir: string, chat: string): void {
+  fs.rmSync(path.join(localRecordsLayout(machineDir).trashedDir, chat), {
+    force: true,
+  });
+}
+
 const RESTART_DELAYS_MS = [ms("1 second"), ms("5 seconds"), ms("30 seconds")];
 const CALL_WAIT_MS = ms("1 minute");
 /** A copier that ran this long before it ended starts again at the first delay. */
@@ -72,7 +117,7 @@ const KEEPS_ENDING = 5;
  * that is behind, and the next copier carries on from the positions in
  * `workspace.db`.
  */
-export class CopierClient implements DevicesCopy {
+export class CopierClient implements RecordsCopier {
   readonly device: DeviceId;
   readonly folderDir: string;
   readonly localDir: string;
@@ -83,7 +128,7 @@ export class CopierClient implements DevicesCopy {
   readonly #ownChatFiles = new Set<(files: readonly string[]) => void>();
   readonly #connect: () => CopierConnection;
   #ends = 0;
-  readonly #layout: ReturnType<typeof localRecordsLayout>;
+  readonly #machineDir: string;
   #nextId = 0;
   readonly #onError: (error: unknown) => void;
   readonly #onKeepsEnding: (error: Error) => void;
@@ -103,8 +148,8 @@ export class CopierClient implements DevicesCopy {
   constructor(options: CopierClientOptions) {
     this.device = options.device;
     this.folderDir = path.join(options.folderDataDir, "devices");
-    this.#layout = localRecordsLayout(options.machineDir);
-    this.localDir = this.#layout.devicesDir;
+    this.#machineDir = options.machineDir;
+    this.localDir = localRecordsLayout(options.machineDir).devicesDir;
     this.#callWaitMs = options.callWaitMs ?? CALL_WAIT_MS;
     this.#connect = options.connect;
     this.#onError = options.onError ?? (() => undefined);
@@ -127,7 +172,7 @@ export class CopierClient implements DevicesCopy {
    * leave the chat alone, sending and taking in nothing of it.
    */
   #dropUnfinishedTrashNotes(): void {
-    const { chatsDir, trashedDir } = this.#layout;
+    const { chatsDir, trashedDir } = localRecordsLayout(this.#machineDir);
     try {
       fs.mkdirSync(trashedDir, { recursive: true });
       // oxlint-disable-next-line studio/no-sync-content-read -- the notes are in the local copy, on this computer's disk, and have to go before the copier starts
@@ -242,8 +287,7 @@ export class CopierClient implements DevicesCopy {
    * the chat out of the workspace folder, then the note.
    */
   chatTrashing(chat: string): void {
-    fs.mkdirSync(this.#layout.trashedDir, { recursive: true });
-    fs.writeFileSync(path.join(this.#layout.trashedDir, chat), "");
+    writeTrashedNote(this.#machineDir, chat);
   }
 
   /** Says the local copy of a chat `chatTrashing` named is in the Trash. */
@@ -260,7 +304,16 @@ export class CopierClient implements DevicesCopy {
    * there whose local copy is back, at its start and every pass.
    */
   chatPutBack(chat: string): void {
-    fs.rmSync(path.join(this.#layout.trashedDir, chat), { force: true });
+    removeTrashedNote(this.#machineDir, chat);
+    this.#send({ chat, t: "putBack" });
+  }
+
+  /**
+   * Says a chat is back, as `chatPutBack` does, and leaves its note alone:
+   * for the workspace's host, which takes the note away itself, so a note
+   * it writes after cannot be taken away by a message still on its way.
+   */
+  sendPutBack(chat: string): void {
     this.#send({ chat, t: "putBack" });
   }
 

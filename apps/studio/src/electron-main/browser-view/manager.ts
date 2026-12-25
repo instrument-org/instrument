@@ -22,15 +22,25 @@ import {
 } from "@/shared/browser";
 import {
   type AbsolutePath,
-  type BrowserConfig,
-  type BrowserTarget,
   type BrowserTargetId,
   BrowserTargetIdSchema,
-  lastBrowserAgentActivity,
-  notePageOpenedTab,
-  notePersonUsedTab,
+  createEventStream,
+  DocumentChangedError,
+  emptyLeftOnPage,
+  frameAutoAttach,
+  type LeftOnPage,
+  noteLeftOnPage,
+  noteSetting,
   StoreId,
+  undoLeftOnPage,
+  USE_MARK_RETRY_MS,
 } from "@instrument-org/workspace/electron";
+import {
+  type BrowserConfig,
+  type BrowserEvent,
+  type BrowserTarget,
+  type JudgedDocument,
+} from "@instrument-org/workspace/workspace-host-protocol";
 import {
   type PageWords,
   pageWordsOfFrames,
@@ -64,7 +74,13 @@ import {
 } from "./agent-pickers";
 import { type DeviceEmulation, setDeviceEmulation } from "./device-emulation";
 import { readEveryFrame } from "./frame-reads";
-import { sendCommand } from "./dispatch-command";
+import {
+  captureViewportFrame,
+  holdCapture,
+  releaseCapture,
+  sendCommand,
+} from "./dispatch-command";
+import { printPageToPDF } from "./print-to-pdf";
 import { captureDownloadWillBeginGuid, holdsDownloadEvent } from "./downloads";
 import {
   activateExtensionTab,
@@ -159,6 +175,13 @@ import { askBeforeSendingFormAgain, notePageForm } from "./form-resubmit";
 import { log } from "./log";
 import { checkWheel, noteWheelOnHiddenPage } from "./wheel-check";
 import {
+  followAgentDownloadsFolders,
+  followBrowserAgentActivity,
+  lastBrowserAgentActivity,
+  notePageOpenedTab,
+  notePersonUsedTab,
+} from "./workspace-browser";
+import {
   askBeforeClosingPage,
   closePageAfterAsking,
   guardPageLeaving,
@@ -216,7 +239,7 @@ import {
   startMuted,
   takeSoundNews,
 } from "./tab-sound";
-import { stopScreencast } from "./screencast";
+import { captureScreencastFrame, stopScreencast } from "./screencast";
 import { offerChordToPage } from "./unused-page-chords";
 import {
   isSignInTab,
@@ -320,6 +343,29 @@ export interface BrowserViewManager {
   // Whether a person has used any of these pages.
   isPageUsed: (targets: readonly BrowserTargetId[]) => boolean;
   browser: BrowserConfig;
+  // `browser` as one link to the workspace's host process reaches it, until
+  // `closed` fires as the link closes: then what the link left running
+  // ends, since a host that went away sends nothing more. Its guests'
+  // events stop, the screencasts it started stop, the pages it confined to
+  // an agent's folders are let go of, and each page it sent commands to is
+  // put back as the CDP bridge puts one back when its agent leaves.
+  browserOverLink: (closed: AbortSignal) => BrowserConfig;
+  // Every target a guest is kept for, a spare's included: each one
+  // `browser.getTargetMeta` answers for.
+  targetIds: () => BrowserTargetId[];
+  // Has `changed` called as what `browser`'s synchronous reads answer may
+  // have changed: a guest made, gone, put to sleep or woken; a page
+  // committing, moving within itself or failing to load; its sound starting
+  // or stopping; DevTools opening or closing on it; a person's input in it;
+  // and the answer to each call through `browserOverLink` that can change
+  // them. Answers what stops it.
+  onGuestsChanged: (changed: () => void) => () => void;
+  // Calls `listener` once the target's guest is destroyed, at once for a
+  // target with none; answers what stops it.
+  onTargetDestroyed: (
+    targetId: BrowserTargetId,
+    listener: () => void,
+  ) => () => void;
   // The targets one window's renderer mounts and whether each guest has
   // attached yet. Its pool mounts a guest for every id; the UI treats only
   // attached ones as live.
@@ -554,11 +600,21 @@ const describeTabScript = (guestId: number) => `(() => {
 
 function createBrowserViewManager(): BrowserViewManager {
   const entries = new Map<BrowserTargetId, BrowserEntry>();
+  /**
+   * When the workspace was last told the person used each page, so input in
+   * a page already told of reads no opener and tells nothing, as the
+   * workspace read the opener only for a tab whose use was not on record.
+   * Told again once `USE_MARK_RETRY_MS` has passed, when the workspace tries
+   * a mark that failed again, and forgotten as the page goes.
+   */
+  const personUseToldAt = new Map<BrowserTargetId, number>();
   // The agent's overlay over each popup that has one, placed with it.
   const popupOverlays = new Map<
     BrowserTargetId,
     ReturnType<typeof openPopupAgentOverlay>
   >();
+  followBrowserAgentActivity();
+  followAgentDownloadsFolders();
   servePageDialogs({
     dialogs: pageDialogs,
     entryOf: (guestId) => guests.entryOf(guestId),
@@ -1119,6 +1175,14 @@ function createBrowserViewManager(): BrowserViewManager {
         closeIfPlaying(targetId);
       }
     });
+    // What the guest's synchronous reads answer (`onGuestsChanged`): its
+    // address, whether it is edited, busy or has sound news.
+    guest.on("audio-state-changed", tellGuestsChanged);
+    guest.on("did-frame-navigate", tellGuestsChanged);
+    guest.on("did-navigate-in-page", tellGuestsChanged);
+    guest.on("did-fail-load", tellGuestsChanged);
+    guest.on("devtools-opened", tellGuestsChanged);
+    guest.on("devtools-closed", tellGuestsChanged);
     const failedLoadRetry = createFailedLoadRetry({
       clearTimer: clearTimeout,
       isOnline: () => net.isOnline(),
@@ -1267,7 +1331,7 @@ function createBrowserViewManager(): BrowserViewManager {
         );
       }
       if (isPersonUse(type, byAgent)) {
-        notePersonUsedTab(targetId, () => keptOpenerOfTab(targetId));
+        notePersonUsedPage(targetId);
       }
       if (byPerson && type === "mouseDown") {
         // A press takes the page's keyboard even where the window fires no
@@ -1278,6 +1342,7 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       if (byPerson) {
         allowSoundForPerson(guest);
+        tellGuestsChanged();
       }
     };
     guest.on("before-mouse-event", (_event, mouse) => {
@@ -2337,6 +2402,21 @@ function createBrowserViewManager(): BrowserViewManager {
     return Promise.resolve(targets);
   }
 
+  /** Tells the workspace the person used the page `targetId`, unless it was told lately (`personUseToldAt`). */
+  function notePersonUsedPage(targetId: BrowserTargetId) {
+    const toldAt = personUseToldAt.get(targetId);
+    if (toldAt !== undefined && Date.now() - toldAt < USE_MARK_RETRY_MS) {
+      return;
+    }
+    personUseToldAt.set(targetId, Date.now());
+    if (toldAt === undefined) {
+      onTargetDestroyed(targetId, () => {
+        personUseToldAt.delete(targetId);
+      });
+    }
+    notePersonUsedTab(targetId, keptOpenerOfTab(targetId));
+  }
+
   function onTargetDestroyed(
     targetId: BrowserTargetId,
     listener: () => void,
@@ -2355,6 +2435,45 @@ function createBrowserViewManager(): BrowserViewManager {
   }
 
   /**
+   * The guest a command or a capture is for, once it can be sent one: not
+   * being taken down, with the document `judged` names still loaded, and
+   * woken, and drawing, when asleep, unless `asleep` says it may stay so.
+   * Undefined for a target with no guest.
+   */
+  async function readyGuest(
+    targetId: BrowserTargetId,
+    judged: JudgedDocument | undefined,
+    { asleep = false }: { asleep?: boolean } = {},
+  ): Promise<BrowserEntry | undefined> {
+    const entry = entries.get(targetId);
+    if (entry?.closing) {
+      throw new Error(`Browser target closing: ${targetId}`);
+    }
+    if (judged) {
+      const loaded = loadedDocumentOf(targetId);
+      if (judged.url !== loaded) {
+        throw new DocumentChangedError(loaded);
+      }
+    }
+    if (entry && !asleep) {
+      await wakeGuest(entry, notifyEntriesChanged);
+    }
+    return entry;
+  }
+
+  /** The guest a capture is for, ready as a command's (`readyGuest`); throws for a target with none. */
+  async function guestToCapture(
+    targetId: BrowserTargetId,
+    judged?: JudgedDocument,
+  ): Promise<BrowserEntry> {
+    const entry = await readyGuest(targetId, judged);
+    if (!entry) {
+      throw new Error(`Browser target not found: ${targetId}`);
+    }
+    return entry;
+  }
+
+  /**
    * Every command reaches the page through here, so a sleeping guest is
    * woken, and has drawn a frame, before any of them is sent, except those in
    * `SENT_ASLEEP`. Only an agent's commands keep the page in its window
@@ -2368,15 +2487,11 @@ function createBrowserViewManager(): BrowserViewManager {
     method: string,
     params: unknown,
     frameSession: string | undefined,
-    { byAgent }: { byAgent: boolean },
+    { byAgent, judged }: { byAgent: boolean; judged?: JudgedDocument },
   ) {
-    const entry = entries.get(targetId);
-    if (entry?.closing) {
-      throw new Error(`Browser target closing: ${targetId}`);
-    }
-    if (entry && !SENT_ASLEEP.has(method)) {
-      await wakeGuest(entry, notifyEntriesChanged);
-    }
+    await readyGuest(targetId, judged, {
+      asleep: SENT_ASLEEP.has(method),
+    });
     const dispatch = () =>
       sendCommand({
         byAgent,
@@ -2453,7 +2568,24 @@ function createBrowserViewManager(): BrowserViewManager {
     return gone;
   }
 
+  const capture: NonNullable<BrowserConfig["capture"]> = {
+    frame: async (targetId, judged) =>
+      captureViewportFrame(await guestToCapture(targetId, judged)),
+    hold: async (targetId) => holdCapture(await guestToCapture(targetId)),
+    printToPDF: async (targetId, params, judged) =>
+      printPageToPDF(await guestToCapture(targetId, judged), params),
+    release: (targetId) => {
+      const entry = entries.get(targetId);
+      if (entry) {
+        releaseCapture(entry);
+      }
+    },
+    screencastFrame: async (targetId, rect, judged) =>
+      captureScreencastFrame(await guestToCapture(targetId, judged), rect),
+  };
+
   const browser: BrowserConfig = {
+    capture,
     hasNoWindow: false,
     closeTarget: (targetId) => {
       keptSessionStorage.forget(targetId);
@@ -2567,29 +2699,26 @@ function createBrowserViewManager(): BrowserViewManager {
         ? guests.addressOf(guest.id, guest.mainFrame)
         : undefined;
     },
-    getLoadedDocumentUrl: (targetId) => {
-      const entry = entries.get(targetId);
-      const guest = entry?.webContents;
-      return guest && !guest.isDestroyed()
-        ? guests.documentOf(guest.id, guest.mainFrame)
-        : undefined;
-    },
+    getLoadedDocumentUrl: (targetId) =>
+      Promise.resolve(loadedDocumentOf(targetId)),
     contentBlocking: (targets, blocking) => {
       const task = guests.setAdBlocking(targets, blocking);
       if (blocking !== undefined) {
         adBlockingChanged();
       }
-      return { task, workspace: isBlocking() };
+      return Promise.resolve({ task, workspace: isBlocking() });
     },
     listTargets,
     tabSound: (targetId, muted) => {
       const guest = liveGuestOf(targetId);
       if (!guest) {
-        return undefined;
+        return Promise.resolve(undefined);
       }
-      return muted === undefined
-        ? { state: soundState(guest) }
-        : setMutedByAgent(guest, muted);
+      return Promise.resolve(
+        muted === undefined
+          ? { state: soundState(guest) }
+          : setMutedByAgent(guest, muted),
+      );
     },
     tabsWithSoundNews: () =>
       [...entries].flatMap(([targetId, entry]) =>
@@ -2602,7 +2731,7 @@ function createBrowserViewManager(): BrowserViewManager {
       ),
     takeTabSoundNews: (targetId) => {
       const guest = liveGuestOf(targetId);
-      return guest ? takeSoundNews(guest) : [];
+      return Promise.resolve(guest ? takeSoundNews(guest) : []);
     },
     loadPage: async (targetId, url) => {
       await sendToGuest(targetId, "Page.navigate", { url }, undefined, {
@@ -2610,15 +2739,33 @@ function createBrowserViewManager(): BrowserViewManager {
       });
     },
     noteRestore: noteRestored,
-    onTargetDestroyed,
+    whenTargetDestroyed: (targetId, signal) =>
+      new Promise((resolve, reject) => {
+        const stop = onTargetDestroyed(targetId, resolve);
+        // Ended, so the call the host made of it and what wraps it end too.
+        signal.addEventListener(
+          "abort",
+          () => {
+            stop();
+            reject(
+              new Error("The watch for the target's end was stopped", {
+                cause: signal.reason,
+              }),
+            );
+          },
+          { once: true },
+        );
+      }),
     sendCommand: ((
       targetId: BrowserTargetId,
       method: string,
       params?: unknown,
       frameSession?: string,
+      judged?: JudgedDocument,
     ) =>
       sendToGuest(targetId, method, params, frameSession, {
         byAgent: true,
+        ...(judged === undefined ? {} : { judged }),
       })) satisfies BrowserConfig["sendCommand"],
     sleepGuest: (targetId) => {
       const entry = entries.get(targetId);
@@ -2642,6 +2789,7 @@ function createBrowserViewManager(): BrowserViewManager {
       if (entry) {
         entry.agentFileRoots = roots;
       }
+      return Promise.resolve();
     },
     stopScreencast: (targetId) => {
       const entry = entries.get(targetId);
@@ -2649,27 +2797,261 @@ function createBrowserViewManager(): BrowserViewManager {
         stopScreencast(entry);
       }
     },
-    subscribeEvents: (targetId, onDetach, onEvent) =>
-      subscribeEvents({
+    events: (targetId, signal, options) => {
+      const { end, push, stream } = createEventStream<BrowserEvent>(signal);
+      let stopTitle: () => void = noop;
+      let stopEvents: () => void = noop;
+      const stop = () => {
+        stopEvents();
+        stopTitle();
+      };
+      signal.addEventListener("abort", stop, { once: true });
+      stopEvents = subscribeEvents({
         ensureDebuggerAttached,
         entries,
-        onDetach,
-        onEvent,
+        onDetach: () => {
+          stop();
+          push({ type: "detached" });
+          end();
+        },
+        onEvent: (method, params, frameSession) => {
+          const document = options?.documents
+            ? { document: judgedDocumentOf(targetId) }
+            : {};
+          push(
+            frameSession === undefined
+              ? { ...document, method, params, type: "cdp" }
+              : { ...document, frameSession, method, params, type: "cdp" },
+          );
+        },
         targetId,
-      }),
-    subscribeTitle: (targetId, onTitle) => {
-      const guest = entries.get(targetId)?.webContents;
-      if (!guest || guest.isDestroyed()) {
-        return noop;
+      });
+      if (options?.titles) {
+        stopTitle = subscribeTitle(targetId, () => {
+          push({ type: "title" });
+        });
       }
-      guest.on("page-title-updated", onTitle);
-      return () => {
-        if (!guest.isDestroyed()) {
-          guest.off("page-title-updated", onTitle);
-        }
-      };
+      if (signal.aborted) {
+        stop();
+      }
+      return Promise.resolve(stream);
     },
   };
+
+  function browserOverLink(closed: AbortSignal): BrowserConfig {
+    // What the link started on each page that outlives its calls.
+    const casting = new Set<BrowserTargetId>();
+    const confined = new Set<BrowserTargetId>();
+    // The holds the link took on each page for a capture in pieces.
+    const held = new Map<BrowserTargetId, number>();
+    // What the link's commands left on each page it drove, and on each of
+    // the page's frames it sent one, by the frame's session.
+    const driven = new Map<
+      BrowserTargetId,
+      { frames: Map<string, LeftOnPage>; page: LeftOnPage }
+    >();
+    closed.addEventListener(
+      "abort",
+      () => {
+        for (const targetId of casting) {
+          const entry = entries.get(targetId);
+          if (entry) {
+            stopScreencast(entry);
+          }
+        }
+        for (const targetId of confined) {
+          const entry = entries.get(targetId);
+          if (entry) {
+            entry.agentFileRoots = null;
+          }
+        }
+        for (const [targetId, holds] of held) {
+          for (let hold = 0; hold < holds; hold += 1) {
+            capture.release(targetId);
+          }
+        }
+        for (const [targetId, { frames, page }] of driven) {
+          if (!entries.has(targetId)) {
+            continue;
+          }
+          const putBack = (left: LeftOnPage, frameSession?: string) => {
+            for (const [method, params] of undoLeftOnPage(left)) {
+              void sendToGuest(targetId, method, params, frameSession, {
+                byAgent: false,
+              }).catch(noop);
+            }
+          };
+          putBack(page);
+          for (const [frameSession, left] of frames) {
+            putBack(left, frameSession);
+          }
+          void sendToGuest(
+            targetId,
+            "Target.setAutoAttach",
+            frameAutoAttach(false),
+            undefined,
+            { byAgent: false },
+          ).catch(noop);
+        }
+        log.info(
+          `browser link closed screencasts=${String(casting.size)} confined=${String(confined.size)} driven=${String(driven.size)} held=${String(held.size)}`,
+        );
+      },
+      { once: true },
+    );
+    // Each answer goes back once the guests' reads that follow it are told
+    // to whoever reads them again, so a read right after it sees them.
+    const answered = <T>(answer: Promise<T>): Promise<T> =>
+      answer.finally(tellGuestsChanged);
+    return {
+      ...browser,
+      // A held page reads as busy (`isGuestBusy`) until its last release,
+      // so each hold and release is told as an answer is.
+      capture: {
+        ...capture,
+        hold: (targetId) =>
+          answered(
+            capture.hold(targetId).then((hold) => {
+              if (closed.aborted) {
+                // Taken after the link closed, so what the close let go of
+                // left this one out.
+                capture.release(targetId);
+              } else {
+                held.set(targetId, (held.get(targetId) ?? 0) + 1);
+              }
+              return hold;
+            }),
+          ),
+        release: (targetId) => {
+          const holds = held.get(targetId) ?? 0;
+          if (holds === 0) {
+            return;
+          }
+          if (holds === 1) {
+            held.delete(targetId);
+          } else {
+            held.set(targetId, holds - 1);
+          }
+          capture.release(targetId);
+          tellGuestsChanged();
+        },
+      },
+      closeTarget: (targetId) => answered(browser.closeTarget(targetId)),
+      contentBlocking: (targets, blocking) =>
+        answered(browser.contentBlocking(targets, blocking)),
+      createTarget: (targetId, partitionDir, host, restoreUrl) =>
+        answered(
+          browser.createTarget(targetId, partitionDir, host, restoreUrl),
+        ),
+      discardTarget: (targetId) => answered(browser.discardTarget(targetId)),
+      events: (targetId, signal, options) =>
+        browser.events(targetId, AbortSignal.any([signal, closed]), options),
+      loadPage: (targetId, url) => answered(browser.loadPage(targetId, url)),
+      sendCommand: ((
+        targetId: BrowserTargetId,
+        method: string,
+        params?: unknown,
+        frameSession?: string,
+        judged?: JudgedDocument,
+      ) => {
+        const leftOnTarget = driven.get(targetId) ?? {
+          frames: new Map<string, LeftOnPage>(),
+          page: emptyLeftOnPage(),
+        };
+        driven.set(targetId, leftOnTarget);
+        let left = leftOnTarget.page;
+        if (frameSession !== undefined) {
+          left = leftOnTarget.frames.get(frameSession) ?? emptyLeftOnPage();
+          leftOnTarget.frames.set(frameSession, left);
+        }
+        noteSetting(left, method);
+        if (method === "Page.startScreencast") {
+          casting.add(targetId);
+        }
+        if (method === "Page.stopScreencast") {
+          casting.delete(targetId);
+        }
+        const answer = browser
+          .sendCommand(targetId, method, params, frameSession, judged)
+          .then((result) => {
+            if (!closed.aborted) {
+              noteLeftOnPage(left, method, params, result);
+              return result;
+            }
+            // Answered after the link closed, so what the close put back
+            // left this one's out.
+            const late = emptyLeftOnPage();
+            noteLeftOnPage(late, method, params, result);
+            if (entries.has(targetId)) {
+              for (const [undo, undoParams] of undoLeftOnPage(late)) {
+                void sendToGuest(targetId, undo, undoParams, frameSession, {
+                  byAgent: false,
+                }).catch(noop);
+              }
+            }
+            return result;
+          });
+        // Only a navigation changes what the guests' reads say without an
+        // event main hears first: the rest are told as their events come.
+        return NAVIGATIONS.has(method) ? answered(answer) : answer;
+      }) satisfies BrowserConfig["sendCommand"],
+      setAgentFileRoots: (targetId, roots) => {
+        if (roots === null) {
+          confined.delete(targetId);
+        } else {
+          confined.add(targetId);
+        }
+        return answered(browser.setAgentFileRoots(targetId, roots));
+      },
+      stopScreencast: (targetId) => {
+        casting.delete(targetId);
+        browser.stopScreencast(targetId);
+      },
+      tabSound: (targetId, muted) =>
+        answered(browser.tabSound(targetId, muted)),
+      takeTabSoundNews: (targetId) =>
+        answered(browser.takeTabSoundNews(targetId)),
+      whenTargetDestroyed: (targetId, signal) =>
+        browser.whenTargetDestroyed(
+          targetId,
+          AbortSignal.any([signal, closed]),
+        ),
+    };
+  }
+
+  /**
+   * The address of the document in the guest's main frame, as main saw it
+   * arrive; undefined for a target with no live guest.
+   */
+  function loadedDocumentOf(targetId: BrowserTargetId) {
+    const guest = entries.get(targetId)?.webContents;
+    return guest && !guest.isDestroyed()
+      ? guests.documentOf(guest.id, guest.mainFrame)
+      : undefined;
+  }
+
+  /** The document a command is judged against (`loadedDocumentOf`). */
+  function judgedDocumentOf(targetId: BrowserTargetId): JudgedDocument {
+    const url = loadedDocumentOf(targetId);
+    return url === undefined ? {} : { url };
+  }
+
+  /**
+   * Calls `onTitle` each time the guest's page sets its title, by a load or
+   * from script, which no event of its debugger says. Answers what stops it.
+   */
+  function subscribeTitle(targetId: BrowserTargetId, onTitle: () => void) {
+    const guest = entries.get(targetId)?.webContents;
+    if (!guest || guest.isDestroyed()) {
+      return noop;
+    }
+    guest.on("page-title-updated", onTitle);
+    return () => {
+      if (!guest.isDestroyed()) {
+        guest.off("page-title-updated", onTitle);
+      }
+    };
+  }
 
   // The panel calls this to reconcile a guest's device emulation to the
   // currently-desired state every time it shows the guest (and whenever the
@@ -2782,6 +3164,15 @@ function createBrowserViewManager(): BrowserViewManager {
       hiddenPageChanged = changed;
     },
     browser,
+    browserOverLink,
+    targetIds: () => [...entries.keys()],
+    onGuestsChanged: (changed) => {
+      guestsChanged.add(changed);
+      return () => {
+        guestsChanged.delete(changed);
+      };
+    },
+    onTargetDestroyed,
     continueDespiteCertificate,
     reenableCertificateWarnings,
     lastLoadOf: (targetId) => {
@@ -3301,6 +3692,27 @@ function markNavigated(entry: BrowserEntry, url: string) {
 function notifyEntriesChanged() {
   publisher.publish("browser.targets-changed", null);
   noteLoad();
+  tellGuestsChanged();
+}
+
+/**
+ * The commands an agent sends that change what the guests' reads say
+ * (`browserStateOf`) before any event main hears says so.
+ */
+const NAVIGATIONS: ReadonlySet<string> = new Set([
+  "Page.navigate",
+  "Page.navigateToHistoryEntry",
+  "Page.reload",
+]);
+
+/** What `onGuestsChanged` calls. */
+const guestsChanged = new Set<() => void>();
+
+/** Tells each `onGuestsChanged` listener that what the guests answer may have changed. */
+function tellGuestsChanged() {
+  for (const changed of guestsChanged) {
+    changed();
+  }
 }
 
 /**

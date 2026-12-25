@@ -1,12 +1,16 @@
 // land: every landing. It reads source as text, which `vitest related` cannot
 // trace to the change that breaks it, so scripts/land.sh always runs it.
 // turn end: apps/studio/src/electron-main/**/*.ts with rrors\.[A-Z]|ORPCError, packages/workspace/src/**/*.ts with rrors\.[A-Z]|ORPCError
+import {
+  isReportableRPCError,
+  RPC_ERROR_CODES,
+  WorkspaceNotStartedError,
+} from "@instrument-org/workspace/electron";
+import { LinkClosedError } from "@instrument-org/workspace/workspace-host-link";
 import { ORPCError, ValidationError } from "@orpc/server";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-
-import { isReportableRPCError, RPC_ERROR_CODES } from "./report-policy";
 
 function fetchFailed() {
   return new TypeError("fetch failed", {
@@ -39,6 +43,16 @@ describe("isReportableRPCError", () => {
     ["a code nobody classified", new ORPCError("SOMETHING_NEW"), true],
     ["a plain Error", new Error("boom"), true],
     ["a bare fetch failure", fetchFailed(), false],
+    [
+      "a call whose link to the other process closed",
+      new LinkClosedError(),
+      false,
+    ],
+    [
+      "a call no workspace was running for",
+      new WorkspaceNotStartedError(),
+      false,
+    ],
     [
       "a fault wrapping the person's network",
       new ORPCError("GATEWAY_FETCH_ERROR", { cause: fetchFailed() }),

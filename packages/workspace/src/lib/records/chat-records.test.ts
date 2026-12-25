@@ -2,7 +2,10 @@ import fs, { type FileHandle } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { INTERRUPTED_TOOL_CALL_ERROR_TEXT } from "../../constants";
+import {
+  INTERRUPTED_TOOL_CALL_ERROR_TEXT,
+  RESTARTED_TOOL_CALL_ERROR_TEXT,
+} from "../../constants";
 import { publisher } from "../../rpc/publisher";
 import { type AskRecord } from "../../schemas/ask";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
@@ -115,6 +118,27 @@ async function replyUnderWay(service = records.service) {
       finishReason: "unknown",
     }),
   );
+}
+
+/**
+ * The chat's reply and its call as the next process of this device settles
+ * them, that process's app having launched at `launchedAt`.
+ */
+async function sweptAfterLaunchAt(launchedAt: Date) {
+  const next = new ChatRecords({
+    app: "0.0.0-test",
+    device: DEVICE_A,
+    dirOf: records.dirOf,
+    fsync: false,
+    launchedAt,
+  });
+  const reply = (await next.read(CHAT)).chat.sessions[0]?.messages[1];
+  await next.dispose();
+  const [call] = reply?.parts ?? [];
+  return {
+    call: call && isToolPart(call) ? call.errorText : undefined,
+    error: reply?.role === "assistant" ? reply.metadata.error : undefined,
+  };
 }
 
 function changes() {
@@ -364,6 +388,35 @@ describe("ChatRecords", () => {
     await next.dispose();
 
     expect(await foldedFromDisk()).toEqual(again.chat);
+  });
+
+  it("says chats restarted on what a run since this launch left in flight", async () => {
+    await replyUnderWay();
+    await records.service.appendPart(CHAT, bashCall(3, "input-available"));
+    expect(await sweptAfterLaunchAt(at(1))).toEqual({
+      call: RESTARTED_TOOL_CALL_ERROR_TEXT,
+      error: {
+        appClosed: true,
+        kind: "aborted",
+        message: "Aborted",
+        reason: "unknown",
+        restarted: true,
+      },
+    });
+  });
+
+  it("says the app closed on what a run before this launch left in flight", async () => {
+    await replyUnderWay();
+    await records.service.appendPart(CHAT, bashCall(3, "input-available"));
+    expect(await sweptAfterLaunchAt(at(50))).toEqual({
+      call: INTERRUPTED_TOOL_CALL_ERROR_TEXT,
+      error: {
+        appClosed: true,
+        kind: "aborted",
+        message: "Aborted",
+        reason: "unknown",
+      },
+    });
   });
 
   it("says what each write changed as it is queued", async () => {

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { absolutePathJoin } from "../../lib/absolute-path-join";
 import { chatTitle } from "../../lib/chat-info";
-import { type CopierClient } from "../../lib/local-records/copier-client";
+import { type RecordsCopier } from "../../lib/local-records/copier-client";
 import { installedRecordsCopier } from "../../lib/local-records/held-copies";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { outputFolderPath } from "../../lib/chat/output-folder";
@@ -154,7 +154,7 @@ const RecordsSyncSchema = z
 
 /** Fires on each status the copier says, until `signal`. */
 async function* statusChanges(
-  copier: CopierClient,
+  copier: RecordsCopier,
   signal: AbortSignal | undefined,
 ): AsyncGenerator<void> {
   // In an object, so the loop reads what the listener set since.
@@ -185,7 +185,7 @@ async function* statusChanges(
 }
 
 async function recordsSync(
-  copier: CopierClient,
+  copier: RecordsCopier,
 ): Promise<z.output<typeof RecordsSyncSchema>> {
   const status = copier.status ?? {
     arriving: [],

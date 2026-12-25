@@ -91,3 +91,14 @@ it("caps Unicode output at eight MiB while keeping valid JSON lines", async () =
       JSON.parse(line);
     }).not.toThrow();
 });
+
+// `app.exit` ends the process with what the stream still has queued.
+it("has every entry written so far in the file once flushed", async () => {
+  const logger = await import("./dev-file-logger");
+  logger.openDevLog();
+  logger.writeDevLogEntry("info", ["Quit teardown: exiting"]);
+  await logger.flushDevLog();
+  const file = logger.getDevLogFilePath();
+  if (!file) throw new Error("No dev file");
+  expect(fs.readFileSync(file, "utf8")).toContain("Quit teardown: exiting");
+});

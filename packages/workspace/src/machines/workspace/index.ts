@@ -19,7 +19,7 @@ import { TASKS_DIR_NAME } from "../../constants";
 import { absolutePathJoin } from "../../lib/absolute-path-join";
 import { createAssignEventError } from "../../lib/assign-event-error";
 import { logUnhandledEvent } from "../../lib/log-unhandled-event";
-import { registerActivityTelemetry } from "../../lib/activity/record";
+import { registerActivityTelemetry } from "../../lib/activity/register-activity-telemetry";
 import { chatDir } from "../../lib/record-folders";
 import { reportClaudeReplayProblem } from "../../lib/report-claude-replay-problem";
 import { reportUnreadChat } from "../../lib/report-unread-chat";
@@ -27,7 +27,6 @@ import {
   ChatRecords,
   installChatRecords,
 } from "../../lib/records/chat-records";
-import { setWorkspaceConfig } from "../../lib/workspace-config";
 import { installedRecordsCopier } from "../../lib/local-records/held-copies";
 import { localRecordsLayout } from "../../lib/local-records/local-layout";
 import { workspaceLayout } from "../../lib/workspace-layout";
@@ -165,7 +164,7 @@ type WorkspaceInputPath =
  * The workspace config as a caller gives it: its paths as strings, and
  * without the folders the workspace's layout derives from its root.
  */
-type WorkspaceInput = Omit<
+export type WorkspaceInput = Omit<
   WorkspaceConfig,
   "chatsDir" | "legacyTasksDir" | "rootDir" | WorkspaceInputPath
 > & {
@@ -174,7 +173,6 @@ type WorkspaceInput = Omit<
     WorkspaceInputPath
   >]: WorkspaceConfig[K] extends AbsolutePath ? string : string | undefined;
 } & {
-  aiGatewayApp: AIGatewayApp;
   /**
    * Whether 1.x may have left tasks at the workspace's top level, which it
    * did only in the app's own data: then `legacyTasksDir` is its `tasks/`.
@@ -185,6 +183,44 @@ type WorkspaceInput = Omit<
 
 function optionalPath(path: string | undefined) {
   return path === undefined ? undefined : AbsolutePathSchema.parse(path);
+}
+
+/**
+ * The workspace config `input` gives: its paths parsed, and the folders the
+ * workspace's layout derives from its root added, its chats in this
+ * computer's local records where a records copier is installed. The process
+ * that runs the workspace builds it once, publishes it as the one
+ * `getWorkspaceConfig()` reads, and starts the workspace's actor on it.
+ */
+export function workspaceConfigOf(input: WorkspaceInput): WorkspaceConfig {
+  const rootDir = WorkspaceDirSchema.parse(input.rootDir);
+  const layout = workspaceLayout(rootDir);
+  return {
+    ...omit(input, ["legacyTasks"]),
+    chatsDir: AbsolutePathSchema.parse(
+      installedRecordsCopier()
+        ? localRecordsLayout(input.workspaceMachineDir).chatsDir
+        : layout.chatsDir,
+    ),
+    ...(input.legacyTasks && {
+      legacyTasksDir: absolutePathJoin(rootDir, TASKS_DIR_NAME),
+    }),
+    macHelperBinPath: optionalPath(input.macHelperBinPath),
+    mxcExecPath: optionalPath(input.mxcExecPath),
+    outputDir: optionalPath(input.outputDir),
+    pnpmBinPath: AbsolutePathSchema.parse(input.pnpmBinPath),
+    registryDir: AbsolutePathSchema.parse(input.registryDir),
+    rootDir,
+    runtimeDir: AbsolutePathSchema.parse(input.runtimeDir),
+    seatbeltHelperPath: optionalPath(input.seatbeltHelperPath),
+    systemSkillsDir: AbsolutePathSchema.parse(input.systemSkillsDir),
+    userDataDir: AbsolutePathSchema.parse(input.userDataDir),
+    uutilsDir: optionalPath(input.uutilsDir),
+    uvBinPath: AbsolutePathSchema.parse(input.uvBinPath),
+    workFoldersDir: AbsolutePathSchema.parse(input.workFoldersDir),
+    workspaceDbFile: optionalPath(input.workspaceDbFile),
+    workspaceMachineDir: AbsolutePathSchema.parse(input.workspaceMachineDir),
+  };
 }
 
 export const workspaceMachine = setup({
@@ -287,42 +323,21 @@ export const workspaceMachine = setup({
   types: {
     context: {} as WorkspaceContext,
     events: {} as WorkspaceEvent,
-    input: {} as WorkspaceInput,
+    input: {} as {
+      aiGatewayApp: AIGatewayApp;
+      /** The config its process built and published (`workspaceConfigOf`). */
+      config: WorkspaceConfig;
+      /**
+       * When the app launched, in epoch ms, where the workspace runs in its
+       * host process (`ChatRecordsOptions.launchedAt`).
+       */
+      launchedAt?: number;
+    },
     output: {},
   },
 }).createMachine({
   context: ({ input, self, spawn }) => {
-    const rootDir = WorkspaceDirSchema.parse(input.rootDir);
-    const layout = workspaceLayout(rootDir);
-    const workspaceConfig: WorkspaceConfig = {
-      ...omit(input, ["aiGatewayApp", "legacyTasks"]),
-      chatsDir: AbsolutePathSchema.parse(
-        installedRecordsCopier()
-          ? localRecordsLayout(input.workspaceMachineDir).chatsDir
-          : layout.chatsDir,
-      ),
-      ...(input.legacyTasks && {
-        legacyTasksDir: absolutePathJoin(rootDir, TASKS_DIR_NAME),
-      }),
-      macHelperBinPath: optionalPath(input.macHelperBinPath),
-      mxcExecPath: optionalPath(input.mxcExecPath),
-      outputDir: optionalPath(input.outputDir),
-      pnpmBinPath: AbsolutePathSchema.parse(input.pnpmBinPath),
-      registryDir: AbsolutePathSchema.parse(input.registryDir),
-      rootDir,
-      runtimeDir: AbsolutePathSchema.parse(input.runtimeDir),
-      seatbeltHelperPath: optionalPath(input.seatbeltHelperPath),
-      systemSkillsDir: AbsolutePathSchema.parse(input.systemSkillsDir),
-      userDataDir: AbsolutePathSchema.parse(input.userDataDir),
-      uutilsDir: optionalPath(input.uutilsDir),
-      uvBinPath: AbsolutePathSchema.parse(input.uvBinPath),
-      workFoldersDir: AbsolutePathSchema.parse(input.workFoldersDir),
-      workspaceDbFile: optionalPath(input.workspaceDbFile),
-      workspaceMachineDir: AbsolutePathSchema.parse(input.workspaceMachineDir),
-    };
-    // Publish the single per-process config so code can read it via
-    // getWorkspaceConfig() instead of threading it through every ChatId.
-    setWorkspaceConfig(workspaceConfig);
+    const workspaceConfig = input.config;
     // The one writer of this device's logs and marks files while the
     // workspace is open, and what every read and write of a chat goes
     // through (`lib/chat-reads.ts`, `lib/chat-writes.ts`).
@@ -331,6 +346,9 @@ export const workspaceMachine = setup({
         app: workspaceConfig.appVersion,
         device: workspaceConfig.deviceId,
         dirOf: chatDir,
+        ...(input.launchedAt !== undefined && {
+          launchedAt: new Date(input.launchedAt),
+        }),
         onError: workspaceConfig.captureException,
         onUnread: (error, chatId) => {
           void reportUnreadChat(error, chatId).catch(

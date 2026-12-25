@@ -9,7 +9,7 @@ export interface AIGatewayEnv {
     clientInfo: ClientInfo;
     getAIProviderConfigs: GetProviderConfigs;
     /** Paces requests to our own platform under what it admits; see `HostedLimiter`. */
-    hostedLimiter?: HostedLimiter;
+    hostedLimiter?: Pick<HostedLimiter, "acquire">;
     /**
      * Told that the session's request has joined the line for `hostedLimiter`;
      * what it returns is called once the request has left it.
@@ -19,11 +19,11 @@ export interface AIGatewayEnv {
     reportPlatformRefusal?: ReportPlatformRefusal;
     /**
      * Replace the named config's credential if it has already expired,
-     * resolving once the replacement is in or the wait gave up. Awaited
-     * before the configs are read, so a request made before a refresh timer
-     * fires carries a credential the provider accepts.
+     * resolving once the replacement is in or the wait gave up, with whether
+     * it had expired. Awaited before the configs are read, so a request made
+     * before a refresh timer fires carries a credential the provider accepts.
      */
-    refreshExpiredCredentials?: (providerConfigId: string) => Promise<void>;
+    refreshExpiredCredentials?: (providerConfigId: string) => Promise<boolean>;
     /**
      * Replace the named config's credential after the provider refused
      * `refusedKey` with a 401, resolving whether the config now holds a

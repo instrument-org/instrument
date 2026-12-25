@@ -1,6 +1,8 @@
 import { resolveGitBinary, setupEnvironment } from "dugite";
 import path from "node:path";
 
+import { programSearchPath } from "./program-search-path";
+
 // Git config keys and env vars, spelled as git spells them.
 
 let gitPath: string | undefined;
@@ -45,7 +47,7 @@ export function gitSubprocessEnv(
 ): Record<string, string | undefined> & { PATH: string } {
   // A minimal base env, so setupEnvironment returns just the vars git needs
   // (GIT_EXEC_PATH, templates, CA bundle) rather than a copy of process.env.
-  const pathValue = baseEnv.PATH ?? process.env.PATH;
+  const pathValue = baseEnv.PATH ?? programSearchPath();
   const { env } = setupEnvironment(
     {
       GIT_ALLOW_PROTOCOL: ALLOWED_PROTOCOLS,

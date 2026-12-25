@@ -12,12 +12,14 @@ import { absolutePathJoin } from "../../absolute-path-join";
 import { commandLineToolsEnv } from "../../command-line-tools-env";
 import { nodeBuildEnvFor, uvBuildEnvFor } from "../../tool-isolation-env";
 import { shellPathReady } from "../../login-shell-path";
+import { programEnv, programSearchPath } from "../../program-search-path";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { macAppNamed } from "../../mac-apps/bundled-apps";
 import { appProgramPath } from "../app-program";
 import { appProgramLaunch } from "../catalog";
 import { type LocalMcpAppManifest, packageName } from "../manifest";
 import { workspaceMachineDir } from "../../workspace-machine-dir";
+import { appExecPath } from "../../app-exec-path";
 
 /** How a local server is started: what to run, with what, in what environment. */
 export interface LocalServerLaunch {
@@ -82,9 +84,9 @@ export async function prepareLocalServer({
   signal?: AbortSignal;
   slug: string;
 }): Promise<Result<LocalServerLaunch, string>> {
-  // The server, its install and whatever it starts in turn inherit this
-  // process's PATH, so the first launch after startup waits for the login
-  // shell's.
+  // The server, its install and whatever it starts in turn run with the PATH
+  // programs run with (`programSearchPath`), so the first launch after
+  // startup waits for the login shell's.
   await shellPathReady();
   if (manifest.runtime === "bundled") {
     return bundledLaunch(manifest);
@@ -105,10 +107,14 @@ export async function prepareLocalServer({
   if (installed.isErr()) {
     return err(installed.error);
   }
+  const searchPath = programSearchPath();
   return ok({
     args: [installed.value, ...(manifest.args ?? [])],
-    command: process.execPath,
-    env: { ...getWorkspaceConfig().nodeExecEnv },
+    command: appExecPath(),
+    env: {
+      ...getWorkspaceConfig().nodeExecEnv,
+      ...(searchPath ? { PATH: searchPath } : {}),
+    },
   });
 }
 
@@ -132,11 +138,13 @@ function bundledLaunch(
       `This build has no way into ${app?.name ?? manifest.package} on this computer.`,
     );
   }
+  const searchPath = programSearchPath();
   return ok({
     args: [...macAppsServer.args, app.server],
     command: macAppsServer.command,
     env: {
       ...nodeExecEnv,
+      ...(searchPath ? { PATH: searchPath } : {}),
       ...(macHelperBinPath && { INSTRUMENT_MAC_HELPER: macHelperBinPath }),
     },
   });
@@ -166,6 +174,7 @@ async function appProgramLaunchFor(
   if ("error" in program) {
     return err(program.error);
   }
+  const searchPath = programSearchPath();
   return ok({
     args: listed.args,
     command: program.path,
@@ -173,7 +182,7 @@ async function appProgramLaunchFor(
     // of this app's own settings.
     env: {
       HOME: os.homedir(),
-      ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
+      ...(searchPath ? { PATH: searchPath } : {}),
       TMPDIR: os.tmpdir(),
       USER: os.userInfo().username,
     },
@@ -259,8 +268,9 @@ async function installNodePackage({
 
   const { nodeExecEnv, pnpmBinPath, runtimeDir } = getWorkspaceConfig();
   // pnpm ships as a script for node to run, and the node that runs it is the
-  // one this process is: the same way every other install in the app goes out
-  // (see run-pnpm.ts), and the reason no `node` has to be on PATH.
+  // app's own program (`appExecPath`): the same way every other install in
+  // the app goes out (see run-pnpm.ts), and the reason no `node` has to be on
+  // PATH.
   const result = await execa(
     pnpmBinPath,
     ["add", manifest.package, "--ignore-workspace"],
@@ -268,6 +278,7 @@ async function installNodePackage({
       cancelSignal: signal,
       cwd: dir,
       env: {
+        ...programEnv(),
         ...nodeExecEnv,
         // The app's own registry settings, store, caches and config, in the
         // build folders no chat reaches, never the person's `~/.npmrc` or a
@@ -287,6 +298,7 @@ async function installNodePackage({
       },
       node: true,
       nodeOptions: [],
+      nodePath: appExecPath(),
       reject: false,
       timeout: INSTALL_TIMEOUT_MS,
     },
@@ -330,13 +342,13 @@ function message(error: unknown): string {
  */
 function uvEnv(): Record<string, string> {
   const { runtimeDir, uvBinPath } = getWorkspaceConfig();
+  const searchPath = programSearchPath();
   return {
     ...commandLineToolsEnv(),
     ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
-    PATH: [
-      path.dirname(uvBinPath),
-      ...(process.env.PATH ? [process.env.PATH] : []),
-    ].join(path.delimiter),
+    PATH: [path.dirname(uvBinPath), ...(searchPath ? [searchPath] : [])].join(
+      path.delimiter,
+    ),
     TERM: "dumb",
     ...pick(uvBuildEnvFor(runtimeDir), [
       "PIP_CONFIG_FILE",

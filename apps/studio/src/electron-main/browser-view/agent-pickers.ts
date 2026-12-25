@@ -2,12 +2,11 @@ import type { WebContents } from "electron";
 
 import { randomBytes } from "node:crypto";
 
-import {
-  notePageRefusedPicker,
-  type PagePicker,
-} from "@instrument-org/workspace/electron";
+import { type PagePicker } from "@instrument-org/workspace/electron";
 
 import type { BrowserEntry } from "./entry";
+
+import { notePageRefusedPicker } from "./workspace-browser";
 
 import { log } from "./log";
 

@@ -1,8 +1,8 @@
 import { publisher } from "@/electron-main/rpc/publisher";
-import { makesVideo } from "@instrument-org/ai-gateway";
-import { videoProviderConnected } from "@instrument-org/workspace/electron";
+import { makesVideo } from "@instrument-org/ai-gateway/electron";
 
 import { getAIProviderConfigs } from "./get-ai-provider-configs";
+import { postToHost } from "./workspace-host-client";
 
 const hasVideoProvider = () =>
   getAIProviderConfigs().some(({ type }) => makesVideo(type));
@@ -18,7 +18,7 @@ function tellWaitingChats(): void {
   }
   if (!isTold && holds.size === 0) {
     isTold = true;
-    videoProviderConnected();
+    postToHost({ type: "videoProviderConnected" });
   }
 }
 

@@ -2,6 +2,7 @@ import { serve, type ServerType } from "@hono/node-server";
 import {
   type AIGatewayApp,
   type AIGatewayEnv,
+  type HostedLimiter,
 } from "@instrument-org/ai-gateway";
 import {
   AI_GATEWAY_API_PATH,
@@ -12,11 +13,28 @@ import { Hono } from "hono";
 import { type ActorRefFrom, type AnyEventObject, fromCallback } from "xstate";
 
 import { joinHostedLine } from "../../lib/hosted-line";
-import { type WorkspaceConfig } from "../../types";
+import { type HostedLeases, type WorkspaceConfig } from "../../types";
 import { DEFAULT_APPS_SERVER_PORT, LOOPBACK_HOST } from "./constants";
 import { setupCdpWebSocketBridge } from "./routes/cdp-sockets";
 import { type WorkspaceServerParentRef } from "./types";
 import { setWorkspaceServerPort } from "./url";
+
+/**
+ * The hosted limiter's acquire as the model proxy takes it, whose answer is
+ * the release, over the workspace's leases.
+ */
+function limiterOverLeases(
+  leases: HostedLeases,
+): Pick<HostedLimiter, "acquire"> {
+  return {
+    acquire: async ({ signal, ...request }) => {
+      const { lease } = await leases.acquire(request, { signal });
+      return (outcome) => {
+        leases.release({ lease, ...outcome });
+      };
+    },
+  };
+}
 
 /**
  * The loopback server: the CDP bridge agent-browser drives a guest through,
@@ -57,7 +75,10 @@ export const workspaceServerLogic = fromCallback<
     });
     c.set("reportPlatformRefusal", input.workspaceConfig.reportPlatformRefusal);
     if (input.workspaceConfig.hostedLimiter) {
-      c.set("hostedLimiter", input.workspaceConfig.hostedLimiter);
+      c.set(
+        "hostedLimiter",
+        limiterOverLeases(input.workspaceConfig.hostedLimiter),
+      );
       c.set("joinHostedLine", joinHostedLine);
     }
     c.set("clientInfo", {
@@ -81,8 +102,9 @@ export const workspaceServerLogic = fromCallback<
       server = startedServer;
       setWorkspaceServerPort(port);
 
-      // A socket error on a listening server is otherwise unhandled, and an
-      // unhandled one in the main process takes the app down with it.
+      // A socket error on a listening server is otherwise an uncaught
+      // exception, which ends a process with no listener for one and reaches
+      // the host's listener (`reportProcessErrors`) with nothing naming the server.
       startedServer.on("error", (error) => {
         input.workspaceConfig.captureException(
           new Error("Workspace server error", { cause: error }),

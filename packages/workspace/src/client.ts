@@ -13,18 +13,17 @@ export {
   AGENT_PALETTE_LANGUAGE,
   AGENT_TIMELINE_LANGUAGE,
   CHAT_FOLDER_NAMES,
-  INTERRUPTED_TOOL_CALL_ERROR_TEXT,
   isInterruptedByClosing,
   KEY_FOLDER_NAMES,
   type KeyFolderName,
   PROJECT_FILE_NAME,
   PROJECTS_FOLDER_NAME,
+  RESTARTED_TOOL_CALL_ERROR_TEXT,
   SKILLS_FOLDER_NAME,
   TOOL_EXPLANATION_PARAM_NAME,
   UNTITLED_CHAT_TITLE,
 } from "./constants";
 export { adminOutcome, type AdminOutcome } from "./lib/admin-outcome";
-export { appEventModelNote } from "./model-text/notes/app-event-model-text";
 export { replyBlockExample } from "./model-text/reply-block-guides";
 export {
   REPLY_BLOCK_NAMES,
@@ -38,10 +37,6 @@ export {
   type ConnectAppResult,
   connectAppResults,
 } from "./tools/connect-app-output";
-export { backgroundProcessesModelNote } from "./model-text/notes/background-processes-model-text";
-export { projectModelNote } from "./model-text/notes/project-model-text";
-export { dateChangeModelNote } from "./model-text/notes/date-change-model-text";
-export { environmentChangeModelNote } from "./model-text/context/environment-model-text";
 export { describeMessageError } from "./lib/describe-message-error";
 export { PLAN_NOT_ELIGIBLE_CODES } from "./lib/plan-not-eligible-codes";
 export { usageLimitResetsAt } from "./lib/usage-limit-reset";
@@ -51,15 +46,11 @@ export {
   type CloudService,
   CloudServiceSchema,
 } from "./schemas/cloud-service";
-export { type LayoutMoves, layoutChanges } from "./lib/group-layout";
 export {
-  type ChangedTab,
-  type LayoutChange,
   type LayoutRead,
   type LayoutSnapshot,
   type PageMark,
   type LayoutTab,
-  type LayoutTabKind,
   type ListedGroup,
 } from "./schemas/group-layout";
 export {
@@ -83,11 +74,6 @@ export { askTargetName } from "./lib/permissions/ask-target";
 export { placeLine } from "./lib/location-words";
 export { isLocalNetworkHost, isWebAppAddress } from "./lib/apps/app-address";
 export { onSameSite } from "./lib/apps/same-site";
-export { jobEventModelNote } from "./model-text/notes/job-event-model-text";
-export { maxStepsModelNote } from "./model-text/notes/max-steps-model-text";
-export { setupNewsModelNote } from "./model-text/notes/setup-news-model-text";
-export { outputLimitModelNote } from "./model-text/notes/output-limit-model-text";
-export { messageGapModelNote } from "./model-text/notes/message-gap-model-text";
 export { gatherTurns } from "./lib/activity/turns";
 export { ActionSchema } from "./lib/actions/schema";
 export {
@@ -95,7 +81,6 @@ export {
   modelChangeSincePreviousTurn,
   providerAsked,
 } from "./lib/model-change";
-export { normalizeChatFilePath } from "./lib/normalize-chat-file-path";
 export type {
   ComputerFolder,
   ComputerFolderEvent,
@@ -110,10 +95,10 @@ export {
   type HeldChatList,
   type ListedAt,
 } from "./lib/chat/chat-list-events";
-export { joinedMidTurn, MID_TURN_NOTE } from "./lib/chat/mid-turn";
+export { MID_TURN_NOTE } from "./lib/chat/mid-turn";
+export { isRestartedOn } from "./lib/chat/wake-event";
 export type { TakenBack } from "./lib/chat/take-back";
 export {
-  type ActivityLine,
   activityLine,
   activityWords,
   countsLine,
@@ -134,7 +119,6 @@ export {
   lastPageOf,
   lastTurnsOf,
   type TranscriptFeed,
-  type TranscriptFeedEvent,
 } from "./lib/transcript/feed";
 export {
   type InstructionsChange,
@@ -149,7 +133,6 @@ export {
   type TurnMatches,
 } from "./lib/transcript/find-in-transcript";
 export {
-  cardsOf,
   type WorkCard,
   type WorkCardKind,
   workCardOf,
@@ -164,8 +147,6 @@ export {
 } from "./lib/transcript/work-card-face";
 export {
   type StepPart,
-  type StepShows,
-  type StepStatus,
   type TranscriptMessage,
   isHandoffNotesPath,
   thoughtText,
@@ -182,7 +163,6 @@ export {
   isTurnFolded,
   opensTurn,
   type Turn,
-  type TurnLive,
   type TurnOpener,
   type TurnRow,
   type VideoCard,
@@ -205,24 +185,21 @@ export { imageModelName } from "./lib/transcript/image-models";
 export { latestStepIn } from "./lib/chat/step-label";
 export { SUMMARIZING_LINE } from "./lib/summarizing";
 export { imageOfferKey, type UnmadeImagePart } from "./lib/unmade-image";
-export { type UnmadeVideoPart, videoOfferKey } from "./lib/unmade-video";
+export { type UnmadeVideoPart } from "./lib/unmade-video";
 export { videoOutcomeLine } from "./lib/video-outcome-line";
 export { type VideoInTheMaking } from "./lib/chat/video-jobs";
 export { taskSlices } from "./lib/chat/task-slices";
 export type { Memory } from "./lib/memory/store";
-export { FILES_FENCE, parseFilesBlock } from "./lib/parse-files-block";
+export { parseFilesBlock } from "./lib/parse-files-block";
 export { isTimelineEntry, parseTimeline } from "./lib/parse-timeline";
 export {
-  isMessageDocument,
   MESSAGE_FENCE,
-  MESSAGE_KINDS,
   type MessageDraft,
   type MessageKind,
   parseMessage,
 } from "./lib/parse-message";
 export {
   isSendablePrompt,
-  type PromptSent,
   promptFenceOf,
   promptSentAt,
 } from "./lib/prompt-card";
@@ -232,15 +209,10 @@ export {
   messageFenceOf,
   messageSentAt,
 } from "./lib/message-card-sends";
-export { pathsNamedInMessage } from "./lib/paths-named-in-message";
-export { shellPath } from "./lib/shell-path";
-export { stateNotes } from "./lib/state-notes";
 export {
   type DeveloperNote,
   type DeveloperNoteBody,
 } from "./lib/transcript/developer-notes";
-export { systemNoteBody } from "./model-text/notes/system-note";
-export { taskEventModelNote } from "./model-text/notes/task-event-model-text";
 export {
   chatFilePageFromHref,
   chatFilePathFromHref,
@@ -248,10 +220,6 @@ export {
 } from "./lib/chat-file-href";
 export { isDriveHref } from "./lib/normalize-chat-file-path";
 export { isAddressableChatFilePath, isFolderPath } from "./lib/chat-file-path";
-export {
-  getUsageSummaryFromMessages,
-  type UsageSummary,
-} from "./lib/usage-summary-compute";
 export { readWebSearchResults } from "./lib/web-search-results";
 export {
   chooseAnswer,
@@ -263,7 +231,7 @@ export {
 export { isInWorkspacePath } from "./lib/workspace-relative-path";
 export { FileUpload } from "./schemas/file-upload";
 export { MountedFolder } from "./schemas/mounted-folder";
-export { AbsolutePathSchema, RelativePathSchema } from "./schemas/paths";
+export { RelativePathSchema } from "./schemas/paths";
 export { type SessionMessage } from "./schemas/session/message";
 export {
   type BookmarkChange,
@@ -285,13 +253,9 @@ export {
   chatChangesByChat,
   chatChangesHeading,
 } from "./lib/chat-change-groups";
-export {
-  dataPartVisibility,
-  type DataPartVisibility,
-} from "./lib/data-part-visibility";
+export { dataPartVisibility } from "./lib/data-part-visibility";
 export { type SessionMessagePart } from "./schemas/session/message-part";
 export { StoreId } from "./schemas/store-id";
-export type { ChatInfo } from "./schemas/chat-info";
 export type { SessionTag } from "./schemas/chat-agent-status";
 export { type ChatId, ChatIdSchema } from "./schemas/chat-id";
 export { DeviceIdSchema } from "./schemas/device-id";
@@ -316,7 +280,6 @@ export type { PrintAsk, ReplyRating, SignInAsk } from "./schemas/chat-state";
 export type { PrintSettings } from "./schemas/print-settings";
 export type { ChatState } from "./lib/chat/chat-state";
 export type { ListFacts } from "./model-text/notes/window-list-model-text";
-export { runsOften } from "./lib/schedule/check-schedule";
-export { hasEnd, lastRunTime, nextRunTimes } from "./lib/schedule/run-times";
+export { nextRunTimes } from "./lib/schedule/run-times";
 export { runTitle, scheduleWords } from "./lib/schedule/schedule-words";
 export { type Schedule } from "./schemas/schedule";

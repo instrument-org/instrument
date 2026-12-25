@@ -87,6 +87,11 @@ const MAX_MOVES_FOLLOWED = 4;
  *   and this does not open: the Files tabs a window is left on, and the
  *   person's recent files.
  *
+ * The moves said ahead (`noteMovesAhead`) are written with `moves`, and
+ * taken off that list once written, so a move a launch was cut off after,
+ * before its paths were written, is written by the next launch's first
+ * rewrite.
+ *
  * Safe to run again, and safe to run with moves an earlier launch already
  * wrote: a path is rewritten only when what it names is gone and the place
  * a move leads to is there, so a path already rewritten is left alone. A
@@ -103,16 +108,146 @@ export function rewriteStoredPaths({
   rootDir: string;
 }): string[] {
   const done: string[] = [];
-  if (moves.length === 0) {
+  const ahead = readMovesAhead(machineDir, done);
+  const all = [
+    ...moves,
+    ...ahead.filter((move) => !moves.some((each) => sameMove(each, move))),
+  ];
+  if (all.length === 0) {
     return done;
   }
+  rewriteAll({ done, machineDir, moves: all, rootDir });
+  if (ahead.length > 0) {
+    takeOffMovesAhead(machineDir, ahead, done);
+  }
+  return done;
+}
+
+/**
+ * Says moves a step is about to make, before it makes them, on this
+ * computer's list (`storedPathMoves`) that the next `rewriteStoredPaths`
+ * writes and takes them off. Answers what went wrong, where the list could
+ * not be written: the step then moves anyway, and its own rewrite after
+ * still writes the paths unless the launch is cut off in between.
+ */
+export function noteMovesAhead(
+  machineDir: string,
+  moves: readonly PathMove[],
+): string[] {
+  if (moves.length === 0) {
+    return [];
+  }
+  const file = movesAheadFile(machineDir);
+  try {
+    updateJsonRecordSync(file, (held) => {
+      const noted = movesIn(held);
+      return {
+        moves: [
+          ...noted,
+          ...moves
+            .filter((move) => !noted.some((each) => sameMove(each, move)))
+            .map(({ from, to }) => ({ from, to })),
+        ],
+      };
+    });
+    return [];
+  } catch (error) {
+    return [`could not note the moves ahead in ${file} (${String(error)})`];
+  }
+}
+
+function movesAheadFile(machineDir: string): string {
+  return path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.storedPathMoves);
+}
+
+/** The moves said ahead and not yet written; none where the list cannot be read. */
+function readMovesAhead(machineDir: string, done: string[]): PathMove[] {
+  const file = movesAheadFile(machineDir);
+  const read = readJsonRecordSync(file);
+  if (read.kind === "unreadable") {
+    done.push(`left ${file} as it is (${String(read.cause)})`);
+    return [];
+  }
+  return read.kind === "read" ? movesIn(read.record) : [];
+}
+
+/** Takes `written` off the list of moves said ahead, and the list away once it is empty. */
+function takeOffMovesAhead(
+  machineDir: string,
+  written: readonly PathMove[],
+  done: string[],
+) {
+  const file = movesAheadFile(machineDir);
+  try {
+    const left = updateJsonRecordSync(file, (held) => {
+      const still = movesIn(held).filter(
+        (move) => !written.some((each) => sameMove(each, move)),
+      );
+      return { moves: still.length > 0 ? still : undefined };
+    });
+    if (Object.keys(left).length === 0) {
+      fs.rmSync(file, { force: true });
+    }
+  } catch (error) {
+    done.push(`left ${file} as it is (${String(error)})`);
+  }
+}
+
+/** The moves a list of moves said ahead has, each entry not shaped as one skipped. */
+function movesIn(held: Record<string, unknown>): PathMove[] {
+  if (!Array.isArray(held.moves)) {
+    return [];
+  }
+  return held.moves.flatMap((move: unknown) =>
+    isRecord(move) &&
+    typeof move.from === "string" &&
+    typeof move.to === "string"
+      ? [{ from: move.from, to: move.to }]
+      : [],
+  );
+}
+
+function sameMove(a: PathMove, b: PathMove): boolean {
+  return a.from === b.from && a.to === b.to;
+}
+
+/** Every store's paths where `moves` took them. */
+function rewriteAll({
+  done,
+  machineDir,
+  moves,
+  rootDir,
+}: {
+  done: string[];
+  machineDir: string;
+  moves: readonly PathMove[];
+  rootDir: string;
+}) {
   const where = (hostPath: string) => movedTo(hostPath, moves);
   rewritePermissions({ done, machineDir, where });
   rewriteProjectFolders({ done, machineDir, where });
   for (const entry of readDraftsSync(rootDir)) {
     rewriteDraftContext({ done, entry, where });
   }
-  for (const [name, rewrite] of registered) {
+  done.push(...rewriteStores(registered, { machineDir, moves }));
+}
+
+/**
+ * Each of `stores` written where `moves` took its paths, as
+ * `rewriteStoredPaths` writes the registered ones: for a process whose
+ * stores a migration in another process moved the paths of, handed the
+ * moves that migration answered.
+ */
+export function rewriteStores(
+  stores: ReadonlyMap<string, StoredPathRewrite>,
+  { machineDir, moves }: { machineDir: string; moves: readonly PathMove[] },
+): string[] {
+  const done: string[] = [];
+  if (moves.length === 0) {
+    return done;
+  }
+  const where = (hostPath: string) => movedTo(hostPath, moves);
+  for (const [name, rewrite] of stores) {
     try {
       done.push(...rewrite({ machineDir, moves, where }));
     } catch (error) {

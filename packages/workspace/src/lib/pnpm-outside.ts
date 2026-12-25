@@ -13,6 +13,7 @@ import {
   classifyHostPath,
   type WorkspaceFsLayout,
 } from "./workspace-fs-layout";
+import { appExecPath } from "./app-exec-path";
 
 /**
  * pnpm's install step outside the native sandbox.
@@ -638,7 +639,7 @@ function pnpmOutOfReach(layout: WorkspaceFsLayout): boolean {
     pnpmRoot = path.dirname(
       path.dirname(realpathSync.native(getWorkspaceConfig().pnpmBinPath)),
     );
-    runtime = path.dirname(realpathSync.native(process.execPath));
+    runtime = path.dirname(realpathSync.native(appExecPath()));
   } catch {
     return false;
   }

@@ -1,12 +1,11 @@
 import {
   type AppConnection,
   type AppEvent,
-  appChanged,
-  recordConnection,
   type SignInCookieSite,
   type SignInEnd,
 } from "@instrument-org/workspace/electron";
 import { dropSignInCookies } from "@/electron-main/browser-view/sign-in-cookies";
+import { hostClient } from "@/electron-main/lib/workspace-host-client";
 import { z } from "zod";
 
 /** Where an app stands, as the Apps screen draws it. */
@@ -80,34 +79,43 @@ export async function settleConnection(
 ): Promise<void> {
   switch (outcome.status) {
     case "connected": {
-      await recordConnection(slug, {
-        // The person may have signed in as someone else this time.
-        account: undefined,
-        connectedAt: Date.now(),
-        error: undefined,
-        manifestHash: outcome.manifestHash,
-        // The user's own sign-in, which stands in place of one the agent saw.
-        seenSignedIn: undefined,
-        site: { at: Date.now(), by: "person", state: "signed-in" },
-        // Only this sign-in's: sites an earlier one named are cleared.
-        signInCookieSites: outcome.signInCookieSites,
-        status: "connected",
+      await hostClient().internal.appConnections.recordConnection({
+        patch: {
+          // The person may have signed in as someone else this time.
+          account: undefined,
+          connectedAt: Date.now(),
+          error: undefined,
+          manifestHash: outcome.manifestHash,
+          // The user's own sign-in, which stands in place of one the agent saw.
+          seenSignedIn: undefined,
+          site: { at: Date.now(), by: "person", state: "signed-in" },
+          // Only this sign-in's: sites an earlier one named are cleared.
+          signInCookieSites: outcome.signInCookieSites,
+          status: "connected",
+        },
+        slug,
       });
       break;
     }
     case "declined": {
       dropSignInCookies(slug);
-      await recordConnection(slug, { status: "declined" });
+      await hostClient().internal.appConnections.recordConnection({
+        patch: { status: "declined" },
+        slug,
+      });
       break;
     }
     default: {
       dropSignInCookies(slug);
-      await recordConnection(slug, outcome);
+      await hostClient().internal.appConnections.recordConnection({
+        patch: outcome,
+        slug,
+      });
     }
   }
   const happened = eventOf(outcome);
   if (happened) {
-    await appChanged(slug, happened);
+    await hostClient().internal.appStore.appChanged({ happened, slug });
   }
 }
 

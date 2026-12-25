@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { type CloudService } from "../schemas/cloud-service";
+import { type WorkspaceConfig } from "../types";
 import { openOwnFileToRead } from "./own-file";
 import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
 
@@ -12,8 +13,9 @@ import { getWorkspaceConfig, hasWorkspaceConfig } from "./workspace-config";
  * Dropbox, OneDrive), which can keep any file there by name only, with its
  * contents downloaded when something reads it. On macOS a read of such a
  * file does not fail: a synchronous one blocks its thread until the
- * download ends, and the workspace runs on the main thread. So every read
- * here goes through `fs.promises`, which waits on the thread pool instead.
+ * download ends, and the threads that read here serve many at once: the
+ * workspace host's every chat, main's every window. So every read here goes
+ * through `fs.promises`, which waits on the thread pool instead.
  *
  * A read waits for a file kept by name only. A caller whose next look picks
  * the file up, and so would rather pass over one, tells it first with
@@ -193,9 +195,34 @@ export type CloudFileChecks = {
   isDataless: (file: string, stats: fs.Stats) => boolean;
 };
 
-/** The workspace's checks where a config is set, else none of a synced folder and the block count. */
+/** How this process tells of the person's files ({@link setFileChecksHere}). */
+type FilesHere = Pick<
+  WorkspaceConfig,
+  "cloudServiceOf" | "isDataless" | "requestDownload"
+>;
+
+/** What this process tells of the person's files without the workspace's config ({@link setFileChecksHere}). */
+let filesHere: FilesHere | undefined;
+
+/**
+ * Says how a process with no workspace config to read them from tells of the
+ * person's files, and asks for a download: main, where the workspace runs in
+ * its host process, with the checks it hands the workspace.
+ */
+export function setFileChecksHere(files: FilesHere): void {
+  filesHere = files;
+}
+
+function filesConfig(): FilesHere | undefined {
+  return filesHere ?? (hasWorkspaceConfig() ? getWorkspaceConfig() : undefined);
+}
+
+/**
+ * The workspace's checks where a config is set or {@link setFileChecksHere}'s,
+ * else none of a synced folder and the block count.
+ */
 export function cloudFileChecksHere(): CloudFileChecks {
-  const config = hasWorkspaceConfig() ? getWorkspaceConfig() : undefined;
+  const config = filesConfig();
   return {
     cloudServiceOf: config?.cloudServiceOf ?? (() => undefined),
     isDataless: config?.isDataless ?? ((_file, stats) => keptByNameOnly(stats)),
@@ -417,9 +444,7 @@ const askedAt = new Map<string, { at: number; ino: number | undefined }>();
  * sends arrives where the last one was.
  */
 export function askForDownload(file: string): void {
-  const requestDownload = hasWorkspaceConfig()
-    ? getWorkspaceConfig().requestDownload
-    : undefined;
+  const requestDownload = filesConfig()?.requestDownload;
   const now = Date.now();
   // A stat never downloads a file.
   const ino = fs.statSync(file, { throwIfNoEntry: false })?.ino;

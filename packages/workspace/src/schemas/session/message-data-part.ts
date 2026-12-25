@@ -1476,6 +1476,12 @@ export namespace SessionMessageDataPart {
            */
           stoppedBy: StopperSchema.exclude(["agent"]).optional(),
           /**
+           * With `stoppedBy` `app`, what ended the turn was a run of the
+           * workspace's host process ending while the app stayed open. An
+           * earlier build reads `app` alone, as the app quitting.
+           */
+          restarted: z.literal(true).optional(),
+          /**
            * The activities the child's agent set this turn, oldest first and
            * capped to the latest few. On an overdue event, so the conversation
            * reads where the task has been going rather than one snapshot.

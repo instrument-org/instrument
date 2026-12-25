@@ -47,7 +47,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 ## A chat
 
 - Its top: Open “<project>”, Change project, <chat>, Chat menu
-- Its menu, on the caret after the title or a right-click on its tab: Stop; Mark as Unread, Add to Bookmarks; Rename, Project › [No project, <project>, New Project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive; Delete Chat
+- Its menu, on the caret after the title or a right-click on its tab: Stop; Mark as Unread, Add to Bookmarks; Rename, Schedule…, Project › [No project, <project>, New Project…]; Export as Markdown…, Copy › [Work Folder Path; For an Agent]; Send Feedback…; Archive; Delete Chat
 - On a message of yours, pointing at it: Edit message, Copy message
 - Under a reply: Branch from here
 - Reply box: Add to this prompt, Model, Dictate, Send; Stop while it works
@@ -57,7 +57,7 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## Side panel
 
-- Top to bottom, a heading opening all of its list: Close Side Panel, Apps, Chats, Files, Web, Bookmarks
+- Top to bottom, a heading opening all of its list: Close Side Panel, Apps, Scheduled, Chats, Files, Web, Bookmarks
 - Right-click an app in it: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Manage; Check Connection; Name Account…, Connect Another Account; Disconnect, Remove <app>…
 
 ## Chats in the side panel

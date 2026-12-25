@@ -1,3 +1,4 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
 import { CheckCircleIcon } from "@phosphor-icons/react/CheckCircle";
 import { HourglassIcon } from "@phosphor-icons/react/Hourglass";
@@ -62,7 +63,9 @@ export function TaskEventNote({
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <span>
                 {event.stoppedBy === "app"
-                  ? "Interrupted when the app closed: "
+                  ? event.restarted
+                    ? `Interrupted when ${APP_NAME} ran into a problem: `
+                    : "Interrupted when the app closed: "
                   : event.stoppedBy === "person"
                     ? "You stopped: "
                     : elsewhere !== undefined

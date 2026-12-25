@@ -3,6 +3,7 @@ import { type ClaudeReplayProblem } from "@instrument-org/ai-gateway";
 import { type ChatId } from "../schemas/chat-id";
 import { StoreId } from "../schemas/store-id";
 import { chatTitle } from "./chat-info";
+import { leftOutNotice } from "./left-out-notice";
 import { chatOfSession } from "./record-folders";
 import { getWorkspaceConfig } from "./workspace-config";
 
@@ -17,7 +18,7 @@ export async function reportClaudeReplayProblem({
   sessionId,
 }: ClaudeReplayProblem) {
   const chatId = chatOf(sessionId);
-  await getWorkspaceConfig().reportUnseenError?.(error, {
+  getWorkspaceConfig().reportUnseenError?.(error, {
     context: { area: "ai-gateway", data },
     shown: leftOut
       ? leftOutNotice(
@@ -28,19 +29,6 @@ export async function reportClaudeReplayProblem({
         )
       : undefined,
   });
-}
-
-/** What Help says of a reply Claude wrote without some of the chat. */
-export function leftOutNotice(
-  chat: { id: ChatId; title: string | undefined } | undefined,
-) {
-  return {
-    body: "One of its replies was written without the whole chat, so check that reply before relying on it.",
-    chatId: chat?.id,
-    chatTitle: chat?.title,
-    evenIfSent: true,
-    title: "Claude missed part of a chat",
-  };
 }
 
 function chatOf(sessionId: string | undefined): ChatId | undefined {

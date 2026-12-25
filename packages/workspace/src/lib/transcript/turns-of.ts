@@ -188,7 +188,7 @@ type BranchedFromPart = Extract<
  * `summarizing` is a summary of the conversation being written ahead of the
  * next request, which the line names in place of Thinking.
  */
-export type TurnLive =
+type TurnLive =
   | {
       activityId: StoreId.Part;
       kind: "activity";

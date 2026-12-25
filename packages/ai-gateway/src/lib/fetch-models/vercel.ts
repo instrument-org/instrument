@@ -1,6 +1,3 @@
-// Static import because @ai-sdk/gateway is already statically imported by the ai package,
-// so dynamic import won't code-split it into a separate chunk
-import { createGateway } from "@ai-sdk/gateway";
 import ms from "ms";
 import { unique } from "radashi";
 import { Result } from "typescript-result";
@@ -32,13 +29,16 @@ export function fetchModelsForVercel(config: AIGatewayProviderConfig.Type) {
       return cachedModels;
     }
 
-    const gatewayProvider = createGateway({ apiKey: config.apiKey });
     const { models } = yield* Result.try(
-      async () =>
-        await withTimeout(
-          gatewayProvider.getAvailableModels(),
+      async () => {
+        // Loaded here, so main, which lists models without calling one,
+        // loads none of the AI SDK at startup.
+        const { createGateway } = await import("@ai-sdk/gateway");
+        return await withTimeout(
+          createGateway({ apiKey: config.apiKey }).getAvailableModels(),
           "Fetching models from Vercel AI Gateway timed out",
-        ),
+        );
+      },
       (error) =>
         new TypedError.Fetch("Fetching models from Vercel AI Gateway failed", {
           cause: error,

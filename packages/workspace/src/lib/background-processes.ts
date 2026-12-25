@@ -1,4 +1,3 @@
-import ms from "ms";
 import { noop } from "radashi";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -6,9 +5,14 @@ import path from "node:path";
 
 import { CHAT_FOLDER_NAMES } from "../constants";
 import { publisher } from "../rpc/publisher";
-import { type RelativePath, RelativePathSchema } from "../schemas/paths";
+import {
+  type AbsolutePath,
+  type RelativePath,
+  RelativePathSchema,
+} from "../schemas/paths";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
+import { TERMINATION_GRACE_MS } from "./background-process-teardown";
 import { absolutePathJoin } from "./absolute-path-join";
 import { awakeMs, type Sleep, sleepsBetween } from "./awake-clock";
 import { BackgroundOutputBuffer } from "./background-output-buffer";
@@ -19,6 +23,7 @@ import { getCurrentDate } from "./get-current-date";
 import { openOwnFile } from "./own-file";
 import { type JobPrograms } from "./own-processes";
 import { MAX_RUNNING_AGE_MS } from "./shell-commands/background-job-commands";
+import { type SpilledOutput } from "./shell-output-spill";
 import {
   type ShellOutputSink,
   withShellOutputSink,
@@ -45,23 +50,11 @@ const PENDING_OUTPUT_CAP_BYTES = 256 * 1024;
 /** Output retained in one process log before later bytes are summarized. */
 const LOG_CONTENT_CAP_BYTES = 16 * 1024 * 1024;
 
-/**
- * How long a kill waits for the child to actually exit before settling the record
- * regardless. Longer than execa's own SIGTERM-to-SIGKILL escalation so the normal
- * case reports a real exit.
- */
-const TERMINATION_GRACE_MS = ms("6 seconds");
-
-/**
- * The longest `killAllBackgroundProcesses` can take, for whoever is bounding a
- * shutdown around it. Every record's stop races the same grace concurrently, so
- * the whole teardown is one grace period however many processes are running.
- *
- * Exported so the quit deadline is derived rather than guessed: the two were
- * separately chosen numbers a second apart, which meant raising the grace here
- * would silently push the kill past a deadline set somewhere else.
- */
-export const BACKGROUND_PROCESS_TEARDOWN_MS = TERMINATION_GRACE_MS;
+/** How much of a spilled output is read at once to compare it with what streamed. */
+const SPILL_READ_BYTES = 64 * 1024;
+const BACKSLASH = 0x5c;
+const SLASH = 0x2f;
+const NEWLINE = 0x0a;
 
 /** Ceiling on what one read may accumulate while it waits out its window. */
 const READ_HEAD_BYTES = 512 * 1024;
@@ -89,6 +82,11 @@ export interface BackgroundProcessInfo {
   logOmittedBytes: number;
   /** Set when the log could not be written. */
   logWriteError?: string;
+  /**
+   * Relative to the chat's folder: where the shell wrote the whole of a final
+   * output too large to send, of which the log has only the head and tail.
+   */
+  spillFilePath?: RelativePath;
   /**
    * The real process ids of the programs it is running now, this computer's
    * own (on Linux, the sandbox's launcher, which the program runs under).
@@ -184,6 +182,8 @@ interface BackgroundProcessRecord {
   reported: boolean;
   /** The session that owns it, which a handover moves. */
   sessionId: StoreId.Session;
+  /** Set once the log has only the head and tail of a final output the shell spilled. */
+  spillFilePath?: RelativePath;
   startedAt: Date;
   status: BackgroundProcessStatus;
   stoppedBy?: StoppedBy;
@@ -201,9 +201,24 @@ type BackgroundProcessStatus =
   | "running"
   | "termination-uncertain";
 
+/** The file the shell wrote a command's whole output to, too large to send. */
+type SpillFile = {
+  /** Where it is on this computer. */
+  absolute: AbsolutePath;
+  /** Relative to the chat's folder, as the agent names it. */
+  path: RelativePath;
+};
+
 type BackgroundRunOutcome =
   | { errorMessage: string; terminationConfirmed: boolean }
-  | { exitCode: number; output: string };
+  | {
+      exitCode: number;
+      output: string;
+      spilled?: SpilledOutput;
+      spillFile?: SpillFile;
+      /** For a spilled output after live output: whether the file holds what streamed. */
+      spillMatchesStream?: boolean;
+    };
 
 /**
  * Why a stop happened, kept apart because the agent reads the two differently.
@@ -811,6 +826,10 @@ export function startBackgroundRun({
   run: (options: { signal: AbortSignal }) => Promise<{
     exitCode: number;
     output: string;
+    /** Where `output` is only the head and tail of one the shell spilled. */
+    spilled?: SpilledOutput;
+    /** Where the shell spilled it, set with `spilled`. */
+    spillFile?: SpillFile;
   }>;
 }): BackgroundRunHandle {
   const buffer = new BackgroundOutputBuffer({
@@ -877,12 +896,71 @@ export function startBackgroundRun({
     },
   };
 
+  /** The streamed output's digest, in the form `comparableOutput` and a closing newline give. */
+  const streamedDigest = () => {
+    const normalizedStream = streamedHash.copy();
+    if (!streamedEndsWithNewline) {
+      normalizedStream.update("\n");
+    }
+    return normalizedStream.digest("hex");
+  };
+
+  /**
+   * Whether `file` holds what streamed, compared as `matchesStreamedOutput`
+   * compares, read a piece at a time so a spilled output never sits whole in
+   * memory. One that cannot be read does not match.
+   */
+  const matchesStreamedFile = async (file: AbsolutePath) => {
+    const fileHash = createHash("sha256");
+    let endsWithNewline = false;
+    try {
+      const opened = await fs.promises.open(file, "r");
+      try {
+        const piece = Buffer.alloc(SPILL_READ_BYTES);
+        for (;;) {
+          const { bytesRead } = await opened.read(piece, 0, piece.length);
+          if (bytesRead === 0) {
+            break;
+          }
+          const bytes = piece.subarray(0, bytesRead);
+          // `\` is one byte that is never part of a longer UTF-8 character,
+          // so it is rewritten byte by byte as `comparableOutput` rewrites it.
+          for (let index = 0; index < bytes.length; index++) {
+            if (bytes[index] === BACKSLASH) {
+              bytes[index] = SLASH;
+            }
+          }
+          fileHash.update(bytes);
+          endsWithNewline = bytes.at(-1) === NEWLINE;
+        }
+      } finally {
+        await opened.close();
+      }
+    } catch {
+      return false;
+    }
+    if (!endsWithNewline) {
+      fileHash.update("\n");
+    }
+    return streamedDigest() === fileHash.digest("hex");
+  };
+
   const completion = withShellOutputSink(sink, () =>
     withSubprocessTreeListener(trees, () =>
       run({ signal: abortController.signal }),
     ),
   ).then(
-    (result): BackgroundRunOutcome => result,
+    // Compared here, before the outcome settles anything, so a stop that
+    // races the exit meets the same order as one without a spill.
+    async (result): Promise<BackgroundRunOutcome> =>
+      result.spillFile && streamedAnything
+        ? {
+            ...result,
+            spillMatchesStream: await matchesStreamedFile(
+              result.spillFile.absolute,
+            ),
+          }
+        : result,
     (error: unknown): BackgroundRunOutcome => ({
       // An abort surfaces here as a rejection; an empty message marks it as the
       // kill it was, so the agent is not told its own `bash_kill` errored.
@@ -914,16 +992,12 @@ export function startBackgroundRun({
       if (!output) {
         return false;
       }
-      const normalizedStream = streamedHash.copy();
-      if (!streamedEndsWithNewline) {
-        normalizedStream.update("\n");
-      }
       const comparable = comparableOutput(output);
       const normalizedOutput = comparable.endsWith("\n")
         ? comparable
         : `${comparable}\n`;
       return (
-        normalizedStream.digest("hex") ===
+        streamedDigest() ===
         createHash("sha256").update(normalizedOutput).digest("hex")
       );
     },
@@ -975,27 +1049,56 @@ function allocateId(chatId: ChatId): string {
  * Live output comes from native subprocesses below the shell, so redirects and
  * pipelines can make the shell's final output differ. Append that final result
  * when its content differs, while avoiding duplicate output for ordinary calls.
+ *
+ * A final output the shell spilled (`spillFile`) arrives as its head and tail
+ * only, so it is compared by its file, and where it is appended, the line
+ * after it names the file the whole of it is in. One that matches what
+ * streamed is still named when the log lacks part of the stream: bytes
+ * dropped before promotion, past the log's size limit, or after a failed write.
  */
 function appendFinalOutput({
-  output,
+  outcome: { output, spillFile, spillMatchesStream },
   record,
 }: {
-  output: string;
+  outcome: Extract<BackgroundRunOutcome, { exitCode: number }>;
   record: BackgroundProcessRecord;
 }) {
+  const whole = spillFile
+    ? `[Output truncated; the whole output is in ${spillFile.path}]\n`
+    : "";
+  const terminated = output.endsWith("\n") ? output : `${output}\n`;
   if (!record.handle.hasStreamedOutput()) {
     if (output) {
-      const terminated = output.endsWith("\n") ? output : `${output}\n`;
-      record.buffer.write(terminated);
-      void record.logWriter.write(terminated);
+      if (spillFile) {
+        record.spillFilePath = spillFile.path;
+      }
+      record.buffer.write(terminated + whole);
+      void record.logWriter.write(terminated + whole);
     }
     return;
   }
-  if (record.handle.matchesStreamedOutput(output)) {
+  if (
+    spillFile
+      ? spillMatchesStream === true
+      : record.handle.matchesStreamedOutput(output)
+  ) {
+    if (
+      spillFile &&
+      (record.prePromotionOmittedBytes > 0 ||
+        record.logWriter.omittedBytes > 0 ||
+        record.logWriter.errorMessage)
+    ) {
+      record.spillFilePath = spillFile.path;
+      record.buffer.write(whole);
+      void record.logWriter.write(whole);
+    }
     return;
   }
+  if (spillFile) {
+    record.spillFilePath = spillFile.path;
+  }
   const finalOutput = output
-    ? `[final shell output]\n${output.endsWith("\n") ? output : `${output}\n`}`
+    ? `[final shell output]\n${terminated}${whole}`
     : "[final shell output was empty; earlier live subprocess output was consumed or redirected by the shell]\n";
   record.buffer.write(finalOutput);
   void record.logWriter.write(`\n${finalOutput}`);
@@ -1062,7 +1165,7 @@ function finish({
     // pass, so its last output reaches the buffer alone.
     if (!("errorMessage" in outcome)) {
       record.exitCode = outcome.exitCode;
-      appendFinalOutput({ output: outcome.output, record });
+      appendFinalOutput({ outcome, record });
     }
     record.status = status;
     notify(record);
@@ -1081,7 +1184,7 @@ function finish({
     }
   } else {
     record.exitCode = outcome.exitCode;
-    appendFinalOutput({ output: outcome.output, record });
+    appendFinalOutput({ outcome, record });
   }
 
   record.logWriter.close();
@@ -1274,6 +1377,9 @@ function toInfo(record: BackgroundProcessRecord): BackgroundProcessInfo {
       ? { logWriteError: record.logWriter.errorMessage }
       : {}),
     pids: record.status === "running" ? [...record.handle.pids().running] : [],
+    ...(record.spillFilePath === undefined
+      ? {}
+      : { spillFilePath: record.spillFilePath }),
     startedAt: record.startedAt,
     status: record.status,
     ...(record.stoppedBy === undefined ? {} : { stoppedBy: record.stoppedBy }),

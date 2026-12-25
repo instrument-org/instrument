@@ -3,11 +3,11 @@ import {
   PAGE_DIALOG_CHANNEL,
   PAGE_LEAVING_CHANNEL,
 } from "@/shared/browser-guest-channels";
-import { isDrivenByWorkingAgent } from "@instrument-org/workspace/electron";
 import { ipcMain, type NavigationEntry, type WebContents } from "electron";
 import { z } from "zod";
 
 import { type BrowserEntry } from "./entry";
+import { isDrivenByWorkingAgent } from "./workspace-browser";
 import { log } from "./log";
 import { publisher } from "@/electron-main/rpc/publisher";
 

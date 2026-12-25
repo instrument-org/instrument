@@ -2,35 +2,23 @@ import {
   noteChatsLeftBehind,
   noteStartedOver,
 } from "@/electron-main/lib/notices";
+import { isQuitUnderWay } from "@/electron-main/lib/quit";
 import {
-  adoptProjectFolders,
-  restoreProjectNames,
   type ChatRecordsSplit,
   type CopierClient,
-  convertChatSettingsFiles,
-  convertProjectsToProjectFiles,
+  chatsOnDatabaseAlone,
   type DeviceId,
   FILES_FOLDER_NAME,
   type FolderMoved,
-  makeHeldLegacyProjects,
-  markedWhereNoSettings,
-  migrateWorkspaceLayout,
-  moveMemoriesToFolder,
-  moveSkillsToFolder,
-  moveProjectFolders,
-  moveProjectsToFolder,
-  projectFoldersAdopted,
-  renameChatDatabases,
+  fromWireError,
   settleDrafts,
-  settleKeyFolderCase,
-  withholdChats,
-  settleWorkspaceDb,
-  writeDataDirReadme,
+  WORKSPACE_LAYOUT_VERSION,
 } from "@instrument-org/workspace/electron";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { app } from "electron";
 import path from "node:path";
 
+import { rewriteAppStoredPaths } from "./app-stored-paths";
 import { timeBootStep } from "./boot-timing";
 import { captureServerException } from "./capture-server-exception";
 import { convertChatRecords } from "./convert-chat-records";
@@ -40,6 +28,14 @@ import {
   workspaceMachineDir,
   workspaceWorkFoldersDir,
 } from "./get-workspace-folder";
+import { withQuitReason } from "./quit-reasons";
+import {
+  hostClient,
+  hostControl,
+  runEndedUnder,
+  withholdChats,
+  withholdChatsFromNextRuns,
+} from "./workspace-host-client";
 import { getOpenedWithoutRecords } from "./workspace-run";
 import {
   unchosenOutputFolder,
@@ -59,7 +55,13 @@ import {
  * a step here has for one is held in the machine folder for
  * `upgradeWorkspaceStores`. Reads the workspace the launch resolved
  * (`placeRun`) for its machine and work folders. Each step is idempotent
- * and none blocks the launch.
+ * and none blocks the launch. A step known to have work runs with the
+ * update on the quit's list of reasons (`whileUpdating`); one that only
+ * looks and finds its work done runs without it. A run of the host that
+ * ends under one is thrown on, for `againOnNextRun` to make them all again
+ * on the next run. A quit approved while they run ends them between steps
+ * (`isQuitUnderWay`), its teardown stopping the host they ask: the steps
+ * left wait for the next launch, and none is reported.
  */
 export async function upgradeWorkspace({
   deviceId,
@@ -79,6 +81,9 @@ export async function upgradeWorkspace({
   // and carried every `settings.json`, the next launches read no chat's
   // folder for them, unless the layout sweep made chats from 1.x tasks.
   const settled = settledChats(rootDir);
+  if (isQuitUnderWay()) {
+    return;
+  }
 
   // Which database a chat opens is settled for every workspace, before
   // anything reads one: a chat whose own store holds none of its conversation
@@ -88,7 +93,7 @@ export async function upgradeWorkspace({
   // level is not in its place yet when this runs. A workspace whose every
   // chat is on its records has no database left to name.
   if (!settled.records) {
-    nameChatDatabases(rootDir);
+    await whileUpdating(() => nameChatDatabases(rootDir));
   }
 
   const startedOver = getOpenedWithoutRecords();
@@ -98,7 +103,10 @@ export async function upgradeWorkspace({
 
   // Whether a build before this one kept permission settings here is read
   // before the steps below, which write them.
-  markProjectFoldersSeen();
+  if (isQuitUnderWay()) {
+    return;
+  }
+  await markProjectFoldersSeen();
   let layoutSettled = true;
   let swept = false;
   // The layout upgrade brings what 1.x and the 2.0 betas left into the shape
@@ -106,12 +114,21 @@ export async function upgradeWorkspace({
   // where those builds kept every workspace: a folder the person picked was
   // never one, its top level is theirs, and a workspace moved there had its
   // upgrades finished first.
+  if (isQuitUnderWay()) {
+    return;
+  }
   if (inAppData) {
-    ({ settled: layoutSettled, swept } = await upgradeAppDataLayout(rootDir));
+    const upgradeLayout = () => upgradeAppDataLayout(rootDir);
+    ({ settled: layoutSettled, swept } = await (layoutUpgraded(rootDir)
+      ? upgradeLayout()
+      : whileUpdating(upgradeLayout)));
   } else {
     logger.info(
       "Workspace layout migration: none for a folder the person picked",
     );
+  }
+  if (isQuitUnderWay()) {
+    return;
   }
   await timeBootStep("upgrade.workspaceDatabase", () =>
     upgradeWorkspaceDatabase(rootDir),
@@ -119,18 +136,28 @@ export async function upgradeWorkspace({
   // Before the workspace starts, which puts in place the writer every write
   // to a chat's store appends through: a chat whose conversation is still in
   // its `chat.db` has to be on its records before one can reach them.
+  if (isQuitUnderWay()) {
+    return;
+  }
   if (settled.records && !swept) {
-    withholdChats([]);
+    await withholdChats([]);
   } else {
-    await timeBootStep("upgrade.convertChatDatabases", () =>
-      convertChatDatabases(deviceId, rootDir),
+    await whileUpdating(() =>
+      timeBootStep("upgrade.convertChatDatabases", () =>
+        convertChatDatabases(deviceId, rootDir),
+      ),
     );
   }
   // Then what each chat's `settings.json` held goes where this build keeps
   // it, from the records just converted, before anything reads a chat.
+  if (isQuitUnderWay()) {
+    return;
+  }
   if (!settled.settings || swept) {
-    await timeBootStep("upgrade.convertChatSettings", () =>
-      convertChatSettings(deviceId, rootDir),
+    await whileUpdating(() =>
+      timeBootStep("upgrade.convertChatSettings", () =>
+        convertChatSettings(deviceId, rootDir),
+      ),
     );
   }
   // A folder of the six under another case (`skills/`, which a build before
@@ -139,8 +166,13 @@ export async function upgradeWorkspace({
   // while the layout upgrade still has a folder to move in: it finds `chats/`
   // and `projects/` by the lowercase names earlier builds wrote, and one
   // renamed here is one it never finds again.
+  if (isQuitUnderWay()) {
+    return;
+  }
   if (layoutSettled) {
-    for (const step of settleKeyFolderCase(rootDir)) {
+    for (const step of await hostControl().bootMigrations.settleKeyFolderCase({
+      rootDir,
+    })) {
       logger.info(`Folder case: ${step}`);
     }
   } else {
@@ -150,14 +182,95 @@ export async function upgradeWorkspace({
   }
   // The person's own folders come out of `.instrument/` before anything
   // reads one of them.
-  await moveFolderOut("Memory", () => moveMemoriesToFolder(rootDir));
-  await moveFolderOut("Skills", () => moveSkillsToFolder(rootDir));
-  await moveFolderOut("Projects", () => moveProjectsToFolder(rootDir));
+  if (isQuitUnderWay()) {
+    return;
+  }
+  await moveFolderOut("Memory", () =>
+    hostControl().bootMigrations.moveMemoriesToFolder({ rootDir }),
+  );
+  if (isQuitUnderWay()) {
+    return;
+  }
+  await moveFolderOut("Skills", () =>
+    hostControl().bootMigrations.moveSkillsToFolder({ rootDir }),
+  );
+  if (isQuitUnderWay()) {
+    return;
+  }
+  await moveFolderOut("Projects", () =>
+    hostControl().bootMigrations.moveProjectsToFolder({ rootDir }),
+  );
   // And the drafts come into `.instrument/drafts/`, in this build's shape.
+  if (isQuitUnderWay()) {
+    return;
+  }
   await timeBootStep("upgrade.moveDraftsIn", () => moveDraftsIn(rootDir));
   // Last, the guide for another coding agent opened in the workspace, once
   // `.instrument/` is in this build's shape.
+  if (isQuitUnderWay()) {
+    return;
+  }
   await timeBootStep("upgrade.writeDataDirReadme", () => writeGuide(rootDir));
+}
+
+/**
+ * Runs a step that has work to do with the update of the workspace folder
+ * on the quit's list of reasons, so a quit asked meanwhile says so.
+ */
+function whileUpdating<T>(step: () => Promise<T>): Promise<T> {
+  return withQuitReason({ kind: "updating" }, step);
+}
+
+/**
+ * Whether the layout upgrade has finished a sweep at this build's version,
+ * as its marks in `workspace.json` say (`migrateWorkspaceLayout`), when it
+ * only reads them.
+ */
+function layoutUpgraded(rootDir: string): boolean {
+  const { layoutVersion, legacyProjectsMigrated } =
+    workspaceLayoutMarks(rootDir).read();
+  return (
+    legacyProjectsMigrated === true &&
+    layoutVersion === WORKSPACE_LAYOUT_VERSION
+  );
+}
+
+/**
+ * Leaves the launch's upgrades to the next launch where a second run of the
+ * host ended under them: the chats whose conversation is in `chat.db` alone,
+ * read from their files in main since no run can be asked, are kept out of
+ * the chat list of the runs to come, and Help says how many, as a
+ * conversion that left them does (`convertChatDatabases`).
+ */
+export async function leaveUpgradesToNextLaunch({
+  deviceId,
+  rootDir,
+}: {
+  deviceId: DeviceId;
+  rootDir: string;
+}): Promise<void> {
+  const folders = (
+    await chatsOnDatabaseAlone(workspaceLayout(rootDir).chatsDir, deviceId)
+  ).map((dir) => path.basename(dir));
+  withholdChatsFromNextRuns(folders);
+  noteChatsLeftBehind(folders.length);
+}
+
+/**
+ * Reports a step's failure, except under a quit approved while it ran, whose
+ * teardown stops the host the step was asking: the next launch makes the
+ * step again. A run of the host that ended under the step otherwise
+ * (`runEndedUnder`) is thrown on, for the caller to make the steps again on
+ * the next run (`againOnNextRun`).
+ */
+function captureStepFailure(error: unknown) {
+  if (isQuitUnderWay()) {
+    return;
+  }
+  if (runEndedUnder(error)) {
+    throw error;
+  }
+  captureServerException(error);
 }
 
 /**
@@ -166,17 +279,17 @@ export async function upgradeWorkspace({
  */
 async function writeGuide(rootDir: string) {
   try {
-    if (await writeDataDirReadme(rootDir)) {
+    if (await hostControl().bootMigrations.writeDataDirReadme({ rootDir })) {
       logger.info("Wrote the workspace guide in .instrument/README.md");
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
-function upgradeWorkspaceDatabase(rootDir: string) {
+async function upgradeWorkspaceDatabase(rootDir: string) {
   try {
-    const settled = settleWorkspaceDb({
+    const settled = await hostControl().bootMigrations.settleWorkspaceDb({
       machineDir: workspaceMachineDir(),
       rootDir,
     });
@@ -189,7 +302,7 @@ function upgradeWorkspaceDatabase(rootDir: string) {
       );
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -199,11 +312,13 @@ function upgradeWorkspaceDatabase(rootDir: string) {
  * included, where the rest of the upgrade runs only on one in the app's own
  * data. Idempotent; a failure must not block boot.
  */
-function nameChatDatabases(rootDir: string) {
+async function nameChatDatabases(rootDir: string) {
   try {
-    reportChatRecords(renameChatDatabases(rootDir));
+    reportChatRecords(
+      await hostControl().bootMigrations.renameChatDatabases({ rootDir }),
+    );
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -263,11 +378,13 @@ function logDone(area: string, done: readonly string[]) {
  * not block boot; one before the settings are written is tried again next
  * launch.
  */
-function markProjectFoldersSeen() {
+async function markProjectFoldersSeen() {
   try {
-    markedWhereNoSettings(workspaceMachineDir());
+    await hostControl().bootMigrations.markedWhereNoSettings({
+      machineDir: workspaceMachineDir(),
+    });
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -276,28 +393,44 @@ function markProjectFoldersSeen() {
  * over their folders. One that cannot tell reads as not yet, so the steps
  * run, each of which is idempotent.
  */
-function adoptedProjectFolders(): boolean {
+async function adoptedProjectFolders(): Promise<boolean> {
   try {
-    return projectFoldersAdopted(workspaceMachineDir());
+    return await storeSteps().projectFoldersAdopted({
+      machineDir: workspaceMachineDir(),
+    });
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
     return false;
   }
 }
 
 /**
+ * The boot migrations of the started run, which the steps over the synced
+ * stores are made on: the run's start installs the copier they open their
+ * stores on, and before it a run has none to open them on.
+ */
+function storeSteps(): ReturnType<typeof hostControl>["bootMigrations"] {
+  return hostClient().internal.control.bootMigrations;
+}
+
+/**
  * The launch's steps over the synced stores, in order, once the copier is
- * installed and has looked through the workspace folder: what earlier
- * builds kept in files, and what `upgradeWorkspace` held for a store, goes
- * into the projects store. Each opens
- * its stores on the local copy, which then has every device's lines the
- * workspace folder had: the first look on a first launch can take as long as
+ * installed and has looked through the workspace folder, each on the
+ * started run (`storeSteps`): what earlier builds kept in files, and what
+ * `upgradeWorkspace` held for a store, goes into the projects store. Each
+ * opens its stores on the local copy, which then has every device's lines
+ * the workspace folder had: the first look on a first launch can take as long as
  * the folder takes to download, and a step that ran on an empty local copy
  * would write over what another device already did. So none of them holds
  * up the launch: the app runs from the start without them, a project
  * reading as an earlier build left it until its step is done, as on a
  * computer another device's changes have yet to reach. Each step is
- * idempotent, and a failure leaves its work for the next launch.
+ * idempotent, and a failure leaves its work for the next launch, except a
+ * run of the host ending under one, which is thrown on as `upgradeWorkspace`
+ * throws it. The steps over the projects a computer has yet to adopt run
+ * with the update on the quit's list of reasons, as `upgradeWorkspace`'s
+ * steps with work do. A quit approved while they run ends them between
+ * steps, unreported, as it does `upgradeWorkspace`.
  */
 export async function upgradeWorkspaceStores({
   deviceId,
@@ -309,26 +442,46 @@ export async function upgradeWorkspaceStores({
   rootDir: string;
 }): Promise<void> {
   await records.lookedOnce();
+  if (isQuitUnderWay()) {
+    return;
+  }
   // The 1.x projects the layout sweep filed chats under become projects
   // before anything reads the projects.
   await makeLegacyProjects(deviceId, rootDir);
+  if (isQuitUnderWay()) {
+    return;
+  }
   // The steps below read every folder in `Projects/` as a project, as builds
   // before 3.0 did, and write its `.instrument-project`, so they run only
   // until this computer has adopted those folders as records.
-  if (!adoptedProjectFolders()) {
+  const adopted = await adoptedProjectFolders();
+  if (!adopted) {
+    if (isQuitUnderWay()) {
+      return;
+    }
     // Each project's files become what this build reads, which is its own
     // step: the folder moved whatever was inside it, and one already
     // converted is left alone.
-    await convertProjectFiles(deviceId, rootDir);
+    await whileUpdating(() => convertProjectFiles(deviceId, rootDir));
+    if (isQuitUnderWay()) {
+      return;
+    }
     // The folders an earlier build granted in a project's file come onto
     // this computer's permission settings.
-    await moveProjectFolderGrants(deviceId, rootDir);
+    await whileUpdating(() => moveProjectFolderGrants(deviceId, rootDir));
+  }
+  if (isQuitUnderWay()) {
+    return;
   }
   // Then each project becomes a record naming its folder, with this
   // computer's list of its folders, and its `.instrument-project` goes. On a
   // computer that has adopted them, only a folder that still has a marker is
   // read, and the step costs a listing of `Projects/` where none has one.
-  await adoptProjects(deviceId, rootDir);
+  const adoptFolders = () => adoptProjects(deviceId, rootDir);
+  await (adopted ? adoptFolders() : whileUpdating(adoptFolders));
+  if (isQuitUnderWay()) {
+    return;
+  }
   // Last, over every record the steps above wrote.
   await giveBackProjectNames(deviceId, rootDir);
 }
@@ -339,7 +492,7 @@ export async function upgradeWorkspaceStores({
  */
 async function makeLegacyProjects(deviceId: DeviceId, rootDir: string) {
   try {
-    const { left, made } = await makeHeldLegacyProjects({
+    const { left, made } = await storeSteps().makeHeldLegacyProjects({
       machineDir: workspaceMachineDir(),
       place: { device: deviceId, rootDir },
     });
@@ -352,7 +505,7 @@ async function makeLegacyProjects(deviceId: DeviceId, rootDir: string) {
       );
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -364,7 +517,7 @@ async function makeLegacyProjects(deviceId: DeviceId, rootDir: string) {
  */
 async function adoptProjects(deviceId: DeviceId, rootDir: string) {
   try {
-    const adopted = await adoptProjectFolders({
+    const adopted = await storeSteps().adoptProjectFolders({
       machineDir: workspaceMachineDir(),
       place: { device: deviceId, rootDir },
     });
@@ -373,7 +526,7 @@ async function adoptProjects(deviceId: DeviceId, rootDir: string) {
       logger.warn(`Projects: left ${each.where} as it was: ${each.reason}`);
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -387,7 +540,7 @@ async function giveBackProjectNames(
   rootDir: string,
 ): Promise<void> {
   try {
-    const { restored } = await restoreProjectNames({
+    const { restored } = await storeSteps().restoreProjectNames({
       device: deviceId,
       rootDir,
     });
@@ -397,13 +550,13 @@ async function giveBackProjectNames(
       );
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
 async function moveProjectFolderGrants(deviceId: DeviceId, rootDir: string) {
   try {
-    const { moved } = await moveProjectFolders({
+    const { moved } = await storeSteps().moveProjectFolders({
       machineDir: workspaceMachineDir(),
       place: { device: deviceId, rootDir },
     });
@@ -413,7 +566,7 @@ async function moveProjectFolderGrants(deviceId: DeviceId, rootDir: string) {
       );
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -444,11 +597,13 @@ async function convertChatDatabases(deviceId: DeviceId, rootDir: string) {
     // from converting it, so it stays out of the list until one does, and
     // Help says so rather than leaving the person to wonder where it
     // went.
-    withholdChats(converted.onDatabaseAlone);
+    await withholdChats(converted.onDatabaseAlone);
     noteChatsLeftBehind(converted.left.length);
   } catch (error) {
-    captureServerException(error);
-    withholdChats([]);
+    captureStepFailure(error);
+    if (!isQuitUnderWay()) {
+      await withholdChats([]);
+    }
   }
 }
 
@@ -460,11 +615,12 @@ async function convertChatDatabases(deviceId: DeviceId, rootDir: string) {
  */
 async function convertChatSettings(deviceId: DeviceId, rootDir: string) {
   try {
-    const converted = await convertChatSettingsFiles({
-      chatsDir: workspaceLayout(rootDir).chatsDir,
-      deviceId,
-      machineDir: workspaceMachineDir(),
-    });
+    const converted =
+      await hostControl().bootMigrations.convertChatSettingsFiles({
+        chatsDir: workspaceLayout(rootDir).chatsDir,
+        deviceId,
+        machineDir: workspaceMachineDir(),
+      });
     logDone("Chat settings", converted.done);
     for (const { reason, where } of converted.left) {
       logger.warn(
@@ -475,7 +631,7 @@ async function convertChatSettings(deviceId: DeviceId, rootDir: string) {
       markChatSettingsConverted(rootDir);
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -518,7 +674,7 @@ async function moveDraftsIn(rootDir: string) {
       }
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -552,7 +708,7 @@ async function moveFolderOut(what: string, move: () => Promise<FolderMoved>) {
         break;
     }
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -566,10 +722,13 @@ async function moveFolderOut(what: string, move: () => Promise<FolderMoved>) {
 async function convertProjectFiles(deviceId: DeviceId, rootDir: string) {
   try {
     logProjectSteps(
-      await convertProjectsToProjectFiles({ device: deviceId, rootDir }),
+      await storeSteps().convertProjectsToProjectFiles({
+        device: deviceId,
+        rootDir,
+      }),
     );
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
   }
 }
 
@@ -604,16 +763,29 @@ async function upgradeAppDataLayout(
 ): Promise<{ settled: boolean; swept: boolean }> {
   try {
     const migrationStartedAt = performance.now();
-    const migration = await migrateWorkspaceLayout({
-      machineDir: workspaceMachineDir(),
+    // Each mark it writes is kept as its step finishes, through main's
+    // `layoutMarks` service.
+    const machineDir = workspaceMachineDir();
+    const migrated = await hostControl().bootMigrations.migrateWorkspaceLayout({
+      machineDir,
       filesDir: path.join(
         unchosenOutputFolder(getUserDataDir()),
         FILES_FOLDER_NAME,
       ),
-      marks: workspaceLayoutMarks(rootDir),
+      marks: workspaceLayoutMarks(rootDir).read(),
       rootDir,
       workFoldersDir: workspaceWorkFoldersDir(),
     });
+    for (const step of rewriteAppStoredPaths({
+      machineDir,
+      moves: migrated.moved,
+    })) {
+      logger.info(`App folders: ${step}`);
+    }
+    if ("failed" in migrated) {
+      throw fromWireError(migrated.failed);
+    }
+    const { migration } = migrated;
     logger.info(
       `Workspace layout migration: ${Math.round(performance.now() - migrationStartedAt)}ms`,
     );
@@ -663,7 +835,7 @@ async function upgradeAppDataLayout(
       swept: migration.swept,
     };
   } catch (error) {
-    captureServerException(error);
+    captureStepFailure(error);
     // How far it got is unknown, so the steps over every chat run.
     return { settled: false, swept: true };
   }

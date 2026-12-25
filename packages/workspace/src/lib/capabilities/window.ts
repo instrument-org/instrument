@@ -47,7 +47,7 @@ import {
   type WindowGroups,
 } from "../../model-text/notes/window-list-model-text";
 import { parseBrowserTargetId } from "../../types";
-import { personPagesOn, SITE_HISTORY_LIMIT } from "../actions/read";
+import { HISTORY_READ_LIMIT, personPagesOn } from "../actions/read";
 import { cutNote } from "../cut-note";
 import { ACTIONS_NOT_SHARED, mayShareActions } from "../actions/sharing";
 import { noteBrowserAgentActivity } from "../browser-agent-activity";
@@ -79,7 +79,6 @@ import { noteTabAskedFor, shownBefore, tabToReuse } from "../chat/tab-reuse";
 import { noteTabCommand, pageOfTab } from "../tab-activity";
 import { agentPathOfFileUrl, isLocalAddress } from "../local-page-address";
 import { recordRaisedAsk } from "../shell-commands/raised-asks";
-import { recordWindowPicture } from "../shell-commands/window-pictures";
 import { windowJustSentFrom } from "../chat/window-sends";
 import { takeWindowPicture } from "../window-picture";
 import {
@@ -327,15 +326,15 @@ async function targetOf(
  * chat's own tools could not read, which the window would otherwise read
  * for it.
  */
-function showsFileOutside(
+async function showsFileOutside(
   page: string | undefined,
   ctx: CapabilityContext,
-): boolean {
+): Promise<boolean> {
   const targetId = parseBrowserTargetId(page ?? "");
   if (targetId === null) {
     return false;
   }
-  const url = getWorkspaceConfig().browser.getLoadedDocumentUrl(targetId);
+  const url = await getWorkspaceConfig().browser.getLoadedDocumentUrl(targetId);
   return (
     url !== undefined &&
     isLocalAddress(url) &&
@@ -547,11 +546,11 @@ export const windowRead = defineCapability({
     // Checked on both sides of the read, since a page can take its own tab to
     // another file while the window reads it, by the page the tab draws,
     // which for a tab on an HTML file is not the tab's id.
-    if (showsFileOutside(tab, ctx)) {
+    if (await showsFileOutside(tab, ctx)) {
       throw new Error(outsideFile(tab));
     }
     const page = pageTabNamed(await chatPageTabs(ctx.chatId), tab);
-    if (page !== undefined && showsFileOutside(page.targetId, ctx)) {
+    if (page !== undefined && (await showsFileOutside(page.targetId, ctx))) {
       throw new Error(outsideFile(page.id));
     }
     const answer = await ask({ kind: "read", tabId: tab }, ctx);
@@ -561,7 +560,7 @@ export const windowRead = defineCapability({
     if (answer.error) {
       throw new Error(answer.error);
     }
-    if (showsFileOutside(answer.targetId ?? tab, ctx)) {
+    if (await showsFileOutside(answer.targetId ?? tab, ctx)) {
       throw new Error(outsideFile(answer.tabId ?? tab));
     }
     const note = await signedOutAppNoteFor({
@@ -617,7 +616,7 @@ export const windowLook = defineCapability({
     if ("error" in picture) {
       throw new Error(picture.error);
     }
-    recordWindowPicture(picture.png);
+    ctx.windowPicture(picture.png);
     return { hidden: picture.hidden, pointer: picture.pointer };
   },
   summary:
@@ -2242,8 +2241,8 @@ function siteNamed(named: string): string {
 }
 
 /** The pages the user visited on a site, as History's rows: by title, the host as context. */
-function siteRows(site: string, limit: number): HistoryRow[] {
-  return personPagesOn(site, limit).map((page) => ({
+async function siteRows(site: string, limit: number): Promise<HistoryRow[]> {
+  return (await personPagesOn(site, limit)).map((page) => ({
     address: page.url,
     at: Date.parse(page.at),
     context: withoutWww(URL.parse(page.url)?.hostname ?? page.url),
@@ -2281,7 +2280,7 @@ export const windowHistory = defineCapability({
       .string()
       .optional()
       .meta({
-        description: `Only the pages visited on this site and on every host under it, among History's newest ${SITE_HISTORY_LIMIT.toString()}.`,
+        description: `Only the pages visited on this site and on every host under it, among History's newest ${HISTORY_READ_LIMIT.toString()}.`,
       }),
   }),
   name: "window.history",
@@ -2310,7 +2309,7 @@ export const windowHistory = defineCapability({
           `history takes --closed or --site, not both: ${NAME} history --site <site>.`,
         );
       }
-      return upTo(siteRows(siteNamed(site), limit + 1), limit);
+      return upTo(await siteRows(siteNamed(site), limit + 1), limit);
     }
     const answer = await ask(
       { closedOnly: closed, kind: "history", limit: limit + 1 },

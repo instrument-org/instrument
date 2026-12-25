@@ -153,7 +153,7 @@ export async function migrateWorkspaceLayout({
   }
   if (legacyMigrationRan) {
     migration = migrateLegacyProjectsDir(rootDir);
-    marks.write({ legacyProjectsMigrated: true });
+    await marks.write({ legacyProjectsMigrated: true });
   }
 
   if (!legacyMigrationRan && layoutVersion === WORKSPACE_LAYOUT_VERSION) {
@@ -217,7 +217,7 @@ export async function migrateWorkspaceLayout({
     legacyTasks.leftOver === 0 &&
     chatRecords.failed === 0
   ) {
-    marks.write({ layoutVersion: WORKSPACE_LAYOUT_VERSION });
+    await marks.write({ layoutVersion: WORKSPACE_LAYOUT_VERSION });
   }
 
   return {

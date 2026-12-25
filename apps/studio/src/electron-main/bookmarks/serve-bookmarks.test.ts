@@ -51,6 +51,16 @@ vi.mock("electron", () => ({
 }));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   getWorkspaceFolder: () => main.folder,
+  workspaceMachineDir: () => path.join(main.folder, "machine"),
+}));
+// The workspace's own devices folder, with no local copy between.
+vi.mock("@/electron-main/lib/main-place", () => ({
+  mainDevicesFolder: () => ({
+    devicesDir: workspaceLayout(main.folder).devicesDir,
+  }),
+  mainStoreFolders: () => ({
+    devicesDir: workspaceLayout(main.folder).devicesDir,
+  }),
 }));
 vi.mock("../lib/electron-logger", () => ({
   logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
@@ -181,4 +191,125 @@ describe("bookmarks a window asks for before they are read", () => {
       );
     },
   );
+});
+
+/**
+ * A launch of main's bookmarks in fresh modules, as far as its windows'
+ * changes: served, and its start under way until `started` settles.
+ */
+async function launch(started: Promise<void>) {
+  vi.resetModules();
+  const bookmarks = await import("./serve-bookmarks");
+  const run = await import("@/electron-main/lib/workspace-run");
+  bookmarks.serveBookmarks();
+  const handler = main.handlers.get(BOOKMARKS_CHANNEL.apply);
+  run.noteStarting(started);
+  return {
+    apply: (batch: BookmarkOpBatch) => handler?.({}, batch),
+    bookmarks,
+  };
+}
+
+describe("a window's changes sent while a launch's upgrades run, and the app quits", () => {
+  it("are applied by the next launch once its bookmarks are open", async () => {
+    main.folder = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "bookmarks-waiting-")),
+    );
+    cleanUp = () => {
+      fs.rmSync(main.folder, { force: true, recursive: true });
+    };
+    // A quit approved during the upgrades: the start never settles.
+    const first = await launch(new Promise<void>(() => undefined));
+    void first.apply({
+      client: "window",
+      ops: [{ bookmark: KEPT, type: "add" }],
+      seq: 1,
+    });
+
+    const second = await launch(Promise.resolve());
+    await second.bookmarks.openBookmarks(HERE);
+
+    const { bookmarks } = await second.bookmarks.readBookmarks();
+    expect(bookmarks.bookmarks.map((each) => each.title)).toEqual([
+      "Trip plans",
+    ]);
+    expect(
+      fs.readdirSync(
+        path.join(main.folder, "machine", "waiting-ops", "bookmarks"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("are kept for the next launch where this one's start ended before they opened", async () => {
+    main.folder = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "bookmarks-waiting-")),
+    );
+    cleanUp = () => {
+      fs.rmSync(main.folder, { force: true, recursive: true });
+    };
+    const first = await launch(Promise.resolve());
+    await expect(
+      first.apply({
+        client: "window",
+        ops: [{ bookmark: KEPT, type: "add" }],
+        seq: 1,
+      }),
+    ).resolves.toBeUndefined();
+
+    const second = await launch(Promise.resolve());
+    await second.bookmarks.openBookmarks(HERE);
+    const { bookmarks } = await second.bookmarks.readBookmarks();
+    expect(bookmarks.bookmarks.map((each) => each.title)).toEqual([
+      "Trip plans",
+    ]);
+  });
+
+  it("leave a bookmark changed since on another device as that device left it", async () => {
+    main.folder = fs.realpathSync(
+      fs.mkdtempSync(path.join(os.tmpdir(), "bookmarks-waiting-")),
+    );
+    const { devicesDir } = workspaceLayout(main.folder);
+    // The other device's clock, which it stamps each change with.
+    let thereNow = Date.now();
+    const there = createBookmarkStore({
+      onChange: () => undefined,
+      store: await openSyncedStore({
+        device: THERE,
+        devicesDir,
+        domain: "bookmarks",
+        now: () => thereNow,
+        watch: false,
+      }),
+    });
+    await there.apply({
+      client: "there",
+      ops: [{ bookmark: KEPT, type: "add" }],
+      seq: 1,
+    });
+    cleanUp = () => {
+      there.close();
+      fs.rmSync(main.folder, { force: true, recursive: true });
+    };
+    const first = await launch(new Promise<void>(() => undefined));
+    void first.apply({
+      client: "window",
+      ops: [{ id: KEPT.id, title: "From the Mac", type: "rename" }],
+      seq: 1,
+    });
+    // The other device renamed it after the Mac's change was made.
+    thereNow = Date.now() + 60_000;
+    await there.apply({
+      client: "there",
+      ops: [{ id: KEPT.id, title: "From the phone", type: "rename" }],
+      seq: 2,
+    });
+
+    const second = await launch(Promise.resolve());
+    await second.bookmarks.openBookmarks(HERE);
+
+    const { bookmarks } = await second.bookmarks.readBookmarks();
+    expect(bookmarks.bookmarks.map((each) => each.title)).toEqual([
+      "From the phone",
+    ]);
+  });
 });

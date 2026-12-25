@@ -48,7 +48,7 @@ export async function readMachineId(
       case "darwin":
         return found(
           /"IOPlatformUUID"\s*=\s*"([^"]+)"/.exec(
-            await sources.run("ioreg", [
+            await sources.run("/usr/sbin/ioreg", [
               "-rd1",
               "-c",
               "IOPlatformExpertDevice",

@@ -1,4 +1,4 @@
-import { modelDisplayName } from "@instrument-org/ai-gateway";
+import { modelDisplayName } from "@instrument-org/ai-gateway/electron";
 
 import { type Session } from "../../schemas/session";
 import { type SessionMessage } from "../../schemas/session/message";

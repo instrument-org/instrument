@@ -1,9 +1,16 @@
+import { type ChatId } from "../../schemas/chat-id";
 import { type StoreId } from "../../schemas/store-id";
-import { type BrowserTargetId } from "../../types";
+import { type BrowserTargetId, parseBrowserTargetId } from "../../types";
 import { getDownloadsDir } from "../chat-dir-utils";
 import { shellPath } from "../shell-path";
-import { actsIn, tabOfPage } from "../tab-activity";
-import { ownWorkFolder, workDir } from "../work-dir";
+import {
+  actedTabs,
+  actsIn,
+  namedPages,
+  namedTabOfPage,
+  tabOfPage,
+} from "../tab-activity";
+import { workDir } from "../work-dir";
 
 /** A download a page an agent drives started, as the session is told of it. */
 interface PageDownload {
@@ -18,33 +25,56 @@ interface PageDownload {
 const owed = new Map<StoreId.Session, Map<string, PageDownload>>();
 
 /**
- * The downloads folder of the chat whose session last acted in a tab, where
- * a download the agent's own click or navigation started goes, made where it
- * is missing; undefined for a tab no session has acted in, whose downloads
- * are the person's, and for a folder reached through a link or that cannot
- * be made, whose download goes to the person's place too. The browser saves
- * there as the app, outside every sandbox, and a program the agent ran can
- * put a link at any name in the work folder (`ownWorkFolder`).
+ * The downloads folder of the chat whose session last acted in a tab, by
+ * each page that may draw one an agent acted in, where a download the
+ * agent's own click or navigation started goes; a page missing is one no
+ * session acted in, whose downloads are the person's. Paths only: the
+ * browser saves there as the app, outside every sandbox, and a program the
+ * agent ran can put a link at any name in the work folder, so where the
+ * download lands checks the folder and makes it then (`ownFolder`).
  */
-export function agentDownloadsFolder(
-  targetId: BrowserTargetId,
-): string | undefined {
-  const [driver] = actsIn(tabOfPage(targetId));
-  if (!driver) {
-    return undefined;
+export function agentDownloadsFolders(): Map<BrowserTargetId, string> {
+  const ofChat = new Map<ChatId, string | undefined>();
+  const folderOf = (tabId: string) => {
+    const [driver] = actsIn(tabId);
+    if (!driver) {
+      return undefined;
+    }
+    if (!ofChat.has(driver.chatId)) {
+      let folder: string | undefined;
+      try {
+        folder = getDownloadsDir(workDir(driver.chatId));
+      } catch {
+        // A chat gone from the workspace has no folder to download to.
+        folder = undefined;
+      }
+      ofChat.set(driver.chatId, folder);
+    }
+    return ofChat.get(driver.chatId);
+  };
+  const folders = new Map<BrowserTargetId, string>();
+  const keep = (page: BrowserTargetId, tabId: string) => {
+    const folder = folderOf(tabId);
+    if (folder !== undefined) {
+      folders.set(page, folder);
+    }
+  };
+  for (const page of namedPages()) {
+    keep(page, tabOfPage(page));
   }
-  const folder = getDownloadsDir(workDir(driver.chatId));
-  try {
-    ownWorkFolder(folder, { make: true });
-  } catch {
-    return undefined;
+  // A page no command or list named is known by its own id (`tabOfPage`).
+  for (const tabId of actedTabs()) {
+    const page = parseBrowserTargetId(tabId);
+    if (page !== null && namedTabOfPage(page) === undefined) {
+      keep(page, tabId);
+    }
   }
-  return folder;
+  return folders;
 }
 
 /**
  * A download a page an agent drives started, saved at `path` in the chat's
- * downloads folder (`agentDownloadsFolder`): kept for the next result of the
+ * downloads folder (`agentDownloadsFolders`): kept for the next result of the
  * session that last acted in the tab, once as it begins and again as it
  * ends, each told once. `id` is the app's for the download, which ties its
  * end to its beginning.

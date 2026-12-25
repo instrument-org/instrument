@@ -52,7 +52,7 @@ export async function grantFile({
   return addGrant(chatId, { kind: "file", path, source });
 }
 
-/** Where a shell on another thread sends the grant of a folder it made, to be written on main. */
+/** Where a shell on another thread sends the grant of a folder it made, to be written on the host. */
 let forwardMadeFolder: ((made: MadeFolder) => Promise<void>) | undefined;
 
 export type MadeFolder = { chatId: ChatId; path: string };

@@ -43,10 +43,14 @@ const REPLY_MAX = 1500;
 
 /**
  * The verdict a check's answer ends on, with the sentence before it as the
- * reason: none when its last line is not one of the four words.
+ * reason: none when its last line is not one of the four words. For a run
+ * `cutOff` as a run of the workspace's host process ended, `working` is
+ * `stalled`: what the run started ended with that process, and nothing is
+ * left to report back.
  */
 export function readRunVerdict(
   text: string,
+  { cutOff = false }: { cutOff?: boolean } = {},
 ): undefined | { reason: string; verdict: RunVerdict } {
   const lines = withoutInlineThinking(text)
     .trim()
@@ -60,7 +64,10 @@ export function readRunVerdict(
   const verdict = VERDICTS.find((each) => each === last);
   return verdict === undefined
     ? undefined
-    : { reason: lines.slice(0, -1).join(" "), verdict };
+    : {
+        reason: lines.slice(0, -1).join(" "),
+        verdict: cutOff && verdict === "working" ? "stalled" : verdict,
+      };
 }
 
 /**
@@ -85,11 +92,13 @@ export function lastRunReply(
  * call, when it left a card up for the person; working while a video it asked
  * for is being made, which a nudge could pay for twice; stalled when it ended
  * without a reply; otherwise one call to the chat's own model at low effort, which
- * writes its reason before its verdict. None when the chat has no model, or
- * the answer can't be read.
+ * writes its reason before its verdict, read as for a run `cutOff`
+ * (`readRunVerdict`). None when the chat has no model, or the answer can't
+ * be read.
  */
 export async function scheduledRunVerdict(
   chatId: ChatId,
+  { cutOff = false }: { cutOff?: boolean } = {},
 ): Promise<undefined | { reason: string; verdict: RunVerdict }> {
   if ((await openAsks(chatId)).length > 0) {
     return { reason: "It left a card up for the person.", verdict: "waiting" };
@@ -150,5 +159,5 @@ export async function scheduledRunVerdict(
       purpose: "run-check",
     }),
   });
-  return readRunVerdict(result.text);
+  return readRunVerdict(result.text, { cutOff });
 }

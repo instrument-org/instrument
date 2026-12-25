@@ -8,8 +8,8 @@ import { type StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { type Computer, listComputers } from "../computers";
 import { sessionOfChat } from "../record-folders";
-import { chatRecords } from "../records/chat-records";
 import { isWorking } from "./activity";
+import { thisDevice } from "./asks";
 import { joinedMidTurn } from "./mid-turn";
 import { startsTurn } from "./starts-turn";
 import { restsOnCard, turnEndedAt } from "./turn-ended-at";
@@ -55,7 +55,7 @@ export async function openTurnsElsewhere(
     return [];
   }
   const writers = await ChatReads.writers({ chatId });
-  const here = chatRecords().device;
+  const here = thisDevice();
   if (
     writers.isErr() ||
     ![...writers.value.values()].some((device) => device !== here)

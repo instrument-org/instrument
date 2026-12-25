@@ -55,9 +55,7 @@ describe("the table of CDP methods", () => {
         "Emulation.setDeviceMetricsOverride",
         "Page.captureScreenshot",
         "Page.handleJavaScriptDialog",
-        "Page.printToPDF",
         "Page.reload",
-        "Page.screencastFrameAck",
         "Page.startScreencast",
         "Page.stopScreencast",
       ]

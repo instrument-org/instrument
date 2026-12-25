@@ -1,14 +1,10 @@
-import {
-  type ExceptionEvent,
-  ExceptionEventSchema,
-} from "@instrument-org/shared/exceptions";
+import { type ExceptionEvent } from "@instrument-org/shared/exceptions";
 // Types alone: the worker must not load the running workspace.
 import type { Action, ChatId } from "@instrument-org/workspace/electron";
 import { parseRecordFileName } from "@instrument-org/workspace/record-file-names";
 import { outlineSessionLog } from "@instrument-org/workspace/report-outline";
 import fs from "node:fs";
 import path from "node:path";
-import { type Worker, type WorkerOptions } from "node:worker_threads";
 import { z } from "zod";
 
 import {
@@ -21,6 +17,7 @@ import {
   MAX_REPORT_FILES,
 } from "@/shared/problem-reports";
 
+import { FEEDBACK_LOG_PATH, jsonBytes, redactEvent } from "./feedback-report";
 import {
   createReportRedactor,
   type ReportKnownValues,
@@ -94,31 +91,6 @@ export async function describeFeedbackSources(
       ),
     }),
   };
-}
-
-/**
- * `describeFeedbackSources` in the worker `start` makes, which ends once it
- * answers. Rejects when the worker fails or ends without an answer.
- */
-export function describeInWorker(
-  start: (options: WorkerOptions) => Worker,
-  sources: FeedbackSources,
-): Promise<FeedbackDescription> {
-  return new Promise((resolve, reject) => {
-    const worker = start({ name: "feedback-description", workerData: sources });
-    worker.once("message", (description: FeedbackDescription) => {
-      resolve(description);
-      void worker.terminate();
-    });
-    worker.once("error", reject);
-    worker.once("exit", (code) => {
-      reject(
-        new Error(
-          `The feedback worker ended with ${code.toString()} before answering`,
-        ),
-      );
-    });
-  });
 }
 
 /** A chat's record files, read from its folder. */
@@ -196,16 +168,6 @@ function diagnosticsItem(
     label: "Diagnostics",
   });
 }
-
-export function redactEvent(
-  redactor: ReportRedactor,
-  event: ExceptionEvent,
-): ExceptionEvent {
-  return ExceptionEventSchema.parse(redactor.deepLog(event));
-}
-
-/** Where the app's log goes in a feedback report. */
-export const FEEDBACK_LOG_PATH = "diagnostics/app.log";
 
 /** Where what the person did in the app goes in a feedback report. */
 const FEEDBACK_ACTIONS_PATH = "diagnostics/actions.jsonl";
@@ -458,10 +420,6 @@ function itemBytes({
       0,
     ) + events.reduce((sum, event) => sum + jsonBytes(event) + 1, 0)
   );
-}
-
-export function jsonBytes(value: unknown) {
-  return Buffer.byteLength(JSON.stringify(value));
 }
 
 /** What follows a name's last dot when it is an extension, lowercased: a few letters and digits, which a part of the name after a dot rarely is. */

@@ -416,7 +416,7 @@ async function adblock(
       stdout: "",
     };
   }
-  const { task, workspace } = browser.contentBlocking(
+  const { task, workspace } = await browser.contentBlocking(
     targets,
     mode === undefined ? undefined : mode === "on",
   );
@@ -1365,9 +1365,10 @@ export function createAgentBrowserCommand({
       AGENT_BROWSER_SESSION_NAME: undefined,
       AGENT_BROWSER_SOCKET_DIR,
       AGENT_BROWSER_STATE: undefined,
-      // The daemon spawns the provider plugin via process.execPath. In
-      // packaged builds that is the Electron binary, which this var makes
-      // behave as plain node. Inert for the Rust CLI and for Chrome.
+      // The daemon spawns the provider plugin with the app's own program
+      // (`appExecPath`). In packaged builds that is the Electron binary,
+      // which this var makes behave as plain node. Inert for the Rust CLI
+      // and for Chrome.
       ELECTRON_RUN_AS_NODE: pluginRegistry ? "1" : undefined,
       // The workspace's own sink instead of the host home.
       HOME: homeDir,
@@ -2213,7 +2214,9 @@ export function isExternalBrowserInvocation(args: string[]): boolean {
 /**
  * The hosts of the pages in the tabs a command of a chat's session drove,
  * recorded as the sites its work used: read after the command, so a tab it
- * just opened and a page it just reached are both there.
+ * just opened and a page it just reached are both there. A page main could
+ * not read, which only a read across a link can fail, is reported and left
+ * out, and the others are still recorded.
  */
 async function recordDrivenTabHosts({
   callPartId,
@@ -2228,16 +2231,23 @@ async function recordDrivenTabHosts({
 }) {
   const { browser } = getWorkspaceConfig();
   try {
-    const urls = tabsActedInBy(sessionId)
-      .filter((tabId) => (lastActOf(tabId, sessionId) ?? 0) >= since)
-      .flatMap((tabId) => {
-        const targetId = pageOfTab(tabId);
-        const url =
-          targetId === undefined
-            ? undefined
+    const loaded = await Promise.allSettled(
+      tabsActedInBy(sessionId)
+        .filter((tabId) => (lastActOf(tabId, sessionId) ?? 0) >= since)
+        .map((tabId) => {
+          const targetId = pageOfTab(tabId);
+          return targetId === undefined
+            ? Promise.resolve(undefined)
             : browser.getLoadedDocumentUrl(targetId);
-        return url ? [url] : [];
-      });
+        }),
+    );
+    const urls = loaded.flatMap((read) => {
+      if (read.status === "rejected") {
+        getWorkspaceConfig().captureException(read.reason);
+        return [];
+      }
+      return read.value ? [read.value] : [];
+    });
     if (callPartId !== undefined) {
       recordStepPages(callPartId, sessionId, urls);
     }

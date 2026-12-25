@@ -7,7 +7,7 @@ import {
   KEY_STORE_NAMES,
 } from "@/electron-main/lib/key-file";
 import { publisher } from "@/electron-main/rpc/publisher";
-import { AIGatewayProviderConfig } from "@instrument-org/ai-gateway";
+import { AIGatewayProviderConfig } from "@instrument-org/ai-gateway/electron";
 import {
   type AIProviderConfigId,
   AIProviderConfigIdSchema,

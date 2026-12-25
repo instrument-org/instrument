@@ -33,9 +33,10 @@ vi.mock("@/electron-main/rpc/base", () => {
 vi.mock("@/electron-main/auth/client", () => ({
   revokeSession: mocks.revokeSession,
 }));
-vi.mock("@/electron-main/lib/electron-logger", () => ({
-  logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() },
-}));
+vi.mock("@/electron-main/lib/electron-logger", () => {
+  const logger = { error: vi.fn(), info: vi.fn(), warn: vi.fn() };
+  return { logger: { ...logger, scope: () => logger } };
+});
 vi.mock(
   import("@/electron-main/lib/get-workspace-folder"),
   async (importOriginal) => ({

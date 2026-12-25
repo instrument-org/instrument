@@ -220,15 +220,31 @@ export const INTERRUPTED_TOOL_CALL_ERROR_TEXT =
   "This action was interrupted when the app closed. It may have finished anyway, so check before doing it again.";
 
 /**
- * Whether a call's error says the app closed on it, in these words or in the
- * first sentence alone, which is all an earlier build wrote.
+ * What a tool call reads when a run of the workspace's host process ended
+ * while it ran and the app stayed open: written by the next run's sweep on
+ * a call this launch left in flight. Read as cut off, as the line above is;
+ * an earlier build, which knows only that line, reads it as a failed call
+ * with these words.
+ */
+export const RESTARTED_TOOL_CALL_ERROR_TEXT =
+  "This action was interrupted when Instrument ran into a problem. It may have finished anyway, so check before doing it again.";
+
+/**
+ * Whether a call's error says the process running it ended on it: the app
+ * closing, in these words or in the first sentence alone, which is all an
+ * earlier build wrote, or chats restarting.
  */
 export function isInterruptedByClosing(errorText: string | undefined) {
   return (
     errorText?.startsWith(
       "This action was interrupted when the app closed.",
-    ) === true
+    ) === true || errorText === RESTARTED_TOOL_CALL_ERROR_TEXT
   );
+}
+
+/** Whether a call's error says chats restarting ended it (`RESTARTED_TOOL_CALL_ERROR_TEXT`). */
+export function isInterruptedByRestart(errorText: string | undefined) {
+  return errorText === RESTARTED_TOOL_CALL_ERROR_TEXT;
 }
 
 /**

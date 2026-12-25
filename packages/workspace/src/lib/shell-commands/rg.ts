@@ -32,11 +32,12 @@ export const RG_COMMAND = {
 /**
  * The most stdout `rg` may write before it is stopped, in characters.
  *
- * Every byte of it is collected, rewritten, and filtered on the main thread,
- * then handed whole to the next pipeline stage, since just-bash pipelines do not
- * stream (vercel-labs/just-bash#415). `rg --files` over a few large attached
- * folders prints about 50 MB of paths, and piping that into `rg -i` or `head`
- * froze the window for eight seconds and grew the heap by 2 GB; the same search
+ * Every byte of it is collected, rewritten, and filtered on the shell's
+ * thread, then handed whole to the next pipeline stage, since just-bash
+ * pipelines do not stream (vercel-labs/just-bash#415). `rg --files` over a few
+ * large attached folders prints about 50 MB of paths, and piping that into
+ * `rg -i` or `head` held the thread for eight seconds and grew the heap by
+ * 2 GB; the same search
  * filtered inside ripgrep with `--iglob` took 26 ms. A later stage cannot stop
  * the producer, so the cap is on the producer.
  */

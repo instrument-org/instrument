@@ -12,7 +12,6 @@ import {
   type WindowSide,
 } from "../schemas/window-look";
 import { type WindowTabAnswer } from "../schemas/window-tab";
-import { type WindowMask } from "../types";
 import { type Rule } from "./permissions/rules";
 import { takeWindowPicture } from "./window-picture";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
@@ -60,7 +59,28 @@ let pages: Record<
   string,
   { documents: string[]; fields: WindowBox[]; hasFrameField: boolean }
 >;
-let masks: WindowMask[];
+/** What of each picture taken was blanked, and where its pointer was drawn, in order. */
+let masks: {
+  blanked: readonly WindowBox[];
+  pointer?: { x: number; y: number };
+}[];
+vi.mock("./pictures/run-job", () => ({
+  runPictureJob: vi.fn(
+    (
+      _kind,
+      input: {
+        blanked: readonly WindowBox[];
+        pointer?: { x: number; y: number };
+      },
+    ) => {
+      masks.push({
+        blanked: input.blanked,
+        ...(input.pointer && { pointer: input.pointer }),
+      });
+      return Promise.resolve(new Uint8Array(0));
+    },
+  ),
+}));
 let captures: number;
 const config = getWorkspaceConfig();
 
@@ -73,13 +93,15 @@ beforeEach(() => {
     windowCamera: {
       capture: () => {
         captures += 1;
-        return Promise.resolve({
-          masked: (mask) => {
-            masks.push(mask);
-            return Buffer.from("png");
-          },
-        });
+        return Promise.resolve({ frameId: `frame-${captures}` });
       },
+      frame: () =>
+        Promise.resolve({
+          data: new Uint8Array(4),
+          height: 1,
+          scale: 1,
+          width: 1,
+        }),
       pageShows: (tabId) => Promise.resolve(pages[tabId]),
     },
   });
@@ -126,6 +148,21 @@ async function take(layout = layoutWith()) {
 
 const SHOWN: WindowBox[] = [];
 const BLANK = [PAGE];
+
+describe("the pointer", () => {
+  it("is drawn where the window's capture found it", async () => {
+    const { windowCamera } = getWorkspaceConfig();
+    if (windowCamera) {
+      windowCamera.capture = () =>
+        Promise.resolve({ frameId: "frame-1", pointer: { x: 0.25, y: 0.5 } });
+    }
+    answers = [{ look: lookAt(side(tab("chat", "instrument://chat/x"))) }];
+
+    await take();
+
+    expect(masks.at(-1)?.pointer).toEqual({ x: 0.25, y: 0.5 });
+  });
+});
 
 describe("what a picture shows of a side or a page", () => {
   it.each<[string, WindowSide, boolean]>([

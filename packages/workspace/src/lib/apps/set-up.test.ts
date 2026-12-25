@@ -22,6 +22,8 @@ import {
   catalogEntryLocalServer,
   catalogOtherWays,
   directoryKeyWay,
+} from "./catalog-setups";
+import {
   setUpAgainIfUnreachable,
   setUpFromDirectory,
   setUpSite,

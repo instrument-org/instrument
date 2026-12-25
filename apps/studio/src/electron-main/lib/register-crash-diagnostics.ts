@@ -17,6 +17,7 @@ import {
 import { diagnosticsDirOf } from "./diagnostics-dir";
 import { createScopedLogger, stopConsoleLogging } from "./electron-logger";
 import { gpuExitCause, isSessionGone, watchGpuDrawing } from "./gpu-drawing";
+import { takeEndByApp } from "./process-ends-by-app";
 import { describeGpuStatus } from "./gpu-status";
 import { storeExceptionEvent } from "./exception-store";
 import {
@@ -124,7 +125,7 @@ export function registerCrashDiagnostics(app: Electron.App) {
     .whenReady()
     .then(async () => {
       const { recordEndedSession } = await import("./problem-reports");
-      recordEndedSession({
+      await recordEndedSession({
         crashRecord,
         dumps,
         endedAt,
@@ -216,14 +217,16 @@ export function registerCrashDiagnostics(app: Electron.App) {
   });
 
   app.on("child-process-gone", (_event, details) => {
+    const byApp = details.name !== undefined && takeEndByApp(details.name);
     if (details.reason === "clean-exit") {
       return;
     }
     const name = details.name ?? details.serviceName ?? "unknown";
     const cause = details.type === "GPU" ? gpuExitCause(details) : undefined;
     const line = `child-process-gone type=${details.type} name=${name} reason=${details.reason} exitCode=${details.exitCode}${cause ? ` (${cause})` : ""}`;
-    // A logout, which the app quits on (`unattended-quit.ts`), and not a fault.
-    if (isSessionGone(details)) {
+    // A logout, which the app quits on (`unattended-quit.ts`), and not a
+    // fault, or a process the app ended itself, which says why where it does.
+    if (byApp || isSessionGone(details)) {
       log.info(line);
       return;
     }
@@ -519,13 +522,13 @@ function createWindowCrashReporter(app: Electron.App, gate: FaultGate) {
         );
         if (event) {
           void import("./problem-reports")
-            .then(({ recordWindowCrash }) => {
+            .then(({ recordWindowCrash }) =>
               recordWindowCrash({
                 dump: facts.dump && asWindowRenderer(facts.dump),
                 event,
                 reason: details.reason,
-              });
-            })
+              }),
+            )
             .catch((error: unknown) => {
               log.error("Could not put a window crash in Help", error);
             });
@@ -599,9 +602,7 @@ function recordGpuFallback(app: Electron.App, gate: FaultGate) {
       });
       recordExceptionEvent(event);
       void import("./problem-reports")
-        .then(({ recordSlowdown }) => {
-          recordSlowdown(event);
-        })
+        .then(({ recordSlowdown }) => recordSlowdown(event))
         .catch((importError: unknown) => {
           log.error("Could not put a slowdown in Help", importError);
         });

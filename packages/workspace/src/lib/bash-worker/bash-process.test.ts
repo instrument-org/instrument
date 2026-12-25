@@ -29,8 +29,16 @@ const captureException = vi.fn();
 const started: ReturnType<typeof createTsxBashProcess>[] = [];
 let root: string;
 let chatId: ChatId;
+const zoneBefore = process.env.TZ;
+
+function zoneHere() {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
 
 beforeAll(async () => {
+  // The shell's process starts in a zone the computer has since left.
+  process.env.TZ =
+    zoneHere() === "Asia/Tokyo" ? "America/Chicago" : "Asia/Tokyo";
   root = await fs.mkdtemp(path.join(os.tmpdir(), "bash-process-"));
   const chatRoot = path.join(
     workspaceLayout(root).chatsDir,
@@ -59,6 +67,11 @@ afterAll(async () => {
     child.kill("SIGKILL");
   }
   await fs.rm(root, { force: true, recursive: true });
+  if (zoneBefore === undefined) {
+    delete process.env.TZ;
+  } else {
+    process.env.TZ = zoneBefore;
+  }
 });
 
 function shell() {
@@ -101,6 +114,15 @@ it(
   },
   START_TIMEOUT_MS,
 );
+
+it("gives the shell the time zone the host follows when the command starts", async () => {
+  // The host reads the system's zone again, as main tells it of a change
+  // (`followTimeZone`); nothing tells the shell's process.
+  delete process.env.TZ;
+  await expect(shell().exec("echo $TZ")).resolves.toMatchObject({
+    stdout: `${zoneHere()}\n`,
+  });
+});
 
 it("outlives a signal to end and exits when the app quits, reporting nothing", async () => {
   const child = currentProcess();

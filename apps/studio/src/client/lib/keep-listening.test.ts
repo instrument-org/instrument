@@ -1,6 +1,10 @@
 import { captureException } from "@/client/lib/capture-exception";
+import { createORPCClient } from "@orpc/client";
+import { os, type RouterClient } from "@orpc/server";
+import { RPCHandler } from "@orpc/server/message-port";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { HostLink, WorkspaceStoppedError } from "../rpc/host-link";
 import { keepListening } from "./keep-listening";
 
 vi.mock("@/client/lib/capture-exception", () => ({
@@ -12,12 +16,48 @@ const controllers: AbortController[] = [];
 beforeEach(() => {
   vi.useFakeTimers();
 });
+const channels: MessageChannel[] = [];
+
 afterEach(() => {
   for (const controller of controllers.splice(0)) {
     controller.abort();
   }
+  for (const { port1, port2 } of channels.splice(0)) {
+    port1.close();
+    port2.close();
+  }
   vi.useRealTimers();
 });
+
+/** A host whose one stream sends the number of the run it reached, then nothing until it is stopped. */
+const hostRouter = {
+  workspace: {
+    live: os.$context<{ run: number }>().handler(async function* ({
+      context: { run },
+      signal,
+    }) {
+      yield run;
+      await new Promise((resolve) => {
+        signal?.addEventListener("abort", resolve);
+      });
+    }),
+  },
+};
+
+/** A run of the host serving `hostRouter`, and the page's end of a port to it. */
+function hostRun(run: number) {
+  const channel = new MessageChannel();
+  channels.push(channel);
+  new RPCHandler(hostRouter).upgrade(channel.port2, { context: { run } });
+  channel.port2.start();
+  return {
+    /** Ends the run, as the host's process ending closes its end of the port. */
+    end: () => {
+      channel.port2.close();
+    },
+    pagePort: channel.port1,
+  };
+}
 
 /** Listens to streams that each send what `streams` says, then end or throw. */
 function listen(
@@ -72,6 +112,51 @@ describe("keepListening", () => {
     expect(heard).toEqual([2]);
     expect(opened()).toBe(1);
     expect(captureException).toHaveBeenCalledOnce();
+  });
+
+  it("waits, reporting nothing, while no run of the workspace's process follows", async () => {
+    const heard: number[] = [];
+    const { opened } = listen(
+      [[1, new WorkspaceStoppedError(new Promise(() => undefined))], [2]],
+      (sent) => {
+        heard.push(sent);
+      },
+    );
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(heard).toEqual([1]);
+    expect(opened()).toBe(1);
+    expect(captureException).not.toHaveBeenCalled();
+  });
+
+  it("listens again once a fresh host sends a port after no run of the last one followed", async () => {
+    const link = new HostLink();
+    const client: RouterClient<typeof hostRouter> = createORPCClient(link);
+    const first = hostRun(1);
+    link.usePort(first.pagePort);
+    const controller = new AbortController();
+    controllers.push(controller);
+    const heard: unknown[] = [];
+    void keepListening({
+      onEach: (run) => {
+        heard.push(run);
+      },
+      signal: controller.signal,
+      start: (signal) => client.workspace.live(undefined, { signal }),
+    });
+    await vi.waitFor(() => expect(heard).toEqual([1]));
+
+    const closed = new Promise((resolve) => {
+      first.pagePort.addEventListener("close", resolve);
+    });
+    first.end();
+    await closed;
+    link.stop();
+    await vi.advanceTimersByTimeAsync(5000);
+    const fresh = hostRun(2);
+    link.usePort(fresh.pagePort);
+
+    await vi.waitFor(() => expect(heard).toEqual([1, 2]));
+    expect(captureException).not.toHaveBeenCalled();
   });
 
   it("stops when aborted", async () => {

@@ -1,4 +1,5 @@
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
+import { thisDevice } from "./chat/asks";
 import { type ModelMessage } from "ai";
 import { err, ok, type Result } from "neverthrow";
 import { alphabetical, sift } from "radashi";
@@ -15,7 +16,6 @@ import { addCacheControlToMessages } from "./add-cache-control";
 import { ChatReads } from "./chat-reads";
 import { listComputers } from "./computers";
 import { isToolPart } from "./is-tool-part";
-import { chatRecords } from "./records/chat-records";
 import { chatAttachmentsDir } from "./chat-dir-utils";
 import { sessionRole } from "./chat/children";
 import {
@@ -1044,7 +1044,7 @@ async function callsLeftElsewhere(
     return new Map();
   }
   const writers = await ChatReads.writers({ chatId });
-  const here = chatRecords().device;
+  const here = thisDevice();
   const elsewhere = left.flatMap(({ id }) => {
     const device = writers.isOk() ? writers.value.get(id) : undefined;
     return device === undefined || device === here ? [] : [{ device, id }];

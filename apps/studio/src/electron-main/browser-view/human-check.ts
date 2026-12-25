@@ -1,4 +1,4 @@
-import { type HumanCheck } from "@instrument-org/workspace/electron";
+import { type HumanCheck } from "@instrument-org/workspace/workspace-host-protocol";
 import {
   type OnHeadersReceivedListenerDetails,
   type WebContents,

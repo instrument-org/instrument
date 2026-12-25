@@ -8,7 +8,7 @@ import {
   moveEntrySync,
   removeIfEmptySync,
 } from "./move-entry";
-import { rewriteStoredPaths } from "./rewrite-stored-paths";
+import { noteMovesAhead, rewriteStoredPaths } from "./rewrite-stored-paths";
 import { WORKSPACE_DATA_ENTRIES, workspaceLayout } from "./workspace-layout";
 
 /**
@@ -49,7 +49,9 @@ export interface AppFoldersMove {
  * taken, is left in place and counted (`failed`), so the sweep is not marked
  * done and the next one tries it again. Writes a path the app stored into
  * one of these folders (a chat's grants, a project's folders) where that
- * folder went (`rewriteStoredPaths`). Synchronous, with no store open.
+ * folder went (`rewriteStoredPaths`), saying the moves ahead first
+ * (`noteMovesAhead`) so a launch cut off between the moves and that rewrite
+ * leaves it for the next. Synchronous, with no store open.
  */
 export function moveAppFoldersIntoDataDir({
   machineDir,
@@ -82,9 +84,18 @@ export function moveAppFoldersIntoDataDir({
     return [{ from, name, to: path.join(dataDir, name) }];
   });
   if (waiting.length === 0) {
+    // A launch cut off after its moves, before their paths were written,
+    // left them said ahead for this one.
+    move.done.push(...rewriteStoredPaths({ machineDir, moves: [], rootDir }));
     return move;
   }
 
+  move.done.push(
+    ...noteMovesAhead(
+      machineDir,
+      waiting.map(({ from, to }) => ({ from, to })),
+    ),
+  );
   for (const { from, name, to } of waiting) {
     if (!entryExists(to)) {
       try {

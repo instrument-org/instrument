@@ -1,4 +1,4 @@
-import { type AIGatewayModel } from "@instrument-org/ai-gateway";
+import { type AIGatewayModel } from "@instrument-org/ai-gateway/electron";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";

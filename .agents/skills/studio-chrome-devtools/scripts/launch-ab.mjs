@@ -8,6 +8,7 @@
 //
 //   node launch-ab.mjs snapshot <name>                  # keep this checkout's apps/studio/out as <name>
 //   node launch-ab.mjs --a <build> --b <build> [--runs 10] [--workspace documents]
+//   node launch-ab.mjs --a <build> --b <build> --a-feature <flag>=off --b-feature <flag>
 //
 // A build is a snapshot name, an `out` folder, a checkout whose apps/studio/out
 // is built, or a git revision (built in a detached worktree of its own, cached
@@ -20,6 +21,13 @@
 // --settle ms after the chat list is read before quitting (1000), --timeout
 // ms per launch (60000), --no-cdp (marks only), --keep (keep the launch
 // folders), --json <file> (every launch's readings).
+//
+// --a-feature and --b-feature turn Labs flags on (`name`) or off
+// (`name=off`) in that build's copy of the workspace, as Settings › Labs
+// would, so one build can be timed against itself with a flag toggled. A
+// flag is written in the workspace's machine folder, which the first
+// launch makes, so it takes effect from the second: the warm-up launches
+// run without it, and there has to be at least one.
 //
 // Prints each mark's median, quartiles and range per build, and the paired
 // difference (B minus A) over launches taken side by side. Times are from
@@ -81,11 +89,17 @@ const fixture = flag("--workspace", "documents");
 const useCdp = !has("--no-cdp");
 const jsonOut = flag("--json");
 const builds = [
-  { input: flag("--a"), label: "A" },
-  { input: flag("--b"), label: "B" },
+  { features: flag("--a-feature"), input: flag("--a"), label: "A" },
+  { features: flag("--b-feature"), input: flag("--b"), label: "B" },
 ];
 if (builds.some((build) => !build.input)) {
   console.error("launch-ab: pass --a <build> and --b <build>");
+  process.exit(1);
+}
+if (builds.some((build) => build.features) && warmup < 1) {
+  console.error(
+    "launch-ab: a flag is written in the machine folder the first launch makes, so --a-feature and --b-feature need --warmup 1 or more",
+  );
   process.exit(1);
 }
 
@@ -138,6 +152,9 @@ for (const index of order) {
   const isWarmup = build.launches.length < warmup;
   // A port something else answers on would have the paint read off its page.
   port = await freePort(port + 1);
+  if (build.features && !isWarmup) {
+    setFeatures(build);
+  }
   const reading = await launch(build, port);
   build.launches.push({ ...reading, warmup: isWarmup });
   done += 1;
@@ -309,6 +326,54 @@ function seed(name) {
     process.exit(1);
   }
   return dir;
+}
+
+/**
+ * Sets a build's Labs flags in its copy of the workspace's preferences
+ * (`preferences.json` in the machine folder `workspaces.json` names for
+ * `<data>/workspace`), each `name` on or `name=off` off, over what is there.
+ */
+function setFeatures(build) {
+  let registry = { workspaces: [] };
+  try {
+    registry = JSON.parse(
+      readFileSync(path.join(build.userDataDir, "workspaces.json"), "utf8"),
+    );
+  } catch {
+    // No launch has registered the workspace yet.
+  }
+  const entry = (registry.workspaces ?? []).find(
+    (candidate) =>
+      typeof candidate?.path === "string" &&
+      path.resolve(build.userDataDir, candidate.path) ===
+        path.join(build.userDataDir, "workspace"),
+  );
+  if (typeof entry?.id !== "string") {
+    console.error(
+      `launch-ab: ${build.label}'s warm-up launch made no machine folder to write ${build.features} in`,
+    );
+    process.exit(1);
+  }
+  const file = path.join(build.userDataDir, "machine", entry.id, "preferences.json");
+  let current = {};
+  try {
+    current = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    // Not written yet: the flags are the whole file.
+  }
+  const set = Object.fromEntries(
+    build.features
+      .split(",")
+      .filter(Boolean)
+      .map((entry) => {
+        const [name, value] = entry.split("=");
+        return [name, value !== "off"];
+      }),
+  );
+  writeFileSync(
+    file,
+    `${JSON.stringify({ ...current, features: { ...current.features, ...set } }, undefined, "\t")}\n`,
+  );
 }
 
 // --- one launch --------------------------------------------------------
@@ -593,7 +658,9 @@ function report() {
 
   const cell = (s) =>
     s.n === 0 ? "-" : `${s.median} [${s.p25}..${s.p75}] (${s.min}..${s.max})`;
-  console.log(`\nA: ${builds[0].input}\nB: ${builds[1].input}`);
+  const named = (build) =>
+    build.features ? `${build.input} with ${build.features}` : build.input;
+  console.log(`\nA: ${named(builds[0])}\nB: ${named(builds[1])}`);
   console.log(
     `${runs} launches each after ${warmup} warm-up, ${fixture} fixture, ms from spawn: median [quartiles] (range)\n`,
   );

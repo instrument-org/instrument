@@ -24,6 +24,10 @@ import {
 } from "./downloads";
 import { type BrowserEntry, createEntry } from "./entry";
 import { type GuestRecord } from "./guest-registry";
+import {
+  agentDownloadsFolder,
+  followAgentDownloadsFolders,
+} from "./workspace-browser";
 
 // A person's download lands in their Downloads folder, and otherwise
 // wherever they say. A temp home stands in for it, laid out as
@@ -51,6 +55,43 @@ vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
   getWorkspaceFolder: () => home.workspace,
   // Beside the folders a download lands in, so it refuses none of them.
   getUserDataDir: () => `${home.dir}/user-data`,
+  workspaceWorkFoldersDir: () => `${home.dir}/work/workspace`,
+}));
+// The downloads folders the workspace names for the tabs agents drive, as
+// a test says them.
+const named = vi.hoisted(() => {
+  let say: (folders: [string, string][]) => void = () => undefined;
+  return {
+    async *folders() {
+      for (;;) {
+        yield await new Promise<{ entries: [string, string][]; whole: true }>(
+          (resolve) => {
+            say = (entries) => {
+              resolve({ entries, whole: true });
+            };
+          },
+        );
+      }
+    },
+    say: (folders: [string, string][]) => {
+      say(folders);
+    },
+  };
+});
+vi.mock(import("../lib/workspace-host-client"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  // Only the downloads folders are read of the host here, so the cast
+  // spares the test a whole client.
+  whenHostReady: () =>
+    Promise.resolve({
+      internal: {
+        browser: {
+          live: {
+            agentDownloadsFolders: () => Promise.resolve(named.folders()),
+          },
+        },
+      },
+    } as never),
 }));
 // The download mark is written by a test that asks for it; the rest write
 // none, so no `xattr` runs against a fake download's path.
@@ -168,11 +209,11 @@ describe("applyDownloadBehavior", () => {
   );
 
   it.each([
-    { fileName: "report.csv", named: "report.csv" },
-    { fileName: "../report.csv", named: null },
-    { fileName: "out/report.csv", named: null },
-    { fileName: "..", named: null },
-  ])("takes the file's name $fileName only bare", ({ fileName, named }) => {
+    { fileName: "report.csv", taken: "report.csv" },
+    { fileName: "../report.csv", taken: null },
+    { fileName: "out/report.csv", taken: null },
+    { fileName: "..", taken: null },
+  ])("takes the file's name $fileName only bare", ({ fileName, taken }) => {
     const entry = makeEntry();
     applyDownloadBehavior(entry, {
       behavior: "allow",
@@ -182,7 +223,7 @@ describe("applyDownloadBehavior", () => {
     expect([
       entry.authorizedDownloadPath,
       entry.authorizedDownloadName,
-    ]).toEqual(named === null ? [null, null] : ["/tmp/dl", named]);
+    ]).toEqual(taken === null ? [null, null] : ["/tmp/dl", taken]);
   });
 
   it.each([{ behavior: "deny" as const }, { behavior: "default" as const }])(
@@ -1172,6 +1213,74 @@ describe("routeGuestDownloads", () => {
     (item as unknown as EventEmitter).emit("done", {}, "completed");
 
     expect(onEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe("a download right after an agent's command, in the folder the workspace names", () => {
+  // Two guests an agent just sent a command, only the first in a tab the
+  // workspace names a chat's downloads folder for.
+  async function bothClicked() {
+    const folder = path.join(
+      home.dir,
+      "work",
+      "workspace",
+      "chat",
+      "downloads",
+    );
+    const agentTab = makeEntry();
+    const personTab = makeEntry(browserTargetOf(StoreId.newTabId()));
+    const entries = new Map<BrowserTargetId, BrowserEntry>();
+    for (const entry of [agentTab, personTab]) {
+      entry.lastAgentCommandAt = Date.now();
+      entries.set(entry.targetId, entry);
+    }
+    followAgentDownloadsFolders();
+    await vi.waitFor(() => {
+      named.say([[agentTab.targetId, folder]]);
+      expect(agentDownloadsFolder(personTab.targetId)).toBeUndefined();
+      expect(agentDownloadsFolder(agentTab.targetId)).toBe(folder);
+    });
+    const { session, trigger } = makeSession();
+    routeGuestDownloads(
+      session,
+      lookupIn(entries, [
+        recordOf(agentTab, { committed: true }),
+        recordOf(personTab, { committed: true }),
+      ]),
+      { noteAgentDownload: () => undefined },
+    );
+    return { agentTab, folder, personTab, trigger };
+  }
+
+  it("lands in the chat's downloads folder in the agent's tab, and in Downloads in another", async () => {
+    const { agentTab, folder, personTab, trigger } = await bothClicked();
+
+    const agents = makeFakeItem();
+    trigger(agents, agentTab);
+    const persons = makeFakeItem();
+    trigger(persons, personTab);
+
+    expect(agents.setSavePath).toHaveBeenCalledWith(
+      path.join(folder, "report.pdf"),
+    );
+    expect(persons.setSavePath).toHaveBeenCalledWith(
+      path.join(home.downloads, "report.pdf"),
+    );
+  });
+
+  it("is the person's when a link stands where the chat's downloads folder goes", async () => {
+    const { agentTab, folder, trigger } = await bothClicked();
+    const elsewhere = path.join(home.dir, "elsewhere");
+    fs.mkdirSync(elsewhere);
+    fs.rmSync(folder, { force: true, recursive: true });
+    fs.symlinkSync(elsewhere, folder);
+
+    const item = makeFakeItem();
+    trigger(item, agentTab);
+
+    expect(item.setSavePath).toHaveBeenCalledWith(
+      path.join(home.downloads, "report.pdf"),
+    );
   });
 });
 

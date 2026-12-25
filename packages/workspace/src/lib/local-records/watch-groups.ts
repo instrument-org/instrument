@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import ms from "ms";
 import { watchedFolderGone } from "../watched-folder-gone";
+import { type Watcher, watch } from "../watcher-worker/client";
 import { realClearTimeout, realSetTimeout } from "./real-timers";
 
 const WATCH_SETTLE_MS = ms("1 second");
@@ -17,10 +18,10 @@ export function watchGroups(
 ): () => void {
   let waiting = new Set<string>();
   let timer: NodeJS.Timeout | undefined;
-  let watcher: fs.FSWatcher | undefined;
+  let watcher: Watcher | undefined;
   try {
     fs.mkdirSync(dir, { recursive: true });
-    watcher = fs.watch(dir, { recursive: true }, (_event, filename) => {
+    watcher = watch(dir, { recursive: true }, (_event, filename) => {
       if (watchedFolderGone(dir, filename)) {
         // Left to the timer, as a folder that cannot be watched is.
         watcher?.close();

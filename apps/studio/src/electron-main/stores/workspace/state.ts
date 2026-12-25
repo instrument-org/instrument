@@ -8,7 +8,7 @@ import {
   pickLogSchema,
 } from "@/shared/remembered-picks";
 import { type SetupRecord, SetupRecordSchema } from "@/shared/setup";
-import { type ModelRoutes } from "@instrument-org/ai-gateway";
+import { type ModelRoutes } from "@instrument-org/ai-gateway/electron";
 import Store from "@/electron-main/stores/store";
 import { z } from "zod";
 
@@ -51,6 +51,12 @@ export const WorkspaceStateSchema = z.object({
    * folder.
    */
   setup: SetupRecordSchema.catch({ answered: {} }),
+  /**
+   * Whether the workspace had a scheduled chat, paused ones included, when
+   * its chats were last read (`tray/keeps-running.ts`), so a launch knows
+   * before it reads them whether the app runs in the background.
+   */
+  hasScheduledChats: z.boolean().catch(false),
 });
 
 type WorkspaceState = z.output<typeof WorkspaceStateSchema>;
@@ -188,4 +194,19 @@ export function noteFieldPick(pick: { picked: string; typed: string }): void {
     "fieldPicks",
     addPick(readFieldPicks(), { ...pick, at: Date.now() }),
   );
+}
+
+/** Whether the workspace had a scheduled chat when its chats were last read. */
+export function readHasScheduledChats(): boolean {
+  return getWorkspaceState().get("hasScheduledChats");
+}
+
+/** Remembers whether the workspace has a scheduled chat, as its chats are read. */
+export function writeHasScheduledChats(has: boolean): void {
+  getWorkspaceState().set("hasScheduledChats", has);
+}
+
+/** Calls `listener` each time whether the workspace has a scheduled chat changes. */
+export function onHasScheduledChatsChange(listener: () => void): void {
+  getWorkspaceState().onDidChange("hasScheduledChats", listener);
 }

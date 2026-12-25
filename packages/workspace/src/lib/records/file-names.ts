@@ -51,7 +51,7 @@ export type RecordFileName =
   | { copy?: string; device: DeviceId; kind: "settings" };
 
 /** What a sync engine adds to a name it keeps two versions under. */
-export const COPY_PATTERN = [
+const COPY_PATTERN = [
   " [0-9]+",
   " \\([^)]*\\)",
   "-[^.]+",

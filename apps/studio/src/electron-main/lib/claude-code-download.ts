@@ -4,7 +4,7 @@ import {
   claudeCodeRelease,
   compareClaudeCodeVersions,
   runsClaudeCode,
-} from "@instrument-org/ai-gateway";
+} from "@instrument-org/ai-gateway/electron";
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";

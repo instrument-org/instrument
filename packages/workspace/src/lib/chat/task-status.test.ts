@@ -5,7 +5,10 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
-import { INTERRUPTED_TOOL_CALL_ERROR_TEXT } from "../../constants";
+import {
+  INTERRUPTED_TOOL_CALL_ERROR_TEXT,
+  RESTARTED_TOOL_CALL_ERROR_TEXT,
+} from "../../constants";
 import { ChatWrites } from "../chat-writes";
 import { markTaskStopped } from "./children";
 import { taskStatus } from "./task-status";
@@ -356,6 +359,45 @@ describe("taskStatus", () => {
       {
         "kind": "failed",
         "line": "The app closed while fetching page 7 of 20",
+      }
+    `);
+  });
+
+  it("says chats restarting cut a task off when the next run's sweep saw it with the app open", async () => {
+    const chatId = freshChat();
+    const sessionId = await withSession(chatId);
+    await ChatWrites.saveMessageWithParts(
+      assistant(
+        sessionId,
+        [
+          (ids) => ({
+            errorText: RESTARTED_TOOL_CALL_ERROR_TEXT,
+            input: {
+              command: "curl -s https://example.com/page/7",
+              yieldMs: 30_000,
+              explanation: "Fetching page 7 of 20",
+            },
+            metadata: { ...partMetadata(ids), endedAt: new Date() },
+            state: "output-error",
+            toolCallId: "call_1",
+            type: "tool-bash",
+          }),
+        ],
+        { finishReason: "tool-calls" },
+      ),
+      chatId,
+    );
+
+    const status = await taskStatus({
+      isRunning: false,
+      sessionId,
+      chatId,
+    });
+
+    expect(status).toMatchInlineSnapshot(`
+      {
+        "kind": "failed",
+        "line": "Instrument ran into a problem while fetching page 7 of 20",
       }
     `);
   });

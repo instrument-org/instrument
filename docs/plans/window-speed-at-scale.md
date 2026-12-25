@@ -60,7 +60,7 @@ Read these before proposing anything, and do not reopen them without new evidenc
 - Rendering in WebGL or WebGPU, hand-written WebAssembly, leaving Electron: no gain in how the app's own controls feel.
 - Writing the streaming reply outside React: React's time fell 16 times and dropped frames did not change.
 - `<Activity>` for tab groups behind the one up: it loses editors' carets and undo, and a test guards against it.
-- Costs already sized: [small-runtime-costs-measured-and-left.md](../findings/small-runtime-costs-measured-and-left.md), [main-process-redoes-whole-chat-work-per-record.md](../findings/main-process-redoes-whole-chat-work-per-record.md), [where-animations-lost-their-frames.md](../findings/where-animations-lost-their-frames.md), [a-value-the-react-compiler-cannot-keep.md](../findings/a-value-the-react-compiler-cannot-keep.md).
+- Costs already sized: [small-runtime-costs-measured-and-left.md](../findings/small-runtime-costs-measured-and-left.md), [host-redoes-whole-chat-work-per-record.md](../findings/host-redoes-whole-chat-work-per-record.md), [where-animations-lost-their-frames.md](../findings/where-animations-lost-their-frames.md), [a-value-the-react-compiler-cannot-keep.md](../findings/a-value-the-react-compiler-cannot-keep.md).
 
 Moving the workspace out of the main process is a separate job with [its own plan](workspace-in-its-host-process.md). It keeps a stuck agent from freezing the app and would not change these numbers much.
 

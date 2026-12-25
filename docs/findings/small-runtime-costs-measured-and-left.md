@@ -4,7 +4,7 @@
 
 ## Context
 
-A hunt for large runtime costs found one, a stylesheet rule that restyled the window per inserted element ([where-animations-lost-their-frames.md](where-animations-lost-their-frames.md)), and sized the main process's work per turn ([main-process-redoes-whole-chat-work-per-record.md](main-process-redoes-whole-chat-work-per-record.md)). These are the smaller ones it measured on the way, kept so the next look starts from numbers. Each figure is from one pass on a Mac Studio, on a production build or in headless Chromium 158, unless its entry says otherwise.
+A hunt for large runtime costs found one, a stylesheet rule that restyled the window per inserted element ([where-animations-lost-their-frames.md](where-animations-lost-their-frames.md)), and sized the main process's work per turn ([host-redoes-whole-chat-work-per-record.md](host-redoes-whole-chat-work-per-record.md)). These are the smaller ones it measured on the way, kept so the next look starts from numbers. Each figure is from one pass on a Mac Studio, on a production build or in headless Chromium 158, unless its entry says otherwise.
 
 ## What we found
 

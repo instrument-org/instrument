@@ -76,7 +76,7 @@ vi.mock("./chatgpt-account", () => ({
 }));
 vi.mock("./claude-account", () => ({}));
 vi.mock("./grok-account", () => ({}));
-vi.mock("@instrument-org/ai-gateway", async (importOriginal) => ({
+vi.mock("@instrument-org/ai-gateway/electron", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchModelResultsForProviders: (configs: { type: string }[]) =>
     Promise.resolve(
@@ -88,8 +88,19 @@ vi.mock("@instrument-org/ai-gateway", async (importOriginal) => ({
       })),
     ),
 }));
+vi.mock("./workspace-host-client", () => ({
+  hostClientAfterInbox: () =>
+    Promise.resolve({
+      client: {
+        internal: {
+          settings: { checkAccount: () => Promise.resolve({ state: "ready" }) },
+        },
+      },
+      inboxSeq: 1,
+    }),
+}));
+vi.mock("./main-state-sources", () => ({ checkMainState: () => undefined }));
 vi.mock("@instrument-org/workspace/electron", () => ({
-  checkAccountWithRequest: () => Promise.resolve({ state: "ready" }),
   newestActionIn: (_dir: string, which: (action: LoggedAction) => boolean) =>
     Promise.resolve(
       // `as`: the log above holds actions without their times, which nothing here reads.

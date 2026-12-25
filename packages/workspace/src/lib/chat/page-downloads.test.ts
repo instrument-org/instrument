@@ -1,5 +1,3 @@
-import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -13,7 +11,7 @@ import { browserTargetOf } from "../../types";
 import { shellPath } from "../shell-path";
 import { noteTabCommand, noteTabPages } from "../tab-activity";
 import {
-  agentDownloadsFolder,
+  agentDownloadsFolders,
   notePageDownload,
   pageDownloadsNote,
 } from "./page-downloads";
@@ -34,7 +32,7 @@ describe("a download a page an agent drives starts", () => {
       { chatId: CHAT, sessionId: StoreId.newSessionId() },
     );
 
-    expect(agentDownloadsFolder(tab)).toBe(
+    expect(agentDownloadsFolders().get(tab)).toBe(
       path.join(MOCK_WORKSPACE_DIRS.work, CHAT, "downloads"),
     );
   });
@@ -53,7 +51,7 @@ describe("a download a page an agent drives starts", () => {
     noteTabPages([{ id: tabId, targetId: next }]);
     const saved = path.join("/work", "downloads", "report.csv");
 
-    expect(agentDownloadsFolder(next)).toBe(
+    expect(agentDownloadsFolders().get(next)).toBe(
       path.join(MOCK_WORKSPACE_DIRS.work, CHAT, "downloads"),
     );
     notePageDownload(next, "d2", { path: saved, state: "completed" });
@@ -63,27 +61,8 @@ describe("a download a page an agent drives starts", () => {
     );
   });
 
-  it("is the person's when a link stands where the chat's downloads folder goes", () => {
-    const tab = newTab();
-    noteTabCommand(
-      { tabId: tab, targetId: tab },
-      { chatId: CHAT, sessionId: StoreId.newSessionId() },
-    );
-    const folder = path.join(MOCK_WORKSPACE_DIRS.work, CHAT, "downloads");
-    const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "elsewhere-"));
-    fs.rmSync(folder, { force: true, recursive: true });
-    fs.mkdirSync(path.dirname(folder), { recursive: true });
-    fs.symlinkSync(elsewhere, folder);
-    try {
-      expect(agentDownloadsFolder(tab)).toBeUndefined();
-    } finally {
-      fs.rmSync(folder);
-      fs.rmSync(elsewhere, { recursive: true });
-    }
-  });
-
   it("is the person's in a tab no session acted in", () => {
-    expect(agentDownloadsFolder(newTab())).toBeUndefined();
+    expect(agentDownloadsFolders().has(newTab())).toBe(false);
   });
 
   it("is told to the session that drove the tab, once as it begins and again as it ends", () => {

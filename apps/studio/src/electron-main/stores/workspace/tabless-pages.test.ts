@@ -37,11 +37,9 @@ vi.mock("./serve-tab-asks", async () => {
 });
 vi.mock("@/electron-main/browser-view/manager", () => ({
   getBrowserViewManager: () => ({
-    browser: {
-      onTargetDestroyed: (target: string, listener: () => void) => {
-        going.set(target, listener);
-        return () => going.delete(target);
-      },
+    onTargetDestroyed: (target: string, listener: () => void) => {
+      going.set(target, listener);
+      return () => going.delete(target);
     },
   }),
 }));

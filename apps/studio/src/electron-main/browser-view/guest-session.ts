@@ -1,4 +1,4 @@
-import { getBrowserSessionDir } from "@instrument-org/workspace/electron";
+import { browserSessionDir } from "@/electron-main/lib/main-place";
 import { BrowserWindow, session, type Session } from "electron";
 import fs from "node:fs";
 import path from "node:path";
@@ -321,7 +321,7 @@ export async function sessionCookiesRestored(): Promise<void> {
  * before anything answers.
  */
 export function startBrowserExtensions(): void {
-  const profileDir = getBrowserSessionDir();
+  const profileDir = browserSessionDir();
   enableBrowserExtensions(
     configureGuestSession(profileDir),
     extensionsDirOf(profileDir),

@@ -98,6 +98,13 @@ const resolve = {
   },
 };
 
+/**
+ * This build of main and the workspace's host process, stamped into both:
+ * the host refuses a main of another build (`bundledBuild`), as an update
+ * that replaced the app's files under the running app leaves it.
+ */
+const instrumentBuild = `${(createRequire(import.meta.url)("./package.json") as { version: string }).version}+${Date.now().toString(36)}`;
+
 // A preview build's name, inlined everywhere the shared constants are bundled:
 // the renderer has no `process` to read it from, and the packaged app has no
 // build environment.
@@ -451,6 +458,12 @@ export default defineConfig(({ command }) => {
     command === "serve"
       ? path.dirname(require.resolve("agent-browser/package.json"))
       : null;
+  // PDFium's WebAssembly, which `copyVendorAssets` puts in resources/vendor/
+  // and the workspace's picture worker rasterizes PDFs with.
+  const pdfiumWasmPath =
+    command === "serve"
+      ? path.resolve(import.meta.dirname, "resources/vendor/pdfium.wasm")
+      : null;
 
   const isProduction = command === "build";
 
@@ -537,6 +550,8 @@ export default defineConfig(({ command }) => {
         __AGENT_BROWSER_DIR__: JSON.stringify(agentBrowserDir),
         __DATA_TOOLS_DIR__: JSON.stringify(dataToolsDir),
         __FFMPEG_DIR__: JSON.stringify(ffmpegDir),
+        __INSTRUMENT_BUILD__: JSON.stringify(instrumentBuild),
+        __PDFIUM_WASM_PATH__: JSON.stringify(pdfiumWasmPath),
         __SEVEN_ZIP_DIR__: JSON.stringify(sevenZipDir),
       },
       plugins: [
@@ -553,12 +568,15 @@ export default defineConfig(({ command }) => {
               // `boot.ts` awaits `before-ready.ts` before `ready` and loads
               // `index.ts` once the first window is up, so all three are
               // startup, and the first two are what comes before the window.
+              // The workspace's host is an entry of this build, measured
+              // from its own entry.
               recordStartupBundle("main", {
                 parts: {
                   "before-window": [
                     /electron-main\/boot\.ts$/,
                     /electron-main\/before-ready\.ts$/,
                   ],
+                  "workspace-host": [/lib\/workspace-host\/host-main\.ts$/],
                 },
                 roots: [
                   /electron-main\/boot\.ts$/,

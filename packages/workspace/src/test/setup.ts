@@ -10,6 +10,7 @@ import path from "node:path";
 import { afterAll, beforeAll } from "vitest";
 
 import { createMemoryAppsConfig } from "../lib/apps/memory-config";
+import { createEventStream } from "../lib/event-stream";
 import { readChatIndexOnFirstUse } from "../lib/chat-index-first-use";
 import {
   mxcTestConfig,
@@ -19,11 +20,15 @@ import {
 import { MOCK_WORKSPACE_ROOT } from "./helpers/mock-workspace-root";
 import { refuseRealBrowsers } from "./helpers/refuse-real-browsers";
 import { refuseOverOpenDatabasesLikeWindows } from "./helpers/windows-file-locks";
-import { setWorkspaceConfig } from "../lib/workspace-config";
+import {
+  getWorkspaceConfig,
+  setWorkspaceConfig,
+} from "../lib/workspace-config";
 import { workspaceLayout } from "../lib/workspace-layout";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { unavailableWebSearchClient } from "../schemas/web-search";
 import { newDeviceId } from "../lib/records/device-id";
+import { type BrowserEvent } from "../types";
 
 // A worker in the forks pool outlives its run when the run is killed (a hook's
 // deadline, a shell timeout, Ctrl-C), and one in a test that never settles
@@ -49,9 +54,6 @@ const machineDir = fs.mkdtempSync(
 );
 const noop = () => {
   return;
-};
-const noopCleanup = () => {
-  return noop;
 };
 const rejectBrowserTarget = () => {
   return Promise.reject(new Error("browser not available in test setup"));
@@ -79,27 +81,26 @@ setWorkspaceConfig({
     isGuestEdited: () => false,
     createTarget: rejectBrowserTarget,
     discardTarget: () => Promise.resolve(),
-    contentBlocking: () => ({ task: true, workspace: true }),
-    tabSound: () => ({ state: "silent" }),
+    contentBlocking: () => Promise.resolve({ task: true, workspace: true }),
+    tabSound: () => Promise.resolve({ state: "silent" }),
     tabsWithSoundNews: () => [],
-    takeTabSoundNews: () => [],
+    takeTabSoundNews: () => Promise.resolve([]),
     getTargetMeta: () => null,
     getTargetAddress: (): string | undefined => {
       // No guest is ever live here, so there is no address to report.
       return;
     },
-    getLoadedDocumentUrl: (): string | undefined => {
-      // No guest is ever live here, so there is no address to report.
-      return;
-    },
+    // No guest is ever live here, so there is no address to report.
+    getLoadedDocumentUrl: () => Promise.resolve(undefined),
     listTargets: () => Promise.resolve([]),
     loadPage: () => Promise.resolve(),
-    onTargetDestroyed: noopCleanup,
+    whenTargetDestroyed: () => new Promise(noop),
     sendCommand: () => Promise.resolve({}),
-    setAgentFileRoots: noop,
+    setAgentFileRoots: () => Promise.resolve(),
     sleepGuest: noop,
     stopScreencast: noop,
-    subscribeEvents: noopCleanup,
+    events: (_targetId, signal) =>
+      Promise.resolve(createEventStream<BrowserEvent>(signal).stream),
   },
   captureException: noop,
   deviceId: newDeviceId(),
@@ -138,7 +139,23 @@ setWorkspaceConfig({
 // leave every snapshot of an id unmocked.
 let testRecords: import("../lib/records/chat-records").ChatRecords | undefined;
 
+// Every test reaches the config's functions as the workspace's host does:
+// served by a main over a port and read back (`config-through-main.ts`). Set
+// in a hook, as the records are, since what it imports reaches `store-id`.
+// The link is never closed: a call a test leaves waiting stays waiting,
+// where closing the link would fail it. A member a test sets itself
+// (`setWorkspaceConfig`) is reached in process.
+
 beforeAll(async () => {
+  const { configThroughMain } = await import("./helpers/config-through-main");
+  const config = getWorkspaceConfig();
+  const fromMain = configThroughMain(config, {
+    // A batch of notices that fails to post fails the test file.
+    failed: (error) => {
+      throw error;
+    },
+  });
+  setWorkspaceConfig({ ...config, ...fromMain.config });
   const [{ ChatRecords, installChatRecords }, { chatDir }] = await Promise.all([
     import("../lib/records/chat-records"),
     import("../lib/record-folders"),

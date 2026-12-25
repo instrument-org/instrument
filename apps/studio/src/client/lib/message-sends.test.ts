@@ -1,15 +1,20 @@
+import { LinkClosedError } from "@/client/rpc/host-link";
 import { StoreId, ChatIdSchema } from "@instrument-org/workspace/client";
 import { describe, expect, it, vi } from "vitest";
 
 import { createMessageOptions, holdSendsUntilOpened } from "./message-sends";
 
-const { call } = vi.hoisted(() => ({ call: vi.fn() }));
+const { call, sentFromDraft } = vi.hoisted(() => ({
+  call: vi.fn(),
+  sentFromDraft: vi.fn(),
+}));
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient({
     workspace: {
       message: {
         create: { call, mutationOptions: () => ({}) },
+        sentFromDraft: { call: sentFromDraft },
       },
     },
   }),
@@ -47,5 +52,49 @@ describe("createMessageOptions", () => {
       sessionId: StoreId.newSessionId(),
     });
     expect(call).toHaveBeenCalledOnce();
+  });
+
+  describe("a send the host's run ended under", () => {
+    function send(fromDraft?: string) {
+      call.mockRejectedValueOnce(new LinkClosedError());
+      sentFromDraft.mockClear();
+      const sessionId = StoreId.newSessionId();
+      return {
+        sending: createMessageOptions().mutationFn({
+          ...(fromDraft ? { fromDraft } : {}),
+          id,
+          modelURI: "test/model",
+          prompt: "water the tomatoes",
+          sessionId,
+        }),
+        sessionId,
+      };
+    }
+
+    it("is sent where the next run finds its draft's message stored", async () => {
+      sentFromDraft.mockResolvedValueOnce(true);
+      const { sending, sessionId } = send("draft-1");
+      await expect(sending).resolves.toEqual({ sessionId });
+      expect(sentFromDraft).toHaveBeenCalledWith({
+        draftId: "draft-1",
+        id,
+        sessionId,
+      });
+    });
+
+    it.each([
+      ["finds no message from it", () => Promise.resolve(false)],
+      ["can't read the chat", () => Promise.reject(new Error("unreadable"))],
+    ])("fails where the next run %s", async (_, answer) => {
+      sentFromDraft.mockImplementationOnce(answer);
+      await expect(send("draft-1").sending).rejects.toBeInstanceOf(
+        LinkClosedError,
+      );
+    });
+
+    it("fails without asking where it came from no draft", async () => {
+      await expect(send().sending).rejects.toBeInstanceOf(LinkClosedError);
+      expect(sentFromDraft).not.toHaveBeenCalled();
+    });
   });
 });

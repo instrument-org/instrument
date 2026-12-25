@@ -1,8 +1,13 @@
 import { OFFER_SNAPSHOT_OPTIONS } from "@/client/lib/billing-offer-snapshot";
 import { countCall } from "@/client/lib/calls-in-flight";
 import { captureException } from "@/client/lib/capture-exception";
-import { type router } from "@/electron-main/rpc/routes";
-import { createORPCClient } from "@orpc/client";
+import { type WindowRouter } from "@/electron-main/rpc/routes";
+import { WORKSPACE_PORT_WANTED } from "@/shared/workspace-port";
+import {
+  type ClientContext,
+  type ClientLink,
+  createORPCClient,
+} from "@orpc/client";
 import { RPCLink } from "@orpc/client/message-port";
 import {
   type InferRouterInputs,
@@ -10,6 +15,15 @@ import {
   type RouterClient,
 } from "@orpc/server";
 import { createTanstackQueryUtils } from "@orpc/tanstack-query";
+
+import { type QueryClient } from "@tanstack/react-query";
+
+import {
+  HostLink,
+  hostPortOf,
+  refetchCutOffQueries,
+  routeWorkspaceToHost,
+} from "./host-link";
 
 const { port1: clientPort, port2: serverPort } = new MessageChannel();
 
@@ -47,7 +61,45 @@ clientPort.addEventListener("close", () => {
   location.reload();
 });
 
-const baseClient: RouterClient<typeof router> = createORPCClient(link);
+// Absent outside Electron, where everything goes to main.
+const nonce = "api" in window ? window.api.workspacePortNonce : undefined;
+const hostLink =
+  nonce === undefined ? undefined : new HostLink({ interceptors: [countCall] });
+
+/**
+ * Fetches `queryClient`'s workspace queries that a run of the host ended
+ * under again once the next run's port arrives (`refetchCutOffQueries`).
+ */
+export function refetchQueriesCutOffByHost(queryClient: QueryClient): void {
+  if (hostLink) {
+    refetchCutOffQueries(hostLink, queryClient);
+  }
+}
+
+/**
+ * `workspace.*` goes to the workspace's host process over a port of its
+ * own, which the preload hands this page for each run of the host, and the
+ * rest to main. A port to the host closing never reloads the page: the next
+ * run's port takes its place, or main's word that none follows fails the
+ * calls waiting for one.
+ */
+function pageLink(main: ClientLink<ClientContext>): ClientLink<ClientContext> {
+  if (hostLink === undefined || nonce === undefined) {
+    return main;
+  }
+  window.addEventListener("message", (event) => {
+    const port = hostPortOf(event, { nonce, window });
+    if (port === "stopped") {
+      hostLink.stop();
+    } else if (port) {
+      hostLink.usePort(port);
+    }
+  });
+  window.postMessage(WORKSPACE_PORT_WANTED, "*");
+  return routeWorkspaceToHost({ host: hostLink, main });
+}
+
+const baseClient: RouterClient<WindowRouter> = createORPCClient(pageLink(link));
 
 // A request only a server can answer waits out being offline, unlike one this
 // computer answers (`local-rpc-defaults.ts`): trying could only replace what
@@ -129,5 +181,5 @@ export const rpcClient = createTanstackQueryUtils(baseClient, {
   },
 });
 
-export type RPCInput = InferRouterInputs<typeof router>;
-export type RPCOutput = InferRouterOutputs<typeof router>;
+export type RPCInput = InferRouterInputs<WindowRouter>;
+export type RPCOutput = InferRouterOutputs<WindowRouter>;

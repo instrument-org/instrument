@@ -28,8 +28,8 @@ const release = {
   size: 0,
   version: "2.1.300",
 };
-vi.mock("@instrument-org/ai-gateway", async (original) => ({
-  ...(await original<typeof import("@instrument-org/ai-gateway")>()),
+vi.mock("@instrument-org/ai-gateway/electron", async (original) => ({
+  ...(await original<typeof import("@instrument-org/ai-gateway/electron")>()),
   claudeCodeRelease: () => release,
 }));
 

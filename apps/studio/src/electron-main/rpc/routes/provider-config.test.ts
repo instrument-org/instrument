@@ -1,4 +1,4 @@
-import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway";
+import { type AIGatewayProviderConfig } from "@instrument-org/ai-gateway/electron";
 import {
   AI_GATEWAY_API_KEY_NOT_NEEDED,
   AIProviderConfigIdSchema,
@@ -61,17 +61,20 @@ vi.mock("../../stores/workspace/provider-configs", () => ({
   getProviderConfigsStore: vi.fn(),
   setProviderConfigEnabled: mocks.setProviderConfigEnabled,
 }));
-vi.mock(import("@instrument-org/ai-gateway"), async (importOriginal) => ({
-  ...(await importOriginal()),
-  verifyAPIKey: mocks.verifyAPIKey,
-}));
 vi.mock(
-  import("@instrument-org/workspace/electron"),
+  import("@instrument-org/ai-gateway/electron"),
   async (importOriginal) => ({
     ...(await importOriginal()),
-    grokPlanSwitchedOnHere: mocks.grokPlanSwitchedOnHere,
+    verifyAPIKey: mocks.verifyAPIKey,
   }),
 );
+vi.mock("@/electron-main/lib/workspace-host-client", () => ({
+  hostClient: () => ({
+    internal: {
+      appConnections: { grokPlanSwitchedOnHere: mocks.grokPlanSwitchedOnHere },
+    },
+  }),
+}));
 
 // Nothing of the context is read on these paths.
 const options = { context: {} as unknown as InitialRPCContext };

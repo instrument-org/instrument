@@ -136,7 +136,6 @@
             "src/electron-main/lib/extract-archive.ts": 1,
             "src/electron-main/lib/file-open-target/resolve-linux.ts": 1,
             "src/electron-main/lib/grok-account.ts": 1,
-            "src/electron-main/lib/main-thread-stacks.ts": 1,
             "src/electron-main/lib/output-folder-icon-linux.ts": 1,
             "src/electron-main/lib/output-folder-icon.ts": 2,
             "src/electron-main/lib/report-redaction.ts": 1,
@@ -575,6 +574,18 @@
             ],
             "patterns": [
               {
+                "group": ["@instrument-org/workspace/*"],
+                "importNames": [
+                  "hostClientInProcess",
+                  "hostRouter",
+                  "mainClientInProcess",
+                  "startWorkspaceActor",
+                  "workspaceMachine",
+                  "workspaceRouter"
+                ],
+                "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."
+              },
+              {
                 "allowTypeImports": true,
                 "message": "Node's modules do not run in the window: the build makes each an empty object, which throws where it is used. Do it in the main process, behind an RPC route.",
                 "regex": "^(node:.+|(assert|async_hooks|buffer|child_process|cluster|crypto|dgram|dns|events|fs|http|http2|https|inspector|module|net|os|path|perf_hooks|process|readline|stream|string_decoder|timers|tls|tty|url|util|v8|vm|worker_threads|zlib)(/.+)?)$"
@@ -641,6 +652,18 @@
             ],
             "patterns": [
               {
+                "group": ["@instrument-org/workspace/*"],
+                "importNames": [
+                  "hostClientInProcess",
+                  "hostRouter",
+                  "mainClientInProcess",
+                  "startWorkspaceActor",
+                  "workspaceMachine",
+                  "workspaceRouter"
+                ],
+                "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."
+              },
+              {
                 "allowTypeImports": true,
                 "message": "Import the icon from its own module -- `@phosphor-icons/react/Check`, not the package root. The root pulls in every icon there is.",
                 "regex": "^@phosphor-icons/react$"
@@ -677,6 +700,10 @@
                 "name": "@instrument-org/workspace/electron"
               },
               {
+                "message": "A test's harness: main reaches the workspace in its host process, through lib/workspace-host-client.ts.",
+                "name": "@instrument-org/workspace/host-run-in-this-process"
+              },
+              {
                 "message": "electron-store reads, decrypts and parses its whole file on every get. Make a store from stores/store.ts, which answers from memory while the file is unchanged.",
                 "name": "electron-store"
               },
@@ -686,6 +713,18 @@
               }
             ],
             "patterns": [
+              {
+                "group": ["@instrument-org/workspace/*"],
+                "importNames": [
+                  "hostClientInProcess",
+                  "hostRouter",
+                  "mainClientInProcess",
+                  "startWorkspaceActor",
+                  "workspaceMachine",
+                  "workspaceRouter"
+                ],
+                "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."
+              },
               {
                 "message": "Main can't import renderer code; move the pure logic into src/shared/ and import it from there.",
                 "regex": "^(@/client|(\\.\\./)+client)/[^?]*$"
@@ -740,6 +779,18 @@
             ],
             "patterns": [
               {
+                "group": ["@instrument-org/workspace/*"],
+                "importNames": [
+                  "hostClientInProcess",
+                  "hostRouter",
+                  "mainClientInProcess",
+                  "startWorkspaceActor",
+                  "workspaceMachine",
+                  "workspaceRouter"
+                ],
+                "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."
+              },
+              {
                 "allowTypeImports": true,
                 "message": "Import the icon from its own module -- `@phosphor-icons/react/Check`, not the package root. The root pulls in every icon there is.",
                 "regex": "^@phosphor-icons/react$"
@@ -763,12 +814,27 @@
     // The phosphor root re-exports every icon module, and importing it
     // evaluates all of them: ~900ms per test file, since each gets its own
     // module registry. A subpath is a leaf. Type-only imports are erased, so
-    // they may point anywhere. Repeated in the overrides above, because an
-    // override's options replace these rather than merging with them.
+    // they may point anywhere. No file here imports what would run the
+    // workspace in its own process (its actor, its machine, its routers, or a
+    // client of them in process): it runs in its host process alone. Both are
+    // repeated in the overrides above, because an override's options replace
+    // these rather than merging with them.
     "no-restricted-imports": [
       "error",
       {
         "patterns": [
+          {
+            "group": ["@instrument-org/workspace/*"],
+            "importNames": [
+              "hostClientInProcess",
+              "hostRouter",
+              "mainClientInProcess",
+              "startWorkspaceActor",
+              "workspaceMachine",
+              "workspaceRouter"
+            ],
+            "message": "The workspace runs in its host process, never in this one: main reaches it through electron-main/lib/workspace-host-client.ts, and a window over its workspace port."
+          },
           {
             "allowTypeImports": true,
             "message": "Import the icon from its own module -- `@phosphor-icons/react/Check`, not the package root. The root pulls in every icon there is.",

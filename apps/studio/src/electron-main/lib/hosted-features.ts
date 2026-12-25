@@ -1,5 +1,5 @@
 import { holdsBackModels } from "@/shared/billing-account";
-import { type PlatformRefusal } from "@instrument-org/ai-gateway";
+import { type PlatformRefusal } from "@instrument-org/ai-gateway/electron";
 import { sleep } from "radashi";
 
 import { type FeatureAvailability } from "../platform-api/contract";
@@ -31,6 +31,9 @@ let lastRefusalAt = 0;
 let lastRefusalRead = 0;
 let readStatus: (() => Promise<{ account: Account }>) | undefined;
 
+/** Who hears each status read recorded (`onHostedFeaturesRecorded`). */
+const recordedListeners = new Set<() => void>();
+
 /**
  * What the platform last said would run, from the last billing status
  * read. Kept per sign-in, so another account's answer never stands in.
@@ -40,6 +43,38 @@ export function recordHostedFeatures(
   account?: Account,
 ) {
   last = { account, features: features ?? {}, token: getToken() };
+  for (const listener of recordedListeners) {
+    listener();
+  }
+}
+
+/** Hears each status read `recordHostedFeatures` records, until the answer is called. */
+export function onHostedFeaturesRecorded(listener: () => void): () => void {
+  recordedListeners.add(listener);
+  return () => {
+    recordedListeners.delete(listener);
+  };
+}
+
+/**
+ * When the next usage window the platform named for this sign-in comes
+ * back, after which `isHostedFeatureAvailable` answers otherwise for its
+ * feature; undefined where none is waited for.
+ */
+export function nextHostedFeatureReset(now = Date.now()): number | undefined {
+  if (!last || last.token !== getToken()) {
+    return undefined;
+  }
+  const resets = Object.values(last.features)
+    .flatMap((availability) =>
+      !availability.available &&
+      availability.code === "usage-limit-exceeded" &&
+      availability.resetsAt
+        ? [Date.parse(availability.resetsAt)]
+        : [],
+    )
+    .filter((at) => at > now);
+  return resets.length > 0 ? Math.min(...resets) : undefined;
 }
 
 /**

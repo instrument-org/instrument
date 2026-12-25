@@ -16,18 +16,21 @@ import {
   vi,
 } from "vitest";
 
-const { env, gpu, prefs, sandbox, userData, workspace } = vi.hoisted(() => ({
-  env: { version: "2.0.0-beta.58" },
-  workspace: { defaultModelURI: undefined as string | undefined },
-  gpu: { fallbackAt: undefined as string | undefined },
-  sandbox: { browser: false, off: undefined as string | undefined },
-  prefs: {
-    countActiveUsers: true,
-    releaseChannel: undefined as string | undefined,
-    runAnyway: false,
-  },
-  userData: { dir: "" },
-}));
+const { env, gpu, host, prefs, sandbox, userData, workspace } = vi.hoisted(
+  () => ({
+    env: { version: "2.0.0-beta.58" },
+    host: { held: false, stoppedAt: undefined as string | undefined },
+    workspace: { defaultModelURI: undefined as string | undefined },
+    gpu: { fallbackAt: undefined as string | undefined },
+    sandbox: { browser: false, off: undefined as string | undefined },
+    prefs: {
+      countActiveUsers: true,
+      releaseChannel: undefined as string | undefined,
+      runAnyway: false,
+    },
+    userData: { dir: "" },
+  }),
+);
 
 vi.mock("electron", () => ({
   app: {
@@ -37,10 +40,39 @@ vi.mock("electron", () => ({
   },
 }));
 // The real check probes this computer's sandbox, which differs by machine.
-vi.mock("@instrument-org/workspace/electron", () => ({
-  nativeSandboxOff: () => sandbox.off,
-}));
+// Once the host process stopped for good, no workspace answers it.
+vi.mock("./workspace-host-client", () => {
+  class WorkspaceNotStartedError extends Error {}
+  return {
+    hostClientNow: () => ({
+      internal: {
+        settings: {
+          sandboxOff: (
+            _input: undefined,
+            options?: { signal?: AbortSignal },
+          ) =>
+            host.held
+              ? // A run whose thread is held answers nothing until the call is let go.
+                new Promise((_resolve, reject) => {
+                  options?.signal?.addEventListener("abort", () => {
+                    reject(new Error("The call was let go"));
+                  });
+                })
+              : host.stoppedAt === undefined
+                ? Promise.resolve(sandbox.off)
+                : Promise.reject(new WorkspaceNotStartedError()),
+        },
+      },
+    }),
+    isWorkspaceNotStarted: (error: unknown) =>
+      error instanceof WorkspaceNotStartedError,
+    WorkspaceNotStartedError,
+  };
+});
 vi.mock("./gpu-drawing", () => ({ gpuFallbackAt: () => gpu.fallbackAt }));
+vi.mock("./workspace-host", () => ({
+  workspaceProcessStoppedAt: () => host.stoppedAt,
+}));
 vi.mock("./relaunch", () => ({ canRelaunch: () => true }));
 vi.mock("./chromium-sandbox", () => ({
   chromiumSandboxOff: () => sandbox.browser,
@@ -119,6 +151,7 @@ describe("notices", () => {
     sandbox.off = undefined;
     sandbox.browser = false;
     gpu.fallbackAt = undefined;
+    host.stoppedAt = undefined;
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     vi.stubEnv("MAIN_VITE_APP_API_BASE_URL", "https://api.example");
@@ -142,7 +175,7 @@ describe("notices", () => {
       platform: process.platform,
       version: "2.0.0-beta.58",
     });
-    expect(notices.listNotices()).toMatchObject([
+    expect(await notices.listNotices()).toMatchObject([
       { id: "2026-10-hello-beta", seen: false },
     ]);
   });
@@ -199,7 +232,7 @@ describe("notices", () => {
         await notices.fetchNotices();
 
         expect(usage(0)).toEqual({ test_source: "test" });
-        expect(notices.listNotices()).toHaveLength(1);
+        expect(await notices.listNotices()).toHaveLength(1);
       },
     );
 
@@ -336,7 +369,7 @@ describe("notices", () => {
 
     const headers = fetchMock.mock.calls[1]?.[1]?.headers;
     expect(headers).toMatchObject({ "if-none-match": '"v1"' });
-    expect(notices.listNotices()).toHaveLength(1);
+    expect(await notices.listNotices()).toHaveLength(1);
   });
 
   it("keeps the last answer when the service can't be reached", async () => {
@@ -347,7 +380,7 @@ describe("notices", () => {
 
     await notices.fetchNotices();
 
-    expect(notices.listNotices()).toHaveLength(1);
+    expect(await notices.listNotices()).toHaveLength(1);
   });
 
   it("skips a notice it can't read and keeps the rest", async () => {
@@ -356,7 +389,9 @@ describe("notices", () => {
 
     await notices.fetchNotices();
 
-    expect(notices.listNotices().map((n) => n.id)).toEqual(["readable"]);
+    expect((await notices.listNotices()).map((n) => n.id)).toEqual([
+      "readable",
+    ]);
   });
 
   it("leaves out dismissed notices and ones past their end, newest first", async () => {
@@ -372,9 +407,9 @@ describe("notices", () => {
     notices.dismissNotice("dismissed");
 
     expect(
-      notices
-        .listNotices(Date.parse("2026-10-10T00:00:00.000Z"))
-        .map((n) => n.id),
+      (await notices.listNotices(Date.parse("2026-10-10T00:00:00.000Z"))).map(
+        (n) => n.id,
+      ),
     ).toEqual(["newer", "older"]);
   });
 
@@ -386,7 +421,7 @@ describe("notices", () => {
     ]);
     await notices.fetchNotices();
 
-    expect(notices.listNotices().map((n) => n.id)).toEqual(["other"]);
+    expect((await notices.listNotices()).map((n) => n.id)).toEqual(["other"]);
     expect(notices.stuckBuildNotice()?.id).toBe("stuck-build-2.0.0-beta.58");
   });
 
@@ -397,7 +432,7 @@ describe("notices", () => {
 
     notices.markNoticesSeen(["2026-10-hello-beta"]);
 
-    expect(notices.listNotices()[0]?.seen).toBe(true);
+    expect((await notices.listNotices())[0]?.seen).toBe(true);
   });
 
   it("lets an important notice toast once, one per launch, and a critical one always", async () => {
@@ -410,22 +445,22 @@ describe("notices", () => {
     ]);
     await notices.fetchNotices();
 
-    expect(notices.claimNoticeToast("quiet")).toBe(false);
-    expect(notices.claimNoticeToast("loud")).toBe(true);
-    expect(notices.claimNoticeToast("also-loud")).toBe(false);
-    expect(notices.claimNoticeToast("louder")).toBe(true);
+    expect(await notices.claimNoticeToast("quiet")).toBe(false);
+    expect(await notices.claimNoticeToast("loud")).toBe(true);
+    expect(await notices.claimNoticeToast("also-loud")).toBe(false);
+    expect(await notices.claimNoticeToast("louder")).toBe(true);
 
     // The next launch gets one more, and never one already toasted.
     notices = await load();
-    expect(notices.claimNoticeToast("loud")).toBe(false);
-    expect(notices.claimNoticeToast("louder")).toBe(false);
-    expect(notices.claimNoticeToast("also-loud")).toBe(true);
+    expect(await notices.claimNoticeToast("loud")).toBe(false);
+    expect(await notices.claimNoticeToast("louder")).toBe(false);
+    expect(await notices.claimNoticeToast("also-loud")).toBe(true);
   });
 
   it("says where to get a build whose web pages are sandboxed", async () => {
     const notices = await load();
     sandbox.browser = true;
-    const [warning] = notices.listNotices();
+    const [warning] = await notices.listNotices();
     expect(warning).toMatchObject({
       action: { label: "Learn more" },
       kind: "security",
@@ -438,24 +473,37 @@ describe("notices", () => {
   it("asks for a restart once each time a run falls back to drawing in software", async () => {
     const notices = await load();
     gpu.fallbackAt = "2026-12-21T19:54:44.000Z";
-    const [slow] = notices.listNotices();
+    const [slow] = await notices.listNotices();
     expect(slow).toMatchObject({
       action: { restart: true },
       severity: "critical",
     });
-    expect(notices.claimNoticeToast(slow?.id ?? "")).toBe(true);
-    expect(notices.claimNoticeToast(slow?.id ?? "")).toBe(false);
+    expect(await notices.claimNoticeToast(slow?.id ?? "")).toBe(true);
+    expect(await notices.claimNoticeToast(slow?.id ?? "")).toBe(false);
 
     gpu.fallbackAt = "2026-12-22T15:00:00.000Z";
-    const [again] = notices.listNotices();
-    expect(notices.claimNoticeToast(again?.id ?? "")).toBe(true);
+    const [again] = await notices.listNotices();
+    expect(await notices.claimNoticeToast(again?.id ?? "")).toBe(true);
+  });
+
+  it("asks for a restart once the workspace's host process stopped for good", async () => {
+    const notices = await load();
+    expect(await notices.listNotices()).toEqual([]);
+    host.stoppedAt = "2026-12-21T19:54:44.000Z";
+    const [stopped] = await notices.listNotices();
+    expect(stopped).toMatchObject({
+      action: { restart: true },
+      severity: "critical",
+      title: "Instrument needs to restart",
+    });
+    expect(await notices.claimNoticeToast(stopped?.id ?? "")).toBe(true);
   });
 
   it("toasts a notice the app makes itself", async () => {
     const notices = await load();
     sandbox.off = "no-bubblewrap";
-    const [warning] = notices.listNotices();
-    expect(notices.claimNoticeToast(warning?.id ?? "")).toBe(true);
+    const [warning] = await notices.listNotices();
+    expect(await notices.claimNoticeToast(warning?.id ?? "")).toBe(true);
   });
   it("cards only the last update this computer launched into, counting from the last one dismissed", async () => {
     const notices = await load();
@@ -471,7 +519,7 @@ describe("notices", () => {
       restarted: false,
       to: "2.0.0-beta.61",
     });
-    expect(notices.listNotices()).toEqual([]);
+    expect(await notices.listNotices()).toEqual([]);
 
     // Running another build, the update no longer describes this one.
     env.version = "2.0.0-beta.60";
@@ -509,7 +557,7 @@ describe("notices", () => {
       to: "2.0.0-beta.108",
     });
 
-    expect(notices.listNotices()).toMatchObject([
+    expect(await notices.listNotices()).toMatchObject([
       {
         body: "You’re still on version 2.0.0-beta.106.",
         kind: "update",
@@ -524,7 +572,7 @@ describe("notices", () => {
       from: "2.0.0-beta.106",
       to: "2.0.0-beta.108",
     });
-    expect(notices.listNotices()).toEqual([]);
+    expect(await notices.listNotices()).toEqual([]);
     expect(notices.updateCard()).toMatchObject({ to: "2.0.0-beta.108" });
   });
 
@@ -538,43 +586,43 @@ describe("notices", () => {
     const notices = await load();
 
     notices.noteDiskSpace([disk(80)]);
-    expect(notices.listNotices()).toEqual([]);
+    expect(await notices.listNotices()).toEqual([]);
 
     notices.noteDiskSpace([disk(3.2)]);
-    const [low] = notices.listNotices();
+    const [low] = await notices.listNotices();
     expect(low).toMatchObject({
       body: "3.2 GB of 500 GB is free. Chats can fail to save files until you free up space.",
       severity: "info",
       title: "Your disk is almost full",
     });
-    expect(notices.claimNoticeToast(low?.id ?? "")).toBe(false);
+    expect(await notices.claimNoticeToast(low?.id ?? "")).toBe(false);
 
     // Still low, and over the line but under twice it: the same notice,
     // with the space as it is now.
     notices.noteDiskSpace([disk(7)]);
-    expect(notices.listNotices()).toMatchObject([
+    expect(await notices.listNotices()).toMatchObject([
       { body: expect.stringContaining("7.0 GB"), id: low?.id },
     ]);
 
     notices.dismissNotice(low?.id ?? "");
     notices.noteDiskSpace([disk(2)]);
-    expect(notices.listNotices()).toEqual([]);
+    expect(await notices.listNotices()).toEqual([]);
 
     // Runs low again later: a new notice, whatever was done with the last.
     notices.noteDiskSpace([disk(12)]);
     vi.useFakeTimers({ now: Date.now() + 60_000, toFake: ["Date"] });
     notices.noteDiskSpace([disk(4)]);
     vi.useRealTimers();
-    expect(notices.listNotices()).toMatchObject([
+    expect(await notices.listNotices()).toMatchObject([
       { title: "Your disk is almost full" },
     ]);
-    expect(notices.listNotices()[0]?.id).not.toBe(low?.id);
+    expect((await notices.listNotices())[0]?.id).not.toBe(low?.id);
   });
 
   it("warns loudly while the agent's programs have no sandbox, and comes back with the next build", async () => {
     const notices = await load();
     sandbox.off = "user-namespaces-closed";
-    const [warning] = notices.listNotices();
+    const [warning] = await notices.listNotices();
     expect(warning).toMatchObject({
       action: { label: "Open Settings", settings: "Permissions" },
       kind: "security",
@@ -582,16 +630,16 @@ describe("notices", () => {
       title: "The sandbox isn’t working on this computer",
     });
     notices.dismissNotice(warning?.id ?? "");
-    expect(notices.listNotices()).toEqual([]);
+    expect(await notices.listNotices()).toEqual([]);
 
     env.version = "2.0.0-beta.59";
-    expect(notices.listNotices()).toHaveLength(1);
+    expect(await notices.listNotices()).toHaveLength(1);
   });
 
   it("warns loudly on Windows when its sandbox can't hold the programs, which still run", async () => {
     const notices = await load();
     sandbox.off = "windows";
-    const [warning] = notices.listNotices();
+    const [warning] = await notices.listNotices();
     expect(warning).toMatchObject({
       action: { label: "Open Settings", settings: "Permissions" },
       body: "Instrument can’t use Windows’ sandbox on this computer, so programs like Python scripts can reach any file you can.",
@@ -600,17 +648,17 @@ describe("notices", () => {
       title: "Programs the agent runs can reach all your files",
     });
     notices.dismissNotice(warning?.id ?? "");
-    expect(notices.listNotices()).toEqual([]);
+    expect(await notices.listNotices()).toEqual([]);
 
     env.version = "2.0.0-beta.59";
-    expect(notices.listNotices()).toHaveLength(1);
+    expect(await notices.listNotices()).toHaveLength(1);
   });
 
   it("quiets the warning once the person chose to run programs anyway", async () => {
     const notices = await load();
     sandbox.off = "no-bubblewrap";
     prefs.runAnyway = true;
-    expect(notices.listNotices()).toMatchObject([
+    expect(await notices.listNotices()).toMatchObject([
       {
         severity: "info",
         title: "Programs the agent runs can reach all your files",
@@ -618,10 +666,24 @@ describe("notices", () => {
     ]);
   });
 
+  it("lists the notices without the sandbox's after a short wait on a run that answers nothing", async () => {
+    const notices = await load();
+    host.held = true;
+    vi.useFakeTimers();
+    try {
+      const listed = notices.listNotices();
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(await listed).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+      host.held = false;
+    }
+  });
+
   it("describes what it found about the sandbox for a report, one problem per cause", async () => {
     const notices = await load();
     sandbox.off = "no-seatbelt";
-    expect(notices.describeCondition("sandbox-off")).toEqual({
+    expect(await notices.describeCondition("sandbox-off")).toEqual({
       fingerprint: "condition:sandbox-off:no-seatbelt",
       found: expect.arrayContaining([
         "sandboxOff: no-seatbelt",
@@ -635,7 +697,7 @@ describe("notices", () => {
       const notices = await load();
       notices.noteStartedOver("/Users/mac-user/Documents/Instrument");
 
-      expect(notices.listNotices()).toMatchObject([
+      expect(await notices.listNotices()).toMatchObject([
         {
           body: expect.stringMatching(
             /^Instrument couldn’t find your chats in “Instrument”, so it started fresh there\. If you deleted its \.instrument folder by mistake, quit Instrument, put the folder back from the .+, and open Instrument again\.$/,
@@ -652,7 +714,7 @@ describe("notices", () => {
       const notices = await load();
       notices.noteChatsLeftBehind(1);
 
-      expect(notices.listNotices()).toMatchObject([
+      expect(await notices.listNotices()).toMatchObject([
         {
           body: "One chat couldn’t be upgraded and isn’t in your list yet. Nothing was lost, and Instrument will try again the next time it opens.",
           severity: "important",
@@ -662,7 +724,7 @@ describe("notices", () => {
 
       notices.noteChatsLeftBehind(3);
 
-      expect(notices.listNotices()).toMatchObject([
+      expect(await notices.listNotices()).toMatchObject([
         {
           body: "3 chats couldn’t be upgraded and aren’t in your list yet. Nothing was lost, and Instrument will try again the next time it opens.",
           title: "Some chats couldn’t be upgraded",
@@ -675,7 +737,7 @@ describe("notices", () => {
       notices.noteChatsLeftBehind(2);
       notices.noteChatsLeftBehind(0);
 
-      expect(notices.listNotices()).toEqual([]);
+      expect(await notices.listNotices()).toEqual([]);
     });
 
     // The conversion runs at every launch, so the same chats left behind
@@ -683,11 +745,11 @@ describe("notices", () => {
     it("stays dismissed while the same chats are left behind", async () => {
       const notices = await load();
       notices.noteChatsLeftBehind(2);
-      notices.dismissNotice(notices.listNotices()[0]?.id ?? "");
+      notices.dismissNotice((await notices.listNotices())[0]?.id ?? "");
 
       notices.noteChatsLeftBehind(2);
 
-      expect(notices.listNotices()).toEqual([]);
+      expect(await notices.listNotices()).toEqual([]);
     });
 
     // A chat that converts while another is left behind is news: the count
@@ -695,11 +757,11 @@ describe("notices", () => {
     it("comes back for a different number of them", async () => {
       const notices = await load();
       notices.noteChatsLeftBehind(2);
-      notices.dismissNotice(notices.listNotices()[0]?.id ?? "");
+      notices.dismissNotice((await notices.listNotices())[0]?.id ?? "");
 
       notices.noteChatsLeftBehind(1);
 
-      expect(notices.listNotices()).toMatchObject([
+      expect(await notices.listNotices()).toMatchObject([
         { title: "One chat couldn’t be upgraded" },
       ]);
     });
@@ -730,12 +792,14 @@ describe("notices", () => {
       workspace.defaultModelURI = claudeOpus;
 
       expect(
-        notices.listNotices().map(({ action, body, severity, title }) => ({
-          action,
-          body,
-          severity,
-          title,
-        })),
+        (await notices.listNotices()).map(
+          ({ action, body, severity, title }) => ({
+            action,
+            body,
+            severity,
+            title,
+          }),
+        ),
       ).toMatchInlineSnapshot(`
         [
           {
@@ -767,9 +831,11 @@ describe("notices", () => {
       workspace.defaultModelURI = claudeOpus;
       notices.noteSignedOut("claude-account", [{ id: "claude-account" }]);
 
-      expect(notices.claimNoticeToast(notices.listNotices()[0]?.id ?? "")).toBe(
-        true,
-      );
+      expect(
+        await notices.claimNoticeToast(
+          (await notices.listNotices())[0]?.id ?? "",
+        ),
+      ).toBe(true);
     });
 
     it("goes once the account is signed in again or removed", async () => {
@@ -777,7 +843,7 @@ describe("notices", () => {
       notices.noteSignedOut("claude-account", [{ id: "claude-account" }]);
       notices.noteSignedOut("claude-account", []);
 
-      expect(notices.listNotices()).toEqual([]);
+      expect(await notices.listNotices()).toEqual([]);
     });
 
     // Each launch reads the account again, so the same answer must not
@@ -785,14 +851,14 @@ describe("notices", () => {
     it("stays dismissed while the account stays signed out, and comes back the next time", async () => {
       const notices = await load();
       notices.noteSignedOut("claude-account", [{ id: "claude-account" }]);
-      notices.dismissNotice(notices.listNotices()[0]?.id ?? "");
+      notices.dismissNotice((await notices.listNotices())[0]?.id ?? "");
 
       notices.noteSignedOut("claude-account", [{ id: "claude-account" }]);
-      expect(notices.listNotices()).toEqual([]);
+      expect(await notices.listNotices()).toEqual([]);
 
       notices.noteSignedOut("claude-account", []);
       notices.noteSignedOut("claude-account", [{ id: "claude-account" }]);
-      expect(notices.listNotices()).toHaveLength(1);
+      expect(await notices.listNotices()).toHaveLength(1);
     });
 
     it("leaves the other type's accounts alone", async () => {

@@ -65,8 +65,6 @@ declare namespace NodeJS {
       INSTRUMENT_VELOPACK_FEED_URL: string | undefined;
       /** scripts/billing-e2e.ts: the internal repo's apps/api checkout. */
       INSTRUMENT_API_DIR: string | undefined;
-      /** `0` keeps the agent's bash interpreter on the main thread instead of its worker. */
-      INSTRUMENT_BASH_WORKER: string | undefined;
       /** Dev only: shrinks every model's context window to this many tokens. */
       INSTRUMENT_CONTEXT_LENGTH_OVERRIDE: string | undefined;
       /** Evals only: treats every model as priced higher from this many prompt tokens. */
@@ -93,6 +91,12 @@ declare namespace NodeJS {
        * developer's application data. See electron-main/lib/diagnostics-dir.ts.
        */
       INSTRUMENT_DIAGNOSTICS_DIR: string | undefined;
+      /**
+       * Development builds only: the port the workspace host process opens
+       * its V8 inspector on, set by `studio-drive boot --inspect-host`. See
+       * electron-main/lib/workspace-host.ts.
+       */
+      INSTRUMENT_INSPECT_HOST: string | undefined;
       /**
        * In a test copy only: how often main reads every process's CPU, in
        * milliseconds, in place of once a minute. See
@@ -195,6 +199,8 @@ declare namespace NodeJS {
       /** Set by Windows: its own folder, such as `C:\Windows`. */
       SystemRoot: string | undefined;
       TARGET_PLATFORM: string | undefined;
+      /** The time zone; the host sets and deletes it to read its zone again (`followTimeZone`). */
+      TZ: string | undefined;
       /** How many threads Node's file I/O pool has; read once, when the pool starts (`thread-pool.ts`). */
       UV_THREADPOOL_SIZE: string | undefined;
       /** scripts/velopack-pack.ts on a test host: the command that signs the files vpk puts, quoted, in place of `{{file}}`, with a stand-in certificate. */

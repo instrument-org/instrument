@@ -9,6 +9,8 @@ import { AbsolutePathSchema } from "../../../schemas/paths";
 import { createMockChatConfig } from "../../../test/helpers/mock-chat-config";
 import { ChatIdSchema } from "../../../schemas/chat-id";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../../workspace-config";
+import { setAppExecPath } from "../../app-exec-path";
+import { programEnv, setProgramSearchPath } from "../../program-search-path";
 import { runtimeLayout } from "../../runtime-dir";
 import { AppManifestSchema } from "../manifest";
 import { prepareLocalServer } from "./local-server";
@@ -89,6 +91,55 @@ describe("prepareLocalServer", () => {
       }),
     );
     expect(fs.readFileSync(path.join(buildConfig, "npmrc"), "utf8")).toBe("");
+  });
+
+  // The server and its install start the person's programs by name, which
+  // the PATH programs run with finds and the launch PATH may not.
+  it("installs and starts a node server with the PATH programs run with", async () => {
+    if (manifest.type !== "mcp-local") {
+      throw new Error("Expected a local app's manifest");
+    }
+    const searchPath = ["/app/bin", "/shell/bin", "/usr/bin"].join(
+      path.delimiter,
+    );
+    setProgramSearchPath(searchPath);
+
+    const prepared = await prepareLocalServer({ manifest, slug: "drafts" });
+
+    expect(prepared.isOk() && prepared.value.env.PATH).toBe(searchPath);
+    // Under the name the environment spells it with (`Path` on Windows).
+    const pathKey =
+      Object.keys(programEnv()).find((name) => name.toUpperCase() === "PATH") ??
+      "PATH";
+    expect(execa).toHaveBeenCalledWith(
+      getWorkspaceConfig().pnpmBinPath,
+      expect.anything(),
+      expect.objectContaining({
+        env: expect.objectContaining({ [pathKey]: searchPath }),
+      }),
+    );
+  });
+
+  // In the workspace's host process, `process.execPath` is Electron's helper
+  // program, so execa's own default for `node` would start that.
+  it("installs and starts a node server with the app's own program", async () => {
+    if (manifest.type !== "mcp-local") {
+      throw new Error("Expected a local app's manifest");
+    }
+    const appProgram = path.join(root, "Instrument");
+    setAppExecPath(appProgram);
+    try {
+      const prepared = await prepareLocalServer({ manifest, slug: "drafts" });
+
+      expect(prepared.isOk() && prepared.value.command).toBe(appProgram);
+      expect(execa).toHaveBeenCalledWith(
+        getWorkspaceConfig().pnpmBinPath,
+        expect.anything(),
+        expect.objectContaining({ node: true, nodePath: appProgram }),
+      );
+    } finally {
+      setAppExecPath(process.execPath);
+    }
   });
 
   // uv would otherwise take a release the minute it is published, and pip

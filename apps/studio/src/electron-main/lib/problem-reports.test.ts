@@ -13,10 +13,10 @@ import { type ChatId } from "@instrument-org/workspace/electron";
 import {
   actionsFeedback,
   chatFeedback,
-  FEEDBACK_LOG_PATH,
   newestRecordsOnly,
   redactedAction,
 } from "./feedback-description";
+import { FEEDBACK_LOG_PATH } from "./feedback-report";
 import { type EndedSession } from "./problem-reports";
 
 // Loaded fresh for each test, so its store opens in that test's folder.
@@ -24,6 +24,7 @@ let reports: typeof import("./problem-reports");
 
 const {
   appAccounts,
+  appConnections,
   chats,
   electronApp,
   preferences,
@@ -35,8 +36,15 @@ const {
 } = vi.hoisted(() => ({
   // The accounts the workspace's apps are signed in as; apps are not ready while it is empty.
   appAccounts: [] as string[],
+  // This computer's sign-ins to apps, which main keeps, by slug.
+  appConnections: {} as Record<string, { account?: string }>,
   // The workspace's chats, and the record folder `chatDir` gives for any of them.
-  chats: { dir: "", ids: [] as string[] },
+  chats: {
+    dir: "",
+    ids: [] as string[],
+    memories: [] as { name: string; text: string }[],
+    stopped: false,
+  },
   electronApp: { isPackaged: true },
   preferences: { sendErrorReportsAutomatically: false },
   publish: vi.fn(),
@@ -55,15 +63,15 @@ const {
 }));
 
 // The worker runs what it is handed here, in the test's own thread.
-vi.mock("./feedback-description", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("./feedback-description")>();
+vi.mock("./feedback-report", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./feedback-report")>();
+  const { describeFeedbackSources } = await import("./feedback-description");
   return {
     ...actual,
     describeInWorker: (
       _start: unknown,
-      sources: Parameters<typeof actual.describeFeedbackSources>[0],
-    ) => actual.describeFeedbackSources(sources),
+      sources: Parameters<typeof describeFeedbackSources>[0],
+    ) => describeFeedbackSources(sources),
   };
 });
 
@@ -71,22 +79,49 @@ vi.mock("./exception-store", () => ({
   listExceptionEvents: () => stored.events,
 }));
 
-vi.mock("@instrument-org/workspace/electron", () => ({
-  chatDir: () => {
-    if (!chats.dir) {
-      throw new Error("No chat in this test");
-    }
-    return chats.dir;
-  },
-  chatIds: () => chats.ids,
-  chatSessions: () => Promise.resolve([]),
-  chatStartedWithApp: () => Promise.resolve(undefined),
-  listMemories: () => Promise.resolve([]),
-  memoryDir: () => "/no-memory",
-  namedAppAccounts: () => Promise.resolve([...appAccounts]),
+/** What every call to the workspace meets while chats are stopped. */
+class ChatsStoppedError extends Error {}
+// The running workspace, as the host client answers for it; while
+// `chats.stopped`, no run answers any call.
+vi.mock("./workspace-host-client", () => ({
+  hostClient: () => ({
+    internal: chats.stopped
+      ? stoppedHost()
+      : {
+          activity: {
+            chatDir: () => {
+              if (!chats.dir) {
+                return Promise.reject(new Error("No chat in this test"));
+              }
+              return Promise.resolve(chats.dir);
+            },
+            chatIds: () => Promise.resolve(chats.ids),
+            chatSessions: () => Promise.resolve([]),
+            memories: () => Promise.resolve(chats.memories),
+            readActions: () => Promise.resolve([]),
+          },
+          appConnections: {
+            namedAppAccounts: () => Promise.resolve([...appAccounts]),
+          },
+          chatInfo: {
+            chatModelURI: () => Promise.resolve(undefined),
+            chatStartedWithApp: () => Promise.resolve(undefined),
+          },
+        },
+  }),
+  isWorkspaceNotStarted: (error: unknown) => error instanceof ChatsStoppedError,
 }));
 
+/** Every group's every call rejecting as no run answers it. */
+function stoppedHost(): unknown {
+  const call = () => Promise.reject(new ChatsStoppedError());
+  return new Proxy({}, { get: () => new Proxy(call, { get: () => call }) });
+}
+
 // `now` is who is known without asking, `later` who asking adds.
+vi.mock("@/electron-main/stores/workspace/app-connections", () => ({
+  appConnectionStore: { list: () => Promise.resolve({ ...appConnections }) },
+}));
 vi.mock("@/electron-main/lib/apps", () => ({
   appsReady: () => appAccounts.length > 0,
 }));
@@ -203,6 +238,10 @@ describe("problem reports", () => {
     electronApp.isPackaged = true;
     return () => {
       appAccounts.length = 0;
+      for (const slug of Object.keys(appConnections)) {
+        delete appConnections[slug];
+      }
+      chats.stopped = false;
       signedIn.later = [];
       signedIn.unknownAccount = false;
       preferences.sendErrorReportsAutomatically = false;
@@ -212,8 +251,8 @@ describe("problem reports", () => {
     };
   });
 
-  it("leaves a session that exited normally out of Help, whatever it survived", () => {
-    ended({
+  it("leaves a session that exited normally out of Help, whatever it survived", async () => {
+    await ended({
       crashRecord: crashEvent(),
       dumps: [MAIN_DUMP, MAIN_DUMP],
       unclean: false,
@@ -222,8 +261,8 @@ describe("problem reports", () => {
     expect(reports.listPendingProblems()).toEqual([]);
   });
 
-  it("calls a session that never exited with a throw on record a crash, titled by the throw", () => {
-    ended({ crashRecord: crashEvent() });
+  it("calls a session that never exited with a throw on record a crash, titled by the throw", async () => {
+    await ended({ crashRecord: crashEvent() });
 
     const [problem] = reports.listPendingProblems();
     expect(problem).toMatchObject({
@@ -243,17 +282,20 @@ describe("problem reports", () => {
       expected: "proxy: http://proxy.corp.example:8080",
       uri: "http://jo:secret@proxy.corp.example:8080",
     },
-  ])("names how the app reaches its server: $expected", ({ expected, uri }) => {
-    systemProxy.uri = uri;
-    ended({ crashRecord: crashEvent() });
+  ])(
+    "names how the app reaches its server: $expected",
+    async ({ expected, uri }) => {
+      systemProxy.uri = uri;
+      await ended({ crashRecord: crashEvent() });
 
-    const [problem] = reports.listPendingProblems();
-    expect(problem?.details).toContain(expected);
-    expect(problem?.details).not.toContain("secret");
-  });
+      const [problem] = reports.listPendingProblems();
+      expect(problem?.details).toContain(expected);
+      expect(problem?.details).not.toContain("secret");
+    },
+  );
 
-  it("calls a session that never exited with only a crash dump a crash, named by its dump", () => {
-    ended({ dumps: [MAIN_DUMP] });
+  it("calls a session that never exited with only a crash dump a crash, named by its dump", async () => {
+    await ended({ dumps: [MAIN_DUMP] });
 
     const [problem] = reports.listPendingProblems();
     expect(problem).toMatchObject({
@@ -265,7 +307,7 @@ describe("problem reports", () => {
     );
   });
 
-  it("keeps native crashes apart by the process, exception and module in their dumps", () => {
+  it("keeps native crashes apart by the process, exception and module in their dumps", async () => {
     const gpu = {
       at: 2_000,
       exceptionCode: "0x80000003",
@@ -273,9 +315,9 @@ describe("problem reports", () => {
       pid: 51,
       processType: "gpu-process",
     };
-    ended({ dumps: [MAIN_DUMP] });
-    ended({ dumps: [gpu] });
-    ended({ dumps: [{ at: 3_000 }] });
+    await ended({ dumps: [MAIN_DUMP] });
+    await ended({ dumps: [gpu] });
+    await ended({ dumps: [{ at: 3_000 }] });
 
     const fingerprints = reports
       .listPendingProblems()
@@ -285,8 +327,8 @@ describe("problem reports", () => {
     expect(fingerprints).toContain(reports.fingerprintOf("native", "crash"));
   });
 
-  it("leaves a later launch's startup crash out of the session it came after", () => {
-    ended({
+  it("leaves a later launch's startup crash out of the session it came after", async () => {
+    await ended({
       dumps: [
         {
           ...MAIN_DUMP,
@@ -307,8 +349,8 @@ describe("problem reports", () => {
     );
   });
 
-  it("calls a session that never exited with nothing on record a hang", () => {
-    ended({});
+  it("calls a session that never exited with nothing on record a hang", async () => {
+    await ended({});
 
     expect(reports.listPendingProblems()[0]).toMatchObject({
       kind: "hang",
@@ -316,12 +358,12 @@ describe("problem reports", () => {
     });
   });
 
-  it("puts a window that crashed in Help once a launch for each kind of crash", () => {
+  it("puts a window that crashed in Help once a launch for each kind of crash", async () => {
     const windowEvent = (module: string) => ({
       ...crashEvent(),
       fingerprint: `window-${module}`,
     });
-    const crash = (module: string) => {
+    const crash = (module: string) =>
       reports.recordWindowCrash({
         dump: {
           at: 1_000,
@@ -333,11 +375,10 @@ describe("problem reports", () => {
         event: windowEvent(module),
         reason: "crashed",
       });
-    };
 
-    crash("Electron Framework");
-    crash("Electron Framework");
-    crash("libGLESv2.dylib");
+    await crash("Electron Framework");
+    await crash("Electron Framework");
+    await crash("libGLESv2.dylib");
 
     const pending = reports.listPendingProblems();
     expect(
@@ -361,6 +402,48 @@ describe("problem reports", () => {
     );
   });
 
+  it("puts a workspace host process that crashed in Help once a launch for each cause, with its last lines", async () => {
+    const crash = (reason: string) =>
+      reports.recordHostCrash({
+        exitCode: null,
+        lines: [
+          "<--- Last few GCs --->",
+          "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory",
+        ],
+        reason,
+        run: 2,
+      });
+
+    await crash("oom");
+    await crash("oom");
+    await crash("unresponsive");
+
+    const pending = reports.listPendingProblems();
+    expect(
+      pending.map(({ count, fingerprint, title }) => ({
+        count,
+        fingerprint,
+        title,
+      })),
+    ).toEqual([
+      {
+        count: 1,
+        fingerprint: "crash:workspace-host:oom",
+        title: "Instrument ran into a problem (oom)",
+      },
+      {
+        count: 1,
+        fingerprint: "crash:workspace-host:unresponsive",
+        title: "Instrument stopped responding",
+      },
+    ]);
+    expect(pending[0]).toMatchObject({ hostOnly: true, kind: "crash" });
+    expect(pending[0]?.details).toContain("workspaceProcessEnded: oom, run 2");
+    expect(pending[0]?.details).toContain(
+      "Last workspace process lines:\n<--- Last few GCs --->\nFATAL ERROR: Reached heap limit",
+    );
+  });
+
   it("holds back the report of a run that is still slow until the app has restarted", async () => {
     const listeners = new Map<string, () => void>();
     let compositing = "enabled";
@@ -380,7 +463,7 @@ describe("problem reports", () => {
     compositing = "disabled_software";
     listeners.get("gpu-info-update")?.();
 
-    reports.recordSlowdown({ ...crashEvent(), fingerprint: "slow" });
+    await reports.recordSlowdown({ ...crashEvent(), fingerprint: "slow" });
 
     expect(publish).toHaveBeenCalledWith("notices.updated", null);
     expect(await reports.pendingProblemsAsShown()).toEqual([]);
@@ -416,15 +499,15 @@ describe("problem reports", () => {
     expect(problem?.details).toContain("failed: database is locked");
   });
 
-  it("calls a session that never exited while frozen one that stopped responding, apart from other hangs", () => {
+  it("calls a session that never exited while frozen one that stopped responding, apart from other hangs", async () => {
     const freeze = {
       cpu: { system: 1, user: 99 },
       frozenMs: 42_000,
       startedAt: Date.parse("2026-11-14T12:00:00.000Z"),
       starvedMs: 0,
     };
-    ended({ crashRecord: crashEvent(), dumps: [MAIN_DUMP], freeze });
-    ended({});
+    await ended({ crashRecord: crashEvent(), dumps: [MAIN_DUMP], freeze });
+    await ended({});
 
     const [frozen, hang] = reports.listPendingProblems();
     expect(frozen).toMatchObject({
@@ -440,9 +523,9 @@ describe("problem reports", () => {
     expect(frozen?.details).not.toContain("The error:");
   });
 
-  it("records a freeze in development too, where its marker says the session really froze", () => {
+  it("records a freeze in development too, where its marker says the session really froze", async () => {
     electronApp.isPackaged = false;
-    ended({
+    await ended({
       freeze: {
         cpu: { system: 0, user: 0 },
         frozenMs: 12_000,
@@ -456,17 +539,17 @@ describe("problem reports", () => {
     ]);
   });
 
-  it("leaves a hang out of Help in development, where stopping the dev server ends every session", () => {
+  it("leaves a hang out of Help in development, where stopping the dev server ends every session", async () => {
     electronApp.isPackaged = false;
-    ended({});
-    ended({ dumps: [MAIN_DUMP] });
+    await ended({});
+    await ended({ dumps: [MAIN_DUMP] });
 
     expect(reports.listPendingProblems()).toMatchObject([{ kind: "crash" }]);
   });
 
-  it("counts the same crash again instead of listing it twice", () => {
-    ended({ crashRecord: crashEvent(), endedAt: 1_000 });
-    ended({
+  it("counts the same crash again instead of listing it twice", async () => {
+    await ended({ crashRecord: crashEvent(), endedAt: 1_000 });
+    await ended({
       crashRecord: crashEvent(
         THROW.replace("1:18234", "1:18990").replace("Bq3k9xZa", "Lm22pQrT"),
       ),
@@ -478,8 +561,8 @@ describe("problem reports", () => {
     ]);
   });
 
-  it("takes a problem off the list once it's sent or dismissed", () => {
-    ended({});
+  it("takes a problem off the list once it's sent or dismissed", async () => {
+    await ended({});
     const [problem] = reports.listPendingProblems();
 
     reports.clearPendingProblem(problem?.fingerprint ?? "");
@@ -488,7 +571,7 @@ describe("problem reports", () => {
     expect(publish).toHaveBeenCalledWith("problems.updated", null);
   });
 
-  it("carries the crash's event first, then the other recent problems", () => {
+  it("carries the crash's event first, then the other recent problems", async () => {
     const other = crashEvent(
       "x: y\n    at render (/Applications/Instrument.app/Contents/Resources/app.asar/out/main/index.js:1:1)",
       "Cannot render",
@@ -496,7 +579,7 @@ describe("problem reports", () => {
     stored.events = [other];
     const crash = crashEvent();
 
-    ended({ crashRecord: crash });
+    await ended({ crashRecord: crash });
 
     const [problem] = reports.listPendingProblems();
     expect(problem?.fingerprint).toBe(`crash:${crash.fingerprint}`);
@@ -512,7 +595,7 @@ describe("problem reports", () => {
     stored.events = [];
   });
 
-  it("leaves out the oldest events until the report fits", () => {
+  it("leaves out the oldest events until the report fits", async () => {
     const huge = (index: number) => ({
       ...crashEvent(THROW, `big ${index}`),
       data: { blob: "x".repeat(400_000) },
@@ -521,7 +604,7 @@ describe("problem reports", () => {
     });
     stored.events = [1, 2, 3, 4, 5, 6].map(huge);
 
-    const { details, events } = reports.describeProblem({
+    const { details, events } = await reports.describeProblem({
       surface: "help-menu",
     });
 
@@ -546,11 +629,12 @@ describe("problem reports", () => {
     listeners.get("gpu-info-update")?.();
 
     const line = "drawing: on the GPU";
-    expect(reports.describeProblem({ surface: "help-menu" }).details).toContain(
-      line,
-    );
     expect(
-      reports.describeProblem({ ended: "crashed", surface: "crash" }).details,
+      (await reports.describeProblem({ surface: "help-menu" })).details,
+    ).toContain(line);
+    expect(
+      (await reports.describeProblem({ ended: "crashed", surface: "crash" }))
+        .details,
     ).not.toContain(line);
     const { diagnostics } = await reports.describeFeedback(undefined);
     expect(
@@ -559,12 +643,28 @@ describe("problem reports", () => {
     ).toContain('"drawing": "on the GPU"');
   });
 
-  it("writes the home folder as ~ in what it sends", () => {
+  it("describes feedback while chats are stopped, leaving out what only a run of the workspace reads", async () => {
+    chats.stopped = true;
+    try {
+      const { diagnostics } = await reports.describeFeedback(
+        "2026-11-17-names-zbe0" as ChatId,
+      );
+      expect(
+        diagnostics.files.some(
+          (each) => each.path === "diagnostics/about.json",
+        ),
+      ).toBe(true);
+    } finally {
+      chats.stopped = false;
+    }
+  });
+
+  it("writes the home folder as ~ in what it sends", async () => {
     const event = crashEvent(
       THROW,
       `ENOENT: open '${os.homedir()}/Documents/notes.md'`,
     );
-    const { details } = reports.describeProblem({
+    const { details } = await reports.describeProblem({
       lead: event,
       surface: "route-error",
     });
@@ -573,13 +673,13 @@ describe("problem reports", () => {
     expect(details).not.toContain(os.homedir());
   });
 
-  it("takes the person and any secret out of the details and the events", () => {
+  it("takes the person and any secret out of the details and the events", async () => {
     const token = `ghp_${"aB3dE5gH7j".repeat(3)}aB3dE5`;
     const event = crashEvent(
       THROW,
       `Sync for Sam Rivera <sam.rivera@example.com> failed with ${token}`,
     );
-    const { details, events } = reports.describeProblem({
+    const { details, events } = await reports.describeProblem({
       lead: event,
       surface: "route-error",
     });
@@ -592,7 +692,7 @@ describe("problem reports", () => {
 
   it("takes an account learned after launch out of a waiting problem, in what Help shows", async () => {
     const message = "Sync for Robin Okafor <robin@example.org> failed";
-    ended({ crashRecord: crashEvent(THROW, message) });
+    await ended({ crashRecord: crashEvent(THROW, message) });
     // Recorded before the account was known, so it is still there on disk.
     expect(reports.listPendingProblems()[0]?.details).toContain(
       "robin@example.org",
@@ -611,7 +711,7 @@ describe("problem reports", () => {
   it("takes the accounts the apps are signed in as out of an error report", async () => {
     appAccounts.push("ops@acme.example", "robin-handle");
     const message = "Post as robin-handle for ops@acme.example failed";
-    ended({ crashRecord: crashEvent(THROW, message) });
+    await ended({ crashRecord: crashEvent(THROW, message) });
 
     const expected = "Post as [account] for [email] failed";
     const [shown] = await reports.pendingProblemsAsShown();
@@ -620,7 +720,7 @@ describe("problem reports", () => {
     expect(shown?.events?.[0]?.exceptions.at(-1)?.value).toBe(expected);
     expect(await reports.reportTitleAsSent(message)).toBe(expected);
     const { accounts, people } = await reports.reportAccounts();
-    const { details } = reports.describeProblem({
+    const { details } = await reports.describeProblem({
       accounts,
       lead: crashEvent(THROW, message),
       people,
@@ -629,13 +729,42 @@ describe("problem reports", () => {
     expect(details).toContain(expected);
   });
 
+  it.each([
+    {
+      name: "this computer's sign-ins",
+      before: () => {
+        appConnections.slack = { account: "robin-handle" };
+        appConnections.gmail = { account: "ops@acme.example" };
+        return Promise.resolve();
+      },
+    },
+    {
+      name: "the accounts the host last named",
+      before: async () => {
+        await reports.reportAccounts();
+      },
+    },
+  ])(
+    "takes the apps' accounts out of an error report while chats are stopped, from $name",
+    async ({ before }) => {
+      appAccounts.push("ops@acme.example", "robin-handle");
+      await before();
+      chats.stopped = true;
+      const message = "Post as robin-handle for ops@acme.example failed";
+
+      expect(await reports.reportTitleAsSent(message)).toBe(
+        "Post as [account] for [email] failed",
+      );
+    },
+  );
+
   it("sends a waiting problem automatically as Help would show it", async () => {
     const send = vi.fn((_url: URL, _init: RequestInit) =>
       Promise.resolve(Response.json({ id: "r1" })),
     );
     vi.stubGlobal("fetch", send);
     preferences.sendErrorReportsAutomatically = true;
-    ended({
+    await ended({
       crashRecord: crashEvent(THROW, "Sync for robin@example.org failed"),
     });
     signedIn.later = [{ email: "robin@example.org" }];
@@ -655,7 +784,7 @@ describe("problem reports", () => {
     );
     vi.stubGlobal("fetch", send);
     preferences.sendErrorReportsAutomatically = true;
-    ended({ crashRecord: crashEvent(), previousVersion: "2.0.4" });
+    await ended({ crashRecord: crashEvent(), previousVersion: "2.0.4" });
 
     await reports.sendPendingAutomatically();
 
@@ -748,7 +877,7 @@ describe("problem reports", () => {
     vi.stubGlobal("fetch", send);
     preferences.sendErrorReportsAutomatically = true;
     signedIn.unknownAccount = true;
-    ended({ crashRecord: crashEvent() });
+    await ended({ crashRecord: crashEvent() });
 
     await reports.sendPendingAutomatically();
 
@@ -813,6 +942,20 @@ describe("feedback", () => {
       fs.rmSync(chats.dir, { force: true, recursive: true });
       chats.dir = "";
       chats.ids = [];
+      stored.events = [];
+    }
+  });
+
+  it("leaves the workspace's memories out of the diagnostics", async () => {
+    const text = "Water the tomatoes before the heat comes";
+    chats.memories = [{ name: "garden-watering", text }];
+    stored.events = [crashEvent(THROW, `Couldn’t save ${text}`)];
+    try {
+      const { diagnostics } = await reports.describeFeedback(undefined);
+      expect(JSON.stringify(diagnostics.events)).not.toContain(text);
+      expect(JSON.stringify(diagnostics.events)).toContain("[memory-1 text]");
+    } finally {
+      chats.memories = [];
       stored.events = [];
     }
   });

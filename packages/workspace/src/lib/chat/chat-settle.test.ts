@@ -18,10 +18,10 @@ import { setWorkspaceActorRef } from "../workspace-actor-ref";
 import {
   chatById,
   markChatRead,
-  settleIsNews,
   startChatSettle,
   startChatUnreadOnSettle,
 } from "./chats";
+import { settleIsNews } from "./settle-is-news";
 import { askActionsFor } from "./ask-actions";
 import { noteTasksInterruptedByQuit, startChatWake, wakeAskers } from "./wake";
 import { hasWakeOnItsWay } from "./wake-queue";

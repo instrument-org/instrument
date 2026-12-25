@@ -24,6 +24,7 @@ import {
   type LayoutTab,
   type ListedGroup,
 } from "../../src/schemas/group-layout";
+import { decodePng } from "../../src/lib/pictures/png";
 import { AbsolutePathSchema } from "../../src/schemas/paths";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
 import { StoreId } from "../../src/schemas/store-id";
@@ -766,13 +767,13 @@ export function createStandInWindow(chrome?: SharedChrome) {
     return tab?.kind === "page" ? tab : undefined;
   };
 
-  /** Takes the case's picture, the frame and its blanking both done when it was captured. */
+  /** Gives the case's picture, blanked as the app blanked it when it was captured, as the pixels main gives. */
   const camera: WindowCamera = {
     capture: () =>
+      Promise.resolve(picture === undefined ? undefined : { frameId: "frame" }),
+    frame: () =>
       Promise.resolve(
-        picture === undefined
-          ? undefined
-          : { masked: () => picture ?? Buffer.alloc(0) },
+        picture === undefined ? undefined : { ...decodePng(picture), scale: 1 },
       ),
     pageShows: () => Promise.resolve(undefined),
   };

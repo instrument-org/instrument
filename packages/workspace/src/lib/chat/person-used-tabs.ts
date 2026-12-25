@@ -1,6 +1,7 @@
 import ms from "ms";
 
 import { type BrowserTargetId } from "../../types";
+import { onTargetDestroyed } from "../browser-events";
 import { updateChatState } from "../chat-record";
 import { chatDir, resolveChat } from "../record-folders";
 import { namedTabOfPage } from "../tab-activity";
@@ -149,7 +150,7 @@ function watch(page: BrowserTargetId, id: string): boolean {
   if (known) {
     return true;
   }
-  getWorkspaceConfig().browser.onTargetDestroyed(page, () => {
+  onTargetDestroyed(getWorkspaceConfig().browser, page, () => {
     const tab = watched.get(page) ?? id;
     noted.delete(tab);
     pending.delete(tab);

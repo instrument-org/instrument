@@ -1148,9 +1148,9 @@ export async function runEvals(
   };
   const appsConfig = {
     ...memoryApps,
-    disconnect: (slug: string) => {
+    forget: (slug: string) => {
       savedKeys.delete(slug);
-      return memoryApps.disconnect(slug);
+      return memoryApps.forget(slug);
     },
     getCredentials: (slug: string) =>
       Promise.resolve(savedKeys.get(slug) ?? []),

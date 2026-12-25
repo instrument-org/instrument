@@ -33,6 +33,7 @@ import {
   isServedByApp,
 } from "../apps/catalog";
 import {
+  disconnectApp,
   nameAppAccount,
   readConnection,
   recordSiteSeen,
@@ -429,12 +430,7 @@ function listByCategory(entries: AppCatalogEntry[]) {
 
 async function runDisconnect(slug: string) {
   const app = await requireApp(slug, { connected: false });
-  for (const each of [
-    app.slug,
-    ...(app.ways ?? []).map((way) => waySlug(app.slug, way)),
-  ]) {
-    await getWorkspaceConfig().apps.disconnect(each);
-  }
+  await disconnectApp(app.slug);
   return ok(
     `Disconnected ${app.slug}. It stays set up; ${TOOL_NAMES.connectApp} asks the user again.\n`,
   );
@@ -701,7 +697,7 @@ async function signOutWhereReachChanged(
   if (keys.length === 0 && connection === undefined && tokens === undefined) {
     return "";
   }
-  await apps.disconnect(slug);
+  await disconnectApp(slug);
   return ` It connects ${endpointOf(after) === endpointOf(before) ? "another way" : "somewhere else"} now, so the key or sign-in it had is cleared and the user signs in again: ask with ${TOOL_NAMES.connectApp}.`;
 }
 

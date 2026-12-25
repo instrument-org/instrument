@@ -10,7 +10,11 @@ import {
   localDevicesDir,
   settleRecordsCopies,
 } from "../local-records/held-copies";
-import { publishAppSignIns, recordConnection } from "./connection";
+import {
+  disconnectApp,
+  publishAppSignIns,
+  recordConnection,
+} from "./connection";
 import { findAppIcon, setAppIcon } from "./icon";
 import { AppManifestSchema, AppSlugSchema, setupHash } from "./manifest";
 import {
@@ -549,5 +553,39 @@ describe("each computer's sign-ins", () => {
     expect(await publishedOn(here)).toBeUndefined();
     expect(await publishedOn(other)).toBeUndefined();
     expect((await signInsElsewhere(here)).has("drafts-2")).toBe(true);
+  });
+
+  it("go from this computer when it disconnects the app, leaving the others'", async () => {
+    const { deviceId } = getWorkspaceConfig();
+    await seedApp("drafts", { name: "Drafts", setup: drafts });
+    await recordConnection("drafts", { status: "connected" });
+    await publishSignIn(other, "drafts", standing);
+    expect(await publishedOn(deviceId)).toMatchObject({ status: "connected" });
+
+    await disconnectApp("drafts");
+
+    expect(await publishedOn(deviceId)).toBeUndefined();
+    expect(await publishedOn(other)).toMatchObject({ status: "connected" });
+  });
+
+  it("are taken back at launch where an earlier build's disconnect left them, keeping the app listed", async () => {
+    const { apps, deviceId } = getWorkspaceConfig();
+    // Connected under a build before the `connected/` mark.
+    await seedApp("drafts", { name: "Drafts", setup: drafts });
+    await publishSignIn(deviceId, "drafts", standing);
+    await publishSignIn(other, "drafts", { ...standing, status: "failed" });
+    // One this computer still has a record for.
+    await publishSignIn(deviceId, "held", standing);
+    await apps.connections.set("held", { ...standing, status: "connected" });
+
+    await publishAppSignIns();
+    await apps.connections.remove("held");
+
+    expect([...(await appsStore()).entries(`sign-in/`).keys()]).toEqual([
+      `sign-in/${other}/drafts`,
+      `sign-in/${deviceId}/held`,
+    ]);
+    const app = (await loadApp("drafts"))._unsafeUnwrap();
+    expect(app.neverConnected).toBeUndefined();
   });
 });

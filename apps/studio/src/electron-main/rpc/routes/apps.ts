@@ -76,6 +76,7 @@ import {
   addServicesToSetUp,
   APP_NAME_MAX_LENGTH,
   AppRenameRefused,
+  disconnectApp,
   dropServiceToSetUp,
   listApps,
   listMcpTools,
@@ -151,7 +152,6 @@ import {
   appOAuthRedirectUrl,
   appOAuthRelayUrl,
   appOAuthTokenUrl,
-  disconnectApp,
 } from "../../lib/apps";
 import {
   AppStatusSchema,

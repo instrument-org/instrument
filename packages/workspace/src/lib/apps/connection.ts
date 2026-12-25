@@ -12,8 +12,9 @@ import { z } from "zod";
 
 import { getWorkspaceConfig } from "../workspace-config";
 import { commandSignInFor } from "./command-sign-ins";
-import { appChanged } from "./changed";
+import { type AppEvent, appChanged } from "./changed";
 import { catalogEntryForApp } from "./catalog";
+import { waySlug } from "./app-ways";
 import {
   type AppConnectionStatus,
   AppConnectionStatusSchema,
@@ -33,6 +34,8 @@ import {
   setAppAccount,
   markConnected,
   shareConnectedApp,
+  signInsPublishedBy,
+  unpublishSignIn,
 } from "./store";
 
 export type { AppConnectionStatus };
@@ -373,6 +376,30 @@ export async function recordConnection(
 }
 
 /**
+ * Takes an app's key, tokens and connection away on this computer, leaving
+ * the app set up, takes back what the workspace's other computers read of
+ * it, and tells the window and the chat.
+ */
+export async function disconnectApp(
+  slug: string,
+  {
+    event = "disconnected",
+  }: {
+    /** Whether the app goes too, which the note to the chat says. */
+    event?: Extract<AppEvent, "disconnected" | "removed">;
+  } = {},
+): Promise<void> {
+  const { apps, deviceId } = getWorkspaceConfig();
+  const app = await loadApp(slug);
+  const ways = app.isOk() ? (app.value.ways ?? []) : [];
+  for (const each of [slug, ...ways.map((way) => waySlug(slug, way))]) {
+    await apps.forget(each);
+    await unpublishSignIn(deviceId, each);
+  }
+  await appChanged(slug, { event });
+}
+
+/**
  * Records the steps with no check that the person took, leaving how the app
  * stands as it is. An app with no record on this computer gets the one a new
  * app of its kind starts with.
@@ -463,10 +490,15 @@ function startingStatus(manifest: AppManifest): AppConnectionStatus {
  * Writes where every app in the store stands on this computer, for the other
  * computers to read: at launch, since a record written by a build before
  * this one was never published. A connection an earlier build recorded is
- * moved onto its manifest's digest first (`repinConnection`).
+ * moved onto its manifest's digest first (`repinConnection`), and what this
+ * computer published of an app it has no connection record for is taken back,
+ * which an earlier build's disconnect left there.
  */
 export async function publishAppSignIns(): Promise<void> {
   const config = getWorkspaceConfig();
+  for (const slug of await signInsPublishedBy(config.deviceId)) {
+    await unpublishSignIn(config.deviceId, slug);
+  }
   const connections = await config.apps.connections.list();
   const { apps } = await listApps();
   for (const app of apps) {

@@ -31,7 +31,6 @@ import {
   appChanged,
   appUpdateEnded,
   pendingMcpOAuthSlug,
-  waySlug,
   type WorkspaceConfig,
 } from "@instrument-org/workspace/electron";
 
@@ -152,7 +151,11 @@ function relayApiBase(): string {
 export function createAppsConfig(): WorkspaceConfig["apps"] {
   return {
     connections: appConnectionStore,
-    disconnect: disconnectApp,
+    forget: async (slug) => {
+      removeAppCredentials(slug);
+      clearAppOAuth(slug);
+      await appConnectionStore.remove(slug);
+    },
     getCredentials: (slug) => Promise.resolve(getAppCredentials(slug)),
     oauth: {
       redirectUrl: appOAuthRedirectUrl,
@@ -161,29 +164,6 @@ export function createAppsConfig(): WorkspaceConfig["apps"] {
       store: appOAuthStore,
     },
   };
-}
-
-/**
- * Take an app's key, tokens, and connection away, leaving the app set up,
- * and tell both the window and the chat.
- */
-export async function disconnectApp(
-  slug: string,
-  {
-    event = "disconnected",
-  }: {
-    /** Whether the app goes too, which the note to the chat says. */
-    event?: "disconnected" | "removed";
-  } = {},
-): Promise<void> {
-  const app = await loadApp(slug);
-  const ways = app.isOk() ? (app.value.ways ?? []) : [];
-  for (const each of [slug, ...ways.map((way) => waySlug(slug, way))]) {
-    removeAppCredentials(each);
-    clearAppOAuth(each);
-    await appConnectionStore.remove(each);
-  }
-  await appChanged(slug, { event });
 }
 
 /** How a sign-in that came back to the app callback ended, for its page. */

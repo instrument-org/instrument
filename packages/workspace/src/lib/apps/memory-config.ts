@@ -32,7 +32,7 @@ export function createMemoryAppsConfig({
         return Promise.resolve();
       },
     },
-    disconnect: (slug) => {
+    forget: (slug) => {
       keys.delete(slug);
       connections.delete(slug);
       return Promise.resolve();

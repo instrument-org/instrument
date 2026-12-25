@@ -373,16 +373,21 @@ function hasConnected(workspace: SyncedStore, slug: string): boolean {
 
 /** Records that the app has connected or was added, once: what keeps it listed should its sign-in lapse everywhere later. */
 export async function markConnected(slug: AppSlug): Promise<void> {
-  const key = `${CONNECTED_PREFIX}${splitWay(slug).app}`;
   await writeApps((store) => ({
-    // Only for an app the workspace has: one kept here alone has nothing
-    // to mark yet.
-    ops:
-      store.get(key) === undefined && store.get(appKey(slug)) !== undefined
-        ? [{ key, t: "set" as const, value: { at: Date.now() } }]
-        : [],
+    ops: connectedMark(store, slug),
     result: undefined,
   }));
+}
+
+/**
+ * The write that marks an app as having connected, where nothing has yet and
+ * the workspace has the app: one kept here alone has nothing to mark.
+ */
+function connectedMark(store: SyncedStore, slug: AppSlug): SyncedOp[] {
+  const key = `${CONNECTED_PREFIX}${splitWay(slug).app}`;
+  return store.get(key) === undefined && store.get(appKey(slug)) !== undefined
+    ? [{ key, t: "set", value: { at: Date.now() } }]
+    : [];
 }
 
 /** One app by its id. */
@@ -996,6 +1001,45 @@ export async function publishSignIn(
       return;
     }
     await store.apply([{ key, t: "set", value: standing }]);
+  });
+}
+
+/** The apps this computer has published a standing for, by slug. */
+export async function signInsPublishedBy(device: DeviceId): Promise<string[]> {
+  const prefix = signInKey(device, "");
+  return [...(await appsStore()).entries(prefix).keys()].map((key) =>
+    key.slice(prefix.length),
+  );
+}
+
+/**
+ * Takes back where an app stands on this computer where the computer has no
+ * connection record for it, and does nothing where it has one. A standing that says connected may be all that
+ * says the app ever was (`hasConnected`), so the app is marked first and
+ * stays listed.
+ */
+export async function unpublishSignIn(
+  device: DeviceId,
+  slug: string,
+): Promise<void> {
+  const key = signInKey(device, slug);
+  const store = await appsStore();
+  await store.exclusive(async () => {
+    const { connections } = getWorkspaceConfig().apps;
+    if (
+      store.get(key) === undefined ||
+      (await connections.get(slug)) !== undefined
+    ) {
+      return;
+    }
+    const app = AppSlugSchema.safeParse(slug);
+    const wasConnected =
+      PublishedSignInSchema.safeParse(store.get(key)).data?.status ===
+      "connected";
+    await store.apply([
+      ...(app.success && wasConnected ? connectedMark(store, app.data) : []),
+      { key, t: "del" },
+    ]);
   });
 }
 

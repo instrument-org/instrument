@@ -320,8 +320,8 @@ export {
  */
 export interface WorkspaceAppsConfig {
   connections: AppConnectionStore;
-  /** Take an app's credential, tokens, and connection away, and tell the UI. */
-  disconnect: (slug: string) => Promise<void>;
+  /** Take away an app's keys, tokens and connection on this computer; `disconnectApp` says so. */
+  forget: (slug: string) => Promise<void>;
   /**
    * The app's stored keys, each with the origin it was saved for. The
    * workspace sends a key only to that origin.

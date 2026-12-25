@@ -150,7 +150,7 @@ export {
   namedAppAccounts,
   signInsOn,
 } from "./lib/apps/elsewhere";
-export { publishAppSignIns } from "./lib/apps/connection";
+export { disconnectApp, publishAppSignIns } from "./lib/apps/connection";
 export { appHomeFor, appSiteFor } from "./lib/apps/site";
 export {
   DIRECTORY_ICON_FILE_PATTERN,

@@ -1,4 +1,4 @@
-description: "Cache large binary downloads (electron, dugite, ffmpeg, uutils) and the built Mac bridge to skip redoing them on repeated runs"
+description: "Cache large binary downloads (electron, dugite, ffmpeg, uutils, gawk, jq, sed, sqlite3, uv, 7-Zip, MXC) and the built Mac bridge to skip redoing them on repeated runs"
 name: "Setup binary caches"
 
 # Every cache here and in prepare is saved only on main, and only restored
@@ -91,6 +91,48 @@ runs:
       with:
         key: data-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/scripts/download-data-tools.ts') }}
         path: apps/studio/resources/data-tools
+
+    # download-uv.ts, download-7zip.ts and download-mxc.ts pin each download by
+    # sha256 and skip when the vendored folder's marker matches, so each folder
+    # is its own cache. MXC is vendored on Windows alone.
+    - if: github.ref == 'refs/heads/main'
+      name: Cache uv binary
+      uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: uv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/scripts/download-uv.ts') }}
+        path: apps/studio/resources/uv
+    - if: github.ref != 'refs/heads/main'
+      name: Cache uv binary
+      uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: uv-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/scripts/download-uv.ts') }}
+        path: apps/studio/resources/uv
+
+    - if: github.ref == 'refs/heads/main'
+      name: Cache 7-Zip binary
+      uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: 7zip-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/scripts/download-7zip.ts') }}
+        path: apps/studio/resources/7zip
+    - if: github.ref != 'refs/heads/main'
+      name: Cache 7-Zip binary
+      uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: 7zip-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/scripts/download-7zip.ts') }}
+        path: apps/studio/resources/7zip
+
+    - if: runner.os == 'Windows' && github.ref == 'refs/heads/main'
+      name: Cache MXC launcher
+      uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: mxc-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/scripts/download-mxc.ts') }}
+        path: apps/studio/resources/mxc
+    - if: runner.os == 'Windows' && github.ref != 'refs/heads/main'
+      name: Cache MXC launcher
+      uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+      with:
+        key: mxc-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/studio/scripts/download-mxc.ts') }}
+        path: apps/studio/resources/mxc
 
     # The Mac bridge's built products. build-mac-helper.ts skips the build
     # when their fingerprint matches what they would be built from, toolchain

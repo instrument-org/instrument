@@ -17,8 +17,8 @@ import {
 import { useSetAtom } from "jotai";
 import { createElement } from "react";
 
-import { trashChat } from "./chat-actions";
 import { type Chat, type Project } from "./chats";
+import { deleteChatNow, putChatBackNow } from "./delete-chat";
 import { type ProjectMarkSpec } from "./project-mark";
 import { toastWithUndo } from "./undo-offers";
 
@@ -51,10 +51,10 @@ export interface ProjectDeleteChoice {
 }
 
 /**
- * Deletes a project as its sheet was answered: it is retired, and its
- * folder and the chats picked go to the Trash. The toast after it offers
- * one Undo, which puts the project back in the menus and whatever went to
- * the Trash back where it was.
+ * Deletes a project as its sheet was answered: it is retired, its folder
+ * goes to the Trash, and the chats picked are deleted. The toast after it
+ * offers one Undo, which puts the project back in the menus, the folder back
+ * where it was and the chats back in the lists.
  */
 export function useDeleteProjectNow(): (
   project: ProjectToDelete,
@@ -107,39 +107,39 @@ async function deleteProject(
     couldNot("Couldn’t delete the project", error);
     return;
   }
-  const { chats, folder } = await trashTheRest(queryClient, project, choice);
+  const { chats, folder } = await deleteTheRest(queryClient, project, choice);
   toastWithUndo(
-    `Deleted “${project.name}”`,
+    `Deleted “${project.name}”${andChats(chats.length)}`,
     {
       journalIds: [
         ...(typeof folder === "string" ? [folder] : []),
-        ...chats.flatMap((each) => each.putBack),
+        ...chats.map(({ id }) => id),
       ],
       undo: () => {
         deletedHere.delete(project.id);
         mutations.restore({ projectId: project.id }).catch((error: unknown) => {
           couldNot("Couldn’t restore the project", error);
         });
-        void putBackFromTrash(folder, choice.folderName, chats);
+        void putBackTheRest(queryClient, folder, choice.folderName, chats);
       },
     },
     {
-      description: trashedLine(folder !== undefined, chats.length),
+      description:
+        folder === undefined
+          ? undefined
+          : `Its folder is in the ${osConventions().trash}.`,
       lead: createElement(ProjectLead, { project }),
     },
   );
 }
 
-/** A chat that went to the Trash, with the journal entries that put it back. */
-type TrashedChat = ChatToDelete & { putBack: string[] };
-
 /**
- * Moves the folder and the chats to the Trash, each failure said on its
- * own: the folder's journal entry (null where the Trash took it but it
+ * Moves the folder to the Trash and deletes the chats, each failure said on
+ * its own: the folder's journal entry (null where the Trash took it but it
  * can't be found there, undefined where it did not go), and each chat that
- * went with its own.
+ * was deleted.
  */
-async function trashTheRest(
+async function deleteTheRest(
   queryClient: QueryClient,
   project: Pick<Project, "id">,
   choice: ProjectDeleteChoice,
@@ -158,14 +158,14 @@ async function trashTheRest(
       });
     }
   }
-  const chats: TrashedChat[] = [];
-  const failed: string[] = [];
-  for (const { id, title } of choice.chats) {
+  const chats: ChatToDelete[] = [];
+  const failed: { error: unknown; title: string }[] = [];
+  for (const chat of choice.chats) {
     try {
-      const { putBack } = await trashChat(queryClient, id);
-      chats.push({ id, putBack: putBack ?? [], title });
-    } catch {
-      failed.push(title);
+      await deleteChatNow(queryClient, chat.id);
+      chats.push(chat);
+    } catch (error) {
+      failed.push({ error, title: chat.title });
     }
   }
   if (failed.length > 0) {
@@ -174,20 +174,20 @@ async function trashTheRest(
         ? "Couldn’t delete a chat"
         : `Couldn’t delete ${failed.length.toLocaleString(displayLocale)} chats`,
       {
-        description:
-          "Close anything using their folders, like an editor, a terminal or a server, and try again.",
-        line: firstAndMore(failed),
+        cause: failed[0]?.error,
+        line: firstAndMore(failed.map(({ title }) => title)),
       },
     );
   }
   return { chats, folder };
 }
 
-/** Puts the folder and the chats back from the Trash, saying what could not come back. */
-async function putBackFromTrash(
+/** Puts the folder back from the Trash and the chats back in the lists, saying what could not come back. */
+async function putBackTheRest(
+  queryClient: QueryClient,
   folder: null | string | undefined,
   folderName: string | undefined,
-  chats: readonly TrashedChat[],
+  chats: readonly ChatToDelete[],
 ) {
   if (typeof folder === "string") {
     try {
@@ -205,14 +205,8 @@ async function putBackFromTrash(
   }
   const failed: { error: unknown; title: string }[] = [];
   for (const chat of chats) {
-    if (chat.putBack.length === 0) {
-      continue;
-    }
     try {
-      await rpcClient.workspace.chats.putBack.call({
-        id: chat.id,
-        putBack: chat.putBack,
-      });
+      await putChatBackNow(queryClient, chat.id);
     } catch (error) {
       failed.push({ error, title: chat.title });
     }
@@ -230,18 +224,9 @@ async function putBackFromTrash(
   }
 }
 
-/** What the toast says went to the Trash with the project; nothing when only the project went. */
-function trashedLine(folderWent: boolean, chats: number) {
-  if (!folderWent && chats === 0) {
-    return undefined;
-  }
-  const chatWords =
-    chats === 1 ? "1 chat" : `${chats.toLocaleString(displayLocale)} chats`;
-  const { trash } = osConventions();
-  if (chats === 0) {
-    return `Its folder is in the ${trash}.`;
-  }
-  return folderWent
-    ? `Its folder and ${chatWords} are in the ${trash}.`
-    : `${chats === 1 ? "Its chat is" : `Its ${chatWords} are`} in the ${trash}.`;
+/** What the toast's title says of the chats deleted with the project; nothing where none were. */
+function andChats(count: number) {
+  return count === 0
+    ? ""
+    : ` and ${count === 1 ? "1 chat" : `${count.toLocaleString(displayLocale)} chats`}`;
 }

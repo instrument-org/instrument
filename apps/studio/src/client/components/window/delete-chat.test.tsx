@@ -1,17 +1,40 @@
+import { toast } from "@/client/lib/toast";
 import type { ToastLine } from "@/client/lib/toast-list";
 import { DeleteChatModal } from "@/client/components/studio-modals/delete-chat-modal";
 import { renderWithProviders } from "@/tests/render";
-import { type ChatId } from "@instrument-org/workspace/client";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { chatListOptions } from "./chat-list-query";
 import { type Chat } from "./chats";
-import { deleteChat, useDeleteChat } from "./delete-chat";
+import { deleteChat, putChatBack, useDeleteChat } from "./delete-chat";
 
-const { putBack, running, tasks, toastWithUndo, trash } = vi.hoisted(() => ({
-  putBack: vi.fn<(input: { id: string; putBack: string[] }) => Promise<null>>(),
+// `as`: as much of a row as deleting one reads.
+const CHAT = vi.hoisted(
+  () =>
+    ({
+      id: "2026-10-16-quiet-dishwashers",
+      title: "Quiet dishwashers under $900",
+    }) as Chat,
+);
+
+const {
+  erase,
+  putBack,
+  running,
+  session,
+  tasks,
+  toastWithUndo,
+  withdrawUndoOffer,
+} = vi.hoisted(() => ({
+  erase:
+    vi.fn<
+      (input: { id: string }) => Promise<null | { epoch: string; rev: number }>
+    >(),
+  putBack: vi.fn<(input: { id: string }) => Promise<null>>(),
   running: vi.fn<(input: { id: string }) => Promise<unknown[]>>(),
+  session: vi.fn<() => Promise<unknown>>(),
   tasks: vi.fn<(input: { id: string }) => Promise<unknown[]>>(),
   toastWithUndo:
     vi.fn<
@@ -21,10 +44,7 @@ const { putBack, running, tasks, toastWithUndo, trash } = vi.hoisted(() => ({
         about: { line?: ToastLine },
       ) => void
     >(),
-  trash:
-    vi.fn<
-      (input: { id: string }) => Promise<{ at: null; putBack: null | string[] }>
-    >(),
+  withdrawUndoOffer: vi.fn<(id: string) => void>(),
 }));
 
 vi.mock("@/client/rpc/client", async () => ({
@@ -32,36 +52,40 @@ vi.mock("@/client/rpc/client", async () => ({
     workspace: {
       chats: {
         backgroundProcesses: { list: { call: running } },
+        delete: { call: erase },
+        // The whole list once, then nothing more.
+        live: {
+          rows: {
+            call: async function* () {
+              yield { epoch: "one", kind: "snapshot", rev: 1, rows: [CHAT] };
+              await new Promise(() => undefined);
+            },
+          },
+        },
         putBack: { call: putBack },
         session: { queryKey: () => ["session"] },
         tasks: { call: tasks },
-        trash: { call: trash },
       },
     },
   }),
 }));
 
-vi.mock("./undo-offers", () => ({ toastWithUndo }));
-
-const CHAT = {
-  id: "2026-10-16-quiet-dishwashers" as ChatId,
-  title: "Quiet dishwashers under $900",
-} as Chat;
+vi.mock("./undo-offers", () => ({ toastWithUndo, withdrawUndoOffer }));
 
 beforeEach(() => {
   vi.clearAllMocks();
   putBack.mockResolvedValue(null);
   running.mockResolvedValue([]);
   tasks.mockResolvedValue([{ id: "task" }]);
-  trash.mockResolvedValue({ at: null, putBack: ["records", "work"] });
+  erase.mockResolvedValue(null);
 });
 
 describe("deleting a chat", () => {
-  it("moves the chat to the trash at once and offers Undo", async () => {
+  it("deletes the chat at once and offers Undo, which puts it back", async () => {
     const onDeleted = vi.fn();
     await deleteChat(new QueryClient(), CHAT, onDeleted);
 
-    expect(trash).toHaveBeenCalledWith({ id: CHAT.id });
+    expect(erase).toHaveBeenCalledWith({ id: CHAT.id });
     expect(onDeleted).toHaveBeenCalled();
     const [message, offer, about] = toastWithUndo.mock.calls[0] ?? [];
     expect({ line: about?.line, message }).toMatchInlineSnapshot(`
@@ -70,37 +94,101 @@ describe("deleting a chat", () => {
           "after": "and 1 task",
           "text": "Quiet dishwashers under $900",
         },
-        "message": "Moved to Trash",
+        "message": "Deleted the chat",
       }
     `);
-    expect(offer?.journalIds).toEqual(["records", "work"]);
-  });
+    expect(putBack).not.toHaveBeenCalled();
 
-  it("puts the chat back from the Trash on Undo", async () => {
-    await deleteChat(new QueryClient(), CHAT);
-    toastWithUndo.mock.calls[0]?.[1]?.undo();
+    offer?.undo();
 
     await vi.waitFor(() => {
-      expect(putBack).toHaveBeenCalledWith({
-        id: CHAT.id,
-        putBack: ["records", "work"],
-      });
+      expect(putBack).toHaveBeenCalledWith({ id: CHAT.id });
     });
   });
 
-  it("offers no Undo for a chat that can't come back", async () => {
-    trash.mockResolvedValue({ at: null, putBack: null });
-    await deleteChat(new QueryClient(), CHAT);
+  it("has the chat out of the list until the list says it is gone, or it could not be deleted", async () => {
+    const client = new QueryClient();
+    const reading = new QueryObserver(client, chatListOptions()).subscribe(
+      () => undefined,
+    );
+    const listed = () => client.getQueryData(chatListOptions().queryKey);
+    await vi.waitFor(() => {
+      expect(listed()).toEqual([CHAT]);
+    });
 
-    expect(toastWithUndo.mock.calls[0]?.[1]).toBeNull();
+    let fail: (error: Error) => void = () => undefined;
+    erase.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+    );
+    const failing = deleteChat(client, CHAT);
+    expect(listed()).toEqual([]);
+    fail(new Error("No space left on device"));
+    await failing;
+    expect(listed()).toEqual([CHAT]);
+
+    erase.mockResolvedValueOnce({ epoch: "one", rev: 2 });
+    await deleteChat(client, CHAT);
+    expect(listed()).toEqual([]);
+    reading();
   });
 
-  it("ignores a second Delete while the first is still trashing", async () => {
+  it("takes the toast's Undo down once the chat is put back another way", async () => {
+    await deleteChat(new QueryClient(), CHAT);
+    await putChatBack(new QueryClient(), CHAT);
+
+    const offered = toastWithUndo.mock.calls[0]?.[1]?.journalIds;
+    expect(withdrawUndoOffer.mock.calls).toEqual([offered]);
+  });
+
+  it("says so where the chat could not be put back", async () => {
+    putBack.mockRejectedValue(new Error("No space left on device"));
+    const said = vi.spyOn(toast, "error");
+    await putChatBack(new QueryClient(), CHAT);
+
+    expect(said.mock.calls[0]?.[0]).toBe("Couldn’t put the chat back");
+    expect(withdrawUndoOffer).not.toHaveBeenCalled();
+  });
+
+  it("keeps the chat's tab and offers no Undo where it could not be deleted", async () => {
+    erase.mockRejectedValue(new Error("No space left on device"));
+    const onDeleted = vi.fn();
+    await deleteChat(new QueryClient(), CHAT, onDeleted);
+
+    expect(onDeleted).not.toHaveBeenCalled();
+    expect(toastWithUndo).not.toHaveBeenCalled();
+  });
+
+  it("has a tab on the chat read again whether it is deleted, once it is and once it is back", async () => {
+    const client = new QueryClient();
+    const reading = new QueryObserver(client, {
+      queryFn: session,
+      queryKey: ["session"],
+      staleTime: Number.POSITIVE_INFINITY,
+    }).subscribe(() => undefined);
+    session.mockResolvedValue({});
+    await vi.waitFor(() => {
+      expect(session).toHaveBeenCalledTimes(1);
+    });
+
+    await deleteChat(client, CHAT);
+    await vi.waitFor(() => {
+      expect(session).toHaveBeenCalledTimes(2);
+    });
+    await putChatBack(client, CHAT);
+    await vi.waitFor(() => {
+      expect(session).toHaveBeenCalledTimes(3);
+    });
+    reading();
+  });
+
+  it("ignores a second Delete while the first is on its way", async () => {
     const first = deleteChat(new QueryClient(), CHAT);
     await deleteChat(new QueryClient(), CHAT);
     await first;
 
-    expect(trash).toHaveBeenCalledTimes(1);
+    expect(erase).toHaveBeenCalledTimes(1);
     expect(toastWithUndo).toHaveBeenCalledTimes(1);
   });
 
@@ -115,10 +203,10 @@ describe("deleting a chat", () => {
       fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
       await screen.findByText("Stop and delete the chat?");
-      expect(trash).not.toHaveBeenCalled();
+      expect(erase).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole("button", { name: "Stop and Delete" }));
       await waitFor(() => {
-        expect(trash).toHaveBeenCalledWith({ id: CHAT.id });
+        expect(erase).toHaveBeenCalledWith({ id: CHAT.id });
       });
     },
   );
@@ -128,7 +216,7 @@ describe("deleting a chat", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
     await waitFor(() => {
-      expect(trash).toHaveBeenCalledWith({ id: CHAT.id });
+      expect(erase).toHaveBeenCalledWith({ id: CHAT.id });
     });
     expect(screen.queryByText("Stop and delete the chat?")).toBeNull();
   });

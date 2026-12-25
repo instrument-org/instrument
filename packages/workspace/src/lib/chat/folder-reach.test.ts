@@ -20,7 +20,7 @@ const world = vi.hoisted(() => ({
 
 vi.mock(import("../record-folders"), async (importOriginal) => ({
   ...(await importOriginal()),
-  sessionOfChat: () => StoreId.newSessionId(),
+  sessionInRecords: () => StoreId.newSessionId(),
 }));
 vi.mock(import("../chat-reads"), () => ({
   ChatReads: {

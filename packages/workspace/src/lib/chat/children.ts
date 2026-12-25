@@ -15,7 +15,11 @@ import {
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { createWriteQueue } from "../create-write-queue";
-import { resolveChat, sessionOfChat } from "../record-folders";
+import {
+  resolveChat,
+  sessionInRecords,
+  sessionOfChat,
+} from "../record-folders";
 
 /**
  * A task: a session in its chat's store, started from the chat's own
@@ -160,13 +164,14 @@ async function nextHandle(
 
 /**
  * The tasks a chat started, newest activity first, each kept only when
- * `which` takes its id. Anything that is not a chat has none.
+ * `which` takes its id, a deleted chat's too. Anything that is not a chat
+ * has none.
  */
 export async function listChildTasks(
   chatId: ChatId,
   which: (id: StoreId.Session) => boolean = () => true,
 ): Promise<ChatTask[]> {
-  const chatSession = sessionOfChat(chatId);
+  const chatSession = sessionInRecords(chatId);
   if (!chatSession) {
     return [];
   }

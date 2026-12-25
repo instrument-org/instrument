@@ -176,7 +176,7 @@ function changeSentence(
   // it, so a new one does not compile until it is worded here.
   switch (action.did) {
     case "trashed": {
-      return `moved ${what} to the Trash`;
+      return `deleted ${what}`;
     }
     case "moved": {
       switch (action.thing) {

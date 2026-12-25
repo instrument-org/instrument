@@ -1198,8 +1198,7 @@ export function ChatConversation({
    * it join it in the box, one message per line, so a run of queued
    * messages comes back as one. A chat's opening draft, coming back alone with nothing
    * typed since and no reply waiting, turns the tab back into the new chat it
-   * was sent from, and the chat, left with nothing, goes to the trash as
-   * Delete sends it.
+   * was sent from, and the chat, left with nothing, goes to the Trash.
    */
   const giveBack = ({ draftIds }: TakenBack) => {
     const stored = store.get(draftsAtom);

@@ -19,7 +19,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { CheckSquareIcon } from "@phosphor-icons/react/CheckSquare";
 import { StopIcon } from "@phosphor-icons/react/Stop";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { useDropToFit } from "../../hooks/use-drop-to-fit";
@@ -27,6 +27,7 @@ import { BrowserBesideButton } from "./browser-beside-button";
 import { ChatCrumb, HEAD_DROPS } from "./chat-crumb";
 import { useListedChat } from "./chat-tab-menu";
 import { useWindow } from "./context";
+import { DeletedFoot } from "./deleted-chat";
 import { useGroupTab } from "./group-tab";
 import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
 import { useShell } from "./shell-context";
@@ -49,6 +50,16 @@ export function TaskPage({
   sessionId: StoreId.Session;
 }) {
   const task = useChildTask(chat, sessionId);
+  const isListed = useListedChat(chat) !== undefined;
+  const { data } = useQuery(
+    rpcClient.workspace.chats.session.queryOptions({
+      enabled: !isListed,
+      input: { id: chat },
+      staleTime: 0,
+    }),
+  );
+  // A deleted chat's tasks can be read, as the chat can.
+  const deleted = isListed ? undefined : data?.deleted;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <TaskHead chatId={chat} title={task?.title} />
@@ -56,10 +67,18 @@ export function TaskPage({
         {task ? (
           <ChildTranscript
             chat={chat}
+            foot={
+              deleted && <DeletedFoot chatId={chat} title={deleted.title} />
+            }
             isWorking={task.working}
             key={sessionId}
             lead={
-              <TaskStatusLine chat={chat} sessionId={sessionId} task={task} />
+              <TaskStatusLine
+                chat={chat}
+                isDeleted={deleted !== undefined}
+                sessionId={sessionId}
+                task={task}
+              />
             }
             sessionId={sessionId}
             stoppedBy={task.working ? undefined : task.stoppedBy}
@@ -94,6 +113,7 @@ function TaskHead({
   const groupTab = useGroupTab();
   const shell = useShell();
   const chat = useListedChat(chatId);
+  const chatTitle = chat?.title ?? shell.chatTitles.get(chatId) ?? "Chat";
   const sidePanel = useSidePanel(groupTab?.group);
   const windowTabs = useWindowTabs();
   const { openScreen } = useWindow();
@@ -150,10 +170,10 @@ function TaskHead({
               openScreen(chatHref(chatId));
             }
           }}
-          title={chat?.title}
+          title={chatTitle}
           type="button"
         >
-          <span className="min-w-0 truncate">{chat?.title ?? "Chat"}</span>
+          <span className="min-w-0 truncate">{chatTitle}</span>
         </button>
         <span
           aria-hidden
@@ -193,10 +213,13 @@ function TaskHead({
  */
 function TaskStatusLine({
   chat,
+  isDeleted,
   sessionId,
   task,
 }: {
   chat: ChatId;
+  /** Its chat is deleted, which takes no Stop: deleting it stops its tasks. */
+  isDeleted: boolean;
   sessionId: StoreId.Session;
   task: ChildTask;
 }) {
@@ -228,7 +251,7 @@ function TaskStatusLine({
       {isDeveloperMode && (
         <TaskUsageSummary sessionId={sessionId} chatId={chat} />
       )}
-      {task.stoppable && (
+      {task.stoppable && !isDeleted && (
         <Button
           className="shrink-0"
           disabled={stop.isPending}

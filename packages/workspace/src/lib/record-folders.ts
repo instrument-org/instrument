@@ -523,6 +523,18 @@ export function sessionOfChat(id: ChatId): StoreId.Session | undefined {
 }
 
 /**
+ * The session a chat's records hold, a deleted chat's too: for what is shown
+ * of a chat, which a tab on a deleted one still shows. What runs in a chat or
+ * writes to it asks {@link sessionOfChat}, which has none for a deleted one.
+ */
+export function sessionInRecords(id: ChatId): StoreId.Session | undefined {
+  // Resolved first, which looks on disk for an id the index does not know.
+  return resolveChat(id) === undefined
+    ? deletedChat(id)?.session
+    : sessionOfChat(id);
+}
+
+/**
  * The chat's own session, read from the records in its folder: the session
  * that was not started from another one, which a log's header says. The
  * first line of each session's logs is read, oldest session first, until

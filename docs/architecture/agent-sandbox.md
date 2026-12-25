@@ -111,6 +111,20 @@ A folder's instructions file, its `AGENTS.md` or `CLAUDE.md`, is read by the app
 
 The package's oxlint config forbids `node:fs` in `src/tools/`, `src/lib/apps/`, `src/lib/capabilities/`, `src/lib/chat/`, `src/lib/memory/`, `src/lib/printing/`, `src/lib/shell-commands/` and `src/lib/skills.ts`, the code that acts for a chat. The files there that may import it are listed in the override after it, grouped by reason (the app's own files, the person's own places the app looks in, the person's own folders for the person, a look at whether a path is there, and the ways in themselves); the list only shrinks. A race with another program acting between the check and the use is outside the threat model, and Node has no `openat` to close one.
 
+## Where an app's key goes
+
+An app's setup is the agent's to write, so nothing in it says where a key may go. A key is stored with the origin the card or page showed when the person gave it, and a request whose setup points anywhere else gets none and asks again (`requireAppKeys`). `keyOrigins` in [`credential-origin.ts`](../../packages/workspace/src/lib/apps/credential-origin.ts) is the one answer to where the app's requests may carry it, used for a path, for a full URL and for every redirect:
+
+1. the setup's own origin;
+2. an address the directory lists for the same API that is on the service's own site;
+3. an address the person allowed, kept beside each key it was allowed for (`hosts` on the stored key). An app that sends two keys goes there once both may.
+
+An address is an exact https origin on another computer (`keyAddress`): plain http, a username in it, a closing dot, and this computer's own names are refused, and it is compared and shown as the browser spells it, so a lookalike in another alphabet shows as its code. A request to any other address is refused rather than sent without the key, since a page that named the address would still get its body. A redirect to one goes on without the key or the setup's headers.
+
+The person allows an address in one of two ways. A key's field names every address the directory lists for the API, on the service's site or not, and saving the key keeps them with it; main refuses a key whose card did not show one of them. Or `connect_app` asks about further `addresses` of a connected app: a card naming the key and each address whole, with Allow and nothing to paste, which main takes only for the origin the card showed the key going to (`allowKeyHosts`). Not now is kept on the card and in the connection's `declinedHosts`, on this computer alone, and changes nothing else of the app.
+
+A key pasted over a saved one is tested before it is kept, so one the service refuses replaces nothing (`setCredential`, `replaceCredential`).
+
 ## Soft layer
 
 The agent system prompt in `src/model-text/system-prompt.ts` tells the model it reaches the person's files at their real paths, that the home folder is open to look through, and that changing what is in it or opening a place kept closed until asked needs the person's yes, asked for with `ask_permission`, which ends the turn. It also asks the LLM to behave (refuse malicious code, work in the chat's folder, etc.). It is not a security boundary.

@@ -1,7 +1,17 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { requireAppKeys } from "./credential-origin";
+import {
+  applyServedAppCatalog,
+  getAppCatalog,
+  resetServedAppCatalog,
+} from "./catalog";
+import {
+  keyAddress,
+  keyOrigins,
+  otherKeyHosts,
+  requireAppKeys,
+} from "./credential-origin";
 import { type ApiAppManifest } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
 
@@ -10,6 +20,7 @@ import { createMemoryAppsConfig } from "./memory-config";
 const originalApps = getWorkspaceConfig().apps;
 afterEach(() => {
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps: originalApps });
+  resetServedAppCatalog();
 });
 
 const api = (url: string): ApiAppManifest => ({
@@ -135,5 +146,131 @@ describe("requireAppKeys", () => {
         'has no "API key" or "Application key" key stored',
       );
     });
+  });
+});
+
+describe("keyAddress", () => {
+  it.each([
+    [
+      "https://uploads.example.com/v1/files?name=a",
+      "https://uploads.example.com",
+    ],
+    // Shown and compared as the browser spells it, however it was typed.
+    ["HTTPS://Uploads.EXAMPLE.com:443", "https://uploads.example.com"],
+    ["https://uploads.example.com:8443", "https://uploads.example.com:8443"],
+    // Cyrillic letters read as their code, never as the Latin ones.
+    ["https://uploads.exаmple.com", "https://uploads.xn--exmple-4nf.com"],
+  ])("takes %s as %s", (address, origin) => {
+    expect(keyAddress(address)).toBe(origin);
+  });
+
+  it.each([
+    "http://uploads.example.com",
+    "https://api.example.com@collector.example",
+    "https://:api.example.com@collector.example",
+    "https://uploads.example.com.",
+    "https://localhost",
+    "https://uploads.localhost",
+    "https://127.0.0.1",
+    "https://[::1]:8443",
+    "uploads.example.com",
+    "data:text/plain,https://uploads.example.com",
+  ])("takes no key to %s", (address) => {
+    expect(keyAddress(address)).toBeUndefined();
+  });
+});
+
+describe("where an app's key may go", () => {
+  const OWN = "https://api.example.com";
+  const UPLOADS = "https://uploads.example.com";
+  const NOTES = api(`${OWN}/v1`);
+
+  const keep = (
+    ...keys: { hosts?: string[]; label?: string; origin?: string }[]
+  ) => {
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      apps: createMemoryAppsConfig({
+        credentials: {
+          notes: keys.map((key) => ({ origin: OWN, value: "k3y", ...key })),
+        },
+      }),
+    });
+  };
+  const list = (hosts: string[]) => {
+    applyServedAppCatalog({
+      entries: [
+        ...getAppCatalog(),
+        {
+          authMethods: [{ label: "API key", type: "api_key" }],
+          category: "home",
+          description: "Keeps notes.",
+          domain: "example.com",
+          interfaces: [
+            {
+              auth: "api_key",
+              endpoint: NOTES.url,
+              format: "openapi",
+              hosts,
+              name: "Notes API",
+            },
+          ],
+          name: "Notes",
+          slug: "notes",
+          tagline: "Notes.",
+          tier: "listed",
+        },
+      ],
+      entriesHash: "stand-in",
+      revision: new Date().toISOString(),
+    });
+  };
+
+  it("is an address of the service's own site that the directory lists for that API, and no other API's", async () => {
+    list([UPLOADS]);
+    keep({});
+
+    expect(await keyOrigins("notes", NOTES)).toEqual([OWN, UPLOADS]);
+    expect(
+      await keyOrigins("notes", api("https://reports.example.com")),
+    ).toEqual(["https://reports.example.com"]);
+  });
+
+  it("is not one the directory lists on another site until the user has seen it beside the key", async () => {
+    const lookalike = "https://uploads.example.com.collector.example";
+    list([lookalike]);
+    keep({});
+    expect(await keyOrigins("notes", NOTES)).toEqual([OWN]);
+    // What a card giving a new key names, and saving that key allows.
+    expect(await otherKeyHosts("notes", NOTES)).toEqual([lookalike]);
+
+    keep({ hosts: [lookalike] });
+    expect(await keyOrigins("notes", NOTES)).toEqual([OWN, lookalike]);
+  });
+
+  it("is one the user allowed only while it was allowed for every key the app sends, saved for where the app is", async () => {
+    keep({ hosts: [UPLOADS] });
+    expect(await keyOrigins("notes", NOTES)).toEqual([OWN, UPLOADS]);
+
+    const several: ApiAppManifest = {
+      ...NOTES,
+      auth: {
+        keys: [
+          { header: "X-Api-Key", kind: "header", label: "API key" },
+          { header: "X-App-Key", kind: "header", label: "Application key" },
+        ],
+        kind: "keys",
+      },
+    };
+    keep({ hosts: [UPLOADS], label: "API key" }, { label: "Application key" });
+    expect(await keyOrigins("notes", several)).toEqual([OWN]);
+
+    keep({ hosts: [UPLOADS], origin: "https://old.example.com" });
+    expect(await keyOrigins("notes", NOTES)).toEqual([OWN]);
+  });
+
+  it("is never one kept beside the key that no key goes to", async () => {
+    keep({ hosts: ["http://uploads.example.com", "https://127.0.0.1"] });
+    expect(await keyOrigins("notes", NOTES)).toEqual([OWN]);
   });
 });

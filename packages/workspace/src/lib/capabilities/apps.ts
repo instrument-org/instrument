@@ -26,6 +26,7 @@ import { cutText } from "../cut-note";
 import { macosRefusalIn } from "../mac-apps/refusal";
 import { macosAppCard } from "../permissions/macos";
 import {
+  keyAddress,
   keyOrigins,
   redactorFor,
   requireAppKeys,
@@ -91,7 +92,7 @@ import {
   apiConnected,
   apiToAdd,
   apiToAsk,
-  hostToAdd,
+  addressRefused,
   OTHER_WAYS,
   toolsToAdd,
   toolsToAsk,
@@ -1548,17 +1549,33 @@ export const appsRequest = defineCapability({
     );
     const redact = (value: string) => redactKeys(value, keys);
     if (result.isErr()) {
-      const host = URL.parse(to)?.origin;
+      const address = URL.parse(to)?.origin;
+      if (
+        result.error.reason !== "invalid-path" ||
+        address === undefined ||
+        origins.includes(address)
+      ) {
+        throw new CapabilityFailure(redact(result.error.message));
+      }
+      const asked = keyAddress(to);
       throw new CapabilityFailure(
-        `${redact(result.error.message)}${
-          result.error.reason === "invalid-path" &&
-          host !== undefined &&
-          !origins.includes(host) &&
-          manifest.auth.kind !== "oauth" &&
-          ctx.role === "chat"
-            ? ` ${hostToAdd(app.slug, host)}`
-            : ""
-        }`,
+        addressRefused({
+          address: asked,
+          app: app.slug,
+          declined:
+            asked !== undefined &&
+            (await readConnection(app.slug))?.declinedHosts?.includes(asked) ===
+              true,
+          name: app.name,
+          origins,
+          role: ctx.role,
+          sends:
+            manifest.auth.kind === "oauth"
+              ? "sign-in"
+              : manifest.auth.kind === "none"
+                ? "nothing"
+                : "key",
+        }),
       );
     }
     const response = result.value;

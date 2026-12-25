@@ -44,7 +44,10 @@ import {
   appKeySlots,
   credentialOrigin,
   otherKeyHosts,
-  unapprovedHosts,
+  keyAddress,
+  keyOrigins,
+  recordHostsAnswered,
+  sentAppKeys,
   appSiteFor,
   AccountNameRefused,
   AppSlugSchema,
@@ -224,8 +227,8 @@ const AppListItemBaseSchema = z.object({
   credentialOrigin: z.string(),
   /** The service's other addresses the key would go to, shown and sent back the same way. */
   credentialHosts: z.array(z.string()).optional(),
-  /** Its setup names an address its saved key was not given for, so a card asks for the key again. */
-  asksForKeyAgain: z.boolean().optional(),
+  /** The service's other addresses its saved key goes to as things stand. */
+  keyHosts: z.array(z.string()).optional(),
   /**
    * Where the app is connected on the workspace's other computers while it
    * isn't here, as words: "connected on Sam's MacBook Air as sam@example.com".
@@ -453,6 +456,27 @@ const AppListSchema = z.object({
 const withHosts = (credentialHosts: string[]) =>
   credentialHosts.length === 0 ? {} : { credentialHosts };
 
+/** The addresses an app's saved key goes to besides its own; none for an app with no key saved. */
+async function keyHostsOf({
+  manifest,
+  slug,
+}: {
+  manifest: AppManifest;
+  slug: string;
+}) {
+  if (
+    manifest.type !== "api" ||
+    (await sentAppKeys(slug, manifest)).length === 0
+  ) {
+    return {};
+  }
+  const own = credentialOrigin(manifest);
+  const keyHosts = (await keyOrigins(slug, manifest)).filter(
+    (origin) => origin !== own,
+  );
+  return keyHosts.length === 0 ? {} : { keyHosts };
+}
+
 const list = base.output(AppListSchema).handler(async () => {
   const { apps, invalid } = await listApps();
   const ways = await listWays();
@@ -475,10 +499,8 @@ const list = base.output(AppListSchema).handler(async () => {
         ...(account ? { account } : {}),
         connection,
         credentialOrigin: credentialOrigin(app.manifest),
-        ...withHosts(otherKeyHosts(app.slug, app.manifest)),
-        ...((await unapprovedHosts(app.slug, app.manifest)).length > 0 && {
-          asksForKeyAgain: true,
-        }),
+        ...withHosts(await otherKeyHosts(app.slug, app.manifest)),
+        ...(await keyHostsOf(app)),
         ...(elsewhereClause === undefined
           ? {}
           : {
@@ -1505,6 +1527,31 @@ function keptKeys(
 }
 
 /**
+ * Refuses keys whose card or page did not name every address they would go
+ * to beside the app's own, and answers those it did, to be kept with them.
+ */
+async function requireShownHosts({
+  errors,
+  manifest,
+  shown,
+  slug,
+}: {
+  errors: { API_ERROR: (options: { message: string }) => Error };
+  manifest: AppManifest;
+  shown: string[];
+  slug: string;
+}): Promise<string[]> {
+  const asked = await otherKeyHosts(slug, manifest);
+  if (asked.some((host) => !shown.includes(host))) {
+    await appChanged(slug);
+    throw errors.API_ERROR({
+      message: `The app now sends its key to ${asked.join(" and ")} too. Check the new address before going on.`,
+    });
+  }
+  return asked;
+}
+
+/**
  * An app's keys, straight into the encrypted store, then the test: the agent
  * wrote the manifest and asked, and a green test is what turns the keys into
  * a connection. The agent hears the outcome, never a key. A key left out
@@ -1552,13 +1599,12 @@ const setCredential = base
     }
     const { manifest, manifestHash } = loaded.value;
     requireKeepable(manifest, input.keys);
-    const asked = otherKeyHosts(input.slug, manifest);
-    if (asked.some((host) => !input.hosts.includes(host))) {
-      await appChanged(input.slug);
-      throw errors.API_ERROR({
-        message: `The app now sends its key to ${asked.join(" and ")} too. Check the new address before going on.`,
-      });
-    }
+    const hosts = await requireShownHosts({
+      errors,
+      manifest,
+      shown: input.hosts,
+      slug: input.slug,
+    });
     const replaces = getAppCredentials(input.slug).some((saved) =>
       input.keys.some(({ label }) => label === saved.label),
     );
@@ -1589,8 +1635,8 @@ const setCredential = base
     if (input.chatId !== undefined) {
       await waitInChat(input.slug, input.chatId);
     }
-    setAppCredentials(input.slug, keptKeys(input.keys, input.origin, asked));
-    await forgetAccount(input.slug);
+    setAppCredentials(input.slug, keptKeys(input.keys, input.origin, hosts));
+    await forgetAccount(input.slug, tried?.account);
     const report = tried?.passed
       ? tried
       : await runAppTest({
@@ -1613,6 +1659,69 @@ const setCredential = base
   });
 
 /**
+ * The user lets an app's saved key go to further addresses of its service,
+ * from the card that named them. Each is kept beside every key the app sends,
+ * for the origin the card showed, so a new key asks again and a setup pointed
+ * elsewhere sends to none of them. The key itself is untouched, and nothing
+ * is asked of the service.
+ */
+const allowKeyHosts = base
+  .input(
+    z.object({
+      /** The chat whose card this was answered on, which hears the answer. */
+      chatId: ChatIdSchema.optional(),
+      /** The further addresses the card named. */
+      hosts: z.array(z.string()).min(1),
+      /** Where the card found the key going already. */
+      origin: z.string().min(1),
+      slug: AppSlugSchema,
+    }),
+  )
+  .handler(async ({ errors, input }) => {
+    const { chatId, hosts, origin, slug } = input;
+    if (hosts.some((host) => keyAddress(host) !== host)) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: "A key goes only to an https address on another computer.",
+      });
+    }
+    await requireShownOrigin({ errors, origin, slug });
+    if (chatId !== undefined) {
+      await waitInChat(slug, chatId, { hosts });
+    }
+    // Read once nothing is left to wait for, so a key saved meanwhile is not
+    // written over.
+    const loaded = await loadApp(slug);
+    if (loaded.isErr()) {
+      throw errors.NOT_FOUND({ message: loaded.error.message });
+    }
+    const { manifest } = loaded.value;
+    const labels = appKeySlots(manifest).map(({ label }) => label);
+    const sent = getAppCredentials(slug).filter(
+      (key) => key.origin === origin && labels.includes(key.label),
+    );
+    if (
+      manifest.type !== "api" ||
+      credentialOrigin(manifest) !== origin ||
+      sent.length === 0 ||
+      sent.length < labels.length
+    ) {
+      await appChanged(slug);
+      throw errors.API_ERROR({
+        message: `${loaded.value.name} has no saved key to send there.`,
+      });
+    }
+    setAppCredentials(
+      slug,
+      sent.map((key) => ({
+        ...key,
+        hosts: [...new Set([...(key.hosts ?? []), ...hosts])],
+      })),
+    );
+    await recordHostsAnswered(slug, hosts, "allowed");
+    await appChanged(slug, { event: "connected", hosts });
+  });
+
+/**
  * A new key for a connected app, kept only once it passes the app's test:
  * until then the app goes on using the old one, so a bad paste disconnects
  * nothing. No chat hears of it, since nothing it uses has changed.
@@ -1621,6 +1730,8 @@ const replaceCredential = base
   .input(
     z.object({
       key: GivenKeySchema,
+      /** The service's other addresses the page told the user it would go to. */
+      hosts: z.array(z.string()).default([]),
       /** Where the page told the user the key would go. */
       origin: z.string().min(1),
       slug: AppSlugSchema,
@@ -1640,7 +1751,12 @@ const replaceCredential = base
     }
     const { manifestHash, manifest } = loaded.value;
     requireKeepable(manifest, [key]);
-    const [{ hosts = [] } = {}] = getAppCredentials(slug);
+    const hosts = await requireShownHosts({
+      errors,
+      manifest,
+      shown: input.hosts,
+      slug,
+    });
     const report = await runAppTest({
       signal: signal ?? AbortSignal.timeout(60_000),
       slug,
@@ -1953,11 +2069,14 @@ const rename = base
 /**
  * "Not now" on the card. A row asking for X's Grok plan turns the plan down
  * on the cards waiting on it, and leaves the app's own connection, which
- * is its site's.
+ * is its site's. So does one asking for its saved key to go to further
+ * addresses, which stays going where it went.
  */
 const dismiss = base
   .input(
     z.object({
+      /** For a row asking for the app's saved key to go to further addresses. */
+      hosts: z.array(z.string()).min(1).optional(),
       /** For a row asking for the Grok plan the app's search runs on. */
       plan: z.literal("grok").optional(),
       slug: AppSlugSchema,
@@ -1966,6 +2085,11 @@ const dismiss = base
   .handler(async ({ input }) => {
     if (input.plan !== undefined) {
       await appChanged(input.slug, { event: "declined", plan: input.plan });
+      return;
+    }
+    if (input.hosts !== undefined) {
+      await recordHostsAnswered(input.slug, input.hosts, "declined");
+      await appChanged(input.slug, { event: "declined", hosts: input.hosts });
       return;
     }
     await settleConnection(input.slug, { status: "declined" });
@@ -2260,6 +2384,7 @@ export const apps = {
   addSite,
   addToSetUp,
   allow,
+  allowKeyHosts,
   cancelOAuth,
   catalogByMeaning,
   connectBannerAt,

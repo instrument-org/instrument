@@ -5,6 +5,7 @@ import { type SessionMessageDataPart } from "../../schemas/session/message-data-
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { type StoreId } from "../../schemas/store-id";
 import { askedOnCard } from "../../tools/connect-app-output";
+import { isSameRow } from "../apps/card-row";
 import { chooseAnswer, chooseInReply } from "../choose-call";
 import { MID_TURN_NOTE } from "../chat/mid-turn";
 import {
@@ -1593,8 +1594,15 @@ function stillAsks(
       if (part.state !== "output-available") {
         return true;
       }
-      const settled = new Set(later.flatMap(appsSettledBy));
-      return askedOnCard(part.output).some((app) => !settled.has(app.slug));
+      const settled = later.flatMap(appsSettledBy);
+      return askedOnCard(part.output).some(
+        (app) =>
+          !settled.some((event) =>
+            event.event === "removed"
+              ? event.slug === app.slug
+              : isSameRow(event, app),
+          ),
+      );
     }
     case "tool-offer_feedback": {
       return (
@@ -1611,16 +1619,20 @@ function stillAsks(
 }
 
 /**
- * The apps a message's events finish with. A failed sign-in leaves its card up
+ * A message's events that finish with an app, or with one further thing a
+ * card asked of it. A failed sign-in leaves its card up
  * to try again, and other news of an app leaves the question of signing in open.
  */
-function appsSettledBy(message: TranscriptMessage): string[] {
+function appsSettledBy(
+  message: TranscriptMessage,
+): SessionMessageDataPart.AppEventDataPart["events"] {
   return message.parts.flatMap((part) =>
     part.type === "data-appEvent"
-      ? part.data.events.flatMap(({ event, slug }) =>
-          event === "connected" || event === "declined" || event === "removed"
-            ? [slug]
-            : [],
+      ? part.data.events.filter(
+          ({ event }) =>
+            event === "connected" ||
+            event === "declined" ||
+            event === "removed",
         )
       : [],
   );

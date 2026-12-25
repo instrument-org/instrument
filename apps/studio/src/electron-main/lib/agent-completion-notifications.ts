@@ -28,6 +28,10 @@ import {
 import { call, type InferRouterOutputs } from "@orpc/server";
 import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
 import { isAppInFront } from "@/electron-main/windows/app-in-front";
+import {
+  SEND_KEYS_TITLE,
+  sendKeyTitle,
+} from "@instrument-org/shared/key-address-copy";
 import { app, BrowserWindow, Notification, powerMonitor } from "electron";
 import { sleep } from "radashi";
 
@@ -114,15 +118,8 @@ export function cardNotice(
     return ask.answerable && line ? { buttons: false, line } : undefined;
   }
   if (ask.kind === "sign-in") {
-    const names = ask.apps.map(({ name }) => name);
     return ask.here && ask.answerable
-      ? {
-          buttons: false,
-          line:
-            names.length <= 2
-              ? `Connect ${LIST.format(names)}`
-              : `Connect ${names.length} apps`,
-        }
+      ? { buttons: false, line: signInLine(ask.apps) }
       : undefined;
   }
   if (ask.kind === "pick") {
@@ -155,6 +152,22 @@ export function cardNotice(
         line: `Waiting for you on ${siteOf(ask.page?.url) ?? "this page"}`,
       };
   }
+}
+
+/** What a sign-in card asks for: the apps to connect, or only for keys to go further. */
+function signInLine(apps: Extract<Ask, { kind: "sign-in" }>["apps"]): string {
+  const names = apps.flatMap(({ hosts, name }) =>
+    hosts === undefined ? [name] : [],
+  );
+  const [only] = apps;
+  if (names.length === 0 && only?.hosts !== undefined) {
+    return apps.length === 1
+      ? sendKeyTitle({ app: only.name, hosts: only.hosts })
+      : SEND_KEYS_TITLE;
+  }
+  return names.length <= 2
+    ? `Connect ${LIST.format(names)}`
+    : `Connect ${names.length} apps`;
 }
 
 /** The first card this computer can answer, which the chat waits on. */

@@ -611,7 +611,6 @@ describe("the registry", () => {
     ).toMatchInlineSnapshot(`
       {
         "apps.disconnect": "only the chat sets up and changes apps, since every chat uses them. End your last message with a needs fence naming the app and what it needs (set up, connected, or changed); the chat does it and sends you on.",
-        "apps.host": "only the chat sets up and changes apps, since every chat uses them. End your last message with a needs fence naming the app and what it needs (set up, connected, or changed); the chat does it and sends you on.",
         "apps.icon": "only the chat sets up and changes apps, since every chat uses them. End your last message with a needs fence naming the app and what it needs (set up, connected, or changed); the chat does it and sends you on.",
         "apps.new": "only the chat sets up and changes apps, since every chat uses them. End your last message with a needs fence naming the app and what it needs (set up, connected, or changed); the chat does it and sends you on.",
         "apps.rename": "only the chat sets up and changes apps, since every chat uses them. End your last message with a needs fence naming the app and what it needs (set up, connected, or changed); the chat does it and sends you on.",
@@ -694,7 +693,6 @@ describe("the registry", () => {
           "catalog",
           "disconnect",
           "guide",
-          "host",
           "icon",
           "list",
           "new",

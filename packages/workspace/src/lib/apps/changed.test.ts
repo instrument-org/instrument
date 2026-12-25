@@ -94,6 +94,18 @@ describe("appChanged", () => {
     ]);
   });
 
+  it("tells a key let to go further as that alone, and logs no sign-in for it", async () => {
+    const hosts = ["https://uploads.example.com"];
+    actionLog().clear();
+    expect(
+      await heard(() => appChanged("drafts", { event: "connected", hosts })),
+    ).toEqual([
+      "app.updated",
+      { event: "connected", hosts, name: "Drafts", slug: "drafts" },
+    ]);
+    expect(await actionLog().read({ since: 0 })).toEqual([]);
+  });
+
   it("tells only the lists when nobody did anything the chat should hear", async () => {
     expect(await heard(() => appChanged("drafts"))).toEqual(["app.updated"]);
   });

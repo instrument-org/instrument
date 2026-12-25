@@ -11,26 +11,20 @@ Here an app is a service the person connected, and its **ways** are how it is re
 - A way has one of four ids: `tools`, `api`, `site`, `command`. Each is a manifest as it is today (`wayIdOf`), so nothing that sets up, tests or connects an app changes.
 - The way the app was set up on stays the app's own setup. Further ones are in the setup's `ways`, by id, each with its manifest and a guide of its own.
 - A way's name is the app's with its id after a dot: `asana.api`. Its key or tokens, its connection on each computer, its pace and its guide's hand-off are kept under that name (`app-ways.ts`).
-- `hosts` on an API's setup, and on its directory interface, names the service's other addresses that take the same key, each an origin.
+- `hosts` on an API's directory interface names the service's other addresses that take the same key, each an origin.
 
-A build that knows neither field keeps both as it found them, as it does any setup field it does not know, and goes on using the app's own setup. A new manifest type or a list in place of the setup would show those builds a broken app.
+A build that does not know the field keeps it as it found it, as it does any setup field it does not know, and goes on using the app's own setup. A new manifest type or a list in place of the setup would show those builds a broken app.
 
 ## Where a key may go
 
-`keyOrigins` is the one answer, used by a request's address, by a full URL and by every redirect:
-
-1. the setup's own origin, as today;
-2. an address the directory lists for the same API;
-3. an address the setup names, once the person has given the key for it. The key is stored with the addresses the card showed.
-
-The setup is the agent's to write, so naming an address there sends nothing to it. An address a page or an answer names is refused, and a redirect to one goes without the key.
+The setup's own origin, an address the directory lists on the service's own site, and an address the person allowed on a card of its own, with no pasting of the key again: [where an app's key goes](../architecture/agent-sandbox.md#where-an-apps-key-goes).
 
 ## What a chat reads
 
 - `instrument app tools asana` ends with the other ways: the API when it is connected, then the site, then the API to ask for.
 - `instrument app request asana ...` uses the app's API where it has one, and otherwise says how to get it: `connect_app` with `asana.api` sets it up from the directory and asks for the key, with nothing set up beforehand.
 - The guide handed over before the first request says which other addresses the key goes to.
-- `instrument app host asana <address>` adds one the service's docs name.
+- A request to any other address is refused, with the `connect_app` call that asks the person for one the service's docs name.
 
 ## What the runs showed
 
@@ -64,9 +58,9 @@ Vendors are closing the gap from their side, so an entry earns its API row by a 
 
 - A second way is a second sign-in: a key beside a sign-in, possibly for another account than the first. Nothing checks that they match.
 - A chat has more to choose from: every listing of a server's tools ends with one to three more lines, for the many services with no second way too.
-- An address the setup names needs the key pasted again, on a card that says Connect over an app already connected. A card that asks only about the address would be shorter, and is one more kind of card.
+- A card that asks only about an address is one more kind of card.
 - "Asana is connected" no longer says what a chat can do there: its page has to show each way, and disconnecting one.
-- On a build before this, a further way and an added address are not there, and nothing says so.
+- On a build before this, a further way is not there and the card for an address reads as the app connected, and nothing says so.
 
 ## What a full build removes
 
@@ -87,5 +81,4 @@ Vendors are closing the gap from their side, so an entry earns its API row by a 
 ## Open
 
 - Whether a server that isn't in the directory gets the line about adding its API.
-- Whether approving a new address needs the key again or a card of its own.
 - Whether a further way's sign-in is checked to be the same account.

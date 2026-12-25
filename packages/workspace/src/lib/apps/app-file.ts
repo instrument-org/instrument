@@ -30,7 +30,6 @@ const MANIFEST_KEYS = [
   "macApp",
   "auth",
   "headers",
-  "hosts",
   "test",
   "service",
   "account",

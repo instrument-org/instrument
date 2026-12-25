@@ -100,6 +100,36 @@ describe("the note an app event wakes the chat with", () => {
     `);
   });
 
+  it("tells an app's key going to a further address as that, with the app working either way", () => {
+    const hosts = ["https://uploads.shelfmark.example"];
+    const notes = (["connected", "declined"] as const).map((event) =>
+      appEventModelNote({
+        apps: {},
+        events: [{ event, hosts, name: "Shelfmark", slug: "shelfmark" }],
+        signIns: [
+          { hosts, name: "Shelfmark", slug: "shelfmark", standing: event },
+          { name: "Linear", slug: "linear", standing: "connected" },
+        ],
+      }),
+    );
+    expect(notes.join("\n")).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      An app changed:
+      - The user allowed Shelfmark's key at https://uploads.shelfmark.example. Send the request again.
+      Every app on your sign-in card is answered, and this is the one note it sends: connected: Shelfmark's key at https://uploads.shelfmark.example (shelfmark), Linear (linear). Answer it in one message: which apps are connected, as which account where it is named, and which the user skipped.
+      Nobody typed anything; this note is why you are awake. Tell the user in one line where things stand, and finish what they asked for if it was waiting on this.
+      </instrument-system-note>
+
+      <instrument-system-note>
+      An app changed:
+      - The user turned down sending Shelfmark's key to https://uploads.shelfmark.example. Shelfmark works as before; do not ask again unless they bring it up.
+      Every app on your sign-in card is answered, and this is the one note it sends: connected: Linear (linear); skipped by the user: Shelfmark's key at https://uploads.shelfmark.example (shelfmark). Answer it in one message: which apps are connected, as which account where it is named, and which the user skipped.
+      Nobody typed anything; this note is why you are awake. Tell the user in one line where things stand, and finish what they asked for if it was waiting on this.
+      </instrument-system-note>"
+    `);
+  });
+
   it("has a service's unnamed account asked for before the reply", () => {
     expect(
       appEventModelNote({

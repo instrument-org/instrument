@@ -86,6 +86,7 @@ export {
   nameAppAccount,
   readConnection,
   recordConnection,
+  recordHostsAnswered,
   recordSiteSeen,
   type SignInEnd,
   type SignInOpensIn,
@@ -108,9 +109,11 @@ export {
   isMcpManifest,
 } from "./lib/apps/manifest";
 export {
+  keyAddress,
+  keyOrigins,
   otherKeyHosts,
   requireAppKeys,
-  unapprovedHosts,
+  sentAppKeys,
 } from "./lib/apps/credential-origin";
 export { appKeySlots, type GivenKey } from "./lib/apps/keys";
 export { unsendableKey } from "./lib/apps/request";

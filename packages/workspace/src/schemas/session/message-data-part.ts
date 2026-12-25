@@ -1638,6 +1638,12 @@ export namespace SessionMessageDataPart {
     .array(
       z.object({
         account: z.string().optional(),
+        /**
+         * For a row asking whether an app's saved key may go to further
+         * addresses of its service, those addresses, each an origin: it
+         * stands by where the key may go, the app being connected already.
+         */
+        hosts: z.array(z.string()).optional(),
         name: z.string(),
         /**
          * For an X app's row asking for the Grok plan its search runs on,
@@ -1704,6 +1710,12 @@ export namespace SessionMessageDataPart {
             "failed",
             "removed",
           ]),
+          /**
+           * That what the user allowed (`connected`) or turned down
+           * (`declined`) is the app's saved key going to these further
+           * addresses of its service, never the app's connection.
+           */
+          hosts: z.array(z.string()).optional(),
           name: z.string(),
           /**
            * For an app that connected with no account of a service to name:

@@ -7,6 +7,7 @@ import { appChanged } from "../../src/lib/apps/changed";
 import { type SignInCookieSite } from "../../src/schemas/session/message-data-part";
 import {
   recordConnection,
+  recordHostsAnswered,
   type SignInEnd,
 } from "../../src/lib/apps/connection";
 import { type McpOAuthStore } from "../../src/lib/apps/mcp/oauth-provider";
@@ -19,7 +20,10 @@ import {
   type StoredAppKey,
 } from "../../src/lib/apps/origin-bound";
 import { type WorkspaceAppsConfig } from "../../src/types";
-import { otherKeyHosts } from "../../src/lib/apps/credential-origin";
+import {
+  otherKeyHosts,
+  sentAppKeys,
+} from "../../src/lib/apps/credential-origin";
 import { appKeySlots } from "../../src/lib/apps/keys";
 import { SIGNED_IN_TOKEN } from "./connected-app";
 import { STAND_IN_KEY } from "./ways-stand-in";
@@ -70,6 +74,36 @@ export async function endSignIn(
 }
 
 /**
+ * Answers a card's row asking for an app's saved key to go to further
+ * addresses the way the user does in the app: Allow keeps them beside the
+ * key, and Skip leaves the app as it was.
+ */
+export async function answerAddresses(
+  slug: string,
+  hosts: string[],
+  answer: "connected" | "declined",
+  { saveKeys }: { saveKeys: (slug: string, keys: StoredAppKey[]) => void },
+): Promise<void> {
+  if (answer === "connected") {
+    const loaded = await loadApp(slug);
+    if (loaded.isErr()) {
+      throw new Error(`${slug}: ${loaded.error.message}`);
+    }
+    const sent = await sentAppKeys(slug, loaded.value.manifest);
+    saveKeys(
+      slug,
+      sent.map((key) => ({ ...key, hosts: [...(key.hosts ?? []), ...hosts] })),
+    );
+  }
+  await recordHostsAnswered(
+    slug,
+    hosts,
+    answer === "connected" ? "allowed" : "declined",
+  );
+  await appChanged(slug, { event: answer, hosts });
+}
+
+/**
  * Answers an app's sign-in card the way the user does in the app: a sign-in
  * that connected as `account`, or as nobody the sign-in learned, as an MCP
  * server's usually does, or Skip. The connection is recorded and the chats
@@ -113,7 +147,7 @@ export async function answerSignIn(
   if (saveKeys && appKeySlots(manifest).length > 0) {
     saveKeys(slug, [
       {
-        hosts: otherKeyHosts(slug, manifest),
+        hosts: await otherKeyHosts(slug, manifest),
         origin: credentialOrigin(manifest),
         value: STAND_IN_KEY,
       },

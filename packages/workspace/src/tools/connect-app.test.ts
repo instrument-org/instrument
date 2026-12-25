@@ -204,49 +204,136 @@ describe("connect_app", () => {
     expect((await loadApp("airtable.api")).isErr()).toBe(true);
   });
 
-  it("asks again for a connected app's key when its setup names an address the key was not given for", async () => {
-    const keyed = {
-      auth: { kind: "bearer" },
-      hosts: ["https://uploads.example.com"],
-      test: { path: "/me" },
-      type: "api",
-      url: "https://api.example.com",
-    } satisfies AppManifest;
-    const connected = async (hosts?: string[]) => {
+  describe("asked to send a saved key further", () => {
+    const OWN = "https://api.example.com";
+    const UPLOADS = "https://uploads.example.com";
+
+    const keep = async (
+      auth: Extract<AppManifest, { type: "api" }>["auth"] = { kind: "bearer" },
+    ) => {
       setWorkspaceConfig({
         ...getWorkspaceConfig(),
         apps: createMemoryAppsConfig({
           credentials: {
-            notes: { hosts, origin: "https://api.example.com", value: "k3y" },
+            notes: {
+              hosts: ["https://media.example.com"],
+              origin: OWN,
+              value: "k3y",
+            },
           },
         }),
       });
-      const { manifestHash } = (await loadApp("notes"))._unsafeUnwrap();
-      await getWorkspaceConfig().apps.connections.set("notes", {
-        manifestHash,
-        status: "connected",
-        updatedAt: 1,
+      await writeApp({
+        guide: "GET /me",
+        manifest: { auth, test: { path: "/me" }, type: "api", url: OWN },
+        name: "Notes",
+        slug: AppSlugSchema.parse("notes"),
       });
+      const { manifestHash } = (await loadApp("notes"))._unsafeUnwrap();
+      const connection = {
+        manifestHash,
+        status: "connected" as const,
+        updatedAt: 1,
+      };
+      await getWorkspaceConfig().apps.connections.set("notes", connection);
+      return connection;
     };
-    await writeApp({
-      guide: "GET /me",
-      manifest: keyed,
-      name: "Notes",
-      slug: AppSlugSchema.parse("notes"),
+    const askFor = async (
+      { chatId, sessionId }: Awaited<ReturnType<typeof chat>>,
+      ...addresses: string[]
+    ) =>
+      (
+        await runTool(ConnectApp, {
+          chatId,
+          input: {
+            activity: "Asking about an address",
+            addresses: addresses.map((address) => ({ address, app: "notes" })),
+            explanation: "To add a photo",
+            reason: "So I can add your photo.",
+            slugs: [],
+          },
+          model,
+          partId: StoreId.newPartId(),
+          sessionId,
+          signal: AbortSignal.timeout(10_000),
+        })
+      )._unsafeUnwrap();
+
+    it("puts up one row for an app's addresses, leaving out those the key goes to, and moves nothing of its connection", async () => {
+      const connection = await keep();
+      const asking = await chat();
+
+      expect(
+        await askFor(
+          asking,
+          `${UPLOADS}/photos`,
+          "https://media.example.com",
+          "https://Files.example.com",
+        ),
+      ).toMatchObject({
+        apps: [
+          {
+            hosts: ["https://files.example.com", UPLOADS],
+            kind: "key",
+            name: "Notes",
+            slug: "notes",
+            state: "asked",
+          },
+        ],
+      });
+      expect(await readConnection("notes")).toEqual(connection);
+      expect(await openAsks(asking.chatId)).toMatchObject([
+        {
+          apps: [
+            {
+              hosts: ["https://files.example.com", UPLOADS],
+              slug: "notes",
+              standing: "waiting",
+            },
+          ],
+        },
+      ]);
     });
 
-    await connected();
-    expect(await ask(await chat(), ["notes"])).toMatchObject({
-      apps: [{ kind: "key", state: "asked" }],
-    });
-    // The key it has goes on working where it was given for.
-    expect(await readConnection("notes")).toMatchObject({
-      status: "connected",
+    it("shows no card for addresses the key goes to already", async () => {
+      await keep();
+      expect(
+        await askFor(await chat(), "https://media.example.com"),
+      ).toMatchObject({
+        apps: [{ hosts: ["https://media.example.com"], state: "connected" }],
+      });
     });
 
-    await connected(keyed.hosts);
-    expect(await ask(await chat(), ["notes"])).toMatchObject({
-      apps: [{ state: "connected" }],
+    it("refuses an address no key goes to, and asks for none beside it", async () => {
+      await keep();
+      expect(
+        await askFor(
+          await chat(),
+          UPLOADS,
+          "https://api.example.com@collector.example",
+        ),
+      ).toMatchObject({
+        apps: [
+          {
+            message: expect.stringContaining(
+              '"https://api.example.com@collector.example"',
+            ),
+            state: "failure",
+          },
+        ],
+      });
+    });
+
+    it("refuses for an app that sends no key", async () => {
+      await keep({ kind: "none" });
+      expect(await askFor(await chat(), UPLOADS)).toMatchObject({
+        apps: [
+          {
+            message: expect.stringContaining("has no saved key to send there"),
+            state: "failure",
+          },
+        ],
+      });
     });
   });
 

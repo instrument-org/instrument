@@ -43,6 +43,8 @@ export const publisher = new EventPublisherWithDropAlarm<{
     account?: string;
     detail?: string;
     event: AppEvent;
+    /** That what was allowed or turned down is the app's saved key going to these further addresses. */
+    hosts?: string[];
     name: string;
     /** For an X app, that what connected or was turned down is the Grok plan its search runs on. */
     plan?: "grok";

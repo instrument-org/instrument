@@ -124,6 +124,7 @@
     "isWebAppAddress",
     "isXApp",
     "keptByNameOnly",
+    "keyAddress",
     "lastKnownProxyFor",
     "lastRunTimeBetween",
     "leftOutNotice",
@@ -311,6 +312,7 @@
     "isOurProgram": ["rpc/routes/files.ts"],
     "isPendingAppUpdate": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "keptDeletions": ["lib/create-workspace-actor.ts"],
+    "keyOrigins": ["rpc/routes/apps.ts"],
     "killAllBackgroundProcesses": ["lib/create-workspace-actor.ts"],
     "lastBrowserAgentActivity": [
       "browser-view/manager.ts",
@@ -388,6 +390,7 @@
       "lib/app-connection.ts",
       "rpc/routes/browsing-data.ts"
     ],
+    "recordHostsAnswered": ["rpc/routes/apps.ts"],
     "recordSiteSeen": ["rpc/routes/apps.ts", "rpc/routes/browsing-data.ts"],
     "registerInstalledApps": ["lib/create-workspace-actor.ts"],
     "removeApp": ["rpc/routes/apps.ts"],
@@ -410,6 +413,7 @@
     ],
     "scheduledRunVerdict": ["schedules/start-schedules.ts"],
     "searchAppCatalogByMeaning": ["rpc/routes/apps.ts"],
+    "sentAppKeys": ["rpc/routes/apps.ts"],
     "setBashWorkerFactory": ["lib/create-workspace-actor.ts"],
     "setHtmlToMarkdownWorkerFactory": ["lib/create-workspace-actor.ts"],
     "setPdfWorker": ["lib/create-workspace-actor.ts"],
@@ -435,7 +439,6 @@
     "taskAskOpens": ["lib/agent-completion-notifications.ts"],
     "turnEnds": ["lib/start-workspace.ts"],
     "turnEndsElsewhere": ["lib/start-workspace.ts"],
-    "unapprovedHosts": ["rpc/routes/apps.ts"],
     "updateProject": ["getting-started/make-getting-started.ts"],
     "videoProviderConnected": [
       "lib/video-provider-watch.ts",

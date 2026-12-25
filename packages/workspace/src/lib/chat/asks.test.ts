@@ -270,3 +270,39 @@ it.each([
 ] as const)("names the %s a card waits on", (kind, target, line) => {
   expect(cardLine({ kind, status: "open", target })).toBe(line);
 });
+
+it("names a connected app's card for a further address by the address, once no app on it is left to connect", async () => {
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  await recordSignIn(
+    {
+      chatId,
+      messageId: StoreId.newMessageId(),
+      partId: StoreId.newPartId(),
+      sessionId,
+      signal: undefined,
+    },
+    [
+      { name: "Linear", slug: "linear" },
+      {
+        hosts: ["https://uploads.shelfmark.example"],
+        name: "Shelfmark",
+        slug: "shelfmark",
+      },
+    ],
+    undefined,
+  );
+  const [card] = await openAsks(chatId);
+  if (card?.kind !== "sign-in") {
+    throw new Error("expected the sign-in card up");
+  }
+  expect(cardLine(card)).toBe("Waiting for you to connect Linear");
+  expect(
+    cardLine({
+      ...card,
+      apps: card.apps.map((app) =>
+        app.slug === "linear" ? { ...app, standing: "connected" } : app,
+      ),
+    }),
+  ).toBe("Send your Shelfmark key to uploads.shelfmark.example?");
+});

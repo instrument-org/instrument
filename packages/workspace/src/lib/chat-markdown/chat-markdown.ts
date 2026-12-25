@@ -104,7 +104,13 @@ const MONTHS = [
 
 /** What a `connect_app` card asked for. */
 const ConnectInputSchema = z.union([
-  z.object({ reason: z.string().optional(), slugs: z.array(z.string()) }),
+  z.object({
+    addresses: z
+      .array(z.object({ address: z.string(), app: z.string() }))
+      .optional(),
+    reason: z.string().optional(),
+    slugs: z.array(z.string()),
+  }),
   // A call recorded before one call could name several apps.
   z.object({ reason: z.string().optional(), slug: z.string() }),
 ]);
@@ -614,7 +620,14 @@ function card(part: SessionMessagePart.ToolPart): string | undefined {
   }
   const { reason } = asked.data;
   const slugs = "slugs" in asked.data ? asked.data.slugs : [asked.data.slug];
-  return `Asked to connect ${slugs.join(", ")}.${reason === undefined ? "" : ` ${reason}`}`;
+  const { addresses = [] } = "slugs" in asked.data ? asked.data : {};
+  return [
+    ...(slugs.length === 0 ? [] : [`Asked to connect ${slugs.join(", ")}.`]),
+    ...addresses.map(
+      ({ address, app }) => `Asked to send the ${app} key to ${address}.`,
+    ),
+    ...(reason === undefined ? [] : [reason]),
+  ].join(" ");
 }
 
 /**

@@ -740,3 +740,179 @@ describe("a card's row asking for X's Grok plan", () => {
     ]);
   });
 });
+
+describe("a card's row asking for an app's saved key to go further", () => {
+  const OWN = "https://api.shelfmark.example";
+  const UPLOADS = "https://uploads.shelfmark.example";
+  const FILES = "https://files.shelfmark.example";
+  const made: ChatRecords[] = [];
+  afterEach(async () => {
+    await Promise.all(made.splice(0).map((records) => records.dispose()));
+  });
+
+  /** A chat with a card up for each address, over an app connected by its key. */
+  async function chatAskingFor(...addresses: string[]) {
+    const { chatId, sessionId } = await chatWithCard({ apps: [] });
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      apps: createMemoryAppsConfig({
+        credentials: { shelfmark: { origin: OWN, value: "k3y" } },
+      }),
+    });
+    await writeApp({
+      guide: "GET /items",
+      manifest: {
+        auth: { kind: "bearer" },
+        test: { path: "/me" },
+        type: "api",
+        url: OWN,
+      },
+      name: "Shelfmark",
+      slug: AppSlugSchema.parse("shelfmark"),
+    });
+    await setStatus("shelfmark", "connected");
+    for (const address of addresses) {
+      await recordSignIn(
+        {
+          chatId,
+          messageId: StoreId.newMessageId(),
+          partId: StoreId.newPartId(),
+          sessionId,
+          signal: undefined,
+        },
+        [{ hosts: [address], name: "Shelfmark", slug: "shelfmark" }],
+        undefined,
+      );
+    }
+    const connection = await readConnection("shelfmark");
+    woken.mockClear();
+    return { chatId, connection, sessionId };
+  }
+
+  /** The user allows the address, the way the host app keeps it and then says it. */
+  function allow(address: string) {
+    const { apps } = getWorkspaceConfig();
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      apps: {
+        ...apps,
+        getCredentials: () =>
+          Promise.resolve([{ hosts: [address], origin: OWN, value: "k3y" }]),
+      },
+    });
+  }
+
+  const say = async (
+    event: "connected" | "declined" | "failed",
+    hosts?: string[],
+  ) => {
+    publisher.publish(
+      "app.event",
+      await appEventOf("shelfmark", { event, ...(hosts && { hosts }) }),
+    );
+  };
+
+  const asked = async (chatId: ChatId) =>
+    (await openAsks(chatId)).flatMap((ask) =>
+      ask.kind === "sign-in"
+        ? ask.apps.flatMap(({ hosts }) => hosts ?? [])
+        : [],
+    );
+
+  const told = (chatId: ChatId) =>
+    woken.mock.calls
+      .filter(([, , woke]) => woke === chatId)
+      .flatMap(([events]) => events);
+
+  it("answers only the card for that address, with another up beside it", async () => {
+    const { chatId } = await chatAskingFor(UPLOADS, FILES);
+    expect(await asked(chatId)).toEqual([UPLOADS, FILES]);
+
+    allow(UPLOADS);
+    await say("connected", [UPLOADS]);
+
+    await vi.waitFor(() => {
+      expect(told(chatId)).toEqual([
+        {
+          event: "connected",
+          hosts: [UPLOADS],
+          name: "Shelfmark",
+          slug: "shelfmark",
+        },
+      ]);
+    });
+    expect(await asked(chatId)).toEqual([FILES]);
+  });
+
+  it("turns the address down on the card, and leaves the app's connection as it was", async () => {
+    const { chatId, connection } = await chatAskingFor(UPLOADS);
+
+    // News of the app itself is no answer to the row.
+    await say("failed");
+    await say("connected");
+    await driveAsks(chatId, {} as WorkspaceActorRef);
+    expect(await asked(chatId)).toEqual([UPLOADS]);
+
+    await say("declined", [UPLOADS]);
+    await vi.waitFor(() => {
+      expect(told(chatId)).toEqual([
+        expect.objectContaining({ event: "declined", hosts: [UPLOADS] }),
+      ]);
+    });
+    expect(await asked(chatId)).toEqual([]);
+    expect(await readConnection("shelfmark")).toEqual(connection);
+
+    // Allow, pressed later on the card left in the chat, is one it waits on.
+    await waitInChat("shelfmark", chatId);
+    expect(await asked(chatId)).toEqual([]);
+    await waitInChat("shelfmark", chatId, { hosts: [UPLOADS] });
+    expect(await asked(chatId)).toEqual([UPLOADS]);
+  });
+
+  it("takes Not now from another computer as the address turned down, with the app still connected", async () => {
+    const { chatId, connection, sessionId } = await chatAskingFor(UPLOADS);
+    const phone = new ChatRecords({
+      app: "0.0.0-test",
+      device: newDeviceId(),
+      dirOf: chatDir,
+      fsync: false,
+    });
+    made.push(phone);
+    const owner = writingChatRecords();
+    if (!owner) {
+      throw new Error("expected the test's records in place");
+    }
+    await phone.catchUp(chatId);
+    const [card] = await openAsks(chatId);
+    await phone.answer(chatId, sessionId, {
+      ask: card?.id ?? "",
+      given: { decision: "declined", kind: "sign-in" },
+    });
+
+    await owner.catchUp(chatId);
+    await driveAsks(chatId, {} as WorkspaceActorRef);
+
+    await vi.waitFor(() => {
+      expect(told(chatId)).toEqual([
+        expect.objectContaining({ event: "declined", hosts: [UPLOADS] }),
+      ]);
+    });
+    expect(await asked(chatId)).toEqual([]);
+    expect(await readConnection("shelfmark")).toEqual({
+      ...connection,
+      declinedHosts: [UPLOADS],
+    });
+  });
+
+  it("settles at the next launch once the key goes there, with the app gone before it said so", async () => {
+    const { chatId } = await chatAskingFor(UPLOADS);
+    allow(UPLOADS);
+
+    await driveOwedAsks({} as WorkspaceActorRef);
+
+    expect(await asked(chatId)).toEqual([]);
+    expect(told(chatId)).toEqual([
+      expect.objectContaining({ event: "connected", hosts: [UPLOADS] }),
+    ]);
+  });
+});

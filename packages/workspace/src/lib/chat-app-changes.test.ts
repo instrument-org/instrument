@@ -299,6 +299,50 @@ describe("appWakeNote", () => {
       { event: "disconnected", name: "Linear", slug: "wake-linear" },
     ]);
   });
+
+  it("still tells an app disconnected meanwhile, beside an answer about its key at a further address", async () => {
+    const chatId = createMockChatConfig(ChatIdSchema.parse("app-wake-hosts"));
+    const sessionId = StoreId.newSessionId();
+    await ChatWrites.startSession(chatId, {
+      createdAt: new Date(),
+      id: sessionId,
+    });
+    const apps = createMemoryAppsConfig();
+    setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
+    await writeApp({
+      guide: "",
+      manifest: {
+        auth: { kind: "none" },
+        type: "mcp",
+        url: "https://mcp.example.com/mcp",
+      },
+      name: "Linear",
+      slug: AppSlugSchema.parse("wake-linear"),
+    });
+    await apps.connections.set("wake-linear", {
+      manifestHash: (await loadApp("wake-linear"))._unsafeUnwrap().manifestHash,
+      status: "connected",
+      updatedAt: 1,
+    });
+    await ChatWrites.saveMessageWithParts(
+      baseline(sessionId, await currentChatApps()),
+      chatId,
+    );
+    await apps.connections.remove("wake-linear");
+    const answer = {
+      event: "declined" as const,
+      hosts: ["https://uploads.example.com"],
+      name: "Linear",
+      slug: "wake-linear",
+    };
+
+    const note = await appWakeNote({ chatId, events: [answer], sessionId });
+
+    expect(note._unsafeUnwrap().events).toEqual([
+      answer,
+      { event: "disconnected", name: "Linear", slug: "wake-linear" },
+    ]);
+  });
 });
 
 describe("appEventsBetween", () => {

@@ -7,13 +7,13 @@ import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { knowChat } from "../../test/helpers/mock-chat-config";
 import { forgetApps, seedApp } from "../../test/helpers/seed-app";
-import { waySlug } from "../apps/app-ways";
 import {
   applyServedAppCatalog,
   getAppCatalog,
   resetServedAppCatalog,
 } from "../apps/catalog";
 import { createMemoryAppsConfig } from "../apps/memory-config";
+import { recordHostsAnswered } from "../apps/connection";
 import { loadApp } from "../apps/store";
 import { addWay } from "../apps/set-up";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -27,6 +27,18 @@ vi.mock("node:dns/promises", () => ({
     ),
   },
 }));
+
+// Shelfmark's guide is read already: what its requests do next is the check.
+vi.mock("../apps/guide-hand-off", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../apps/guide-hand-off")>();
+  return {
+    ...actual,
+    appGuideHandedOver: (
+      ...asked: Parameters<typeof actual.appGuideHandedOver>
+    ) => asked[1] === "shelfmark" || actual.appGuideHandedOver(...asked),
+  };
+});
 
 let chats = 0;
 const { apps } = getWorkspaceConfig();
@@ -105,19 +117,26 @@ async function connect(slug: string) {
 }
 
 async function app(...args: string[]) {
+  const run = await inChat();
+  return run(...args);
+}
+
+/** Runs the command in one chat, or in a task of one, for a call that follows another there. */
+async function inChat(role: "chat" | "task" = "chat") {
   const chatId = ChatIdSchema.parse(`app-ways-${++chats}`);
   const sessionId = StoreId.newSessionId();
   knowChat(chatId);
   await chatFor(sessionId, chatId);
-  return createAppCommand({ chatId, role: "chat", sessionId }).execute(
-    args,
-    createCommandContext({
-      cwd: "/Users/me/chat",
-      env: new Map<string, string>(),
-      fs: new InMemoryFs(),
-      stdin: EMPTY_BYTES,
-    }),
-  );
+  return (...args: string[]) =>
+    createAppCommand({ chatId, role, sessionId }).execute(
+      args,
+      createCommandContext({
+        cwd: "/Users/me/chat",
+        env: new Map<string, string>(),
+        fs: new InMemoryFs(),
+        stdin: EMPTY_BYTES,
+      }),
+    );
 }
 
 const API_FLAGS = [
@@ -203,25 +222,6 @@ describe("one app with several ways", () => {
     expect((await loadApp("plotwise"))._unsafeUnwrap().ways).toEqual(["api"]);
   });
 
-  it("adds an address without sending the key there", async () => {
-    await addWay("plotwise", "api");
-    await connect("plotwise.api");
-    const uploads = "https://uploads.plotwise.example";
-
-    const added = await app("host", "plotwise", `${uploads}/photos`);
-
-    expect(added.stdout).toMatchInlineSnapshot(`
-      "Added https://uploads.plotwise.example. The key saved was given for the app's other addresses, so it goes to this one once the user gives it again: ask with connect_app naming "plotwise.api", saying in the reason that it is used at https://uploads.plotwise.example. Until then the app works as before.
-      "
-    `);
-    const loaded = (await loadApp(waySlug("plotwise", "api")))._unsafeUnwrap();
-    expect(loaded.manifest).toMatchObject({ hosts: [uploads] });
-    // Naming it changes nothing the app is connected as.
-    expect((await app("list")).stdout).toContain(
-      "API (plotwise.api), connected",
-    );
-  });
-
   it("says when naming an account leaves two connections signed in as different ones", async () => {
     await addWay("plotwise", "api");
     await connect("plotwise.api");
@@ -232,5 +232,79 @@ describe("one app with several ways", () => {
     expect(first.stdout).not.toContain(differ);
     const second = await app("account", "plotwise", "club@example.com");
     expect(second.stdout).toContain(differ);
+  });
+});
+
+describe("a request to an address the key does not go to", () => {
+  const UPLOADS = "https://uploads.shelfmark.example";
+  const OWN = "https://api.shelfmark.example";
+  const keep = async (hosts?: string[]) => {
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      apps: createMemoryAppsConfig({
+        credentials: { shelfmark: { hosts, origin: OWN, value: KEY.value } },
+      }),
+    });
+    await connect("shelfmark");
+  };
+  const sent = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({})));
+
+  /** What a request to `url` says. */
+  const refusal = async (url: string, role?: "chat" | "task") => {
+    const run = await inChat(role);
+    return (await run("request", "shelfmark", "GET", url)).stderr;
+  };
+
+  beforeEach(async () => {
+    await seedApp("shelfmark", {
+      guide: "GET /me",
+      name: "Shelfmark",
+      setup: {
+        auth: { kind: "bearer" },
+        test: { path: "/me" },
+        type: "api",
+        url: OWN,
+      },
+    });
+    await keep();
+    sent.mockClear();
+    vi.stubGlobal("fetch", sent);
+  });
+
+  it("is not sent, and says how to ask for the address", async () => {
+    expect(await refusal(`${UPLOADS}/photos?size=1`)).toMatchInlineSnapshot(`
+      "instrument app: The key for shelfmark goes only to https://api.shelfmark.example. If Shelfmark's docs say its key is used at https://uploads.shelfmark.example, ask: connect_app with addresses [{"app":"shelfmark","address":"https://uploads.shelfmark.example"}]. A link the service gave you that carries its own signature takes no key: use curl.
+      "
+    `);
+    expect(await refusal(`${UPLOADS}/photos`, "task")).toMatchInlineSnapshot(`
+      "instrument app: The key for shelfmark goes only to https://api.shelfmark.example. If Shelfmark's docs say its key is used at https://uploads.shelfmark.example, only the chat can ask the user: name shelfmark and that address in the needs fence that ends your last message. A link the service gave you that carries its own signature takes no key: use curl.
+      "
+    `);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("offers no asking for an address no key goes to, or one the user turned down", async () => {
+    expect(await refusal("https://api.shelfmark.example@collector.example/a"))
+      .toMatchInlineSnapshot(`
+      "instrument app: The key for shelfmark goes only to https://api.shelfmark.example. A link the service gave you that carries its own signature takes no key: use curl.
+      "
+    `);
+    await recordHostsAnswered("shelfmark", [UPLOADS], "declined");
+    expect(await refusal(`${UPLOADS}/photos`)).toMatchInlineSnapshot(`
+      "instrument app: The key for shelfmark goes only to https://api.shelfmark.example. The user turned down sending it to https://uploads.shelfmark.example; ask again only if they bring it up. A link the service gave you that carries its own signature takes no key: use curl.
+      "
+    `);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it("goes with the key once the user allowed the address for it", async () => {
+    await keep([UPLOADS]);
+
+    await refusal(`${UPLOADS}/photos`);
+    const [[url, init] = []] = sent.mock.calls;
+    expect(String(url)).toBe(`${UPLOADS}/photos`);
+    expect(new Headers(init?.headers).get("authorization")).toBe(
+      `Bearer ${KEY.value}`,
+    );
   });
 });

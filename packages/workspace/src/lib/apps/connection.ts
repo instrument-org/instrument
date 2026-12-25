@@ -93,6 +93,11 @@ export const AppConnectionSchema = z.object({
    */
   approvedManifestHash: z.string().optional(),
   connectedAt: z.number().optional(),
+  /**
+   * Further addresses of the service the user turned down sending the app's
+   * key to, so the agent does not ask for them again on its own.
+   */
+  declinedHosts: z.array(z.string()).optional(),
   /** For a failed sign-in, how it ended, when that was more than an error. */
   ended: SignInEndSchema.optional(),
   /** Why the last test failed, for the card and the page. */
@@ -325,6 +330,32 @@ async function recordAccount(
   const next = { ...current, account, updatedAt: Date.now() };
   await connections.set(slug, next);
   await publishStanding(slug, next);
+}
+
+/**
+ * Keeps what the user said of an app's key going to further addresses: one
+ * turned down stays off the agent's list of things to ask for until it is
+ * allowed. On this computer alone, where the key is, and nothing else of the
+ * connection moves: the app works as it did either way.
+ */
+export async function recordHostsAnswered(
+  slug: string,
+  hosts: string[],
+  answer: "allowed" | "declined",
+): Promise<void> {
+  const { connections } = getWorkspaceConfig().apps;
+  const current = await connections.get(slug);
+  if (current === undefined) {
+    return;
+  }
+  const others = (current.declinedHosts ?? []).filter(
+    (host) => !hosts.includes(host),
+  );
+  const declined = answer === "declined" ? [...others, ...hosts] : others;
+  await connections.set(slug, {
+    ...current,
+    declinedHosts: declined.length === 0 ? undefined : declined,
+  });
 }
 
 export async function readConnection(

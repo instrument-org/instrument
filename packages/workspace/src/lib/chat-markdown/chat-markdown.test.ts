@@ -303,6 +303,54 @@ it("counts the work to the end of the call, not to when it was made", () => {
   );
 });
 
+it("writes a card about an app's saved key as the address it was asked to go to", () => {
+  const chat = foldChat([
+    log(DEVICE_A, [
+      header(0, { device: DEVICE_A, id: chatSession }),
+      messageRecord(1, assistantMessage(chatSession, messageId(2), at(0))),
+      partRecord(
+        2,
+        SessionMessagePart.coerce({
+          input: {
+            addresses: [
+              {
+                address: "https://uploads.shelfmark.example",
+                app: "shelfmark",
+              },
+            ],
+            reason: "So I can add your photo.",
+            slugs: [],
+          },
+          metadata: {
+            createdAt: at(0),
+            id: partId(1),
+            messageId: messageId(2),
+            sessionId: chatSession,
+          },
+          output: {
+            apps: [
+              {
+                hosts: ["https://uploads.shelfmark.example"],
+                kind: "key",
+                name: "Shelfmark",
+                slug: "shelfmark",
+                state: "asked",
+              },
+            ],
+          },
+          state: "output-available",
+          toolCallId: "call-connect",
+          type: "tool-connect_app",
+        }),
+      ),
+    ]),
+  ]);
+  expect(render(chat)).toContain(
+    "Asked to send the shelfmark key to https://uploads.shelfmark.example. So I can add your photo.",
+  );
+  expect(render(chat)).not.toContain("Asked to connect");
+});
+
 it("keeps what the agent wrote inside the fold: no markup escapes it, and a command reads as typed", () => {
   const meta = (id: number, seconds: number) => ({
     createdAt: at(seconds),

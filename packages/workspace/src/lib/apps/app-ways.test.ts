@@ -6,19 +6,13 @@ import { newDeviceId } from "../records/device-id";
 import { type SyncedOp } from "../synced-store/synced-record";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { splitWay, waySlug } from "./app-ways";
-import {
-  applyServedAppCatalog,
-  getAppCatalog,
-  resetServedAppCatalog,
-} from "./catalog";
-import { keyOrigins, unapprovedHosts } from "./credential-origin";
+import { resetServedAppCatalog } from "./catalog";
 import {
   type ApiAppManifest,
   type AppManifest,
   AppManifestSchema,
   AppSlugSchema,
 } from "./manifest";
-import { createMemoryAppsConfig } from "./memory-config";
 import {
   appFingerprint,
   appKey,
@@ -400,79 +394,4 @@ describe("a way the app's own setup is on", () => {
 
     expect(await wayKeys()).toEqual([]);
   });
-});
-
-describe("where an app's key may go", () => {
-  const UPLOADS = "https://uploads.example.com";
-  const own = "https://api.example.com";
-  const named = { ...API, hosts: [UPLOADS] };
-
-  const storing = (hosts?: string[]) => {
-    setWorkspaceConfig({
-      ...getWorkspaceConfig(),
-      apps: createMemoryAppsConfig({
-        credentials: {
-          notes: { origin: own, value: "k3y", ...(hosts && { hosts }) },
-        },
-      }),
-    });
-  };
-
-  it("is not an address only the setup names, until the key is given for it", async () => {
-    storing();
-    expect(await keyOrigins("notes", named)).toEqual([own]);
-    expect(await unapprovedHosts("notes", named)).toEqual([UPLOADS]);
-
-    storing([UPLOADS]);
-    expect(await keyOrigins("notes", named)).toEqual([own, UPLOADS]);
-    expect(await unapprovedHosts("notes", named)).toEqual([]);
-  });
-
-  it("is no longer an address the setup stopped naming", async () => {
-    storing([UPLOADS]);
-    expect(await keyOrigins("notes", API)).toEqual([own]);
-  });
-
-  it("is an address the directory lists for the same API, and for no other", async () => {
-    applyServedAppCatalog({
-      entries: [
-        ...getAppCatalog(),
-        {
-          authMethods: [{ label: "API key", type: "api_key" }],
-          category: "home",
-          description: "Keeps notes.",
-          domain: "example.com",
-          interfaces: [
-            {
-              auth: "api_key",
-              endpoint: API.url,
-              format: "openapi",
-              hosts: [UPLOADS],
-              name: "Notes API",
-            },
-          ],
-          name: "Notes",
-          slug: "notes",
-          tagline: "Notes.",
-          tier: "listed",
-        },
-      ],
-      entriesHash: "stand-in",
-      revision: new Date().toISOString(),
-    });
-    storing();
-    expect(await keyOrigins("notes", API)).toEqual([own, UPLOADS]);
-    expect(
-      await keyOrigins("notes", { ...API, url: "https://elsewhere.example" }),
-    ).toEqual(["https://elsewhere.example"]);
-  });
-
-  it.each(["http://uploads.example.com", "https://uploads.example.com/path"])(
-    "refuses %s in a setup",
-    (host) => {
-      expect(
-        AppManifestSchema.safeParse({ ...API, hosts: [host] }).success,
-      ).toBe(false);
-    },
-  );
 });

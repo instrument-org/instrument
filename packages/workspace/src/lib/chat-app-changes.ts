@@ -197,7 +197,11 @@ export function appWakeNote({
         yield* ChatReads.history({ chatId, sessionId }),
       );
       const current = await currentChatApps();
-      const answered = new Set(events.map((event) => event.slug));
+      // An answer about an app's key at a further address says nothing of
+      // the app itself.
+      const answered = new Set(
+        events.flatMap(({ hosts, slug }) => (hosts ? [] : [slug])),
+      );
       const since =
         told === undefined
           ? []

@@ -745,6 +745,7 @@ export function AppFront({
         {isConnected && app.keys.length > 0 ? (
           <div className="mt-8">
             <AppKeys
+              hosts={app.credentialHosts ?? []}
               keys={app.keys}
               name={name}
               origin={app.credentialOrigin}

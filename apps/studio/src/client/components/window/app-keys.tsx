@@ -15,11 +15,14 @@ import { useState } from "react";
  * it. A whole key is never shown.
  */
 export function AppKeys({
+  hosts,
   keys,
   name,
   origin,
   slug,
 }: {
+  /** The service's other addresses a key given now goes to. */
+  hosts: string[];
   keys: AppKey[];
   name: string;
   origin: string;
@@ -31,6 +34,7 @@ export function AppKeys({
         {keys.map((key) => (
           <SavedKey
             appKey={key}
+            hosts={hosts}
             key={key.label ?? ""}
             name={name}
             origin={origin}
@@ -44,11 +48,13 @@ export function AppKeys({
 
 function SavedKey({
   appKey,
+  hosts,
   name,
   origin,
   slug,
 }: {
   appKey: AppKey;
+  hosts: string[];
   name: string;
   origin: string;
   slug: string;
@@ -94,6 +100,7 @@ function SavedKey({
   const save = () => {
     if (canSave) {
       replace.mutate({
+        hosts,
         key: {
           ...(appKey.label !== undefined && { label: appKey.label }),
           value: value.trim(),
@@ -110,7 +117,9 @@ function SavedKey({
       {outcome === "refused" || outcome === "failed" ? (
         <KeptOldKey name={name} outcome={outcome} />
       ) : null}
-      <Destination origin={origin}>Instrument sends this key to</Destination>
+      <Destination hosts={hosts} origin={origin}>
+        Instrument sends this key to
+      </Destination>
       <div className="flex items-center gap-2">
         <Input
           aria-label={label}

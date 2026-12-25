@@ -1,18 +1,17 @@
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
 import { accountHere } from "./account";
 import { type AppConnection, readConnection } from "./connection";
-import { loadApp } from "./store";
+import { type CardRowAsk } from "./card-row";
+import { keyOrigins, sentAppKeys } from "./credential-origin";
+import { type AppInfo, loadApp } from "./store";
 import { grokPlanSignedIn } from "./x-site";
 
 type SignInProgress = SessionMessageDataPart.SignInProgress;
 
 /** An app with a row on a sign-in card. */
-interface CardApp {
+interface CardApp extends CardRowAsk {
   name: string;
-  /** For an X app's row asking for the Grok plan its search runs on. */
-  plan?: "grok";
-  slug: string;
-  /** Where the row stood when the card was last written, which a plan row's decline is kept in. */
+  /** Where the row stood when the card was last written, which the decline of a plan's row or an address's is kept in. */
   standing?: SignInProgress[number]["standing"];
 }
 
@@ -49,9 +48,33 @@ function planStanding(row: CardApp): SignInProgress[number]["standing"] {
 }
 
 /**
- * Every app on a card as its connection now stands (a plan row, as the plan
- * does), in the card's order. An
- * app or connection that is gone since the card asked has no row
+ * A row asking for an app's saved key to go to further addresses: answered
+ * once it goes to each of them, or once the user turned the row down, which
+ * the card itself keeps. The app's own connection neither answers it nor
+ * hears of it. Undefined where the app has no key left to send.
+ */
+async function addressStanding(
+  row: CardApp,
+  hosts: string[],
+  { manifest, slug }: AppInfo,
+): Promise<SignInProgress[number]["standing"] | undefined> {
+  if (
+    manifest.type !== "api" ||
+    (await sentAppKeys(slug, manifest)).length === 0
+  ) {
+    return undefined;
+  }
+  const origins = await keyOrigins(slug, manifest);
+  if (hosts.every((host) => origins.includes(host))) {
+    return "connected";
+  }
+  return row.standing === "declined" ? "declined" : "waiting";
+}
+
+/**
+ * Every app on a card as its connection now stands (a plan's row as the plan
+ * does, an address's as the key does), in the card's order. An
+ * app, connection or key that is gone since the card asked has no row
  * left to answer, so it is left out; undefined when none is left.
  */
 export async function signInProgress(
@@ -59,7 +82,7 @@ export async function signInProgress(
 ): Promise<SignInProgress | undefined> {
   const rows = await Promise.all(
     card.map(async (row) => {
-      const { plan, slug } = row;
+      const { hosts, plan, slug } = row;
       const [connection, loaded] = await Promise.all([
         readConnection(slug),
         loadApp(slug),
@@ -79,6 +102,12 @@ export async function signInProgress(
       }
       if (connection === undefined) {
         return [];
+      }
+      if (hosts !== undefined) {
+        const standing = await addressStanding(row, hosts, loaded.value);
+        return standing === undefined
+          ? []
+          : [{ hosts, name: loaded.value.name, slug, standing }];
       }
       const standing = standingOf(connection);
       const account =

@@ -44,10 +44,22 @@ import { toast } from "@/client/lib/toast";
 import { cn, osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import {
+  keyMayGoLine,
+  SEND_KEYS_TITLE,
+} from "@instrument-org/shared/key-address-copy";
+import {
   type ChatId,
   type ConnectAppResult,
+  isSameRow,
+  rowAsk,
   type SignInAsk,
 } from "@instrument-org/workspace/client";
+import {
+  addressStatus,
+  isAddressRow,
+  KeyAddressRow,
+  keyToSend,
+} from "./key-address-row";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { PlugsConnectedIcon } from "@phosphor-icons/react/PlugsConnected";
@@ -99,7 +111,8 @@ export function ConnectAppCard({
 }: {
   /**
    * The rows as this computer last wrote them on the chat's sign-in, which
-   * keep a Grok plan row's decline: the plan is not the app's connection.
+   * keep the decline of a Grok plan's row and of an address's: neither is the
+   * app's connection.
    */
   asked?: SignInAsk["apps"];
   /** Whether the chat still waits on this card: not once it was answered or written past. */
@@ -115,13 +128,9 @@ export function ConnectAppCard({
   const signInsWaiting = useAtomValue(signInsWaitingAtom);
   const siteSignIns = useSiteSignIns();
   const plan = useGrokPlanRow(rows.some((row) => row.plan !== undefined));
-  const planDeclined = (slug: string) =>
-    asked?.some(
-      (app) =>
-        app.slug === slug &&
-        app.plan !== undefined &&
-        app.standing === "declined",
-    ) ?? false;
+  const declinedOnCard = (row: Row) =>
+    asked?.some((app) => isSameRow(app, row) && app.standing === "declined") ??
+    false;
   const dismiss = useMutation(rpcClient.apps.dismiss.mutationOptions());
   const appWindow = useContext(WindowContext);
 
@@ -135,7 +144,10 @@ export function ConnectAppCard({
       return "removed";
     }
     if (row.plan !== undefined) {
-      return plan.status(planDeclined(row.slug));
+      return plan.status(declinedOnCard(row));
+    }
+    if (isAddressRow(row)) {
+      return addressStatus(row, app, { declined: declinedOnCard(row) });
     }
     // Another try at a failed sign-in waits like any other.
     if (signInsWaiting.has(row.slug) && app.status !== "connected") {
@@ -143,7 +155,7 @@ export function ConnectAppCard({
     }
     switch (app.status) {
       case "connected": {
-        return app.asksForKeyAgain && isLive ? "open" : "connected";
+        return "connected";
       }
       case "declined":
       case "stale": {
@@ -162,10 +174,13 @@ export function ConnectAppCard({
     status === "declined" ||
     status === "removed" ||
     status === "stale";
-  const connected = rows.filter(
-    (_, index) =>
-      statuses[index] === "connected" || statuses[index] === "stale",
-  );
+  // What the card is named for: the apps it connects, and only where it
+  // connects none, the keys it asks to send further.
+  const connects = rows.filter((row) => !isAddressRow(row));
+  const connected = connects.filter((row) => {
+    const status = statuses[rows.indexOf(row)];
+    return status === "connected" || status === "stale";
+  });
   const left = rows.filter((_, index) => {
     const status = statuses[index];
     return status !== undefined && !answered(status);
@@ -190,19 +205,14 @@ export function ConnectAppCard({
     rows.find(asks);
 
   const skip = (skipping: Row[]) => {
-    Promise.all(
-      skipping.map((row) =>
-        dismiss.mutateAsync({
-          slug: row.slug,
-          ...(row.plan && { plan: row.plan }),
-        }),
-      ),
-    ).catch((error: unknown) => {
-      toast.error(
-        skipping.length > 1 ? "Couldn’t skip the rest" : "Couldn’t skip",
-        { cause: error },
-      );
-    });
+    Promise.all(skipping.map((row) => dismiss.mutateAsync(rowAsk(row)))).catch(
+      (error: unknown) => {
+        toast.error(
+          skipping.length > 1 ? "Couldn’t skip the rest" : "Couldn’t skip",
+          { cause: error },
+        );
+      },
+    );
   };
   const openApp = (slug: string) => {
     appWindow?.openScreen(`/apps/${slug}`, {
@@ -246,14 +256,18 @@ export function ConnectAppCard({
       return status === "connected" || status === "stale" ? (
         <ConnectedLine
           icon={icon}
-          key={row.slug}
-          name={row.plan === undefined ? row.name : "your Grok subscription"}
+          key={rowKey(row)}
+          line={
+            isAddressRow(row)
+              ? keyMayGoLine(keyToSend(row, appOf(row.slug)))
+              : `Connected ${row.plan === undefined ? row.name : "your Grok subscription"}`
+          }
           onOpen={() => {
             openApp(row.slug);
           }}
         />
       ) : status === "removed" ? (
-        <ChatLine icon={icon} key={row.slug}>
+        <ChatLine icon={icon} key={rowKey(row)}>
           {row.name} was removed
         </ChatLine>
       ) : null;
@@ -268,20 +282,29 @@ export function ConnectAppCard({
         <ChatBoxHead
           icon={<PlugsConnectedIcon />}
           title={
-            connected.length === 0
-              ? "No apps connected"
-              : connected.length > 1
-                ? `${connected.length} apps connected`
-                : `${connected.map(nameOf).join("")} connected`
+            connects.length === 0
+              ? SEND_KEYS_TITLE
+              : connected.length === 0
+                ? "No apps connected"
+                : connected.length > 1
+                  ? `${connected.length} apps connected`
+                  : `${connected.map(nameOf).join("")} connected`
           }
         />
         {/* The last row's own room stands in for the box's. */}
         <div className={cn(ROWS, "-mb-2.5")}>
           {rows.map((row, index) => {
             const status = statuses[index] ?? "open";
-            return status === "connected" || status === "stale" ? (
+            return isAddressRow(row) ? (
+              <KeyAddressRow
+                isLit={false}
+                key={rowKey(row)}
+                row={row}
+                status={addressRowStatus(status)}
+              />
+            ) : status === "connected" || status === "stale" ? (
               <ConnectRow
-                key={row.slug}
+                key={rowKey(row)}
                 line={connectedLine(row)}
                 onOpen={() => {
                   openApp(row.slug);
@@ -291,7 +314,7 @@ export function ConnectAppCard({
               />
             ) : (
               <ConnectRow
-                key={row.slug}
+                key={rowKey(row)}
                 line={
                   status === "declined" || status === "removed"
                     ? rowLine(status, row, appOf)
@@ -308,9 +331,11 @@ export function ConnectAppCard({
   }
 
   const title =
-    rows.length <= 2
-      ? `Connect ${LIST.format(rows.map((row) => row.name))}`
-      : `Connect ${rows.length} apps`;
+    connects.length === 0
+      ? SEND_KEYS_TITLE
+      : connects.length <= 2
+        ? `Connect ${LIST.format(connects.map((row) => row.name))}`
+        : `Connect ${connects.length} apps`;
   const skipLeft = (
     <Button
       // Level with the button that opened a site, where Done comes up under it.
@@ -328,9 +353,25 @@ export function ConnectAppCard({
   );
   const drawnRows = rows.map((row, index) => {
     const status = statuses[index] ?? "open";
+    if (isAddressRow(row)) {
+      return (
+        <KeyAddressRow
+          box={onlyAlone && { notNow: isMovedPast ? null : skipLeft, reason }}
+          isLit={row === lit && !isMovedPast}
+          key={rowKey(row)}
+          {...(rows.length > 1 && {
+            onSkip: () => {
+              skip([row]);
+            },
+          })}
+          row={row}
+          status={addressRowStatus(status)}
+        />
+      );
+    }
     return (
       <ConnectRow
-        key={row.slug}
+        key={rowKey(row)}
         line={
           row.plan !== undefined ? (
             plan.line(status, row.name)
@@ -385,6 +426,16 @@ export function ConnectAppCard({
   );
 }
 
+/** One row of a card apart from the others, an app's own from one about its key. */
+const rowKey = (row: Row) => [row.slug, ...(row.hosts ?? [])].join(" ");
+
+/** Where a row about an app's key stands, of what a row can (`addressStatus`). */
+function addressRowStatus(status: RowStatus) {
+  return status === "connected" || status === "declined" || status === "removed"
+    ? status
+    : "open";
+}
+
 /** The rows of a box's several apps, from the edge its title starts at, with a hairline between them. */
 const ROWS = "mt-1.5 ml-7.5 flex flex-col divide-y divide-border empty:hidden";
 
@@ -421,28 +472,28 @@ function kindNow(row: Row, app: ListedApp | undefined): Row["kind"] {
             : row.kind;
 }
 
-/** An app the person connected, once its card is answered. A press opens its page beside the chat. */
+/** What the person connected or allowed, once its card is answered. A press opens its page beside the chat. */
 export function ConnectedLine({
   icon,
-  name,
+  line,
   onOpen,
 }: {
   icon: ReactNode;
-  name: string;
+  line: string;
   onOpen?: () => void;
 }) {
   return (
     <ChatLine icon={icon}>
       {onOpen ? (
         <button
-          className="text-left hover:text-foreground focus-visible:text-foreground"
+          className="text-left wrap-anywhere hover:text-foreground focus-visible:text-foreground"
           onClick={onOpen}
           type="button"
         >
-          Connected {name}
+          {line}
         </button>
       ) : (
-        `Connected ${name}`
+        <span className="wrap-anywhere">{line}</span>
       )}
     </ChatLine>
   );

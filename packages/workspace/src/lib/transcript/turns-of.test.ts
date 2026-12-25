@@ -1923,6 +1923,45 @@ describe("the work card", () => {
     expect(ask && turn?.foldedRowIds.has(ask.id)).toBe(folds);
   });
 
+  it.each([
+    ["news of the app itself", undefined, false],
+    ["an answer for another address", ["https://files.example.com"], false],
+    ["an answer for its own", ["https://uploads.example.com"], true],
+  ])(
+    "folds a card asking for a key to go to an address after %s",
+    (_name, hosts, folds) => {
+      const row = {
+        ...asked("notes"),
+        hosts: ["https://uploads.example.com"],
+        kind: "key",
+      };
+      const [turn] = turnsOf(
+        [
+          typed("Do the thing"),
+          message("assistant", (id) => [
+            call(id, "connect_app", { slugs: [] }, { apps: [row] }),
+          ]),
+          message("user", (id) => [
+            {
+              data: {
+                apps: [],
+                events: [
+                  { event: "connected", hosts, name: "notes", slug: "notes" },
+                ],
+              },
+              metadata: meta(id),
+              type: "data-appEvent",
+            } as unknown as SessionMessagePart.Type,
+          ]),
+          message("assistant", (id) => [said(id, "On it.")]),
+        ],
+        { isRunning: false },
+      );
+      const ask = turn?.rows.find((each) => each.kind === "ask");
+      expect(ask && turn?.foldedRowIds.has(ask.id)).toBe(folds);
+    },
+  );
+
   it("shows nothing for a call that failed", () => {
     const [turn] = turnsOf(
       [

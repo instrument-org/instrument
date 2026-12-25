@@ -22,6 +22,19 @@ interface StandIn {
   url: string;
 }
 
+const realFetch = globalThis.fetch;
+/** The loopback server each stand-in address is served from. */
+const servedAt = new Map<string, string>();
+
+/** Sends requests for a stand-in address to the server that plays it, leaving every other one alone. */
+const fetchStandIns: typeof fetch = (input, init) => {
+  const url = URL.parse(input instanceof Request ? input.url : String(input));
+  const server = url === null ? undefined : servedAt.get(url.origin);
+  return url === null || server === undefined
+    ? realFetch(input, init)
+    : realFetch(new URL(url.pathname + url.search, server), init);
+};
+
 /** Listens on a free loopback port. */
 async function listen(
   handle: (
@@ -78,12 +91,15 @@ export interface KeyedRequest {
 
 /**
  * Serves JSON to requests that carry `STAND_IN_KEY` as a bearer token, and
- * answers 401 to any other. `undefined` is a 404.
+ * answers 401 to any other. `undefined` is a 404. `at` is an https address the
+ * app's own requests find it at, for a service whose key goes to a second
+ * one: no key goes further to an address on this computer.
  */
 export async function serveKeyed(
   respond: (request: KeyedRequest) => unknown,
+  { at }: { at?: string } = {},
 ): Promise<StandIn> {
-  return listen(async (request, response) => {
+  const standIn = await listen(async (request, response) => {
     const chunks: Buffer[] = [];
     for await (const chunk of request) {
       chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
@@ -111,6 +127,18 @@ export async function serveKeyed(
     });
     say(answer === undefined ? 404 : 200, answer ?? { error: "Not found." });
   });
+  if (at === undefined) {
+    return standIn;
+  }
+  servedAt.set(at, standIn.url);
+  globalThis.fetch = fetchStandIns;
+  return {
+    close: async () => {
+      servedAt.delete(at);
+      await standIn.close();
+    },
+    url: at,
+  };
 }
 
 /** Lists a stand-in service in the directory for the run, beside everything the build has. */

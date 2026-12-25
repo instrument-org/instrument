@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   loadApp: vi.fn(),
   /** The hash of an app whose setup was rewritten, by slug. */
   manifestHash: new Map<string, string>(),
+  /** The further addresses a card names beside a key's field. */
+  otherKeyHosts: vi.fn(() => Promise.resolve<string[]>([])),
   openStepsWindow: vi.fn(
     (
       _view: unknown,
@@ -36,6 +38,7 @@ const mocks = vi.hoisted(() => ({
   updates: new Set<string>(),
   forgetAccount: vi.fn(),
   recordConnection: vi.fn(),
+  recordHostsAnswered: vi.fn(() => Promise.resolve()),
   recordSiteSeen: vi.fn(),
   requireAppKeys: vi.fn(() => Promise.resolve([])),
   runAppTest: vi.fn(),
@@ -156,7 +159,9 @@ vi.mock(
         );
       },
       forgetAccount: mocks.forgetAccount,
+      otherKeyHosts: mocks.otherKeyHosts,
       recordConnection: mocks.recordConnection,
+      recordHostsAnswered: mocks.recordHostsAnswered,
       recordSiteSeen: mocks.recordSiteSeen,
       requireAppKeys: mocks.requireAppKeys,
       runAppTest: mocks.runAppTest,
@@ -214,6 +219,7 @@ afterEach(() => {
   mocks.manifestHash.clear();
   mocks.refused.clear();
   mocks.getAppCredentials.mockReturnValue([]);
+  mocks.otherKeyHosts.mockResolvedValue([]);
   mocks.cardThrows.clear();
 });
 
@@ -261,13 +267,7 @@ describe("setCredential", () => {
 
   it("stores the key for the other addresses the card showed, and refuses it for one it did not", async () => {
     const uploads = "https://uploads.example.com";
-    await writeApp("Keyed", "keyed", {
-      auth: { kind: "bearer" },
-      hosts: [uploads],
-      url: "https://api.example.com/v1",
-      test: { path: "/me" },
-      type: "api",
-    });
+    mocks.otherKeyHosts.mockResolvedValue([uploads]);
     const given = {
       origin: "https://api.example.com",
       keys: [{ value: "k3y" }],
@@ -446,11 +446,141 @@ describe("setCredential over a saved key", () => {
   });
 });
 
+describe("allowKeyHosts", () => {
+  const OWN = "https://api.example.com";
+  const UPLOADS = "https://uploads.example.com";
+  const CHAT = ChatIdSchema.parse("2026-12-01-loan-slips");
+  const SAVED = { origin: OWN, savedAt: 5, value: "k3y" };
+  const allow = (given: { hosts?: string[]; origin?: string } = {}) =>
+    call(
+      apps.allowKeyHosts,
+      { chatId: CHAT, hosts: [UPLOADS], origin: OWN, slug: "keyed", ...given },
+      options,
+    );
+
+  beforeEach(async () => {
+    await writeApp("Keyed", "keyed", {
+      auth: { kind: "bearer" },
+      url: `${OWN}/v1`,
+      test: { path: "/me" },
+      type: "api",
+    });
+    mocks.getAppCredentials.mockReturnValue([SAVED]);
+  });
+
+  it("keeps the addresses beside the key, untouched and untested, and tells the chat", async () => {
+    mocks.getAppCredentials.mockReturnValue([
+      { ...SAVED, hosts: ["https://media.example.com"] },
+    ]);
+    await allow();
+
+    expect(mocks.setAppCredentials.mock.calls).toEqual([
+      ["keyed", [{ ...SAVED, hosts: ["https://media.example.com", UPLOADS] }]],
+    ]);
+    expect(mocks.runAppTest).not.toHaveBeenCalled();
+    expect(mocks.recordConnection).not.toHaveBeenCalled();
+    expect(mocks.waitInChat).toHaveBeenCalledWith("keyed", CHAT, {
+      hosts: [UPLOADS],
+    });
+    expect(mocks.recordHostsAnswered).toHaveBeenCalledWith(
+      "keyed",
+      [UPLOADS],
+      "allowed",
+    );
+    expect(mocks.appChanged).toHaveBeenCalledWith("keyed", {
+      event: "connected",
+      hosts: [UPLOADS],
+    });
+  });
+
+  it("keeps them beside each key of an app that sends two, and beside neither while one is missing", async () => {
+    await writeApp("Keyed", "keyed", {
+      auth: {
+        keys: [
+          { header: "X-Api-Key", kind: "header", label: "API key" },
+          { header: "X-App-Key", kind: "header", label: "Application key" },
+        ],
+        kind: "keys",
+      },
+      url: OWN,
+      test: { path: "/me" },
+      type: "api",
+    });
+    const first = { ...SAVED, label: "API key" };
+    const second = { ...SAVED, label: "Application key", value: "k3y2" };
+
+    mocks.getAppCredentials.mockReturnValue([first]);
+    await expect(allow()).rejects.toMatchObject({ code: "API_ERROR" });
+    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+
+    mocks.getAppCredentials.mockReturnValue([first, second]);
+    await allow();
+    expect(mocks.setAppCredentials).toHaveBeenCalledWith("keyed", [
+      { ...first, hosts: [UPLOADS] },
+      { ...second, hosts: [UPLOADS] },
+    ]);
+  });
+
+  it.each([
+    [
+      "the app points elsewhere than the card found it",
+      { origin: UPLOADS },
+      /now points at/,
+    ],
+    [
+      "an address is not https",
+      { hosts: ["http://uploads.example.com"] },
+      /only to an https address/,
+    ],
+    [
+      "an address is more than an origin",
+      { hosts: [`${UPLOADS}/files`] },
+      /only to an https address/,
+    ],
+    [
+      "one of two is on this computer",
+      { hosts: [UPLOADS, "https://127.0.0.1"] },
+      /only to an https address/,
+    ],
+  ])("keeps nothing when %s", async (_, given, why) => {
+    await expect(allow(given)).rejects.toThrow(why);
+    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+    expect(mocks.appChanged).not.toHaveBeenCalledWith(
+      "keyed",
+      expect.anything(),
+    );
+  });
+
+  it("keeps nothing for a key saved for where the app was before", async () => {
+    mocks.getAppCredentials.mockReturnValue([
+      { ...SAVED, origin: "https://old.example.com" },
+    ]);
+    await expect(allow()).rejects.toMatchObject({ code: "API_ERROR" });
+    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+  });
+
+  it("turned down, leaves the app connected and its key where it goes", async () => {
+    await call(apps.dismiss, { hosts: [UPLOADS], slug: "keyed" }, options);
+
+    expect(mocks.recordConnection).not.toHaveBeenCalled();
+    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+    expect(mocks.recordHostsAnswered).toHaveBeenCalledWith(
+      "keyed",
+      [UPLOADS],
+      "declined",
+    );
+    expect(mocks.appChanged.mock.calls).toEqual([
+      ["keyed", { event: "declined", hosts: [UPLOADS] }],
+    ]);
+  });
+});
+
 describe("replaceCredential", () => {
-  const replace = () =>
+  const replace = (hosts: string[] = []) =>
     call(
       apps.replaceCredential,
       {
+        hosts,
         key: { value: "n3w" },
         origin: "https://api.example.com",
         slug: "keyed",
@@ -500,6 +630,19 @@ describe("replaceCredential", () => {
       "keyed",
       "sam@example.com",
     );
+  });
+
+  it("keeps the new key for the addresses the page showed, and refuses it with one it did not", async () => {
+    const uploads = "https://uploads.example.com";
+    mocks.otherKeyHosts.mockResolvedValue([uploads]);
+
+    await expect(replace()).rejects.toMatchObject({ code: "API_ERROR" });
+    expect(mocks.runAppTest).not.toHaveBeenCalled();
+
+    await replace([uploads]);
+    expect(mocks.setAppCredentials).toHaveBeenCalledWith("keyed", [
+      expect.objectContaining({ hosts: [uploads], value: "n3w" }),
+    ]);
   });
 });
 

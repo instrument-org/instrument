@@ -3,6 +3,7 @@ import { type SessionMessageDataPart } from "../../schemas/session/message-data-
 import { APP_NAME } from "@instrument-org/shared";
 
 import { APP_COMMAND, askUnnamedService } from "../commands/app-command";
+import { addressAnswered } from "../commands/app-ways-model-text";
 import {
   FAILED_SIGN_IN_LABELS,
   FAILED_SIGN_IN_OFFERS,
@@ -41,6 +42,9 @@ export function appEventModelNote(
         return `- ${event.name} (${event.slug}) was changed outside this conversation: what you read of its setup or guide is out of date.`;
       }
       case "connected": {
+        if (event.hosts !== undefined) {
+          return `- ${addressAnswered(event.name, event.hosts, "allowed")}`;
+        }
         // What else the sign-in left in the browser is for the chat that
         // asked for it, never a note carried on a message about something else.
         const cookies = data.carried ? "" : cookieSitesLine(event);
@@ -55,6 +59,9 @@ export function appEventModelNote(
         return `- The user signed in to ${event.name} (${event.slug})${signedInWhere(event.signedInFrom)}. It is connected${detail ? `: ${detail}` : ""}. Use it now: ${event.api ? `\`${APP_COMMAND.name} request ${event.slug} GET /path\`` : `\`${APP_COMMAND.name} tools ${event.slug}\`, then \`${APP_COMMAND.name} call\``}.${nameIt(event)}${nameSiblings(event)}${suggest}${cookies}`;
       }
       case "declined": {
+        if (event.hosts !== undefined) {
+          return `- ${addressAnswered(event.name, event.hosts, "declined")}`;
+        }
         if (event.plan !== undefined) {
           return `- The user declined to sign in to their Grok subscription, which ${event.name} (${event.slug}) searches on. Do not ask again unless they bring it up; say in a line that searching X needs it, and carry on with what you can.`;
         }

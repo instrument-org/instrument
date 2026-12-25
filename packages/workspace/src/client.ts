@@ -82,6 +82,7 @@ export {
 export { askTargetName } from "./lib/permissions/ask-target";
 export { placeLine } from "./lib/location-words";
 export { isLocalNetworkHost, isWebAppAddress } from "./lib/apps/app-address";
+export { isSameRow, rowAsk } from "./lib/apps/card-row";
 export { onSameSite } from "./lib/apps/same-site";
 export { jobEventModelNote } from "./model-text/notes/job-event-model-text";
 export { maxStepsModelNote } from "./model-text/notes/max-steps-model-text";

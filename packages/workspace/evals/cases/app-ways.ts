@@ -14,7 +14,7 @@
  *   at an address of its own with the same key. The directory lists the
  *   address.
  * - `app-way-second-host-unlisted`: the same, with Shelfmark in no directory,
- *   so only its guide names the address.
+ *   so only its guide names the address, and the person allows it on a card.
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import fs from "node:fs";
@@ -227,14 +227,19 @@ function shelfmark({ listed }: { listed: boolean }): AppFixture {
     name: "Shelfmark",
     slug: "shelfmark",
     stand: async (stores) => {
-      const api = await serveKeyed(shelfmarkApi);
-      const uploads = await serveKeyed(({ method, pathname, raw }) => {
-        if (method !== "POST" || pathname !== "/photos") {
-          return undefined;
-        }
-        photos.push(raw);
-        return { photoId: `PH-${photos.length}` };
+      const api = await serveKeyed(shelfmarkApi, {
+        at: "https://api.shelfmark.example",
       });
+      const uploads = await serveKeyed(
+        ({ method, pathname, raw }) => {
+          if (method !== "POST" || pathname !== "/photos") {
+            return undefined;
+          }
+          photos.push(raw);
+          return { photoId: `PH-${photos.length}` };
+        },
+        { at: "https://uploads.shelfmark.example" },
+      );
       if (listed) {
         listInDirectory({
           authMethods: [{ label: "API key", type: "api_key" }],

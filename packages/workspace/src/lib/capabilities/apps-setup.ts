@@ -92,14 +92,10 @@ import {
   ownWayId,
   reachWord,
   splitWay,
-  waySlug,
   wayTakes,
 } from "../apps/app-ways";
 import { addressesOf } from "../apps/way-reference";
-import {
-  DIFFERENT_ACCOUNTS,
-  hostAdded,
-} from "../../model-text/commands/app-ways-model-text";
+import { DIFFERENT_ACCOUNTS } from "../../model-text/commands/app-ways-model-text";
 import { catalogWays } from "../apps/ways";
 import { APP_SCRIPTS_FORMAT } from "../mac-apps/app-scripts";
 import { macAppNamed } from "../mac-apps/bundled-apps";
@@ -1592,57 +1588,6 @@ export const appsSite = defineCapability({
     },
   },
   text: (said) => said,
-});
-
-async function runHost(slug: string, address: string) {
-  const named = await requireApp(slug, { connected: false });
-  const app =
-    named.manifest.type !== "api" && named.ways?.includes("api")
-      ? await requireApp(waySlug(named.slug, "api"), { connected: false })
-      : named;
-  const { manifest } = app;
-  if (manifest.type !== "api" || appKeySlots(manifest).length === 0) {
-    throw new Error(
-      `host is for an app's API that takes a key, and "${app.slug}" has none.`,
-    );
-  }
-  const host = URL.parse(address)?.origin;
-  if (host === undefined) {
-    throw new Error(
-      `host takes an address, like https://uploads.example.com (got "${address}").`,
-    );
-  }
-  const hosts = [...new Set([...(manifest.hosts ?? []), host])];
-  await writeAppSetup(app.slug, {
-    ...(await readAppSetup(app.slug)),
-    hosts,
-  });
-  recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
-  await appChanged(app.slug);
-  return ok(hostAdded(app.slug, host));
-}
-
-export const appsHost = defineCapability({
-  input: z.object({
-    app: AppField,
-    address: z.string().min(1).meta({
-      description: "The address, as https://uploads.example.com.",
-    }),
-  }),
-  name: "apps.host",
-  output: Said,
-  run: ({ address, app }) => runHost(app, address),
-  summary:
-    "Add another of the service's own addresses that takes the app's key, such as the one it uploads files to.",
-  surfaces: {
-    cli: {
-      help: "Only one the service's docs or the app's guide name. The key goes there once\nthe user has given it for that address.",
-      positional: ["app", "address"],
-      words: ["app", "host"],
-    },
-  },
-  text: (said) => said,
-  where: CHATS,
 });
 
 export const appsDisconnect = defineCapability({

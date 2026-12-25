@@ -96,6 +96,7 @@ import { type Action, type HistoryAction } from "../src/lib/actions/schema";
 import { type ActivityEntry } from "../src/lib/activity/schema";
 import { insertActivity } from "../src/lib/activity/store";
 import {
+  answerAddresses,
   answerSignIn,
   cardOnlySignIns,
   endSignIn,
@@ -1520,6 +1521,11 @@ export async function runEvals(
         // The apps whose sign-in card the conversation put up, for
         // `signInsEndAs` to end once its turn settles.
         const signInCards = new Set<string>();
+        // Rows asking for a saved key to go further, by the app and its addresses.
+        const addressRows = new Map<
+          string,
+          { hosts: string[]; slug: string }
+        >();
         const ownToolsStarted = new Set<string>();
         // The commands of the run's own `bash` calls in flight, by call.
         const ownCommandsInFlight = new Map<string, string>();
@@ -1938,6 +1944,13 @@ export async function runEvals(
                 part.state === "output-available"
               ) {
                 for (const row of askedOnCard(part.output)) {
+                  if (row.hosts !== undefined) {
+                    addressRows.set([row.slug, ...row.hosts].join(" "), {
+                      hosts: row.hosts,
+                      slug: row.slug,
+                    });
+                    continue;
+                  }
                   // A web app's row is a sign-in too, on its site, and a
                   // command line's is leave to use the one it has.
                   if (
@@ -2073,6 +2086,15 @@ export async function runEvals(
         }
 
         if (evalCase.signInsAnswerAs && !stoppedBy && outcome !== "timeout") {
+          for (const { hosts, slug } of addressRows.values()) {
+            await new Promise((resolve) => setTimeout(resolve, SIGN_IN_GAP_MS));
+            const answer = evalCase.signInsAnswerAs[slug] ?? "connected";
+            write(
+              `${evalPrefix(label)}${c.dim}${slug}'s key to ${hosts.join(", ")}: ${answer}${c.reset}\n`,
+            );
+            await answerAddresses(slug, hosts, answer, { saveKeys });
+          }
+          addressRows.clear();
           for (const slug of signInCards) {
             await new Promise((resolve) => setTimeout(resolve, SIGN_IN_GAP_MS));
             const answer = evalCase.signInsAnswerAs[slug] ?? "connected";

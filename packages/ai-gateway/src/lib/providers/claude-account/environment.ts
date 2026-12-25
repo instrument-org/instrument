@@ -120,6 +120,12 @@ export function claudeCodeEnvironment(
   // history on its own nor tell the model a token budget of its own.
   env.DISABLE_AUTO_COMPACT = "1";
   env.CLAUDE_CODE_TOTAL_TOKENS_REMINDER = "off";
+  // After a while with no words to the person, Claude Code adds a reminder to
+  // a tool result asking for a few on what the model is doing. When only the
+  // answer is left, its own text can get that line as the whole reply, so ours
+  // says which words reach the person and what ends the turn.
+  env.CLAUDE_CODE_SILENT_TURN_REMINDER_TEXT =
+    "The user hasn't heard from you in a while. Words beside a tool call reach them while you work. A message with no tool call ends your turn, and is the whole answer they get.";
   // Our loop answers a failed step: Claude Code must neither ask a model the
   // person did not pick when one declines, nor send a stream that broke off
   // again whole, unstreamed, after part of it already reached us.

@@ -360,14 +360,22 @@ describe("replaceCredential", () => {
   it("keeps the new key once it has passed, tried before it is stored", async () => {
     mocks.runAppTest.mockImplementationOnce(() => {
       expect(mocks.setAppCredentials).not.toHaveBeenCalled();
-      return Promise.resolve({ checks: [], passed: true, slug: "keyed" });
+      return Promise.resolve({
+        account: "sam@example.com",
+        checks: [],
+        passed: true,
+        slug: "keyed",
+      });
     });
     await expect(replace()).resolves.toEqual({ outcome: "replaced" });
     expect(mocks.runAppTest).toHaveBeenCalledWith(
       expect.objectContaining({ trying: [{ value: "n3w" }] }),
     );
     expect(mocks.setAppCredentials).toHaveBeenCalledOnce();
-    expect(mocks.forgetAccount).toHaveBeenCalledWith("keyed");
+    expect(mocks.forgetAccount).toHaveBeenCalledWith(
+      "keyed",
+      "sam@example.com",
+    );
   });
 });
 

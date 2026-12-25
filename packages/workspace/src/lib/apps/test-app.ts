@@ -1,12 +1,13 @@
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME } from "@instrument-org/shared";
+import { get } from "radashi";
 
 import {
   APP_COMMAND,
   noSignInInBrowser,
 } from "../../model-text/commands/app-command";
 import { webSignInStanding } from "./browser-site-data";
-import { type AppStep } from "./catalog";
+import { type AppStep, catalogApiAt, catalogEntryForApp } from "./catalog";
 import { macAppStatus } from "../permissions/macos";
 import { getWorkspaceConfig } from "../workspace-config";
 import { bundledMacApp } from "./mac-app";
@@ -22,6 +23,7 @@ import {
   redactorFor,
 } from "./credential-origin";
 import {
+  type ApiAppManifest,
   APP_MANIFEST_EXAMPLE,
   isMcpManifest,
   type WebAppManifest,
@@ -55,6 +57,8 @@ import {
 } from "./store";
 
 export interface AppTestReport {
+  /** Whom the service said the keys are, where the directory says how its answer names them (`accountNamed`). */
+  account?: string;
   checks: AppTestCheck[];
   /** Whether it failed because the service refused the keys. */
   keyRefused?: boolean;
@@ -225,6 +229,7 @@ export async function runAppTest({
   const keys = lookup.kind === "ok" ? lookup.keys : [];
   let missing: "approval" | "key" | "sign-in" | undefined;
   let keyRefused = false;
+  let account: string | undefined;
 
   // One of the Mac's own apps answers only while macOS lets the app in,
   // which the person can take back in System Settings at any time.
@@ -467,6 +472,7 @@ export async function runAppTest({
   if (canary.isErr()) {
     checks.push({ name: "canary", ...failure(redact(canary.error.message)) });
   } else if (canary.value.status >= 200 && canary.value.status < 300) {
+    account = accountNamed(slug, manifest, canary.value.bodyText);
     checks.push({
       detail: `${canaryMethod} ${manifest.test.path} returned ${canary.value.status}.`,
       name: "canary",
@@ -608,12 +614,20 @@ export async function runAppTest({
   }
 
   async function finish(tested: AppTestReport, toolCount?: number) {
-    const result = { ...tested, ...(keyRefused && { keyRefused }) };
+    const result = {
+      ...tested,
+      ...(account !== undefined && { account }),
+      ...(keyRefused && { keyRefused }),
+    };
     if (trying && !result.passed) {
       return result;
     }
     if (result.passed) {
+      // A name the person or a chat gave stays; a key tried in another's place
+      // is not the app's until its caller keeps it.
+      const named = trying ?? (await readConnection(slug))?.account;
       await recordConnection(slug, {
+        ...(named === undefined && account !== undefined && { account }),
         connectedAt: Date.now(),
         error: undefined,
         manifestHash: app.manifestHash,
@@ -637,6 +651,36 @@ export async function runAppTest({
     });
     return result;
   }
+}
+
+/** The longest account a service's answer is taken to name. */
+const ACCOUNT_MAX_LENGTH = 120;
+
+/**
+ * Whom an API's answer to its test says the key is for, where the directory
+ * has the API and says where that is in the answer (`test.account`). Only for
+ * the directory's own test: any other path answers something else.
+ */
+function accountNamed(
+  slug: string,
+  manifest: ApiAppManifest,
+  body: string,
+): string | undefined {
+  const entry = catalogEntryForApp(slug, manifest);
+  const test = entry && catalogApiAt(entry, manifest.url)?.test;
+  if (test?.account === undefined || test.path !== manifest.test.path) {
+    return undefined;
+  }
+  let answer: unknown;
+  try {
+    answer = JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+  const said = get(answer, test.account);
+  const name =
+    typeof said === "string" ? said.replaceAll(/\s+/g, " ").trim() : "";
+  return name !== "" && name.length <= ACCOUNT_MAX_LENGTH ? name : undefined;
 }
 
 /**

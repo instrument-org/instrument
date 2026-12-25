@@ -10,6 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type WorkspaceAppsConfig } from "../../types";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
+import seed from "@instrument-org/directory/catalog-seed.json";
+import { applyServedAppCatalog, resetServedAppCatalog } from "./catalog";
 import { type AppManifest, AppSlugSchema } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
 import { beginMcpOAuth } from "./mcp/oauth-flow";
@@ -63,7 +65,7 @@ async function serve(kind: "api" | "mcp"): Promise<Recorder> {
       const ok =
         req.url === "/me" && req.headers.authorization === `Bearer ${KEY}`;
       res.writeHead(ok ? 200 : 401, { "content-type": "application/json" });
-      res.end(JSON.stringify({ ok }));
+      res.end(JSON.stringify({ ok, user: { email: "sam@example.com" } }));
       return;
     }
     void (async () => {
@@ -269,6 +271,93 @@ describe("an API app's key", () => {
     expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
       { status: "needs-key" },
     );
+  });
+});
+
+describe("the account an API's test names", () => {
+  let service: Recorder;
+  const slug = "plotwise";
+
+  beforeEach(async () => {
+    service = await serve("api");
+    useApps(
+      createMemoryAppsConfig({
+        credentials: { [slug]: { origin: service.origin, value: KEY } },
+      }),
+    );
+    applyServedAppCatalog({
+      ...seed,
+      entries: [
+        ...seed.entries,
+        {
+          api: {
+            adds: "Set reminders on plots",
+            auth: "token",
+            conventions: "Bodies are JSON.",
+            endpoint: service.origin,
+            endpoints: "- `GET /plots`",
+            keyName: "plot token",
+            keyPage: "https://plotwise.example/settings/tokens",
+            test: { account: "user.email", path: "/me" },
+          },
+          category: "home",
+          description: "Runs a community garden.",
+          domain: "plotwise.example",
+          interfaces: [],
+          name: "Plotwise",
+          slug,
+          tagline: "Community garden plots.",
+          tier: "listed",
+        },
+      ],
+    });
+    await putApp(slug, "Plotwise", {
+      auth: { kind: "bearer" },
+      service: slug,
+      test: { path: "/me" },
+      type: "api",
+      url: service.origin,
+    });
+  });
+
+  afterEach(() => {
+    resetServedAppCatalog();
+  });
+
+  it("names this computer's connection, and is written in no setup", async () => {
+    expect(await testApp(slug)).toMatchObject({
+      account: "sam@example.com",
+      passed: true,
+    });
+    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
+      { account: "sam@example.com" },
+    );
+    expect(
+      (await loadApp(slug))._unsafeUnwrap().manifest.account,
+    ).toBeUndefined();
+  });
+
+  it("leaves a name already given", async () => {
+    await getWorkspaceConfig().apps.connections.set(slug, {
+      account: "The garden's",
+      status: "needs-key",
+      updatedAt: 1,
+    });
+    await testApp(slug);
+    expect(await getWorkspaceConfig().apps.connections.get(slug)).toMatchObject(
+      { account: "The garden's", status: "connected" },
+    );
+  });
+
+  it("is told but not recorded for a key only being tried", async () => {
+    const report = await runAppTest({
+      signal: AbortSignal.timeout(10_000),
+      slug,
+      trying: [{ value: KEY }],
+    });
+    expect(report.account).toBe("sam@example.com");
+    const connection = await getWorkspaceConfig().apps.connections.get(slug);
+    expect(connection?.account).toBeUndefined();
   });
 });
 

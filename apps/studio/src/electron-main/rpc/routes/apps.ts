@@ -1609,7 +1609,7 @@ const replaceCredential = base
       return { outcome: "failed" } as const;
     }
     setAppCredentials(slug, keptKeys([key], origin, hosts));
-    await forgetAccount(slug);
+    await forgetAccount(slug, report.account);
     await appChanged(slug);
     return { outcome: "replaced" } as const;
   });

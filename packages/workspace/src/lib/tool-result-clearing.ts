@@ -362,7 +362,7 @@ export function measuredSinceClearing(
 }
 
 /** The messages after the one the newest clearing is recorded on, or all of them. */
-export function messagesSinceClearing(
+function messagesSinceClearing(
   messages: readonly SessionMessage.WithParts[],
 ): readonly SessionMessage.WithParts[] {
   const cleared = messages.findLastIndex((message) =>
@@ -375,7 +375,7 @@ export function messagesSinceClearing(
  * Tokens the request about to be sent is expected to hold: what the model
  * reported for the newest request it measured, plus the encrypted reasoning
  * the request sends and that count leaves out (`unreportedReasoningTokens`,
- * as the context budget reads it), plus what that request's reply and the
+ * as `contextOccupancyFromMessages` adds it), plus what that request's reply and the
  * results of its calls add. Undefined when the newest count came from another
  * model, whose tokenizer and price this says nothing about.
  */

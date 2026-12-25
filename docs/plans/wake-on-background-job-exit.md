@@ -157,8 +157,6 @@ That inverts the intent exactly. In a long wake chain that exhausts the window, 
 
 **Both features need the same missing concept**, which is the useful part. The runaway cap resets on human-authored input and not on machine-authored input; rollover needs the same predicate to decide what is worth carrying. One marker on the message serves both, and it should be added deliberately once rather than invented twice. Whichever of the two lands second inherits the job.
 
-One smaller interaction worth knowing. `contextBudgetNotice` tells an agent at `exhausted` to "write your handoff notes now, before doing anything else." A wake turn that arrives in that state is therefore the single most likely place for a dropped re-arm, since the notice competes directly with arming the next watcher. That is an argument for the absence-of-a-watcher signal above, not against the notice.
-
 ## Deliberately out of scope
 
 - **Surviving app quit.** The process registry is in memory and dies with the app. That is accepted: a wake is a within-session promise, and the existing background-processes part already retracts stale claims after a restart.

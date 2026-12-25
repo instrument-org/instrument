@@ -26,13 +26,11 @@ import {
   sendsSomething,
 } from "./apply-context-rollover";
 import {
-  computeContextBudget,
   contextOccupancyFromMessages,
   usableContextTokens,
 } from "./context-budget";
 import { ChatWrites } from "./chat-writes";
 import { createMemoryPart } from "./create-memory-part";
-import { contextBudgetNotice } from "../model-text/request/context-budget-notice";
 import { contextOverflowNeedsRollover } from "./context-overflow";
 import {
   dropRepeatingReplies,
@@ -75,7 +73,6 @@ import { markRepeatSearchSources } from "./repeat-search-sources";
 import {
   clearOldToolResults,
   measuredSinceClearing,
-  messagesSinceClearing,
   toolResultsClearedThrough,
   withCarriedResultsCapped,
 } from "./tool-result-clearing";
@@ -681,21 +678,14 @@ export async function prepareModelMessages({
   let rolledOverAfterMessageId = sent.after;
   let nonContextMessages = sent.messages;
 
-  let budget = computeContextBudget({
-    autoCompactTokenLimit,
-    contextLength,
-    modelId: model.canonicalId,
-    occupancy: occupancyOf(nonContextMessages, model),
-  });
-
   // A rollover spends history, so the verdict it acts on has to be a count this
   // model reported. On the first turn after a switch the newest count came from
   // the model before it, measured by a different tokenizer against a different
   // window, and a roomy model's count held against a smaller one's window reads
-  // as exhausted whether or not it is. That is enough to warn the agent while
-  // it can still write handoff notes, which is the entire mechanism for
-  // carrying a task across a reset, and not enough to reset on. One turn later
-  // the current model has reported its own count and the ordinary path applies.
+  // as exhausted whether or not it is. So it is not enough to reset on, and
+  // neither is a count from before a clearing, which describes a request no
+  // longer being sent. One turn later the current model has reported its own
+  // count and the ordinary path applies.
   //
   // Unless the provider refused the request for size, which is the case the
   // deferral cannot survive on its own: a refused turn reports no usage, so the
@@ -708,9 +698,14 @@ export async function prepareModelMessages({
   // the same reason: a refusal an earlier reset already answered sits before
   // that boundary, and reading past it would reset the session again on every
   // turn over a request nothing is sending any more.
+  const occupancy = occupancyOf(nonContextMessages, model);
+  const filledTheWindow =
+    usable !== undefined &&
+    occupancy?.modelId === model.canonicalId &&
+    occupancy.tokens >= usable &&
+    measuredSinceClearing(nonContextMessages);
   const rolloverIsWarranted =
-    (budget.status === "exhausted" && budget.occupancySource === "measured") ||
-    contextOverflowNeedsRollover(nonContextMessages);
+    filledTheWindow || contextOverflowNeedsRollover(nonContextMessages);
 
   if (rolloverIsWarranted && contextRolloverWouldReclaim(nonContextMessages)) {
     if (readOnly) {
@@ -730,12 +725,6 @@ export async function prepareModelMessages({
     if (rolled !== undefined) {
       rolledOverAfterMessageId = rolled.boundary;
       nonContextMessages = rolled.narrowed;
-      budget = computeContextBudget({
-        autoCompactTokenLimit,
-        contextLength,
-        modelId: model.canonicalId,
-        occupancy: occupancyOf(nonContextMessages, model),
-      });
     }
   }
 
@@ -984,29 +973,6 @@ export async function prepareModelMessages({
     if (!signal.aborted) {
       failedSummaryAt.set(sessionId, turns);
     }
-  }
-
-  // After the rollover notice: that one says what the window is missing and
-  // hands back the notes, and this one says how much room what remains has
-  // left. Read the other way around, the instruction to write notes arrives
-  // before the agent has been given the ones it already wrote. Its count moves
-  // every step, so it is added again when its status changes and not for a
-  // new count alone. A clearing gives room back, so a count from before one
-  // says nothing of this request, and a notice from before one is said again
-  // when the room runs out again.
-  const notice = contextBudgetNotice(
-    budget,
-    agentHandoffNotesPath(chatId, sessionId),
-  );
-
-  if (
-    notice !== undefined &&
-    measuredSinceClearing(nonContextMessages) &&
-    lastSaid(messagesSinceClearing(orderedMessages), "budget", ownIds)
-      ?.status !== budget.status
-  ) {
-    await makeHandoffNotesFolder(chatId);
-    preparedMessages.push(requestNote("budget", notice, budget.status));
   }
 
   const time = await timeNoticeDue({

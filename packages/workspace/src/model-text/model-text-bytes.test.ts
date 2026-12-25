@@ -27,7 +27,6 @@ import * as backgroundProcesses from "./notes/background-processes-model-text";
 import * as branchedFrom from "./notes/branched-from-model-text";
 import * as browserStatus from "./notes/browser-status-model-text";
 import * as buildFoldersText from "./context/build-folders-text";
-import * as contextBudgetNotice from "./request/context-budget-notice";
 import * as dateChange from "./notes/date-change-model-text";
 import * as diskSpace from "./notes/disk-space-model-text";
 import * as unshownRefusals from "./notes/unshown-refusals-model-text";
@@ -228,7 +227,6 @@ const MODULES = {
   branchedFrom,
   browserStatus,
   buildFoldersText,
-  contextBudgetNotice,
   dateChange,
   diskSpace,
   environmentModelText,
@@ -561,26 +559,6 @@ describe.skipIf(WINDOWS)("the builders called directly", () => {
       branchedFrom: branchedFrom.branchedFromModelNote(
         DATA_PART_SAMPLES.branchedFrom,
         (hostPath) => `/shell${hostPath}`,
-      ),
-      contextBudgetExhausted: contextBudgetNotice.contextBudgetNotice(
-        {
-          occupancySource: "measured",
-          occupied: 100_000,
-          remaining: 0,
-          status: "exhausted",
-          usable: 100_000,
-        },
-        "/Users/mac-user/notes.md",
-      ),
-      contextBudgetLow: contextBudgetNotice.contextBudgetNotice(
-        {
-          occupancySource: "measured",
-          occupied: 90_000,
-          remaining: 10_000,
-          status: "warn",
-          usable: 100_000,
-        },
-        "/Users/mac-user/notes.md",
       ),
       repeatedSteps: turnNotes.repeatedStepsNote(3, 5),
       timeNotice: timeNotice.timeNotice({

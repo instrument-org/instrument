@@ -1215,8 +1215,7 @@ describe("prepareModelMessages", () => {
 
   describe("context budget", () => {
     // 1,000 tokens of window: the reserve caps at a fifth of it, leaving 800
-    // usable, so warn lands at 680 and exhausted at 800. Small enough that a
-    // three-message conversation reaches either.
+    // usable, so a count of 800 fills it.
     const smallWindowModel = createMockAIGatewayModel({ contextLength: 1000 });
 
     /** The boundary the session records, or undefined if it has never reset. */
@@ -1249,13 +1248,6 @@ describe("prepareModelMessages", () => {
         .filter((part) => part.type === "data-contextRollover");
     }
 
-    /** The notice, if this request carries one. */
-    function noticeIn(messages: ModelMessage[]) {
-      return modelTexts(messages).find((text) =>
-        text.includes("tokens of context"),
-      );
-    }
-
     /** A turn the provider refused for size, which reports no usage at all. */
     function refusedForSize(): SessionMessage.AssistantWithParts {
       const message = assistantMessage("");
@@ -1276,15 +1268,14 @@ describe("prepareModelMessages", () => {
     }
 
     describe("a model whose window is unknown", () => {
-      it("produces no warning and no rollover, however full it is", async () => {
+      it("does not roll over, however full it is", async () => {
         await save(userMessage("First question"));
         for (const text of ["one", "two", "three", "four"]) {
           await save(assistantMessageWithUsage(text, 10_000_000));
         }
 
-        const messages = await prepare(anthropicModel);
+        await prepare(anthropicModel);
 
-        expect(noticeIn(messages)).toBeUndefined();
         expect(await storedBoundary()).toBeUndefined();
       });
 
@@ -1310,37 +1301,19 @@ describe("prepareModelMessages", () => {
     });
 
     describe("a model whose window is known", () => {
-      it("says nothing while there is room", async () => {
-        await save(userMessage("First question"));
-        await save(assistantMessageWithUsage("plenty of room", 100));
-
-        expect(noticeIn(await prepare(smallWindowModel))).toBeUndefined();
-      });
-
-      it("warns once past the threshold, without rewriting history", async () => {
-        await save(userMessage("First question"));
-        await save(assistantMessageWithUsage("getting full", 700));
-
-        const messages = await prepare(smallWindowModel);
-
-        expect(noticeIn(messages)).toContain("tokens of context remain");
-        expect(await storedBoundary()).toBeUndefined();
-      });
-
-      // The reply reported 650 reasoning tokens, which take the reported 100
-      // past the warning at 680 when the request sends its reasoning.
-      const warning = expect.stringContaining("tokens of context remain");
+      // The reply reported 650 reasoning tokens, which take the reported 200
+      // past the usable 800 when the request sends its reasoning.
       it.each([
         {
           failed: false,
           name: "this model's",
-          notice: warning,
+          resets: true,
           sentBy: smallWindowModel,
         },
         {
           failed: false,
           name: "another model's",
-          notice: undefined,
+          resets: false,
           sentBy: createMockAIGatewayModel({
             canonicalId: "another-model",
             contextLength: 1000,
@@ -1349,21 +1322,28 @@ describe("prepareModelMessages", () => {
         {
           failed: true,
           name: "a failed reply's",
-          notice: undefined,
+          resets: false,
           sentBy: smallWindowModel,
         },
       ])(
         "counts $name encrypted reasoning from an earlier turn only when the request sends it",
-        async ({ failed, notice, sentBy }) => {
+        async ({ failed, resets, sentBy }) => {
           await save(userMessage("First question"));
-          await save(assistantMessageWithUsage("First answer", 100));
+          for (let index = 0; index < 4; index++) {
+            await save(assistantMessageWithUsage(`turn ${index}`, 200));
+          }
           await save(userMessage("Second question"));
-          const base = failed
-            ? failedMessage()
-            : assistantMessageWithUsage("", 100, 650);
+          const base = assistantMessageWithUsage("", 200, 650);
           await save({
             ...base,
-            metadata: { ...base.metadata, aiGatewayModel: sentBy },
+            metadata: {
+              ...base.metadata,
+              aiGatewayModel: sentBy,
+              ...(failed && {
+                error: failedMessage().metadata.error,
+                finishReason: "unknown" as const,
+              }),
+            },
             parts: [
               {
                 metadata: partMetadata(base.id),
@@ -1382,88 +1362,11 @@ describe("prepareModelMessages", () => {
           });
           await save(userMessage("Third question"));
 
-          expect(noticeIn(await prepare(smallWindowModel))).toEqual(notice);
+          await prepare(smallWindowModel);
+
+          expect((await storedBoundary()) !== undefined).toBe(resets);
         },
       );
-
-      it("puts the notice last, behind every cache breakpoint", async () => {
-        await save(userMessage("First question"));
-        await save(assistantMessageWithUsage("getting full", 700));
-
-        const messages = await prepare(smallWindowModel);
-
-        const last = messages.at(-1);
-        expect(last?.role).toBe("user");
-        expect(JSON.stringify(last?.content)).toContain("tokens of context");
-      });
-
-      it("keeps the notice out of the transcript", async () => {
-        await save(userMessage("First question"));
-        await save(assistantMessageWithUsage("getting full", 700));
-
-        await answer(await prepare(smallWindowModel), "noted", 720);
-
-        const stored = await ChatReads.transcript({ sessionId, chatId });
-        expect(JSON.stringify(stored._unsafeUnwrap())).not.toContain(
-          "tokens of context",
-        );
-      });
-
-      it("says the notice again where it was first said, and no second one at the same status", async () => {
-        await save(userMessage("First question"));
-        await save(assistantMessageWithUsage("getting full", 700));
-        const first = await prepare(smallWindowModel);
-        await answer(first, "noted", 720);
-
-        const later = await prepare(smallWindowModel);
-
-        expect(withoutProviderOptions(later.slice(0, first.length))).toEqual(
-          withoutProviderOptions(first),
-        );
-        expect(requestNotesIn(later)).toEqual([]);
-        expect(
-          modelTexts(later).filter((text) =>
-            text.includes("tokens of context"),
-          ),
-        ).toHaveLength(1);
-      });
-
-      // The chat's notice names the chat's notes, which a task told only
-      // that one would write over.
-      it("gives a task forked after its chat's notice one naming its own notes", async () => {
-        const chatSessionId = sessionId;
-        await save(userMessage("First question"));
-        await save(assistantMessageWithUsage("getting full", 700));
-        const chatNotes = ownNotes();
-        const answered = assistantMessageWithUsage("noted", 720);
-        await save({
-          ...answered,
-          parts: [
-            ...answered.parts,
-            ...requestNotesIn(await prepare(smallWindowModel)).map((data) => ({
-              data,
-              metadata: partMetadata(answered.id),
-              type: "data-requestNote" as const,
-            })),
-          ],
-        });
-
-        sessionId = StoreId.newSessionId();
-        await ChatWrites.startSession(chatId, {
-          createdAt: new Date(),
-          forkedAt: answered.id,
-          id: sessionId,
-          parent: chatSessionId,
-          startedAs: "Task",
-        });
-        await save(userMessage("Rename the photos."));
-
-        const notes = requestNotesIn(await prepare(smallWindowModel));
-
-        expect(notes.map(({ kind }) => kind)).toEqual(["budget"]);
-        expect(notes[0]?.text).toContain(shellPath(ownNotes()));
-        expect(notes[0]?.text).not.toContain(shellPath(chatNotes));
-      });
     });
 
     describe("a model whose provider reported its window", () => {
@@ -1475,17 +1378,19 @@ describe("prepareModelMessages", () => {
           providerConfigId: `reporting-${StoreId.newSessionId()}`,
         });
 
-      it("budgets against the reported window where the catalog has none", async () => {
+      it("rolls over against the reported window where the catalog has none", async () => {
         const model = reportingModel();
         await save(userMessage("First question"));
-        await save(assistantMessageWithUsage("getting full", 700));
-        expect(noticeIn(await prepare(model))).toBeUndefined();
+        for (let index = 0; index < 4; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, 900));
+        }
+        await prepare(model);
+        expect(await storedBoundary()).toBeUndefined();
 
         noteReportedContextLength(model, 1000);
+        await prepare(model);
 
-        expect(noticeIn(await prepare(model))).toContain(
-          "tokens of context remain",
-        );
+        expect(await storedBoundary()).toBeDefined();
       });
 
       it("rolls over against the reported window rather than the catalog's", async () => {
@@ -1515,10 +1420,8 @@ describe("prepareModelMessages", () => {
       it("does not fire when there are too few model turns to reclaim", async () => {
         await fillPast(3);
 
-        const messages = await prepare(smallWindowModel);
+        await prepare(smallWindowModel);
 
-        // Exhausted, so it still says so; it just has nothing to free.
-        expect(noticeIn(messages)).toContain("used all");
         expect(await storedBoundary()).toBeUndefined();
       });
 
@@ -2233,39 +2136,31 @@ describe("prepareModelMessages", () => {
         expect(summarize).not.toHaveBeenCalled();
       });
 
-      const budgetNotes = (messages: ModelMessage[]) =>
-        requestNotesIn(messages).filter(({ kind }) => kind === "budget");
-
-      // The newest count is of the request before the clearing, so a notice
-      // read from it says the room is nearly gone when most of it is back.
-      it("says nothing of the room left until a count since the clearing", async () => {
+      // The newest count is of the request before the clearing, which the next
+      // request is smaller than.
+      it("does not reset on a count from before a clearing", async () => {
         await save(userMessage("Read them all"));
-        for (let index = 0; index < 5; index++) {
+        const first = readStep(3000, 900);
+        await save(first);
+        for (let index = 0; index < 3; index++) {
           await save(readStep(3000, 900));
         }
+        const newest = readStep(3000, 1100);
+        await save({
+          ...newest,
+          parts: [
+            ...newest.parts,
+            {
+              data: { results: 1, through: first.id },
+              metadata: partMetadata(newest.id),
+              type: "data-toolResultsCleared",
+            },
+          ],
+        });
 
-        const messages = await prepare(windowedModel);
+        await prepare(windowedModel);
 
-        expect(
-          modelTexts(messages).some((text) =>
-            text.includes("cleared from context to save space"),
-          ),
-        ).toBe(true);
-        expect(budgetNotes(messages)).toEqual([]);
-      });
-
-      it("says again that room is running out when it does after a clearing", async () => {
-        await save(userMessage("Read them all"));
-        await save(readStep(3000, 900));
-        const early = await prepare(windowedModel);
-        expect(budgetNotes(early)).toHaveLength(1);
-        await answer(early, "noted", 900);
-        for (let index = 0; index < 4; index++) {
-          await save(readStep(3000, 900));
-        }
-        await answer(await prepare(windowedModel), "full again", 900);
-
-        expect(budgetNotes(await prepare(windowedModel))).toHaveLength(1);
+        expect(await storedBoundary()).toBeUndefined();
       });
 
       // A chat records its next clearing on its newest message, which can be
@@ -2948,17 +2843,7 @@ describe("prepareModelMessages", () => {
         expect(await storedModelChangeParts()).toHaveLength(0);
       });
 
-      it("warns on a count carried over from the model that ran before", async () => {
-        await fillPastOnAnotherModel(4);
-
-        const messages = await prepare(smallWindowModel);
-
-        // The warning is the whole mechanism for carrying a task across a
-        // reset, so it is the one thing a carried-over count must still buy.
-        expect(noticeIn(messages)).toContain("used all");
-      });
-
-      it("does not reset on it, however far past the window it reads", async () => {
+      it("does not reset on a count carried over from the model that ran before", async () => {
         await fillPastOnAnotherModel(4);
 
         await prepare(smallWindowModel);

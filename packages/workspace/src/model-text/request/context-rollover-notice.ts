@@ -80,7 +80,7 @@ export function contextRolloverNotice(
  * sits in the chat's folder beside what the agent made, so without this an
  * agent offers it to the person as one more result.
  */
-export const CONTEXT_PRIVATE =
+const CONTEXT_PRIVATE =
   "Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.";
 
 /** Model-written text set inside this notice, kept from closing it. */

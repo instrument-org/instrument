@@ -49,6 +49,18 @@ it("gives a command the least wait there is, whatever shorter one the call asks 
 });
 
 describe("BashTool toModelOutput", () => {
+  it("sends a failure too long for Claude Code to pass whole as text", () => {
+    const failed = (length: number) =>
+      render({ exitCode: 2, output: "x".repeat(length) });
+    const around = renderedText({ exitCode: 2, output: "x" }).length - 1;
+
+    expect(failed(10_000 - around).type).toBe("error-text");
+    expect(failed(10_001 - around)).toMatchObject({
+      type: "text",
+      value: expect.stringMatching(/^Exit code: 2\n/),
+    });
+  });
+
   it("says a command printed nothing, with its duration in ms or seconds", () => {
     expect({
       quick: render({ commands: ["true"], durationMs: 12 }),

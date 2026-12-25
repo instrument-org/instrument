@@ -151,6 +151,13 @@ import { dropsBetween } from "../lib/connection-drops";
 import { type Workspace } from "../lib/workspace";
 
 /**
+ * The longest failure sent to the model as an error. Claude Code cuts the
+ * middle out of an error past about 10,000 characters and leaves ordinary
+ * text whole, so a longer one goes as text, its exit code on the first line.
+ */
+const MAX_ERROR_LENGTH = 10_000;
+
+/**
  * Long enough that a build, an install or a loop over a few dozen things ends
  * inside the call that started it, where a shorter wait hands back a process id
  * that costs a second call to wait out.
@@ -1193,21 +1200,20 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       outputParts.push(skippedBuilds);
     }
 
+    const value = [
+      exitLine,
+      "",
+      ...outputParts,
+      ...failuresSection,
+      "",
+      durationLine,
+      ...pageAfterSection,
+      ...instructionsSection,
+    ].join("\n");
     return {
-      // Claude Code cuts an error to about 10,000 characters, the middle of
-      // the guide with it, so a failure that brings the guide goes as text;
-      // its exit code is the first line.
-      type: hasErrors && !output.browserSkill?.content ? "error-text" : "text",
-      value: [
-        exitLine,
-        "",
-        ...outputParts,
-        ...failuresSection,
-        "",
-        durationLine,
-        ...pageAfterSection,
-        ...instructionsSection,
-      ].join("\n"),
+      type:
+        hasErrors && value.length <= MAX_ERROR_LENGTH ? "error-text" : "text",
+      value,
     };
   }
 }

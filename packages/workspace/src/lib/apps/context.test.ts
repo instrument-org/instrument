@@ -592,7 +592,7 @@ describe("an app with several connections", () => {
       "two accounts",
       { account: "sam@example.com" },
       { account: "club@example.com" },
-      "- asana (Asana): tools, connected as sam@example.com; API, connected as club@example.com; different accounts, so tell the user before using both",
+      "- asana (Asana): tools, connected as sam@example.com; API, connected as club@example.com; different accounts",
     ],
     // One account, as each side names it.
     [

@@ -19,8 +19,7 @@ export function severalStandings(
 }
 
 /** The mark on an app whose connections are signed in here under different names. */
-export const DIFFERENT_ACCOUNTS =
-  "different accounts, so tell the user before using both";
+export const DIFFERENT_ACCOUNTS = "different accounts";
 
 /** How the API beside an app's tools is used, connected. */
 export function apiConnected(app: string): string {

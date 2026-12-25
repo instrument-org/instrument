@@ -1,7 +1,8 @@
+import { watch as fsWatch } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { createMockChatConfig } from "../../test/helpers/mock-chat-config";
@@ -35,6 +36,25 @@ afterEach(async () => {
 });
 
 /**
+ * Makes and removes a file until the system reports it. macOS starts a
+ * watch's stream some time after `fs.watch` returns, longer on a busy
+ * computer, and never reports a change made before that.
+ */
+async function untilReported(reported: () => number) {
+  const probe = path.join(folder, ".probe");
+  while (reported() === 0) {
+    await fs.writeFile(probe, "");
+    await fs.rm(probe);
+    await vi
+      .waitFor(() => expect(reported()).toBeGreaterThan(0), {
+        interval: 5,
+        timeout: 250,
+      })
+      .catch(() => undefined);
+  }
+}
+
+/**
  * A live listing of the test's folder, with the folder as the events so far
  * make it, and each event kept.
  */
@@ -43,11 +63,18 @@ async function follow(
   { waitForWatch = options.watch === undefined } = {},
 ) {
   const controller = new AbortController();
+  /** Events the system reported to the folder's watch. */
+  let reported = 0;
   const events = liveComputerFolder({
     chatId,
     path: folder,
     signal: controller.signal,
     timing: QUIET,
+    watch: (dir, listener) =>
+      fsWatch(dir, (event, filename) => {
+        reported += 1;
+        listener(event, filename);
+      }),
     ...options,
   });
   const state: { events: ComputerFolderEvent[]; folder?: ComputerFolder } = {
@@ -70,11 +97,11 @@ async function follow(
     await events.return(undefined);
   });
   await take();
-  // The loop opens its watch once asked for the next event, and macOS starts
-  // a watch's stream on another thread after `watch` returns.
   pending = events.next();
   if (waitForWatch) {
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await (options.watch
+      ? new Promise((resolve) => setTimeout(resolve, 300))
+      : untilReported(() => reported));
   }
   return {
     names: () =>
@@ -84,7 +111,7 @@ async function follow(
     state,
     /** Takes events until `done` holds for the folder they make. */
     async until(done: (folder: ComputerFolder | undefined) => boolean) {
-      const deadline = Date.now() + 5000;
+      const deadline = Date.now() + 15_000;
       while (!done(state.folder)) {
         if (Date.now() > deadline) {
           throw new Error(`gave up waiting: ${JSON.stringify(state.folder)}`);

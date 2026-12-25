@@ -271,3 +271,21 @@ describe("ChatRecords.putBack", () => {
     expect(isDeleted(await own())).toBe(true);
   });
 });
+
+describe("ChatRecords.finishDelete", () => {
+  it("writes the line the delete names where it never was, and once", async () => {
+    await records.service.deleted(CHAT, chatSession);
+    const settings = path.join(records.dirOf(CHAT), settingsFileName(DEVICE_A));
+    await records.service.close(CHAT);
+    await fs.rm(settings);
+    now = at(200);
+
+    await records.service.finishDelete(CHAT, chatSession);
+    await records.service.finishDelete(CHAT, chatSession);
+
+    expect(await written("set")).toMatchObject([
+      { at: at(100).toISOString(), field: "archived", value: true },
+    ]);
+    expect(isDeleted(await own())).toBe(true);
+  });
+});

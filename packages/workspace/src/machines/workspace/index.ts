@@ -20,7 +20,7 @@ import { absolutePathJoin } from "../../lib/absolute-path-join";
 import { createAssignEventError } from "../../lib/assign-event-error";
 import { logUnhandledEvent } from "../../lib/log-unhandled-event";
 import { registerActivityTelemetry } from "../../lib/activity/record";
-import { chatDir } from "../../lib/record-folders";
+import { recordsDir } from "../../lib/record-folders";
 import { reportClaudeReplayProblem } from "../../lib/report-claude-replay-problem";
 import { reportUnreadChat } from "../../lib/report-unread-chat";
 import {
@@ -330,7 +330,7 @@ export const workspaceMachine = setup({
       new ChatRecords({
         app: workspaceConfig.appVersion,
         device: workspaceConfig.deviceId,
-        dirOf: chatDir,
+        dirOf: recordsDir,
         onError: workspaceConfig.captureException,
         onUnread: (error, chatId) => {
           void reportUnreadChat(error, chatId).catch(

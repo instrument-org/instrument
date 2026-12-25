@@ -8,15 +8,10 @@ import { type CopierClient } from "../local-records/copier-client";
 import { installedRecordsCopier } from "../local-records/held-copies";
 import { localRecordsLayout } from "../local-records/local-layout";
 import { isPurgedFile } from "../purged-chats";
+import { finishDeletes, takeDeletion, takeDeletions } from "../delete-chat";
+import { recordChanged, recordMessageChanged } from "../record-changes";
 import {
-  recordChanged,
-  recordMessageChanged,
-  recordRemoved,
-} from "../record-changes";
-import {
-  chatsToJudgeAgain,
   isChatDeleted,
-  judgeChatAgain,
   readPurgesAgain,
   resolveChat,
   sessionOfChat,
@@ -57,54 +52,6 @@ async function takeArrival(arrival: Arrival): Promise<void> {
   }
   for (const listener of arrivalListeners) {
     listener(chat);
-  }
-}
-
-/** Each judging of a chat, one at a time, so an older answer never lands over a newer one. */
-let judging: Promise<unknown> = Promise.resolve();
-
-/**
- * Judges a chat again (`judgeChatAgain`), and takes what follows where the
- * answer changed. One deleted by what arrived goes from the lists and from
- * memory as one whose folder went does (`chatGone`); what was being written
- * to it here lands first, and where that is a message of the person's the
- * chat stays. One put back is said changed, so the lists read it again.
- * Answers whether the chat is deleted.
- */
-function takeDeletion(chat: ChatId): Promise<boolean> {
-  const judged = judging.then(async () => {
-    if (isChatDeleted(chat)) {
-      const isStill = await judgeChatAgain(chat);
-      if (!isStill) {
-        recordChanged(chat, "session");
-      }
-      return isStill;
-    }
-    const records = writingChatRecords();
-    await records?.landed(chat);
-    if (!(await judgeChatAgain(chat))) {
-      return false;
-    }
-    await records?.close(chat).catch(noop);
-    if (await judgeChatAgain(chat)) {
-      recordRemoved(chat);
-      return true;
-    }
-    recordChanged(chat, "session");
-    return false;
-  });
-  judging = judged.catch(noop);
-  return judged;
-}
-
-/**
- * Judges again each chat whose files or purges are not as they were when it
- * last was: what the copier took in between the index being read and the
- * arrivals being noticed, and a purge taken in since.
- */
-async function takeDeletions(): Promise<void> {
-  for (const chat of await chatsToJudgeAgain()) {
-    await takeDeletion(chat);
   }
 }
 
@@ -220,7 +167,7 @@ export async function startRecordArrivals({
       }
     };
   }
-  takeDeletions().catch(onError);
+  takeDeletions().then(finishDeletes).catch(onError);
   return arrivals;
 }
 

@@ -10,6 +10,7 @@ import { SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type DeviceAnswer, type DeviceAsk } from "../schemas/device-ask";
 import { TypedError } from "./errors";
+import { isChatDeleted } from "./record-folders";
 import { isArriving } from "./records/arriving";
 import {
   type ChatRecords,
@@ -338,17 +339,22 @@ export namespace ChatWrites {
 /**
  * The records this process writes. A process with none in place cannot hold
  * a chat at all, which every caller here is told rather than left to assume:
- * what used to be the store's answer is now nobody's.
+ * what used to be the store's answer is now nobody's. A deleted chat takes
+ * nothing until it is put back (`delete-chat.ts`), as one whose folder is
+ * gone takes nothing.
  */
 function records(chatId: ChatId): ResultAsync<ChatRecords, TypedError.Storage> {
   const writing = writingChatRecords();
-  return writing
-    ? okAsync(writing)
-    : errAsync(
-        new TypedError.Storage(
-          `No records are in place to write chat ${chatId} to`,
-        ),
-      );
+  if (!writing) {
+    return errAsync(
+      new TypedError.Storage(
+        `No records are in place to write chat ${chatId} to`,
+      ),
+    );
+  }
+  return isChatDeleted(chatId)
+    ? errAsync(new TypedError.Storage(`Chat ${chatId} is deleted`))
+    : okAsync(writing);
 }
 
 /** An append waited for, answering with what was written. */

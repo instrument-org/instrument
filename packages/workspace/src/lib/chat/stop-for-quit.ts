@@ -2,7 +2,7 @@ import ms from "ms";
 import { fork, sleep } from "radashi";
 import { waitFor } from "xstate";
 
-import { STOP_FAILSAFE_MS } from "../../machines/session";
+import { STOP_FAILSAFE_MS } from "../../machines/stop-deadlines";
 import { type WorkspaceActorRef } from "../../machines/workspace";
 import { type StopNotice } from "../../schemas/stop-notice";
 import { sessionRole } from "./children";

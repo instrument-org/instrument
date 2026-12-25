@@ -51,13 +51,16 @@ type NotHereYet = typeof NOT_HERE_YET;
  * A deleted chat's folder is still there, and its records say it is deleted
  * (`chat-deletion.ts`). It is no chat to any of these answers, as one whose
  * folder is gone is none, so what lists or opens chats leaves it out without
- * asking; `isChatDeleted` and `deletedChats` are for the few that want it.
+ * asking; `isChatDeleted`, `deletedChats`, `deletedChat` and `recordsDir` are
+ * for the few that want it.
  */
 interface Index {
   /** Each chat's one session, by its id. */
   chats: Map<ChatId, StoreId.Session>;
   /** Each deleted chat's one session and when it was deleted (`deletedAt`), by its id. */
   deleted: Map<ChatId, { at: number; session: StoreId.Session }>;
+  /** The chats found deleted as the index was read, with no answer kept from before. */
+  foundDeleted: ChatId[];
   /** Every purge the devices folder had when last read. */
   purges: Purges;
   root: string;
@@ -73,6 +76,7 @@ function emptyIndex(root: string, purges: Purges = NO_PURGES): Index {
   return {
     chats: new Map(),
     deleted: new Map(),
+    foundDeleted: [],
     purges,
     root,
     sessions: new Map(),
@@ -143,6 +147,18 @@ export function chatDir(id: ChatId): ChatDir {
 }
 
 /**
+ * The folder a chat's records are in, as `chatDir` answers it, and a deleted
+ * chat's too: for the records themselves, which a deleted chat is read from
+ * and put back in.
+ */
+export function recordsDir(id: ChatId): ChatDir {
+  // Resolved first, which looks on disk for an id the index does not know.
+  return resolveChat(id) === undefined && isChatDeleted(id)
+    ? folderOf(id)
+    : chatDir(id);
+}
+
+/**
  * Whether any chat already has this id: ids are unique across the whole
  * workspace, so a name picked for a chat has to check every chat, and the
  * `tasks/` folder 1.x left, whose tasks keep their ids when they move into a
@@ -188,9 +204,24 @@ export function deletedChats(): readonly ChatId[] {
   );
 }
 
+/**
+ * The deleted chats an earlier launch had not judged as they are, which may
+ * have been deleted just before the app went.
+ */
+export function chatsFoundDeleted(): readonly ChatId[] {
+  return read().foundDeleted;
+}
+
 /** Whether an id is a deleted chat's. */
 export function isChatDeleted(id: ChatId): boolean {
   return read().deleted.has(id);
+}
+
+/** A deleted chat's session and when it was deleted (`deletedAt`), or none for an id that is not one's. */
+export function deletedChat(
+  id: ChatId,
+): { at: number; session: StoreId.Session } | undefined {
+  return read().deleted.get(id);
 }
 
 /** The chat a session is, or none for a session that is not a chat's. */
@@ -333,6 +364,9 @@ async function judgeAll(
     if (stamp !== undefined && judged !== undefined) {
       judgedNow.push({ deletedAt: judged, session, stamp });
     }
+    if (typeof judged === "number") {
+      known.foundDeleted.push(chat);
+    }
   });
   kept?.keep(judgedNow);
 }
@@ -345,15 +379,19 @@ function judgedIn(known: Index, chat: ChatId, session: StoreId.Session) {
 /**
  * Judges a chat from its files and puts it where the answer says, with the
  * listed ones where a file of it could not be read. Answers as `judgeChat`
- * does.
+ * does. Without `hides`, one found deleted is left where it is.
  */
 async function judge(
   known: Index,
   chat: ChatId,
   session: StoreId.Session,
   stamp: string | undefined,
+  { hides = true }: { hides?: boolean } = {},
 ): Promise<null | number | undefined> {
   const deletedAt = await judgeChat(judgedIn(known, chat, session));
+  if (typeof deletedAt === "number" && !hides) {
+    return deletedAt;
+  }
   // Not a chat that went while its files were read.
   if (known.chats.has(chat) || known.deleted.has(chat)) {
     indexAs(
@@ -392,18 +430,22 @@ function indexAs(
 
 /**
  * Judges a chat the index has again, from its files as they are, and answers
- * whether it is deleted. What tells the lists is the caller's
- * (`records/take-arrivals.ts`).
+ * whether it is deleted. Without `hides`, a listed chat found deleted stays
+ * listed, for what stops it while it is still a chat to everything that does.
+ * What tells the lists is the caller's (`delete-chat.ts`).
  */
-export async function judgeChatAgain(chat: ChatId): Promise<boolean> {
+export async function judgeChatAgain(
+  chat: ChatId,
+  { hides = true }: { hides?: boolean } = {},
+): Promise<boolean> {
   const known = read();
   const session = known.chats.get(chat) ?? known.deleted.get(chat)?.session;
   if (session === undefined) {
     return false;
   }
   const stamp = await judgedStamp(judgedIn(known, chat, session));
-  await judge(known, chat, session, stamp);
-  return known.deleted.has(chat);
+  const deletedAt = await judge(known, chat, session, stamp, { hides });
+  return hides ? known.deleted.has(chat) : typeof deletedAt === "number";
 }
 
 /** The chats, listed and deleted, whose files are not as they were when last judged. */

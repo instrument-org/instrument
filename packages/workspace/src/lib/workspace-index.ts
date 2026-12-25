@@ -6,7 +6,7 @@ import superjson from "superjson";
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
 import { cacheByChatGeneration } from "./chat-generation";
-import { chatDir, type KeptDeletions } from "./record-folders";
+import { type KeptDeletions, recordsDir } from "./record-folders";
 import { writingChatRecords } from "./records/chat-records";
 import { parseRecordFileName } from "./records/file-names";
 import { captureOrWarn, versionMatches, workspaceTables } from "./workspace-db";
@@ -458,7 +458,7 @@ const WRITING = Symbol("writing");
 async function stampOf(
   chatId: ChatId,
 ): Promise<string | typeof WRITING | undefined> {
-  return stampHeld(chatId) ?? (await filesStamp(chatDir(chatId)));
+  return stampHeld(chatId) ?? (await filesStamp(recordsDir(chatId)));
 }
 
 /** The stamp of the chat as held in memory, or null for a chat not held. */

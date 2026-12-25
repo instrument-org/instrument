@@ -540,8 +540,9 @@ class OfficeRun {
         `✓ ${this.display(file.spelled)}  ${outcome.formulas} ${outcome.formulas === 1 ? "formula" : "formulas"} recalculated${changed}, ${check ? "nothing written (--check)" : "values written, the rest of the file left as it was"}`,
       );
       if (stale.length > 0) {
-        const width = Math.max(...stale.map(({ cell }) => cell.length));
-        for (const { after, before, cell } of stale.slice(0, 10)) {
+        const shown = stale.slice(0, 10);
+        const width = Math.max(...shown.map(({ cell }) => cell.length));
+        for (const { after, before, cell } of shown) {
           this.out.lines.push(`  ${cell.padEnd(width)}  ${before} -> ${after}`);
         }
         if (stale.length > 10) {

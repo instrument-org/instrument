@@ -130,6 +130,17 @@ describe("writeBack", () => {
     expect(stale("0.2598", "0.25985663082437277")).toBe(1);
   });
 
+  it("tells text that reads as the same number apart", () => {
+    const code = (value: string) =>
+      workbook({
+        Data: "",
+        Summary: `<row r="1"><c r="A1" t="str"><f>TEXT(7,"000")</f><v>${value}</v></c></row>`,
+      });
+    expect(writeBack(code("7"), code("007")).stale).toEqual([
+      { after: "007", before: "7", cell: "Summary!A1" },
+    ]);
+  });
+
   it("asks Excel to recalculate on open", () => {
     expect(written.text("xl/workbook.xml")).toContain('fullCalcOnLoad="1"');
   });

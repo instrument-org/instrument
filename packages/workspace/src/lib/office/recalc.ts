@@ -87,10 +87,10 @@ function sheetLabel(name: string): string {
     : `'${name.replaceAll("'", "''")}'`;
 }
 
-/** Whether two cached values are the same apart from the last digits, which programs round differently. */
-function sameValue(before: string, after: string): boolean {
-  if (before === after) {
-    return true;
+/** Whether two cached values are the same, two numbers apart from their last digits, which programs round differently. */
+function sameValue(before: string, after: string, numbers: boolean): boolean {
+  if (before === after || !numbers) {
+    return before === after;
   }
   const [a, b] = [Number(before), Number(after)];
   return (
@@ -242,7 +242,11 @@ export function writeBack(
         each.cell.value !== undefined &&
         each.cell.value !== "" &&
         result !== undefined &&
-        !sameValue(each.cell.value, result.value)
+        !sameValue(
+          each.cell.value,
+          result.value,
+          (each.cell.type ?? "n") === "n" && result.type === "n",
+        )
       ) {
         stale.push({
           after: result.value,

@@ -347,6 +347,23 @@ export function shellStatus(
 }
 
 /**
+ * Whether a signal ended a program, or its call was stopped. On Linux
+ * bubblewrap exits with 128 plus the signal and reports none itself, so a
+ * status in that range counts there. Elsewhere it is a number the program
+ * chose, as a gawk script's `exit 130` is.
+ */
+export function wasKilled(ran: {
+  exitCode: number | undefined;
+  signal?: NodeJS.Signals;
+}) {
+  return (
+    ran.exitCode === undefined ||
+    ran.signal !== undefined ||
+    (process.platform === "linux" && ran.exitCode > 128 && ran.exitCode < 160)
+  );
+}
+
+/**
  * What a command says when it was stopped for printing more than the shell
  * keeps. Its output is dropped, and `>` is no way around that, since the shell
  * collects what a program prints before writing it.

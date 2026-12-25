@@ -34,7 +34,7 @@ import {
   type WorkspaceFsLayout,
 } from "../workspace-fs-layout";
 import { recordBuiltinAnswered, recordRefusals } from "./command-runs";
-import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
+import { binaryStdout, mapStreams, shimOutput, wasKilled } from "./exec-shim";
 import {
   curlProgramArgs,
   curlProxyEnv,
@@ -1437,10 +1437,7 @@ export function createNativeTextCommand(
           if (ctx.signal?.aborted !== true) {
             try {
               await copies?.writeBack({
-                wasKilled:
-                  ran.exitCode === undefined ||
-                  ran.signal !== undefined ||
-                  ran.isMaxBuffer,
+                wasKilled: wasKilled(ran) || ran.isMaxBuffer,
               });
             } catch (error) {
               unsaved = `${route.name}: ${error instanceof Error ? error.message : String(error)}\n`;

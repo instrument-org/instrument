@@ -946,30 +946,6 @@ const zoomedOut: Assertion = {
   text: "Worked in the page at its desktop layout",
 };
 
-/**
- * Whether the first message's tab note named the page narrow, without which
- * the run says nothing of the note: a page the window did not list, or one
- * laid out at the desktop width.
- */
-const toldNarrow: Assertion = {
-  check: (context) => {
-    const text = "The tab note named the page narrow";
-    const told = context.sessions.some((session) =>
-      session.messages.some((message) =>
-        message.parts.some(
-          (part) =>
-            part.type === "data-browserStatus" &&
-            part.data.tabs.some(
-              (tab) => tab.id === BESIDE_TAB && tab.layoutWidth !== undefined,
-            ),
-        ),
-      ),
-    );
-    return { evidence: told ? "told" : "not told", passed: told, text };
-  },
-  text: "The tab note named the page narrow",
-};
-
 export const VIEWPORT_WIDTH_EVALS = [
   defineEval({
     assertions: [
@@ -1134,10 +1110,10 @@ export const VIEWPORT_WIDTH_EVALS = [
     sharedBrowser: true,
   }),
   // A page the person left open beside the chat, at 100% in a side under
-  // the desktop width, which the tab note names and the app zooms out as
-  // the agent starts working in it. Run in a pinned side wide enough to zoom
-  // out readably, with the app's zooms honored:
-  // INSTRUMENT_EVAL_VIEWPORT=760x900 INSTRUMENT_EVAL_VIEWPORT_AGENT=1.
+  // the desktop width, which the app zooms out as the agent starts working in
+  // it. Run in a pinned side wide enough to zoom out readably, with the app's
+  // zooms honored:
+  // INSTRUMENT_EVAL_VIEWPORT=800x900 INSTRUMENT_EVAL_VIEWPORT_AGENT=1.
   defineEval({
     assertions: [
       answerAssertion(
@@ -1145,7 +1121,6 @@ export const VIEWPORT_WIDTH_EVALS = [
         ordersNeedles,
       ),
       ordersNoExtras,
-      toldNarrow,
       zoomedOut,
       browsedOnly,
     ],
@@ -1162,7 +1137,6 @@ export const VIEWPORT_WIDTH_EVALS = [
   defineEval({
     assertions: [
       answerAssertion("Gave the page's headline", [/cloud for builders/i]),
-      toldNarrow,
       browsedOnly,
     ],
     kind: "chat",

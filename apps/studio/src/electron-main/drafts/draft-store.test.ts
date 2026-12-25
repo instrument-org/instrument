@@ -32,9 +32,12 @@ const DAY = Date.parse("2026-10-19T12:00:00.000Z");
 let root: string;
 /** Where the test's Trash is, outside the workspace. */
 let trashDir: string;
+/** Whether each move to the Trash could have macOS ask the person, by name. */
+let mayPromptFor: Record<string, boolean>;
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "draft-store-"));
+  mayPromptFor = {};
   trashDir = fs.mkdtempSync(path.join(os.tmpdir(), "draft-store-trash-"));
 });
 
@@ -63,7 +66,8 @@ async function open() {
   const told: DraftsSnapshot[] = [];
   const store = createDraftStore({
     deviceId: "dev_here",
-    moveToTrash: (target) => {
+    moveToTrash: (target, { mayPrompt }) => {
+      mayPromptFor[path.basename(target)] = mayPrompt;
       fs.renameSync(target, path.join(trashDir, path.basename(target)));
       return Promise.resolve();
     },
@@ -159,6 +163,7 @@ describe("a window's ops", () => {
 
     expect(tree()).toEqual([]);
     expect(trashed()).toEqual(["image.png"]);
+    expect(mayPromptFor).toEqual({ "image.png": true });
   });
 
   it("write the asks moved into a draft, and read them back after a relaunch", async () => {
@@ -961,6 +966,7 @@ describe("a draft's folder as what goes with it", () => {
     await store.trash({ draftId: "a", path: dropped });
 
     expect(trashed()).toEqual(["quote.pdf"]);
+    expect(mayPromptFor).toEqual({ "quote.pdf": true });
     expect(fs.existsSync(outside)).toBe(true);
     expect(fs.existsSync(fileOf())).toBe(true);
   });
@@ -1000,6 +1006,7 @@ describe("a draft's folder as what goes with it", () => {
 
     expect(tree()).toEqual([]);
     expect(trashed()).toEqual(["late.pdf"]);
+    expect(mayPromptFor).toEqual({ "late.pdf": false });
   });
 
   it("gives a draft taken back the person again, folder and all", async () => {
@@ -1159,6 +1166,7 @@ describe("discarding", () => {
     await store.discard(["a"]);
 
     expect(trashed()).toEqual(["2026-10-19"]);
+    expect(mayPromptFor).toEqual({ "2026-10-19": false });
     expect(
       fs.readFileSync(path.join(trashDir, "2026-10-19", "DRAFT.md"), "utf8"),
     ).toContain("Left behind");

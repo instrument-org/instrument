@@ -1,4 +1,5 @@
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
+import { trashAndLocate } from "@/electron-main/lib/trash-journaled";
 import { app, type Extension, type Session, shell } from "electron";
 import { type ElectronChromeExtensions } from "electron-chrome-extensions";
 import fs from "node:fs";
@@ -293,7 +294,8 @@ export function answerDownloadCalls(
   answer("removeFile", async (_event, id) => {
     const { download, path } = savedFileOf(id);
     if (fs.existsSync(path)) {
-      await shell.trashItem(path);
+      // An extension can ask with no press behind it, which nothing here tells.
+      await trashAndLocate(path, { mayPrompt: false });
     }
     existing.set(download.id, false);
     queueMicrotask(tellChanges);

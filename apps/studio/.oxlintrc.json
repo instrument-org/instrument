@@ -483,6 +483,11 @@
             "property": "open"
           },
           {
+            "message": "macOS refuses shell.trashItem for a file iCloud Drive keeps. Use trashAndLocate (lib/trash-journaled.ts), with `mayPrompt: false` where no one pressed a button. A path nothing syncs takes `// oxlint-disable-next-line no-restricted-properties -- <why>`.",
+            "object": "shell",
+            "property": "trashItem"
+          },
+          {
             "message": "sendSync holds the window's thread until the main process answers, and that waits on whatever main is doing. Use ipcRenderer.invoke. A read the first render needs takes `// oxlint-disable-next-line no-restricted-properties -- <why>`.",
             "object": "ipcRenderer",
             "property": "sendSync"
@@ -782,6 +787,11 @@
         "message": "window.open is not allowed in the Electron app. Use shell.openExternal or ExternalLink component instead.",
         "object": "window",
         "property": "open"
+      },
+      {
+        "message": "macOS refuses shell.trashItem for a file iCloud Drive keeps. Use trashAndLocate (lib/trash-journaled.ts), with `mayPrompt: false` where no one pressed a button. A path nothing syncs takes `// oxlint-disable-next-line no-restricted-properties -- <why>`.",
+        "object": "shell",
+        "property": "trashItem"
       }
     ],
     "react/exhaustive-deps": "error",

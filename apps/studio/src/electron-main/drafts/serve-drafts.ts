@@ -15,9 +15,10 @@ import {
   runningDevicesFolder,
   whenWorkspaceHasPhone,
 } from "@instrument-org/workspace/electron";
-import { BrowserWindow, ipcMain, shell } from "electron";
+import { BrowserWindow, ipcMain } from "electron";
 
 import { logger } from "../lib/electron-logger";
+import { trashAndLocate } from "../lib/trash-journaled";
 import { createDraftStore } from "./draft-store";
 import { createNewTabDrafts } from "./new-tab-drafts";
 
@@ -66,7 +67,9 @@ export function openDrafts(deviceId: DeviceId) {
   }
   STORE = createDraftStore({
     deviceId,
-    moveToTrash: (target) => shell.trashItem(target),
+    moveToTrash: async (target, { mayPrompt }) => {
+      await trashAndLocate(target, { mayPrompt });
+    },
     onChange: (snapshot) => {
       tell(shown(snapshot));
     },

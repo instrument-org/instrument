@@ -66,6 +66,18 @@ describe("trashAndLocate", () => {
     ).toEqual({ inTrash: landed });
   });
 
+  it("leaves Finder alone where macOS may not ask the person", async () => {
+    mac.native.mockRejectedValue(
+      new TrashNoPermissionError("couldn’t be moved to the trash"),
+    );
+    mac.recycle.mockRejectedValue(new Error("refused"));
+
+    await expect(
+      trashAndLocate("/Users/mac-user/a.md", { mayPrompt: false }),
+    ).rejects.toThrow("couldn’t be moved to the trash");
+    expect(mac.finder).not.toHaveBeenCalled();
+  });
+
   it("leaves NSWorkspace alone for any other refusal", async () => {
     mac.native.mockRejectedValue(new Error("The disk is full."));
 

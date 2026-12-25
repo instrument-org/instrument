@@ -24,6 +24,7 @@ import { appWaitLines } from "../model-text/notes/app-wait-line";
 import { appBesideLines } from "../model-text/notes/app-beside-line";
 import { withAppBesides } from "../lib/apps/kept-files";
 import { connectionDropLine } from "../model-text/notes/connection-drop-line";
+import { hiddenErrorLines } from "../model-text/notes/hidden-error-model-text";
 import { UNSHOWN_REFUSALS_LEAD } from "../model-text/notes/unshown-refusals-model-text";
 import { diskSpaceLine } from "../model-text/notes/disk-space-model-text";
 import { AppWaitSchema } from "../schemas/app-wait";
@@ -85,6 +86,10 @@ import {
   keptStderr,
   withCommandRuns,
 } from "../lib/shell-commands/command-runs";
+import {
+  hiddenErrors,
+  HiddenErrorSchema,
+} from "../lib/shell-commands/hidden-errors";
 import {
   type HandOff,
   HandOffSchema,
@@ -299,6 +304,13 @@ const bashOutputSchema = z.object({
    * not show, as after `2>/dev/null` or a pipe.
    */
   unshownRefusals: z.array(z.string()).optional(),
+  /**
+   * The call's other commands that failed where its output does not show
+   * their error, and how many more failed past those.
+   */
+  hiddenErrors: z
+    .object({ failed: z.array(HiddenErrorSchema), more: z.number().int() })
+    .optional(),
   /**
    * What the call's apps sent besides the data they answered with, where its
    * output does not show it: files saved here, and words beside a structured
@@ -758,6 +770,7 @@ const bashCapability = defineCapability({
         const unshownRefusals = [
           ...new Set(commandRuns.rows().flatMap((row) => row.refused ?? [])),
         ].filter((refusal) => !outcome.output.includes(refusal));
+        const hidden = hiddenErrors(commandRuns.rows(), outcome.output);
         const [pageAfter, tabPlace] = await Promise.all([
           browserFollowUp.take(signal),
           browserFollowUp.takePlace(signal),
@@ -830,6 +843,7 @@ const bashCapability = defineCapability({
           ...ran(),
           ...(outcome.exitCode !== 0 && stderr ? { stderr } : {}),
           ...(unshownRefusals.length > 0 ? { unshownRefusals } : {}),
+          ...(hidden.failed.length > 0 ? { hiddenErrors: hidden } : {}),
           ...(screenshot ? { screenshot } : {}),
           spillFilePath,
           ...(tabPlace ? { tabPlace } : {}),
@@ -987,6 +1001,9 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
     const failuresSection = [
       ...(output.unshownRefusals
         ? ["", UNSHOWN_REFUSALS_LEAD, ...output.unshownRefusals]
+        : []),
+      ...(output.hiddenErrors
+        ? ["", ...hiddenErrorLines(output.hiddenErrors)]
         : []),
       ...(failures
         ? [

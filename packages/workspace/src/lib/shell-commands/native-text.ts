@@ -895,6 +895,19 @@ export function quietRefusedFolders(
   return `${rest}${rest === "" || rest.endsWith("\n") ? "" : "\n"}${notes.join("\n")}\n`;
 }
 
+/**
+ * Whether a line of find's stderr, as {@link quietRefusedFolders} leaves it,
+ * is about a folder it could not open, most often one under the folder it was
+ * asked for.
+ */
+export function isUnopenedFolder(line: string): boolean {
+  return (
+    FIND_REFUSED.test(line) ||
+    // oxlint-disable-next-line studio/no-word-matching -- the lines quietRefusedFolders writes; find exits 1 for these as for any other error
+    /^find: (?:left out \d+|macOS itself refused) /.test(line)
+  );
+}
+
 /** Where each route's program comes from, as the generated table says it. */
 const BINARY_PROJECTS: Record<NativeTextRoute["binary"], string> = {
   coreutils: "uutils coreutils",

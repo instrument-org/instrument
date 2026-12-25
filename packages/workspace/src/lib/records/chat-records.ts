@@ -260,6 +260,8 @@ interface QueueOptions {
 /** A file found to be other than its queued lines were folded for (`#refold`). */
 interface MovedFile {
   file: OwnFile;
+  /** The header queued for a log that begins with another. */
+  first?: QueuedLine;
   name: string;
   nextSeq: number;
 }
@@ -1426,6 +1428,9 @@ export class ChatRecords {
     if (moved) {
       moved.file.name = moved.name;
       moved.file.nextSeq = moved.nextSeq;
+      if (moved.first) {
+        chat.queue.delete(moved.first);
+      }
     }
     for (const queued of chat.queue) {
       const { file } = queued;
@@ -1531,12 +1536,17 @@ export class ChatRecords {
         (first
           ? hash === tailHash(Buffer.from(first.line))
           : isAsRead(chat, file, { lastSeq }));
-      if (first) {
-        chat.queue.delete(first);
-      }
       if (!isAsFolded) {
-        await this.#refold(chat, { file, name, nextSeq: lastSeq + 1 });
+        // The header stays queued until then: a fold already on its way
+        // reads nothing of a log's lines without one.
+        await this.#refold(chat, {
+          file,
+          ...(first && { first }),
+          name,
+          nextSeq: lastSeq + 1,
+        });
       } else if (first) {
+        chat.queue.delete(first);
         wrote(chat, file, Buffer.from(first.line), 0);
       }
       return writer;

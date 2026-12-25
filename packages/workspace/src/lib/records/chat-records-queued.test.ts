@@ -21,6 +21,7 @@ import { logFileName, settingsFileName } from "./file-names";
 import { type FoldedSession } from "./fold";
 import { foldChatInFolder } from "./fold-folder";
 import { type LogRecord, recordLine } from "./record";
+import { RecordWriter } from "./record-writer";
 import { sessionOf } from "./session-of";
 import { sessionTurns } from "./session-turns";
 import {
@@ -936,6 +937,54 @@ describe("a file that is not as the chat was folded from", () => {
       path.join(records.dirOf(CHAT), logFileName(SESSION, device)),
       lines.map(recordLine).join(""),
     );
+
+  it("keeps a message for a log being started, where the log begins with another header while the chat is folded again", async () => {
+    const { service } = records;
+    await sent(service, 1);
+    await fromElsewhere(2);
+    await service.catchUp(CHAT);
+    // One more in this device's log than it had read, which the header of
+    // the log it starts after that says it carries on from.
+    await fs.appendFile(
+      path.join(records.dirOf(CHAT), LOG),
+      recordLine(messageRecord(2, userMessage(SESSION, messageId(3), at(3)))),
+    );
+    failNextAppend(settingsFileName(DEVICE_A));
+    const starting = withResolvers<void>();
+    const { append } = RecordWriter.prototype;
+    const isStarted = withResolvers<void>();
+    vi.spyOn(RecordWriter.prototype, "append").mockImplementation(
+      async function (this: RecordWriter, record) {
+        await starting.promise;
+        const seq = await append.call(this, record);
+        setImmediate(isStarted.resolve);
+        return seq;
+      },
+    );
+    const sending = sent(service, 4);
+    await expect(
+      service.setting(CHAT, SESSION, { field: "starred", value: true }),
+    ).rejects.toThrow("No space left");
+    const folding = withResolvers<void>();
+    const isFolding = withResolvers<void>();
+    vi.spyOn(fs, "readFile").mockImplementation(async (...args) => {
+      const bytes = await readFile(...args);
+      if (String(args[0]).includes(DEVICE_B)) {
+        isFolding.resolve();
+        await folding.promise;
+      }
+      return bytes;
+    });
+    const reading = read();
+    await isFolding.promise;
+    starting.resolve();
+    await isStarted.promise;
+    folding.resolve();
+
+    expect(ids((await reading).messages)).toContain(messageId(4));
+    await sending;
+    expect((await service.read(CHAT)).chat).toEqual(await onDisk());
+  });
 
   it("has a write go after the last record of a log put back since", async () => {
     const { service } = records;

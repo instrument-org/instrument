@@ -1131,7 +1131,7 @@ export async function createLocalBashEnv({
       { ...COMPUTERS_COMMAND, command: createComputersCommand(scope) },
       { ...TASK_COMMAND, command: createTaskCommand(scope) },
     ]
-      // A command with nothing this role may run (a task's `task`) is left
+      // A command with nothing this role may run (a task's `computers`) is left
       // out of the listing, and says why when it is called anyway.
       .map((each) => ({
         ...each,

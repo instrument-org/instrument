@@ -77,7 +77,7 @@ describe("actionSentence", () => {
         "moved the chat "Roof quotes" to the project "House"",
         "took the chat "Roof quotes" out of its project",
         "changed the model of the chat "Roof quotes" to GPT-6 via ChatGPT",
-        "moved the chat "Roof quotes" to the Trash",
+        "deleted the chat "Roof quotes"",
         "undid what an agent changed in the chat "Roof quotes"",
         "deleted the project "House"",
         "forgot the memory "Prefers metric units"",

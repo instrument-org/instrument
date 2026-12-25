@@ -6,7 +6,7 @@ import { type WorkspaceActorRef } from "../../machines/workspace";
  * noted in `sent`.
  */
 export function fakeWorkspaceRef({
-  running = () => false,
+  running,
   sent = [],
   trashing = [],
 }: {
@@ -14,14 +14,14 @@ export function fakeWorkspaceRef({
   sent?: string[];
   trashing?: string[];
 } = {}): WorkspaceActorRef {
-  const session = {
-    getSnapshot: () => ({ status: running() ? "active" : "done" }),
-  };
+  const sessions = running
+    ? [{ getSnapshot: () => ({ status: running() ? "active" : "done" }) }]
+    : [];
   return {
     getSnapshot: () => ({
       context: {
         chatsBeingTrashed: trashing,
-        sessionRefsByChatId: { get: () => [session] },
+        sessionRefsByChatId: { get: () => sessions },
       },
     }),
     send: (event: { type: string }) => {

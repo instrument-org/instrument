@@ -68,6 +68,7 @@ function ChatTabHead({ chatId }: { chatId: ChatId }) {
   return (
     <ChatHeader
       chat={chat}
+      fallbackTitle={shell.chatTitles.get(chatId)}
       onArchived={() => {
         groupTab?.close();
       }}

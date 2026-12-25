@@ -50,17 +50,24 @@ async function toastSaying(title: string) {
     return each;
   });
   const line = found?.data?.line;
-  return { action: found?.data?.action, line: line && lineText(line) };
+  return {
+    action: found?.data?.action,
+    description: found?.data?.description,
+    line: line && lineText(line),
+  };
 }
 
-function deleteTravel() {
+function deleteTravel({ folderName }: { folderName?: string } = {}) {
   const client = new QueryClient();
   const { result } = renderHook(() => useDeleteProjectNow(), {
     wrapper: ({ children }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     ),
   });
-  result.current({ id: "travel", name: "Travel" }, { chats: CHATS });
+  result.current(
+    { id: "travel", name: "Travel" },
+    { chats: CHATS, folderName },
+  );
 }
 
 beforeEach(() => {
@@ -71,23 +78,31 @@ beforeEach(() => {
 });
 
 it("names the first chat that would not delete, and how many more", async () => {
-  answers.set("workspace.chats.trash", refuse);
+  answers.set("workspace.chats.delete", refuse);
   deleteTravel();
   expect(await toastSaying("Couldn’t delete 3 chats")).toMatchObject({
     line: "Lisbon and 2 more",
   });
 });
 
+it("says only what went, where the folder and a chat did not", async () => {
+  answers.set("files.trashProjectFolder", refuse);
+  answers.set("workspace.chats.delete", (input) =>
+    JSON.stringify(input).includes("oslo") ? refuse() : null,
+  );
+  deleteTravel({ folderName: "Travel" });
+  expect(
+    (await toastSaying("Deleted “Travel” and 2 chats")).description,
+  ).toBeUndefined();
+});
+
 it("says once which chats Undo could not put back", async () => {
-  answers.set("workspace.chats.trash", () => ({
-    at: null,
-    putBack: ["entry"],
-  }));
+  answers.set("workspace.chats.delete", () => null);
   answers.set("workspace.chats.putBack", (input) =>
     JSON.stringify(input).includes("lisbon") ? null : refuse(),
   );
   deleteTravel();
-  const { action } = await toastSaying("Deleted “Travel”");
+  const { action } = await toastSaying("Deleted “Travel” and 3 chats");
   if (typeof action !== "object" || action === null || !("onClick" in action)) {
     throw new Error("The toast has no Undo");
   }

@@ -336,7 +336,7 @@ export function actionText(action: ShownAction, words: Words): RowText {
     }
     case "change": {
       return {
-        context: changeContext(action, words),
+        context: changeContext(action),
         title: action.thing === "folder" ? shownName(action.name) : action.name,
       };
     }
@@ -458,7 +458,6 @@ const THING_WORDS = {
 /** What a row of a change to one of the app's own things says was done: `Chat archived`. */
 function changeContext(
   action: Extract<ShownAction, { kind: "change" }>,
-  words: Words,
 ): string {
   const thing = THING_WORDS[action.thing];
   if (action.thing === "folder") {
@@ -480,7 +479,7 @@ function changeContext(
   // it, so a new one does not compile until it is worded here.
   switch (action.did) {
     case "trashed": {
-      return `${thing} moved to the ${words.trash}`;
+      return `${thing} deleted`;
     }
     case "moved": {
       switch (action.thing) {

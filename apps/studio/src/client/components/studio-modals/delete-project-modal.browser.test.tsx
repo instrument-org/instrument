@@ -23,9 +23,7 @@ const { deleteNow } = vi.hoisted(() => ({
     >(),
 }));
 
-// The delete itself, which trashes each chat through `trashChat` as the
-// sidebar's Stop and Delete does, is `use-delete-project`'s: here, what the
-// sheet hands it.
+// The delete itself is `use-delete-project`'s: here, what the sheet hands it.
 vi.mock(
   "@/client/components/window/use-delete-project",
   async (importOriginal) => ({

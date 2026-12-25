@@ -32,6 +32,7 @@ import {
   chatIds,
   chatLoggedSince,
   resolveChat,
+  sessionInRecords,
   sessionOfChat,
 } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
@@ -301,7 +302,7 @@ interface UnstartedTask {
 
 /** The tasks of the chat asked of a computer that have no log here yet. */
 export async function unstartedTasks(chatId: ChatId): Promise<UnstartedTask[]> {
-  const chatSessionId = sessionOfChat(chatId);
+  const chatSessionId = sessionInRecords(chatId);
   if (chatSessionId === undefined) {
     return [];
   }

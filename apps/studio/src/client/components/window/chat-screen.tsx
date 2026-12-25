@@ -38,6 +38,7 @@ import { useGroupTab } from "./group-tab";
 import { trashedHere } from "./chat-actions";
 import { chatListOptions } from "./chat-list-query";
 import { useWindow, WindowContext } from "./context";
+import { DeletedChat } from "./deleted-chat";
 import { askedFromChat, type OpenAsk } from "./open-ask";
 import { asksPart } from "@/shared/window/asks-part";
 import { useComposerAsks, useStagedAskActions } from "./staged-asks";
@@ -79,7 +80,8 @@ interface ChatScreenProps {
  * composer that replies in it. Nothing above the transcript: the row over
  * it names the chat, and the top of the scroll is the ask itself. The chat's
  * transcript is in its session, read off the chat's list row, or asked for
- * by the chat's id while the list does not have it.
+ * by the chat's id while the list does not have it. A deleted chat shows its
+ * transcript with a way to put it back (`DeletedChat`).
  */
 export function ChatScreen(props: ChatScreenProps) {
   useChatOpenStep(props.chatId, "mount");
@@ -99,21 +101,24 @@ export function ChatScreen(props: ChatScreenProps) {
       // Asked only of a chat the list does not have, yet or any longer.
       enabled: listedSessionId === undefined,
       input: { id: props.chatId },
-      // A chat keeps its session for as long as it exists; a chat with none
-      // is asked again, since the record that holds it may be on its way.
+      // A chat with none is asked again, since the record that holds it may
+      // be on its way.
       refetchInterval: (query) =>
-        query.state.data?.sessionId === null ? MISSING_RECHECK_MS : false,
-      staleTime: (query) =>
-        query.state.data?.sessionId ? Number.POSITIVE_INFINITY : 0,
+        query.state.data?.sessionId === null && !query.state.data.deleted
+          ? MISSING_RECHECK_MS
+          : false,
+      // Asked again each time the list loses the chat, which may be deleted.
+      staleTime: 0,
     }),
   );
   const sessionId = listedSessionId ?? chat.data?.sessionId;
-  const hasNoRecord = chat.data !== undefined && !sessionId;
+  const deleted = sessionId ? undefined : chat.data?.deleted;
+  const hasNoRecord = chat.data !== undefined && !sessionId && !deleted;
   // A chat still on its way from iCloud Drive is waited for, never gone.
   const syncWait = useChatSyncWait({ chatId: props.chatId, hasNoRecord });
   const isGone = useStaysMissing({
     isMissing: hasNoRecord && syncWait === undefined,
-    isThere: Boolean(sessionId),
+    isThere: Boolean(sessionId ?? deleted),
   });
   // The chat as it was while it was here, for the notice if it goes.
   const wasHere = useRef<{ title: string | undefined } | undefined>(undefined);
@@ -122,9 +127,9 @@ export function ChatScreen(props: ChatScreenProps) {
       wasHere.current = { title: listedTitle ?? wasHere.current?.title };
     }
   }, [sessionId, listedTitle]);
-  // A chat that was open here and was deleted elsewhere (on another
-  // computer, in another window) goes as a delete here takes it: its tab
-  // closes and a toast says so. Nothing here can put it back.
+  // A chat that was open here and whose folder went (moved to the Trash by an
+  // older build on another computer, or outside the app) has its tab closed
+  // and a toast saying so. Nothing here can put it back.
   const goneElsewhere = useEffectEvent(() => {
     const was = wasHere.current;
     if (!isGone || was === undefined || trashedHere.has(props.chatId)) {
@@ -140,6 +145,9 @@ export function ChatScreen(props: ChatScreenProps) {
   useEffect(() => {
     goneElsewhere();
   }, [isGone]);
+  if (deleted) {
+    return <DeletedChat {...deleted} chatId={props.chatId} />;
+  }
   if (!sessionId && (syncWait === "waiting" || syncWait === "not-synced")) {
     return <ChatAbsence onClose={props.onGone} stage={syncWait} />;
   }

@@ -72,6 +72,7 @@ import { whileSummarizing } from "./while-summarizing";
 import { markRepeatSearchSources } from "./repeat-search-sources";
 import {
   clearOldToolResults,
+  firstClearedThroughCall,
   measuredSinceClearing,
   toolResultsClearedThrough,
   withCarriedResultsCapped,
@@ -878,6 +879,7 @@ export async function prepareModelMessages({
   const limitedMessages = await limitModelMedia(acceptedMessages);
 
   const cachedModelMessages = addCacheControlToMessages({
+    keptThroughCall: firstClearedThroughCall(nonContextMessages),
     messages: await sanitizeModelText(limitedMessages),
     model,
   });

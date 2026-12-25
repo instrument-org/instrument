@@ -11,6 +11,7 @@ import { type StoreId } from "../schemas/store-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import {
   contextLimit,
+  firstClearedThroughCall,
   nextToolResultClearing,
   projectedPromptTokens,
   saveClearedResults,
@@ -272,6 +273,26 @@ describe("toolResultsClearedThrough", () => {
       ]),
     ).toBe("a3");
     expect(toolResultsClearedThrough([step("a1", [{}])])).toBeUndefined();
+  });
+});
+
+describe("firstClearedThroughCall", () => {
+  const once = [step("a1", [{}, {}]), user("u2", "a1"), step("a3", [{}])];
+
+  it("names the last call the first clearing covers, whatever cleared since", () => {
+    expect(firstClearedThroughCall(once)).toBe("a1-1");
+    expect(firstClearedThroughCall([...once, user("u4", "a3")])).toBe("a1-1");
+    expect(firstClearedThroughCall([step("a1", [{}])])).toBeUndefined();
+  });
+
+  it("skips a clearing that ended before the window", () => {
+    expect(
+      firstClearedThroughCall([
+        user("u2", "a1"),
+        step("a3", [{}]),
+        user("u4", "a3"),
+      ]),
+    ).toBe("a3-0");
   });
 });
 

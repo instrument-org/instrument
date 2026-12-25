@@ -33,7 +33,11 @@ import { getWorkspaceConfig } from "./workspace-config";
  * `data-toolResultsCleared` part. Every request after reads the newest such
  * part and sends the same placeholders, so the history is append-only, and
  * the provider's cache holds, between one clearing and the next: each
- * clearing costs one rebuilt prefix rather than one per step.
+ * clearing costs one rebuilt prefix rather than one per step. An Anthropic
+ * model reads from cache only up to a mark an earlier request carried, so one
+ * is kept where the window's first clearing ends (`addCacheControlToMessages`).
+ * A Claude account has no such mark, and there a later clearing usually sends
+ * everything after the system prompt and tools again.
  *
  * What is cleared is what a tool returned, and, only where that alone would
  * not free enough, the long text a call was given (a file's contents for
@@ -65,9 +69,10 @@ const CLEAR_TO_FRACTION = 0.45;
 
 /**
  * Least a clearing must free, as a fraction of the step. Each clearing
- * rewrites the cached prefix from the first result it clears, so one that
- * frees little costs more than it saves, and a history whose bulk is not tool
- * results would otherwise clear a sliver on every step.
+ * rewrites the cached prefix from the first result it clears, or from further
+ * back where no cache mark is left near it, so one that frees little costs
+ * more than it saves, and a history whose bulk is not tool results would
+ * otherwise clear a sliver on every step.
  */
 const MIN_CLEARED_FRACTION = 0.2;
 
@@ -315,6 +320,29 @@ export function toolResultsClearedThrough(
   messages: readonly SessionMessage.WithParts[],
 ): StoreId.Message | undefined {
   return furthestClearing(messages, () => true);
+}
+
+/**
+ * The last call the window's first clearing covers. Everything a request sends
+ * up to its result stays the same through every later clearing, unless a later
+ * one clears long inputs the first left whole.
+ */
+export function firstClearedThroughCall(
+  messages: readonly SessionMessage.WithParts[],
+): string | undefined {
+  const ends = new Set(
+    messages.flatMap((message) =>
+      message.parts.flatMap((part) =>
+        part.type === "data-toolResultsCleared" ? [part.data.through] : [],
+      ),
+    ),
+  );
+  // The first the window still has: a message carried across a rollover can
+  // hold a clearing that ended before it.
+  return messages
+    .find((message) => ends.has(message.id))
+    ?.parts.filter(isToolPart)
+    .findLast((part) => part.providerExecuted !== true)?.toolCallId;
 }
 
 /** The last message whose calls' inputs are cleared, as well as their results. */

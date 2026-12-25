@@ -81,6 +81,21 @@ function withoutProviderOptions(messages: ModelMessage[]) {
   ) as unknown;
 }
 
+/** The message of each cache breakpoint a request carries, in order. */
+function markedMessages(messages: ModelMessage[]) {
+  return messages.flatMap((message) =>
+    [
+      message,
+      ...(typeof message.content === "string" ? [] : message.content),
+    ].flatMap((holder) =>
+      "providerOptions" in holder &&
+      holder.providerOptions?.anthropic?.cacheControl
+        ? [message]
+        : [],
+    ),
+  );
+}
+
 /** A tool call id holding what Anthropic's id pattern refuses. */
 const HOSTILE_TOOL_CALL_ID = StoreId.ToolCallSchema.parse("call/01:abc.def");
 
@@ -190,7 +205,10 @@ describe("prepareModelMessages", () => {
   }
 
   /** An assistant turn whose tool call carries an id and output of our choosing. */
-  function toolCallMessage(output: string): SessionMessage.AssistantWithParts {
+  function toolCallMessage(
+    output: string,
+    toolCallId = HOSTILE_TOOL_CALL_ID,
+  ): SessionMessage.AssistantWithParts {
     const id = StoreId.newMessageId();
     return {
       id,
@@ -217,7 +235,7 @@ describe("prepareModelMessages", () => {
             truncatedByBytes: false,
           },
           state: "output-available",
-          toolCallId: HOSTILE_TOOL_CALL_ID,
+          toolCallId,
           type: "tool-read_file",
         }),
       ],
@@ -434,27 +452,72 @@ describe("prepareModelMessages", () => {
 
       const messages = await prepare();
 
-      let breakpoints = 0;
-      for (const message of messages) {
-        if (message.providerOptions?.anthropic?.cacheControl) {
-          breakpoints++;
-        }
-        if (typeof message.content === "string") {
-          continue;
-        }
-        for (const part of message.content) {
-          if (
-            "providerOptions" in part &&
-            part.providerOptions?.anthropic?.cacheControl
-          ) {
-            breakpoints++;
-          }
-        }
-      }
+      const breakpoints = markedMessages(messages).length;
 
       expect(messages.length).toBeGreaterThan(10);
       expect(breakpoints).toBeGreaterThan(0);
       expect(breakpoints).toBeLessThanOrEqual(4);
+    });
+
+    it("keeps one where the first clearing ends, through later ones", async () => {
+      const steps = Array.from({ length: 6 }, (_, index) =>
+        toolCallMessage(
+          "x".repeat(3000),
+          StoreId.ToolCallSchema.parse(`call/${String(index)}:abc.def`),
+        ),
+      );
+      const idOf = (index: number) => {
+        const id = steps[index]?.id;
+        if (id === undefined) {
+          throw new Error(`No step ${String(index)}`);
+        }
+        return id;
+      };
+      await save(userMessage("Read them all"));
+      for (const step of steps) {
+        await save(step);
+      }
+      /** Clears through step `end` on step `on`, and what is sent then. */
+      const clearedThrough = async (end: number, on: number) => {
+        const saved = await ChatWrites.savePart(
+          {
+            data: { inputsWhole: true, results: 1, through: idOf(end) },
+            metadata: partMetadata(idOf(on)),
+            type: "data-toolResultsCleared",
+          },
+          chatId,
+        );
+        saved._unsafeUnwrap();
+        return prepare();
+      };
+      const resultOf = (message: ModelMessage) =>
+        message.role === "tool"
+          ? message.content.flatMap((part) =>
+              part.type === "tool-result" ? [part.toolCallId] : [],
+            )
+          : [];
+
+      const once = await clearedThrough(1, 4);
+      const twice = await clearedThrough(3, 5);
+
+      for (const messages of [once, twice]) {
+        const marked = markedMessages(messages);
+        expect(marked).toHaveLength(4);
+        expect(marked.flatMap(resultOf)).toContain("call_1_abc_def");
+      }
+      const front = (messages: ModelMessage[]) =>
+        withoutProviderOptions(
+          messages.slice(
+            0,
+            messages.findIndex((message) =>
+              resultOf(message).includes("call_1_abc_def"),
+            ) + 1,
+          ),
+        );
+      expect(front(twice)).toEqual(front(once));
+      expect(withoutProviderOptions(twice)).not.toEqual(
+        withoutProviderOptions(once),
+      );
     });
   });
 

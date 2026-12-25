@@ -22,7 +22,7 @@ import {
   resetServedAppCatalog,
 } from "../apps/catalog";
 import { type AppConnection } from "../apps/connection";
-import { reachFor } from "../apps/reach";
+import { otherWays, reachFor } from "../apps/reach";
 import { splitWay } from "../apps/app-ways";
 import { createMemoryAppsConfig } from "../apps/memory-config";
 import { credentialOrigin } from "../apps/origin-bound";
@@ -33,9 +33,10 @@ import { createAppCommand } from "./app";
 
 /**
  * What a request or a tool call says when the app has nothing connected that
- * takes it, over every app the refusal could be about. What it offers is run,
- * as printed, by the role it is told to: an offer that is itself refused
- * leaves the agent guessing.
+ * takes it, over every app the refusal could be about, and what a listing says
+ * of the app's other connections where one does. What either offers is run, as
+ * printed, by the role it is told to: an offer that is itself refused leaves
+ * the agent guessing.
  */
 
 vi.mock("node:dns/promises", () => ({
@@ -279,6 +280,7 @@ function refusedOf(
   const id = splitWay(named).way as keyof typeof FURTHER | undefined;
   const key = JSON.stringify([
     role,
+    chat,
     line,
     setting.own,
     id === undefined ? undefined : setting.further[id],
@@ -333,6 +335,15 @@ async function faultsOf(
   if (new RegExp(`\\b${setting.slug}(\\.\\w+){2}`).test(withoutAddresses)) {
     faults.push("a name with two dots");
   }
+  const [first = ""] = said.split("\n");
+  for (const kind of ["API", "tools"]) {
+    if (
+      first.includes(`has no ${kind} connected`) &&
+      said.includes(`: its ${kind} (`)
+    ) {
+      faults.push(`${kind} said to be missing and to be connected`);
+    }
+  }
   if (role === "task" && /connect_app|app (new|test)|<<'EOF'/.test(said)) {
     faults.push("a step only the chat can take");
   }
@@ -340,18 +351,20 @@ async function faultsOf(
     const handedOn = /ame "([^"]+)" in the needs fence/.exec(line)?.[1];
     const [, named = setting.slug] =
       /(?:connect_app with "|app \w+ )([\w.-]+)/.exec(line) ?? [];
-    const refused =
-      handedOn !== undefined
-        ? await refusedOf(setting, "chat", {
-            chat: true,
-            line,
-            named: handedOn,
-          })
-        : offersIn(line, setting.slug).length > 0
-          ? await refusedOf(setting, role, { line, named })
-          : undefined;
-    if (refused !== undefined) {
-      faults.push(`"${line}" is answered: ${refused}`);
+    const refused = [
+      handedOn !== undefined &&
+        (await refusedOf(setting, "chat", {
+          chat: true,
+          line,
+          named: handedOn,
+        })),
+      offersIn(line, setting.slug).length > 0 &&
+        (await refusedOf(setting, role, { line, named })),
+    ];
+    for (const answer of refused) {
+      if (typeof answer === "string") {
+        faults.push(`"${line}" is answered: ${answer}`);
+      }
     }
   }
   return faults;
@@ -444,20 +457,28 @@ describe("what a call is told where nothing connected takes it", () => {
       const faults: string[] = [];
       for (const setting of settings) {
         await setUp(setting);
-        const refusals = [];
+        const told = [];
         for (const reach of ["api", "tools"] as const) {
           for (const role of ["chat", "task"] as const) {
-            const found = await reachFor(setting.slug, reach, { role });
-            if ("refused" in found) {
-              refusals.push({ reach, role, said: found.refused });
+            for (const name of ["", ".api", ".tools", ".nope"].map(
+              (way) => `${setting.slug}${way}`,
+            )) {
+              const found = await reachFor(name, reach, { role });
+              const said =
+                "refused" in found
+                  ? found.refused
+                  : await otherWays(found, role);
+              if (said !== undefined) {
+                told.push({ name, reach, role, said });
+              }
             }
           }
         }
-        for (const { reach, role, said } of refusals) {
+        for (const { name, reach, role, said } of told) {
           faults.push(
             ...(await faultsOf(setting, said, role)).map(
               (fault) =>
-                `${JSON.stringify(setting)} ${reach} ${role}: ${fault}`,
+                `${JSON.stringify(setting)} ${name} ${reach} ${role}: ${fault}`,
             ),
           );
         }

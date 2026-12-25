@@ -324,7 +324,7 @@ export interface WorkspaceAppsConfig {
   forget: (slug: string) => Promise<void>;
   /**
    * The app's stored keys, each with the origin it was saved for. The
-   * workspace sends a key only to that origin.
+   * workspace sends a key only to the addresses `keyOrigins` gives for it.
    */
   getCredentials: (slug: string) => Promise<StoredAppKey[]>;
   /** The slug of every app a key, tokens or a connection is stored for on this computer. */

@@ -104,7 +104,7 @@ import {
   waySlug,
   wayTakes,
 } from "../apps/app-ways";
-import { otherWays } from "../apps/reach";
+import { apiStep, apiToAdd, otherWays } from "../apps/reach";
 import { addressesOf, guideToWrite, wayReference } from "../apps/way-reference";
 import {
   apiInEntry,
@@ -279,19 +279,7 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
     `  set up: ${role === "chat" || way.kind === "extension" ? `${byName}${howTo}` : "by the chat, named in your needs fence"}`,
     ...(api === undefined
       ? []
-      : [
-          `  its API as well: ${apiInEntry(
-            `${entry.slug}.api`,
-            {
-              adds: api.adds,
-              gives:
-                api.auth === "oauth"
-                  ? { kind: "sign-in" }
-                  : { keyName: api.keyName, kind: "key" },
-            },
-            role,
-          )}`,
-        ]),
+      : [`  its API as well: ${apiInEntry(apiStep(entry.slug, api), role)}`]),
     ...(besidesSetUp
       ? [
           `  through the ${entry.name} app on this computer instead, when the user asks for that: ${besidesSetUp}, then ${TOOL_NAMES.connectApp}, whose card walks the user through its steps.${besides?.limits ? ` ${besides.limits}` : ""}`,
@@ -493,8 +481,20 @@ async function runDisconnect(slug: string) {
 }
 
 async function runGuide(slug: string, text: string | undefined, role: Role) {
-  const app = await requireApp(slug);
   const written = text?.trim();
+  if (!written && (await loadApp(slug)).isErr()) {
+    const listed = await apiToAdd(slug, role);
+    if (listed !== undefined) {
+      const { reference, toConnect } = listed;
+      recordAppGuideHandOff({
+        app: slug,
+        guide: reference,
+        printed: reference,
+      });
+      return { beside: `\n${toConnect}\n`, text: reference };
+    }
+  }
+  const app = await requireApp(slug);
   if (written) {
     if (role !== "chat") {
       throw new CapabilityFailure(APP_SETUP_IS_THE_CHATS, "refused");

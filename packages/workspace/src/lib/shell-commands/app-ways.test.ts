@@ -24,6 +24,7 @@ import { dispatch } from "../capabilities/dispatch";
 import { capabilityContexts } from "../capabilities/context";
 import { listWays, loadApp, localAppsStore } from "../apps/store";
 import { addWay } from "../apps/set-up";
+import { wayReference } from "../apps/way-reference";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
 
@@ -164,7 +165,7 @@ describe("one app with several ways", () => {
     expect(result.stderr).toMatchInlineSnapshot(`
       "instrument app: "plotwise" has no API connected.
       Connected: its tools (\`instrument app tools plotwise\`).
-      To add its API: connect_app with "plotwise.api", with nothing to set up first; the user makes an API token and pastes it.
+      Read \`instrument app guide plotwise.api\`, which lists its main endpoints, before you ask for it. To add it: connect_app with "plotwise.api"; the user makes an API token and pastes it.
       "
     `);
   });
@@ -200,6 +201,131 @@ describe("one app with several ways", () => {
     );
   });
 
+  it.each([
+    [
+      "chat",
+      'To connect it: connect_app with "plotwise.api"; the user makes an API token and pastes it.',
+    ],
+    [
+      "task",
+      'Where the work needs it: name "plotwise.api" in the needs fence that ends your last message.',
+    ],
+  ] as const)(
+    "prints an API's endpoints to a %s before it is added, setting nothing up",
+    async (role, toConnect) => {
+      const run = await inChat(role);
+      const guide = await run("guide", "plotwise.api");
+
+      expect(guide.stdout).toMatchInlineSnapshot(`
+        "Its API is at https://api.plotwise.example: \`instrument app request plotwise GET /path\`, a body after the path: \`POST /path '<json>'\`.
+
+        ## Endpoints
+
+        - \`PUT /plots/<number>/reminder\`
+
+        ## Conventions
+
+        Bodies are JSON.
+        "
+      `);
+      expect(guide.stderr).toBe(
+        `\nPlotwise's API is not connected. ${toConnect}\n`,
+      );
+      expect(await listWays()).toEqual([]);
+      // Word for word what its first request would hand over, so it is not
+      // handed over twice.
+      await addWay("plotwise", "api");
+      const added = (await loadApp("plotwise.api"))._unsafeUnwrap();
+      expect(wayReference(added)).toBe(guide.stdout);
+      await forgetApps();
+      // The same for a service nobody has set up.
+      expect(await run("guide", "plotwise.api")).toMatchObject(guide);
+      expect((await loadApp("plotwise")).isErr()).toBe(true);
+    },
+  );
+
+  it("has no endpoints to print for an API the directory doesn't have, or whose key is not asked for", async () => {
+    expect((await app("guide", "plotwise.reports")).stderr).toContain(
+      '"plotwise" has no "plotwise.reports" set up.',
+    );
+    expect((await app("guide", "airtable.api")).stderr).toContain(
+      'No app is "airtable.api".',
+    );
+  });
+
+  it("says what a name is where it is not the kind reached for", async () => {
+    const said = async (name: string, reach: "api" | "tools") => {
+      const found = await reachFor(name, reach, { role: "chat" });
+      return "refused" in found ? found.refused : found.slug;
+    };
+    const before = {
+      "api: plotwise.nope": await said("plotwise.nope", "api"),
+      "api: plotwise.tools": await said("plotwise.tools", "api"),
+    };
+    await addWay("plotwise", "api");
+    const waiting = await said("plotwise.nope", "api");
+    await connect("plotwise.api");
+
+    expect({
+      before,
+      waiting,
+      both: {
+        "api: plotwise.nope": await said("plotwise.nope", "api"),
+        "api: plotwise.tools": await said("plotwise.tools", "api"),
+        "tools: plotwise.api": await said("plotwise.api", "tools"),
+      },
+    }).toMatchInlineSnapshot(`
+      {
+        "before": {
+          "api: plotwise.nope": ""plotwise" has no connection "plotwise.nope".
+      Connected: its tools (\`instrument app tools plotwise\`).
+      Read \`instrument app guide plotwise.api\`, which lists its main endpoints, before you ask for it. To add it: connect_app with "plotwise.api"; the user makes an API token and pastes it.",
+          "api: plotwise.tools": ""plotwise.tools" is a server with tools, which takes no requests.
+      Connected: its tools (\`instrument app tools plotwise\`).
+      Read \`instrument app guide plotwise.api\`, which lists its main endpoints, before you ask for it. To add it: connect_app with "plotwise.api"; the user makes an API token and pastes it.",
+        },
+        "both": {
+          "api: plotwise.nope": ""plotwise" has no connection "plotwise.nope".
+      Connected: its tools (\`instrument app tools plotwise\`); its API (\`instrument app request plotwise GET /path\`).",
+          "api: plotwise.tools": ""plotwise.tools" is a server with tools, which takes no requests.
+      Connected: its tools (\`instrument app tools plotwise\`); its API (\`instrument app request plotwise GET /path\`).",
+          "tools: plotwise.api": ""plotwise.api" is an API, which has no tools.
+      Connected: its tools (\`instrument app tools plotwise\`); its API (\`instrument app request plotwise GET /path\`).",
+        },
+        "waiting": ""plotwise" has no connection "plotwise.nope".
+      Connected: its tools (\`instrument app tools plotwise\`).
+      Read \`instrument app guide plotwise.api\`, which lists its main endpoints, before you ask for it. To connect it: connect_app with "plotwise.api"; the user makes an API token and pastes it.",
+      }
+    `);
+  });
+
+  it("says how a service asking by name can't set up is set up, to a chat and a task", async () => {
+    await forgetApps();
+    for (const role of ["chat", "task"] as const) {
+      expect(await reachFor("bitwarden", "api", { role })).toEqual({
+        refused:
+          "Bitwarden is not set up: `instrument app catalog bitwarden` says how it is.",
+      });
+    }
+  });
+
+  it("offers no API that takes the sign-in the service refused, for an app on its site for that", async () => {
+    await seedApp("outlook", {
+      name: "Outlook",
+      setup: {
+        service: "outlook",
+        type: "web",
+        url: "https://outlook.office.com",
+        webChosen: true,
+      },
+    });
+    await connect("outlook");
+    expect(await reachFor("outlook", "api", { role: "chat" })).toEqual({
+      refused:
+        '"outlook" has no API connected.\nConnected: its site, worked in a tab at https://outlook.office.com.',
+    });
+  });
+
   it("ends a listing of its tools with what else reaches the service", async () => {
     const plotwise = (await loadApp("plotwise"))._unsafeUnwrap();
     const beside = {
@@ -227,10 +353,10 @@ describe("one app with several ways", () => {
       - Plotwise's API: the user turned it down. Ask again only if they bring it up.
       ",
         "nothing": "What these tools do not cover:
-      - Plotwise's API, not connected. Call connect_app with "plotwise.api", with nothing to set up first; the user makes an API token and pastes it.
+      - Plotwise's API, not connected. If these tools can't do the job, see \`instrument app guide plotwise.api\` for its main endpoints. To connect it: connect_app with "plotwise.api"; the user makes an API token and pastes it.
       ",
         "nothingInTask": "What these tools do not cover:
-      - Plotwise's API, not connected. Name "plotwise.api" in the needs fence that ends your last message.
+      - Plotwise's API, not connected. If these tools can't do the job, see \`instrument app guide plotwise.api\` for its main endpoints. Where the work needs it: name "plotwise.api" in the needs fence that ends your last message.
       ",
         "toItsApi": "What this API does not cover:
       - Plotwise's tools, connected: \`instrument app tools plotwise\`.
@@ -395,7 +521,7 @@ describe("one app with several ways", () => {
       test: { body: '{"query":"{ me }"}', method: "POST", path: "/query" },
     });
     expect((await app("catalog", "plotwise")).stdout).toContain(
-      'its API as well: set reminders on plots. connect_app with "plotwise.api"',
+      'its API as well: set reminders on plots, among other things. `instrument app guide plotwise.api` lists its main endpoints. connect_app with "plotwise.api"; the user makes an API token and pastes it.',
     );
   });
 

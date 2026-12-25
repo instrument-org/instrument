@@ -212,7 +212,7 @@ describe("app catalog", () => {
         auth: Figma sign-in: Signs in on figma.com in Instrument's browser, on any plan. Figma's own MCP sign-in takes only clients Figma has approved, which Instrument is not.
         docs: https://developers.figma.com/docs/figma-mcp-server/local-server-installation/
         set up: connect_app with "figma", with nothing to set up first. By hand: instrument app new figma --name 'Figma' --web https://www.figma.com/files  (on the web: the user signs in on the site in Instrument's browser and it is worked in a tab)
-        its API as well: read files, export frames as images and post comments. connect_app with "figma.api", with nothing to set up first; the user makes a personal access token and pastes it.
+        its API as well: read files, export frames as images and post comments, among other things. \`instrument app guide figma.api\` lists its main endpoints. connect_app with "figma.api"; the user makes a personal access token and pastes it.
         through the Figma app on this computer instead, when the user asks for that: instrument app new figma --name 'Figma' --mcp http://127.0.0.1:3845/mcp --auth none, then connect_app, whose card walks the user through its steps. Answers only while the Figma desktop app is open with its desktop MCP server on, and takes a Dev or Full seat on a paid plan. It reads the file open in Figma and cannot write to the canvas.
       "
     `);

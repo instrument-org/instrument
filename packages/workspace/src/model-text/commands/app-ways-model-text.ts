@@ -84,6 +84,21 @@ function userDoes(gives: UserGives): string {
   }
 }
 
+/** A card that connects what an app lacks. */
+export interface AskStep {
+  gives: UserGives;
+  /** Whether nothing of it is set up yet. */
+  isNew?: boolean;
+  kind: "ask";
+  /**
+   * An API the directory has, whose endpoints are read before it is asked
+   * for. `adds` is a few things it does that the app's other connections do
+   * not, so it is never said as all of them.
+   */
+  listed?: { adds: string | undefined };
+  slug: string;
+}
+
 /** The one thing that would connect what an app lacks. */
 export type NextStep =
   /** Nothing the directory has: set up by hand. */
@@ -93,15 +108,7 @@ export type NextStep =
       kind: "add";
       slug: string;
     }
-  /** A card. `adds` is what it does that the app's other connections do not. */
-  | {
-      adds?: string;
-      gives: UserGives;
-      /** Whether nothing of it is set up yet. */
-      isNew?: boolean;
-      kind: "ask";
-      slug: string;
-    }
+  | AskStep
   | { kind: "barred"; service: string; slug: string }
   | { kind: "declined" }
   /** Its guide first, without which no card goes up. */
@@ -113,6 +120,38 @@ export type NextStep =
 /** How a task hands the step on, which only the chat can take. */
 export function inNeeds(slug: string): string {
   return `Name "${slug}" in the needs fence that ends your last message.`;
+}
+
+/** The same where nothing says yet that the work needs it. */
+function inNeedsIfNeeded(slug: string): string {
+  return `Where the work needs it: ${lowerFirst(inNeeds(slug))}`;
+}
+
+/**
+ * What was reached for: the kind, a connection by a name of its own, a name
+ * the app has nothing under, or a connection of the other kind.
+ */
+export type Missing =
+  | { kind: "none"; reach: Reached }
+  | { kind: "not-connected"; slug: string }
+  | { kind: "unknown"; slug: string }
+  | { is: Reached; kind: "other-kind"; slug: string };
+
+function whatIsMissing(app: string, missing: Missing): string {
+  switch (missing.kind) {
+    case "none": {
+      return `"${app}" has no ${REACH_WORD[missing.reach]} connected`;
+    }
+    case "not-connected": {
+      return `"${missing.slug}" is not connected`;
+    }
+    case "other-kind": {
+      return `"${missing.slug}" is ${missing.is === "api" ? "an API, which has no tools" : "a server with tools, which takes no requests"}`;
+    }
+    case "unknown": {
+      return `"${app}" has no connection "${missing.slug}"`;
+    }
+  }
 }
 
 /** What a request or a tool call is told where the app has no such connection working. */
@@ -127,8 +166,7 @@ export function reachRefusal({
 }: {
   app: string;
   connected: readonly WorkingConnection[];
-  /** What was reached for: the kind, or a connection by a name of its own. */
-  missing: { reach: Reached } | { slug: string };
+  missing: Missing;
   role: "chat" | "task";
   site: SiteToTry | undefined;
   /** What connects what is missing or, where nothing does and nothing of the app works, the app as it is set up. */
@@ -136,12 +174,8 @@ export function reachRefusal({
   /** Why one that is set up does not work. */
   why: string | undefined;
 }): string {
-  const said =
-    "slug" in missing
-      ? `"${missing.slug}" is not connected`
-      : `"${app}" has no ${REACH_WORD[missing.reach]} connected`;
   return [
-    `${said}${why === undefined ? "" : `: ${why.replace(/\.$/, "")}`}.`,
+    `${whatIsMissing(app, missing)}${why === undefined ? "" : `: ${why.replace(/\.$/, "")}`}.`,
     ...(connected.length === 0
       ? []
       : [`Connected: ${connected.map(workingAs).join("; ")}.`]),
@@ -158,17 +192,22 @@ function toConnect(it: string, next: NextStep, role: "chat" | "task"): string {
   if (next.kind === "barred") {
     return apiBarred(next, role);
   }
+  const { listed } = next.kind === "ask" ? next : {};
+  const first =
+    listed === undefined
+      ? ""
+      : `${listed.adds === undefined ? "" : `${upperFirst(it)} can also ${someOf(listed.adds)}. `}Read ${endpointsOf(next.slug)}, which lists its main endpoints, before you ask for it. `;
   if (role === "task") {
     return next.kind === "add"
       ? `Where the service has an API the work needs: ${lowerFirst(inNeeds(next.slug))}`
-      : inNeeds(next.slug);
+      : `${first}${inNeeds(next.slug)}`;
   }
   switch (next.kind) {
     case "add": {
       return `Where the service has an API the work needs: ${addByHand(next)}`;
     }
     case "ask": {
-      return `To ${next.isNew ? "add" : "connect"} ${it}${next.adds === undefined ? "" : `, which can also ${lowerFirst(next.adds)}`}: ${asking(next)}`;
+      return `${first}To ${next.isNew ? "add" : "connect"} ${first === "" ? it : "it"}: ${asking(next)}`;
     }
     case "guide": {
       return `To connect ${it}: write its guide first, \`${APP_COMMAND.name} guide ${next.app} <<'EOF'\` with the whole guide on stdin, then ${TOOL_NAMES.connectApp} with "${next.slug}".`;
@@ -182,11 +221,18 @@ function toConnect(it: string, next: NextStep, role: "chat" | "task"): string {
   }
 }
 
-function asking({
-  gives,
-  slug,
-}: Pick<Extract<NextStep, { kind: "ask" }>, "gives" | "slug">): string {
-  return `${connectByName(slug)}; ${userDoes(gives)}.`;
+function asking({ gives, slug }: AskStep): string {
+  return `${TOOL_NAMES.connectApp} with "${slug}"; ${userDoes(gives)}.`;
+}
+
+/** Where a listed API's endpoints are read, connected or not. */
+function endpointsOf(slug: string): string {
+  return `\`${APP_COMMAND.name} guide ${slug}\``;
+}
+
+/** What the directory says an API adds, as the examples it is. */
+function someOf(adds: string): string {
+  return `${lowerFirst(adds)}, among other things`;
 }
 
 function addByHand({
@@ -296,7 +342,7 @@ export function nameOne(
 
 /** What a task does about an app nothing here is set up as. */
 export function missingInTask(message: string, slug: string): string {
-  return `${message} Where the work needs it: ${lowerFirst(inNeeds(slug))}`;
+  return `${message} ${inNeedsIfNeeded(slug)}`;
 }
 
 /** A service the directory has and nobody set up. */
@@ -306,6 +352,11 @@ export function notSetUp(slug: string, name: string, role: "chat" | "task") {
       ? `${TOOL_NAMES.connectApp} with "${slug}" sets it up and asks the user for what it needs.`
       : inNeeds(slug)
   }`;
+}
+
+/** The same for one that asking for it by name does not set up. */
+export function notSetUpByName(slug: string, name: string): string {
+  return `${name} is not set up: \`${APP_COMMAND.name} catalog ${slug}\` says how it is.`;
 }
 
 /** What else reaches an app's service, beside the connection in use. */
@@ -350,19 +401,40 @@ function apiBeside(
   if (next.kind === "declined") {
     return `${name}'s API: the user turned it down. Ask again only if they bring it up.`;
   }
-  const adds =
-    next.kind === "ask" && next.adds !== undefined
-      ? `: ${lowerFirst(next.adds)}`
-      : "";
+  const { listed } = next.kind === "ask" ? next : {};
+  const adds = listed?.adds === undefined ? "" : `: ${someOf(listed.adds)}`;
+  const read =
+    listed === undefined
+      ? ""
+      : ` If these tools can't do the job, see ${endpointsOf(next.slug)} for its main endpoints.`;
   const step =
-    role === "chat" && next.kind === "ask"
-      ? `Call ${asking(next)}`
-      : toConnect("its API", next, role);
-  return `${name}'s API, not connected${adds}. ${step}`;
+    role === "task"
+      ? inNeedsIfNeeded(next.slug)
+      : next.kind === "ask"
+        ? toConnectIt(next)
+        : toConnect("its API", next, role);
+  return `${name}'s API, not connected${adds}.${read} ${step}`;
+}
+
+function toConnectIt(next: AskStep): string {
+  return `To connect it: ${asking(next)}`;
+}
+
+/** What ends the endpoints of an API nobody has added, read before it is asked for. */
+export function apiNotAdded(
+  name: string,
+  next: AskStep,
+  role: "chat" | "task",
+): string {
+  return `${name}'s API is not connected. ${role === "chat" ? toConnectIt(next) : inNeedsIfNeeded(next.slug)}`;
 }
 
 function lowerFirst(text: string): string {
   return `${text.slice(0, 1).toLowerCase()}${text.slice(1)}`;
+}
+
+function upperFirst(text: string): string {
+  return `${text.slice(0, 1).toUpperCase()}${text.slice(1)}`;
 }
 
 /**
@@ -390,12 +462,9 @@ export function onlyTheirOwnKey(service: string): string {
 }
 
 /** The API a service has beside what it is set up on, in its directory entry. */
-export function apiInEntry(
-  slug: string,
-  { adds, gives }: { adds: string | undefined; gives: UserGives },
-  role: "chat" | "task",
-): string {
-  return `${adds === undefined ? "" : `${lowerFirst(adds)}. `}${role === "chat" ? asking({ gives, slug }) : inNeeds(slug)}`;
+export function apiInEntry(next: AskStep, role: "chat" | "task"): string {
+  const adds = next.listed?.adds;
+  return `${adds === undefined ? "" : `${someOf(adds)}. `}${endpointsOf(next.slug)} lists its main endpoints. ${role === "chat" ? asking(next) : inNeedsIfNeeded(next.slug)}`;
 }
 
 /** How a service is set up from its directory entry alone. */

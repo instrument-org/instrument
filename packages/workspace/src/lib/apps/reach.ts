@@ -1,9 +1,14 @@
 import { getWorkspaceConfig } from "../workspace-config";
 import {
+  apiNotAdded,
+  apiReference,
+  type AskStep,
+  type Missing,
   missingInTask,
   nameOne,
   type NextStep,
   notSetUp,
+  notSetUpByName,
   otherWaysText,
   type Reached,
   reachRefusal,
@@ -13,6 +18,8 @@ import {
 } from "../../model-text/commands/app-ways-model-text";
 import { ownWayId, reachWord, splitWay, waySlug } from "./app-ways";
 import {
+  type AppCatalogEntry,
+  type CatalogApi,
   catalogApi,
   catalogApiAt,
   catalogEntryForApp,
@@ -24,7 +31,7 @@ import { type AppConnection, isConnected } from "./connection";
 import { keyOrigins } from "./credential-origin";
 import { type AppManifest } from "./manifest";
 import { otherAppsOfService } from "./service-siblings";
-import { isUnconnected, listedWay, siteSetup } from "./set-up";
+import { directorySetsUp, isUnconnected, listedWay, siteSetup } from "./set-up";
 import { webInsteadUrl } from "./site";
 import { type AppInfo, loadApp, readAppGuide, withWays } from "./store";
 import { catalogKeyPlacement } from "./way-in";
@@ -88,12 +95,40 @@ export async function reachFor(
   if (asked !== undefined && isWorking(standing, asked)) {
     return asked;
   }
-  if (way === undefined && asked === undefined && suiting.length > 1) {
-    const working = suiting.filter((each) => isWorking(standing, each));
+  const working = suiting.filter((each) => isWorking(standing, each));
+  if (way !== undefined && asked === undefined) {
+    const named = standing.connections.find((each) => isNamed(each, name));
+    const is = named && ownWayId(named.manifest);
+    // The name of the kind reached for is one to add, where it has none.
+    const isKind = way === reach;
+    return {
+      refused: await refusal(standing, {
+        asked: isKind || working.length > 0 ? [] : suiting,
+        missing:
+          is !== undefined
+            ? { is, kind: "other-kind", slug: name }
+            : isKind && suiting.length === 0
+              ? { kind: "none", reach }
+              : { kind: "unknown", slug: name },
+        reach,
+        role,
+        toAdd:
+          isKind || suiting.length === 0
+            ? stepToAdd(standing, reach)
+            : undefined,
+      }),
+    };
+  }
+  if (asked === undefined && suiting.length > 1) {
     return {
       refused:
         working.length === 0
-          ? await refusal(standing, suiting, reach, role)
+          ? await refusal(standing, {
+              asked: suiting,
+              missing: { kind: "none", reach },
+              reach,
+              role,
+            })
           : nameOne(
               base,
               reach,
@@ -101,8 +136,18 @@ export async function reachFor(
             ),
     };
   }
+  const askedWay = asked && splitWay(asked.slug).way;
   return {
-    refused: await refusal(standing, asked ? [asked] : [], reach, role),
+    refused: await refusal(standing, {
+      asked: asked ? [asked] : [],
+      missing:
+        asked === undefined || askedWay === undefined || askedWay === reach
+          ? { kind: "none", reach }
+          : { kind: "not-connected", slug: asked.slug },
+      reach,
+      role,
+      toAdd: asked === undefined ? stepToAdd(standing, reach) : undefined,
+    }),
   };
 }
 
@@ -193,18 +238,27 @@ function siteToTry({ app, records }: Standing): SiteToTry | undefined {
     : { seen: records[app.slug]?.site?.state, url };
 }
 
-/** `asked` is what the call goes by: more than one where the app has several and goes by none. */
 async function refusal(
   standing: Standing,
-  asked: readonly AppInfo[],
-  reach: Reached,
-  role: Role,
+  {
+    asked,
+    missing,
+    reach,
+    role,
+    toAdd,
+  }: {
+    /** What the call goes by: more than one where the app has several and goes by none. */
+    asked: readonly AppInfo[];
+    missing: Missing;
+    reach: Reached;
+    role: Role;
+    /** What would give the app what it has none of. */
+    toAdd?: NextStep | undefined;
+  },
 ): Promise<string> {
   const { app, connections, records } = standing;
   const working = connections.filter((each) => isWorking(standing, each));
   const [only] = asked.length === 1 ? asked : [];
-  const askedWay = only && splitWay(only.slug).way;
-  const toAdd = asked.length === 0 ? stepToAdd(standing, reach) : undefined;
   const steps =
     toAdd === undefined
       ? await stepsFor(standing, asked)
@@ -221,17 +275,18 @@ async function refusal(
   return reachRefusal({
     app: app.slug,
     connected: working.map(workingConnection),
-    missing:
-      only === undefined || askedWay === undefined || askedWay === reach
-        ? { reach }
-        : { slug: only.slug },
+    missing,
     role,
     site:
       app.manifest.type === "web" && working.includes(app)
         ? undefined
         : siteToTry(standing),
     steps,
-    why: only && whyNot(records[only.slug]),
+    // Of what the name stands for, so of nothing where it stands for none.
+    why:
+      only && (missing.kind === "none" || missing.kind === "not-connected")
+        ? whyNot(records[only.slug])
+        : undefined,
   });
 }
 
@@ -321,17 +376,18 @@ async function nextStep(
   // is one whose setup changed or whose test failed for another reason.
   return manifest.type === "cli" ||
     (waitsOnUser && (auth !== "none" || manifest.type === "mcp-local"))
-    ? { ...addsOf(each), gives: givesFor(each, record), kind: "ask", slug }
+    ? { ...listedAs(each), gives: givesFor(each, record), kind: "ask", slug }
     : { kind: "test", slug };
 }
 
-function addsOf({ manifest, slug }: AppInfo): { adds?: string } {
+/** What the directory says of a further API; an app's own has its guide. */
+function listedAs({ manifest, slug }: AppInfo): Pick<AskStep, "listed"> {
   const entry = catalogEntryForApp(slug, manifest);
-  const adds =
+  const api =
     manifest.type === "api" && splitWay(slug).way !== undefined && entry
-      ? catalogApiAt(entry, manifest.url)?.adds
+      ? catalogApiAt(entry, manifest.url)
       : undefined;
-  return adds === undefined ? {} : { adds };
+  return api === undefined ? {} : { listed: { adds: api.adds } };
 }
 
 function givesFor(
@@ -366,13 +422,6 @@ function stepToAdd(
 ): NextStep | undefined {
   const { manifest, slug } = app;
   const listed = listedWay(app, reach);
-  const add = (gives: UserGives, adds?: string): NextStep => ({
-    ...(adds !== undefined && { adds }),
-    gives,
-    isNew: true,
-    kind: "ask",
-    slug: waySlug(slug, reach),
-  });
   if (reach === "tools") {
     // An app with an API is worked by it, and one the person put on its site
     // stays there.
@@ -381,17 +430,26 @@ function stepToAdd(
       manifest.webChosen === true ||
       connections.some((each) => each.manifest.type === "api")
       ? undefined
-      : add(givesFor({ manifest: listed.manifest, slug }));
+      : {
+          gives: givesFor({ manifest: listed.manifest, slug }),
+          isNew: true,
+          kind: "ask",
+          slug: waySlug(slug, reach),
+        };
   }
   if (manifest.type !== "web" && manifest.type !== "mcp") {
     return undefined;
   }
   const entry = catalogEntryForApp(slug, manifest);
-  if (listed !== undefined) {
-    return add(
-      givesFor({ manifest: listed.manifest, slug }),
-      entry && catalogApi(entry)?.adds,
-    );
+  const api = listed && entry && catalogApi(entry);
+  if (api !== undefined) {
+    // An app on its site because the service refused the sign-in stays there
+    // where its API takes the same one.
+    return manifest.type === "web" &&
+      manifest.webChosen === true &&
+      api.auth === "oauth"
+      ? undefined
+      : apiStep(slug, api);
   }
   if (entry?.barsUserKeys) {
     return {
@@ -415,6 +473,54 @@ function stepToAdd(
   };
 }
 
+/** What asks for a service's API that nobody has added. */
+export function apiStep(slug: string, { adds, auth, keyName }: CatalogApi) {
+  return {
+    gives: auth === "oauth" ? { kind: "sign-in" } : { keyName, kind: "key" },
+    isNew: true,
+    kind: "ask",
+    listed: { adds },
+    slug: waySlug(slug, "api"),
+  } satisfies AskStep;
+}
+
+/**
+ * What an API the directory lists takes, for a name nothing is set up as
+ * (`asana.api`), so it is read before the user is asked for anything, and what
+ * connecting it takes. Undefined where asking for the name would add no API.
+ */
+export async function apiToAdd(
+  name: string,
+  role: Role,
+): Promise<{ reference: string; toConnect: string } | undefined> {
+  const { app: slug, way } = splitWay(name);
+  if (way !== "api") {
+    return undefined;
+  }
+  const loaded = await loadApp(slug);
+  const entry = loaded.isOk()
+    ? catalogEntryForApp(slug, loaded.value.manifest)
+    : loaded.error.reason === "not-found"
+      ? await serviceNotSetUp(slug)
+      : undefined;
+  const api = entry && catalogApi(entry);
+  if (entry === undefined || api === undefined) {
+    return undefined;
+  }
+  const next = loaded.isOk()
+    ? stepToAdd(await standingOf(loaded.value), way)
+    : directorySetsUp(entry)
+      ? apiStep(slug, api)
+      : undefined;
+  return next?.kind === "ask"
+    ? {
+        // As a request to it hands it over once it is added (`wayReference`).
+        reference: apiReference({ ...api, app: slug, url: api.endpoint }),
+        toConnect: apiNotAdded(entry.name, next, role),
+      }
+    : undefined;
+}
+
 function isOnThisComputer(manifest: AppManifest): boolean {
   const url = "url" in manifest ? URL.parse(manifest.url) : null;
   return url !== null && isLoopbackHost(url.hostname);
@@ -425,11 +531,22 @@ async function notSetUpHere(
   slug: string,
   role: Role,
 ): Promise<string | undefined> {
+  const entry = await serviceNotSetUp(slug);
+  if (entry === undefined) {
+    return undefined;
+  }
+  return directorySetsUp(entry)
+    ? notSetUp(slug, entry.name, role)
+    : notSetUpByName(slug, entry.name);
+}
+
+async function serviceNotSetUp(
+  slug: string,
+): Promise<AppCatalogEntry | undefined> {
   const entry = getAppCatalog().find((each) => each.slug === slug);
-  return entry === undefined ||
-    (await otherAppsOfService(slug, entry.slug)).length > 0
-    ? undefined
-    : notSetUp(slug, entry.name, role);
+  return entry && (await otherAppsOfService(slug, entry.slug)).length === 0
+    ? entry
+    : undefined;
 }
 
 /**

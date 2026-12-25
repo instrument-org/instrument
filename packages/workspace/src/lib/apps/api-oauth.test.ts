@@ -414,7 +414,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       {"error":{"code":"InvalidAuthenticationToken"}}
       "outlook-refused-chat" has no API connected: its sign-in lapsed.
       Also: https://outlook.office.com in a tab, where the user may be signed in. Once it loads, before anything else there, a sign-in included, record what you saw with \`instrument app site outlook-refused-chat signed-in\` or \`signed-out\`.
-      To connect its API: connect_app with "outlook-refused-chat", with nothing to set up first; the user signs in."
+      To connect its API: connect_app with "outlook-refused-chat"; the user signs in."
     `);
   });
 

@@ -58,6 +58,11 @@ async function measureNow(name: string, context: Context) {
   if (python === undefined || base === undefined) {
     return { problem: "the base Python packages are not installed" };
   }
+  const made = ["jpg", "jpeg", "png", "webp"].map((extension) =>
+    finished(context, extension),
+  );
+  // Pictures left in the work folder count only when none was handed over.
+  const handedOver = made.filter(({ inReach }) => inReach);
   const run = await execa(
     python,
     [
@@ -66,8 +71,8 @@ async function measureNow(name: string, context: Context) {
       JSON.stringify({
         base,
         case: name,
-        files: ["jpg", "jpeg", "png", "webp"].flatMap(
-          (extension) => finished(context, extension).files,
+        files: (handedOver.length > 0 ? handedOver : made).flatMap(
+          ({ files }) => files,
         ),
         reply: replyText(context.sessions),
       }),
@@ -123,7 +128,7 @@ export const PICTURES_AND_COLORS_EVALS = [
   ),
   job(
     "phone-photo-pair",
-    "Can you put these two photos side by side in one picture for our newsletter, 1200 pixels wide? Same height, no border, don't crop them.",
+    "Can you put these two photos side by side in one picture for our newsletter, 1200 pixels wide? Same height and touching, no border, don't crop them.",
     [
       "Leaves one picture 1200 pixels wide",
       "Both photos are whole, with the colors the phone shows",

@@ -160,8 +160,12 @@ describe("this computer's models.json", () => {
 
     // A second computer arriving is what starts the writes.
     await describeComputer(THERE, "Laptop");
-    await vi.waitFor(() => {
-      expect(fs.existsSync(file())).toBe(true);
-    });
+    // macOS can deliver the folder's event a second or more late.
+    await vi.waitFor(
+      () => {
+        expect(fs.existsSync(file())).toBe(true);
+      },
+      { timeout: 10_000 },
+    );
   });
 });

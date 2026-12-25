@@ -440,7 +440,8 @@ export interface ListedWay {
 /**
  * The way the directory lists for the app's service beside the one it is set
  * up on, complete enough to connect with nothing looked up: its API
- * (`catalogApi`), or its server's tools.
+ * (`catalogApi`), or its server's tools. It keeps the person's own address of
+ * the service (`home`), which the app has or its site is at.
  */
 export function listedWay(
   { manifest, slug }: Pick<AppInfo, "manifest" | "slug">,
@@ -452,12 +453,19 @@ export function listedWay(
   }
   const api = id === "api" ? catalogApi(entry) : undefined;
   const way = id === "tools" ? catalogWayIn(entry) : undefined;
+  const setup = api
+    ? apiManifest(entry, api)
+    : way?.kind === "mcp" || way?.kind === "local"
+      ? manifestFor(entry, way, serviceFields(entry))
+      : undefined;
+  const address =
+    manifest.type === "web"
+      ? knownAddressAt(entry, manifest.url)
+      : "home" in manifest
+        ? manifest.home
+        : undefined;
   const candidate = AppManifestSchema.safeParse(
-    api
-      ? apiManifest(entry, api)
-      : way?.kind === "mcp" || way?.kind === "local"
-        ? manifestFor(entry, way, serviceFields(entry))
-        : undefined,
+    setup && address !== undefined ? atOwnAddress(setup, address) : setup,
   );
   return candidate.success
     ? {

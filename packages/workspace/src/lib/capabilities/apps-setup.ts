@@ -10,6 +10,7 @@ import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { z } from "zod";
 
 import { accountHere, accountLabel } from "../apps/account";
+import { isLoopbackHost } from "../apps/app-address";
 import { appChanged } from "../apps/changed";
 import { isXApp } from "../apps/x-site";
 import { recordSetupTouch } from "../setup-changes";
@@ -100,6 +101,7 @@ import {
   ownWayId,
   reachWord,
   splitWay,
+  waySlug,
   wayTakes,
 } from "../apps/app-ways";
 import { otherWays } from "../apps/reach";
@@ -793,6 +795,24 @@ async function signOutWhereReachChanged(
   return ` It connects ${endpointOf(after) === endpointOf(before) ? "another way" : "somewhere else"} now, so the key or sign-in it had is cleared and the user signs in again: ask with ${TOOL_NAMES.connectApp}.`;
 }
 
+/**
+ * Refuses putting an app's own setup on what a further way of it has
+ * connected on: the app's name would mean both, and the way's key would go.
+ */
+async function refuseOverConnectedWay(app: AppInfo, manifest: AppManifest) {
+  const own = ownWayId(manifest);
+  if (own === undefined || splitWay(app.slug).way !== undefined) {
+    return;
+  }
+  const name = waySlug(app.slug, own);
+  const taken = (await withWays([app])).find(({ slug }) => slug === name);
+  if (taken !== undefined && taken.neverConnected !== true) {
+    throw new Error(
+      reachedAlready(taken.slug, credentialOrigin(taken.manifest)),
+    );
+  }
+}
+
 async function runSetup(slug: string, text: string | undefined, role: Role) {
   const app = await requireApp(slug);
   const written = text?.trim();
@@ -831,6 +851,7 @@ async function runSetup(slug: string, text: string | undefined, role: Role) {
       `setup: not written. ${read.kind === "invalid" ? read.message : "It names no app."}\nExpected shape:\n${APP_MANIFEST_EXAMPLE}`,
     );
   }
+  await refuseOverConnectedWay(app, read.app.manifest);
   await writeAppSetup(app.slug, parsed);
   const signedOut = await signOutWhereReachChanged(
     app.slug,
@@ -1164,6 +1185,9 @@ async function runNew(input: z.output<typeof NewInput>) {
       `"${slug}" is already set up, as ${existing.value.name}. Change its setup with \`${APP_COMMAND.name} setup ${slug}\`, or pass --force to replace it.`,
     );
   }
+  if (existing.isOk()) {
+    await refuseOverConnectedWay(existing.value, manifest);
+  }
   // Accounts of one service share its name and are told apart by whose they
   // are. An app with no account of its own, such as a server on this
   // computer, has only its name to tell it from them.
@@ -1294,28 +1318,30 @@ async function refuseWhatCannotConnect(
   },
 ) {
   // A service the directory lists has its hosted servers on record, so a
-  // server for it at any other host is one the agent made up.
-  const listed = getAppCatalog().find((candidate) => candidate.slug === slug);
-  if (listed && manifest.type === "mcp") {
-    const hosts = listed.interfaces.flatMap((surface) =>
+  // server for it at any other host is one the agent made up. One on this
+  // computer is somebody's own, where the app is not the service's by name.
+  const service = catalogEntryForApp(slug, manifest);
+  if (service && manifest.type === "mcp") {
+    const hosts = service.interfaces.flatMap((surface) =>
       (surface.format === "mcp" || isServedByApp(surface)) &&
       surface.endpoint &&
       URL.canParse(surface.endpoint)
         ? [new URL(surface.endpoint).host]
         : [],
     );
+    const at = URL.parse(manifest.url);
     if (
-      URL.canParse(manifest.url) &&
-      !hosts.includes(new URL(manifest.url).host)
+      at !== null &&
+      !hosts.includes(at.host) &&
+      (slug === service.slug || !isLoopbackHost(at.hostname))
     ) {
       throw new Error(
         hosts.length === 0
-          ? `the directory lists no hosted MCP server for ${listed.name}, so ${manifest.url} is not one. Set it up the way \`${APP_COMMAND.name} catalog ${listed.slug}\` says.`
-          : `${manifest.url} is not ${listed.name}'s MCP server; the directory has ${hosts.join(", ")}. Set it up the way \`${APP_COMMAND.name} catalog ${listed.slug}\` says.`,
+          ? `the directory lists no hosted MCP server for ${service.name}, so ${manifest.url} is not one. Set it up the way \`${APP_COMMAND.name} catalog ${service.slug}\` says.`
+          : `${manifest.url} is not ${service.name}'s MCP server; the directory has ${hosts.join(", ")}. Set it up the way \`${APP_COMMAND.name} catalog ${service.slug}\` says.`,
       );
     }
   }
-  const service = catalogEntryForApp(slug, manifest);
   if (
     manifest.type === "cli" &&
     service &&

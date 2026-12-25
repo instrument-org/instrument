@@ -126,6 +126,15 @@ describe("a way's name", () => {
     expect(await listWays()).toEqual([]);
   });
 
+  it.each([
+    ["a server", TOOLS],
+    ["a site", { type: "web", url: "https://notes.example.com" }],
+  ])("keeps its setup where %s is written over an API", async (_, setup) => {
+    await connectWay();
+    await expect(writeAppSetup(NOTES_API, setup)).rejects.toThrow();
+    expect((await loadApp("notes.api"))._unsafeUnwrap().manifest).toEqual(API);
+  });
+
   it("can be any other id, on an API or a server", async () => {
     await addWay(OTHER, AppManifestSchema.parse(OTHER_SETUP));
     await addWay(AppSlugSchema.parse("notes.reports"));
@@ -368,6 +377,18 @@ describe("a way of an app that was removed and set up again", () => {
       new Date(BEFORE + 1),
     );
   });
+});
+
+it("deletes a way of a removed app, written on a computer that had not heard", async () => {
+  // An app of its own: a way stamped ahead outlasts the test that made it.
+  await seedApp("gone", TOOLS_VALUE);
+  await removeApp(AppSlugSchema.parse("gone"));
+  await asAnother([
+    { at: AFTER, key: "way/gone.api", t: "set", value: { setup: API } },
+  ]);
+  await dropWaysLeftBehind();
+
+  expect(await wayKeys()).toEqual([]);
 });
 
 it("keeps a way whose app has not been read yet", async () => {

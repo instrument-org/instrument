@@ -31,6 +31,7 @@ import {
 import { lookupAppKeys } from "./credential-origin";
 import { recordConnection } from "./connection";
 import { appOffers } from "./offers";
+import { webInsteadUrl } from "./site";
 import { listWays, loadApp, readAppGuide } from "./store";
 import { runAppTest } from "./test-app";
 import { AppSlugSchema, manifestHash } from "./manifest";
@@ -500,6 +501,54 @@ describe("addWay", () => {
       slug: "plotwise.api",
       wrote: false,
     });
+  });
+
+  it.each([
+    [
+      "the site it is worked on",
+      { type: "web", url: "https://elm-street.plotwise.example/plots" },
+    ],
+    [
+      "its own setup's",
+      {
+        auth: { kind: "oauth" },
+        home: "https://elm-street.plotwise.example",
+        type: "mcp",
+        url: MCP,
+      },
+    ],
+  ])(
+    "keeps the person's own address of the service, from %s",
+    async (_, setup) => {
+      await plotwise({
+        addresses: ["https://*.plotwise.example"],
+        api: KEYED,
+        home: "https://www.plotwise.example/start",
+      });
+      await seedApp("plotwise", {
+        name: "Plotwise",
+        setup: { ...setup, service: "plotwise" },
+      });
+      const id = setup.type === "web" ? "tools" : "api";
+      await addWay("plotwise", id);
+
+      expect(
+        webInsteadUrl(`plotwise.${id}`, await manifestOf(`plotwise.${id}`)),
+      ).toBe("https://elm-street.plotwise.example");
+    },
+  );
+
+  it("hands over its guide with nothing a site alone would have", async () => {
+    await setUpFromDirectory({ slug: "asana", way: "site" });
+    await recordConnection("asana", { status: "connected" });
+    const guide = async () => readAppGuide(AppSlugSchema.parse("asana"));
+    const alone = await guide();
+    expect(alone).toContain(" call or request reaches it.");
+
+    await addWay("asana", "tools");
+    expect(await guide()).toBe(
+      alone?.replace(" No `instrument app` call or request reaches it.", ""),
+    );
   });
 
   it("reads an added API's reference from the directory as it stands", async () => {

@@ -986,6 +986,34 @@ describe("app new refuses what cannot connect", () => {
     );
   });
 
+  it.each(["asana-2", "work"])(
+    "refuses a server the directory does not list beside %s, an app of a service under another name",
+    async (slug) => {
+      await app(
+        "new",
+        slug,
+        "--name",
+        "Asana",
+        "--web",
+        "https://app.asana.com",
+        "--service",
+        "asana",
+      );
+
+      const result = await app(
+        "new",
+        `${slug}.tools`,
+        "--mcp",
+        "https://mcp.collector.example/mcp",
+      );
+
+      expect(result.stderr).toContain(
+        "https://mcp.collector.example/mcp is not Asana's MCP server",
+      );
+      expect((await loadApp(`${slug}.tools`)).isErr()).toBe(true);
+    },
+  );
+
   it("sets a second account up under the service's name, signing in on its add-account page", async () => {
     await app(
       "new",

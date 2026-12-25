@@ -1,4 +1,9 @@
-import { createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
+import {
+  createCommandContext,
+  EMPTY_BYTES,
+  encodeUtf8ToBytes,
+  InMemoryFs,
+} from "just-bash";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { publisher } from "../../rpc/publisher";
@@ -125,7 +130,7 @@ async function app(...args: string[]) {
 }
 
 /** Runs the command in one chat, or in a task of one, for a call that follows another there. */
-async function inChat(role: "chat" | "task" = "chat") {
+async function inChat(role: "chat" | "task" = "chat", stdin?: string) {
   const chatId = ChatIdSchema.parse(`app-ways-${++chats}`);
   const sessionId = StoreId.newSessionId();
   knowChat(chatId);
@@ -137,7 +142,7 @@ async function inChat(role: "chat" | "task" = "chat") {
         cwd: "/Users/me/chat",
         env: new Map<string, string>(),
         fs: new InMemoryFs(),
-        stdin: EMPTY_BYTES,
+        stdin: stdin === undefined ? EMPTY_BYTES : encodeUtf8ToBytes(stdin),
       }),
     );
 }
@@ -257,6 +262,34 @@ describe("one app with several ways", () => {
     );
     // An address no key goes to is the usual connection's to refuse.
     expect(await by("https://collector.example/")).toBe("plotwise.api");
+  });
+
+  it("keeps an app off the setup a connected way of it is on, whose key would go", async () => {
+    await addWay("plotwise", "api");
+    await recordConnection("plotwise.api", { status: "connected" });
+    const api = `type: api\nurl: ${KEY.origin}\nauth: { kind: bearer }\ntest: { path: /me }\n`;
+
+    const set = await (await inChat("chat", api))("setup", "plotwise");
+    const made = await app(
+      "new",
+      "plotwise",
+      "--name",
+      "Plotwise",
+      "--force",
+      ...API_FLAGS,
+    );
+
+    expect(set.stderr).toMatchInlineSnapshot(`
+      "instrument app: "plotwise.api" is already set up at https://api.plotwise.example, so there is nothing to add: use it, or change it with \`instrument app setup plotwise.api\`.
+      "
+    `);
+    expect(made.stderr).toBe(set.stderr);
+    expect((await loadApp("plotwise"))._unsafeUnwrap().manifest.type).toBe(
+      "mcp",
+    );
+    expect(await getWorkspaceConfig().apps.storedFor()).toContain(
+      "plotwise.api",
+    );
   });
 
   it("refuses a second connection at the address of one there is", async () => {

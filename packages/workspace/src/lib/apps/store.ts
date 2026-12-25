@@ -36,7 +36,7 @@ import {
   AppSlugSchema,
 } from "./manifest";
 import { isXApp } from "./x-site";
-import { ownWayId, splitWay, wayTakes } from "./app-ways";
+import { ownWayId, splitWay, waySlug, wayTakes } from "./app-ways";
 
 /**
  * The workspace's apps: the `apps` synced store (`docs/architecture/synced-stores.md`),
@@ -583,15 +583,23 @@ export async function loadApp(
       });
 }
 
+/** What `guideSkeleton` says of an app on a site or a command alone. */
+const NO_CALL_REACHES_IT = ` No \`${APP_COMMAND.name}\` call or request reaches it.`;
+
 /**
  * The app's guide, or nothing where it has none: one for the app, whichever
  * of its ways is named. What a further API's requests take is the
- * directory's to say beside it (`wayReference`).
+ * directory's to say beside it (`wayReference`), and calls do reach an app
+ * with a further way, whatever its guide was first written to say.
  */
 export async function readAppGuide(slug: AppSlug): Promise<null | string> {
   const { app } = splitWay(slug);
   const stores = await appStores();
-  const guide = valueIn(stores, holding(stores, app), app)?.guide.trim() ?? "";
+  const stored = valueIn(stores, holding(stores, app), app)?.guide.trim() ?? "";
+  const guide =
+    waysOf(stores, app, wayNames(stores)).length === 0
+      ? stored
+      : stored.replace(NO_CALL_REACHES_IT, "");
   return guide === "" ? null : `${guide}\n`;
 }
 
@@ -650,6 +658,7 @@ export async function writeAppSetup(
           read.kind === "invalid" ? read.message : "the setup names no app.",
         );
       }
+      requireWayTakes(slug, read.app.manifest);
       return {
         ops: setOps(
           stores,
@@ -725,7 +734,7 @@ export function guideSkeleton(
       (surface) =>
         surface.format === "cli" && surface.name === manifest.command,
     )?.limits;
-    return `${entry ? `${entry.description}\n\n` : ""}Worked through the \`${manifest.command}\` command on this computer, run in bash: \`${manifest.command} help\` lists what it can do. No \`${APP_COMMAND.name}\` call or request reaches it.${limits ? `\n\n${limits}` : ""}\n`;
+    return `${entry ? `${entry.description}\n\n` : ""}Worked through the \`${manifest.command}\` command on this computer, run in bash: \`${manifest.command} help\` lists what it can do.${NO_CALL_REACHES_IT}${limits ? `\n\n${limits}` : ""}\n`;
   }
   const ownHome =
     "home" in manifest && manifest.home !== undefined
@@ -740,7 +749,7 @@ export function guideSkeleton(
         : isXApp(manifest)
           ? `Worked on the web at ${manifest.url}, where the user signs in in ${APP_NAME}'s browser, and searched with ${APP_NAME}'s own X tools on the user's Grok subscription: \`${APP_COMMAND.name} tools ${slug}\` lists them, \`${APP_COMMAND.name} call ${slug} search '{"query": "..."}'\` runs one.`
           : manifest.type === "web"
-            ? `Worked on the web at ${manifest.url}, where the user signs in in ${APP_NAME}'s browser: a task opens the site in a tab and works there. No \`${APP_COMMAND.name}\` call or request reaches it.`
+            ? `Worked on the web at ${manifest.url}, where the user signs in in ${APP_NAME}'s browser: a task opens the site in a tab and works there.${NO_CALL_REACHES_IT}`
             : `Reached through its MCP server at ${manifest.url}: ${tools}${ownHome}`;
     const limits =
       manifest.type === "mcp"
@@ -919,11 +928,10 @@ export async function writeApp({
         `No app is "${baseSlug}", so there is none to add a way to.`,
       );
     }
-    if (ownWayId(base.setup) === way || !wayTakes(way, manifest)) {
-      throw new Error(
-        `"${slug}" can't name a way of "${baseSlug}" on a setup of type ${manifest.type}.`,
-      );
+    if (ownWayId(base.setup) === way) {
+      throw new Error(`"${slug}" is how "${baseSlug}" itself is set up.`);
     }
+    requireWayTakes(slug, manifest);
   }
   const into = holding(stores, slug) ?? local;
   const other = into === local ? workspace : local;
@@ -1001,8 +1009,9 @@ export async function removeApp(slug: AppSlug): Promise<void> {
 
 /**
  * Deletes the ways of apps taken out of the workspace that are still in a
- * store, which a build that knows no ways leaves there; nothing reads them
- * (`holds`).
+ * store, which nothing reads: those a build that knows no ways leaves there
+ * (`holds`), and those written since by a computer that had not heard their
+ * app was gone, which the app would have again once it is set up again.
  */
 export async function dropWaysLeftBehind(): Promise<void> {
   const stores = await appStores();
@@ -1011,7 +1020,13 @@ export async function dropWaysLeftBehind(): Promise<void> {
       () => ({
         ops: [...store.entries(WAY_PREFIX).keys()].flatMap((key) => {
           const slug = key.slice(WAY_PREFIX.length);
-          return holds(store, stores, slug) ? [] : dropOps(store, slug);
+          const { app } = splitWay(slug);
+          const isAppGone =
+            holding(stores, app) === undefined &&
+            stores.workspace.deletedAt(appKey(app)) !== undefined;
+          return holds(store, stores, slug) && !isAppGone
+            ? []
+            : dropOps(store, slug);
         }),
         result: undefined,
       }),
@@ -1379,6 +1394,18 @@ function appInfoOf(stores: AppStores, name: string, app: AppFile): AppInfo {
     }),
     slug: app.id,
   };
+}
+
+/** Refuses a setup a way's id does not say (`wayTakes`), which nothing would read back; an app takes any. */
+function requireWayTakes(slug: string, manifest: AppManifest): void {
+  const { app, way } = splitWay(slug);
+  if (way === undefined || wayTakes(way, manifest)) {
+    return;
+  }
+  const own = ownWayId(manifest);
+  throw new Error(
+    `"${slug}" can't be on a setup of type ${manifest.type}${own === undefined ? "" : `, which goes under "${waySlug(app, own)}"`}.`,
+  );
 }
 
 /** The app, or why there is none to write to. */

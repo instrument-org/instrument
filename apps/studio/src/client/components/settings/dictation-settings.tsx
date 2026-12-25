@@ -1,4 +1,14 @@
 import { settingAnchor } from "@/client/components/settings/settings-index";
+import {
+  dictateIn,
+  downloadLabel,
+  type OfferedDownload,
+  stoppedWords,
+  useDictationDownload,
+  useDictationModels,
+  useOfferedDownload,
+} from "@/client/components/dictation-download";
+import { Progress } from "@/client/components/ui/progress";
 import { Button } from "@/client/components/ui/button";
 import {
   SettingsCard,
@@ -10,7 +20,10 @@ import { Label } from "@/client/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
+  SelectSeparator,
   SelectTrigger,
 } from "@/client/components/ui/select";
 import { Switch } from "@/client/components/ui/switch";
@@ -28,8 +41,14 @@ import { rpcClient } from "@/client/rpc/client";
 import {
   DICTATION_LANGUAGES,
   DictationLanguageSchema,
+  dictationModelMb,
+  dictationPlace,
 } from "@/shared/dictation";
 import { APP_NAME } from "@instrument-org/shared";
+import {
+  SPEECH_MODEL_IDS,
+  type SpeechModelId,
+} from "@instrument-org/workspace/speech-model";
 import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -150,12 +169,27 @@ function DictationChoices() {
       microphoneName(chosen.label)
     : "System default";
   const language = preferences?.dictationLanguage;
+  const models = useDictationModels();
+  const options = [
+    { language: undefined, name: "Auto-detect", value: AUTO_DETECT },
+    ...DICTATION_LANGUAGES.map(({ code, name }) => ({
+      language: code,
+      name,
+      value: code,
+    })),
+  ].map((option) => ({
+    ...option,
+    place: dictationPlace({ language: option.language, models }),
+  }));
+  const optionsHere = options.filter(({ place }) => place === "here");
+  const optionsByAccount = options.filter(({ place }) => place === "account");
   const languageLabel =
     DICTATION_LANGUAGES.find((option) => option.code === language)?.name ??
     "Auto-detect";
 
   return (
     <SettingsCard>
+      <DictationHereRows />
       <SettingsRow
         description={
           resolved.missing && chosen
@@ -215,12 +249,31 @@ function DictationChoices() {
             {languageLabel}
           </SelectTrigger>
           <SelectContent align="end" position="popper">
-            <SelectItem value={AUTO_DETECT}>Auto-detect</SelectItem>
-            {DICTATION_LANGUAGES.map((option) => (
-              <SelectItem key={option.code} value={option.code}>
-                {option.name}
-              </SelectItem>
-            ))}
+            {optionsHere.length > 0 && (
+              <SelectGroup>
+                <SelectLabel>On this computer</SelectLabel>
+                {optionsHere.map(({ name, value }) => (
+                  <SelectItem key={value} value={value}>
+                    {name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            )}
+            {optionsHere.length > 0 && optionsByAccount.length > 0 && (
+              <SelectSeparator />
+            )}
+            {optionsByAccount.length > 0 && (
+              <SelectGroup>
+                {optionsHere.length > 0 && (
+                  <SelectLabel>With your {APP_NAME} account</SelectLabel>
+                )}
+                {optionsByAccount.map(({ name, value }) => (
+                  <SelectItem key={value} value={value}>
+                    {name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            )}
           </SelectContent>
         </Select>
       </SettingsRow>
@@ -238,6 +291,172 @@ function DictationChoices() {
         />
       </SettingsSwitchRow>
     </SettingsCard>
+  );
+}
+
+/** What a download is called once another is the one for the language picked. */
+const MODEL_TITLES: Record<SpeechModelId, string> = {
+  english: "Dictation in English",
+  european: "Dictation in European languages",
+  hindi: "Dictation in Hindi",
+  multilingual: "Dictation in other languages",
+};
+
+/**
+ * The download for the language dictation is set to, and under it any other
+ * that takes up room on this computer.
+ */
+function DictationHereRows() {
+  const offered = useOfferedDownload();
+  const models = useDictationModels();
+  const { data: runs } = useQuery(
+    rpcClient.dictation.here.runs.queryOptions({
+      staleTime: Number.POSITIVE_INFINITY,
+    }),
+  );
+  return (
+    <>
+      {offered && (runs === true || offered.status.kind === "ready") && (
+        <DownloadRow
+          {...offered}
+          anchor={settingAnchor("dictation-here")}
+          title="Dictation on this computer"
+        />
+      )}
+      {SPEECH_MODEL_IDS.map((id) => {
+        const status = models?.[id];
+        return status === undefined ||
+          status.kind === "absent" ||
+          status.kind === "unavailable" ||
+          id === offered?.model ? null : (
+          <DownloadRow
+            key={id}
+            language={undefined}
+            mb={dictationModelMb(id)}
+            model={id}
+            status={status}
+            title={MODEL_TITLES[id]}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+function RemoveButton({ model }: { model: SpeechModelId }) {
+  const remove = useMutation(
+    rpcClient.dictation.here.remove.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t remove dictation", { cause: error });
+      },
+    }),
+  );
+  return (
+    <Button
+      onClick={() => {
+        remove.mutate({ model });
+      }}
+      size="sm"
+      variant="outline"
+    >
+      Remove
+    </Button>
+  );
+}
+
+/** One download for dictating on this computer: getting it, how far along it is, and removing it. */
+function DownloadRow({
+  anchor,
+  language,
+  mb,
+  model,
+  status,
+  title: rowTitle,
+}: OfferedDownload & {
+  anchor?: ReturnType<typeof settingAnchor>;
+  title: string;
+}) {
+  const { cancel, download } = useDictationDownload();
+  const cancelButton = (
+    <Button
+      onClick={() => {
+        cancel(model);
+      }}
+      size="sm"
+      variant="outline"
+    >
+      Cancel
+    </Button>
+  );
+  const { control, description } = (() => {
+    switch (status.kind) {
+      case "absent": {
+        return {
+          control: (
+            <Button
+              onClick={() => {
+                download(model);
+              }}
+              size="sm"
+              variant="outline"
+            >
+              {downloadLabel(mb)}
+            </Button>
+          ),
+          description: `${dictateIn(language)} without an account or a connection.`,
+        };
+      }
+      case "downloading": {
+        return {
+          control: (
+            <>
+              <Progress
+                aria-label="Downloading dictation"
+                className="h-1.5 w-30"
+                value={(status.receivedMb / mb) * 100}
+              />
+              {cancelButton}
+            </>
+          ),
+          description: `Downloading ${status.receivedMb} of ${mb} MB`,
+        };
+      }
+      case "ready": {
+        return {
+          control: <RemoveButton model={model} />,
+          description: `${mb} MB · Your recordings stay on this computer.`,
+        };
+      }
+      case "stopped": {
+        const { line, title } = stoppedWords(status);
+        return {
+          control: (
+            <>
+              {cancelButton}
+              <Button
+                onClick={() => {
+                  download(model);
+                }}
+                size="sm"
+                variant="outline"
+              >
+                Try again
+              </Button>
+            </>
+          ),
+          description: `${title}. ${line}`,
+        };
+      }
+    }
+  })();
+  return (
+    <SettingsRow
+      description={<span className="tabular-nums">{description}</span>}
+      title={rowTitle}
+      {...anchor}
+    >
+      {control}
+    </SettingsRow>
   );
 }
 

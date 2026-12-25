@@ -36,7 +36,7 @@ Ask whoever is working in the skills repo whether its main is where they want it
 pnpm scripts:update-registry     # moves the pin to the skills repo's pushed main and commits it
 ```
 
-Then `pnpm --filter @instrument-org/workspace script:check-download-mirror`. A pinned Darkline or LibreOffice build it lists as missing still downloads from its original host, so it doesn't hold the tag, but run the "Sync download mirror" workflow (`gh workflow run sync-download-mirror.yml`) so the release starts on the mirror.
+Then `pnpm --filter @instrument-org/workspace script:check-download-mirror`. A pinned Darkline or LibreOffice build, or the speech model or its license, that it lists as missing still downloads from its original host, so it doesn't hold the tag, but run the "Sync download mirror" workflow (`gh workflow run sync-download-mirror.yml`) so the release starts on the mirror.
 
 **3. Verify in a separate worktree, not this one.** A green run in the shared checkout tests other agents' uncommitted edits, not what you are about to tag. Keep `<scratch>` short, such as `$WORKTREE_ROOT/<repo>/verify`: under a long path like a session's scratchpad, the background-process tests (`bash-background`, `background-jobs`, `device-file`) fail with `Called _unsafeUnwrap on an Err` and pass at the same sha from a short one.
 

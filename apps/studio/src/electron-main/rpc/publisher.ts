@@ -27,6 +27,9 @@ interface PublisherEvents {
   "notices.updated": null;
   // An upgrade introduction was finished, or made due again.
   "upgradeIntros.updated": null;
+  // The speech model's download began, moved along or ended, or the model was
+  // removed.
+  "dictation.model-changed": null;
   // The problems from earlier sessions waiting in Help changed: one was
   // found at start, sent, or dismissed.
   "problems.updated": null;

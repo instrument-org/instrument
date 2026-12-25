@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import { type PlanRefusal } from "@instrument-org/shared";
+import {
+  SPEECH_MODELS,
+  type SpeechModelId,
+} from "@instrument-org/workspace/speech-model";
 
 /**
  * Where a dictation was made, sent with it so the API can say which surfaces
@@ -93,3 +97,128 @@ export type DictationStreamEvent =
       type: "end";
     }
   | { type: "lost" };
+
+/** Where one speech model stands on this computer. */
+export type DictationModelStatus =
+  | { kind: "absent" }
+  | { kind: "downloading"; receivedMb: number }
+  | { kind: "ready" }
+  /** `needsMb` is how much more room the disk has to have. */
+  | { kind: "stopped"; needsMb: number; reason: "space" }
+  | { kind: "stopped"; reason: "interrupted" }
+  /** An earlier run of the app left it partly downloaded. */
+  | { kind: "stopped"; reason: "unfinished" }
+  /** This computer would take too long over a recording with it. */
+  | { kind: "unavailable" };
+
+export type DictationModels = Record<SpeechModelId, DictationModelStatus>;
+
+/**
+ * The speech model that reads each language on this computer, as Hex
+ * recommends them; `auto` is for no language picked. A model writes nonsense
+ * for a language it doesn't know, without saying so, so this is the one place
+ * that pairs them.
+ */
+const MODEL_FOR = {
+  auto: "multilingual",
+  de: "european",
+  en: "english",
+  es: "european",
+  "es-419": "european",
+  fr: "european",
+  "fr-CA": "european",
+  hi: "hindi",
+  it: "european",
+  ja: "multilingual",
+  multi: "multilingual",
+  nl: "european",
+  pt: "european",
+  "pt-BR": "european",
+  ru: "european",
+} satisfies Record<"auto" | DictationLanguage, SpeechModelId>;
+
+export function dictationModelFor(
+  language: DictationLanguage | undefined,
+): SpeechModelId {
+  return MODEL_FOR[language ?? "auto"];
+}
+
+/** What a model's download weighs, as the app writes it. */
+export function dictationModelMb(model: SpeechModelId): number {
+  return Math.floor(SPEECH_MODELS[model].bytes / 1_000_000);
+}
+
+/**
+ * Where a recording made now is turned into words: `here`, on this computer,
+ * or `account`, by the API. This is the one place that chooses.
+ */
+export function dictationPlace({
+  language,
+  models,
+}: {
+  language: DictationLanguage | undefined;
+  models: DictationModels | undefined;
+}): "account" | "here" {
+  return models?.[dictationModelFor(language)].kind === "ready"
+    ? "here"
+    : "account";
+}
+
+/**
+ * The language a download is offered for: the one picked, or the system's
+ * for someone who has neither picked one nor downloaded any model yet. Past that,
+ * none picked is Auto-detect.
+ */
+export function offeredLanguage({
+  kept,
+  language,
+  systemLanguage,
+}: {
+  language: DictationLanguage | undefined;
+} & Pick<DictationHereState, "kept" | "systemLanguage">):
+  | DictationLanguage
+  | undefined {
+  return language ?? (kept.length > 0 ? undefined : systemLanguage);
+}
+
+/** The dictation language of a system set to `locale`, where there is one. */
+export function dictationLanguageOf(
+  locale: string,
+): DictationLanguage | undefined {
+  const exact = DictationLanguageSchema.safeParse(locale);
+  return exact.success
+    ? exact.data
+    : DictationLanguageSchema.safeParse(locale.split("-")[0]).data;
+}
+
+/** What dictation on this computer has to work with, kept current. */
+export type DictationHereState = {
+  /** The models downloaded here and not removed by the person since, one whose file is gone included. */
+  kept: SpeechModelId[];
+  models: DictationModels;
+  /** What the computer is set to, where dictation has it. */
+  systemLanguage: DictationLanguage | undefined;
+};
+
+/** What a press of the microphone meets, read by main at the press. */
+export type DictationPress = {
+  /** What is picked in Settings, which the take is read in. */
+  language?: DictationLanguage;
+  /**
+   * There is a download to offer, or one under way or stopped. `isDue` when
+   * even someone signed in, who can dictate without it, is to be shown it.
+   */
+  offer?: { isDue: boolean };
+  place: "account" | "here";
+};
+
+/**
+ * What a take on this computer reports. `words` are the live ones, replaced
+ * by the next. `text` comes once, after Stop, and is what lands; `failed`
+ * comes instead when the engine could not be got to work.
+ */
+export type DictationHereEvent =
+  | { id: string; type: "open" }
+  | { interim: string; settled: string; type: "words" }
+  | { text: string; type: "text" }
+  | { type: "failed" };

@@ -1,6 +1,6 @@
 # Plan: dictation
 
-Status: done. Landed (`b57a3a2ca`, with mic access in Settings from `bafc2b9b5`): live dictation in the composer, the problem report, topic instructions and the question card's note, transcribed by the API. The follow-up transcription tool for the agent is not started; the agent is still pointed at the `local-ml` skill for speech-to-text.
+Status: done. Landed (`b57a3a2ca`, with mic access in Settings from `bafc2b9b5`): live dictation in the composer, the problem report, topic instructions and the question card's note, transcribed by the API. It can also be read on this computer, which [the architecture page](../architecture/dictation.md) covers along with how a press picks between the two. The follow-up transcription tool for the agent is not started; the agent is still pointed at the `local-ml` skill for speech-to-text.
 
 ## Problem
 
@@ -9,8 +9,8 @@ People talk to an agent more easily than they type to it, and the only way to di
 ## Decisions already made
 
 - **Live, with the recording as the fallback.** While the person talks, the box shows the words as nova-3 hears them over a WebSocket, where they will land, so what lands at Stop is what they saw. The whole recording is still kept in memory, and when the stream can't open, drops, or misses part of the take, it is uploaded at Stop as before. A streamed minute costs about 1.8 times an uploaded one ($0.0092 against $0.0052 at list price), and a take that falls back is paid for twice.
-- **The API transcribes.** Studio never calls a speech provider itself. The API runs `@cf/deepgram/nova-3` on Workers AI with `smart_format`, `punctuate`, and `mip_opt_out`, so audio is never kept for model training. The model is the server's choice; there is no model setting.
-- **Signed-in only.** Signed out, the mic looks and acts live; pressing it opens a sign-in prompt written for dictation that says it comes with an account.
+- **The API transcribes** what is not read on this computer. Studio never calls a speech provider itself. The API runs `@cf/deepgram/nova-3` on Workers AI with `smart_format`, `punctuate`, and `mip_opt_out`, so audio is never kept for model training. The model is the server's choice; there is no model setting.
+- **Signed-in only**, unless the language's model is on this computer. Signed out, the mic looks and acts live. Pressing it offers the download, with signing in beside it; where the download can't run, it opens a sign-in prompt written for dictation that says it comes with an account.
 - **Billed like search.** Dictation is the `transcription` usage source, metered like web search. Plan and trial accounts dictate against their plan's limits; a free account spends its free window, then billing refuses dictation the way it refuses everything else. There is no separate daily allowance and no ledger of its own. Studio shows a refusal in the billing note's own words, with the same way forward (a plan, an upgrade, a trial).
 - **Nothing is kept.** Neither side stores audio or transcripts. Studio holds the recording in memory only until its text has landed, so a failed upload can be retried.
 - **No keyboard shortcuts** in the first version, including Escape, so a long dictation is never thrown away by accident. No word list.

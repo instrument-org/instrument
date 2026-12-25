@@ -82,6 +82,7 @@ const mainKeepsExternal = [
   "just-bash",
   // Each loads its native addon by a path relative to its own files.
   "koffi",
+  "transcribe-cpp",
   "velopack",
   "ws",
 ];
@@ -491,6 +492,12 @@ export default defineConfig(({ command }) => {
             // Node by its own executable (`records-copier.ts`).
             "records-copier": createRequire(import.meta.url).resolve(
               "@instrument-org/workspace/records-copier",
+            ),
+            // The speech engine, which the app forks as a utility process
+            // (`dictation/dictation-here.ts`).
+            "dictation-engine": path.join(
+              process.cwd(),
+              "src/dictation-engine/engine.ts",
             ),
             // The workspace's host, which the app forks as a utility process
             // (`workspace-host.ts`).

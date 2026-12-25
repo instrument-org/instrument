@@ -202,6 +202,8 @@ declare namespace NodeJS {
       /** Set by a Wayland compositor; the first sign of a Wayland session. */
       WAYLAND_DISPLAY: string | undefined;
       WIN_CERT_PATH: string | undefined;
+      /** Where the speech engine's library is, in place of its own search. */
+      TRANSCRIBE_LIBRARY: string | undefined;
       WIN_GCP_KMS_KEY_VERSION: string | undefined;
       WIN_TIMESTAMP_URL: string | undefined;
       XDG_CURRENT_DESKTOP: string | undefined;

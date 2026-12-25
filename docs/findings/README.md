@@ -20,6 +20,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A file the user asks for gets copied somewhere writable](a-fetched-file-gets-copied-somewhere-writable.md): fixed in 0c256870d, measured below;
 - [A file tab's new page loses what the workspace kept by page](a-file-tabs-new-page-loses-what-was-kept-by-page.md): fixed for the records;
 - [A Mac update fetches the whole asar again](a-mac-update-fetches-the-whole-asar.md): open, measured 2026-11-28 on the arm64 zips of 2.1.0-beta.6, 7, 8 and 10.
+- [A Microsoft-signed library added to the app stops every Windows update to it](a-microsoft-signed-library-stops-every-windows-update.md): open: the speech engine's Visual C++ runtime is not shipped, checked 2026-12-23.
 - [A part the store took is not a record yet](a-part-the-store-took-is-not-a-record-yet.md): closed 2026-10-15.
 - [A refused show leaves a page with no tab as a hidden tab](a-refused-show-leaves-a-tabless-page-a-hidden-tab.md): fixed, checked 2026-12-14.
 - [A reply that arrives twice](a-reply-that-arrives-twice.md): fixed in f35744340, checked 2026-10-02.
@@ -129,6 +130,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [The full gate flakes on a busy machine, one different test each time](the-full-gate-flakes-on-a-busy-machine.md): open, and not worth a fix in the suites.
 - [The Mac traffic lights flicker on a theme switch](the-mac-traffic-lights-flicker-on-a-theme-switch.md): accepted as is, Electron's doing;
 - [The Mac window's corner shows two curves](the-mac-window-corner-shows-two-curves.md): open, working as Electron draws it;
+- [The speech model gives no words for whole stretches of clear speech](the-speech-model-skips-whole-stretches.md): worked around in `apps/studio/src/dictation-engine/take.ts`.
 - [The WASM Python aborts at exit on some install paths](the-wasm-python-aborts-at-exit-on-some-install-paths.md): moot.
 - [Token cost per task: where it goes and what would move it](token-cost-per-task-baseline.md): record of one baseline, measured 2026-09-24 over one developer's local task history.
 - [Tool errors that invite repair loops](tool-errors-that-invite-repair-loops.md): fixed, checked 2026-10-02.

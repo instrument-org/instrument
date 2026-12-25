@@ -49,7 +49,7 @@ export const AGENT_SETTINGS = {
   "dictation-language": {
     changeable: true,
     detail:
-      "The language dictation listens for. auto detects it. Dictation also needs the computer to let the app use a microphone.",
+      "The language dictation listens for. auto detects it. It needs an Instrument account, except where the language's dictation is downloaded to this computer. Dictation also needs the computer to let the app use a microphone.",
     title: "Dictation language",
   },
   "dictation-sounds": {

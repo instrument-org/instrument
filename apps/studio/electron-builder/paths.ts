@@ -4,6 +4,8 @@ import { Arch } from "electron-builder";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
+import { enginePackage } from "./verify-dictation-engine";
+
 export type ElectronPlatform = "darwin" | "linux" | "win32";
 
 export function isElectronPlatform(value: string): value is ElectronPlatform {
@@ -141,6 +143,19 @@ export function resolvePackagedSevenZipDir(
     resolveUnpackedDir(appOutDir, platformName),
     "resources",
     "7zip",
+  );
+}
+
+/** The packaged folder of the speech engine's libraries within the unpacked tree. */
+export function resolvePackagedDictationEngineDir(
+  appOutDir: string,
+  platformName: ElectronPlatform,
+  arch: Arch,
+) {
+  return path.join(
+    resolveUnpackedDir(appOutDir, platformName),
+    "node_modules",
+    ...enginePackage(platformName, Arch[arch]).split("/"),
   );
 }
 

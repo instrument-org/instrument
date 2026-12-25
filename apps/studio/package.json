@@ -102,6 +102,7 @@
     "pnpm": "11.29.1",
     "radashi": "^12.6.0",
     "semver": "^7.7.2",
+    "transcribe-cpp": "0.6.0",
     "typescript-result": "catalog:",
     "ulid": "^3.0.2",
     "undici": "^7.30.5",

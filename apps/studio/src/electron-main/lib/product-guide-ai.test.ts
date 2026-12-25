@@ -23,7 +23,11 @@ import {
 import { type AIProviderType, OUR_MODELS } from "@instrument-org/shared";
 
 import { settingsTargetOf } from "@/client/components/settings/settings-index";
-import { DICTATION_LANGUAGES } from "@/shared/dictation";
+import {
+  DICTATION_LANGUAGES,
+  dictationModelFor,
+  dictationModelMb,
+} from "@/shared/dictation";
 
 const GUIDE_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -190,8 +194,13 @@ function thinkingSection(sources: ProviderMetadata[]): string[] {
 }
 
 function dictationSection(): string[] {
+  const names = (codes: readonly { name: string }[]) =>
+    codes.map(({ name }) => name).join(", ");
+  const inEuropean = DICTATION_LANGUAGES.filter(
+    ({ code }) => dictationModelFor(code) === "european",
+  );
   return [
-    `Dictation needs the person signed in to Instrument; their own subscriptions and keys don't provide it. Set the language in ${settingLink("Dictation language", "dictation-language")}; Auto-detect, the default, works out the language as the person speaks, and Several languages is for more than one language in the same recording. The languages it offers: ${DICTATION_LANGUAGES.map(({ name }) => name).join(", ")}.`,
+    `Dictation can run on this computer, without an account or a connection and without using a plan. It takes a download, which the person starts from the mic or in ${settingLink("Dictation on this computer", "dictation-here")}, and the recordings stay on the computer. The download is for the language picked: ${dictationModelMb("english")} MB for English, ${dictationModelMb("european")} MB for ${names(inEuropean)} together, ${dictationModelMb("hindi")} MB for Hindi, and ${dictationModelMb("multilingual")} MB for Japanese, Several languages and Auto-detect together, which only a Mac with Apple silicon can download. In English on a Mac with Apple silicon the words show while they talk; otherwise they arrive at Stop. Remove, in the same row, deletes the download. A language that isn't downloaded needs the person signed in to Instrument; their own subscriptions and keys don't provide it. Set the language in ${settingLink("Dictation language", "dictation-language")}; Auto-detect, the default, works out the language as the person speaks, and Several languages is for more than one language in the same recording. The languages it offers: ${names(DICTATION_LANGUAGES)}.`,
   ];
 }
 

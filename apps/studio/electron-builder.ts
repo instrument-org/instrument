@@ -30,6 +30,7 @@ import {
   writeWindowsInstallerScript,
 } from "./electron-builder/file-associations";
 import { signMacApp } from "./electron-builder/mac-sign";
+import { WINDOWS_ENGINE_LIBRARIES } from "./electron-builder/verify-dictation-engine";
 
 if (process.env.CI !== "true") {
   dotenv.config({
@@ -108,10 +109,12 @@ const config: Configuration = {
   //
   // agent-browser's binary, in its platform package, is spawned as well, and
   // koffi's addon, in its platform package, is loaded from beside its loader.
+  // The speech engine's libraries are loaded by the system, which reads no asar.
   asarUnpack: [
     "resources/**",
     "**/node_modules/@agent-browser/cli-*/**",
     "**/node_modules/@koromix/koffi-*/**",
+    "**/node_modules/@transcribe-cpp/**",
     "**/node_modules/dugite/git/**",
     "**/node_modules/pnpm/**",
   ],
@@ -241,18 +244,16 @@ const config: Configuration = {
     // one, and the others are not executables Windows can check the
     // signature of, which every one in a Windows update must have.
     "!**/node_modules/velopack/lib/native/velopack_nodeffi_{linux,osx,win_arm64,win_x86}*",
-    // Only Windows loads Velopack's addon or koffi, which reads which app is in
-    // front (windows/windows-foreground.ts), so both stay out of the others.
-    // These sit here and not under `mac.files` or `linux.files`: electron-builder
+    // Only Windows loads Velopack's addon, so it stays out of the others. This
+    // sits here and not under `mac.files` or `linux.files`: electron-builder
     // starts a platform's own list of nothing but exclusions from every file in
     // apps/studio, which packs src/ and the source maps.
     ...(process.platform === "win32"
       ? []
-      : [
-          "!**/node_modules/velopack/lib/native/**",
-          "!**/node_modules/koffi/**",
-          "!**/node_modules/@koromix/**",
-        ]),
+      : ["!**/node_modules/velopack/lib/native/**"]),
+    // The speech engine reads on the processor on Windows and Linux, and loads
+    // every library beside its own, so its 43MB Vulkan one stays out.
+    "!**/node_modules/@transcribe-cpp/*/{lib,}ggml-vulkan.*",
     // date-fns resolves its default locale by requiring `locale/en-US`, so
     // that one locale and the builders it shares under `locale/_lib` load
     // whether or not anything asks for a locale by name. Nothing here asks:
@@ -510,9 +511,9 @@ const config: Configuration = {
       signingHashAlgorithms: ["sha256"],
     },
     // electron-builder signs every .exe in app.asar.unpacked and no DLL; the
-    // 7-Zip library 7z.exe loads is signed too, so Smart App Control and
-    // AppLocker load it.
-    signExts: ["7z.dll"],
+    // 7-Zip library 7z.exe loads and the speech engine's are signed too, so
+    // Smart App Control and AppLocker load them.
+    signExts: ["7z.dll", ...WINDOWS_ENGINE_LIBRARIES],
     target: ["nsis"],
   },
 };

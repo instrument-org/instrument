@@ -3,13 +3,19 @@ import { renderWithProviders } from "@/tests/render";
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { DictationReadout } from "./dictation-controls";
+import { DictationReadout, landingWords } from "./dictation-controls";
 
 const dictation = (
   phase: Dictation["phase"],
   live: Dictation["live"],
 ): Dictation => ({
   cancel: () => undefined,
+  download: {
+    close: () => undefined,
+    isOpen: false,
+    notNow: () => undefined,
+    onDownload: () => undefined,
+  },
   live,
   phase,
   start: () => undefined,
@@ -57,4 +63,19 @@ describe("DictationReadout when the live stream is gone", () => {
       expect(screen.getByRole("status").textContent).toBe(line);
     },
   );
+});
+
+describe("landingWords on this computer", () => {
+  it("says it is listening until words are heard", () => {
+    const heard = (interim: string, settled: string) =>
+      landingWords(
+        dictation(
+          { kind: "recording" },
+          { here: true, interim, settled, status: "live" },
+        ),
+      );
+    expect(heard("", "")).toEqual({ interim: "Listening…", settled: "" });
+    expect(heard("", "Plan a")).toEqual({ interim: "", settled: "Plan a" });
+    expect(heard("dinner", "")).toEqual({ interim: "dinner", settled: "" });
+  });
 });

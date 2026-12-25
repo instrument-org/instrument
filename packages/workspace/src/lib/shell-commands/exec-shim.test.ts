@@ -391,6 +391,35 @@ describe("shimOutput", () => {
     );
   });
 
+  // Windows ends a program with an exit code of its choosing, never a signal.
+  it.skipIf(process.platform === "win32")(
+    "gives a program a signal ended the status a shell does, and names it",
+    async () => {
+      const result = await runNode(
+        "process.stderr.write('half a line'); process.kill(process.pid, 'SIGKILL')",
+      );
+
+      expect(result.exitCode).toBe(137);
+      expect(shimOutput(result, "node").stderr).toBe(
+        "half a line\nnode was killed by signal 9 (SIGKILL).\n",
+      );
+    },
+  );
+
+  it("does not report the signal that stopped its call as the program's end", async () => {
+    const controller = new AbortController();
+    const running = execShim(
+      process.execPath,
+      ["-e", "setInterval(() => {}, 1000)"],
+      { cancelSignal: controller.signal },
+    );
+    controller.abort();
+    const result = await running;
+
+    expect(result.exitCode).toBeUndefined();
+    expect(shimOutput(result, "node").stderr).not.toContain("signal");
+  });
+
   // rg reports no matches this way, and git diff --quiet reports a difference
   // this way. Both are answers, not failures, so neither may grow a diagnostic.
   it("leaves empty output alone when the process ran and exited non-zero", async () => {

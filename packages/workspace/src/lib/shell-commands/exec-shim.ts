@@ -2,6 +2,7 @@ import { execa, type Options } from "execa";
 import { bytesOutput, type ExecResult, unsafeBytesFromLatin1 } from "just-bash";
 import { isUtf8 } from "node:buffer";
 import { statSync } from "node:fs";
+import { constants } from "node:os";
 import path from "node:path";
 
 import { commandLineToolsNote } from "../command-line-tools-env";
@@ -308,8 +309,11 @@ export async function execShim(
   }
   const stdoutBytes = asBuffer(mergedByArrival ? result.all : result.stdout);
   const stdout = stdoutBytes.toString("utf8");
+  // The signal of a stopped call is the app's own, which says nothing about
+  // the program, so that program is left without a status.
+  const signal = cancelSignal?.aborted ? undefined : result.signal;
   const noted = withShimNotes({
-    exitCode: result.exitCode,
+    exitCode: shellStatus(result.exitCode, signal),
     file,
     reach: spawned.reach,
     stderr,
@@ -324,10 +328,40 @@ export async function execShim(
     // Set when the subprocess failed without producing output of its own, which
     // is the only diagnostic a shim can report in that case.
     shortMessage: result.shortMessage,
+    signal,
     stderr: noted.stderr,
     stdout,
     stdoutBytes,
   };
+}
+
+/** The status a shell reports: the exit code, or 128 plus the signal. */
+export function shellStatus(
+  code: number | undefined,
+  signal: NodeJS.Signals | undefined,
+) {
+  if (code !== undefined) {
+    return code;
+  }
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- Windows numbers only a few signals
+  return signal ? 128 + (constants.signals[signal] ?? 0) : undefined;
+}
+
+/**
+ * Whether a signal ended a program, or its call was stopped. On Linux
+ * bubblewrap exits with 128 plus the signal and reports none itself, so a
+ * status in that range counts there. Elsewhere it is a number the program
+ * chose, as a gawk script's `exit 130` is.
+ */
+export function wasKilled(ran: {
+  exitCode: number | undefined;
+  signal?: NodeJS.Signals;
+}) {
+  return (
+    ran.exitCode === undefined ||
+    ran.signal !== undefined ||
+    (process.platform === "linux" && ran.exitCode > 128 && ran.exitCode < 160)
+  );
 }
 
 /**
@@ -619,7 +653,8 @@ export function mapStreams(
 
 /**
  * The output to report for a finished shim, with a diagnostic substituted when
- * the subprocess never ran.
+ * the subprocess never ran, and a line naming the signal when one ended it, as
+ * bash prints "Segmentation fault: 11".
  *
  * A process that fails to spawn -- a cwd that does not exist, a missing binary
  * -- writes nothing, and every shim coerces its missing exit code to 1. The
@@ -628,8 +663,9 @@ export function mapStreams(
  * command that ran and legitimately found nothing, so the agent guesses.
  * `shortMessage` is execa's description of the spawn failure.
  *
- * The test is `exitCode === undefined`, which execa sets only when the process
- * did not run; a process that ran and exited non-zero always reports a number.
+ * The test is `exitCode === undefined`, which a process has only when it did
+ * not run or was stopped with its call; one that ran and exited non-zero always
+ * reports a number.
  * Output is otherwise passed through untouched, because empty output alongside
  * a non-zero exit is an ordinary and meaningful result -- it is how `rg`
  * reports no matches and how `git diff --quiet` reports a difference.
@@ -648,12 +684,19 @@ export function shimOutput(
     exitCode: number | undefined;
     file?: string;
     shortMessage?: string;
+    signal?: NodeJS.Signals;
     stderr: string;
     stdout: string;
   },
   commandName: string,
 ): ShimStreams {
   const streams = { stderr: result.stderr, stdout: result.stdout };
+  // SIGPIPE goes unsaid, as in bash: a reader such as `head` had enough.
+  if (result.signal && result.signal !== "SIGPIPE") {
+    const gap = /[^\n]$/.test(streams.stderr) ? "\n" : "";
+    streams.stderr += `${gap}${commandName} was killed by signal ${constants.signals[result.signal]} (${result.signal}).\n`;
+    return streams;
+  }
   if (result.exitCode !== undefined) {
     return streams;
   }

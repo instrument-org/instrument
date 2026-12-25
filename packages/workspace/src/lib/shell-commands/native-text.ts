@@ -34,7 +34,7 @@ import {
   type WorkspaceFsLayout,
 } from "../workspace-fs-layout";
 import { recordBuiltinAnswered, recordRefusals } from "./command-runs";
-import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
+import { binaryStdout, mapStreams, shimOutput, wasKilled } from "./exec-shim";
 import {
   curlProgramArgs,
   curlProxyEnv,
@@ -895,6 +895,19 @@ export function quietRefusedFolders(
   return `${rest}${rest === "" || rest.endsWith("\n") ? "" : "\n"}${notes.join("\n")}\n`;
 }
 
+/**
+ * Whether a line of find's stderr, as {@link quietRefusedFolders} leaves it,
+ * is about a folder it could not open, most often one under the folder it was
+ * asked for.
+ */
+export function isUnopenedFolder(line: string): boolean {
+  return (
+    FIND_REFUSED.test(line) ||
+    // oxlint-disable-next-line studio/no-word-matching -- the lines quietRefusedFolders writes; find exits 1 for these as for any other error
+    /^find: (?:left out \d+|macOS itself refused) /.test(line)
+  );
+}
+
 /** Where each route's program comes from, as the generated table says it. */
 const BINARY_PROJECTS: Record<NativeTextRoute["binary"], string> = {
   coreutils: "uutils coreutils",
@@ -1424,7 +1437,7 @@ export function createNativeTextCommand(
           if (ctx.signal?.aborted !== true) {
             try {
               await copies?.writeBack({
-                wasKilled: ran.exitCode === undefined || ran.isMaxBuffer,
+                wasKilled: wasKilled(ran) || ran.isMaxBuffer,
               });
             } catch (error) {
               unsaved = `${route.name}: ${error instanceof Error ? error.message : String(error)}\n`;

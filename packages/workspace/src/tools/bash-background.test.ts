@@ -334,6 +334,26 @@ describe(
       expect(succeeded.stderr).toBeUndefined();
     });
 
+    it("names once the error a loop threw away each time, though the call exited 0", async ({
+      env: { bash },
+    }) => {
+      const output = await bash(
+        "mkdir here; for i in 1 2 3; do rg --files here gone 2>/dev/null | head -1; done",
+        30_000,
+      );
+      expect(output.exitCode).toBe(0);
+      expect(output.hiddenErrors).toEqual({
+        failed: [
+          {
+            error: expect.stringMatching(/^rg: gone: .*\(os error 2\)$/),
+            exitCode: 2,
+            name: "rg",
+          },
+        ],
+        more: 0,
+      });
+    });
+
     it("ends the next call's result with a background process that crashed, told once", async ({
       env: { bash, chatRoot },
     }) => {

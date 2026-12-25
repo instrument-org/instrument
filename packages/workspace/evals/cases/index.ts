@@ -72,6 +72,7 @@ import { FEEDBACK_OFFER_EVALS } from "./feedback-offers";
 import { FILES_FENCE_EVALS } from "./files-fence";
 import { GROUP_LAYOUT_EVALS } from "./group-layout";
 import { HANDOFF_EVALS } from "./handoff";
+import { HIDDEN_ERRORS_EVALS } from "./hidden-errors";
 import { IMAGE_BUDGET_EVALS } from "./image-budget";
 import { IMAGE_OPTIONS_EVALS } from "./image-options";
 import { IMAGE_REFERENCES_EVALS } from "./image-references";
@@ -213,6 +214,7 @@ export const EVALS = [
   ...WHITEBOARD_EVALS,
   ...GROUP_LAYOUT_EVALS,
   ...HANDOFF_EVALS,
+  ...HIDDEN_ERRORS_EVALS,
   ...IMAGE_BUDGET_EVALS,
   ...IMAGE_OPTIONS_EVALS,
   ...IMAGE_REFERENCES_EVALS,

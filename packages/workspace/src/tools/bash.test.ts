@@ -265,6 +265,36 @@ describe("BashTool toModelOutput", () => {
     `);
   });
 
+  it("names the errors of commands that failed out of sight, and how many more", () => {
+    expect(
+      renderedText({
+        commands: ["rg", "head"],
+        hiddenErrors: {
+          failed: [
+            {
+              error: "rg: nodir: No such file or directory (os error 2)",
+              exitCode: 2,
+              name: "rg",
+            },
+          ],
+          more: 2,
+        },
+        output: "./a.txt\n",
+      }),
+    ).toMatchInlineSnapshot(`
+      "Exit code: 0
+
+      Command output:
+
+      ./a.txt
+
+      \`rg\` exited 2, and the output does not show its error: rg: nodir: No such file or directory (os error 2)
+      2 more failed with an error the output does not show.
+
+      Duration: 0 ms"
+    `);
+  });
+
   it("names what the call's apps sent besides their data, and how many more", () => {
     expect(
       renderedText({

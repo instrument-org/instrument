@@ -2540,8 +2540,8 @@ export namespace SessionMessageDataPart {
    * What the conversation's agent remembers about the user, on a chat's
    * user message when memory changed since the chat was last told: the
    * whole of it the first time, and after that only what was saved,
-   * corrected, or forgotten since. Each memory is its first line, the chat
-   * it was learned in, and when. Diff cadence: attached only on a change.
+   * corrected, or forgotten since. Each memory is its text on one line, the
+   * chat it was learned in, and when. Diff cadence: attached only on a change.
    * `sentAt` is what "when" is measured from.
    */
   const MemoryDataPartSchema = z.object({
@@ -2557,7 +2557,7 @@ export namespace SessionMessageDataPart {
         /** The title of the chat it was learned in, when a chat saved it. */
         from: z.string().optional(),
         name: z.string(),
-        /** The first line, cut to a note's width; the whole is read by name. */
+        /** The whole memory on one line; only a file longer than a save allows is cut. */
         text: z.string(),
       }),
     ),

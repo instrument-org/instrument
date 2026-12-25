@@ -769,9 +769,8 @@ const viewing: SessionMessageDataPart.ViewContextDataPart = {
 // A long chat before the job
 
 /**
- * What the person keeps in memory. A whole memory note lists each one's first
- * line, and a long chat carries one note from every window it rolled over
- * into.
+ * What the person keeps in memory. A whole memory note lists each one whole,
+ * and a long chat carries one note from every window it rolled over into.
  */
 const MEMORIES = [
   [

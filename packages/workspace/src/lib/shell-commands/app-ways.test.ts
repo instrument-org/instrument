@@ -17,7 +17,7 @@ import { recordConnection, recordHostsAnswered } from "../apps/connection";
 import { otherWays, reachFor } from "../apps/reach";
 import { dispatch } from "../capabilities/dispatch";
 import { capabilityContexts } from "../capabilities/context";
-import { loadApp, localAppsStore } from "../apps/store";
+import { listWays, loadApp, localAppsStore } from "../apps/store";
 import { addWay } from "../apps/set-up";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
@@ -402,10 +402,9 @@ describe("one app with several ways", () => {
     expect((await localAppsStore()).get("way/plotwise.api")).not.toHaveProperty(
       "guide",
     );
-    expect((await loadApp("plotwise"))._unsafeUnwrap()).toMatchObject({
-      name: "Plotwise",
-      ways: ["api"],
-    });
+    expect(await listWays()).toMatchObject([
+      { name: "Plotwise", slug: "plotwise.api" },
+    ]);
 
     const refused = [];
     for (const slug of ["plotwise.site", "plotwise.tools", "nowhere.api"]) {
@@ -441,7 +440,9 @@ describe("one app with several ways", () => {
     ).toHaveLength(1);
     updates.mockRestore();
     // What is set up stays.
-    expect((await loadApp("plotwise"))._unsafeUnwrap().ways).toEqual(["api"]);
+    expect((await listWays()).map(({ slug }) => slug)).toEqual([
+      "plotwise.api",
+    ]);
   });
 
   it("says when naming an account leaves two connections signed in as different ones", async () => {

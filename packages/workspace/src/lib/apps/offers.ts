@@ -1,9 +1,8 @@
 import { ownWayId } from "./app-ways";
 import { catalogApi, catalogEntryForApp } from "./catalog";
 import { listedWay } from "./set-up";
-import { entrySignsInDirectly } from "./site";
 import { type AppInfo } from "./store";
-import { catalogWayIn } from "./way-in";
+import { catalogSignInKind, catalogWayIn } from "./way-in";
 
 /** A connection an app's page can add beside the one it has (`addWay`). */
 export interface AppOffer {
@@ -39,9 +38,15 @@ export function appOffers({
   }
   const api = catalogApi(entry);
   const offers: AppOffer[] = [];
-  if (ownWayId(manifest) === undefined && entrySignsInDirectly(entry)) {
-    const { kind } = catalogWayIn(entry);
-    offers.push({ id: kind === "api" ? "api" : "tools", kind: "sign-in" });
+  const wayIn = catalogWayIn(entry);
+  if (
+    ownWayId(manifest) === undefined &&
+    catalogSignInKind(wayIn) === "sign-in"
+  ) {
+    offers.push({
+      id: wayIn.kind === "api" ? "api" : "tools",
+      kind: "sign-in",
+    });
   }
   if (api?.adds !== undefined) {
     offers.push({

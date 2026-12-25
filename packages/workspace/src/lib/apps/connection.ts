@@ -3,7 +3,6 @@ import {
   noSignInInBrowser,
   WEB_APP_NOT_SIGNED_IN,
   WEB_APP_UNCHECKED,
-  WEB_APP_UNMARKED,
 } from "../../model-text/commands/app-command";
 import { SignInCookieSiteSchema } from "../../schemas/session/message-data-part";
 import { TOOL_NAMES } from "../../tools/name";
@@ -171,7 +170,6 @@ export function describeConnection(
     direct = false,
     nextSteps = true,
     noSignInAt,
-    role = "chat",
     site,
     web = false,
   }: {
@@ -181,23 +179,20 @@ export function describeConnection(
     nextSteps?: boolean;
     /** A web app's address, where the browser keeps nothing for its sites (`webSignInStanding`). */
     noSignInAt?: string;
-    role?: "chat" | "task";
     site?: { slug: string; url: string };
     web?: boolean;
   } = {},
 ): string {
-  // What to run next, for the chat alone: a task neither tests nor connects.
-  const next = (step: string) =>
-    nextSteps && role === "chat" ? ` (${step})` : "";
+  const next = (step: string) => (nextSteps ? ` (${step})` : "");
   // A web app's sign-in may already be there, unsaid: the site says, unless
   // the browser has nothing for it.
   if (web && webSignInUnchecked(connection)) {
-    if (nextSteps && role === "chat") {
-      return noSignInAt === undefined
-        ? WEB_APP_NOT_SIGNED_IN
-        : `not signed in on this computer. ${noSignInInBrowser(noSignInAt)}`;
+    if (!nextSteps) {
+      return WEB_APP_UNCHECKED;
     }
-    return nextSteps ? WEB_APP_UNMARKED : WEB_APP_UNCHECKED;
+    return noSignInAt === undefined
+      ? WEB_APP_NOT_SIGNED_IN
+      : `not signed in on this computer. ${noSignInInBrowser(noSignInAt)}`;
   }
   if (!connection) {
     return `not connected${next("run `instrument app test`")}`;
@@ -234,7 +229,7 @@ export function describeConnection(
         connection.site?.state !== "signed-out"
       ) {
         return lapsedSignInOnSite({
-          nextSteps: nextSteps && role === "chat",
+          nextSteps,
           seen: connection.site?.state,
           site: site.url,
           slug: site.slug,

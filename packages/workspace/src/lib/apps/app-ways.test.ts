@@ -95,7 +95,13 @@ const TOOLS_VALUE = {
 /** The ways each app is listed with. */
 async function listed() {
   const { apps: found } = await listApps();
-  return Object.fromEntries(found.map(({ slug, ways }) => [slug, ways ?? []]));
+  const ways = (await listWays()).map(({ slug }) => splitWay(slug));
+  return Object.fromEntries(
+    found.map(({ slug }) => [
+      slug,
+      ways.flatMap(({ app, way }) => (app === slug ? way : [])),
+    ]),
+  );
 }
 
 const wayKeys = async () => [...(await appsStore()).entries("way/").keys()];

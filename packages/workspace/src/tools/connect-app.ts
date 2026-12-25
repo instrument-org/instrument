@@ -22,7 +22,6 @@ import {
 } from "../lib/apps/credential-origin";
 import { connectionAsMacosSays } from "../lib/apps/mac-app";
 import {
-  AppSlugSchema,
   type LocalMcpAppManifest,
   type WebAppManifest,
 } from "../lib/apps/manifest";
@@ -643,8 +642,8 @@ async function notLookedAt(
 
 /**
  * Asks whether an app's saved key may go to further addresses of its
- * service. Nothing of the app's connection moves with the ask or with either
- * answer: the key goes on working where it does.
+ * service. Where the app's connection stands does not change with the ask or
+ * with either answer: the key goes on working where it does.
  */
 async function askForAddresses(
   requested: string,
@@ -652,12 +651,11 @@ async function askForAddresses(
 ): Promise<ConnectAppResult> {
   const named = await loadApp(requested);
   // An app reached by its tools has its key on the API beside them.
-  const loaded =
-    named.isOk() &&
-    named.value.manifest.type !== "api" &&
-    named.value.ways?.includes("api")
-      ? await loadApp(waySlug(AppSlugSchema.parse(named.value.slug), "api"))
+  const api =
+    named.isOk() && named.value.manifest.type !== "api"
+      ? await loadApp(waySlug(named.value.slug, "api"))
       : named;
+  const loaded = api.isOk() ? api : named;
   if (loaded.isErr()) {
     return {
       hosts: addresses,

@@ -2418,7 +2418,6 @@ exports[`the exported text constants > appCommand 1`] = `
   "WEB_APPS_UNCHECKED": "For a web app marked not checked on this computer yet, the user may already be signed in on its site in Instrument's browser.",
   "WEB_APP_NOT_SIGNED_IN": "not checked on this computer yet. Open its site in a tab and look: if it loads signed in, call connect_app with it in \`signedIn\`, which records that and shows no card, and carry on there; if it loads signed out, ask with connect_app",
   "WEB_APP_UNCHECKED": "not checked on this computer yet",
-  "WEB_APP_UNMARKED": "not checked on this computer yet: the user may already be signed in on the site in Instrument's browser",
 }
 `;
 

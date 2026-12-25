@@ -40,15 +40,10 @@ export const WEB_APP_UNCHECKED = "not checked on this computer yet";
 export const WEB_APPS_UNCHECKED = `For a web app marked ${WEB_APP_UNCHECKED}, the user may already be signed in on its site in ${APP_NAME}'s browser.`;
 
 /**
- * The same for a task: where it stands, leaving what to do about it to the
- * work that needs the app.
- */
-export const WEB_APP_UNMARKED = `${WEB_APP_UNCHECKED}: the user may already be signed in on the site in ${APP_NAME}'s browser`;
-
-/**
- * The same, for the chat about to use it: nothing sees a session in the
- * browser, so the page the site loads says whether the user is signed in,
- * and a card is for a site that loads signed out.
+ * A web app with no sign-in recorded on this computer, to a chat about to use
+ * it: nothing sees a session in the browser, so the page the site loads says
+ * whether the user is signed in, and a card is for a site that loads signed
+ * out.
  */
 export const WEB_APP_NOT_SIGNED_IN = `not checked on this computer yet. Open its site in a tab and look: if it loads signed in, call ${TOOL_NAMES.connectApp} with it in \`signedIn\`, which records that and shows no card, and carry on there; if it loads signed out, ask with ${TOOL_NAMES.connectApp}`;
 

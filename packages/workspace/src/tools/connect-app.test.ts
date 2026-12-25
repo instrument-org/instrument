@@ -184,10 +184,8 @@ describe("connect_app", () => {
     expect(await consumeSetupChanges(turn)).toEqual([
       expect.objectContaining({ kind: "app", name: "Asana" }),
     ]);
-    expect((await loadApp("asana"))._unsafeUnwrap()).toMatchObject({
-      manifest: { type: "mcp" },
-      ways: ["api"],
-    });
+    expect((await loadApp("asana"))._unsafeUnwrap().manifest.type).toBe("mcp");
+    expect((await loadApp("asana.api"))._unsafeUnwrap().slug).toBe("asana.api");
   });
 
   it("says why an API whose service bars keys is not set up", async () => {
@@ -664,10 +662,8 @@ describe("connect_app for a service by its names", () => {
         { kind: "key", slug: "asana.api", state: "asked" },
       ],
     });
-    expect((await loadApp("asana"))._unsafeUnwrap()).toMatchObject({
-      manifest: { type: "mcp" },
-      ways: ["api"],
-    });
+    expect((await loadApp("asana"))._unsafeUnwrap().manifest.type).toBe("mcp");
+    expect((await loadApp("asana.api"))._unsafeUnwrap().slug).toBe("asana.api");
   });
 
   it("leaves a connected app as it is while another connection beside it is asked for and turned down", async () => {

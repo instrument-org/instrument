@@ -31,7 +31,7 @@ import {
 import { lookupAppKeys } from "./credential-origin";
 import { recordConnection } from "./connection";
 import { appOffers } from "./offers";
-import { loadApp, readAppGuide } from "./store";
+import { listWays, loadApp, readAppGuide } from "./store";
 import { runAppTest } from "./test-app";
 import { AppSlugSchema, manifestHash } from "./manifest";
 import { wayReference } from "./way-reference";
@@ -533,7 +533,7 @@ describe("addWay", () => {
       wrote: true,
     });
     const app = (await loadApp("plotwise"))._unsafeUnwrap();
-    expect(app.ways).toBeUndefined();
+    expect(await listWays()).toEqual([]);
     expect(app.manifest).toMatchObject({ account: "Elm Street", url: API });
     expect(await readAppGuide(app.slug)).toContain(
       "PUT /plots/<number>/reminder",

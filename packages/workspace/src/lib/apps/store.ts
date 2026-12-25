@@ -130,8 +130,6 @@ export interface AppInfo {
   name: string;
   /** The app's own slug, or the app's with one of its ways (`app-ways.ts`). */
   slug: AppSlug;
-  /** The ids of its further ways, where it is an app with any. */
-  ways?: string[];
 }
 
 interface AppLoadError {
@@ -429,7 +427,6 @@ export async function listApps(): Promise<{
     ...local.entries(APP_PREFIX),
     ...workspace.entries(APP_PREFIX),
   ]);
-  const named = wayNames(stores);
   for (const [key, raw] of entries) {
     const slug = key.slice(APP_PREFIX.length);
     const value = appValueOf(raw);
@@ -439,7 +436,7 @@ export async function listApps(): Promise<{
     }
     const read = readValue(slug, value);
     if (read.kind === "app") {
-      apps.push(appInfoOf(stores, value.name, read.app, named));
+      apps.push(appInfoOf(stores, value.name, read.app));
     } else if (read.kind === "invalid") {
       invalid.push({ message: read.message, slug });
     }
@@ -463,11 +460,7 @@ function wayNames({ local, workspace }: AppStores): string[] {
 }
 
 /** An app's further ways, each as an app is listed, of those `named`. */
-function waysOf(
-  stores: AppStores,
-  app: string,
-  named = wayNames(stores),
-): AppInfo[] {
+function waysOf(stores: AppStores, app: string, named: string[]): AppInfo[] {
   return named.flatMap((name) => {
     if (splitWay(name).app !== app) {
       return [];
@@ -475,7 +468,7 @@ function waysOf(
     const value = valueIn(stores, holding(stores, name), name);
     const read = value && readValue(name, value);
     return read?.kind === "app"
-      ? [appInfoOf(stores, value?.name ?? app, read.app, named)]
+      ? [appInfoOf(stores, value?.name ?? app, read.app)]
       : [];
   });
 }
@@ -1371,20 +1364,10 @@ export async function appFingerprint(slug: AppSlug): Promise<string> {
     .digest("base64url");
 }
 
-/** An app, or a way read as one, as it is listed; `named` is every way's name. */
-function appInfoOf(
-  stores: AppStores,
-  name: string,
-  app: AppFile,
-  named?: string[],
-): AppInfo {
+/** An app, or a way read as one, as it is listed. */
+function appInfoOf(stores: AppStores, name: string, app: AppFile): AppInfo {
   const isWay = splitWay(app.id).way !== undefined;
   const isLocal = holding(stores, app.id) === stores.local;
-  const ways = isWay
-    ? []
-    : waysOf(stores, app.id, named).flatMap(
-        ({ slug }) => splitWay(slug).way ?? [],
-      );
   return {
     ...(isLocal && { local: true as const }),
     manifest: app.manifest,
@@ -1395,7 +1378,6 @@ function appInfoOf(
       neverConnected: true as const,
     }),
     slug: app.id,
-    ...(ways.length > 0 && { ways }),
   };
 }
 

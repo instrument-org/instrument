@@ -2096,7 +2096,7 @@ export namespace SessionMessageDataPart {
 
   /** The page the window's browser shows: its address and title, what is selected on it, and where the cursor is. */
   const ViewedPageSchema = z.object({
-    /** Where the user's cursor is on the page: the focused control, described. */
+    /** Where the user's cursor is on the page: the focused text field, described. */
     focus: z.string().optional(),
     selection: z.string().optional(),
     /** The tab on screen, by its id. */

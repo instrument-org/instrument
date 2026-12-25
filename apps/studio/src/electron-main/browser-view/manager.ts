@@ -449,7 +449,7 @@ export interface BrowserViewManager {
   // Resolves once the document a guest's main frame is loading is ready to
   // read, at once for a guest not loading one, after `waitMs` at most.
   pageLoaded: (targetId: BrowserTargetId, waitMs: number) => Promise<void>;
-  // What is selected in a guest's page and the control its cursor is in,
+  // What is selected in a guest's page and the text field its cursor is in,
   // in whichever frame they are, for a message sent beside it; undefined
   // for a guest that is not up or did not answer.
   readPageWords: (targetId: BrowserTargetId) => Promise<PageWords | undefined>;

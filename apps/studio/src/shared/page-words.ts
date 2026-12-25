@@ -5,10 +5,13 @@ const SELECTION_MAX = 2000;
 
 /**
  * Runs in a frame of the page: what is selected and where the cursor is. The
- * focused control is described by what any page says about itself (its role
+ * focused text field is described by what any page says about itself (its role
  * or tag, its label or placeholder, and the words around the caret when it
- * holds text), never by knowing the site. A frame whose cursor is in a frame
- * below it describes nothing, since that frame describes its own.
+ * holds text), never by knowing the site. A focused element that takes no
+ * typing describes nothing, and neither does a field of type password or one
+ * whose `autocomplete` names a password, as a site's Show password leaves it.
+ * A frame whose cursor is in a frame below it describes nothing, since that
+ * frame describes its own.
  */
 export const READ_PAGE_WORDS = `(() => {
   const fold = (words) => String(words ?? "").replace(/\\s+/g, " ").trim();
@@ -16,9 +19,16 @@ export const READ_PAGE_WORDS = `(() => {
     const el = document.activeElement;
     if (!el || el === document.body || el === document.documentElement) return "";
     if (el.tagName === "IFRAME" || el.tagName === "FRAME") return "";
+    // A control inside an editor is editable content too, and keeps its own type.
+    const isEditor =
+      el.isContentEditable && !el.matches("button, input, select, textarea");
+    const isTextField =
+      isEditor || /^(email|number|search|tel|text|textarea|url)$/.test(el.type);
+    const isPassword = /(current|new)-password/i.test(el.getAttribute("autocomplete"));
+    if (!isTextField || isPassword) return "";
     const kind =
       el.getAttribute("role") ||
-      (el.isContentEditable ? "editor" : el.tagName.toLowerCase());
+      (isEditor ? "editor" : el.tagName.toLowerCase());
     const label = fold(
       el.getAttribute("aria-label") ||
         el.getAttribute("placeholder") ||
@@ -29,7 +39,7 @@ export const READ_PAGE_WORDS = `(() => {
     );
     let around = "";
     const selection = window.getSelection();
-    if (el.isContentEditable && selection && selection.rangeCount > 0) {
+    if (isEditor && selection && selection.rangeCount > 0) {
       const range = selection.getRangeAt(0);
       const block = range.startContainer.nodeType === 3 ? range.startContainer.parentElement : range.startContainer;
       around = fold(block && block.innerText).slice(0, 160);
@@ -38,7 +48,9 @@ export const READ_PAGE_WORDS = `(() => {
     }
     return (
       "the " + kind + (label ? ' "' + label.slice(0, 80) + '"' : "") +
-      (around ? ", at the line \u201C" + around + "\u201D" : ", which is empty")
+      (around
+        ? ", at the line \u201C" + around + "\u201D"
+        : isEditor && fold(el.innerText) ? "" : ", which is empty")
     );
   };
   return {
@@ -62,16 +74,16 @@ export interface FrameRead {
   raw: unknown;
 }
 
-/** What a message can refer to on the page: the selection and the control the cursor is in. */
+/** What a message can refer to on the page: the selection and the text field the cursor is in. */
 export interface PageWords {
   focus?: string;
   selection?: string;
 }
 
 /**
- * The selection and the cursor's control of a page from what each of its
+ * The selection and the cursor's text field of a page from what each of its
  * frames read: the frame with the keyboard first, then the page's own, then
- * the rest in order. A control in a frame below the main one says which
+ * the rest in order. A field in a frame below the main one says which
  * site's frame it is in.
  */
 export function pageWordsOfFrames(frames: readonly FrameRead[]): PageWords {

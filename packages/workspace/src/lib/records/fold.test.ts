@@ -150,6 +150,14 @@ describe("foldChat", () => {
       [messageId(3), 0],
     ]);
     expect(session?.rollover?.after).toBe(messageId(1));
+    // They can still be looked back at, so they have writers.
+    expect([...(session?.writtenBy.keys() ?? [])].toSorted()).toEqual([
+      messageId(1),
+      messageId(2),
+      messageId(3),
+      messageId(4),
+      partId(2),
+    ]);
   });
 
   it("keeps the newest rollover, stop and sites", () => {
@@ -549,6 +557,16 @@ describe("ChatFold", () => {
         { t: "retract", seq: 4, at: at(4), messages: [messageId(9)] },
         messageRecord(5, user(2)),
         { t: "sites", seq: 6, at: at(6), visited: ["example.com"] },
+        messageRecord(7, user(3)),
+        // The same part, of another message.
+        partRecord(8, text(3, 1, "hello from here")),
+        {
+          t: "retract",
+          seq: 9,
+          at: at(9),
+          messages: [messageId(2), messageId(3)],
+          edited: messageId(2),
+        },
       ]),
       log(DEVICE_B, [
         header(0, {
@@ -575,6 +593,7 @@ describe("ChatFold", () => {
 
     for (let round = 0; round < 50; round++) {
       const fold = new ChatFold();
+      const handedOver: [FoldedChat, FoldedChat][] = [];
       const delivered = new Map(files.map(({ name }) => [name, 0]));
       while ([...delivered].some(([name, size]) => size < sizeOf(name))) {
         const { bytes, name } = random.pick(files);
@@ -586,16 +605,20 @@ describe("ChatFold", () => {
         const from = random.int(0, fold.cursor(name).offset);
         fold.add(name, bytes.subarray(from, size), from);
 
-        expect(fold.chat()).toEqual(
-          foldChat(
-            files.map((each) => ({
-              ...each,
-              bytes: each.bytes.subarray(0, delivered.get(each.name)),
-            })),
-          ),
+        const wholly = foldChat(
+          files.map((each) => ({
+            ...each,
+            bytes: each.bytes.subarray(0, delivered.get(each.name)),
+          })),
         );
+        expect(fold.chat()).toEqual(wholly);
+        handedOver.push([fold.chat(), wholly]);
       }
       expect(fold.chat()).toEqual(foldChat(files));
+      // What it handed over before is as it was then.
+      for (const [chat, wholly] of handedOver) {
+        expect(chat).toEqual(wholly);
+      }
     }
 
     function sizeOf(name: string) {

@@ -21,7 +21,7 @@ export function inRunOrder(
     writtenBy,
   }: {
     deviceAsks: readonly DeviceAsk[] | undefined;
-    writtenBy: ReadonlyMap<string, DeviceId>;
+    writtenBy: Pick<ReadonlyMap<string, DeviceId>, "get">;
   },
 ): SessionMessage.WithParts[] {
   const asks = (deviceAsks ?? []).flatMap((each) => {
@@ -82,7 +82,7 @@ export function inRunOrder(
  */
 function runsOf(
   messages: readonly SessionMessage.WithParts[],
-  writtenBy: ReadonlyMap<string, DeviceId>,
+  writtenBy: Pick<ReadonlyMap<string, DeviceId>, "get">,
 ): Map<StoreId.Message, { ask?: string; message?: StoreId.Message }> {
   const openers = new Map<
     DeviceId | undefined,

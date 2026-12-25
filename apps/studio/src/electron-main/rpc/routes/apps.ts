@@ -1509,6 +1509,10 @@ function keptKeys(
  * wrote the manifest and asked, and a green test is what turns the keys into
  * a connection. The agent hears the outcome, never a key. A key left out
  * stays the one already saved.
+ *
+ * One given over a key already saved is tested first, and a key the service
+ * refuses replaces nothing, so a bad paste leaves the app as it was and only
+ * the card or page it was pasted on says so.
  */
 const setCredential = base
   .input(
@@ -1523,6 +1527,17 @@ const setCredential = base
       slug: AppSlugSchema,
     }),
   )
+  .output(
+    z.object({
+      /**
+       * `refused` and `failed` kept the saved key in place of the one given,
+       * and `refused-again` is the first of them where the service had
+       * refused the saved one too. `saved` keeps the one given, whether or
+       * not its test connected the app, which the app's connection says.
+       */
+      outcome: z.enum(["failed", "refused", "refused-again", "saved"]),
+    }),
+  )
   .handler(async ({ errors, input, signal }) => {
     // A key is approved for the origin the card showed, and goes nowhere
     // else: a manifest pointed elsewhere later asks again.
@@ -1535,35 +1550,66 @@ const setCredential = base
     if (loaded.isErr()) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
-    requireKeepable(loaded.value.manifest, input.keys);
-    const asked = otherKeyHosts(input.slug, loaded.value.manifest);
+    const { manifest, manifestHash } = loaded.value;
+    requireKeepable(manifest, input.keys);
+    const asked = otherKeyHosts(input.slug, manifest);
     if (asked.some((host) => !input.hosts.includes(host))) {
       await appChanged(input.slug);
       throw errors.API_ERROR({
         message: `The app now sends its key to ${asked.join(" and ")} too. Check the new address before going on.`,
       });
     }
+    const replaces = getAppCredentials(input.slug).some((saved) =>
+      input.keys.some(({ label }) => label === saved.label),
+    );
+    const tried = replaces
+      ? await runAppTest({
+          signal: signal ?? AbortSignal.timeout(60_000),
+          slug: input.slug,
+          trying: input.keys,
+        })
+      : undefined;
+    if (tried !== undefined) {
+      const wasRefused =
+        (await readConnection(input.slug))?.keyRefused === true;
+      if (tried.keyRefused) {
+        return { outcome: wasRefused ? "refused-again" : "refused" } as const;
+      }
+      // One that could not be tested replaces only a key known not to work.
+      // The test took a moment, and the manifest is the agent's to rewrite.
+      const now = await loadApp(input.slug);
+      if (
+        (!tried.passed && !wasRefused) ||
+        now.isErr() ||
+        now.value.manifestHash !== manifestHash
+      ) {
+        return { outcome: "failed" } as const;
+      }
+    }
     if (input.chatId !== undefined) {
       await waitInChat(input.slug, input.chatId);
     }
     setAppCredentials(input.slug, keptKeys(input.keys, input.origin, asked));
     await forgetAccount(input.slug);
-    const report = await runAppTest({
-      signal: signal ?? AbortSignal.timeout(60_000),
-      slug: input.slug,
-    });
+    const report = tried?.passed
+      ? tried
+      : await runAppTest({
+          signal: signal ?? AbortSignal.timeout(60_000),
+          slug: input.slug,
+        });
     if (report.passed) {
       await appChanged(input.slug, {
         detail: "the key was tested and works",
         event: "connected",
       });
-      return;
+      return { outcome: "saved" } as const;
     }
     const failure = report.checks.find((check) => check.status === "fail");
     await appChanged(input.slug, {
       detail: failure?.detail.split("\n")[0],
       event: "failed",
     });
+    return { outcome: "saved" } as const;
   });
 
 /**

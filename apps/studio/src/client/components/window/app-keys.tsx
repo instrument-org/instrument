@@ -2,7 +2,7 @@ import { displayLocale } from "@/client/lib/display-locale";
 import { Button } from "@/client/components/ui/button";
 import { Input } from "@/client/components/ui/input";
 import { Destination } from "@/client/components/window/connect-destination";
-import { type AppKey } from "@/client/components/window/key-form";
+import { type AppKey, KeptOldKey } from "@/client/components/window/key-form";
 import { PageSection } from "@/client/components/window/page-section";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
@@ -108,11 +108,7 @@ function SavedKey({
     <div className="flex flex-col gap-2 px-4 py-3">
       <span className="text-sm">{label}</span>
       {outcome === "refused" || outcome === "failed" ? (
-        <p className="text-xs text-error-700 dark:text-error-300">
-          {outcome === "refused"
-            ? `${name} didn’t accept this key, so Instrument kept the old one.`
-            : "Instrument couldn’t check this key, so it kept the old one."}
-        </p>
+        <KeptOldKey name={name} outcome={outcome} />
       ) : null}
       <Destination origin={origin}>Instrument sends this key to</Destination>
       <div className="flex items-center gap-2">

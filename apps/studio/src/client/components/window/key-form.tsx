@@ -140,8 +140,16 @@ export function KeyForm({
     </Button>
   );
   const [only] = keys;
+  const outcome = setCredential.data?.outcome;
   return (
     <div className="flex flex-col gap-2">
+      {outcome === "refused" || outcome === "failed" ? (
+        <KeptOldKey
+          areSeveral={keys.length > 1}
+          name={name}
+          outcome={outcome}
+        />
+      ) : null}
       {keys.length > 1 ? (
         <div className="flex flex-col gap-2.5">
           {keys.map((key, index) => (
@@ -165,6 +173,29 @@ export function KeyForm({
         <div className="flex flex-wrap gap-2">{alongside}</div>
       ) : null}
     </div>
+  );
+}
+
+/** That a key given over a saved one was not kept, and why. */
+export function KeptOldKey({
+  areSeveral = false,
+  name,
+  outcome,
+}: {
+  /** Whether the app takes several keys. */
+  areSeveral?: boolean;
+  name: string;
+  outcome: "failed" | "refused";
+}) {
+  const [given, saved] = areSeveral
+    ? ["these keys", "ones"]
+    : ["this key", "one"];
+  return (
+    <p className="text-xs text-error-700 dark:text-error-300">
+      {outcome === "refused"
+        ? `${name} didn’t accept ${given}, so Instrument kept the old ${saved}.`
+        : `Instrument couldn’t check ${given}, so it kept the old ${saved}.`}
+    </p>
   );
 }
 

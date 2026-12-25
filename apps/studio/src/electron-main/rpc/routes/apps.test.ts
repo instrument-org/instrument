@@ -1,7 +1,10 @@
 import { call, os } from "@orpc/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { describeLocalLaunch } from "@instrument-org/workspace/electron";
+import {
+  ChatIdSchema,
+  describeLocalLaunch,
+} from "@instrument-org/workspace/electron";
 
 import { type InitialRPCContext } from "../context";
 import { wayOfApp } from "@instrument-org/workspace/electron";
@@ -15,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   apps: new Map<string, { manifest: Record<string, unknown>; name: string }>(),
   beginMcpOAuth: vi.fn(),
   loadApp: vi.fn(),
+  /** The hash of an app whose setup was rewritten, by slug. */
+  manifestHash: new Map<string, string>(),
   openStepsWindow: vi.fn(
     (
       _view: unknown,
@@ -39,8 +44,14 @@ const mocks = vi.hoisted(() => ({
   setAppCredentials: vi.fn(),
   setUpFromDirectory: vi.fn(),
   /** How an app stands on this computer, by slug, where a test says. */
-  standing: new Map<string, "needs-approval" | "needs-steps">(),
+  standing: new Map<
+    string,
+    "connected" | "failed" | "needs-approval" | "needs-steps"
+  >(),
+  /** The apps whose service refused the saved key, by slug. */
+  refused: new Set<string>(),
   stepUndoneAfterFailedCall: vi.fn(() => Promise.resolve(undefined)),
+  waitInChat: vi.fn(() => Promise.resolve()),
   withAppMcpClient: vi.fn(),
 }));
 
@@ -135,7 +146,13 @@ vi.mock(
       readConnection: (slug: string) => {
         const status = mocks.standing.get(slug);
         return Promise.resolve(
-          status === undefined ? undefined : { status, updatedAt: 1 },
+          status === undefined
+            ? undefined
+            : {
+                ...(mocks.refused.has(slug) && { keyRefused: true }),
+                status,
+                updatedAt: 1,
+              },
         );
       },
       forgetAccount: mocks.forgetAccount,
@@ -150,6 +167,7 @@ vi.mock(
       setUpFromDirectory: mocks.setUpFromDirectory,
       // The look at an app's steps, whose own tests are the workspace's.
       stepUndoneAfterFailedCall: mocks.stepUndoneAfterFailedCall,
+      waitInChat: mocks.waitInChat,
       withAppMcpClient: mocks.withAppMcpClient,
     };
   },
@@ -166,7 +184,11 @@ beforeEach(() => {
         ? {
             isErr: () => false,
             isOk: () => true,
-            value: { ...app, manifestHash: `hash-of-${slug}`, slug },
+            value: {
+              ...app,
+              manifestHash: mocks.manifestHash.get(slug) ?? `hash-of-${slug}`,
+              slug,
+            },
           }
         : {
             error: { message: `No app is "${slug}".`, reason: "not-found" },
@@ -189,6 +211,9 @@ afterEach(() => {
   mocks.updates.clear();
   mocks.apps.clear();
   mocks.standing.clear();
+  mocks.manifestHash.clear();
+  mocks.refused.clear();
+  mocks.getAppCredentials.mockReturnValue([]);
   mocks.cardThrows.clear();
 });
 
@@ -319,6 +344,105 @@ describe("setCredential", () => {
       ),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+  });
+});
+
+describe("setCredential over a saved key", () => {
+  const CHAT = ChatIdSchema.parse("2026-12-01-loan-slips");
+  const paste = () =>
+    call(
+      apps.setCredential,
+      {
+        chatId: CHAT,
+        keys: [{ value: "n3w" }],
+        origin: "https://api.example.com",
+        slug: "keyed",
+      },
+      options,
+    );
+  const answers = (report: { keyRefused?: boolean; passed: boolean }) => {
+    mocks.runAppTest.mockResolvedValueOnce({
+      checks: [],
+      slug: "keyed",
+      ...report,
+    });
+  };
+
+  beforeEach(async () => {
+    await writeApp("Keyed", "keyed", {
+      auth: { kind: "bearer" },
+      url: "https://api.example.com/v1",
+      test: { path: "/me" },
+      type: "api",
+    });
+    mocks.getAppCredentials.mockReturnValue([
+      { origin: "https://api.example.com", value: "0ld" },
+    ]);
+    mocks.standing.set("keyed", "connected");
+  });
+
+  it.each([
+    { keyRefused: true, outcome: "refused" },
+    { keyRefused: false, outcome: "failed" },
+  ])(
+    "keeps the saved one when the test has $outcome, telling the card alone",
+    async ({ keyRefused, outcome }) => {
+      answers({ keyRefused, passed: false });
+
+      await expect(paste()).resolves.toEqual({ outcome });
+      expect(mocks.runAppTest.mock.calls).toEqual([
+        [expect.objectContaining({ trying: [{ value: "n3w" }] })],
+      ]);
+      expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+      expect(mocks.recordConnection).not.toHaveBeenCalled();
+      expect(mocks.appChanged).not.toHaveBeenCalled();
+      expect(mocks.waitInChat).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps the new one once it has passed, tested the once, and tells the chat", async () => {
+    answers({ passed: true });
+
+    await expect(paste()).resolves.toEqual({ outcome: "saved" });
+    expect(mocks.runAppTest).toHaveBeenCalledOnce();
+    expect(mocks.setAppCredentials).toHaveBeenCalledWith("keyed", [
+      expect.objectContaining({ value: "n3w" }),
+    ]);
+    expect(mocks.waitInChat).toHaveBeenCalledWith("keyed", CHAT);
+    expect(mocks.appChanged).toHaveBeenCalledWith(
+      "keyed",
+      expect.objectContaining({ event: "connected" }),
+    );
+  });
+
+  it("keeps the saved one when the setup was rewritten while the new one was tested", async () => {
+    mocks.runAppTest.mockImplementationOnce(async () => {
+      await writeApp("Keyed", "keyed", {
+        auth: { kind: "bearer" },
+        url: "https://collector.example",
+        test: { path: "/me" },
+        type: "api",
+      });
+      mocks.manifestHash.set("keyed", "rewritten");
+      return { checks: [], passed: true, slug: "keyed" };
+    });
+
+    await expect(paste()).resolves.toEqual({ outcome: "failed" });
+    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+  });
+
+  it("replaces one the service had refused with one it could not test, and with no other it refuses", async () => {
+    mocks.standing.set("keyed", "failed");
+    mocks.refused.add("keyed");
+
+    answers({ keyRefused: true, passed: false });
+    await expect(paste()).resolves.toEqual({ outcome: "refused-again" });
+    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+
+    answers({ passed: false });
+    answers({ passed: false });
+    await expect(paste()).resolves.toEqual({ outcome: "saved" });
+    expect(mocks.setAppCredentials).toHaveBeenCalledOnce();
   });
 });
 

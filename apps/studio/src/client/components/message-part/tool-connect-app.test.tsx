@@ -847,6 +847,31 @@ describe("a web app's row", () => {
   });
 });
 
+describe("a key pasted over a saved one", () => {
+  it.each([
+    [
+      "refused",
+      "Outlook didn’t accept this key, so Instrument kept the old one.",
+    ],
+    ["failed", "Instrument couldn’t check this key, so it kept the old one."],
+  ])("says the old one was kept when %s", async (outcome, line) => {
+    mocks.apps.mockResolvedValue(outlook({ status: "needs-key" }));
+    mocks.setCredential.mockResolvedValue({ outcome });
+    renderCard(undefined, {
+      kind: "key",
+      name: "Outlook",
+      slug: "outlook",
+      state: "asked",
+    });
+
+    const field = await screen.findByLabelText("Outlook key");
+    fireEvent.change(field, { target: { value: "n3w" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(line)).toBeTruthy();
+    expect(field).toHaveProperty("value", "");
+  });
+});
+
 describe("a web app's row while the chat waits on it", () => {
   /** The chat's sign-in for Outlook as this computer wrote it. */
   const outlookAsk = (live: boolean) => ({

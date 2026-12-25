@@ -17,6 +17,7 @@ import {
   type ToolName,
   type Turn,
   type TurnStep,
+  splitWay,
 } from "@instrument-org/workspace/client";
 import { shownName, OUR_MODELS } from "@instrument-org/shared";
 import { BrainIcon } from "@phosphor-icons/react/Brain";
@@ -185,7 +186,7 @@ export function RowLine({
  * arrives. Those already there when the row is drawn stay put.
  */
 export function Badges({
-  apps,
+  apps: reached,
   files = [],
   imageModels = [],
   moreSites = 0,
@@ -202,6 +203,7 @@ export function Badges({
 }) {
   const isReduced = useReducedMotion();
   const appsBySlug = useAppsBySlug();
+  const apps = appsReached(reached);
   // Files are put in kinds again once Material's icons arrive.
   useMaterialFileIconSprite();
   // A site of an app the row reached is left to the app's mark, which
@@ -429,6 +431,11 @@ function StepMark({
   );
 }
 
+/** The apps some calls reached, each once, whichever of its connections (`asana.api`) each went through. */
+function appsReached(names: readonly string[]): string[] {
+  return [...new Set(names.map((name) => splitWay(name).app))];
+}
+
 /**
  * The app whose logo leads a step's line, the first it reached, and the rest,
  * which stay after its words. None leads a line whose mark says something of
@@ -436,10 +443,11 @@ function StepMark({
  * doesn't know, which has no logo.
  */
 function useLeadApp(
-  apps: readonly string[],
+  reached: readonly string[],
   isMarkTaken: boolean,
 ): { lead: string | undefined; rest: readonly string[] } {
   const appsBySlug = useAppsBySlug();
+  const apps = appsReached(reached);
   const [first] = apps;
   return isMarkTaken || first === undefined || !appsBySlug.has(first)
     ? { lead: undefined, rest: apps }

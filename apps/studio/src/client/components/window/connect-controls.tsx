@@ -11,6 +11,7 @@ import {
   findApp,
   firstSignInDestination,
 } from "@/client/components/window/apps-by-slug";
+import { withArticle } from "@/client/components/window/app-connection-words";
 import { KeyForm } from "@/client/components/window/key-form";
 import { WindowContext } from "@/client/components/window/context";
 import { useGroupTab } from "@/client/components/window/group-tab";
@@ -28,6 +29,7 @@ import { useSiteSignIn } from "@/client/components/window/site-sign-in";
 import { useOpenExternalLink } from "@/client/hooks/use-open-external-link";
 import { useRelativeTime } from "@/client/hooks/use-relative-time";
 import { rpcClient } from "@/client/rpc/client";
+import { unlistedAddressLine } from "@instrument-org/shared/key-address-copy";
 import {
   type ChatId,
   FAILED_SIGN_IN_LABELS,
@@ -489,15 +491,30 @@ export function ConnectControls({
   // for it, by its name.
   const keyPage = keyHelp?.page;
   if (keyHelp === undefined || keyPage === undefined) {
-    return form;
+    // One that goes where the directory doesn't list says so, with no page
+    // of the service's vouching for it.
+    return listed?.unlisted === true && origin !== undefined ? (
+      <div className="flex flex-col gap-2">
+        <p className="text-xs wrap-anywhere text-muted-foreground">
+          {unlistedAddressLine({
+            app: name,
+            hosts: [origin, ...(listed.credentialHosts ?? [])],
+            unlisted: [origin],
+          })}
+        </p>
+        {form}
+      </div>
+    ) : (
+      form
+    );
   }
   return (
     <ol className="flex flex-col gap-3">
       <KeyStep isCompact={isCompact} number={1}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-52 flex-1">
             <p className="text-[13px] leading-6">
-              Create a {keyName} on {name}.
+              Create {withArticle(keyName)} on {name}.
             </p>
             {keyHelp.steps ? (
               <p className="text-xs text-muted-foreground">{keyHelp.steps}</p>

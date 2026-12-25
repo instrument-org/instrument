@@ -53,6 +53,7 @@ import {
   isSameRow,
   rowAsk,
   type SignInAsk,
+  splitWay,
 } from "@instrument-org/workspace/client";
 import {
   addressStatus,
@@ -60,6 +61,7 @@ import {
   KeyAddressRow,
   keyToSend,
 } from "./key-address-row";
+import { appNamesOf, furtherWords } from "./further-connection";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { CheckIcon } from "@phosphor-icons/react/Check";
 import { PlugsConnectedIcon } from "@phosphor-icons/react/PlugsConnected";
@@ -215,15 +217,19 @@ export function ConnectAppCard({
     );
   };
   const openApp = (slug: string) => {
-    appWindow?.openScreen(`/apps/${slug}`, {
+    appWindow?.openScreen(`/apps/${splitWay(slug).app}`, {
       gesture: "split",
       ...(appWindow.chatId !== undefined && {
         from: { chat: appWindow.chatId, kind: "chat" },
       }),
     });
   };
-  const nameOf = (row: Row) =>
-    row.plan === undefined ? row.name : "Grok subscription";
+  const wordsOf = (row: Row) => furtherWords(row, appOf(row.slug));
+  const connectedNames = appNamesOf(
+    connected.map((row) =>
+      row.plan === undefined ? row : { name: "Grok subscription" },
+    ),
+  );
   // How a connected app connected: the account it signed in as, or the key
   // it was given.
   const connectedLine = (row: Row) => {
@@ -233,7 +239,7 @@ export function ConnectAppCard({
     const account = appOf(row.slug)?.connection?.account;
     return account !== undefined
       ? `Signed in as ${account}`
-      : kindOf(row) === "key"
+      : kindOf(row) === "key" && wordsOf(row) === undefined
         ? "Using your API key"
         : undefined;
   };
@@ -260,7 +266,8 @@ export function ConnectAppCard({
           line={
             isAddressRow(row)
               ? keyMayGoLine(keyToSend(row, appOf(row.slug)))
-              : `Connected ${row.plan === undefined ? row.name : "your Grok subscription"}`
+              : (wordsOf(row)?.added ??
+                `Connected ${row.plan === undefined ? row.name : "your Grok subscription"}`)
           }
           onOpen={() => {
             openApp(row.slug);
@@ -268,7 +275,7 @@ export function ConnectAppCard({
         />
       ) : status === "removed" ? (
         <ChatLine icon={icon} key={rowKey(row)}>
-          {row.name} was removed
+          {wordsOf(row)?.row ?? row.name} was removed
         </ChatLine>
       ) : null;
     });
@@ -284,11 +291,11 @@ export function ConnectAppCard({
           title={
             connects.length === 0
               ? SEND_KEYS_TITLE
-              : connected.length === 0
+              : connectedNames.length === 0
                 ? "No apps connected"
-                : connected.length > 1
-                  ? `${connected.length} apps connected`
-                  : `${connected.map(nameOf).join("")} connected`
+                : connectedNames.length > 1
+                  ? `${connectedNames.length} apps connected`
+                  : `${connectedNames.join("")} connected`
           }
         />
         {/* The last row's own room stands in for the box's. */}
@@ -330,12 +337,14 @@ export function ConnectAppCard({
     );
   }
 
+  const names = appNamesOf(connects);
   const title =
-    connects.length === 0
+    (onlyAlone && wordsOf(onlyAlone)?.ask) ??
+    (names.length === 0
       ? SEND_KEYS_TITLE
-      : connects.length <= 2
-        ? `Connect ${LIST.format(connects.map((row) => row.name))}`
-        : `Connect ${connects.length} apps`;
+      : names.length <= 2
+        ? `Connect ${LIST.format(names)}`
+        : `Connect ${names.length} apps`);
   const skipLeft = (
     <Button
       // Level with the button that opened a site, where Done comes up under it.
@@ -527,7 +536,9 @@ function rowLine(
       return `Direct connections aren’t available for ${row.name}.`;
     }
     case "removed": {
-      return "This app was removed.";
+      return furtherWords(row, undefined) === undefined
+        ? "This app was removed."
+        : "Removed";
     }
     case "stale": {
       return "It changed since it connected, so Instrument will test it again.";
@@ -628,7 +639,7 @@ function ConnectRow({
         name={row.name}
         {...(app?.hasOtherWays && {
           onOtherWays: () => {
-            appWindow?.openScreen(`/apps/${row.slug}`, {
+            appWindow?.openScreen(`/apps/${splitWay(row.slug).app}`, {
               gesture: "split",
               ...(askedIn !== undefined && {
                 from: { chat: askedIn, kind: "chat" },
@@ -794,7 +805,7 @@ function ConnectRow({
               isQuiet && "text-muted-foreground",
             )}
           >
-            {row.name}
+            {furtherWords(row, app)?.row ?? row.name}
           </span>
           {lines}
         </div>

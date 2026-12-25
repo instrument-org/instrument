@@ -36,6 +36,7 @@ import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useContext } from "react";
 
 import { ToolCardSection } from "./tool-card";
+import { appNamesOf, furtherWords } from "./further-connection";
 import { keyToSend } from "./key-address-row";
 import { ConnectAppCard, ConnectedLine } from "./tool-connect-app-card";
 
@@ -154,7 +155,15 @@ function RemoteSignInCard({
   const onWeb =
     listed?.apps.find((entry) => entry.slug === only?.slug)?.type === "web";
   const kind = onWeb ? "web" : (row?.kind ?? "sign-in");
-  const appNames = ask.apps.filter((app) => app.hosts === undefined);
+  const appNames = appNamesOf(
+    ask.apps.filter((app) => app.hosts === undefined),
+  );
+  const wordsOf = (app: (typeof ask.apps)[number]) => {
+    const asked = rows.find((each) => isSameRow(each, app));
+    return app.hosts === undefined && asked !== undefined
+      ? furtherWords(asked, findApp(listed, app.slug))
+      : undefined;
+  };
   const keyOf = (app: (typeof ask.apps)[number]) =>
     app.hosts &&
     keyToSend({ ...app, hosts: app.hosts }, findApp(listed, app.slug));
@@ -208,7 +217,8 @@ function RemoteSignInCard({
             line={
               key
                 ? keyMayGoLine(key)
-                : `Connected ${app.plan === undefined ? app.name : "your Grok subscription"}`
+                : (wordsOf(app)?.added ??
+                  `Connected ${app.plan === undefined ? app.name : "your Grok subscription"}`)
             }
           />
         );
@@ -224,9 +234,10 @@ function RemoteSignInCard({
           ) : appNames.length === 0 ? (
             SEND_KEYS_TITLE
           ) : ask.apps.length > 1 ? (
-            `Connect ${appNames.length === 1 ? (appNames[0]?.name ?? "the app") : `${appNames.length} apps`}`
+            `Connect ${appNames.length === 1 ? (appNames[0] ?? "the app") : `${appNames.length} apps`}`
           ) : only?.plan === undefined ? (
-            connectTitle(kind, only?.name ?? "the app", ask.computer)
+            ((only && wordsOf(only)?.ask) ??
+            connectTitle(kind, only?.name ?? "the app", ask.computer))
           ) : (
             "Connect your Grok subscription"
           )
@@ -253,7 +264,7 @@ function RemoteSignInCard({
                     key ? "wrap-anywhere" : "truncate",
                   )}
                 >
-                  {key ? sendKeyRow(key) : app.name}
+                  {key ? sendKeyRow(key) : (wordsOf(app)?.row ?? app.name)}
                 </span>
                 <span className="shrink-0 text-xs text-muted-foreground">
                   {remoteRowLine(app)}

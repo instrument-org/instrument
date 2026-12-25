@@ -1825,3 +1825,171 @@ describe("X's row asking for the Grok plan", () => {
     });
   });
 });
+
+describe("the card for a further connection of an app", () => {
+  const CHAT = "2026-12-01-task-files";
+  const base = {
+    authKind: "oauth",
+    connection: { status: "connected", updatedAt: 1 },
+    credentialOrigin: "https://mcp.asana.com",
+    endpoint: "https://mcp.asana.com/v2/mcp",
+    hasCredential: false,
+    keys: [],
+    name: "Asana",
+    slug: "asana",
+    status: "connected",
+    type: "mcp",
+  };
+  const key = (status: "connected" | "needs-key", extra: object = {}) => ({
+    ...base,
+    authKind: "bearer",
+    connection: { status, updatedAt: 1 },
+    credentialOrigin: "https://app.asana.com",
+    endpoint: "https://app.asana.com/api/1.0",
+    keyHelp: {
+      keyName: "personal access token",
+      page: "https://app.asana.com/0/my-apps",
+    },
+    keys: [{ isSaved: status === "connected" }],
+    slug: "asana.api",
+    status,
+    type: "api",
+    ways: [],
+    ...extra,
+  });
+  const tools = (status: "connected" | "needs-sign-in") => ({
+    ...base,
+    connection: { status, updatedAt: 1 },
+    slug: "asana.tools",
+    status,
+    ways: [],
+  });
+  const list = (ways: object[], type = "mcp") => ({
+    apps: [{ ...base, type, ways }],
+  });
+  const row = (kind: "key" | "sign-in", slug = "asana.api") => ({
+    kind,
+    name: "Asana",
+    slug,
+    state: "asked" as const,
+  });
+
+  it("asks for the key by the service's own name for it, and then says it was added", async () => {
+    mocks.apps.mockResolvedValue(list([key("needs-key")]));
+    const { unmount } = renderCard(undefined, row("key"));
+    expect(
+      await screen.findByText("Add your Asana personal access token"),
+    ).toBeDefined();
+    expect(screen.getByLabelText("Asana personal access token")).toBeDefined();
+    unmount();
+
+    mocks.apps.mockResolvedValue(list([key("connected")]));
+    const { openScreen } = renderCard(CHAT, row("key"));
+    fireEvent.click(
+      await screen.findByText("Added your Asana personal access token"),
+    );
+    expect(openScreen).toHaveBeenCalledWith("/apps/asana", expect.anything());
+  });
+
+  it("asks for the direct connection beside the site", async () => {
+    mocks.apps.mockResolvedValue(list([tools("needs-sign-in")], "web"));
+    const { unmount } = renderCard(undefined, row("sign-in", "asana.tools"));
+    await waitFor(() => {
+      expect(reads()).toEqual([
+        "Add a direct connection to Asana",
+        "So I can read your mail.",
+        "[Not now]",
+        "[Sign in]",
+        "[]",
+      ]);
+    });
+    unmount();
+
+    mocks.apps.mockResolvedValue(list([tools("connected")], "web"));
+    renderCard(undefined, row("sign-in", "asana.tools"));
+    expect(
+      await screen.findByText("Added a direct connection to Asana"),
+    ).toBeDefined();
+  });
+
+  it("names the app once over a row for it and one for its key", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          ...base,
+          connection: { status: "needs-sign-in", updatedAt: 1 },
+          status: "needs-sign-in",
+          ways: [key("needs-key")],
+        },
+      ],
+    });
+    renderCard(undefined, {
+      apps: [row("sign-in", "asana"), row("key")],
+    });
+    expect(await screen.findByText("Connect Asana")).toBeDefined();
+    expect(
+      await screen.findByText("Asana personal access token"),
+    ).toBeDefined();
+  });
+
+  it("says the key was removed, and never the app, once it alone is gone", async () => {
+    mocks.apps.mockResolvedValue(list([]));
+    renderCard(undefined, row("key"));
+    expect(await screen.findByText("Asana key was removed")).toBeDefined();
+  });
+
+  it("says when its key goes to an address the directory does not list, with no page to make one on", async () => {
+    mocks.apps.mockResolvedValue(
+      list([
+        key("needs-key", {
+          credentialOrigin: "https://asana.example.com",
+          endpoint: "https://asana.example.com/api",
+          keyHelp: undefined,
+          unlisted: true,
+        }),
+      ]),
+    );
+    renderCard(undefined, row("key"));
+    expect(
+      await screen.findByText(
+        "This address isn’t listed for Asana in the app directory.",
+      ),
+    ).toBeDefined();
+    expect(screen.getByText("asana.example.com")).toBeDefined();
+    expect(screen.queryByRole("button", { name: /^Create/ })).toBeNull();
+  });
+
+  it("reads the same on another computer", async () => {
+    mocks.apps.mockResolvedValue(list([key("needs-key")]));
+    const asked = {
+      answerable: true,
+      apps: [{ name: "Asana", slug: "asana.api", standing: "waiting" }],
+      askedAt: new Date(1),
+      askers: [],
+      computer: "Studio Mac",
+      device: "dev_0WNER000",
+      here: false,
+      id: "ask-1",
+      kind: "sign-in",
+      live: true,
+      messageId: StoreId.newMessageId(),
+      partId: PART_ID,
+    };
+    mocks.signIn.mockResolvedValue(asked);
+    const { unmount } = renderCard(CHAT, row("key"));
+    expect(
+      await screen.findByText("Add your Asana personal access token"),
+    ).toBeDefined();
+    unmount();
+
+    mocks.signIn.mockResolvedValue({
+      ...asked,
+      apps: [{ name: "Asana", slug: "asana.api", standing: "connected" }],
+      live: false,
+    });
+    renderCard(CHAT, row("key"));
+    expect(
+      await screen.findByText("Added your Asana personal access token"),
+    ).toBeDefined();
+  });
+});

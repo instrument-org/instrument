@@ -2,6 +2,7 @@ import type { ModelMessage, ToolResultPart } from "ai";
 
 import { describe, expect, it } from "vitest";
 
+import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { splitMultipartToolResults } from "./split-multipart-tool-results";
 
 const toolResult = (
@@ -27,6 +28,8 @@ const imageResult: ModelMessage = {
   role: "tool",
 };
 
+const chatCompletionsModel = createMockAIGatewayModel({ provider: "groq" });
+
 describe("splitMultipartToolResults", () => {
   it("leaves messages with no media in tool results as they are", () => {
     const messages: ModelMessage[] = [
@@ -43,7 +46,10 @@ describe("splitMultipartToolResults", () => {
       },
     ];
 
-    const result = splitMultipartToolResults({ messages, provider: "groq" });
+    const result = splitMultipartToolResults({
+      messages,
+      model: chatCompletionsModel,
+    });
 
     expect(result).toEqual(messages);
     expect(result[1]).toBe(messages[1]);
@@ -78,7 +84,7 @@ describe("splitMultipartToolResults", () => {
       { content: "After", role: "user" },
     ];
 
-    expect(splitMultipartToolResults({ messages, provider: "groq" }))
+    expect(splitMultipartToolResults({ messages, model: chatCompletionsModel }))
       .toMatchInlineSnapshot(`
       [
         {
@@ -112,6 +118,10 @@ describe("splitMultipartToolResults", () => {
         {
           "content": [
             {
+              "text": "[From the read_file result above, not the user: First text]",
+              "type": "text",
+            },
+            {
               "data": "image-base64",
               "mediaType": "image/png",
               "type": "file",
@@ -132,11 +142,9 @@ describe("splitMultipartToolResults", () => {
     `);
   });
 
-  it.each(["anthropic", "openai", "instrument"] as const)(
-    "keeps media in tool results for %s, which takes it there",
-    (provider) => {
-      const messages = [imageResult];
-      expect(splitMultipartToolResults({ messages, provider })).toBe(messages);
-    },
-  );
+  it("leaves messages alone for a provider that takes media in tool results", () => {
+    const messages = [imageResult];
+    const model = createMockAIGatewayModel({ provider: "anthropic" });
+    expect(splitMultipartToolResults({ messages, model })).toBe(messages);
+  });
 });

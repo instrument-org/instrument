@@ -862,7 +862,7 @@ export async function prepareModelMessages({
 
   const splitMessages = splitMultipartToolResults({
     messages: modelMessagesWithSystemFirst,
-    provider: model.params.provider,
+    model,
   });
 
   const filteredMessages = await filterUnsupportedMedia({

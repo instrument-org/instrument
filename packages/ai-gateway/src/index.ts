@@ -79,6 +79,7 @@ export {
   makesImages,
   makesVideo,
 } from "./lib/providers/metadata";
+export { takesMediaInToolResults } from "./lib/takes-media-in-tool-results";
 export type {
   ImageGenerationProviderType,
   VideoGenerationProviderType,

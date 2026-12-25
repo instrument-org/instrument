@@ -232,12 +232,18 @@ describe("python", () => {
     `^${path.join(skillEnv, "bin").replaceAll(/[$()*+.?[\\\]^{|}]/g, String.raw`\$&`)}`,
   );
 
+  // `instrument` reaches a skill's environment by these, since no chat may
+  // write the link into it that a `.venv` gets.
+  const instrumentFolders = ["python-site", "python"].map((folder) =>
+    path.join(runtimeLayout(workspacePlaces().runtimeDir).preload, folder),
+  );
+
   it.each([
     {
       absent: ["INSTRUMENT_EXTRA_SITE_PACKAGES"],
       env: {
         PATH: expect.stringMatching(skillEnvBin),
-        PYTHONPATH: "/mine",
+        PYTHONPATH: [...instrumentFolders, "/mine"].join(path.delimiter),
         VIRTUAL_ENV: skillEnv,
       },
       interpreter: venvPython(skillEnv),
@@ -249,9 +255,11 @@ describe("python", () => {
       env: {
         INSTRUMENT_EXTRA_SITE_PACKAGES: venvSitePackages(workVenv),
         PATH: expect.stringMatching(skillEnvBin),
-        PYTHONPATH: ["/runtime/environments/site", "/mine"].join(
-          path.delimiter,
-        ),
+        PYTHONPATH: [
+          "/runtime/environments/site",
+          ...instrumentFolders,
+          "/mine",
+        ].join(path.delimiter),
         VIRTUAL_ENV: skillEnv,
       },
       interpreter: venvPython(skillEnv),
@@ -412,7 +420,10 @@ describe("python", () => {
         expect.objectContaining({
           env: expect.objectContaining({
             INSTRUMENT_EXTRA_SITE_PACKAGES: "/runtime/python-base/abc",
-            PYTHONPATH: "/runtime/environments/site",
+            PYTHONPATH: [
+              "/runtime/environments/site",
+              ...instrumentFolders,
+            ].join(path.delimiter),
           }),
         }),
       );

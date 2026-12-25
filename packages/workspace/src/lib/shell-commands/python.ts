@@ -139,18 +139,21 @@ async function runNativePython(
   // has the same `.pth` in its own site-packages, which is what a Python that
   // `nohup` or a script starts reads, and the folder on `PYTHONPATH` here,
   // which a skill's layer is handed so it goes in front of the set.
-  // `instrument` reaches a script the same two ways: a `.pth` in whichever
-  // virtualenv runs, or its folders on `PYTHONPATH`, the `sitecustomize`
-  // that takes the channel first.
+  // `instrument` reaches a script the same two ways: a `.pth` in the chat's
+  // `.venv`, or, for the managed Python and a skill's environment, which no
+  // chat may write, its folders on `PYTHONPATH`, the `sitecustomize` that
+  // takes the channel first.
   // With the script surface closed, `import instrument` finds nothing.
   const scripted = scriptSurfaceOpen();
-  const venv = skill.venv ?? interpreter.venv;
-  const bare = venv === undefined;
-  const instrument = bare && scripted ? await ensurePythonRuntime() : undefined;
-  if (venv !== undefined && scripted) {
-    await linkPythonRuntime(venv, chatId);
+  const chatVenv = skill.venv ? undefined : interpreter.venv;
+  const instrument =
+    scripted && chatVenv === undefined
+      ? await ensurePythonRuntime()
+      : undefined;
+  if (scripted && chatVenv !== undefined) {
+    await linkPythonRuntime(chatVenv, chatId);
   }
-  const base = bare ? pythonBaseDir() : undefined;
+  const base = interpreter.venv === undefined ? pythonBaseDir() : undefined;
   // What goes behind the interpreter's own packages: the layer, or for a
   // skill's environment with none, the base packages, which nothing links
   // into it. A layered `.venv` brings them by its own `.pth`.

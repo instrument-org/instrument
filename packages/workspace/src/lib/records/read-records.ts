@@ -46,6 +46,14 @@ export interface RecordsRead<R> {
    * read, which is where a writer appending to the file goes on from.
    */
   highestSeq: number;
+  /** The lines that are JSON objects with a `seq` and not records this build can read, such as a newer build's. */
+  unread: UnreadLine[];
+}
+
+/** A line as its JSON has it, for a reader that has to tell what it missed. */
+export interface UnreadLine {
+  seq: number;
+  value: Record<string, unknown>;
 }
 
 export type LogRead =
@@ -58,6 +66,8 @@ export type LogRead =
   | {
       kind: "refused";
       reason: "no-session-header" | "unknown-session-header";
+      /** Every line of it that is a JSON object with a `seq`. */
+      unread: UnreadLine[];
     };
 
 /**
@@ -80,6 +90,13 @@ export function readLog(bytes: Uint8Array, cursor = FILE_START): LogRead {
         reason: saysSession(decode(bytes.subarray(0, bytes.indexOf(0x0a))))
           ? "unknown-session-header"
           : "no-session-header",
+        unread: [
+          ...read.unread,
+          ...read.records.map(({ record }) => ({
+            seq: record.seq,
+            value: { ...record },
+          })),
+        ],
       }
     : { kind: "read", ...read };
 }
@@ -114,16 +131,16 @@ function saysSession(text: string | undefined): boolean {
   }
 }
 
-/** The `seq` of a JSON record line this build does not otherwise read. */
-function seqOf(text: string): number | undefined {
+/** A JSON record line this build does not otherwise read. */
+function unreadLine(text: string): undefined | UnreadLine {
   try {
     const parsed: unknown = JSON.parse(text);
-    const seq =
-      typeof parsed === "object" && parsed !== null && "seq" in parsed
-        ? parsed.seq
-        : undefined;
+    if (typeof parsed !== "object" || parsed === null || !("seq" in parsed)) {
+      return undefined;
+    }
+    const { seq } = parsed;
     return typeof seq === "number" && Number.isSafeInteger(seq) && seq >= 0
-      ? seq
+      ? { seq, value: { ...parsed } }
       : undefined;
   } catch {
     return undefined;
@@ -140,6 +157,7 @@ export function readLines<R extends { seq: number }>(
   let skipped = 0;
   let highestSeq = cursor.lastSeq;
   const midRecord: number[] = [];
+  const unread: UnreadLine[] = [];
   let end = 0;
   for (;;) {
     const newline = bytes.indexOf(0x0a, end);
@@ -156,10 +174,13 @@ export function readLines<R extends { seq: number }>(
       // holds its `seq`: a writer that went on from below it would reuse
       // numbers a newer build reads as already taken, and skip ours. The
       // read itself goes on as before.
-      const unread =
-        text !== undefined && record === undefined ? seqOf(text) : undefined;
-      if (unread !== undefined) {
-        highestSeq = Math.max(highestSeq, unread);
+      const line =
+        text !== undefined && record === undefined
+          ? unreadLine(text)
+          : undefined;
+      if (line !== undefined) {
+        highestSeq = Math.max(highestSeq, line.seq);
+        unread.push(line);
       }
       skipped += 1;
       if (!startsRecord) {
@@ -177,6 +198,7 @@ export function readLines<R extends { seq: number }>(
     midRecord,
     records,
     skipped,
+    unread,
   };
 }
 

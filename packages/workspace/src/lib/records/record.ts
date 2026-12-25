@@ -33,14 +33,14 @@ import { GENERATION_PATTERN } from "./file-names";
 export const RECORD_FORMAT = 1;
 
 /**
- * Which log of a session a `continues` entry names: the device that wrote it,
- * with the log's number after the first.
+ * Which log of a session a `continues` or a `purged` entry names: the device
+ * that wrote it, with the log's number after the first.
  */
-const LogStemSchema = z
+export const LogStemSchema = z
   .string()
   .regex(new RegExp(`^${DEVICE_ID_PATTERN}(?:\\.(?:${GENERATION_PATTERN}))?$`));
 
-const DateSchema = z.iso
+export const DateSchema = z.iso
   .datetime({ offset: true })
   .transform((value) => new Date(value));
 
@@ -260,6 +260,23 @@ const LogRecordSchema = z.discriminatedUnion("t", [
      */
     ...MessageCardEditSchema.shape,
   }),
+  z.object({
+    t: z.literal("delete"),
+    ...envelope,
+    /**
+     * The person deleting the chat, in the chat's own session's log: what it
+     * had read of the session is its log's `continues` and the lines before
+     * it (`deletion.ts`). The `archived` line it stands on, by its `at`, for
+     * a build that does not know this record and shows the chat under
+     * Archived; `wrote` is false where the chat was archived already.
+     */
+    archived: z.object({ at: DateSchema, wrote: z.boolean() }),
+  }),
+  /**
+   * The person putting a deleted chat back, in the chat's own session's log.
+   * No delete that had not read it holds.
+   */
+  z.object({ t: z.literal("putBack"), ...envelope }),
 ]);
 
 export type LogRecord = z.output<typeof LogRecordSchema>;

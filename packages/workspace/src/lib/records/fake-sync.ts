@@ -10,7 +10,7 @@ import {
   settingsFileName,
   parseRecordFileName,
 } from "./file-names";
-import { ChatFold } from "./fold";
+import { ChatFold, type FoldedSession } from "./fold";
 import {
   type LogRecord,
   type SettingRecord,
@@ -53,7 +53,12 @@ import {
 /** What was written to a session, as the generator wrote it. */
 export interface SessionModel {
   /** Every record after a header: its log, and what its writer had read when it wrote it. */
-  events: { id: string; known: ReadonlySet<string>; stem: string }[];
+  events: {
+    id: string;
+    known: ReadonlySet<string>;
+    record: LogRecord;
+    stem: string;
+  }[];
   forkedAt?: StoreId.Message;
   messages: Map<string, SessionMessage.Type>;
   parent?: StoreId.Session;
@@ -259,6 +264,7 @@ export function simulateChat(random: Random): SimulatedChat {
       model.events.push({
         id: event,
         known,
+        record: parsed,
         stem: logStem(device.id, log.generation),
       });
       apply(model, parsed, device.id);
@@ -289,6 +295,65 @@ export function simulateChat(random: Random): SimulatedChat {
     }
   };
 
+  const set = (device: Device, setting: Unsequenced<SettingRecord>) => {
+    device.settingsSeq += 1;
+    const line = recordLine({ ...setting, seq: device.settingsSeq });
+    device.append(settingsFileName(device.id), line);
+    const parsed = parseSettingLine(line);
+    if (parsed) {
+      settings.push(parsed);
+    }
+  };
+
+  /** Sets whether the chat is archived, stamped after the value it replaces, as the app stamps it. */
+  const setArchived = (
+    device: Device,
+    { id, settings: { archived } }: FoldedSession,
+    value: boolean,
+  ): Date => {
+    const when = new Date(
+      Math.max(clock(device).getTime(), (archived?.at.getTime() ?? 0) + 1),
+    );
+    set(device, {
+      t: "set",
+      at: when,
+      session: id,
+      device: device.id,
+      field: "archived",
+      value,
+    });
+    return when;
+  };
+
+  /** The person deleting the chat, putting it back, or archiving it as a build that knows neither does. */
+  const mark = (device: Device, chat: FoldedSession) => {
+    const { archived } = chat.settings;
+    const kind = random.pick(["delete", "delete", "putBack", "archive"]);
+    if (kind === "archive") {
+      setArchived(device, chat, archived?.value !== true);
+      return;
+    }
+    const markedAt = clock(device);
+    if (kind === "delete") {
+      const wrote = archived?.value !== true;
+      write(device, chat.id, [
+        {
+          t: "delete",
+          at: markedAt,
+          archived: {
+            at: wrote ? setArchived(device, chat, true) : archived.at,
+            wrote,
+          },
+        },
+      ]);
+      return;
+    }
+    write(device, chat.id, [{ t: "putBack", at: markedAt }]);
+    if (archived?.value === true) {
+      setArchived(device, chat, false);
+    }
+  };
+
   const chatSession = newSession();
   const first = devices[0];
   if (!first) {
@@ -310,21 +375,14 @@ export function simulateChat(random: Random): SimulatedChat {
     const fold = device.fold();
     const chat = fold.chat();
     const known = chat.sessions.filter(({ id }) => sessions.has(id));
-    const action = random.int(0, 99);
+    const action = random.int(0, 109);
     const target = known.length > 0 ? random.pick(known) : undefined;
     if (action < 30 && target) {
       write(device, target.id, turn(device, target.id));
     } else if (action < 45 && target) {
       write(device, target.id, [change(device, target)]);
     } else if (action < 55 && target) {
-      const setting = settingFor(device, target.id);
-      device.settingsSeq += 1;
-      const line = recordLine({ ...setting, seq: device.settingsSeq });
-      device.append(settingsFileName(device.id), line);
-      const parsed = parseSettingLine(line);
-      if (parsed) {
-        settings.push(parsed);
-      }
+      set(device, settingFor(device, target.id));
     } else if (action < 85) {
       const from = random.pick(devices.filter((other) => other !== device));
       receive(device, from, false);
@@ -343,6 +401,11 @@ export function simulateChat(random: Random): SimulatedChat {
       if (forkedAt) {
         const task = newSession({ forkedAt, parent: target.id });
         write(device, task, turn(device, task));
+      }
+    } else if (action >= 100) {
+      const own = known.find(({ parent }) => parent === undefined);
+      if (own) {
+        mark(device, own);
       }
     }
   }
@@ -539,7 +602,9 @@ export function simulateChat(random: Random): SimulatedChat {
   }
 
   function apply(model: SessionModel, record: LogRecord, device: DeviceId) {
-    model.updatedAt = Math.max(model.updatedAt, record.at.getTime());
+    if (record.t !== "delete" && record.t !== "putBack") {
+      model.updatedAt = Math.max(model.updatedAt, record.at.getTime());
+    }
     switch (record.t) {
       case "session":
         break;
@@ -575,6 +640,9 @@ export function simulateChat(random: Random): SimulatedChat {
         model.turnRecords.push({ ...written, device });
         break;
       }
+      // Read from the events, with what each writer had read.
+      case "delete":
+      case "putBack":
       // The fake devices raise no asks, ask nothing of each other, tick
       // nothing and edit no cards.
       case "ask":

@@ -42,7 +42,7 @@ Each entry is the plan's title and the opening of its status.
 - [Chrome extensions in the in-app browser, starting with 1Password](browser-extensions-and-1password.md): Phases 1, 3 and 4 are landed and extensions are on for everyone.
 - [Chat records as append-only logs, one per session per device](chat-records.md): Built and landed, but for the two parts named here.
 - [Chat stream turn-model refactor](chat-stream-turn-model-refactor.md): Proposed, not started.
-- [Chats delete by a mark](chats-delete-by-a-mark.md): Steps 1 and 2 are built: Delete Chat writes the mark, and nothing removes a deleted chat for good.
+- [Chats delete by a mark](chats-delete-by-a-mark.md): Steps 1 to 3 are built: Delete Chat writes the mark, Settings, search and a tab put a chat back, and nothing removes a deleted chat for good.
 - [The user chooses where Instrument keeps files](choose-where-instrument-keeps-files.md): The step is built, as setup's first step (`9246172a7`, with the Welcome page before it from `b92123c54`).
 - [Context compaction](context-compaction.md): Phases 0 through 2 built, plus the reactive trigger from phase 4.
 - [Dependency sweep: what upstream has fixed for us](dependency-upgrade-sweep.md): Four passes landed;

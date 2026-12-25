@@ -1,6 +1,6 @@
 # Plan: chats delete by a mark
 
-Status: open. Steps 1 and 2 are built: Delete Chat writes the mark, and nothing removes a deleted chat for good.
+Status: open. Steps 1 to 3 are built: Delete Chat writes the mark, Settings, search and a tab put a chat back, and nothing removes a deleted chat for good.
 
 Until step 2, Delete Chat moved the chat's record folder and its work folder to the system Trash (`trashChat`, `lib/trash-chat.ts`), as every older build does, and the copier follows them there: `trashed/`, `trashed-from-folder/` and `removed/` in the local copy (`local-records/local-layout.ts`), put-back asides merged back on return (`local-records/chat-files.ts`, `records-copy.ts`), and Finder's Put Back as the way back. Every crash and every second device opens a window between a rename and a merge, and more than thirty commits since mid-November each closed one. In the Trash a chat is a folder named by its id, so the Put Back it offers is one nobody takes.
 
@@ -108,7 +108,7 @@ It has no log to put a mark in, and a purge could not say what it had read. Sett
 
 ## Storage
 
-Settings › Storage gets a Deleted chats section: each chat's title, days left and size (records plus work folder), with Put Back and Delete now, which asks first. With none, one line keeps the section's place.
+Settings › Storage has a Deleted chats section: each chat's title, when it was deleted and its size (records plus work folder), with Put Back. With none, one line keeps the section's place. With the purge (step 4) each row says the days it has left and gets Delete now, which asks first.
 
 ## The purge
 
@@ -189,7 +189,7 @@ Each lands alone. The seeded simulation of two whole computers (real records, re
 
 1. **Done.** **Read the marks.** The record types, the rule in the fold, the kept answer, the index, arrivals, `layoutRules`, and `purged` with the copier's hold and judging. Nothing writes either. *Proof:* `fold-sync.test.ts` and `chat-records-sync.test.ts` with marks in any file order, the readers test, a phone fixture, and logs with marks folded by the previous release's build. Best released before step 2, so fewer computers are older builds.
 2. **Done.** **Write the marks.** Delete, Undo, a project's delete, and stopping a chat another computer deleted. The purge is not there yet, so nothing is lost if this is wrong. *Proof:* the simulation with clocks hours apart, checking that a chat is deleted exactly when some delete had read everything in it; delete during a running turn in the app.
-3. **Deleted chats, the tab's Put Back, search's last group.** *Proof:* route tests, and one session in the app.
+3. **Done.** **Deleted chats, the tab's Put Back, search's last group.** *Proof:* route tests, and one session in the app.
 4. **The purge.** *Proof:* the simulation with a computer offline past it and a crash between any two steps; copier process tests that kill it mid-removal; removal on Windows with a file held open; a chat that cannot be read, and a branch stopped partway, each gone from both folders after the copier starts again.
 5. **A folder an older build took away, and the migration.** *Proof:* the simulation with one computer on the previous release's copier; a machine folder holding every row of the table, migrated twice.
 6. **Remove the trash moves.** *Proof:* the simulation with no trash allowance between two newer builds.

@@ -13,11 +13,16 @@ const text = (words: { text: string }[]) =>
   words.map((word) => word.text).join(" ");
 
 describe("joinReadings", () => {
-  it("changes over at a word both heard, whatever each made of its capital and mark", () => {
+  it("changes over at a word both heard, with the capital it had after what comes before it", () => {
     const before = said(0, "we ship on Friday. If");
     const after = said(0.22, "On Friday if the build passes");
     expect(text(joinReadings(before, after, 0.25 * 16_000))).toBe(
-      "we ship On Friday if the build passes",
+      "we ship on Friday if the build passes",
+    );
+    const ended = said(0, "all outside. My neighbor");
+    const inside = said(0.2, "my neighbor, who offered");
+    expect(text(joinReadings(ended, inside, 0.2 * 16_000))).toBe(
+      "all outside. My neighbor, who offered",
     );
   });
 

@@ -104,6 +104,12 @@ export interface SessionShape {
   fast?: boolean;
   executablePath: string;
   modelId: string;
+  /**
+   * Our tools, by name, whose calls Claude Code may start beside others. None
+   * when left out, and then a search of its own waits out each call of ours
+   * the reply made before it.
+   */
+  startsTogether?: string[];
   systemPrompt: string;
   tools: LanguageModelV4FunctionTool[];
 }
@@ -247,7 +253,7 @@ export class ClaudeCodeSession implements MessageSource {
         includePartialMessages: true,
         mcpServers: {
           [SERVER_NAME]: {
-            instance: this.mcpServer(shape.tools),
+            instance: this.mcpServer(shape),
             name: SERVER_NAME,
             type: "sdk",
           },
@@ -593,7 +599,7 @@ export class ClaudeCodeSession implements MessageSource {
     return deferred;
   }
 
-  private mcpServer(tools: LanguageModelV4FunctionTool[]) {
+  private mcpServer({ startsTogether, tools }: SessionShape) {
     const server = new McpServer(
       { name: SERVER_NAME, version: "1.0.0" },
       { capabilities: { tools: {} } },
@@ -611,6 +617,15 @@ export class ClaudeCodeSession implements MessageSource {
           "anthropic/alwaysLoad": true,
           "anthropic/maxResultSizeChars": 500_000,
         },
+        // A scheduling hint for Claude Code and nothing else: it says nothing
+        // of what the tool does, and `bash` carries it. Claude Code runs a
+        // call on its own unless its tool has this, and a call of ours lasts
+        // until our loop has run it, so a search beside it would wait that
+        // long to start. The order our tools take effect in is our loop's,
+        // which runs them; starting a call here only waits for its result.
+        ...(startsTogether?.includes(tool.name) && {
+          annotations: { readOnlyHint: true },
+        }),
         description: tool.description,
         inputSchema: { ...tool.inputSchema, type: "object" as const },
         name: tool.name,
@@ -720,7 +735,8 @@ function transcriptOptions(transcript: ClaudeCodeSession["transcript"]) {
 
 /**
  * What has to match for a running process to answer a request. The model and
- * effort are left out: a process switches both in place.
+ * effort are left out: a process switches both in place. So is which tools
+ * start together, which changes nothing the model is sent.
  */
 export function sessionShapeKey(shape: SessionShape) {
   return JSON.stringify([

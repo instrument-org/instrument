@@ -18,10 +18,20 @@ import { omit } from "radashi";
 
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
+import { TOOLS_BY_NAME } from "../tools/all";
 import { TOOL_NAMES } from "../tools/name";
 import { chatModelChoice } from "./chat-settings";
 import { cacheSessionFor } from "./fork-cache-session";
 import { workspacePlaces } from "./workspace-places";
+
+/**
+ * Our tools Claude Code may start beside a search it runs itself, which would
+ * otherwise wait for each to finish. `bash` can change things, and is here
+ * because the agent loop, not Claude Code, runs our tools in order.
+ */
+const STARTS_TOGETHER = Object.values(TOOLS_BY_NAME)
+  .filter((tool) => tool.readOnly || tool.name === TOOL_NAMES.bash)
+  .map((tool) => tool.name);
 
 /**
  * What a session's request goes out with besides its messages: its tools as
@@ -91,6 +101,7 @@ export async function turnRequest({
       // a Claude Code session of their own, a task's forked from its
       // chat's where it branched off.
       sessionId,
+      startsTogether: STARTS_TOGETHER,
       ...(cacheSession !== sessionId && { parentSessionId: cacheSession }),
     };
   }

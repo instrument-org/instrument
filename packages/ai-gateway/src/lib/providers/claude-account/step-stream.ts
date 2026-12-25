@@ -275,9 +275,10 @@ export async function pumpStep(
             ) {
               // A search Claude Code runs itself, shown as running from its
               // start. Claude Code runs it before any of our tools the
-              // message calls after it, so its result reaches this step;
-              // one after a call of ours waits on that call, and is shown
-              // only once it reports.
+              // message calls after it, or beside those that start together,
+              // and the step is held for it. One after a call of ours may
+              // report only once our loop has run that call, so it is shown
+              // once it reports.
               blocks.set(event.index, {
                 id: block.id,
                 input: "",

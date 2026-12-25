@@ -235,12 +235,13 @@ function streamStep({
   const aside = isAside(options);
   const { rest, systemPrompt } = splitSystemPrompt(options.prompt);
   const shape: SessionShape = {
-    builtInTools: builtInToolsOf(options),
+    builtInTools: toolNamesAsked(options, "builtInTools"),
     configDir,
     effort: effortOf(options),
     fast: options.providerOptions?.[CLAUDE_ACCOUNT_PROVIDER_ID]?.fast === true,
     executablePath,
     modelId,
+    startsTogether: toolNamesAsked(options, "startsTogether"),
     systemPrompt,
     tools: (options.tools ?? []).filter(
       (tool): tool is LanguageModelV4FunctionTool => tool.type === "function",
@@ -938,12 +939,15 @@ function closeOtherIdleSlots(key: string, keep: string | undefined) {
 const EFFORTS: EffortLevel[] = ["low", "medium", "high", "xhigh", "max"];
 
 /**
- * Claude Code's own tools a request asks to have run, as a search does with
- * `{ "claude-account": { builtInTools: ["WebSearch"] } }`.
+ * Tools a request names for Claude Code, as a search does with
+ * `{ "claude-account": { builtInTools: ["WebSearch"] } }`: those of its own to
+ * run, or those of ours it may start beside other calls.
  */
-function builtInToolsOf(options: LanguageModelV4CallOptions) {
-  const asked =
-    options.providerOptions?.[CLAUDE_ACCOUNT_PROVIDER_ID]?.builtInTools;
+function toolNamesAsked(
+  options: LanguageModelV4CallOptions,
+  option: "builtInTools" | "startsTogether",
+) {
+  const asked = options.providerOptions?.[CLAUDE_ACCOUNT_PROVIDER_ID]?.[option];
   return Array.isArray(asked)
     ? asked.filter((tool): tool is string => typeof tool === "string")
     : [];

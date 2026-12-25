@@ -40,13 +40,15 @@ const RequestSchema = z.object({
   ),
   model: z.string(),
   system: z.unknown(),
-  tools: z.unknown(),
+  tools: z.array(z.looseObject({ type: z.string().optional() })).optional(),
 });
 
 /** What the model answers next, every request it was sent, and where it is. */
 const api = {
   replies: [] as Record<string, unknown>[][],
   requests: [] as z.output<typeof RequestSchema>[],
+  /** How many searches of its own Claude Code has asked for. */
+  searches: 0,
   url: "",
 };
 
@@ -92,8 +94,18 @@ const server = createServer((request, response) => {
       return;
     }
     const parsed = RequestSchema.parse(JSON.parse(body));
-    api.requests.push(parsed);
-    const blocks = api.replies.shift() ?? [{ text: "OK", type: "text" }];
+    // Claude Code searches by asking a model of its own, beside the session.
+    const searching = parsed.tools?.some((tool) =>
+      tool.type?.startsWith("web_search"),
+    );
+    if (searching) {
+      api.searches++;
+    } else {
+      api.requests.push(parsed);
+    }
+    const blocks = (searching ? undefined : api.replies.shift()) ?? [
+      { text: "OK", type: "text" },
+    ];
     const send = (type: string, fields: object) =>
       response.write(
         `event: ${type}\ndata: ${JSON.stringify({ type, ...fields })}\n\n`,
@@ -246,7 +258,7 @@ const signed = (signature: string) => ({
 /** One step on a slot of its own, or of `sessionId`'s. */
 async function step(
   prompt: LanguageModelV4Message[],
-  claudeAccount: Record<string, string>,
+  claudeAccount: Record<string, string | string[]>,
   offered = tools,
 ) {
   const { stream } = await createClaudeAccountLanguageModel({
@@ -539,6 +551,80 @@ it.skipIf(!runs)(
     await step(prompt, { sessionId: "card" });
     expect(holding("Yes, take it.")).toHaveLength(1);
     expect(holding("Thanks.")).toHaveLength(1);
+  },
+);
+
+it.skipIf(!runs)(
+  "searches while our loop runs a call made before it, and keeps each result with its call",
+  { timeout: 120_000 },
+  async () => {
+    const asks = {
+      builtInTools: ["WebSearch"],
+      sessionId: "searches",
+      startsTogether: ["shot"],
+    };
+    const prompt = [
+      { content: "You are a test.", role: "system" },
+      user("Take one and look it up."),
+    ] satisfies LanguageModelV4Message[];
+    api.replies.push([
+      calling("toolu_slow"),
+      {
+        id: "toolu_search",
+        input: { query: "otters" },
+        name: "WebSearch",
+        type: "tool_use",
+      },
+    ]);
+    await step(prompt, asks);
+
+    // Our loop has not answered its call, and the search is already back.
+    await vi.waitFor(
+      () => {
+        expect(api.searches).toBe(1);
+        expect(
+          transcripts().some((text) =>
+            text.includes(`"tool_use_id":"toolu_search"`),
+          ),
+        ).toBe(true);
+      },
+      { timeout: 10_000 },
+    );
+    prompt.push(called("toolu_slow"), answered("toolu_slow"));
+    api.replies.push([calling("toolu_next")]);
+    await step(prompt, asks);
+    /** The conversation as sent, each result cut to its call. */
+    const calls = () => sent()?.map((line) => line.split(/[:{]/, 2).join(":"));
+    const live = calls();
+    expect(live).toMatchInlineSnapshot(`
+      [
+        "user: Take one and look it up.",
+        "assistant: mcp__instrument__shot toolu_slow ",
+        "assistant: WebSearch toolu_search ",
+        "user: result toolu_search",
+        "user: result toolu_slow",
+      ]
+    `);
+
+    // A task started by that step goes on from the results it read.
+    await vi.waitFor(() => {
+      expect(
+        transcripts().some((text) =>
+          text.includes(`"tool_use_id":"toolu_slow"`),
+        ),
+      ).toBe(true);
+    });
+    await step([...prompt, user("You are the task.")], {
+      ...asks,
+      parentSessionId: "searches",
+      sessionId: "searches-task",
+    });
+    expect(calls()?.slice(0, live?.length)).toEqual(live);
+
+    // The chat goes on in a new process, from the transcript the last left.
+    await closeClaudeAccountSessions();
+    await step([...prompt, called("toolu_next"), answered("toolu_next")], asks);
+    expect(calls()?.slice(0, live?.length)).toEqual(live);
   },
 );
 

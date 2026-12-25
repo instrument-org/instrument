@@ -279,24 +279,25 @@ describe("the copier, through main's client", () => {
     expect(fs.existsSync(evicted)).toBe(true);
   });
 
-  it("tells main of a log of this device's it took into a chat already here", async () => {
+  it("tells main of each device's log it took into a chat already here", async () => {
     const theirs = `${sessionId(1)}.${DEVICE_B}.jsonl`;
-    write(path.join(local().chatsDir, CHAT, theirs), "here");
-    write(dataDir("chats", CHAT, theirs), "here");
+    write(path.join(local().chatsDir, CHAT, theirs), logLine(0));
+    write(dataDir("chats", CHAT, theirs), logLine(0) + logLine(1));
     const own = `${sessionId(2)}.${DEVICE_A}.jsonl`;
     write(dataDir("chats", CHAT, own), logLine(0));
     const { client, copier } = copierAndClient();
     const heard: string[] = [];
-    client.onOwnChatFiles((files) => {
+    client.onChatFiles((files) => {
       heard.push(...files);
     });
 
     await copier()?.chats.takeInGroup(CHAT);
 
     await vi.waitFor(() => {
-      expect(heard).toContain(`${CHAT}/${own}`);
+      expect(heard.toSorted()).toEqual(
+        [`${CHAT}/${own}`, `${CHAT}/${theirs}`].toSorted(),
+      );
     });
-    expect(heard).not.toContain(`${CHAT}/${theirs}`);
     expect(read(path.join(local().chatsDir, CHAT, own))).toBe(logLine(0));
   });
 

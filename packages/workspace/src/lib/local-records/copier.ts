@@ -444,14 +444,14 @@ export function runCopier(
   const stopChanged = devices.subscribe((files) => {
     channel.send({ files: [...files], t: "changed" });
   });
-  // Main leaves this device's files of a chat to its own writes, so it is
-  // told of one it did not write.
+  // Main's watch on the local copy can hear of a file late or never, and
+  // passes over this device's own, so it is told of each.
   const stopChatsChanged = chats.subscribe((files) => {
-    const own = [...files].filter(
-      (file) => parseRecordFileName(path.basename(file))?.device === device,
+    const records = [...files].filter(
+      (file) => parseRecordFileName(path.basename(file)) !== undefined,
     );
-    if (own.length > 0) {
-      channel.send({ files: own, t: "ownChatFiles" });
+    if (records.length > 0) {
+      channel.send({ files: records, t: "chatFiles" });
     }
   });
 

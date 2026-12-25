@@ -56,7 +56,7 @@ async function takeGone(name: string): Promise<void> {
 }
 
 let running: RecordArrivals | undefined;
-/** Stops hearing the copier say it took in this device's files. */
+/** Stops hearing the copier say which chats' files it took in. */
 let stopHearingCopier: (() => void) | undefined;
 
 /**
@@ -89,8 +89,8 @@ export async function startRecordArrivals({
   });
   running = arrivals;
   await arrivals.start();
-  stopHearingCopier = installedRecordsCopier()?.onOwnChatFiles((files) => {
-    arrivals.ownArrived(files);
+  stopHearingCopier = installedRecordsCopier()?.onChatFiles((files) => {
+    arrivals.filesArrived(files);
   });
   return arrivals;
 }

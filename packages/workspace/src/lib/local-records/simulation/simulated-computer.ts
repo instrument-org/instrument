@@ -405,8 +405,8 @@ export class SimulatedComputer {
         onGone: (chat) => records.close(ChatIdSchema.parse(chat)),
         watch: false,
       });
-      client.onOwnChatFiles((files) => {
-        arrivals.ownArrived(files);
+      client.onChatFiles((files) => {
+        arrivals.filesArrived(files);
       });
       client.start();
       void arrivals.start();

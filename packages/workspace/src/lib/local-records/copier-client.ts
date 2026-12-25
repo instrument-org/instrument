@@ -80,7 +80,7 @@ export class CopierClient implements DevicesCopy {
   readonly #callWaitMs: number;
   #connection: CopierConnection | undefined;
   readonly #changed = new Set<(files: ReadonlySet<string>) => void>();
-  readonly #ownChatFiles = new Set<(files: readonly string[]) => void>();
+  readonly #chatFiles = new Set<(files: readonly string[]) => void>();
   readonly #connect: () => CopierConnection;
   #ends = 0;
   readonly #layout: ReturnType<typeof localRecordsLayout>;
@@ -197,14 +197,14 @@ export class CopierClient implements DevicesCopy {
   }
 
   /**
-   * Hears of this device's log and settings files of a chat that the copier
-   * took in or set aside (`chat/name`), which no write here made; answers the
-   * stop.
+   * Hears of the log and settings files of a chat, any device's, that the
+   * copier took in or set aside (`chat/name`), which no write here made;
+   * answers the stop.
    */
-  onOwnChatFiles(listener: (files: readonly string[]) => void): () => void {
-    this.#ownChatFiles.add(listener);
+  onChatFiles(listener: (files: readonly string[]) => void): () => void {
+    this.#chatFiles.add(listener);
     return () => {
-      this.#ownChatFiles.delete(listener);
+      this.#chatFiles.delete(listener);
     };
   }
 
@@ -409,8 +409,8 @@ export class CopierClient implements DevicesCopy {
         }
         break;
       }
-      case "ownChatFiles":
-        for (const listener of this.#ownChatFiles) {
+      case "chatFiles":
+        for (const listener of this.#chatFiles) {
           try {
             listener(message.files);
           } catch (error) {

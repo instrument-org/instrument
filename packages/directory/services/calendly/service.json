@@ -14,7 +14,7 @@
     {
       "type": "oauth2",
       "label": "Calendly sign-in",
-      "note": "Signs in on Calendly's own site in Instrument's browser. Calendly's MCP sign-in takes only apps it has approved, which Instrument is not."
+      "note": "Signs in on Calendly's own site in Instrument's browser. Calendly's MCP server lets a client register itself, but takes only https return addresses in production and has refused Instrument's registration."
     }
   ],
   "interfaces": [

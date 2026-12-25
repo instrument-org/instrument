@@ -80,7 +80,7 @@ export function inRunOrder(
  * newest notes there name, or, where it was asked nothing, the message it
  * began from. A message the person wrote belongs to none.
  */
-export function runsOf(
+function runsOf(
   messages: readonly SessionMessage.WithParts[],
   writtenBy: ReadonlyMap<string, DeviceId>,
 ): Map<StoreId.Message, { ask?: string; message?: StoreId.Message }> {

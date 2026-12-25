@@ -34,7 +34,6 @@ import {
 import { listChatIds } from "./chat-records";
 import { listChildTasks } from "./children";
 import { deviceAskStates } from "./tasks-elsewhere";
-import { restsOnCard, turnEndedAt } from "./turn-ended-at";
 import { latestStepIn } from "./step-label";
 import { taskBoxLine } from "./task-box-line";
 import { shownTitleFrom } from "./shown-title";
@@ -644,9 +643,9 @@ interface ChatDigest {
   /** Whether the user stopped the chat's own turn, and no turn has started since. */
   stopped: boolean;
   /**
-   * The chat's own turn its records leave open: the device whose log holds
-   * its newest message, and when that device last started a part of it, in
-   * ms. Absent once the turn ended, was stopped, or before one began.
+   * The chat's own turn its records leave open: the device it is on, and
+   * when that device last started a part of it, in ms. Absent once the turn
+   * ended, was stopped or came to rest on a card, or before one began.
    */
   openTurn?: { device: DeviceId; heardAt: number };
 }
@@ -860,10 +859,9 @@ function chatDigest(
     const stop = await ChatReads.stopped({ chatId, sessionId });
     const asks = await ChatReads.asks({ chatId, sessionId });
     const tasks = (await listChildTasks(chatId)).map((task) => task.id);
-    const openTurn =
-      messages.isOk() && stop.isOk()
-        ? await openTurnOf(chatId, messages.value, stop.value)
-        : undefined;
+    const openTurn = messages.isOk()
+      ? await openTurnOf(chatId, sessionId, messages.value)
+      : undefined;
     return messages.isOk() && stop.isOk() && asks.isOk()
       ? kept({
           ...digestOf(session.value, messages.value, stop.value),
@@ -1008,17 +1006,12 @@ function digestOf(
 /** The chat's own turn its records leave open (`ChatDigest.openTurn`), read from every device's log. */
 async function openTurnOf(
   chatId: ChatId,
+  sessionId: StoreId.Session,
   messages: readonly SessionMessage.WithParts[],
-  stop: { at: Date } | undefined,
 ): Promise<ChatDigest["openTurn"]> {
   const last = messages.at(-1);
   const started = messages.findLast(startsTurn);
-  const sessionId = sessionOfChat(chatId);
-  if (
-    last === undefined ||
-    started?.role !== "user" ||
-    sessionId === undefined
-  ) {
+  if (last === undefined || started?.role !== "user") {
     return undefined;
   }
   // A turn asked of another computer is that computer's from the ask,
@@ -1033,17 +1026,15 @@ async function openTurnOf(
       askOfKind(state.ask, "turn")?.turn.message === message &&
       (state.status === "taken" || state.status === "pending"),
   );
-  if (
-    asked?.status !== "pending" &&
-    turnEndedAt(messages, stop) !== undefined
-  ) {
-    return undefined;
-  }
-  const writers = await ChatReads.writers({ chatId });
-  const device =
-    asked?.ask.device ??
-    (writers.isOk() ? writers.value.get(last.id) : undefined);
-  if (device === undefined) {
+  const turns = (await ChatReads.turns({ chatId, sessionId })).unwrapOr([]);
+  const turn = asked
+    ? turns.findLast(
+        ({ ask, device }) =>
+          ask === asked.ask.id && device === asked.ask.device,
+      )
+    : turns.at(-1);
+  const device = asked?.ask.device ?? turn?.device;
+  if (device === undefined || (turn && turn.standing !== "atWork")) {
     return undefined;
   }
   const heardAt = Math.max(
@@ -1057,8 +1048,8 @@ async function openTurnOf(
  * The chat's own turn while another of the person's computers runs it, as
  * the records that computer wrote last said: which computer, and when it
  * last started a part of the turn. None while this computer runs the turn,
- * or once the turn ended or came to rest on a card. A computer that quit or
- * lost power mid-turn leaves its turn open in the records, so how long ago it
+ * or once the turn ended or came to rest on a card. A computer that lost
+ * power mid-turn leaves its turn open in the records, so how long ago it
  * was last heard from is the measure of whether it still runs.
  */
 export async function chatTurnElsewhere(
@@ -1069,16 +1060,7 @@ export async function chatTurnElsewhere(
     return undefined;
   }
   const open = (await chatDigest(chatId, sessionId))?.openTurn;
-  if (open === undefined || open.device === chatRecords().device) {
-    return undefined;
-  }
-  const history = await ChatReads.history({ chatId, sessionId });
-  const cards = await ChatReads.asks({ chatId, sessionId });
-  return history.isOk() &&
-    cards.isOk() &&
-    restsOnCard(history.value.messages, cards.value.asks)
-    ? undefined
-    : open;
+  return open?.device === chatRecords().device ? undefined : open;
 }
 
 /** The connection a reply ran on, by its provider config id. */

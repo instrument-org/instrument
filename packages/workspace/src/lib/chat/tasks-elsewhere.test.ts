@@ -5,7 +5,6 @@ import ms from "ms";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
-import { SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { type DeviceAsk } from "../../schemas/device-ask";
 import { deviceAskOfTaskAsk, type TaskAsk } from "../../schemas/task-ask";
@@ -34,8 +33,8 @@ import {
   unwatchAsks,
   watchAsksLeftOpen,
   watchedAsks,
+  workingElsewhere,
 } from "./tasks-elsewhere";
-import { turnEndedAt } from "./turn-ended-at";
 import { taskStatus } from "./task-status";
 
 // No workspace runs an agent here.
@@ -248,6 +247,62 @@ describe("asks this computer made", () => {
     // Until the chat's note is written, as a runner whose clock is ahead
     // leaves it: said once all the same.
     expect(await newsOfAsks(chatId)).toEqual([]);
+  });
+
+  it("says a task's turn ended once it is over, not while it rests on a card, and by whom it was stopped", async () => {
+    const id = StoreId.newSessionId();
+    const { chatId } = await chatAsking({ device: DEVICE_B, id });
+    await chatTaskFor(chatId, { sessionId: id });
+    const brief = StoreId.newMessageId();
+    const turn = async (how: "card" | "finished" | "stopped") => {
+      for (const written of [
+        await ChatWrites.turnBegan(chatId, id, { after: brief }),
+        await ChatWrites.turnEnded(chatId, id, how),
+      ]) {
+        if (written.isErr()) throw written.error;
+      }
+    };
+    const stop = async (at: Date) => {
+      const written = await ChatWrites.stopped(chatId, id, "person", at);
+      if (written.isErr()) throw written.error;
+    };
+
+    await turn("card");
+    expect(await newsOfAsks(chatId)).toEqual([]);
+    expect(await workingElsewhere(chatId, id)).toBe(true);
+
+    await turn("stopped");
+    expect(await newsOfAsks(chatId)).toEqual([
+      { kind: "ended", sessionId: id },
+    ]);
+    // Who stopped it is written after its end, and can arrive after it.
+    await stop(new Date(Date.now() + 1000));
+    expect(await newsOfAsks(chatId)).toEqual([
+      { kind: "ended", sessionId: id, stoppedBy: "person" },
+    ]);
+    expect(await newsOfAsks(chatId)).toEqual([]);
+  });
+
+  it("says nobody stopped a task's turn that had finished before their stop", async () => {
+    const id = StoreId.newSessionId();
+    const { chatId } = await chatAsking({ device: DEVICE_B, id });
+    await chatTaskFor(chatId, { sessionId: id });
+    for (const written of [
+      await ChatWrites.turnBegan(chatId, id, { after: StoreId.newMessageId() }),
+      await ChatWrites.turnEnded(chatId, id, "finished"),
+      await ChatWrites.stopped(
+        chatId,
+        id,
+        "person",
+        new Date(Date.now() + 1000),
+      ),
+    ]) {
+      if (written.isErr()) throw written.error;
+    }
+
+    expect(await newsOfAsks(chatId)).toEqual([
+      { kind: "ended", sessionId: id },
+    ]);
   });
 
   /**
@@ -876,45 +931,5 @@ describe("asks this computer made", () => {
     expect(await askStopElsewhere(chatId, id, "agent")).toEqual({
       kind: "none",
     });
-  });
-});
-
-describe("turnEndedAt", () => {
-  it("ends a first turn on its reply, though the baseline written after sorts after it", () => {
-    const sessionId = StoreId.newSessionId();
-    const createdAt = new Date("2026-03-02T10:00:00Z");
-    const finishedAt = new Date("2026-03-02T10:00:05Z");
-    const user = StoreId.newMessageId();
-    const reply = StoreId.newMessageId();
-    const baseline = StoreId.newMessageId();
-    const messages = SessionMessage.WithPartsSchema.array().parse([
-      { id: user, metadata: { createdAt, sessionId }, parts: [], role: "user" },
-      {
-        id: reply,
-        metadata: {
-          createdAt,
-          finishReason: "stop",
-          finishedAt,
-          modelId: "stand-in",
-          providerId: "openai-compatible",
-          sessionId,
-        },
-        parts: [],
-        role: "assistant",
-      },
-      {
-        id: baseline,
-        metadata: {
-          agentName: "instrument",
-          createdAt,
-          realRole: "system",
-          sessionId,
-        },
-        parts: [],
-        role: "session-context",
-      },
-    ]);
-    expect(turnEndedAt(messages, undefined)).toEqual(finishedAt);
-    expect(turnEndedAt(messages.slice(0, 1), undefined)).toBeUndefined();
   });
 });

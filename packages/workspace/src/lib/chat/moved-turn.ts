@@ -7,13 +7,11 @@ import {
   type DeviceAskState,
 } from "../../schemas/device-ask";
 import { type DeviceId } from "../../schemas/device-id";
-import { type SessionMessage } from "../../schemas/session/message";
 import { type StoreId } from "../../schemas/store-id";
 import { ChatReads } from "../chat-reads";
 import { listComputers } from "../computers";
 import { getCurrentDate } from "../get-current-date";
-import { runsOf } from "../records/run-order";
-import { type SessionStop } from "../records/standing-stop";
+import { type SessionTurn } from "../records/session-turns";
 
 /**
  * A message moved to another computer after the first was asked to answer
@@ -46,9 +44,8 @@ export interface EarlierRun {
 
 /** What a chat's records say of its own session's runs. */
 interface RunRecords {
-  messages: readonly SessionMessage.WithParts[];
   states: readonly DeviceAskState[];
-  stops: readonly SessionStop[];
+  turns: readonly SessionTurn[];
   writtenBy: ReadonlyMap<string, DeviceId>;
 }
 
@@ -57,15 +54,13 @@ export async function runRecords(
   sessionId: StoreId.Session,
 ): Promise<RunRecords | undefined> {
   const ref = { chatId, sessionId };
-  const history = await ChatReads.history(ref);
-  const stops = await ChatReads.stops(ref);
   const states = await ChatReads.deviceAsks(ref);
+  const turns = await ChatReads.turns(ref);
   const writtenBy = await ChatReads.writers({ chatId });
-  return history.isOk() && stops.isOk() && states.isOk() && writtenBy.isOk()
+  return states.isOk() && turns.isOk() && writtenBy.isOk()
     ? {
-        messages: history.value.messages,
         states: states.value,
-        stops: stops.value,
+        turns: turns.value,
         writtenBy: writtenBy.value,
       }
     : undefined;
@@ -123,41 +118,24 @@ function standingOf(
     device: DeviceId;
     message?: StoreId.Message | undefined;
   },
-  { messages, states, stops, writtenBy }: RunRecords,
+  { states, turns }: RunRecords,
 ): RunStanding {
-  const runs = runsOf(messages, writtenBy);
-  const written = messages.filter((message) => {
-    const of = runs.get(message.id);
-    return (
-      writtenBy.get(message.id) === run.device &&
-      of !== undefined &&
-      (run.ask === undefined ? of.message === run.message : of.ask === run.ask)
-    );
-  });
-  const reply = written.findLast((message) => message.role === "assistant");
-  const ended =
-    reply?.metadata.finishedAt !== undefined &&
-    (reply.metadata.finishReason !== "tool-calls" ||
-      reply.metadata.error !== undefined);
-  if (ended && reply.metadata.error === undefined) {
-    return "finished";
-  }
-  const opener = run.ask === undefined ? run.message : written[0]?.id;
-  const began = messages.find(({ id }) => id === opener)?.metadata.createdAt;
-  const stopped = stops.some(
-    ({ at, device, turn }) =>
+  const turn = turns.findLast(
+    ({ ask, device, message }) =>
       device === run.device &&
-      (turn === undefined
-        ? began !== undefined && at >= began
-        : turn === opener),
+      ask === run.ask &&
+      (run.ask !== undefined || message === run.message),
   );
-  if (ended || stopped) {
-    return "stopped";
+  if (turn === undefined) {
+    return run.ask === undefined ||
+      states.some(({ ask, status }) => ask.id === run.ask && status === "taken")
+      ? "atWork"
+      : "unstarted";
   }
-  const taken =
-    run.ask === undefined ||
-    states.some(({ ask, status }) => ask.id === run.ask && status === "taken");
-  return written.length === 0 && !taken ? "unstarted" : "atWork";
+  if (turn.standing === "atWork") {
+    return "atWork";
+  }
+  return turn.ended?.how === "finished" ? "finished" : "stopped";
 }
 
 /** What the computer a message moved to does about it now. */
@@ -242,10 +220,12 @@ export function earlierRun(
   const wrote =
     author !== undefined &&
     author !== ask.device &&
-    records.messages.some(
-      (each) =>
-        runsOf(records.messages, records.writtenBy).get(each.id)?.message ===
-          message && records.writtenBy.get(each.id) === author,
+    records.turns.some(
+      (turn) =>
+        turn.device === author &&
+        turn.ask === undefined &&
+        turn.message === message &&
+        turn.replies.length > 0,
     )
       ? [
           {

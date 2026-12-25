@@ -37,8 +37,7 @@ import { pathIsWithin } from "../path-is-within";
 import { sessionOfChat } from "../record-folders";
 import { runningDevicesFolder } from "../local-records/held-copies";
 import { chatRecords } from "../records/chat-records";
-import { runsOf } from "../records/run-order";
-import { standingStop } from "../records/standing-stop";
+import { type SessionTurn } from "../records/session-turns";
 import { isPhone } from "../records/device-file";
 import { updateSessionTitle } from "../update-session-title";
 import { getWorkspaceConfig } from "../workspace-config";
@@ -58,7 +57,6 @@ import {
   GIVE_UP_MS,
   type ListedModelRef,
 } from "./tasks-elsewhere";
-import { restsOnCard, turnEndedAt } from "./turn-ended-at";
 
 /**
  * The chat's turn for a message, run on another of the person's computers:
@@ -365,32 +363,34 @@ async function askedTurnElsewhere(
   if (at === -1) {
     return undefined;
   }
-  const writers = await ChatReads.writers({ chatId });
-  const writtenBy: ReadonlyMap<string, DeviceId> = writers.isOk()
-    ? writers.value
-    : new Map();
-  const all = messages.slice(at);
-  const after = withoutEarlierRuns(all, {
-    ask,
-    asks: asks.map((each) => each.ask),
-    writtenBy,
-  });
-  const earlier = all.findLast((message) => !after.includes(message));
-  // A reply, or the notes Run here started its turn with; not what a turn
-  // already under way went on to write.
-  const goesOn = ofEarlierTurn(ask.turn.message, messages, writtenBy);
-  const answered = after.some(
-    (message) =>
-      (message.role === "assistant" && !goesOn(message)) ||
-      (message.role === "user" && message.metadata.turnAsk === ask.id),
+  const turns = await ChatReads.turns({ chatId, sessionId: chatSessionId });
+  if (turns.isErr()) {
+    return undefined;
+  }
+  const fromMessage = new Set(messages.slice(at).map(({ id }) => id));
+  const sinceMessage = turns.value.filter(({ message }) =>
+    fromMessage.has(message),
   );
+  // What ran for the message before this ask of it, asked for or not, says
+  // nothing about how this one stands.
+  const isEarlierRun = (turn: SessionTurn) =>
+    turn.ask === undefined
+      ? turn.message === ask.turn.message
+      : turn.ask !== ask.id &&
+        asks.some(
+          (each) =>
+            each.ask.id === turn.ask &&
+            each.ask.turn.message === ask.turn.message,
+        );
+  const since = sinceMessage.filter((turn) => !isEarlierRun(turn));
   const stopFirst =
     ask.turn.after === undefined
       ? undefined
       : (await deviceAskStates(chatId, chatSessionId)).find(
           (each) => each.ask.id === ask.turn.after,
         );
-  const wasOn = stopFirst?.ask.device ?? (earlier && writtenBy.get(earlier.id));
+  const wasOn =
+    stopFirst?.ask.device ?? sinceMessage.findLast(isEarlierRun)?.device;
   const fields = {
     askId: ask.id,
     at: ask.at,
@@ -404,35 +404,21 @@ async function askedTurnElsewhere(
     if (ask.device === here) {
       return undefined;
     }
-    // A stop another computer wrote of a turn of its own can arrive before
-    // this one's first line does.
-    const stops = await ChatReads.stops({ chatId, sessionId: chatSessionId });
-    const stopped = standingStop(
-      (stops.isOk() ? stops.value : []).filter(
-        ({ device, turn }) => turn === undefined || device === ask.device,
-      ),
-      messages,
-      writtenBy,
-    );
-    if (turnEndedAt(after, stopped) !== undefined) {
+    const isAsked = (turn: SessionTurn) =>
+      turn.ask === ask.id && turn.device === ask.device;
+    const turn = since.findLast(isAsked);
+    // Over, or the chat went on past it.
+    if (
+      since
+        .slice(Math.max(since.findLastIndex(isAsked), 0))
+        .some(({ standing }) => standing !== "atWork")
+    ) {
       return undefined;
     }
-    const wrote = after.filter(({ id }) => writtenBy.get(id) === ask.device);
-    const cards = await ChatReads.asks({ chatId, sessionId: chatSessionId });
-    if (cards.isOk() && restsOnCard(wrote, cards.value.asks)) {
-      return undefined;
-    }
-    const notes = wrote.findIndex(
-      (each) => each.role === "user" && each.metadata.turnAsk === ask.id,
-    );
     const launchedAt = (await listComputers()).find(
       ({ device }) => device === ask.device,
     )?.launchedAt;
-    if (
-      notes !== -1 &&
-      launchedAt &&
-      isCutOffByLaunch(wrote.slice(notes), launchedAt)
-    ) {
+    if (turn && launchedAt && isCutOffByLaunch(turn, launchedAt)) {
       return undefined;
     }
     const stopsAsked = (await deviceAskStates(chatId, chatSessionId)).filter(
@@ -450,7 +436,9 @@ async function askedTurnElsewhere(
     return { ...fields, status: stopping ? "stopping" : "running" };
   }
   // Run here, or anything else answered it: the chat goes on as usual.
-  if (answered) {
+  if (
+    since.some(({ ask: id, replies }) => id === ask.id || replies.length > 0)
+  ) {
     return undefined;
   }
   if (state.status === "refused") {
@@ -482,68 +470,6 @@ async function askedTurnElsewhere(
     ...fields,
     ...(onEarlierTurn ? { onEarlierTurn } : {}),
     status: "waiting",
-  };
-}
-
-/**
- * A message and what followed it, less what computers asked to answer it
- * before `ask` did wrote: their notes and as much of a reply as each got
- * to, which say nothing about how the newest ask of it stands. A computer's
- * own start on it, asked by none, is one of those.
- */
-function withoutEarlierRuns(
-  messages: readonly SessionMessage.WithParts[],
-  {
-    ask,
-    asks,
-    writtenBy,
-  }: {
-    ask: TurnAsk;
-    asks: readonly TurnAsk[];
-    writtenBy: ReadonlyMap<string, DeviceId>;
-  },
-): SessionMessage.WithParts[] {
-  const earlier = new Set(
-    asks
-      .filter(
-        (each) => each.turn.message === ask.turn.message && each.id !== ask.id,
-      )
-      .map(({ id }) => id),
-  );
-  const runs = runsOf(messages, writtenBy);
-  return messages.filter((message) => {
-    const run = runs.get(message.id);
-    if (run === undefined) {
-      return true;
-    }
-    return run.ask === undefined
-      ? run.message !== ask.turn.message
-      : !earlier.has(run.ask);
-  });
-}
-
-/**
- * Whether a message after `messageId` belongs to a turn its computer began
- * before that one was sent, which goes on writing until it takes it up.
- */
-function ofEarlierTurn(
-  messageId: StoreId.Message,
-  messages: readonly SessionMessage.WithParts[],
-  writtenBy: ReadonlyMap<string, DeviceId>,
-): (message: SessionMessage.WithParts) => boolean {
-  return (message) => {
-    const writer = writtenBy.get(message.id);
-    const opener = messages.findLast(
-      (each) =>
-        each.role === "user" &&
-        each.id < message.id &&
-        writtenBy.get(each.id) === writer,
-    );
-    return (
-      message.role === "assistant" &&
-      opener !== undefined &&
-      opener.id < messageId
-    );
   };
 }
 
@@ -1067,23 +993,26 @@ async function runAskedTurnHereNow({
 }
 
 /**
- * Whether a message's turn has begun: anything after it is the notes that
- * start one or a reply, but what a turn from before it went on to write.
+ * Whether a message's turn has begun: a message after it is the notes that
+ * start one or a later one of the person's, or a computer has begun one from
+ * it. What a turn from before it went on to write says nothing of it.
  */
 async function begunAfter(
   chatId: ChatId,
   messageId: StoreId.Message,
   messages: readonly SessionMessage.WithParts[],
 ): Promise<boolean> {
-  const writers = await ChatReads.writers({ chatId });
-  const goesOn = ofEarlierTurn(
-    messageId,
-    messages,
-    writers.isOk() ? writers.value : new Map(),
+  const since = messages.slice(
+    messages.findIndex(({ id }) => id === messageId),
   );
-  return messages
-    .slice(messages.findIndex(({ id }) => id === messageId) + 1)
-    .some((message) => !goesOn(message));
+  const sessionId = sessionOfChat(chatId);
+  const turns = sessionId && (await ChatReads.turns({ chatId, sessionId }));
+  return (
+    since.slice(1).some(({ role }) => role === "user") ||
+    (turns?.unwrapOr([]) ?? []).some(({ message }) =>
+      since.some(({ id }) => id === message),
+    )
+  );
 }
 
 /** The chat's model setting, as this computer runs it. */

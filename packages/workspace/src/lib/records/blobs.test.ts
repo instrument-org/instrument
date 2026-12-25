@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { withTempDir } from "../../test/helpers/temp-dir";
 import {
+  blobName,
   blobPath,
   BlobNotAtHand,
   isBlobName,
@@ -16,9 +17,15 @@ const dir = withTempDir("records-blobs");
 
 const PNG_BYTES = Buffer.from("not really a png");
 
+async function save(bytes: Uint8Array, mediaType: string): Promise<string> {
+  const name = blobName(bytes, mediaType);
+  await writeBlob(dir.path, name, bytes);
+  return name;
+}
+
 describe("writeBlob", () => {
   it("names the bytes by their hash and media type, with nothing left behind", async () => {
-    const name = await writeBlob(dir.path, PNG_BYTES, "image/png");
+    const name = await save(PNG_BYTES, "image/png");
 
     expect(isBlobName(name)).toBe(true);
     expect(name).toBe(
@@ -33,22 +40,18 @@ describe("writeBlob", () => {
   });
 
   it("gives the same bytes the same name", async () => {
-    const first = await writeBlob(dir.path, PNG_BYTES, "image/png");
-    const second = await writeBlob(
-      dir.path,
-      Buffer.from(PNG_BYTES),
-      "image/png",
-    );
+    const first = await save(PNG_BYTES, "image/png");
+    const second = await save(Buffer.from(PNG_BYTES), "image/png");
 
     expect(second).toBe(first);
   });
 
   it("leaves a blob that is already there alone", async () => {
-    const name = await writeBlob(dir.path, PNG_BYTES, "image/png");
+    const name = await save(PNG_BYTES, "image/png");
     // Whatever is under the name stays: a blob is never written over.
     await fs.writeFile(blobPath(dir.path, name), "already here");
 
-    await writeBlob(dir.path, PNG_BYTES, "image/png");
+    await save(PNG_BYTES, "image/png");
 
     await expect(fs.readFile(blobPath(dir.path, name), "utf8")).resolves.toBe(
       "already here",
@@ -57,9 +60,7 @@ describe("writeBlob", () => {
 
   it("writes one file when many ask for the same bytes at once", async () => {
     const names = await Promise.all(
-      Array.from({ length: 20 }, () =>
-        writeBlob(dir.path, PNG_BYTES, "image/png"),
-      ),
+      Array.from({ length: 20 }, () => save(PNG_BYTES, "image/png")),
     );
 
     expect(new Set(names).size).toBe(1);
@@ -68,10 +69,8 @@ describe("writeBlob", () => {
     ]);
   });
 
-  it("names bytes of a media type it does not know .bin", async () => {
-    await expect(
-      writeBlob(dir.path, PNG_BYTES, "application/x-unheard-of"),
-    ).resolves.toMatch(/\.bin$/);
+  it("names bytes of a media type it does not know .bin", () => {
+    expect(blobName(PNG_BYTES, "application/x-unheard-of")).toMatch(/\.bin$/);
   });
 });
 
@@ -81,7 +80,7 @@ describe("readBlobPromptly", () => {
   it.runIf(process.platform === "darwin")(
     "refuses a blob kept in the cloud without reading it",
     async () => {
-      const name = await writeBlob(dir.path, PNG_BYTES, "image/png");
+      const name = await save(PNG_BYTES, "image/png");
       const file = blobPath(dir.path, name);
       await fs.rm(file);
       await fs.writeFile(file, "");

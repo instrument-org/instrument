@@ -90,7 +90,12 @@ import { stuckFile } from "../../test/helpers/stuck-file";
 import { CopierClient } from "../local-records/copier-client";
 import { spawnCopier } from "../local-records/copier-process";
 import { localRecordsLayout } from "../local-records/local-layout";
-import { blobPath, readBlobPromptly, writeBlob } from "../records/blobs";
+import {
+  blobName,
+  blobPath,
+  readBlobPromptly,
+  writeBlob,
+} from "../records/blobs";
 import { workspaceLayout } from "../workspace-layout";
 
 const running = vi.hoisted(() => {
@@ -2995,7 +3000,8 @@ describe.skipIf(process.platform === "win32")(
       const chatId = await chatFor(sessionId);
       await userSays(chatId, sessionId, "what is in this picture", 1);
       const local = chatDir(chatId);
-      const image = await writeBlob(local, Buffer.from("png"), "image/png");
+      const image = blobName(Buffer.from("png"), "image/png");
+      await writeBlob(local, image, Buffer.from("png"));
       const written = writingChatRecords();
       if (!written) {
         throw new Error("No records are in place");

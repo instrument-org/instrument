@@ -1363,16 +1363,17 @@ export class ChatRecords {
           }
         };
       },
-      record: async () => ({
-        t: "part",
-        at,
-        part: await partToRecord(
+      record: async () => {
+        const { blobs, part: kept } = partToRecord(
           this.#workspaceRoot === undefined
             ? part
             : portablePart(part, this.#workspaceRoot, chat.dir),
-          (bytes, mediaType) => writeBlob(chat.dir, bytes, mediaType),
-        ),
-      }),
+        );
+        for (const [name, bytes] of blobs) {
+          await writeBlob(chat.dir, name, bytes);
+        }
+        return { t: "part", at, part: kept };
+      },
     };
   }
 

@@ -23,7 +23,8 @@ import {
   madeOverAll,
   type MadeOver,
   mayKeepListed,
-  readBefore,
+  readByDelete,
+  type SeqsRead,
 } from "./deletion";
 import { type DeviceId } from "./device-id";
 import { parseRecordFileName } from "./file-names";
@@ -450,6 +451,21 @@ export class ChatFold {
     );
   }
 
+  /**
+   * What this device has read of the session: every log of it folded so far,
+   * by stem, with the last `seq` read of each. A `delete` and a `purged`
+   * entry say this of the chat's own session, and never what a header says
+   * another device had read, which may not have arrived here.
+   */
+  seqsRead(id: StoreId.Session): SeqsRead {
+    const seqs = [...(this.#sessions.get(id)?.seqs ?? [])];
+    return Object.fromEntries(
+      seqs
+        .map(([stem, { last }]) => [stem, last] as const)
+        .toSorted(([a], [b]) => compare([a], [b])),
+    );
+  }
+
   /** How far each file has been read, by name: what the chat as folded was read from. */
   readTo(): Map<string, number> {
     return new Map(
@@ -668,7 +684,7 @@ export class ChatFold {
       case "delete":
         session.deletes.push({
           archivedAt: record.archived.at,
-          read: readBefore(header, stem, record.seq),
+          read: readByDelete(record, stem),
         });
         if (record.archived.wrote) {
           session.archivedByDeletes.add(record.archived.at.getTime());

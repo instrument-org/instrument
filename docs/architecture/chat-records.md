@@ -113,7 +113,7 @@ The iPhone app, or anything else that reads the logs itself, comes to the same a
 A chat's own session can say the person deleted it, with every file of it left where it is, and that they put it back:
 
 ```json
-{"t":"delete","seq":12,"at":"2026-12-20T09:00:00.000Z","archived":{"at":"2026-12-20T09:00:00.000Z","wrote":true}}
+{"t":"delete","seq":12,"at":"2026-12-20T09:00:00.000Z","archived":{"at":"2026-12-20T09:00:00.000Z","wrote":true},"read":{"dev_BBBBBBBB":41}}
 {"t":"putBack","seq":13,"at":"2026-12-20T09:05:00.000Z"}
 ```
 
@@ -121,7 +121,7 @@ The app reads both records and writes neither. Delete Chat moves a chat's folder
 
 A chat is deleted while its own session has a `delete`, and every message of the person's and every `putBack` in that session had been read by the writer of some `delete` (`isDeleted` in `records/deletion.ts`). Anything no `delete` had read keeps the chat listed:
 
-- What a record's writer had read is in its log: the header's `continues` for every other log of the session, and the lines before the record in its own. No two computers' clocks are compared, so a reply that arrives late, from a computer whose clock is hours off, still brings the chat back. A header also passes on what the headers it had read say, so it can name records still on their way to its computer, and a message among those counts as read by a `delete` made there.
+- What a `delete`'s writer had read is `read`, the last `seq` it had itself folded of each other log of the session (`ChatFold.seqsRead`), and the lines before the `delete` in its own log. No two computers' clocks are compared, so a reply that arrives late, from a computer whose clock is hours off, still brings the chat back. The header's `continues` says nothing here: it passes on what the headers its writer had read say, so it can name records still on their way to that computer.
 - A message of the person's is one `isTypedByUser` accepts, not retracted, placed by the first record of its id. A task finishing, an app's note, and a later snapshot of a message the `delete` had read count for nothing.
 - A chat some computer removed for good counts as deleted over what that computer had read ([purged chats](synced-stores.md#purged-chats)), since the `delete` it acted on may be gone with the files.
 - A build from before these records skips both and goes by the `archived` setting, so a `delete` stands on an `archived` line: `archived.at` names it, and `wrote` says the `delete` made it rather than found it. An Unarchive in such a build is a put back: the standing `archived` line is false and newer than every one the deletes name. A line a `delete` wrote reads as not archived (`foldedSettings`), so a chat a reply brings back is where it was.

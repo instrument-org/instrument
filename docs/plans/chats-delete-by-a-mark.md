@@ -1,6 +1,6 @@
 # Plan: chats delete by a mark
 
-Status: open. Step 1, reading the marks, is built, and nothing writes one. Two things to settle before step 2: how a delete says what it had read ([below](#what-a-header-says-is-more-than-was-read)), and what closing each deleted chat's folders costs the sandbox ([below](#what-a-closed-folder-costs)).
+Status: open. Step 1, reading the marks, is built, and nothing writes one. One thing to settle before step 2: what closing each deleted chat's folders costs the sandbox ([below](#what-a-closed-folder-costs)).
 
 Delete Chat moves the chat's record folder and its work folder to the system Trash (`trashChat`, `lib/trash-chat.ts`), and the copier follows them there: `trashed/`, `trashed-from-folder/` and `removed/` in the local copy (`local-records/local-layout.ts`), put-back asides merged back on return (`local-records/chat-files.ts`, `records-copy.ts`), and Finder's Put Back as the way back. Every crash and every second device opens a window between a rename and a merge, and more than thirty commits since mid-November each closed one. In the Trash a chat is a folder named by its id, so the Put Back it offers is one nobody takes.
 
@@ -10,22 +10,20 @@ It is built on the workspace running in its own process, the host ([workspace-in
 
 ## The mark
 
-- **Two new record types, `delete` and `putBack`**, in this device's log of the chat's own session. Not a setting: a settings line cannot say what its writer had read.
+- **Two new record types, `delete` and `putBack`**, in this device's log of the chat's own session. Not a setting: the newer of two settings lines wins by `at`, and [no clock should decide this](#why-not-the-newest-mark-by-time).
 - **The rule.** A chat is deleted when it has a `delete`, and every message of the person's and every `putBack` in its own session had been read by some `delete`. A purge's entry counts as a delete here, since the delete it carried out may be gone with the files. Anything no delete had read brings the chat back.
-- **What a record had read** is in the log already, but for one gap ([below](#what-a-header-says-is-more-than-was-read)): its header's `continues` (the last `seq` read of every other log) and the lines before it in its own. `openLog` starts a new log once the device has read more, so a delete catches up (`ChatRecords.catchUp`) and then appends. No time is compared.
+- **What a `delete` had read** is on it: `read`, the last `seq` its writer had itself folded of each other log of the session (`ChatFold.seqsRead`), and the lines before it in its own. A delete catches up (`ChatRecords.catchUp`) and then appends. Its log's header says nothing here ([why](#why-a-delete-says-what-it-had-read)). No time is compared.
 - **A message of the person's** is one `isTypedByUser` accepts, not retracted, placed by the first record of its id. A task finishing, an app's note, or a later snapshot of a message the delete had read does not count.
 - **A put back and a delete made without seeing each other** come to put back. So do a delete and a message. Deleting again is one click; the other way loses something nobody chose to lose.
 - **Archived as well, for older builds**, which skip both record types. Delete first writes `archived: true` where the chat is not archived. The record names the `archived` line it stands on by its `at`, and says whether it wrote it. Put Back writes `putBack`, then `archived: false` only where the delete had set it.
 - **An older build's Unarchive is a put back:** the standing `archived` line is false and newer than every line the deletes name. This compares `at`, safely, since `ChatRecords.setting` stamps a change after the value it replaces.
 - **An older build's reply is a message no delete had read**, so it brings the chat back everywhere. Newer builds then read the delete's own `archived` line as not archived. The older one keeps the chat under Archived until somebody unarchives it.
 
-### What a header says is more than was read
+### Why a delete says what it had read
 
-`continues` is there to place records after the ones their writer had seen, so `ChatFold.continuesFor` adds what the headers a computer has read say to what it has read itself. A header can then name records that have not arrived. Where a computer's second log of a session overtakes the end of its first, another computer that deletes the chat then writes a header saying it had read the first to its end, and a message there that nobody at that computer saw is hidden, and later purged. No reader can tell. `deletion.test.ts` has the case, as a test expected to fail; in 5,000 seeded rounds of two computers it hid a message in one of 1,323 deleted chats.
+A log's header already names what its writer had read, in `continues`, and that is not enough to delete by. `continues` is there to place records after the ones their writer had seen, so `ChatFold.continuesFor` adds what the headers a computer has read say to what it has read itself, and a header can name records that have not arrived. Where a computer's second log of a session overtakes the end of its first, another computer that deletes the chat then writes a header saying it had read the first to its end. Judged by that, a message there that nobody at that computer saw would be hidden, and later purged, and no reader could tell.
 
-The `purged` entry already says what its writer had read, log by log. A `delete` that said it the same way, the last `seq` it had folded of each log, closes this: a field on the record, which readers go by in place of the header. It has to be in the first release that reads a `delete`, since a build without it judges by the header.
-
-A sync engine's conflict copy of a log has the same gap in a smaller form: it shares its original's name and `seq`s, so a message only the copy has can count as read before the copy arrives.
+In 25,000 seeded rounds of two computers, the header hid such a message in 4 of 7,210 deleted chats, and `read` in none of 7,206. `deletion.test.ts` has the case. `read` is required and in the first release that reads a `delete`, since a build without it would judge by the header.
 
 ### Why not the newest mark by time
 
@@ -113,7 +111,7 @@ Settings › Storage gets a Deleted chats section: each chat's title, days left 
 
 - **When:** in the host, at launch once the copier has looked once, and daily. A chat is due 30 days after this computer first read it as deleted, by this computer's own clock. That date is a row in `workspace.db`; losing it only waits longer. Each computer counts its own days, so the first one due purges for all.
 - **First a look.** The copier reads that chat's folder. Anything not yet taken in, or a file still downloading, waits for the next sweep. Then the host judges again under `ChatRecords.refuse`.
-- **Then the entry, before any folder goes.** `purged` is a synced store (`SYNCED_DOMAINS`), a key per chat per device, holding **what the purger had read**: the last `seq` of every log, and the standing `archived` line. The key is a hash of the chat's id, since an id carries the chat's opening words. Entries are only added and are kept for good; one is a short line.
+- **Then the entry, before any folder goes.** `purged` is a synced store (`SYNCED_DOMAINS`), a key per chat per device, holding **what the purger had read**, as a `delete` says it (`read`): the last `seq` of every log, and the standing `archived` line. The key is a hash of the chat's id, since an id carries the chat's opening words. Entries are only added and are kept for good; one is a short line.
 - **Then the folders:** the local copy, the workspace folder's, the work folder (checked by `ownWorkFolder`, removed by `rmrf`'s retries), permissions and location, and the rows in `workspace.db`. A crash anywhere is finished by the next sweep, which judges every folder it finds with an entry the same way.
 - **Another computer's copy**, or a folder that turns up later, goes at once where the entries alone had read every message of the person's and every put back in it. Where that takes a delete still in the copy as well, the chat stays deleted there until its own 30 days are up. Otherwise the chat comes back whole: that computer sends every device's files, its own and the ones it holds, and stops following their absence. The copier neither places, sends nor clears a chat with an entry until the host has judged it, and clears one only after a day unchanged, since its files can arrive in any order.
 
@@ -144,7 +142,11 @@ An older build cannot be taught, so while one is in use:
 - **It replies in a deleted chat while offline and comes back after the purge.** It follows the folder's absence and moves its copy, reply included, to its own `removed/`, which it empties after 30 days. Updating it within that time brings the chat back (Migration). Otherwise the reply is lost.
 - **It deletes its own way**, by taking the folder out, which says nothing about what it had read. A newer build then hides the chat and lists it in Deleted chats, as below, so a message the older one had not read waits there for 30 days.
 
-Two more hold for every build. A computer that brings a chat back after a purge can send only what it had, so lines it never received are gone. And a message typed on a computer that never syncs again was never anywhere else.
+These hold for every build:
+
+- A computer that brings a chat back after a purge can send only what it had, so lines it never received are gone.
+- A message typed on a computer that never syncs again was never anywhere else.
+- A sync engine's conflict copy of a log shares its original's name and `seq`s, so a message only the copy has counts as read by a delete made before the copy arrived.
 
 ## A folder an older build took away
 

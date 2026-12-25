@@ -17,7 +17,7 @@ import {
 } from "../../lib/synced-store/synced-record";
 import { type ChatId } from "../../schemas/chat-id";
 
-/** The chat in a record folder and how far each log of its own session goes, as a computer that has read all of it says. */
+/** The chat in a record folder, and what a computer that has all of it has read of its own session. */
 export async function readWhole(dir: string) {
   const fold = new ChatFold();
   for (const name of await fs.readdir(dir)) {
@@ -29,7 +29,7 @@ export async function readWhole(dir: string) {
   if (!own) {
     throw new Error(`No chat's own session in ${dir}`);
   }
-  return { own, read: fold.continuesFor(own.id) };
+  return { own, read: fold.seqsRead(own.id) };
 }
 
 /**
@@ -41,11 +41,10 @@ export async function readWhole(dir: string) {
 export async function markChat(
   dir: string,
   mark: "delete" | "putBack",
-  { device = DEVICE_B }: { device?: DeviceId } = {},
+  { at = new Date(), device = DEVICE_B }: { at?: Date; device?: DeviceId } = {},
 ): Promise<string> {
   const { own, read } = await readWhole(dir);
   const logs = Object.keys(read).filter((stem) => stem.startsWith(device));
-  const at = new Date();
   const name = logFileName(own.id, device, logs.length + 1);
   await fs.appendFile(
     path.join(dir, settingsFileName(device)),
@@ -73,7 +72,7 @@ export async function markChat(
     ) +
       recordLine(
         mark === "delete"
-          ? { t: "delete", seq: 1, at, archived: { at, wrote: true } }
+          ? { t: "delete", seq: 1, at, archived: { at, wrote: true }, read }
           : { t: "putBack", seq: 1, at },
       ),
   );

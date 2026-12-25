@@ -6,7 +6,7 @@ import { z } from "zod";
 import { type ChatId } from "../schemas/chat-id";
 import { type MadeOver } from "./records/deletion";
 import { type DeviceId } from "./records/device-id";
-import { DateSchema, LogStemSchema } from "./records/record";
+import { DateSchema, SeqsReadSchema } from "./records/record";
 import { isSyncedFileName } from "./synced-store/synced-record";
 import { SyncedFold } from "./synced-store/synced-fold";
 
@@ -29,8 +29,8 @@ import { SyncedFold } from "./synced-store/synced-fold";
 const PurgeSchema = z.object({
   /** The `archived` line that stood, where there was one. */
   archived: z.object({ at: DateSchema }).optional(),
-  /** The last `seq` it had read of every log of the chat's own session. */
-  read: z.record(LogStemSchema, z.number().int().nonnegative()),
+  /** What it had read of every log of the chat's own session, as a `delete` says it. */
+  read: SeqsReadSchema,
 });
 
 /** Every purge of every chat, by the chat's part of its key (`purgedKey`). */

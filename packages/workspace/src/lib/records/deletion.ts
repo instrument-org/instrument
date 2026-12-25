@@ -1,15 +1,18 @@
 import { type FoldedSession } from "./fold";
 import { type UnreadLine } from "./read-records";
-import { type SessionHeader } from "./record";
 
 /**
- * Whether a chat is deleted, from what its own session's records say each of
- * their writers had read. A chat is deleted while it has a `delete` and every
- * message of the person's and every `putBack` in its own session had been
- * read by some `delete`; what no delete had read keeps it listed. No clock is
- * compared, so a message or a put back that arrives late, from a computer
- * whose clock is hours off, still counts for what it is: something the person
- * who deleted the chat had not seen.
+ * Whether a chat is deleted, from what each `delete` in its own session says
+ * its device had read (`read`). A chat is deleted while it has a `delete` and
+ * every message of the person's and every `putBack` in its own session had
+ * been read by some `delete`; what no delete had read keeps it listed. No
+ * clock is compared, so a message or a put back that arrives late, from a
+ * computer whose clock is hours off, still counts for what it is: something
+ * the person who deleted the chat had not seen.
+ *
+ * A log's `continues` says nothing here. It passes on what other headers say
+ * their writers had read (`ChatFold.continuesFor`), so it can name a message
+ * still on its way to the computer that deletes.
  *
  * A purge of the chat on any computer (`purged-chats.ts`) counts as a delete,
  * since the one it carried out may be gone with the files.
@@ -24,13 +27,13 @@ import { type SessionHeader } from "./record";
  */
 
 /** How far something had read: the last `seq` of each log, by stem. */
-export type ReadTo = Readonly<Record<string, number>>;
+export type SeqsRead = Readonly<Record<string, number>>;
 
 /** What a delete, or a purge counting as one, says it was made over. */
 export interface MadeOver {
   /** When the standing `archived` line was made, where there was one. */
   archivedAt?: Date | undefined;
-  read: ReadTo;
+  read: SeqsRead;
 }
 
 /** What a chat's own session says of its being deleted, as its fold has it. */
@@ -42,7 +45,7 @@ export interface DeletionFacts {
    * had read that far: a message of the person's, a put back, or a line this
    * build cannot read that may be either. Infinity for a log it cannot read.
    */
-  keeps: ReadTo;
+  keeps: SeqsRead;
   /** When the standing `archived` line was made, where it says not archived. */
   unarchivedAt?: Date;
 }
@@ -107,20 +110,12 @@ export function madeOverAll(deletes: readonly MadeOver[]): MadeOver {
   return { archivedAt, read };
 }
 
-/**
- * How far the writer of a record in a log had read the session: every other
- * log as far as its header says (`continues`), and its own up to the record.
- *
- * A header says what its writer had read and what the writers it had read
- * from say they had, which can be past what had arrived (`continuesFor`), so
- * a message still on its way to the computer that deletes can count as read.
- */
-export function readBefore(
-  header: SessionHeader,
+/** What a `delete` in a log had read: the other logs as it says, and its own up to it. */
+export function readByDelete(
+  { read, seq }: { read: SeqsRead; seq: number },
   stem: string,
-  seq: number,
-): ReadTo {
-  return { ...header.continues, [stem]: seq - 1 };
+): SeqsRead {
+  return { ...read, [stem]: seq - 1 };
 }
 
 /**

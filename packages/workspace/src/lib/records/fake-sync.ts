@@ -52,8 +52,13 @@ import {
 
 /** What was written to a session, as the generator wrote it. */
 export interface SessionModel {
-  /** Every record after a header: its log, and what its writer had read when it wrote it. */
+  /**
+   * Every record after a header: its log, which records its device had
+   * itself when it wrote it (`had`), and which it had or knew their writers
+   * had read (`known`).
+   */
   events: {
+    had: ReadonlySet<string>;
     id: string;
     known: ReadonlySet<string>;
     record: LogRecord;
@@ -109,6 +114,8 @@ class Device {
    * what those records' writers had read of it.
    */
   readonly known = new Map<string, Set<string>>();
+  /** Every record this device has read or written. */
+  readonly had = new Set<string>();
   readonly logs = new Map<string, OwnLog>();
   settingsSeq = -1;
   readonly own = new Set<string>();
@@ -248,6 +255,8 @@ export function simulateChat(random: Random): SimulatedChat {
       const line = recordLine({ ...record, seq: log.lastSeq });
       const end = device.append(log.name, line);
       const event = `${log.name}#${log.lastSeq}`;
+      const had = new Set(device.had);
+      device.had.add(event);
       const known = new Set(device.knownOf(session));
       knownBy.set(event, known);
       device.knownOf(session).add(event);
@@ -262,6 +271,7 @@ export function simulateChat(random: Random): SimulatedChat {
         );
       }
       model.events.push({
+        had,
         id: event,
         known,
         record: parsed,
@@ -287,6 +297,7 @@ export function simulateChat(random: Random): SimulatedChat {
         if (end <= size) {
           const known = to.knownOf(session);
           known.add(event);
+          to.had.add(event);
           for (const earlier of knownBy.get(event) ?? []) {
             known.add(earlier);
           }
@@ -344,6 +355,7 @@ export function simulateChat(random: Random): SimulatedChat {
             at: wrote ? setArchived(device, chat, true) : archived.at,
             wrote,
           },
+          read: device.fold().seqsRead(chat.id),
         },
       ]);
       return;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { type StoreId } from "../../schemas/store-id";
-import { isDeleted, isPurged, type MadeOver } from "./deletion";
+import { isDeleted, isPurged, type MadeOver, type SeqsRead } from "./deletion";
 import { type DeviceId } from "./device-id";
 import { logFileName, logStem, settingsFileName } from "./file-names";
 import { ChatFold, foldChat } from "./fold";
@@ -53,12 +53,16 @@ const asked = (seq: number, n: number, session: StoreId.Session = own) =>
 const answered = (seq: number, n: number) =>
   messageRecord(seq, assistantMessage(own, messageId(n), at(n)));
 
-/** A delete standing on the `archived` line made `archivedAt` seconds in. */
-const deleted = (seq: number, archivedAt = 50): LogRecord => ({
+/** A delete by a device that had read `read` of the other logs, standing on the `archived` line made `archivedAt` seconds in. */
+const deleted = (
+  seq: number,
+  { archivedAt = 50, read = {} }: { archivedAt?: number; read?: SeqsRead } = {},
+): LogRecord => ({
   t: "delete",
   seq,
   at: at(60),
   archived: { at: at(archivedAt), wrote: true },
+  read,
 });
 
 const putBack = (seq: number): LogRecord => ({
@@ -109,15 +113,22 @@ describe("isDeleted", () => {
       what: "a delete that had read every message",
       deleted: true,
       files: [
-        log(DEVICE_A, { [B]: 1 }, [asked(1, 1), deleted(2)]),
+        log(DEVICE_A, {}, [asked(1, 1), deleted(2, { read: { [B]: 1 } })]),
         log(DEVICE_B, {}, [asked(1, 2)]),
+      ],
+    },
+    {
+      what: "a message its own log had just before it, not yet read back",
+      deleted: true,
+      files: [
+        log(DEVICE_A, {}, [asked(1, 1), deleted(2, { read: { [A]: 0 } })]),
       ],
     },
     {
       what: "a message the delete had not read",
       deleted: false,
       files: [
-        log(DEVICE_A, { [B]: 1 }, [asked(1, 1), deleted(2)]),
+        log(DEVICE_A, {}, [asked(1, 1), deleted(2, { read: { [B]: 1 } })]),
         log(DEVICE_B, {}, [asked(1, 2), asked(2, 3)]),
       ],
     },
@@ -144,7 +155,7 @@ describe("isDeleted", () => {
       deleted: true,
       files: [
         log(DEVICE_A, {}, [asked(1, 1), deleted(2)]),
-        log(DEVICE_B, { [A]: 2 }, [putBack(1), deleted(2)]),
+        log(DEVICE_B, {}, [putBack(1), deleted(2, { read: { [A]: 2 } })]),
       ],
     },
     {
@@ -219,7 +230,7 @@ describe("isDeleted", () => {
       what: "an older build's Unarchive",
       deleted: false,
       files: [
-        log(DEVICE_A, {}, [asked(1, 1), deleted(2, 50)]),
+        log(DEVICE_A, {}, [asked(1, 1), deleted(2, { archivedAt: 50 })]),
         archivedLines(DEVICE_A, { seconds: 50, value: true }),
         archivedLines(DEVICE_B, { seconds: 51, value: false }),
       ],
@@ -228,7 +239,7 @@ describe("isDeleted", () => {
       what: "an Unarchive before the line the delete stands on",
       deleted: true,
       files: [
-        log(DEVICE_A, {}, [asked(1, 1), deleted(2, 50)]),
+        log(DEVICE_A, {}, [asked(1, 1), deleted(2, { archivedAt: 50 })]),
         archivedLines(DEVICE_B, { seconds: 49, value: false }),
       ],
     },
@@ -236,7 +247,7 @@ describe("isDeleted", () => {
       what: "archived again after an older build's Unarchive",
       deleted: true,
       files: [
-        log(DEVICE_A, {}, [asked(1, 1), deleted(2, 50)]),
+        log(DEVICE_A, {}, [asked(1, 1), deleted(2, { archivedAt: 50 })]),
         archivedLines(
           DEVICE_B,
           { seconds: 51, value: false },
@@ -284,7 +295,7 @@ describe("isDeleted", () => {
       what: "a log with a header this build cannot read",
       deleted: false,
       files: [
-        log(DEVICE_A, { [B]: 9 }, [asked(1, 1), deleted(2)]),
+        log(DEVICE_A, {}, [asked(1, 1), deleted(2, { read: { [B]: 9 } })]),
         file(logFileName(own, DEVICE_B), ['{"t":"session","seq":0}']),
       ],
     },
@@ -292,7 +303,7 @@ describe("isDeleted", () => {
       what: "a log whose header names another",
       deleted: false,
       files: [
-        log(DEVICE_A, { [B]: 9 }, [asked(1, 1), deleted(2)]),
+        log(DEVICE_A, {}, [asked(1, 1), deleted(2, { read: { [B]: 9 } })]),
         file(logFileName(own, DEVICE_B), [
           header(0, { device: DEVICE_A, id: own }),
         ]),
@@ -350,12 +361,12 @@ describe("isDeleted", () => {
   });
 
   /**
-   * A header names what the logs its writer had read say *their* writers had
-   * read, which places its records after theirs. So a delete by a computer
-   * holding B's second log and only the start of its first counts the rest of
-   * the first as read: here "message 3", which nobody at that computer saw.
+   * The deleting computer holds B's second log and only the start of its
+   * first. The second's header says B had read all of the first, which the
+   * deleting computer's own header passes on, though nobody there saw
+   * "message 3".
    */
-  it.fails("keeps a chat with a message still on its way when it was deleted", () => {
+  it("keeps a chat with a message still on its way when it was deleted", () => {
     const first = log(DEVICE_B, {}, [asked(1, 2), asked(2, 3)]);
     const second = log(DEVICE_B, { [A]: 1, [B]: 2 }, [asked(1, 4)], 2);
     const ownLog = log(DEVICE_A, {}, [asked(1, 1)]);
@@ -364,15 +375,21 @@ describe("isDeleted", () => {
     arrived.add(second.name, second.bytes, 0);
     const cut = first.bytes.lastIndexOf(0x0a, first.bytes.length - 2) + 1;
     arrived.add(first.name, first.bytes.subarray(0, cut), 0);
-    expect(
-      arrived.chat().sessions[0]?.messages.map(({ id }) => id),
-    ).not.toContain(messageId(3));
-
-    const deleting = log(DEVICE_A, arrived.continuesFor(own), [deleted(1)], 2);
-
-    expect(isDeleted(ownSession([ownLog, first, second, deleting]))).toBe(
-      false,
+    const deleting = log(
+      DEVICE_A,
+      arrived.continuesFor(own),
+      [deleted(1, { read: arrived.seqsRead(own) })],
+      2,
     );
+    const here = ownSession([
+      ownLog,
+      { ...first, bytes: first.bytes.subarray(0, cut) },
+      second,
+      deleting,
+    ]);
+    const everywhere = ownSession([ownLog, first, second, deleting]);
+
+    expect([isDeleted(here), isDeleted(everywhere)]).toEqual([true, false]);
   });
 });
 
@@ -382,7 +399,11 @@ describe("a chat brought back after a delete", () => {
       what: "not archived, where the delete did that for older builds",
       archived: false,
       files: [
-        log(DEVICE_A, {}, [asked(1, 1), deleted(2, 50), asked(3, 2)]),
+        log(DEVICE_A, {}, [
+          asked(1, 1),
+          deleted(2, { archivedAt: 50 }),
+          asked(3, 2),
+        ]),
         archivedLines(DEVICE_A, { seconds: 50, value: true }),
       ],
     },
@@ -397,6 +418,7 @@ describe("a chat brought back after a delete", () => {
             seq: 2,
             at: at(60),
             archived: { at: at(50), wrote: false },
+            read: {},
           },
           asked(3, 2),
         ]),
@@ -407,7 +429,11 @@ describe("a chat brought back after a delete", () => {
       what: "archived, once the person archives it",
       archived: true,
       files: [
-        log(DEVICE_A, {}, [asked(1, 1), deleted(2, 50), asked(3, 2)]),
+        log(DEVICE_A, {}, [
+          asked(1, 1),
+          deleted(2, { archivedAt: 50 }),
+          asked(3, 2),
+        ]),
         archivedLines(
           DEVICE_A,
           { seconds: 50, value: true },

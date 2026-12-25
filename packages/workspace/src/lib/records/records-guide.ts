@@ -32,7 +32,7 @@ const LOG_RECORDS = {
   answer:
     "a device's answer to the ask `ask` names, the device being the log's, in `given`: a permission's `allowed`, `always` or `declined`, a question's replies, a sign-in's Not now, the first fresh one in the logs winning, or `stopped`, a Stop that took the `askers` entries it names (each a `sessionId` and the `at` the ask gave it) off it",
   delete:
-    "the user deleted the chat, in the log of its own session: the chat is deleted when the writers of its `delete` records had read every message of the user's and every `putBack` in that session; `archived` names the `archived` setting it stands on",
+    "the user deleted the chat, in the log of its own session: the chat is deleted when its `delete` records had read every message of the user's and every `putBack` in that session, each what is before it in its own log and, of every other log, up to the `seq` that `read` gives for it, by the `dev_` part of its name; `archived` names the `archived` setting it stands on",
   putBack: "the user put the deleted chat back, in the log of its own session",
   tick: "the user ticked (`checked`) or unticked an item of a task list in a reply: the reply's text part in `part`, the item's words in `item`, and `written`, how the reply wrote it; the newest record of a `part` and `item` stands",
   cardEdit:

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { withTestRecords } from "../../test/helpers/with-test-records";
 import { type SettingChange } from "./chat-records";
-import { isDeleted } from "./deletion";
+import { isDeleted, type SeqsRead } from "./deletion";
 import { logFileName, logStem, settingsFileName } from "./file-names";
 import { foldChat } from "./fold";
 import { type LogRecord, recordLine } from "./record";
@@ -72,12 +72,13 @@ const SETTINGS: (() => SettingChange)[] = [
   () => ({ field: "unread", value: null }),
 ];
 
-function deleted(seq: number): LogRecord {
+function deleted(seq: number, read: SeqsRead = {}): LogRecord {
   return {
     t: "delete",
     seq,
     at: at(101),
     archived: { at: at(101), wrote: true },
+    read,
   };
 }
 
@@ -110,6 +111,11 @@ async function run(seed: number): Promise<boolean> {
     }
   })();
 
+  // What the other device had read of the logs before its second.
+  const read = {
+    [logStem(DEVICE_A, 1)]: random.int(0, 8),
+    [logStem(DEVICE_B, 1)]: 3,
+  };
   // Another device's settings and log, appended a few bytes at a time, so
   // a catch-up can find a line half there.
   const otherLines = new Map<string, string>([
@@ -146,15 +152,12 @@ async function run(seed: number): Promise<boolean> {
         recordLine(
           header(0, {
             chat: chatId,
-            continues: {
-              [logStem(DEVICE_A, 1)]: random.int(0, 8),
-              [logStem(DEVICE_B, 1)]: 3,
-            },
+            continues: read,
             device: DEVICE_B,
             id: session,
           }),
         ),
-        recordLine(deleted(1)),
+        recordLine(deleted(1, read)),
       ].join(""),
     ],
   ]);

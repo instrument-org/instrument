@@ -33,12 +33,18 @@ import { GENERATION_PATTERN } from "./file-names";
 export const RECORD_FORMAT = 1;
 
 /**
- * Which log of a session a `continues` or a `purged` entry names: the device
- * that wrote it, with the log's number after the first.
+ * Which log of a session a record or a `purged` entry names: the device that
+ * wrote it, with the log's number after the first.
  */
-export const LogStemSchema = z
+const LogStemSchema = z
   .string()
   .regex(new RegExp(`^${DEVICE_ID_PATTERN}(?:\\.(?:${GENERATION_PATTERN}))?$`));
+
+/** How far a device had read a session: the last `seq` it had folded of each log, by stem (`ChatFold.seqsRead`). */
+export const SeqsReadSchema = z.record(
+  LogStemSchema,
+  z.number().int().nonnegative(),
+);
 
 export const DateSchema = z.iso
   .datetime({ offset: true })
@@ -264,13 +270,18 @@ const LogRecordSchema = z.discriminatedUnion("t", [
     t: z.literal("delete"),
     ...envelope,
     /**
-     * The person deleting the chat, in the chat's own session's log: what it
-     * had read of the session is its log's `continues` and the lines before
-     * it (`deletion.ts`). The `archived` line it stands on, by its `at`, for
-     * a build that does not know this record and shows the chat under
-     * Archived; `wrote` is false where the chat was archived already.
+     * The person deleting the chat, in the chat's own session's log. The
+     * `archived` line it stands on, by its `at`, for a build that does not
+     * know this record and shows the chat under Archived; `wrote` is false
+     * where the chat was archived already.
      */
     archived: z.object({ at: DateSchema, wrote: z.boolean() }),
+    /**
+     * What its device had read of the session's other logs, which its
+     * header's `continues` can be past; of its own it had read what is
+     * before this line (`deletion.ts`).
+     */
+    read: SeqsReadSchema,
   }),
   /**
    * The person putting a deleted chat back, in the chat's own session's log.

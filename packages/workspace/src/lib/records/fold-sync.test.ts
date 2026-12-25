@@ -356,16 +356,16 @@ function messageIdsOf(model: SessionModel | undefined): StoreId.Message[] {
 }
 
 /**
- * Whether the session's chat is deleted, from what each writer had read: the
- * records themselves, where the fold goes by the numbers in its logs.
+ * Whether the session's chat is deleted, from the records each device that
+ * deleted it had, where the fold goes by the numbers its `delete` gives.
  */
 function deletedIn(
   { events, retracted }: SessionModel,
   settings: SettingRecord[],
   session: StoreId.Session,
 ): boolean {
-  const deletes = events.flatMap(({ known, record }) =>
-    record.t === "delete" ? [{ known, over: record.archived.at }] : [],
+  const deletes = events.flatMap(({ had, record }) =>
+    record.t === "delete" ? [{ had, over: record.archived.at }] : [],
   );
   if (deletes.length === 0) {
     return false;
@@ -374,7 +374,7 @@ function deletedIn(
   return (
     events.every(
       ({ id, record }) =>
-        deletes.some(({ known }) => known.has(id)) ||
+        deletes.some(({ had }) => had.has(id)) ||
         !(
           record.t === "putBack" ||
           (record.t === "message" &&

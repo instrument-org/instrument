@@ -28,7 +28,6 @@ import {
   getAppCatalog,
   isWebsiteEntry,
   searchAppCatalog,
-  searchAppCatalogByMeaning,
   serviceManifestFields,
   type StepCheck,
   appProgramLaunch,
@@ -355,24 +354,13 @@ function ok(text: string) {
 
 async function runCatalog(
   words: string,
-  { role, signal }: Pick<CapabilityContext, "role" | "signal">,
+  { role }: Pick<CapabilityContext, "role">,
 ) {
   const describe = (entry: AppCatalogEntry) =>
     describeCatalogEntry(entry, role);
   const query = words.trim();
   const entries = searchAppCatalog(query);
   if (entries.length === 0) {
-    // The words name nothing listed, but they may still say what it is for.
-    const meant = await searchAppCatalogByMeaning(query, {
-      configs: getWorkspaceConfig().getAIProviderConfigs(),
-      signal,
-      activity: { purpose: "app-search", surface: "agent" },
-    });
-    if (meant.length > 0) {
-      return ok(
-        `Nothing in the directory is called "${query}". By what it is for, these may be what is meant, most likely first; ask the user which before setting one up unless one plainly fits.\n\n${meant.map(describe).join("\n\n")}\n`,
-      );
-    }
     if (role === "task") {
       return ok(
         `Nothing in the directory matches "${query}". ${APPS_ARE_THE_CHATS}\n`,

@@ -99,6 +99,13 @@ export function mapOpenRouterShapedModel({
       contextLength: model.context_length ?? undefined,
       description:
         model.instrument?.description ?? firstSentence(model.description),
+      // OpenRouter's own routers list every kind of output, and asking one for
+      // pictures would leave it only the models that draw.
+      drawsPictures:
+        (author !== "openrouter" &&
+          model.architecture.output_modalities.includes("text") &&
+          model.architecture.output_modalities.includes("image")) ||
+        undefined,
       family: model.instrument?.family,
       features,
       maker: model.instrument?.maker,

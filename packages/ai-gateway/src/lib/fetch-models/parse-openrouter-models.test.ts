@@ -52,6 +52,24 @@ describe("parseOpenRouterModelsList", () => {
     `);
   });
 
+  it.each([
+    ["google/gemini-3-pro-image", ["image", "text"], true],
+    ["google/gemini-3.8-flash", ["text"], undefined],
+    ["openrouter/auto", ["text", "image"], undefined],
+  ])("reads whether %s draws pictures", (id, output_modalities, draws) => {
+    const { drawsPictures } = parseOne(
+      openRouterModel({
+        architecture: {
+          input_modalities: ["text"],
+          output_modalities,
+          tokenizer: "Gemini",
+        },
+        id,
+      }),
+    );
+    expect(drawsPictures).toBe(draws);
+  });
+
   it("carries a restriction through from the gateway", () => {
     expect(
       parseOne(

@@ -217,7 +217,12 @@ fails_on_target() {
   head=$(git symbolic-ref -q --short HEAD || git rev-parse HEAD)
   git checkout -q --detach "$target" || return 1
   trap 'git checkout -q "$head" && git submodule update -q registry' EXIT
-  git submodule update -q registry || return 1
+  if ! git submodule update -q registry; then
+    git checkout -q "$head"
+    git submodule update -q registry || true
+    trap - EXIT
+    return 1
+  fi
   echo "land: running them on $target, to see whether they fail there as well"
   (cd "$package" && CI=true pnpm exec vitest run --passWithNoTests --maxWorkers=40% "$@") || status=$?
   git checkout -q "$head"

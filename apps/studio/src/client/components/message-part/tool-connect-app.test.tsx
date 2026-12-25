@@ -864,6 +864,41 @@ describe("a web app's row while the chat waits on it", () => {
     partId: PART_ID,
   });
 
+  it("asks a connected app for its key again for an address it was not given for", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          asksForKeyAgain: true,
+          authKind: "bearer",
+          connection: { status: "connected", updatedAt: 1 },
+          credentialHosts: ["https://uploads.example.com"],
+          credentialOrigin: "https://api.example.com",
+          endpoint: "https://api.example.com",
+          hasCredential: true,
+          keys: [{ isSaved: true }],
+          name: "Notes",
+          slug: "outlook",
+          status: "connected",
+          type: "api",
+        },
+      ],
+    });
+    mocks.signIn.mockResolvedValue(outlookAsk(true));
+    renderCard("chat-1", {
+      kind: "key",
+      name: "Notes",
+      slug: "outlook",
+      state: "asked",
+    });
+
+    await waitFor(() => {
+      expect(reads()).toContain(
+        "Sent only to api.example.com and uploads.example.com.",
+      );
+    });
+    expect(reads()).toContain("[Save]");
+  });
+
   it("takes the tab the agent opened on the site as the sign-in page, its row plain until Sign in shows that tab", async () => {
     agentTabUrl = "https://outlook.office.com/mail/";
     mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }, "web"));

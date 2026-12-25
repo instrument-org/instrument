@@ -31,6 +31,7 @@ import {
   appChanged,
   appUpdateEnded,
   pendingMcpOAuthSlug,
+  waySlug,
   type WorkspaceConfig,
 } from "@instrument-org/workspace/electron";
 
@@ -175,9 +176,13 @@ export async function disconnectApp(
     event?: "disconnected" | "removed";
   } = {},
 ): Promise<void> {
-  removeAppCredentials(slug);
-  clearAppOAuth(slug);
-  await appConnectionStore.remove(slug);
+  const app = await loadApp(slug);
+  const ways = app.isOk() ? (app.value.ways ?? []) : [];
+  for (const each of [slug, ...ways.map((way) => waySlug(slug, way))]) {
+    removeAppCredentials(each);
+    clearAppOAuth(each);
+    await appConnectionStore.remove(each);
+  }
   await appChanged(slug, { event });
 }
 

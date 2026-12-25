@@ -25,6 +25,7 @@ const AppCredentialsStoreSchema = z
       .record(
         z.string(),
         z.object({
+          hosts: z.array(z.string()).optional(),
           origin: z.string().min(1),
           savedAt: z.number().optional(),
           value: z.string(),

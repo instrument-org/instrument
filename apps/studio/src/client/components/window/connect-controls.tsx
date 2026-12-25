@@ -475,6 +475,7 @@ export function ConnectControls({
     <KeyForm
       alongside={alongside}
       askedIn={askedIn}
+      hosts={listed?.credentialHosts}
       keyName={keyName}
       keys={listed?.keys ?? []}
       name={name}

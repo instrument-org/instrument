@@ -142,7 +142,9 @@ export function ConnectAppCard({
       return "waiting";
     }
     switch (app.status) {
-      case "connected":
+      case "connected": {
+        return app.asksForKeyAgain && isLive ? "open" : "connected";
+      }
       case "declined":
       case "stale": {
         return app.status;

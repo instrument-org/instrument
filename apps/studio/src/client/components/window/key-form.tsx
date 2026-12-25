@@ -17,6 +17,7 @@ export type AppKey = RPCOutput["apps"]["list"]["apps"][number]["keys"][number];
 export function KeyForm({
   alongside,
   askedIn,
+  hosts = [],
   keyName,
   keys,
   name,
@@ -29,6 +30,8 @@ export function KeyForm({
   alongside?: ReactNode;
   /** For a card in a chat, the chat, which hears what the user does here. */
   askedIn?: ChatId;
+  /** The service's other addresses the key goes to. */
+  hosts?: string[];
   /** What the service calls its key, such as "token". */
   keyName: string;
   keys: AppKey[];
@@ -73,6 +76,7 @@ export function KeyForm({
     if (canSave) {
       setCredential.mutate({
         ...(askedIn !== undefined && { chatId: askedIn }),
+        hosts,
         keys: given,
         origin,
         slug,
@@ -154,7 +158,9 @@ export function KeyForm({
           {saveButton}
         </div>
       ) : null}
-      <Destination origin={origin}>Sent only to</Destination>
+      <Destination hosts={hosts} origin={origin}>
+        Sent only to
+      </Destination>
       {alongside ? (
         <div className="flex flex-wrap gap-2">{alongside}</div>
       ) : null}

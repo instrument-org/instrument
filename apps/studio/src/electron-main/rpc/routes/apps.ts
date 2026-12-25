@@ -43,6 +43,9 @@ import {
   appHomeFor,
   appKeySlots,
   credentialOrigin,
+  otherKeyHosts,
+  unapprovedHosts,
+  waySlug,
   appSiteFor,
   AccountNameRefused,
   AppSlugSchema,
@@ -219,6 +222,10 @@ const AppListItemBaseSchema = z.object({
    * back with the key, so the user approves the place along with the secret.
    */
   credentialOrigin: z.string(),
+  /** The service's other addresses the key would go to, shown and sent back the same way. */
+  credentialHosts: z.array(z.string()).optional(),
+  /** Its setup names an address its saved key was not given for, so a card asks for the key again. */
+  asksForKeyAgain: z.boolean().optional(),
   /**
    * Where the app is connected on the workspace's other computers while it
    * isn't here, as words: "connected on Sam's MacBook Air as sam@example.com".
@@ -434,7 +441,8 @@ const AppListSchema = z.object({
   /**
    * Command lines that give chats their sign-in and are no app of their own
    * in a list: one beside another app of its service, or not connected here.
-   * Their service's page and the card asking for them show them.
+   * Their service's page and the card asking for them show them. An app's
+   * further ways (`linear.api`) are here too, for the card that asks for one.
    */
   commandLines: z.array(AppListItemSchema),
   invalid: z.array(z.object({ message: z.string(), slug: z.string() })),
@@ -442,8 +450,18 @@ const AppListSchema = z.object({
   toSetUp: z.array(z.string()),
 });
 
+const withHosts = (credentialHosts: string[]) =>
+  credentialHosts.length === 0 ? {} : { credentialHosts };
+
 const list = base.output(AppListSchema).handler(async () => {
   const { apps, invalid } = await listApps();
+  const ways = (
+    await Promise.all(
+      apps.flatMap((app) =>
+        (app.ways ?? []).map((way) => loadApp(waySlug(app.slug, way))),
+      ),
+    )
+  ).flatMap((way) => (way.isOk() ? [way.value] : []));
   const connections = await connectionsAsMacosSays(
     apps,
     await appConnectionStore.list(),
@@ -451,7 +469,7 @@ const list = base.output(AppListSchema).handler(async () => {
   const computers = await computersConnectedOn(apps);
   const elsewhere = connectedElsewhereClauses(computers);
   const items = await Promise.all(
-    apps.map(async (app) => {
+    [...apps, ...ways].map(async (app) => {
       const connection = connections[app.slug];
       const status = statusOf(connection, app.manifestHash);
       const elsewhereClause =
@@ -463,6 +481,10 @@ const list = base.output(AppListSchema).handler(async () => {
         ...(account ? { account } : {}),
         connection,
         credentialOrigin: credentialOrigin(app.manifest),
+        ...withHosts(otherKeyHosts(app.slug, app.manifest)),
+        ...((await unapprovedHosts(app.slug, app.manifest)).length > 0 && {
+          asksForKeyAgain: true,
+        }),
         ...(elsewhereClause === undefined
           ? {}
           : {
@@ -551,8 +573,9 @@ const list = base.output(AppListSchema).handler(async () => {
       }
     }),
   );
-  const commandLines = new Set<string>(
-    apps
+  const commandLines = new Set<string>([
+    ...ways.map(({ slug }) => slug),
+    ...apps
       .filter(({ manifest, manifestHash, slug }) => {
         const signIn = commandSignInFor(manifest);
         return (
@@ -562,7 +585,7 @@ const list = base.output(AppListSchema).handler(async () => {
         );
       })
       .map(({ slug }) => slug),
-  );
+  ]);
   return {
     apps: items.filter(({ slug }) => !commandLines.has(slug)),
     commandLines: items.filter(({ slug }) => commandLines.has(slug)),
@@ -1476,9 +1499,15 @@ function requireKeepable(
 function keptKeys(
   given: z.output<typeof GivenKeySchema>[],
   origin: string,
+  hosts: string[],
 ): Parameters<typeof setAppCredentials>[1] {
   const savedAt = Date.now();
-  return given.map((key) => ({ ...key, origin, savedAt }));
+  return given.map((key) => ({
+    ...key,
+    ...(hosts.length > 0 && { hosts }),
+    origin,
+    savedAt,
+  }));
 }
 
 /**
@@ -1493,6 +1522,8 @@ const setCredential = base
       /** The chat whose card this was answered on, which hears the answer. */
       chatId: ChatIdSchema.optional(),
       keys: z.array(GivenKeySchema).min(1),
+      /** The service's other addresses the card told the user they would go to. */
+      hosts: z.array(z.string()).default([]),
       /** Where the card told the user the keys would go. */
       origin: z.string().min(1),
       slug: AppSlugSchema,
@@ -1511,10 +1542,17 @@ const setCredential = base
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
     requireKeepable(loaded.value.manifest, input.keys);
+    const asked = otherKeyHosts(input.slug, loaded.value.manifest);
+    if (asked.some((host) => !input.hosts.includes(host))) {
+      await appChanged(input.slug);
+      throw errors.API_ERROR({
+        message: `The app now sends its key to ${asked.join(" and ")} too. Check the new address before going on.`,
+      });
+    }
     if (input.chatId !== undefined) {
       await waitInChat(input.slug, input.chatId);
     }
-    setAppCredentials(input.slug, keptKeys(input.keys, input.origin));
+    setAppCredentials(input.slug, keptKeys(input.keys, input.origin, asked));
     await forgetAccount(input.slug);
     const report = await runAppTest({
       signal: signal ?? AbortSignal.timeout(60_000),
@@ -1562,6 +1600,7 @@ const replaceCredential = base
     }
     const { manifestHash, manifest } = loaded.value;
     requireKeepable(manifest, [key]);
+    const [{ hosts = [] } = {}] = getAppCredentials(slug);
     const report = await runAppTest({
       signal: signal ?? AbortSignal.timeout(60_000),
       slug,
@@ -1575,7 +1614,7 @@ const replaceCredential = base
     if (now.isErr() || now.value.manifestHash !== manifestHash) {
       return { outcome: "failed" } as const;
     }
-    setAppCredentials(slug, keptKeys([key], origin));
+    setAppCredentials(slug, keptKeys([key], origin, hosts));
     await forgetAccount(slug);
     await appChanged(slug);
     return { outcome: "replaced" } as const;

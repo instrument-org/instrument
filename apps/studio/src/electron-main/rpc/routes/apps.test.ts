@@ -235,6 +235,32 @@ describe("setCredential", () => {
     expect(mocks.forgetAccount).toHaveBeenCalledWith("keyed");
   });
 
+  it("stores the key for the other addresses the card showed, and refuses it for one it did not", async () => {
+    const uploads = "https://uploads.example.com";
+    await writeApp("Keyed", "keyed", {
+      auth: { kind: "bearer" },
+      hosts: [uploads],
+      url: "https://api.example.com/v1",
+      test: { path: "/me" },
+      type: "api",
+    });
+    const given = {
+      origin: "https://api.example.com",
+      keys: [{ value: "k3y" }],
+      slug: "keyed",
+    };
+
+    await expect(
+      call(apps.setCredential, given, options),
+    ).rejects.toMatchObject({ code: "API_ERROR" });
+    expect(mocks.setAppCredentials).not.toHaveBeenCalled();
+
+    await call(apps.setCredential, { ...given, hosts: [uploads] }, options);
+    expect(mocks.setAppCredentials).toHaveBeenCalledWith("keyed", [
+      expect.objectContaining({ hosts: [uploads], value: "k3y" }),
+    ]);
+  });
+
   it("refuses the key when the manifest points elsewhere than the card showed", async () => {
     await expect(
       call(

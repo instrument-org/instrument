@@ -85,7 +85,7 @@ describe("WebSearch model output", () => {
     `);
   });
 
-  it("carries a result's images beside its other metadata", () => {
+  it("leaves a result's images out of what the model reads", () => {
     const rendered = renderExcerpts([
       {
         favicon: "https://example.com/favicon.ico",
@@ -94,12 +94,10 @@ describe("WebSearch model output", () => {
         title: "Chair",
         url: "https://example.com/chair",
       },
-      { text: "A page with no images.", title: "Plain", url: "https://b.test" },
     ]);
-    expect(rendered).toContain("Lead image: https://cdn.example.com/chair.jpg");
-    expect(rendered).toContain("Site icon: https://example.com/favicon.ico");
-    // A source without them renders exactly as it did before they existed.
-    expect(rendered).toContain("### 2. Plain\n\nA page with no images.");
+    expect(rendered).toContain("A chair.");
+    expect(rendered).not.toContain("https://cdn.example.com/chair.jpg");
+    expect(rendered).not.toContain("https://example.com/favicon.ico");
   });
 
   it("charges once for a line three results share, and keeps the rest", () => {

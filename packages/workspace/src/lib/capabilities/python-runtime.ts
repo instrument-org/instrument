@@ -141,7 +141,8 @@ where the body was saved.
 
 The model's web and image tools are here too, returning data:
 instrument.web.fetch(url) is {url, text, truncated, ...},
-instrument.web.search(query) is {kind, sources, text}, and
+instrument.web.search(query) is {kind, sources, text}, each source a url with
+its title, text and image where it has them, and
 instrument.images.generate(prompt, file_path=...) saves the image.
 instrument.memory.list() and instrument.memory.show(name) read what is
 remembered; instrument.window.list() and instrument.window.read(tab) what is

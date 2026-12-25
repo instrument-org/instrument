@@ -64,6 +64,20 @@ const list = base.output(z.array(ClientAIProviderConfigSchema)).handler(() => {
   }));
 });
 
+/**
+ * Saves the providers `change` makes of the ones saved now. Every write of
+ * the list goes through here, since adding or replacing a key waits on the
+ * network and a list read before that puts back what changed meanwhile.
+ */
+function saveProviders(
+  change: (
+    saved: AIGatewayProviderConfig.Type[],
+  ) => AIGatewayProviderConfig.Type[],
+) {
+  const providersStore = getProviderConfigsStore();
+  providersStore.set("providers", change(providersStore.get("providers")));
+}
+
 const remove = base
   .input(z.object({ id: AIProviderConfigIdSchema }))
   .handler(({ errors, input }) => {
@@ -77,10 +91,7 @@ const remove = base
       throw errors.NOT_FOUND({ message: "Provider not found" });
     }
 
-    providersStore.set(
-      "providers",
-      providersStore.get("providers").filter((p) => p.id !== input.id),
-    );
+    saveProviders((saved) => saved.filter((p) => p.id !== input.id));
     setProviderConfigEnabled(input.id, true);
     forgetImageModelOf(providerConfig);
     forgetVideoModelOf(providerConfig);
@@ -180,11 +191,8 @@ const update = base
       }
     }
 
-    // Read again, since the check above waits on the network.
-    const current = providersStore.get("providers");
-    providersStore.set(
-      "providers",
-      current.map((config) =>
+    saveProviders((saved) =>
+      saved.map((config) =>
         config.id === input.id
           ? {
               ...config,
@@ -227,9 +235,6 @@ const create = base
     if (!canSaveKeys()) {
       throw errors.BAD_REQUEST({ message: KEYS_NOT_SAVABLE });
     }
-    const providersStore = getProviderConfigsStore();
-    const existingConfigs = providersStore.get("providers");
-
     const duplicateName = duplicateNameMessage(newConfig);
     if (duplicateName) {
       throw errors.BAD_REQUEST({ message: duplicateName });
@@ -239,12 +244,14 @@ const create = base
 
     if (!providerMetadata.requiresAPIKey) {
       const newConfigBaseURL = baseURLWithDefault(newConfig);
-      const duplicateProviderByBaseURL = existingConfigs.find((p) => {
-        const existingBaseURL = baseURLWithDefault(p);
-        return (
-          p.type === newConfig.type && existingBaseURL === newConfigBaseURL
-        );
-      });
+      const duplicateProviderByBaseURL = getProviderConfigsStore()
+        .get("providers")
+        .find((p) => {
+          const existingBaseURL = baseURLWithDefault(p);
+          return (
+            p.type === newConfig.type && existingBaseURL === newConfigBaseURL
+          );
+        });
 
       if (duplicateProviderByBaseURL) {
         throw errors.BAD_REQUEST({
@@ -272,7 +279,7 @@ const create = base
       id: AIProviderConfigIdSchema.parse(ulid()),
     };
 
-    providersStore.set("providers", [...existingConfigs, configToSave]);
+    saveProviders((saved) => [...saved, configToSave]);
     recordPersonAction({
       did: "added",
       kind: "account",

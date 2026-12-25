@@ -219,6 +219,7 @@ export function LookPanel({
           // say, and a part too long for the panel scrolls under its title.
           folder ? null : part ? "flex flex-col" : "h-full",
         )}
+        closesForLink
         // Most of the window, the way Quick Look fills it, whatever the zoom.
         maxHeight={LOOK_HEIGHT}
         // A document's shape rather than the window's: on a wide screen

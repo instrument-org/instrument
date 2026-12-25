@@ -55,6 +55,7 @@ function DialogClose({
 function DialogContent({
   children,
   className,
+  closesForLink = false,
   edits,
   maxHeight,
   maxWidth = "32rem",
@@ -69,6 +70,12 @@ function DialogContent({
   style,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  /**
+   * Closes the dialog when a link, a file or a notification opens something,
+   * which would otherwise come up behind it. Only for a dialog with nothing
+   * to lose or answer: no form, no question, no work under way.
+   */
+  closesForLink?: boolean;
   /**
    * What the person typed into the dialog, when there is any. While there is,
    * a click outside shakes the dialog instead of closing it. `unsaved` edits
@@ -110,7 +117,7 @@ function DialogContent({
     dialog?.onOpenChange(false);
     after?.();
   };
-  useDialogWindowHold(escape);
+  useDialogWindowHold(escape, undefined, closesForLink);
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay className={overlayClassName} />

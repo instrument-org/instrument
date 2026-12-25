@@ -167,6 +167,7 @@ describe("llmRequestLogic", () => {
     assumesImageInput,
     modelFeatures,
     modelProvider,
+    modelReasoning,
     onChunkReceived,
     provider = OUR_PROVIDER_CONFIG.type,
     providerMetadata,
@@ -182,6 +183,7 @@ describe("llmRequestLogic", () => {
     modelFeatures?: AIGatewayModel.ModelFeatures[];
     /** The connection the chat's model is on, where it differs from `provider`'s. */
     modelProvider?: AIProviderType;
+    modelReasoning?: AIGatewayModel.Reasoning;
     onChunkReceived?: () => void;
     provider?: AIProviderType;
     /** What the step's finish carries from the provider. */
@@ -233,6 +235,7 @@ describe("llmRequestLogic", () => {
       provider:
         modelProvider ??
         (provider === "anthropic" ? "anthropic" : OUR_PROVIDER_CONFIG.type),
+      reasoning: modelReasoning,
     });
 
     // A chat of this case's own: every case writes into the same session, and
@@ -1394,6 +1397,31 @@ describe("llmRequestLogic", () => {
         modelIdServed: undefined,
       });
     });
+  });
+
+  it("keeps a model's thinking levels on its reply, without their descriptions", async () => {
+    const levels = {
+      defaultEffort: "medium",
+      efforts: ["low", "medium"],
+      enabledByDefault: true,
+      mandatory: false,
+    };
+    const { messages } = await createAndRunTestMachine({
+      chunks: [
+        { id: "1", type: "text-start" },
+        { delta: "Hello", id: "1", type: "text-delta" },
+        { id: "1", type: "text-end" },
+      ],
+      modelReasoning: {
+        ...levels,
+        descriptions: { low: "Quick answers", medium: "Balanced" },
+      },
+    });
+
+    const reply = messages.at(-1);
+    expect(
+      reply?.role === "assistant" && reply.metadata.aiGatewayModel?.reasoning,
+    ).toEqual(levels);
   });
 
   // A reply is held in the turn's memory while it arrives and written as it

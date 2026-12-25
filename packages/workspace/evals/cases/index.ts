@@ -121,6 +121,7 @@ import { TASK_RELAYED_APPROVAL_EVALS } from "./task-relayed-approval";
 import { TASK_SESSION_EVALS } from "./task-sessions";
 import { TASK_TABS_EVALS } from "./task-tabs";
 import { TASK_TABS_CATALOG_EVALS } from "./task-tabs-catalog";
+import { OFFICE_SKILLS_EVALS } from "./office-skills";
 import { OPEN_ACCOUNT_TAB_EVALS } from "./open-account-tab";
 import { TAB_GROUP_PICTURE_EVALS } from "./tab-group-picture";
 import { TAB_LEFTOVERS_EVALS } from "./tab-leftovers";
@@ -231,6 +232,7 @@ export const EVALS = [
   ...CHAT_EVALS,
   ...OUTBOUND_EVALS,
   ...PDF_SKILL_EVALS,
+  ...OFFICE_SKILLS_EVALS,
   ...DATA_TOOLS_EVALS,
   ...PERMISSIONS_EVALS,
   ...MAC_PHOTOS_EVALS,

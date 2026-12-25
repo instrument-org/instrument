@@ -13,7 +13,9 @@ import { useEffect, useRef } from "react";
  * and Cmd+W run `onClose`, the same way out the surface's own Escape and
  * close button take. Leave `onClose` out while the surface cannot be left
  * (a delete under way), and the chords simply wait. Each of `answers` runs
- * on its chord, a close chord's in place of closing.
+ * on its chord, a close chord's in place of closing. `closeForLink` closes
+ * a surface with nothing in it to lose when a link, a file or a notification
+ * opens something (`closeHoldsForLink`).
  *
  * Pass `active` when the caller stays mounted while closed (a controlled
  * `<Dialog open={open}>`); components that mount only while open can take
@@ -25,12 +27,14 @@ export function useHoldWindow(
     ancestors,
     answers,
     back = true,
+    closeForLink,
     key,
     onClose,
   }: {
     ancestors?: readonly object[];
     answers?: readonly ChordAnswer[];
     back?: boolean;
+    closeForLink?: () => void;
     key?: object;
     onClose?: () => boolean | void;
   } = {},
@@ -38,13 +42,16 @@ export function useHoldWindow(
   const store = useStore();
   const latest = useRef(onClose);
   const latestAnswers = useRef(answers);
+  const latestCloseForLink = useRef(closeForLink);
   const latestAncestors = useRef(ancestors);
   useEffect(() => {
     latest.current = onClose;
     latestAnswers.current = answers;
+    latestCloseForLink.current = closeForLink;
     latestAncestors.current = ancestors;
   });
   const canClose = onClose !== undefined;
+  const closesForLink = closeForLink !== undefined;
   const chords = answers?.map((each) => each.chord).join(" ") ?? "";
   useEffect(() => {
     if (!active) {
@@ -72,6 +79,13 @@ export function useHoldWindow(
             },
           }
         : {}),
+      ...(closesForLink
+        ? {
+            closeForLink: () => {
+              latestCloseForLink.current?.();
+            },
+          }
+        : {}),
     };
     store.set(windowHoldsAtom, (holds) => {
       // A nested dialog can mount before its parent effect registers.
@@ -88,7 +102,7 @@ export function useHoldWindow(
         holds.filter((other) => other !== hold),
       );
     };
-  }, [active, chords, canClose, key, store]);
+  }, [active, chords, canClose, closesForLink, key, store]);
   useModalBack(
     () => {
       latest.current?.();

@@ -65,6 +65,36 @@ async function openMenu(
 }
 
 describe("Rename App…", () => {
+  it("asks before discarding a typed name, and not the next time it opens", async () => {
+    const open = async () => {
+      fireEvent.keyDown(screen.getByRole("button", { name: /^More for/ }), {
+        key: "Enter",
+      });
+      await settle();
+      fireEvent.click(screen.getByRole("menuitem", { name: "Rename App…" }));
+      await settle();
+    };
+    renderWithProviders(<AppMenuButton app={SITE} name={SITE.name} />);
+    await open();
+    fireEvent.change(screen.getByLabelText("App name"), {
+      target: { value: "Hacker News" },
+    });
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(await screen.findByRole("button", { name: /^Discard/ }));
+    await settle();
+    expect(screen.queryByLabelText("App name")).toBeNull();
+
+    await open();
+    expect(screen.getByLabelText("App name")).toHaveProperty(
+      "value",
+      SITE.name,
+    );
+    fireEvent.keyDown(document, { key: "Escape" });
+    await settle();
+    expect(screen.queryByText("Discard changes?")).toBeNull();
+    expect(screen.queryByLabelText("App name")).toBeNull();
+  });
+
   it.each([
     { app: SITE, offered: true, what: "a site the person added" },
     {

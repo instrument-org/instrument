@@ -1,6 +1,6 @@
 # What the records copier writes so much of
 
-**Status:** open · **Check after:** 2027-01-11, once a build that logs its writes has been out for two weeks · **Last checked:** never
+**Status:** open · **Check after:** 2027-01-11, once a build that logs its writes has been out for two weeks · **Last checked:** 2026-12-24, on another Mac
 
 ## What we're waiting to learn
 
@@ -18,6 +18,8 @@ A log iCloud evicted is written whole to add a line, which in a test took 98 MB 
 
 The copier writes a file whole over an evicted copy at most once a minute, or once in a minute for each MB of a larger one (`evictedRewriteWait`).
 
+On a second Mac, with about 650 chats and a phone on the workspace, `whole chat-list.json` led every line in the log. In six stretches of ten minutes that 600 KB file was written whole 22 to 51 times, 57 to 86% of the bytes the copier wrote in each. The cause was the list a phone reads (`chat/chat-list-file.ts`) going out within ten seconds of every step of every running turn. What only a step moves waits a minute there instead, and a turn's end or any other change goes out as soon as it did. A replay of those stretches from the chats' records has that nearly halve the writes, most of what is left being turns that ended. It is not the Mac short of disk space, so this does not say what that one wrote.
+
 ## The signal
 
 **`Records copier: wrote … in 10m: …`** in a main log, said only for ten minutes with 20 MB or more. It lists what was written, the most first, by why (`CopyWrite`) and kind of file: `evicted chat-records 9x 45.0 MB`. `copied` counts each try, so many more than there are new files is one copied again and again. Rows in `workspace.db` are not counted.
@@ -30,6 +32,7 @@ The app log in feedback, that Mac's first, and `/Library/Logs/DiagnosticReports`
 
 - **`copied` leads:** compare how many with how many blobs and attachments were made in that time.
 - **`evicted` leads, near 10 MB a file in ten minutes:** iCloud evicts them again and again, and the limit is what holds the writing down. Consider a longer one.
-- **`whole`, `diverged`, `cleared` or `taken-in` leads:** look at what rewrites that kind of file.
+- **`whole chat-list.json` leads:** compare how many with how many turns ended in that time, each of which writes it once. Many more means something else in a row keeps moving (`movedBeyondSteps`).
+- **`whole` of another file, `diverged`, `cleared` or `taken-in` leads:** look at what rewrites that kind of file.
 - **No line, and no new reports of heavy writing:** the limit fixed it, or the disk has room again. Close this.
 - **No line, and macOS still reports heavy writing:** it is not one of the writes the copier counts, or macOS counts more than was written. Activity Monitor's Disk tab shows what reached the disk (Bytes Written).

@@ -11,7 +11,7 @@ import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
 import { useAtomValue, useStore } from "jotai";
 import { selectAtom } from "jotai/utils";
 import { isEqual } from "radashi";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { z } from "zod";
 
 import { ClippedText } from "../clipped-text";
@@ -49,8 +49,8 @@ const OUTLINE =
 
 /**
  * The words typed into each waiting message open in place, by its id, kept
- * with the window so a reload, a renderer crash included, opens it again with
- * them. Removed on Save and Cancel, and as the edit goes any other way.
+ * with the window so the box opens again with them when the chat is drawn
+ * again, after a switch of tabs or a reload. Removed on Save and Cancel.
  */
 const editsAtom = keptByIdAtom(
   WINDOW_KEPT_FILE,
@@ -105,6 +105,7 @@ export function WhenDoneCluster({
               }
             }}
             prompt={message.prompt}
+            takesCaret={editing === message.id}
           />
         ) : (
           <WhenDoneBubble
@@ -252,29 +253,28 @@ function EditWhenDone({
   onCancel,
   onSave,
   prompt,
+  takesCaret,
 }: {
   id: string;
   onCancel: () => void;
   onSave: (prompt: string) => void;
   prompt: string;
+  /** Whether the person just opened it, rather than the chat being drawn again with it open. */
+  takesCaret: boolean;
 }) {
   const [kept, keep] = useKeptById(editsAtom, id);
   const [words, setWords] = useState(kept ?? prompt);
-  // Gone with the message once it is sent, or with the chat; a reload
-  // unmounts nothing.
-  const store = useStore();
-  useEffect(
-    () => () => {
-      store.set(editsAtom, (all) => withKept(all, id, undefined));
-    },
-    [id, store],
-  );
   const boxRef = useRef<HTMLTextAreaElement>(null);
   // Opens with the caret after the words, to add to them.
-  useEffect(() => {
+  const placeCaret = useEffectEvent(() => {
     const box = boxRef.current;
-    box?.focus();
-    box?.setSelectionRange(box.value.length, box.value.length);
+    if (box && takesCaret) {
+      box.focus();
+      box.setSelectionRange(box.value.length, box.value.length);
+    }
+  });
+  useEffect(() => {
+    placeCaret();
   }, []);
   return (
     <div className="flex w-full flex-col items-end gap-2 pb-2">

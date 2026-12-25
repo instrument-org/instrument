@@ -51,6 +51,7 @@ import {
   type ReactElement,
   useContext,
   useRef,
+  useEffect,
   useState,
 } from "react";
 
@@ -400,9 +401,10 @@ function AccountDialog({
   onSave: (account: string) => void;
   open: boolean;
 }) {
+  const [isEdited, setIsEdited] = useState(false);
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent maxWidth="26rem">
+      <DialogContent edits={isEdited ? "unsaved" : undefined} maxWidth="26rem">
         {/* Mounted only while open, so the field starts from the saved name each time. */}
         {open ? (
           <AccountForm
@@ -411,6 +413,7 @@ function AccountDialog({
             onCancel={() => {
               onOpenChange(false);
             }}
+            onEdited={setIsEdited}
             onSave={onSave}
           />
         ) : null}
@@ -423,14 +426,21 @@ function AccountForm({
   initial,
   name,
   onCancel,
+  onEdited,
   onSave,
 }: {
   initial: string;
   name: string;
   onCancel: () => void;
+  /** Says whether the field differs from the saved name, from the form opening on. */
+  onEdited: (isEdited: boolean) => void;
   onSave: (account: string) => void;
 }) {
   const [value, setValue] = useState(initial);
+  const isEdited = value !== initial;
+  useEffect(() => {
+    onEdited(isEdited);
+  }, [isEdited, onEdited]);
   return (
     <form
       className="contents"
@@ -482,9 +492,10 @@ function AppNameDialog({
   onSave: (name: string) => void;
   open: boolean;
 }) {
+  const [isEdited, setIsEdited] = useState(false);
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent maxWidth="26rem">
+      <DialogContent edits={isEdited ? "unsaved" : undefined} maxWidth="26rem">
         {/* Mounted only while open, so the field starts from the saved name each time. */}
         {open ? (
           <AppNameForm
@@ -492,6 +503,7 @@ function AppNameDialog({
             onCancel={() => {
               onOpenChange(false);
             }}
+            onEdited={setIsEdited}
             onSave={onSave}
           />
         ) : null}
@@ -503,13 +515,20 @@ function AppNameDialog({
 function AppNameForm({
   initial,
   onCancel,
+  onEdited,
   onSave,
 }: {
   initial: string;
   onCancel: () => void;
+  /** Says whether the field differs from the saved name, from the form opening on. */
+  onEdited: (isEdited: boolean) => void;
   onSave: (name: string) => void;
 }) {
   const [value, setValue] = useState(initial);
+  const isEdited = value !== initial;
+  useEffect(() => {
+    onEdited(isEdited);
+  }, [isEdited, onEdited]);
   return (
     <form
       className="contents"

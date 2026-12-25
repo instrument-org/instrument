@@ -36,16 +36,23 @@ import { type NextMessages, nextMessagesOfRow } from "./next-message";
 const CHAT_LIST_FORMAT = 1;
 
 /**
- * How long after the list moves the file is written: at most once in this
- * long while a chat is busy, since each write sends the whole file to the
- * sync engine again. A reader keeps up with a chat it has open from that
- * chat's records, so the file only has to be close.
+ * How long after the list moves the file is written, since each write sends
+ * the whole file to the sync engine again. A reader keeps up with a chat it
+ * has open from that chat's records, so the file only has to be close.
  */
 const WRITE_AFTER_MS = 10_000;
 
 /**
+ * How long after the list moves the file is written when all that moved is
+ * what a turn moves with nearly every step (`movedBeyondSteps`): with chats
+ * at work all day those moves never stop, and what they change on a phone is
+ * the step named under a chat it already shows at work.
+ */
+const STEP_WRITE_AFTER_MS = 60_000;
+
+/**
  * How long after a turn ends, or a chat's suggested next messages come or go,
- * the file is written, whatever the wait above says: a finished reply is the
+ * the file is written, whatever the waits above say: a finished reply is the
  * change a person looks at their phone for, and the moment gives the list
  * time to take in the turn's last records. Suggestions are made at most once
  * each time a chat settles, seconds after the turn, so they cost one more
@@ -55,9 +62,9 @@ const TURN_END_WRITE_MS = 1000;
 
 /**
  * What a row in the file carries of the chat's own row: what a list shows of
- * a chat at rest. What only this process knows while it runs (a turn under
- * way, the tasks at work, the step a turn is on) stays out, and so does the
- * opening message, which can carry whole attachments.
+ * it, the step a chat at work is on (its `latest`) among it. Which of the
+ * chat's own turn and its tasks is at work stays out, and so does the opening
+ * message, which can carry whole attachments.
  */
 const ROW_FIELDS = [
   "archived",
@@ -89,6 +96,45 @@ type ChatListRow = Pick<Chat, (typeof ROW_FIELDS)[number]> & {
   nextMessages?: NextMessages;
 };
 
+/**
+ * What moves in a row with nearly every step of a turn, beside the step
+ * itself: when anything last happened, when words were last said (which a
+ * step can do before its call), and the files, sites and apps so far. A phone
+ * shows the last of these as small marks on the row, and all of it goes out
+ * with the turn's end.
+ */
+const STEP_FIELDS: ReadonlySet<keyof Chat> = new Set([
+  "holds",
+  "lastReplyAt",
+  "updatedAt",
+]);
+
+/**
+ * Whether anything the file carries of these chats moved beyond what a turn's
+ * steps move while it runs. A row that did not change is the same object in
+ * both, as the live list keeps it.
+ */
+function movedBeyondSteps(was: readonly Chat[], now: readonly Chat[]): boolean {
+  return (
+    was.length !== now.length ||
+    now.some((chat, index) => {
+      const before = was[index];
+      if (chat === before) {
+        return false;
+      }
+      const inTurn = before?.working && chat.working;
+      return ROW_FIELDS.some(
+        (field) =>
+          !(
+            inTurn &&
+            (STEP_FIELDS.has(field) ||
+              (field === "latest" && chat.latest?.kind === "step"))
+          ) && !isEqual(before?.[field], chat[field]),
+      );
+    })
+  );
+}
+
 /** The file's contents for a list of chats. */
 function chatListFile(
   chats: readonly Chat[],
@@ -116,16 +162,18 @@ function chatListFile(
 /**
  * Writes the file from the live chat list for as long as the process runs,
  * once a phone has used the workspace: once the list is first read after the
- * phone is first seen, then at most every `WRITE_AFTER_MS` while it moves and
- * a moment after any turn ends or suggestions come or go, and not at all for
- * a move that leaves every row the file carries as it was (a step a running
- * turn is on, say). The list is followed only from then: on a workspace no
+ * phone is first seen, then `WRITE_AFTER_MS` after it moves,
+ * `STEP_WRITE_AFTER_MS` after it moves only as a turn's steps move it, and a
+ * moment after any turn ends or suggestions come or go. Each write carries
+ * everything moved by then, and a move that leaves every row the file carries
+ * as it was brings none. The list is followed only from then: on a workspace no
  * phone has used, reading every chat's records at launch would compete with
  * the window's own first reads for a file that is never written. Stops with `signal`.
  */
 export function startChatListFile({
   onWrite,
   signal,
+  stepWriteAfterMs = STEP_WRITE_AFTER_MS,
   turnEndWriteMs = TURN_END_WRITE_MS,
   whenPhone = whenWorkspaceHasPhone,
   writeAfterMs = WRITE_AFTER_MS,
@@ -133,6 +181,7 @@ export function startChatListFile({
   /** Passed by a test, so it can wait for a write rather than a clock. */
   onWrite?: () => void;
   signal?: AbortSignal;
+  stepWriteAfterMs?: number;
   turnEndWriteMs?: number;
   /** Passed by a test, so it can say a phone arrived without a folder watch. */
   whenPhone?: typeof whenWorkspaceHasPhone;
@@ -146,11 +195,22 @@ export function startChatListFile({
   // once a phone has used the workspace; until then a turn's end has nothing
   // to write: an empty list would show a phone no chats.
   let latest: readonly Chat[] | undefined;
-  let written: ChatListRow[] | undefined;
+  // What the file was last written with, or is being: none before the first
+  // write, or after one that failed.
+  let written: { chats: readonly Chat[]; rows: ChatListRow[] } | undefined;
   let timer: NodeJS.Timeout | undefined;
+  // The longer wait, which goes on beside `timer`: the first to end writes
+  // for both.
+  let stepTimer: NodeJS.Timeout | undefined;
 
-  const writeSoon = () => {
+  const stopWaiting = () => {
     clearTimeout(timer);
+    clearTimeout(stepTimer);
+    timer = undefined;
+    stepTimer = undefined;
+  };
+  const writeSoon = () => {
+    stopWaiting();
     timer = setTimeout(() => void write(), turnEndWriteMs);
   };
   const stopHearingTurns = publisher.subscribe("session.done", writeSoon);
@@ -161,11 +221,11 @@ export function startChatListFile({
   signal?.addEventListener("abort", () => {
     stopHearingTurns();
     stopHearingSuggestions();
-    clearTimeout(timer);
+    stopWaiting();
   });
 
   const write = async () => {
-    timer = undefined;
+    stopWaiting();
     if (latest === undefined) {
       return;
     }
@@ -173,14 +233,19 @@ export function startChatListFile({
       device: config.deviceId,
       writtenAt: new Date(),
     });
-    if (written !== undefined && isEqual(contents.chats, written)) {
+    const isAsWritten =
+      written !== undefined && isEqual(contents.chats, written.rows);
+    // Set before the write, so a move while it is under way is measured from
+    // what it writes.
+    written = { chats: latest, rows: contents.chats };
+    if (isAsWritten) {
       return;
     }
     try {
       await updateJsonRecord(file, () => contents);
-      written = contents.chats;
       onWrite?.();
     } catch (error) {
+      written = undefined;
       config.captureException(error);
     }
   };
@@ -193,8 +258,12 @@ export function startChatListFile({
         if (first) {
           first = false;
           void write();
-        } else {
-          timer ??= setTimeout(() => void write(), writeAfterMs);
+        } else if (timer === undefined) {
+          if (!written || movedBeyondSteps(written.chats, chats)) {
+            timer = setTimeout(() => void write(), writeAfterMs);
+          } else {
+            stepTimer ??= setTimeout(() => void write(), stepWriteAfterMs);
+          }
         }
       }
     } catch (error) {

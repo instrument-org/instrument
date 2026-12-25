@@ -48,9 +48,13 @@ import {
   DictationControls,
   DictationReadout,
   useCanDictate,
-  useDictatedText,
 } from "../dictation-controls";
-import { type Dictation, isDictating } from "@/client/hooks/use-dictation";
+import {
+  type Dictation,
+  isDictating,
+  useDictation,
+} from "@/client/hooks/use-dictation";
+import { appendDictatedText } from "@/client/lib/dictation-text";
 import { focusDockedCard } from "../composer-dock";
 import { CodeBlockWrapContext } from "../code-block";
 import { Markdown } from "../markdown";
@@ -196,32 +200,35 @@ export function QuestionCard({
 
   const isOpen = status === "open" && sending === undefined;
   const draftAt = (index: number) => drafts[index] ?? EMPTY_DRAFT;
-  const typeOwnAt = (index: number, own: string) => {
+  const typeOwnAt = (index: number, typed: SetStateAction<string>) => {
     setDrafts((all) =>
       questions.map((question, each) => {
         const draft = all[each] ?? EMPTY_DRAFT;
-        return each === index
-          ? {
-              own,
-              // Their own words are the answer to a question of one choice,
-              // so a choice picked before goes.
-              picked:
-                question.multiSelect || own.trim() === "" ? draft.picked : [],
-              skipped: false,
-            }
-          : draft;
+        if (each !== index) {
+          return draft;
+        }
+        const own = typeof typed === "function" ? typed(draft.own) : typed;
+        return {
+          own,
+          // Their own words are the answer to a question of one choice,
+          // so a choice picked before goes.
+          picked: question.multiSelect || own.trim() === "" ? draft.picked : [],
+          skipped: false,
+        };
       }),
     );
   };
   // The question a take into the own-answer row writes into: the one on show
   // as it starts, kept until its words land, whichever step is on show then.
   const [ownAt, setOwnAt] = useState(0);
-  const ownDictation = useDictatedText({
-    onChange: (own) => {
-      typeOwnAt(ownAt, own);
+  // Finished even if the card goes away mid-recording, as it does when another
+  // tab comes up: the words land in what is kept of the card.
+  const ownDictation = useDictation({
+    finishOnUnmount: askId !== undefined,
+    onText: (text) => {
+      typeOwnAt(ownAt, (own) => appendDictatedText(own, text));
     },
     surface: "question-note",
-    value: draftAt(ownAt).own,
   });
   if (!isDictating(ownDictation.phase) && ownAt !== step) {
     setOwnAt(step);

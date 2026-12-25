@@ -2357,6 +2357,7 @@ export function CommandMenu(picks: CommandMenuPicks) {
         // Held by its top, so the field stays put as the list under it grows
         // and shrinks.
         className="top-[12%] translate-y-0 overflow-hidden rounded-2xl p-0 motion-safe:transition-[max-width] motion-safe:ease-out"
+        closesForLink
         // Every tab group with the one picked beside the list takes more room.
         maxWidth={allTabs ? "60rem" : "40rem"}
         // Escape goes back where there is a list to go back to. Read as it

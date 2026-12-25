@@ -1381,11 +1381,11 @@ export const appsRequest = defineCapability({
     }),
     files: FieldsSchema.optional().meta({
       description:
-        "Files to upload in a multipart form, by field name: the path of each, a full one in a script.",
+        "Files to send as fields of a multipart form, for an API that asks for a form: the path of each by its field's name, a full one in a script.",
     }),
     body_file: z.string().optional().meta({
       description:
-        "A file to send as the whole body, byte for byte, with its own type.",
+        "A file to send as the whole body, byte for byte, with its own type, for an API that takes the file itself.",
     }),
     body: z
       .json()

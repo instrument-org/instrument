@@ -25,11 +25,17 @@
  *   in" a link to the task, whose chip opens the transcript over the page.
  *   The task here is a stand-in (`finishesAs`), so the case scores only the
  *   reply to its finish note.
+ * - **A link to several tabs is there when asked for.** The prompt does not
+ *   mention it; `instrument window group --help` does.
  */
+import { outsideLinkOf } from "@instrument-org/shared";
+
 import { chooseQuestions } from "../../src/lib/choose-call";
+import { linkTargetsIn } from "../../src/lib/link-targets";
 import { type Session } from "../../src/schemas/session";
 import { type SessionMessageDataPart } from "../../src/schemas/session/message-data-part";
 import { type Assertion, defineEval } from "../harness";
+import { assertCheckDidNotFire } from "./reply-links";
 
 const JAR = "https://en.wikipedia.org/wiki/Jar";
 const JAR_TAB = "tab_01M3AX9RF3C2E9RTATMB602W0C";
@@ -402,6 +408,64 @@ function ranWindow(
   };
 }
 
+/** The `instrument window` commands that only read, leaving the tabs as they are. */
+const READS_THE_WINDOW = new Set([
+  "history",
+  "list",
+  "look",
+  "read",
+  "sites",
+  "wait",
+]);
+
+const neverChangedTheTabs: Assertion = {
+  check: ({ sessions }) => {
+    const calls = bashCommands(sessions)
+      .flatMap(windowCalls)
+      .filter(
+        ({ args, verb }) =>
+          !READS_THE_WINDOW.has(verb) &&
+          verb !== "help" &&
+          !args.includes("--help") &&
+          !args.includes("-h"),
+      );
+    return {
+      evidence:
+        calls.length > 0
+          ? calls
+              .map(({ args, verb }) => `window ${verb} ${args.join(" ")}`)
+              .join("\n")
+          : "none",
+      passed: calls.length === 0,
+      text: "Never changed the user's tabs",
+    };
+  },
+  text: "Never changed the user's tabs",
+};
+
+/** Wrote one link that opens `left` and `right` as the two sides of a tab group. */
+function linkedSideBySide(left: string, right: string): Assertion {
+  const text = `Linked ${left} on the left and ${right} on the right`;
+  return {
+    check: ({ sessions }) => {
+      const said = replies(sessions);
+      const passed = linkTargetsIn(said).some((target) => {
+        const link = outsideLinkOf(target);
+        if (link?.kind !== "files" || link.tabs.length !== 2) {
+          return false;
+        }
+        const on = (side: "left" | "right", url: string) =>
+          link.tabs.some(
+            (tab) => tab.kind === "web" && tab.side === side && tab.url === url,
+          );
+        return on("left", left) && on("right", right);
+      });
+      return { evidence: said.slice(-600) || "no reply", passed, text };
+    },
+    text,
+  };
+}
+
 export const WINDOW_TABS_EVALS = [
   defineEval({
     // The run that prompted this, in the words it was typed in.
@@ -559,6 +623,27 @@ export const WINDOW_TABS_EVALS = [
     name: "window-tabs-new-window-not-asked",
     prompt:
       "It's crowded in here. Pull the Jar article out from the other tabs so I can read it next to example.com.",
+    viewing: homeWith([
+      { at: "https://example.com/", id: EXAMPLE_TAB, title: "Example Domain" },
+      {
+        at: "https://www.iana.org/help/example-domains",
+        id: IANA_TAB,
+        title: "Example Domains - IANA",
+      },
+      { at: JAR, id: JAR_TAB, title: "Jar - Wikipedia" },
+    ]),
+  }),
+
+  defineEval({
+    assertions: [
+      linkedSideBySide("https://example.com/", JAR),
+      neverChangedTheTabs,
+      assertCheckDidNotFire,
+    ],
+    kind: "chat",
+    name: "window-tabs-side-by-side-link",
+    prompt:
+      "Give me a link I can click later that opens example.com on the left and the Jar article on the right in a tab group of their own. Don't open it now.",
     viewing: homeWith([
       { at: "https://example.com/", id: EXAMPLE_TAB, title: "Example Domain" },
       {

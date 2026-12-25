@@ -1655,7 +1655,11 @@ export const windowGroup = defineCapability({
   },
   summary: `Make a new tab group of tabs, moved out of their groups as ${MOVE_TO_NEW_TAB_GROUP} moves one, in the window the chat works in; the window stays on the group it shows, and the tab the user is working in stays in its group, unless --anyway. The sidebar titles a group by its tabs.`,
   surfaces: {
-    cli: { help: "", positional: ["tabs"], words: ["window", "group"] },
+    cli: {
+      help: "To give the user a link that opens several things in a new tab group when they\nclick it, leaving their tabs where they are, write\n[label](instrument://files?group=<name>&left=<value>&right=<value>): one left\nor right per tab (path where the side does not matter), each value encoded as\nencodeURIComponent does: a full path, an https URL, or a chat, app, task or\nscreen address.",
+      positional: ["tabs"],
+      words: ["window", "group"],
+    },
   },
   text: (said) => said,
   where: CHATS,

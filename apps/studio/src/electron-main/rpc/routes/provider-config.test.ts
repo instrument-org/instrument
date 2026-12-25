@@ -184,6 +184,37 @@ const storeWith = (providers: AIGatewayProviderConfig.Type[]) => {
   return set;
 };
 
+describe("providerConfig.create while the list changes", () => {
+  it("keeps a removal made while the new key was being checked", async () => {
+    let saved: AIGatewayProviderConfig.Type[] = [
+      config("k1", "openai"),
+      config("k2", "openai"),
+    ];
+    vi.mocked(getProviderConfigsStore).mockReturnValue({
+      get: () => saved,
+      set: (_key: string, next: AIGatewayProviderConfig.Type[]) => {
+        saved = next;
+      },
+    } as unknown as ReturnType<typeof getProviderConfigsStore>);
+    mocks.verifyAPIKey.mockImplementation(async () => {
+      await call(
+        providerConfig.remove,
+        { id: AIProviderConfigIdSchema.parse("k1") },
+        options,
+      );
+      return { ok: true };
+    });
+
+    const { id } = await call(
+      providerConfig.create,
+      { config: { apiKey: "sk-new", displayName: "New", type: "openai" } },
+      options,
+    );
+
+    expect(saved.map((each) => each.id)).toEqual(["k2", id]);
+  });
+});
+
 describe("providerConfig.update", () => {
   const saved = {
     apiKey: "sk-old",

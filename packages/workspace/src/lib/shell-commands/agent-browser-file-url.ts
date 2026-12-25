@@ -1,9 +1,9 @@
 import { fileUrlOfHostPath } from "../local-page-address";
 import { normalizePath } from "../normalize-path";
-import { ruleRefusal } from "../permissions/rules-fs";
 import {
   resolveHostPath,
   shellPath,
+  unsandboxedOperandRefusal,
   type WorkspaceFsLayout,
 } from "../workspace-fs-layout";
 import { parseAgentBrowserArgs } from "./agent-browser-args";
@@ -75,13 +75,13 @@ export async function rewriteNavigationArgToFileUrl(
   if (resolved === null) {
     return { error: unreachableFileMessage(target.value) };
   }
-  // A page the agent opens is a file it reads, held to the same rules.
-  const refusal = ruleRefusal({
-    hostPath: resolved.hostPath,
-    op: "read",
-    rules: layout.rules,
-    spell: shellPath,
-  });
+  // A page the agent opens is a file it reads, held to the same rules, where
+  // its links lead too.
+  const refusal = unsandboxedOperandRefusal(
+    layout,
+    shellPath(resolved.hostPath),
+    "read",
+  );
   if (refusal) {
     return { error: refusal };
   }

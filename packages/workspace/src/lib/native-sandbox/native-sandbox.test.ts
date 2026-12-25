@@ -400,9 +400,8 @@ describe("inheritedEnv", () => {
 });
 
 describe.runIf(seatbeltAvailable())("a wrapped command on this Mac", () => {
-  const home = realpathSync(
-    mkdtempSync(path.join(os.tmpdir(), "native-sandbox-")),
-  );
+  // Short, so a socket in it stays under macOS's 103-byte path limit.
+  const home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "sb-")));
   const closed = path.join(home, "closed");
   const asks = path.join(home, "Documents");
   const granted = path.join(asks, "Acme");
@@ -1260,9 +1259,7 @@ describe.runIf(seatbeltAvailable())("the Seatbelt launcher", () => {
 describe.skipIf(onWindows || !seatbeltAvailable())(
   "a program that may not listen on a port",
   () => {
-    const dir = realpathSync(
-      mkdtempSync(path.join(os.tmpdir(), "no-tcp-listener-")),
-    );
+    const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "sb-")));
 
     afterAll(() => {
       rmSync(dir, { force: true, recursive: true });

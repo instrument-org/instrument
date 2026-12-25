@@ -16,6 +16,7 @@ import {
   fileUrlOfHostPath,
   isLocalAddress,
 } from "./local-page-address";
+import { rewriteNavigationArgToFileUrl } from "./shell-commands/agent-browser-file-url";
 import { getWorkspaceConfig } from "./workspace-config";
 import { workspaceLayout } from "./workspace-layout";
 import { buildWorkspaceFsLayout, shellPath } from "./workspace-fs-layout";
@@ -76,6 +77,84 @@ describe("agentSpellingOfFileUrls", () => {
     ).toBe("origin=file://<a file outside your folders> ---");
   });
 });
+
+// A link takes a privilege a Windows account may not have.
+describe.skipIf(process.platform === "win32")(
+  "a link inside one mount to a folder the rules close",
+  () => {
+    let root: string;
+    let layout: ReturnType<typeof buildWorkspaceFsLayout>;
+
+    beforeAll(async () => {
+      root = await fs.realpath(
+        await fs.mkdtemp(path.join(os.tmpdir(), "local-page-link-")),
+      );
+      await fs.mkdir(path.join(root, "task"));
+      await fs.mkdir(path.join(root, "home/open"), { recursive: true });
+      await fs.mkdir(path.join(root, "home/closed"));
+      await fs.writeFile(path.join(root, "home/open/page.html"), "");
+      await fs.writeFile(path.join(root, "home/closed/private.txt"), "");
+      await fs.symlink(
+        path.join(root, "home/closed/private.txt"),
+        path.join(root, "home/open/linked.txt"),
+      );
+      layout = buildWorkspaceFsLayout({
+        chatHostRoot: WorkDirSchema.parse(path.join(root, "task")),
+        folders: {
+          home: {
+            access: "read-write",
+            id: MountedFolder.IdSchema.parse("home"),
+            path: AbsolutePathSchema.parse(path.join(root, "home")),
+          },
+        },
+        rules: {
+          dangerouslyAllowEveryFolder: false,
+          home: path.join(root, "home"),
+          rules: [
+            {
+              level: "allow",
+              path: path.join(root, "home"),
+              source: "folder",
+            },
+            {
+              level: "ask",
+              path: path.join(root, "home/closed"),
+              source: "folder",
+            },
+          ],
+        },
+      });
+    });
+
+    afterAll(async () => {
+      await fs.rm(root, { force: true, recursive: true });
+    });
+
+    it.each([
+      { file: "open/page.html", opens: true },
+      { file: "open/linked.txt", opens: false },
+    ])("$file → opens: $opens", async ({ file, opens }) => {
+      const hostPath = path.join(root, "home", file);
+      const address = fileUrlOfHostPath(hostPath);
+
+      expect(agentPathOfFileUrl(layout, address)).toBe(
+        opens ? shellPath(hostPath) : null,
+      );
+      const command = await rewriteNavigationArgToFileUrl(
+        ["open", address],
+        layout,
+        {
+          cwd: path.join(root, "task"),
+          fs: {
+            exists: () => Promise.resolve(true),
+            resolvePath: (cwd, given) => path.resolve(cwd, given),
+          },
+        },
+      );
+      expect("args" in command).toBe(opens);
+    });
+  },
+);
 
 describe("agentPathOfFileUrl", () => {
   let root: string;

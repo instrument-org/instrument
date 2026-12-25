@@ -23,10 +23,11 @@ import {
   waitingBatches,
 } from "@/electron-main/lib/waiting-batches";
 import { whenStartSettled } from "@/electron-main/lib/workspace-run";
-import { BrowserWindow, ipcMain, shell } from "electron";
+import { BrowserWindow, ipcMain } from "electron";
 import path from "node:path";
 
 import { logger } from "../lib/electron-logger";
+import { trashAndLocate } from "../lib/trash-journaled";
 import { createDraftStore } from "./draft-store";
 import { createNewTabDrafts } from "./new-tab-drafts";
 
@@ -104,7 +105,9 @@ export function openDrafts(deviceId: DeviceId) {
   }
   STORE = createDraftStore({
     deviceId,
-    moveToTrash: (target) => shell.trashItem(target),
+    moveToTrash: async (target, { mayPrompt }) => {
+      await trashAndLocate(target, { mayPrompt });
+    },
     onChange: (snapshot) => {
       tell(shown(snapshot));
     },

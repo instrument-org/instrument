@@ -86,7 +86,7 @@ patchedDependencies:
   '@radix-ui/react-scroll-area@1.4.3': 604b432c92115e8564e1c6964ef0b1851c9b5e790d6d19cc9fcbf2a8ac3f4e22
   '@videojs/core@10.9.0': 211ed111e17886b09a5e95497e1b25308685ef28ae2c039b84a185ded068d473
   conf@14.0.0: 56254a98f20461a96d6b30db95d31a459ca15443a73844e166da79dcb6392d02
-  just-bash@3.6.4: 795deb79e965e3c30adb359088a6a63fa59f8ce9fe6a707eef3176cc056a2c4c
+  just-bash@3.6.4: 82629cb749d2d55043a191fc3c363a5b41d6db566eb2b01fdb425dd383c44643
   prosemirror-view@1.44.4: 898a9f873615b15cadbfb7d5a2e93af0b61696ee8248096de148a211c476a358
 
 importers:
@@ -230,7 +230,7 @@ importers:
         version: 6.0.0
       just-bash:
         specifier: ^3.6.4
-        version: 3.6.4(patch_hash=795deb79e965e3c30adb359088a6a63fa59f8ce9fe6a707eef3176cc056a2c4c)(supports-color@10.1.0)
+        version: 3.6.4(patch_hash=82629cb749d2d55043a191fc3c363a5b41d6db566eb2b01fdb425dd383c44643)(supports-color@10.1.0)
       koffi:
         specifier: 3.5.0
         version: 3.5.0
@@ -1072,7 +1072,7 @@ importers:
         version: 6.0.0
       just-bash:
         specifier: ^3.6.4
-        version: 3.6.4(patch_hash=795deb79e965e3c30adb359088a6a63fa59f8ce9fe6a707eef3176cc056a2c4c)(supports-color@10.1.0)
+        version: 3.6.4(patch_hash=82629cb749d2d55043a191fc3c363a5b41d6db566eb2b01fdb425dd383c44643)(supports-color@10.1.0)
       lru-cache:
         specifier: ^11.6.0
         version: 11.6.0
@@ -16701,7 +16701,7 @@ snapshots:
 
   jsonrepair@3.15.0: {}
 
-  just-bash@3.6.4(patch_hash=795deb79e965e3c30adb359088a6a63fa59f8ce9fe6a707eef3176cc056a2c4c)(supports-color@10.1.0):
+  just-bash@3.6.4(patch_hash=82629cb749d2d55043a191fc3c363a5b41d6db566eb2b01fdb425dd383c44643)(supports-color@10.1.0):
     dependencies:
       diff: 8.0.4
       fast-xml-parser: 5.12.1

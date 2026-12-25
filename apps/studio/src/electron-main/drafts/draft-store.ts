@@ -134,9 +134,13 @@ export function createDraftStore({
   timeZone: string;
   /**
    * Moves a file or folder to the system's Trash: how something the person
-   * may have only the one copy of leaves a draft's folder.
+   * may have only the one copy of leaves a draft's folder. `mayPrompt` says
+   * the person asked for it, so macOS may ask them to allow it.
    */
-  moveToTrash: (target: string) => Promise<void>;
+  moveToTrash: (
+    target: string,
+    options: { mayPrompt: boolean },
+  ) => Promise<void>;
 }) {
   let drafts: Draft[] = [];
   const onDisk = new Map<string, OnDisk>();
@@ -389,6 +393,13 @@ export function createDraftStore({
     }
   };
 
+  /**
+   * Moves what a draft that is gone left to the Trash. The person threw the
+   * draft away, unless it finished, which it does on its own.
+   */
+  const trashLeftBy = (id: string, target: string) =>
+    moveToTrash(target, { mayPrompt: !finished.has(id) });
+
   /** A draft's file taken away, and what its folder still had to the Trash. */
   const throwAway = (entry: DraftOnDisk) => {
     const left = removeDraft(entry);
@@ -396,7 +407,7 @@ export function createDraftStore({
     void trashLeftInDraft({
       dir: entry.dir,
       left,
-      moveToTrash,
+      moveToTrash: (target) => trashLeftBy(entry.draft.id, target),
     }).then((kept) => {
       for (const { error, path: where } of kept) {
         logger.error(`Could not move ${where} to the Trash`, error);
@@ -596,7 +607,7 @@ export function createDraftStore({
                 name === path.basename(known.file) || isSystemClutter(name),
             );
           if (isAlone) {
-            await moveToTrash(known.dir);
+            await moveToTrash(known.dir, { mayPrompt: false });
             changes += 1;
           }
         } catch (error) {
@@ -655,7 +666,7 @@ export function createDraftStore({
       // The draft was thrown away while its bytes were written: they go to
       // the Trash with the rest of what it had.
       if (!staged.has(item)) {
-        await moveToTrash(file);
+        await trashLeftBy(request.draftId, file);
         throw new Error(`Draft ${request.draftId} was thrown away`);
       }
       return { path: file, size: bytes.byteLength };
@@ -693,7 +704,7 @@ export function createDraftStore({
         staged.set(item, file);
         await moveFile(from, file);
         if (!staged.has(item)) {
-          await moveToTrash(file);
+          await trashLeftBy(draftId, file);
           throw new Error(`Draft ${draftId} was thrown away`);
         }
         moved.push({ path: file, size: (await fs.promises.stat(file)).size });
@@ -771,7 +782,7 @@ export function createDraftStore({
       ) {
         return;
       }
-      await moveToTrash(at);
+      await moveToTrash(at, { mayPrompt: true });
     },
 
     /**

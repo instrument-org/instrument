@@ -22,15 +22,27 @@ import { shell } from "electron";
  * does for a file iCloud Drive keeps, NSWorkspace's recycle moves it with no
  * prompt; where that refuses too, as reported for Dropbox's and Google
  * Drive's folders, Finder moves it, which macOS asks about once. Each says
- * where it landed. Should all three fail, the first refusal is what throws.
+ * where it landed. Should each one tried fail, the first refusal is what
+ * throws.
+ *
+ * Without `mayPrompt`, for what no one pressed a button for, Finder is left
+ * out, so macOS never asks about it.
  */
-export async function trashAndLocate(at: string): Promise<InTrash> {
+export async function trashAndLocate(
+  at: string,
+  { mayPrompt = true }: { mayPrompt?: boolean } = {},
+): Promise<InTrash> {
   const landed = await nativeTrashItem(at).catch(async (error: unknown) => {
     if (!(error instanceof TrashNoPermissionError)) {
       throw error;
     }
     return recycleItem(at)
-      .catch(() => trashWithFinder(at))
+      .catch((recycleError: unknown) => {
+        if (!mayPrompt) {
+          throw recycleError;
+        }
+        return trashWithFinder(at);
+      })
       .catch((fallbackError: unknown) => {
         throw new Error(error.message, { cause: fallbackError });
       });
@@ -38,6 +50,7 @@ export async function trashAndLocate(at: string): Promise<InTrash> {
   if (landed !== undefined) {
     return { inTrash: landed };
   }
+  // oxlint-disable-next-line no-restricted-properties -- where the Mac's own call is not there to refuse
   await shell.trashItem(at);
   return { inTrash: null };
 }
@@ -84,7 +97,10 @@ export async function putBackJournaled(journalId: string): Promise<void> {
     throw new Error("That was already put back.");
   }
   try {
-    await undoEntry(entry, { trash: (at) => shell.trashItem(at) });
+    await undoEntry(entry, {
+      // oxlint-disable-next-line no-restricted-properties -- never called: undoing a move to the Trash trashes nothing
+      trash: (at) => shell.trashItem(at),
+    });
     fileJournal.remove(entry.id);
   } catch (error) {
     if (error instanceof UndoRefusedError) {

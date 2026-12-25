@@ -1,0 +1,375 @@
+diff --git a/packages/just-bash/src/Bash.ts b/packages/just-bash/src/Bash.ts
+index 367b780..111add7 100644
+--- a/packages/just-bash/src/Bash.ts
++++ b/packages/just-bash/src/Bash.ts
+@@ -329,6 +329,14 @@ export interface BashOptions {
+    * mistyped path otherwise leaves directories behind.
+    */
+   redirectCreatesDirectories?: boolean;
++  /**
++   * Whether `touch`, `tee`, `cp` and `mv` make the directory a file they
++   * write would be in, when it does not exist (`touch new/f`). Defaults to
++   * true, as the filesystems' `writeFile` has always done. Set false for
++   * bash's behavior, where the command fails with "No such file or
++   * directory".
++   */
++  commandsCreateDirectories?: boolean;
+ }
+ 
+ export interface ExecOptions {
+@@ -408,6 +416,7 @@ export class Bash {
+   private coverageWriter?: FeatureCoverageWriter;
+   private jsBootstrapCode?: string;
+   private redirectCreatesDirectories: boolean;
++  private commandsCreateDirectories: boolean;
+   private resolveExternalCommand?: ExternalCommandResolver;
+   private registeredCommandPath?: RegisteredCommandPath;
+   private onCommandStart?: CommandStartListener;
+@@ -474,6 +483,7 @@ export class Bash {
+     // Store sleep function if provided (for mock clocks in testing)
+     this.sleepFn = options.sleep;
+     this.redirectCreatesDirectories = options.redirectCreatesDirectories ?? true;
++    this.commandsCreateDirectories = options.commandsCreateDirectories ?? true;
+ 
+     // Store trace callback if provided (for performance profiling)
+     this.traceFn = options.trace;
+@@ -1007,6 +1017,7 @@ export class Bash {
+             jsBootstrapCode: this.jsBootstrapCode,
+             invokeTool: this.invokeToolFn,
+             redirectCreatesDirectories: this.redirectCreatesDirectories,
++            commandsCreateDirectories: this.commandsCreateDirectories,
+           };
+ 
+           const interpreter = new Interpreter(interpreterOptions, execState);
+diff --git a/packages/just-bash/src/commands/cp/cp.ts b/packages/just-bash/src/commands/cp/cp.ts
+index 1687e3f..7887f8b 100644
+--- a/packages/just-bash/src/commands/cp/cp.ts
++++ b/packages/just-bash/src/commands/cp/cp.ts
+@@ -9,7 +9,10 @@ import {
+   ExecutionAbortedError,
+   ExecutionLimitError,
+ } from "../../interpreter/errors.js";
+-import { getErrorMessage } from "../../interpreter/helpers/errors.js";
++import {
++  getErrorMessage,
++  missingParentReason,
++} from "../../interpreter/helpers/errors.js";
+ import type {
+   ExecResult,
+   RuntimeCommand,
+@@ -153,6 +156,18 @@ export const cpCommand: RuntimeCommand = {
+           exitCode = 1;
+           continue;
+         }
++        const reason = destIsDir
++          ? undefined
++          : await missingParentReason(ctx, targetPath);
++        if (reason) {
++          const kind = srcStat.isDirectory ? "directory" : "regular file";
++          stderr +=
++            reason === "Not a directory"
++              ? `cp: cannot stat '${dest}': ${reason}\n`
++              : `cp: cannot create ${kind} '${dest}': ${reason}\n`;
++          exitCode = 1;
++          continue;
++        }
+         // A trailing slash says the destination is a directory. Only a
+         // directory can be copied to one that is not there yet.
+         if (dest.endsWith("/") && !destIsDir && !srcStat.isDirectory) {
+diff --git a/packages/just-bash/src/commands/mv/mv.ts b/packages/just-bash/src/commands/mv/mv.ts
+index 45379ab..862bdbc 100644
+--- a/packages/just-bash/src/commands/mv/mv.ts
++++ b/packages/just-bash/src/commands/mv/mv.ts
+@@ -9,7 +9,10 @@ import {
+   ExecutionAbortedError,
+   ExecutionLimitError,
+ } from "../../interpreter/errors.js";
+-import { getErrorMessage } from "../../interpreter/helpers/errors.js";
++import {
++  getErrorMessage,
++  missingParentReason,
++} from "../../interpreter/helpers/errors.js";
+ import type {
+   ExecResult,
+   RuntimeCommand,
+@@ -129,6 +132,17 @@ export const mvCommand: RuntimeCommand = {
+           targetPath =
+             destPath === "/" ? `/${basename}` : `${destPath}/${basename}`;
+         }
++        const reason = destIsDir
++          ? undefined
++          : await missingParentReason(ctx, targetPath);
++        if (reason) {
++          stderr +=
++            reason === "Not a directory"
++              ? `mv: cannot stat '${dest}': ${reason}\n`
++              : `mv: cannot move '${src}' to '${dest}': ${reason}\n`;
++          exitCode = 1;
++          continue;
++        }
+         // A trailing slash says the destination is a directory. Only a
+         // directory can be renamed to one that is not there yet.
+         if (dest.endsWith("/") && !destIsDir && !srcStat.isDirectory) {
+diff --git a/packages/just-bash/src/commands/tee/tee.ts b/packages/just-bash/src/commands/tee/tee.ts
+index 03afb82..e2bce67 100644
+--- a/packages/just-bash/src/commands/tee/tee.ts
++++ b/packages/just-bash/src/commands/tee/tee.ts
+@@ -1,5 +1,8 @@
+ import { latin1FromBytes } from "../../encoding.js";
+-import { describeFsError } from "../../interpreter/helpers/errors.js";
++import {
++  describeFsError,
++  missingParentReason,
++} from "../../interpreter/helpers/errors.js";
+ import type {
+   ExecResult,
+   RuntimeCommand,
+@@ -52,6 +55,12 @@ export const teeCommand: RuntimeCommand = {
+     for (const file of files) {
+       try {
+         const filePath = ctx.fs.resolvePath(ctx.cwd, file);
++        const reason = await missingParentReason(ctx, filePath);
++        if (reason) {
++          stderr += `tee: ${file}: ${reason}\n`;
++          exitCode = 1;
++          continue;
++        }
+         if (append) {
+           await ctx.fs.appendFile(filePath, content, "binary");
+         } else {
+diff --git a/packages/just-bash/src/commands/touch/touch.ts b/packages/just-bash/src/commands/touch/touch.ts
+index b3d4b52..d3bc835 100644
+--- a/packages/just-bash/src/commands/touch/touch.ts
++++ b/packages/just-bash/src/commands/touch/touch.ts
+@@ -1,4 +1,7 @@
+-import { getErrorMessage } from "../../interpreter/helpers/errors.js";
++import {
++  getErrorMessage,
++  missingParentReason,
++} from "../../interpreter/helpers/errors.js";
+ import type {
+   ExecResult,
+   RuntimeCommand,
+@@ -171,6 +174,12 @@ export const touchCommand: RuntimeCommand = {
+             // -c: don't create, just skip
+             continue;
+           }
++          const reason = await missingParentReason(ctx, fullPath);
++          if (reason) {
++            stderr += `touch: cannot touch '${file}': ${reason}\n`;
++            exitCode = 1;
++            continue;
++          }
+           await ctx.fs.writeFile(fullPath, "");
+         }
+ 
+diff --git a/packages/just-bash/src/interpreter/builtin-dispatch.ts b/packages/just-bash/src/interpreter/builtin-dispatch.ts
+index 7f56482..507d27a 100644
+--- a/packages/just-bash/src/interpreter/builtin-dispatch.ts
++++ b/packages/just-bash/src/interpreter/builtin-dispatch.ts
+@@ -1013,6 +1013,7 @@ export async function executeExternalCommand(
+     offerPipeHandoff: dispatchPipe?.offer === true,
+     stdinHandoff,
+     stderrJoinsStdout: ctx.state.stderrJoinsStdout === true,
++    commandsCreateDirectories: ctx.commandsCreateDirectories,
+     limits: ctx.limits,
+     executionScope: cmd.internalIsExtension
+       ? createCommandExecutionBudget(ctx.executionScope)
+diff --git a/packages/just-bash/src/interpreter/commands.missing-directory.test.ts b/packages/just-bash/src/interpreter/commands.missing-directory.test.ts
+new file mode 100644
+index 0000000..b3da02c
+--- /dev/null
++++ b/packages/just-bash/src/interpreter/commands.missing-directory.test.ts
+@@ -0,0 +1,102 @@
++import * as fs from "node:fs";
++import * as os from "node:os";
++import * as path from "node:path";
++import { afterEach, beforeEach, describe, expect, it } from "vitest";
++import { Bash } from "../Bash.js";
++import { InMemoryFs } from "../fs/in-memory-fs/index.js";
++import type { IFileSystem } from "../fs/interface.js";
++import { OverlayFs } from "../fs/overlay-fs/index.js";
++import { ReadWriteFs } from "../fs/read-write-fs/index.js";
++
++let root: string;
++
++beforeEach(() => {
++  root = fs.mkdtempSync(path.join(os.tmpdir(), "command-missing-dir-"));
++  fs.mkdirSync(path.join(root, "src"));
++  fs.mkdirSync(path.join(root, "dir"));
++  fs.writeFileSync(path.join(root, "a"), "A");
++  fs.writeFileSync(path.join(root, "src/s"), "S");
++});
++
++afterEach(() => {
++  fs.rmSync(root, { force: true, recursive: true });
++});
++
++const filesystems = new Map<string, () => IFileSystem>([
++  [
++    "InMemoryFs",
++    () => new InMemoryFs({ "/a": "A", "/src/s": "S", "/dir/.k": "" }),
++  ],
++  ["OverlayFs", () => new OverlayFs({ root, mountPoint: "/" })],
++  ["ReadWriteFs", () => new ReadWriteFs({ root })],
++]);
++
++// Each message is what GNU coreutils 9 prints.
++const FAILURES = [
++  ["touch no/x", "touch: cannot touch 'no/x': No such file or directory"],
++  ["touch a/x", "touch: cannot touch 'a/x': Not a directory"],
++  ["tee no/x </dev/null", "tee: no/x: No such file or directory"],
++  ["tee -a no/x </dev/null", "tee: no/x: No such file or directory"],
++  ["tee a/x </dev/null", "tee: a/x: Not a directory"],
++  [
++    "cp a no/deep/x",
++    "cp: cannot create regular file 'no/deep/x': No such file or directory",
++  ],
++  [
++    "cp a no/deep/",
++    "cp: cannot create regular file 'no/deep/': No such file or directory",
++  ],
++  [
++    "cp -r src no/new",
++    "cp: cannot create directory 'no/new': No such file or directory",
++  ],
++  ["cp a a/x", "cp: cannot stat 'a/x': Not a directory"],
++  ["mv a no/x", "mv: cannot move 'a' to 'no/x': No such file or directory"],
++  [
++    "mv src no/new",
++    "mv: cannot move 'src' to 'no/new': No such file or directory",
++  ],
++  ["mv src a/x", "mv: cannot stat 'a/x': Not a directory"],
++];
++
++describe.each([
++  ...filesystems,
++])("without commandsCreateDirectories, on %s", (_name, makeFs) => {
++  const run = (command: string) =>
++    new Bash({
++      commandsCreateDirectories: false,
++      cwd: "/",
++      fs: makeFs(),
++    }).exec(command);
++
++  it.each(FAILURES)("fails %s", async (command, message) => {
++    const result = await run(
++      `${command}; echo rc=$?; test -e no || echo none; cat a src/s`,
++    );
++    expect(result.stderr).toBe(`${message}\n`);
++    expect(result.stdout).toBe("rc=1\nnone\nAS");
++  });
++
++  it("does the operands it can", async () => {
++    const result = await run(
++      "touch b no/x c; echo rc=$?; echo z | tee d no/x e; ls b c d e",
++    );
++    expect(result.stdout).toBe("rc=1\nz\nb\nc\nd\ne\n");
++  });
++
++  it("writes into a directory that exists, and copies one to a new name", async () => {
++    const result = await run(
++      "touch dir/t && cp a dir/c && cp -r src new && mv new dir/ && mv dir moved && cat moved/c moved/new/s",
++    );
++    expect(result).toMatchObject({ exitCode: 0, stderr: "", stdout: "AS" });
++  });
++});
++
++it("makes the directory by default", async () => {
++  const bash = new Bash({ cwd: "/", fs: new ReadWriteFs({ root }) });
++  const result = await bash.exec(
++    "touch b/x; echo z | tee c/x; cp a d/x; mv a e/x; ls b c d e",
++  );
++  expect(result.stderr).toBe("");
++  expect(result.stdout).toBe("z\nb:\nx\n\nc:\nx\n\nd:\nx\n\ne:\nx\n");
++});
+diff --git a/packages/just-bash/src/interpreter/helpers/errors.ts b/packages/just-bash/src/interpreter/helpers/errors.ts
+index 62bac52..eab59ab 100644
+--- a/packages/just-bash/src/interpreter/helpers/errors.ts
++++ b/packages/just-bash/src/interpreter/helpers/errors.ts
+@@ -2,6 +2,9 @@
+  * Error helper functions for the interpreter.
+  */
+ 
++import { dirname } from "../../fs/path-utils.js";
++import type { RuntimeCommandContext } from "../../types.js";
++
+ /**
+  * Extract message from an unknown error value.
+  * Handles both Error instances and other thrown values.
+@@ -60,3 +63,26 @@ export function fsErrorReason(error: unknown): string | undefined {
+ export function describeFsError(error: unknown): string {
+   return fsErrorReason(error) ?? "No such file or directory";
+ }
++
++/**
++ * Why no file or directory can be made at `path`: the directory it would be
++ * in is missing, or is a file. The filesystems' writes make missing
++ * directories, so a command that must not asks here first. Undefined when the
++ * directory is there, when `commandsCreateDirectories` lets the write make it,
++ * or when looking at it fails any other way, which the write then reports.
++ */
++export async function missingParentReason(
++  ctx: Pick<RuntimeCommandContext, "commandsCreateDirectories" | "fs">,
++  path: string,
++): Promise<string | undefined> {
++  if (ctx.commandsCreateDirectories !== false) return undefined;
++  try {
++    const parent = await ctx.fs.stat(dirname(path));
++    return parent.isDirectory ? undefined : FS_ERROR_MESSAGES.get("ENOTDIR");
++  } catch (error) {
++    const code = getErrorCode(error);
++    return code === "ENOENT" || code === "ENOTDIR"
++      ? FS_ERROR_MESSAGES.get(code)
++      : undefined;
++  }
++}
+diff --git a/packages/just-bash/src/interpreter/interpreter.ts b/packages/just-bash/src/interpreter/interpreter.ts
+index 9cc08ca..a1802d7 100644
+--- a/packages/just-bash/src/interpreter/interpreter.ts
++++ b/packages/just-bash/src/interpreter/interpreter.ts
+@@ -206,6 +206,8 @@ export interface InterpreterOptions {
+   ) => Promise<string>;
+   /** Whether a redirect makes a directory it names that does not exist */
+   redirectCreatesDirectories?: boolean;
++  /** Whether `touch`, `tee`, `cp` and `mv` make a missing parent directory */
++  commandsCreateDirectories?: boolean;
+ }
+ 
+ export class Interpreter {
+@@ -237,6 +239,7 @@ export class Interpreter {
+       jsBootstrapCode: options.jsBootstrapCode,
+       invokeTool: options.invokeTool,
+       redirectCreatesDirectories: options.redirectCreatesDirectories ?? true,
++      commandsCreateDirectories: options.commandsCreateDirectories ?? true,
+     };
+   }
+ 
+diff --git a/packages/just-bash/src/interpreter/types.ts b/packages/just-bash/src/interpreter/types.ts
+index e06bc83..8689d0a 100644
+--- a/packages/just-bash/src/interpreter/types.ts
++++ b/packages/just-bash/src/interpreter/types.ts
+@@ -588,4 +588,6 @@ export interface InterpreterContext {
+    * filesystems' writeFile does, rather than failing as bash does.
+    */
+   redirectCreatesDirectories?: boolean;
++  /** Handed to each command as `RuntimeCommandContext`'s field of this name. */
++  commandsCreateDirectories?: boolean;
+ }
+diff --git a/packages/just-bash/src/types.ts b/packages/just-bash/src/types.ts
+index 4a85f4b..c04c120 100644
+--- a/packages/just-bash/src/types.ts
++++ b/packages/just-bash/src/types.ts
+@@ -276,6 +276,12 @@ export interface RuntimeCommandContext {
+    * the token.
+    */
+   stdinHandoff?: string;
++  /**
++   * False when a command that writes a file (`touch`, `tee`, `cp`, `mv`)
++   * fails where the directory it would be in does not exist, as in bash.
++   * The filesystems' writes make that directory otherwise.
++   */
++  commandsCreateDirectories?: boolean;
+   /**
+    * Execution limits configuration.
+    * Fully resolved by Bash before a command is invoked.

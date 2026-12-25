@@ -222,6 +222,7 @@ Before giving a flaking test more time (a longer timeout, a `vi.waitFor`), read 
 
 - Run one file, a directory, or a whole package **from the repo root**, with the package-relative path: `pnpm --filter @instrument-org/workspace exec vitest run [src/path/to/file.test.ts]` (`@instrument-org/studio` for `apps/studio`).
 - A run of more than one test file waits for one of three test turns every checkout on the computer shares (`scripts/test-turn.ts`), so `waiting for a tests slot` is a line, not a hang: leave it, and don't start it again.
+- A run gets a temp folder of its own, deleted when it ends (`scripts/test-temp-folder.ts`). `TEST_KEEP_TEMP=1` keeps what its tests leave, in the shared temp folder.
 - Never `cd packages/<name> && …`: the shell keeps its working directory, so the next one fails. Where a command has to run inside a package, `cd` to its absolute path.
 - Prefer `toMatchInlineSnapshot` so expected output stays visible in the test file. Generate it empty and let the run fill it in.
 - Use `it.each` for repetitive cases.

@@ -217,6 +217,33 @@ const cmdkGroups = async (/** @type {any} */ h) => {
   await wait(600);
 };
 
+/** cmdkGroups with the sidebar hidden, brought back before the groups are put away. `up` is words in the row of the group to bring up first. */
+const groupsNoSidebar = async (/** @type {any} */ h, /** @type {string | undefined} */ up) => {
+  h.after(async () => {
+    await h.app.eval(`document.querySelector('button[aria-label="Show the sidebar"]')?.click()`);
+    await wait(600);
+  });
+  await cmdkGroups(h);
+  if (up) {
+    await h.app.eval(`[...document.querySelectorAll('nav[aria-label="Tab groups"] [data-group-row]')].find((e) => e.textContent.includes(${JSON.stringify(up)})).setAttribute('data-snap-row', '')`);
+    await h.app.click({ selector: "[data-snap-row]" }, "group row");
+    await wait(1200);
+  }
+  await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
+  await wait(600);
+};
+
+/** groupsNoSidebar with All Tabs up, put away first. */
+const allTabs = async (/** @type {any} */ h) => {
+  h.after(async () => {
+    if (await h.app.eval(`!!document.querySelector('[role="dialog"]')`)) await h.app.words.press("Shift+Meta+a");
+    await wait(400);
+  });
+  await groupsNoSidebar(h);
+  await h.app.words.press("Shift+Meta+a");
+  await wait(900);
+};
+
 /** Names the group up through its sidebar row's Name Tab Group, as a person does. */
 const nameUpGroup = async (/** @type {any} */ h, /** @type {string} */ name) => {
   await h.app.click({ selector: 'nav[aria-label="Tab groups"] [data-group-row][data-up]' }, "group row", { button: "right" });
@@ -615,6 +642,20 @@ export const STATES = {
       await cmdkGroups(h);
       await h.app.words.press("Meta+k");
       await wait(600);
+    },
+  },
+  "all-tabs-no-sidebar": {
+    about: "All Tabs over the open tab groups with the sidebar hidden: the groups as their sidebar rows, the picked one's sides pictured beside them, the keys under them.",
+    themes: ["light", "dark"],
+    run: async (h) => allTabs(h),
+  },
+  "all-tabs-no-match": {
+    about: "all-tabs-no-sidebar with \"notion\" typed, which no open tab has: nothing found.",
+    themes: ["light"],
+    run: async (h) => {
+      await allTabs(h);
+      await h.app.type("notion");
+      await wait(700);
     },
   },
   "cmdk-search": {
@@ -1109,6 +1150,21 @@ export const STATES = {
         if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
         await h.oneGroup();
       });
+    },
+  },
+  "tg-sidebar-peek-pages": {
+    about: "The sidebar hidden and slid out by holding Control over Zendesk and Intercom pricing split side by side, with four tab groups open.",
+    themes: ["light"],
+    run: async (h) => {
+      const key = { code: "ControlLeft", key: "Control", windowsVirtualKeyCode: 17 };
+      h.after(async () => {
+        await h.app.cdp.send("Input.dispatchKeyEvent", { ...key, type: "keyUp" });
+        await wait(600);
+      });
+      await groupsNoSidebar(h, "zendesk.com");
+      await h.app.eval(`document.activeElement?.blur()`);
+      await h.app.cdp.send("Input.dispatchKeyEvent", { ...key, modifiers: 2, type: "rawKeyDown" });
+      await wait(1200);
     },
   },
   "tg-pages-strip-no-sidebar": {

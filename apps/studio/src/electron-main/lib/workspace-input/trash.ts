@@ -12,6 +12,7 @@ export function trashInput(): Pick<
   "putBackFromTrash" | "trashItem" | "trashItemUndoably"
 > {
   return {
+    // oxlint-disable-next-line no-restricted-properties -- only chat records and work folders, which are in folders nothing syncs
     trashItem: (pathToTrash) => shell.trashItem(pathToTrash),
     trashItemUndoably: (at) => trashJournaled(at, { onlyById: true }),
     putBackFromTrash: putBackJournaled,

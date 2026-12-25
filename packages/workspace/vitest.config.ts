@@ -18,7 +18,10 @@ export default defineConfig({
     clearMocks: true,
     // Shared machine: see apps/studio/vitest.config.ts.
     maxWorkers: process.env.CI ? undefined : "25%",
-    globalSetup: ["../../scripts/test-turn.ts"],
+    globalSetup: [
+      "../../scripts/test-turn.ts",
+      "../../scripts/test-temp-folder.ts",
+    ],
     exclude: ["node_modules", "*.local"],
     // Shells run on the test's own thread, where `vi.mock` reaches them, unless
     // INSTRUMENT_BASH_WORKER=1 asks for every one to run in the bash worker.

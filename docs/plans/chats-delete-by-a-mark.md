@@ -69,7 +69,16 @@ What `trashChat` does before its move stays, in the host: refuse new messages, s
 
 Its permissions and work folder stay until the purge, so a chat put back runs as it did. The files the agent made for it are often in the work folder and nowhere else. Only its `node_modules` goes at delete, since it can be installed again, and Delete now in Settings › Storage frees the rest sooner. A chat another computer deleted is stopped here the same way when the mark arrives, and a turn under way ends. A tab open on it shows Put Back in place of the reply box. Search names matching deleted chats at the end. A project deleted with its chats marks each.
 
-A new chat discarded with nothing sent in it (`unsent`) is purged at once and never listed.
+A new chat discarded with nothing sent in it (`unsent`) is purged at once and never listed. So is a branch that stopped partway (`removeBranch`, `lib/chat/branch-chat.ts`), which is removed today without the copier hearing of it.
+
+## A chat that cannot be read
+
+It has no log to put a mark in, and a purge could not say what it had read. Settings › Storage sends its folder to the system Trash (`trashInvalidChatFolder`, `lib/invalid-chat-folders.ts`) and never tells the copier, so the copy in the workspace folder comes back at the copier's next start, and the person can never be rid of it.
+
+- **One function takes a chat's folders away**, `removeChatFolders`, for the purge, `removeBranch` and this. It refuses new writes (`ChatRecords.refuse`), has the copier remove the workspace folder's copy and hold the chat until that is done, then removes the local one, or moves it to the Trash for a chat that cannot be read. Nothing else removes a folder under `chatsDir()`, which a test that reads the source checks.
+- **The removal is noted in `workspace.db` before any folder goes**, so a crash partway is finished at the next launch rather than undone by the copier's look.
+- **No `purged` entry is written**, since nothing can say what was read. Another computer then finds the folder gone and does as below for [a folder an older build took away](#a-folder-an-older-build-took-away): where it can read the chat and holds something never sent, the chat comes back whole and readable, which is the better end.
+- A folder whose name no chat can have is the copier's to skip, so only the local one goes.
 
 ## Storage
 
@@ -123,7 +132,7 @@ Replaces `removed/` and the copier's following of absences. A chat this computer
 
 ## Removed with it
 
-`toTrash` for chats, `putBackChat`, `trashed/`, `trashed-from-folder/`, `removed/`, put-back asides and their merges, `finishInterruptedMoves`, and `chatTrashing`, `chatTrashed` and `chatPutBack` in the copier, its protocol and main's relay of them (`lib/workspace-host/main-contract/copier.ts`, host). Undo in the toast writes `putBack`. The Trash routes for working files and for folders that cannot be read stay. The sync simulation's `known-trash-races.ts` goes too, so a round may then end with nothing wrong.
+`toTrash` for chats, `putBackChat`, `trashed/`, `trashed-from-folder/`, `removed/`, put-back asides and their merges, `finishInterruptedMoves`, and `chatTrashing`, `chatTrashed` and `chatPutBack` in the copier, its protocol and main's relay of them (`lib/workspace-host/main-contract/copier.ts`, host). Undo in the toast writes `putBack`. The Trash route for working files stays, and so does the one for [a chat that cannot be read](#a-chat-that-cannot-be-read), which goes through `removeChatFolders` and never the copier's trash messages. The sync simulation's `known-trash-races.ts` goes too, so a round may then end with nothing wrong.
 
 ## Migration
 
@@ -151,7 +160,7 @@ Each lands alone. The seeded simulation of two whole computers (real records, re
 1. **Read the marks.** The record types, the rule in the fold, the digest, the index, arrivals, `layoutRules`, and `purged` with the copier's hold and judging. Nothing writes either. *Proof:* `fold-sync.test.ts` and `chat-records-sync.test.ts` with marks in any file order, the readers test, a phone fixture, and logs with marks folded by the previous release's build. Best released before step 2, so fewer computers are older builds.
 2. **Write the marks.** Delete, Undo, a project's delete, and stopping a chat another computer deleted. The purge is not there yet, so nothing is lost if this is wrong. *Proof:* the simulation with clocks hours apart, checking that a chat is deleted exactly when some delete had read everything in it; delete during a running turn in the app.
 3. **Deleted chats, the tab's Put Back, search's last group.** *Proof:* route tests, and one session in the app.
-4. **The purge.** *Proof:* the simulation with a computer offline past it and a crash between any two steps; copier process tests that kill it mid-removal; removal on Windows with a file held open.
+4. **The purge.** *Proof:* the simulation with a computer offline past it and a crash between any two steps; copier process tests that kill it mid-removal; removal on Windows with a file held open; a chat that cannot be read, and a branch stopped partway, each gone from both folders after the copier starts again.
 5. **A folder an older build took away, and the migration.** *Proof:* the simulation with one computer on the previous release's copier; a machine folder holding every row of the table, migrated twice.
 6. **Remove the trash moves.** *Proof:* the simulation with no trash allowance between two newer builds.
 7. **Docs:** `chat-records.md`, `synced-stores.md`, `system-overview.md`, `background-processes.md`, `workspace-host.md` (host) and its generated wire list.

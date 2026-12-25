@@ -27,6 +27,7 @@ import {
   rereadSetupRecord,
 } from "@/electron-main/lib/setup-state";
 import { startWorkspace } from "@/electron-main/lib/start-workspace";
+import { trashAndLocate } from "@/electron-main/lib/trash-journaled";
 import { workspaceCloudService } from "@/electron-main/lib/workspace-cloud";
 import { iCloudDriveOffer } from "@/electron-main/lib/workspace-folder-check";
 import { CloudServiceSchema } from "@instrument-org/workspace/cloud-service";
@@ -299,15 +300,30 @@ const remove = devOnly
     if (blocked) {
       throw errors.UNAUTHORIZED({ message: blocked });
     }
+    // The sign-ins are read before the folder goes, since the id that finds
+    // them is in it, and ended only once it has: a workspace the Trash
+    // refused stays listed, still signed in.
+    const others = listings
+      .filter((other) => other !== listing)
+      .map((other) => readBearerTokensIn(keysDirOf(getUserDataDir(), other)));
+    const tokens = readBearerTokensIn(keysDirOf(getUserDataDir(), listing));
+    // Read before its `.instrument/` goes, since the id that says the
+    // machine folder is its own is in it. Its keys and browser profiles go
+    // to the Trash too. Of the folder itself only the app's part goes: what
+    // else is in it is the person's (finished work, downloads), and the
+    // folder is removed only once that leaves it empty. A folder that cannot
+    // be reached is only taken off the list: nothing of it can be read to
+    // say what is its own.
+    const ownMachineDir = machineDirOwnedBy(getUserDataDir(), listing);
+    if (listing.isReachable) {
+      await trashAndLocate(workspaceLayout(listing.path).dataDir);
+      removeFolderIfEmpty(listing.path);
+    }
     // The sign-ins go with the workspace, so the platform session behind
     // each ends too, on its own server, unless another workspace holds the
     // same one (a workspace made with the sign-in copied shares its
     // session), which would be signed out with it. A session kept under a
     // server's origin on both domains ends once.
-    const others = listings
-      .filter((other) => other !== listing)
-      .map((other) => readBearerTokensIn(keysDirOf(getUserDataDir(), other)));
-    const tokens = readBearerTokensIn(keysDirOf(getUserDataDir(), listing));
     await Promise.all(
       Object.entries(tokens)
         .filter(
@@ -324,19 +340,8 @@ const remove = devOnly
           }),
         ),
     );
-    // Read before its `.instrument/` goes, since the id that says the
-    // machine folder is its own is in it. Its keys and browser profiles go
-    // to the Trash too. Of the folder itself only the app's part goes: what
-    // else is in it is the person's (finished work, downloads), and the
-    // folder is removed only once that leaves it empty. A folder that cannot
-    // be reached is only taken off the list: nothing of it can be read to
-    // say what is its own.
-    const ownMachineDir = machineDirOwnedBy(getUserDataDir(), listing);
-    if (listing.isReachable) {
-      await shell.trashItem(workspaceLayout(listing.path).dataDir);
-      removeFolderIfEmpty(listing.path);
-    }
     if (ownMachineDir !== undefined) {
+      // oxlint-disable-next-line no-restricted-properties -- the machine folder is in userData, which nothing syncs
       await shell.trashItem(ownMachineDir);
     }
     unregisterWorkspace({ dir: listing.path, userDataDir: getUserDataDir() });

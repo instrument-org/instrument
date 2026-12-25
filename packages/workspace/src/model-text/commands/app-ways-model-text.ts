@@ -36,6 +36,31 @@ export function apiToAdd(app: string): string {
   return `Its API, where the service has one: \`${APP_COMMAND.name} new ${app}.api --api <base-url> --auth bearer --test /me\` adds it to this app, then ${TOOL_NAMES.connectApp} asks for its key.`;
 }
 
+/** The API of a service that bars asking people for its key. */
+export function apiBarred(service: string): string {
+  return `${service}'s terms bar asking people for a key to its API, so its API is not a way to do this. Never ask the user for one.`;
+}
+
+/** What the directory says of an app's further API, which comes before its first request. */
+export function apiReference({
+  app,
+  conventions,
+  endpoints,
+  url,
+}: {
+  app: string;
+  conventions: string;
+  endpoints: string;
+  url: string;
+}): string {
+  return `Its API is at ${url}: \`${APP_COMMAND.name} request ${app} GET /path\`, a body after the path: \`POST /path '<json>'\`.\n\n## Endpoints\n\n${endpoints}\n\n## Conventions\n\n${conventions}\n`;
+}
+
+/** Why a way is not added: the app reaches that address already, under the name given. */
+export function reachedAlready(name: string, at: string): string {
+  return `"${name}" is already set up at ${at}, so there is nothing to add: use it, or change it with \`${APP_COMMAND.name} setup ${name}\`.`;
+}
+
 /** What opens the list of an app's other ways, after its tools. */
 export const OTHER_WAYS =
   "What these tools do not cover is done another way, before saying it cannot be done:";

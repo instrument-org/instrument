@@ -4,7 +4,10 @@ import { publisher } from "../../rpc/publisher";
 import { serveRegisteredClient } from "../../test/helpers/serve-registered-client";
 import {
   appCatalogEntriesHash,
+  catalogApi,
+  catalogApiHosts,
   catalogApiSignInClient,
+  catalogKeyHelp,
   builtInAppCatalogRevision,
   catalogEntryAt,
   catalogEntryForApp,
@@ -143,6 +146,88 @@ describe("catalogEntryForApp", () => {
     expect(
       catalogEntryForApp("notion", { service: "gmail", type: "web" })?.slug,
     ).toBe("gmail");
+  });
+});
+
+describe("a service's API beside its other ways in", () => {
+  const api = {
+    adds: "Set reminders on plots",
+    auth: "token",
+    conventions: "Bodies are JSON.",
+    endpoint: "https://api.plotwise.example",
+    endpoints: "- `GET /plots`",
+    hosts: ["https://uploads.plotwise.example"],
+    keyName: "plot token",
+    keyPage: "https://plotwise.example/settings/tokens",
+    keySteps: "Choose New token.",
+    test: { path: "/me" },
+  };
+
+  function serve(fields: Record<string, unknown>) {
+    applyServedAppCatalog({
+      ...seed,
+      entries: [
+        ...seed.entries,
+        {
+          category: "home",
+          description: "Runs a community garden.",
+          domain: "plotwise.example",
+          interfaces: [
+            {
+              auth: "token",
+              endpoint: "https://mcp.plotwise.example",
+              format: "mcp",
+              keyPage: "https://plotwise.example/settings/server-tokens",
+              name: "Plotwise MCP",
+            },
+          ],
+          name: "Plotwise",
+          slug: "plotwise",
+          tagline: "Community garden plots.",
+          tier: "listed",
+          ...fields,
+        },
+      ],
+    });
+    return getAppCatalog().find(({ slug }) => slug === "plotwise");
+  }
+
+  afterEach(() => {
+    resetServedAppCatalog();
+  });
+
+  it("costs only itself where this build cannot read it", () => {
+    const entry = serve({ api: { ...api, test: "/me" } });
+    expect(entry).toMatchObject({ name: "Plotwise" });
+    expect(entry && catalogApi(entry)).toBeUndefined();
+  });
+
+  it("is none where the service's terms bar asking for keys", () => {
+    const entry = serve({ api, barsUserKeys: true });
+    expect(entry && catalogApi(entry)).toBeUndefined();
+  });
+
+  it("lists its other addresses for the API at its origin alone", () => {
+    const entry = serve({ api });
+    expect(entry && catalogApiHosts(entry, `${api.endpoint}/v2`)).toEqual(
+      api.hosts,
+    );
+    expect(
+      entry && catalogApiHosts(entry, "https://mcp.plotwise.example"),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["plotwise.api", api.endpoint, api.keyPage],
+    [
+      "plotwise",
+      "https://mcp.plotwise.example",
+      "https://plotwise.example/settings/server-tokens",
+    ],
+    ["plotwise", "https://plotwise.invalid", undefined],
+  ])("says where the key for %s at %s is made", (slug, endpoint, page) => {
+    serve({ api });
+    expect(catalogKeyHelp(slug, endpoint)?.page).toBe(page);
   });
 });
 

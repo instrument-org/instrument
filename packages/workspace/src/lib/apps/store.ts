@@ -23,7 +23,11 @@ import {
   isOwnSetupKey,
   unusedAppName,
 } from "./app-file";
-import { type AppCatalogEntry, catalogEntryForApp } from "./catalog";
+import {
+  type AppCatalogEntry,
+  catalogApiAt,
+  catalogEntryForApp,
+} from "./catalog";
 import {
   type AppManifest,
   AppManifestSchema,
@@ -33,6 +37,7 @@ import {
 } from "./manifest";
 import { isXApp } from "./x-site";
 import { ownWayId, splitWay, wayTakes } from "./app-ways";
+import { wayReference } from "./way-reference";
 
 /**
  * The workspace's apps: the `apps` synced store (`docs/architecture/synced-stores.md`),
@@ -587,12 +592,24 @@ export async function loadApp(
       });
 }
 
-/** The app's guide, or nothing where it has none. */
+/**
+ * The app's guide, or nothing where it has none. A way with none of its own
+ * has what the directory says of it (`wayReference`).
+ */
 export async function readAppGuide(slug: AppSlug): Promise<null | string> {
   const stores = await appStores();
   const value = valueIn(stores, holding(stores, slug), slug);
   const guide = value?.guide.trim() ?? "";
-  return guide === "" ? null : `${guide}\n`;
+  if (guide !== "") {
+    return `${guide}\n`;
+  }
+  const read =
+    value === undefined || splitWay(slug).way === undefined
+      ? undefined
+      : readValue(slug, value);
+  return read?.kind === "app"
+    ? (wayReference({ manifest: read.app.manifest, slug }) ?? null)
+    : null;
 }
 
 /**
@@ -752,7 +769,7 @@ export function guideSkeleton(
         : undefined;
     return `${entry ? `${entry.description}\n\n` : ""}${reach}${limits ? `\n\n${limits}` : ""}\n`;
   }
-  const guide = entry?.apiGuide;
+  const guide = (entry && catalogApiAt(entry, manifest.url)) ?? entry?.apiGuide;
   return `${entry?.description ?? GUIDE_PROMPTS.purpose}\n\nReached through its API at ${manifest.url}: \`${APP_COMMAND.name} request <slug> GET /path\`, a body after the path: \`POST /path '<json>'\`.${ownHome}\n\n## Endpoints\n\n${guide?.endpoints ?? GUIDE_PROMPTS.endpoints}\n\n## Conventions\n\n${guide?.conventions ?? GUIDE_PROMPTS.conventions}\n`;
 }
 

@@ -5,6 +5,7 @@
   "benefit": "look up customer conversations and tickets",
   "description": "The Intercom MCP Server gives your AI tools access to customer data—conversations, tickets, and user data.",
   "domain": "intercom.com",
+  "barsUserKeys": true,
   "authMethods": [
     {
       "type": "oauth2",

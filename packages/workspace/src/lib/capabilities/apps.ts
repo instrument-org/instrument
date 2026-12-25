@@ -81,10 +81,13 @@ import {
   waysByApp,
   withWays,
 } from "../apps/store";
+import { catalogEntryForApp } from "../apps/catalog";
 import { ownWayId, reachWord, splitWay, waySlug } from "../apps/app-ways";
-import { addressesOf, listedWay } from "../apps/way-offer";
+import { addressesOf } from "../apps/way-reference";
+import { listedWay } from "../apps/set-up";
 import {
   siteBeside,
+  apiBarred,
   apiConnected,
   apiToAdd,
   apiToAsk,
@@ -316,9 +319,17 @@ function offerOf(app: AppInfo, way: "api" | "tools"): string | undefined {
   if (listed === undefined) {
     return undefined;
   }
-  return way === "api"
-    ? apiToAsk(app.slug, listed.keyName)
-    : toolsToAsk(app.slug);
+  // The offer of an API is in the words of a key to paste, which one signed
+  // in to does not have.
+  return way === "tools"
+    ? toolsToAsk(app.slug)
+    : listed.keyName && apiToAsk(app.slug, listed.keyName);
+}
+
+/** The service an app is of, where its terms bar asking people for keys. */
+function barsUserKeys({ manifest, slug }: AppInfo): string | undefined {
+  const entry = catalogEntryForApp(slug, manifest);
+  return entry?.barsUserKeys && entry.name;
 }
 
 /**
@@ -341,7 +352,7 @@ async function apiBeside(
   ) {
     return { connected: true, line: apiConnected(slug) };
   }
-  if (role === "task") {
+  if (role === "task" || (api.isErr() && barsUserKeys(app) !== undefined)) {
     return undefined;
   }
   return {
@@ -352,10 +363,15 @@ async function apiBeside(
 
 /** How a chat gets an app a way it lacks; a task leaves it to the chat. */
 function wayToGet(app: AppInfo, way: "api" | "tools", role: Role): string {
-  return role === "task"
-    ? APPS_ARE_THE_CHATS
-    : (offerOf(app, way) ??
-        (way === "api" ? apiToAdd(app.slug) : toolsToAdd(app.slug)));
+  if (role === "task") {
+    return APPS_ARE_THE_CHATS;
+  }
+  const offer = offerOf(app, way);
+  if (offer !== undefined || way === "tools") {
+    return offer ?? toolsToAdd(app.slug);
+  }
+  const barring = barsUserKeys(app);
+  return barring === undefined ? apiToAdd(app.slug) : apiBarred(barring);
 }
 
 async function connectedAppGate(

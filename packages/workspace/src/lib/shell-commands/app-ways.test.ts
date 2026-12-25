@@ -15,7 +15,7 @@ import {
 } from "../apps/catalog";
 import { createMemoryAppsConfig } from "../apps/memory-config";
 import { loadApp } from "../apps/store";
-import { setUpListedWay } from "../apps/way-offer";
+import { addWay } from "../apps/set-up";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { createAppCommand } from "./app";
 
@@ -151,7 +151,7 @@ describe("one app with several ways", () => {
   });
 
   it("sends a request by the API once the app has one, with the app's name", async () => {
-    expect(await setUpListedWay("plotwise.api")).toBe(true);
+    await addWay("plotwise", "api");
     await connect("plotwise.api");
     const fetchMock = vi.fn(() => Promise.resolve(Response.json({})));
     vi.stubGlobal("fetch", fetchMock);
@@ -187,7 +187,7 @@ describe("one app with several ways", () => {
     ["plotwise.tools", ["plotwise.api"]],
     ["plotwise", []],
   ])("disconnects %s, leaving %j", async (named, left) => {
-    await setUpListedWay("plotwise.api");
+    await addWay("plotwise", "api");
     await connect("plotwise.api");
     const updates = vi.spyOn(publisher, "publish");
 
@@ -204,7 +204,7 @@ describe("one app with several ways", () => {
   });
 
   it("adds an address without sending the key there", async () => {
-    await setUpListedWay("plotwise.api");
+    await addWay("plotwise", "api");
     await connect("plotwise.api");
     const uploads = "https://uploads.plotwise.example";
 

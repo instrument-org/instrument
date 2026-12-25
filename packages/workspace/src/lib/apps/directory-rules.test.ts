@@ -20,9 +20,10 @@ import {
 } from "./catalog";
 import { isLoopbackHost, isWebAppAddress } from "./app-address";
 import { AppManifestSchema, AppSlugSchema } from "./manifest";
-import { catalogOtherWays, manifestFor, setUpWayIn } from "./set-up";
+import { onSameSite } from "./same-site";
+import { catalogOtherWays, listedWay, manifestFor, setUpWayIn } from "./set-up";
 import { guidePlaceholdersLeft, guideSkeleton } from "./store";
-import { catalogKeyPlacement, parseAuth } from "./way-in";
+import { catalogKeyPlacement, catalogWayIn, parseAuth } from "./way-in";
 import { catalogWays } from "./ways";
 
 // The directory as listed, which is how a Mac reaches it: off the Mac an
@@ -280,6 +281,95 @@ describe("every directory entry", () => {
           return found;
         }),
       ),
+    ).toEqual([]);
+  });
+
+  // One a build cannot read is dropped without a word (`AppCatalogEntry.api`),
+  // and a key card, the first request and the key itself all go by it.
+  it("lists an API to add that this build reads whole and can set up", () => {
+    const written = new Map(
+      z
+        .object({
+          entries: z.array(
+            z.object({ api: z.unknown().optional(), slug: z.string() }),
+          ),
+        })
+        .parse(seed)
+        .entries.map(({ api, slug }) => [slug, api]),
+    );
+    expect(
+      problems((entry) => {
+        const raw = written.get(entry.slug);
+        if (raw === undefined) {
+          return [];
+        }
+        const { api } = entry;
+        if (!isEqual(raw, api) || api === undefined) {
+          return [
+            "api: this build does not read it as written (`CatalogApiSchema`)",
+          ];
+        }
+        const found: string[] = [];
+        if (!isHttps(api.endpoint)) {
+          found.push(`api: ${api.endpoint} is not https`);
+        }
+        if (!isHttps(api.keyPage)) {
+          found.push(`api: keyPage ${api.keyPage} is not https`);
+        }
+        const placement = catalogKeyPlacement(api.auth);
+        if (placement === undefined || placement === "oauth") {
+          found.push(`api: "${api.auth}" places no key this build can send`);
+        }
+        const at = { type: "web", url: api.endpoint } as const;
+        const slug = AppSlugSchema.parse(entry.slug);
+        if (listedWay({ manifest: at, slug }, "api") === undefined) {
+          found.push("api: the app accepts no setup made from it");
+        }
+        // Builds from before the field go by the interfaces alone.
+        if (
+          !isEqual(
+            catalogWayIn(entry),
+            catalogWayIn({ ...entry, api: undefined }),
+          )
+        ) {
+          found.push("api: it changes how the service is set up first");
+        }
+        return found;
+      }),
+    ).toEqual([]);
+  });
+
+  it("sends a key only to addresses of the API's own site", () => {
+    expect(
+      problems((entry) =>
+        [...entry.interfaces, ...(entry.api ? [entry.api] : [])].flatMap(
+          ({ endpoint = "", hosts = [] }) =>
+            hosts.flatMap((host) => {
+              const at = URL.parse(host);
+              return at?.origin === host &&
+                isHttps(host) &&
+                onSameSite(at.hostname, endpoint)
+                ? []
+                : [`${host} is not an https origin of ${endpoint}'s site`];
+            }),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
+  it("offers no key for a service whose terms bar asking for one", () => {
+    expect(
+      problems((entry) => {
+        const asks =
+          entry.api !== undefined ||
+          entry.interfaces.some(({ keyPage }) => keyPage !== undefined) ||
+          entry.authMethods.some(({ type }) =>
+            ["api_key", "app_key", "pat", "token"].includes(type),
+          );
+        return entry.barsUserKeys && asks
+          ? ["barsUserKeys, and it lists a key"]
+          : [];
+      }),
     ).toEqual([]);
   });
 

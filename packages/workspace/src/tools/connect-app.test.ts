@@ -164,6 +164,7 @@ describe("connect_app", () => {
       name: "Asana",
       slug: AppSlugSchema.parse("asana"),
     });
+    await recordConnection("asana", { status: "connected" });
 
     const asking = await chat();
     const turn = { id: asking.chatId, sessionId: asking.sessionId };
@@ -181,6 +182,26 @@ describe("connect_app", () => {
       manifest: { type: "mcp" },
       ways: ["api"],
     });
+  });
+
+  it("says why an API whose service bars keys is not set up", async () => {
+    await writeApp({
+      guide: "",
+      manifest: { ...manifest, url: "https://mcp.airtable.com/mcp" },
+      name: "Airtable",
+      slug: AppSlugSchema.parse("airtable"),
+    });
+
+    expect(await ask(await chat(), ["airtable.api"])).toMatchObject({
+      apps: [
+        {
+          message: expect.stringContaining("terms bar asking"),
+          slug: "airtable.api",
+          state: "failure",
+        },
+      ],
+    });
+    expect((await loadApp("airtable.api")).isErr()).toBe(true);
   });
 
   it("asks again for a connected app's key when its setup names an address the key was not given for", async () => {

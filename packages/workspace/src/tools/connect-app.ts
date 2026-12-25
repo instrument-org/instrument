@@ -26,8 +26,8 @@ import {
   commandSignInOfApp,
   commandStanding,
 } from "../lib/apps/command-sign-ins";
-import { setUpCommand } from "../lib/apps/set-up";
-import { setUpListedWay } from "../lib/apps/way-offer";
+import { addWay, setUpCommand } from "../lib/apps/set-up";
+import { splitWay } from "../lib/apps/app-ways";
 import { onSameSite } from "../lib/apps/same-site";
 import { appSiteFor } from "../lib/apps/site";
 import { recordSetupTouch } from "../lib/setup-changes";
@@ -196,15 +196,23 @@ async function askFor(
     await setUpCommand(known);
   }
   // So is a way the directory lists for an app already here (`linear.api`).
-  if ((await loadApp(requested)).isErr()) {
-    await setUpListedWay(requested);
-    const added = await loadApp(requested);
-    if (added.isOk()) {
+  const { app: base, way } = splitWay(requested);
+  if (
+    way !== undefined &&
+    (await loadApp(requested)).isErr() &&
+    (await loadApp(base)).isOk()
+  ) {
+    const added = await addWay(base, way, { signal });
+    if (added.kind === "refused") {
+      return { message: added.message, slug: requested, state: "failure" };
+    }
+    const app = await loadApp(base);
+    if (added.kind === "ready" && added.wrote && app.isOk()) {
       // This turn's own doing, which the next message has no news of.
       recordSetupTouch({
         existedBefore: true,
         kind: "app",
-        name: added.value.name,
+        name: app.value.name,
       });
     }
   }

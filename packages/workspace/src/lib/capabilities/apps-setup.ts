@@ -95,7 +95,7 @@ import {
   waySlug,
   wayTakes,
 } from "../apps/app-ways";
-import { addressesOf } from "../apps/way-offer";
+import { addressesOf } from "../apps/way-reference";
 import {
   DIFFERENT_ACCOUNTS,
   hostAdded,

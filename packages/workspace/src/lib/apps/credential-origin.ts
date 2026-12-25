@@ -1,7 +1,7 @@
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_COMMAND } from "../../model-text/commands/app-command";
 import { getWorkspaceConfig } from "../workspace-config";
-import { catalogEntryForApp } from "./catalog";
+import { catalogApiHosts, catalogEntryForApp } from "./catalog";
 import { type ApiAppManifest, type AppManifest } from "./manifest";
 import { appKeySlots, type GivenKey, type PlacedKey } from "./keys";
 import { credentialOrigin } from "./origin-bound";
@@ -86,13 +86,8 @@ export async function keyOrigins(
 
 /** The service's other addresses the directory lists for the API an app's setup is on. */
 function listedHosts(slug: string, manifest: ApiAppManifest): string[] {
-  const origin = credentialOrigin(manifest);
-  return (catalogEntryForApp(slug, manifest)?.interfaces ?? []).flatMap(
-    ({ endpoint, hosts = [] }) =>
-      endpoint !== undefined && URL.parse(endpoint)?.origin === origin
-        ? hosts
-        : [],
-  );
+  const entry = catalogEntryForApp(slug, manifest);
+  return entry ? catalogApiHosts(entry, manifest.url) : [];
 }
 
 /** The addresses a key given now would go to besides the app's own: what a card shows beside it. */

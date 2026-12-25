@@ -50,10 +50,12 @@ const granted = async () =>
     source,
   }));
 
-/** What is in the home folder, less the app's own output folder. */
+/** What is in the home folder, less the app's own output folder and the cache folder it makes. */
 const inHome = async () =>
   (await fs.readdir(home))
-    .filter((name) => name !== path.basename(outputFolderPath()))
+    .filter(
+      (name) => name !== path.basename(outputFolderPath()) && name !== ".cache",
+    )
     .toSorted();
 
 beforeEach(async () => {

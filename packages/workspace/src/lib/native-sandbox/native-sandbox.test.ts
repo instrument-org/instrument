@@ -547,6 +547,35 @@ describe.runIf(seatbeltAvailable())("a wrapped command on this Mac", () => {
     expect((await write(path.join(asks, "new"))).exitCode).not.toBe(0);
   });
 
+  it("lets a program keep its downloads on a computer with no ~/.cache yet", async () => {
+    const fresh = realpathSync(
+      mkdtempSync(path.join(os.tmpdir(), "seatbelt-no-cache-")),
+    );
+    const models = path.join(fresh, ".cache", "u2net");
+    const spawned = wrapNativeCommand(
+      "/bin/mkdir",
+      ["-p", models],
+      reachOver(fresh, [
+        {
+          level: "allow",
+          path: path.join(fresh, ".cache"),
+          place: "appFiles",
+          source: "place",
+        },
+        {
+          level: "never",
+          path: path.join(fresh, ".cache", "google-chrome"),
+          place: "passwords",
+          source: "place",
+        },
+        { dotEntries: true, level: "ask", path: fresh, source: "place" },
+      ]),
+    );
+    await execa(spawned.file, argsOf(spawned), { reject: false });
+    expect(existsSync(models)).toBe(true);
+    rmSync(fresh, { force: true, recursive: true });
+  });
+
   it("keeps a closed folder from being carried out by renaming the one above it", async () => {
     const inside = path.join(granted, "Clients");
     const closedInside = path.join(inside, "Payroll");
@@ -1041,6 +1070,33 @@ describe.skipIf(onWindows)("bwrapArgs", () => {
     expect(args).toContain("--bind ~/.cache ~/.cache");
     expect(args).toContain("--tmpfs ~/.cache/google-chrome ");
     expect(args).toContain("--tmpfs ~/.cache/instrument-desktop-updater ");
+    rmSync(home, { force: true, recursive: true });
+  });
+
+  it("makes ~/.cache where the rules open it, so a first download has somewhere to go", () => {
+    const home = realpathSync(
+      mkdtempSync(path.join(os.tmpdir(), "bwrap-no-cache-")),
+    );
+    const args = bwrapArgs(
+      reachOver(home, [
+        {
+          level: "allow",
+          path: path.join(home, ".cache"),
+          place: "appFiles",
+          source: "place",
+        },
+        {
+          level: "never",
+          path: path.join(home, ".cache", "google-chrome"),
+          place: "passwords",
+          source: "place",
+        },
+        { dotEntries: true, level: "ask", path: home, source: "place" },
+      ]),
+    )
+      .join(" ")
+      .replaceAll(home, "~");
+    expect(args).toContain("--bind ~/.cache ~/.cache");
     rmSync(home, { force: true, recursive: true });
   });
 

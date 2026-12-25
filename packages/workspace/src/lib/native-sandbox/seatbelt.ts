@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { COMMAND_LINE_TOOLS_INSTALLER } from "../command-line-tools-env";
@@ -10,7 +11,14 @@ import {
   ruleRank,
 } from "../permissions/rules";
 import { getWorkspaceConfig } from "../workspace-config";
-import { appEnv, depthOf, resolveReal, spellings, toolCaches } from "./host";
+import {
+  appEnv,
+  depthOf,
+  homeCacheOpenedBy,
+  resolveReal,
+  spellings,
+  toolCaches,
+} from "./host";
 import { probeSandbox, type ProbeResult } from "./probe";
 import { closingAtMost, type NativeReach, reachesSshKeys } from "./reach";
 import { RUN_TAG_PLACEHOLDER, runTagFor } from "./seatbelt-refusals";
@@ -477,6 +485,14 @@ function profileOf(reach: NativeReach): string {
   const { rules } = reach.rules;
   let built = profiles.get(reach);
   if (built?.rules !== rules) {
+    const homeCache = homeCacheOpenedBy(reach.rules);
+    if (homeCache && !existsSync(homeCache)) {
+      try {
+        mkdirSync(homeCache);
+      } catch {
+        // A program that needs it says so itself.
+      }
+    }
     built = { profile: seatbeltProfile(reach), rules };
     profiles.set(reach, built);
   }

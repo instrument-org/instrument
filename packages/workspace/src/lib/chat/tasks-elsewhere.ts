@@ -799,8 +799,15 @@ export interface AskActions {
   ) => Promise<unknown>;
   /** Has the chat's asks looked at again in a while: a turn waits on another computer. */
   lookAgain?: (chatId: ChatId, inMs: number) => void;
-  /** Ends a turn taken here that cannot run, with an error reply the asker reads. */
-  failTurn: (chatId: ChatId, sessionId: StoreId.Session) => Promise<unknown>;
+  /**
+   * Ends a turn taken here that cannot run, for the turn ask `ask` of a
+   * message, with an error reply the asker reads.
+   */
+  failTurn: (
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    turn: { ask: string; message: StoreId.Message },
+  ) => Promise<unknown>;
 }
 
 /** A model as a computer lists it in its `models.json`. */
@@ -919,7 +926,10 @@ async function endUnstarted(
       updatedAt: now,
     });
   }
-  await saveFailedTurn(chatId, task.id, error);
+  const own = await ChatReads.messageIds({ chatId, sessionId: task.id });
+  await saveFailedTurn(chatId, task.id, error, {
+    after: own.unwrapOr([]).at(-1) ?? task.forkedAt,
+  });
 }
 
 /** The turn asks this process has run, each once. */
@@ -1044,7 +1054,10 @@ export async function answerAsksHere(
           notes,
         });
       } else {
-        await actions.failTurn(chatId, chatSessionId);
+        await actions.failTurn(chatId, chatSessionId, {
+          ask,
+          message: turn.message,
+        });
       }
     } catch (error) {
       turnsRunHere.delete(ask);

@@ -54,13 +54,14 @@ export async function stopTurnAndTasksHere(
 export function askActionsFor(workspaceRef: WorkspaceActorRef): AskActions {
   return {
     startTask: startAskedTask,
-    failTurn: (chatId, sessionId) =>
+    failTurn: (chatId, sessionId, { ask, message }) =>
       saveFailedTurn(
         chatId,
         sessionId,
         new Error(
           "The model this message asked for isn’t on the computer it was sent to.",
         ),
+        { after: message, ask },
       ),
     runTurn: (chatId, message, model, { ask, choice, notes }) =>
       runTurnForMessage({

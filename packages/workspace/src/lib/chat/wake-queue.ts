@@ -340,7 +340,7 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
     const model = await wakeModel(
       await wakeModelURI(chatId, sessionId, modelRead),
     ).catch(async (error: unknown) => {
-      await saveFailedTurn(chatId, sessionId, error);
+      await saveFailedTurn(chatId, sessionId, error, { after: message.id });
       throw error;
     });
     // The note is in the chat for a computer already on its turn to read,
@@ -476,12 +476,18 @@ async function openQuestionsPart(
  * assistant message holding only the error, stored as `llm-request` stores
  * one it has no closer kind for, so the transcript says why nothing answered
  * and offers Try again. Written by the workspace, since no model answered.
+ * Its begin and end are written around it, for `opened`, unless a turn of
+ * the session is under way here, whose end is its own to write.
  */
 export async function saveFailedTurn(
   chatId: ChatId,
   sessionId: StoreId.Session,
   error: unknown,
+  opened: Parameters<typeof ChatWrites.turnBegan>[2],
 ): Promise<void> {
+  const began = isWorking(chatId, sessionId)
+    ? undefined
+    : await ChatWrites.turnBegan(chatId, sessionId, opened);
   const now = new Date();
   const written = await ChatWrites.saveMessageWithParts(
     {
@@ -507,8 +513,12 @@ export async function saveFailedTurn(
     },
     chatId,
   );
-  if (written.isErr()) {
-    getWorkspaceConfig().captureException(written.error);
+  const ended =
+    began && (await ChatWrites.turnEnded(chatId, sessionId, "failed"));
+  for (const each of [began, written, ended]) {
+    if (each?.isErr()) {
+      getWorkspaceConfig().captureException(each.error);
+    }
   }
 }
 

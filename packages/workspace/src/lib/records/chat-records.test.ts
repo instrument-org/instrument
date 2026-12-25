@@ -191,6 +191,7 @@ describe("ChatRecords", () => {
           textPart(chatSession, messageId(1), partId(1), "Total it", at(1)),
         ],
       }),
+      service.turnBegan(CHAT, chatSession, { after: messageId(1) }),
       service.appendMessage(
         CHAT,
         assistantMessage(chatSession, messageId(2), at(2), {
@@ -213,10 +214,12 @@ describe("ChatRecords", () => {
           finishedAt: at(4),
         }),
       ),
+      service.turnEnded(CHAT, chatSession, "finished"),
       service.appendMessage(
         CHAT,
         userMessage(chatSession, messageId(3), at(5)),
       ),
+      service.turnBegan(CHAT, chatSession, { after: messageId(3) }),
       service.retract(CHAT, chatSession, [messageId(3)]),
       service.rollover(CHAT, chatSession, messageId(2), 1000),
       service.sites(CHAT, chatSession, ["example.org"]),
@@ -238,6 +241,8 @@ describe("ChatRecords", () => {
         CHAT,
         userMessage(taskSession, messageId(4), at(7)),
       ),
+      service.turnBegan(CHAT, taskSession, { after: messageId(4) }),
+      service.turnEnded(CHAT, taskSession, "stopped"),
       service.stopped(CHAT, taskSession, "agent"),
     ];
 
@@ -253,6 +258,22 @@ describe("ChatRecords", () => {
     ]);
     expect(listView(queued)).toEqual(listView(landed));
     expect(queuedTranscripts).toEqual(await transcripts(service));
+    const turnRecords = landed.chat.sessions.map((each) => each.turnRecords);
+    expect(queued.chat.sessions.map((each) => each.turnRecords)).toEqual(
+      turnRecords,
+    );
+    // Those of the message taken out go with it.
+    const own = { at: NOW, device: DEVICE_A };
+    expect(turnRecords).toEqual([
+      [
+        { ...own, t: "turnBegan", turn: messageId(1) },
+        { ...own, how: "finished", t: "turnEnded", turn: messageId(1) },
+      ],
+      [
+        { ...own, t: "turnBegan", turn: messageId(4) },
+        { ...own, how: "stopped", t: "turnEnded", turn: messageId(4) },
+      ],
+    ]);
     expect(listView(landed)).toEqual([
       {
         createdAt: at(0),
@@ -328,6 +349,7 @@ describe("ChatRecords", () => {
 
   it("settles what a process of this device's left in flight on its first open, and nothing of another device's", async () => {
     await replyUnderWay();
+    await records.service.turnBegan(CHAT, chatSession, { after: messageId(1) });
     await records.service.appendPart(
       CHAT,
       bashCall(3, "output-available", {
@@ -358,6 +380,7 @@ describe("ChatRecords", () => {
       CHAT,
       bashCall(6, "input-available", {}, taskSession, messageId(5)),
     );
+    await other.turnBegan(CHAT, taskSession, { after: messageId(5) });
     await other.dispose();
     // The process dies partway through a line.
     const log = path.join(
@@ -397,10 +420,18 @@ describe("ChatRecords", () => {
     expect(
       reply?.parts[1] && isToolPart(reply.parts[1]) && reply.parts[1].errorText,
     ).toBe(INTERRUPTED_TOOL_CALL_ERROR_TEXT);
+    expect(chat?.turnRecords?.at(-1)).toEqual({
+      at: NOW,
+      device: DEVICE_A,
+      how: "cutOff",
+      t: "turnEnded",
+      turn: messageId(1),
+    });
     expect(task?.messages[0]).toMatchObject({
       metadata: { finishReason: "unknown" },
       parts: [{ state: "input-available" }],
     });
+    expect(task?.turnRecords?.map(({ t }) => t)).toEqual(["turnBegan"]);
 
     // Once per process: a call this process started after it is its own.
     await next.appendPart(CHAT, bashCall(7, "input-available"));
@@ -414,6 +445,127 @@ describe("ChatRecords", () => {
     await next.dispose();
 
     expect(await foldedFromDisk()).toEqual(again.chat);
+  });
+
+  it("ends a turn a crash cut off before it replied, and names its session", async () => {
+    await records.service.startSession(CHAT, {
+      createdAt: at(0),
+      id: chatSession,
+    });
+    await records.service.appendMessage(
+      CHAT,
+      userMessage(chatSession, messageId(1), at(1)),
+    );
+    await records.service.turnBegan(CHAT, chatSession, { after: messageId(1) });
+
+    const next = new ChatRecords({
+      app: "0.0.0-test",
+      device: DEVICE_A,
+      dirOf: records.dirOf,
+      fsync: false,
+    });
+    const cutOff: unknown[] = [];
+    const stopListening = publisher.subscribe("sessions.cutOff", (event) => {
+      cutOff.push(event);
+    });
+    await next.read(CHAT);
+    await vi.waitFor(() => {
+      expect(cutOff).toEqual([{ id: CHAT, sessionIds: [chatSession] }]);
+    });
+    stopListening();
+    await next.dispose();
+
+    const [chat] = (await foldedFromDisk()).sessions;
+    expect(chat?.turnRecords?.at(-1)).toMatchObject({
+      how: "cutOff",
+      t: "turnEnded",
+    });
+  });
+
+  it("names the message each turn began from, and the ask its notes name", async () => {
+    const { service } = records;
+    await replyUnderWay();
+    const other = new ChatRecords({
+      app: "0.0.0-test",
+      device: DEVICE_B,
+      dirOf: records.dirOf,
+      fsync: false,
+    });
+    const notesFor = (n: number, turnAsk: string) => ({
+      id: messageId(n),
+      metadata: { createdAt: at(n), sessionId: chatSession, turnAsk },
+      role: "user" as const,
+    });
+    await other.appendMessage(CHAT, notesFor(3, "ask-b"));
+    await other.dispose();
+    const read = async () =>
+      (await service.read(CHAT)).chat.sessions[0]?.turnRecords?.at(-1);
+
+    // Try again, measured from the reply the turn before it left.
+    await service.turnBegan(CHAT, chatSession, { after: messageId(2) });
+    expect(await read()).toMatchObject({ turn: messageId(1) });
+    await service.turnEnded(CHAT, chatSession, "finished");
+
+    // Another device's notes name an ask of that device, not of this one.
+    await service.catchUp(CHAT);
+    await service.turnBegan(CHAT, chatSession, { after: messageId(3) });
+    expect(await read()).not.toHaveProperty("ask");
+    await service.turnEnded(CHAT, chatSession, "finished");
+
+    await service.appendMessage(CHAT, notesFor(4, "ask-a"));
+    await service.turnBegan(CHAT, chatSession, { after: messageId(4) });
+    expect(await read()).toMatchObject({ ask: "ask-a", turn: messageId(4) });
+  });
+
+  it("ends a turn once, however many say it ended", async () => {
+    const { service } = records;
+    await replyUnderWay();
+    await service.turnEnded(CHAT, chatSession, "finished");
+    await service.turnBegan(CHAT, chatSession, { after: messageId(1) });
+    await Promise.all([
+      service.turnEnded(CHAT, chatSession, "failed"),
+      service.turnEnded(CHAT, chatSession, "stopped"),
+    ]);
+
+    expect(
+      (await foldedFromDisk()).sessions[0]?.turnRecords?.map((record) =>
+        record.t === "turnEnded" ? record.how : record.t,
+      ),
+    ).toEqual(["turnBegan", "failed"]);
+  });
+
+  it("reads a turn's end once while its log is being synced", async () => {
+    const service = new ChatRecords({
+      app: "0.0.0-test",
+      device: DEVICE_A,
+      dirOf: records.dirOf,
+    });
+    await replyUnderWay(service);
+    await service.turnBegan(CHAT, chatSession, { after: messageId(1) });
+    const handle: FileHandle = await fs.open(records.dir, "r");
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const sync = vi
+      .spyOn(Object.getPrototypeOf(handle), "sync")
+      .mockReturnValue(held);
+    await handle.close();
+
+    const ended = service.turnEnded(CHAT, chatSession, "finished");
+    await vi.waitFor(() => {
+      expect(sync).toHaveBeenCalled();
+    });
+    const { chat } = await service.read(CHAT);
+    release();
+    await ended;
+    sync.mockRestore();
+    await service.dispose();
+
+    expect(chat.sessions[0]?.turnRecords?.map(({ t }) => t)).toEqual([
+      "turnBegan",
+      "turnEnded",
+    ]);
   });
 
   it("says what each write changed as it is queued", async () => {
@@ -605,6 +757,12 @@ describe("ChatRecords", () => {
           }),
         ),
       ),
+    ).resolves.toBe(1);
+    await expect(
+      synced(service.turnBegan(CHAT, chatSession, { after: messageId(1) })),
+    ).resolves.toBe(0);
+    await expect(
+      synced(service.turnEnded(CHAT, chatSession, "finished")),
     ).resolves.toBe(1);
     sync.mockRestore();
     await service.dispose();

@@ -338,12 +338,15 @@ function expectedOf(model: SessionModel) {
     rollover: model.rollover,
     sites: model.sites,
     stopped: model.stopped,
+    turnRecords: model.turnRecords.filter(
+      ({ turn }) => !model.retracted.has(turn),
+    ),
   };
 }
 
 function written(session: FoldedSession) {
-  const { messages, rollover, sites, stopped } = session;
-  return { messages, rollover, sites, stopped };
+  const { messages, rollover, sites, stopped, turnRecords = [] } = session;
+  return { messages, rollover, sites, stopped, turnRecords };
 }
 
 /** The winning setting of each field: settled titles first, then the newest, then the larger device id. */

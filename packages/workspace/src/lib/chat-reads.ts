@@ -21,6 +21,7 @@ import {
   withEarlierVersions,
 } from "./records/earlier-versions";
 import { sessionOf } from "./records/session-of";
+import { type SessionTurn, sessionTurns } from "./records/session-turns";
 import {
   chatSitesView,
   sitesView,
@@ -364,6 +365,20 @@ export namespace ChatReads {
         ? okAsync(found.stops ?? [])
         : errAsync(missingSession(chatId, sessionId));
     });
+  }
+
+  /**
+   * What turns the session has had, on which device, and how each stands,
+   * oldest first. None for a session the chat does not have.
+   */
+  export function turns({
+    chatId,
+    sessionId,
+  }: {
+    chatId: ChatId;
+    sessionId: StoreId.Session;
+  }): ResultAsync<SessionTurn[], Failure> {
+    return read(chatId).map((chat) => sessionTurns(chat.chat, sessionId));
   }
 
   /**

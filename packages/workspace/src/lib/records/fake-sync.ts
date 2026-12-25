@@ -21,6 +21,7 @@ import {
   type SessionHeader,
 } from "./record";
 import { type Unsequenced } from "./record-writer";
+import { type TurnRecord } from "./recorded-turns";
 import { type Random } from "./seeded-random";
 import {
   assistantMessage,
@@ -65,6 +66,8 @@ export interface SessionModel {
   };
   sites?: string[];
   stopped?: { at: Date; by: Stopper };
+  /** In the order they were written. */
+  turnRecords: TurnRecord[];
   /** Newest `at` of any record in the session's logs. */
   updatedAt: number;
 }
@@ -172,6 +175,7 @@ export function simulateChat(random: Random): SimulatedChat {
       messages: new Map(),
       parts: new Map(),
       retracted: new Set(),
+      turnRecords: [],
       updatedAt: 0,
       ...fields,
     });
@@ -257,7 +261,7 @@ export function simulateChat(random: Random): SimulatedChat {
         known,
         stem: logStem(device.id, log.generation),
       });
-      apply(model, parsed);
+      apply(model, parsed, device.id);
     }
   };
 
@@ -423,7 +427,7 @@ export function simulateChat(random: Random): SimulatedChat {
       message && message.parts.length > 0
         ? random.pick(message.parts)
         : undefined;
-    switch (random.int(0, 5)) {
+    switch (random.int(0, 6)) {
       case 0:
         if (part?.type === "text") {
           return {
@@ -473,6 +477,13 @@ export function simulateChat(random: Random): SimulatedChat {
           at: when,
           by: random.pick(StopperSchema.options),
         };
+      case 4:
+        if (message) {
+          return random.chance(0.5)
+            ? { t: "turnBegan", at: when, turn: message.id }
+            : { t: "turnEnded", at: when, how: "finished", turn: message.id };
+        }
+        break;
       default:
         break;
     }
@@ -527,7 +538,7 @@ export function simulateChat(random: Random): SimulatedChat {
     }
   }
 
-  function apply(model: SessionModel, record: LogRecord) {
+  function apply(model: SessionModel, record: LogRecord, device: DeviceId) {
     model.updatedAt = Math.max(model.updatedAt, record.at.getTime());
     switch (record.t) {
       case "session":
@@ -558,6 +569,12 @@ export function simulateChat(random: Random): SimulatedChat {
       case "sites":
         model.sites = record.visited;
         break;
+      case "turnBegan":
+      case "turnEnded": {
+        const { seq: _seq, ...written } = record;
+        model.turnRecords.push({ ...written, device });
+        break;
+      }
       // The fake devices raise no asks, ask nothing of each other, tick
       // nothing and edit no cards.
       case "ask":

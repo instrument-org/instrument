@@ -5,6 +5,7 @@ import {
   createActor,
   fromPromise,
   type InputFrom,
+  SimulatedClock,
   waitFor,
 } from "xstate";
 
@@ -18,7 +19,11 @@ import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { createMockChatConfig } from "../test/helpers/mock-chat-config";
-import { agentMachine, type ShouldContinueResult } from "./agent";
+import {
+  agentMachine,
+  REQUEST_ABORT_BACKSTOP_MS,
+  type ShouldContinueResult,
+} from "./agent";
 import { executeToolCallMachine } from "./execute-tool-call";
 import { llmRequestLogic } from "../logic/llm-request";
 
@@ -951,7 +956,7 @@ describe("agentMachine", () => {
     expect(parent.send).toHaveBeenCalledTimes(1);
   });
 
-  it("says it is done only once the turn's writes have landed", async () => {
+  it("says it is done only once the turn's end is written", async () => {
     let land!: () => void;
     const landing = new Promise<void>((resolve) => {
       land = resolve;
@@ -963,7 +968,7 @@ describe("agentMachine", () => {
     const actor = createActor(
       agentMachine.provide({
         actors: {
-          landRecords: fromPromise(() => landing),
+          endTurn: fromPromise(() => landing),
           llmRequestLogic: fromPromise(() =>
             Promise.resolve({ message: assistantMessage, parts: noParts }),
           ),
@@ -984,9 +989,7 @@ describe("agentMachine", () => {
     );
 
     actor.start();
-    await waitFor(actor, (state) =>
-      state.matches({ Finishing: "LandingRecords" }),
-    );
+    await waitFor(actor, (state) => state.matches({ Finishing: "EndingTurn" }));
     expect(parent.send).not.toHaveBeenCalled();
     land();
     await waitFor(actor, (state) => state.matches("Done"));
@@ -994,6 +997,49 @@ describe("agentMachine", () => {
       type: "agent.done",
       value: { error: undefined },
     });
+  });
+
+  it("ends as stopped when the stop comes as a request that timed out is given up on", async () => {
+    const clock = new SimulatedClock();
+    let wasStopped: boolean | undefined;
+    const actor = createActor(
+      agentMachine.provide({
+        actors: {
+          endTurn: fromPromise(({ input }) => {
+            wasStopped = input.wasStopped;
+            return Promise.resolve();
+          }),
+          // Never returns, so the turn waits it out.
+          llmRequestLogic: fromPromise(
+            () =>
+              new Promise<{
+                message: SessionMessage.Assistant;
+                parts: SessionMessagePart.Type[];
+              }>(noop),
+          ),
+          onFinish: fromPromise(() => Promise.resolve()),
+          onStart: fromPromise(() => Promise.resolve()),
+        },
+      }),
+      {
+        clock,
+        input: createAgentInput({ parentMessageId: messageId, sessionId }),
+      },
+    );
+
+    actor.start();
+    await waitFor(actor, (state) =>
+      state.matches({ LLMStreaming: "Streaming" }),
+    );
+    clock.increment(actor.getSnapshot().context.llmRequestChunkTimeoutMs);
+    expect(actor.getSnapshot().matches({ LLMStreaming: "Aborting" })).toBe(
+      true,
+    );
+    actor.send({ type: "stop" });
+    clock.increment(REQUEST_ABORT_BACKSTOP_MS);
+    await waitFor(actor, (state) => state.matches("Done"));
+
+    expect(wasStopped).toBe(true);
   });
 
   it("ends without an error when a retry recovers from an attempt that threw", async () => {

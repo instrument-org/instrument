@@ -1,9 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import ms from "ms";
+import { group, isEqual } from "radashi";
 import { vi } from "vitest";
 
 import { type ChatId, ChatIdSchema } from "../../../schemas/chat-id";
+import { type StoreId } from "../../../schemas/store-id";
+import { type TurnOutcome } from "../../records/recorded-turns";
 import { createRandom, type Random } from "../../records/seeded-random";
 import { DEVICE_A, DEVICE_B, messageId } from "../../records/test-records";
 import {
@@ -53,8 +56,21 @@ const STEPS = [
   "say",
   "send",
   "trash",
+  "turn",
 ] as const;
 type Step = (typeof STEPS)[number];
+
+/** A turn an app began, and how it left it. */
+interface RoundTurn {
+  computer: SimulatedComputer;
+  /** How it ended, by its app; none where that never got to write one. */
+  how?: TurnOutcome;
+  /** Which launch of the app it ran in. */
+  launch: number;
+  message: StoreId.Message;
+  /** Its app ended as it wrote the begin or the end, so either is in its log or not. */
+  isUnsure: boolean;
+}
 
 export interface RoundResult {
   /** What broke that no known limit explains, each in plain words. */
@@ -107,6 +123,8 @@ class Round {
   readonly #started = new Set<ChatId>();
   readonly #trashed = new Set<ChatId>();
   readonly #troubles: ReadonlySet<Trouble>;
+  /** The turns begun in each chat, oldest first. */
+  readonly #turns = new Map<ChatId, RoundTurn[]>();
   #written = 0;
 
   constructor(random: Random, root: string) {
@@ -237,6 +255,9 @@ class Round {
         this.#trashed.add(chat);
         await computer.trash(chat);
         return;
+      case "turn":
+        await this.#turn(computer, chat);
+        return;
     }
   }
 
@@ -259,6 +280,7 @@ class Round {
       say: isHere || !isStarted,
       send: true,
       trash: has("trash") && isHere && !isInTrash,
+      turn: isHere,
     };
     return this.#random.pick(
       STEPS.flatMap((step) =>
@@ -280,6 +302,35 @@ class Round {
     }
     if (await computer.say(chat, message, isNew)) {
       this.#took(chat, message);
+    }
+  }
+
+  /** Ends the turn the computer has under way in the chat, or begins one. */
+  async #turn(computer: SimulatedComputer, chat: ChatId): Promise<void> {
+    const turns = this.#turns.get(chat) ?? [];
+    this.#turns.set(chat, turns);
+    const launch = computer.launches;
+    const underWay = turns.findLast(
+      (turn) => turn.computer === computer && turn.launch === launch,
+    );
+    if (underWay && !underWay.how && !underWay.isUnsure) {
+      const reply = ++this.#written;
+      underWay.how = this.#random.pick(["failed", "finished", "stopped"]);
+      this.#tell(
+        `${computer.name} ends its turn in ${nameOf(chat)} with ${reply}, ${underWay.how}`,
+      );
+      if (await computer.endTurn(chat, reply, underWay.how)) {
+        this.#took(chat, reply);
+      } else {
+        underWay.isUnsure = true;
+      }
+      return;
+    }
+    this.#tell(`${computer.name} begins a turn in ${nameOf(chat)}`);
+    const begun = await computer.beginTurn(chat);
+    if (begun) {
+      const { message, written } = begun;
+      turns.push({ computer, isUnsure: !written, launch, message });
     }
   }
 
@@ -306,6 +357,7 @@ class Round {
     }
     await this.#files.untilQuiet();
     for (let turn = 0; turn < TURNS_UNTIL_EVEN; turn++) {
+      await this.#openCutOff();
       for (const computer of this.#computers) {
         this.#startAgain(computer);
         await this.#files.untilQuiet();
@@ -318,6 +370,24 @@ class Round {
           await this.#files.until(work());
           await this.#files.untilQuiet();
           this.#passTime(60);
+        }
+      }
+    }
+  }
+
+  /** Opens each chat where an app there ended partway through a turn, which closes it. */
+  async #openCutOff(): Promise<void> {
+    for (const [chat, turns] of this.#turns) {
+      for (const computer of this.#computers) {
+        this.#startAgain(computer);
+        if (
+          computer.has(chat) &&
+          turns.some(
+            (turn) =>
+              turn.computer === computer && turn.launch < computer.launches,
+          )
+        ) {
+          await computer.open(chat);
         }
       }
     }
@@ -393,6 +463,9 @@ class Round {
         what: `${nameOf(chat)} has a different title on each computer`,
       });
     }
+    if (problems.length === 0) {
+      problems.push(...(await this.#turnProblemsOf(chat)));
+    }
     for (const { device, name } of this.#computers) {
       if (
         places
@@ -403,6 +476,63 @@ class Round {
           missing: [],
           repeatsNumber: true,
           what: `${name} used a line's number twice in one file of ${nameOf(chat)}`,
+        });
+      }
+    }
+    return problems;
+  }
+
+  /**
+   * Whether both computers read the same turns in the chat, each as its app
+   * left it: ended as it wrote, cut off where it went without a word, and
+   * under way where it is there still. A chat deleted and put back can have
+   * lost the end of a log, so there only that both read the same.
+   */
+  async #turnProblemsOf(chat: ChatId): Promise<Problem[]> {
+    const [first, second] = await Promise.all(
+      this.#computers.map(async (computer) =>
+        (await computer.turnsOf(chat)).map((turn) => ({
+          device: turn.device,
+          how: turn.ended?.how ?? "under way",
+          message: turn.message,
+          replies: turn.replies.map(({ id }) => id),
+          standing: turn.standing,
+        })),
+      ),
+    );
+    const problems: Problem[] = [];
+    if (!isEqual(first, second)) {
+      problems.push({
+        missing: [],
+        what: `The turns of ${nameOf(chat)} read differently on each computer`,
+      });
+    }
+    if (this.#trashed.has(chat)) {
+      return problems;
+    }
+    const begun = group(
+      this.#turns.get(chat) ?? [],
+      ({ computer, message }) => `${computer.name}'s of ${message}`,
+    );
+    for (const [whose, turns = []] of Object.entries(begun)) {
+      const [turn] = turns;
+      if (!turn || turns.some(({ isUnsure }) => isUnsure)) {
+        continue;
+      }
+      const left = turns.map(
+        ({ computer, how, launch }) =>
+          how ?? (launch === computer.launches ? "under way" : "cutOff"),
+      );
+      const read = (first ?? [])
+        .filter(
+          ({ device, message }) =>
+            device === turn.computer.device && message === turn.message,
+        )
+        .map(({ how }) => how);
+      if (!isEqual(read, left)) {
+        problems.push({
+          missing: [],
+          what: `${whose} in ${nameOf(chat)} were left ${left.join(", ")} and read ${read.join(", ")}`,
         });
       }
     }

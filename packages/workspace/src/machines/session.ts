@@ -200,6 +200,7 @@ export const sessionMachine = setup({
       { chatId: ChatId; sessionId: StoreId.Session }
     >(async ({ input: { chatId, sessionId } }) => {
       await ChatWrites.cutOffTurn(chatId, sessionId);
+      await ChatWrites.turnEnded(chatId, sessionId, "stopped");
       await ChatWrites.landed(chatId);
     }),
 

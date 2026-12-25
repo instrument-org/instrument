@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import ms from "ms";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../../schemas/paths";
 import { SessionMessage } from "../../schemas/session/message";
@@ -37,6 +37,12 @@ import {
 } from "./tasks-elsewhere";
 import { turnEndedAt } from "./turn-ended-at";
 import { taskStatus } from "./task-status";
+
+// No workspace runs an agent here.
+vi.mock(import("./activity"), async (importOriginal) => ({
+  ...(await importOriginal()),
+  isWorking: () => false,
+}));
 
 const ASKED_AT = new Date("2026-03-02T10:00:00Z");
 

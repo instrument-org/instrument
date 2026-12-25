@@ -15,6 +15,7 @@ import {
   recordTurnOriginals,
 } from "../lib/chat/turn-file-versions";
 import { keepTurnEndLayout } from "../lib/chat/turn-end-layout";
+import { putsUpCard } from "../lib/chat/turn-outcome";
 import {
   beginTurnFileVersions,
   takeOriginals,
@@ -60,7 +61,6 @@ import {
 import { type SessionMessage } from "../schemas/session/message";
 import { StoreId } from "../schemas/store-id";
 import { TOOLS } from "../tools/all";
-import { askedOnCard } from "../tools/connect-app-output";
 import {
   FOLDERS_INTRO,
   getSystemInfoText,
@@ -351,26 +351,7 @@ export async function shouldContinueAfterHandingOff({
   // A permission card and a sign-in card say why they ask themselves, and a
   // question's card and a pick card are the whole of the ask, so the turn ends on the call
   // with no step after it for a line, which could land after the answer.
-  if (
-    last.parts.some(
-      (part) =>
-        (part.type === "tool-ask_permission" &&
-          part.state === "output-available" &&
-          part.output.state === "asked") ||
-        (part.type === "tool-choose" &&
-          part.state === "output-available" &&
-          "asked" in part.output) ||
-        (part.type === "tool-pick_files" &&
-          part.state === "output-available" &&
-          part.output.state === "asked") ||
-        (part.type === "tool-connect_app" &&
-          part.state === "output-available" &&
-          askedOnCard(part.output).length > 0) ||
-        (part.type === "tool-bash" &&
-          part.state === "output-available" &&
-          (part.output.asks?.length ?? 0) > 0),
-    )
-  ) {
+  if (putsUpCard(last)) {
     return false;
   }
   const handedOff = last.parts.some(

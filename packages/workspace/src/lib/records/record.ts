@@ -175,6 +175,31 @@ const LogRecordSchema = z.discriminatedUnion("t", [
     turn: StoreId.MessageSchema.optional(),
   }),
   z.object({
+    t: z.literal("turnBegan"),
+    ...envelope,
+    /**
+     * The message that began a turn of the log's device, written before its
+     * first request to the model. A message can begin several turns, one
+     * after another: each Try again is a turn of its own.
+     */
+    turn: StoreId.MessageSchema,
+    /** The `turn` ask it runs for, by id, when it was asked for. */
+    ask: z.string().optional(),
+  }),
+  z.object({
+    t: z.literal("turnEnded"),
+    ...envelope,
+    /** The message its `turnBegan` names, whose newest turn there this ends. */
+    turn: StoreId.MessageSchema,
+    /**
+     * How it ended (`TurnOutcome`). A plain string, so a way a newer build
+     * gives still reads, as a turn that is over and did not finish. To add
+     * one, add it to `TurnOutcome` and leave this a string: an enum would
+     * have an older build skip the line and read the turn as under way.
+     */
+    how: z.string(),
+  }),
+  z.object({
     t: z.literal("sites"),
     ...envelope,
     /**

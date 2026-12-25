@@ -26,6 +26,7 @@ import {
   readLog,
   readSettings,
 } from "./read-records";
+import { type TurnRecord } from "./recorded-turns";
 import { inRunOrder } from "./run-order";
 import { type SessionStop, standingStop } from "./standing-stop";
 import {
@@ -42,7 +43,8 @@ import {
  * - The newest snapshot of a message, a part, a rollover, a stop, or each
  *   thing a session was told wins, and so does an ask's.
  *   Messages are ordered by id, parts by id under their message. Every
- *   answer to an ask is kept, in place order, since the first one wins.
+ *   answer to an ask is kept, in place order, since the first one wins, and
+ *   every begin and end of a turn, which are read in pairs.
  * - A retract drops its messages and their parts, wherever it is read. One
  *   that names the message the person edited keeps them as an earlier
  *   version (`earlierVersions`), and a rollover after one of them no longer
@@ -119,6 +121,12 @@ export interface FoldedSession {
   stopped?: { at: Date; by: Stopper };
   /** Each device's newest stop, oldest first, which `stopped` is chosen from. */
   stops?: SessionStop[];
+  /**
+   * Every begin and end of a turn of the session's, from every device, in
+   * log order, but those of a message since taken out: what
+   * `sessionTurns` reads.
+   */
+  turnRecords?: TurnRecord[];
   /** The hosts the session's browser has been on, from its newest `sites` record. */
   sites?: string[];
   /** What the chat waits on the person for, each as its newest `ask` record has it. */
@@ -180,6 +188,7 @@ interface SessionState {
   sites?: Newest<string[]>;
   /** Each device's newest stop. */
   stops: Map<DeviceId, Newest<SessionStop>>;
+  turnRecords: Newest<TurnRecord>[];
   asks: Map<string, Newest<AskRecord>>;
   deviceAsks: Map<string, Newest<DeviceAsk>>;
   deviceAnswers: Newest<DeviceAnswerGiven>[];
@@ -505,6 +514,30 @@ export class ChatFold {
           place,
         );
         break;
+      case "turnBegan":
+        session.turnRecords.push({
+          place,
+          value: {
+            at: record.at,
+            device: header.device,
+            t: record.t,
+            turn: record.turn,
+            ...(record.ask === undefined ? {} : { ask: record.ask }),
+          },
+        });
+        break;
+      case "turnEnded":
+        session.turnRecords.push({
+          place,
+          value: {
+            at: record.at,
+            device: header.device,
+            how: record.how,
+            t: record.t,
+            turn: record.turn,
+          },
+        });
+        break;
       case "sites":
         session.sites = newer(session.sites, record.visited, place);
         break;
@@ -634,6 +667,7 @@ export class ChatFold {
       seqs: new Map(),
       stops: new Map(),
       ticks: new Map(),
+      turnRecords: [],
       updatedAt: 0,
     };
     this.#sessions.set(id, session);
@@ -878,6 +912,10 @@ function folded(
     .toSorted((a, b) => compare(a.place, b.place))
     .map(({ value }) => value);
   const stopped = standingStop(stops, messages, writtenBy);
+  const turnRecords = session.turnRecords
+    .filter(({ value }) => !session.retracted.has(value.turn))
+    .toSorted((a, b) => compare(a.place, b.place))
+    .map(({ value }) => value);
   return {
     app: header.app,
     ...(settings.appTitle && { appTitle: settings.appTitle.value }),
@@ -923,6 +961,7 @@ function folded(
     }),
     ...(stopped && { stopped }),
     ...(stops.length > 0 && { stops }),
+    ...(turnRecords.length > 0 && { turnRecords }),
     ...(header.startedAs === undefined ? {} : { startedAs: header.startedAs }),
     updatedAt: new Date(session.updatedAt),
     writtenBy,

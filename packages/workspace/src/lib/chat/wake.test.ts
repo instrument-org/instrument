@@ -632,6 +632,14 @@ describe("a wake whose chat's model cannot be found", () => {
         "synthetic": true,
       }
     `);
+    // Another computer reads it as over, whichever way it reads turns.
+    expect(
+      (await ChatReads.turns({ chatId, sessionId }))._unsafeUnwrap().at(-1),
+    ).toMatchObject({
+      ended: { how: "failed" },
+      message: history.at(-2)?.id,
+      standing: "over",
+    });
     // What Try again's turn sends: the failure dropped, the note last.
     expect(
       dropTrailingFailedMessages(history)

@@ -13,8 +13,9 @@ import { runRound } from "./simulated-round";
 
 /**
  * Two computers share a workspace folder, and whatever a seed has happen to
- * them, every message said is on both in the end. Each round is a test of its
- * own, and one that fails says what happened in it, in order.
+ * them, every message said is on both in the end, and every turn an app wrote
+ * down reads the same on both. Each round is a test of its own, and one that
+ * fails says what happened in it, in order.
  *
  * `SYNC_SIMULATION_ROUNDS` runs more rounds and `SYNC_SIMULATION_FROM` starts
  * at another seed, so this plays a failed one alone:

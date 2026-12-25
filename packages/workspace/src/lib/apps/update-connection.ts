@@ -48,11 +48,6 @@ export interface EndedAppUpdate {
 // Kept for this run only, so a service whose rule changes is offered again.
 const endings = new Map<string, EndedAppUpdate>();
 
-/** Whether the directory reaches an entry through a sign-in alone, no key. */
-export function entrySignsInDirectly(entry: AppCatalogEntry): boolean {
-  return directReach(entry) !== undefined;
-}
-
 function directReach(
   entry: AppCatalogEntry,
 ): Record<string, unknown> | undefined {

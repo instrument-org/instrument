@@ -36,7 +36,11 @@ import { credentialOrigin } from "./origin-bound";
 import { performSignedInRequest, SignInNeededError } from "./api-oauth";
 import { webInsteadUrl } from "./site";
 import { guideToWrite } from "./way-reference";
-import { webInsteadCommand } from "./web-instead";
+import {
+  clientRefusedNext,
+  narrowerKey,
+  signInAgain,
+} from "../../model-text/commands/app-ways-model-text";
 import { performAppRequest, redactKeys } from "./request";
 import { scanAppRecord } from "./secret-scan";
 import { commandCannotConnect } from "../../model-text/commands/command-sign-in-model-text";
@@ -412,7 +416,7 @@ export async function runAppTest({
         ...failure(
           `${redact(mcpResult.error.message)}${
             refusedClient
-              ? ` The server refuses ${APP_NAME}'s sign-in client, so signing in again meets the same refusal. Sign in on the web instead: \`${webInsteadCommand(slug, webInsteadUrl(slug, manifest))}\`, then ${TOOL_NAMES.connectApp}.`
+              ? ` ${clientRefusedNext(slug, webInsteadUrl(slug, manifest))}`
               : ""
           }`,
         ),
@@ -481,9 +485,9 @@ export async function runAppTest({
     checks.push({
       name: "canary",
       ...failure(
-        `${canaryMethod} ${manifest.test.path} returned ${canary.value.status}. ${
+        `${canaryMethod} ${manifest.test.path} returned ${canary.value.status}. Response body: ${redactKeys(redact(canary.value.bodyText), sent).slice(0, 400)}\n${
           signedIn && canary.value.status === 401
-            ? `The sign-in was refused even after a refresh. Ask the user to sign in again with ${TOOL_NAMES.connectApp}; if that sign-in fails or is refused, sign in on the web instead: \`${webInsteadCommand(slug, webInsteadUrl(slug, manifest))}\`, then ${TOOL_NAMES.connectApp}.`
+            ? `The sign-in was refused even after a refresh. ${signInAgain(slug, webInsteadUrl(slug, manifest))}`
             : signedIn && rejected
               ? `The API knows the signed-in account and refuses it this request: the account, or what the sign-in asked for, lacks a permission it needs.`
               : rejected
@@ -495,7 +499,7 @@ export async function runAppTest({
                   ? `The keys were refused, and the service does not say which. Check each one's placement against the service's documentation first, and change one with \`${APP_COMMAND.name} setup ${slug}\`, keeping its label: \`${APP_COMMAND.name} test ${slug}\` then reuses the stored keys and does not ask the user. Only once the placements are right are the keys in question: ask for them again with ${TOOL_NAMES.connectApp}, saying what was wrong.`
                   : `The key was refused. That is as often the wrong placement as the wrong key: a service that documents Basic credentials, an \`X-Api-Key\`, or an \`api_key\` query parameter refuses a bearer token just like this. Try the placements the manifest can take (bearer, basic, basic:<user>, header:<Name>, query:<param>) with \`${APP_COMMAND.name} new ${slug} ... --force\`, then \`${APP_COMMAND.name} test ${slug}\`, which reuses the stored key and does not ask the user. Only once every one is refused is the key itself in question: ask for it again with ${TOOL_NAMES.connectApp}, saying what was wrong.`
                 : `Expected a 2xx response; fix the test path or the manifest. Some APIs require static headers on every request (an API-version header, say): set them in the manifest's "headers".`
-        } Response body: ${redactKeys(redact(canary.value.bodyText), sent).slice(0, 400)}`,
+        }${keyRefused ? ` ${narrowerKey(slug)}` : ""}`,
       ),
     });
   }

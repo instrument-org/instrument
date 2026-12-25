@@ -41,6 +41,8 @@ const ConnectAppResultSchema = z.discriminatedUnion("state", [
     seen: z.literal(true).optional(),
     slug: z.string(),
     state: z.literal("connected"),
+    /** For an app asked for by its site, connected another way: where the site is. */
+    url: z.string().optional(),
     /** For an app this call recorded that the directory doesn't list, that the chat may offer to suggest it. */
     suggest: z.literal(true).optional(),
   }),

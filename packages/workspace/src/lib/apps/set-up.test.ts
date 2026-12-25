@@ -614,7 +614,7 @@ describe("addWay", () => {
     expect(await addWay("plotwise", "api")).toMatchInlineSnapshot(`
       {
         "kind": "refused",
-        "message": "Plotwise's terms bar asking people for a key to its API, so its API is not a way to do this. Never ask the user for one.",
+        "message": "Plotwise's terms bar asking people for a key to its API, so never ask the user for one. Only where they say they have a key and want it used: \`instrument app new plotwise.api --api <base-url> --auth bearer --test <path>\`, then connect_app with "plotwise.api".",
       }
     `);
     expect((await loadApp("plotwise.api")).isErr()).toBe(true);

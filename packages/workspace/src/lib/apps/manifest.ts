@@ -388,7 +388,7 @@ export function packageName(spec: string, runtime: "node" | "python"): string {
 // way in waits on a sign-in client of the vendor's approving (Google Drive,
 // Zoom) or that has none at all. No credential and no tools: connected means
 // the user said they are signed in, and a task works the site in a tab.
-const WebAppManifestSchema = z.strictObject({
+export const WebAppManifestSchema = z.strictObject({
   account: AccountSchema,
   // The page the sign-in opens, when it is not where the work happens.
   signIn: z

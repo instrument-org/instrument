@@ -19,6 +19,8 @@ import {
   AppManifestSchema,
   type AppSlug,
   AppSlugSchema,
+  type WebAppManifest,
+  WebAppManifestSchema,
 } from "./manifest";
 import {
   type AppInfo,
@@ -30,6 +32,8 @@ import {
   writeApp,
 } from "./store";
 import { ownWayId, splitWay, waySlug } from "./app-ways";
+import { otherAppsOfService } from "./service-siblings";
+import { webInsteadUrl } from "./site";
 import { credentialOrigin } from "./origin-bound";
 import {
   apiBarred,
@@ -318,6 +322,31 @@ export function catalogEntryLocalServer(
     : undefined;
 }
 
+/** Whether a service can be set up from its name alone (`setUpFromDirectory`), so asking for it is all there is to do. */
+export function directorySetsUp(entry: AppCatalogEntry): boolean {
+  const way = catalogWayIn(entry);
+  const macApp =
+    (way.kind === "mac-app" && entry.family === "apple") ||
+    way.kind === "app-scripts"
+      ? bundledMacAppHere(way.bundleId)
+      : undefined;
+  const { data: manifest } = AppManifestSchema.safeParse(
+    manifestFor(
+      entry,
+      way,
+      serviceManifestFields(entry, {
+        anotherAccount: false,
+        web: way.kind === "web",
+      }),
+      macApp,
+    ),
+  );
+  return (
+    manifest !== undefined &&
+    guidePlaceholdersLeft(manifest, guideSkeleton(manifest, entry)).length === 0
+  );
+}
+
 /**
  * Sets an app up again from the directory when its server signs in only with
  * a client registered ahead of time that Instrument does not have: an app set
@@ -444,20 +473,24 @@ function apiManifest(entry: AppCatalogEntry, api: CatalogApi) {
   if (auth === undefined) {
     return undefined;
   }
-  const { body, method, path } = api.test;
   return {
     ...serviceFields(entry),
     auth: parseAuth(auth, "api"),
     ...(api.headers && { headers: api.headers }),
-    test: {
-      ...(body !== undefined && {
-        body: typeof body === "string" ? body : JSON.stringify(body),
-      }),
-      ...(method && { method }),
-      path,
-    },
+    test: apiTest(api),
     type: "api",
     url: api.endpoint,
+  };
+}
+
+/** The request that proves a key for a listed API, as a setup has it. */
+export function apiTest({ test: { body, method, path } }: CatalogApi) {
+  return {
+    ...(body !== undefined && {
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+    ...(method && { method }),
+    path,
   };
 }
 
@@ -491,9 +524,15 @@ export async function addWay(
   slug: string,
   id: string,
   {
+    beside = false,
     manifest: given,
     signal,
-  }: { manifest?: AppManifest; signal?: AbortSignal } = {},
+  }: {
+    /** Leaves the app's own setup be, connected or not: it is asked for as well. */
+    beside?: boolean;
+    manifest?: AppManifest;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<AddedWay> {
   const loaded = await loadApp(splitWay(slug).app);
   if (loaded.isErr()) {
@@ -508,31 +547,20 @@ export async function addWay(
   const manifest = given ?? listedWay(app, id)?.manifest;
   if (manifest === undefined) {
     return id === "api" && entry?.barsUserKeys
-      ? { kind: "refused", message: apiBarred(entry.name) }
+      ? {
+          kind: "refused",
+          message: apiBarred({
+            service: entry.name,
+            slug: waySlug(app.slug, id),
+          }),
+        }
       : { kind: "not-listed" };
   }
-  if (ownWayId(manifest) === id && (await isUnconnected(app))) {
+  if (!beside && ownWayId(manifest) === id && (await isUnconnected(app))) {
     if (reachedSameWay(app.manifest, manifest)) {
       return { kind: "ready", slug: app.slug, wrote: false };
     }
-    const { account } = app.manifest;
-    const moved = AppManifestSchema.parse({
-      ...manifest,
-      ...(account !== undefined && { account }),
-    });
-    await writeApp({
-      guide: guideSkeleton(moved, entry, app.slug),
-      manifest: moved,
-      name: app.name,
-      replacesGuide: true,
-      slug: app.slug,
-    });
-    await startConnecting({
-      manifest: moved,
-      name: app.name,
-      signal,
-      slug: app.slug,
-    });
+    await setUpAgainOn(app, manifest, signal);
     return { kind: "ready", slug: app.slug, wrote: true };
   }
   if (own === id) {
@@ -544,17 +572,11 @@ export async function addWay(
   if (here && reachedSameWay(here.manifest, manifest)) {
     return { kind: "ready", slug: name, wrote: false };
   }
-  const origin = credentialOrigin(manifest);
   // A way that has connected keeps its setup, as an app does.
   const taken =
     here && !here.neverConnected
       ? here
-      : connections.find(
-          (each) =>
-            each !== here &&
-            ownWayId(each.manifest) === ownWayId(manifest) &&
-            credentialOrigin(each.manifest) === origin,
-        );
+      : sameAddress(connections, name, manifest);
   if (taken) {
     return {
       kind: "refused",
@@ -574,8 +596,101 @@ export async function addWay(
   return { kind: "ready", slug: name, wrote: true };
 }
 
+/**
+ * Another of an app's connections that reaches the address a setup would, the
+ * same way, so nothing could say which of the two to use there.
+ */
+export function sameAddress(
+  connections: readonly AppInfo[],
+  name: string,
+  manifest: AppManifest,
+): AppInfo | undefined {
+  return connections.find(
+    (each) =>
+      each.slug !== name &&
+      ownWayId(each.manifest) === ownWayId(manifest) &&
+      credentialOrigin(each.manifest) === credentialOrigin(manifest),
+  );
+}
+
+/** Puts an app that has connected nowhere on another setup, under the same slug, name and account, waiting on what that one needs. */
+async function setUpAgainOn(
+  app: AppInfo,
+  setup: AppManifest,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  const { name, slug } = app;
+  const { account } = app.manifest;
+  const manifest = AppManifestSchema.parse({
+    ...setup,
+    ...(account !== undefined && { account }),
+  });
+  await writeApp({
+    guide: guideSkeleton(
+      manifest,
+      catalogEntryForApp(slug, app.manifest),
+      slug,
+    ),
+    manifest,
+    name,
+    replacesGuide: true,
+    slug,
+  });
+  await startConnecting({ manifest, name, signal, slug });
+}
+
+/**
+ * The setup of an app on its service's site: at the person's own address of
+ * it where the app has one. Undefined where no site is known. One whose
+ * service signs in directly says the site was chosen, so nothing offers to
+ * move it back.
+ */
+export async function siteSetup(
+  app: AppInfo,
+): Promise<undefined | WebAppManifest> {
+  const { manifest, slug } = app;
+  const entry = catalogEntryForApp(slug, manifest);
+  const url =
+    webInsteadUrl(slug, manifest) ??
+    // Its front page, as a service whose only way in is its site is set up on.
+    (entry && manifest.type !== "mcp-local"
+      ? `https://${entry.domain}`
+      : undefined);
+  if (url === undefined) {
+    return undefined;
+  }
+  if (entry === undefined) {
+    return WebAppManifestSchema.parse({ type: "web", url });
+  }
+  const setup = {
+    ...serviceManifestFields(entry, {
+      anotherAccount: (await otherAppsOfService(slug, entry.slug)).length > 0,
+      web: true,
+    }),
+    type: "web",
+    url,
+    ...(catalogSignInKind(catalogWayIn(entry)) === "sign-in" && {
+      webChosen: true,
+    }),
+  };
+  return WebAppManifestSchema.parse(
+    "home" in manifest && manifest.home !== undefined
+      ? atOwnAddress(setup, manifest.home)
+      : setup,
+  );
+}
+
+/** Moves an app that has connected nowhere to its service's site (`siteSetup`). */
+export async function moveToSite(
+  app: AppInfo,
+  site: WebAppManifest,
+  signal?: AbortSignal,
+): Promise<void> {
+  await setUpAgainOn(app, site, signal);
+}
+
 /** Whether an app has connected nowhere: on no computer that has said so, and not on this one. */
-async function isUnconnected(app: AppInfo): Promise<boolean> {
+export async function isUnconnected(app: AppInfo): Promise<boolean> {
   return (
     app.neverConnected === true &&
     (await readConnection(app.slug))?.status !== "connected"

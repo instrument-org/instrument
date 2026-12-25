@@ -6,6 +6,7 @@ import { dedent, group } from "radashi";
 import { z } from "zod";
 
 import {
+  type AppConnection,
   isConnected,
   readConnection,
   recordConnection,
@@ -20,11 +21,19 @@ import {
   sentAppKeys,
 } from "../lib/apps/credential-origin";
 import { connectionAsMacosSays } from "../lib/apps/mac-app";
-import { AppSlugSchema, type LocalMcpAppManifest } from "../lib/apps/manifest";
+import {
+  AppSlugSchema,
+  type LocalMcpAppManifest,
+  type WebAppManifest,
+} from "../lib/apps/manifest";
 import { describeLocalLaunch } from "../lib/apps/mcp/local-server";
 import { commandCannotConnect } from "../model-text/commands/command-sign-in-model-text";
 import { wayOfApp } from "../lib/apps/app-way";
-import { catalogEntryForApp, isAppServerCommand } from "../lib/apps/catalog";
+import {
+  catalogEntryForApp,
+  getAppCatalog,
+  isAppServerCommand,
+} from "../lib/apps/catalog";
 import {
   canGiveSignIn,
   type CommandSignIn,
@@ -33,7 +42,15 @@ import {
   commandSignInOfApp,
   commandStanding,
 } from "../lib/apps/command-sign-ins";
-import { addWay, setUpCommand } from "../lib/apps/set-up";
+import {
+  addWay,
+  isUnconnected,
+  moveToSite,
+  setUpCommand,
+  setUpFromDirectory,
+  siteSetup,
+} from "../lib/apps/set-up";
+import { otherAppsOfService } from "../lib/apps/service-siblings";
 import { onSameSite } from "../lib/apps/same-site";
 import { appSiteFor } from "../lib/apps/site";
 import { recordSetupTouch } from "../lib/setup-changes";
@@ -46,7 +63,11 @@ import {
   keyCardUp,
   keyGoesThere,
   noKeyToSend,
+  noSiteKnown,
   notAKeyAddress,
+  setUpFirst,
+  siteIsBeside,
+  wayNotListed,
 } from "../model-text/commands/app-ways-model-text";
 import {
   grokPlanRefusedLately,
@@ -121,12 +142,9 @@ const connectAppCapability = defineCapability({
       description:
         "One sentence, addressed to the user, saying what connecting them lets you do for them: 'So I can read and write your Notion pages.'",
     }),
-    slugs: z
-      .array(z.string())
-      .max(MAX_APPS_PER_CARD)
-      .meta({
-        description: `The apps to connect: the \`id\` each was set up under with \`${APP_COMMAND.name} new\`. Every app the work needs goes in one call, one card for them all. Empty only where \`addresses\` is all you ask.`,
-      }),
+    slugs: z.array(z.string()).max(MAX_APPS_PER_CARD).meta({
+      description: `The apps to connect, each by its slug. A service the directory has needs no setting up first: its directory name is enough. "asana.api" is Asana's API beside its tools, "asana.tools" its tools, "asana.site" its site. Every app the work needs goes in one call, one card for them all. Empty only where \`addresses\` is all you ask.`,
+    }),
     signedIn: z.array(z.string()).max(MAX_APPS_PER_CARD).optional().meta({
       description:
         "Web apps among `slugs` whose site you opened in a tab of this chat and saw signed in: each is recorded as signed in on this computer, with no row on the card.",
@@ -137,7 +155,7 @@ const connectAppCapability = defineCapability({
   surfaces: {
     tool: {
       description: dedent`
-    Ask the user to connect apps you have set up with \`${APP_COMMAND.name} new\`. One card appears in the conversation with a row for each app: sign-in buttons for an OAuth app, a secure field for a key, for an app whose server runs on this machine, what would run and a button to allow it, and for a web app, a ${SITE_SIGN_IN_WORDS.signIn} button that opens its sign-in in the window's browser, where the user presses ${SITE_SIGN_IN_WORDS.done} once signed in. A web app may already be signed in on this computer, and a row for it asks for a sign-in the user has done: open its site in a tab first, and put one that loads signed in in \`signedIn\`, which gets no row. A web app whose site this chat has not opened is not asked for, unless the browser has no cookies or site data for its site, where it cannot be signed in. Name every app the work needs in one call: several calls make several cards. Your turn ends on a call that puts up a card, so do what does not depend on the connection first. You are woken once, with a note, when the user has answered every row: signed in, saved a key, or declined. Never ask for a key in prose instead.
+    Ask the user to connect apps. One card appears in the conversation with a row for each app: sign-in buttons for an OAuth app, a secure field for a key, for an app whose server runs on this machine, what would run and a button to allow it, and for a web app, a ${SITE_SIGN_IN_WORDS.signIn} button that opens its sign-in in the window's browser, where the user presses ${SITE_SIGN_IN_WORDS.done} once signed in. A web app may already be signed in on this computer, and a row for it asks for a sign-in the user has done: open its site in a tab first, and put one that loads signed in in \`signedIn\`, which gets no row. A web app whose site this chat has not opened is not asked for, unless the browser has no cookies or site data for its site, where it cannot be signed in. Name every app the work needs in one call: several calls make several cards. Your turn ends on a call that puts up a card, so do what does not depend on the connection first. You are woken once, with a note, when the user has answered every row: signed in, saved a key, or declined. Never ask for a key in prose instead.
   `,
       execute: async ({
         input,
@@ -147,8 +165,19 @@ const connectAppCapability = defineCapability({
         chatId,
         signal,
       }) => {
-        const signedIn = new Set(input.signedIn);
-        const slugs = [...new Set([...input.slugs, ...signedIn])];
+        // A site is named by its app, or as `<app>.site`: both are the one row.
+        const siteOf = (slug: string) =>
+          splitWay(slug).way === "site" ? splitWay(slug).app : slug;
+        const signedIn = new Set(input.signedIn?.map(siteOf));
+        const slugs = [
+          ...new Set([
+            ...input.slugs,
+            ...(input.signedIn ?? []).filter(
+              (slug) =>
+                !input.slugs.some((each) => siteOf(each) === siteOf(slug)),
+            ),
+          ]),
+        ];
         const addresses = Object.entries(
           group(input.addresses ?? [], ({ app }) => app),
         );
@@ -158,16 +187,28 @@ const connectAppCapability = defineCapability({
         const visited = (await ChatReads.chatSites({ chatId })).unwrapOr([]);
         const apps: ConnectAppResult[] = [];
         // One at a time: each ask writes the app's connection record.
-        for (const slug of slugs) {
+        for (const [index, slug] of slugs.entries()) {
           signal.throwIfAborted();
-          apps.push(
-            await askFor(slug, {
-              chatId,
-              seenSignedIn: signedIn.has(slug),
-              signal,
-              visited,
-            }),
-          );
+          const { app } = splitWay(slug);
+          const result = await askFor(slug, {
+            beside:
+              slugs.includes(app) ||
+              slugs.slice(0, index).some((each) => splitWay(each).app === app),
+            chatId,
+            seenSignedIn: signedIn.has(siteOf(slug)),
+            signal,
+            visited,
+          });
+          // Two names can be one connection's, an app and what it is set up on.
+          if (
+            result.state === "failure" ||
+            !apps.some(
+              (each) =>
+                each.state === result.state && each.slug === result.slug,
+            )
+          ) {
+            apps.push(result);
+          }
         }
         for (const [app, asked = []] of addresses) {
           signal.throwIfAborted();
@@ -221,11 +262,14 @@ export const ConnectApp = modelTool(connectAppCapability);
 async function askFor(
   requested: string,
   {
+    beside,
     chatId,
     seenSignedIn,
     signal,
     visited,
   }: {
+    /** Whether the call asks for the app another way too, whose setup a further one leaves be. */
+    beside: boolean;
     /** The chat asking. */
     chatId: ChatId;
     /** Whether the agent saw the app's site load signed in. */
@@ -237,39 +281,17 @@ async function askFor(
   },
 ): Promise<ConnectAppResult> {
   const config = getWorkspaceConfig();
-  // A command the app knows is set up by asking for it.
-  const known = commandSignInOfApp(requested);
-  if (known !== undefined && (await loadApp(requested)).isErr()) {
-    await setUpCommand(known);
+  const found = await toAskFor(requested, {
+    beside,
+    looked: { seenSignedIn, visited },
+    signal,
+  });
+  if ("state" in found) {
+    return found;
   }
-  // So is a way the directory lists for an app already here (`linear.api`).
-  const { app: base, way } = splitWay(requested);
-  if (
-    way !== undefined &&
-    (await loadApp(requested)).isErr() &&
-    (await loadApp(base)).isOk()
-  ) {
-    const added = await addWay(base, way, { signal });
-    if (added.kind === "refused") {
-      return { message: added.message, slug: requested, state: "failure" };
-    }
-    const app = await loadApp(base);
-    if (added.kind === "ready" && added.wrote && app.isOk()) {
-      // This turn's own doing, which the next message has no news of.
-      recordSetupTouch({
-        existedBefore: true,
-        kind: "app",
-        name: app.value.name,
-      });
-    }
-  }
-  const loaded = await loadApp(requested);
+  const loaded = await loadApp(found.slug);
   if (loaded.isErr()) {
-    return {
-      message: `${loaded.error.message} Set the app up first (\`${APP_COMMAND.name} new\`), then ask.`,
-      slug: requested,
-      state: "failure",
-    };
+    return failure(requested, loaded.error.message);
   }
   const { manifest, manifestHash, name, slug } = loaded.value;
   const signIn = commandSignInFor(manifest);
@@ -339,23 +361,14 @@ async function askFor(
     };
   }
   if (manifest.type === "web" && !needsPlan) {
-    // Nothing sees a session in the browser, so the site is looked at before
-    // the user is asked: a card over a site already signed in asks for a
-    // sign-in they have done. Said in the description alone, the card went
-    // up unlooked for an app set up a moment earlier, so it is refused here,
-    // unless the browser keeps nothing for the site, where no sign-in can be.
-    const sites = [manifest.url, ...(manifest.signIn ? [manifest.signIn] : [])];
-    if (
-      !visited.some((host) => sites.some((url) => onSameSite(host, url))) &&
-      (seenSignedIn ||
-        (await webSignInStanding(slug, manifest, connection)) !==
-          "nothing-in-browser")
-    ) {
-      return {
-        message: `This chat hasn't opened ${manifest.url} yet, and the user may already be signed in there. Open it in a tab and look: if it loads signed in, call ${TOOL_NAMES.connectApp} again with "${slug}" in \`signedIn\`, which records that and shows no card; if it loads signed out, ask for it in \`slugs\` alone.`,
-        slug,
-        state: "failure",
-      };
+    const unseen = await notLookedAt(
+      slug,
+      manifest,
+      { seenSignedIn, visited },
+      connection,
+    );
+    if (unseen !== undefined) {
+      return failure(requested, unseen);
     }
     if (seenSignedIn) {
       await recordSiteSeen(slug, {
@@ -439,6 +452,193 @@ async function askFor(
     state: "asked",
     ...(manifest.type === "web" ? { url: manifest.url } : {}),
   };
+}
+
+function failure(slug: string, message: string): ConnectAppResult {
+  return { message, slug, state: "failure" };
+}
+
+/** What the chat knows of an app's site before it asks. */
+interface LookedAt {
+  /** Whether the agent saw the app's site load signed in. */
+  seenSignedIn: boolean;
+  /** The hosts the chat's browser has been on, its tasks' included. */
+  visited: string[];
+}
+
+/**
+ * The app a name asks for, set up where it can be with nothing looked up: an
+ * app, a command the app knows, a service the directory has, a way of an app
+ * (`linear.api`), or its site (`linear.site`). What the call answers in its
+ * place where there is nothing to ask for: what is wrong with the name, or
+ * that the app is connected and its site is beside it.
+ */
+async function toAskFor(
+  requested: string,
+  {
+    beside,
+    looked,
+    signal,
+  }: { beside: boolean; looked: LookedAt; signal: AbortSignal },
+): Promise<ConnectAppResult | { slug: string }> {
+  const command = commandSignInOfApp(requested);
+  if (command !== undefined && (await loadApp(requested)).isErr()) {
+    await setUpCommand(command);
+    return { slug: requested };
+  }
+  const { app: named, way } = splitWay(requested);
+  let base = await loadApp(named);
+  if (base.isErr()) {
+    const made =
+      base.error.reason === "not-found"
+        ? await setUpService(named, way === "site", signal)
+        : failure(requested, base.error.message);
+    if ("state" in made) {
+      return { ...made, slug: requested };
+    }
+    base = await loadApp(made.slug);
+    if (base.isErr()) {
+      return failure(requested, base.error.message);
+    }
+  }
+  const app = base.value;
+  if (way === undefined) {
+    return { slug: app.slug };
+  }
+  if (way === "site") {
+    return toSite(app, looked, signal);
+  }
+  const name = waySlug(app.slug, way);
+  if ((await loadApp(name)).isOk()) {
+    return { slug: name };
+  }
+  const added = await addWay(app.slug, way, { beside, signal });
+  switch (added.kind) {
+    case "not-listed": {
+      return failure(requested, wayNotListed(app, way));
+    }
+    case "ready": {
+      if (added.wrote) {
+        touched(app);
+      }
+      return { slug: added.slug };
+    }
+    case "refused": {
+      return failure(requested, added.message);
+    }
+  }
+}
+
+/** This turn's own doing, which the next message has no news of. */
+function touched({ name }: AppInfo, { existedBefore = true } = {}): void {
+  recordSetupTouch({ existedBefore, kind: "app", name });
+}
+
+/** Sets up a service by its directory name, on its site where that is asked for. */
+async function setUpService(
+  service: string,
+  onSite: boolean,
+  signal: AbortSignal,
+): Promise<ConnectAppResult | { slug: string }> {
+  const entry = getAppCatalog().find((each) => each.slug === service);
+  if (entry === undefined) {
+    return failure(
+      service,
+      `No app is "${service}", and the directory has no service by that name. ${setUpFirst(service)}`,
+    );
+  }
+  const catalog = `\`${APP_COMMAND.name} catalog ${service}\``;
+  const others = (await otherAppsOfService(service, service)).filter(
+    ({ neverConnected }) => neverConnected !== true,
+  );
+  if (others.length > 0) {
+    return failure(
+      service,
+      `No app is "${service}", but ${others.map(({ slug }) => `"${slug}"`).join(" and ")} ${others.length === 1 ? "is" : "are"} ${entry.name}. Use that, or for another account ${catalog} has the line that sets one up.`,
+    );
+  }
+  const result = await setUpFromDirectory({
+    signal,
+    slug: service,
+    ...(onSite && { way: "site" }),
+  });
+  if (result.kind === "agent") {
+    return failure(
+      service,
+      `${entry.name} can't be set up from its name alone: ${catalog} says how it is.`,
+    );
+  }
+  const loaded = await loadApp(result.slug);
+  if (loaded.isOk()) {
+    touched(loaded.value, { existedBefore: false });
+  }
+  return { slug: result.slug };
+}
+
+/**
+ * An app's site as a way to work it. One that has connected keeps what it has
+ * and its site needs no card; one that never did moves there, once the chat
+ * has looked at the site, so nothing of it is changed by a call that is then
+ * refused.
+ */
+async function toSite(
+  app: AppInfo,
+  looked: LookedAt,
+  signal: AbortSignal,
+): Promise<ConnectAppResult | { slug: string }> {
+  const { manifest, manifestHash, name, slug } = app;
+  if (manifest.type === "web") {
+    return { slug };
+  }
+  const unconnected = await isUnconnected(app);
+  const site = await siteSetup(app);
+  if (site === undefined) {
+    return failure(`${slug}.site`, noSiteKnown(app, { unconnected }));
+  }
+  if (!unconnected) {
+    if (looked.seenSignedIn) {
+      await recordSiteSeen(slug, {
+        by: "chat",
+        manifest,
+        manifestHash,
+        state: "signed-in",
+      });
+    }
+    return { name, slug, state: "connected", url: site.url };
+  }
+  const unseen = await notLookedAt(`${slug}.site`, site, looked);
+  if (unseen !== undefined) {
+    return failure(`${slug}.site`, unseen);
+  }
+  await moveToSite(app, site, signal);
+  touched(app);
+  return { slug };
+}
+
+/**
+ * Why a site is not asked for yet: nothing sees a session in the browser, so
+ * the site is looked at before the user is asked. A card over a site already
+ * signed in asks for a sign-in they have done. Said in the description alone,
+ * the card went up unlooked for an app set up a moment earlier, so it is
+ * refused here, unless the browser keeps nothing for the site, where no
+ * sign-in can be.
+ */
+async function notLookedAt(
+  slug: string,
+  manifest: WebAppManifest,
+  { seenSignedIn, visited }: LookedAt,
+  connection?: AppConnection,
+): Promise<string | undefined> {
+  const sites = [manifest.url, ...(manifest.signIn ? [manifest.signIn] : [])];
+  if (
+    visited.some((host) => sites.some((url) => onSameSite(host, url))) ||
+    (!seenSignedIn &&
+      (await webSignInStanding(splitWay(slug).app, manifest, connection)) ===
+        "nothing-in-browser")
+  ) {
+    return undefined;
+  }
+  return `This chat hasn't opened ${manifest.url} yet, and the user may already be signed in there. Open it in a tab and look: if it loads signed in, call ${TOOL_NAMES.connectApp} again with "${slug}" in \`signedIn\`, which records that and shows no card; if it loads signed out, ask for it in \`slugs\` alone.`;
 }
 
 /**
@@ -571,7 +771,9 @@ function oneAppModelOutput(output: ConnectAppResult): ToolResultPart["output"] {
         ? `${keyGoesThere(output.name, output.hosts)} No card was shown. Send the request.`
         : output.seen
           ? `${output.name} is recorded as signed in on this computer; no card was shown. Carry on in its tab.${output.suggest ? ` ${suggestAppLine(output)}` : ""}`
-          : `${output.name} is already connected; no card was shown. Use it.`,
+          : output.url === undefined
+            ? `${output.name} is already connected; no card was shown. Use it.`
+            : `${siteIsBeside(output.slug, output.name, output.url)} No card was shown.`,
     };
   }
   switch (output.kind) {
@@ -648,7 +850,9 @@ function cardModelOutput(
           ? `- ${keyGoesThere(result.name, result.hosts)} It has no row.`
           : result.seen
             ? `- ${result.name} is recorded as signed in on this computer, so it has no row. Carry on in its tab.${result.suggest ? ` ${suggestAppLine(result)}` : ""}`
-            : `- ${result.name} is already connected, so it has no row. Use it.`,
+            : result.url === undefined
+              ? `- ${result.name} is already connected, so it has no row. Use it.`
+              : `- ${siteIsBeside(result.slug, result.name, result.url)} It has no row.`,
       );
     } else if (result.state === "asked" && result.kind === "none") {
       lines.push(

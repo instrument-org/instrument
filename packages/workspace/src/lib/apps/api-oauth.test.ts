@@ -342,7 +342,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
         slug: "outlook",
       }),
     ).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[Error: This app needs the user to sign in again. Ask with connect_app; if that sign-in fails or is refused, sign in on the web instead: \`instrument app new outlook --web https://outlook.office.com --force\`, then connect_app.]`,
+      `[Error: The user has to sign in again: connect_app with "outlook". If that sign-in fails or is refused, its site can be used instead: open https://outlook.office.com in a tab, then connect_app with "outlook.site".]`,
     );
     expect(await store.getTokens("outlook")).toBeUndefined();
   });
@@ -418,13 +418,21 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     expect(await requestRefusedAfterRefresh("chat")).toMatchInlineSnapshot(`
       "ServiceFailure: GET https://graph.microsoft.com/v1.0/me -> 401 (application/json)
       {"error":{"code":"InvalidAuthenticationToken"}}
-      The sign-in is gone. Ask for it again with connect_app; if that sign-in fails or is refused, sign in on the web instead: \`instrument app new outlook-refused-chat --web https://outlook.office.com --force\`, then connect_app."
+      "outlook-refused-chat" has no API connected: its sign-in lapsed.
+      Also: https://outlook.office.com in a tab, where the user may be signed in. Once it loads, before anything else there, a sign-in included, record what you saw with \`instrument app site outlook-refused-chat signed-in\` or \`signed-out\`.
+      To connect its API: connect_app with "outlook-refused-chat", with nothing to set up first; the user signs in."
     `);
   });
 
   it("hands a sign-in the API refuses after a refresh to the chat from a task", async () => {
     expect(await requestRefusedAfterRefresh("task")).toMatchInlineSnapshot(
-      `"CapabilityFailure: "outlook-refused-task" had its sign-in or key refused, so it needs the user again. Setting up and connecting apps is the chat's. End your last message with a needs fence naming the app and what it needs (set up, connected, or changed); the chat does it and sends you on."`,
+      `
+      "ServiceFailure: GET https://graph.microsoft.com/v1.0/me -> 401 (application/json)
+      {"error":{"code":"InvalidAuthenticationToken"}}
+      "outlook-refused-task" has no API connected: its sign-in lapsed.
+      Also: https://outlook.office.com in a tab, where the user may be signed in. Once it loads, before anything else there, a sign-in included, record what you saw with \`instrument app site outlook-refused-task signed-in\` or \`signed-out\`.
+      Name "outlook-refused-task" in the needs fence that ends your last message."
+    `,
     );
   });
 
@@ -457,7 +465,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
         slug: "outlook",
       }),
     ).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[Error: Refreshing outlook's sign-in failed: OAuth server_error: HTTP 503: Invalid OAuth error response: SyntaxError: Unexpected token 'S', "Service Unavailable" is not valid JSON. Raw body: Service Unavailable. Signing in again does not change this. Try again in a minute; if it keeps failing, sign in on the web instead: \`instrument app new outlook --web https://outlook.office.com --force\`, then connect_app.]`,
+      `[Error: Refreshing outlook's sign-in failed: OAuth server_error: HTTP 503: Invalid OAuth error response: SyntaxError: Unexpected token 'S', "Service Unavailable" is not valid JSON. Raw body: Service Unavailable. Signing in again does not change this. Try again in a minute; if it keeps failing, its site can be used instead: open https://outlook.office.com in a tab, then connect_app with "outlook.site".]`,
     );
     expect((await store.getTokens("outlook"))?.value.refresh_token).toBe(
       "rt-unreachable",

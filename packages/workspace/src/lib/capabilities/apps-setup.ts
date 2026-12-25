@@ -16,6 +16,8 @@ import { recordSetupTouch } from "../setup-changes";
 import { accountsDiffer } from "../apps/context";
 import {
   type AppCatalogEntry,
+  catalogApi,
+  catalogApiAt,
   catalogApiSignInClient,
   catalogEndpointNeedsClient,
   catalogInterfaceLacksClient,
@@ -79,10 +81,16 @@ import { checkAppIcon, findAppIcon, setAppIcon } from "../apps/icon";
 import { webSignInStanding } from "../apps/browser-site-data";
 import { appSiteFor } from "../apps/site";
 import { mcpSignInSupport, packageExists } from "../apps/preflight";
-import { entrySignsInDirectly } from "../apps/update-connection";
+import {
+  apiTest,
+  directorySetsUp,
+  sameAddress,
+  siteSetup,
+} from "../apps/set-up";
 import {
   addsAccountOnWeb,
   catalogKeyPlacement,
+  catalogSignInKind,
   catalogWayIn,
   parseAuths,
 } from "../apps/way-in";
@@ -94,10 +102,17 @@ import {
   splitWay,
   wayTakes,
 } from "../apps/app-ways";
+import { otherWays } from "../apps/reach";
 import { addressesOf, guideToWrite, wayReference } from "../apps/way-reference";
 import {
+  apiInEntry,
+  connectByName,
   DIFFERENT_ACCOUNTS,
   guideOfWay,
+  noAppBeside,
+  onlyTheirOwnKey,
+  reachedAlready,
+  siteInstead,
   writeInGuide,
 } from "../../model-text/commands/app-ways-model-text";
 import { catalogWays } from "../apps/ways";
@@ -216,6 +231,13 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
                     : isXApp({ type: "web", url: way.url })
                       ? `${start} --web ${way.url}  (on the web, with ${APP_NAME}'s own X tools for search and threads, which run on the user's Grok subscription; the rest of X is worked on its site in a tab)`
                       : `${start} --web ${way.url}  (on the web: ${besides ? "" : "no other way in works from here yet, so "}the user signs in on the site in ${APP_NAME}'s browser and it is worked in a tab)`;
+  const byName =
+    role === "chat" && directorySetsUp(entry)
+      ? `${connectByName(entry.slug)}. By hand: `
+      : "";
+  // Beside what the entry is set up on, which is an API already where the
+  // way in is one.
+  const api = way.kind === "api" ? undefined : catalogApi(entry);
   const keySurface =
     way.kind === "mcp" || way.kind === "api"
       ? entry.interfaces.find((surface) => surface.endpoint === way.endpoint)
@@ -252,7 +274,22 @@ function describeCatalogEntry(entry: AppCatalogEntry, role: Role): string {
         : `  auth: ${methods}`,
     ...(entry.docsUrl ? [`  docs: ${entry.docsUrl}`] : []),
     // A task sets nothing up, so it is given no line it cannot run.
-    `  set up: ${role === "chat" || way.kind === "extension" ? howTo : "by the chat, named in your needs fence"}`,
+    `  set up: ${role === "chat" || way.kind === "extension" ? `${byName}${howTo}` : "by the chat, named in your needs fence"}`,
+    ...(api === undefined
+      ? []
+      : [
+          `  its API as well: ${apiInEntry(
+            `${entry.slug}.api`,
+            {
+              adds: api.adds,
+              gives:
+                api.auth === "oauth"
+                  ? { kind: "sign-in" }
+                  : { keyName: api.keyName, kind: "key" },
+            },
+            role,
+          )}`,
+        ]),
     ...(besidesSetUp
       ? [
           `  through the ${entry.name} app on this computer instead, when the user asks for that: ${besidesSetUp}, then ${TOOL_NAMES.connectApp}, whose card walks the user through its steps.${besides?.limits ? ` ${besides.limits}` : ""}`,
@@ -442,7 +479,7 @@ function listByCategory(entries: AppCatalogEntry[]) {
 }
 
 async function runDisconnect(slug: string) {
-  const app = await requireApp(slug, { connected: false });
+  const app = await requireApp(slug);
   // A way's name ends that way alone, `linear.tools` where the app's own
   // setup is on them too.
   await (splitWay(slug).way === undefined
@@ -454,7 +491,7 @@ async function runDisconnect(slug: string) {
 }
 
 async function runGuide(slug: string, text: string | undefined, role: Role) {
-  const app = await requireApp(slug, { connected: false });
+  const app = await requireApp(slug);
   const written = text?.trim();
   if (written) {
     if (role !== "chat") {
@@ -487,15 +524,16 @@ async function runGuide(slug: string, text: string | undefined, role: Role) {
           : `Wrote the guide. Run \`${APP_COMMAND.name} test ${app.slug}\`, or ask with ${TOOL_NAMES.connectApp}.\n`,
     };
   }
-  return guideAndBeside(app);
+  return guideAndBeside(app, role);
 }
 
 /**
  * The app's guide as it is stored, so what prints goes back in unchanged, and
  * beside it what is not stored: what the API named takes and the service's
- * other addresses, or where the app's further ways say as much.
+ * other addresses, or where the app's further ways say as much, and what
+ * else reaches the service.
  */
-async function guideAndBeside(app: AppInfo) {
+async function guideAndBeside(app: AppInfo, role: Role) {
   const { app: base, way } = splitWay(app.slug);
   const guide = await readAppGuide(app.slug);
   const reference = wayReference(app);
@@ -508,7 +546,7 @@ async function guideAndBeside(app: AppInfo) {
   const beside = `${reference ?? ""}${await addressesOf(app)}${ways
     .filter((each) => wayReference(each) !== undefined)
     .map((each) => `${guideOfWay(each.slug)}\n`)
-    .join("")}`;
+    .join("")}${(await otherWays(app, role)) ?? ""}`;
   if (guide !== null) {
     recordAppGuideHandOff({ app: base, guide, printed: guide });
   }
@@ -527,7 +565,7 @@ async function runIcon(
   source: string | undefined,
   readShellFile: CapabilityContext["readShellFile"],
 ) {
-  const app = await requireApp(slug, { connected: false });
+  const app = await requireApp(slug);
   if (!source) {
     throw new Error(
       `icon takes the app and a file: ${APP_COMMAND.name} icon ${app.slug} <path to a .svg or .png>.`,
@@ -555,7 +593,7 @@ async function runIcon(
 }
 
 async function runRename(slug: string, name: string) {
-  const app = await requireApp(slug, { connected: false });
+  const app = await requireApp(slug);
   const named = await renameApp(app.slug, name).catch((error: unknown) => {
     throw error instanceof AppRenameRefused
       ? new CapabilityFailure(error.message, "refused")
@@ -567,7 +605,7 @@ async function runRename(slug: string, name: string) {
 }
 
 async function runSite(slug: string, state: "signed-in" | "signed-out") {
-  const app = await requireApp(slug, { connected: false });
+  const app = await requireApp(slug);
   await recordSiteSeen(app.slug, {
     by: "chat",
     manifest: app.manifest,
@@ -596,7 +634,7 @@ async function runAccount(
   },
   role: Role,
 ) {
-  const app = await requireApp(slug, { connected: false });
+  const app = await requireApp(slug);
   const named = account.trim();
   if ((clear || named !== "") && role !== "chat") {
     throw new CapabilityFailure(APP_SETUP_IS_THE_CHATS, "refused");
@@ -642,7 +680,7 @@ async function runAccount(
 
 /** What naming an account shows of the app's other connections here: that one is signed in as somebody else. */
 async function besideAnotherAccount(slug: AppSlug): Promise<string> {
-  const app = await requireApp(splitWay(slug).app, { connected: false });
+  const app = await requireApp(splitWay(slug).app);
   return accountsDiffer(
     await withWays([app]),
     await getWorkspaceConfig().apps.connections.list(),
@@ -756,7 +794,7 @@ async function signOutWhereReachChanged(
 }
 
 async function runSetup(slug: string, text: string | undefined, role: Role) {
-  const app = await requireApp(slug, { connected: false });
+  const app = await requireApp(slug);
   const written = text?.trim();
   if (!written) {
     return ok(
@@ -886,7 +924,10 @@ async function runNew(input: z.output<typeof NewInput>) {
   const loadedBase = way === undefined ? undefined : await loadApp(base);
   if (loadedBase?.isErr()) {
     throw new Error(
-      `"${slug}" adds a way to the app "${base}", and there is none. Set ${base} up first.`,
+      noAppBeside(
+        slug,
+        getAppCatalog().some((candidate) => candidate.slug === base),
+      ),
     );
   }
   const partOf = loadedBase?.isOk() ? loadedBase.value : undefined;
@@ -972,7 +1013,7 @@ async function runNew(input: z.output<typeof NewInput>) {
       : mcp !== undefined && input.auth.length === 0 && signInSupport === "open"
         ? { kind: "none" as const }
         : parseAuths(input.auth, local ? "mcp-local" : mcp ? "mcp" : "api");
-  const headers = Object.fromEntries(
+  const givenHeaders = Object.fromEntries(
     input.header.map((header) => {
       const [key, ...valueParts] = header.split(":");
       const value = valueParts.join(":").trim();
@@ -982,9 +1023,11 @@ async function runNew(input: z.output<typeof NewInput>) {
       return [key.trim(), value];
     }),
   );
-  // The directory's own check for the service, where the app is at the
-  // address the directory has for it, the one its set-up line gives.
-  const directoryTest =
+  // The directory's own check for the service, and what every request of it
+  // sends, where the app is at an address the directory has for it.
+  const listedApi =
+    api !== undefined && entry ? catalogApiAt(entry, api) : undefined;
+  const surfaceTest =
     api !== undefined &&
     entry?.interfaces.some(
       (surface) =>
@@ -992,7 +1035,14 @@ async function runNew(input: z.output<typeof NewInput>) {
     )
       ? entry.apiGuide?.test
       : undefined;
-  const test = input.test ?? directoryTest;
+  const testPath = input.test ?? surfaceTest;
+  const test =
+    input.test === undefined && listedApi
+      ? apiTest(listedApi)
+      : testPath === undefined
+        ? undefined
+        : { path: testPath };
+  const headers = { ...listedApi?.headers, ...givenHeaders };
   const serverArgs = input.arg;
   const runtime = input.runtime?.trim() ?? "node";
   if (
@@ -1042,7 +1092,9 @@ async function runNew(input: z.output<typeof NewInput>) {
           ...(signIn ? { signIn } : {}),
           type: "web",
           url: web,
-          ...(entry && entrySignsInDirectly(entry) ? { webChosen: true } : {}),
+          ...(entry && catalogSignInKind(catalogWayIn(entry)) === "sign-in"
+            ? { webChosen: true }
+            : {}),
         }
       : local
         ? {
@@ -1067,7 +1119,7 @@ async function runNew(input: z.output<typeof NewInput>) {
               ...(Object.keys(headers).length > 0 ? { headers } : {}),
               ...(macApp ? { macApp } : {}),
               ...service,
-              test: { path: test ?? "" },
+              test,
               type: "api",
               url: api,
             };
@@ -1087,7 +1139,7 @@ async function runNew(input: z.output<typeof NewInput>) {
     const own = ownWayId(manifest);
     if (own === undefined || isReservedWayId(way)) {
       throw new Error(
-        `an app's site and its command are not set up under its name with a dot: ${base}.api is for its API (--api) and ${base}.tools for a server's tools (--mcp or --local).`,
+        `an app's site and its command are not set up under its name with a dot: ${base}.api is for its API (--api) and ${base}.tools for a server's tools (--mcp or --local). For its site, ${TOOL_NAMES.connectApp} with "${base}.site".`,
       );
     }
     if (!wayTakes(way, manifest)) {
@@ -1098,6 +1150,12 @@ async function runNew(input: z.output<typeof NewInput>) {
     if (ownWayId(partOf.manifest) === way) {
       throw new Error(
         `"${base}" is reached by its ${way} already. Change that with \`${APP_COMMAND.name} setup ${base}\`.`,
+      );
+    }
+    const taken = sameAddress(await withWays([partOf]), slug, manifest);
+    if (taken !== undefined) {
+      throw new Error(
+        reachedAlready(taken.slug, credentialOrigin(taken.manifest)),
       );
     }
   }
@@ -1111,12 +1169,10 @@ async function runNew(input: z.output<typeof NewInput>) {
   // computer, has only its name to tell it from them.
   const isAnotherAccount = siblings.length > 0 && hasOwnAccount(manifest);
   const name = isAnotherAccount && entry ? entry.name : givenName;
-  await refuseWhatCannotConnect(
-    AppSlugSchema.parse(base),
-    name,
-    manifest,
+  await refuseWhatCannotConnect(AppSlugSchema.parse(base), name, manifest, {
+    partOf,
     signInSupport,
-  );
+  });
   // A way has its app's guide.
   const guide = way === undefined ? guideSkeleton(manifest, entry, slug) : "";
   // A guide written for another way in describes tools this one does not have.
@@ -1165,7 +1221,7 @@ async function runNew(input: z.output<typeof NewInput>) {
                 ? `${appKeySlots(manifest).length > 1 ? "Keys for this app are" : "A key for this app is"} already stored for ${credentialOrigin(manifest)}: run \`${APP_COMMAND.name} test ${slug}\` to try this setup with what is stored, without asking the user again. Ask for it again with ${TOOL_NAMES.connectApp} only once every placement has been refused.`
                 : stored?.kind === "moved"
                   ? credentialMovedMessage({ noun: "key", ...stored })
-                  : `Ask the user for the ${appKeySlots(manifest).length > 1 ? `${appKeySlots(manifest).length} keys, on one card,` : "key"} with ${TOOL_NAMES.connectApp}, then \`${APP_COMMAND.name} test ${slug}\` after the note.`;
+                  : `Ask the user for the ${appKeySlots(manifest).length > 1 ? `${appKeySlots(manifest).length} keys, on one card,` : "key"} with ${TOOL_NAMES.connectApp}: what they save is tested then, and the note says whether it works.`;
   const iconLine = (await drawnWithInitial(slug, manifest))
     ? ` It has no site or Mac app to take an icon from, so it shows as its initial: ${
         manifest.type === "api" || manifest.type === "mcp"
@@ -1185,6 +1241,10 @@ async function runNew(input: z.output<typeof NewInput>) {
     siblings.length > 0
       ? await nameUnnamedToo(siblings, `before ${TOOL_NAMES.connectApp}`)
       : "";
+  const barred =
+    manifest.type === "api" && entry?.barsUserKeys
+      ? ` ${onlyTheirOwnKey(entry.name)}`
+      : "";
   if (way !== undefined) {
     return ok(
       `Wrote ${slug}, ${named}'s ${reachWord(manifest)}: its setup, beside the app's one guide.${signedOut}${
@@ -1192,11 +1252,11 @@ async function runNew(input: z.output<typeof NewInput>) {
         guideToWrite({ manifest, slug }, null).missing
           ? ` ${writeInGuide(base)}`
           : ""
-      } ${next}\n`,
+      }${barred} ${next}\n`,
     );
   }
   return ok(
-    `Wrote ${slug} (${named}): its setup, ${existing.isOk() && !reachChanged ? "keeping the guide it had" : "and its guide"}.${signedOut}${another}${unnamed}${!existing.isOk() && prompts.length > 0 ? ` The guide has ${prompts.length} prompts to answer before it connects: read it with \`${APP_COMMAND.name} guide ${slug}\`, then write the whole guide back with \`${APP_COMMAND.name} guide ${slug} <<'EOF'\`, a few lines each from what you know about the service.` : ""}${iconLine} ${next}\n`,
+    `Wrote ${slug} (${named}): its setup, ${existing.isOk() && !reachChanged ? "keeping the guide it had" : "and its guide"}.${signedOut}${another}${unnamed}${!existing.isOk() && prompts.length > 0 ? ` The guide has ${prompts.length} prompts to answer before it connects: read it with \`${APP_COMMAND.name} guide ${slug}\`, then write the whole guide back with \`${APP_COMMAND.name} guide ${slug} <<'EOF'\`, a few lines each from what you know about the service.` : ""}${iconLine}${barred} ${next}\n`,
   );
 }
 
@@ -1224,7 +1284,14 @@ async function refuseWhatCannotConnect(
   slug: AppSlug,
   name: string,
   manifest: AppManifest,
-  signInSupport: Awaited<ReturnType<typeof mcpSignInSupport>> | undefined,
+  {
+    partOf,
+    signInSupport,
+  }: {
+    /** The app it is a further way into, which has its own site. */
+    partOf: AppInfo | undefined;
+    signInSupport: Awaited<ReturnType<typeof mcpSignInSupport>> | undefined;
+  },
 ) {
   // A service the directory lists has its hosted servers on record, so a
   // server for it at any other host is one the agent made up.
@@ -1268,7 +1335,12 @@ async function refuseWhatCannotConnect(
   if (manifest.type === "mcp" && manifest.auth.kind === "oauth") {
     const entry = findCatalogEntry(slug, manifest.url);
     const site = entry ? (entry.home ?? `https://${entry.domain}`) : undefined;
-    const instead = `Set it up on the web instead: \`${APP_COMMAND.name} new ${slug} --name '${name}' --web ${site ?? "<the service's site>"}\`${entry ? `, or the way \`${APP_COMMAND.name} catalog ${entry.slug}\` says` : ""}.`;
+    const besideApp = partOf && (await siteSetup(partOf));
+    const instead = partOf
+      ? besideApp
+        ? `For this, ${siteInstead(partOf.slug, besideApp.url)}.`
+        : ""
+      : `Set it up on the web instead: \`${APP_COMMAND.name} new ${slug} --name '${name}' --web ${site ?? "<the service's site>"}\`${entry ? `, or the way \`${APP_COMMAND.name} catalog ${entry.slug}\` says` : ""}.`;
     if (
       catalogEndpointNeedsClient(manifest.url) ||
       (!mcpEndpointListed(manifest.url) &&
@@ -1302,7 +1374,7 @@ function mcpEndpointListed(url: string) {
 }
 
 async function runTest(slug: string, signal: AbortSignal | undefined) {
-  const app = await requireApp(slug, { connected: false });
+  const app = await requireApp(slug);
   const report = await runAppTest({
     signal: withTimeout(signal, TEST_TIMEOUT_MS),
     slug: app.slug,
@@ -1464,9 +1536,9 @@ for, when its slug and address leave that open (one API serving several
 services). --web names a service worked on its own site in
 ${APP_NAME}'s browser, for one with no sign-in the card can open: the
 user signs in there (at --sign-in, when the login page is not the
-url), and a task works the site in a tab. It is also where an app
-goes when its own sign-in fails or is refused: \`${APP_COMMAND.name} new <slug>
---web <url> --force\` moves it there, keeping its name.
+url), and a task works the site in a tab. An app already set up whose own
+sign-in fails or is refused goes there by ${TOOL_NAMES.connectApp} with
+"<app>.site", keeping its name.
 --command names a program on this computer that an app the user has
 installed is worked through, run in bash once the app is connected; the
 directory's entry says what the user does first. Refuses to

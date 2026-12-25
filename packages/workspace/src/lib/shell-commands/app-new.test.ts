@@ -961,7 +961,8 @@ describe("app new --web", () => {
     const result = await app("call", "zoom-call", "list_meetings");
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toMatchInlineSnapshot(`
-      "instrument app: "zoom-call" is a web app: the user is signed in to it in Instrument's browser, and no \`instrument app\` call reaches it. Work it in a tab: open https://zoom.us, where the sign-in holds, or use a tab already open there.
+      "instrument app: "zoom-call" has no tools connected.
+      Connected: its site, worked in a tab at https://zoom.us.
       "
     `);
   });

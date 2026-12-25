@@ -3,14 +3,17 @@ import { type SessionMessageDataPart } from "../../schemas/session/message-data-
 import { APP_NAME } from "@instrument-org/shared";
 
 import { APP_COMMAND, askUnnamedService } from "../commands/app-command";
-import { addressAnswered } from "../commands/app-ways-model-text";
+import {
+  addressAnswered,
+  moveToOwnSite,
+  siteInstead,
+} from "../commands/app-ways-model-text";
 import {
   FAILED_SIGN_IN_LABELS,
   FAILED_SIGN_IN_OFFERS,
   type FailedSignIn,
 } from "../../lib/apps/failed-sign-in";
 import { splitWay } from "../../lib/apps/app-ways";
-import { webInsteadCommand } from "../../lib/apps/web-instead";
 import {
   signInProgressLine,
   signInsSettled,
@@ -191,7 +194,7 @@ function signInEnded(
         ended === "canceled"
           ? `The user stopped signing in to ${name} (${slug}) before it finished.`
           : `The sign-in to ${name} (${slug}) was left unfinished and lapsed.`;
-      return `- ${what} Ask in a line whether to sign in on the web or try again. For the web: \`${webInsteadCommand(slug, web)}\`, then ${TOOL_NAMES.connectApp}. To try again: ${TOOL_NAMES.connectApp} as it is.`;
+      return `- ${what} Ask in a line whether to ${web === undefined ? "" : "use its site or "}try again.${web === undefined ? "" : ` For the site: open ${web} in a tab, then ${TOOL_NAMES.connectApp} with "${splitWay(slug).app}.site".`} To try again: ${TOOL_NAMES.connectApp} as it is.`;
     }
     case "failed": {
       return `- Signing in to ${name} (${slug}) failed${said}. ${failedSignInNext(slug, ended, web)}`;
@@ -211,7 +214,7 @@ function failedSignInNext(
   const buttons = FAILED_SIGN_IN_OFFERS[ended]
     .map((offer) => `"${FAILED_SIGN_IN_LABELS[offer]}"`)
     .join(" and ");
-  return `The card has ${buttons}. Say why in a line and wait: do not change the app or call ${TOOL_NAMES.connectApp} until they press "${FAILED_SIGN_IN_LABELS.fix}", which sends you a message asking for another way. With no better one, that is the web: \`${webInsteadCommand(slug, web)}\`, at the service's own web app and not a page an error names, then ${TOOL_NAMES.connectApp}.`;
+  return `The card has ${buttons}. Say why in a line and wait: do not change the app or call ${TOOL_NAMES.connectApp} until they press "${FAILED_SIGN_IN_LABELS.fix}", which sends you a message asking for another way.${web === undefined ? ` With no better one, its site can be used instead: ${moveToOwnSite(slug)}.` : ` With no better one, ${siteInstead(slug, web)}. Open that address, not a page an error names.`}`;
 }
 
 /**

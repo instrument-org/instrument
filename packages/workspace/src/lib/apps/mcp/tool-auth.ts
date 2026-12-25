@@ -8,7 +8,7 @@ import { getWorkspaceConfig } from "../../workspace-config";
 import { type McpAppManifest } from "../manifest";
 import { credentialOrigin } from "../origin-bound";
 import { webInsteadUrl } from "../site";
-import { webInsteadCommand } from "../web-instead";
+import { signInAgain } from "../../../model-text/commands/app-ways-model-text";
 import {
   type AuthorizationWhy,
   createMcpOAuthProvider,
@@ -83,7 +83,7 @@ export function mcpAuthProviderForCommand(
         );
       }
       throw new SignInAgainError(
-        `This app needs the user to sign in again. Ask with ${TOOL_NAMES.connectApp}; if that sign-in fails or is refused, sign in on the web instead: \`${webInsteadCommand(slug, webInsteadUrl(slug, manifest))}\`, then ${TOOL_NAMES.connectApp}.`,
+        signInAgain(slug, webInsteadUrl(slug, manifest)),
         why,
       );
     },

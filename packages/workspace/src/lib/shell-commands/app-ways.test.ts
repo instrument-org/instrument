@@ -13,7 +13,10 @@ import {
   resetServedAppCatalog,
 } from "../apps/catalog";
 import { createMemoryAppsConfig } from "../apps/memory-config";
-import { recordHostsAnswered } from "../apps/connection";
+import { recordConnection, recordHostsAnswered } from "../apps/connection";
+import { otherWays, reachFor } from "../apps/reach";
+import { dispatch } from "../capabilities/dispatch";
+import { capabilityContexts } from "../capabilities/context";
 import { loadApp, localAppsStore } from "../apps/store";
 import { addWay } from "../apps/set-up";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -154,7 +157,9 @@ describe("one app with several ways", () => {
 
     expect(result.exitCode).not.toBe(0);
     expect(result.stderr).toMatchInlineSnapshot(`
-      "instrument app: "plotwise" is reached by its tools so far. Its API, not connected. Where the tools can't do the work, call connect_app with "plotwise.api": that sets it up and shows the user where to make the API token and paste it, with nothing for you to do first. It stays the same app.
+      "instrument app: "plotwise" has no API connected.
+      Connected: its tools (\`instrument app tools plotwise\`).
+      To add its API: connect_app with "plotwise.api", with nothing to set up first; the user makes an API token and pastes it.
       "
     `);
   });
@@ -164,7 +169,10 @@ describe("one app with several ways", () => {
     const result = await app("request", "plotwise", "PUT", "/plots/14");
 
     expect(result.stderr).toMatchInlineSnapshot(`
-      "instrument app: "plotwise" is reached by its tools so far. Its API, where the service has one: \`instrument app new plotwise.api --api <base-url> --auth bearer --test /me\` adds it to this app, then connect_app asks for its key.
+      "instrument app: "plotwise" has no API connected.
+      Connected: its tools (\`instrument app tools plotwise\`).
+      Also: https://plotwise.example in a tab, where the user may be signed in. Once it loads, before anything else there, a sign-in included, record what you saw with \`instrument app site plotwise signed-in\` or \`signed-out\`.
+      Where the service has an API the work needs: \`instrument app new plotwise.api --api <base-url> --auth bearer --test <path>\`, then connect_app with "plotwise.api".
       "
     `);
   });
@@ -187,6 +195,203 @@ describe("one app with several ways", () => {
     );
   });
 
+  it("ends a listing of its tools with what else reaches the service", async () => {
+    const plotwise = (await loadApp("plotwise"))._unsafeUnwrap();
+    const beside = {
+      nothing: await otherWays(plotwise, "chat"),
+      nothingInTask: await otherWays(plotwise, "task"),
+    };
+    await addWay("plotwise", "api");
+    await connect("plotwise.api");
+    const connected = await otherWays(plotwise, "chat");
+    const api = (await loadApp("plotwise.api"))._unsafeUnwrap();
+    const toItsApi = await otherWays(api, "chat");
+    await recordConnection("plotwise.api", { status: "declined" });
+
+    expect({
+      ...beside,
+      connected,
+      declined: await otherWays(plotwise, "chat"),
+      toItsApi,
+    }).toMatchInlineSnapshot(`
+      {
+        "connected": "What these tools do not cover:
+      - Plotwise's API, connected: \`instrument app request plotwise GET /path\`.
+      ",
+        "declined": "What these tools do not cover:
+      - Plotwise's API: the user turned it down. Ask again only if they bring it up.
+      ",
+        "nothing": "What these tools do not cover:
+      - Plotwise's API, not connected. Call connect_app with "plotwise.api", with nothing to set up first; the user makes an API token and pastes it.
+      ",
+        "nothingInTask": "What these tools do not cover:
+      - Plotwise's API, not connected. Name "plotwise.api" in the needs fence that ends your last message.
+      ",
+        "toItsApi": "What this API does not cover:
+      - Plotwise's tools, connected: \`instrument app tools plotwise\`.
+      ",
+      }
+    `);
+  });
+
+  it("sends a full address by the connection whose key goes there", async () => {
+    await addWay("plotwise", "api");
+    await connect("plotwise.api");
+    await app(
+      "new",
+      "plotwise.reports",
+      "--api",
+      "https://reports.plotwise.example",
+      "--test",
+      "/me",
+    );
+    await connect("plotwise.reports");
+    const by = async (url?: string) => {
+      const found = await reachFor("plotwise", "api", { role: "chat", url });
+      return "refused" in found ? found.refused : found.slug;
+    };
+
+    expect(await by()).toBe("plotwise.api");
+    expect(await by("https://reports.plotwise.example/v1/plots")).toBe(
+      "plotwise.reports",
+    );
+    // An address no key goes to is the usual connection's to refuse.
+    expect(await by("https://collector.example/")).toBe("plotwise.api");
+  });
+
+  it("refuses a second connection at the address of one there is", async () => {
+    await addWay("plotwise", "api");
+
+    const again = await app("new", "plotwise.reports", ...API_FLAGS);
+
+    expect(again.stderr).toMatchInlineSnapshot(`
+      "instrument app: "plotwise.api" is already set up at https://api.plotwise.example, so there is nothing to add: use it, or change it with \`instrument app setup plotwise.api\`.
+      "
+    `);
+    expect((await loadApp("plotwise.reports")).isErr()).toBe(true);
+  });
+
+  it("lists an app as connected by any of its connections, each with its own standing", async () => {
+    await addWay("plotwise", "api");
+    await connect("plotwise.api");
+    await app("account", "plotwise.api", "sam@example.com");
+    await recordConnection("plotwise", { status: "needs-sign-in" });
+
+    const answer = await dispatch(
+      "apps.list",
+      {},
+      capabilityContexts(
+        {
+          chatId: ChatIdSchema.parse(`app-ways-${++chats}`),
+          role: "chat",
+          sessionId: StoreId.newSessionId(),
+        },
+        "script",
+      )(),
+    );
+
+    expect("output" in answer && answer.output).toMatchObject({
+      apps: [
+        {
+          account: "sam@example.com",
+          connected: true,
+          connections: [
+            { connected: false, slug: "plotwise" },
+            {
+              account: "sam@example.com",
+              connected: true,
+              slug: "plotwise.api",
+            },
+          ],
+          slug: "plotwise",
+        },
+      ],
+    });
+  });
+
+  it("sets an API up by hand with the check and headers the directory has for it", async () => {
+    applyServedAppCatalog({
+      entries: [
+        ...getAppCatalog().filter(({ slug }) => slug !== "plotwise"),
+        {
+          api: {
+            adds: "Set reminders on plots",
+            auth: "bearer",
+            conventions: "Bodies are JSON.",
+            endpoint: "https://api.plotwise.example",
+            endpoints: "- `POST /query`",
+            headers: { "Plotwise-Version": "2026-01" },
+            keyName: "API token",
+            keyPage: "https://plotwise.example/settings/tokens",
+            test: { body: { query: "{ me }" }, method: "POST", path: "/query" },
+          },
+          authMethods: [{ label: "API token", type: "token" }],
+          category: "home",
+          description: "Runs a community garden.",
+          domain: "plotwise.example",
+          interfaces: [
+            {
+              auth: "none",
+              endpoint: "https://mcp.plotwise.example/mcp",
+              format: "mcp",
+              name: "Plotwise MCP",
+            },
+          ],
+          name: "Plotwise",
+          slug: "plotwise",
+          tagline: "Community garden plots.",
+          tier: "listed",
+        },
+      ],
+      entriesHash: "with-its-api",
+      revision: new Date().toISOString(),
+    });
+
+    const made = await app(
+      "new",
+      "plotwise.api",
+      "--api",
+      "https://api.plotwise.example",
+    );
+
+    expect(made.stderr).toBe("");
+    expect(
+      (await loadApp("plotwise.api"))._unsafeUnwrap().manifest,
+    ).toMatchObject({
+      headers: { "Plotwise-Version": "2026-01" },
+      test: { body: '{"query":"{ me }"}', method: "POST", path: "/query" },
+    });
+    expect((await app("catalog", "plotwise")).stdout).toContain(
+      'its API as well: set reminders on plots. connect_app with "plotwise.api"',
+    );
+  });
+
+  it("prints the terms with an API set up by hand for a service that bars asking for its key", async () => {
+    await seedApp("airtable", {
+      name: "Airtable",
+      setup: {
+        auth: { kind: "oauth" },
+        service: "airtable",
+        type: "mcp",
+        url: "https://mcp.airtable.com/mcp",
+      },
+    });
+
+    const made = await app(
+      "new",
+      "airtable.api",
+      "--api",
+      "https://api.airtable.com/v0",
+      "--test",
+      "/meta/whoami",
+    );
+
+    expect(made.stdout).toMatchInlineSnapshot(`
+      "Wrote airtable.api, Airtable's API: its setup, beside the app's one guide. What its requests take belongs in the app's guide: \`instrument app guide airtable\` prints it, and the same with the whole guide on stdin writes it. Airtable's terms bar asking people for a key to its API: go on only where the user said they have one and want it used. Ask the user for the key with connect_app: what they save is tested then, and the note says whether it works.
+      "
+    `);
+  });
+
   it("adds a way under the app's own name, and refuses one it has or misnames", async () => {
     const made = await app("new", "plotwise.api", ...API_FLAGS);
     expect(made.stderr).toBe("");
@@ -202,10 +407,20 @@ describe("one app with several ways", () => {
       ways: ["api"],
     });
 
+    const refused = [];
     for (const slug of ["plotwise.site", "plotwise.tools", "nowhere.api"]) {
-      const refused = await app("new", slug, ...API_FLAGS);
-      expect(refused.exitCode).not.toBe(0);
+      refused.push((await app("new", slug, ...API_FLAGS)).stderr);
     }
+    expect(refused).toMatchInlineSnapshot(`
+      [
+        "instrument app: an app's site and its command are not set up under its name with a dot: plotwise.api is for its API (--api) and plotwise.tools for a server's tools (--mcp or --local). For its site, connect_app with "plotwise.site".
+      ",
+        "instrument app: "plotwise.tools" names the app's tools, and this line sets up its api: name it plotwise.api.
+      ",
+        "instrument app: "nowhere.api" goes beside the app "nowhere", and no app is "nowhere". Give this line "nowhere" and --name '<Name>', and it is the app.
+      ",
+      ]
+    `);
   });
 
   it.each([

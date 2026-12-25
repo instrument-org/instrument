@@ -247,14 +247,17 @@ describe("app request and the app's guide", () => {
     )._unsafeUnwrap();
   }
 
-  async function connectedApiApp(slug: string) {
+  async function connectedApiApp(
+    slug: string,
+    url = "https://api.unknown.invalid/v1",
+  ) {
     const made = await app([
       "new",
       slug,
       "--name",
       `Guide ${chats}`,
       "--api",
-      "https://api.unknown.invalid/v1",
+      url,
       "--test",
       "/me",
       "--auth",
@@ -662,7 +665,7 @@ describe("app request and the app's guide", () => {
     );
     expect(await handsOver(slug)).toBe(false);
 
-    await connectedApiApp(`${slug}.reports`);
+    await connectedApiApp(`${slug}.reports`, "https://reports.unknown.invalid");
     const other = await app(["request", `${slug}.reports`, "GET", "/me"]);
     expect(other.exitCode).toBe(3);
     expect(other.stderr).not.toContain(`The garden ${slug}.`);
@@ -693,7 +696,10 @@ describe("app request and the app's guide", () => {
     const first = `guide-${chats}`;
     await connectedApiApp(first);
     await withFurtherApi(`${first}-b`);
-    await connectedApiApp(`${first}-b.reports`);
+    await connectedApiApp(
+      `${first}-b.reports`,
+      "https://reports.unknown.invalid",
+    );
 
     const answer = await dispatch(
       "apps.request",

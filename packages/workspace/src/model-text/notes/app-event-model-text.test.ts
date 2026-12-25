@@ -331,10 +331,10 @@ describe("the note an app event wakes the chat with", () => {
     );
     expect(ended).toMatchInlineSnapshot(`
       [
-        "- Outlook (outlook) refused to let Instrument connect directly: access_denied: AADSTS65001: The user or administrator has not consented to use the application. That is the service's rule, not the user declining, and the same sign-in meets it again in any browser. The card has "Fix with Instrument". Say why in a line and wait: do not change the app or call connect_app until they press "Fix with Instrument", which sends you a message asking for another way. With no better one, that is the web: \`instrument app new outlook --web https://outlook.office.com --force\`, at the service's own web app and not a page an error names, then connect_app.",
-        "- Signing in to Outlook (outlook) failed: HTTP 500: registration failed. The card has "Fix with Instrument" and "Try again". Say why in a line and wait: do not change the app or call connect_app until they press "Fix with Instrument", which sends you a message asking for another way. With no better one, that is the web: \`instrument app new outlook --web https://outlook.office.com --force\`, at the service's own web app and not a page an error names, then connect_app.",
-        "- The user stopped signing in to Outlook (outlook) before it finished. Ask in a line whether to sign in on the web or try again. For the web: \`instrument app new outlook --web https://outlook.office.com --force\`, then connect_app. To try again: connect_app as it is.",
-        "- The sign-in to Outlook (outlook) was left unfinished and lapsed. Ask in a line whether to sign in on the web or try again. For the web: \`instrument app new outlook --web https://outlook.office.com --force\`, then connect_app. To try again: connect_app as it is.",
+        "- Outlook (outlook) refused to let Instrument connect directly: access_denied: AADSTS65001: The user or administrator has not consented to use the application. That is the service's rule, not the user declining, and the same sign-in meets it again in any browser. The card has "Fix with Instrument". Say why in a line and wait: do not change the app or call connect_app until they press "Fix with Instrument", which sends you a message asking for another way. With no better one, its site can be used instead: open https://outlook.office.com in a tab, then connect_app with "outlook.site". Open that address, not a page an error names.",
+        "- Signing in to Outlook (outlook) failed: HTTP 500: registration failed. The card has "Fix with Instrument" and "Try again". Say why in a line and wait: do not change the app or call connect_app until they press "Fix with Instrument", which sends you a message asking for another way. With no better one, its site can be used instead: open https://outlook.office.com in a tab, then connect_app with "outlook.site". Open that address, not a page an error names.",
+        "- The user stopped signing in to Outlook (outlook) before it finished. Ask in a line whether to use its site or try again. For the site: open https://outlook.office.com in a tab, then connect_app with "outlook.site". To try again: connect_app as it is.",
+        "- The sign-in to Outlook (outlook) was left unfinished and lapsed. Ask in a line whether to use its site or try again. For the site: open https://outlook.office.com in a tab, then connect_app with "outlook.site". To try again: connect_app as it is.",
       ]
     `);
   });
@@ -353,7 +353,7 @@ describe("the note an app event wakes the chat with", () => {
         ],
       }).split("\n")[3],
     ).toMatchInlineSnapshot(
-      `"- Signing in to Acme (acme) failed. The card has "Fix with Instrument" and "Try again". Say why in a line and wait: do not change the app or call connect_app until they press "Fix with Instrument", which sends you a message asking for another way. With no better one, that is the web: \`instrument app new acme --web <the service's site> --force\`, at the service's own web app and not a page an error names, then connect_app."`,
+      `"- Signing in to Acme (acme) failed. The card has "Fix with Instrument" and "Try again". Say why in a line and wait: do not change the app or call connect_app until they press "Fix with Instrument", which sends you a message asking for another way. With no better one, its site can be used instead: \`instrument app new acme --web <the service's site> --force\`, then connect_app with "acme"."`,
     );
   });
 

@@ -1,4 +1,6 @@
+import { APP_NAME } from "@instrument-org/shared";
 import { TOOL_NAMES } from "../../tools/name";
+import { splitWay } from "../../lib/apps/app-ways";
 import { APP_COMMAND } from "./app-command";
 
 /**
@@ -21,24 +23,384 @@ export function severalStandings(
 /** The mark on an app whose connections are signed in here under different names. */
 export const DIFFERENT_ACCOUNTS = "different accounts";
 
-/** How the API beside an app's tools is used, connected. */
-export function apiConnected(app: string): string {
-  return `Its API, connected too: \`${APP_COMMAND.name} request ${app} GET /path\`, whose guide comes with the first request.`;
+/** What an app is reached by, as a call names it: requests, or a server's tools. */
+export type Reached = "api" | "tools";
+
+const REACH_WORD = { api: "API", tools: "tools" } as const;
+
+/** The command that uses a connection, as it is printed to be run. */
+function useOf(slug: string, reach: Reached): string {
+  return reach === "api"
+    ? `\`${APP_COMMAND.name} request ${slug} GET /path\``
+    : `\`${APP_COMMAND.name} tools ${slug}\``;
 }
 
-/** The API beside an app's tools, set up and not connected, or listed and not set up. */
-export function apiToAsk(app: string, key: string | undefined): string {
-  return `Its API, not connected. Where the tools can't do the work, call ${TOOL_NAMES.connectApp} with "${app}.api": that sets it up and shows the user where to make ${key === undefined ? "the key" : `the ${key}`} and paste it, with nothing for you to do first. It stays the same app.`;
+/** A connection of an app that works here. */
+export type WorkingConnection =
+  | { command: string; reach: "command" }
+  | { reach: Reached; slug: string }
+  | { reach: "site"; url: string };
+
+function workingAs(connection: WorkingConnection): string {
+  switch (connection.reach) {
+    case "command": {
+      return `its command, run in bash as \`${connection.command}\``;
+    }
+    case "site": {
+      return `its site, worked in a tab at ${connection.url}`;
+    }
+    default: {
+      const { reach, slug } = connection;
+      return `${slug.includes(".") ? slug : `its ${REACH_WORD[reach]}`} (${useOf(slug, reach)})`;
+    }
+  }
 }
 
-/** The API beside an app's tools, where nothing here knows whether there is one. */
-export function apiToAdd(app: string): string {
-  return `Its API, where the service has one: \`${APP_COMMAND.name} new ${app}.api --api <base-url> --auth bearer --test /me\` adds it to this app, then ${TOOL_NAMES.connectApp} asks for its key.`;
+/** What the user does on the card for a connection. */
+export type UserGives =
+  | { again?: boolean; keyName: string | undefined; kind: "key" }
+  | { kind: "allow" }
+  | { kind: "sign-in" }
+  | { kind: "steps" };
+
+function userDoes(gives: UserGives): string {
+  switch (gives.kind) {
+    case "allow": {
+      return "the user allows its server to run on this computer";
+    }
+    case "key": {
+      const key = gives.keyName ?? "key";
+      const named = `${/^[aeiou]/i.test(key) ? "an" : "a"} ${key}`;
+      return gives.again || gives.keyName === undefined
+        ? `the user pastes ${named} for it`
+        : `the user makes ${named} and pastes it`;
+    }
+    case "sign-in": {
+      return "the user signs in";
+    }
+    case "steps": {
+      return "its card has the steps the user takes on this computer";
+    }
+  }
 }
 
-/** The API of a service that bars asking people for its key. */
-export function apiBarred(service: string): string {
-  return `${service}'s terms bar asking people for a key to its API, so its API is not a way to do this. Never ask the user for one.`;
+/** The one thing that would connect what an app lacks. */
+export type NextStep =
+  /** Nothing the directory has: set up by hand. */
+  | {
+      auth: string;
+      endpoint: string | undefined;
+      kind: "add";
+      slug: string;
+    }
+  /** A card. `adds` is what it does that the app's other connections do not. */
+  | {
+      adds?: string;
+      gives: UserGives;
+      /** Whether nothing of it is set up yet. */
+      isNew?: boolean;
+      kind: "ask";
+      slug: string;
+    }
+  | { kind: "barred"; service: string; slug: string }
+  | { kind: "declined" }
+  /** Its guide first, without which no card goes up. */
+  | { app: string; kind: "guide"; slug: string }
+  /** Its service refuses the sign-in, which any browser meets again. */
+  | { kind: "site"; slug: string; url: string }
+  | { kind: "test"; slug: string };
+
+/** How a task hands the step on, which only the chat can take. */
+export function inNeeds(slug: string): string {
+  return `Name "${slug}" in the needs fence that ends your last message.`;
+}
+
+/** What a request or a tool call is told where the app has no such connection working. */
+export function reachRefusal({
+  app,
+  connected,
+  missing,
+  role,
+  site,
+  steps,
+  why,
+}: {
+  app: string;
+  connected: readonly WorkingConnection[];
+  /** What was reached for: the kind, or a connection by a name of its own. */
+  missing: { reach: Reached } | { slug: string };
+  role: "chat" | "task";
+  site: SiteToTry | undefined;
+  /** What connects what is missing or, where nothing does and nothing of the app works, the app as it is set up. */
+  steps: readonly { next: NextStep; to: string }[];
+  /** Why one that is set up does not work. */
+  why: string | undefined;
+}): string {
+  const said =
+    "slug" in missing
+      ? `"${missing.slug}" is not connected`
+      : `"${app}" has no ${REACH_WORD[missing.reach]} connected`;
+  return [
+    `${said}${why === undefined ? "" : `: ${why.replace(/\.$/, "")}`}.`,
+    ...(connected.length === 0
+      ? []
+      : [`Connected: ${connected.map(workingAs).join("; ")}.`]),
+    ...(site === undefined ? [] : [`Also: ${siteInTab(app, site)}`]),
+    ...steps.map(({ next, to }) => toConnect(to, next, role)),
+  ].join("\n");
+}
+
+/** How `it` comes to be connected: the exact step, for the chat to take or a task to hand on. */
+function toConnect(it: string, next: NextStep, role: "chat" | "task"): string {
+  if (next.kind === "declined") {
+    return `The user turned down ${it}. Ask again only if they bring it up.`;
+  }
+  if (next.kind === "barred") {
+    return apiBarred(next, role);
+  }
+  if (role === "task") {
+    return next.kind === "add"
+      ? `Where the service has an API the work needs: ${lowerFirst(inNeeds(next.slug))}`
+      : inNeeds(next.slug);
+  }
+  switch (next.kind) {
+    case "add": {
+      return `Where the service has an API the work needs: ${addByHand(next)}`;
+    }
+    case "ask": {
+      return `To ${next.isNew ? "add" : "connect"} ${it}${next.adds === undefined ? "" : `, which can also ${lowerFirst(next.adds)}`}: ${asking(next)}`;
+    }
+    case "guide": {
+      return `To connect ${it}: write its guide first, \`${APP_COMMAND.name} guide ${next.app} <<'EOF'\` with the whole guide on stdin, then ${TOOL_NAMES.connectApp} with "${next.slug}".`;
+    }
+    case "site": {
+      return `The service refuses to let ${APP_NAME} connect to ${it}, but ${siteInstead(next.slug, next.url)}.`;
+    }
+    case "test": {
+      return `To connect ${it} again: \`${APP_COMMAND.name} test ${next.slug}\`.`;
+    }
+  }
+}
+
+function asking({
+  gives,
+  slug,
+}: Pick<Extract<NextStep, { kind: "ask" }>, "gives" | "slug">): string {
+  return `${connectByName(slug)}; ${userDoes(gives)}.`;
+}
+
+function addByHand({
+  auth,
+  endpoint,
+  slug,
+}: Pick<
+  Extract<NextStep, { kind: "add" }>,
+  "auth" | "endpoint" | "slug"
+>): string {
+  return `\`${APP_COMMAND.name} new ${slug} --api ${endpoint ?? "<base-url>"} --auth ${auth} --test <path>\`, then ${TOOL_NAMES.connectApp} with "${slug}".`;
+}
+
+/** A service's own site, and what was last seen of a sign-in there. */
+export interface SiteToTry {
+  seen: "signed-in" | "signed-out" | undefined;
+  url: string;
+}
+
+/** A service's site beside an app's connections, where the user may be signed in already. */
+function siteInTab(app: string, { seen, url }: SiteToTry): string {
+  const record = `Once it loads, before anything else there, a sign-in included, record what you saw with \`${APP_COMMAND.name} site ${app} signed-in\` or \`signed-out\`.`;
+  switch (seen) {
+    case "signed-in": {
+      return `${url} in a tab, which last loaded signed in.`;
+    }
+    case "signed-out": {
+      return `${url} in a tab, which last loaded signed out.`;
+    }
+    case undefined: {
+      return `${url} in a tab, where the user may be signed in. ${record}`;
+    }
+  }
+}
+
+/** The way on from a sign-in that will not take: the service's own site, by the name the app itself goes by. */
+export function siteInstead(name: string, url: string): string {
+  return `its site can be used instead: open ${url} in a tab, then ${TOOL_NAMES.connectApp} with "${splitWay(name).app}.site"`;
+}
+
+/** What an app whose own sign-in is gone needs, and what is left where that fails too. */
+export function signInAgain(name: string, site: string | undefined): string {
+  return `The user has to sign in again: ${TOOL_NAMES.connectApp} with "${name}".${site === undefined ? "" : ` If that sign-in fails or is refused, ${siteInstead(name, site)}.`}`;
+}
+
+/** What a sign-in client the server turns away leaves, which signing in again meets too. */
+export function clientRefusedNext(
+  name: string,
+  site: string | undefined,
+): string {
+  return `The server refuses ${APP_NAME}'s sign-in client, so signing in again meets the same refusal.${site === undefined ? "" : ` For this, ${siteInstead(name, site)}.`}`;
+}
+
+/** After a key's test was refused, for one that may do less than the test asks. */
+export function narrowerKey(name: string): string {
+  return `If the key works for something narrower, point the test at a path it may read: \`${APP_COMMAND.name} setup ${name}\`.`;
+}
+
+/** What `connect_app` answers for the site of an app that is connected another way. */
+export function siteIsBeside(app: string, name: string, url: string): string {
+  return `${name} stays connected as it is, and its site is beside it: ${url} in a tab. Once it loads, record what you saw with \`${APP_COMMAND.name} site ${app} signed-in\` or \`signed-out\`; signed out, ask the user to sign in on the page.`;
+}
+
+/** How an app that has connected nowhere goes to a site only the agent knows. */
+export function moveToOwnSite(slug: string): string {
+  return `\`${APP_COMMAND.name} new ${slug} --web <the service's site> --force\`, then ${TOOL_NAMES.connectApp} with "${slug}"`;
+}
+
+/** Why an app's site is not asked for, and what stands in for it. */
+export function noSiteKnown(
+  { name, slug }: { name: string; slug: string },
+  { unconnected }: { unconnected: boolean },
+): string {
+  return `No site is known for ${name}. ${
+    unconnected
+      ? `Where the service has one: ${moveToOwnSite(slug)}.`
+      : "Where the service has one, open it in a tab: that needs no connecting."
+  }`;
+}
+
+/** How a service nothing here knows is set up before it is asked for. */
+export function setUpFirst(slug: string): string {
+  return `Look up how it is reached, set it up (\`${APP_COMMAND.name} new ${slug} --name '<Name>' --mcp <url>\`, or \`--api <base-url> --auth bearer --test <path>\`, or \`--web <url>\`), then ask.`;
+}
+
+/** Why a way of an app is not set up by asking for it, and the line that does. */
+export function wayNotListed(
+  { name, slug }: { name: string; slug: string },
+  way: string,
+): string {
+  const named = `${slug}.${way}`;
+  const line = (flags: string) =>
+    `\`${APP_COMMAND.name} new ${named} ${flags}\``;
+  const api = line("--api <base-url> --auth bearer --test <path>");
+  const server = line("--mcp <url>");
+  return `The directory has no ${way === "api" ? "API" : way === "tools" ? "server with tools" : `"${way}"`} for ${name}. Where the service has one, ${way === "api" ? api : way === "tools" ? server : `${api} or ${server}`} sets it up; then ask for "${named}".`;
+}
+
+/** An app that has two or more connections of a kind and none it goes by. */
+export function nameOne(
+  app: string,
+  reach: Reached,
+  slugs: readonly string[],
+): string {
+  return `"${app}" has more than one ${reach === "api" ? "API" : "server"}, so name the one you mean: ${slugs.map((slug) => useOf(slug, reach)).join(", ")}.`;
+}
+
+/** What a task does about an app nothing here is set up as. */
+export function missingInTask(message: string, slug: string): string {
+  return `${message} Where the work needs it: ${lowerFirst(inNeeds(slug))}`;
+}
+
+/** A service the directory has and nobody set up. */
+export function notSetUp(slug: string, name: string, role: "chat" | "task") {
+  return `${name} is not set up. ${
+    role === "chat"
+      ? `${TOOL_NAMES.connectApp} with "${slug}" sets it up and asks the user for what it needs.`
+      : inNeeds(slug)
+  }`;
+}
+
+/** What else reaches an app's service, beside the connection in use. */
+export function otherWaysText({
+  api,
+  app,
+  connected,
+  name,
+  reach,
+  role,
+  site,
+}: {
+  /** The service's API, not connected. */
+  api: NextStep | undefined;
+  app: string;
+  connected: readonly WorkingConnection[];
+  name: string;
+  /** What is in use. */
+  reach: Reached;
+  role: "chat" | "task";
+  site: SiteToTry | undefined;
+}): string | undefined {
+  const lines = [
+    ...connected.map((connection) =>
+      connection.reach === "api" || connection.reach === "tools"
+        ? `${connection.slug.includes(".") ? connection.slug : `${name}'s ${REACH_WORD[connection.reach]}`}, connected: ${useOf(connection.slug, connection.reach)}.`
+        : `${name}: ${workingAs(connection)}.`,
+    ),
+    ...(api === undefined ? [] : [apiBeside(name, api, role)]),
+    ...(site === undefined ? [] : [siteInTab(app, site)]),
+  ];
+  return lines.length === 0
+    ? undefined
+    : `${reach === "tools" ? "What these tools do not cover:" : "What this API does not cover:"}\n${lines.map((line) => `- ${line}`).join("\n")}\n`;
+}
+
+function apiBeside(
+  name: string,
+  next: NextStep,
+  role: "chat" | "task",
+): string {
+  if (next.kind === "declined") {
+    return `${name}'s API: the user turned it down. Ask again only if they bring it up.`;
+  }
+  const adds =
+    next.kind === "ask" && next.adds !== undefined
+      ? `: ${lowerFirst(next.adds)}`
+      : "";
+  const step =
+    role === "chat" && next.kind === "ask"
+      ? `Call ${asking(next)}`
+      : toConnect("its API", next, role);
+  return `${name}'s API, not connected${adds}. ${step}`;
+}
+
+function lowerFirst(text: string): string {
+  return `${text.slice(0, 1).toLowerCase()}${text.slice(1)}`;
+}
+
+/**
+ * The API of a service that bars asking people for its key. A key the user
+ * brings up is theirs to use, so how one is set up is said beside it.
+ */
+export function apiBarred(
+  { service, slug }: { service: string; slug: string },
+  role: "chat" | "task" = "chat",
+): string {
+  return `${barsKeys(service)}, so never ask the user for one.${
+    role === "chat"
+      ? ` Only where they say they have a key and want it used: ${addByHand({ auth: "bearer", endpoint: undefined, slug })}`
+      : ""
+  }`;
+}
+
+function barsKeys(service: string): string {
+  return `${service}'s terms bar asking people for a key to its API`;
+}
+
+/** What setting one up by hand says all the same. */
+export function onlyTheirOwnKey(service: string): string {
+  return `${barsKeys(service)}: go on only where the user said they have one and want it used.`;
+}
+
+/** The API a service has beside what it is set up on, in its directory entry. */
+export function apiInEntry(
+  slug: string,
+  { adds, gives }: { adds: string | undefined; gives: UserGives },
+  role: "chat" | "task",
+): string {
+  return `${adds === undefined ? "" : `${lowerFirst(adds)}. `}${role === "chat" ? asking({ gives, slug }) : inNeeds(slug)}`;
+}
+
+/** How a service is set up from its directory entry alone. */
+export function connectByName(slug: string): string {
+  return `${TOOL_NAMES.connectApp} with "${slug}", with nothing to set up first`;
 }
 
 /** What a request by an app's further API takes, which comes before the first: where it is, and what the directory says of it. */
@@ -68,41 +430,19 @@ export function writeInGuide(app: string): string {
   return `What its requests take belongs in the app's guide: \`${APP_COMMAND.name} guide ${app}\` prints it, and the same with the whole guide on stdin writes it.`;
 }
 
+/** Why a connection is not set up beside an app there is none of. */
+export function noAppBeside(slug: string, listed: boolean): string {
+  const { app } = splitWay(slug);
+  return `"${slug}" goes beside the app "${app}", and no app is "${app}". ${
+    listed
+      ? `${TOOL_NAMES.connectApp} with "${app}" sets it up`
+      : `Give this line "${app}" and --name '<Name>', and it is the app`
+  }.`;
+}
+
 /** Why a way is not added: the app reaches that address already, under the name given. */
 export function reachedAlready(name: string, at: string): string {
   return `"${name}" is already set up at ${at}, so there is nothing to add: use it, or change it with \`${APP_COMMAND.name} setup ${name}\`.`;
-}
-
-/** What opens the list of an app's other ways, after its tools. */
-export const OTHER_WAYS =
-  "What these tools do not cover is done another way, before saying it cannot be done:";
-
-/** A service's own site beside its tools, where the user may be signed in already. */
-export function siteBeside(app: string, site: string): string {
-  return `Its site, ${site}, in a tab, where the user may be signed in. Once it loads, before anything else there, a sign-in included, record what you saw with \`${APP_COMMAND.name} site ${app} signed-in\` or \`signed-out\`.`;
-}
-
-/** Why a call reached for a way the app has not got, with how to get it. */
-export function wayMissing({
-  app,
-  has,
-  offer,
-}: {
-  app: string;
-  has: string;
-  offer: string;
-}): string {
-  return `"${app}" is reached by its ${has} so far. ${offer}`;
-}
-
-/** The server's tools beside an app reached another way, listed and not set up. */
-export function toolsToAsk(app: string): string {
-  return `Its service has a server with tools: ask for it with ${TOOL_NAMES.connectApp} naming "${app}.tools"; it stays the same app.`;
-}
-
-/** The same where the directory lists no server. */
-export function toolsToAdd(app: string): string {
-  return `The directory lists no server with tools for it. Where the service has one, \`${APP_COMMAND.name} new ${app}.tools --mcp <url>\` adds it to this app.`;
 }
 
 /**

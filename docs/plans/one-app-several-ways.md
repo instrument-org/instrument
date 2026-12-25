@@ -1,6 +1,6 @@
 # Plan: one app with every way in
 
-Status: open. A spike that runs: an app's record can have further ways beside the one it was set up on, a chat picks between them and asks for one it lacks, and a key can go to a second address of its service. The chat's key card works on it. The app's page, the directory's data and the removals below are not built.
+Status: open. A spike that runs: an app's record can have further ways beside the one it was set up on, a chat picks between them and asks for one it lacks, and a key can go to a second address of its service. A chat reads and asks for all of it, and its cards work on it. The app's page and what is left of the removals below are not built.
 
 An app is one type today: a server's tools, an API, a site, a command. The type is chosen when the app is set up, and every later request is held to it. A service whose tools leave something out is then either worked on its site, or set up a second time as a second app, and nothing says its API is there. A key goes to one address, so a service that takes files at another (`uploads.github.com`) can't be sent one.
 
@@ -8,12 +8,12 @@ Here an app is a service the person connected, and its **ways** are how it is re
 
 ## The model
 
-- A way has one of four ids: `tools`, `api`, `site`, `command`. Each is a manifest as it is today (`wayIdOf`), so nothing that sets up, tests or connects an app changes.
-- The way the app was set up on stays the app's own setup. Further ones are in the setup's `ways`, by id, each with its manifest and a guide of its own.
+- A way is a manifest as it is today, so nothing that sets up, tests or connects an app changes. `api` is an API and `tools` a server; an app can have more of either under any other id (`acme.reports`). `site` and `command` are no way's: a service's site is beside every way, and its command line is an app of its own.
+- The way the app was set up on stays the app's own setup. Each further one is a record beside the app's in the same store, its setup alone ([synced stores](../architecture/synced-stores.md#apps)). The app has the one guide.
 - A way's name is the app's with its id after a dot: `asana.api`. Its key or tokens, its connection on each computer, its pace and its guide's hand-off are kept under that name (`app-ways.ts`).
 - `hosts` on an API's directory interface names the service's other addresses that take the same key, each an origin.
 
-A build that does not know the field keeps it as it found it, as it does any setup field it does not know, and goes on using the app's own setup. A new manifest type or a list in place of the setup would show those builds a broken app.
+A build that knows no ways reads the app's own record as it always did and goes on using the app's own setup. A new manifest type or a list in place of the setup would show those builds a broken app.
 
 ## Where a key may go
 
@@ -21,8 +21,9 @@ The setup's own origin, an address the directory lists on the service's own site
 
 ## What a chat reads
 
-- `instrument app tools asana` ends with the other ways: the API when it is connected, then the site, then the API to ask for.
-- `instrument app request asana ...` uses the app's API where it has one, and otherwise says how to get it: `connect_app` with `asana.api` sets it up from the directory and asks for the key, with nothing set up beforehand.
+- `instrument app tools asana` ends with what else reaches the service: each other connection, the API to ask for, and the site. It goes to stderr, since a listing is often filtered (`| rg`) and the tool that is missing is why it was read.
+- `instrument app request asana ...` uses the app's API where it has one, and otherwise says why there is none, what does work, and the one step that would connect it, as a command that works as printed. `reachFor` (`lib/apps/reach.ts`) decides both, for a chat and for a task, which is told to name what it needs in place of any step only the chat has.
+- `connect_app` takes an app, a service of the directory nobody has set up, a way (`asana.api`) or the site (`asana.site`), and sets up what is missing before it asks.
 - The guide handed over before the first request says which other addresses the key goes to.
 - A request to any other address is refused, with the `connect_app` call that asks the person for one the service's docs name.
 
@@ -56,7 +57,7 @@ Vendors are closing the gap from their side, so an entry earns its API row by a 
 
 ## What gets worse
 
-- A second way is a second sign-in: a key beside a sign-in, possibly for another account than the first. Nothing checks that they match.
+- A second way is a second sign-in: a key beside a sign-in, possibly for another account than the first. The apps list marks an app whose connections here are signed in as different accounts, and nothing stops it.
 - A chat has more to choose from: every listing of a server's tools ends with one to three more lines, for the many services with no second way too.
 - A card that asks only about an address is one more kind of card.
 - "Asana is connected" no longer says what a chat can do there: its page has to show each way, and disconnecting one.
@@ -64,21 +65,14 @@ Vendors are closing the gap from their side, so an entry earns its API row by a 
 
 ## What a full build removes
 
-- `web-instead.ts`, `webChosen` and `new --web --force`: the site is a way, not a replacement.
 - `switchWayIn`, `byKey` and `onSite`: connecting another way adds it.
-- The refusals that send a chat from `request` to `call` and back.
-- X's own path for a site with tools beside it.
-- GitHub's command line as an app of its own beside GitHub's.
+
+X keeps its own path, since its tools run on the Grok plan and not on a connection of the app's. GitHub's command line stays an app of its own: it is connected by a go-ahead for a sign-in the computer already has. An app that has connected nowhere still moves to its site (`asana.site`, `webChosen`), since there is nothing yet for the site to be beside.
 
 ## Steps
 
 1. Second addresses alone (`hosts`, `keyOrigins`), with directory rows for the services whose docs name one: GitHub's is in, and Stripe, Box and Airtable have one.
-2. The record's `ways`, the request that picks one, and the offer, for entries that list an API with a key page and a guide.
+2. The further ways' records, the request that picks one, and the offer, for entries that list an API with a key page and a guide.
 3. The app's page: each way with its account and Disconnect, and the addresses a key goes to.
-4. The removals above, with a one-time move of a site chosen over a server into the app's `site` way.
+4. The removals above. Nothing stored moves: an app on its site gains its server's tools as a way beside it.
 5. Directory entries: an API row for each service whose tools leave out a common job.
-
-## Open
-
-- Whether a server that isn't in the directory gets the line about adding its API.
-- Whether a further way's sign-in is checked to be the same account.

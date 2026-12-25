@@ -16,9 +16,13 @@ import { getWorkspaceConfig } from "../../src/lib/workspace-config";
 import {
   credentialOrigin,
   type OriginBound,
+  type StoredAppKey,
 } from "../../src/lib/apps/origin-bound";
 import { type WorkspaceAppsConfig } from "../../src/types";
+import { otherKeyHosts } from "../../src/lib/apps/credential-origin";
+import { appKeySlots } from "../../src/lib/apps/keys";
 import { SIGNED_IN_TOKEN } from "./connected-app";
+import { STAND_IN_KEY } from "./ways-stand-in";
 
 /**
  * Sign-ins for a run that shows the card and has nobody to finish it: the
@@ -77,10 +81,13 @@ export async function answerSignIn(
   {
     account,
     cookieSites,
+    saveKeys,
   }: {
     account?: string;
     /** The other sites that set cookies while the user signed in. */
     cookieSites?: SignInCookieSite[];
+    /** Keeps the key the user pastes, for an app that takes one. */
+    saveKeys?: (slug: string, keys: StoredAppKey[]) => void;
   } = {},
 ): Promise<void> {
   if (answer === "declined") {
@@ -100,6 +107,28 @@ export async function answerSignIn(
       origin: credentialOrigin(manifest),
       value: { access_token: SIGNED_IN_TOKEN, token_type: "Bearer" },
     });
+  }
+  // The key the user pastes goes through the app's own test, as the card's
+  // Save does.
+  if (saveKeys && appKeySlots(manifest).length > 0) {
+    saveKeys(slug, [
+      {
+        hosts: otherKeyHosts(slug, manifest),
+        origin: credentialOrigin(manifest),
+        value: STAND_IN_KEY,
+      },
+    ]);
+    const report = await runAppTest({
+      signal: AbortSignal.timeout(30_000),
+      slug,
+    });
+    await appChanged(slug, {
+      detail: report.passed
+        ? "the key was tested and works"
+        : report.checks.find((check) => check.status === "fail")?.detail,
+      event: report.passed ? "connected" : "failed",
+    });
+    return;
   }
   // A command line's card gives leave to use the sign-in the command has,
   // which the app then reads from the command itself.

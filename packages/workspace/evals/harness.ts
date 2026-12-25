@@ -29,6 +29,7 @@ import {
 } from "../src/electron";
 import { type WorkspaceActorRef } from "../src/machines/workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
+import { type StoredAppKey } from "../src/lib/apps/origin-bound";
 import { siteOf } from "../src/lib/apps/same-site";
 import { registerInstalledApps } from "../src/lib/apps/step-probes";
 import { pythonBaseReady } from "../src/lib/python-base";
@@ -670,6 +671,12 @@ export interface EvalCase {
    */
   signInsAnswerAs?: Record<string, "connected" | "declined">;
   /**
+   * That the person pastes the stand-in services' key (`STAND_IN_KEY`) on a
+   * card that asks for one, saved and tested as the app does it. Goes with
+   * `signInsAnswerAs`; without it a key card stays open.
+   */
+  answersKeyCards?: true;
+  /**
    * The other sites a connected answer records as setting cookies in the
    * window's browser while the user signed in, as the app records them, so
    * the wake carries them.
@@ -1134,8 +1141,19 @@ export async function runEvals(
 
   makeToolBinIn(runtimeDir);
 
+  const savedKeys = new Map<string, StoredAppKey[]>();
+  const memoryApps = createMemoryAppsConfig();
+  const saveKeys = (slug: string, keys: StoredAppKey[]) => {
+    savedKeys.set(slug, keys);
+  };
   const appsConfig = {
-    ...createMemoryAppsConfig(),
+    ...memoryApps,
+    disconnect: (slug: string) => {
+      savedKeys.delete(slug);
+      return memoryApps.disconnect(slug);
+    },
+    getCredentials: (slug: string) =>
+      Promise.resolve(savedKeys.get(slug) ?? []),
     // Without answers, a `sign-in` app's card stays open, as one nobody clicks.
     ...(evals.some(
       (evalCase) =>
@@ -1356,6 +1374,7 @@ export async function runEvals(
     );
     const appFixtures = await seedConnectedApps(declaredApps, {
       apps: appsConfig,
+      saveKeys,
     });
     for (const app of declaredApps) {
       write(
@@ -1921,6 +1940,7 @@ export async function runEvals(
                   if (
                     row.kind === "sign-in" ||
                     row.kind === "web" ||
+                    (row.kind === "key" && evalCase.answersKeyCards) ||
                     row.command !== undefined
                   ) {
                     signInCards.add(row.slug);
@@ -2063,6 +2083,7 @@ export async function runEvals(
               siteStandIns?.signedIn();
             }
             await answerSignIn(slug, answer, {
+              saveKeys,
               ...(served ? {} : { account: "you@example.com" }),
               ...(evalCase.signInCookieSites && {
                 cookieSites: evalCase.signInCookieSites,

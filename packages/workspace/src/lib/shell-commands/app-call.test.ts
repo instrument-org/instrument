@@ -475,6 +475,8 @@ describe("the app's guide", () => {
       - add_to-list: Add to a list
       - broken: Always refuses
       - trash [destructive]: Move pages to Trash
+      What these tools do not cover is done another way, before saying it cannot be done:
+      - Its API, where the service has one: \`instrument app new tracker.api --api <base-url> --auth bearer --test /me\` adds it to this app, then connect_app asks for its key.
       "
     `);
   });

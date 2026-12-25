@@ -11,7 +11,7 @@ import {
   recordConnection,
   recordSiteSeen,
 } from "../lib/apps/connection";
-import { lookupAppKeys } from "../lib/apps/credential-origin";
+import { lookupAppKeys, unapprovedHosts } from "../lib/apps/credential-origin";
 import { connectionAsMacosSays } from "../lib/apps/mac-app";
 import { type LocalMcpAppManifest } from "../lib/apps/manifest";
 import { describeLocalLaunch } from "../lib/apps/mcp/local-server";
@@ -27,6 +27,7 @@ import {
   commandStanding,
 } from "../lib/apps/command-sign-ins";
 import { setUpCommand } from "../lib/apps/set-up";
+import { setUpListedWay } from "../lib/apps/way-offer";
 import { onSameSite } from "../lib/apps/same-site";
 import { appSiteFor } from "../lib/apps/site";
 import { webSignInStanding } from "../lib/apps/browser-site-data";
@@ -193,6 +194,10 @@ async function askFor(
   if (known !== undefined && (await loadApp(requested)).isErr()) {
     await setUpCommand(known);
   }
+  // So is a way the directory lists for an app already here (`linear.api`).
+  if ((await loadApp(requested)).isErr()) {
+    await setUpListedWay(requested);
+  }
   const loaded = await loadApp(requested);
   if (loaded.isErr()) {
     return {
@@ -235,6 +240,9 @@ async function askFor(
           slug,
         })
       ).passed);
+  // An address the setup names that the key was not given for is the user's
+  // to approve, by giving the key again for there.
+  const hosts = await unapprovedHosts(slug, manifest);
   const waitsOnSteps =
     hasSteps && (await readConnection(slug))?.status === "needs-steps";
   // X's search runs on the Grok plan, which X asked for with none signed in
@@ -249,7 +257,7 @@ async function askFor(
     (connected || grokPlanRefusedLately(chatId));
   // Asking again would set a working connection back to waiting, for every
   // chat that uses it.
-  if (!needsPlan && connected) {
+  if (!needsPlan && connected && hosts.length === 0) {
     return { name, slug, state: "connected" };
   }
   // The test that runs once the user has acted fails on an API app's
@@ -339,7 +347,7 @@ async function askFor(
       state: "failure",
     };
   }
-  if (kind !== "none") {
+  if (kind !== "none" && !connected) {
     // What the user does on the card or the app's page comes back as an
     // app event, which settles the call's sign-in ask (`lib/apps/events.ts`).
     await recordConnection(slug, {

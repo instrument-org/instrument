@@ -11,6 +11,7 @@ import {
 } from "./apps";
 import {
   appsAccount,
+  appsHost,
   appsSite,
   appsCatalog,
   appsDisconnect,
@@ -121,6 +122,7 @@ export const CAPABILITIES: readonly Capability[] = [
   appsIcon,
   appsRename,
   appsAccount,
+  appsHost,
   appsSite,
   appsDisconnect,
   bookmarksList,

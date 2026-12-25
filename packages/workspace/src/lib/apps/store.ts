@@ -32,6 +32,7 @@ import {
   AppSlugSchema,
 } from "./manifest";
 import { isXApp } from "./x-site";
+import { splitWay, WAY_WORDS, WAY_IDS, type WayId } from "./app-ways";
 
 /**
  * The workspace's apps: the `apps` synced store (`docs/architecture/synced-stores.md`),
@@ -104,7 +105,10 @@ export interface AppInfo {
   manifestHash: string;
   /** What the person calls it. */
   name: string;
+  /** The app's own slug, or the app's with one of its ways (`app-ways.ts`). */
   slug: AppSlug;
+  /** The further ways its setup holds, where it is an app with any. */
+  ways?: WayId[];
 }
 
 interface AppLoadError {
@@ -192,14 +196,78 @@ function appValueOf(value: unknown): AppValue | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
-/** An app's key in the store. */
+/** An app's key in the store, which its ways share. */
 export function appKey(slug: AppSlug): string {
-  return `${APP_PREFIX}${slug}`;
+  return `${APP_PREFIX}${splitWay(slug).app}`;
+}
+
+/** A further way as an app's setup holds it: its manifest, with a guide of its own. */
+const WaySetupSchema = z.looseObject({ guide: z.string().default("") });
+
+const WaysSchema = z.record(z.string(), z.unknown());
+
+/** The further ways an app's setup holds, by id, each as it was found. */
+function waysIn(setup: Record<string, unknown>): Record<string, unknown> {
+  return WaysSchema.safeParse(setup.ways).data ?? {};
+}
+
+/**
+ * What the store holds for an app, or for one of its further ways as if it
+ * were an app: the app's name, and the way's own setup and guide.
+ */
+function valueIn(store: SyncedStore | undefined, slug: AppSlug) {
+  const value = appValueOf(store?.get(appKey(slug)));
+  const { way } = splitWay(slug);
+  if (value === undefined || way === undefined) {
+    return value;
+  }
+  const found = WaySetupSchema.safeParse(waysIn(value.setup)[way]);
+  if (!found.success) {
+    return undefined;
+  }
+  const { guide, ...setup } = found.data;
+  return {
+    guide,
+    name: value.name,
+    setup: {
+      ...(value.setup.service !== undefined && {
+        service: value.setup.service,
+      }),
+      ...setup,
+    },
+  };
+}
+
+/** Writes `value` for an app, or into its app for one of its ways. */
+function setOp(store: SyncedStore, slug: AppSlug, value: AppValue): SyncedOp {
+  const key = appKey(slug);
+  const { app, way } = splitWay(slug);
+  if (way === undefined) {
+    return { key, t: "set", value };
+  }
+  const held = appValueOf(store.get(key));
+  if (!held) {
+    throw new Error(`No app is "${app}", so there is none to add a way to.`);
+  }
+  return {
+    key,
+    t: "set",
+    value: {
+      ...held,
+      setup: {
+        ...held.setup,
+        ways: {
+          ...waysIn(held.setup),
+          [way]: { ...value.setup, guide: value.guide },
+        },
+      },
+    },
+  };
 }
 
 /** An app's icon's key in the store. */
 function appIconKey(slug: AppSlug): string {
-  return `${ICON_PREFIX}${slug}`;
+  return `${ICON_PREFIX}${splitWay(slug).app}`;
 }
 
 /** What the store holds for an app, read the way an `APP.md` was. */
@@ -305,7 +373,7 @@ function hasConnected(workspace: SyncedStore, slug: string): boolean {
 
 /** Records that the app has connected or was added, once: what keeps it listed should its sign-in lapse everywhere later. */
 export async function markConnected(slug: AppSlug): Promise<void> {
-  const key = `${CONNECTED_PREFIX}${slug}`;
+  const key = `${CONNECTED_PREFIX}${splitWay(slug).app}`;
   await writeApps((store) => ({
     // Only for an app the workspace has: one kept here alone has nothing
     // to mark yet.
@@ -330,10 +398,14 @@ export async function loadApp(
   }
   const slug = slugResult.data;
   const store = await storeHolding(slug);
-  const value = appValueOf(store?.get(appKey(slug)));
+  const value = valueIn(store, slug);
   if (!value) {
+    const { app, way } = splitWay(slug);
     return err({
-      message: `No app is "${slug}". \`${APP_COMMAND.name} list\` lists the apps set up here.`,
+      message:
+        way !== undefined && store !== undefined
+          ? `"${app}" has no ${WAY_WORDS[way]} set up.`
+          : `No app is "${slug}". \`${APP_COMMAND.name} list\` lists the apps set up here.`,
       reason: "not-found",
     });
   }
@@ -357,7 +429,7 @@ export async function loadApp(
 
 /** The app's guide, or nothing where it has none. */
 export async function readAppGuide(slug: AppSlug): Promise<null | string> {
-  const value = appValueOf((await storeHolding(slug))?.get(appKey(slug)));
+  const value = valueIn(await storeHolding(slug), slug);
   const guide = value?.guide.trim() ?? "";
   return guide === "" ? null : `${guide}\n`;
 }
@@ -369,25 +441,19 @@ export async function readAppGuide(slug: AppSlug): Promise<null | string> {
 export async function readAppSetup(
   slug: AppSlug,
 ): Promise<Record<string, unknown> | undefined> {
-  return appValueOf((await storeHolding(slug))?.get(appKey(slug)))?.setup;
+  return valueIn(await storeHolding(slug), slug)?.setup;
 }
 
 /** Writes the app's guide, keeping everything else about it. */
 export async function writeAppGuide(slug: AppSlug, guide: string) {
   await writeApps(
     (store) => {
-      const value = appValueOf(store.get(appKey(slug)));
+      const value = valueIn(store, slug);
       if (!value) {
         throw new Error(`No app is "${slug}", so there is no guide to write.`);
       }
       return {
-        ops: [
-          {
-            key: appKey(slug),
-            t: "set",
-            value: { ...value, guide: guide.trim() },
-          },
-        ],
+        ops: [setOp(store, slug, { ...value, guide: guide.trim() })],
         result: undefined,
       };
     },
@@ -406,7 +472,7 @@ export async function writeAppSetup(
 ): Promise<AppManifest> {
   return writeApps(
     (store) => {
-      const value = appValueOf(store.get(appKey(slug)));
+      const value = valueIn(store, slug);
       if (!value) {
         throw new Error(`No app is "${slug}", so there is no setup to write.`);
       }
@@ -421,11 +487,11 @@ export async function writeAppSetup(
       }
       return {
         ops: [
-          {
-            key: appKey(slug),
-            t: "set",
-            value: appValue({ app: read.app, kept: value, name: value.name }),
-          },
+          setOp(
+            store,
+            slug,
+            appValue({ app: read.app, kept: value, name: value.name }),
+          ),
         ],
         result: read.app.manifest,
       };
@@ -684,7 +750,7 @@ export async function writeApp({
       key === appKey(slug) ? [] : [appValueOf(value)?.name ?? ""],
   );
   return writeApps((store) => {
-    const here = appValueOf(store.get(appKey(slug)));
+    const here = valueIn(store, slug);
     // Keys of the old setup this build reads are the new manifest's to say,
     // so one it leaves out goes; the rest stay as they were.
     const kept = Object.fromEntries(
@@ -696,14 +762,17 @@ export async function writeApp({
         key === appKey(slug) ? [] : [appValueOf(value)?.name ?? ""],
       ),
     ];
-    const named = here?.name ?? unusedAppName(name, taken);
+    const named =
+      here?.name ??
+      appValueOf(store.get(appKey(slug)))?.name ??
+      unusedAppName(name, taken);
     const keptGuide = here === undefined || replacesGuide ? "" : here.guide;
     return {
       ops: [
-        {
-          key: appKey(slug),
-          t: "set",
-          value: appValue({
+        setOp(
+          store,
+          slug,
+          appValue({
             app: {
               guide: keptGuide || guide,
               id: slug,
@@ -713,7 +782,7 @@ export async function writeApp({
             ...(here ? { kept: here } : {}),
             name: named,
           }),
-        },
+        ),
       ],
       result: named,
     };
@@ -725,13 +794,43 @@ export async function writeApp({
  * workspace's store, and out of this computer's own.
  */
 export async function removeApp(slug: AppSlug): Promise<void> {
+  const { app, way } = splitWay(slug);
+  if (way !== undefined) {
+    await writeApps(
+      (store) => {
+        const value = appValueOf(store.get(appKey(slug)));
+        return {
+          ops: value
+            ? [
+                {
+                  key: appKey(slug),
+                  t: "set",
+                  value: {
+                    ...value,
+                    setup: {
+                      ...value.setup,
+                      ways: omit(waysIn(value.setup), [way]),
+                    },
+                  },
+                },
+              ]
+            : [],
+          result: undefined,
+        };
+      },
+      await storeHolding(slug),
+    );
+    return;
+  }
   await writeApps((store) => ({
     ops: [
       { key: appKey(slug), t: "del" },
       { key: appIconKey(slug), t: "del" },
       { key: `${CONNECTED_PREFIX}${slug}`, t: "del" },
       ...[...store.entries(SIGN_IN_PREFIX)].flatMap(([key]) =>
-        key.endsWith(`/${slug}`) ? [{ key, t: "del" as const }] : [],
+        splitWay(key.slice(key.lastIndexOf("/") + 1)).app === app
+          ? [{ key, t: "del" as const }]
+          : [],
       ),
     ],
     result: undefined,
@@ -963,11 +1062,14 @@ export async function appFingerprint(slug: AppSlug): Promise<string> {
 }
 
 function appInfoOf(name: string, app: AppFile): AppInfo {
+  const held = waysIn(app.others ?? {});
+  const ways = WAY_IDS.filter((id) => id in held);
   return {
     manifest: app.manifest,
     manifestHash: manifestHash(app.manifest),
     name,
     slug: app.id,
+    ...(ways.length > 0 && { ways }),
   };
 }
 
@@ -987,22 +1089,22 @@ async function writeManifest(
 ): Promise<AppManifest> {
   const into = await storeHolding(slug);
   await writeApps((store) => {
-    const value = appValueOf(store.get(appKey(slug)));
+    const value = valueIn(store, slug);
     const read = value ? readValue(slug, value) : undefined;
     if (!value || read?.kind !== "app") {
       throw new Error(`"${slug}" is not an app.`);
     }
     return {
       ops: [
-        {
-          key: appKey(slug),
-          t: "set",
-          value: appValue({
+        setOp(
+          store,
+          slug,
+          appValue({
             app: { ...read.app, manifest },
             kept: value,
             name: value.name,
           }),
-        },
+        ),
       ],
       result: undefined,
     };

@@ -107,7 +107,8 @@ export {
   AppSlugSchema,
   isMcpManifest,
 } from "./lib/apps/manifest";
-export { requireAppKeys } from "./lib/apps/credential-origin";
+export { otherKeyHosts, requireAppKeys } from "./lib/apps/credential-origin";
+export { waySlug } from "./lib/apps/app-ways";
 export { appKeySlots, type GivenKey } from "./lib/apps/keys";
 export { unsendableKey } from "./lib/apps/request";
 export {

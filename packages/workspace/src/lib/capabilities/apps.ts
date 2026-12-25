@@ -25,7 +25,11 @@ import {
 import { cutText } from "../cut-note";
 import { macosRefusalIn } from "../mac-apps/refusal";
 import { macosAppCard } from "../permissions/macos";
-import { redactorFor, requireAppKeys } from "../apps/credential-origin";
+import {
+  keyOrigins,
+  redactorFor,
+  requireAppKeys,
+} from "../apps/credential-origin";
 import {
   anyAppGuideHandedOver,
   appGuideHandedOver,
@@ -70,11 +74,25 @@ import {
 import { getMimeType } from "../get-mime-type";
 import { blobOfReached } from "../reached-fs";
 import { type AppInfo, listApps, loadApp, readAppGuide } from "../apps/store";
+import { splitWay, WAY_WORDS, wayIdOf, waySlug } from "../apps/app-ways";
+import { addressesOf, listedWay } from "../apps/way-offer";
+import {
+  siteBeside,
+  apiConnected,
+  apiToAdd,
+  apiToAsk,
+  hostToAdd,
+  OTHER_WAYS,
+  toolsToAdd,
+  toolsToAsk,
+  wayMissing,
+} from "../../model-text/commands/app-ways-model-text";
 import {
   accountNote,
   accountUnnamed,
   appStanding,
   standingElsewhere,
+  standingOfWays,
 } from "../apps/context";
 import { webSignInStanding } from "../apps/browser-site-data";
 import { connectedElsewhere } from "../apps/elsewhere";
@@ -240,7 +258,10 @@ async function connectedApp(
   }
   let app: AppInfo;
   try {
-    app = await requireApp(slug, { connected: true, role });
+    app = await requireApp(await reachedAs(slug, reach), {
+      connected: true,
+      role,
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return {
@@ -249,22 +270,91 @@ async function connectedApp(
     };
   }
   const { manifest } = app;
-  if (manifest.type === "web") {
+  if (wayIdOf(manifest) === WAY_OF_REACH[reach]) {
+    return app;
+  }
+  if (
+    manifest.type === "web" &&
+    offerOf(app, WAY_OF_REACH[reach]) === undefined
+  ) {
     return { kind: "refused", message: webAppRefusal(app.slug, manifest.url) };
   }
-  if (reach !== "api" && !isMcpManifest(manifest)) {
-    return {
-      kind: "refused",
-      message: `"${app.slug}" is an API app; make requests with \`${APP_COMMAND.name} request\`, after reading its guide with \`${APP_COMMAND.name} guide ${app.slug}\`.`,
-    };
+  return {
+    kind: "refused",
+    message: wayMissing({
+      app: app.slug,
+      has: WAY_WORDS[wayIdOf(manifest)],
+      offer: wayToGet(app, WAY_OF_REACH[reach], role),
+    }),
+  };
+}
+
+/** The way in each reach goes by. */
+const WAY_OF_REACH = { api: "api", mcp: "tools", tools: "tools" } as const;
+
+/**
+ * The name of the way a call goes by: the app itself where it was set up on
+ * that way, else the further way it has for it, else the app, whose refusal
+ * says how to get one.
+ */
+async function reachedAs(slug: string, reach: Reach): Promise<string> {
+  const loaded = await loadApp(slug);
+  if (loaded.isErr()) {
+    return slug;
   }
-  if (reach === "api" && manifest.type !== "api") {
-    return {
-      kind: "refused",
-      message: `"${app.slug}" is an MCP app; use \`${APP_COMMAND.name} tools\` and \`${APP_COMMAND.name} call\`.`,
-    };
+  const { manifest, ways } = loaded.value;
+  const way = WAY_OF_REACH[reach];
+  return wayIdOf(manifest) !== way && ways?.includes(way)
+    ? waySlug(slug, way)
+    : slug;
+}
+
+/** How to get a way the directory lists for an app that has not got it; undefined where it lists none. */
+function offerOf(app: AppInfo, way: "api" | "tools"): string | undefined {
+  const listed = listedWay(app, way);
+  if (listed === undefined) {
+    return undefined;
   }
-  return app;
+  return way === "api"
+    ? apiToAsk(app.slug, listed.keyName)
+    : toolsToAsk(app.slug);
+}
+
+/**
+ * An app's API as the listing of its tools names it: connected, or how to
+ * get it, which is the chat's to do. Nothing for a server on this computer,
+ * whose app has no API of its own to add.
+ */
+async function apiBeside(
+  app: AppInfo,
+  role: Role,
+): Promise<undefined | { connected: boolean; line: string }> {
+  if (app.manifest.type !== "mcp") {
+    return undefined;
+  }
+  const { app: slug } = splitWay(app.slug);
+  const api = await loadApp(waySlug(slug, "api"));
+  if (
+    api.isOk() &&
+    isConnected(await readConnection(api.value.slug), api.value.manifestHash)
+  ) {
+    return { connected: true, line: apiConnected(slug) };
+  }
+  if (role === "task") {
+    return undefined;
+  }
+  return {
+    connected: false,
+    line: api.isOk() ? apiToAsk(slug, undefined) : wayToGet(app, "api", role),
+  };
+}
+
+/** How a chat gets an app a way it lacks; a task leaves it to the chat. */
+function wayToGet(app: AppInfo, way: "api" | "tools", role: Role): string {
+  return role === "task"
+    ? APPS_ARE_THE_CHATS
+    : (offerOf(app, way) ??
+        (way === "api" ? apiToAdd(app.slug) : toolsToAdd(app.slug)));
 }
 
 async function connectedAppGate(
@@ -942,6 +1032,8 @@ const ToolsListingSchema = z.object({
    * the model sees of it.
    */
   guide: z.string().optional(),
+  /** The app's API beside its tools: how it is used, or how to get it. */
+  api: z.object({ connected: z.boolean(), line: z.string() }).optional(),
   /** The service's own site, where what the tools do not cover is done. */
   site: z.string().optional(),
   tools: z.array(ToolSchema),
@@ -1029,6 +1121,7 @@ export const appsTools = defineCapability({
         });
       }
       const site = webInsteadUrl(app.slug, app.manifest);
+      const api = await apiBeside(app, ctx.role);
       const unnamed = accountUnnamed(
         app,
         await getWorkspaceConfig().apps.connections.get(app.slug),
@@ -1036,6 +1129,7 @@ export const appsTools = defineCapability({
       return {
         app: app.slug,
         ...(handOff !== undefined && { guide: redact(handOff) }),
+        ...(api !== undefined && { api }),
         ...(site !== undefined && { site }),
         tools: tools.map((tool) => ({
           description: firstSentence(redact(tool.description)),
@@ -1073,7 +1167,7 @@ export const appsTools = defineCapability({
     },
     script: { positional: ["app", "tool"] },
   },
-  text({ app, guide, site, tools, unnamed }) {
+  text({ api, app, guide, site, tools, unnamed }) {
     const [one] = tools;
     if (tools.length === 1 && one?.input_schema !== undefined) {
       return `${one.name}\n${one.description}\n\ninput: ${JSON.stringify(one.input_schema, null, 2)}\n\n\`${APP_COMMAND.name} call ${app} ${one.name} '<json>'\` runs it.\n`;
@@ -1087,11 +1181,18 @@ export const appsTools = defineCapability({
       ? " [read-only] and [destructive] are the server's own marks."
       : "";
     return `${guide === undefined ? "" : `${guide.trimEnd()}\n\n`}${tools.length} tools on ${app}. \`${APP_COMMAND.name} tool ${app} <name>\` shows one with the JSON it takes; \`${APP_COMMAND.name} call ${app} <name> '<json>'\` runs it${scripted}.${marked}\n${tools.map((tool) => `- ${tool.name}${tool.mark ? ` [${tool.mark}]` : ""}: ${tool.description}`).join("\n")}\n${
-      // The tools are a part of what the service does, and the rest is on
-      // its site, where the user may be signed in already.
-      site === undefined
-        ? ""
-        : `What these tools do not cover is done on ${site} in a tab, where the user may be signed in: open it and do it there before saying it cannot be done. Once it loads, before anything else there, a sign-in included, record what you saw with \`${APP_COMMAND.name} site ${app} signed-in\` or \`signed-out\`.\n`
+      // The tools are a part of what the service does, and the rest is in
+      // its API or on its site, where the user may be signed in already.
+      api !== undefined
+        ? `${[
+            OTHER_WAYS,
+            ...(api.connected ? [`- ${api.line}`] : []),
+            ...(site === undefined ? [] : [`- ${siteBeside(app, site)}`]),
+            ...(api.connected ? [] : [`- ${api.line}`]),
+          ].join("\n")}\n`
+        : site === undefined
+          ? ""
+          : `What these tools do not cover is done on ${site} in a tab, where the user may be signed in: open it and do it there before saying it cannot be done. Once it loads, before anything else there, a sign-in included, record what you saw with \`${APP_COMMAND.name} site ${app} signed-in\` or \`signed-out\`.\n`
     }${
       unnamed === true
         ? `Its account is not named yet: before you reply, find who it is signed in as with these tools (the current user or workspace) and name it after the workspace, else the email or login: \`${APP_COMMAND.name} account ${app} '<account>'\`. If none of these tools says who it is signed in as, leave it unnamed.\n`
@@ -1250,7 +1351,7 @@ async function guideInWindow(
 async function otherGuidesToRead(
   slug: string,
   ctx: CapabilityContext,
-): Promise<{ app: string; guide: string }[]> {
+): Promise<{ app: string; beside: string; guide: string }[]> {
   const config = getWorkspaceConfig();
   const [{ apps }, connections] = await Promise.all([
     listApps(),
@@ -1267,7 +1368,7 @@ async function otherGuidesToRead(
       const guide = await readAppGuide(app.slug);
       return guide === null || (await guideInWindow(app, guide, ctx))
         ? []
-        : [{ app: app.slug, guide }];
+        : [{ app: app.slug, beside: await addressesOf(app), guide }];
     }),
   );
   return guides.flat();
@@ -1293,7 +1394,7 @@ export const appsRequest = defineCapability({
     }
     return {
       guides: [
-        { app: app.slug, guide },
+        { app: app.slug, beside: await addressesOf(app), guide },
         ...(ctx.surface === "script"
           ? await otherGuidesToRead(app.slug, ctx)
           : []),
@@ -1326,7 +1427,7 @@ export const appsRequest = defineCapability({
       )
       .meta({
         description:
-          "The path, relative to the app's base URL, or a full URL on its host.",
+          "The path, relative to the app's base URL, or a full URL at one of its addresses.",
       }),
     params: FieldsSchema.default({}).meta({
       description: "Query parameters; one given twice is sent twice.",
@@ -1374,6 +1475,7 @@ export const appsRequest = defineCapability({
     }
     const { manifest } = app;
     const { body, headers } = await requestBody(sent, ctx);
+    const origins = await keyOrigins(app.slug, manifest);
     const { keys, result, signInLost } = await atPaceOf(
       app,
       ctx,
@@ -1384,6 +1486,7 @@ export const appsRequest = defineCapability({
           headers,
           manifest,
           method,
+          origins,
           paced,
           params,
           path: to,
@@ -1427,7 +1530,18 @@ export const appsRequest = defineCapability({
     );
     const redact = (value: string) => redactKeys(value, keys);
     if (result.isErr()) {
-      throw new CapabilityFailure(redact(result.error.message));
+      const host = URL.parse(to)?.origin;
+      throw new CapabilityFailure(
+        `${redact(result.error.message)}${
+          result.error.reason === "invalid-path" &&
+          host !== undefined &&
+          !origins.includes(host) &&
+          manifest.auth.kind !== "oauth" &&
+          ctx.role === "chat"
+            ? ` ${hostToAdd(app.slug, host)}`
+            : ""
+        }`,
+      );
     }
     const response = result.value;
     // A text too long to hand over whole is kept as a file beside its start.
@@ -1757,6 +1871,9 @@ export const appsList = defineCapability({
           : undefined,
       ),
     );
+    const ways = await Promise.all(
+      apps.map((app) => standingOfWays(app, connections)),
+    );
     return {
       apps: apps.map((app, index) => ({
         account: accountHere(app, connections[app.slug]),
@@ -1764,7 +1881,7 @@ export const appsList = defineCapability({
         connected: isConnected(connections[app.slug], app.manifestHash),
         name: app.name,
         slug: app.slug,
-        status: `${appStanding(app, connections[app.slug], { noSignInAt: noSignInAt[index] })}${standingElsewhere(app, connections, elsewhere)}`,
+        status: `${appStanding(app, connections[app.slug], { noSignInAt: noSignInAt[index] })}${standingElsewhere(app, connections, elsewhere)}${ways[index] ?? ""}`,
         type: app.manifest.type,
       })),
       invalid: invalid.map(({ message, slug }) => ({ message, slug })),

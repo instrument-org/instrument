@@ -152,6 +152,69 @@ describe("connect_app", () => {
     }
   });
 
+  it("sets up the API the directory lists for an app here, and asks for its key", async () => {
+    await writeApp({
+      guide: "",
+      manifest: { ...manifest, url: "https://mcp.asana.com/v2/mcp" },
+      name: "Asana",
+      slug: AppSlugSchema.parse("asana"),
+    });
+
+    expect(await ask(await chat(), ["asana.api"])).toMatchObject({
+      apps: [{ kind: "key", name: "Asana", slug: "asana.api", state: "asked" }],
+    });
+    expect((await loadApp("asana"))._unsafeUnwrap()).toMatchObject({
+      manifest: { type: "mcp" },
+      ways: ["api"],
+    });
+  });
+
+  it("asks again for a connected app's key when its setup names an address the key was not given for", async () => {
+    const keyed = {
+      auth: { kind: "bearer" },
+      hosts: ["https://uploads.example.com"],
+      test: { path: "/me" },
+      type: "api",
+      url: "https://api.example.com",
+    } satisfies AppManifest;
+    const connected = async (hosts?: string[]) => {
+      setWorkspaceConfig({
+        ...getWorkspaceConfig(),
+        apps: createMemoryAppsConfig({
+          credentials: {
+            notes: { hosts, origin: "https://api.example.com", value: "k3y" },
+          },
+        }),
+      });
+      const { manifestHash } = (await loadApp("notes"))._unsafeUnwrap();
+      await getWorkspaceConfig().apps.connections.set("notes", {
+        manifestHash,
+        status: "connected",
+        updatedAt: 1,
+      });
+    };
+    await writeApp({
+      guide: "GET /me",
+      manifest: keyed,
+      name: "Notes",
+      slug: AppSlugSchema.parse("notes"),
+    });
+
+    await connected();
+    expect(await ask(await chat(), ["notes"])).toMatchObject({
+      apps: [{ kind: "key", state: "asked" }],
+    });
+    // The key it has goes on working where it was given for.
+    expect(await readConnection("notes")).toMatchObject({
+      status: "connected",
+    });
+
+    await connected(keyed.hosts);
+    expect(await ask(await chat(), ["notes"])).toMatchObject({
+      apps: [{ state: "connected" }],
+    });
+  });
+
   it("asks for a local server's key once the server is allowed, and not before", async () => {
     const local = {
       auth: { envVar: "SERVICE_TOKEN", kind: "env" },

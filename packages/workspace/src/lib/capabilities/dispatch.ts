@@ -94,7 +94,7 @@ function issueText(issue: z.core.$ZodIssue): string {
  * a guide counts only where its output is shown.
  */
 function guidesMessage(
-  guides: readonly { app: string; guide: string }[],
+  guides: readonly { app: string; beside?: string; guide: string }[],
   { asker, surface }: Pick<CapabilityContext, "asker" | "surface">,
 ): string {
   const next =
@@ -117,15 +117,15 @@ function guidesMessage(
     "A guide counts as read only where its output is shown: this one, or `instrument app guide <slug>` printed whole. One sent to /dev/null or cut with head does not count, and the next request stops here again.";
   const [only] = guides;
   if (guides.length === 1 && only) {
-    return `${next} "${only.app}", its guide. Read it, then ${then}. ${shown}\n\n${only.guide.trimEnd()}\n`;
+    return `${next} "${only.app}", its guide. Read it, then ${then}. ${shown}\n\n${only.guide.trimEnd()}\n${only.beside ?? ""}`;
   }
   const names = new Intl.ListFormat("en", { type: "conjunction" }).format(
     guides.map(({ app }) => `"${app}"`),
   );
   return `${next} ${names}, the connected API apps whose guides are not read yet. Read them, then ${then}. ${shown}\n\n${guides
     .map(
-      ({ app, guide }) =>
-        `--- the guide to "${app}" ---\n\n${guide.trimEnd()}\n`,
+      ({ app, beside = "", guide }) =>
+        `--- the guide to "${app}" ---\n\n${guide.trimEnd()}\n${beside}`,
     )
     .join("\n")}`;
 }

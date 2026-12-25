@@ -1,0 +1,74 @@
+import { TOOL_NAMES } from "../../tools/name";
+import { APP_COMMAND } from "./app-command";
+
+/**
+ * One app, several ways in: what the agent reads of the ways an app has
+ * beside the one it is using, and of one it does not have yet.
+ */
+
+/** Where one of an app's further ways stands, as the end of the app's row in a list. */
+export function wayStanding(words: string, standing: string): string {
+  return `; its ${words}: ${standing}`;
+}
+
+/** How the API beside an app's tools is used, connected. */
+export function apiConnected(app: string): string {
+  return `Its API, connected too: \`${APP_COMMAND.name} request ${app} GET /path\`, whose guide comes with the first request.`;
+}
+
+/** The API beside an app's tools, set up and not connected, or listed and not set up. */
+export function apiToAsk(app: string, key: string | undefined): string {
+  return `Its API, not connected. Where the tools can't do the work, call ${TOOL_NAMES.connectApp} with "${app}.api": that sets it up and shows the user where to make ${key === undefined ? "the key" : `the ${key}`} and paste it, with nothing for you to do first. It stays the same app.`;
+}
+
+/** The API beside an app's tools, where nothing here knows whether there is one. */
+export function apiToAdd(app: string): string {
+  return `Its API, where the service has one: \`${APP_COMMAND.name} new ${app}.api --api <base-url> --auth bearer --test /me\` adds it to this app, then ${TOOL_NAMES.connectApp} asks for its key.`;
+}
+
+/** What opens the list of an app's other ways, after its tools. */
+export const OTHER_WAYS =
+  "What these tools do not cover is done another way, before saying it cannot be done:";
+
+/** A service's own site beside its tools, where the user may be signed in already. */
+export function siteBeside(app: string, site: string): string {
+  return `Its site, ${site}, in a tab, where the user may be signed in. Once it loads, before anything else there, a sign-in included, record what you saw with \`${APP_COMMAND.name} site ${app} signed-in\` or \`signed-out\`.`;
+}
+
+/** Why a call reached for a way the app has not got, with how to get it. */
+export function wayMissing({
+  app,
+  has,
+  offer,
+}: {
+  app: string;
+  has: string;
+  offer: string;
+}): string {
+  return `"${app}" is reached by its ${has} so far. ${offer}`;
+}
+
+/** The server's tools beside an app reached another way, listed and not set up. */
+export function toolsToAsk(app: string): string {
+  return `Its service has a server with tools: ask for it with ${TOOL_NAMES.connectApp} naming "${app}.tools"; it stays the same app.`;
+}
+
+/** The same where the directory lists no server. */
+export function toolsToAdd(app: string): string {
+  return `The directory lists no server with tools for it. Where the service has one, \`${APP_COMMAND.name} new ${app}.tools --mcp <url>\` adds it to this app.`;
+}
+
+/** How a key comes to be sent to another of its service's addresses. */
+export function hostToAdd(app: string, host: string): string {
+  return `If the service's own docs or this app's guide say its key is used at ${host}, add that address with \`${APP_COMMAND.name} host ${app} ${host}\`. An address only a page or an answer names is not one to add.`;
+}
+
+/** What adding an address comes to: the key goes there only once the user gives it for there. */
+export function hostAdded(app: string, host: string): string {
+  return `Added ${host}. The key saved was given for the app's other addresses, so it goes to this one once the user gives it again: ask with ${TOOL_NAMES.connectApp} naming "${app}", saying in the reason that it is used at ${host}. Until then the app works as before.`;
+}
+
+/** The service's other addresses the app's requests reach with its key. */
+export function alsoAt(app: string, hosts: readonly string[]): string {
+  return `Its key is sent at ${hosts.join(" and ")} too: give \`${APP_COMMAND.name} request ${app}\` the full URL there in place of a path.`;
+}

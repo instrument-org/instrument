@@ -1,7 +1,8 @@
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_COMMAND } from "../../model-text/commands/app-command";
 import { getWorkspaceConfig } from "../workspace-config";
-import { type AppManifest } from "./manifest";
+import { catalogEntryForApp } from "./catalog";
+import { type ApiAppManifest, type AppManifest } from "./manifest";
 import { appKeySlots, type GivenKey, type PlacedKey } from "./keys";
 import { credentialOrigin } from "./origin-bound";
 import { redactCredential, redactKeys } from "./request";
@@ -59,6 +60,58 @@ export async function lookupAppKeys(
     }
   }
   return isMissing ? { kind: "missing", labels } : { keys, kind: "ok" };
+}
+
+/**
+ * The service's addresses the app's keys, or its sign-in, may be sent to: its
+ * own, those the directory lists beside it, and for a key, those the setup
+ * names that the user approved with every key it sends. The setup is the
+ * agent's to write, so an address it names alone is not one of them
+ * (`unapprovedHosts`), and neither is one a page or an answer names.
+ */
+export async function keyOrigins(
+  slug: string,
+  manifest: ApiAppManifest,
+): Promise<string[]> {
+  const origin = credentialOrigin(manifest);
+  const stored = (await getWorkspaceConfig().apps.getCredentials(slug)).filter(
+    (key) => key.origin === origin,
+  );
+  const approved = (manifest.hosts ?? []).filter(
+    (host) =>
+      stored.length > 0 && stored.every(({ hosts }) => hosts?.includes(host)),
+  );
+  return [...new Set([origin, ...listedHosts(slug, manifest), ...approved])];
+}
+
+/** The service's other addresses the directory lists for the API an app's setup is on. */
+function listedHosts(slug: string, manifest: ApiAppManifest): string[] {
+  const origin = credentialOrigin(manifest);
+  return (catalogEntryForApp(slug, manifest)?.interfaces ?? []).flatMap(
+    ({ endpoint, hosts = [] }) =>
+      endpoint !== undefined && URL.parse(endpoint)?.origin === origin
+        ? hosts
+        : [],
+  );
+}
+
+/** The addresses a key given now would go to besides the app's own: what a card shows beside it. */
+export function otherKeyHosts(slug: string, manifest: AppManifest): string[] {
+  return manifest.type === "api"
+    ? [...new Set([...listedHosts(slug, manifest), ...(manifest.hosts ?? [])])]
+    : [];
+}
+
+/** The addresses an app's setup names that its key may not be sent to until the user gives it for them. */
+export async function unapprovedHosts(
+  slug: string,
+  manifest: AppManifest,
+): Promise<string[]> {
+  if (manifest.type !== "api" || manifest.hosts === undefined) {
+    return [];
+  }
+  const allowed = await keyOrigins(slug, manifest);
+  return manifest.hosts.filter((host) => !allowed.includes(host));
 }
 
 /** That an app has no key stored, or which of its keys it has none of, to follow its name. */

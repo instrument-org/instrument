@@ -107,6 +107,11 @@ const CatalogInterfaceSchema = z.object({
   desktopApp: z.literal(true).optional(),
   endpoint: z.string().optional(),
   /**
+   * The service's other addresses that take the same key or sign-in, each
+   * an origin: where it uploads files, say (`https://uploads.github.com`).
+   */
+  hosts: z.array(z.string()).optional(),
+  /**
    * How the service is reached. A format a build does not know still
    * reads, so a new one ships in rows of a category older builds do not
    * know, which they drop: `extension`, a password manager added from

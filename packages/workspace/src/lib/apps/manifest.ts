@@ -19,7 +19,8 @@ export const AppSlugSchema = z
   .min(1)
   .max(64)
   .regex(
-    /^[a-z0-9][a-z0-9-]*$/,
+    // The end names one of an app's ways in (`app-ways.ts`).
+    /^[a-z0-9][a-z0-9-]*(?:\.(?:api|command|site|tools))?$/,
     "Slug must be lowercase letters, digits, and hyphens",
   )
   .brand("AppSlug");
@@ -287,10 +288,26 @@ const MAC_APP_ON_LOOPBACK = {
   path: ["macApp"],
 };
 
+/** One other address of a service that takes the app's key: an origin, with no path. */
+const HostSchema = z
+  .string()
+  .refine(
+    (value) => isAllowedBaseUrl(value) && URL.parse(value)?.origin === value,
+    {
+      message:
+        "a host is an https:// origin with no path, such as https://uploads.example.com",
+    },
+  );
+
 const ApiAppManifestSchema = z
   .strictObject({
     account: AccountSchema,
     auth: ApiAuthSchema,
+    // The service's other addresses that take the same key, such as the one
+    // it uploads files to. A key goes to one only once the user has given it
+    // for that address, or where the directory lists the address
+    // (`keyOrigins`), so naming one here sends nothing there.
+    hosts: z.array(HostSchema).max(8).optional(),
     // Static, non-secret headers sent with every request (e.g. Notion-Version).
     // The auth binding wins on conflicts. Secrets never belong here; the secret
     // scan the test runs is what catches one.
@@ -568,7 +585,8 @@ url: https://drive.google.com`;
  * added never disconnects the app. A local app's `macApp` is left out: it
  * only says which icon the app is drawn with, and naming one changes nothing
  * that runs or is sent, and its retired `env` with it. Nor is any app's
- * `account`, a label for the account it is signed in as, its `service`,
+ * `account`, a label for the account it is signed in as, the `hosts` its key
+ * also goes to, which the key itself is approved for, its `service`,
  * which says what it is rather than how it is reached, its `home`, which only
  * says what it opens, or a web app's `webChosen`, which says why it is on the web. A web app is digested as
  * its site alone: its sign-in is the browser's cookies for that site, which
@@ -588,7 +606,14 @@ export function setupHash(manifest: Record<string, unknown>): string {
   return digest(
     manifest.type === "mcp-local"
       ? omit(manifest, ["account", "env", "macApp", "service"])
-      : omit(manifest, ["account", "home", "macApp", "service", "webChosen"]),
+      : omit(manifest, [
+          "account",
+          "home",
+          "hosts",
+          "macApp",
+          "service",
+          "webChosen",
+        ]),
   );
 }
 

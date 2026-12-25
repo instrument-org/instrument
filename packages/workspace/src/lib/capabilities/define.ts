@@ -121,7 +121,11 @@ export type Gate =
   /** A card is already up (macOS's own question); the turn ends after the bash call. */
   | { askId: string; kind: "card"; message: string }
   /** Apps' guides, handed over before the session's first request to each. */
-  | { guides: { app: string; guide: string }[]; kind: "read-first" };
+  | {
+      /** `beside` is what the app itself says after the guide, no part of what is stored. */
+      guides: { app: string; beside?: string; guide: string }[];
+      kind: "read-first";
+    };
 
 /** How an error reply names what went wrong, which picks the exception a script gets. */
 export type CapabilityErrorKind =

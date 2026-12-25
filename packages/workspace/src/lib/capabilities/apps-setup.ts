@@ -83,6 +83,9 @@ import {
   parseAuths,
 } from "../apps/way-in";
 import { wayOfApp } from "../apps/app-way";
+import { splitWay, WAY_WORDS, wayIdOf, waySlug } from "../apps/app-ways";
+import { addressesOf } from "../apps/way-offer";
+import { hostAdded } from "../../model-text/commands/app-ways-model-text";
 import { catalogWays } from "../apps/ways";
 import { APP_SCRIPTS_FORMAT } from "../mac-apps/app-scripts";
 import { macAppNamed } from "../mac-apps/bundled-apps";
@@ -426,7 +429,12 @@ function listByCategory(entries: AppCatalogEntry[]) {
 
 async function runDisconnect(slug: string) {
   const app = await requireApp(slug, { connected: false });
-  await getWorkspaceConfig().apps.disconnect(app.slug);
+  for (const each of [
+    app.slug,
+    ...(app.ways ?? []).map((way) => waySlug(app.slug, way)),
+  ]) {
+    await getWorkspaceConfig().apps.disconnect(each);
+  }
   return ok(
     `Disconnected ${app.slug}. It stays set up; ${TOOL_NAMES.connectApp} asks the user again.\n`,
   );
@@ -469,7 +477,8 @@ async function runGuide(slug: string, text: string | undefined, role: Role) {
       `"${app.slug}" has no guide. Write one with \`${APP_COMMAND.name} guide ${app.slug} <<'EOF'\`.`,
     );
   }
-  const printed = `${guide.trimEnd()}\n`;
+  const { ways = [] } = app;
+  const printed = `${guide.trimEnd()}\n${await addressesOf(app)}${ways.map((way) => `\nIts ${WAY_WORDS[way]} has a guide of its own: \`${APP_COMMAND.name} guide ${waySlug(app.slug, way)}\`.\n`).join("")}`;
   recordAppGuideHandOff({ app: app.slug, guide, printed });
   return ok(printed);
 }
@@ -821,10 +830,21 @@ async function runNew(input: z.output<typeof NewInput>) {
   }
   const slug = slugResult.data;
   const existing = await loadApp(slug);
+  // `linear.api` is another way into the app `linear`, which gives it its
+  // name and its service.
+  const { app: base, way } = splitWay(slug);
+  const loadedBase = way === undefined ? undefined : await loadApp(base);
+  if (loadedBase?.isErr()) {
+    throw new Error(
+      `"${slug}" adds a way to the app "${base}", and there is none. Set ${base} up first.`,
+    );
+  }
+  const partOf = loadedBase?.isOk() ? loadedBase.value : undefined;
   // An app written over keeps its name unless another is given.
   const givenName =
-    input.name?.trim() ||
-    (existing.isOk() && force ? existing.value.name : undefined);
+    partOf?.name ??
+    (input.name?.trim() ||
+      (existing.isOk() && force ? existing.value.name : undefined));
   if (!givenName) {
     throw new Error("new needs --name '<Name>', the service's own name.");
   }
@@ -833,14 +853,19 @@ async function runNew(input: z.output<typeof NewInput>) {
   // The service it reaches, by slug, endpoint, or the site a web app is on,
   // and the apps already here for it: a second account of a service is
   // another app of that service.
-  const entry = newAppEntry({
-    endpoint: mcp ?? api,
-    service: input.service?.trim(),
-    slug,
-    web,
-  });
+  const entry =
+    partOf === undefined
+      ? newAppEntry({
+          endpoint: mcp ?? api,
+          service: input.service?.trim(),
+          slug,
+          web,
+        })
+      : catalogEntryForApp(base, partOf.manifest);
   const siblings =
-    entry === undefined ? [] : await otherAppsOfService(slug, entry.slug);
+    entry === undefined || partOf !== undefined
+      ? []
+      : await otherAppsOfService(slug, entry.slug);
   if (
     [mcp, api, local, web, command].filter(Boolean).length === 0 &&
     input.mac_app !== undefined
@@ -1008,6 +1033,18 @@ async function runNew(input: z.output<typeof NewInput>) {
     );
   }
   const manifest: AppManifest = parsed.data;
+  if (partOf !== undefined && way !== undefined) {
+    if (wayIdOf(manifest) !== way) {
+      throw new Error(
+        `"${slug}" names the app's ${way}, and this line sets up its ${wayIdOf(manifest)}: name it ${base}.${wayIdOf(manifest)}.`,
+      );
+    }
+    if (wayIdOf(partOf.manifest) === way) {
+      throw new Error(
+        `"${base}" is reached by its ${way} already. Change that with \`${APP_COMMAND.name} setup ${base}\`.`,
+      );
+    }
+  }
   if (existing.isOk() && !force) {
     throw new Error(
       `"${slug}" is already set up, as ${existing.value.name}. Change its setup with \`${APP_COMMAND.name} setup ${slug}\`, or pass --force to replace it.`,
@@ -1018,7 +1055,12 @@ async function runNew(input: z.output<typeof NewInput>) {
   // computer, has only its name to tell it from them.
   const isAnotherAccount = siblings.length > 0 && hasOwnAccount(manifest);
   const name = isAnotherAccount && entry ? entry.name : givenName;
-  await refuseWhatCannotConnect(slug, name, manifest, signInSupport);
+  await refuseWhatCannotConnect(
+    AppSlugSchema.parse(base),
+    name,
+    manifest,
+    signInSupport,
+  );
   const guide = guideSkeleton(manifest, entry, slug);
   // A guide written for another way in describes tools this one does not have.
   const reachChanged =
@@ -1520,6 +1562,57 @@ export const appsSite = defineCapability({
     },
   },
   text: (said) => said,
+});
+
+async function runHost(slug: string, address: string) {
+  const named = await requireApp(slug, { connected: false });
+  const app =
+    named.manifest.type !== "api" && named.ways?.includes("api")
+      ? await requireApp(waySlug(named.slug, "api"), { connected: false })
+      : named;
+  const { manifest } = app;
+  if (manifest.type !== "api" || appKeySlots(manifest).length === 0) {
+    throw new Error(
+      `host is for an app's API that takes a key, and "${app.slug}" has none.`,
+    );
+  }
+  const host = URL.parse(address)?.origin;
+  if (host === undefined) {
+    throw new Error(
+      `host takes an address, like https://uploads.example.com (got "${address}").`,
+    );
+  }
+  const hosts = [...new Set([...(manifest.hosts ?? []), host])];
+  await writeAppSetup(app.slug, {
+    ...(await readAppSetup(app.slug)),
+    hosts,
+  });
+  recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
+  await appChanged(app.slug);
+  return ok(hostAdded(app.slug, host));
+}
+
+export const appsHost = defineCapability({
+  input: z.object({
+    app: AppField,
+    address: z.string().min(1).meta({
+      description: "The address, as https://uploads.example.com.",
+    }),
+  }),
+  name: "apps.host",
+  output: Said,
+  run: ({ address, app }) => runHost(app, address),
+  summary:
+    "Add another of the service's own addresses that takes the app's key, such as the one it uploads files to.",
+  surfaces: {
+    cli: {
+      help: "Only one the service's docs or the app's guide name. The key goes there once\nthe user has given it for that address.",
+      positional: ["app", "address"],
+      words: ["app", "host"],
+    },
+  },
+  text: (said) => said,
+  where: CHATS,
 });
 
 export const appsDisconnect = defineCapability({

@@ -45,6 +45,7 @@
       "format": "openapi",
       "name": "GitHub REST API",
       "endpoint": "https://api.github.com",
+      "hosts": ["https://uploads.github.com"],
       "auth": "token",
       "keyName": "token",
       "keyPage": "https://github.com/settings/personal-access-tokens/new?name=Instrument&description=Used%20by%20Instrument&expires_in=366&contents=read&issues=write&pull_requests=write&actions=read",

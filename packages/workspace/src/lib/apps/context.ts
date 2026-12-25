@@ -33,7 +33,9 @@ import { signsInDirectly, siteOfSignIn } from "./site";
 import { installedAppsHereAmong } from "./step-probes";
 import { grokPlanSignedIn, isXApp } from "./x-site";
 import { TOOL_NAMES } from "../../tools/name";
-import { type AppInfo, listApps, listServicesToSetUp } from "./store";
+import { wayStanding } from "../../model-text/commands/app-ways-model-text";
+import { WAY_WORDS, waySlug } from "./app-ways";
+import { type AppInfo, listApps, listServicesToSetUp, loadApp } from "./store";
 
 /**
  * What the chat is told about apps when its session starts: the apps
@@ -55,9 +57,13 @@ export async function buildAppsContextText(): Promise<string> {
   const elsewhere = await connectedElsewhere(apps);
   const googleAccounts = googleAccountsHere(apps, connections);
 
-  const rows = apps.map((app) => {
+  const ways = await Promise.all(
+    apps.map((app) => standingOfWays(app, connections)),
+  );
+
+  const rows = apps.map((app, index) => {
     const account = accountNote(app, connections[app.slug]);
-    return `- ${app.slug} (${app.name}, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type === "cli" ? `the \`${app.manifest.command}\` command on this computer` : app.manifest.type}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${account === undefined ? "" : `, ${account}`}${googleAccountsClause(app, googleAccounts)}): ${appStanding(app, connections[app.slug], { nextSteps: false })}${standingElsewhere(app, connections, elsewhere)}`;
+    return `- ${app.slug} (${app.name}, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type === "cli" ? `the \`${app.manifest.command}\` command on this computer` : app.manifest.type}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${account === undefined ? "" : `, ${account}`}${googleAccountsClause(app, googleAccounts)}): ${appStanding(app, connections[app.slug], { nextSteps: false })}${standingElsewhere(app, connections, elsewhere)}${ways[index] ?? ""}`;
   });
   for (const entry of invalid) {
     rows.push(`- ${entry.slug}: broken manifest, ${entry.message}`);
@@ -315,6 +321,27 @@ export function appStanding(
     ? "signed in"
     : "not signed in on this computer";
   return `search through the Grok subscription (${plan}) · ${new URL(manifest.url).host} ${standing}`;
+}
+
+/** Where each of an app's further ways stands here, as the end of its line. */
+export async function standingOfWays(
+  { slug, ways = [] }: Pick<AppInfo, "slug" | "ways">,
+  connections: Record<string, AppConnection>,
+): Promise<string> {
+  const standings = await Promise.all(
+    ways.map(async (way) => {
+      const own = waySlug(slug, way);
+      const loaded = await loadApp(own);
+      return wayStanding(
+        WAY_WORDS[way],
+        loaded.isOk() &&
+          isConnected(connections[own], loaded.value.manifestHash)
+          ? "connected"
+          : "not connected",
+      );
+    }),
+  );
+  return standings.join("");
 }
 
 /** Where an app not connected here is connected on another computer, as the end of its line. */

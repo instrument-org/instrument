@@ -1,6 +1,6 @@
 # Plan: chats delete by a mark
 
-Status: open. Step 1, reading the marks, is built, and nothing writes one. One thing to settle before step 2: what closing each deleted chat's folders costs the sandbox ([below](#what-a-closed-folder-costs)).
+Status: open. Step 1, reading the marks, is built, and nothing writes one.
 
 Delete Chat moves the chat's record folder and its work folder to the system Trash (`trashChat`, `lib/trash-chat.ts`), and the copier follows them there: `trashed/`, `trashed-from-folder/` and `removed/` in the local copy (`local-records/local-layout.ts`), put-back asides merged back on return (`local-records/chat-files.ts`, `records-copy.ts`), and Finder's Put Back as the way back. Every crash and every second device opens a window between a rename and a merge, and more than thirty commits since mid-November each closed one. In the Trash a chat is a folder named by its id, so the Put Back it offers is one nobody takes.
 
@@ -39,9 +39,9 @@ Stamping past the value replaced fixes only changes whose writer had seen each o
 
 The index, `lib/record-folders.ts`. A deleted chat leaves `chatIds`, `resolveChat`, `chatDir` and `sessionOfChat` as one in the Trash does through `chatGone`, so every reader leaves it out without asking and a new list cannot forget. `discover` must not find it again on disk.
 
-- `isChatDeleted(id)` and `deletedChats()` beside `resolveChat` are for the few that want one: Deleted chats, search's last group, a tab's Put Back, arrivals, the purge, the sandbox's rules, and the ids a problem report redacts.
+- `isChatDeleted(id)` and `deletedChats()`, the last deleted first, beside `resolveChat` are for the few that want one: Deleted chats, search's last group, a tab's Put Back, arrivals, the purge, the sandbox's rules, and the ids a problem report redacts.
 - `ChatRecords`, `workDir` and the export of a chat resolve through the index, so Put Back, the size and the purge take the chat's folder from a lookup that includes deleted ones, never by loosening `chatDir`.
-- The fold works the answer out and a table of its own beside the chat's digest keeps it (`chat_deletions` in `lib/workspace-index.ts`), since a digest is read by the id of a listed chat and `loadChatIndex` runs before the workspace's config is published. `loadChatIndex` reads it before anything lists; with no row, or one read from other files, the chat is judged from its files before it is listed.
+- The fold works the answer out, and when the chat was deleted, and a table of its own beside the chat's digest keeps both (`chat_deletions` in `lib/workspace-index.ts`), since a digest is read by the id of a listed chat and `loadChatIndex` runs before the workspace's config is published. `loadChatIndex` reads it before anything lists; with no row, or one read from other files, the chat is judged from its files before it is listed.
 - An arrival can change the answer either way. `takeArrival` (`lib/records/take-arrivals.ts`) drops what it cannot resolve today, so it has to fold a deleted chat's too. A chat found newly deleted goes through the same stop as one deleted here.
 - `chatIdTaken` counts deleted and purged ids.
 
@@ -56,7 +56,7 @@ Left out by the index with no change of their own, each with a case in one test 
 
 These read folders and need a change:
 
-- `lib/workspace-fs-layout.ts`: `$INSTRUMENT_CHATS` opens every chat's records to the agent, and every work folder is open too. `layoutRules` gets a `never` rule for each deleted chat's two folders, marked as the app's own data so `rg` over every chat leaves them out rather than failing at each ([what it costs](#what-a-closed-folder-costs)).
+- `lib/workspace-fs-layout.ts`: `$INSTRUMENT_CHATS` opens every chat's records to the agent, and every work folder is open too. `layoutRules` gets a `never` rule for each deleted chat's two folders, marked as the app's own data so `rg` over every chat leaves them out rather than failing at each, and the shell's listings leave them out ([what it costs](#what-a-closed-folder-costs)).
 - `lib/workspace-host/internal/activity.ts` (host): hands main every chat id to redact a problem report with, so it adds the deleted ones back.
 - `lib/invalid-chat-folders.ts`: must not list a deleted chat as a folder it cannot read.
 - `lib/drafts/send.ts` (`settleSentDrafts`): a draft whose message is in a deleted chat was sent.
@@ -65,20 +65,23 @@ These read folders and need a change:
 
 ### What a closed folder costs
 
-Measured on a Mac Studio, with both folders of every deleted chat on disk:
+Each platform's sandbox closes only the chats deleted last: 300 on macOS, 100 on Linux and on Windows (`DELETED_CHATS_CLOSED` beside each builder). Past some number macOS and Linux refuse to start any program at all. Measured with both folders of every deleted chat on disk, on a Mac Studio and on Linux in a virtual machine there:
 
-| Deleted chats | Seatbelt profile compiled, once per chat's rules | `bwrap` arguments |
-| --- | --- | --- |
-| 0 | 66 ms | 372 |
-| 100 | 217 ms | 1,572 |
-| 300 | 866 ms | 3,972 |
-| 700 | not run | 8,772 |
-| 1,000 | 6.8 s | 12,374 |
+| Deleted chats | macOS: profile compiled, once per set of rules | macOS: first command of each shell call | macOS: each command after it | Linux: `bwrap` arguments | Linux: each command |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 71 ms | 48 ms | 3 ms | 232 | 10 ms |
+| 100 | 88 ms | 48 ms | 5 ms | 1,432 | 61 ms |
+| 300 | 113 ms | 60 ms | 7 ms | 1,432 | 59 ms |
+| 1,000 | as at 300 | 60 ms | 7 ms | 1,432 | 60 ms |
+| 3,000 | as at 300 | 81 ms | 7 ms | 1,432 | 64 ms |
 
-- **macOS:** the compile grows with the square of the rules, and holds up the first command in each chat after a launch, and again after each delete. With it compiled, 300 chats take the first command of each shell call from 38 ms to 78, for building the profile's text, and each one after that from 2 ms to 4. One pattern naming fifteen chats at a time compiles 300 in 119 ms; a pattern much longer than that is refused.
-- **Linux:** the arguments are built again for every command, 0.6 s of work for 300 chats, and `bwrap` refuses more than 9,000, so past about 720 deleted chats no command starts. Nothing there takes a pattern, so past some number the whole of `$INSTRUMENT_CHATS` and the other chats' work folders would have to close.
+- **macOS:** the profile names many chats to a pattern, since a rule for each compiles in 866 ms at 300. Seatbelt refuses a profile whose data passes 65,535 bytes, which the profile of an ordinary set of rules does at about 900 deleted chats with the longest names, and at 450 where the home folder is reached through a link.
+- **Linux:** `bwrap` makes every mount again for each command, 250 ms of it at 300 chats, and refuses more than 9,000 arguments, which is about 720 chats.
+- **Windows:** each folder adds about a third of a millisecond to a program's start. The number MXC refuses is not known, and none of this has run there.
 
-A listing of `$INSTRUMENT_CHATS` still names a deleted chat's folder, and its name has the chat's opening words. Only the purge ends that.
+Past the limits a program that names an older deleted chat's folder reads it until the purge. The shell's own commands go by the rules themselves, so they leave out every one: `cat`, `ls`, a glob, `du`, and `rg`, which gets the names in globs of its own. On Windows a command line is too short for more than 100 names, so `rg` goes through the older ones there.
+
+A folder's name has its chat's opening words. The shell leaves deleted chats out of a listing (`rulesFs`), while a program listing the folder itself, as a Python script does, still sees their names. Only the purge ends that.
 
 ## Who does what
 

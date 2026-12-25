@@ -2,9 +2,10 @@ import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 import { lstatSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { memo } from "radashi";
 import { z } from "zod";
 
-import { ChatIdSchema } from "../../schemas/chat-id";
+import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { recordChanged } from "../record-changes";
 import {
@@ -332,6 +333,12 @@ export interface Rule {
    * folder of the person's: a folder holding it is asked for like any other.
    */
   workspaceData?: true;
+  /**
+   * Set beside `appData` for a deleted chat's folder: the chat. A layout has
+   * the last deleted first, since a native sandbox closes only so many
+   * (`closingAtMost`).
+   */
+  deletedChat?: ChatId;
   /** Every hidden entry directly in `path`, rather than `path` itself. */
   dotEntries?: true;
   /** Set for a file the user sent, which the rule opens alone. */
@@ -591,12 +598,14 @@ export function reachOf(
   if (appData) {
     return { level: "never", rule: appData };
   }
-  const resolved = withoutTrailingDots(
-    withoutDataVolume(windowsOpenedPath(path.resolve(hostPath))),
-  );
+  const resolved = comparable(hostPath);
   const target = fold(resolved);
   let best: undefined | { depth: number; rule: Rule };
-  for (const { depth, prefix, root, rule } of compiled(rules)) {
+  const { deleted, held: named } = compiled(rules);
+  const closed = deletedHolding(deleted, target);
+  for (const { depth, prefix, root, rule } of closed
+    ? [...named, closed]
+    : named) {
     let held: number | undefined;
     if (rule.dotEntries) {
       // The rule's folder's hidden entries, one level in: `<root>/.x...`.
@@ -650,15 +659,25 @@ export function reachOf(
   };
 }
 
-/** The rule closing the app's own data that holds `hostPath`, if one does. */
+/**
+ * The rule closing the app's own data that holds `hostPath`, if one does. The
+ * deleted chats' are not looked through: their folders are in that data.
+ */
 function appDataHolding(rules: Rules, hostPath: string): Rule | undefined {
   const target = fold(
     withoutTrailingDots(withoutDataVolume(path.resolve(hostPath))),
   );
-  return compiled(rules).find(
+  return compiled(rules).held.find(
     ({ prefix, root, rule }) =>
       rule.appData && (target === root || target.startsWith(prefix)),
   )?.rule;
+}
+
+/** A path as the system opens it, for comparing with the rules'. */
+function comparable(hostPath: string): string {
+  return withoutTrailingDots(
+    withoutDataVolume(windowsOpenedPath(path.resolve(hostPath))),
+  );
 }
 
 function homeDepth(rules: Rules): number {
@@ -721,44 +740,103 @@ export function newHomeFolder(
   return lstatSync(folder, { throwIfNoEntry: false }) ? undefined : folder;
 }
 
+/** A rule by one path it holds: the folder it names, or where that really is. */
+interface HeldRule {
+  depth: number;
+  prefix: string;
+  root: string;
+  rule: Rule;
+}
+
+/** The deleted chats' rules, by the folder theirs are in and then by chat. */
+type DeletedRules = Map<string, Map<string, HeldRule>>;
+
 /**
  * The rules as plain string prefixes, made once per set: a shell asks of
- * every entry a walk passes, tens of thousands of times a call.
+ * every entry a walk passes, tens of thousands of times a call. There can be
+ * thousands of deleted chats, so theirs are looked up rather than gone
+ * through.
  */
 const compiledRules = new WeakMap<
   Rule[],
-  { depth: number; prefix: string; root: string; rule: Rule }[]
+  { deleted: DeletedRules; held: HeldRule[] }
 >();
 
 function compiled(rules: Rules) {
-  let known = compiledRules.get(rules.rules);
-  if (!known) {
-    // A rule holds its folder by the path it names and by where that path
-    // really is: a path read through a link (`/tmp` on macOS is
-    // `/private/tmp`) meets the same rule either way. Each at its own depth,
-    // so a rule named deep through a link that leads somewhere shallow (into
-    // or above the app's own data) holds what it leads to only as deep as it
-    // really is, and a deeper rule there still decides.
-    known = rules.rules.flatMap((rule) => {
-      const spelled = withoutTrailingDots(
-        withoutDataVolume(path.resolve(rule.path)),
-      );
-      return [
-        ...new Set([
-          fold(spelled),
-          fold(realHostPath(spelled)),
-          fold(windowsOpenedPath(spelled)),
-        ]),
-      ].map((root) => ({
-        depth: root.split(path.sep).filter(Boolean).length,
-        prefix: root.endsWith(path.sep) ? root : `${root}${path.sep}`,
-        root,
-        rule,
-      }));
-    });
-    compiledRules.set(rules.rules, known);
+  const known = compiledRules.get(rules.rules);
+  if (known) {
+    return known;
   }
-  return known;
+  // A rule holds its folder by the path it names and by where that path
+  // really is: a path read through a link (`/tmp` on macOS is
+  // `/private/tmp`) meets the same rule either way. Each at its own depth,
+  // so a rule named deep through a link that leads somewhere shallow (into
+  // or above the app's own data) holds what it leads to only as deep as it
+  // really is, and a deeper rule there still decides.
+  const rootsOf = (rulePath: string) => {
+    const spelled = withoutTrailingDots(
+      withoutDataVolume(path.resolve(rulePath)),
+    );
+    return [
+      ...new Set([
+        fold(spelled),
+        fold(realHostPath(spelled)),
+        fold(windowsOpenedPath(spelled)),
+      ]),
+    ];
+  };
+  const heldAt = (root: string, rule: Rule): HeldRule => ({
+    depth: root.split(path.sep).filter(Boolean).length,
+    prefix: root.endsWith(path.sep) ? root : `${root}${path.sep}`,
+    root,
+    rule,
+  });
+  const held: HeldRule[] = [];
+  const deleted: DeletedRules = new Map();
+  // A chat's folder is never a link, so only what holds it is resolved.
+  const foldersOf = memo(rootsOf);
+  for (const rule of rules.rules) {
+    if (rule.deletedChat === undefined) {
+      held.push(...rootsOf(rule.path).map((root) => heldAt(root, rule)));
+      continue;
+    }
+    for (const folder of foldersOf(path.dirname(rule.path))) {
+      const chats = deleted.get(folder) ?? new Map<string, HeldRule>();
+      const root = path.join(folder, rule.deletedChat);
+      deleted.set(folder, chats.set(rule.deletedChat, heldAt(root, rule)));
+    }
+  }
+  const made = { deleted, held };
+  compiledRules.set(rules.rules, made);
+  return made;
+}
+
+/** The rule of the deleted chat whose folder `target` is or is in, if any. */
+function deletedHolding(
+  deleted: DeletedRules,
+  target: string,
+): HeldRule | undefined {
+  for (const [folder, chats] of deleted) {
+    if (target.startsWith(`${folder}${path.sep}`)) {
+      const [name = ""] = target.slice(folder.length + 1).split(path.sep, 1);
+      const found = chats.get(name);
+      if (found) {
+        return found;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The deleted chats whose folders are directly in `folder`. A listing of it
+ * leaves them out, since a chat's folder is named by the words that began it.
+ */
+export function deletedChatsIn(
+  rules: Rules,
+  folder: string,
+): ReadonlyMap<string, unknown> | undefined {
+  return compiled(rules).deleted.get(fold(comparable(folder)));
 }
 
 /**

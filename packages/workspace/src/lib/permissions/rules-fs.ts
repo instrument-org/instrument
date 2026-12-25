@@ -27,6 +27,7 @@ import {
 } from "./macos";
 import { isClosedDiskRoot } from "../disk-root";
 import {
+  deletedChatsIn,
   folderToAskFor,
   holdsAppData,
   newHomeFolder,
@@ -368,7 +369,7 @@ async function hiddenEntriesIn(folder: string): Promise<string[]> {
  * Wrap a folder mount so the rules decide what in it the agent may read and
  * change. File contents are reads and listings are lists, which a listed
  * place allows; stat and exists answer, so a listing of the folder around a
- * closed one still shows it. Paths arrive
+ * closed one still shows it, but for a deleted chat's. Paths arrive
  * already resolved and relative to the mount, as `MountableFs` routes them.
  */
 export function rulesFs({
@@ -500,6 +501,18 @@ export function rulesFs({
       }
     }
   };
+  /** A listing of a folder, without the deleted chats in it. */
+  const withoutDeletedChats = (mountPath: string, listed: unknown) => {
+    const deleted = hostsOf(mountPath).flatMap(
+      (hostPath) => deletedChatsIn(rules, hostPath) ?? [],
+    );
+    return deleted.length === 0 || !Array.isArray(listed)
+      ? listed
+      : listed.filter((entry: string | { name: string }) => {
+          const name = typeof entry === "string" ? entry : entry.name;
+          return !deleted.some((chats) => chats.has(name));
+        });
+  };
   const reads = new Set([
     "readFile",
     "readFileBuffer",
@@ -596,9 +609,12 @@ export function rulesFs({
           const named = listings.count === 0;
           listings.count++;
           check("list", key, dir, named);
-          return named
-            ? macosRefused(dir, () => call(...args), { isListing: true })
-            : call(...args);
+          return withoutDeletedChats(
+            dir,
+            await (named
+              ? macosRefused(dir, () => call(...args), { isListing: true })
+              : call(...args)),
+          );
         };
       }
       if (reads.has(key) || writes.has(key)) {

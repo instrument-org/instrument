@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execa } from "execa";
 import { Bash } from "just-bash";
 import {
@@ -31,6 +32,7 @@ import {
   seatbeltProfile,
   withNativeReach,
   launchNative,
+  mxcFilesystemPolicy,
   wrapNativeCommand,
 } from "./native-sandbox";
 import { RG_DISK_PATH } from "./ripgrep";
@@ -1333,6 +1335,174 @@ describe.each(SHAPES)("the app's data $name", (shape) => {
       expect(many).toEqual(two);
     });
   });
+});
+
+// Past what each native sandbox closes, a program still starts, and the
+// shell's own commands still leave every deleted chat out.
+describe("thousands of deleted chats", () => {
+  const paths = homeShaped(path.join("Library", "Application Support"));
+  useApp(paths);
+  // As long as an id can be, and with nothing alike in any two.
+  const deleted = Array.from({ length: 2000 }, (_, i) =>
+    ChatIdSchema.parse(
+      createHash("sha256").update(String(i)).digest("hex").slice(0, 63),
+    ),
+  );
+  const { chatsDir } = paths.data;
+  const said = (chat: string) => path.join(chatsDir, chat, "said.txt");
+  const [last, first] = [deleted[0], deleted.at(-1)].map(String);
+  for (const chat of deleted) {
+    for (const dir of [chatsDir, paths.workFolders]) {
+      mkdirSync(path.join(dir, chat));
+    }
+  }
+  const listed = path.basename(paths.otherRecord);
+  for (const chat of [last, first, listed].map(String)) {
+    writeFileSync(said(chat), "needle\n");
+  }
+  handDeletedChats(deleted);
+  const layout = layoutUnder(paths, {});
+  const reach = nativeReachFor(layout.rules, layout);
+  handDeletedChats([DELETED_CHAT]);
+  const listedChats = [DELETED_CHAT, "2026-10-13-chat", listed].toSorted();
+
+  it.runIf(seatbeltAvailable())(
+    "a program starts, closed to the ones deleted last",
+    async () => {
+      const cases = [
+        ["reads a listed chat's", `cat '${said(listed)}'`, 0],
+        ["refuses the last deleted", `cat '${said(String(last))}'`, 1],
+        [
+          "reads the one deleted before all of them",
+          `cat '${said(String(first))}'`,
+          0,
+        ],
+      ] as const;
+      expect(await nativeExits(reach, cases)).toEqual(expectedExits(cases));
+    },
+  );
+
+  // bubblewrap refuses more than 9,000, the program's own among them.
+  it.runIf(nativeSandboxed)("bubblewrap's arguments leave room", () => {
+    const args = bwrapArgs(reach);
+    expect(args.length).toBeLessThan(3000);
+    expect(args).toContain(path.join(chatsDir, String(last)));
+    expect(args).not.toContain(path.join(chatsDir, String(first)));
+  });
+
+  it("Windows' policy names the ones deleted last", () => {
+    const { deniedPaths } = mxcFilesystemPolicy(reach);
+    expect(deniedPaths.length).toBeLessThan(400);
+    expect(deniedPaths).toContain(path.join(chatsDir, String(last)));
+    expect(deniedPaths).not.toContain(path.join(chatsDir, String(first)));
+  });
+
+  it("the shell lists, finds and reads none of them", async () => {
+    const bash = new Bash({
+      customCommands: [createDuCommand({ layout })],
+      cwd: layout.chat.shellRoot,
+      fs: await buildBashFs(layout, { maxFileReadSize: 1024 * 1024 }),
+    });
+    const run = async (script: string) => {
+      const { stderr, stdout } = await bash.exec(
+        `cd '${shellPath(chatsDir)}' && ${script}`,
+      );
+      expect(stderr).toBe("");
+      return stdout.trim().split("\n").toSorted();
+    };
+    expect(await run("ls")).toEqual(listedChats);
+    expect(await run(`ls '${shellPath(paths.workFolders)}'`)).toEqual(
+      listedChats,
+    );
+    expect(await run("cat */said.txt")).toEqual(["needle"]);
+    expect(await run("grep -rl needle .")).toEqual([`${listed}/said.txt`]);
+    expect(
+      (await run("du .")).filter((line) => line.includes(String(last))),
+    ).toEqual([]);
+    const { stdout } = await bash.exec(
+      `cat '${shellPath(said(String(first)))}'`,
+    );
+    expect(stdout).toBe("");
+  });
+
+  const searches = [
+    { cwd: chatsDir, name: "standing in every chat's folder", search: [] },
+    { cwd: paths.work, name: "naming it", search: [chatsDir] },
+    {
+      cwd: paths.work,
+      name: "naming a folder around it",
+      search: [paths.home],
+    },
+    {
+      cwd: path.join(chatsDir, String(first)),
+      inDeleted: true,
+      name: "standing in one of them",
+      search: [],
+    },
+  ];
+  const globbed = (search: string[], cwd: string, sandboxed: boolean) => {
+    const searched = withAppDataLeftOut(
+      ["-uuu", "-l", "needle", ...search],
+      layout,
+      cwd,
+      { sandboxed },
+    );
+    if ("error" in searched) {
+      throw new Error(searched.error);
+    }
+    return ["--no-config", "--path-separator=/", ...searched.args];
+  };
+
+  // A Windows command line has room for the names of the ones deleted last
+  // only (`DELETED_CHATS_TOGETHER` in `rg.ts`).
+  const searched = (
+    process.platform === "win32" ? [String(first), listed] : [listed]
+  )
+    .map(said)
+    .toSorted();
+  it.each(searches)(
+    "rg searches past them, $name",
+    async ({ cwd, inDeleted, search }) => {
+      const { stderr, stdout } = await execa(
+        RG_DISK_PATH,
+        globbed(search, cwd, false),
+        { cwd, reject: false, stdin: "ignore" },
+      );
+      expect(stderr).toMatch(inDeleted ? /^rg: No files were searched/ : /^$/);
+      expect(
+        stdout
+          .split("\n")
+          .filter(Boolean)
+          .map((found) => path.resolve(cwd, found))
+          .toSorted(),
+      ).toEqual(inDeleted ? [] : searched);
+    },
+  );
+
+  // Every one it met would fail the search with exit 2, and it stops at the
+  // app's own folder on the way down from the home folder.
+  it.runIf(seatbeltAvailable() || bwrapAvailable())(
+    "rg held by the sandbox meets none of them, and names them only where it would",
+    async () => {
+      const spawned = wrapNativeCommand(
+        RG_DISK_PATH,
+        globbed([], chatsDir, true),
+        reach,
+      );
+      const { exitCode, stdout } = await execa(
+        spawned.file,
+        launchNative(spawned, { env: {} }).args,
+        { cwd: chatsDir, reject: false, stdin: "ignore" },
+      );
+      expect({ exitCode, stdout }).toEqual({
+        exitCode: 0,
+        stdout: `${listed}/said.txt`,
+      });
+      expect(globbed([paths.home], paths.work, true).join(" ")).not.toContain(
+        String(last),
+      );
+    },
+  );
 });
 
 describe("the app's own data in a temp folder, which a link leads to", () => {

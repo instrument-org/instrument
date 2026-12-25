@@ -33,6 +33,8 @@ export type SeqsRead = Readonly<Record<string, number>>;
 export interface MadeOver {
   /** When the standing `archived` line was made, where there was one. */
   archivedAt?: Date | undefined;
+  /** When it was made, which a purge does not say. Only ever for sorting. */
+  at?: Date | undefined;
   read: SeqsRead;
 }
 
@@ -57,6 +59,19 @@ export function isDeleted(
 ): boolean {
   const deletes = [...(deletion?.deletes ? [deletion.deletes] : []), ...purges];
   return deletion !== undefined && holds(deletion, deletes);
+}
+
+/**
+ * When a deleted chat was deleted, by its newest `delete`, in ms: 0 where
+ * only a purge says it was, and null for a chat that is not deleted.
+ */
+export function deletedAt(
+  session: Pick<FoldedSession, "deletion">,
+  purges: readonly MadeOver[] = [],
+): null | number {
+  return isDeleted(session, purges)
+    ? (session.deletion?.deletes?.at?.getTime() ?? 0)
+    : null;
 }
 
 /**
@@ -96,18 +111,19 @@ function holds(
 export function madeOverAll(deletes: readonly MadeOver[]): MadeOver {
   const read: Record<string, number> = {};
   let archivedAt: Date | undefined;
+  let at: Date | undefined;
   for (const each of deletes) {
     for (const [stem, seq] of Object.entries(each.read)) {
       read[stem] = Math.max(read[stem] ?? seq, seq);
     }
-    if (
-      each.archivedAt !== undefined &&
-      (archivedAt === undefined || each.archivedAt > archivedAt)
-    ) {
-      archivedAt = each.archivedAt;
-    }
+    archivedAt = later(archivedAt, each.archivedAt);
+    at = later(at, each.at);
   }
-  return { archivedAt, read };
+  return { archivedAt, at, read };
+}
+
+function later(a: Date | undefined, b: Date | undefined): Date | undefined {
+  return a === undefined || (b !== undefined && b > a) ? b : a;
 }
 
 /** What a `delete` in a log had read: the other logs as it says, and its own up to it. */

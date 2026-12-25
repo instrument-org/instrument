@@ -12,7 +12,7 @@ import {
 import { getWorkspaceConfig } from "../workspace-config";
 import { appEnv, depthOf, resolveReal, spellings, toolCaches } from "./host";
 import { probeSandbox, type ProbeResult } from "./probe";
-import { type NativeReach, reachesSshKeys } from "./reach";
+import { closingAtMost, type NativeReach, reachesSshKeys } from "./reach";
 import { RUN_TAG_PLACEHOLDER, runTagFor } from "./seatbelt-refusals";
 
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
@@ -23,6 +23,17 @@ const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
  * administrator, so the folder as a whole is open.
  */
 const DEVICES = "/dev";
+
+/**
+ * How many deleted chats a profile closes. Seatbelt refuses a profile whose
+ * data passes 65,535 bytes, and with it every native command: at about 900
+ * chats with the longest names there are, or half that where the home folder
+ * is reached through a link, which spells each chat's two folders twice.
+ */
+const DELETED_CHATS_CLOSED = 300;
+
+/** The longest pattern a profile is given, in bytes: Seatbelt refuses a string of 1,024. */
+const PATTERN_BYTES = 1000;
 
 /**
  * A Seatbelt profile from the rules. Allow-by-default keeps every system
@@ -40,7 +51,8 @@ export function seatbeltProfile(
   /** The ssh-agent's socket the app was started with, if any. */
   agentSocket = appEnv.SSH_AUTH_SOCK,
 ): string {
-  const { home, rules, dangerouslyAllowEveryFolder } = reach.rules;
+  const { home, dangerouslyAllowEveryFolder } = reach.rules;
+  const rules = closingAtMost(DELETED_CHATS_CLOSED, reach.rules.rules);
   const entries: {
     depth: number;
     /** The folder the entry opens, for an allow. */
@@ -86,7 +98,16 @@ export function seatbeltProfile(
     !listed && inListed(spelled)
       ? [`(${verdict} file-read-data file-read-metadata ${filter})`]
       : [];
+  /** The deleted chats by the folder theirs are in, closed together below. */
+  const deletedIn = new Map<string, { chats: string[]; rank: number }>();
   for (const rule of rules) {
+    if (rule.deletedChat !== undefined) {
+      const folder = path.dirname(rule.path);
+      const held = deletedIn.get(folder) ?? { chats: [], rank: ruleRank(rule) };
+      held.chats.push(rule.deletedChat);
+      deletedIn.set(folder, held);
+      continue;
+    }
     const level = levelAllowingEveryFolder(
       rule.level,
       rule,
@@ -145,6 +166,18 @@ export function seatbeltProfile(
           rank: ruleRank(rule),
           text,
         })),
+      ),
+    );
+  }
+  for (const [folder, { chats, rank }] of deletedIn) {
+    entries.push(
+      ...spellings(folder).flatMap((spelled) =>
+        foldersIn(spelled, chats).flatMap((filter) =>
+          [
+            `(deny file-read* file-write* network-outbound ${filter})`,
+            ...alike("deny", filter, spelled),
+          ].map((text) => ({ depth: depthOf(spelled) + 1, rank, text })),
+        ),
       ),
     );
   }
@@ -214,7 +247,14 @@ export function seatbeltProfile(
       rule,
       dangerouslyAllowEveryFolder,
     );
-    if (level === "allow" || level === "readOnly" || rule.dotEntries) {
+    if (
+      level === "allow" ||
+      level === "readOnly" ||
+      rule.dotEntries ||
+      // The folders above it are those above the last one beside it.
+      (rule.deletedChat !== undefined &&
+        closedAbove.has(path.dirname(rule.path)))
+    ) {
       continue;
     }
     for (const spelled of spellings(rule.path)) {
@@ -325,6 +365,35 @@ export function seatbeltProfile(
     "(allow signal (signal-number 0))",
   );
   return ["(version 1)", "(allow default)", ...texts.map(tagged)].join("\n");
+}
+
+/**
+ * Filters for the folders of these names in `folder` and all they hold, many
+ * to a pattern, since a profile with a filter for each takes most of a second
+ * to compile at a few hundred.
+ */
+function foldersIn(folder: string, names: readonly string[]): string[] {
+  const pattern = (held: readonly string[]) =>
+    `(regex #"^${regexEscape(folder)}/(${held.join("|")})(/|$)")`;
+  const patterns: string[] = [];
+  let held: string[] = [];
+  for (const name of names) {
+    const escaped = regexEscape(name);
+    // A quote ends a pattern whatever is written before it.
+    if (
+      folder.includes('"') ||
+      Buffer.byteLength(pattern([escaped])) > PATTERN_BYTES
+    ) {
+      patterns.push(`(subpath ${sbplString(path.join(folder, name))})`);
+      continue;
+    }
+    if (Buffer.byteLength(pattern([...held, escaped])) > PATTERN_BYTES) {
+      patterns.push(pattern(held));
+      held = [];
+    }
+    held.push(escaped);
+  }
+  return held.length > 0 ? [...patterns, pattern(held)] : patterns;
 }
 
 /**

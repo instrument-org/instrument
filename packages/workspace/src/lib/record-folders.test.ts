@@ -551,7 +551,7 @@ describe("a deleted chat", () => {
 
   it("is judged from its files again only once they or its purges change", async () => {
     const { dir, kept } = await oneOfTwoDeleted();
-    const rows = new Map<string, { isDeleted: boolean; stamp: string }>();
+    const rows = new Map<string, { deletedAt: null | number; stamp: string }>();
     const keeps = {
       keep: (judged: Parameters<KeptDeletions["keep"]>[0]) => {
         for (const { session, ...row } of judged) {
@@ -565,7 +565,10 @@ describe("a deleted chat", () => {
 
     // The kept answers turned round, so an answer read from them shows.
     for (const [session, row] of rows) {
-      rows.set(session, { ...row, isDeleted: !row.isDeleted });
+      rows.set(session, {
+        ...row,
+        deletedAt: row.deletedAt === null ? 0 : null,
+      });
     }
     await loadChatIndex(undefined, { kept: keeps });
     expect(chatIds()).toEqual([DELETED]);
@@ -579,6 +582,22 @@ describe("a deleted chat", () => {
     await purgeChat(devices(), kept);
     await readPurgesAgain();
     expect(await chatsToJudgeAgain()).toEqual([kept]);
+  });
+
+  it("comes after one deleted since by its last delete, and one only purged comes last", async () => {
+    const purged = await makeChat("2026-10-30-garden");
+    const once = await makeChat("2026-10-30-shed", StoreId.newSessionId());
+    const often = await makeChat("2026-10-30-fence", StoreId.newSessionId());
+    await purgeChat(devices(), purged);
+    await markChat(chatDir(once), "delete", { at: new Date("2026-11-02") });
+    // Each in a log of its own, and the newest is neither the first nor the
+    // last of them by name.
+    for (const day of ["2026-10-31", "2026-11-01", "2026-11-03"]) {
+      await markChat(chatDir(often), "delete", { at: new Date(day) });
+    }
+    await loadChatIndex();
+
+    expect(deletedChats()).toEqual([often, once, purged]);
   });
 
   it("is one another computer purged, whose id no new chat takes", async () => {

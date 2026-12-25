@@ -15,6 +15,7 @@ import {
   HANDOFF_NOTES_FOLDER_NAME,
   MEMORY_FOLDER_NAME,
 } from "../constants";
+import { type ChatId } from "../schemas/chat-id";
 import { type MountedFolder } from "../schemas/mounted-folder";
 import { type Listings, ruleRefusal, rulesFs } from "./permissions/rules-fs";
 import { shellPath } from "./shell-path";
@@ -988,6 +989,7 @@ function layoutRules(
       [config.chatsDir, config.workFoldersDir].map(
         (dir): Rule => ({
           appData: true,
+          deletedChat: chat,
           ...(hostPathWithin(workspaceData, dir) !== null && {
             workspaceData: true,
           }),
@@ -1069,18 +1071,30 @@ function layoutRules(
  * The app's own data as a walk meets it, each folder where it really is:
  * the folders closed to the agent (`closed`), and the folders and files in
  * them its rules open again (`open`: the chat's work folder, what it was
- * sent, its handoff notes, the skills, the runtime's own folders).
+ * sent, its handoff notes, the skills, the runtime's own folders). The
+ * deleted chats, closed too and with nothing open in them, are by the folder
+ * their own are in (`deleted`), since there can be thousands.
  * A walk the app runs for the agent with nothing else to hold it (`du`'s,
  * and `rg`'s on Windows) leaves out a path whose deepest holder is closed,
  * and goes on through it to what is open.
  */
 export function appDataBounds(layout: Pick<WorkspaceFsLayout, "rules">): {
   closed: string[];
+  deleted: Map<string, ChatId[]>;
   open: string[];
 } {
   const closed = layout.rules.rules
-    .filter((rule) => rule.appData)
+    .filter((rule) => rule.appData && rule.deletedChat === undefined)
     .map((rule) => realHostPath(rule.path));
+  const deletedIn = new Map<string, ChatId[]>();
+  for (const { deletedChat, path } of layout.rules.rules) {
+    if (deletedChat !== undefined) {
+      const folder = nodePath.dirname(path);
+      const chats = deletedIn.get(folder) ?? [];
+      chats.push(deletedChat);
+      deletedIn.set(folder, chats);
+    }
+  }
   const open = layout.rules.rules
     .filter(
       (rule) =>
@@ -1096,7 +1110,13 @@ export function appDataBounds(layout: Pick<WorkspaceFsLayout, "rules">): {
           hostPathWithin(opened, folder) === null,
       ),
     );
-  return { closed: [...new Set(closed)], open: [...new Set(open)] };
+  return {
+    closed: [...new Set(closed)],
+    deleted: new Map(
+      [...deletedIn].map(([folder, chats]) => [realHostPath(folder), chats]),
+    ),
+    open: [...new Set(open)],
+  };
 }
 
 /** The layout's mounts with every one inside another left to the outer. */

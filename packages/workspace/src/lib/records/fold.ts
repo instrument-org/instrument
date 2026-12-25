@@ -684,6 +684,7 @@ export class ChatFold {
       case "delete":
         session.deletes.push({
           archivedAt: record.archived.at,
+          at: record.at,
           read: readByDelete(record, stem),
         });
         if (record.archived.wrote) {

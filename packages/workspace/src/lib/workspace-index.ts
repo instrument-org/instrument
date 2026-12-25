@@ -218,10 +218,10 @@ export function keptDeletions(file: string): KeptDeletions {
         // One transaction, for a first launch that keeps every chat's.
         database.exec("BEGIN");
         try {
-          for (const { isDeleted, session, stamp } of judged) {
+          for (const { deletedAt, session, stamp } of judged) {
             write
               .get(DELETIONS_TABLE)
-              ?.run(session, stamp, JSON.stringify(isDeleted));
+              ?.run(session, stamp, JSON.stringify(deletedAt));
           }
           database.exec("COMMIT");
         } catch (error) {
@@ -236,10 +236,15 @@ export function keptDeletions(file: string): KeptDeletions {
       const row = guarded(() =>
         indexTables(file)?.read.get(DELETIONS_TABLE)?.get(session),
       );
-      return typeof row?.stamp === "string" &&
-        (row.value === "true" || row.value === "false")
-        ? { isDeleted: row.value === "true", stamp: row.stamp }
-        : undefined;
+      if (typeof row?.stamp !== "string" || typeof row.value !== "string") {
+        return undefined;
+      }
+      const at = Number(row.value);
+      return row.value === "null"
+        ? { deletedAt: null, stamp: row.stamp }
+        : Number.isInteger(at)
+          ? { deletedAt: at, stamp: row.stamp }
+          : undefined;
     },
   };
 }

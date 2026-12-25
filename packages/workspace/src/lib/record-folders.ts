@@ -56,8 +56,8 @@ type NotHereYet = typeof NOT_HERE_YET;
 interface Index {
   /** Each chat's one session, by its id. */
   chats: Map<ChatId, StoreId.Session>;
-  /** Each deleted chat's one session, by its id. */
-  deleted: Map<ChatId, StoreId.Session>;
+  /** Each deleted chat's one session and when it was deleted (`deletedAt`), by its id. */
+  deleted: Map<ChatId, { at: number; session: StoreId.Session }>;
   /** Every purge the devices folder had when last read. */
   purges: Purges;
   root: string;
@@ -80,14 +80,18 @@ function emptyIndex(root: string, purges: Purges = NO_PURGES): Index {
   };
 }
 
-/** Whether each chat is deleted, kept across launches by its session with what it was read from. */
+/** When each chat was deleted, null for one that is not, kept across launches by its session with what it was read from. */
 export interface KeptDeletions {
   keep: (
-    judged: { isDeleted: boolean; session: StoreId.Session; stamp: string }[],
+    judged: {
+      deletedAt: null | number;
+      session: StoreId.Session;
+      stamp: string;
+    }[],
   ) => void;
   read: (
     session: StoreId.Session,
-  ) => { isDeleted: boolean; stamp: string } | undefined;
+  ) => { deletedAt: null | number; stamp: string } | undefined;
 }
 
 /**
@@ -174,9 +178,14 @@ export function chatIds(): ChatId[] {
   return [...read().chats.keys()];
 }
 
-/** Every deleted chat's id, whose folders are still here. */
+/** Every deleted chat's id, whose folders are still here, the last deleted first. */
 export function deletedChats(): readonly ChatId[] {
-  return handedDeleted ?? [...read().deleted.keys()];
+  return (
+    handedDeleted ??
+    [...read().deleted]
+      .toSorted(([, a], [, b]) => b.at - a.at)
+      .map(([id]) => id)
+  );
 }
 
 /** Whether an id is a deleted chat's. */
@@ -317,12 +326,12 @@ async function judgeAll(
     const stamp = await judgedStamp(judgedIn(known, chat, session));
     const answer = kept?.read(session);
     if (stamp !== undefined && answer?.stamp === stamp) {
-      indexAs(known, chat, session, answer.isDeleted, stamp);
+      indexAs(known, chat, session, answer.deletedAt, stamp);
       return;
     }
     const judged = await judge(known, chat, session, stamp);
     if (stamp !== undefined && judged !== undefined) {
-      judgedNow.push({ isDeleted: judged, session, stamp });
+      judgedNow.push({ deletedAt: judged, session, stamp });
     }
   });
   kept?.keep(judgedNow);
@@ -335,27 +344,27 @@ function judgedIn(known: Index, chat: ChatId, session: StoreId.Session) {
 
 /**
  * Judges a chat from its files and puts it where the answer says, with the
- * listed ones where a file of it could not be read, which is answered
- * undefined.
+ * listed ones where a file of it could not be read. Answers as `judgeChat`
+ * does.
  */
 async function judge(
   known: Index,
   chat: ChatId,
   session: StoreId.Session,
   stamp: string | undefined,
-): Promise<boolean | undefined> {
-  const isDeleted = await judgeChat(judgedIn(known, chat, session));
+): Promise<null | number | undefined> {
+  const deletedAt = await judgeChat(judgedIn(known, chat, session));
   // Not a chat that went while its files were read.
   if (known.chats.has(chat) || known.deleted.has(chat)) {
     indexAs(
       known,
       chat,
       session,
-      isDeleted ?? false,
-      isDeleted === undefined ? undefined : stamp,
+      deletedAt ?? null,
+      deletedAt === undefined ? undefined : stamp,
     );
   }
-  return isDeleted;
+  return deletedAt;
 }
 
 /** Puts a chat among the listed ones or the deleted. */
@@ -363,16 +372,16 @@ function indexAs(
   known: Index,
   chat: ChatId,
   session: StoreId.Session,
-  isDeleted: boolean,
+  deletedAt: null | number,
   stamp?: string,
 ): void {
-  if (isDeleted) {
-    known.chats.delete(chat);
-    known.sessions.delete(session);
-    known.deleted.set(chat, session);
-  } else {
+  if (deletedAt === null) {
     known.deleted.delete(chat);
     add(known, chat, session);
+  } else {
+    known.chats.delete(chat);
+    known.sessions.delete(session);
+    known.deleted.set(chat, { at: deletedAt, session });
   }
   if (stamp === undefined) {
     known.stamps.delete(chat);
@@ -388,7 +397,7 @@ function indexAs(
  */
 export async function judgeChatAgain(chat: ChatId): Promise<boolean> {
   const known = read();
-  const session = known.chats.get(chat) ?? known.deleted.get(chat);
+  const session = known.chats.get(chat) ?? known.deleted.get(chat)?.session;
   if (session === undefined) {
     return false;
   }
@@ -401,7 +410,10 @@ export async function judgeChatAgain(chat: ChatId): Promise<boolean> {
 export async function chatsToJudgeAgain(): Promise<ChatId[]> {
   const known = read();
   const changed: ChatId[] = [];
-  for (const [chat, session] of [...known.chats, ...known.deleted]) {
+  const deleted = [...known.deleted].map(
+    ([chat, { session }]) => [chat, session] as const,
+  );
+  for (const [chat, session] of [...known.chats, ...deleted]) {
     const stamp = await judgedStamp(judgedIn(known, chat, session));
     if (stamp !== undefined && stamp !== known.stamps.get(chat)) {
       changed.push(chat);
@@ -430,7 +442,7 @@ export function handChat(chat: { dir: ChatDir; id: ChatId }): void {
   (handed ??= new Map()).set(chat.id, chat.dir);
 }
 
-/** Takes the deleted chats as another process has them, for `deletedChats` to answer. */
+/** Takes the deleted chats as another process has them, in its order, for `deletedChats` to answer. */
 export function handDeletedChats(deleted: readonly ChatId[]): void {
   handedDeleted = deleted;
 }
@@ -737,9 +749,9 @@ function discover(known: Index, id: ChatId): ChatId | undefined {
   if (sessionId === undefined) {
     return undefined;
   }
-  const isDeleted = judgeChatNow(judgedIn(known, id, sessionId)) ?? false;
-  indexAs(known, id, sessionId, isDeleted);
-  return isDeleted ? undefined : id;
+  const deletedAt = judgeChatNow(judgedIn(known, id, sessionId)) ?? null;
+  indexAs(known, id, sessionId, deletedAt);
+  return deletedAt === null ? id : undefined;
 }
 
 function folderOf(id: ChatId): ChatDir {

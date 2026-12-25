@@ -323,22 +323,32 @@ describe("indexedByRecords", () => {
 });
 
 describe("keptDeletions", () => {
-  const judged = { isDeleted: true, session: SESSION, stamp: "as read" };
+  const judged = {
+    deletedAt: 1_770_000_000_000,
+    session: SESSION,
+    stamp: "as read",
+  };
 
   it("answers at the next launch, before the workspace's config says where", async () => {
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       workspaceDbFile: undefined,
     });
-    keptDeletions(databaseFile).keep([judged]);
+    keptDeletions(databaseFile).keep([
+      judged,
+      { ...judged, deletedAt: null, session: OTHER_SESSION },
+    ]);
     closeWorkspaceDb();
 
-    const { isDeleted, stamp } = judged;
+    const { deletedAt, stamp } = judged;
     expect(keptDeletions(databaseFile).read(SESSION)).toEqual({
-      isDeleted,
+      deletedAt,
       stamp,
     });
-    expect(keptDeletions(databaseFile).read(OTHER_SESSION)).toBeUndefined();
+    expect(keptDeletions(databaseFile).read(OTHER_SESSION)).toEqual({
+      deletedAt: null,
+      stamp,
+    });
   });
 
   it("keeps none of them where one could not be kept, and goes on", async () => {

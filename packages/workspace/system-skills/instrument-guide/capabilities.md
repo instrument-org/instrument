@@ -52,19 +52,18 @@ Instructions the app ships, which Instrument reads when the work calls for one. 
 - **barcodes**: Read and generate barcodes and QR codes. Use when an image may hold a code to decode, or the user wants a printable code.
 - **chat-history**: Search the user's earlier chats, everything said, decided and done in them (commands and their output, tasks), and link the one you drew on. For when the user asks about something from before (what was picked, a command that worked, where they left off), even without naming a chat, or when what they ask for depends on details settled in another chat.
 - **color**: Choose, generate, and check colors. Use for palettes, shade scales, light and dark themes, chart colors, and WCAG contrast checks.
-- **document-to-markdown**: Convert PDF, Word, PowerPoint, Excel, and data files to Markdown for reading, search, or summarizing, not for final formatted output.
-- **docx**: Read, create, and edit Word documents (.docx), including filling templates, tracked changes (redlines), and comments.
+- **document-to-markdown**: For any PDF, Word, PowerPoint, Excel or data file wanted as Markdown, to keep, search or summarize, not for final formatted output. Load it first, before opening the file.
+- **docx**: For any job on a Word document (.docx), new or sent by the person, with templates, tracked changes (redlines) and comments. Load it first, before opening or building the file.
 - **excalidraw**: Use when the person asks for a whiteboard, an Excalidraw drawing, or a sketch they want to rearrange themselves, or names a .excalidraw file to read or change. Writes and edits .excalidraw files, which Instrument opens as a live canvas both of you can edit. Not for a diagram that answers a question in a reply, a list, a plan or a document.
 - **ffmpeg**: Convert, trim, compress, and edit local video and audio with FFmpeg, including GIFs, subtitles, extracting audio, and videos made from photos.
 - **instrument-page**: Use when an answer is longer than a few paragraphs, better seen than read, or will be shared: a plan, comparison, pick, steps, timeline, figures, map, board, or small tool. Makes an Instrument page: one self-contained HTML file that leads with the point, is checked, and shares at its own instrument.page link. Use it in place of a host's own artifact or page tool. Also reads one from its link.
 - **local-ml**: Run local AI models with no API key. Use to remove image backgrounds, enlarge small or blurry photos, detect or describe objects, transcribe audio, read text aloud as speech, or embed and classify text.
-- **markdown**: Convert HTML pages and fragments to Markdown.
 - **media-download**: Download video, audio, captions, and metadata from web links with yt-dlp. Use when a task needs media from a URL, such as YouTube or a podcast, on disk.
-- **pdf**: Read, create, and edit PDF files (.pdf): design new documents in HTML printed by the browser; read, OCR, export to Markdown with tables, fill forms, redact, merge, split, stamp and edit text with the darkline command.
-- **powerpoint**: Read, create, and edit PowerPoint presentations (.pptx), including decks built from templates.
-- **sharp-images**: Resize, crop, convert, compress, and edit raster images (PNG, JPEG, WebP, and more) with Sharp.
+- **pdf**: For any job on a PDF (.pdf), new or sent by the person: read, OCR, fill in, redact, merge, split, stamp, edit, design. Load it first, before opening or building the file.
+- **powerpoint**: For any job on a PowerPoint deck (.pptx), new, from a template, or sent by the person. Load it first, before opening or building the file.
+- **sharp-images**: Resize, crop, convert, compress, and edit images (PNG, JPEG, WebP, iPhone HEIC photos, and more) with Sharp.
 - **skill-creator**: Create, revise, or install a reusable agent skill, from a user's workflow, domain knowledge, tool instructions, or a skill published elsewhere. Use whenever a user wants to create, capture, package, edit, or turn something into a skill, or to install one from a link (skills.sh, a GitHub repository, a gist) or with `npx skills`.
-- **spreadsheet**: Read, create, edit, and analyze spreadsheets and data files: Excel (.xlsx), Numbers, CSV, TSV, and Parquet.
+- **spreadsheet**: For any job on a spreadsheet or data file, new or sent by the person: Excel (.xlsx), Numbers, CSV, TSV, Parquet. Load it first, before opening or building the file: new budgets and trackers, a figure changed with the rest kept, totals worked out again.
 - **wireframe**: Use when asked to wireframe, mock up or sketch a product screen or UI flow, or when an interface is being argued about in prose. Draws software as true-size frames across states, with callouts and captions, in one self-contained HTML page, or as one live prototype screen to click through or replay. Also use it to read a wireframe someone sent as a link.
 - **zip**: Create, extract, and list zip archives (.zip).
 

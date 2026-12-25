@@ -160,7 +160,7 @@ function outlook(
   return {
     apps: [
       {
-        authKind: "oauth",
+        authKind: connection.status === "needs-key" ? "bearer" : "oauth",
         connection: { ...connection, updatedAt: 1 },
         credentialOrigin: "https://graph.microsoft.com",
         endpoint: "https://graph.microsoft.com/v1.0",
@@ -745,7 +745,8 @@ describe("the card for one app", () => {
   });
 
   it("says an app with no sign-in is being tested, and offers nothing to press", async () => {
-    mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }));
+    const [app] = outlook({ status: "needs-sign-in" }).apps;
+    mocks.apps.mockResolvedValue({ apps: [{ ...app, authKind: "none" }] });
     renderCard(undefined, {
       kind: "none",
       name: "Outlook",
@@ -756,6 +757,29 @@ describe("the card for one app", () => {
     expect(await screen.findByText(/doesn’t need a sign-in/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Sign in/ })).toBeNull();
   });
+
+  it.each([
+    ["a key", "needs-key", "sign-in", "[Save]"],
+    ["a sign-in", "needs-sign-in", "key", "[Sign in]"],
+  ] as const)(
+    "asks for %s once the app is set up to take one",
+    async (_, status, kind, button) => {
+      mocks.apps.mockResolvedValue(outlook({ status }));
+      renderCard(undefined, {
+        kind,
+        name: "Outlook",
+        slug: "outlook",
+        state: "asked",
+      });
+
+      await waitFor(() => {
+        expect(reads()).toContain(button);
+      });
+      expect(screen.queryAllByLabelText("Outlook key")).toHaveLength(
+        status === "needs-key" ? 1 : 0,
+      );
+    },
+  );
 
   it("says nothing of an app asked for by its site and set up another way", () => {
     mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }));
@@ -1065,6 +1089,53 @@ describe("the card asking to send an app's saved key further", () => {
       ]);
     });
   });
+
+  it.each([
+    ["turned down", [UPLOADS], []],
+    ["not answered", undefined, ["Skip", "Allow"]],
+  ])(
+    "reads an address %s once the card up again is another row's alone",
+    async (_, declinedHosts, buttons) => {
+      mocks.apps.mockResolvedValue({
+        apps: [
+          ...shelfmark({
+            connection: { declinedHosts, status: "connected", updatedAt: 1 },
+          }).apps,
+          ...outlook({ status: "needs-sign-in" }).apps,
+        ],
+      });
+      mocks.signIn.mockResolvedValue(
+        asked({
+          apps: [{ name: "Outlook", slug: "outlook", standing: "waiting" }],
+        }),
+      );
+      renderCard(CHAT, {
+        apps: [
+          { kind: "sign-in", name: "Outlook", slug: "outlook", state: "asked" },
+          {
+            hosts: [UPLOADS],
+            kind: "key",
+            name: "Shelfmark",
+            slug: "shelfmark",
+            state: "asked",
+          },
+        ],
+      });
+
+      const line = await screen.findByText(/^Send your Shelfmark access token/);
+      await waitFor(() => {
+        expect(
+          [
+            ...(line.parentElement?.parentElement?.querySelectorAll("button") ??
+              []),
+          ].map((button) => button.textContent),
+        ).toEqual(buttons);
+      });
+      expect(screen.queryAllByText("Skipped")).toHaveLength(
+        buttons.length === 0 ? 1 : 0,
+      );
+    },
+  );
 
   it("says on another computer where it can be allowed, with only Not now", async () => {
     mocks.apps.mockResolvedValue(shelfmark());

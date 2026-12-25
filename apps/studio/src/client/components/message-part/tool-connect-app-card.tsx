@@ -113,8 +113,8 @@ export function ConnectAppCard({
 }: {
   /**
    * The rows as this computer last wrote them on the chat's sign-in, which
-   * keep the decline of a Grok plan's row and of an address's: neither is the
-   * app's connection.
+   * keep the decline of a Grok plan's row and of an address's: neither is how
+   * the app's connection stands.
    */
   asked?: SignInAsk["apps"];
   /** Whether the chat still waits on this card: not once it was answered or written past. */
@@ -130,13 +130,22 @@ export function ConnectAppCard({
   const signInsWaiting = useAtomValue(signInsWaitingAtom);
   const siteSignIns = useSiteSignIns();
   const plan = useGrokPlanRow(rows.some((row) => row.plan !== undefined));
-  const declinedOnCard = (row: Row) =>
-    asked?.some((app) => isSameRow(app, row) && app.standing === "declined") ??
-    false;
   const dismiss = useMutation(rpcClient.apps.dismiss.mutationOptions());
   const appWindow = useContext(WindowContext);
 
   const appOf = (slug: string) => findApp(apps.data, slug);
+  const wasDeclined = (row: Row) => {
+    const onCard = asked?.find((app) => isSameRow(app, row));
+    if (onCard !== undefined) {
+      return onCard.standing === "declined";
+    }
+    // Answering a row once the chat has moved on puts up a card of that row
+    // alone, so an address it leaves off is read from the app's connection.
+    const declined = appOf(row.slug)?.connection?.declinedHosts;
+    return (
+      isAddressRow(row) && row.hosts.every((host) => declined?.includes(host))
+    );
+  };
   const statuses = rows.map((row): RowStatus => {
     if (apps.data === undefined) {
       return "open";
@@ -146,10 +155,10 @@ export function ConnectAppCard({
       return "removed";
     }
     if (row.plan !== undefined) {
-      return plan.status(declinedOnCard(row));
+      return plan.status(wasDeclined(row));
     }
     if (isAddressRow(row)) {
-      return addressStatus(row, app, { declined: declinedOnCard(row) });
+      return addressStatus(row, app, { declined: wasDeclined(row) });
     }
     // Another try at a failed sign-in waits like any other.
     if (signInsWaiting.has(row.slug) && app.status !== "connected") {
@@ -460,25 +469,37 @@ function siteSignInLine(
 }
 
 /**
- * What a row asks for as its app stands. An app moved to its site since the
- * card asked signs in there, an app waiting on steps shows them, and a
- * local server asks to be allowed once its steps are done and for the key
- * it reads once it is allowed.
+ * What a row asks for as its app stands, which may be set up another way
+ * since the card asked: on its site it signs in there, and at an address it
+ * takes a sign-in, a key or nothing, by its setup. An app waiting on steps
+ * shows them, and a local server asks to be allowed once its steps are done
+ * and for the key it reads once it is allowed.
  */
 function kindNow(row: Row, app: ListedApp | undefined): Row["kind"] {
-  return app?.type === "web"
-    ? "web"
-    : app?.type === "cli"
-      ? app.givesSignIn
+  if (app === undefined) {
+    return row.kind;
+  }
+  if (app.type === "web") {
+    return "web";
+  }
+  if (app.type === "cli") {
+    return app.givesSignIn ? "run" : "steps";
+  }
+  if (app.status === "needs-steps") {
+    return "steps";
+  }
+  if (app.type === "mcp-local") {
+    return app.status === "needs-key"
+      ? "key"
+      : app.status === "needs-approval"
         ? "run"
-        : "steps"
-      : app?.status === "needs-steps"
-        ? "steps"
-        : app?.type === "mcp-local" && app.status === "needs-key"
-          ? "key"
-          : app?.type === "mcp-local" && app.status === "needs-approval"
-            ? "run"
-            : row.kind;
+        : row.kind;
+  }
+  return app.authKind === "oauth"
+    ? "sign-in"
+    : app.authKind === "none"
+      ? "none"
+      : "key";
 }
 
 /** What the person connected or allowed, once its card is answered. A press opens its page beside the chat. */
@@ -547,7 +568,7 @@ function rowLine(
       if (connection?.ended === "expired") {
         return "That sign-in timed out.";
       }
-      return row.kind === "none"
+      return kindNow(row, appOf(row.slug)) === "none"
         ? "This app doesn’t need a sign-in. Instrument is testing the connection."
         : undefined;
     }

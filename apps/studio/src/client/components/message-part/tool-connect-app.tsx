@@ -75,7 +75,11 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
   // The model wrote the reason for every app it named, so it is shown only
   // when each of them has a row: one the call could not ask for, or found
   // connected, is not on the card for the line to speak of.
-  const reason = rows.length === results.length ? part.input.reason : undefined;
+  const reason = results.every(({ slug }) =>
+    rows.some((row) => row.slug === slug),
+  )
+    ? part.input.reason
+    : undefined;
   if (chatId !== undefined) {
     // Which computer asked is not known yet: neither card, rather than
     // controls that might be the wrong computer's.
@@ -108,10 +112,18 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
       />
     );
   }
+  // An app's site worked beside it asks nothing of the person and says
+  // nothing of whether the app itself is connected.
+  const told = results.filter(
+    (result) => result.state !== "connected" || result.url === undefined,
+  );
+  if (told.length === 0) {
+    return null;
+  }
   return (
     <ChatBox className="overflow-hidden p-0">
       <ToolCardSection collapsedHeight={256}>
-        {results.map((result) => (
+        {told.map((result) => (
           <p
             className="text-[13px] leading-5 text-muted-foreground"
             key={result.slug}

@@ -757,6 +757,33 @@ describe("the card for one app", () => {
     expect(screen.queryByRole("button", { name: /Sign in/ })).toBeNull();
   });
 
+  it("says nothing of an app asked for by its site and set up another way", () => {
+    mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }));
+    const { container } = renderCard(undefined, {
+      name: "Outlook",
+      slug: "outlook",
+      state: "connected",
+      url: "https://outlook.office.com",
+    });
+    expect(container.textContent).toBe("");
+  });
+
+  it("keeps the reason on an app asked for together with its site", async () => {
+    mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }));
+    renderCard(undefined, {
+      apps: [
+        { kind: "sign-in", name: "Outlook", slug: "outlook", state: "asked" },
+        {
+          name: "Outlook",
+          slug: "outlook",
+          state: "connected",
+          url: "https://outlook.office.com",
+        },
+      ],
+    });
+    expect(await screen.findByText("So I can read your mail.")).toBeDefined();
+  });
+
   it("becomes a line once connected, which opens the app's page beside the chat", async () => {
     mocks.apps.mockResolvedValue({
       apps: [

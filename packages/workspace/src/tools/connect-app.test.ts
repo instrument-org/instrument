@@ -716,7 +716,10 @@ describe("connect_app for a service by its names", () => {
 
   it("gives a connected app's site with no card, and leaves the app as it is", async () => {
     await asana();
-    await recordConnection("asana", { status: "connected" });
+    await recordConnection("asana", {
+      manifestHash: (await loadApp("asana"))._unsafeUnwrap().manifestHash,
+      status: "connected",
+    });
     const lisbon = await chat();
 
     const output = await ask(lisbon, ["asana.site"]);
@@ -730,6 +733,85 @@ describe("connect_app for a service by its names", () => {
     `);
     expect(await openAsks(lisbon.chatId)).toEqual([]);
     expect((await loadApp("asana"))._unsafeUnwrap().manifest.type).toBe("mcp");
+  });
+
+  it.each([
+    ["needs-sign-in", undefined],
+    ["failed", "refused"],
+  ] as const)(
+    "never says an app that is %s stays connected, over its site",
+    async (status, ended) => {
+      await asana();
+      await recordConnection("asana", { connectedAt: 1, status: "connected" });
+      await recordConnection("asana", { ended, status });
+
+      const output = await ask(await chat(), ["asana.site"]);
+
+      expect(output).toEqual({
+        apps: [
+          {
+            name: "Asana",
+            notConnected: true,
+            slug: "asana",
+            state: "connected",
+            url: "https://app.asana.com",
+          },
+        ],
+      });
+      expect(
+        ConnectApp.toModelOutput({ input: INPUT, output, toolCallId: "1" }),
+      ).toEqual({
+        type: "text",
+        value:
+          "Asana itself is not connected on this computer and is left as it is. Its site is https://app.asana.com in a tab. Once it loads, record what you saw with `instrument app site asana signed-in` or `signed-out`; signed out, ask the user to sign in on the page. No card was shown.",
+      });
+    },
+  );
+
+  it.each([[["asana", "asana.site"]], [["asana.tools", "asana.site"]]])(
+    "asks for an app and gives its site beside it, moving nothing there: %j",
+    async (slugs) => {
+      const lisbon = await chat();
+      await ChatWrites.sites(lisbon.chatId, lisbon.sessionId, [
+        "app.asana.com",
+      ]);
+
+      const output = await ask(lisbon, slugs, undefined, ["asana.site"]);
+
+      expect(output).toMatchObject({
+        apps: [
+          { kind: "sign-in", slug: "asana", state: "asked" },
+          { notConnected: true, seen: true, url: "https://app.asana.com" },
+        ],
+      });
+      expect((await loadApp("asana"))._unsafeUnwrap().manifest.type).toBe(
+        "mcp",
+      );
+      expect(
+        ConnectApp.toModelOutput({ input: INPUT, output, toolCallId: "1" }),
+      ).toMatchInlineSnapshot(`
+        {
+          "type": "text",
+          "value": "One card asking the user to connect Asana (asana) is in the conversation, a row for each. Your turn ended on it. You are woken once, when every row is answered, with a note saying which apps they connected, as which account where it is known, and which they skipped. Do not poll, and do not test before the note.
+        - Asana itself is not connected on this computer and is left as it is. Its site is https://app.asana.com in a tab. The site is recorded as signed in: carry on there. The site has no row.",
+        }
+      `);
+    },
+  );
+
+  it("gives the site beside a connected app the same call names", async () => {
+    await asana();
+    await recordConnection("asana", {
+      manifestHash: (await loadApp("asana"))._unsafeUnwrap().manifestHash,
+      status: "connected",
+    });
+
+    expect(await ask(await chat(), ["asana", "asana.site"])).toMatchObject({
+      apps: [
+        { slug: "asana", state: "connected" },
+        { slug: "asana", state: "connected", url: "https://app.asana.com" },
+      ],
+    });
   });
 
   it("says how an app goes to a site the directory does not know", async () => {

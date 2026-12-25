@@ -203,7 +203,9 @@ const connectAppCapability = defineCapability({
             result.state === "failure" ||
             !apps.some(
               (each) =>
-                each.state === result.state && each.slug === result.slug,
+                each.state === result.state &&
+                each.slug === result.slug &&
+                each.url === result.url,
             )
           ) {
             apps.push(result);
@@ -470,7 +472,7 @@ interface LookedAt {
  * app, a command the app knows, a service the directory has, a way of an app
  * (`linear.api`), or its site (`linear.site`). What the call answers in its
  * place where there is nothing to ask for: what is wrong with the name, or
- * that the app is connected and its site is beside it.
+ * where the app's site is, beside the app.
  */
 async function toAskFor(
   requested: string,
@@ -505,7 +507,7 @@ async function toAskFor(
     return { slug: app.slug };
   }
   if (way === "site") {
-    return toSite(app, looked, signal);
+    return toSite(app, { beside, looked, signal });
   }
   const name = waySlug(app.slug, way);
   if ((await loadApp(name)).isOk()) {
@@ -575,15 +577,18 @@ async function setUpService(
 }
 
 /**
- * An app's site as a way to work it. One that has connected keeps what it has
- * and its site needs no card; one that never did moves there, once the chat
- * has looked at the site, so nothing of it is changed by a call that is then
- * refused.
+ * An app's site as a way to work it. One that has connected, or that the call
+ * asks for another way too (`beside`), keeps what it has and its site needs no
+ * card; one that never did moves there, once the chat has looked at the site,
+ * so nothing of it is changed by a call that is then refused.
  */
 async function toSite(
   app: AppInfo,
-  looked: LookedAt,
-  signal: AbortSignal,
+  {
+    beside,
+    looked,
+    signal,
+  }: { beside: boolean; looked: LookedAt; signal: AbortSignal },
 ): Promise<ConnectAppResult | { slug: string }> {
   const { manifest, manifestHash, name, slug } = app;
   if (manifest.type === "web") {
@@ -594,7 +599,7 @@ async function toSite(
   if (site === undefined) {
     return failure(`${slug}.site`, noSiteKnown(app, { unconnected }));
   }
-  if (!unconnected) {
+  if (beside || !unconnected) {
     if (looked.seenSignedIn) {
       await recordSiteSeen(slug, {
         by: "chat",
@@ -603,7 +608,16 @@ async function toSite(
         state: "signed-in",
       });
     }
-    return { name, slug, state: "connected", url: site.url };
+    return {
+      name,
+      ...(!isConnected(await readConnection(slug), manifestHash) && {
+        notConnected: true,
+      }),
+      ...(looked.seenSignedIn && { seen: true }),
+      slug,
+      state: "connected",
+      url: site.url,
+    };
   }
   const unseen = await notLookedAt(`${slug}.site`, site, looked);
   if (unseen !== undefined) {
@@ -767,11 +781,11 @@ function oneAppModelOutput(output: ConnectAppResult): ToolResultPart["output"] {
       type: "text",
       value: output.hosts
         ? `${keyGoesThere(output.name, output.hosts)} No card was shown. Send the request.`
-        : output.seen
-          ? `${output.name} is recorded as signed in on this computer; no card was shown. Carry on in its tab.${output.suggest ? ` ${suggestAppLine(output)}` : ""}`
-          : output.url === undefined
-            ? `${output.name} is already connected; no card was shown. Use it.`
-            : `${siteIsBeside(output.slug, output.name, output.url)} No card was shown.`,
+        : output.url !== undefined
+          ? `${siteIsBeside({ ...output, url: output.url })} No card was shown.`
+          : output.seen
+            ? `${output.name} is recorded as signed in on this computer; no card was shown. Carry on in its tab.${output.suggest ? ` ${suggestAppLine(output)}` : ""}`
+            : `${output.name} is already connected; no card was shown. Use it.`,
     };
   }
   switch (output.kind) {
@@ -846,11 +860,11 @@ function cardModelOutput(
       lines.push(
         result.hosts
           ? `- ${keyGoesThere(result.name, result.hosts)} It has no row.`
-          : result.seen
-            ? `- ${result.name} is recorded as signed in on this computer, so it has no row. Carry on in its tab.${result.suggest ? ` ${suggestAppLine(result)}` : ""}`
-            : result.url === undefined
-              ? `- ${result.name} is already connected, so it has no row. Use it.`
-              : `- ${siteIsBeside(result.slug, result.name, result.url)} It has no row.`,
+          : result.url !== undefined
+            ? `- ${siteIsBeside({ ...result, url: result.url })} The site has no row.`
+            : result.seen
+              ? `- ${result.name} is recorded as signed in on this computer, so it has no row. Carry on in its tab.${result.suggest ? ` ${suggestAppLine(result)}` : ""}`
+              : `- ${result.name} is already connected, so it has no row. Use it.`,
       );
     } else if (result.state === "asked" && result.kind === "none") {
       lines.push(

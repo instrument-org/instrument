@@ -291,9 +291,30 @@ export function narrowerKey(name: string): string {
   return `If the key works for something narrower, point the test at a path it may read: \`${APP_COMMAND.name} setup ${name}\`.`;
 }
 
-/** What `connect_app` answers for the site of an app that is connected another way. */
-export function siteIsBeside(app: string, name: string, url: string): string {
-  return `${name} stays connected as it is, and its site is beside it: ${url} in a tab. Once it loads, record what you saw with \`${APP_COMMAND.name} site ${app} signed-in\` or \`signed-out\`; signed out, ask the user to sign in on the page.`;
+/** What `connect_app` answers for the site of an app that is set up another way. */
+export function siteIsBeside({
+  name,
+  notConnected = false,
+  seen = false,
+  slug,
+  url,
+}: {
+  name: string;
+  /** Whether the app itself is not connected on this computer. */
+  notConnected?: boolean | undefined;
+  /** Whether the site was just recorded as signed in. */
+  seen?: boolean | undefined;
+  slug: string;
+  url: string;
+}): string {
+  const app = notConnected
+    ? `${name} itself is not connected on this computer and is left as it is. Its site is ${url} in a tab.`
+    : `${name} stays connected as it is, and its site is beside it: ${url} in a tab.`;
+  return `${app} ${
+    seen
+      ? "The site is recorded as signed in: carry on there."
+      : `Once it loads, record what you saw with \`${APP_COMMAND.name} site ${slug} signed-in\` or \`signed-out\`; signed out, ask the user to sign in on the page.`
+  }`;
 }
 
 /** How an app that has connected nowhere goes to a site only the agent knows. */

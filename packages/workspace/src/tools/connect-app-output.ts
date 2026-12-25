@@ -37,11 +37,13 @@ const ConnectAppResultSchema = z.discriminatedUnion("state", [
     /** For further addresses its key was asked to go to, that it goes to them already. */
     hosts: z.array(z.string()).optional(),
     name: z.string(),
-    /** For a web app, that this call recorded the sign-in the agent saw on its site. */
+    /** For an app asked for by its site (`url`), that it is not itself connected on this computer. */
+    notConnected: z.literal(true).optional(),
+    /** That this call recorded the sign-in the agent saw on the app's site. */
     seen: z.literal(true).optional(),
     slug: z.string(),
     state: z.literal("connected"),
-    /** For an app asked for by its site, connected another way: where the site is. */
+    /** For an app asked for by its site and set up another way: where the site is. */
     url: z.string().optional(),
     /** For an app this call recorded that the directory doesn't list, that the chat may offer to suggest it. */
     suggest: z.literal(true).optional(),

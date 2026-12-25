@@ -34,8 +34,8 @@ import { installedAppsHereAmong } from "./step-probes";
 import { grokPlanSignedIn, isXApp } from "./x-site";
 import { TOOL_NAMES } from "../../tools/name";
 import { wayStanding } from "../../model-text/commands/app-ways-model-text";
-import { WAY_WORDS, waySlug } from "./app-ways";
-import { type AppInfo, listApps, listServicesToSetUp, loadApp } from "./store";
+import { reachWord } from "./app-ways";
+import { type AppInfo, listApps, listServicesToSetUp, withWays } from "./store";
 
 /**
  * What the chat is told about apps when its session starts: the apps
@@ -325,23 +325,20 @@ export function appStanding(
 
 /** Where each of an app's further ways stands here, as the end of its line. */
 export async function standingOfWays(
-  { slug, ways = [] }: Pick<AppInfo, "slug" | "ways">,
+  app: AppInfo,
   connections: Record<string, AppConnection>,
 ): Promise<string> {
-  const standings = await Promise.all(
-    ways.map(async (way) => {
-      const own = waySlug(slug, way);
-      const loaded = await loadApp(own);
-      return wayStanding(
-        WAY_WORDS[way],
-        loaded.isOk() &&
-          isConnected(connections[own], loaded.value.manifestHash)
+  const [, ...ways] = await withWays([app]);
+  return ways
+    .map(({ manifest, manifestHash, slug }) =>
+      wayStanding(
+        reachWord(manifest),
+        isConnected(connections[slug], manifestHash)
           ? "connected"
           : "not connected",
-      );
-    }),
-  );
-  return standings.join("");
+      ),
+    )
+    .join("");
 }
 
 /** Where an app not connected here is connected on another computer, as the end of its line. */

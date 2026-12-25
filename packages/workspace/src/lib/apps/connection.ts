@@ -15,7 +15,7 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { commandSignInFor } from "./command-sign-ins";
 import { type AppEvent, appChanged } from "./changed";
 import { catalogEntryForApp } from "./catalog";
-import { splitWay, waySlug } from "./app-ways";
+import { splitWay } from "./app-ways";
 import {
   type AppConnectionStatus,
   AppConnectionStatusSchema,
@@ -30,6 +30,7 @@ import {
   type AppRemoval,
   appsStore,
   dropServiceToSetUp,
+  dropWaysLeftBehind,
   hasApp,
   isLocalApp,
   listApps,
@@ -381,34 +382,52 @@ export async function recordConnection(
   return next;
 }
 
-/**
- * Takes an app's key, tokens and connection away on this computer, leaving
- * the app set up, takes back what the workspace's other computers read of
- * it, and tells the window and the chat.
- */
-export async function disconnectApp(
-  slug: string,
-  {
-    event = "disconnected",
-  }: {
-    /** Whether the app goes too, which the note to the chat says. */
-    event?: Extract<AppEvent, "disconnected" | "removed">;
-  } = {},
-): Promise<void> {
-  const app = await loadApp(slug);
-  const ways = app.isOk() ? (app.value.ways ?? []) : [];
-  for (const each of [slug, ...ways.map((way) => waySlug(slug, way))]) {
-    await clearStored(each);
-  }
-  await appChanged(slug, { event });
+/** Whether an app goes too, which the note to the chat says. */
+interface DisconnectOptions {
+  event?: Extract<AppEvent, "disconnected" | "removed">;
 }
 
 /**
- * Clears what this computer still stores for apps that any computer has
- * taken out of the workspace: the keys, tokens and connections under each
- * one's slug, which the computer that removed it could not reach. Without
- * this, setting the service up again under the same slug would take them up
- * again.
+ * Takes the key, tokens and connection of an app, or of one of its further
+ * ways, away on this computer, and nothing kept under another name of the
+ * app; leaves it set up, takes back what the workspace's other computers
+ * read of it, and tells the window and the chat.
+ */
+export async function disconnectApp(
+  name: string,
+  { event = "disconnected" }: DisconnectOptions = {},
+): Promise<void> {
+  await clearStored(name);
+  await appChanged(name, { event });
+}
+
+/**
+ * Disconnects an app and every further way of it (`disconnectApp`), said
+ * once. What is stored says which ways there are, so one whose setup cannot
+ * be read, or is gone, is cleared too.
+ */
+export async function disconnectWholeApp(
+  app: string,
+  { event = "disconnected" }: DisconnectOptions = {},
+): Promise<void> {
+  const stored = await getWorkspaceConfig().apps.storedFor();
+  for (const name of new Set([app, ...stored.filter(isOf(app))])) {
+    await clearStored(name);
+  }
+  await appChanged(app, { event });
+}
+
+/** Whether a name is the one given, or a way of it where that is an app's. */
+function isOf(removed: string): (name: string) => boolean {
+  return (name) => name === removed || splitWay(name).app === removed;
+}
+
+/**
+ * Clears what this computer still stores for apps, and ways of apps, that
+ * any computer has taken out of the workspace: the keys, tokens and
+ * connections under each one's slug and its ways', which the computer that
+ * removed it could not reach. Without this, setting the service up again
+ * under the same slug would take them up again.
  *
  * It acts only on a removal the workspace's store has read, each once on
  * this computer, and only once the store has read every other computer's
@@ -443,7 +462,7 @@ export async function forgetRemovedApps(): Promise<
     const { slug } = removal;
     try {
       let count = 0;
-      for (const name of stored.filter((each) => splitWay(each).app === slug)) {
+      for (const name of stored.filter(isOf(slug))) {
         // Asked right before each is cleared: the app may have been set up
         // again, and given a key, while the ones before it were.
         if (
@@ -465,6 +484,7 @@ export async function forgetRemovedApps(): Promise<
     }
   }
   await markRemovalsHandled(handled);
+  await dropWaysLeftBehind();
   for (const { slug } of cleared) {
     await appChanged(slug);
   }

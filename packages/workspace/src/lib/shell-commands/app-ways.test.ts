@@ -1,6 +1,7 @@
 import { createCommandContext, EMPTY_BYTES, InMemoryFs } from "just-bash";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { publisher } from "../../rpc/publisher";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
@@ -177,6 +178,27 @@ describe("one app with several ways", () => {
       const refused = await app("new", slug, ...API_FLAGS);
       expect(refused.exitCode).not.toBe(0);
     }
+  });
+
+  it.each([
+    ["plotwise.api", ["plotwise"]],
+    ["plotwise.tools", ["plotwise.api"]],
+    ["plotwise", []],
+  ])("disconnects %s, leaving %j", async (named, left) => {
+    await setUpListedWay("plotwise.api");
+    await connect("plotwise.api");
+    const updates = vi.spyOn(publisher, "publish");
+
+    const result = await app("disconnect", named);
+
+    expect(result.stdout).toContain(`Disconnected ${named}.`);
+    expect(await getWorkspaceConfig().apps.storedFor()).toEqual(left);
+    expect(
+      updates.mock.calls.filter(([event]) => event === "app.updated"),
+    ).toHaveLength(1);
+    updates.mockRestore();
+    // What is set up stays.
+    expect((await loadApp("plotwise"))._unsafeUnwrap().ways).toEqual(["api"]);
   });
 
   it("adds an address without sending the key there", async () => {

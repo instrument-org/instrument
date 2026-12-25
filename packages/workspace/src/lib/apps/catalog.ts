@@ -11,6 +11,7 @@ import { z } from "zod";
 import { publisher } from "../../rpc/publisher";
 import { askDecisionModel } from "../decision-model";
 import { APP_SCRIPTS_FORMAT, AppScriptsSchema } from "../mac-apps/app-scripts";
+import { splitWay } from "./app-ways";
 import { AppConnectionStatusSchema } from "./connection-status";
 import { isLoopbackHost } from "./app-address";
 import { APP_PROGRAM_PATH, packageName } from "./manifest";
@@ -1297,7 +1298,7 @@ export function catalogEntryForApp(
   return (
     named ??
     findCatalogEntry(
-      slug,
+      splitWay(slug).app,
       manifest.type === "mcp" ? manifest.url : undefined,
     ) ??
     (manifest.type === "web" && manifest.url !== undefined

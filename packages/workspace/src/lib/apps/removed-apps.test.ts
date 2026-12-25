@@ -139,6 +139,73 @@ describe("what a computer stores for an app another one removed", () => {
   });
 });
 
+describe("what a computer stores for an app's further ways", () => {
+  const addWay = async (name: string) =>
+    (await appsStore()).apply([
+      { key: appKey(name), t: "set", value: { setup: SETUP } },
+    ]);
+  const addTools = () =>
+    seedApp("notes", {
+      name: "Notes",
+      setup: {
+        auth: { kind: "oauth" },
+        type: "mcp",
+        url: "https://mcp.example.com/mcp",
+      },
+    });
+
+  it("goes with the app, said once, where an earlier build left the ways there", async () => {
+    await addTools();
+    await addWay("notes.api");
+    await storing({
+      connections: { notes: connected() },
+      credentials: { "notes.api": key(), "notes-2.api": key() },
+    });
+    await remove("notes");
+
+    expect(await forgetRemovedApps()).toEqual([{ count: 2, slug: "notes" }]);
+
+    expect(await storedFor()).toEqual(["notes-2.api"]);
+    expect((await appsStore()).get("way/notes.api")).toBeUndefined();
+  });
+
+  it("goes with one way, and leaves the app's own and the others'", async () => {
+    await addTools();
+    await addWay("notes.api");
+    await addWay("notes.team");
+    await storing({
+      connections: { notes: connected() },
+      credentials: { "notes.api": key(AFTER), "notes.team": key(BEFORE) },
+    });
+    await remove("notes.api");
+
+    expect(await forgetRemovedApps()).toEqual([
+      { count: 1, slug: "notes.api" },
+    ]);
+
+    expect(await storedFor()).toEqual(["notes", "notes.team"]);
+  });
+
+  it("stays when given since the app was removed, for the way added again", async () => {
+    await addTools();
+    await addWay("notes.api");
+    await remove("notes");
+    await addTools();
+    await storing({ credentials: { "notes.api": key(AFTER) } });
+    await writeApp({
+      guide: "",
+      manifest: AppManifestSchema.parse(SETUP),
+      name: "Notes",
+      slug: AppSlugSchema.parse("notes.api"),
+    });
+
+    await forgetRemovedApps();
+    await forgetRemovedApps();
+
+    expect(await storedFor()).toEqual(["notes.api"]);
+  });
+});
+
 describe("what a computer keeps", () => {
   it.each<[string, Parameters<typeof storing>[0]]>([
     ["a key saved since", { credentials: { notes: key(AFTER) } }],

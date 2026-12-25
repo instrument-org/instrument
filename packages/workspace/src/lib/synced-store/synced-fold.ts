@@ -81,6 +81,11 @@ export class SyncedFold {
     return this.#newest.get(key)?.record;
   }
 
+  /** When a key was last deleted, by any device, set again since or not. */
+  deletedAt(key: string): Date | undefined {
+    return this.#deleted.get(key);
+  }
+
   /** When each key under `prefix` that was ever deleted last was, by any device, set again since or not. */
   deletions(prefix = ""): Map<string, Date> {
     return new Map(

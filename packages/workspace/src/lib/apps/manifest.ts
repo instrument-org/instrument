@@ -19,8 +19,8 @@ export const AppSlugSchema = z
   .min(1)
   .max(64)
   .regex(
-    // The end names one of an app's ways in (`app-ways.ts`).
-    /^[a-z0-9][a-z0-9-]*(?:\.(?:api|command|site|tools))?$/,
+    // The end names one of an app's further ways (`app-ways.ts`).
+    /^[a-z0-9][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)?$/,
     "Slug must be lowercase letters, digits, and hyphens",
   )
   .brand("AppSlug");

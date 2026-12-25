@@ -5,7 +5,7 @@ import {
 } from "./catalog";
 import { alsoAt } from "../../model-text/commands/app-ways-model-text";
 import { keyOrigins } from "./credential-origin";
-import { splitWay, type WayId, wayIdOf, waySlug } from "./app-ways";
+import { ownWayId, splitWay, waySlug } from "./app-ways";
 import { type AppManifest, AppManifestSchema, AppSlugSchema } from "./manifest";
 import { manifestFor } from "./set-up";
 import { type AppInfo, guideSkeleton, loadApp, writeApp } from "./store";
@@ -27,17 +27,13 @@ export interface ListedWay {
  */
 export function listedWay(
   app: Pick<AppInfo, "manifest" | "slug">,
-  way: WayId,
+  way: "api" | "tools",
 ): ListedWay | undefined {
   const entry = catalogEntryForApp(splitWay(app.slug).app, app.manifest);
-  if (entry === undefined || wayIdOf(app.manifest) === way) {
+  if (entry === undefined || ownWayId(app.manifest) === way) {
     return undefined;
   }
-  return way === "api"
-    ? listedApi(entry)
-    : way === "tools"
-      ? listedTools(entry)
-      : undefined;
+  return way === "api" ? listedApi(entry) : listedTools(entry);
 }
 
 function listedApi(entry: AppCatalogEntry): ListedWay | undefined {
@@ -93,7 +89,7 @@ function wayOf(
 export async function setUpListedWay(slug: string): Promise<boolean> {
   const { app: base, way } = splitWay(slug);
   const app = await loadApp(base);
-  if (way === undefined || app.isErr()) {
+  if ((way !== "api" && way !== "tools") || app.isErr()) {
     return false;
   }
   const listed = listedWay(app.value, way);

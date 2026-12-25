@@ -34,6 +34,7 @@ import {
 } from "../apps/catalog";
 import {
   disconnectApp,
+  disconnectWholeApp,
   nameAppAccount,
   readConnection,
   recordSiteSeen,
@@ -68,6 +69,7 @@ import {
   readAppGuide,
   readAppSetup,
   renameApp,
+  withWays,
   writeApp,
   writeAppGuide,
   writeAppSetup,
@@ -84,7 +86,14 @@ import {
   parseAuths,
 } from "../apps/way-in";
 import { wayOfApp } from "../apps/app-way";
-import { splitWay, WAY_WORDS, wayIdOf, waySlug } from "../apps/app-ways";
+import {
+  isReservedWayId,
+  ownWayId,
+  reachWord,
+  splitWay,
+  waySlug,
+  wayTakes,
+} from "../apps/app-ways";
 import { addressesOf } from "../apps/way-offer";
 import { hostAdded } from "../../model-text/commands/app-ways-model-text";
 import { catalogWays } from "../apps/ways";
@@ -430,9 +439,13 @@ function listByCategory(entries: AppCatalogEntry[]) {
 
 async function runDisconnect(slug: string) {
   const app = await requireApp(slug, { connected: false });
-  await disconnectApp(app.slug);
+  // A way's name ends that way alone, `linear.tools` where the app's own
+  // setup is on them too.
+  await (splitWay(slug).way === undefined
+    ? disconnectWholeApp(app.slug)
+    : disconnectApp(app.slug));
   return ok(
-    `Disconnected ${app.slug}. It stays set up; ${TOOL_NAMES.connectApp} asks the user again.\n`,
+    `Disconnected ${slug}. It stays set up; ${TOOL_NAMES.connectApp} asks the user again.\n`,
   );
 }
 
@@ -473,8 +486,8 @@ async function runGuide(slug: string, text: string | undefined, role: Role) {
       `"${app.slug}" has no guide. Write one with \`${APP_COMMAND.name} guide ${app.slug} <<'EOF'\`.`,
     );
   }
-  const { ways = [] } = app;
-  const printed = `${guide.trimEnd()}\n${await addressesOf(app)}${ways.map((way) => `\nIts ${WAY_WORDS[way]} has a guide of its own: \`${APP_COMMAND.name} guide ${waySlug(app.slug, way)}\`.\n`).join("")}`;
+  const [, ...ways] = await withWays([app]);
+  const printed = `${guide.trimEnd()}\n${await addressesOf(app)}${ways.map((way) => `\nIts ${reachWord(way.manifest)} has a guide of its own: \`${APP_COMMAND.name} guide ${way.slug}\`.\n`).join("")}`;
   recordAppGuideHandOff({ app: app.slug, guide, printed });
   return ok(printed);
 }
@@ -1030,12 +1043,18 @@ async function runNew(input: z.output<typeof NewInput>) {
   }
   const manifest: AppManifest = parsed.data;
   if (partOf !== undefined && way !== undefined) {
-    if (wayIdOf(manifest) !== way) {
+    const own = ownWayId(manifest);
+    if (own === undefined || isReservedWayId(way)) {
       throw new Error(
-        `"${slug}" names the app's ${way}, and this line sets up its ${wayIdOf(manifest)}: name it ${base}.${wayIdOf(manifest)}.`,
+        `an app's site and its command are not set up under its name with a dot: ${base}.api is for its API (--api) and ${base}.tools for a server's tools (--mcp or --local).`,
       );
     }
-    if (wayIdOf(partOf.manifest) === way) {
+    if (!wayTakes(way, manifest)) {
+      throw new Error(
+        `"${slug}" names the app's ${way}, and this line sets up its ${own}: name it ${base}.${own}.`,
+      );
+    }
+    if (ownWayId(partOf.manifest) === way) {
       throw new Error(
         `"${base}" is reached by its ${way} already. Change that with \`${APP_COMMAND.name} setup ${base}\`.`,
       );

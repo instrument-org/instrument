@@ -74,7 +74,7 @@ import {
 import { getMimeType } from "../get-mime-type";
 import { blobOfReached } from "../reached-fs";
 import { type AppInfo, listApps, loadApp, readAppGuide } from "../apps/store";
-import { splitWay, WAY_WORDS, wayIdOf, waySlug } from "../apps/app-ways";
+import { ownWayId, reachWord, splitWay, waySlug } from "../apps/app-ways";
 import { addressesOf, listedWay } from "../apps/way-offer";
 import {
   siteBeside,
@@ -270,7 +270,7 @@ async function connectedApp(
     };
   }
   const { manifest } = app;
-  if (wayIdOf(manifest) === WAY_OF_REACH[reach]) {
+  if (ownWayId(manifest) === WAY_OF_REACH[reach]) {
     return app;
   }
   if (
@@ -283,7 +283,7 @@ async function connectedApp(
     kind: "refused",
     message: wayMissing({
       app: app.slug,
-      has: WAY_WORDS[wayIdOf(manifest)],
+      has: reachWord(manifest),
       offer: wayToGet(app, WAY_OF_REACH[reach], role),
     }),
   };
@@ -304,7 +304,7 @@ async function reachedAs(slug: string, reach: Reach): Promise<string> {
   }
   const { manifest, ways } = loaded.value;
   const way = WAY_OF_REACH[reach];
-  return wayIdOf(manifest) !== way && ways?.includes(way)
+  return ownWayId(manifest) !== way && ways?.includes(way)
     ? waySlug(slug, way)
     : slug;
 }

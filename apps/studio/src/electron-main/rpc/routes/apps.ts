@@ -45,7 +45,6 @@ import {
   credentialOrigin,
   otherKeyHosts,
   unapprovedHosts,
-  waySlug,
   appSiteFor,
   AccountNameRefused,
   AppSlugSchema,
@@ -76,11 +75,12 @@ import {
   addServicesToSetUp,
   APP_NAME_MAX_LENGTH,
   AppRenameRefused,
-  disconnectApp,
+  disconnectWholeApp,
   dropServiceToSetUp,
   listApps,
   listMcpTools,
   listServicesToSetUp,
+  listWays,
   loadApp,
   nameAppAccount,
   forgetAccount,
@@ -455,13 +455,7 @@ const withHosts = (credentialHosts: string[]) =>
 
 const list = base.output(AppListSchema).handler(async () => {
   const { apps, invalid } = await listApps();
-  const ways = (
-    await Promise.all(
-      apps.flatMap((app) =>
-        (app.ways ?? []).map((way) => loadApp(waySlug(app.slug, way))),
-      ),
-    )
-  ).flatMap((way) => (way.isOk() ? [way.value] : []));
+  const ways = await listWays();
   const connections = await connectionsAsMacosSays(
     apps,
     await appConnectionStore.list(),
@@ -1940,7 +1934,7 @@ const disconnect = base
   .input(z.object({ slug: AppSlugSchema }))
   .handler(async ({ input }) => {
     const name = await appName(input.slug);
-    await disconnectApp(input.slug);
+    await disconnectWholeApp(input.slug);
     recordPersonAction({ did: "disconnected", kind: "app", name });
   });
 
@@ -1956,7 +1950,7 @@ const remove = base
     const entry = loaded.isOk()
       ? catalogEntryForApp(input.slug, loaded.value.manifest)
       : undefined;
-    await disconnectApp(input.slug, { event: "removed" });
+    await disconnectWholeApp(input.slug, { event: "removed" });
     await removeApp(input.slug);
     await removeLocalServer(input.slug);
     await appChanged(input.slug);

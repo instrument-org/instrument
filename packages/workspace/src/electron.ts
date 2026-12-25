@@ -112,7 +112,6 @@ export {
   requireAppKeys,
   unapprovedHosts,
 } from "./lib/apps/credential-origin";
-export { waySlug } from "./lib/apps/app-ways";
 export { appKeySlots, type GivenKey } from "./lib/apps/keys";
 export { unsendableKey } from "./lib/apps/request";
 export {
@@ -151,7 +150,7 @@ export {
   signInsOn,
 } from "./lib/apps/elsewhere";
 export {
-  disconnectApp,
+  disconnectWholeApp,
   forgetAppsAsRemoved,
   publishAppSignIns,
 } from "./lib/apps/connection";
@@ -192,6 +191,7 @@ export {
   dropServiceToSetUp,
   listApps,
   listServicesToSetUp,
+  listWays,
   loadApp,
   readAppGuide,
   removeApp,

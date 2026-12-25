@@ -43,6 +43,7 @@ import {
   signInsPublishedBy,
   unhandledRemovals,
   unpublishSignIn,
+  withWays,
 } from "./store";
 
 export type { AppConnectionStatus };
@@ -573,7 +574,8 @@ export async function recordStepsTaken(
  * is. For a web app the site is the connection: seen signed in connects it,
  * as Done on its sign-in bar does, and seen signed out sets it back to
  * waiting on a sign-in, so a card can ask for one. An app with no record on
- * this computer gets the one a new app of its kind starts with.
+ * this computer gets the one a new app of its kind starts with. What is seen
+ * under the name of a further way is its app's, which has the one site.
  */
 export async function recordSiteSeen(
   slug: string,
@@ -589,6 +591,16 @@ export async function recordSiteSeen(
     state: SiteSeen["state"];
   },
 ): Promise<AppConnection> {
+  const { app, way } = splitWay(slug);
+  const base = way === undefined ? undefined : await loadApp(app);
+  if (base?.isOk()) {
+    return recordSiteSeen(app, {
+      by,
+      manifest: base.value.manifest,
+      manifestHash: base.value.manifestHash,
+      state,
+    });
+  }
   const site = { at: Date.now(), by, state };
   if (manifest.type === "web") {
     const was = await readConnection(slug);
@@ -632,12 +644,13 @@ function startingStatus(manifest: AppManifest): AppConnectionStatus {
 }
 
 /**
- * Writes where every app in the store stands on this computer, for the other
- * computers to read: at launch, since a record written by a build before
- * this one was never published. A connection an earlier build recorded is
- * moved onto its manifest's digest first (`repinConnection`), and what this
- * computer published of an app it has no connection record for is taken back,
- * which an earlier build's disconnect left there.
+ * Writes where every app in the store, and every further way of one, stands
+ * on this computer, for the other computers to read: at launch, since a
+ * record written by a build before this one was never published. A
+ * connection an earlier build recorded is moved onto its manifest's digest
+ * first (`repinConnection`), and what this computer published of an app it
+ * has no connection record for is taken back, which an earlier build's
+ * disconnect left there.
  */
 export async function publishAppSignIns(): Promise<void> {
   const config = getWorkspaceConfig();
@@ -646,7 +659,7 @@ export async function publishAppSignIns(): Promise<void> {
   }
   const connections = await config.apps.connections.list();
   const { apps } = await listApps();
-  for (const app of apps) {
+  for (const app of await withWays(apps)) {
     const connection = repinConnection(app, connections[app.slug]);
     if (connection === undefined) {
       continue;

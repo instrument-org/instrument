@@ -8,6 +8,7 @@ import {
   type PublishedSignIn,
   listApps,
   signInsElsewhere,
+  withWays,
 } from "./store";
 
 /** A computer of the workspace's other ones an app is connected on. */
@@ -19,7 +20,8 @@ export interface ConnectedOn {
 }
 
 /**
- * The workspace's other computers each app is connected on, by slug. A
+ * The workspace's other computers each app is connected on, by slug, and each
+ * of its further ways by its name. A
  * standing counts only on the app's setup as it is now, since one on an
  * earlier setup may be for another site, and only from a computer still in
  * use: its `device.json` says it ran the app within a month, or says
@@ -46,7 +48,7 @@ export async function computersConnectedOn(
     return answer;
   };
   const computers = new Map<string, ConnectedOn[]>();
-  for (const app of apps) {
+  for (const app of await withWays(apps)) {
     const on = [];
     for (const standing of elsewhere.get(app.slug) ?? []) {
       if (
@@ -106,7 +108,7 @@ export async function namedAppAccounts(): Promise<string[]> {
     signInsElsewhere(config.deviceId),
   ]);
   const accounts = [
-    ...apps.map(({ manifest }) => manifest.account),
+    ...(await withWays(apps)).map(({ manifest }) => manifest.account),
     ...Object.values(connections).map(({ account }) => account),
     ...[...elsewhere.values()].flat().map(({ account }) => account),
   ];
@@ -123,7 +125,8 @@ export async function connectedElsewhere(
 
 /**
  * Where each app stands on one of the workspace's other computers, as it
- * last published (`publishSignIn`), by slug.
+ * last published (`publishSignIn`), by slug, and each further way by its
+ * name.
  */
 export async function signInsOn(
   device: DeviceId,

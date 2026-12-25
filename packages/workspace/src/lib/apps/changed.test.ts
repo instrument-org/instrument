@@ -142,6 +142,20 @@ describe("appChanged", () => {
     }
     const event = await appEventOf("notion-2", { event: "connected" });
     expect(event.unnamedSiblings).toEqual(["notion"]);
+
+    // A further connection of one is that app, whose own is no sibling.
+    await seedApp("notion.api", {
+      name: "Notion",
+      setup: {
+        auth: { kind: "bearer" },
+        service: "notion",
+        test: { path: "/v1/users/me" },
+        type: "api",
+        url: "https://api.notion.com",
+      },
+    });
+    const further = await appEventOf("notion.api", { event: "connected" });
+    expect(further.unnamedSiblings).toEqual(["notion-2"]);
   });
 
   it("names an app that is gone by its slug", async () => {

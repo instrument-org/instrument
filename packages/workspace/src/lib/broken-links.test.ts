@@ -2,12 +2,20 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+} from "vitest";
 
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { type ChatId } from "../schemas/chat-id";
 import { createMockChatConfigForDir } from "../test/helpers/mock-chat-config";
 import { removeChatsDir } from "../test/helpers/remove-chats-dir";
+import { forgetApps, seedApp } from "../test/helpers/seed-app";
 import { brokenLinksIn } from "./broken-links";
 import { projectsStore, writeProjectRecords } from "./chat/project-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
@@ -125,6 +133,31 @@ describe("brokenLinksIn", () => {
           .replace("CHAT", chatId),
       ),
     ).toEqual([]);
+  });
+
+  it("passes a further connection the app has, and names one it has not", async () => {
+    onTestFinished(forgetApps);
+    for (const [slug, setup] of [
+      ["plotwise", { type: "web", url: "https://plotwise.example" }],
+      [
+        "plotwise.api",
+        {
+          auth: { kind: "bearer" },
+          test: { path: "/me" },
+          type: "api",
+          url: "https://api.plotwise.example",
+        },
+      ],
+    ] as const) {
+      await seedApp(slug, { name: "Plotwise", setup });
+    }
+    expect(
+      (
+        await check(
+          "[a](instrument://app/plotwise.api) [t](instrument://app/plotwise.tools)",
+        )
+      ).map(({ link }) => link),
+    ).toEqual(["instrument://app/plotwise.tools"]);
   });
 
   it("says when a link opens nothing for its shape rather than its file", async () => {

@@ -588,4 +588,29 @@ describe("each computer's sign-ins", () => {
     const app = (await loadApp("drafts"))._unsafeUnwrap();
     expect(app.neverConnected).toBeUndefined();
   });
+
+  it("are written at launch for each of an app's connections", async () => {
+    const { apps, deviceId } = getWorkspaceConfig();
+    await seedApp("drafts", { name: "Drafts", setup: drafts });
+    await seedApp("drafts.api", {
+      name: "Drafts",
+      setup: {
+        auth: { kind: "none" },
+        test: { path: "/me" },
+        type: "api",
+        url: "https://api.drafts.example",
+      },
+    });
+    // Recorded by a build that published neither.
+    for (const name of ["drafts", "drafts.api"]) {
+      await apps.connections.set(name, { ...standing, status: "connected" });
+    }
+
+    await publishAppSignIns();
+
+    expect([...(await appsStore()).entries(`sign-in/`).keys()]).toEqual([
+      `sign-in/${deviceId}/drafts`,
+      `sign-in/${deviceId}/drafts.api`,
+    ]);
+  });
 });

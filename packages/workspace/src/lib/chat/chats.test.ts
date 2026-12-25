@@ -2059,7 +2059,8 @@ describe("listChats", () => {
       "Here it is.\n\n```files\n/Users/sam/Instrument/groceries/list.md\n```",
       {
         // A script's call, which the command's words never name.
-        apps: ["notion"],
+        // Its API and its tools are the one app.
+        apps: ["notion.api", "notion"],
         commands: ["python3 notion.py"],
         minute: 2,
       },

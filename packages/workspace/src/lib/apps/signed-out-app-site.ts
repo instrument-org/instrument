@@ -4,16 +4,17 @@ import { type StoreId } from "../../schemas/store-id";
 import { type BrowserConfig } from "../../types";
 import { pageOfTab, tabsActedInBy } from "../tab-activity";
 import { getWorkspaceConfig } from "../workspace-config";
+import { splitWay } from "./app-ways";
 import { catalogEntryForApp } from "./catalog";
 import { type AppConnection } from "./connection";
 import { siteOf } from "./same-site";
 import { appSiteFor } from "./site";
-import { type AppInfo, listApps } from "./store";
+import { type AppInfo, listApps, withWays } from "./store";
 
 /** How many session-and-app pairs keep that they were told; the oldest go first past it. */
 const KEPT = 512;
 
-/** The sessions told of each app's site, as `<session> <slug>`. */
+/** The sessions told of each app's site, as `<session> <slug>`, a further way's under its app's. */
 const told = new Set<string>();
 
 /**
@@ -39,8 +40,8 @@ function sitesOf(app: AppInfo): string[] {
 }
 
 /**
- * The app needing the user to sign in whose service `hostname` is a site
- * of, where there is one.
+ * The app, or the further way of one, needing the user to sign in whose
+ * service `hostname` is a site of, where there is one.
  */
 export function signedOutAppAt(
   hostname: string,
@@ -108,11 +109,11 @@ export async function signedOutAppNoteFor({
     return undefined;
   }
   const { apps } = await listApps();
-  const app = signedOutAppAt(page.hostname, apps, connections);
+  const app = signedOutAppAt(page.hostname, await withWays(apps), connections);
   if (app === undefined) {
     return undefined;
   }
-  const key = `${sessionId} ${app.slug}`;
+  const key = `${sessionId} ${splitWay(app.slug).app}`;
   if (told.has(key)) {
     return undefined;
   }

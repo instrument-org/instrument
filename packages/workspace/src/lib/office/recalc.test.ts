@@ -107,10 +107,27 @@ describe("writeBack", () => {
     expect(outcome.unsupported).toEqual({ cells: 2, functions: ["PERCENTOF"] });
   });
 
-  it("counts the cached values that were stale", () => {
+  it("lists the cached values that were out of date", () => {
     // B1's text, D2's boolean and the shared formula's two cells had values
     // cached; the empty ones openpyxl writes are not stale, only missing.
-    expect(outcome.changed).toBe(4);
+    expect(outcome.stale).toEqual([
+      { after: "Total: 4", before: "stale", cell: "Summary!B1" },
+      { after: "1", before: "0", cell: "Summary!D2" },
+      { after: "21", before: "1", cell: "Summary!A3" },
+      { after: "#DIV/0!", before: "1", cell: "Summary!A4" },
+    ]);
+  });
+
+  it("takes values that differ only in their last digits as the same", () => {
+    const share = (value: string) =>
+      workbook({
+        Data: "",
+        Summary: `<row r="1"><c r="A1"><f>29000/111600</f><v>${value}</v></c></row>`,
+      });
+    const stale = (before: string, after: string) =>
+      writeBack(share(before), share(after)).stale.length;
+    expect(stale("0.2598566308243728", "0.25985663082437277")).toBe(0);
+    expect(stale("0.2598", "0.25985663082437277")).toBe(1);
   });
 
   it("asks Excel to recalculate on open", () => {

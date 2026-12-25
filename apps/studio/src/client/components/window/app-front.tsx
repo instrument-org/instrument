@@ -1,5 +1,3 @@
-import { blockToolbarButtonClassName } from "@/client/components/code-block";
-import { CopyButton } from "@/client/components/copy-button";
 import {
   Dialog,
   DialogContent,
@@ -34,6 +32,7 @@ import {
   AccountsCard,
   AddAccountRow,
   AskCard,
+  FailureDetails,
   ThingsToDo,
 } from "@/client/components/window/app-page-parts";
 import { PageSection } from "@/client/components/window/page-section";
@@ -1667,30 +1666,7 @@ function AppSetUp({
         ) : runs && !isBundled ? (
           runs
         ) : isFailed && app.connection?.error ? (
-          <details className="text-xs text-muted-foreground">
-            <summary className="w-fit cursor-default hover:text-foreground">
-              Details
-            </summary>
-            <div className="group/detail relative mt-2 rounded-lg bg-muted/60 px-3 py-2 select-text">
-              <pre className="max-h-32 scrollbar-thin scrollbar-color overflow-auto scroll-fade-y pr-7 font-mono text-xs leading-5 wrap-break-word whitespace-pre-wrap text-foreground/80">
-                {app.connection.error}
-              </pre>
-              {/* `focus-within` as well as hover: the button stays in the tab
-              order while it is transparent. */}
-              <div className="absolute top-2 right-2 opacity-0 group-hover/detail:opacity-100 focus-within:opacity-100">
-                <CopyButton
-                  className={blockToolbarButtonClassName}
-                  iconSize={12}
-                  onCopy={async () => {
-                    await navigator.clipboard.writeText(
-                      app.connection?.error ?? "",
-                    );
-                  }}
-                  tooltip="Copy"
-                />
-              </div>
-            </div>
-          </details>
+          <FailureDetails error={app.connection.error} />
         ) : null}
       </AskCard>
       {otherWays.length > 0 && entry ? (

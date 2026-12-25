@@ -285,10 +285,123 @@ describe("an app with several connections", () => {
       ["Connected · 42 tools", "[More for Direct connection]"],
       ["Couldn’t connect", "[Try again]", "[More for Personal access token]"],
     ],
+    [
+      "a first key that never worked",
+      asana,
+      {
+        ...key,
+        connection: { status: "failed", updatedAt: 1 },
+        status: "failed",
+      },
+      ["Connected · 42 tools", "[More for Direct connection]"],
+      [
+        "Couldn’t connect",
+        "[Try again]",
+        "[Replace]",
+        "[More for Personal access token]",
+      ],
+    ],
+    [
+      "a key saved for the address the app was at",
+      asana,
+      {
+        ...key,
+        connection: { ...connection, status: "needs-key" },
+        keys: [{ isSaved: false }],
+        status: "needs-key",
+      },
+      ["Connected · 42 tools", "[More for Direct connection]"],
+      ["Needs a key", "[Add key]", "[More for Personal access token]"],
+    ],
   ])("has a row for each: %s", async (_, own, further, direct, token) => {
     open({ ...own, ways: [further] });
     expect(await said("Personal access token")).toEqual(token);
     expect(await said("Direct connection")).toEqual(direct);
+  });
+
+  it("says why a connection failed, and drops it while another key is given", async () => {
+    open({
+      ...asana,
+      ways: [
+        {
+          ...key,
+          connection: {
+            error: "HTTP 400: Malformed token",
+            status: "failed",
+            updatedAt: 1,
+          },
+          status: "failed",
+        },
+      ],
+    });
+    expect(await screen.findByText("HTTP 400: Malformed token")).toBeTruthy();
+    press("Replace");
+    expect(
+      await screen.findByLabelText("Asana personal access token"),
+    ).toBeTruthy();
+    expect(screen.queryByText("HTTP 400: Malformed token")).toBeNull();
+  });
+
+  it.each([
+    [
+      "disconnected",
+      {
+        connection: undefined,
+        hasCredential: false,
+        keys: [{ isSaved: false }],
+        status: "needs-key",
+      },
+    ],
+    [
+      "refused",
+      {
+        connection: { ...connection, keyRefused: true, status: "failed" },
+        status: "failed",
+      },
+    ],
+  ])("keeps a key's field while it is replaced and %s", async (_, now) => {
+    const { queryClient } = open({ ...asana, ways: [key] });
+    await said("Personal access token");
+    press("Replace");
+    expect(
+      await screen.findByPlaceholderText("Paste the new key"),
+    ).toBeTruthy();
+    setApps(queryClient, { ...asana, ways: [{ ...key, ...now }] });
+    expect(
+      await screen.findByLabelText("Asana personal access token"),
+    ).toBeTruthy();
+  });
+
+  it("sends the key of a server on this computer nowhere", async () => {
+    open({
+      ...asana,
+      authKind: "env",
+      connection,
+      credentialOrigin: "node-package:@acme/mcp",
+      hasCredential: true,
+      keyHelp: { keyName: "license key" },
+      keys: [{ endsIn: "a1b2", isSaved: true }],
+      type: "mcp-local",
+      ways: [key],
+    });
+    expect((await said("License key"))[0]).toBe("Ends in a1b2");
+    expect((await said("Personal access token"))[0]).toContain("Sent to");
+  });
+
+  it("offers the sign-in of a site nobody has looked at, beside a key that works", async () => {
+    open({
+      ...onSite,
+      connection: undefined,
+      status: "untested",
+      ways: [key],
+    });
+    expect(await said("Website")).toEqual([
+      expect.stringMatching(/^Not checked on this .* yet$/),
+      "[Sign in]",
+    ]);
+    expect(
+      (await row("Website")).querySelector(".text-warning-700"),
+    ).toBeNull();
   });
 
   it("asks for the app's own first where none works, over the others", async () => {
@@ -497,7 +610,7 @@ describe("a connection the page offers", () => {
     [
       "was refused",
       "refused",
-      ["Asana didn’t allow it", "[Fix with Instrument]"],
+      ["Asana didn’t allow it", "[Fix with Instrument]", "[Try again]"],
     ],
   ])("keeps the site connected when adding %s", async (_, ended, expected) => {
     open({

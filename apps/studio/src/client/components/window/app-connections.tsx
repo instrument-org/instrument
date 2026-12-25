@@ -20,7 +20,11 @@ import {
 import { DropdownMenuItem } from "@/client/components/ui/dropdown-menu";
 import { AppLead } from "@/client/components/toast-leads";
 import { ReplaceKey, SavedLine } from "@/client/components/window/app-keys";
-import { RowMenu, WayRow } from "@/client/components/window/app-page-parts";
+import {
+  FailureDetails,
+  RowMenu,
+  WayRow,
+} from "@/client/components/window/app-page-parts";
 import {
   connectionTitle,
   furtherConnections,
@@ -156,6 +160,7 @@ function ConnectionRow({
   const test = useAppTest(name);
   const title = connectionTitle(connection);
   const isConnected = connection.status === "connected";
+  const isFailed = connection.status === "failed";
   const isFurther = connection !== app;
   const [key] = connection.keys;
   const isKey = isKeyed(connection);
@@ -165,6 +170,10 @@ function ConnectionRow({
   const need = needOf(connection);
   if (giving === "first" && need !== "key") {
     setGiving(undefined);
+  }
+  // The key being replaced went, or stopped working, with its field open.
+  if (giving === "replacement" && !isConnected) {
+    setGiving(need === "key" ? "first" : undefined);
   }
   const sentTo = [connection.credentialOrigin, ...(connection.keyHosts ?? [])];
   const line =
@@ -180,8 +189,9 @@ function ConnectionRow({
           ) : (
             <SavedLine appKey={key} />
           )}
-          {/* The field for another says where it goes. */}
-          {giving === undefined ? (
+          {/* The field for another says where it goes, and a server on this
+          computer is sent its key nowhere. */}
+          {giving === undefined && connection.type !== "mcp-local" ? (
             <p className="wrap-anywhere">Sent to {hostsInWords(sentTo)}</p>
           ) : null}
         </>
@@ -206,6 +216,19 @@ function ConnectionRow({
     ) : (
       waitingLine(connection)
     );
+  const tryAgain = (
+    <Button
+      className="text-foreground"
+      disabled={test.isPending}
+      onClick={() => {
+        test.mutate({ slug });
+      }}
+      size="sm"
+      variant="outline"
+    >
+      {test.isPending ? "Trying…" : "Try again"}
+    </Button>
+  );
   const control =
     need === "sign-in" ? (
       <ConnectControls
@@ -220,30 +243,26 @@ function ConnectionRow({
         slug={slug}
       />
     ) : need === "test" ? (
-      <Button
-        className="text-foreground"
-        disabled={test.isPending}
-        onClick={() => {
-          test.mutate({ slug });
-        }}
-        size="sm"
-        variant="outline"
-      >
-        {test.isPending ? "Trying…" : "Try again"}
-      </Button>
+      tryAgain
     ) : isKey &&
       giving === undefined &&
       (need === "key" || connection.keys.length === 1) ? (
-      <Button
-        className="text-foreground"
-        onClick={() => {
-          setGiving(need === "key" ? "first" : "replacement");
-        }}
-        size="sm"
-        variant="outline"
-      >
-        {connection.hasCredential ? "Replace" : "Add key"}
-      </Button>
+      <>
+        {/* It may be the service that failed and not the key. */}
+        {isFailed && !isRefused ? tryAgain : null}
+        <Button
+          className="text-foreground"
+          onClick={() => {
+            setGiving(need === "key" ? "first" : "replacement");
+          }}
+          size="sm"
+          variant="outline"
+        >
+          {connection.keys.some(({ isSaved }) => !isSaved)
+            ? "Add key"
+            : "Replace"}
+        </Button>
+      </>
     ) : null;
   const cancel = () => {
     setGiving(undefined);
@@ -295,6 +314,8 @@ function ConnectionRow({
           origin={connection.credentialOrigin}
           slug={slug}
         />
+      ) : isFailed && !isRefused && connection.connection?.error ? (
+        <FailureDetails error={connection.connection.error} />
       ) : null}
     </WayRow>
   );
@@ -308,9 +329,17 @@ function needOf(
   if (status === "connected" || status === "needs-steps") {
     return undefined;
   }
+  // A saved key is asked for again where it can't be sent to the address the
+  // app is at, was refused, or never worked. A server on this computer that
+  // never started is allowed again first.
   if (
     isKeyed(connection) &&
-    (!connection.hasCredential || connection.connection?.keyRefused === true)
+    (!connection.hasCredential ||
+      status === "needs-key" ||
+      connection.connection?.keyRefused === true ||
+      (status === "failed" &&
+        connection.type !== "mcp-local" &&
+        connection.connection?.connectedAt === undefined))
   ) {
     return "key";
   }
@@ -542,8 +571,8 @@ function OfferedKey({
  * its site in a tab, for a service it can sign in to directly. The account
  * works either way, so its row never asks for a sign-in: the button opens a
  * dialog that says what the direct connection does, and the sign-in is
- * there. A service that refused it would refuse it again, so that leaves
- * only the fix.
+ * there. One that failed or was refused can be tried again beside the fix,
+ * since a service's rule, or an admin's word, can change.
  */
 function OfferedSignIn({
   added,
@@ -614,18 +643,16 @@ function OfferedSignIn({
           ) : (
             <>
               {isFailed ? <FixWithInstrumentButton onClick={fix} /> : null}
-              {isRefused ? null : (
-                <Button
-                  className="text-foreground"
-                  onClick={() => {
-                    setIsOpen(true);
-                  }}
-                  size="sm"
-                  variant="outline"
-                >
-                  {isFailed ? "Try again" : "Add"}
-                </Button>
-              )}
+              <Button
+                className="text-foreground"
+                onClick={() => {
+                  setIsOpen(true);
+                }}
+                size="sm"
+                variant="outline"
+              >
+                {isFailed ? "Try again" : "Add"}
+              </Button>
             </>
           )
         }

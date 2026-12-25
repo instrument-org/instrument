@@ -265,17 +265,19 @@ function Website({
     return (
       <WayRow
         end={
-          isSignedOut ? (
+          isConnected ? undefined : (
             <ConnectControls
               kind="web"
-              label="Sign in again"
+              {...(isSignedOut && { label: "Sign in again" })}
               name={name}
               primary={false}
               slug={app.slug}
             />
-          ) : undefined
+          )
         }
-        isWarning={!isConnected && waitingIn === undefined}
+        isWarning={
+          !isConnected && app.status !== "untested" && waitingIn === undefined
+        }
         line={
           waitingIn !== undefined && !isConnected ? (
             <SignInWaitingLine where={waitingIn} />

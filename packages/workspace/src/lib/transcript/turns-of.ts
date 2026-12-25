@@ -323,8 +323,9 @@ export function turnsOf(
   { isRunning, personFiles, sessionId, videosInTheMaking = [] }: TurnsOfOptions,
   cache?: TurnsCache,
 ): Turn[] {
-  // A task's finish that waits for the rest of its box draws nothing, and
-  // must neither open a turn nor sit between a reply and what follows it.
+  // A task's finish that waits for the rest of its box, or its turn's end on a
+  // folder card, draws nothing, and must neither open a turn nor sit between a
+  // reply and what follows it.
   const messages = all.filter((message) => !isQuietTaskNote(message));
   const slices = turnSlices(messages);
   // Once a turn is running, whatever it is on is past what the app closed on.

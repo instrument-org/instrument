@@ -443,8 +443,8 @@ export async function saveNote(
  * The chat's questions the person has not answered, beside a note that wakes
  * the chat about something else: what happened may have settled one, which
  * only its agent can tell. None beside an answer to them, beside a note that
- * wakes nobody because more of its tasks work on, in a task, or for one held
- * until the turn asking it is over.
+ * wakes nobody because more of its tasks work on or one ended on a folder
+ * card, in a task, or for one held until the turn asking it is over.
  */
 async function openQuestionsPart(
   chatId: ChatId,

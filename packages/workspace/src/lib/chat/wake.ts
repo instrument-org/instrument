@@ -629,9 +629,10 @@ async function onSessionDone(
   // finished and the fence is not said twice. A card it ran into that is still
   // up is one too, whatever it said; a stopped turn waits on none, since the
   // person's Stop takes it off its cards.
+  const cards = stop ? [] : await openAsksOf(chatId, sessionId);
   const needs = [
     ...(said === undefined ? [] : needsNamedIn(said)),
-    ...(stop ? [] : (await openAsksOf(chatId, sessionId)).map(cardNeed)),
+    ...cards.map(cardNeed),
   ];
   // The computer running it marks its own stop.
   if (stop && !(await runsElsewhere(chatId, sessionId))) {
@@ -715,49 +716,59 @@ async function onSessionDone(
     }
     return;
   }
-  await tellOfEnd(chatId, event, workspaceRef);
+  await tellOfEnd(chatId, event, workspaceRef, {
+    onFolderCard:
+      cards.length > 0 &&
+      needs.length === cards.length &&
+      cards.every(isOpenFolderCardHere) &&
+      (await endedAsking(ref)),
+  });
 }
 
 /**
  * Tells a chat a task's turn ended. One whose box still has others working
  * is written as a quiet note, so tasks started together are answered once,
- * by the wake of the last of them. One the chat can do something about now
- * (it needs something, it failed, it can be picked up again) wakes it at
- * once.
+ * by the wake of the last of them. So is one that ended on a folder card
+ * (`onFolderCard`), which says all the chat could, unless it is the last of
+ * its box and the others' answer is due. Any other the chat can do something
+ * about now (it needs something, it failed, it can be picked up again) wakes
+ * it at once.
  */
 async function tellOfEnd(
   chatId: ChatId,
   event: TaskEvent,
   workspaceRef: WorkspaceActorRef,
+  { onFolderCard }: { onFolderCard: boolean },
 ): Promise<void> {
   const chatSessionId = sessionOfChat(chatId);
   const { earlier, stillWorking } = await restOfBox(chatId, event.sessionId);
-  if (stillWorking.length === 0) {
-    schedule(
-      chatId,
-      event,
-      workspaceRef,
-      earlier.length > 0 ? { earlier } : {},
-    );
-    return;
-  }
+  const isLast = stillWorking.length === 0;
+  const box = !isLast
+    ? { stillWorking }
+    : earlier.length > 0
+      ? { earlier }
+      : {};
   const canWait =
-    event.status === "done" && !event.needs?.length && !event.resumable;
+    event.status === "done" &&
+    !event.resumable &&
+    (onFolderCard
+      ? !isLast || earlier.length === 0
+      : !isLast && !event.needs?.length);
   if (!canWait || chatSessionId === undefined) {
-    schedule(chatId, event, workspaceRef, { stillWorking });
+    schedule(chatId, event, workspaceRef, box);
     return;
   }
   await saveNote(chatId, chatSessionId, {
-    data: { events: [event], quiet: true, stillWorking },
+    data: { ...box, events: [event], quiet: true },
     type: "data-taskEvent",
   });
 }
 
 /**
  * The other tasks in a task's box, by handle: those still working on this
- * computer, and those told in quiet notes no wake has answered for. One on
- * another computer holds nobody back, since a computer that goes to sleep
- * partway says nothing for as long as it sleeps.
+ * computer, and those whose finish was told in a quiet note no wake has
+ * answered for. One on another computer holds nobody back, since a computer
+ * that goes to sleep partway says nothing for as long as it sleeps.
  */
 async function restOfBox(
   chatId: ChatId,
@@ -788,10 +799,14 @@ async function restOfBox(
       if (part.type !== "data-taskEvent") {
         continue;
       }
-      for (const { sessionId: told } of part.data.quiet
+      for (const { needs, sessionId: told } of part.data.quiet
         ? part.data.events
         : []) {
-        quiet.add(told);
+        if (needs?.length) {
+          quiet.delete(told);
+        } else {
+          quiet.add(told);
+        }
       }
       for (const handle of part.data.earlier ?? []) {
         const answered = others.find((task) => task.handle === handle);
@@ -843,6 +858,37 @@ function cardNeed(card: Ask): string {
       ? "waiting for the person"
       : "waiting for the person's answer";
   return `${cardNamed(card)}, on the card in this chat ${waits}, which wakes it`;
+}
+
+/**
+ * Whether a card is a folder's, waiting on the person's answer on this
+ * computer. It says which folder and why, a notification tells of it, and
+ * the answer wakes the task, so the chat has nothing to add. A Mac app's is
+ * not one, since its task often has other work the chat can send it back to.
+ */
+function isOpenFolderCardHere(card: Ask): boolean {
+  return card.kind === "folder" && card.here && card.status === "open";
+}
+
+/**
+ * Whether a task's turn ended on asking for a folder or an app, rather than
+ * on words with a card of an earlier turn's still up.
+ */
+async function endedAsking(ref: {
+  chatId: ChatId;
+  sessionId: StoreId.Session;
+}): Promise<boolean> {
+  const last = (await ownMessages(ref)).findLast(
+    (message) => message.role === "assistant",
+  );
+  return (
+    last?.parts.some(
+      (part) =>
+        part.type === "tool-ask_permission" &&
+        part.state === "output-available" &&
+        part.output.state === "asked",
+    ) ?? false
+  );
 }
 
 /** A card's kind and what it names, in the chat's spelling of a folder. */

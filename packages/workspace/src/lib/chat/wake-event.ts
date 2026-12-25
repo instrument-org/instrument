@@ -50,7 +50,8 @@ export function isStopNote(message: NoteLike): boolean {
 
 /**
  * Whether a message is a note of tasks that finished while others in their
- * box work on. It starts no turn, and nothing in the chat shows it.
+ * box work on, or of one that ended on a folder card. It starts no turn, and
+ * nothing in the chat shows it.
  */
 export function isQuietTaskNote(message: NoteLike): boolean {
   return (
@@ -131,8 +132,9 @@ export function closedOnAt({
 
 /**
  * Where a session's conversation got to: its last message, past the notes the
- * app's closing leaves after it and those of tasks whose box works on. A reply the app closed on is still the one to
- * carry on from when all that follows is news of tasks or arrived before the
+ * app's closing leaves after it and those of tasks whose box works on or that
+ * ended on a folder card. A reply the app closed on is still the one to carry
+ * on from when all that follows is news of tasks or arrived before the
  * app closed, as a message typed while the reply was being written does.
  */
 export function lastBeforeClosing<T extends ReplyLike>(

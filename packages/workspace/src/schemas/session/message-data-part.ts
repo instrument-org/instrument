@@ -1340,9 +1340,10 @@ export namespace SessionMessageDataPart {
      */
     earlier: z.array(z.string()).optional(),
     /**
-     * Written without waking the chat, since others in the task's box are
-     * still working (`stillWorking`). It starts no turn; any turn begun
-     * meanwhile reads it.
+     * Written without waking the chat: others in the task's box are still
+     * working (`stillWorking`), or the task ended on a folder card, which
+     * tells the person itself. It starts no turn; any turn begun meanwhile
+     * reads it.
      */
     quiet: z.literal(true).optional(),
     /** The handles of the tasks in the same box still working as it was written. */

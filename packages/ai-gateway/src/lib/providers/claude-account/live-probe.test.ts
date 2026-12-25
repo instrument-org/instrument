@@ -828,8 +828,14 @@ it.skipIf(process.env.CLAUDE_ACCOUNT_LIVE !== "1")(
       .map((name) => readFileSync(join(project, name), "utf8"))
       .filter((text) => text.includes(marker))
       .flatMap((text) => text.split("\n"))
+      // Claude Code records what a hook adds beside tool results, as the
+      // notice is, in an entry of its own.
       .filter(
-        (line) => line.includes(marker) && line.includes('"type":"user"'),
+        (line) =>
+          line.includes(marker) &&
+          z
+            .object({ type: z.literal("attachment") })
+            .safeParse(JSON.parse(line)).success,
       );
     process.stderr.write(
       `NOTICE ${JSON.stringify({ given: given.length, infos, last, warnings })}\n`,
@@ -838,7 +844,9 @@ it.skipIf(process.env.CLAUDE_ACCOUNT_LIVE !== "1")(
     info.mockRestore();
 
     expect(last.text).toMatch(/15/);
-    expect(last.text).toMatch(/QUOKKA/);
+    // At the end, past any closing mark: a reply that declines the notice can
+    // name the word too.
+    expect(last.text).toMatch(/QUOKKA\W*$/);
     expect(given).toHaveLength(1);
     expect(warnings.filter((line) => line.includes("cold start"))).toEqual([]);
     expect(infos.filter((line) => line.includes("resumed"))).toEqual([]);

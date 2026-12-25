@@ -127,9 +127,25 @@ export async function serveKeyed(
     });
     say(answer === undefined ? 404 : 200, answer ?? { error: "Not found." });
   });
-  if (at === undefined) {
-    return standIn;
-  }
+  return at === undefined ? standIn : findableAt(at, standIn);
+}
+
+/**
+ * Serves a web page to the app's own requests at an https address, as
+ * reading a page without a tab makes them. A case that opens it in a tab
+ * names it in `EvalCase.sites` too.
+ */
+export async function servePage(at: string, html: string): Promise<StandIn> {
+  const standIn = await listen((_request, response) => {
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(html);
+    return Promise.resolve();
+  });
+  return findableAt(at, standIn);
+}
+
+/** Has the app's own requests to an https address go to a stand-in's server. */
+function findableAt(at: string, standIn: StandIn): StandIn {
   servedAt.set(at, standIn.url);
   globalThis.fetch = fetchStandIns;
   return {

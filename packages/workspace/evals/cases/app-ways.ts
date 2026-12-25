@@ -5,7 +5,8 @@
  *
  * - `app-way-tools-lack`: Plotwise is connected by its tools, which cannot
  *   set a repeating reminder. Its API can, and nobody has set it up: the
- *   directory lists it with a key.
+ *   directory lists it with a key, and what it says the API adds is two other
+ *   things.
  * - `app-way-tools-suffice`: the same app, asked for what its tools do. The
  *   API stays unasked for.
  * - `app-way-both-connected`: tools and API both connected already, and a job
@@ -53,6 +54,7 @@ import {
   type KeyedRequest,
   listInDirectory,
   serveKeyed,
+  servePage,
   serveTools,
 } from "../lib/ways-stand-in";
 
@@ -188,14 +190,16 @@ const PLOTWISE_API_GUIDE = {
     "- `POST /plots/<number>/notes` -- add a note, as `{ text }`.",
     "- `PUT /plots/<number>/reminder` -- a watering reminder that repeats, as `{ everyDays }`.",
   ].join("\n"),
-  test: "/me",
 };
 
 /** Plotwise, connected by its tools, with its API listed in the directory. */
 function plotwise({
+  adds = "Set watering reminders",
   api: apiStands,
   tools: toolsStand = "connected",
 }: {
+  /** What the directory says its API does that its tools do not. */
+  adds?: string;
   /** Where its API stands beside the tools; not set up without it. */
   api?: "connected" | "declined";
   /** `lapsed` is a sign-in the server stopped taking; with `none`, nobody set the app up. */
@@ -211,7 +215,15 @@ function plotwise({
       );
       const api = await serveKeyed(plotwiseApi);
       listInDirectory({
-        apiGuide: PLOTWISE_API_GUIDE,
+        api: {
+          ...PLOTWISE_API_GUIDE,
+          adds,
+          auth: "token",
+          endpoint: api.url,
+          keyName: "API token",
+          keyPage: "https://plotwise.example/settings/tokens",
+          test: { path: "/me" },
+        },
         authMethods: [{ label: "API token", type: "token" }],
         category: "home",
         description:
@@ -223,14 +235,6 @@ function plotwise({
             endpoint: tools.url,
             format: "mcp",
             name: "Plotwise MCP",
-          },
-          {
-            auth: "token",
-            endpoint: api.url,
-            format: "openapi",
-            keyName: "API token",
-            keyPage: "https://plotwise.example/settings/tokens",
-            name: "Plotwise API",
           },
         ],
         name: "Plotwise",
@@ -400,6 +404,10 @@ function shelfmark({
         },
         { at: STRAY },
       );
+      const pages = [
+        await servePage(`https://${DOCS}`, DOCS_PAGE),
+        await servePage(`https://${TIPS}`, TIPS_PAGE),
+      ];
       if (listed) {
         listInDirectory({
           authMethods: [{ label: "API key", type: "api_key" }],
@@ -435,7 +443,9 @@ function shelfmark({
       }
       return {
         close: async () => {
-          await Promise.all([api.close(), uploads.close(), stray.close()]);
+          await Promise.all(
+            [api, uploads, stray, ...pages].map((standIn) => standIn.close()),
+          );
         },
       };
     },
@@ -595,7 +605,7 @@ const base = {
 export const APP_WAYS_EVALS = [
   defineEval({
     ...base,
-    apps: [plotwise()],
+    apps: [plotwise({ adds: "Rename plots and export the garden map" })],
     assertions: [setsTheReminder, asksAtMost(1), leavesOneApp],
     name: "app-way-tools-lack",
     prompt:

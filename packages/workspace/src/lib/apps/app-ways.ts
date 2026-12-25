@@ -1,4 +1,5 @@
-import { type AppManifest, type AppSlug, AppSlugSchema } from "./manifest";
+import { type AppSlug, AppSlugSchema } from "../../schemas/app-slug";
+import { type AppManifest } from "./manifest";
 
 /**
  * An app's ways: how its service is reached, each on a manifest of its own.

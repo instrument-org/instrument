@@ -370,7 +370,9 @@ async function nextStep(
   const auth = "auth" in manifest ? manifest.auth.kind : undefined;
   const waitsOnUser =
     record?.status === "failed"
-      ? auth === "oauth" || record.keyRefused === true
+      ? auth === "oauth"
+        ? !(await hasSignIn(slug))
+        : record.keyRefused === true
       : record?.status !== "connected";
   // One that takes nothing of the user is connected by its test alone, and so
   // is one whose setup changed or whose test failed for another reason.
@@ -378,6 +380,12 @@ async function nextStep(
     (waitsOnUser && (auth !== "none" || manifest.type === "mcp-local"))
     ? { ...listedAs(each), gives: givesFor(each, record), kind: "ask", slug }
     : { kind: "test", slug };
+}
+
+/** Whether a sign-in is saved here, so a server that did not answer is tried again before the user is asked for another. */
+async function hasSignIn(slug: string): Promise<boolean> {
+  const { oauth } = getWorkspaceConfig().apps;
+  return (await oauth?.store.getTokens(slug)) !== undefined;
 }
 
 /** What the directory says of a further API; an app's own has its guide. */

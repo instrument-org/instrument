@@ -488,3 +488,26 @@ describe("what a call is told where nothing connected takes it", () => {
     300_000,
   );
 });
+
+it("tries a signed-in server that did not answer again before asking for a sign-in", async () => {
+  const slug = SERVICES.listed;
+  await setUp({
+    further: {},
+    own: { kind: "tools", standing: "failed" },
+    slug,
+  });
+
+  const lastLine = async () => {
+    const found = await reachFor(slug, "tools", { role: "chat" });
+    return "refused" in found ? found.refused.split("\n").at(-1) : undefined;
+  };
+
+  expect(await lastLine()).toMatchInlineSnapshot(
+    `"To connect its tools again: \`instrument app test plotwise\`."`,
+  );
+  const config = getWorkspaceConfig();
+  setWorkspaceConfig({ ...config, apps: { ...config.apps, oauth: undefined } });
+  expect(await lastLine()).toMatchInlineSnapshot(
+    `"Signed in there, do the work there. Only where the site is signed out or can't do the job: connect_app with "plotwise"; the user signs in."`,
+  );
+});

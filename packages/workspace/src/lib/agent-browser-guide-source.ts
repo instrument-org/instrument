@@ -24,8 +24,8 @@ export const LEFT_OUT_SECTIONS = [
   // refuses (the credential vault, restore, streaming, proxies) or running
   // agent-browser somewhere else. The addendum names the references carried.
   "## Load more when you need it",
-  // Teaches `fill`, the credential vault and plugins, all refused or advised
-  // against here.
+  // Teaches typing a password, the credential vault and plugins, all refused
+  // or advised against here.
   "### Log in",
   // `session id` and `--restore`, both refused: sign-ins last here without.
   "### Keep a login across runs",

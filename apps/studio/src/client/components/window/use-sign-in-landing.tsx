@@ -23,10 +23,9 @@ export type SignInDestinationOrLink = SignInDestination | "link";
 /**
  * The app sign-ins started from the window and not yet finished, by slug,
  * with when the app's connection record was last written as the sign-in
- * started (for an update, when its last try ended) and whether it started in
- * a chat. Held by the window rather than by the controls that
- * started one, since opening the sign-in page in the window's browser can
- * take the screen those controls were on.
+ * started and whether it started in a chat. Held by the window rather than by
+ * the controls that started one, since opening the sign-in page in the
+ * window's browser can take the screen those controls were on.
  */
 export const signInsWaitingAtom = atom<
   ReadonlyMap<
@@ -34,7 +33,6 @@ export const signInsWaitingAtom = atom<
     {
       from: number | undefined;
       inChat: boolean;
-      isUpdate?: boolean;
       where: SignInDestinationOrLink;
     }
   >
@@ -61,39 +59,26 @@ export function useSignInLanding(
     }
     const settled = new Set<string>();
     for (const [slug, started] of waiting) {
-      const { from, inChat, isUpdate = false } = started;
+      const { from, inChat } = started;
       const app = findApp(apps.data, slug);
       const { app: base, way } = splitWay(slug);
       const status = app?.status;
-      // An app being updated is connected all along, on the web until the
-      // sign-in lands.
-      if (isUpdate && app?.type === "web") {
-        const ended = app.update?.ended;
-        if (
-          status !== "connected" ||
-          (ended !== undefined && ended.at !== from)
-        ) {
-          settled.add(slug);
-        }
-      } else if (status === "connected") {
+      if (status === "connected") {
         settled.add(slug);
         const shown = appsBySlug.get(slug);
-        toast.success(
-          `${isUpdate ? "Updated" : "Connected"} ${shown?.name ?? slug}`,
-          {
-            description:
-              isUpdate || way !== undefined
-                ? "Instrument can work in it without opening a tab."
-                : "You can use it in your chats.",
-            lead: (
-              <AppLead
-                icon={shown?.icon}
-                name={shown?.name ?? slug}
-                site={shown?.site}
-              />
-            ),
-          },
-        );
+        toast.success(`Connected ${shown?.name ?? slug}`, {
+          description:
+            way !== undefined
+              ? "Instrument can work in it without opening a tab."
+              : "You can use it in your chats.",
+          lead: (
+            <AppLead
+              icon={shown?.icon}
+              name={shown?.name ?? slug}
+              site={shown?.site}
+            />
+          ),
+        });
         if (!inChat) {
           // Nobody pressed anything, so the tab up goes there rather than
           // another window coming forward.

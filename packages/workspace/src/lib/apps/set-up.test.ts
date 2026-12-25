@@ -30,9 +30,9 @@ import {
 } from "./set-up";
 import { lookupAppKeys } from "./credential-origin";
 import { recordConnection } from "./connection";
+import { appOffers } from "./offers";
 import { loadApp, readAppGuide } from "./store";
 import { runAppTest } from "./test-app";
-import { appUpdate } from "./update-connection";
 import { AppSlugSchema, manifestHash } from "./manifest";
 import { appHomeFor } from "./site";
 import { wayReference } from "./way-reference";
@@ -76,7 +76,7 @@ describe("setUpFromDirectory", () => {
     ).toBe("needs-sign-in");
   });
 
-  it("sets a service that signs in directly up on its site, with the sign-in left as an update", async () => {
+  it("sets a service that signs in directly up on its site, with the sign-in left to add", async () => {
     expect(await setUpFromDirectory({ way: "site", slug: "linear" })).toEqual({
       kind: "set-up",
       slug: "linear",
@@ -88,11 +88,8 @@ describe("setUpFromDirectory", () => {
       url: "https://linear.app",
     });
     expect(
-      appUpdate({ manifest, slug: AppSlugSchema.parse("linear") })?.manifest,
-    ).toMatchObject({
-      type: "mcp",
-      url: "https://mcp.linear.app/mcp",
-    });
+      appOffers({ manifest, slug: AppSlugSchema.parse("linear") }),
+    ).toEqual([{ id: "tools", kind: "sign-in" }]);
   });
 
   it("passes by an id whose setup cannot be read", async () => {
@@ -692,21 +689,6 @@ describe("adding a service from the person's own address of it", () => {
     expect(await manifestOf("sanity")).toMatchObject({
       url: "https://www.sanity.io/manage",
     });
-  });
-
-  it("offers the direct sign-in as its update, which still opens that address", async () => {
-    await setUpFromDirectory({ address, slug: "sanity", way: "site" });
-    const { manifest, slug } = (await loadApp("sanity"))._unsafeUnwrap();
-    const update = appUpdate({ manifest, slug });
-    expect(update?.manifest).toEqual({
-      auth: { kind: "oauth" },
-      home: STUDIO,
-      service: "sanity",
-      type: "mcp",
-      url: "https://mcp.sanity.io",
-    });
-    expect(update?.guide).toContain(STUDIO);
-    expect(appHomeFor(slug, update?.manifest ?? manifest)).toBe(STUDIO);
   });
 
   it("pins the connection to the same digest with that address or without, as builds that don't read it take it", () => {

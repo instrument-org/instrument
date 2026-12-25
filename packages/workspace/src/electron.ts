@@ -132,8 +132,6 @@ export {
   beginMcpOAuth,
   cancelMcpOAuth,
   completeMcpOAuth,
-  isPendingAppUpdate,
-  pendingAppUpdate,
   pendingMcpOAuthSlug,
 } from "./lib/apps/mcp/oauth-flow";
 export { type McpOAuthStore } from "./lib/apps/mcp/oauth-provider";
@@ -211,11 +209,6 @@ export { shownAppName } from "./lib/apps/app-file";
 export { grokPlanSignedInHere, grokPlanSwitchedOnHere } from "./lib/apps/x-app";
 export { isXApp } from "./lib/apps/x-site";
 export { type AppTestReport, runAppTest } from "./lib/apps/test-app";
-export {
-  appUpdate,
-  appUpdateEnded,
-  endedAppUpdate,
-} from "./lib/apps/update-connection";
 export {
   BACKGROUND_PROCESS_TEARDOWN_MS,
   killAllBackgroundProcesses,

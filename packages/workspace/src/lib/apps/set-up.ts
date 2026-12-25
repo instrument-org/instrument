@@ -78,7 +78,7 @@ const OPEN_TEST_TIMEOUT_MS = 30_000;
  * `way` names one of the service's ways (`catalogWays`) to set it up on in
  * place of the first. On `site`, a service that signs in directly is set up
  * on its site, as one whose only way in is its site: the person is on it,
- * and the app's page offers the direct sign-in afterwards as an update. On
+ * and the app's page offers the direct sign-in afterwards. On
  * `token`, a service the directory reaches by a sign-in and lists a key for
  * as well (`catalogKeyWayIn`) is set up on the key; with no way named, an
  * app waiting on that key is taken up again as it is, since the person

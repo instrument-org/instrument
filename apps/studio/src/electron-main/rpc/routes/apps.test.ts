@@ -49,7 +49,6 @@ const mocks = vi.hoisted(() => ({
   finishSignInCookies: vi.fn(() => Promise.resolve<object[]>([])),
   oauthState: undefined as string | undefined,
   pending: new Map<string, string>(),
-  updates: new Set<string>(),
   forgetAccount: vi.fn(),
   recordConnection: vi.fn(),
   recordHostsAnswered: vi.fn(() => Promise.resolve()),
@@ -200,7 +199,6 @@ vi.mock(
       disconnectWholeApp: mocks.disconnectWholeApp,
       beginMcpOAuth: mocks.beginMcpOAuth,
       cancelMcpOAuth: mocks.cancelMcpOAuth,
-      isPendingAppUpdate: (state: string) => mocks.updates.has(state),
       pendingMcpOAuthSlug: (state: string) => mocks.pending.get(state),
       readConnection: (slug: string) => {
         const status = mocks.standing.get(slug);
@@ -269,7 +267,6 @@ afterEach(() => {
   vi.clearAllMocks();
   mocks.oauthState = undefined;
   mocks.pending.clear();
-  mocks.updates.clear();
   mocks.apps.clear();
   mocks.standing.clear();
   mocks.connectedOn.clear();
@@ -917,18 +914,6 @@ describe("cancelOAuth", () => {
       ["signed-in", { status: "needs-sign-in" }],
     ]);
     expect(mocks.appChanged).not.toHaveBeenCalled();
-  });
-
-  it("leaves an app connected when its update is stopped", async () => {
-    mocks.oauthState = "open";
-    mocks.pending.set("open", "gmail");
-    mocks.updates.add("open");
-
-    await call(apps.cancelOAuth, { slug: "gmail" }, options);
-
-    expect(mocks.cancelMcpOAuth).toHaveBeenCalledWith("open");
-    expect(mocks.recordConnection).not.toHaveBeenCalled();
-    expect(mocks.appChanged).toHaveBeenCalledWith("gmail");
   });
 
   it("says nothing when no sign-in was waiting", async () => {

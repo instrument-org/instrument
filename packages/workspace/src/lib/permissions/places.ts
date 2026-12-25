@@ -410,7 +410,14 @@ export function placePaths(
       {
         id: "appFiles",
         listed: true,
-        openUnlessClosed: inHome("Library/Caches", ".cache"),
+        // The second is where Darkline keeps its log, whatever its
+        // environment says: a PDF command that fails writes a line there, and
+        // would otherwise ask the person about it.
+        openUnlessClosed: inHome(
+          "Library/Caches",
+          "Library/Logs/anomaly.darkline",
+          ".cache",
+        ),
         paths: inHome("Library"),
         unlisted: inHome("Library/Containers", "Library/Group Containers"),
       },

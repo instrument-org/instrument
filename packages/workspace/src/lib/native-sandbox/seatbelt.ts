@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { COMMAND_LINE_TOOLS_INSTALLER } from "../command-line-tools-env";
@@ -486,11 +486,18 @@ function profileOf(reach: NativeReach): string {
   let built = profiles.get(reach);
   if (built?.rules !== rules) {
     const homeCache = homeCacheOpenedBy(reach.rules);
-    if (homeCache && !existsSync(homeCache)) {
-      try {
-        mkdirSync(homeCache);
-      } catch {
-        // A program that needs it says so itself.
+    if (homeCache) {
+      // A folder in it that holds a closed one or a sign-in, as Hugging Face's
+      // does its token, is one a program cannot make either.
+      const above = rules
+        .filter((rule) => (hostPathWithin(homeCache, rule.path) ?? "") !== "")
+        .map((rule) => path.dirname(rule.path));
+      for (const folder of new Set([homeCache, ...above])) {
+        try {
+          mkdirSync(folder, { recursive: true });
+        } catch {
+          // A program that needs it says so itself.
+        }
       }
     }
     built = { profile: seatbeltProfile(reach), rules };

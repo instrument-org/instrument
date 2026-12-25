@@ -547,34 +547,47 @@ describe.runIf(seatbeltAvailable())("a wrapped command on this Mac", () => {
     expect((await write(path.join(asks, "new"))).exitCode).not.toBe(0);
   });
 
-  it("lets a program keep its downloads on a computer with no ~/.cache yet", async () => {
-    const fresh = realpathSync(
-      mkdtempSync(path.join(os.tmpdir(), "seatbelt-no-cache-")),
-    );
-    const models = path.join(fresh, ".cache", "u2net");
-    const spawned = wrapNativeCommand(
-      "/bin/mkdir",
-      ["-p", models],
-      reachOver(fresh, [
-        {
-          level: "allow",
-          path: path.join(fresh, ".cache"),
-          place: "appFiles",
-          source: "place",
-        },
-        {
-          level: "never",
-          path: path.join(fresh, ".cache", "google-chrome"),
-          place: "passwords",
-          source: "place",
-        },
-        { dotEntries: true, level: "ask", path: fresh, source: "place" },
-      ]),
-    );
-    await execa(spawned.file, argsOf(spawned), { reject: false });
-    expect(existsSync(models)).toBe(true);
-    rmSync(fresh, { force: true, recursive: true });
-  });
+  it.each([
+    "u2net",
+    // Beside a sign-in the rules ask about.
+    path.join("huggingface", "hub"),
+  ])(
+    "lets a program make ~/.cache/%s on a computer with no ~/.cache yet",
+    async (name) => {
+      const fresh = realpathSync(
+        mkdtempSync(path.join(os.tmpdir(), "seatbelt-no-cache-")),
+      );
+      const models = path.join(fresh, ".cache", name);
+      const spawned = wrapNativeCommand(
+        "/bin/mkdir",
+        ["-p", models],
+        reachOver(fresh, [
+          {
+            level: "allow",
+            path: path.join(fresh, ".cache"),
+            place: "appFiles",
+            source: "place",
+          },
+          {
+            level: "never",
+            path: path.join(fresh, ".cache", "google-chrome"),
+            place: "passwords",
+            source: "place",
+          },
+          {
+            level: "ask",
+            path: path.join(fresh, ".cache", "huggingface", "token"),
+            place: "passwords",
+            source: "place",
+          },
+          { dotEntries: true, level: "ask", path: fresh, source: "place" },
+        ]),
+      );
+      await execa(spawned.file, argsOf(spawned), { reject: false });
+      expect(existsSync(models)).toBe(true);
+      rmSync(fresh, { force: true, recursive: true });
+    },
+  );
 
   it("keeps a closed folder from being carried out by renaming the one above it", async () => {
     const inside = path.join(granted, "Clients");

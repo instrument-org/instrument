@@ -8,7 +8,9 @@
 // against the hashes pinned here (sqlite.org publishes SHA3-256). Elsewhere
 // the shell uses the computer's `sqlite3`: macOS always has one, and
 // sqlite.org's own builds need macOS 26 and glibc 2.38, newer than many
-// computers the app runs on. Run from dev setup and before every package build (see
+// computers the app runs on. Their license texts are checked in under
+// `licenses/`; a jq bump refreshes its own, which packaging checks
+// (electron-builder/third-party-licenses.ts). Run from dev setup and before every package build (see
 // apps/studio/package.json `data-tools:download`).
 
 import { createHash } from "node:crypto";
@@ -41,20 +43,11 @@ type NodePlatform = "darwin" | "linux" | "win32";
 type Target = `${NodePlatform}-${NodeArch}`;
 
 const GAWK_URL = `https://github.com/instrument-org/gawk-build/releases/download/${GAWK_RELEASE}`;
-const GAWK_LICENSE_HASH =
-  "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903";
 
 const JQ_VERSION = "1.8.2";
 const JQ_URL = `https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}`;
-/** jq's license and those of the code it contains, at the release's tag. */
-const JQ_LICENSE = {
-  hash: "ad2b4a266b2268939c1446979759706077421cf906a203aa188c6f396e8cfd74",
-  url: `https://raw.githubusercontent.com/jqlang/jq/jq-${JQ_VERSION}/COPYING`,
-};
 
 const SED_URL = `https://github.com/instrument-org/sed-build/releases/download/${SED_RELEASE}`;
-const SED_LICENSE_HASH =
-  "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986";
 
 const SQLITE_VERSION = "3.55.0";
 /** The year sqlite.org files the release under, and its version as spelled in file names. */
@@ -257,9 +250,7 @@ async function main() {
   const vendored =
     existsSync(marker) &&
     readFileSync(marker, "utf8").trim() === version &&
-    [...names, "COPYING.gawk", "COPYING.jq", "COPYING.sed"].every((name) =>
-      existsSync(path.join(DATA_TOOLS_DIR, name)),
-    );
+    names.every((name) => existsSync(path.join(DATA_TOOLS_DIR, name)));
   if (vendored) {
     console.log(
       `gawk, jq, sed and sqlite3 (${target}) already vendored, skipping.`,
@@ -273,24 +264,12 @@ async function main() {
     await fetchVerified(`${GAWK_URL}/${gawk.asset}`, gawk.hash),
   );
   writeFileSync(
-    path.join(DATA_TOOLS_DIR, "COPYING.gawk"),
-    await fetchVerified(`${GAWK_URL}/COPYING`, GAWK_LICENSE_HASH),
-  );
-  writeFileSync(
     path.join(DATA_TOOLS_DIR, `jq${exe}`),
     await fetchVerified(`${JQ_URL}/${jq.asset}`, jq.hash),
   );
   writeFileSync(
-    path.join(DATA_TOOLS_DIR, "COPYING.jq"),
-    await fetchVerified(JQ_LICENSE.url, JQ_LICENSE.hash),
-  );
-  writeFileSync(
     path.join(DATA_TOOLS_DIR, `sed${exe}`),
     await fetchVerified(`${SED_URL}/${sed.asset}`, sed.hash),
-  );
-  writeFileSync(
-    path.join(DATA_TOOLS_DIR, "COPYING.sed"),
-    await fetchVerified(`${SED_URL}/COPYING`, SED_LICENSE_HASH),
   );
   if (sqlite) {
     // The zip also holds sqldiff, sqlite3_analyzer and sqlite3_rsync.

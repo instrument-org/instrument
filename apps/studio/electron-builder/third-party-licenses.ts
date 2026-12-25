@@ -48,6 +48,8 @@ const GIT_TAG = "v2.56.1";
 const MINGIT_TAG = "v2.56.1.windows.1";
 const VSCODE_RIPGREP_VERSION = "1.18.0";
 const RIPGREP_TAG = "15.0.0";
+const JQ_VERSION = "1.8.2";
+const UV_VERSION = "0.12.4";
 
 type PackageJson = { version: string };
 
@@ -107,6 +109,22 @@ function dugiteGitTag(dugiteDir: string) {
   return tag;
 }
 
+/** The jq and SQLite releases scripts/download-data-tools.ts vendored, from its marker. */
+function dataToolVersions(dir: string) {
+  const [jq = "", sqlite = ""] = readFileSync(
+    path.join(dir, ".version"),
+    "utf8",
+  ).split(" ");
+  return { jq, sqlite };
+}
+
+/** The uv release scripts/download-uv.ts vendored, from its marker. */
+function uvVersion(dir: string) {
+  return (
+    readFileSync(path.join(dir, ".version"), "utf8").trim().split("-")[0] ?? ""
+  );
+}
+
 export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
   {
     // Vendored by scripts/download-ffmpeg.ts, whose archive carries the
@@ -151,9 +169,9 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
       "",
   },
   {
-    // Vendored by scripts/download-data-tools.ts, which writes gawk's license
-    // text beside the program.
-    files: ["COPYING.gawk"],
+    // Vendored by scripts/download-data-tools.ts. The text is the GPL's own.
+    checkedIn: ["COPYING.gawk"],
+    files: [],
     id: "gawk",
     license: () => "GPL-3.0-or-later",
     name: "GNU awk (gawk)",
@@ -167,9 +185,9 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     version: () => `${GAWK_VERSION}, from gawk-build ${GAWK_RELEASE}`,
   },
   {
-    // Vendored by scripts/download-data-tools.ts, which writes sed's license
-    // text beside the program.
-    files: ["COPYING.sed"],
+    // Vendored by scripts/download-data-tools.ts. The text is the GPL's own.
+    checkedIn: ["COPYING.sed"],
+    files: [],
     id: "sed",
     license: () => "GPL-3.0-or-later",
     name: "GNU sed",
@@ -183,20 +201,22 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     version: () => `${SED_VERSION}, from sed-build ${SED_RELEASE}`,
   },
   {
-    // Vendored by scripts/download-data-tools.ts, which writes jq's license
-    // text beside the programs.
-    files: ["COPYING.jq"],
+    // Vendored by scripts/download-data-tools.ts. The text is jq's license and
+    // those of the code it contains, the repository's at the release's tag.
+    checkedIn: ["COPYING.jq"],
+    files: [],
     id: "data-tools",
     license: (platform) =>
       `MIT, with ICU, BSD and other permissive licenses for some code${platform === "win32" ? " (jq); public domain (SQLite)" : ""}`,
     name: "jq, and on Windows SQLite (sqlite3)",
     origin: { dir: path.join(STUDIO_DIR, "resources", "data-tools") },
+    pin: {
+      installed: (dir) => dataToolVersions(dir).jq,
+      version: JQ_VERSION,
+    },
     ships: ["resources/data-tools/jq", "resources/data-tools/sqlite3"],
     version: (dir) => {
-      const [jq = "", sqlite = ""] = readFileSync(
-        path.join(dir, ".version"),
-        "utf8",
-      ).split(" ");
+      const { jq, sqlite } = dataToolVersions(dir);
       return `jq ${jq}, SQLite ${sqlite}`;
     },
   },
@@ -231,17 +251,17 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
       `${RIPGREP_TAG}, from @vscode/ripgrep ${packageVersion(dir)}`,
   },
   {
-    files: ["LICENSE-APACHE", "LICENSE-MIT"],
+    // Vendored by scripts/download-uv.ts. The texts are the repository's at
+    // the release's tag, since the Windows archive carries none.
+    checkedIn: ["LICENSE-APACHE", "LICENSE-MIT"],
+    files: [],
     id: "uv",
     license: () => "MIT OR Apache-2.0",
     name: "uv",
-    // Vendored by scripts/download-uv.ts, which writes the version marker and
-    // the license texts beside the binary.
     origin: { dir: path.join(STUDIO_DIR, "resources", "uv") },
+    pin: { installed: uvVersion, version: UV_VERSION },
     ships: ["resources/uv/"],
-    version: (dir) =>
-      readFileSync(path.join(dir, ".version"), "utf8").trim().split("-")[0] ??
-      "",
+    version: uvVersion,
   },
   {
     files: ["LICENSE.md"],

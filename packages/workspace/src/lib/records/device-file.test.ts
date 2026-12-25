@@ -252,6 +252,21 @@ describe("workspaceHasPhone", () => {
   });
 });
 
+/**
+ * Writes a device's file again and again until `check` holds. macOS never
+ * reports a change made before a new watch is up, and reports one after it
+ * seconds late on a busy computer (up to 8 seen).
+ */
+function writtenUntil(write: () => void, check: () => void) {
+  return vi.waitFor(
+    () => {
+      write();
+      check();
+    },
+    { interval: 500, timeout: 15_000 },
+  );
+}
+
 describe("whenWorkspaceHasPhone", () => {
   it("answers at once when a phone has already used the workspace", async () => {
     says(phone, "ios");
@@ -268,15 +283,13 @@ describe("whenWorkspaceHasPhone", () => {
     expect(await workspaceHasPhone(devicesDir)).toBe(false);
     expect(found).toBeUndefined();
 
-    says(phone, "ios");
-    // A file watch reports late on a busy machine; the answer waits on it.
-    await vi.waitFor(
+    await writtenUntil(
+      () => says(phone, "ios"),
       () => {
         expect(found).toBe(true);
       },
-      { timeout: 5000 },
     );
-  });
+  }, 20_000);
 
   it("answers false when stopped before a phone arrives", async () => {
     const controller = new AbortController();
@@ -350,13 +363,11 @@ describe("whenWorkspaceHasOtherDevice", () => {
     ).toBe(false);
     expect(found).toBeUndefined();
 
-    computerRan(otherComputer, new Date());
-    // A file watch reports late on a busy machine; the answer waits on it.
-    await vi.waitFor(
+    await writtenUntil(
+      () => computerRan(otherComputer, new Date()),
       () => {
         expect(found).toBe(true);
       },
-      { timeout: 5000 },
     );
-  });
+  }, 20_000);
 });

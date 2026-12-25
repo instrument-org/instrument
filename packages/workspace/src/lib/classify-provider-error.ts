@@ -47,6 +47,7 @@ const KIND_BY_CODE = new Map<string, ProviderErrorKind>([
   ["invalid_image_format", "unsendable-content"], // OpenAI
   ["invalid_image_mode", "unsendable-content"], // OpenAI
   ["invalid_image_url", "unsendable-content"], // OpenAI
+  ["media_processing_failed", "unsendable-content"], // Anthropic, in `error.details`, for a PDF
   ["model_context_window_exceeded", "context-overflow"], // z.ai
   ["overloaded_error", "transient"], // Anthropic `error.type`
   ["permission_error", "auth"], // Anthropic `error.type`
@@ -228,6 +229,7 @@ const ONE_FILE_CODES = new Set([
   "invalid_image_format",
   "invalid_image_mode",
   "invalid_image_url",
+  "media_processing_failed",
   "unsupported_image_media_type",
 ]);
 
@@ -487,10 +489,11 @@ function readStreamedError(error: unknown) {
  * Every field a provider might have put a code in, in the order they are worth
  * trusting. OpenAI uses `error.code`, Anthropic uses `error.type`, and the
  * top-level `type` is the last place left to look. Google names its status in
- * `error.status` and the specific reason in `error.details[].reason`; Azure
- * puts its own under `error.innererror.code`, OpenRouter its upstream's
- * under `error.metadata.error_type` or `error.error_type`, and Alibaba Model
- * Studio its own in a top-level `code`.
+ * `error.status` and the specific reason in `error.details[].reason`, as
+ * Anthropic sometimes does its own in `error.details.error_code`; Azure puts
+ * its own under `error.innererror.code`, OpenRouter its upstream's under
+ * `error.metadata.error_type` or `error.error_type`, and Alibaba Model Studio
+ * its own in a top-level `code`.
  */
 function structuredCodes(responseBody: string | undefined) {
   if (!responseBody) {
@@ -514,6 +517,7 @@ function structuredCodes(responseBody: string | undefined) {
     ...(Array.isArray(details)
       ? details.map((detail: unknown) => asString(property(detail, "reason")))
       : []),
+    asString(property(details, "error_code")),
     asString(property(property(error, "innererror"), "code")),
     asString(property(property(error, "metadata"), "error_type")),
     asString(property(error, "error_type")),

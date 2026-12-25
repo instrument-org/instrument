@@ -47,7 +47,8 @@ export function mediaDigest(bytes: Buffer) {
  * A refused reply's blame applies to the request right after it, which has no
  * assistant message after the refused one yet. Once there is one, the blame
  * stands only if that message, the reply to the request sent without the
- * media, finished without an error.
+ * media, finished without an error. One refused for other media adds that to
+ * what the next request leaves out, so refusals in a row end.
  */
 export function standingRefusals(
   messages: readonly SessionMessage.WithParts[],
@@ -59,7 +60,9 @@ export function standingRefusals(
   const standing: StandingRefusals = new Map();
   replies.forEach((reply, index) => {
     const refused = reply.metadata.refusedMedia ?? [];
-    const next = replies[index + 1];
+    const next = replies
+      .slice(index + 1)
+      .find(({ metadata }) => !metadata.refusedMedia?.length);
     if (refused.length > 0 && (next === undefined || isAccepted(next))) {
       const callsSince = new Set(
         replies
@@ -84,10 +87,10 @@ type StandingRefusals = Map<string, ReadonlySet<string>>;
  * The media a failed request's error is worth blaming on, by digest.
  *
  * A refusal naming one file the provider could not take blames what the
- * request newly carried. So does a 400 the classifier cannot name, when the
- * model is the one whose reply last accepted this conversation: its wording
- * is one we have not matched, and what changed since is what the request
- * newly carried. A wrong guess is one extra request, since the blame needs
+ * request newly carried, or all the media in it when none of that is new. A
+ * 400 the classifier cannot name blames what is new too, when the model is the
+ * one whose reply last accepted this conversation: its wording is one we have
+ * not matched, and that is what changed since. A wrong guess is one extra request, since the blame needs
  * the next request accepted to stand.
  *
  * A limit on the request's media as a whole names no one file. A 400 right
@@ -107,7 +110,10 @@ export async function blamedMedia({
   model: AIGatewayModel.Type;
 }): Promise<string[]> {
   if (refusesOneFile(error)) {
-    return newlyCarried(messages);
+    // With no new file to be the one, it is an older one another model took,
+    // and blaming none of them would have every later request refused.
+    const carried = await newlyCarried(messages);
+    return carried.length > 0 ? carried : digestsIn(messages);
   }
   const refusals = model.assumesImageInput ? [400, 422] : [400];
   if (

@@ -1155,10 +1155,10 @@ export namespace SessionMessageDataPart {
 
   /**
    * What a shell call did, measured rather than asked of the agent: the apps
-   * it called, the sites its tabs reached, what its `counts` label comes to,
-   * the files it touched and the images it made. Recorded for the person's view and never sent to
-   * the model. While the call runs it stays unsettled, held by the turn in
-   * memory so its counts rise on screen, and it is written once, when the call
+   * it called, the sites its tabs reached, the files it touched and
+   * the images it made. Recorded for the person's view and never sent to the
+   * model. While the call runs it stays unsettled, held by the turn in
+   * memory so its icons arrive on screen, and it is written once, when the call
    * ends. `step` is the call's part.
    */
   export const StepFactsDataPartSchema = z.object({
@@ -1172,6 +1172,7 @@ export namespace SessionMessageDataPart {
         tool: z.string(),
       }),
     ),
+    /** Written empty. An older build reads a part without it as unknown. */
     counts: z.array(z.object({ count: z.number(), label: z.string() })),
     /**
      * Each file the call touched. `disk` is what the disk says changed during

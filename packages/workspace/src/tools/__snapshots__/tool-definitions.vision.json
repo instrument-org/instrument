@@ -66,10 +66,6 @@
           "type": "string",
           "description": "The bash command to run"
         },
-        "counts": {
-          "description": "When the command works through many things, what each one that succeeds counts as, a plural phrase in the past tense: \"rows added\". Instrument does the counting, and the user watches it rise on the step.",
-          "type": "string"
-        },
         "yieldMs": {
           "default": 120000,
           "description": "How long to wait for the command before the call returns. A command that finishes sooner returns its output as usual; one that does not is NOT killed -- it keeps running and you get a process id to follow with the `fg` command. Default 120000; range 250-600000. Leave it unset for ordinary commands. Raise it to cover a command you know runs longer than the default. Start a server or watcher with a trailing `&`, which returns its id at once.",

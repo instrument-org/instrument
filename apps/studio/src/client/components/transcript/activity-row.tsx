@@ -7,7 +7,6 @@ import {
   activityLine,
   type ActivityRow,
   type ChatId,
-  countsLine,
   foldedActivityLines,
   imageModelName,
   type SessionMessagePart,
@@ -490,7 +489,6 @@ export function ActivityRowView({
   const steps = row.steps.filter((step) => step.tool !== "reasoning");
   const current = row.steps.findLast((step) => step.explanation !== undefined);
   const lastStep = steps.at(-1);
-  const counts = countsLine(row.counts);
   const opened = thought ? [...row.steps, thought] : row.steps;
   // Its line is its one call's own, so it opens straight onto that call.
   const isOneCall = opened.length === 1 && !(row.title && isWarned(opened[0]));
@@ -534,12 +532,7 @@ export function ActivityRowView({
       }}
       places={<Badges apps={rest} files={row.files} sites={row.sites} />}
       right={
-        <>
-          {counts && <span>{counts}</span>}
-          {isLive && (
-            <span>{formatElapsed(now - row.startedAt.getTime())}</span>
-          )}
-        </>
+        isLive && <span>{formatElapsed(now - row.startedAt.getTime())}</span>
       }
       rollKey={isLive ? rollKey : undefined}
     >
@@ -639,16 +632,12 @@ export function FoldedActivityView({
   chatId: ChatId;
   row: ActivityRow;
 }) {
-  const counts = countsLine(row.counts);
   const { heading, lines } = foldedActivityLines(row);
   return (
     <div className="flex min-w-0 flex-col">
       {heading !== undefined && (
         <p className="flex h-7 min-w-0 items-center gap-2 text-xs text-muted-foreground">
           <span className="min-w-0 truncate">{heading}</span>
-          {counts && (
-            <span className="shrink-0 text-faint-foreground">{counts}</span>
-          )}
         </p>
       )}
       {lines.map((line, index) =>
@@ -838,20 +827,7 @@ function StepPartDetail({ chatId, step }: { chatId: ChatId; step: TurnStep }) {
       />
     );
   }
-  const counts = countsLine(step.facts?.counts ?? []);
-  const apps = [...new Set((step.facts?.apps ?? []).map((call) => call.app))];
-  return (
-    <>
-      <ToolCallBody chatId={chatId} onRetry={onRetry} part={part} />
-      {/* What the call did in the apps it reached, as its row counts it. */}
-      {counts && (
-        <p className="mt-1.5 flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
-          <Badges apps={apps} sites={[]} />
-          <span className="text-faint-foreground">{counts}</span>
-        </p>
-      )}
-    </>
-  );
+  return <ToolCallBody chatId={chatId} onRetry={onRetry} part={part} />;
 }
 
 /**

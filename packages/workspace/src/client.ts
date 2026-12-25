@@ -118,7 +118,6 @@ export {
   type ActivityLine,
   activityLine,
   activityWords,
-  countsLine,
   foldedActivityLines,
   stepLine,
   toolLabel,

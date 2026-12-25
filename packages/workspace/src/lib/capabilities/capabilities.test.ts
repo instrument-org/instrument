@@ -448,7 +448,6 @@ describe("dispatch", () => {
     const partId = StoreId.newPartId();
     openStepFacts({
       chatId: scope.chatId,
-      label: undefined,
       messageId: StoreId.newMessageId(),
       sessionId: scope.sessionId,
       step: partId,

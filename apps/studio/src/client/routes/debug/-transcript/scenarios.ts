@@ -1193,7 +1193,6 @@ export const scenarios: DebugScenario[] = [
             tool: "notion-create-pages",
           },
         ],
-        counts: [{ count: 14, label: "rows added" }],
       }),
       prose("The database is ready, with all 14 videos in it."),
     ],
@@ -1471,7 +1470,6 @@ export const scenarios: DebugScenario[] = [
         output: "Wrote frames/ and nashville.gif\n",
       }),
       facts({
-        counts: [{ count: 24, label: "frames rendered" }],
         files: [
           { change: "created", path: "/work/nashville.gif", via: "disk" },
           { change: "read", path: "/work/chart.py", via: "command" },

@@ -75,13 +75,6 @@ export function stepLine(step: TurnStep): string {
     : toolLabel(tool);
 }
 
-/** An activity's counts as its row writes them: "3 files, 2 pages". */
-export function countsLine(counts: ActivityRow["counts"]): string {
-  return counts
-    .map((counted) => `${counted.count.toString()} ${counted.label}`)
-    .join(", ");
-}
-
 /**
  * A finished activity as one line, as a turn that does not fold draws it:
  * its name, else its last call's line.
@@ -147,13 +140,12 @@ export function activityWords(
   row: ActivityRow,
   { inFold }: { inFold: boolean },
 ): string[] {
-  const counts = countsLine(row.counts);
   if (!inFold) {
-    return [activityLine(row), counts];
+    return [activityLine(row)];
   }
   const { heading, lines } = foldedActivityLines(row);
   return [
-    ...(heading === undefined ? [] : [heading, counts]),
+    ...(heading === undefined ? [] : [heading]),
     ...lines.map((line) =>
       line.kind === "call" ? line.label : line.part.text,
     ),

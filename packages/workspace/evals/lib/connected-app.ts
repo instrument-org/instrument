@@ -1,7 +1,7 @@
 import http from "node:http";
 
 import { AppManifestSchema, AppSlugSchema } from "../../src/lib/apps/manifest";
-import { type SiteSeen } from "../../src/lib/apps/connection";
+import { recordConnection, type SiteSeen } from "../../src/lib/apps/connection";
 import {
   credentialOrigin,
   type StoredAppKey,
@@ -429,7 +429,8 @@ async function servePage(
 }
 
 interface SeededWay {
-  guide: string;
+  /** The app's guide; none for a way of one already seeded, which has its app's. */
+  guide?: string;
   name: string;
   /** The directory's slug for the service. */
   service?: string;
@@ -437,17 +438,34 @@ interface SeededWay {
   url: string;
 }
 
-/** An app connected by a server's tools, with no sign-in. */
+/** An app connected by a server's tools: with no sign-in, or one that has lapsed. */
 export async function seedTools(
   { apps }: SeedStores,
-  { guide, service, url, ...app }: SeededWay,
+  {
+    guide = "",
+    service,
+    signInLapsed = false,
+    url,
+    ...app
+  }: SeededWay & { signInLapsed?: boolean },
 ): Promise<void> {
   await seedApp(
     app,
-    { auth: { kind: "none" }, ...(service && { service }), type: "mcp", url },
+    {
+      auth: { kind: signInLapsed ? "oauth" : "none" },
+      ...(service && { service }),
+      type: "mcp",
+      url,
+    },
     guide,
   );
   await recordConnected(app.slug, { apps });
+  if (signInLapsed) {
+    await recordConnection(app.slug, {
+      error: "The service no longer accepts the sign-in.",
+      status: "needs-sign-in",
+    });
+  }
 }
 
 /**
@@ -456,7 +474,7 @@ export async function seedTools(
  */
 export async function seedKeyedApi(
   { apps, saveKeys }: SeedStores,
-  { guide, service, test, url, ...app }: SeededWay & { test: string },
+  { guide = "", service, test, url, ...app }: SeededWay & { test: string },
 ): Promise<void> {
   const manifest = AppManifestSchema.parse({
     auth: { kind: "bearer" },

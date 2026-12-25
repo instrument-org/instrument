@@ -39,6 +39,7 @@ import { ChatWrites } from "./chat-writes";
 import { TypedError } from "./errors";
 import { forgetMemory, memoryDir, saveMemory } from "./memory/store";
 import { prepareModelMessages, requestNotesIn } from "./prepare-model-messages";
+import { mediaDigest } from "./refused-media";
 import { SESSION_CONTEXT_VERSION } from "./session-baseline";
 import { chatDir, forgetChat, placeChat } from "./record-folders";
 import { SUMMARIZING_LINE } from "./summarizing";
@@ -437,6 +438,170 @@ describe("prepareModelMessages", () => {
       for (const message of messages) {
         expect(message.providerOptions?.anthropic).toBeUndefined();
       }
+    });
+  });
+
+  describe("attached pictures", () => {
+    const seeing = createMockAIGatewayModel({
+      author: "anthropic",
+      contextLength: 1000,
+      features: ["inputImage", "inputText", "outputText", "tools"],
+    });
+
+    /** A message with a picture the chat keeps the only copy of. */
+    async function pictureMessage(
+      text: string,
+    ): Promise<SessionMessage.UserWithParts> {
+      const id = StoreId.newMessageId();
+      const filePath = `${CHAT_FOLDER_NAMES.attachments}/${id}/${text}.png`;
+      const file = path.join(chatDir(chatId), filePath);
+      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.writeFile(file, Buffer.from(PNG, "base64"));
+      return {
+        id,
+        metadata: { createdAt: new Date(), sessionId },
+        parts: [
+          { metadata: partMetadata(id), state: "done", text, type: "text" },
+          SessionMessagePart.coerce({
+            data: {
+              files: [
+                {
+                  filename: `${text}.png`,
+                  filePath,
+                  mimeType: "image/png",
+                  modifiedAt: 0,
+                  shown: { height: 1, width: 1 },
+                  size: 68,
+                },
+              ],
+            },
+            metadata: partMetadata(id),
+            type: "data-attachments",
+          }),
+        ],
+        role: "user",
+      };
+    }
+
+    /** The app's own notes after a message another computer sent, on a user message with no words. */
+    function appNote(): SessionMessage.UserWithParts {
+      const id = StoreId.newMessageId();
+      return {
+        id,
+        metadata: { createdAt: new Date(), sessionId },
+        parts: [
+          SessionMessagePart.coerce({
+            data: { date: "2026-10-17" },
+            metadata: partMetadata(id),
+            type: "data-dateChange",
+          }),
+        ],
+        role: "user",
+      };
+    }
+
+    /** Each turn naming an attached picture, and whether the picture goes with it. */
+    function picturesIn(messages: ModelMessage[]) {
+      return messages.flatMap((message) => {
+        if (message.role !== "user" || typeof message.content === "string") {
+          return [];
+        }
+        const text = modelTexts([message]).join("\n");
+        const name = /attachments\/[^/]+\/(\w+)\.png/.exec(text)?.[1];
+        return name === undefined
+          ? []
+          : [
+              {
+                name,
+                saysShown: text.includes("shown below at 1x1"),
+                sent: message.content.some((part) => part.type === "file"),
+              },
+            ];
+      });
+    }
+
+    it("sends one to a model with image input and names it by path to one without", async () => {
+      await save(await pictureMessage("first"));
+
+      expect(picturesIn(await prepare(seeing))).toEqual([
+        { name: "first", saysShown: true, sent: true },
+      ]);
+      expect(
+        picturesIn(await prepare({ ...seeing, features: ["inputText"] })),
+      ).toEqual([{ name: "first", saysShown: false, sent: false }]);
+    });
+
+    it("names one by path once its file is a link or gone", async () => {
+      const message = await pictureMessage("first");
+      await save(message);
+      const file = path.join(
+        chatDir(chatId),
+        CHAT_FOLDER_NAMES.attachments,
+        message.id,
+        "first.png",
+      );
+      const elsewhere = path.join(chatDir(chatId), "elsewhere.png");
+      await fs.rename(file, elsewhere);
+      const byPath = [{ name: "first", saysShown: false, sent: false }];
+
+      expect(picturesIn(await prepare(seeing))).toEqual(byPath);
+      // Windows has no O_NOFOLLOW, so there a link at the file's own name is
+      // opened through (`openOwnFileToRead`).
+      if (process.platform !== "win32") {
+        await fs.symlink(elsewhere, file);
+        expect(picturesIn(await prepare(seeing))).toEqual(byPath);
+      }
+    });
+
+    it("says where one a provider refused was left out, beside a note that allows for it", async () => {
+      await save(await pictureMessage("first"));
+      const failed = failedMessage();
+      await save({
+        ...failed,
+        metadata: {
+          ...failed.metadata,
+          refusedMedia: [mediaDigest(Buffer.from(PNG, "base64"))],
+        },
+      });
+
+      const request = await prepare(seeing);
+
+      expect(picturesIn(request)).toMatchObject([{ sent: false }]);
+      const said = modelTexts(request).join("\n");
+      expect(
+        said
+          .slice(said.indexOf("<uploaded_files>"))
+          .replace(/`[^`]*first\.png`/, "`first.png`"),
+      ).toMatchInlineSnapshot(`
+        "<uploaded_files>
+        The user uploaded these files with this message. They are now available at the paths listed below. Assume they are directly relevant to the user's request.
+        - \`first.png\` (68B), shown below at 1x1
+        You can already see each picture marked as shown below, unless a line in its place says it was left out. Read a picture you can see only to zoom in with \`region\`.
+        </uploaded_files>
+        [image/png omitted: the model's provider refused the request that carried it. If other files were in that request, one of those may be the one it refused: read this one again, by itself, to send it once more. If it is omitted again, convert it to another format and read that, or tell the user it could not be sent.]"
+      `);
+    });
+
+    it("keeps only the newest carried message's picture across a rollover, however many follow", async () => {
+      await save(await pictureMessage("first"));
+      await save(assistantMessage("Looked."));
+      await save(await pictureMessage("second"));
+      await save(appNote());
+      for (let index = 0; index < 4; index++) {
+        await save(assistantMessageWithUsage(`turn ${index}`, 900));
+      }
+      const carried = [
+        { name: "first", saysShown: false, sent: false },
+        { name: "second", saysShown: true, sent: true },
+      ];
+
+      expect(picturesIn(await prepare(seeing))).toEqual(carried);
+
+      await save(await pictureMessage("third"));
+      expect(picturesIn(await prepare(seeing))).toEqual([
+        ...carried,
+        { name: "third", saysShown: true, sent: true },
+      ]);
     });
   });
 

@@ -1,6 +1,7 @@
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
 import { type ModelMessage } from "ai";
 import { err, ok, type Result } from "neverthrow";
+import path from "node:path";
 import { alphabetical, sift } from "radashi";
 
 import { type AnyAgent } from "../agents/types";
@@ -62,8 +63,10 @@ import {
   standingRefusals,
 } from "./refused-media";
 import { chatDir, shellChatsCopy } from "./record-folders";
+import { openOwnFileToRead } from "./own-file";
 import { ownHistory } from "./records/fold";
 import { removeCrossModelReasoningDetails } from "./remove-cross-model-reasoning-details";
+import { measureImage } from "./render-image";
 import { searchesAsOurOwn } from "./searches-as-our-own";
 import { sanitizeModelText } from "./sanitize-model-text";
 import { sessionBaseline } from "./session-baseline";
@@ -788,6 +791,12 @@ export async function prepareModelMessages({
       chatsCopy: shellChatsCopy(),
       ...(onNote && { onNote }),
       onOtherComputer: await callsLeftElsewhere(chatId, nonContextMessages),
+      pictures: await attachedPictures({
+        after: rolledOverAfterMessageId,
+        chatId,
+        messages: nonContextMessages,
+        model: modelHere,
+      }),
       shellPath,
       workspaceRoot: getWorkspaceConfig().rootDir,
     },
@@ -991,6 +1000,83 @@ export async function prepareModelMessages({
   }
 
   return ok(preparedMessages);
+}
+
+/**
+ * The pictures the window's messages show the model, by stored path, for a
+ * model that takes images. Of the messages carried across a rollover only the
+ * newest from the person keeps its own; the others are named by path, so
+ * pictures do not follow a chat through every window it has. Measured from the
+ * boundary, so a later message never changes what an earlier one is sent as.
+ */
+async function attachedPictures({
+  after,
+  chatId,
+  messages,
+  model,
+}: {
+  after: StoreId.Message | undefined;
+  chatId: ChatId;
+  messages: readonly SessionMessage.WithParts[];
+  model: AIGatewayModel.Type;
+}): Promise<Map<string, string>> {
+  const pictures = new Map<string, string>();
+  if (!model.features.includes("inputImage")) {
+    return pictures;
+  }
+  const isCarried = (message: SessionMessage.WithParts) =>
+    after !== undefined && message.id <= after;
+  // The app's own notes to the agent are user messages too, with neither
+  // words nor files.
+  const newestCarried = messages.findLast(
+    (message) =>
+      message.role === "user" &&
+      isCarried(message) &&
+      message.parts.some(
+        (part) => part.type === "text" || part.type === "data-attachments",
+      ),
+  );
+  const folder = chatDir(chatId);
+  for (const message of messages) {
+    if (isCarried(message) && message !== newestCarried) {
+      continue;
+    }
+    for (const part of message.parts) {
+      if (part.type !== "data-attachments") {
+        continue;
+      }
+      for (const { filePath, shown } of part.data.files) {
+        const url =
+          shown &&
+          (await pictureUrl({
+            file: path.join(folder, filePath),
+            folder,
+          }).catch(() => undefined));
+        if (url !== undefined) {
+          pictures.set(filePath, url);
+        }
+      }
+    }
+  }
+  return pictures;
+}
+
+/**
+ * A picture in one of the app's own folders as a `data:` URL, or undefined for
+ * a file that is no longer one.
+ */
+async function pictureUrl(given: {
+  file: string;
+  folder: string;
+}): Promise<string | undefined> {
+  const handle = await openOwnFileToRead(given);
+  try {
+    const bytes = await handle.readFile();
+    const mediaType = measureImage(bytes)?.mediaType;
+    return mediaType && `data:${mediaType};base64,${bytes.toString("base64")}`;
+  } finally {
+    await handle.close();
+  }
 }
 
 /**

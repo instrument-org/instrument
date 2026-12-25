@@ -388,6 +388,12 @@ export namespace SessionMessageDataPart {
     // are not the ones being rewritten. Without a default the whole part fails
     // to read and the turn's uploads vanish from the transcript.
     modifiedAt: z.number().default(0),
+    /**
+     * The picture's own size, on one the message shows the model beside its
+     * path. Kept rather than worked out from the path, so a message is sent
+     * the same way for as long as it is replayed.
+     */
+    shown: z.object({ height: z.number(), width: z.number() }).optional(),
     size: z.number(),
   });
 

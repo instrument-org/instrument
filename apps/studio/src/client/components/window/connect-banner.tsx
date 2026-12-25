@@ -182,7 +182,7 @@ function WaitingAppStrip({
       slug !== undefined &&
       (app.service ?? app.slug) === slug &&
       app.neverConnected !== true &&
-      app.status !== "declined",
+      (app.connectedHere || app.status !== "declined"),
   );
   // An app whose sign-in lapsed while its site works asks for the sign-in
   // where chats need it, never over the site itself.

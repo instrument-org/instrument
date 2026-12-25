@@ -1,17 +1,25 @@
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { ownWayId, splitWay } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 
 import { keptApps } from "./kept-sidebar";
 import { type SignInDestination } from "./use-sign-in-landing";
 
-/** The app a slug names, a command line that no list shows included. */
+/**
+ * The app a slug names, a command line that no list shows included, or the
+ * one of its connections a further slug does (`asana.api`).
+ */
 export function findApp(
   list: RPCOutput["apps"]["list"] | undefined,
   slug: string,
 ) {
-  return [...(list?.apps ?? []), ...(list?.commandLines ?? [])].find(
-    (app) => app.slug === slug,
+  const { app: base, way } = splitWay(slug);
+  const app = [...(list?.apps ?? []), ...(list?.commandLines ?? [])].find(
+    (each) => each.slug === base,
   );
+  return way === undefined || (app && ownWayId(app) === way)
+    ? app
+    : app?.ways.find((each) => each.slug === slug);
 }
 
 /**
@@ -31,8 +39,19 @@ export function firstSignInDestination(
   return isSiteSignedIn ? "app" : "external";
 }
 
-/** What a screen needs to draw an app it only has the slug of. */
-export type AppsBySlug = Map<string, AppOfSlug>;
+/**
+ * What a screen needs to draw an app it only has the slug of. The name of
+ * one of an app's connections (`asana.api`), as a chat's commands use it,
+ * finds the app, whether or not it still has that connection.
+ */
+export class AppsBySlug extends Map<string, AppOfSlug> {
+  override get(slug: string) {
+    return super.get(slug) ?? super.get(splitWay(slug).app);
+  }
+  override has(slug: string) {
+    return super.has(slug) || super.has(splitWay(slug).app);
+  }
+}
 
 export type AppOfSlug = {
   /** Where the service's signed-in web app is, when the directory or the app says. */
@@ -60,7 +79,7 @@ export function useAppsBySlug(): AppsBySlug {
   const catalog = useQuery(
     rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
   );
-  return new Map<string, AppOfSlug>([
+  return new AppsBySlug([
     ...(apps.data && catalog.data ? [] : keptApps()),
     ...(catalog.data ?? []).map(
       (entry) =>

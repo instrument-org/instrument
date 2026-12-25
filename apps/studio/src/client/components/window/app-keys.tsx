@@ -60,20 +60,6 @@ function SavedKey({
   slug: string;
 }) {
   const [isReplacing, setIsReplacing] = useState(false);
-  const [value, setValue] = useState("");
-  const replace = useMutation(
-    rpcClient.apps.replaceCredential.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t save the key", { cause: error });
-      },
-      onSuccess: ({ outcome }) => {
-        setValue("");
-        if (outcome === "replaced") {
-          setIsReplacing(false);
-        }
-      },
-    }),
-  );
   const label = appKey.label ?? "API key";
   if (!isReplacing) {
     return (
@@ -85,7 +71,6 @@ function SavedKey({
         <Button
           className="text-foreground"
           onClick={() => {
-            replace.reset();
             setIsReplacing(true);
           }}
           size="sm"
@@ -96,6 +81,60 @@ function SavedKey({
       </div>
     );
   }
+  return (
+    <div className="flex flex-col gap-2 px-4 py-3">
+      <span className="text-sm">{label}</span>
+      <ReplaceKey
+        appKey={appKey}
+        hosts={hosts}
+        label={label}
+        name={name}
+        onDone={() => {
+          setIsReplacing(false);
+        }}
+        origin={origin}
+        slug={slug}
+      />
+    </div>
+  );
+}
+
+/**
+ * The field for a new key in place of one saved, which goes on being used
+ * until the new one passes its test.
+ */
+export function ReplaceKey({
+  appKey,
+  hosts,
+  label,
+  name,
+  onDone,
+  origin,
+  slug,
+}: {
+  appKey: AppKey;
+  hosts: string[];
+  label: string;
+  name: string;
+  /** Called once the key is replaced, and on Cancel. */
+  onDone: () => void;
+  origin: string;
+  slug: string;
+}) {
+  const [value, setValue] = useState("");
+  const replace = useMutation(
+    rpcClient.apps.replaceCredential.mutationOptions({
+      onError: (error) => {
+        toast.error("Couldn’t save the key", { cause: error });
+      },
+      onSuccess: ({ outcome }) => {
+        setValue("");
+        if (outcome === "replaced") {
+          onDone();
+        }
+      },
+    }),
+  );
   const canSave = value.trim() !== "" && !replace.isPending;
   const save = () => {
     if (canSave) {
@@ -112,8 +151,7 @@ function SavedKey({
   };
   const outcome = replace.data?.outcome;
   return (
-    <div className="flex flex-col gap-2 px-4 py-3">
-      <span className="text-sm">{label}</span>
+    <div className="flex flex-col gap-2">
       {outcome === "refused" || outcome === "failed" ? (
         <KeptOldKey name={name} outcome={outcome} />
       ) : null}
@@ -143,10 +181,7 @@ function SavedKey({
         </Button>
         <Button
           disabled={replace.isPending}
-          onClick={() => {
-            setValue("");
-            setIsReplacing(false);
-          }}
+          onClick={onDone}
           size="sm"
           variant="ghost"
         >
@@ -157,7 +192,7 @@ function SavedKey({
   );
 }
 
-function SavedLine({ appKey }: { appKey: AppKey }) {
+export function SavedLine({ appKey }: { appKey: AppKey }) {
   const saved =
     appKey.savedAt === undefined ? undefined : savedOn(appKey.savedAt);
   if (appKey.endsIn === undefined) {

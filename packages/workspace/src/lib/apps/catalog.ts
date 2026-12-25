@@ -1165,6 +1165,35 @@ export function catalogApiHosts(
   );
 }
 
+/**
+ * Whether the directory lists an address for the service, so a card asking
+ * for its key can say when it does not. A part an account fills in
+ * (`{store}.myshopify.com`) matches any one name.
+ */
+export function isListedAddress(
+  entry: AppCatalogEntry | undefined,
+  address: string,
+): boolean {
+  const url = URL.parse(address);
+  const listed = [
+    ...(entry?.interfaces ?? []),
+    ...(entry?.api ? [entry.api] : []),
+  ];
+  return listed.some(({ endpoint, hosts = [] }) =>
+    [endpoint, ...hosts].some((each) => {
+      if (each === undefined || url === null) {
+        return false;
+      }
+      const [, varying] = /^https:\/\/\{\w+\}(\.[^/{]+)/.exec(each) ?? [];
+      return varying === undefined
+        ? sameOrigin(each, address)
+        : url.protocol === "https:" &&
+            url.host.endsWith(varying) &&
+            /^[\w-]+$/.test(url.host.slice(0, -varying.length));
+    }),
+  );
+}
+
 function sameOrigin(one: string | undefined, other: string): boolean {
   const origin = URL.parse(other)?.origin;
   return (

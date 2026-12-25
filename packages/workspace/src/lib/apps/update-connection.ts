@@ -24,6 +24,8 @@ import {
 } from "./store";
 import { catalogWayIn } from "./way-in";
 
+export { entrySignsInDirectly } from "./site";
+
 /**
  * Moving an app worked on its service's site to the sign-in the directory has
  * for the service, which the person asks for with Update on the app's page. A

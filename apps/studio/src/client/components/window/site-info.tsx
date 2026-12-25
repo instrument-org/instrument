@@ -185,7 +185,7 @@ export function SiteInfo({
   // account is, and the card has a box for each.
   const statuses = apps.map((each) =>
     each.record === undefined ||
-    isUncheckedWebApp(each.record) ||
+    isUsableApp(each.record) ||
     isUsableOnSite(each.record)
       ? "connected"
       : each.record.status,
@@ -537,7 +537,8 @@ function AppBox({
   });
   const showAppPage = useShowAppPage();
   const setSignInsDue = useSetAtom(signInsDueAtom);
-  const status = record?.status ?? "connected";
+  const status =
+    record === undefined || record.connectedHere ? "connected" : record.status;
   const isUnchecked = record !== undefined && isUncheckedWebApp(record);
   const isOnSite = record !== undefined && isUsableOnSite(record);
   const needsSignInHere =

@@ -42,6 +42,7 @@ export {
   catalogEntryMcpEndpoint,
   catalogEntrySupportsApiKey,
   catalogEntryForApp,
+  isListedAddress,
   catalogKeyHelp,
   applyServedAppCatalog,
   findCatalogEntry,
@@ -153,10 +154,12 @@ export {
   signInsOn,
 } from "./lib/apps/elsewhere";
 export {
+  disconnectApp,
   disconnectWholeApp,
   forgetAppsAsRemoved,
   publishAppSignIns,
 } from "./lib/apps/connection";
+export { type AppOffer, appOffers } from "./lib/apps/offers";
 export { appHomeFor, appSiteFor } from "./lib/apps/site";
 export {
   DIRECTORY_ICON_FILE_PATTERN,
@@ -165,6 +168,7 @@ export {
 } from "./lib/apps/directory-icon";
 export { findAppIcon } from "./lib/apps/icon";
 export {
+  addWay,
   catalogEntryLocalServer,
   catalogOtherWays,
   directoryKeyWay,
@@ -187,6 +191,7 @@ export {
 } from "./lib/apps/mac-app";
 export {
   AccountNameRefused,
+  type AppInfo,
   addAppToWorkspace,
   addServicesToSetUp,
   APP_NAME_MAX_LENGTH,

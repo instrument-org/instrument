@@ -22,6 +22,12 @@ import {
   isUsableOnSite,
   siteHostOf,
 } from "@/client/components/window/app-website";
+import {
+  furtherConnections,
+  hasSeveral,
+  withArticle,
+} from "@/client/components/window/app-connection-words";
+import { AppConnections } from "@/client/components/window/app-connections";
 import { useContentDrag } from "@/client/components/window/drag/content-drag";
 import {
   AccountRow,
@@ -102,7 +108,7 @@ import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight
 import { CaretLeftIcon } from "@phosphor-icons/react/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/CaretRight";
 import { UserIcon } from "@phosphor-icons/react/User";
-import { SITE_SIGN_IN_WORDS } from "@instrument-org/workspace/client";
+import { SITE_SIGN_IN_WORDS, splitWay } from "@instrument-org/workspace/client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { withoutWww, APP_NAME_SLUG } from "@instrument-org/shared";
 import { useAtom, useAtomValue, useStore } from "jotai";
@@ -125,7 +131,7 @@ export function AppFront({
   onToAccount,
   onToApps,
   reportsScreen = true,
-  slug: openedFor,
+  slug: opened,
 }: {
   /** Puts the page at another account of its service in place of the one it was opened for, once that one is removed. */
   onToAccount?: (slug: string) => void;
@@ -133,9 +139,10 @@ export function AppFront({
   onToApps: () => void;
   /** Whether the front tells the conversation it is the screen up; off inside a draft, which says that itself. */
   reportsScreen?: boolean;
-  /** The app the page was opened for: any account of a service opens the service's one page. */
+  /** The app the page was opened for: any account of a service opens the service's one page, and any of an app's connections the app's. */
   slug: string;
 }) {
+  const openedFor = splitWay(opened).app;
   const { ask: askWindow, browser, openPage, openScreen } = useWindow();
   // A line asked here goes to the box beside the app's page in its group,
   // or opens its draft there.
@@ -189,7 +196,7 @@ export function AppFront({
     !isNewAccount(openedApp) &&
     !givesSignIn(openedApp)
       ? openedApp
-      : (accounts.find((each) => each.status === "connected") ??
+      : (accounts.find((each) => each.connectedHere) ??
         command ??
         accounts.find((each) => each === openedApp) ??
         accounts[0]);
@@ -247,7 +254,7 @@ export function AppFront({
   const site = drawn?.site;
   const icon = drawn?.icon;
   const home = app?.home ?? entry?.home ?? site;
-  const isConnected = app?.status === "connected";
+  const isConnected = app?.connectedHere === true;
   // Worked on its own site in the window's browser: the site is the app, so
   // opening it is what the page leads with.
   const isWeb = app?.type === "web";
@@ -259,12 +266,17 @@ export function AppFront({
   useModalBack(() => {
     setIsInspecting(false);
   }, isInspecting);
-  const isBrowsable =
-    isConnected && (app.type === "mcp" || app.type === "mcp-local");
+  // They are its direct connection's, whichever of its connections that is.
+  const direct = (app ? [app, ...app.ways] : []).find(
+    (each) =>
+      each.status === "connected" &&
+      (each.type === "mcp" || each.type === "mcp-local"),
+  );
+  const isBrowsable = direct !== undefined;
   const runsHere =
-    isBrowsable &&
-    (app.type === "mcp-local" ||
-      /^https?:\/\/(?:127\.|localhost|\[::1\])/.test(app.endpoint));
+    direct?.type === "mcp-local" ||
+    (direct?.type === "mcp" &&
+      /^https?:\/\/(?:127\.|localhost|\[::1\])/.test(direct.endpoint));
   const [reading, setReading] = useState<InspectorReading>();
   const { askAgent, connect, isConnecting } = useConnectFromDirectory();
   // A Connect pressed off this page opened it to connect here
@@ -314,7 +326,7 @@ export function AppFront({
           }
         : {}),
       slug,
-      standing: app?.status ?? "not-set-up",
+      standing: isConnected ? "connected" : (app?.status ?? "not-set-up"),
     },
     screen: "apps" as const,
   };
@@ -361,7 +373,7 @@ export function AppFront({
   // X searches on the Grok plan and is worked on its site, a row each.
   const xApp = app?.type === "web" && app.plan === "grok" ? app : undefined;
   // Every account of the service is a row once one of them is connected.
-  const hasRows = accounts.some((each) => each.status === "connected");
+  const hasRows = accounts.some((each) => each.connectedHere);
   const rows =
     isOnAiSite || xApp
       ? otherAccounts
@@ -413,6 +425,20 @@ export function AppFront({
         slug: each.slug,
       }))
     : undefined;
+  // Its further connections, where its own is drawn another way than as a
+  // row. While the page only asks for its own, those that need something: one
+  // that was disconnected or never made here has no record.
+  const further = app && !isRow ? furtherConnections(app) : [];
+  const showsFurther = isSettingUp
+    ? further.some(({ connection }) => connection !== undefined)
+    : further.length > 0;
+  // The connections whose keys get a section of their own: with several, each
+  // key is replaced on its connection's row, unless there is more than one.
+  const withKeys = (app ? [app, ...app.ways] : []).filter(
+    (each) =>
+      each.status === "connected" &&
+      each.keys.length > (app && hasSeveral(app) ? 1 : 0),
+  );
   // Remove leaves the page only with the service's last account.
   const onLastRemoved = accounts.length > 1 ? undefined : onToApps;
   // Puts a line in the box to edit and send, on the end of what it has.
@@ -588,6 +614,14 @@ export function AppFront({
           <AppThenSteps name={name} slug={app.slug} />
         ) : null}
 
+        {app && showsFurther ? (
+          <AccountsCard>
+            <div className="py-2">
+              <AppConnections app={app} name={name} onlyFurther />
+            </div>
+          </AccountsCard>
+        ) : null}
+
         {/* What it is good for, before it is connected and there is a box to
           ask it. */}
         {isSettingUp && isAskable && examples.length > 0 ? (
@@ -710,7 +744,7 @@ export function AppFront({
           <ThingsToDo lines={examples} onPick={putInBox} />
         )}
 
-        {isBrowsable && !isSettingUp ? (
+        {direct !== undefined && !isSettingUp ? (
           <div className="mt-8">
             <PageSection title="What Instrument can do">
               <AppCapabilities
@@ -727,7 +761,7 @@ export function AppFront({
                   setIsInspecting(true);
                 }}
                 shown={4}
-                slug={slug}
+                slug={direct.slug}
               />
             </PageSection>
           </div>
@@ -742,19 +776,19 @@ export function AppFront({
           />
         )}
 
-        {isConnected && app.keys.length > 0 ? (
-          <div className="mt-8">
+        {withKeys.map((each) => (
+          <div className="mt-8" key={each.slug}>
             <AppKeys
-              hosts={app.credentialHosts ?? []}
-              keys={app.keys}
+              hosts={each.credentialHosts ?? []}
+              keys={each.keys}
               name={name}
-              origin={app.credentialOrigin}
-              slug={slug}
+              origin={each.credentialOrigin}
+              slug={each.slug}
             />
           </div>
-        ) : null}
+        ))}
 
-        {isBrowsable ? (
+        {direct !== undefined ? (
           <Dialog
             onOpenChange={(isOpen) => {
               setIsInspecting(isOpen);
@@ -780,7 +814,7 @@ export function AppFront({
                     onPick={(item) => {
                       setInspectingAction(item.name);
                     }}
-                    slug={slug}
+                    slug={direct.slug}
                   />
                 </div>
               ) : (
@@ -803,7 +837,7 @@ export function AppFront({
                     name={name}
                     onReading={setReading}
                     runsHere={runsHere}
-                    slug={slug}
+                    slug={direct.slug}
                   />
                 </>
               )}
@@ -835,7 +869,7 @@ function asksForSignIn(app: App): boolean {
  * until its sign-in lands.
  */
 function isNewAccount(app: App): boolean {
-  return app.neverConnected === true && app.status !== "connected";
+  return app.neverConnected === true && !app.connectedHere;
 }
 
 /** Whether an app connects by a sign-in, on its site or through OAuth. */
@@ -1376,6 +1410,9 @@ function AppSetUp({
                 (app.connection?.error && !isBundled)
               ? `Sign in to ${name}`
               : `Connect ${name}`;
+  const elsewhere =
+    app?.elsewhere ??
+    app?.ways.find((each) => each.elsewhere !== undefined)?.elsewhere;
   // Before anything is set up, a server that runs on this computer is named
   // on the card, which makes its Connect the go-ahead to run it.
   const localServer = app === undefined ? entry?.localServer : undefined;
@@ -1406,9 +1443,9 @@ function AppSetUp({
       "Try again, or let Instrument look for another way."
     ) : app?.status === "stale" ? (
       "Try again to connect it as it is now."
-    ) : app?.elsewhere !== undefined ? (
+    ) : elsewhere !== undefined ? (
       // "Connected on Sam's MacBook Air as sam@example.com."
-      `${app.elsewhere.charAt(0).toUpperCase()}${app.elsewhere.slice(1)}.`
+      `${elsewhere.charAt(0).toUpperCase()}${elsewhere.slice(1)}.`
     ) : app !== undefined && isUsableOnSite(app) ? (
       `Chats use ${siteHostOf(app)} until you sign in again.`
     ) : app?.status === "needs-sign-in" &&
@@ -1714,9 +1751,4 @@ function OtherWays({
       </div>
     </section>
   );
-}
-
-/** A word with its article: "a token", "an API key". */
-function withArticle(word: string): string {
-  return `${/^[aeiou]/i.test(word) ? "an" : "a"} ${word}`;
 }

@@ -15,6 +15,7 @@ import {
   catalogInterfaceLacksClient,
   catalogRelayedSignIn,
   getAppCatalog,
+  isListedAddress,
   isWebsiteEntry,
   resetServedAppCatalog,
   isOfferedOn,
@@ -1008,5 +1009,49 @@ describe("isPackageInDirectory", () => {
     expect(
       isPackageInDirectory({ package: "airmail-mcps", runtime: "node" }),
     ).toBe(false);
+  });
+});
+
+describe("isListedAddress", () => {
+  const entry = (slug: string) =>
+    getAppCatalog().find((each) => each.slug === slug);
+
+  it.each([
+    ["its server", "asana", "https://mcp.asana.com/v2/mcp", true],
+    ["its API", "asana", "https://app.asana.com/api/1.0", true],
+    [
+      "a further host of its API",
+      "github",
+      "https://uploads.github.com/repos",
+      true,
+    ],
+    [
+      "one that only starts like it",
+      "asana",
+      "https://app.asana.com.evil.example",
+      false,
+    ],
+    ["another of the service's", "asana", "https://status.asana.com", false],
+    [
+      "an account's own",
+      "shopify",
+      "https://corner-shop.myshopify.com/admin",
+      true,
+    ],
+    [
+      "one with more before the account's",
+      "shopify",
+      "https://evil.example.corner-shop.myshopify.com",
+      false,
+    ],
+    [
+      "an account's own, unencrypted",
+      "shopify",
+      "http://corner-shop.myshopify.com",
+      false,
+    ],
+    ["any of a service not listed", "none", "https://api.example.com", false],
+  ])("%s", (_, slug, address, expected) => {
+    expect(isListedAddress(entry(slug), address)).toBe(expected);
   });
 });

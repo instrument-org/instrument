@@ -1,5 +1,10 @@
-import { catalogEntryForApp, isDesktopAppOnly } from "./catalog";
+import {
+  type AppCatalogEntry,
+  catalogEntryForApp,
+  isDesktopAppOnly,
+} from "./catalog";
 import { type AppManifest } from "./manifest";
+import { catalogWayIn } from "./way-in";
 
 /**
  * Where the service's signed-in web app is: what a sign-in lands on when it
@@ -100,5 +105,14 @@ export function signsInDirectly(manifest: AppManifest): boolean {
   return (
     (manifest.type === "mcp" || manifest.type === "api") &&
     manifest.auth.kind === "oauth"
+  );
+}
+
+/** Whether the directory reaches a service through a sign-in alone, no key. */
+export function entrySignsInDirectly(entry: AppCatalogEntry): boolean {
+  const way = catalogWayIn(entry);
+  return (
+    (way.kind === "mcp" && way.auth === undefined) ||
+    (way.kind === "api" && way.auth === "oauth" && way.test !== undefined)
   );
 }

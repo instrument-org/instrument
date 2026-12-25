@@ -50,6 +50,8 @@ import {
   sentAppKeys,
   appSiteFor,
   AccountNameRefused,
+  addWay,
+  appOffers,
   AppSlugSchema,
   appUpdate,
   appUpdateEnded,
@@ -64,6 +66,7 @@ import {
   pendingAppUpdate,
   catalogEntryIconApp,
   isDesktopAppOnly,
+  isListedAddress,
   isOfferedOn,
   catalogEntriesFromBrowser,
   catalogEntriesOnThisMac,
@@ -78,6 +81,7 @@ import {
   addServicesToSetUp,
   APP_NAME_MAX_LENGTH,
   AppRenameRefused,
+  disconnectApp,
   disconnectWholeApp,
   dropServiceToSetUp,
   listApps,
@@ -113,6 +117,8 @@ import {
   macosRefusalError,
   readConnection,
   recordSiteSeen,
+  type AppInfo,
+  type AppOffer,
   type AppSlug,
   type AppTestReport,
   requireAppKeys,
@@ -125,6 +131,7 @@ import {
   appListChanges,
   DeviceIdSchema,
   signInsOn,
+  splitWay,
   unsendableKey,
   ChatIdSchema,
   findAppIcon,
@@ -236,7 +243,8 @@ const AppListItemBaseSchema = z.object({
   elsewhere: z.string().optional(),
   /**
    * The workspace's other computers the app is connected on while it isn't
-   * here, by name ("Mac Studio"), for Ready to set up.
+   * here, by name ("Mac Studio"), for Ready to set up. An app connected
+   * nowhere here has the ones any of its connections is on.
    */
   connectedOn: z.array(z.string()).optional(),
   /** API base URL, MCP server URL, or the package a local server runs from. */
@@ -260,6 +268,8 @@ const AppListItemBaseSchema = z.object({
   site: z.string().optional(),
   slug: z.string(),
   status: AppStatusSchema,
+  /** Whether its key goes to an address the app directory does not list for the service. */
+  unlisted: z.literal(true).optional(),
 });
 
 /**
@@ -303,7 +313,7 @@ function updateOf(
   };
 }
 
-const AppListItemSchema = z.discriminatedUnion("type", [
+const AppConnectionItemSchema = z.discriminatedUnion("type", [
   AppListItemBaseSchema.extend({
     authKind: z.enum([
       "basic",
@@ -352,6 +362,31 @@ const AppListItemSchema = z.discriminatedUnion("type", [
     update: AppUpdateSchema.optional(),
   }),
 ]);
+
+/** A connection an app's page can add beside the one it has (`appOffers`). */
+const AppOfferSchema = z.object({
+  adds: z.string().optional(),
+  id: z.string(),
+  keyName: z.string().optional(),
+  kind: z.enum(["key", "sign-in"]),
+}) satisfies z.ZodType<AppOffer>;
+
+type AppListItem = z.output<typeof AppConnectionItemSchema> & {
+  /** Whether any connection of the app works here: its own, or a further one. */
+  connectedHere: boolean;
+  /** The connections its page can add; none while it is connected nowhere here. */
+  offers: AppOffer[];
+  /** Its further connections, each an app as far as its key, sign-in and status go. */
+  ways: AppListItem[];
+};
+
+const AppListItemSchema: z.ZodType<AppListItem> = AppConnectionItemSchema.and(
+  z.object({
+    connectedHere: z.boolean(),
+    offers: z.array(AppOfferSchema),
+    ways: z.array(z.lazy(() => AppListItemSchema)),
+  }),
+);
 
 /**
  * The app's own icon, else its Mac app's, else the icon the directory's entry
@@ -415,11 +450,14 @@ async function macAppIconFor(
     : undefined;
 }
 
-/** What the key for an app opened with one is called and where it is made, when the directory knows. */
+/**
+ * What the key for an app opened with one is called and where it is made,
+ * when the directory knows, and whether it lists the address the key goes to.
+ */
 function keyHelpFor(
   slug: string,
   manifest: AppManifest,
-): { keyHelp?: ReturnType<typeof catalogKeyHelp> } {
+): { keyHelp?: ReturnType<typeof catalogKeyHelp>; unlisted?: true } {
   if (
     manifest.type === "web" ||
     manifest.type === "cli" ||
@@ -432,7 +470,13 @@ function keyHelpFor(
     slug,
     manifest.type === "mcp-local" ? manifest.package : manifest.url,
   );
-  return keyHelp ? { keyHelp } : {};
+  return {
+    ...(keyHelp && { keyHelp }),
+    ...(manifest.type !== "mcp-local" &&
+      !isListedAddress(catalogEntryForApp(slug, manifest), manifest.url) && {
+        unlisted: true,
+      }),
+  };
 }
 
 function withService(service: string | undefined): { service?: string } {
@@ -444,8 +488,7 @@ const AppListSchema = z.object({
   /**
    * Command lines that give chats their sign-in and are no app of their own
    * in a list: one beside another app of its service, or not connected here.
-   * Their service's page and the card asking for them show them. An app's
-   * further ways (`linear.api`) are here too, for the card that asks for one.
+   * Their service's page and the card asking for them show them.
    */
   commandLines: z.array(AppListItemSchema),
   invalid: z.array(z.object({ message: z.string(), slug: z.string() })),
@@ -513,6 +556,7 @@ const list = base.output(AppListSchema).handler(async () => {
         keys: shownKeys(app.slug, app.manifest),
         ...(app.neverConnected && { neverConnected: true }),
         ...(app.neverConnected &&
+          splitWay(app.slug).way === undefined &&
           (app.manifest.type === "api" || app.manifest.type === "mcp") &&
           entry !== undefined &&
           directoryKeyWay(entry) !== undefined && { hasOtherWays: true }),
@@ -589,22 +633,50 @@ const list = base.output(AppListSchema).handler(async () => {
       }
     }),
   );
-  const commandLines = new Set<string>([
-    ...ways.map(({ slug }) => slug),
-    ...apps
-      .filter(({ manifest, manifestHash, slug }) => {
-        const signIn = commandSignInFor(manifest);
-        return (
-          signIn !== undefined &&
-          (!isConnected(connections[slug], manifestHash) ||
-            !isServicesOnlyApp(signIn, apps))
-        );
-      })
-      .map(({ slug }) => slug),
-  ]);
+  const connectionOf = new Map(items.map((item) => [item.slug, item]));
+  const itemOf = (app: AppInfo): AppListItem[] => {
+    const item = connectionOf.get(app.slug);
+    if (item === undefined) {
+      return [];
+    }
+    const further = ways
+      .filter(
+        ({ slug }) => slug !== app.slug && splitWay(slug).app === app.slug,
+      )
+      .flatMap(itemOf);
+    const connectedHere = [item, ...further].some(
+      ({ status }) => status === "connected",
+    );
+    const connectedOn = [item, ...further].flatMap(
+      (each) => each.connectedOn ?? [],
+    );
+    return [
+      {
+        ...item,
+        connectedOn:
+          connectedHere || connectedOn.length === 0
+            ? undefined
+            : [...new Set(connectedOn)],
+        connectedHere,
+        offers:
+          connectedHere && splitWay(app.slug).way === undefined
+            ? appOffers(app)
+            : [],
+        ways: further,
+      },
+    ];
+  };
+  const isCommandLine = ({ manifest, manifestHash, slug }: AppInfo) => {
+    const signIn = commandSignInFor(manifest);
+    return (
+      signIn !== undefined &&
+      (!isConnected(connections[slug], manifestHash) ||
+        !isServicesOnlyApp(signIn, apps))
+    );
+  };
   return {
-    apps: items.filter(({ slug }) => !commandLines.has(slug)),
-    commandLines: items.filter(({ slug }) => commandLines.has(slug)),
+    apps: apps.filter((app) => !isCommandLine(app)).flatMap(itemOf),
+    commandLines: apps.filter(isCommandLine).flatMap(itemOf),
     invalid,
     toSetUp: await listServicesToSetUp(),
   };
@@ -629,7 +701,8 @@ const live = {
    * Where each of the workspace's apps stands on another of its computers,
    * as that computer last published it: its status there, the account, and
    * whether it stands for the app's setup as it is here (`current`), since
-   * one on an earlier setup may be for another site. Apps not in the
+   * one on an earlier setup may be for another site. An app with several
+   * connections is one row, connected where any of them is. Apps not in the
    * workspace's store are left out.
    */
   signInsOn: base
@@ -650,24 +723,32 @@ const live = {
       yield* liveRead({
         changes: [appListChanges(signal)],
         read: async () => {
-          const [{ apps }, standings] = await Promise.all([
+          const [{ apps }, ways, standings] = await Promise.all([
             listApps(),
+            listWays(),
             signInsOn(input.device),
           ]);
-          return apps.flatMap((app) => {
-            const standing = standings.get(app.slug);
-            return standing
-              ? [
-                  {
-                    ...(standing.account === undefined
-                      ? {}
-                      : { account: standing.account }),
-                    current: standing.manifestHash === app.manifestHash,
-                    slug: app.slug,
-                    status: standing.status,
-                  },
-                ]
-              : [];
+          return apps.flatMap(({ slug }) => {
+            const stood = [...apps, ...ways].flatMap((each) => {
+              const standing = standings.get(each.slug);
+              return standing && splitWay(each.slug).app === slug
+                ? [
+                    {
+                      ...(standing.account === undefined
+                        ? {}
+                        : { account: standing.account }),
+                      current: standing.manifestHash === each.manifestHash,
+                      slug,
+                      status: standing.status,
+                    },
+                  ]
+                : [];
+            });
+            const shown =
+              stood.find(
+                (each) => each.current && each.status === "connected",
+              ) ?? stood[0];
+            return shown ? [shown] : [];
           });
         },
       });
@@ -2029,6 +2110,31 @@ const switchWay = base
   .output(z.boolean())
   .handler(({ input }) => switchWayIn(input.slug, input.to));
 
+/**
+ * Add and Add key on an app's page: one more connection of the app
+ * (`appOffers`), written beside the one it has and waiting on its sign-in or
+ * key, which is given under the slug this answers. The app works on as it
+ * did, whatever comes of it. `signsIn` when it waits on a sign-in, which the
+ * press that added it starts.
+ */
+const addConnection = base
+  .input(z.object({ id: z.string(), slug: AppSlugSchema }))
+  .output(z.object({ signsIn: z.boolean(), slug: z.string() }))
+  .handler(async ({ errors, input, signal }) => {
+    const added = await addWay(input.slug, input.id, { signal });
+    if (added.kind !== "ready") {
+      throw errors.API_ERROR({
+        message:
+          added.kind === "refused"
+            ? added.message
+            : `${await appName(input.slug)} has no other way to connect.`,
+      });
+    }
+    await appChanged(added.slug);
+    const status = (await readConnection(added.slug))?.status;
+    return { signsIn: status === "needs-sign-in", slug: added.slug };
+  });
+
 /** The user naming the account an app is signed in as, or clearing the name. */
 const setAccount = base
   .input(
@@ -2096,39 +2202,53 @@ const dismiss = base
   });
 
 /**
- * Take the key or sign-in away; the app stays, for connecting again. The
+ * Take the key or sign-in away; the app stays, for connecting again. An
+ * app's slug ends every connection it has, and one connection's name
+ * (`asana.api`, or `asana.tools` for the app's own) ends that one. The
  * person asked from the app's page, so the action log keeps it, by the
  * app's name.
  */
 const disconnect = base
   .input(z.object({ slug: AppSlugSchema }))
   .handler(async ({ input }) => {
-    const name = await appName(input.slug);
-    await disconnectWholeApp(input.slug);
+    const name = await actionName(input.slug);
+    if (splitWay(input.slug).way === undefined) {
+      await disconnectWholeApp(input.slug);
+    } else {
+      const loaded = await loadApp(input.slug);
+      await disconnectApp(loaded.isOk() ? loaded.value.slug : input.slug);
+    }
     recordPersonAction({ did: "disconnected", kind: "app", name });
   });
+
+/** An app as the action log names it, and one of its connections as the `app` command does too. */
+async function actionName(slug: string): Promise<string> {
+  const name = await appName(slug);
+  return splitWay(slug).way === undefined
+    ? name
+    : `one connection to ${name} (${slug})`;
+}
 
 /**
  * The app out of the apps store, with everything the other stores hold about
  * it, and the hosts the connect banner offered its service on forgotten, so
- * the banner can offer it there again.
+ * the banner can offer it there again. One of its further connections goes
+ * alone, and leaves the rest of the app as it is.
  */
 const remove = base
   .input(z.object({ slug: AppSlugSchema }))
   .handler(async ({ input }) => {
     const loaded = await loadApp(input.slug);
-    const entry = loaded.isOk()
-      ? catalogEntryForApp(input.slug, loaded.value.manifest)
-      : undefined;
+    const name = await actionName(input.slug);
+    const entry =
+      loaded.isOk() && splitWay(input.slug).way === undefined
+        ? catalogEntryForApp(input.slug, loaded.value.manifest)
+        : undefined;
     await disconnectWholeApp(input.slug, { event: "removed" });
     await removeApp(input.slug);
     await removeLocalServer(input.slug);
     await appChanged(input.slug);
-    recordPersonAction({
-      did: "removed",
-      kind: "app",
-      name: loaded.isOk() ? loaded.value.name : input.slug,
-    });
+    recordPersonAction({ did: "removed", kind: "app", name });
     if (entry !== undefined) {
       forgetConnectBannerHosts(
         connectBannerHostsOffering({ entry, hosts: readConnectBannerHosts() }),
@@ -2381,6 +2501,7 @@ function showStepBeside(
 }
 
 export const apps = {
+  addConnection,
   addSite,
   addToSetUp,
   allow,

@@ -21,7 +21,9 @@ export function useOwnApps() {
   const bySlug = useAppsBySlug();
   const plans = useConnectedPlans();
   const listed = (apps.data?.apps ?? []).filter(
-    (app) => app.status !== "declined" && app.neverConnected !== true,
+    (app) =>
+      (app.connectedHere || app.status !== "declined") &&
+      app.neverConnected !== true,
   );
   const plansOnly = (catalog.data ?? []).filter((entry) => {
     const plan = planOfApp(entry);

@@ -1,4 +1,9 @@
 import { AppLead } from "@/client/components/toast-leads";
+import {
+  connectionsToCheck,
+  isSetUp,
+  savedWithApp,
+} from "@/client/components/window/app-connection-words";
 import { useAppTest } from "@/client/components/window/use-app-test";
 import {
   AlertDialog,
@@ -195,7 +200,8 @@ function useAppMenu({
     }
   };
 
-  const isConnected = app.status === "connected";
+  const saved = savedWithApp(app);
+  const connections = connectionsToCheck(app);
   // One of the Mac's own apps, of which a Mac has one, reaching every
   // account added to it: there is no account of its own to name or add.
   const isMacApp = app.type === "mcp-local" && app.bundled;
@@ -225,6 +231,7 @@ function useAppMenu({
     />
   );
   const test = useAppTest(name, {
+    connections,
     onPassed: () => {
       toast.success(`${name} is connected`, { lead: picture });
     },
@@ -254,7 +261,7 @@ function useAppMenu({
           disabled={test.isPending}
           key="check"
           onSelect={() => {
-            test.mutate({ slug });
+            test.mutate({ slug: connections[0]?.slug ?? slug });
           }}
         >
           Check Connection
@@ -295,7 +302,7 @@ function useAppMenu({
       ) : null,
     ];
     const leave = [
-      scope !== "page" && (isConnected || app.hasCredential) ? (
+      scope !== "page" && [app, ...app.ways].some(isSetUp) ? (
         <Item
           disabled={disconnect.isPending}
           key="disconnect"
@@ -360,9 +367,9 @@ function useAppMenu({
           <AlertDialogHeader lead={picture}>
             <AlertDialogTitle>{`Remove ${name}?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {app.hasCredential || isConnected
-                ? `${APP_NAME} forgets its sign-in. You can add it again any time.`
-                : "You can add it again any time."}
+              {saved === undefined
+                ? "You can add it again any time."
+                : `${APP_NAME} forgets ${saved}. You can add it again any time.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

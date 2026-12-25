@@ -1,6 +1,6 @@
 # Plan: one app with every way in
 
-Status: open. A spike that runs: an app's record can have further ways beside the one it was set up on, a chat picks between them and asks for one it lacks, and a key can go to a second address of its service. A chat reads and asks for all of it, and its cards work on it. The app's page and what is left of the removals below are not built.
+Status: open. Built: an app's record can have further ways beside the one it was set up on, a chat picks between them and asks for one it lacks, a key can go to a second address of its service, the directory lists APIs beside servers, and the app's page and cards show each way.
 
 An app is one type today: a server's tools, an API, a site, a command. The type is chosen when the app is set up, and every later request is held to it. A service whose tools leave something out is then either worked on its site, or set up a second time as a second app, and nothing says its API is there. A key goes to one address, so a service that takes files at another (`uploads.github.com`) can't be sent one.
 
@@ -60,7 +60,7 @@ Vendors are closing the gap from their side, so an entry earns its API row by a 
 - A second way is a second sign-in: a key beside a sign-in, possibly for another account than the first. The apps list marks an app whose connections here are signed in as different accounts, and nothing stops it.
 - A chat has more to choose from: every listing of a server's tools ends with one to three more lines, for the many services with no second way too.
 - A card that asks only about an address is one more kind of card.
-- "Asana is connected" no longer says what a chat can do there: its page has to show each way, and disconnecting one.
+- "Asana is connected" no longer says what a chat can do there, so its page shows each way and disconnects one.
 - On a build before this, a further way is not there and the card for an address reads as the app connected, and nothing says so.
 
 ## What a full build removes

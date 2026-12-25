@@ -376,7 +376,7 @@ export function AppsHome({
       entry?: CatalogEntry,
     ): Row =>
     (isLast) => {
-      const isConnected = app.status === "connected";
+      const isConnected = app.connectedHere;
       const isUnchecked = isUncheckedWebApp(app);
       const isOnSite = isUsableOnSite(app);
       const count = shown.count ?? 1;
@@ -924,8 +924,7 @@ export function useDirectory() {
   );
   // Connected and added first, since theirs are the fronts worth opening;
   // the ones still being set up follow, each saying what it waits for.
-  const isUsable = (app: App) =>
-    app.status === "connected" || isUncheckedWebApp(app) || isUsableOnSite(app);
+  const isUsable = (app: App) => isUsableApp(app) || isUsableOnSite(app);
   const own = [
     ...apps.filter((app) => isUsable(app)),
     ...apps.filter((app) => !isUsable(app)),
@@ -1500,8 +1499,11 @@ function ownTiles(own: App[]) {
   return tiles;
 }
 
-function signedInLine(app: Pick<App, "type"> & { authKind?: string }) {
-  return app.type === "web" || app.authKind === "oauth"
+function signedInLine(
+  app: Pick<App, "status" | "type"> & { authKind?: string },
+) {
+  return app.status === "connected" &&
+    (app.type === "web" || app.authKind === "oauth")
     ? "Signed in"
     : "Connected";
 }

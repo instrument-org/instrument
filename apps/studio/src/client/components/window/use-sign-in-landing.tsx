@@ -1,7 +1,11 @@
 import { AppLead } from "@/client/components/toast-leads";
-import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
+import {
+  findApp,
+  useAppsBySlug,
+} from "@/client/components/window/apps-by-slug";
 import { type OpenAsk } from "@/client/components/window/open-ask";
 import { rpcClient } from "@/client/rpc/client";
+import { splitWay } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 import { atom, useAtom } from "jotai";
 import { useEffect, useEffectEvent } from "react";
@@ -58,7 +62,8 @@ export function useSignInLanding(
     const settled = new Set<string>();
     for (const [slug, started] of waiting) {
       const { from, inChat, isUpdate = false } = started;
-      const app = apps.data.apps.find((candidate) => candidate.slug === slug);
+      const app = findApp(apps.data, slug);
+      const { app: base, way } = splitWay(slug);
       const status = app?.status;
       // An app being updated is connected all along, on the web until the
       // sign-in lands.
@@ -76,9 +81,10 @@ export function useSignInLanding(
         toast.success(
           `${isUpdate ? "Updated" : "Connected"} ${shown?.name ?? slug}`,
           {
-            description: isUpdate
-              ? "Instrument can work in it without opening a tab."
-              : "You can use it in your chats.",
+            description:
+              isUpdate || way !== undefined
+                ? "Instrument can work in it without opening a tab."
+                : "You can use it in your chats.",
             lead: (
               <AppLead
                 icon={shown?.icon}
@@ -91,7 +97,7 @@ export function useSignInLanding(
         if (!inChat) {
           // Nobody pressed anything, so the tab up goes there rather than
           // another window coming forward.
-          openScreen(`/apps/${slug}`, { from: { kind: "app" } });
+          openScreen(`/apps/${base}`, { from: { kind: "app" } });
         }
       } else if (
         // Written since the sign-in started: a second failure in a row is

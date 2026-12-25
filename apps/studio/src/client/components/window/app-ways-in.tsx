@@ -1,5 +1,7 @@
 import { Button } from "@/client/components/ui/button";
-import { AppUpdateControls } from "@/client/components/window/app-update";
+import { hasSeveral } from "@/client/components/window/app-connection-words";
+import { AppConnections } from "@/client/components/window/app-connections";
+import { WayRow } from "@/client/components/window/app-page-parts";
 import { waitingLine } from "@/client/components/window/apps-home";
 import { ConnectControls } from "@/client/components/window/connect-controls";
 import { SignInWaitingLine } from "@/client/components/window/sign-in-button";
@@ -8,7 +10,7 @@ import {
   signInsWaitingAtom,
 } from "@/client/components/window/use-sign-in-landing";
 import { formatRelativeTime } from "@/client/lib/relative-time";
-import { cn, osConventions } from "@/client/lib/utils";
+import { osConventions } from "@/client/lib/utils";
 import { toast } from "@/client/lib/toast";
 import {
   type CloudFolder,
@@ -21,20 +23,23 @@ import { PlugIcon } from "@phosphor-icons/react/Plug";
 import { TerminalWindowIcon } from "@phosphor-icons/react/TerminalWindow";
 import { useMutation } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
-import { type ComponentType, type ReactNode } from "react";
 
 type App = RPCOutput["apps"]["list"]["apps"][number];
 
 /**
- * Whether an account has both ways in to show: its service's own sign-in,
- * set up or offered as an update, and its site, worked in a tab. One of the
- * Mac's own apps, or a service with no site, has only the one.
+ * Whether an account has more than one way in to show: several connections,
+ * or one to add, or its service's own sign-in and its site, worked in a tab.
+ * One of the Mac's own apps, or a service with no site, has only the one.
  */
 export function hasWaysIn(app: App): boolean {
-  if (app.type === "web") {
-    return app.update !== undefined;
-  }
-  return app.type !== "mcp-local" && app.home !== undefined;
+  return hasSeveral(app) || hasSiteBeside(app);
+}
+
+/** Whether an app that connects directly has a site chats can work on too. */
+function hasSiteBeside(app: App): boolean {
+  return (
+    app.type !== "web" && app.type !== "mcp-local" && app.home !== undefined
+  );
 }
 
 /**
@@ -50,8 +55,9 @@ export function siteSignInHome(app: App): string | undefined {
 }
 
 /**
- * An account's two ways in, each under it with what is believed of it on
- * this computer: the direct connection and the site.
+ * An account's ways in, each under it with what is believed of it on this
+ * computer: its direct connection and its site, and where it has several
+ * connections or one to add, a row for each (`AppConnections`).
  */
 export function AppWaysIn({
   app,
@@ -66,18 +72,24 @@ export function AppWaysIn({
 }) {
   return (
     <div className="pb-2">
-      <DirectConnection
-        app={app}
-        isSignedOut={isSignedOut}
-        name={name}
-        waitingIn={waitingIn}
-      />
-      <Website
-        app={app}
-        isSignedOut={isSignedOut}
-        name={name}
-        waitingIn={waitingIn}
-      />
+      {hasSeveral(app) ? (
+        <AppConnections app={app} name={name} />
+      ) : (
+        <DirectConnection
+          app={app}
+          isSignedOut={isSignedOut}
+          name={name}
+          waitingIn={waitingIn}
+        />
+      )}
+      {app.type === "web" || hasSiteBeside(app) ? (
+        <Website
+          app={app}
+          isSignedOut={isSignedOut}
+          name={name}
+          waitingIn={waitingIn}
+        />
+      ) : null}
     </div>
   );
 }
@@ -192,26 +204,6 @@ function DirectConnection({
   name: string;
   waitingIn: SignInDestinationOrLink | undefined;
 }) {
-  if (app.type === "web") {
-    const { update } = app;
-    if (update === undefined) {
-      return null;
-    }
-    return (
-      <WayRow
-        end={<AppUpdateControls name={name} slug={app.slug} update={update} />}
-        line={
-          update.opensIn === undefined ? (
-            directOffer(name, update.ended?.ended)
-          ) : (
-            <SignInWaitingLine where={update.opensIn} />
-          )
-        }
-        icon={PlugIcon}
-        title="Direct connection"
-      />
-    );
-  }
   const isConnected = app.status === "connected";
   const tools = app.connection?.toolCount;
   return (
@@ -243,26 +235,6 @@ function DirectConnection({
       title="Direct connection"
     />
   );
-}
-
-/** The direct connection a site app can add, or how the last try at it ended. */
-function directOffer(
-  name: string,
-  ended: "declined" | "expired" | "failed" | "refused" | undefined,
-): string {
-  switch (ended) {
-    case "failed": {
-      return "Adding it didn’t finish";
-    }
-    case "refused": {
-      return `${name} didn’t allow it`;
-    }
-    case "declined":
-    case "expired":
-    case undefined: {
-      return `Works in ${name} without opening a tab`;
-    }
-  }
 }
 
 function Website({
@@ -342,42 +314,5 @@ function Website({
       }
       title="Website"
     />
-  );
-}
-
-/** One way in to an account, under the account's name, its icon in line with the name. */
-function WayRow({
-  end,
-  icon: Icon,
-  isWarning = false,
-  line,
-  title,
-}: {
-  end?: ReactNode;
-  icon: ComponentType<{ className?: string }>;
-  isWarning?: boolean;
-  line: ReactNode;
-  title: string;
-}) {
-  return (
-    <div className="flex items-center gap-3 px-5 py-2">
-      <Icon className="size-4 shrink-0 text-muted-foreground" />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm">{title}</p>
-        <div
-          className={cn(
-            "text-[13px] leading-5",
-            isWarning
-              ? "text-warning-700 dark:text-warning-300"
-              : "text-muted-foreground",
-          )}
-        >
-          {line}
-        </div>
-      </div>
-      {end ? (
-        <div className="flex shrink-0 items-center gap-1.5">{end}</div>
-      ) : null}
-    </div>
   );
 }

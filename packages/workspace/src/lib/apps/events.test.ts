@@ -26,7 +26,11 @@ import { chatDir } from "../record-folders";
 import { ChatRecords, writingChatRecords } from "../records/chat-records";
 import { newDeviceId } from "../records/device-id";
 import { appEventOf } from "./changed";
-import { type AppConnectionStatus, readConnection } from "./connection";
+import {
+  type AppConnectionStatus,
+  disconnectWholeApp,
+  readConnection,
+} from "./connection";
 import { startAppEvents } from "./events";
 import { AppSlugSchema } from "./manifest";
 import { createMemoryAppsConfig } from "./memory-config";
@@ -901,6 +905,104 @@ describe("a card's row asking for an app's saved key to go further", () => {
     expect(await readConnection("shelfmark")).toEqual({
       ...connection,
       declinedHosts: [UPLOADS],
+    });
+  });
+
+  it.each([
+    ["the app is disconnected", "disconnected"],
+    ["the app is removed", "removed"],
+  ] as const)("closes once %s, waking nobody", async (_, event) => {
+    const { chatId } = await chatAskingFor(UPLOADS);
+
+    await disconnectWholeApp("shelfmark", { event });
+
+    await vi.waitFor(async () => {
+      expect(await asked(chatId)).toEqual([]);
+    });
+    await driveAsks(chatId, {} as WorkspaceActorRef);
+    expect(told(chatId)).toEqual([]);
+  });
+
+  it("wakes the chat with the card's other apps once the last row left is the one that went", async () => {
+    const { chatId, sessionId } = await chatAskingFor();
+    await writeApp({
+      guide: "",
+      manifest: { type: "web", url: "https://linear.example.com" },
+      name: "Linear",
+      slug: AppSlugSchema.parse("linear"),
+    });
+    await setStatus("linear", "connected");
+    await recordSignIn(
+      {
+        chatId,
+        messageId: StoreId.newMessageId(),
+        partId: StoreId.newPartId(),
+        sessionId,
+        signal: undefined,
+      },
+      [
+        { name: "Linear", slug: "linear" },
+        { hosts: [UPLOADS], name: "Shelfmark", slug: "shelfmark" },
+      ],
+      undefined,
+    );
+
+    await disconnectWholeApp("shelfmark");
+
+    await vi.waitFor(() => {
+      expect(told(chatId)).toEqual([
+        expect.objectContaining({ event: "connected", slug: "linear" }),
+      ]);
+    });
+    expect(await openAsks(chatId)).toEqual([]);
+  });
+
+  it("leaves up the card of an app disconnected, whose sign-in it still offers", async () => {
+    const { chatId, sessionId } = await chatAskingFor(UPLOADS);
+    await setStatus("linear", "needs-sign-in");
+    await recordSignIn(
+      {
+        chatId,
+        messageId: StoreId.newMessageId(),
+        partId: StoreId.newPartId(),
+        sessionId,
+        signal: undefined,
+      },
+      [{ name: "Linear", slug: "linear" }],
+      undefined,
+    );
+
+    await disconnectWholeApp("linear");
+    // One at a time, so the first was dealt with once this one is.
+    await disconnectWholeApp("shelfmark");
+
+    await vi.waitFor(async () => {
+      expect(await asked(chatId)).toEqual([]);
+    });
+    expect(await openAsks(chatId)).toMatchObject([
+      { apps: [{ slug: "linear" }] },
+    ]);
+  });
+
+  it("closes once the app whose API sends the key is disconnected whole", async () => {
+    const { chatId, sessionId } = await chatAskingFor();
+    await recordSignIn(
+      {
+        chatId,
+        messageId: StoreId.newMessageId(),
+        partId: StoreId.newPartId(),
+        sessionId,
+        signal: undefined,
+      },
+      [{ hosts: [UPLOADS], name: "Shelfmark", slug: "shelfmark.api" }],
+      undefined,
+    );
+    expect(await asked(chatId)).toEqual([UPLOADS]);
+
+    await disconnectWholeApp("shelfmark");
+
+    await vi.waitFor(async () => {
+      expect(await asked(chatId)).toEqual([]);
     });
   });
 

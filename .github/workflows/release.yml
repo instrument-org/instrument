@@ -533,8 +533,8 @@ jobs:
             printf '%s' "$skip" | aws s3 cp - "s3://instrument-releases/rollout/held-back-before-$version" \
               --endpoint-url "${{ vars.BUILDER_PUBLISH_S3_ENDPOINT }}"
           fi
-          # A record that already names this version holds (one set to every
-          # copy before tagging, or this run's own on a rerun).
+          # A record that already names this version holds (one changed with the
+          # rollout CLI, or this run's own on a rerun).
           if [ "$(jq -r .version rollout.json 2>/dev/null)" != "$version" ]; then
             jq -n --arg version "$version" --argjson hours "${ROLLOUT_HOURS:-24}" \
               --arg start "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" \

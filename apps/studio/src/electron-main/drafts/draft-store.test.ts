@@ -64,6 +64,7 @@ const draft = (id: string, more: Partial<Draft> = {}): Draft => ({
 /** A store over the test's folder, with every snapshot it sent. */
 async function open() {
   const told: DraftsSnapshot[] = [];
+  const onDiskFull = vi.fn<() => void>();
   const store = createDraftStore({
     deviceId: "dev_here",
     moveToTrash: (target, { mayPrompt }) => {
@@ -72,6 +73,7 @@ async function open() {
       return Promise.resolve();
     },
     onChange: (snapshot) => told.push(snapshot),
+    onDiskFull,
     rootDir: root,
     timeZone: "UTC",
   });
@@ -81,7 +83,7 @@ async function open() {
     seq += 1;
     store.apply({ client: "window", ops, seq });
   };
-  return { apply, store, told };
+  return { apply, onDiskFull, store, told };
 }
 
 /** Every file under the workspace, by its path there. */
@@ -858,8 +860,8 @@ describe("a paste into a draft", () => {
     },
   );
 
-  it("leaves nothing behind when the disk fills partway through it", async () => {
-    const { apply, store } = await open();
+  it("leaves nothing behind when the disk fills partway through it, and says the disk is full", async () => {
+    const { apply, onDiskFull, store } = await open();
     apply({ draft: draft("d6", { words: "see this" }), type: "create" });
     vi.spyOn(fs.promises, "writeFile").mockImplementationOnce((file) => {
       fs.writeFileSync(file as string, "not re");
@@ -877,6 +879,7 @@ describe("a paste into a draft", () => {
 
     await expect(paste()).rejects.toThrow("ENOSPC");
     expect(tree()).toEqual([".instrument/drafts/2026-10-19/DRAFT.md"]);
+    expect(onDiskFull).toHaveBeenCalledOnce();
 
     expect(path.basename((await paste()).path)).toBe("a.png");
   });
@@ -1252,6 +1255,22 @@ describe("a draft that could not be written", () => {
       expect(told.at(-1)?.drafts).toMatchObject([
         { folder: path.dirname(fileOf()), words: "Second" },
       ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says the disk is full once, however often it is tried again", async () => {
+    const { apply, onDiskFull } = await open();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const writes = vi.spyOn(fs, "writeFileSync").mockImplementation(() => {
+        throw Object.assign(new Error("no space left"), { code: "ENOSPC" });
+      });
+      apply({ draft: draft("a", { words: "First" }), type: "create" });
+      vi.advanceTimersByTime(3 * UNSAVED_RETRY_MS);
+      expect(writes.mock.calls.length).toBeGreaterThan(1);
+      expect(onDiskFull).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
     }

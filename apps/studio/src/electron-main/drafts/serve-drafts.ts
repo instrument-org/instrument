@@ -61,7 +61,10 @@ export function saveUnsavedDrafts() {
  * Opens the drafts in the workspace's `.instrument/drafts/` and watches them, once the
  * workspace has a folder: at launch, or once setup's first step places it.
  */
-export function openDrafts(deviceId: DeviceId) {
+export function openDrafts(
+  deviceId: DeviceId,
+  { onDiskFull }: { onDiskFull: () => void },
+) {
   if (STORE) {
     return;
   }
@@ -73,6 +76,7 @@ export function openDrafts(deviceId: DeviceId) {
     onChange: (snapshot) => {
       tell(shown(snapshot));
     },
+    onDiskFull,
     rootDir: getWorkspaceFolder(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });

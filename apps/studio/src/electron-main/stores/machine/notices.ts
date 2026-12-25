@@ -38,10 +38,16 @@ const NoticesStoreSchema = z.object({
   /**
    * A disk the app writes to that is low on space, as last measured, and
    * since when. One slot: the lowest such disk, cleared once it has room
-   * again, so the next time it runs low is a new notice.
+   * again, so the next time it runs low is a new notice. `full` is since
+   * when it has had no room to save in, and what it had free then.
    */
   diskLow: z
-    .object({ at: z.number(), free: z.number(), total: z.number() })
+    .object({
+      at: z.number(),
+      free: z.number(),
+      full: z.object({ at: z.number(), free: z.number() }).optional(),
+      total: z.number(),
+    })
     .optional()
     .catch(undefined),
   /**

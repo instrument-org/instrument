@@ -32,6 +32,7 @@ import {
   unfinishedPath,
   writeDraftFile,
 } from "@instrument-org/workspace/drafts";
+import { isStorageFullError } from "@instrument-org/workspace/disk-space";
 import { watchFolder } from "@instrument-org/workspace/electron";
 import ms from "ms";
 import { createHash } from "node:crypto";
@@ -123,6 +124,7 @@ interface OnDisk {
 export function createDraftStore({
   deviceId,
   onChange,
+  onDiskFull,
   rootDir,
   timeZone,
   moveToTrash,
@@ -131,6 +133,8 @@ export function createDraftStore({
   deviceId: string;
   /** Called with the drafts each time they change, from a window or from disk. */
   onChange: (snapshot: DraftsSnapshot) => void;
+  /** Called when a draft or a paste finds no room on the disk. */
+  onDiskFull: () => void;
   /** The workspace's own folder, whose `.instrument/drafts/` the drafts are in. */
   rootDir: string;
   /** The zone a new draft's folder is named in: this computer's own. */
@@ -309,6 +313,9 @@ export function createDraftStore({
     } catch (error) {
       if (!unsaved.has(draft.id)) {
         logger.error(`Could not write draft ${draft.id}`, error);
+        if (isStorageFullError(error)) {
+          onDiskFull();
+        }
       }
       unsaved.add(draft.id);
       retry ??= setTimeout(saveUnsaved, UNSAVED_RETRY_MS).unref();
@@ -702,6 +709,9 @@ export function createDraftStore({
           staged.delete(item);
         }
         await fs.promises.rm(unfinished, { force: true });
+        if (isStorageFullError(error)) {
+          onDiskFull();
+        }
         throw error;
       }
       // The draft was thrown away while its bytes were written: they go to

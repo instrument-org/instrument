@@ -293,6 +293,7 @@
     "ensurePythonBase": ["lib/create-workspace-actor.ts"],
     "findAppIcon": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "forgetAccount": ["rpc/routes/apps.ts"],
+    "forgetAppsAsRemoved": ["lib/app-sign-in-check.ts"],
     "getBrowserSessionDir": [
       "browser-view/browser-sites.ts",
       "browser-view/browsing-data.ts",

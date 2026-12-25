@@ -22,12 +22,14 @@ export class SyncedFold {
    */
   readonly #read = new Map<string, { size: number; tail: string }>();
   readonly #newest = new Map<string, { place: Place; record: SyncedRecord }>();
+  /** The newest delete of each key that was ever deleted, whatever has been written to it since. */
+  readonly #deleted = new Map<string, Date>();
   /** Every line folded so far, by its place, so a copy of one folds once. */
   readonly #seen = new Set<string>();
 
   /**
    * Folds what a file has gained since it was last given, answering the keys
-   * whose newest record changed.
+   * whose newest record, or newest delete, changed.
    */
   add(file: string, bytes: Uint8Array): Set<string> {
     const changed = new Set<string>();
@@ -55,6 +57,15 @@ export class SyncedFold {
         continue;
       }
       this.#seen.add(seen);
+      // Noted before an older record is passed over, so a delete that arrives
+      // after what was written over it counts whatever order files come in.
+      if (record.t === "del") {
+        const deleted = this.#deleted.get(record.key);
+        if (deleted === undefined || deleted < record.at) {
+          this.#deleted.set(record.key, record.at);
+          changed.add(record.key);
+        }
+      }
       const current = this.#newest.get(record.key);
       if (current && compare(current.place, place) >= 0) {
         continue;
@@ -68,6 +79,13 @@ export class SyncedFold {
   /** The newest record of a key, a delete included. */
   newest(key: string): SyncedRecord | undefined {
     return this.#newest.get(key)?.record;
+  }
+
+  /** When each key under `prefix` that was ever deleted last was, by any device, set again since or not. */
+  deletions(prefix = ""): Map<string, Date> {
+    return new Map(
+      [...this.#deleted].filter(([key]) => key.startsWith(prefix)),
+    );
   }
 
   /** Every key whose newest record sets it, under `prefix` when one is given, with its value. */

@@ -327,6 +327,8 @@ export interface WorkspaceAppsConfig {
    * workspace sends a key only to that origin.
    */
   getCredentials: (slug: string) => Promise<StoredAppKey[]>;
+  /** The slug of every app a key, tokens or a connection is stored for on this computer. */
+  storedFor: () => Promise<string[]>;
   /**
    * Present in the desktop app: backs OAuth MCP apps with the app's encrypted
    * store. Optional so headless and test contexts run without sign-in. The

@@ -90,6 +90,13 @@ export function getAppCredentials(slug: string): StoredAppKey[] {
   );
 }
 
+/** The slug of every app with a key here. */
+export function appsWithCredentials(): string[] {
+  return Object.keys(getAppCredentialsStore().get("credentials")).map(
+    (record) => record.split("/", 1)[0] ?? record,
+  );
+}
+
 export function removeAppCredentials(slug: string): void {
   requireSavableKeys({ ...FILE, removes: true });
   const store = getAppCredentialsStore();

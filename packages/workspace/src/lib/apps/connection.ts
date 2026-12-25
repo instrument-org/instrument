@@ -10,11 +10,12 @@ import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME } from "@instrument-org/shared";
 import { z } from "zod";
 
+import { SyncedStoreBehindError } from "../synced-store/synced-store";
 import { getWorkspaceConfig } from "../workspace-config";
 import { commandSignInFor } from "./command-sign-ins";
 import { type AppEvent, appChanged } from "./changed";
 import { catalogEntryForApp } from "./catalog";
-import { waySlug } from "./app-ways";
+import { splitWay, waySlug } from "./app-ways";
 import {
   type AppConnectionStatus,
   AppConnectionStatusSchema,
@@ -26,15 +27,20 @@ import {
   earlierManifestHashes,
 } from "./manifest";
 import {
+  type AppRemoval,
+  appsStore,
   dropServiceToSetUp,
+  hasApp,
   isLocalApp,
   listApps,
   loadApp,
+  markRemovalsHandled,
   publishSignIn,
   setAppAccount,
   markConnected,
   shareConnectedApp,
   signInsPublishedBy,
+  unhandledRemovals,
   unpublishSignIn,
 } from "./store";
 
@@ -389,14 +395,133 @@ export async function disconnectApp(
     event?: Extract<AppEvent, "disconnected" | "removed">;
   } = {},
 ): Promise<void> {
-  const { apps, deviceId } = getWorkspaceConfig();
   const app = await loadApp(slug);
   const ways = app.isOk() ? (app.value.ways ?? []) : [];
   for (const each of [slug, ...ways.map((way) => waySlug(slug, way))]) {
-    await apps.forget(each);
-    await unpublishSignIn(deviceId, each);
+    await clearStored(each);
   }
   await appChanged(slug, { event });
+}
+
+/**
+ * Clears what this computer still stores for apps that any computer has
+ * taken out of the workspace: the keys, tokens and connections under each
+ * one's slug, which the computer that removed it could not reach. Without
+ * this, setting the service up again under the same slug would take them up
+ * again.
+ *
+ * It acts only on a removal the workspace's store has read, each once on
+ * this computer, and only once the store has read every other computer's
+ * file as it stands; an app that is merely not there clears nothing. Of an
+ * app that is there again, only what was given before the removal goes, and
+ * what has no date stays. The first look on a computer clears nothing of an
+ * app that is there, so no update signs anyone out.
+ *
+ * Answers the slugs it cleared something for, with how many names each had.
+ */
+export async function forgetRemovedApps(): Promise<
+  { count: number; slug: string }[]
+> {
+  const before = await unhandledRemovals();
+  if (before.removals.length === 0 && !before.isFirstLook) {
+    return [];
+  }
+  try {
+    await (await appsStore()).caughtUp();
+  } catch (error) {
+    if (error instanceof SyncedStoreBehindError) {
+      return [];
+    }
+    throw error;
+  }
+  const { isFirstLook, removals } = await unhandledRemovals();
+  const stored = await getWorkspaceConfig().apps.storedFor();
+  const handled: AppRemoval[] = [];
+  const cleared: { count: number; slug: string }[] = [];
+  const failures: unknown[] = [];
+  for (const removal of removals) {
+    const { slug } = removal;
+    try {
+      let count = 0;
+      for (const name of stored.filter((each) => splitWay(each).app === slug)) {
+        // Asked right before each is cleared: the app may have been set up
+        // again, and given a key, while the ones before it were.
+        if (
+          (await hasApp(slug)) &&
+          (isFirstLook || !(await givenBefore(name, removal.at)))
+        ) {
+          continue;
+        }
+        await clearStored(name);
+        count += 1;
+      }
+      handled.push(removal);
+      if (count > 0) {
+        cleared.push({ count, slug });
+      }
+    } catch (error) {
+      // Left for the next look, without holding up the rest.
+      failures.push(error);
+    }
+  }
+  await markRemovalsHandled(handled);
+  for (const { slug } of cleared) {
+    await appChanged(slug);
+  }
+  if (failures.length > 0) {
+    throw failures[0];
+  }
+  return cleared;
+}
+
+/**
+ * Whether everything stored under a name was given before `at`: each key by
+ * when it was saved, and a sign-in by when it connected the app. False where
+ * anything has no date.
+ */
+async function givenBefore(name: string, at: Date): Promise<boolean> {
+  const { apps } = getWorkspaceConfig();
+  const connectedAt = (await apps.connections.get(name))?.connectedAt;
+  const dates = (await apps.getCredentials(name)).map(({ savedAt }) => savedAt);
+  if (dates.length === 0 || connectedAt !== undefined) {
+    dates.push(connectedAt);
+  }
+  return dates.every((date) => date !== undefined && date < at.getTime());
+}
+
+/** Takes away what this computer stores under a name, and what it published of it. */
+async function clearStored(name: string): Promise<void> {
+  const { apps, deviceId } = getWorkspaceConfig();
+  await apps.forget(name);
+  await unpublishSignIn(deviceId, name);
+}
+
+/**
+ * Looks for removed apps to forget (`forgetRemovedApps`) now and whenever
+ * the apps change, on any computer, one look at a time. Answers once the
+ * first look has ended.
+ */
+export async function forgetAppsAsRemoved({
+  onError,
+  onForgot,
+}: {
+  onError: (error: unknown) => void;
+  onForgot: (forgot: { count: number; slug: string }[]) => void;
+}): Promise<void> {
+  let looking = Promise.resolve();
+  const look = () => {
+    looking = looking
+      .then(async () => {
+        const forgot = await forgetRemovedApps();
+        if (forgot.length > 0) {
+          onForgot(forgot);
+        }
+      })
+      .catch(onError);
+    return looking;
+  };
+  (await appsStore()).subscribe(() => void look());
+  await look();
 }
 
 /**

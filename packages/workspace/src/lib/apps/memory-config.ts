@@ -38,5 +38,7 @@ export function createMemoryAppsConfig({
       return Promise.resolve();
     },
     getCredentials: (slug) => Promise.resolve(keys.get(slug) ?? []),
+    storedFor: () =>
+      Promise.resolve([...new Set([...keys.keys(), ...connections.keys()])]),
   };
 }

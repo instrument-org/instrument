@@ -10,11 +10,13 @@ import {
 import { lookOfIcon, measureIconLooks } from "@/electron-main/lib/icon-looks";
 import { appConnectionStore } from "@/electron-main/stores/workspace/app-connections";
 import {
+  appsWithCredentials,
   getAppCredentials,
   removeAppCredentials,
 } from "@/electron-main/stores/workspace/app-credentials";
 import {
   appOAuthStore,
+  appsWithOAuth,
   clearAppOAuth,
 } from "@/electron-main/stores/workspace/app-oauth";
 import { settleSignIn } from "@/electron-main/browser-view/history-intents";
@@ -163,6 +165,13 @@ export function createAppsConfig(): WorkspaceConfig["apps"] {
       relayTokenUrl: appOAuthTokenUrl,
       store: appOAuthStore,
     },
+    storedFor: async () => [
+      ...new Set([
+        ...appsWithCredentials(),
+        ...appsWithOAuth(),
+        ...Object.keys(await appConnectionStore.list()),
+      ]),
+    ],
   };
 }
 

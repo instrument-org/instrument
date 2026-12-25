@@ -124,6 +124,41 @@ describe("SyncedFold", () => {
     expect(a.bookmarks()).toEqual(new Map([["bookmark/b1", { title: "Uno" }]]));
   });
 
+  it("says when a key was last deleted, whatever order the files come in and whatever was written since", () => {
+    const a = new Device(DEVICE_A);
+    const b = new Device(DEVICE_B);
+    a.write([{ key: "app/x", t: "set", value: 1 }], T0);
+    a.write([{ key: "app/x", t: "del" }], T0 + 1000);
+    b.receive(a.file, a.bytes);
+    b.write([{ key: "app/x", t: "set", value: 2 }], T0 + 2000);
+    b.write([{ key: "app/x", t: "del" }], T0 + 3000);
+    b.write([{ key: "app/x", t: "set", value: 3 }], T0 + 4000);
+    const deleted = new Map([["app/x", new Date(T0 + 3000)]]);
+
+    for (const order of [
+      [a, b],
+      [b, a],
+    ]) {
+      const reader = new SyncedFold();
+      for (const { bytes, file } of order) {
+        reader.add(file, bytes);
+      }
+      expect(reader.entries()).toEqual(new Map([["app/x", 3]]));
+      expect(reader.deletions("app/")).toEqual(deleted);
+      expect(reader.deletions("way/")).toEqual(new Map());
+    }
+
+    // A delete that arrives after what was written over it is still news.
+    const early = new SyncedFold();
+    const late = new Device(DEVICE_B);
+    late.write([{ key: "app/x", t: "set", value: 3 }], T0 + 4000);
+    early.add(late.file, late.bytes);
+    expect(early.add(a.file, a.bytes)).toEqual(new Set(["app/x"]));
+    expect(early.deletions()).toEqual(
+      new Map([["app/x", new Date(T0 + 1000)]]),
+    );
+  });
+
   it("writes nothing for a change that changes nothing", () => {
     const a = new Device(DEVICE_A);
     a.write([{ key: "k", t: "set", value: { n: 1 } }], T0);

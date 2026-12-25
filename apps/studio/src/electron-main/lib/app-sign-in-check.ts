@@ -1,5 +1,6 @@
 import {
   checkAppSignIns,
+  forgetAppsAsRemoved,
   publishAppSignIns,
 } from "@instrument-org/workspace/electron";
 import { app } from "electron";
@@ -18,7 +19,8 @@ let inFlight: Promise<void> | undefined;
 let started = false;
 
 /**
- * Publishes where each app stands on this computer, and asks each connected
+ * Forgets what this computer stores for apps another one removed, publishes
+ * where each app stands on this computer, and asks each connected
  * app whether its sign-in still holds: once the
  * workspace is up, and when a window comes forward after the last look went
  * stale. An app whose sign-in the service refuses is written down as
@@ -27,21 +29,40 @@ let started = false;
  * reached says nothing about its sign-in.
  */
 export function startAppSignInChecks(): void {
-  // Where each app stands here, for the workspace's other computers to
-  // read: written on every change, and once as the workspace starts for
-  // what a build before this one recorded.
-  void publishAppSignIns().catch((error: unknown) => {
-    log.warn(new Error("Could not publish app sign-ins", { cause: error }));
-  });
   void checkNow();
   if (started) {
     return;
   }
   started = true;
+  void forgetThenPublish();
   app.on("browser-window-focus", () => {
     if (Date.now() - checkedAt > STALE_MS) {
       void checkNow();
     }
+  });
+}
+
+/**
+ * What is stored for a removed app goes before where each app stands here is
+ * written for the workspace's other computers to read, so none reads that a
+ * removed app is connected here. Both go on as apps change; this is for what
+ * was removed while the app was closed, and what a build before this one
+ * recorded.
+ */
+async function forgetThenPublish(): Promise<void> {
+  const warn = (error: unknown) => {
+    log.warn(new Error("Could not forget removed apps", { cause: error }));
+  };
+  await forgetAppsAsRemoved({
+    onError: warn,
+    onForgot: (forgot) => {
+      log.info(
+        `Forgot what was stored for removed apps: ${forgot.map(({ count, slug }) => `${slug} (${count})`).join(", ")}`,
+      );
+    },
+  }).catch(warn);
+  await publishAppSignIns().catch((error: unknown) => {
+    log.warn(new Error("Could not publish app sign-ins", { cause: error }));
   });
 }
 

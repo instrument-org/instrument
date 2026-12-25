@@ -69,6 +69,13 @@ const TO_SET_UP_PREFIX = "to-set-up/";
  * a build that rewrites the app's own key never drops it.
  */
 const CONNECTED_PREFIX = "connected/";
+/**
+ * In this computer's own store alone. `forgot/<slug>`: when the removal of
+ * an app that this computer last dealt with was made, so each is dealt with
+ * once. The other key says it has looked for removals before.
+ */
+const FORGOT_PREFIX = "forgot/";
+const LOOKED_FOR_REMOVED_KEY = "looked-for-removed";
 
 /**
  * An app's value in the store. Loose, so a field a newer build adds goes
@@ -850,6 +857,79 @@ export async function removeApp(slug: AppSlug): Promise<void> {
       result: undefined,
     }),
     local,
+  );
+}
+
+/** A removal of an app from the workspace, by any computer, that this one has not dealt with. */
+export interface AppRemoval {
+  /** When it was made, by the clock of the computer that made it. */
+  at: Date;
+  slug: string;
+}
+
+/**
+ * The removals this computer has yet to deal with (`forgetRemovedApps`), as
+ * far as the workspace's store has read: a removal is a delete of the app's
+ * key that was read, never a key that is not there. An app set up again
+ * since has its removal here too. `isFirstLook` until this computer has
+ * dealt with them once (`markRemovalsHandled`).
+ */
+export async function unhandledRemovals(): Promise<{
+  isFirstLook: boolean;
+  removals: AppRemoval[];
+}> {
+  const workspace = await appsStore();
+  const local = await localAppsStore();
+  const removals = [...workspace.deletions(APP_PREFIX)]
+    .map(([key, at]) => ({ at, slug: key.slice(APP_PREFIX.length) }))
+    .filter(({ at, slug }) => {
+      const handled = ForgotSchema.safeParse(
+        local.get(`${FORGOT_PREFIX}${slug}`),
+      ).data;
+      return handled === undefined || handled.at < at.getTime();
+    });
+  return {
+    isFirstLook: local.get(LOOKED_FOR_REMOVED_KEY) === undefined,
+    removals,
+  };
+}
+
+const ForgotSchema = z.object({ at: z.number() });
+
+/** Records that this computer has dealt with these removals, and has looked for them. */
+export async function markRemovalsHandled(
+  removals: readonly AppRemoval[],
+): Promise<void> {
+  const local = await localAppsStore();
+  await writeApps(
+    (store) => ({
+      ops: [
+        ...removals.map(({ at, slug }) => ({
+          key: `${FORGOT_PREFIX}${slug}`,
+          t: "set" as const,
+          value: { at: at.getTime() },
+        })),
+        ...(store.get(LOOKED_FOR_REMOVED_KEY) === undefined
+          ? [
+              {
+                key: LOOKED_FOR_REMOVED_KEY,
+                t: "set" as const,
+                value: { at: Date.now() },
+              },
+            ]
+          : []),
+      ],
+      result: undefined,
+    }),
+    local,
+  );
+}
+
+/** Whether the workspace, or this computer alone, has an app under the slug, readable or not. */
+export async function hasApp(slug: string): Promise<boolean> {
+  const key = `${APP_PREFIX}${slug}`;
+  return [await appsStore(), await localAppsStore()].some(
+    (store) => store.get(key) !== undefined,
   );
 }
 

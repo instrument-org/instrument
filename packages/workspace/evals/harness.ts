@@ -1154,6 +1154,9 @@ export async function runEvals(
     },
     getCredentials: (slug: string) =>
       Promise.resolve(savedKeys.get(slug) ?? []),
+    storedFor: async () => [
+      ...new Set([...savedKeys.keys(), ...(await memoryApps.storedFor())]),
+    ],
     // Without answers, a `sign-in` app's card stays open, as one nobody clicks.
     ...(evals.some(
       (evalCase) =>

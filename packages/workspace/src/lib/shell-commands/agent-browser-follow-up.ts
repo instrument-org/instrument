@@ -13,11 +13,13 @@ import { opensNewTab } from "./agent-browser-tab-ids";
  * half of all clicks and two in five navigations, each a full model round trip
  * spent asking what the previous command did. Attaching the answer saves that
  * step. The cost lands on the other half, a click followed by another click or
- * by a read, so the snapshot is `snapshot -i --delta`: the whole page after a
- * navigation, and after an action on the same page only what changed in it,
- * which is a line when nothing did. The delta baseline is the CLI's own, kept
- * per tab and reset by a URL change, and refs survive across snapshots of one
- * document, so a ref from the earlier snapshot still names the same element.
+ * by a read, so the snapshot is `snapshot -i --delta`: one line when nothing
+ * changed, and only the changed lines when the CLI finds them well short of the
+ * whole page. The page comes whole at another address, with no earlier
+ * `--delta` snapshot to compare with, or when much of it changed. The baseline
+ * is the CLI's own, kept per tab, reset by a URL change and set by `--delta`
+ * snapshots, never by a plain `snapshot -i`. Refs survive across snapshots of
+ * one document, so a ref from an earlier snapshot still names the same element.
  */
 export const PageAfterSchema = z.object({
   /** The subcommand that changed the page, which the note names. */

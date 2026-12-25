@@ -20,6 +20,21 @@
       "auth": "oauth"
     }
   ],
+  "api": {
+    "adds": "Delete responses and organize workspaces",
+    "endpoint": "https://api.typeform.com",
+    "hosts": ["https://api.eu.typeform.com"],
+    "auth": "pat",
+    "keyName": "personal access token",
+    "keyPage": "https://admin.typeform.com/user/tokens",
+    "keySteps": "Press Generate a new token and name it Instrument. Choose read and write for forms, responses, webhooks, workspaces, images and themes, and read for accounts, then press Generate token and copy it.",
+    "test": {
+      "path": "/me",
+      "account": "email"
+    },
+    "conventions": "- A wrong or removed token answers 403 `AUTHENTICATION_FAILED`, not 401.\n- `PUT /forms/{form_id}` replaces the whole form: a field left out is deleted along with its answers. GET the form, change it, send all of it with each field's own `id`. `PATCH` changes one of a few properties and leaves the rest.\n- Responses from the last 30 minutes or so may not be in the list yet.\n- Dates are ISO 8601 in UTC (`2026-09-01T00:00:00Z`).\n- Some Enterprise accounts keep responses in the EU. Where a form's `_links.responses` is on `api.eu.typeform.com`, send requests for its responses there: the default address answers none.\n- An account on `typeform.eu` is a separate service whose tokens do not work here.",
+    "endpoints": "- `GET /me`: the token's account.\n- `GET /forms`: `search`, `workspace_id`, `page`, `page_size`.\n- `GET /forms/{form_id}`: the form with its `fields`, `logic` and `settings`. `POST /forms` makes one.\n- `GET /forms/{form_id}/responses`: `since`, `until`, `query`, `response_type=completed`, `page_size`.\n- `DELETE /forms/{form_id}/responses`: `included_response_ids`, up to 1000 ids separated by commas. It takes effect a little after it answers.\n- `GET /forms/{form_id}/responses/{response_id}/fields/{field_id}/files/{filename}`: a file someone uploaded in an answer.\n- `GET /forms/{form_id}/webhooks`; `PUT /forms/{form_id}/webhooks/{tag}`: `{\"url\": \"https://...\", \"enabled\": true}` makes or changes the one with that tag, `DELETE` removes it.\n- `GET /workspaces`; `POST /workspaces` with `{\"name\": \"...\"}`; `DELETE /workspaces/{workspace_id}`.\n- `PATCH /forms/{form_id}`: a list of changes. `[{\"op\": \"replace\", \"path\": \"/workspace\", \"value\": {\"href\": \"https://api.typeform.com/workspaces/{workspace_id}\"}}]` moves a form to that workspace; `/title`, `/theme` and `/settings/is_public` work the same way.\n- `POST /images`: `{\"file_name\": \"a.png\", \"image\": \"<base64 with no data: prefix>\"}` or `{\"url\": \"https://...\"}`. `GET /images` lists them, each with its `src`.\n- `GET /themes`, `POST /themes`.\n\nPagination: `page` and `page_size` for forms (default 10, max 200). Responses take `page_size` up to 1000 and page with `before` set to the last response's `token`.\n\nRate limits: 2 requests a second per account."
+  },
   "category": "data",
   "tier": "listed",
   "registryName": "com.typeform/typeform",

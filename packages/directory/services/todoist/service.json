@@ -36,6 +36,20 @@
       "auth": "api_key"
     }
   ],
+  "api": {
+    "adds": "Attach files to tasks and projects",
+    "endpoint": "https://api.todoist.com/api/v1",
+    "auth": "api_key",
+    "keyName": "API token",
+    "keyPage": "https://app.todoist.com/app/settings/integrations/developer",
+    "keySteps": "On the Developer tab, press Copy API token.",
+    "test": {
+      "path": "/user",
+      "account": "email"
+    },
+    "conventions": "- A file goes on a task or a project through a comment: upload it, then add a comment carrying what the upload answered.\n- A change is a `POST` to the item's own address (`POST /tasks/{id}`), never `PATCH` or `PUT`. Only the fields sent change.\n- Ids are strings such as `6X7rM8997g3RQmvh`. An old numeric id is refused; `GET /id_mappings/tasks/{id}` gives the current one.\n- `due_string` takes the words the app does, repeating ones too (`every monday at 9am`); `due_date` is `2026-09-01`, `due_datetime` is RFC 3339.\n- `priority` 4 is the most urgent, shown as P1 in the app; 1 is the default.\n- A list answers `{results, next_cursor}`, not a bare array.\n- Never tell the user to press Issue a new API token on that page: it signs them out of Todoist on every device.",
+    "endpoints": "- `GET /user`: the token's user. Its answer includes the token itself, so never show it whole.\n- `GET /tasks`: open tasks, by `project_id`, `section_id`, `label` or `ids`.\n- `GET /tasks/filter`: `query` in Todoist's filter words, such as `today | overdue` or `#Work & p1`.\n- `GET /tasks/completed/by_completion_date`: `since` and `until`, at most 3 months apart.\n- `POST /tasks`: `{\"content\": \"...\", \"description\": \"...\", \"project_id\": \"...\", \"due_string\": \"...\", \"labels\": [], \"priority\": 1}`.\n- `POST /tasks/quick`: `{\"text\": \"Call the dentist tomorrow p1 #Home\"}`, read as the app's quick add.\n- `POST /tasks/{id}` changes a task; `POST /tasks/{id}/close`, `/reopen`, and `/move` with a `project_id`, `section_id` or `parent_id`; `DELETE /tasks/{id}`.\n- `GET` and `POST /projects`, `/sections`, `/labels`.\n- `GET /comments`: exactly one of `task_id` or `project_id`.\n- `POST /uploads`: a multipart form with `file` (`--file file=<path>`). It answers `file_name`, `file_type`, `file_url` and `resource_type`.\n- `POST /comments`: `{\"task_id\": \"...\", \"content\": \"...\", \"attachment\": {\"resource_type\": \"file\", \"file_url\": \"...\", \"file_type\": \"...\", \"file_name\": \"...\"}}`, or `project_id` in place of `task_id`.\n- `GET /activities`: what changed, and when.\n\nPagination: `limit` (default 50, max 200) and `cursor`; send the answer's `next_cursor` back with the same other parameters.\n\nLimits: a JSON body is at most 1 MiB, and how large an upload can be depends on the user's plan. A refused request can name its wait in `retry_after` (seconds)."
+  },
   "macBundleIds": ["com.todoist.mac.Todoist"],
   "docsUrl": "https://developer.todoist.com",
   "home": "https://app.todoist.com",

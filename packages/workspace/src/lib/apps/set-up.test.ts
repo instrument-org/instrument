@@ -34,7 +34,6 @@ import { appOffers } from "./offers";
 import { loadApp, readAppGuide } from "./store";
 import { runAppTest } from "./test-app";
 import { AppSlugSchema, manifestHash } from "./manifest";
-import { appHomeFor } from "./site";
 import { wayReference } from "./way-reference";
 
 // An open server is tested on the spot; here the test stands in for it.

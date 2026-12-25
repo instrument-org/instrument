@@ -43,7 +43,12 @@ const step = (
     role: "assistant",
   }) as unknown as SessionMessage.WithParts;
 
-const user = (id: string, through?: string): SessionMessage.WithParts =>
+/** A user message, with a clearing `through` a message recorded on it. */
+const user = (
+  id: string,
+  through?: string,
+  inputsWhole?: true,
+): SessionMessage.WithParts =>
   ({
     id: messageId(id),
     metadata: {},
@@ -53,13 +58,35 @@ const user = (id: string, through?: string): SessionMessage.WithParts =>
         ? []
         : [
             {
-              data: { results: 1, through: messageId(through) },
+              data: {
+                results: 1,
+                through: messageId(through),
+                ...(inputsWhole && { inputsWhole }),
+              },
               metadata: { id: partId(`prt_${id}_cleared`) },
               type: "data-toolResultsCleared",
             },
           ]),
     ],
     role: "user",
+  }) as unknown as SessionMessage.WithParts;
+
+/** A step that wrote a long file, whose tool returned a long result. */
+const longCall = (id: string): SessionMessage.WithParts =>
+  ({
+    id: messageId(id),
+    metadata: { modelId: "haiku" },
+    parts: [
+      {
+        input: { content: "c".repeat(1_500), path: `${id}.html` },
+        metadata: { id: partId(`prt_${id}_0`) },
+        output: "x".repeat(2_000),
+        state: "output-available",
+        toolCallId: `${id}-0`,
+        type: "tool-write_file",
+      },
+    ],
+    role: "assistant",
   }) as unknown as SessionMessage.WithParts;
 
 /** The model messages `messages` are sent as: a call and its result each. */
@@ -461,6 +488,66 @@ describe("withRecordedClearing", () => {
     expect(inputs).toEqual([
       { content: "[1500 characters cleared from context]", path: "page.html" },
       { content: "d".repeat(1_500), path: "page.html" },
+    ]);
+  });
+
+  it("sends the same bytes for clearings recorded before `inputsWhole`", () => {
+    const written = [
+      longCall("a1"),
+      user("u2", "a1"),
+      longCall("a3"),
+      user("u4", "a3"),
+      step("a5", [{ output: "newest" }]),
+    ];
+    expect(
+      withRecordedClearing({
+        messages: written,
+        modelMessages: sent(written),
+        through: toolResultsClearedThrough(written),
+      })
+        .map((message) => JSON.stringify(message))
+        .join("\n"),
+    ).toMatchInlineSnapshot(`
+      "{"content":[{"input":{"content":"[1500 characters cleared from context]","path":"a1.html"},"toolCallId":"a1-0","toolName":"write_file","type":"tool-call"}],"role":"assistant"}
+      {"content":[{"output":{"type":"text","value":"[This write_file result (2002 characters) was cleared from context to save space. It was saved to $INSTRUMENT_WORK/.tool-output/prt_a1_0.txt: read that file if you need it again, or repeat the call if the file is missing and the call is safe to repeat.]"},"toolCallId":"a1-0","toolName":"write_file","type":"tool-result"}],"role":"tool"}
+      {"content":"go on","role":"user"}
+      {"content":[{"input":{"content":"[1500 characters cleared from context]","path":"a3.html"},"toolCallId":"a3-0","toolName":"write_file","type":"tool-call"}],"role":"assistant"}
+      {"content":[{"output":{"type":"text","value":"[This write_file result (2002 characters) was cleared from context to save space. It was saved to $INSTRUMENT_WORK/.tool-output/prt_a3_0.txt: read that file if you need it again, or repeat the call if the file is missing and the call is safe to repeat.]"},"toolCallId":"a3-0","toolName":"write_file","type":"tool-result"}],"role":"tool"}
+      {"content":"go on","role":"user"}
+      {"content":[{"input":{"command":"a5-0"},"toolCallId":"a5-0","toolName":"bash","type":"tool-call"}],"role":"assistant"}
+      {"content":[{"output":{"type":"text","value":"\\"newest\\""},"toolCallId":"a5-0","toolName":"bash","type":"tool-result"}],"role":"tool"}"
+    `);
+  });
+
+  it("sends inputs whole past the last clearing that cleared them", () => {
+    const written = [
+      longCall("a1"),
+      user("u2", "a1"),
+      longCall("a3"),
+      user("u4", "a3", true),
+    ];
+    const parts = withRecordedClearing({
+      messages: written,
+      modelMessages: sent(written),
+      through: toolResultsClearedThrough(written),
+    }).flatMap((message) =>
+      message.role !== "user" && typeof message.content !== "string"
+        ? message.content.map((part) =>
+            part.type === "tool-call"
+              ? part.input
+              : part.type === "tool-result" && part.output,
+          )
+        : [],
+    );
+    const placeholder = {
+      type: "text",
+      value: expect.stringContaining("was cleared from context"),
+    };
+    expect(parts).toEqual([
+      { content: "[1500 characters cleared from context]", path: "a1.html" },
+      placeholder,
+      { content: "c".repeat(1_500), path: "a3.html" },
+      placeholder,
     ]);
   });
 

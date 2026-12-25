@@ -2153,6 +2153,86 @@ describe("prepareModelMessages", () => {
         },
       );
 
+      /**
+       * A step whose command was over 1,200 characters, long enough to clear,
+       * and printed `printed` of them.
+       */
+      function scriptStep(printed: number) {
+        const message = assistantMessageWithUsage("", 900);
+        return {
+          ...message,
+          parts: [
+            SessionMessagePart.coerce({
+              input: { command: `echo ${"c".repeat(1200)}`, yieldMs: 1000 },
+              metadata: { ...partMetadata(message.id), endedAt: new Date() },
+              output: {
+                command: "echo",
+                commands: ["echo"],
+                durationMs: 1,
+                exitCode: 0,
+                omittedBytes: 0,
+                output: "x".repeat(printed),
+              },
+              state: "output-available",
+              toolCallId: StoreId.ToolCallSchema.parse(
+                `call_${message.id.slice(-8)}`,
+              ),
+              type: "tool-bash",
+            }),
+          ],
+        };
+      }
+
+      /** The commands `messages` send that were cleared, and that were not. */
+      function commandsSent(messages: ModelMessage[]) {
+        const sent = JSON.stringify(messages);
+        return {
+          cleared:
+            sent.split("[1205 characters cleared from context]").length - 1,
+          whole: sent.split(`echo ${"c".repeat(1200)}`).length - 1,
+        };
+      }
+
+      async function storedClearings() {
+        const result = await ChatReads.transcript({ sessionId, chatId });
+        return result
+          ._unsafeUnwrap()
+          .flatMap((message) => message.parts)
+          .flatMap((part) =>
+            part.type === "data-toolResultsCleared" ? [part.data] : [],
+          );
+      }
+
+      it("keeps inputs whole where clearing results alone frees enough", async () => {
+        await save(userMessage("Run them all"));
+        for (let index = 0; index < 5; index++) {
+          await save(scriptStep(3000));
+        }
+
+        const messages = await prepareWith(() => Promise.resolve(undefined));
+
+        expect(await storedClearings()).toEqual([
+          expect.objectContaining({ inputsWhole: true, results: 2 }),
+        ]);
+        expect(commandsSent(messages)).toEqual({ cleared: 0, whole: 5 });
+      });
+
+      it("clears inputs too where results alone would not free enough", async () => {
+        await save(userMessage("Run them all"));
+        for (let index = 0; index < 5; index++) {
+          await save(scriptStep(10));
+        }
+        const summarize = vi.fn(() => Promise.resolve(undefined));
+
+        const messages = await prepareWith(summarize);
+
+        expect(await storedClearings()).toEqual([
+          { results: 2, through: expect.any(String) },
+        ]);
+        expect(commandsSent(messages)).toEqual({ cleared: 2, whole: 3 });
+        expect(summarize).not.toHaveBeenCalled();
+      });
+
       const budgetNotes = (messages: ModelMessage[]) =>
         requestNotesIn(messages).filter(({ kind }) => kind === "budget");
 

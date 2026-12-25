@@ -585,14 +585,19 @@ export namespace SessionMessageDataPart {
 
   /**
    * The point up to which assembly sends a placeholder for each tool result
-   * rather than the result, and the long strings of each call's input
-   * (`lib/tool-result-clearing.ts`): every call in a message up to and
-   * including `through`. Written on the newest message when the clearing is
-   * decided, and read back by every later request, so the history sent is the
-   * same until the next one. `results` is how many calls were cleared, for
-   * the developer card.
+   * rather than the result, and, unless `inputsWhole`, clears the long strings
+   * of each call's input too (`lib/tool-result-clearing.ts`): every call in a
+   * message up to and including `through`. Written on the newest message when
+   * the clearing is decided, and read back by every later request, so the
+   * history sent is the same until the next one. `results` is how many calls
+   * were cleared, for the developer card.
    */
   const ToolResultsClearedDataPartSchema = z.object({
+    /**
+     * Set where the calls' inputs are still sent whole. Absent where their long
+     * strings were cleared too, as in every record from before the field.
+     */
+    inputsWhole: z.boolean().optional(),
     results: z.number().int().nonnegative(),
     through: StoreId.MessageSchema,
   });

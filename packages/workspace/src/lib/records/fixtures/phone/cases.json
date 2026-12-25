@@ -252,6 +252,23 @@
         }
       ],
       "writes": {}
+    },
+    "deleted": {
+      "chat": "2026-12-20-return-the-library-books-v5jt",
+      "at": "2026-12-20T21:10:00.000Z",
+      "action": "read",
+      "deleted": true,
+      "note": "Its delete had read everything the person wrote",
+      "writes": {}
+    },
+    "deleted-then-answered": {
+      "chat": "2026-12-20-measure-the-attic-c9wn",
+      "at": "2026-12-20T21:10:00.000Z",
+      "action": "read",
+      "deleted": false,
+      "forked": true,
+      "note": "The phone wrote a message the delete had not read, dated before it by the phone's clock",
+      "writes": {}
     }
   }
 }

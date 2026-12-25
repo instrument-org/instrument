@@ -281,6 +281,7 @@
     "convertWorkspaceChats": ["lib/convert-chat-records.ts"],
     "countOwnActivity": ["rpc/routes/activity.ts"],
     "createProject": ["getting-started/make-getting-started.ts"],
+    "deletedChats": ["lib/problem-reports.ts"],
     "describeLocalLaunch": ["rpc/routes/apps.ts"],
     "draftMessagesIn": ["lib/start-workspace.ts"],
     "dropServiceToSetUp": ["rpc/routes/apps.ts"],
@@ -305,6 +306,7 @@
     ],
     "isOurProgram": ["rpc/routes/files.ts"],
     "isPendingAppUpdate": ["lib/apps.ts", "rpc/routes/apps.ts"],
+    "keptDeletions": ["lib/create-workspace-actor.ts"],
     "killAllBackgroundProcesses": ["lib/create-workspace-actor.ts"],
     "lastBrowserAgentActivity": [
       "browser-view/manager.ts",

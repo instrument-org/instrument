@@ -416,9 +416,11 @@ export { getBrowserSessionDir } from "./lib/chat-dir-utils";
 export {
   chatDir,
   chatIds,
+  deletedChats,
   loadChatIndex,
   withholdChats,
 } from "./lib/record-folders";
+export { keptDeletions } from "./lib/workspace-index";
 export { workDir } from "./lib/work-dir";
 export { outputFolderPath } from "./lib/chat/output-folder";
 export {

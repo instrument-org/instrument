@@ -38,6 +38,7 @@ import { createDuCommand } from "./shell-commands/du";
 import { execShim } from "./shell-commands/exec-shim";
 import { withAppDataLeftOut } from "./shell-commands/rg";
 import { pathIsWithin } from "./path-is-within";
+import { handDeletedChats } from "./record-folders";
 import { homeDataLayout, workspaceLayout } from "./workspace-layout";
 import { nativeReachFor } from "./permissions/chat-rules";
 import { ruleRefusal } from "./permissions/rules-fs";
@@ -85,6 +86,7 @@ const settings = {
 const nativeSandboxed = process.platform !== "win32";
 /** A session's handoff notes on one device, in its chat's `notes/`. */
 const NOTES = "ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md";
+const DELETED_CHAT = ChatIdSchema.parse("2026-10-13-deleted");
 const previous = getWorkspaceConfig();
 const sessionId = StoreId.newSessionId();
 const homes: string[] = [];
@@ -118,6 +120,8 @@ function homeShaped(appFiles: string, workspaceIn?: string) {
     home,
     userData,
     data,
+    deletedRecord: path.join(data.chatsDir, DELETED_CHAT),
+    deletedWork: path.join(workFolders, DELETED_CHAT),
     otherRecord: path.join(data.chatsDir, "2026-10-13-other"),
     homeData: homeData.dataDir,
     otherWork: path.join(workFolders, "2026-10-13-other"),
@@ -145,6 +149,8 @@ function homeShaped(appFiles: string, workspaceIn?: string) {
     `${paths.otherRecord}/chat.db`,
     `${paths.otherRecord}/attachments/a.pdf`,
     `${paths.otherWork}/notes.md`,
+    `${paths.deletedRecord}/chat.db`,
+    `${paths.deletedWork}/notes.md`,
     `${paths.otherWorkspaceWork}/notes.md`,
     `${paths.homeData}/other.json`,
     `${workspace}/.instrument/workspace.json`,
@@ -214,6 +220,7 @@ function useApp(paths: Paths) {
     workFoldersDir: AbsolutePathSchema.parse(paths.workFolders),
     workspaceMachineDir: AbsolutePathSchema.parse(paths.workspaceMachine),
   });
+  handDeletedChats([DELETED_CHAT]);
 }
 
 /** The chat's layout under the person's rules, its home folder reached. */
@@ -334,6 +341,20 @@ function reachTable(p: Paths) {
     // Chats share their work as they share everything of the person's.
     ["another chat's work folder", "read", `${p.otherWork}/notes.md`, "allow"],
     ["another chat's work folder", "write", `${p.otherWork}/notes.md`, "allow"],
+    // A deleted chat's are closed whole, though every chat's around them open.
+    ["a deleted chat's records", "read", `${p.deletedRecord}/chat.db`, "never"],
+    [
+      "a deleted chat's work folder",
+      "read",
+      `${p.deletedWork}/notes.md`,
+      "never",
+    ],
+    [
+      "a deleted chat's work folder",
+      "write",
+      `${p.deletedWork}/notes.md`,
+      "never",
+    ],
     [
       "another workspace's work folder",
       "read",

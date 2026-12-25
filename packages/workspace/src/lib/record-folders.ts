@@ -1,6 +1,7 @@
 import { SETTINGS_FILE_NAME } from "@instrument-org/shared";
 import fs from "node:fs";
 import path from "node:path";
+import { parallel } from "radashi";
 
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import {
@@ -11,7 +12,14 @@ import {
 } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { WINDOW_ID } from "../schemas/window-id";
+import { judgeChat, judgeChatNow, judgedStamp } from "./chat-deletion";
 import { chatIndexReadOnFirstUse } from "./chat-index-first-use";
+import {
+  NO_PURGES,
+  purgedChatKey,
+  type Purges,
+  readPurges,
+} from "./purged-chats";
 import { type DeviceId } from "./records/device-id";
 import { parseRecordFileName } from "./records/file-names";
 import { TypedError } from "./errors";
@@ -39,16 +47,48 @@ type NotHereYet = typeof NOT_HERE_YET;
  * they have (`readWhenHere`). A chat's tasks are sessions
  * in its store, and its work is in its work folder (`workDir`), apart from
  * the record folder named here.
+ *
+ * A deleted chat's folder is still there, and its records say it is deleted
+ * (`chat-deletion.ts`). It is no chat to any of these answers, as one whose
+ * folder is gone is none, so what lists or opens chats leaves it out without
+ * asking; `isChatDeleted` and `deletedChats` are for the few that want it.
  */
 interface Index {
   /** Each chat's one session, by its id. */
   chats: Map<ChatId, StoreId.Session>;
+  /** Each deleted chat's one session, by its id. */
+  deleted: Map<ChatId, StoreId.Session>;
+  /** Every purge the devices folder had when last read. */
+  purges: Purges;
   root: string;
+  /** What each chat was judged from, by its id (`judgedStamp`). */
+  stamps: Map<ChatId, string>;
   /** Each chat's id, by its session. */
   sessions: Map<StoreId.Session, ChatId>;
 }
 
 let index: Index | undefined;
+
+function emptyIndex(root: string, purges: Purges = NO_PURGES): Index {
+  return {
+    chats: new Map(),
+    deleted: new Map(),
+    purges,
+    root,
+    sessions: new Map(),
+    stamps: new Map(),
+  };
+}
+
+/** Whether each chat is deleted, kept across launches by its session with what it was read from. */
+export interface KeptDeletions {
+  keep: (
+    judged: { isDeleted: boolean; session: StoreId.Session; stamp: string }[],
+  ) => void;
+  read: (
+    session: StoreId.Session,
+  ) => { isDeleted: boolean; stamp: string } | undefined;
+}
 
 /**
  * The record folders, by name, of chats whose conversation is still in the
@@ -77,6 +117,9 @@ export function withholdChats(folders: readonly string[]): void {
  */
 let handed: Map<ChatId, ChatDir> | undefined;
 
+/** The deleted chats a process that is told its chat was told of. */
+let handedDeleted: readonly ChatId[] | undefined;
+
 /**
  * The folder a chat's records live in: its logs, settings files,
  * `attachments/` and handoff notes. An id no chat has, the window's among
@@ -99,7 +142,9 @@ export function chatDir(id: ChatId): ChatDir {
  * Whether any chat already has this id: ids are unique across the whole
  * workspace, so a name picked for a chat has to check every chat, and the
  * `tasks/` folder 1.x left, whose tasks keep their ids when they move into a
- * chat. The window's id is never free, since its scope goes by it.
+ * chat. A deleted chat keeps its id, and so does one a computer purged, whose
+ * entry would take a new chat of the id for a copy of it. The window's id is
+ * never free, since its scope goes by it.
  */
 export function chatIdTaken(id: string): boolean {
   const parsed = ChatIdSchema.safeParse(id);
@@ -110,6 +155,7 @@ export function chatIdTaken(id: string): boolean {
   return (
     parsed.data === WINDOW_ID ||
     known.chats.has(parsed.data) ||
+    known.purges.has(purgedChatKey(parsed.data)) ||
     fs.existsSync(folderOf(parsed.data)) ||
     legacyTaskTaken(parsed.data)
   );
@@ -126,6 +172,16 @@ function legacyTaskTaken(id: ChatId): boolean {
 /** Every chat's id. */
 export function chatIds(): ChatId[] {
   return [...read().chats.keys()];
+}
+
+/** Every deleted chat's id, whose folders are still here. */
+export function deletedChats(): readonly ChatId[] {
+  return handedDeleted ?? [...read().deleted.keys()];
+}
+
+/** Whether an id is a deleted chat's. */
+export function isChatDeleted(id: ChatId): boolean {
+  return read().deleted.has(id);
 }
 
 /** The chat a session is, or none for a session that is not a chat's. */
@@ -184,6 +240,8 @@ export function inWorkspaceFolderChats(file: AbsolutePath): AbsolutePath {
 /** Drops a chat from the index once its folder is gone. */
 export function forgetChat(id: ChatId): void {
   const known = read();
+  known.deleted.delete(id);
+  known.stamps.delete(id);
   const sessionId = known.chats.get(id);
   if (sessionId) {
     known.chats.delete(id);
@@ -201,10 +259,14 @@ export function forgetChatFolders(): void {
  * one is named, without waiting on a log a sync service keeps by name only:
  * a folder whose answer needs one is read in the background instead
  * (`readWhenHere`). Awaited before anything asks the index, which then
- * answers from memory.
+ * answers from memory. Which chats are deleted is read from `kept`, and
+ * judged from the files of one it has no answer for, or an older one.
  */
-export async function loadChatIndex(root: string = chatsDir()): Promise<void> {
-  const known: Index = { chats: new Map(), root, sessions: new Map() };
+export async function loadChatIndex(
+  root: string = chatsDir(),
+  { kept }: { kept?: KeptDeletions | undefined } = {},
+): Promise<void> {
+  const known = emptyIndex(root, await readPurges(devicesBeside(root)));
   const skipped: string[] = [];
   const later: string[] = [];
   const names = (await dirsIn(root)).filter((name) => !withheld.has(name));
@@ -227,6 +289,7 @@ export async function loadChatIndex(root: string = chatsDir()): Promise<void> {
       add(known, id.data, session);
     }
   }
+  await judgeAll(known, kept);
   if (skipped.length > 0) {
     console.warn(
       `Skipping chat folders with no session: ${skipped.join(", ")}`,
@@ -238,6 +301,127 @@ export async function loadChatIndex(root: string = chatsDir()): Promise<void> {
   }
 }
 
+/** How many chats' files are read at once as the index loads. */
+const JUDGED_AT_ONCE = 8;
+
+/**
+ * Puts every chat the index was read with among the listed ones or the
+ * deleted, by the answer kept for it where its files are as they were then.
+ */
+async function judgeAll(
+  known: Index,
+  kept: KeptDeletions | undefined,
+): Promise<void> {
+  const judgedNow: Parameters<KeptDeletions["keep"]>[0] = [];
+  await parallel(JUDGED_AT_ONCE, [...known.chats], async ([chat, session]) => {
+    const stamp = await judgedStamp(judgedIn(known, chat, session));
+    const answer = kept?.read(session);
+    if (stamp !== undefined && answer?.stamp === stamp) {
+      indexAs(known, chat, session, answer.isDeleted, stamp);
+      return;
+    }
+    const judged = await judge(known, chat, session, stamp);
+    if (stamp !== undefined && judged !== undefined) {
+      judgedNow.push({ isDeleted: judged, session, stamp });
+    }
+  });
+  kept?.keep(judgedNow);
+}
+
+function judgedIn(known: Index, chat: ChatId, session: StoreId.Session) {
+  const { purges, root } = known;
+  return { chat, dir: path.join(root, chat), purges, session };
+}
+
+/**
+ * Judges a chat from its files and puts it where the answer says, with the
+ * listed ones where a file of it could not be read, which is answered
+ * undefined.
+ */
+async function judge(
+  known: Index,
+  chat: ChatId,
+  session: StoreId.Session,
+  stamp: string | undefined,
+): Promise<boolean | undefined> {
+  const isDeleted = await judgeChat(judgedIn(known, chat, session));
+  // Not a chat that went while its files were read.
+  if (known.chats.has(chat) || known.deleted.has(chat)) {
+    indexAs(
+      known,
+      chat,
+      session,
+      isDeleted ?? false,
+      isDeleted === undefined ? undefined : stamp,
+    );
+  }
+  return isDeleted;
+}
+
+/** Puts a chat among the listed ones or the deleted. */
+function indexAs(
+  known: Index,
+  chat: ChatId,
+  session: StoreId.Session,
+  isDeleted: boolean,
+  stamp?: string,
+): void {
+  if (isDeleted) {
+    known.chats.delete(chat);
+    known.sessions.delete(session);
+    known.deleted.set(chat, session);
+  } else {
+    known.deleted.delete(chat);
+    add(known, chat, session);
+  }
+  if (stamp === undefined) {
+    known.stamps.delete(chat);
+  } else {
+    known.stamps.set(chat, stamp);
+  }
+}
+
+/**
+ * Judges a chat the index has again, from its files as they are, and answers
+ * whether it is deleted. What tells the lists is the caller's
+ * (`records/take-arrivals.ts`).
+ */
+export async function judgeChatAgain(chat: ChatId): Promise<boolean> {
+  const known = read();
+  const session = known.chats.get(chat) ?? known.deleted.get(chat);
+  if (session === undefined) {
+    return false;
+  }
+  const stamp = await judgedStamp(judgedIn(known, chat, session));
+  await judge(known, chat, session, stamp);
+  return known.deleted.has(chat);
+}
+
+/** The chats, listed and deleted, whose files are not as they were when last judged. */
+export async function chatsToJudgeAgain(): Promise<ChatId[]> {
+  const known = read();
+  const changed: ChatId[] = [];
+  for (const [chat, session] of [...known.chats, ...known.deleted]) {
+    const stamp = await judgedStamp(judgedIn(known, chat, session));
+    if (stamp !== undefined && stamp !== known.stamps.get(chat)) {
+      changed.push(chat);
+    }
+  }
+  return changed;
+}
+
+/** Reads the purges again, as the devices folder has them now, and answers them. */
+export async function readPurgesAgain(): Promise<Purges> {
+  const known = read();
+  known.purges = await readPurges(devicesBeside(known.root));
+  return known.purges;
+}
+
+/** The devices folder beside a chats folder, in the local copy and the workspace folder alike. */
+function devicesBeside(root: string): string {
+  return path.join(path.dirname(root), "devices");
+}
+
 /**
  * Takes a chat resolved by another process, and from then on answers only
  * for the chats handed in, without reading the disk.
@@ -246,10 +430,15 @@ export function handChat(chat: { dir: ChatDir; id: ChatId }): void {
   (handed ??= new Map()).set(chat.id, chat.dir);
 }
 
+/** Takes the deleted chats as another process has them, for `deletedChats` to answer. */
+export function handDeletedChats(deleted: readonly ChatId[]): void {
+  handedDeleted = deleted;
+}
+
 /** Records a chat as it is made, and returns the folder it goes in. */
 export function placeChat(id: ChatId, sessionId: StoreId.Session): ChatDir {
   const known = read();
-  if (known.chats.has(id)) {
+  if (known.chats.has(id) || known.deleted.has(id)) {
     throw new Error(`A chat already has the id ${id}.`);
   }
   known.chats.set(id, sessionId);
@@ -508,12 +697,16 @@ function readWhenHere(known: Index, folder: string): void {
         !id.success ||
         sessionId === undefined ||
         index !== known ||
-        known.chats.has(id.data)
+        known.chats.has(id.data) ||
+        known.deleted.has(id.data)
       ) {
         return;
       }
       add(known, id.data, sessionId);
-      recordChanged(id.data, "session");
+      await judge(known, id.data, sessionId, undefined);
+      if (known.chats.has(id.data)) {
+        recordChanged(id.data, "session");
+      }
     })
     .catch((error: unknown) => {
       console.warn(`Could not read the chat folder ${folder}`, error);
@@ -529,11 +722,11 @@ function readWhenHere(known: Index, folder: string): void {
  * unreachable as a chat until they do, and listed in Settings > Storage
  * meanwhile. One whose answer needs a log a sync service keeps by name only
  * is read in the background (`readWhenHere`), and its chat found once the
- * log downloads.
+ * log downloads. A deleted chat is not found.
  */
 function discover(known: Index, id: ChatId): ChatId | undefined {
   const folder = path.join(known.root, id);
-  if (withheld.has(id) || !isDir(folder)) {
+  if (known.deleted.has(id) || withheld.has(id) || !isDir(folder)) {
     return undefined;
   }
   const sessionId = sessionInNow(folder);
@@ -544,8 +737,9 @@ function discover(known: Index, id: ChatId): ChatId | undefined {
   if (sessionId === undefined) {
     return undefined;
   }
-  add(known, id, sessionId);
-  return id;
+  const isDeleted = judgeChatNow(judgedIn(known, id, sessionId)) ?? false;
+  indexAs(known, id, sessionId, isDeleted);
+  return isDeleted ? undefined : id;
 }
 
 function folderOf(id: ChatId): ChatDir {
@@ -602,7 +796,7 @@ function read(): Index {
   const root = chatsDir();
   if (handed) {
     // Nothing but what was handed in: an empty index, never a scan.
-    return { chats: new Map(), root, sessions: new Map() };
+    return emptyIndex(root);
   }
   if (index?.root === root) {
     return index;
@@ -612,7 +806,7 @@ function read(): Index {
       `The chat index of ${root} was asked for before loadChatIndex read it`,
     );
   }
-  const known: Index = { chats: new Map(), root, sessions: new Map() };
+  const known = emptyIndex(root);
   index = known;
   for (const name of listDirs(root)) {
     const id = ChatIdSchema.safeParse(name);

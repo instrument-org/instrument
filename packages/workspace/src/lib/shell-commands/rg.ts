@@ -461,20 +461,28 @@ export function withAppDataLeftOut(
 ): { args: string[] } | { error: string } {
   const { closed, open } = appDataBounds(layout);
   // A closed folder inside another is left out with it, unless something
-  // between them opens.
-  const outermost = closed.filter(
-    (folder) =>
-      !closed.some(
-        (other) =>
-          other !== folder &&
-          hostPathWithin(other, folder) !== null &&
-          !open.some(
-            (opened) =>
-              hostPathWithin(other, opened) !== null &&
-              hostPathWithin(opened, folder) !== null,
-          ),
-      ),
-  );
+  // between them opens. Only the folders above each are asked about, since
+  // every deleted chat closes two more.
+  const closedFolders = new Set(closed);
+  const outermost = closed.filter((folder) => {
+    for (
+      let above = nodePath.dirname(folder);
+      above !== nodePath.dirname(above);
+      above = nodePath.dirname(above)
+    ) {
+      if (
+        closedFolders.has(above) &&
+        !open.some(
+          (opened) =>
+            hostPathWithin(above, opened) !== null &&
+            hostPathWithin(opened, folder) !== null,
+        )
+      ) {
+        return false;
+      }
+    }
+    return true;
+  });
   const below = new Map(
     outermost.map((folder) => [
       folder,

@@ -71,6 +71,14 @@ Studio's main process owns the `guides` store (`electron-main/browser-view/page-
 
 Studio's main process keeps in the `onboarding` store what it makes once per workspace, a key per thing made. `getting-started` says the Getting started project was made, with its project's id and its drafts' ids as the value ([`made-once.ts`](../../apps/studio/src/electron-main/getting-started/made-once.ts), [plan](../plans/getting-started-project.md)). The key being there is what counts, so a value a newer build wrote still says made, and nothing the person does to the project, its groups or its drafts removes it; only the debug page's Make again writes it again. It is a store of its own because the projects store's readers take every key as a project's id.
 
+## Purged chats
+
+The `purged` store (`lib/purged-chats.ts`) says which chats a computer removed for good and what that computer had read of each, so a copy on another computer, or a folder that turns up later, is known for what it is. A key per chat per device, `<hash of the chat's id>/<device>`, hashed because an id carries the chat's opening words; its value is `read`, the last `seq` it had read of each log of the chat's own session, and `archived`, the `at` of the `archived` line that stood. No entry replaces another computer's and none is ever removed. The app reads the store and writes nothing to it ([plan](../plans/chats-delete-by-a-mark.md)).
+
+An entry counts as a `delete` when a chat is judged ([chat-records.md](chat-records.md#deleted-chats)). It is read from the files in the local copy (`readPurges`) rather than through `heldStore`, since the copier needs it in a process of its own and the chat index before anything may wait on a store; a file or an entry that cannot be read is passed over, which leaves a chat listed.
+
+The copier holds a chat with an entry (`local-records/held-chats.ts`): its files are taken in, and it is not placed among the chats, sent, or moved aside when the workspace folder no longer lists it, since the purge that took it out of there says nothing of this copy. It names each to the main process (`held`), again whenever its files or its purges change, and the main process folds the copies here and answers (`copiesStay`, `judged`). One holding something no entry had read stays: the copier sends it whole, other devices' files included, and keeps it whatever the folder lists. The rest go on being held.
+
 ## Projects and memories
 
 A project's folder and a memory's file have only the person's words in them; what the app knows about each is a synced store beside them. Anything new the app keeps about one (an id, an emoji, a color, a date) goes in its store too, never in front matter, so another agent can rewrite the file freely. The folder and its files are read and written asynchronously too, and a change to a project (its record, its folder and its `AGENTS.md`) is one `exclusive` run.

@@ -21,7 +21,13 @@ import { ChatReads } from "../chat-reads";
 import { MOVE_WAIT_MS } from "../chat/moved-turn";
 import { type AskActions, answerAsksHere } from "../chat/tasks-elsewhere";
 import { turnElsewhere } from "../chat/turns-elsewhere";
-import { chatDir, forgetChatFolders, loadChatIndex } from "../record-folders";
+import {
+  chatDir,
+  chatIds,
+  forgetChatFolders,
+  isChatDeleted,
+  loadChatIndex,
+} from "../record-folders";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { ChatRecords } from "./chat-records";
 import { DeviceIdSchema } from "./device-id";
@@ -52,7 +58,15 @@ type CaseTurn = Pick<SessionTurn, "ask" | "device" | "message" | "standing"> & {
   note: string;
   replies: string[];
 };
-type Case = { at: string; chat: string; turns?: CaseTurn[] };
+type Case = {
+  at: string;
+  chat: string;
+  /** Whether every reader must take the chat for deleted, where the case is about that. */
+  deleted?: boolean;
+  /** Whether two of its logs were written without either having read the other. */
+  forked?: boolean;
+  turns?: CaseTurn[];
+};
 type Manifest = {
   app: string;
   cases: Record<string, Case>;
@@ -211,7 +225,9 @@ describe("the phone's fixture logs", () => {
       }
       const { chat, problems } = await folded(dir);
       expect(problems).toEqual([]);
-      expect(chat.sessions.map((session) => session.forked)).toEqual([false]);
+      expect(chat.sessions.map((session) => session.forked)).toEqual([
+        manifest.cases[name]?.forked ?? false,
+      ]);
     },
   );
 });
@@ -386,6 +402,17 @@ describe("a computer reading the phone's logs", () => {
         }),
       ),
     ).toEqual(turns.map(({ note: _note, ...turn }) => turn));
+  });
+
+  it.each(
+    Object.entries(manifest.cases).flatMap(([name, { deleted }]) =>
+      deleted === undefined ? [] : [{ deleted, name }],
+    ),
+  )("takes $name for deleted: $deleted", async ({ deleted, name }) => {
+    const { chatId } = await placed(name);
+
+    expect(isChatDeleted(chatId)).toBe(deleted);
+    expect(chatIds()).toEqual(deleted ? [] : [chatId]);
   });
 
   it("reads its own refusal of the phone's turn", async () => {

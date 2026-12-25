@@ -13,9 +13,15 @@ import { ChatRecords, installChatRecords } from "./records/chat-records";
 import { DEVICE_A, DEVICE_B } from "./records/test-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { closeWorkspaceDb } from "./workspace-db";
-import { indexedByRecords, kept, unkept } from "./workspace-index";
+import {
+  indexedByRecords,
+  kept,
+  keptDeletions,
+  unkept,
+} from "./workspace-index";
 
 const SESSION = StoreId.newSessionId();
+const OTHER_SESSION = StoreId.newSessionId();
 
 let root: string;
 let chatId: ChatId;
@@ -313,5 +319,44 @@ describe("indexedByRecords", () => {
     setWorkspaceConfig({ ...getWorkspaceConfig(), appVersion: "99.0.0" });
     await nextLaunch()(chatId, SESSION, derive);
     expect(derived).toBe(1);
+  });
+});
+
+describe("keptDeletions", () => {
+  const judged = { isDeleted: true, session: SESSION, stamp: "as read" };
+
+  it("answers at the next launch, before the workspace's config says where", async () => {
+    setWorkspaceConfig({
+      ...getWorkspaceConfig(),
+      workspaceDbFile: undefined,
+    });
+    keptDeletions(databaseFile).keep([judged]);
+    closeWorkspaceDb();
+
+    const { isDeleted, stamp } = judged;
+    expect(keptDeletions(databaseFile).read(SESSION)).toEqual({
+      isDeleted,
+      stamp,
+    });
+    expect(keptDeletions(databaseFile).read(OTHER_SESSION)).toBeUndefined();
+  });
+
+  it("keeps none of them where one could not be kept, and goes on", async () => {
+    const { DatabaseSync } = await import("node:sqlite");
+    // Opens the database, which makes its tables.
+    expect(keptDeletions(databaseFile).read(SESSION)).toBeUndefined();
+    closeWorkspaceDb();
+    const database = new DatabaseSync(databaseFile);
+    database.exec(
+      `CREATE TRIGGER full BEFORE INSERT ON chat_deletions WHEN NEW.id = '${OTHER_SESSION}' BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END`,
+    );
+    database.close();
+    const deletions = keptDeletions(databaseFile);
+
+    deletions.keep([judged, { ...judged, session: OTHER_SESSION }]);
+    expect(deletions.read(SESSION)).toBeUndefined();
+
+    deletions.keep([judged]);
+    expect(deletions.read(SESSION)).toBeDefined();
   });
 });

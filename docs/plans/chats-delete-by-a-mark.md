@@ -1,6 +1,6 @@
 # Plan: chats delete by a mark
 
-Status: open.
+Status: open. Step 1, reading the marks, is built, and nothing writes one. Two things to settle before step 2: how a delete says what it had read ([below](#what-a-header-says-is-more-than-was-read)), and what closing each deleted chat's folders costs the sandbox ([below](#what-a-closed-folder-costs)).
 
 Delete Chat moves the chat's record folder and its work folder to the system Trash (`trashChat`, `lib/trash-chat.ts`), and the copier follows them there: `trashed/`, `trashed-from-folder/` and `removed/` in the local copy (`local-records/local-layout.ts`), put-back asides merged back on return (`local-records/chat-files.ts`, `records-copy.ts`), and Finder's Put Back as the way back. Every crash and every second device opens a window between a rename and a merge, and more than thirty commits since mid-November each closed one. In the Trash a chat is a folder named by its id, so the Put Back it offers is one nobody takes.
 
@@ -12,12 +12,20 @@ It is built on the workspace running in its own process, the host ([workspace-in
 
 - **Two new record types, `delete` and `putBack`**, in this device's log of the chat's own session. Not a setting: a settings line cannot say what its writer had read.
 - **The rule.** A chat is deleted when it has a `delete`, and every message of the person's and every `putBack` in its own session had been read by some `delete`. A purge's entry counts as a delete here, since the delete it carried out may be gone with the files. Anything no delete had read brings the chat back.
-- **What a record had read** is in the log already: its header's `continues` (the last `seq` read of every other log) and the lines before it in its own. `openLog` starts a new log once the device has read more, so a delete catches up (`ChatRecords.catchUp`) and then appends. No time is compared.
+- **What a record had read** is in the log already, but for one gap ([below](#what-a-header-says-is-more-than-was-read)): its header's `continues` (the last `seq` read of every other log) and the lines before it in its own. `openLog` starts a new log once the device has read more, so a delete catches up (`ChatRecords.catchUp`) and then appends. No time is compared.
 - **A message of the person's** is one `isTypedByUser` accepts, not retracted, placed by the first record of its id. A task finishing, an app's note, or a later snapshot of a message the delete had read does not count.
 - **A put back and a delete made without seeing each other** come to put back. So do a delete and a message. Deleting again is one click; the other way loses something nobody chose to lose.
 - **Archived as well, for older builds**, which skip both record types. Delete first writes `archived: true` where the chat is not archived. The record names the `archived` line it stands on by its `at`, and says whether it wrote it. Put Back writes `putBack`, then `archived: false` only where the delete had set it.
 - **An older build's Unarchive is a put back:** the standing `archived` line is false and newer than every line the deletes name. This compares `at`, safely, since `ChatRecords.setting` stamps a change after the value it replaces.
 - **An older build's reply is a message no delete had read**, so it brings the chat back everywhere. Newer builds then read the delete's own `archived` line as not archived. The older one keeps the chat under Archived until somebody unarchives it.
+
+### What a header says is more than was read
+
+`continues` is there to place records after the ones their writer had seen, so `ChatFold.continuesFor` adds what the headers a computer has read say to what it has read itself. A header can then name records that have not arrived. Where a computer's second log of a session overtakes the end of its first, another computer that deletes the chat then writes a header saying it had read the first to its end, and a message there that nobody at that computer saw is hidden, and later purged. No reader can tell. `deletion.test.ts` has the case, as a test expected to fail; in 5,000 seeded rounds of two computers it hid a message in one of 1,323 deleted chats.
+
+The `purged` entry already says what its writer had read, log by log. A `delete` that said it the same way, the last `seq` it had folded of each log, closes this: a field on the record, which readers go by in place of the header. It has to be in the first release that reads a `delete`, since a build without it judges by the header.
+
+A sync engine's conflict copy of a log has the same gap in a smaller form: it shares its original's name and `seq`s, so a message only the copy has can count as read before the copy arrives.
 
 ### Why not the newest mark by time
 
@@ -35,7 +43,7 @@ The index, `lib/record-folders.ts`. A deleted chat leaves `chatIds`, `resolveCha
 
 - `isChatDeleted(id)` and `deletedChats()` beside `resolveChat` are for the few that want one: Deleted chats, search's last group, a tab's Put Back, arrivals, the purge, the sandbox's rules, and the ids a problem report redacts.
 - `ChatRecords`, `workDir` and the export of a chat resolve through the index, so Put Back, the size and the purge take the chat's folder from a lookup that includes deleted ones, never by loosening `chatDir`.
-- The fold works the answer out and the chat's digest carries it (`lib/workspace-index.ts`, a new `INDEX_VERSION`). `loadChatIndex` reads the set from `workspace.db` before anything lists; with no row, the chat is folded before it is listed.
+- The fold works the answer out and a table of its own beside the chat's digest keeps it (`chat_deletions` in `lib/workspace-index.ts`), since a digest is read by the id of a listed chat and `loadChatIndex` runs before the workspace's config is published. `loadChatIndex` reads it before anything lists; with no row, or one read from other files, the chat is judged from its files before it is listed.
 - An arrival can change the answer either way. `takeArrival` (`lib/records/take-arrivals.ts`) drops what it cannot resolve today, so it has to fold a deleted chat's too. A chat found newly deleted goes through the same stop as one deleted here.
 - `chatIdTaken` counts deleted and purged ids.
 
@@ -50,12 +58,29 @@ Left out by the index with no change of their own, each with a case in one test 
 
 These read folders and need a change:
 
-- `lib/workspace-fs-layout.ts`: `$INSTRUMENT_CHATS` opens every chat's records to the agent, and every work folder is open too. `layoutRules` gets a `never` rule for each deleted chat's two folders. Measure the sandbox profile with a few hundred.
+- `lib/workspace-fs-layout.ts`: `$INSTRUMENT_CHATS` opens every chat's records to the agent, and every work folder is open too. `layoutRules` gets a `never` rule for each deleted chat's two folders, marked as the app's own data so `rg` over every chat leaves them out rather than failing at each ([what it costs](#what-a-closed-folder-costs)).
 - `lib/workspace-host/internal/activity.ts` (host): hands main every chat id to redact a problem report with, so it adds the deleted ones back.
 - `lib/invalid-chat-folders.ts`: must not list a deleted chat as a folder it cannot read.
 - `lib/drafts/send.ts` (`settleSentDrafts`): a draft whose message is in a deleted chat was sent.
 - `chatsOnThisComputer` in `lib/launch/workspaces.ts` (host) and `apps/studio/src/electron-main/lib/tested-before.ts` count folders to tell whether the app has been used. A deleted chat still says so; no change.
 - The iPhone app reads the records itself, so it is an older build until it learns the two types. `lib/records/fixtures/phone/` gets a deleted chat.
+
+### What a closed folder costs
+
+Measured on a Mac Studio, with both folders of every deleted chat on disk:
+
+| Deleted chats | Seatbelt profile compiled, once per chat's rules | `bwrap` arguments |
+| --- | --- | --- |
+| 0 | 66 ms | 372 |
+| 100 | 217 ms | 1,572 |
+| 300 | 866 ms | 3,972 |
+| 700 | not run | 8,772 |
+| 1,000 | 6.8 s | 12,374 |
+
+- **macOS:** the compile grows with the square of the rules, and holds up the first command in each chat after a launch, and again after each delete. With it compiled, 300 chats take the first command of each shell call from 38 ms to 78, for building the profile's text, and each one after that from 2 ms to 4. One pattern naming fifteen chats at a time compiles 300 in 119 ms; a pattern much longer than that is refused.
+- **Linux:** the arguments are built again for every command, 0.6 s of work for 300 chats, and `bwrap` refuses more than 9,000, so past about 720 deleted chats no command starts. Nothing there takes a pattern, so past some number the whole of `$INSTRUMENT_CHATS` and the other chats' work folders would have to close.
+
+A listing of `$INSTRUMENT_CHATS` still names a deleted chat's folder, and its name has the chat's opening words. Only the purge ends that.
 
 ## Who does what
 
@@ -157,7 +182,7 @@ Unchanged here. Once Deleted sits beside Drafts and Archived in the side panel, 
 
 Each lands alone. The seeded simulation of two whole computers (real records, real copier; clocks, crashes and builds chosen by the seed) is the main check from step 2 on. Its allowance for today's trash races narrows to runs with an older build in step 6.
 
-1. **Read the marks.** The record types, the rule in the fold, the digest, the index, arrivals, `layoutRules`, and `purged` with the copier's hold and judging. Nothing writes either. *Proof:* `fold-sync.test.ts` and `chat-records-sync.test.ts` with marks in any file order, the readers test, a phone fixture, and logs with marks folded by the previous release's build. Best released before step 2, so fewer computers are older builds.
+1. **Done.** **Read the marks.** The record types, the rule in the fold, the kept answer, the index, arrivals, `layoutRules`, and `purged` with the copier's hold and judging. Nothing writes either. *Proof:* `fold-sync.test.ts` and `chat-records-sync.test.ts` with marks in any file order, the readers test, a phone fixture, and logs with marks folded by the previous release's build. Best released before step 2, so fewer computers are older builds.
 2. **Write the marks.** Delete, Undo, a project's delete, and stopping a chat another computer deleted. The purge is not there yet, so nothing is lost if this is wrong. *Proof:* the simulation with clocks hours apart, checking that a chat is deleted exactly when some delete had read everything in it; delete during a running turn in the app.
 3. **Deleted chats, the tab's Put Back, search's last group.** *Proof:* route tests, and one session in the app.
 4. **The purge.** *Proof:* the simulation with a computer offline past it and a crash between any two steps; copier process tests that kill it mid-removal; removal on Windows with a file held open; a chat that cannot be read, and a branch stopped partway, each gone from both folders after the copier starts again.

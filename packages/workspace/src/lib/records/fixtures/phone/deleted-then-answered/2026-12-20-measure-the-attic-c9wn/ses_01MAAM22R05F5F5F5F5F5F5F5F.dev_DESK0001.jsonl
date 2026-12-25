@@ -1,0 +1,2 @@
+{"t":"session","seq":0,"at":"2026-12-20T21:05:00.000Z","format":1,"id":"ses_01MAAM22R05F5F5F5F5F5F5F5F","chat":"2026-12-20-measure-the-attic-c9wn","createdAt":"2026-12-20T21:00:00.000Z","device":"dev_DESK0001","app":"3.2.0","continues":{"dev_PHNE0001":2}}
+{"t":"delete","seq":1,"at":"2026-12-20T21:05:00.000Z","archived":{"at":"2026-12-20T21:05:00.000Z","wrote":true}}

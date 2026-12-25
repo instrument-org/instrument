@@ -25,7 +25,7 @@ import { setOriginalForwarder } from "../chat/turn-originals";
 import { type KeptAnswer } from "../original-keeping-fs";
 import { setPythonEnvironmentBuilder } from "../skill-environments";
 import { setPythonBaseRefresher } from "../python-base";
-import { handChat } from "../record-folders";
+import { handChat, handDeletedChats } from "../record-folders";
 import { keepRecordsOnMain } from "../records/chat-records";
 import { CommandRuns, withCommandRuns } from "../shell-commands/command-runs";
 import { withShellOutputSink } from "../shell-commands/output-sink";
@@ -354,6 +354,7 @@ async function runExec({
   execOptions,
   id,
   chat,
+  deletedChats,
   path: searchPath,
   projects,
   stream,
@@ -378,6 +379,7 @@ async function runExec({
   if (chat) {
     handChat(chat);
   }
+  handDeletedChats(deletedChats);
   try {
     const bash = await createLocalBashEnv({
       ...bashEnv,

@@ -103,6 +103,7 @@ import {
   closeAllAgentBrowserSessions,
   type DeviceId,
   ensurePythonBase,
+  keptDeletions,
   killAllBackgroundProcesses,
   linkOfficeIfInstalled,
   loadChatIndex,
@@ -249,7 +250,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   // Read before the actor publishes the workspace config, which every use of
   // the chat index needs, so each one after it answers from memory.
   await timeBootStep("loadChatIndex", () =>
-    loadChatIndex(localRecordsLayout(workspaceMachineDir()).chatsDir),
+    loadChatIndex(localRecordsLayout(workspaceMachineDir()).chatsDir, {
+      kept: keptDeletions(workspaceDbFileOf(workspaceMachineDir())),
+    }),
   );
 
   const browserViewManager = getBrowserViewManager();

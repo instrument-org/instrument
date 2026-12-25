@@ -43,6 +43,7 @@ import { relativeWithin } from "./path-containment";
 import { pathExists } from "./path-exists";
 import { pathIsWithin } from "./path-is-within";
 import { ReadOnlyBaseFs } from "./read-only-base-fs";
+import { deletedChats } from "./record-folders";
 import { runtimeLayout } from "./runtime-dir";
 import {
   type InstructionsFolder,
@@ -980,6 +981,20 @@ function layoutRules(
           ),
         ]
       : []),
+    // A deleted chat's two folders, inside the ones above that open every
+    // chat's. They are the app's own data again, so a search of every chat's
+    // records leaves them out (`appDataBounds`) rather than failing at each.
+    ...deletedChats().flatMap((chat) =>
+      [config.chatsDir, config.workFoldersDir].map(
+        (dir): Rule => ({
+          appData: true,
+          ...(hostPathWithin(workspaceData, dir) !== null && {
+            workspaceData: true,
+          }),
+          ...system("never", nodePath.join(dir, chat)),
+        }),
+      ),
+    ),
     ...layout.skills.map((mount) =>
       system(mount.readOnly ? "readOnly" : "allow", mount.hostRoot),
     ),

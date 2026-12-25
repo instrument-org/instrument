@@ -75,9 +75,9 @@ export const PYTHON_BASE_SPEC = [
   // Text and tables out of a PDF.
   { requirement: "pdfplumber>=0.11,<1", smoke: "pdfplumber" },
   // Images: resizing, converting, thumbnails.
-  { requirement: "pillow>=12,<13", smoke: "PIL.Image" },
+  { requirement: "pillow>=13,<14", smoke: "PIL.Image" },
   // Splitting, merging, filling and rotating PDFs.
-  { requirement: "pypdf>=6,<7", smoke: "pypdf" },
+  { requirement: "pypdf>=7,<8", smoke: "pypdf" },
   // Rendering PDF pages to images, under a permissive license (PyMuPDF is
   // AGPL).
   { requirement: "pypdfium2>=5,<6", smoke: "pypdfium2" },

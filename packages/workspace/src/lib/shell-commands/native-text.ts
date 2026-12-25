@@ -775,14 +775,19 @@ export function findNamingItsPrograms(
 }
 
 /**
- * What `awk` and `sed` are when xargs or find starts them: the build's own, as
- * when the shell does, with the arguments they take there. The computer's may
- * be another kind (BSD on macOS, where `sed -i` takes a suffix) or none
- * (Windows).
+ * What `awk`, `sed` and `stat` are when xargs or find starts them: the build's
+ * own, as when the shell does, with the arguments they take there. The
+ * computer's may be another kind (BSD on macOS, where `sed -i` takes a suffix
+ * and `stat` has no `-c`) or none (Windows).
  */
 const STARTED_BUNDLED: Record<
   string,
-  { binary: DataTool; programArgs: (args: string[]) => string[] }
+  {
+    binary: DataTool | UutilsBinary;
+    /** Where the build's own is started; elsewhere the name is left as it is. */
+    platforms?: NodeJS.Platform[];
+    programArgs: (args: string[]) => string[];
+  }
 > = {
   awk: { binary: "gawk", programArgs: (args) => awkProgramArgs(args) },
   gawk: { binary: "gawk", programArgs: (args) => awkProgramArgs(args) },
@@ -794,27 +799,39 @@ const STARTED_BUNDLED: Record<
     binary: "sed",
     programArgs: (args) => sedProgramArgs(gnuSedArgs(args)),
   },
+  // uutils builds `stat` for Unix only.
+  stat: {
+    binary: "coreutils",
+    platforms: UNIX,
+    programArgs: (args) => ["stat", ...args],
+  },
 };
 
-/** A command xargs or find starts, naming the build's own awk or sed by full path. */
+/** A command xargs or find starts, naming the build's own program by full path. */
 function startedBundled(
   [name = "", ...rest]: string[],
-  programOf: (binary: DataTool) => string | undefined,
+  programOf: (binary: DataTool | UutilsBinary) => string | undefined,
 ): string[] {
   const started = Object.hasOwn(STARTED_BUNDLED, name)
     ? STARTED_BUNDLED[name]
     : undefined;
-  const program = started && programOf(started.binary);
+  const program =
+    started &&
+    (started.platforms ?? [process.platform]).includes(process.platform)
+      ? programOf(started.binary)
+      : undefined;
   return started && program !== undefined
     ? [program, ...started.programArgs(rest)]
     : [name, ...rest];
 }
 
-/** xargs' arguments, or find's, with the build's own awk and sed in the commands they start. */
+/** xargs' arguments, or find's, with the build's own programs in the commands they start. */
 export function startingBundledPrograms(
   route: "find" | "xargs",
   args: string[],
-  programOf: (binary: DataTool) => string | undefined = bundledProgram,
+  programOf: (
+    binary: DataTool | UutilsBinary,
+  ) => string | undefined = bundledProgram,
 ): string[] {
   if (route === "xargs") {
     const { commandAt } = scanXargs(args);

@@ -410,6 +410,18 @@ describe.skipIf(!vendored)("with the bundled uutils", () => {
     },
   );
 
+  // The computer's own stat on macOS has no `-c`.
+  it
+    .skipIf(process.platform === "win32")
+    .each([
+      "find . -name '*.dat' -exec stat -c '%n %s' {} +",
+      "find . -name '*.dat' -exec stat -c '%n %s' {} \\;",
+      "find . -name '*.dat' -print0 | xargs -0 stat -c '%n %s'",
+    ])("starts GNU stat for %s", async (command) => {
+    const result = await run(`printf 'hi\\n' > 'a b.dat'; ${command}`);
+    expect(result).toMatchObject({ stderr: "", stdout: "./a b.dat 3\n" });
+  });
+
   it("runs xargs -P at once, which uutils xargs runs one at a time", async () => {
     const started = performance.now();
     const result = await run(

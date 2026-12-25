@@ -193,12 +193,16 @@ const USER_DENIAL =
 const VENDOR_POLICY =
   /\bAADSTS\d+|\badmin(?:istrator)?\b|\bpolicy\b|\bconsent\b|\bapproval\b|\borgani[sz]ation\b|\btenant\b|\bnot (?:allowed|permitted|authorized)\b|\bblocked\b/i;
 
+/** What a service says when it is down, which another try may well get past. */
+const OUTAGES = new Set(["server_error", "temporarily_unavailable"]);
+
 /**
  * Whether an OAuth error the provider sent the browser back with is the user
- * turning the sign-in down on its page, or the service refusing the account.
- * Only `access_denied` with nothing but a denial in its description is the
- * user's doing; any other error, or a denial whose description names a
- * policy (an admin's consent, an AADSTS code), is the service's.
+ * turning the sign-in down on its page, the service refusing the account, or
+ * the service failing. Only `access_denied` with nothing but a denial in its
+ * description is the user's doing; any other error but an outage, or a denial
+ * whose description names a policy (an admin's consent, an AADSTS code), is
+ * the service's refusal.
  */
 export function signInRefusalOf({
   description,
@@ -206,7 +210,10 @@ export function signInRefusalOf({
 }: {
   description: string | undefined;
   error: string;
-}): "declined" | "refused" {
+}): "declined" | "failed" | "refused" {
+  if (OUTAGES.has(error)) {
+    return "failed";
+  }
   if (error !== "access_denied") {
     return "refused";
   }
@@ -254,17 +261,21 @@ export async function receiveAppCallback(
       await settleConnection(slug, { error, status: "failed" });
       return { error, outcome: "failed", slug };
     }
-    if (
-      signInRefusalOf({
-        description: oauthErrorDescription,
-        error: oauthError,
-      }) === "refused"
-    ) {
+    const refusal = signInRefusalOf({
+      description: oauthErrorDescription,
+      error: oauthError,
+    });
+    const error = oauthErrorDescription
+      ? `${oauthError}: ${oauthErrorDescription}`
+      : oauthError;
+    if (refusal === "failed") {
+      await settleConnection(slug, { error, status: "failed" });
+      return { error, outcome: "failed", slug };
+    }
+    if (refusal === "refused") {
       await settleConnection(slug, {
         ended: "refused",
-        error: oauthErrorDescription
-          ? `${oauthError}: ${oauthErrorDescription}`
-          : oauthError,
+        error,
         status: "failed",
       });
       return { outcome: "refused", slug };

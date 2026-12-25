@@ -74,6 +74,7 @@ describe("receiveAppCallback", () => {
         "a vendor's refusal",
         "state=waiting&error=access_denied&error_description=AADSTS65001%3A+The+user+or+administrator+has+not+consented+to+use+the+application",
       ],
+      ["an outage", "state=waiting&error=temporarily_unavailable"],
       ["an abandoned sign-in", "state=waiting"],
       ["a denial nobody waits on", "state=gone&error=access_denied"],
       ["no state", "code=code"],
@@ -189,6 +190,31 @@ describe("receiveAppCallback", () => {
             "slug": "linear",
           },
         },
+        "an outage": {
+          "calls": [
+            [
+              "settleSignIn",
+              "linear",
+            ],
+            [
+              "cancelMcpOAuth",
+              "waiting",
+            ],
+            [
+              "settleConnection",
+              "linear",
+              {
+                "error": "temporarily_unavailable",
+                "status": "failed",
+              },
+            ],
+          ],
+          "outcome": {
+            "error": "temporarily_unavailable",
+            "outcome": "failed",
+            "slug": "linear",
+          },
+        },
         "no state": {
           "calls": [],
           "outcome": {
@@ -261,7 +287,8 @@ describe("signInRefusalOf", () => {
     ["unauthorized_client", undefined, "refused"],
     ["invalid_client", "Client authentication failed", "refused"],
     ["consent_required", undefined, "refused"],
-    ["server_error", undefined, "refused"],
+    ["server_error", undefined, "failed"],
+    ["temporarily_unavailable", "Down for maintenance", "failed"],
   ] as const)("%s (%s) is %s", (error, description, expected) => {
     expect(signInRefusalOf({ description, error })).toBe(expected);
   });

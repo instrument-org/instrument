@@ -416,7 +416,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
 
   it("tells the chat the sign-in is gone when the API refuses a refreshed token", async () => {
     expect(await requestRefusedAfterRefresh("chat")).toMatchInlineSnapshot(`
-      "CapabilityFailure: GET https://graph.microsoft.com/v1.0/me -> 401 (application/json)
+      "ServiceFailure: GET https://graph.microsoft.com/v1.0/me -> 401 (application/json)
       {"error":{"code":"InvalidAuthenticationToken"}}
       The sign-in is gone. Ask for it again with connect_app; if that sign-in fails or is refused, sign in on the web instead: \`instrument app new outlook-refused-chat --web https://outlook.office.com --force\`, then connect_app."
     `);

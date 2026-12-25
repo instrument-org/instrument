@@ -131,7 +131,7 @@ const MODULE_SOURCE = `"""Instrument's capabilities, from a script the agent's s
 
 An app's methods: get, post, put, patch, delete (path, params=, body=) make a
 request through an API app and return its body, parsed where it is JSON (a
-service's error raises); any other name calls that MCP tool with keyword
+service's error raises Error with its status, headers and body); any other name calls that MCP tool with keyword
 arguments; call(tool, args) calls one whatever its name; tools() and
 tool(name) list them. A request also takes headers=, form= (URL-encoded
 fields), files={"field": "/full/path"} (a multipart upload) and body_file=
@@ -189,10 +189,15 @@ class Error(Exception):
     """A call that failed or was refused; kind says which.
 
     A command that failed (instrument.browser) also has exit_code, stderr
-    and stdout, as subprocess.CalledProcessError names them.
+    and stdout, as subprocess.CalledProcessError names them. A request the
+    service answered with an error has the answer's status, headers and body,
+    parsed where it is JSON.
     """
 
+    body = None
     exit_code = None
+    headers = None
+    status = None
     stderr = None
     stdout = None
 
@@ -238,6 +243,11 @@ def _error(reply):
         error.exit_code = command.get("exitCode")
         error.stderr = command.get("stderr")
         error.stdout = command.get("stdout")
+    response = reply.get("response")
+    if response:
+        error.status = response.get("status")
+        error.headers = response.get("headers")
+        error.body = response.get("body")
     return error
 
 

@@ -15,7 +15,8 @@ import { SCRIPT_CHANNEL_ENV } from "./channel";
  * share (`lib/apps/app-pace.ts`).
  * `instrument.browser("open", url)` runs one `agent-browser` command and
  * resolves to what it printed; one that fails rejects with its `exitCode`,
- * `stderr` and `stdout`.
+ * `stderr` and `stdout`, and a request the service answers with an error
+ * rejects with its `status`, `headers` and `body`.
  *
  * Positional arguments map onto a capability's fields by the describe
  * answer, asked once at the first call, and a last object carries the rest.
@@ -110,7 +111,7 @@ if (globalThis.instrument === undefined && token !== undefined) {
   ]) {
     hidden(Class.prototype, "name", name);
   }
-  const errorOf = ({ ask, command, kind, message }) => {
+  const errorOf = ({ ask, command, kind, message, response }) => {
     const error =
       kind === "ask"
         ? new NeedsPermission(message, ask)
@@ -124,6 +125,12 @@ if (globalThis.instrument === undefined && token !== undefined) {
       hidden(error, "exitCode", command.exitCode);
       hidden(error, "stderr", command.stderr);
       hidden(error, "stdout", command.stdout);
+    }
+    // A request the service refused: its answer, as a response names it.
+    if (response !== undefined) {
+      hidden(error, "status", response.status);
+      hidden(error, "headers", response.headers);
+      hidden(error, "body", response.body);
     }
     return error;
   };

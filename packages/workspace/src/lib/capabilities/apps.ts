@@ -117,6 +117,7 @@ import {
   defineCapability,
   type Gate,
   type Role,
+  ServiceFailure,
 } from "./define";
 import { scriptSurfaceOpen } from "./script-surface";
 import {
@@ -1631,8 +1632,9 @@ export const appsRequest = defineCapability({
         : response.status === 429
           ? TOO_MANY_HINT
           : "";
-      throw new CapabilityFailure(
+      throw new ServiceFailure(
         `${statusLine(method, output)}${text}\n${truncatedNote(output)}${next}`,
+        { body: output.body, headers: output.headers, status: output.status },
       );
     }
     if (file) {

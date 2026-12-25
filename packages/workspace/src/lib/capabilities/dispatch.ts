@@ -19,6 +19,7 @@ import {
   CapabilityFailure,
   CommandFailure,
   type Gate,
+  ServiceFailure,
 } from "./define";
 import { CAPABILITIES } from "./registry";
 
@@ -253,6 +254,9 @@ export async function dispatch(
         ...(error instanceof CommandFailure ? { command: error.command } : {}),
         kind: error instanceof CapabilityFailure ? error.kind : "failed",
         message: error instanceof Error ? error.message : String(error),
+        ...(error instanceof ServiceFailure
+          ? { response: error.response }
+          : {}),
       },
     };
   }

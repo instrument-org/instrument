@@ -660,6 +660,36 @@ describe("app request and the app's guide", () => {
     );
   });
 
+  it("tells a script what the service answered an error with", async () => {
+    const slug = `guide-${chats}`;
+    const { slug: id } = await connectedApiApp(slug);
+    await writeAppGuide(id, "# Guide");
+    await app(["guide", slug]);
+    await serviceAnswering((response) => {
+      response.writeHead(404, {
+        "content-type": "application/json",
+        "x-request-id": "r-7",
+      });
+      response.end('{"error":"no such plot"}');
+    });
+
+    const answer = await dispatch(
+      "apps.request",
+      { app: slug, method: "GET", path: "/plots/90" },
+      capabilityContexts({ chatId, role: "chat", sessionId }, "script")(),
+    );
+
+    expect("error" in answer && answer.error).toMatchObject({
+      kind: "failed",
+      message: expect.stringContaining("-> 404"),
+      response: {
+        body: { error: "no such plot" },
+        headers: { "x-request-id": "r-7" },
+        status: 404,
+      },
+    });
+  });
+
   it("counts writing the guide as having it", async () => {
     const slug = `guide-${chats}`;
     await connectedApiApp(slug);

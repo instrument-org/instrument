@@ -21,6 +21,17 @@ import { workDir } from "./work-dir";
 
 const chatId = ChatIdSchema.parse("node-preload-task");
 
+/** What a request the service answered with an error comes back as. */
+const NOT_THERE = {
+  kind: "failed" as const,
+  message: "GET https://api.lantern.test/gone -> 404",
+  response: {
+    body: { error: "no such issue" },
+    headers: { "x-request-id": "r-7" },
+    status: 404,
+  },
+};
+
 /**
  * Answers a script's `instrument` with what it was called with, refuses
  * `no.*`, hands `guide.first` back as the guide, and describes
@@ -49,14 +60,16 @@ const echo: ChannelAnswer = (request) =>
         : request.capability === "guide.first"
           ? { error: { kind: "read-first", message: "Not sent: the guide." } }
           : request.capability === "apps.request"
-            ? {
-                result: {
-                  body: { args: request.args },
-                  status: 200,
-                  truncated: false,
-                  url: "",
-                },
-              }
+            ? JSON.stringify(request.args).includes('"/gone"')
+              ? { error: NOT_THERE }
+              : {
+                  result: {
+                    body: { args: request.args },
+                    status: 200,
+                    truncated: false,
+                    url: "",
+                  },
+                }
             : {
                 result: { args: request.args, capability: request.capability },
               },
@@ -110,6 +123,16 @@ describe("node's instrument global", () => {
     );
     expect(result.stderr).toBe("");
     expect(result.stdout).toBe("true refused refused no.way\n");
+  });
+
+  it("rejects a request the service refused with its status, headers and body", async () => {
+    const result = await run(
+      `node --input-type=module -e 'try { await instrument.app("lantern").get("/gone"); } catch (error) { console.log(error.status, error.headers["x-request-id"], error.body.error, error.message, Object.keys(error).length); }'`,
+    );
+    expect(result.stderr).toBe("");
+    expect(result.stdout).toBe(
+      "404 r-7 no such issue GET https://api.lantern.test/gone -> 404 0\n",
+    );
   });
 
   it("prints an uncaught ReadGuideFirst by its name, with the guide", async () => {

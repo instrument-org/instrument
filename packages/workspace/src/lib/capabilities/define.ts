@@ -107,6 +107,13 @@ export interface CommandEnd {
   stdout: string;
 }
 
+/** What a service answered a request with, its body parsed where it is JSON. */
+export interface ServiceAnswer {
+  body: unknown;
+  headers: Record<string, string>;
+  status: number;
+}
+
 /** What a gate decides before the work runs: the same answer on every surface. */
 export type Gate =
   | { kind: "allowed" }
@@ -142,6 +149,8 @@ export interface CapabilityErrorReply {
   command?: CommandEnd;
   kind: CapabilityErrorKind;
   message: string;
+  /** For a request the service answered with an error, its answer. */
+  response?: ServiceAnswer;
 }
 
 /**
@@ -168,6 +177,17 @@ export class CommandFailure extends CapabilityFailure {
   ) {
     super(message);
     this.name = "CommandFailure";
+  }
+}
+
+/** The failure of a request a service answered with an error: its answer goes with it. */
+export class ServiceFailure extends CapabilityFailure {
+  constructor(
+    message: string,
+    readonly response: ServiceAnswer,
+  ) {
+    super(message);
+    this.name = "ServiceFailure";
   }
 }
 

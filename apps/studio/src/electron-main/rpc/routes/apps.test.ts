@@ -470,6 +470,22 @@ describe("setCredential over a saved key", () => {
     },
   );
 
+  it("keeps the new one whatever its test says when the saved one is for another address", async () => {
+    mocks.getAppCredentials.mockReturnValue([
+      { origin: "https://old.example.com", value: "0ld" },
+    ]);
+    answers({ passed: false });
+
+    await expect(paste()).resolves.toEqual({ outcome: "saved" });
+    expect(mocks.setAppCredentials).toHaveBeenCalledWith("keyed", [
+      expect.objectContaining({ value: "n3w" }),
+    ]);
+    expect(mocks.appChanged).toHaveBeenCalledWith(
+      "keyed",
+      expect.objectContaining({ event: "failed" }),
+    );
+  });
+
   it("keeps the new one once it has passed, tested the once, and tells the chat", async () => {
     answers({ account: "sam@example.com", passed: true });
 

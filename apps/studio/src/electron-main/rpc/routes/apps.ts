@@ -1590,8 +1590,11 @@ const setCredential = base
       shown: input.hosts,
       slug: input.slug,
     });
-    const replaces = getAppCredentials(input.slug).some((saved) =>
-      input.keys.some(({ label }) => label === saved.label),
+    // One saved for another address goes nowhere from here, so there is none to keep.
+    const replaces = getAppCredentials(input.slug).some(
+      (saved) =>
+        saved.origin === input.origin &&
+        input.keys.some(({ label }) => label === saved.label),
     );
     const tried = replaces
       ? await runAppTest({

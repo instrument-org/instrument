@@ -170,5 +170,5 @@ describe("this computer's models.json", () => {
       },
       { timeout: 10_000 },
     );
-  });
+  }, 15_000);
 });

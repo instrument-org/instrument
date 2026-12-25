@@ -180,8 +180,22 @@ export function reachRefusal({
       ? []
       : [`Connected: ${connected.map(workingAs).join("; ")}.`]),
     ...(site === undefined ? [] : [`Also: ${siteInTab(app, site)}`]),
-    ...steps.map(({ next, to }) => toConnect(to, next, role)),
+    ...steps.map(({ next, to }) =>
+      site !== undefined && site.seen !== "signed-out" && isSignInAgain(next)
+        ? siteFirst(next, role)
+        : toConnect(to, next, role),
+    ),
   ].join("\n");
+}
+
+/** Whether a step is the user signing in to what they had set up, which its site may do without. */
+function isSignInAgain(next: NextStep): next is AskStep {
+  return next.kind === "ask" && next.gives.kind === "sign-in" && !next.isNew;
+}
+
+/** Signing in again, after the site that may be signed in already. */
+function siteFirst(next: AskStep, role: "chat" | "task"): string {
+  return `Signed in there, do the work there. Only where the site is signed out or can't do the job: ${role === "task" ? lowerFirst(inNeeds(next.slug)) : asking(next)}`;
 }
 
 /** How `it` comes to be connected: the exact step, for the chat to take or a task to hand on. */

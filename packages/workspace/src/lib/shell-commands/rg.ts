@@ -86,6 +86,52 @@ const DENIED_SHORT_FLAG = "z";
 const VALUE_SHORT_FLAGS = new Set("ABCEMTdefgjmrt");
 
 /**
+ * Long flags that take no value and go with a listing of files. One missing
+ * here leaves the word after it a possible value, so a listing with a refused
+ * path is refused whole; one that takes a value must never be here.
+ */
+const LISTING_SWITCHES = new Set([
+  "--files",
+  "--follow",
+  "--glob-case-insensitive",
+  "--hidden",
+  "--no-ignore",
+  "--no-ignore-global",
+  "--no-ignore-parent",
+  "--no-ignore-vcs",
+  "--no-messages",
+  "--null",
+  "--one-file-system",
+  "--sort-files",
+  "--unrestricted",
+]);
+
+/** Whether a flag leaves the argument after it alone, as far as is known. */
+function takesNoValue(flag: string): boolean {
+  if (attachedValueAt(flag) !== -1) {
+    return true;
+  }
+  return flag.startsWith("--")
+    ? LISTING_SWITCHES.has(flag)
+    : flag.length > 1 &&
+        !flag.split("").some((letter) => VALUE_SHORT_FLAGS.has(letter));
+}
+
+/**
+ * Where in rg's arguments are paths it can go without. `--files` takes no
+ * pattern, so every bare word is a path unless it is a flag's value.
+ */
+export function rgSkippablePaths(args: readonly string[]): Set<number> {
+  const listsFiles = args.some((arg, at) => {
+    const before = args[at - 1] ?? "";
+    return (
+      arg === "--files" && (!before.startsWith("-") || takesNoValue(before))
+    );
+  });
+  return skippablePaths(args, (before) => listsFiles && takesNoValue(before));
+}
+
+/**
  * Where a flag's value starts inside the argument that carries it, as the
  * index of the character before it, or -1 for a flag that carries none: after
  * the `=` of a long flag, and after the letter of a short one whose value can
@@ -342,7 +388,7 @@ function bridgePathArgs(
     (folder) => folder.shellRoot,
   );
 
-  const skippable = skippablePaths(args);
+  const skippable = rgSkippablePaths(args);
   const leftOut: string[] = [];
   const refused: number[] = [];
   const bridged: string[] = [];

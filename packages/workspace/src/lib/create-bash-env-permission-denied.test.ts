@@ -269,6 +269,35 @@ describe.each(Object.entries(shells))(
       expect(result.exitCode).toBe(2);
     });
 
+    it("rg --files lists the folder it may beside one it may not", async () => {
+      const bash = await shell();
+      await bash.exec("mkdir -p input; echo x > input/note.txt");
+      for (const folders of [
+        `input ${shown(closed)}`,
+        `${shown(closed)} input`,
+      ]) {
+        const result = await bash.exec(`rg --files ${folders}`);
+        expect(result.stdout).toBe("input/note.txt\n");
+        expect(result.stderr).toContain(
+          `rg: ${shown(closed)}: Permission denied\n`,
+        );
+        expect(result.exitCode).toBe(2);
+      }
+    });
+
+    it.each(["'*.txt'", "note.txt"])(
+      "rg --files -g %s with only a refused folder lists nothing",
+      async (glob) => {
+        const bash = await shell();
+        await bash.exec("echo x > note.txt");
+        const result = await bash.exec(
+          `rg --files -g ${glob} ${shown(closed)}`,
+        );
+        expect(result.stdout).toBe("");
+        expect(result.exitCode).toBe(2);
+      },
+    );
+
     it("still says a missing file is missing", async () => {
       const bash = await shell();
       const result = await bash.exec(`cat ${shown(docs)}/missing.txt`);

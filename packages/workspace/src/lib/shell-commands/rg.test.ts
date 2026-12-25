@@ -21,6 +21,7 @@ import { workspaceLayout } from "../workspace-layout";
 import { type ChatIdSchema } from "../../schemas/chat-id";
 import { usePlaces } from "../../test/helpers/use-places";
 import { type WorkspaceServices } from "../workspace-services";
+import { rgSkippablePaths } from "./rg";
 
 const model = createMockAIGatewayModel();
 const sessionId = StoreId.newSessionId();
@@ -313,4 +314,22 @@ describe("rg command in a chat", () => {
       expect(result.exitCode).toBe(0);
     },
   );
+});
+
+describe("rgSkippablePaths", () => {
+  it.each([
+    ["--files input Documents", [1, 2]],
+    ["--files --hidden -0 input Documents", [3, 4]],
+    ["--files -gx input Documents", [2, 3]],
+    ["--files --max-depth=2 input Documents", [2, 3]],
+    // The first word is the flag's value.
+    ["--files -g input Documents", [3]],
+    ["--files -0g input Documents", [3]],
+    ["--files --max-depth 2 Documents", [3]],
+    // `--files` is itself a value, so the first word is the pattern.
+    ["-g --files needle Documents", [3]],
+    ["-l needle Documents", [2]],
+  ])("rg %s", (line, expected) => {
+    expect([...rgSkippablePaths(line.split(" "))]).toEqual(expected);
+  });
 });

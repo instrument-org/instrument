@@ -3,15 +3,21 @@
  * is refused: the bare words at the end of the line, past the first, which may
  * be the pattern or a flag's value. A line that mixes its flags in after its
  * paths offers none, and is refused whole. This needs no table of the flags
- * that take a value, since none can sit inside that run.
+ * that take a value, since none can sit inside that run. `firstIsPath` says,
+ * from the flag before that first word, where it can be neither: it is then a
+ * path like the rest.
  */
-export function skippablePaths(args: readonly string[]): Set<number> {
+export function skippablePaths(
+  args: readonly string[],
+  firstIsPath: (before: string) => boolean = () => false,
+): Set<number> {
   let first = args.length;
   while (first > 0 && !(args[first - 1] ?? "").startsWith("-")) {
     first -= 1;
   }
   const skippable = new Set<number>();
-  for (let at = first + 1; at < args.length; at += 1) {
+  const from = firstIsPath(args[first - 1] ?? "") ? first : first + 1;
+  for (let at = from; at < args.length; at += 1) {
     skippable.add(at);
   }
   return skippable;

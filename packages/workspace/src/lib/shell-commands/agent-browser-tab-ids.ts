@@ -228,121 +228,37 @@ export function listsTab(json: string, tabId: string): boolean {
   );
 }
 
-/** The flag on `tab new` that opens a tab of its own, never going to a tab of the group already on the site. */
-const NEW_TAB_FLAG = "--new";
-
 /**
- * A `tab new` invocation as the wrapper reads it: its args with `--new`
- * taken out, which agent-browser does not know, whether it was there, and
- * the address it opens where the invocation is that alone (`tab new <url>`,
- * no other flag), which reuse may go to in a tab already open instead.
- * Undefined for any other command.
+ * An invocation that opens an address (`tab new`, `open`, `goto`,
+ * `navigate`) as the wrapper reads it: its args without `--new` on `tab new`
+ * and `--here` on the others, which agent-browser does not know and chats
+ * taught by an earlier build's guide still write, and the address where the
+ * invocation is that alone. Undefined for any other command.
  */
-export function tabNewOf(
+export function pageOpenOf(
   args: readonly string[],
-): { args: string[]; fresh: boolean; url?: string } | undefined {
+): { args: string[]; url?: string } | undefined {
   const { endOfOptions, subArgs, subcommand } = parseAgentBrowserArgs([
     ...args,
   ]);
-  if (subcommand !== "tab" || subArgs[1]?.value !== "new") {
+  const isTabNew = subcommand === "tab" && subArgs[1]?.value === "new";
+  if (!isTabNew && !["goto", "navigate", "open"].includes(subcommand ?? "")) {
     return undefined;
   }
-  const flags = new Set(
+  const ignored = isTabNew ? "--new" : "--here";
+  const dropped = new Set(
     subArgs
-      .filter((arg) => arg.index < endOfOptions && arg.value === NEW_TAB_FLAG)
+      .filter((arg) => arg.index < endOfOptions && arg.value === ignored)
       .map((arg) => arg.index),
   );
-  const kept = args.filter((_, index) => !flags.has(index));
+  const kept = args.filter((_, index) => !dropped.has(index));
   const words = parseAgentBrowserArgs(kept);
-  const url = words.subArgs[2]?.value;
+  const at = isTabNew ? 2 : 1;
+  const url = words.subArgs[at]?.value;
   const alone =
     words.globalFlags.length === 0 &&
-    words.subArgs.length === 3 &&
+    words.subArgs.length === at + 1 &&
     url !== undefined &&
     !url.startsWith("-");
-  return { args: kept, fresh: flags.size > 0, ...(alone ? { url } : {}) };
-}
-
-/**
- * The line a `tab new <url>` that went to `url` in a tab already open ends
- * with: which tab, the site and account it was picked for, what it showed,
- * which is gone from it now, and how to get a tab of its own.
- */
-export function reusedTabLine({
-  before,
-  id,
-  site,
-  url,
-}: {
-  before: string;
-  id: string;
-  site: string;
-  url: string;
-}): string {
-  return `Went to ${url} in tab ${id}, the group's ${site} tab (it showed ${before}). \`tab new ${NEW_TAB_FLAG} <url>\` opens a tab of its own.\n`;
-}
-
-/** The flag on `open` that goes to the address in the tab commands act on, never moving to the group's tab on its site and account. */
-const OPEN_HERE_FLAG = "--here";
-
-/**
- * An `open` invocation (or `goto`, `navigate`) as the wrapper reads it: its
- * args with `--here` taken out, which agent-browser does not know, whether
- * it was there, and the address it opens where the invocation is that alone
- * (`open <url>`, no other flag), which may go to another tab of the group
- * instead (`placeForOpen`). Undefined for any other command.
- */
-export function openOf(
-  args: readonly string[],
-): { args: string[]; here: boolean; url?: string } | undefined {
-  const { endOfOptions, subArgs, subcommand } = parseAgentBrowserArgs([
-    ...args,
-  ]);
-  if (
-    subcommand === undefined ||
-    !["goto", "navigate", "open"].includes(subcommand)
-  ) {
-    return undefined;
-  }
-  const flags = new Set(
-    subArgs
-      .filter((arg) => arg.index < endOfOptions && arg.value === OPEN_HERE_FLAG)
-      .map((arg) => arg.index),
-  );
-  const kept = args.filter((_, index) => !flags.has(index));
-  const words = parseAgentBrowserArgs(kept);
-  const url = words.subArgs[1]?.value;
-  const alone =
-    words.globalFlags.length === 0 &&
-    words.subArgs.length === 2 &&
-    url !== undefined &&
-    !url.startsWith("-");
-  return { args: kept, here: flags.size > 0, ...(alone ? { url } : {}) };
-}
-
-/**
- * The line an `open <url>` that went to another tab ends with: which tab and
- * the site and account it is on, or that a tab was opened for it, which site
- * and account the tab it was asked in stays on, and how to open it there.
- */
-export function movedOpenLine({
-  from,
-  id,
-  site,
-  stays,
-  url,
-}: {
-  /** The tab the open was asked in. */
-  from: string;
-  /** The tab it went to, where it went to one already open. */
-  id?: string;
-  site: string;
-  stays: string;
-  url: string;
-}): string {
-  const went =
-    id === undefined
-      ? `Opened ${url} in a tab of its own for ${site}`
-      : `Went to ${url} in tab ${id}, the group's ${site} tab`;
-  return `${went}, so tab ${from} stays on ${stays}. Commands act on ${id === undefined ? "the new tab" : `tab ${id}`} from here; \`open ${OPEN_HERE_FLAG} <url>\` opens an address in the tab commands act on, without moving.\n`;
+  return { args: kept, ...(alone ? { url } : {}) };
 }

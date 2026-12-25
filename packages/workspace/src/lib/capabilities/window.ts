@@ -75,7 +75,6 @@ import { closeTabsOverCap } from "../chat/tab-cap";
 import { chatTabs } from "../chat/chat-page-tabs";
 import { openTablessPage } from "../chat/open-tabless-page";
 import { liveTabTitles } from "../chat/tab-page";
-import { noteTabAskedFor, shownBefore, tabToReuse } from "../chat/tab-reuse";
 import { noteTabCommand, pageOfTab } from "../tab-activity";
 import { agentPathOfFileUrl, isLocalAddress } from "../local-page-address";
 import { recordRaisedAsk } from "../shell-commands/raised-asks";
@@ -671,10 +670,6 @@ export const windowShow = defineCapability({
       description:
         "Open each, or bring up a tab named by its id, even while the user is working on that side, over their tab.",
     }),
-    new: z.boolean().default(false).meta({
-      description:
-        "With --behind, open a page of its own even where the chat has a free one on the site and account.",
-    }),
     anyway: AnywayField.meta({
       description:
         "With --in, show it there even in the tab the user is working in.",
@@ -683,7 +678,7 @@ export const windowShow = defineCapability({
   name: "window.show",
   output: Outcomes,
   render: renderOutcomes,
-  async run({ anyway, behind, front, group, into, new: fresh, targets }, ctx) {
+  async run({ anyway, behind, front, group, into, targets }, ctx) {
     if (behind && front) {
       throw new Error(
         "show takes one of --behind and --front: behind the user's tab, or over it.",
@@ -719,7 +714,6 @@ export const windowShow = defineCapability({
         await showOne(idOf(arg), ctx, {
           behind,
           forWork,
-          fresh,
           front,
           inGroup,
         }),
@@ -728,7 +722,7 @@ export const windowShow = defineCapability({
     return noteShownPages(outcomes, ctx);
   },
   summary:
-    "Show each to the user in a tab of its own, never in place of you: a url, file, folder or app address (a chat, an app, a task, a built-in page). Prints each tab's id, which `agent-browser tab` takes, and where it landed. In a group on screen it opens nothing while the user is working on the side it would open on, or in a tab covering you: --behind opens it behind their tab, --front over it. One web address with --behind is a page for your own browsing: the chat's free page on its site and account unless --new, and no tab while you are alone in the group. A tab's id brings that tab up on its side in its own group, over a tab the user is working in only with --front; the window stays on the user's group. --in shows it in that tab of yours, but not in the tab the user is working in unless --anyway. --group opens into that group and the window stays where it is.",
+    "Show each to the user in a tab of its own, never in place of you: a url, file, folder or app address (a chat, an app, a task, a built-in page). Prints each tab's id, which `agent-browser tab` takes, and where it landed. In a group on screen it opens nothing while the user is working on the side it would open on, or in a tab covering you: --behind opens it behind their tab, --front over it. One web address with --behind is a page for your own browsing, with no tab while you are alone in the group. A tab's id brings that tab up on its side in its own group, over a tab the user is working in only with --front; the window stays on the user's group. --in shows it in that tab of yours, but not in the tab the user is working in unless --anyway. --group opens into that group and the window stays where it is.",
   surfaces: {
     cli: {
       flagNames: { into: "in" },
@@ -773,15 +767,12 @@ async function showOne(
   {
     behind,
     forWork,
-    fresh,
     front,
     inGroup,
   }: {
     behind: boolean;
-    /** It opens a page for the agent's own browsing, which reuse may take up later (a web page with no tab while the chat is alone and up), or goes to the group's free one on its site and account now. */
+    /** It opens a page for the agent's own browsing, with no tab while the chat is alone in its group and up there. */
     forWork: boolean;
-    /** `--new`: a tab of its own, even where reuse would find one. */
-    fresh: boolean;
     front: boolean;
     inGroup: LayoutSnapshot | undefined;
   },
@@ -850,23 +841,6 @@ async function showOne(
     target.kind === "page" &&
     target.url !== undefined &&
     (await isChatAloneAndUp(ctx));
-  const went =
-    forWork && !fresh && target.kind === "page" && target.url !== undefined
-      ? await goToTabOnSite(target.url, ctx, { tabless })
-      : undefined;
-  if (went !== undefined) {
-    const note = await signedOutAppNoteFor({
-      address: arg,
-      role: ctx.role,
-      sessionId: ctx.sessionId,
-    });
-    return {
-      failed: false,
-      said: `${went.said}${note === undefined ? "" : ` ${note.trimEnd()}`}`,
-      tab: went.tab,
-      target: arg,
-    };
-  }
   // One web page opened --behind for the agent's own browsing has no tab
   // there, as a page `agent-browser` opens has none.
   if (tabless && target.url !== undefined) {
@@ -923,7 +897,7 @@ async function showOne(
   const tabId = answer?.tabId;
   noteOpenedPage(answer?.targetId ?? tabId);
   if (forWork && tabId !== undefined) {
-    await keepTabForWork(tabId, answer?.targetId, arg, ctx);
+    await keepTabForWork(tabId, answer?.targetId, ctx);
   }
   // With no window to answer the page still counts as opened: it is the
   // tab's id that is missing, not the page.
@@ -951,13 +925,11 @@ async function showOne(
 
 /**
  * Keeps a tab `show --behind` opened as one the chat opened for its own
- * browsing, which reuse may go to later (`tab-reuse.ts`) and which counts
- * toward `CHAT_HIDDEN_TAB_CAP`.
+ * browsing, which counts toward `CHAT_HIDDEN_TAB_CAP`.
  */
 async function keepTabForWork(
   tabId: string,
   page: string | undefined,
-  url: string,
   ctx: CapabilityContext,
 ): Promise<void> {
   const id = parseBrowserTargetId(tabId);
@@ -966,73 +938,12 @@ async function keepTabForWork(
   }
   const targetId = parseBrowserTargetId(page ?? "") ?? id;
   noteTabCommand({ tabId, targetId }, ctx);
-  noteTabAskedFor(tabId, url);
   await noteOpenedTab(ctx.chatId, id, ctx.sessionId).catch(
     getWorkspaceConfig().captureException,
   );
   void closeTabsOverCap(ctx.chatId).catch(
     getWorkspaceConfig().captureException,
   );
-}
-
-/**
- * Goes to `url` in a tab of the chat's group on its site and account
- * (`tabToReuse`) in place of opening one, saying so. Undefined where there
- * is none, or the window would not change it, which leaves `show` to open a
- * tab as asked.
- */
-async function goToTabOnSite(
-  url: string,
-  ctx: CapabilityContext,
-  { tabless }: { tabless: boolean },
-): Promise<{ said: string; tab: string } | undefined> {
-  const reused = await tabToReuse({
-    chatId: ctx.chatId,
-    sessionId: ctx.sessionId,
-    url,
-  }).catch((error: unknown) => {
-    getWorkspaceConfig().captureException(error);
-    return undefined;
-  });
-  if (reused === undefined) {
-    return undefined;
-  }
-  // A page with no tab goes there as it is, still with none, while the
-  // chat is alone; elsewhere it gets its tab as the window replaces it.
-  if (tabless && tablessPageNamed(reused.id)?.chatId === ctx.chatId) {
-    const went = await getWorkspaceConfig()
-      .browser.sendCommand(reused.targetId, "Page.navigate", { url })
-      .then(() => true)
-      .catch(() => false);
-    if (!went) {
-      return undefined;
-    }
-    noteTabCommand({ tabId: reused.id, targetId: reused.targetId }, ctx);
-    noteBrowserAgentActivity(reused.targetId);
-    noteTabAskedFor(reused.id, url);
-    return {
-      said: `Went to ${url} in tab ${reused.id}, the chat's ${reused.site} page (it showed ${shownBefore(reused)}): ${tablessPlace(reused.id)}. \`--new\` opens a page of its own.`,
-      tab: reused.id,
-    };
-  }
-  const answer = await ask(
-    { kind: "replace", tabId: reused.id, target: { kind: "page", url } },
-    ctx,
-  );
-  if (!answer || answer.error !== undefined || answer.workedIn !== undefined) {
-    return undefined;
-  }
-  const now = answer.tabId ?? reused.id;
-  const targetId =
-    parseBrowserTargetId(answer.targetId ?? "") ?? reused.targetId;
-  noteTabCommand({ tabId: now, targetId }, ctx);
-  noteBrowserAgentActivity(targetId);
-  noteTabAskedFor(now, url);
-  const place = await placeOf(now, ctx);
-  return {
-    said: `Went to ${url} in tab ${now}, the group's ${reused.site} tab (it showed ${shownBefore(reused)})${place ? `: ${place}` : ""}. \`--new\` opens a tab of its own.`,
-    tab: now,
-  };
 }
 
 /**

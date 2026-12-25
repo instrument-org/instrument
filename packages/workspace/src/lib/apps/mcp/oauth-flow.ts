@@ -239,13 +239,14 @@ export async function beginMcpOAuth({
   } catch (error) {
     await client.close().catch(noop);
     failure = error;
-    // The sign-in it has refreshes and is refused all the same, so only a new
-    // one, perhaps with another account, can change that.
+    // The sign-in it has is taken and refused all the same (403), or
+    // refreshes and is refused (401), so only a new one, perhaps with another
+    // account, can change that.
     if (
       signedIn &&
       opened.url === undefined &&
       error instanceof StreamableHTTPError &&
-      error.code === 401
+      (error.code === 401 || error.code === 403)
     ) {
       await store.clearTokens(slug);
       await auth(provider, {

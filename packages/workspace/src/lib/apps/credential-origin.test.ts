@@ -158,8 +158,11 @@ describe("keyAddress", () => {
     // Shown and compared as the browser spells it, however it was typed.
     ["HTTPS://Uploads.EXAMPLE.com:443", "https://uploads.example.com"],
     ["https://uploads.example.com:8443", "https://uploads.example.com:8443"],
-    // Cyrillic letters read as their code, never as the Latin ones.
-    ["https://uploads.exаmple.com", "https://uploads.xn--exmple-4nf.com"],
+    // A Cyrillic letter reads as its code, never as the Latin one.
+    [
+      "https://uploads.shelfm\u0430rk.example",
+      "https://uploads.xn--shelfmrk-66g.example",
+    ],
   ])("takes %s as %s", (address, origin) => {
     expect(keyAddress(address)).toBe(origin);
   });

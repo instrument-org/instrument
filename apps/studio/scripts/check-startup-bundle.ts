@@ -1,7 +1,8 @@
 // Fails when what the app loads before its first window grows past its
-// budget, or takes in a package that belongs behind a dynamic import. Makes a
-// production build and reads the startup manifests it writes
-// (`electron-builder/startup-bundle.ts`):
+// budget, or takes in a package that belongs behind a dynamic import, and when
+// any file of main or the renderer has a character V8 stores the whole file at
+// two bytes a character for. Makes a production build and reads the startup
+// manifests it writes (`electron-builder/startup-bundle.ts`):
 //
 //   pnpm --filter @instrument-org/studio check:startup
 //
@@ -15,9 +16,13 @@
 // every run.
 
 import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import { type BundleName } from "../electron-builder/bundled-packages.ts";
+import {
+  BUNDLES,
+  type BundleName,
+} from "../electron-builder/bundled-packages.ts";
 import {
   readStartupBundle,
   type StartupBundle,
@@ -43,7 +48,7 @@ const STARTUP = {
       "htmlparser2",
       "parse5",
     ],
-    budgetBytes: 14.4 * MB,
+    budgetBytes: 12.6 * MB,
   },
   // What main evaluates before its first window is up: `boot.ts` and
   // `before-ready.ts`, which settle the workspace's folders and make the
@@ -52,7 +57,7 @@ const STARTUP = {
   // `index.ts`, which loads once the window is up.
   "main before-window": {
     banned: ["@modelcontextprotocol/sdk", "ai", "just-bash"],
-    budgetBytes: 1.35 * MB,
+    budgetBytes: 1.2 * MB,
     hint: "Load it from `index.ts` or with `import()` once the window is up, or import the workspace from `@instrument-org/workspace/launch`.",
   },
   preload: {
@@ -71,7 +76,7 @@ const STARTUP = {
       "pele",
       "prosemirror-view",
     ],
-    budgetBytes: 13.5 * MB,
+    budgetBytes: 13 * MB,
   },
 } satisfies Partial<
   Record<
@@ -112,6 +117,24 @@ export function startupProblems(
   return problems;
 }
 
+/**
+ * Where a built file first has a character above U+00FF, which makes V8 store
+ * all of it at two bytes a character, or undefined when it has none.
+ */
+export function wideCharacterProblem(file: string, code: string) {
+  const found = /[\u{100}-\u{10ffff}]/u.exec(code);
+  if (!found) {
+    return undefined;
+  }
+  const before = code.slice(0, found.index).split("\n");
+  const codePoint = (found[0].codePointAt(0) ?? 0).toString(16).toUpperCase();
+  const around = code
+    .slice(Math.max(0, found.index - 50), found.index + 30)
+    .replaceAll(/\s+/g, " ")
+    .trim();
+  return `${file}:${before.length}:${(before.at(-1) ?? "").length + 1}: ${found[0]} (U+${codePoint.padStart(4, "0")}) in \`${around}\` doubles the memory the file takes. Write it as a \\u escape in the source: the build cannot escape one in a tagged template or a comment it keeps.`;
+}
+
 if (import.meta.main) {
   execFileSync("pnpm", ["run", "build", "--outDir", OUT_DIR], {
     cwd: STUDIO_DIR,
@@ -133,6 +156,20 @@ if (import.meta.main) {
     console.log(
       `${name}: ${(startup.bytes / MB).toFixed(2)} MB of ${(limits.budgetBytes / MB).toFixed(2)} MB at startup, ${startup.files.length} files`,
     );
+  }
+  for (const name of ["main", "renderer"] as const) {
+    const dir = path.join(OUT_DIR, BUNDLES[name]);
+    for (const file of readdirSync(dir, { recursive: true })
+      .map(String)
+      .filter((entry) => /\.[cm]?js$/.test(entry))) {
+      const problem = wideCharacterProblem(
+        path.join(name, file),
+        readFileSync(path.join(dir, file), "utf8"),
+      );
+      if (problem) {
+        problems.push(problem);
+      }
+    }
   }
   if (problems.length > 0) {
     console.error(problems.join("\n"));

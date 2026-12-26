@@ -102,7 +102,7 @@ run_checks() {
   if grep -E '^(apps/studio/(src/|electron-builder/|electron\.vite\.config\.|scripts/check-startup-bundle\.ts|package\.json)|packages/[^/]+/(src/|package\.json)|pnpm-lock\.yaml|pnpm-workspace\.yaml)' <<< "$changed" |
     grep -qvE '\.test\.tsx?$|\.test-d\.ts$|/__tests__/|/test-utils?/'; then
     pnpm --filter @instrument-org/studio run --if-present check:startup ||
-      fail "Studio's startup bundle is over budget or takes in a banned package; see apps/studio/scripts/check-startup-bundle.ts"
+      fail "Studio's startup bundle is over budget or takes in a banned package, or a built file has a character that doubles its memory; see apps/studio/scripts/check-startup-bundle.ts"
   fi
 
   # What the React Compiler skips in the client files the branch changes

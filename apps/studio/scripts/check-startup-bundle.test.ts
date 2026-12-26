@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { measureStartup } from "../electron-builder/startup-bundle.ts";
-import { startupProblems } from "./check-startup-bundle.ts";
+import {
+  startupProblems,
+  wideCharacterProblem,
+} from "./check-startup-bundle.ts";
 
 function chunk(
   fileName: string,
@@ -123,5 +126,24 @@ describe("startupProblems", () => {
         budgetBytes: 4 * 1024 * 1024,
       }),
     ).toEqual([]);
+  });
+});
+
+describe("wideCharacterProblem", () => {
+  it("names the first character V8 stores a file at two bytes for", () => {
+    expect(
+      wideCharacterProblem(
+        "main/a.js",
+        'const cafe = "é";\nconst open = tag`“Notes”`;\n',
+      ),
+    ).toMatchInlineSnapshot(
+      `"main/a.js:2:18: “ (U+201C) in \`const cafe = "é"; const open = tag\`“Notes”\`;\` doubles the memory the file takes. Write it as a \\u escape in the source: the build cannot escape one in a tagged template or a comment it keeps."`,
+    );
+  });
+
+  it("passes a file whose characters all fit in one byte", () => {
+    expect(
+      wideCharacterProblem("main/a.js", 'const y = "\u00ff\\u2026";'),
+    ).toBeUndefined();
   });
 });

@@ -1056,7 +1056,7 @@ const POINTER_SOURCE = String.raw`function (config) {
     for (const name of MIRRORED) mirror.style.setProperty(name, style.getPropertyValue(name));
     const area = field.tagName === "TEXTAREA";
     set(mirror, { "white-space": area ? "pre-wrap" : "pre", "overflow-wrap": area ? "break-word" : "normal" });
-    const value = field.type === "password" ? "•".repeat(field.value.length) : field.value;
+    const value = field.type === "password" ? "\u2022".repeat(field.value.length) : field.value;
     mirror.textContent = value.slice(0, at);
     const mark = document.createElement("span");
     mark.textContent = value.slice(at) || ".";

@@ -976,8 +976,8 @@ export function useDirectory() {
   );
   // An AI whose plan is signed in is the person's app though its site never
   // connected, as the side panel's apps have it (`useOwnApps`); one with an
-  // app of its service here is that app's tile. It comes after the usable
-  // apps, since it is usable, and before the ones still being set up.
+  // app of its service here is that app's tile. It stands by its use among
+  // the usable apps, before the ones still being set up.
   const plans = useConnectedPlans();
   const plansOnly = (byCategory.get("ai") ?? NO_ENTRIES).filter((entry) => {
     const plan = planOfApp(entry);
@@ -989,9 +989,14 @@ export function useDirectory() {
   });
   const appTiles = ownTiles(own);
   const waitingAt = appTiles.findIndex(({ app }) => !isUsable(app));
-  const tiles: OwnTile[] = [
+  const usable: OwnTile[] = [
     ...appTiles.slice(0, waitingAt === -1 ? appTiles.length : waitingAt),
     ...plansOnly.map((plan) => ({ plan })),
+  ];
+  const scoreOf = (tile: OwnTile) =>
+    list?.use[("app" in tile ? tile.app : tile.plan).slug] ?? 0;
+  const tiles: OwnTile[] = [
+    ...usable.toSorted((a, b) => scoreOf(b) - scoreOf(a)),
     ...(waitingAt === -1 ? [] : appTiles.slice(waitingAt)),
   ];
   return {

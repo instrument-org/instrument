@@ -57,7 +57,7 @@ import {
 import { type AccountFace, AccountIcon } from "./account-mark";
 import { AppIcon } from "./app-icon";
 import { WindowContext } from "./context";
-import { appsOfPage } from "./app-visits";
+import { appsOfPage } from "@/shared/app-visits";
 import { useAppsBySlug } from "./apps-by-slug";
 import {
   isUncheckedWebApp,

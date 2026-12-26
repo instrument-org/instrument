@@ -101,6 +101,8 @@ import {
   isWebAppAddress,
   isXApp,
 } from "@instrument-org/workspace/electron";
+import { byUse } from "@/shared/app-order";
+import { appUse } from "@/electron-main/lib/app-use";
 import { call, eventIterator, ORPCError } from "@orpc/server";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { focusAppWindow } from "@/electron-main/windows/foreground";
@@ -523,6 +525,11 @@ const AppListSchema = z.object({
   invalid: z.array(z.object({ message: z.string(), slug: z.string() })),
   /** The directory's services the person means to set up on this computer, oldest first. */
   toSetUp: z.array(z.string()),
+  /**
+   * How much each app is used, by slug, an AI's by its service's (`appUse`):
+   * the order `apps` is in. Empty until it is first worked out.
+   */
+  use: z.record(z.string(), z.number()),
 });
 
 const withHosts = (credentialHosts: string[]) =>
@@ -696,11 +703,13 @@ const list = base.output(AppListSchema).handler(async () => {
         !isServicesOnlyApp(signIn, apps))
     );
   };
+  const use = appUse();
   return {
-    apps: apps.filter((app) => !isCommandLine(app)).flatMap(itemOf),
+    apps: byUse(use, apps.filter((app) => !isCommandLine(app)).flatMap(itemOf)),
     commandLines: apps.filter(isCommandLine).flatMap(itemOf),
     invalid,
     toSetUp: await host.appStore.listServicesToSetUp(),
+    use,
   };
 });
 
@@ -733,6 +742,7 @@ const live = {
         await appListChanges(signal),
         macIconRestyles(signal),
         publisher.subscribe("apps.account-pictures-changed", { signal }),
+        publisher.subscribe("apps.use-updated", { signal }),
       ],
       read: () => call(list, {}, { context, signal }),
     });

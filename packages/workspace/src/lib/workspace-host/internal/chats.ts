@@ -3,6 +3,7 @@ import { type } from "@orpc/server";
 import { type ChatId } from "../../../schemas/chat-id";
 import { type StoreId } from "../../../schemas/store-id";
 import { base } from "../../../rpc/base";
+import { appUseInChats } from "../../chat/app-use";
 import { chatPlaces } from "../../chat/chat-for-agent";
 import { chatAskStatesOf } from "../../chat/chats";
 import { liveChatsAtWork } from "../../chat/live-chats-at-work";
@@ -49,6 +50,10 @@ async function promptTranscript(input: {
 
 /** The chats, sessions, asks and drafts main reads, and the turns it starts. */
 export const chats = {
+  /** What the chats and their tasks used of the apps since `since` (`appUseInChats`). */
+  appUse: base
+    .input(type<{ since: number }>())
+    .handler(({ input }) => appUseInChats(input.since)),
   /**
    * The chats at work, whole again each time that changes
    * (`liveChatsAtWork`).

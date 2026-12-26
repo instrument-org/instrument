@@ -26,7 +26,7 @@ type OwnApp = ReturnType<typeof useOwnApps>[number];
 /**
  * Apps at the bookmarks bar's start: a press opens the Apps page, as a
  * bookmark opens (`bookmarkClicks`), and the caret beside it lists the
- * person's own apps by name, in one list. Only what they set up or started to is
+ * person's own apps, the most used first, in one list. Only what they set up or started to is
  * there. A pick goes to the app's site where it has one, and to its page
  * in Instrument otherwise. Apps and each row drag as a bookmark to where
  * they go (`pressShortcut`).
@@ -41,7 +41,7 @@ export function AppsMark({
   openSite: OpenAddress;
 }) {
   const [isOpen, setOpen] = useState(false);
-  const apps = useOwnApps().toSorted((a, b) => a.name.localeCompare(b.name));
+  const apps = useOwnApps();
   return (
     <div className="flex h-6 shrink-0 items-center rounded-md text-xs text-foreground/80 has-data-[state=open]:bg-foreground/8 has-[button:hover]:bg-foreground/5">
       <button

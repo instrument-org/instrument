@@ -909,6 +909,9 @@ function FitRows({
   );
 }
 
+/** The most lines of icons Apps shows, the most used apps; its heading opens the rest. */
+const APPS_LINES = 2;
+
 /** How much taller Apps' first line of icons (`size-8`) is than a row, in layout px. */
 const APPS_LINE_EXTRA = 4;
 
@@ -944,7 +947,7 @@ function PanelHome({
   const { height, isResizing } = useLayoutHeight(scrollRef);
   const perLine = useIconsPerLine(appsRef);
   const { height: scheduledHeight } = useLayoutHeight(scheduledRef);
-  const apps = useOwnApps().toSorted((a, b) => a.name.localeCompare(b.name));
+  const apps = useOwnApps();
   const picked = usePickedToSetUp();
   const chats = useListedChats();
   const scheduled = useScheduledRows(group);
@@ -986,7 +989,10 @@ function PanelHome({
       files.count,
       frequent.length,
       Math.max(0, bookmarkRows - 1),
-      Math.max(0, Math.ceil(apps.length / perLine) - 1),
+      Math.min(
+        APPS_LINES - 1,
+        Math.max(0, Math.ceil(apps.length / perLine) - 1),
+      ),
     ],
     [undefined, undefined, undefined, undefined, PANEL_ICON_LINE_HEIGHT],
   );
@@ -1319,7 +1325,7 @@ export function AppMenu({
   );
 }
 
-/** Every app of the person's by name, then the way to the Apps page, where another is added. */
+/** Every app of the person's, the most used first, then the way to the Apps page, where another is added. */
 function AllApps({
   open,
   openAppsPage,
@@ -1330,7 +1336,7 @@ function AllApps({
   openAppsPage: OpenAddress;
   openScreen: OpenAddress;
 }) {
-  const apps = useOwnApps().toSorted((a, b) => a.name.localeCompare(b.name));
+  const apps = useOwnApps();
   return (
     <PanelScroll>
       {apps.map((app) => (

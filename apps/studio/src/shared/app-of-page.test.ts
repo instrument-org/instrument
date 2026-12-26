@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { appsOfPage, type SiteApp } from "./app-visits";
+import { appsOfPage } from "./app-visits";
 
-const app = (slug: string, ...sites: string[]): SiteApp => ({
+const app = (slug: string, ...sites: string[]) => ({
   name: slug,
   site: sites[0],
   sites,

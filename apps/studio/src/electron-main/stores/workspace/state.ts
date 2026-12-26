@@ -44,6 +44,13 @@ export const WorkspaceStateSchema = z.object({
   // the field lists under its first row when the same letters come again.
   // Apart from `searchPicks`, so a pick in one leaves the other's alone.
   fieldPicks: pickLogSchema.catch([]),
+  // How much each app was used, by slug, and the local calendar day it was
+  // worked out on (`lib/app-use.ts`). It comes partly from this computer's
+  // browser history, so it stays here.
+  appUse: z
+    .object({ day: z.string(), scores: z.record(z.string(), z.number()) })
+    .optional()
+    .catch(undefined),
   /**
    * The steps of setup answered for this workspace, and when it finished
    * (`lib/setup-state.ts`). Here rather than in the workspace, so it is there
@@ -138,6 +145,15 @@ export function forgetConnectBannerHosts(forgotten: readonly string[]): void {
       hosts.filter((host) => !forgotten.includes(host)),
     );
   }
+}
+
+/** How much each app was used, as last worked out, and on which day. */
+export function readAppUse(): WorkspaceState["appUse"] {
+  return getWorkspaceState().get("appUse");
+}
+
+export function keepAppUse(use: NonNullable<WorkspaceState["appUse"]>): void {
+  getWorkspaceState().set("appUse", use);
 }
 
 /** The services whose row under Ready to set up the person closed. */

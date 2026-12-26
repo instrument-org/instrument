@@ -265,6 +265,7 @@ export { settleIsNews } from "./lib/chat/settle-is-news";
 export { type TrayChat, trayChatsOf } from "./lib/chat/tray-chats";
 export { type ChatAtWork, chatsAtWorkOf } from "./lib/chat/chats-at-work";
 export { notificationLine } from "./lib/chat/notification-text";
+export { type ChatAppUse } from "./lib/chat/app-use";
 
 export { setOutputFolderHere } from "./lib/chat/output-folder";
 export {

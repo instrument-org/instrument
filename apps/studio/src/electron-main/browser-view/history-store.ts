@@ -777,13 +777,16 @@ export function createHistoryStore(
      * Each page the person visited since `since` (epoch ms), once per day
      * on this computer's clock that they did, with the last visit that day.
      * A visit opened from an app's page in Instrument (`app_home`) is a
-     * look rather than use, so it isn't one.
+     * look rather than use, so it isn't one unless `countsAppHome`.
      */
-    personVisitDays(since: number): { at: number; url: string }[] {
+    personVisitDays(
+      since: number,
+      { countsAppHome = false }: { countsAppHome?: boolean } = {},
+    ): { at: number; url: string }[] {
       return database
         .prepare(
           `SELECT urls.url AS url, max(visits.at) AS at FROM visits JOIN urls ON urls.id = visits.url_id
-            WHERE ${VISIBLE} AND visits.transition != 'app_home' AND visits.at >= ?
+            WHERE ${VISIBLE} ${countsAppHome ? "" : "AND visits.transition != 'app_home'"} AND visits.at >= ?
             GROUP BY urls.id, date(visits.at / 1000, 'unixepoch', 'localtime')`,
         )
         .all(since)

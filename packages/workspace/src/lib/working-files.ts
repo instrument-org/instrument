@@ -102,7 +102,7 @@ export async function listWorkingFiles(
  *
  * The folder is first renamed aside, synchronously from the check, so no
  * command of the chat's starts in it on its way out; a package folder is
- * then deleted, as `trashChat` deletes one, since on Windows the Trash
+ * then deleted, since on Windows the Trash
  * refuses one made of hard links.
  */
 export function trashWorkingFiles({
@@ -279,8 +279,8 @@ function removeHolder(aside: string) {
 
 /**
  * Where a chat's work folder waits on its way to the Trash: in a folder of
- * the chat's own, so it goes to the Trash under the chat's id, as
- * `trashChat` sends it, and comes back there.
+ * the chat's own, so it goes to the Trash under the chat's id and comes back
+ * there.
  */
 function asideOf(chatId: ChatId): AbsolutePath {
   return absolutePathJoin(

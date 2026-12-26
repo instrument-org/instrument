@@ -184,7 +184,7 @@ export async function branchChat({
  * a conversation.
  */
 async function removeBranch(branch: ChatId): Promise<void> {
-  const removed = await removeChatFolders(branch, { isScratch: true });
+  const removed = await removeChatFolders(branch);
   recordRemoved(branch);
   if (removed !== "gone") {
     // Its note has the next launch, or the next sweep, finish it.

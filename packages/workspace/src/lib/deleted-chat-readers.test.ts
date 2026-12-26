@@ -35,6 +35,7 @@ import { createMemoryAppsConfig } from "./apps/memory-config";
 import { writeApp } from "./apps/store";
 import { brokenLinksIn } from "./broken-links";
 import { getChatInfo, getChatInfos } from "./chat-info";
+import { chatSchedule, setChatSchedule } from "./chat-settings";
 import { chatGone } from "./chat-gone";
 import { ChatWrites } from "./chat-writes";
 import { recordPrint, recordQuestion, recordSignIn } from "./chat/asks";
@@ -62,6 +63,7 @@ import { startVideoJobs } from "./chat/video-jobs";
 import { wakeChatForApp } from "./chat/wake";
 import { enqueueWake } from "./chat/wake-queue";
 import { reapWorkDir } from "./chat/work-dir-reap";
+import { deletedChatsStopped } from "./delete-chat";
 import { settleSentDrafts } from "./drafts/send";
 import { handoffNotesPath } from "./chat-dir-utils";
 import { readHandoffNotes } from "./handoff-notes";
@@ -175,6 +177,8 @@ beforeAll(async () => {
     device: getWorkspaceConfig().deviceId,
   });
   await leftTheLists.promise;
+  // Its records stay open to what it was doing until that has stopped.
+  await deletedChatsStopped();
   stopRecordArrivals();
   fs.rmSync(chatDir(gone.id), { force: true, recursive: true });
   await chatGone(gone.id);
@@ -241,6 +245,18 @@ async function makeChat(title: string): Promise<Made> {
       },
       id,
     )
+  )._unsafeUnwrap();
+  (
+    await setChatSchedule(id, {
+      name: "Every day at 8:00 AM",
+      paused: true,
+      rule: {
+        recurrenceRules: [{ frequency: "daily" }],
+        start: "2026-12-07T08:00:00",
+        timeZone: "America/New_York",
+      },
+      runsOn: chatRecords().device,
+    })
   )._unsafeUnwrap();
   await writeMessage(id, session, "user", [
     { text: "Print the labels, then ask which shelf.", type: "text" },
@@ -584,6 +600,7 @@ describe("a deleted chat", () => {
         noteOpenedTab(id, browserTargetOf(tabOf(id)), session),
     ],
     ["chat/chat-page-tabs", ({ id }) => chatPageTabs(id)],
+    ["chat-settings (the schedule)", ({ id }) => chatSchedule(id)],
     ["handoff-notes", ({ id, session }) => readHandoffNotes(id, session)],
     [
       "new-message",

@@ -552,13 +552,38 @@ export class ChatRecords {
    * (`openLog`).
    */
   async catchUp(chatId: ChatId): Promise<boolean> {
-    const chat = this.#chats.get(chatId)?.open;
+    // Its first fold may have read a file before all of it had arrived.
+    const entry = this.#chats.get(chatId);
+    if (entry && !entry.open) {
+      await entry.ready?.catch(noop);
+    }
+    const chat = entry?.open;
     if (!chat || this.#disposed) {
       return false;
     }
     const before = new Map(
       chat.fold.chat().sessions.map((session) => [session.id, session]),
     );
+    // Again where the chat was folded anew meanwhile: that fold may have read
+    // a file before all of it had arrived.
+    let fold: ChatFold | undefined;
+    while (fold !== chat.fold) {
+      fold = chat.fold;
+      await this.#readOthers(chat);
+    }
+    for (const session of chat.fold.chat().sessions) {
+      if (before.get(session.id) !== session && chat.logs.has(session.id)) {
+        chat.reopen.add(session.id);
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Reads what grew of the files this device does not write into the chat's
+   * fold, and answers once no other fold of the chat is under way.
+   */
+  async #readOthers(chat: OpenChat): Promise<void> {
     const others = (await recordFiles(chat.dir)).filter((name) => {
       const parsed = parseRecordFileName(name);
       if (parsed?.device !== this.device) {
@@ -581,17 +606,11 @@ export class ChatRecords {
       refold =
         (await inTurn(chat, name, () => grownInto(chat, name))) === "replaced";
     }
+    // One under way may have read the file before it was replaced.
+    await chat.refolding?.catch(noop);
     if (refold) {
-      // One under way may have read the file before it was replaced.
-      await chat.refolding?.catch(noop);
       await this.#refold(chat);
     }
-    for (const session of chat.fold.chat().sessions) {
-      if (before.get(session.id) !== session && chat.logs.has(session.id)) {
-        chat.reopen.add(session.id);
-      }
-    }
-    return true;
   }
 
   /**

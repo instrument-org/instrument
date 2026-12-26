@@ -935,6 +935,74 @@ describe("a file that is not as the chat was folded from", () => {
     expect(ids((await read()).messages)).toEqual([messageId(2)]);
   });
 
+  it("is read again where a fold under way read it before it had all arrived", async () => {
+    const { service } = records;
+    await fromElsewhere(1);
+    await service.catchUp(CHAT);
+    failNextAppend(logFileName(SESSION, DEVICE_A, 2));
+    await expect(sent(service, 5)).rejects.toThrow("No space left");
+    const file = path.join(records.dirOf(CHAT), logFileName(SESSION, DEVICE_B));
+    const whole = await fs.readFile(file);
+    await fs.writeFile(file, whole.subarray(0, 20));
+    const held = withResolvers<void>();
+    const compared = [withResolvers<void>(), withResolvers<void>()];
+    let opened = 0;
+    vi.spyOn(fs, "open").mockImplementation(async (name, ...rest) => {
+      const handle = await open(name, ...rest);
+      if (String(name) === file) {
+        const nth = opened++;
+        const close = handle.close.bind(handle);
+        Object.defineProperty(handle, "close", {
+          value: async () => {
+            await close();
+            compared[nth]?.resolve();
+            if (nth === 0) {
+              await held.promise;
+            }
+          },
+        });
+      }
+      return handle;
+    });
+    const reading = read();
+    await compared[0]?.promise;
+    await fs.writeFile(file, whole);
+    const caughtUp = service.catchUp(CHAT);
+    await compared[1]?.promise;
+    held.resolve();
+    await Promise.all([caughtUp, reading]);
+
+    expect(ids((await read()).messages)).toEqual([messageId(1)]);
+  });
+
+  it("is read again where the chat was first read before it had all arrived", async () => {
+    const { service } = records;
+    await fromElsewhere(1);
+    const file = path.join(records.dirOf(CHAT), logFileName(SESSION, DEVICE_B));
+    const whole = await fs.readFile(file);
+    await fs.writeFile(file, whole.subarray(0, 20));
+    await service.close(CHAT);
+    const isRead = withResolvers<void>();
+    const held = withResolvers<void>();
+    vi.spyOn(fs, "readFile").mockImplementation(async (...args) => {
+      const bytes = await readFile(...args);
+      if (String(args[0]) === file) {
+        isRead.resolve();
+        await held.promise;
+      }
+      return bytes;
+    });
+    const opening = service.open(CHAT);
+    await isRead.promise;
+    await fs.writeFile(file, whole);
+    const caughtUp = service.catchUp(CHAT);
+    held.resolve();
+    const [release] = await Promise.all([opening, caughtUp]);
+
+    expect(ids((await read()).messages)).toEqual([messageId(1)]);
+    release();
+  });
+
   const put = (device: DeviceId, lines: LogRecord[]) =>
     fs.writeFile(
       path.join(records.dirOf(CHAT), logFileName(SESSION, device)),

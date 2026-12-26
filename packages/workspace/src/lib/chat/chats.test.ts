@@ -1414,6 +1414,22 @@ describe("listChats", () => {
       expect(await since()).toEqual(["idle", at(33).getTime()]);
     });
 
+    it("begins at Try again, not at the message it tries again", async () => {
+      const sessionId = await session(await freshChat(), "Groceries");
+      const chatId = await chatFor(sessionId);
+      const asked = await userSays(chatId, sessionId, "make me a list", 1);
+      await agentSays(chatId, sessionId, "", { failed: true, minute: 2 });
+      const pressedAt = Date.now();
+      const began = await ChatWrites.turnBegan(chatId, sessionId, {
+        after: asked,
+      });
+      expect(began.isOk()).toBe(true);
+      alive.value = new Set([sessionId]);
+      const [status, beganAt] = await since();
+      expect(status).toBe("working");
+      expect(beganAt).toBeGreaterThanOrEqual(pressedAt);
+    });
+
     it("has none while only a wake is on its way", async () => {
       const chatId = await freshChat();
       const sessionId = await session(chatId, "Groceries");

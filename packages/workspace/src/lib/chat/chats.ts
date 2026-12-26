@@ -978,7 +978,7 @@ function digestOf(
   const stoppedShortAt = endedInError
     ? (lastAssistant.metadata.finishedAt ?? lastAssistant.metadata.createdAt)
     : reached && closedOnAt(reached);
-  const began = workBeganAt(messages);
+  const began = workBeganAt(messages, turns);
   // Instrument refusing a turn for want of a plan reads as a usage limit to
   // the provider error classifier; its own code tells the two apart.
   const planRefusal =
@@ -1042,14 +1042,22 @@ function digestOf(
 /**
  * When the chat's newest stretch of work began: the newest message that
  * started a turn, past those that are only news of its tasks, since the tasks
- * were at work until they came.
+ * were at work until they came. Try again starts another turn on the same
+ * message, so the stretch is from the message's last turn, and one tried
+ * again begins a stretch even on news of a task.
  */
 function workBeganAt(
   messages: readonly SessionMessage.WithParts[],
+  turns: readonly SessionTurn[],
 ): Date | undefined {
-  return messages.findLast(
-    (message) => startsTurn(message) && !isTaskNote(message),
-  )?.metadata.createdAt;
+  const turnsOf = (message: SessionMessage.WithParts) =>
+    turns.filter((turn) => turn.message === message.id);
+  const opener = messages.findLast(
+    (message) =>
+      startsTurn(message) &&
+      (!isTaskNote(message) || turnsOf(message).length > 1),
+  );
+  return opener && (turnsOf(opener).at(-1)?.at ?? opener.metadata.createdAt);
 }
 
 /** The chat's own turn its records leave open (`ChatDigest.openTurn`), read from every device's log. */

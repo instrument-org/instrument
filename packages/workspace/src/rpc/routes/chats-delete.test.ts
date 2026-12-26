@@ -5,9 +5,20 @@ import { beforeEach, expect, it, onTestFinished } from "vitest";
 
 import { readActions } from "../../lib/actions/read";
 import { askTask } from "../../lib/chat/children";
-import { renameChat, setChatProject } from "../../lib/chat/chats";
+import {
+  archiveChat,
+  chatById,
+  renameChat,
+  setChatProject,
+  unarchiveChat,
+} from "../../lib/chat/chats";
 import { createProject } from "../../lib/chat/projects";
-import { forgetChatFolders } from "../../lib/record-folders";
+import {
+  chatDir,
+  forgetChatFolders,
+  isChatDeleted,
+  judgeChatAgain,
+} from "../../lib/record-folders";
 import { DeviceIdSchema } from "../../lib/records/device-id";
 import { workDir } from "../../lib/work-dir";
 import { setWorkspaceActorRef } from "../../lib/workspace-actor-ref";
@@ -19,6 +30,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
+import { markChat } from "../../test/helpers/chat-marks";
 import { chatTaskFor, writtenIn } from "../../test/helpers/chat-task";
 import { fakeWorkspaceRef } from "../../test/helpers/fake-workspace-ref";
 import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
@@ -94,6 +106,21 @@ it("lists the deleted chats, the last deleted first, again as each is deleted or
   expect((await next()).map(({ title }) => title)).toEqual(["Plum jam"]);
   controller.abort();
   await live.return?.(undefined).catch(() => undefined);
+});
+
+it("stays a chat put back by unarchiving it, with a delete it had not seen, once archived again", async () => {
+  const { id } = await chatTitled("Plum jam");
+  await archiveChat(id);
+  await unarchiveChat(id);
+  await markChat(chatDir(id), "delete", { at: new Date(0) });
+  await judgeChatAgain(id);
+  expect(isChatDeleted(id)).toBe(false);
+
+  await archiveChat(id);
+  await judgeChatAgain(id);
+
+  expect(isChatDeleted(id)).toBe(false);
+  expect((await chatById(id))?.archived).toBe(true);
 });
 
 it("answers a tab on a chat with whether it is deleted, and a deleted one's title", async () => {

@@ -86,6 +86,20 @@ export function isPurged(
   return deletion !== undefined && holds(deletion, purges);
 }
 
+/**
+ * Whether only its standing Unarchive keeps the chat from being deleted, so
+ * archiving it would delete it unless a `putBack` is written first.
+ */
+export function isKeptByUnarchive({
+  deletion,
+}: Pick<FoldedSession, "deletion">): boolean {
+  if (deletion === undefined || isDeleted({ deletion })) {
+    return false;
+  }
+  const { unarchivedAt: _unarchivedAt, ...rest } = deletion;
+  return isDeleted({ deletion: rest });
+}
+
 function holds(
   { keeps, unarchivedAt }: DeletionFacts,
   deletes: readonly MadeOver[],

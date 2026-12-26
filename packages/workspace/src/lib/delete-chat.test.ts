@@ -7,6 +7,7 @@ import { publisher } from "../rpc/publisher";
 import { type ChatId } from "../schemas/chat-id";
 import { AbsolutePathSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
+import { opensToAppend } from "../test/helpers/opens-to-append";
 import { markChat } from "../test/helpers/chat-marks";
 import { chatFor } from "../test/helpers/chat-record";
 import { chatTaskFor, writtenIn } from "../test/helpers/chat-task";
@@ -328,7 +329,7 @@ describe("takeDeletion", () => {
     const slow = vi
       .spyOn(fs, "open")
       .mockImplementation(async (file, flags, mode) => {
-        if (flags === "a+") {
+        if (opensToAppend(flags)) {
           await sleep(50);
         }
         return open(file, flags, mode);

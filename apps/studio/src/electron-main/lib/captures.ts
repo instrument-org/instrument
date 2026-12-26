@@ -16,6 +16,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { capturedPixels } from "./captured-pixels";
 import { isPng, readCaptureText, withCaptureText } from "./capture-png";
 
 /**
@@ -141,7 +142,7 @@ export async function takeCapture(
   context: CaptureContext,
 ): Promise<Capture> {
   const image = await contents.capturePage();
-  const size = image.getSize();
+  const size = capturedPixels(image);
   const scale =
     context.viewport.width > 0 ? size.width / context.viewport.width : 1;
   const meta: CaptureMeta = {

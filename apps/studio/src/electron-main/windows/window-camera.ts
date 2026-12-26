@@ -13,6 +13,7 @@ import { z } from "zod";
 
 import { captureFrame } from "../browser-view/capture-frame";
 import { guests } from "../browser-view/guest-registry";
+import { capturedPixels } from "../lib/captured-pixels";
 import { createScopedLogger } from "../lib/electron-logger";
 import { outOfSightOf } from "./on-screen";
 import { drawPointer } from "./window-pointer";
@@ -106,8 +107,7 @@ export const windowCamera: WindowCamera = {
       const pointer = pointerIn(window);
       return {
         masked: (mask) => {
-          const { height, width } = image.getSize();
-          const bitmap = image.toBitmap();
+          const { bitmap, height, width } = capturedPixels(image);
           blank({ bitmap, height, mask, width });
           if (pointer) {
             drawPointer({

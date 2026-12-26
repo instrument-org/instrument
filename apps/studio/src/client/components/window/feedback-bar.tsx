@@ -73,13 +73,13 @@ function FootBar({
   return (
     <motion.div
       animate={{ opacity: 1, y: 0 }}
-      className="pointer-events-auto absolute bottom-0 z-40 flex h-9 items-center overflow-hidden rounded-t-lg bg-gray-900 text-[12px] font-medium text-white shadow-xl-soft [clip-path:inset(-4rem_-4rem_0_-4rem)] dark:bottom-[calc(1px/var(--app-zoom))] dark:bg-gray-800 dark:ring-1 dark:ring-[color-mix(in_srgb,#fff_10%,var(--background))]"
+      className="pointer-events-auto absolute bottom-0 z-40 flex h-9 items-center overflow-hidden rounded-t-lg bg-gray-900 text-[12px] font-medium text-white shadow-xl-soft [clip-path:inset(-4rem_-4rem_0_-4rem)] dark:bottom-[calc(1px/var(--app-zoom, 1))] dark:bg-gray-800 dark:ring-1 dark:ring-[color-mix(in_srgb,#fff_10%,var(--background))]"
       data-slot="feedback-bar"
       exit={{ opacity: 0, y: 36 }}
       inert={!isPresent}
       initial={{ opacity: 0, y: 36 }}
       style={{
-        right: `calc(${EDGE_GAP}px / var(--app-zoom))`,
+        right: `calc(${EDGE_GAP}px / var(--app-zoom, 1))`,
         width: BAR_WIDTH,
       }}
       transition={BAR_MOTION}

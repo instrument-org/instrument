@@ -1,6 +1,6 @@
 import { captureException } from "@/client/lib/capture-exception";
 import { IDLE_LOAD, type LoadState, nextLoad } from "@/client/lib/load-stage";
-import { pageZoom } from "@/client/lib/page-zoom";
+import { inPage, pageZoom } from "@/client/lib/page-zoom";
 import { rpcClient } from "@/client/rpc/client";
 import {
   type BrowserGuestTarget,
@@ -276,12 +276,11 @@ function place(popup: Popup) {
     tellMain(popup, null);
     return;
   }
-  const zoom = pageZoom();
   Object.assign(popup.cover.style, {
-    height: `${bounds.height / zoom}px`,
-    left: `${bounds.x / zoom}px`,
-    top: `${bounds.y / zoom}px`,
-    width: `${bounds.width / zoom}px`,
+    height: inPage(bounds.height),
+    left: inPage(bounds.x),
+    top: inPage(bounds.y),
+    width: inPage(bounds.width),
     zIndex: String(claim?.layer ?? 0),
   } satisfies Partial<CSSStyleDeclaration>);
   const covered = claim?.takesPointer === false || isCovered(bounds);

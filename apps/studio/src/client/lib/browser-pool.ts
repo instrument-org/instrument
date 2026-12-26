@@ -32,7 +32,7 @@ import {
   type LoadState,
   nextLoad,
 } from "@/client/lib/load-stage";
-import { pageZoom } from "@/client/lib/page-zoom";
+import { inPage, pageZoom } from "@/client/lib/page-zoom";
 import { rpcClient } from "@/client/rpc/client";
 import {
   BROWSER_GUEST_VIEWPORT,
@@ -101,16 +101,11 @@ const GUEST_RASTER_BUDGET = 1.3;
  * parks it otherwise; hosts on screen together each show their own, stacked
  * by the `layer` they hand showOverSlot. Every size and place here is in the
  * window's own px, which the guests are laid out in and main reads: the page's
- * px times its zoom (`pageZoom`), which `inPage` takes back as a style is
- * written. The main process owns guest existence
+ * px times its zoom (`pageZoom`), which `inPage` writes as a style
+ * of the page's. The main process owns guest existence
  * via the desired-targets stream; the host slot only toggles paint-host vs
  * visible. Hiding/closing the slot never disposes a guest.
  */
-
-/** A length in the window's px as a style of the page's, which its zoom scales back up. */
-function inPage(length: number) {
-  return `${length / pageZoom()}px`;
-}
 
 /** Out of sight, yet still painted by Chromium (see the paint-host mode above). */
 const PARKED_OPACITY = "0.001";

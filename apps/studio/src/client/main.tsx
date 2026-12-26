@@ -15,6 +15,7 @@ import { initExceptionCapture } from "./lib/capture-exception";
 import { installFocusRing } from "./lib/focus-ring";
 import { firstAnswers } from "./lib/first-answers";
 import { initWheelZoom } from "./lib/page-chords";
+import { installPageZoom } from "./lib/page-zoom";
 import { initNetworkStatusForwarding } from "./lib/network-status-forwarding";
 import { reportClosedRPCPort } from "./lib/report-closed-rpc-port";
 import { watchLayoutShifts } from "./lib/layout-shifts";
@@ -31,6 +32,7 @@ declare global {
 }
 
 initExceptionCapture();
+installPageZoom();
 initBeforeLeaving();
 initDebugRpcBridge();
 initNetworkStatusForwarding();

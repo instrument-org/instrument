@@ -100,6 +100,9 @@ export interface OpenLogOptions {
  *   carries on from, so carrying on after another device wrote takes a new
  *   log that says so; without it the fold reads the two devices' turns as
  *   written side by side, and flags the session as forked.
+ * - The device has read a later log of its own than the folder has: the
+ *   chat's folder was moved aside, and may come back with that log in it. A
+ *   new log under its name would then be merged with it line by line.
  * - The device has read lines past the file's end under its name: a copy of
  *   it holds what an older build wrote there, set aside. A line added here
  *   would take a number one of those has, and be taken for read by whatever
@@ -119,13 +122,19 @@ export async function openLog({
   await fs.mkdir(dir, { recursive: true });
   const { highest, newest } = await ownLogs(dir, header);
   const lastLog = last && ownLog(last.name, header);
+  const highestRead = Math.max(
+    0,
+    ...Object.keys(header.continues ?? {}).map(
+      (stem) => ownLog(`${header.id}.${stem}.jsonl`, header)?.generation ?? 0,
+    ),
+  );
   const start = (seen: Record<string, number>) =>
     startLog(
       dir,
       logFileName(
         header.id,
         header.device,
-        Math.max(highest, lastLog?.generation ?? 0) + 1,
+        Math.max(highest, highestRead, lastLog?.generation ?? 0) + 1,
       ),
       { ...header, continues: withSeen(header.continues, seen) },
       { onCommit, onWrite },
@@ -134,7 +143,7 @@ export async function openLog({
     // The log the index last saw is gone.
     return start({ [lastLog.stem]: last.cursor.lastSeq });
   }
-  if (newest === undefined) {
+  if (newest === undefined || highestRead > newest.generation) {
     return start({});
   }
   // A cursor for an older log than the newest says nothing about the newest,

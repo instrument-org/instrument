@@ -44,9 +44,11 @@ export async function appChanged(
   }
   const event = await appEventOf(slug, happened);
   publisher.publish("app.event", event);
-  // The person signed in to a plan, not to the app.
+  // The person signed in to a plan, or let a key go further, and not to the app.
   const did =
-    happened.plan === undefined ? PERSON_DID[happened.event] : undefined;
+    happened.plan === undefined && happened.hosts === undefined
+      ? PERSON_DID[happened.event]
+      : undefined;
   if (did) {
     recordAction({ did, kind: "app", name: event.name });
   }
@@ -67,6 +69,8 @@ type Happened = {
   /** For a failed sign-in, how it ended, when that was more than an error. */
   ended?: SignInEnd;
   event: AppEvent;
+  /** That what was allowed or turned down is the app's saved key going to these further addresses, not the app. */
+  hosts?: string[];
   /** For an X app, that what connected or was turned down is the Grok plan its search runs on, not its site. */
   plan?: "grok";
 };
@@ -78,6 +82,14 @@ export async function appEventOf(
 ): Promise<AppEventPayload> {
   const loaded = await loadApp(slug);
   const app = loaded.isOk() ? loaded.value : undefined;
+  if (happened.hosts !== undefined) {
+    return {
+      event: happened.event,
+      hosts: happened.hosts,
+      name: app?.name ?? slug,
+      slug,
+    };
+  }
   const manifest = app?.manifest;
   const recorded =
     manifest === undefined

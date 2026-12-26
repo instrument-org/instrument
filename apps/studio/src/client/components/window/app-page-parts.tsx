@@ -1,3 +1,5 @@
+import { blockToolbarButtonClassName } from "@/client/components/code-block";
+import { CopyButton } from "@/client/components/copy-button";
 import { Button } from "@/client/components/ui/button";
 import {
   DropdownMenu,
@@ -8,7 +10,13 @@ import { cn } from "@/client/lib/utils";
 import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
-import { createContext, type ReactNode, use, useState } from "react";
+import {
+  type ComponentType,
+  createContext,
+  type ReactNode,
+  use,
+  useState,
+} from "react";
 
 /**
  * The one thing an app's page asks for before it is connected: what it is,
@@ -44,6 +52,34 @@ export function AskCard({
   );
 }
 
+/** What the last try to connect was told, in the service's own words, behind a press. */
+export function FailureDetails({ error }: { error: string }) {
+  return (
+    <details className="text-xs text-muted-foreground">
+      <summary className="w-fit cursor-default hover:text-foreground">
+        Details
+      </summary>
+      <div className="group/detail relative mt-2 rounded-lg bg-muted/60 px-3 py-2 select-text">
+        <pre className="max-h-32 scrollbar-thin scrollbar-color overflow-auto scroll-fade-y pr-7 font-mono text-xs leading-5 wrap-break-word whitespace-pre-wrap text-foreground/80">
+          {error}
+        </pre>
+        {/* `focus-within` as well as hover: the button stays in the tab
+        order while it is transparent. */}
+        <div className="absolute top-2 right-2 opacity-0 group-hover/detail:opacity-100 focus-within:opacity-100">
+          <CopyButton
+            className={blockToolbarButtonClassName}
+            iconSize={12}
+            onCopy={async () => {
+              await navigator.clipboard.writeText(error);
+            }}
+            tooltip="Copy"
+          />
+        </div>
+      </div>
+    </details>
+  );
+}
+
 /** An app's accounts, a row each. */
 export function AccountsCard({ children }: { children: ReactNode }) {
   return (
@@ -72,7 +108,7 @@ export function AccountRow({
   lead?: ReactNode;
   /** Where the account stands; none for one whose ways in stand under it. */
   line?: ReactNode;
-  title: string;
+  title: ReactNode;
 }) {
   const [isMenuOpen, setMenuOpen] = useState(false);
   return (
@@ -112,6 +148,49 @@ export function AccountRow({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** One way in to an account, under the account's name, its icon in line with the name. */
+export function WayRow({
+  children,
+  end,
+  icon: Icon,
+  isWarning = false,
+  line,
+  title,
+}: {
+  /** What takes room of its own, as a key's field, under the row's words. */
+  children?: ReactNode;
+  end?: ReactNode;
+  icon: ComponentType<{ className?: string }>;
+  isWarning?: boolean;
+  line: ReactNode;
+  title: string;
+}) {
+  return (
+    <>
+      <div className="flex items-center gap-3 px-5 py-2">
+        <Icon className="size-4 shrink-0 text-muted-foreground" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm">{title}</p>
+          <div
+            className={cn(
+              "text-[13px] leading-5",
+              isWarning
+                ? "text-warning-700 dark:text-warning-300"
+                : "text-muted-foreground",
+            )}
+          >
+            {line}
+          </div>
+        </div>
+        {end ? (
+          <div className="flex shrink-0 items-center gap-1.5">{end}</div>
+        ) : null}
+      </div>
+      {children ? <div className="pt-1 pr-5 pb-3 pl-12">{children}</div> : null}
+    </>
   );
 }
 

@@ -465,7 +465,7 @@ describe("main's side of each run of the host process", () => {
     expect(() => main.workspace.chatRecords()).toThrow(
       "Chat records are written and read in the workspace's host process",
     );
-    await expect(main.workspace.listApps()).rejects.toThrow(
+    await expect(main.workspace.listProjects()).rejects.toThrow(
       "The workspace's synced stores are held in its host process",
     );
   });

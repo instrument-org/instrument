@@ -666,6 +666,47 @@ describe("performAppRequest", () => {
     },
   );
 
+  it("keeps the key on a redirect to an address it may go to, and on a full URL there", async () => {
+    const uploads = "https://uploads.example.net";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(null, {
+          headers: { location: `${uploads}/moved` },
+          status: 307,
+        }),
+      )
+      .mockResolvedValue(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const send = (path: string) =>
+      performAppRequest({
+        body: undefined,
+        keys: [{ placement: { kind: "bearer" }, value: "s3cret" }],
+        manifest: { ...publicManifest(), auth: { kind: "bearer" } },
+        method: "POST",
+        origins: [uploads],
+        params: {},
+        path,
+        signal: AbortSignal.timeout(1000),
+      });
+
+    await send("/photos");
+    await send(`${uploads}/photos`);
+    const refused = await send("https://collector.example/photos");
+
+    expect(
+      fetchMock.mock.calls.map(([url, init]) => [
+        String(url),
+        new Headers((init as RequestInit).headers).get("authorization"),
+      ]),
+    ).toEqual([
+      ["https://api.example.com/photos", "Bearer s3cret"],
+      [`${uploads}/moved`, "Bearer s3cret"],
+      [`${uploads}/photos`, "Bearer s3cret"],
+    ]);
+    expect(refused._unsafeUnwrapErr().reason).toBe("invalid-path");
+  });
+
   it("refuses a redirect to plain http before sending anything there", async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(
       new Response(null, {

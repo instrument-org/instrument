@@ -508,7 +508,7 @@ function AppThereRow({ app, there }: { app: App; there: SignInThere }) {
     { isLink: true },
   );
   const isConnectedThere = there.status === "connected";
-  const isConnectedHere = app.status === "connected";
+  const isConnectedHere = app.connectedHere;
   const offersConnect = isConnectedThere && there.current && !isConnectedHere;
   const signsIn =
     app.type === "web" ||

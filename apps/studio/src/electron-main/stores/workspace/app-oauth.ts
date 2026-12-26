@@ -144,6 +144,11 @@ export const appOAuthStore: McpOAuthStore = {
   },
 };
 
+/** The slug of every app with a sign-in's artifacts here. */
+export function appsWithOAuth(): string[] {
+  return Object.keys(getStore().get("flows"));
+}
+
 /** Drop every stored OAuth artifact for an app (used on disconnect). */
 export function clearAppOAuth(slug: string): void {
   requireSavableKeys({ ...FILE, removes: true });

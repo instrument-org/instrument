@@ -1,3 +1,4 @@
+import { type AccountFace } from "./account-mark";
 import { withoutWww } from "@instrument-org/shared";
 /**
  * Whether a page is on an app's site: on the site's own host, or on one
@@ -21,6 +22,8 @@ export function isOnSite(pageUrl: string, site: string): boolean {
 
 /** An app the workspace has, by the sites its pages are on. */
 export interface SiteApp {
+  /** The account's mark, where its icon wears one. */
+  face?: AccountFace | undefined;
   icon?: string | undefined;
   name: string;
   site: string | undefined;

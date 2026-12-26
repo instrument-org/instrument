@@ -124,7 +124,7 @@ export function ProjectMarkPicker({
         side="bottom"
         sideOffset={6}
       >
-        <MarkTabs initial={emoji ? "emoji" : "icon"}>
+        <MarkTabs initial={emoji ? "emoji" : "icon"} tabs={["icon", "emoji"]}>
           <TabsContent value="icon">
             <IconGrid
               color={color}
@@ -150,24 +150,29 @@ export function ProjectMarkPicker({
   );
 }
 
-type MarkTab = "emoji" | "icon";
+const MARK_TABS = { emoji: "Emoji", icon: "Icon", picture: "Picture" } as const;
+
+type MarkTab = keyof typeof MARK_TABS;
 
 /**
- * The Icon and Emoji tabs, each panel's search taking the caret as it
+ * The kinds of mark as tabs, each panel's search taking the caret as it
  * comes up. A press on a tab switches it without focusing it: the browser
  * focuses a pressed button after the press, which would take the caret
  * back from the search that just took it.
  */
-function MarkTabs({
+export function MarkTabs({
   children,
   initial,
+  tabs,
 }: {
   children: ReactNode;
   initial: MarkTab;
+  tabs: readonly MarkTab[];
 }) {
   const [tab, setTab] = useState(initial);
-  const trigger = (value: MarkTab, label: string) => (
+  const trigger = (value: MarkTab) => (
     <TabsTrigger
+      key={value}
       onMouseDown={(event) => {
         if (event.button === 0 && !event.ctrlKey) {
           event.preventDefault();
@@ -176,22 +181,22 @@ function MarkTabs({
       }}
       value={value}
     >
-      {label}
+      {MARK_TABS[value]}
     </TabsTrigger>
   );
   return (
     <Tabs
       className="gap-0"
       onValueChange={(value) => {
-        setTab(value === "emoji" ? "emoji" : "icon");
+        const picked = tabs.find((each) => each === value);
+        if (picked !== undefined) {
+          setTab(picked);
+        }
       }}
       value={tab}
     >
       <div className="px-2 pt-2">
-        <TabsList className="w-full">
-          {trigger("icon", "Icon")}
-          {trigger("emoji", "Emoji")}
-        </TabsList>
+        <TabsList className="w-full">{tabs.map(trigger)}</TabsList>
       </div>
       {children}
     </Tabs>
@@ -204,7 +209,7 @@ function MarkTabs({
  * marked; a query replaces them with a flat list of matches. Each is drawn
  * in the project's color, as the mark would wear it.
  */
-function IconGrid({
+export function IconGrid({
   color,
   context,
   onPick,

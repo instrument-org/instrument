@@ -29,6 +29,7 @@ import {
   workspaceConfigOf,
 } from "../src/machines/workspace";
 import { createMemoryAppsConfig } from "../src/lib/apps/memory-config";
+import { type StoredAppKey } from "../src/lib/apps/origin-bound";
 import { siteOf } from "../src/lib/apps/same-site";
 import { registerInstalledApps } from "../src/lib/apps/step-probes";
 import { ensurePythonBase, pythonBaseReady } from "../src/lib/python-base";
@@ -95,6 +96,7 @@ import { type Action, type HistoryAction } from "../src/lib/actions/schema";
 import { type ActivityEntry } from "../src/lib/activity/schema";
 import { insertActivity } from "../src/lib/activity/store";
 import {
+  answerAddresses,
   answerSignIn,
   cardOnlySignIns,
   endSignIn,
@@ -672,6 +674,12 @@ export interface EvalCase {
    */
   signInsAnswerAs?: Record<string, "connected" | "declined">;
   /**
+   * That the person pastes the stand-in services' key (`STAND_IN_KEY`) on a
+   * card that asks for one, saved and tested as the app does it. Goes with
+   * `signInsAnswerAs`; without it a key card stays open.
+   */
+  answersKeyCards?: true;
+  /**
    * The other sites a connected answer records as setting cookies in the
    * window's browser while the user signed in, as the app records them, so
    * the wake carries them.
@@ -1100,8 +1108,22 @@ export async function buildEvalWorkspace(
 
   makeToolBinIn(runtimeDir);
 
+  const savedKeys = new Map<string, StoredAppKey[]>();
+  const memoryApps = createMemoryAppsConfig();
+  const saveKeys = (slug: string, keys: StoredAppKey[]) => {
+    savedKeys.set(slug, keys);
+  };
   const appsConfig = {
-    ...createMemoryAppsConfig(),
+    ...memoryApps,
+    forget: (slug: string) => {
+      savedKeys.delete(slug);
+      return memoryApps.forget(slug);
+    },
+    getCredentials: (slug: string) =>
+      Promise.resolve(savedKeys.get(slug) ?? []),
+    storedFor: async () => [
+      ...new Set([...savedKeys.keys(), ...(await memoryApps.storedFor())]),
+    ],
     // Without answers, a `sign-in` app's card stays open, as one nobody clicks.
     ...(evals.some(
       (evalCase) =>
@@ -1302,6 +1324,7 @@ export async function buildEvalWorkspace(
     return {
       actor,
       appsConfig,
+      saveKeys,
       closeBrowsers,
       sharedChrome,
       siteStandIns,
@@ -1392,6 +1415,7 @@ export async function runEvals(
   const {
     actor,
     appsConfig,
+    saveKeys,
     closeBrowsers,
     sharedChrome,
     siteStandIns,
@@ -1433,6 +1457,7 @@ export async function runEvals(
     );
     const appFixtures = await seedConnectedApps(declaredApps, {
       apps: appsConfig,
+      saveKeys,
     });
     for (const app of declaredApps) {
       write(
@@ -1575,6 +1600,11 @@ export async function runEvals(
         // The apps whose sign-in card the conversation put up, for
         // `signInsEndAs` to end once its turn settles.
         const signInCards = new Set<string>();
+        // Rows asking for a saved key to go further, by the app and its addresses.
+        const addressRows = new Map<
+          string,
+          { hosts: string[]; slug: string }
+        >();
         const ownToolsStarted = new Set<string>();
         // The commands of the run's own `bash` calls in flight, by call.
         const ownCommandsInFlight = new Map<string, string>();
@@ -1993,11 +2023,19 @@ export async function runEvals(
                 part.state === "output-available"
               ) {
                 for (const row of askedOnCard(part.output)) {
+                  if (row.hosts !== undefined) {
+                    addressRows.set([row.slug, ...row.hosts].join(" "), {
+                      hosts: row.hosts,
+                      slug: row.slug,
+                    });
+                    continue;
+                  }
                   // A web app's row is a sign-in too, on its site, and a
                   // command line's is leave to use the one it has.
                   if (
                     row.kind === "sign-in" ||
                     row.kind === "web" ||
+                    (row.kind === "key" && evalCase.answersKeyCards) ||
                     row.command !== undefined
                   ) {
                     signInCards.add(row.slug);
@@ -2127,6 +2165,15 @@ export async function runEvals(
         }
 
         if (evalCase.signInsAnswerAs && !stoppedBy && outcome !== "timeout") {
+          for (const { hosts, slug } of addressRows.values()) {
+            await new Promise((resolve) => setTimeout(resolve, SIGN_IN_GAP_MS));
+            const answer = evalCase.signInsAnswerAs[slug] ?? "connected";
+            write(
+              `${evalPrefix(label)}${c.dim}${slug}'s key to ${hosts.join(", ")}: ${answer}${c.reset}\n`,
+            );
+            await answerAddresses(slug, hosts, answer, { saveKeys });
+          }
+          addressRows.clear();
           for (const slug of signInCards) {
             await new Promise((resolve) => setTimeout(resolve, SIGN_IN_GAP_MS));
             const answer = evalCase.signInsAnswerAs[slug] ?? "connected";
@@ -2140,6 +2187,7 @@ export async function runEvals(
               siteStandIns?.signedIn();
             }
             await answerSignIn(slug, answer, {
+              saveKeys,
               ...(served ? {} : { account: "you@example.com" }),
               ...(evalCase.signInCookieSites && {
                 cookieSites: evalCase.signInCookieSites,

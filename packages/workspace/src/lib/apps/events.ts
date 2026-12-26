@@ -6,6 +6,8 @@ import { listChatIds } from "../chat/chat-records";
 import { chatAskStatesOf } from "../chat/chats";
 import { driveAsks, refreshSignIn } from "../chat/drive-asks";
 import { getWorkspaceConfig } from "../workspace-config";
+import { splitWay } from "./app-ways";
+import { type CardRowAsk } from "./card-row";
 
 type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
 
@@ -24,16 +26,16 @@ type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
  * longer waits; an answer on its row raises a card of that one app again
  * (`waitInChat`). Connecting an app from Settings, which no card asked for,
  * wakes nobody, and neither does a disconnect or a removal, which each
- * chat hears of on the next message the person writes there.
+ * chat hears of on the next message the person writes there: those only take
+ * the rows with nothing left to answer off the cards (`dropGoneRows`).
  */
 export function startAppEvents(workspaceRef: WorkspaceActorRef): void {
   void (async () => {
     for await (const event of publisher.subscribe("app.event")) {
-      if (event.event === "disconnected" || event.event === "removed") {
-        continue;
-      }
       try {
-        await settleSignIns(event, workspaceRef);
+        await (event.event === "disconnected" || event.event === "removed"
+          ? dropGoneRows(event, workspaceRef)
+          : settleSignIns(event, workspaceRef));
       } catch (error) {
         getWorkspaceConfig().captureException(error);
       }
@@ -46,13 +48,43 @@ async function settleSignIns(
   event: AppEventLine,
   workspaceRef: WorkspaceActorRef,
 ): Promise<void> {
+  await refreshCards((row) => row.slug === event.slug, event, workspaceRef);
+}
+
+/**
+ * Takes off the cards what an app removed, or a key disconnected, leaves with
+ * nothing to answer: every row of a removed app, and a row asking for a
+ * disconnected app's key to go further. An app only disconnected can still be
+ * signed in to from its own row, so that one stays. A card left with no row
+ * closes and wakes nobody; one whose other rows are all answered settles, as
+ * it does on the last answer.
+ */
+async function dropGoneRows(
+  { event, slug }: AppEventLine,
+  workspaceRef: WorkspaceActorRef,
+): Promise<void> {
+  await refreshCards(
+    (row) =>
+      (row.slug === slug || splitWay(row.slug).app === slug) &&
+      (event === "removed" || row.hosts !== undefined),
+    undefined,
+    workspaceRef,
+  );
+}
+
+/** Writes each of this computer's live sign-in cards with a matching row as its rows now stand. */
+async function refreshCards(
+  isRow: (row: CardRowAsk) => boolean,
+  event: AppEventLine | undefined,
+  workspaceRef: WorkspaceActorRef,
+): Promise<void> {
   for (const chatId of listChatIds()) {
     const cards = (await chatAskStatesOf(chatId)).filter(
       ({ ask, live }) =>
         live &&
         ask.kind === "sign-in" &&
         ask.device === thisDevice() &&
-        ask.apps.some((app) => app.slug === event.slug),
+        ask.apps.some(isRow),
     );
     for (const { ask } of cards) {
       await refreshSignIn(chatId, ask.id, event, workspaceRef);

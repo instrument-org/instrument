@@ -1,3 +1,4 @@
+import { listedApp } from "@/tests/listed-app";
 import { renderWithProviders } from "@/tests/render";
 import { act, fireEvent, screen } from "@testing-library/react";
 import { type ComponentProps } from "react";
@@ -41,13 +42,13 @@ vi.mock("./use-connect-from-directory", () => ({
 type App = ComponentProps<typeof AppMenuButton>["app"];
 
 // Only what the menu reads of an app is here.
-const SITE = {
+const SITE = listedApp({
   hasCredential: false,
   name: "Ycombinator",
   slug: "ycombinator",
   status: "connected",
   type: "web",
-} as App;
+}) as unknown as App;
 
 const settle = () =>
   act(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -153,4 +154,45 @@ describe("Connect Another Account", () => {
       expect(items.includes("Connect Another Account")).toBe(offered);
     },
   );
+});
+
+describe("Remove…", () => {
+  const oauth = listedApp({
+    authKind: "oauth",
+    hasCredential: false,
+    name: "Asana",
+    slug: "asana",
+    status: "connected",
+    type: "mcp",
+  });
+  const key = listedApp({
+    authKind: "bearer",
+    hasCredential: true,
+    keys: [{ isSaved: true }],
+    name: "Asana",
+    slug: "asana.api",
+    status: "failed",
+    type: "api",
+  });
+  it.each([
+    [oauth, "Instrument forgets its sign-in. You can add it again any time."],
+    [key, "Instrument forgets its key. You can add it again any time."],
+    [
+      { ...oauth, ways: [key] },
+      "Instrument forgets its sign-in and key. You can add it again any time.",
+    ],
+    [
+      { ...key, ways: [{ ...key, slug: "asana.other" }] },
+      "Instrument forgets its keys. You can add it again any time.",
+    ],
+    [
+      { ...oauth, connectedHere: false, status: "needs-sign-in" },
+      "You can add it again any time.",
+    ],
+  ])("says what goes with the app: %#", async (app, line) => {
+    await openMenu(app as unknown as App);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove…" }));
+    await settle();
+    expect(screen.getByText(line)).toBeTruthy();
+  });
 });

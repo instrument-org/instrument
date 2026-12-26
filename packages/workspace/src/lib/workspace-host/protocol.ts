@@ -444,7 +444,7 @@ type RowAt<R, P extends string> = P extends `${infer Group}.${infer Rest}`
 export const appCredentialsRows = {
   apps: {
     connections: { get: "call", list: "call", remove: "call", set: "call" },
-    disconnect: "call",
+    forget: "call",
     getCredentials: "call",
     oauth: {
       store: {
@@ -461,6 +461,7 @@ export const appCredentialsRows = {
         saveTokens: "call",
       },
     },
+    storedFor: "call",
   },
 } as const satisfies RowTable<WorkspaceConfig>;
 
@@ -841,7 +842,7 @@ export const WHY_IN_MAIN = {
   "config.apps.connections.list": "secret",
   "config.apps.connections.remove": "secret",
   "config.apps.connections.set": "secret",
-  "config.apps.disconnect": "secret",
+  "config.apps.forget": "secret",
   "config.apps.getCredentials": "secret",
   "config.apps.oauth.store.clearClientInformation": "secret",
   "config.apps.oauth.store.clearTokens": "secret",
@@ -854,6 +855,7 @@ export const WHY_IN_MAIN = {
   "config.apps.oauth.store.saveCodeVerifier": "secret",
   "config.apps.oauth.store.saveState": "secret",
   "config.apps.oauth.store.saveTokens": "secret",
+  "config.apps.storedFor": "secret",
   "config.browser.capture.frame": "electron",
   "config.browser.capture.hold": "electron",
   "config.browser.capture.printToPDF": "electron",
@@ -1212,6 +1214,7 @@ export interface Notice {
  * nothing else is.
  */
 export const HOST_STREAMS = [
+  "internal.appConnections.forgetThenPublish",
   "internal.apps.appListChanges",
   "internal.chats.atWork",
   "internal.control.start.startRecordArrivals",

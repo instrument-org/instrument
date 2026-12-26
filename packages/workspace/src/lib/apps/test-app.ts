@@ -1,12 +1,13 @@
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_NAME } from "@instrument-org/shared";
+import { get } from "radashi";
 
 import {
   APP_COMMAND,
   noSignInInBrowser,
 } from "../../model-text/commands/app-command";
 import { webSignInStanding } from "./browser-site-data";
-import { type AppStep } from "./catalog";
+import { type AppStep, catalogApiAt, catalogEntryForApp } from "./catalog";
 import { macAppStatus } from "../permissions/macos";
 import { getWorkspaceConfig } from "../workspace-config";
 import { bundledMacApp } from "./bundled-mac-app";
@@ -22,6 +23,7 @@ import {
   redactorFor,
 } from "./credential-origin";
 import {
+  type ApiAppManifest,
   APP_MANIFEST_EXAMPLE,
   isMcpManifest,
   type WebAppManifest,
@@ -34,7 +36,12 @@ import { credentialOrigin } from "./origin-bound";
 import { performSignedInRequest } from "./api-oauth";
 import { SignInNeededError } from "./sign-in-needed-error";
 import { webInsteadUrl } from "./site";
-import { webInsteadCommand } from "./web-instead";
+import { guideToWrite } from "./way-reference";
+import {
+  clientRefusedNext,
+  narrowerKey,
+  signInAgain,
+} from "../../model-text/commands/app-ways-model-text";
 import { performAppRequest, redactKeys } from "./request";
 import { scanAppRecord } from "./secret-scan";
 import { commandCannotConnect } from "../../model-text/commands/command-sign-in-model-text";
@@ -47,15 +54,11 @@ import {
 } from "./command-sign-ins";
 import { isTakenOnTrust, stepStates, stepsTakenAmong } from "./step-checks";
 import { stepProbesHere } from "./step-probes";
-import {
-  type AppInfo,
-  guidePlaceholdersLeft,
-  loadApp,
-  readAppGuide,
-  readAppSetup,
-} from "./store";
+import { type AppInfo, loadApp, readAppGuide, readAppSetup } from "./store";
 
 export interface AppTestReport {
+  /** Whom the service said the keys are, where the directory says how its answer names them (`accountNamed`). */
+  account?: string;
   checks: AppTestCheck[];
   /** Whether it failed because the service refused the keys. */
   keyRefused?: boolean;
@@ -185,12 +188,11 @@ export async function runAppTest({
   // it are the questions about this service nobody wrote down. Only an API
   // app's guide is handed to a request; an MCP app's tools describe
   // themselves.
-  const unanswered =
-    guide === null ? [] : guidePlaceholdersLeft(app.manifest, guide);
+  const { missing: noGuide, prompts: unanswered } = guideToWrite(app, guide);
   const write = `Write it with \`${APP_COMMAND.name} guide ${slug} <<'EOF'\`, the whole guide on stdin.`;
   checks.push(
     app.manifest.type === "api"
-      ? guide === null
+      ? noGuide
         ? {
             name: "guide",
             ...failure(
@@ -226,6 +228,7 @@ export async function runAppTest({
   const keys = lookup.kind === "ok" ? lookup.keys : [];
   let missing: "approval" | "key" | "sign-in" | undefined;
   let keyRefused = false;
+  let account: string | undefined;
 
   // One of the Mac's own apps answers only while macOS lets the app in,
   // which the person can take back in System Settings at any time.
@@ -414,7 +417,7 @@ export async function runAppTest({
         ...failure(
           `${redact(mcpResult.error.message)}${
             refusedClient
-              ? ` The server refuses ${APP_NAME}'s sign-in client, so signing in again meets the same refusal. Sign in on the web instead: \`${webInsteadCommand(slug, webInsteadUrl(slug, manifest))}\`, then ${TOOL_NAMES.connectApp}.`
+              ? ` ${clientRefusedNext(slug, webInsteadUrl(slug, manifest))}`
               : ""
           }`,
         ),
@@ -468,6 +471,7 @@ export async function runAppTest({
   if (canary.isErr()) {
     checks.push({ name: "canary", ...failure(redact(canary.error.message)) });
   } else if (canary.value.status >= 200 && canary.value.status < 300) {
+    account = accountNamed(slug, manifest, canary.value.bodyText);
     checks.push({
       detail: `${canaryMethod} ${manifest.test.path} returned ${canary.value.status}.`,
       name: "canary",
@@ -482,9 +486,9 @@ export async function runAppTest({
     checks.push({
       name: "canary",
       ...failure(
-        `${canaryMethod} ${manifest.test.path} returned ${canary.value.status}. ${
+        `${canaryMethod} ${manifest.test.path} returned ${canary.value.status}. Response body: ${redactKeys(redact(canary.value.bodyText), sent).slice(0, 400)}\n${
           signedIn && canary.value.status === 401
-            ? `The sign-in was refused even after a refresh. Ask the user to sign in again with ${TOOL_NAMES.connectApp}; if that sign-in fails or is refused, sign in on the web instead: \`${webInsteadCommand(slug, webInsteadUrl(slug, manifest))}\`, then ${TOOL_NAMES.connectApp}.`
+            ? `The sign-in was refused even after a refresh. ${signInAgain(slug, webInsteadUrl(slug, manifest))}`
             : signedIn && rejected
               ? `The API knows the signed-in account and refuses it this request: the account, or what the sign-in asked for, lacks a permission it needs.`
               : rejected
@@ -496,7 +500,7 @@ export async function runAppTest({
                   ? `The keys were refused, and the service does not say which. Check each one's placement against the service's documentation first, and change one with \`${APP_COMMAND.name} setup ${slug}\`, keeping its label: \`${APP_COMMAND.name} test ${slug}\` then reuses the stored keys and does not ask the user. Only once the placements are right are the keys in question: ask for them again with ${TOOL_NAMES.connectApp}, saying what was wrong.`
                   : `The key was refused. That is as often the wrong placement as the wrong key: a service that documents Basic credentials, an \`X-Api-Key\`, or an \`api_key\` query parameter refuses a bearer token just like this. Try the placements the manifest can take (bearer, basic, basic:<user>, header:<Name>, query:<param>) with \`${APP_COMMAND.name} new ${slug} ... --force\`, then \`${APP_COMMAND.name} test ${slug}\`, which reuses the stored key and does not ask the user. Only once every one is refused is the key itself in question: ask for it again with ${TOOL_NAMES.connectApp}, saying what was wrong.`
                 : `Expected a 2xx response; fix the test path or the manifest. Some APIs require static headers on every request (an API-version header, say): set them in the manifest's "headers".`
-        } Response body: ${redactKeys(redact(canary.value.bodyText), sent).slice(0, 400)}`,
+        }${keyRefused ? ` ${narrowerKey(slug)}` : ""}`,
       ),
     });
   }
@@ -609,12 +613,20 @@ export async function runAppTest({
   }
 
   async function finish(tested: AppTestReport, toolCount?: number) {
-    const result = { ...tested, ...(keyRefused && { keyRefused }) };
+    const result = {
+      ...tested,
+      ...(account !== undefined && { account }),
+      ...(keyRefused && { keyRefused }),
+    };
     if (trying && !result.passed) {
       return result;
     }
     if (result.passed) {
+      // A name the person or a chat gave stays; a key tried in another's place
+      // is not the app's until its caller keeps it.
+      const named = trying ?? (await readConnection(slug))?.account;
       await recordConnection(slug, {
+        ...(named === undefined && account !== undefined && { account }),
         connectedAt: Date.now(),
         error: undefined,
         manifestHash: app.manifestHash,
@@ -638,6 +650,36 @@ export async function runAppTest({
     });
     return result;
   }
+}
+
+/** The longest account a service's answer is taken to name. */
+const ACCOUNT_MAX_LENGTH = 120;
+
+/**
+ * Whom an API's answer to its test says the key is for, where the directory
+ * has the API and says where that is in the answer (`test.account`). Only for
+ * the directory's own test: any other path answers something else.
+ */
+function accountNamed(
+  slug: string,
+  manifest: ApiAppManifest,
+  body: string,
+): string | undefined {
+  const entry = catalogEntryForApp(slug, manifest);
+  const test = entry && catalogApiAt(entry, manifest.url)?.test;
+  if (test?.account === undefined || test.path !== manifest.test.path) {
+    return undefined;
+  }
+  let answer: unknown;
+  try {
+    answer = JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+  const said = get(answer, test.account);
+  const name =
+    typeof said === "string" ? said.replaceAll(/\s+/g, " ").trim() : "";
+  return name !== "" && name.length <= ACCOUNT_MAX_LENGTH ? name : undefined;
 }
 
 /**

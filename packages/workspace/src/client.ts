@@ -73,6 +73,8 @@ export {
 export { askTargetName } from "./lib/permissions/ask-target";
 export { placeLine } from "./lib/location-words";
 export { isLocalNetworkHost, isWebAppAddress } from "./lib/apps/app-address";
+export { ownWayId, splitWay } from "./lib/apps/app-ways";
+export { isSameRow, rowAsk } from "./lib/apps/card-row";
 export { onSameSite } from "./lib/apps/same-site";
 export { gatherTurns } from "./lib/activity/turns";
 export { ActionSchema } from "./lib/actions/schema";

@@ -64,6 +64,14 @@ export interface WindowShell {
     tabId: string,
     options?: { fromPage?: boolean; withPage?: boolean },
   ) => void;
+  /** The drafts this window is sending, until each is its chat. */
+  startingIds: ReadonlySet<string>;
+  /**
+   * Starts a chat with the words, as a new tab's box starts one: in a tab
+   * group of its own, sent on the default model. With no default model yet,
+   * the words wait in the new chat's box.
+   */
+  startChatWith: (words: string) => void;
   /**
    * Brings up a project's page, by its id: a new tab whose new chat is filed
    * under it, in its well where it is pinned. One already open comes up.

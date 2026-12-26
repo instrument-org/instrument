@@ -58,14 +58,29 @@ const echo = defineCapability({
             ? { askId: "ask-1", kind: "card", message: "macOS is asking." }
             : app === "guided"
               ? {
-                  guides: [{ app, guide: "# Guide\n\nPages are 25." }],
+                  guides: [
+                    {
+                      app,
+                      parts: [{ app, guide: "# Guide\n\nPages are 25." }],
+                    },
+                  ],
                   kind: "read-first",
                 }
               : app === "both"
                 ? {
                     guides: [
-                      { app: "docs", guide: "# Docs\n\nPOST /documents." },
-                      { app: "gmail", guide: "# Gmail\n\nDrafts only." },
+                      {
+                        app: "docs",
+                        parts: [
+                          { app: "docs", guide: "# Docs\n\nPOST /documents." },
+                        ],
+                      },
+                      {
+                        app: "gmail",
+                        parts: [
+                          { app: "gmail", guide: "# Gmail\n\nDrafts only." },
+                        ],
+                      },
                     ],
                     kind: "read-first",
                   }

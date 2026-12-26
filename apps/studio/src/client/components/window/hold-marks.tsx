@@ -117,8 +117,9 @@ export function HoldMarks({
           />
         ),
         key: `app:${slug}`,
-        markKey: `app:${slug}`,
-        name: app?.name ?? slug,
+        // Once for a service, whichever of its accounts the chat used.
+        markKey: `app:${app?.service ?? slug}`,
+        name: app?.title ?? app?.name ?? slug,
         target:
           website === undefined
             ? { href: `/apps/${slug}`, kind: "screen" }

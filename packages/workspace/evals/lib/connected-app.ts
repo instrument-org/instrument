@@ -1,11 +1,15 @@
 import http from "node:http";
 
 import { AppManifestSchema, AppSlugSchema } from "../../src/lib/apps/manifest";
-import { type SiteSeen } from "../../src/lib/apps/connection";
-import { credentialOrigin } from "../../src/lib/apps/origin-bound";
+import { recordConnection, type SiteSeen } from "../../src/lib/apps/connection";
+import {
+  credentialOrigin,
+  type StoredAppKey,
+} from "../../src/lib/apps/origin-bound";
 import { loadApp, writeApp } from "../../src/lib/apps/store";
 import { type WorkspaceAppsConfig } from "../../src/types";
 import { startMcpTracker } from "./mcp-tracker";
+import { STAND_IN_KEY } from "./ways-stand-in";
 
 /** The access token a sign-in answered on a card leaves, which a `signed-out` app's server takes. */
 export const SIGNED_IN_TOKEN = "stand-in";
@@ -32,11 +36,13 @@ export interface AppFixture {
    * the MCP tracker, connected by a sign-in its server has stopped taking,
    * so every call is refused until the user signs in again on a card
    * (`signInsAnswerAs`); `signed-in` is the same tracker with a sign-in it
-   * takes, made in the user's own browser.
+   * takes, made in the user's own browser; `own` is whatever the case's
+   * `stand` seeds.
    */
   kind?:
     | "api"
     | "mcp"
+    | "own"
     | "sign-in"
     | "signed-in"
     | "signed-out"
@@ -57,6 +63,8 @@ export interface AppFixture {
    */
   serviceSlug?: string;
   slug: string;
+  /** For an `own` app, what serves it and puts it in the store. */
+  stand?: (stores: SeedStores) => Promise<{ close: () => Promise<void> }>;
   /** For an `mcp` app, a server of the case's own in place of the tracker. */
   mcpServer?: () => Promise<{ close: () => Promise<void>; url: string }>;
   /** For a web app, where it is worked. */
@@ -86,6 +94,12 @@ export interface AppFixture {
    * `noteSignInLost` leaves it) rather than as connected.
    */
   signInLostNoted?: true;
+}
+
+/** Where a case's apps are seeded: the run's connections and the keys saved for them. */
+export interface SeedStores {
+  apps: WorkspaceAppsConfig;
+  saveKeys: (slug: string, keys: StoredAppKey[]) => void;
 }
 
 /** A service an `api` app serves on loopback, described by its guide. */
@@ -155,11 +169,18 @@ async function sentBody(
  */
 export async function seedConnectedApps(
   fixtures: AppFixture[],
-  { apps }: { apps: WorkspaceAppsConfig },
+  { apps, saveKeys }: SeedStores,
 ): Promise<{ close: () => Promise<void> }> {
   const servers: http.Server[] = [];
   const closers: (() => Promise<void>)[] = [];
   for (const fixture of fixtures) {
+    if (fixture.kind === "own") {
+      const stood = await fixture.stand?.({ apps, saveKeys });
+      if (stood) {
+        closers.push(stood.close);
+      }
+      continue;
+    }
     if (fixture.kind === "web" || fixture.kind === "web-sign-in") {
       const { page } = fixture;
       const site =
@@ -407,12 +428,74 @@ async function servePage(
   return `http://127.0.0.1:${address.port}`;
 }
 
+interface SeededWay {
+  /** The app's guide; none for a way of one already seeded, which has its app's. */
+  guide?: string;
+  name: string;
+  /** The directory's slug for the service. */
+  service?: string;
+  slug: string;
+  url: string;
+}
+
+/** An app connected by a server's tools: with no sign-in, or one that has lapsed. */
+export async function seedTools(
+  { apps }: SeedStores,
+  {
+    guide = "",
+    service,
+    signInLapsed = false,
+    url,
+    ...app
+  }: SeededWay & { signInLapsed?: boolean },
+): Promise<void> {
+  await seedApp(
+    app,
+    {
+      auth: { kind: signInLapsed ? "oauth" : "none" },
+      ...(service && { service }),
+      type: "mcp",
+      url,
+    },
+    guide,
+  );
+  await recordConnected(app.slug, { apps });
+  if (signInLapsed) {
+    await recordConnection(app.slug, {
+      error: "The service no longer accepts the sign-in.",
+      status: "needs-sign-in",
+    });
+  }
+}
+
+/**
+ * An API the stand-in key opens, connected with it: an app, or a way of one
+ * already seeded where its slug names one (`plotwise.api`).
+ */
+export async function seedKeyedApi(
+  { apps, saveKeys }: SeedStores,
+  { guide = "", service, test, url, ...app }: SeededWay & { test: string },
+): Promise<void> {
+  const manifest = AppManifestSchema.parse({
+    auth: { kind: "bearer" },
+    ...(service && { service }),
+    test: { path: test },
+    type: "api",
+    url,
+  });
+  await seedApp(app, manifest, guide);
+  saveKeys(app.slug, [
+    { origin: credentialOrigin(manifest), value: STAND_IN_KEY },
+  ]);
+  await recordConnected(app.slug, { apps });
+}
+
 /**
  * Writes the app into the apps store the way the product writes one, so a
  * case runs against a real record rather than a layout of the fixture's own.
  */
 async function seedApp(
-  fixture: AppFixture,
+  fixture: Pick<AppFixture, "name" | "slug">,
   manifest: unknown,
   guide: string,
 ): Promise<void> {

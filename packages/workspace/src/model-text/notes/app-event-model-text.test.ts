@@ -100,6 +100,36 @@ describe("the note an app event wakes the chat with", () => {
     `);
   });
 
+  it("tells an app's key going to a further address as that, with the app working either way", () => {
+    const hosts = ["https://uploads.shelfmark.example"];
+    const notes = (["connected", "declined"] as const).map((event) =>
+      appEventModelNote({
+        apps: {},
+        events: [{ event, hosts, name: "Shelfmark", slug: "shelfmark" }],
+        signIns: [
+          { hosts, name: "Shelfmark", slug: "shelfmark", standing: event },
+          { name: "Linear", slug: "linear", standing: "connected" },
+        ],
+      }),
+    );
+    expect(notes.join("\n")).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      An app changed:
+      - The user allowed Shelfmark's key at https://uploads.shelfmark.example. Send the request again.
+      Every app on your sign-in card is answered, and this is the one note it sends: connected: Shelfmark's key at https://uploads.shelfmark.example (shelfmark), Linear (linear). Answer it in one message: which apps are connected, as which account where it is named, and which the user skipped.
+      Nobody typed anything; this note is why you are awake. Tell the user in one line where things stand, and finish what they asked for if it was waiting on this.
+      </instrument-system-note>
+
+      <instrument-system-note>
+      An app changed:
+      - The user turned down sending Shelfmark's key to https://uploads.shelfmark.example. Shelfmark works as before; do not ask again unless they bring it up.
+      Every app on your sign-in card is answered, and this is the one note it sends: connected: Linear (linear); skipped by the user: Shelfmark's key at https://uploads.shelfmark.example (shelfmark). Answer it in one message: which apps are connected, as which account where it is named, and which the user skipped.
+      Nobody typed anything; this note is why you are awake. Tell the user in one line where things stand, and finish what they asked for if it was waiting on this.
+      </instrument-system-note>"
+    `);
+  });
+
   it("has a service's unnamed account asked for before the reply", () => {
     expect(
       appEventModelNote({
@@ -301,10 +331,10 @@ describe("the note an app event wakes the chat with", () => {
     );
     expect(ended).toMatchInlineSnapshot(`
       [
-        "- Outlook (outlook) refused to let Instrument connect directly: access_denied: AADSTS65001: The user or administrator has not consented to use the application. That is the service's rule, not the user declining, and the same sign-in meets it again in any browser. The card has "Fix with Instrument". Say why in a line and wait: do not change the app or call connect_app until they press "Fix with Instrument", which sends you a message asking for another way. With no better one, that is the web: \`instrument app new outlook --web https://outlook.office.com --force\`, at the service's own web app and not a page an error names, then connect_app.",
-        "- Signing in to Outlook (outlook) failed: HTTP 500: registration failed. The card has "Fix with Instrument" and "Try again". Say why in a line and wait: do not change the app or call connect_app until they press "Fix with Instrument", which sends you a message asking for another way. With no better one, that is the web: \`instrument app new outlook --web https://outlook.office.com --force\`, at the service's own web app and not a page an error names, then connect_app.",
-        "- The user stopped signing in to Outlook (outlook) before it finished. Ask in a line whether to sign in on the web or try again. For the web: \`instrument app new outlook --web https://outlook.office.com --force\`, then connect_app. To try again: connect_app as it is.",
-        "- The sign-in to Outlook (outlook) was left unfinished and lapsed. Ask in a line whether to sign in on the web or try again. For the web: \`instrument app new outlook --web https://outlook.office.com --force\`, then connect_app. To try again: connect_app as it is.",
+        "- Outlook (outlook) refused to let Instrument connect directly: access_denied: AADSTS65001: The user or administrator has not consented to use the application. That is the service's rule, not the user declining, and the same sign-in meets it again in any browser. The card has "Fix with Instrument". Say why in a line and wait: do not change the app or call connect_app until they press "Fix with Instrument", which sends you a message asking for another way. With no better one, its site can be used instead: open https://outlook.office.com in a tab, then connect_app with "outlook.site". Open that address, not a page an error names.",
+        "- Signing in to Outlook (outlook) failed: HTTP 500: registration failed. The card has "Fix with Instrument" and "Try again". Say why in a line and wait: do not change the app or call connect_app until they press "Fix with Instrument", which sends you a message asking for another way. With no better one, its site can be used instead: open https://outlook.office.com in a tab, then connect_app with "outlook.site". Open that address, not a page an error names.",
+        "- The user stopped signing in to Outlook (outlook) before it finished. Ask in a line whether to use its site or try again. For the site: open https://outlook.office.com in a tab, then connect_app with "outlook.site". To try again: connect_app as it is.",
+        "- The sign-in to Outlook (outlook) was left unfinished and lapsed. Ask in a line whether to use its site or try again. For the site: open https://outlook.office.com in a tab, then connect_app with "outlook.site". To try again: connect_app as it is.",
       ]
     `);
   });
@@ -323,7 +353,7 @@ describe("the note an app event wakes the chat with", () => {
         ],
       }).split("\n")[3],
     ).toMatchInlineSnapshot(
-      `"- Signing in to Acme (acme) failed. The card has "Fix with Instrument" and "Try again". Say why in a line and wait: do not change the app or call connect_app until they press "Fix with Instrument", which sends you a message asking for another way. With no better one, that is the web: \`instrument app new acme --web <the service's site> --force\`, at the service's own web app and not a page an error names, then connect_app."`,
+      `"- Signing in to Acme (acme) failed. The card has "Fix with Instrument" and "Try again". Say why in a line and wait: do not change the app or call connect_app until they press "Fix with Instrument", which sends you a message asking for another way. With no better one, its site can be used instead: \`instrument app new acme --web <the service's site> --force\`, then connect_app with "acme"."`,
     );
   });
 
@@ -448,6 +478,67 @@ describe("the note an app event wakes the chat with", () => {
       - google-docs: No app is "google-docs": no APP.md in Apps/ gives that as its id. Write the app's folder first (\`instrument app new\`), then ask.
       Your reply names each of these as not connected and says what it needs, beside what the card settled; the user has not seen this.
       Nobody typed anything; this note is why you are awake. Tell the user in one line where things stand, and finish what they asked for if it was waiting on this.
+      </instrument-system-note>"
+    `);
+  });
+
+  it("tells an app's further connections as its API and its tools, each by its own name", () => {
+    const ways = [
+      { api: true as const, name: "Asana", slug: "asana.api" },
+      { name: "Garden Planner", slug: "garden-planner.tools" },
+    ];
+    expect(
+      (["connected", "added", "disconnected", "removed"] as const).map(
+        (event) =>
+          appEventModelNote({
+            apps: {},
+            carried: true,
+            events: ways.map((way) => ({ ...way, event })),
+          })
+            .split("\n")
+            .filter((line) => line.startsWith("- "))
+            .join("\n"),
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "- The user signed in to Asana's API (asana.api). It is connected. Use it now: \`instrument app request asana.api GET /path\`. Its account is not named yet: before you reply, ask the service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account asana.api '<account>'\`.
+      - The user signed in to Garden Planner's tools (garden-planner.tools). It is connected. Use it now: \`instrument app tools garden-planner.tools\`, then \`instrument app call\`. Its account is not named yet: before you reply, ask the service who it is signed in as (most have a call for the current user or workspace) and name it after the workspace, else the email or login: \`instrument app account garden-planner.tools '<account>'\`.",
+        "- Asana's API (asana.api) was set up outside this conversation, so your list of apps does not show it. \`instrument app list\` says where it stands.
+      - Garden Planner's tools (garden-planner.tools) was set up outside this conversation, so your list of apps does not show it. \`instrument app list\` says where it stands.",
+        "- Asana's API (asana.api) was disconnected. Its tools and requests will refuse until it is connected again.
+      - Garden Planner's tools (garden-planner.tools) was disconnected. Its tools and requests will refuse until it is connected again.",
+        "- Asana's API (asana.api) was removed, along with its sign-in or key. Set it up again with \`instrument app new\` only if the user asks for it.
+      - Garden Planner's tools (garden-planner.tools) was removed, along with its sign-in or key. Set it up again with \`instrument app new\` only if the user asks for it.",
+      ]
+    `);
+  });
+
+  it("lists an app's further connections after it on another computer", () => {
+    expect(
+      appEventModelNote({
+        apps: {
+          asana: {
+            account: "sam@example.com",
+            connected: true,
+            fingerprint: "a",
+            name: "Asana",
+            ways: {
+              api: { api: true, connected: true },
+              tools: { connected: false },
+            },
+          },
+        },
+        carried: true,
+        events: [],
+        otherComputer: true,
+      }),
+    ).toMatchInlineSnapshot(`
+      "
+      <instrument-system-note>
+      You were last told about apps on another computer. Each computer has its own sign-ins and keys; on this one:
+      - Connected: Asana (asana) as sam@example.com, Asana's API (asana.api). One with no account here is not named on this computer: any account you were told for it is the other computer's.
+      - Not connected here: Asana's tools (asana.tools).
+      It is only so you know: answer what the user wrote.
       </instrument-system-note>"
     `);
   });

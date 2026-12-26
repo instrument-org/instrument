@@ -406,13 +406,15 @@ export {
  */
 export interface WorkspaceAppsConfig {
   connections: AppConnectionStore;
-  /** Take an app's credential, tokens, and connection away, and tell the UI. */
-  disconnect: (slug: string) => Promise<void>;
+  /** Take away an app's keys, tokens and connection on this computer; `disconnectApp` says so. */
+  forget: (slug: string) => Promise<void>;
   /**
    * The app's stored keys, each with the origin it was saved for. The
-   * workspace sends a key only to that origin.
+   * workspace sends a key only to the addresses `keyOrigins` gives for it.
    */
   getCredentials: (slug: string) => Promise<StoredAppKey[]>;
+  /** The slug of every app a key, tokens or a connection is stored for on this computer. */
+  storedFor: () => Promise<string[]>;
   /**
    * Present in the desktop app: backs OAuth MCP apps with the app's encrypted
    * store. Optional so headless and test contexts run without sign-in. The

@@ -17,6 +17,7 @@ import { ChatIdSchema } from "../../schemas/chat-id";
 import { chatFor } from "../../test/helpers/chat-record";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { knowChat } from "../../test/helpers/mock-chat-config";
+import { seedApp } from "../../test/helpers/seed-app";
 import { writeBaseline, writeMessage } from "../../test/helpers/told-history";
 import { currentChatApps } from "../chat-app-changes";
 import {
@@ -246,14 +247,17 @@ describe("app request and the app's guide", () => {
     )._unsafeUnwrap();
   }
 
-  async function connectedApiApp(slug: string) {
+  async function connectedApiApp(
+    slug: string,
+    url = "https://api.unknown.invalid/v1",
+  ) {
     const made = await app([
       "new",
       slug,
       "--name",
       `Guide ${chats}`,
       "--api",
-      "https://api.unknown.invalid/v1",
+      url,
       "--test",
       "/me",
       "--auth",
@@ -637,6 +641,106 @@ describe("app request and the app's guide", () => {
       /^Not sent \(exit 3\): before the first request to "[^"]+", its guide\./,
     );
     expect(one).not.toContain(second);
+  });
+
+  /** An app on its site with an API of its own id beside it, both by names no one has. */
+  async function withFurtherApi(slug: string) {
+    await seedApp(slug, {
+      guide: `The garden ${slug}.`,
+      name: "Plotwise",
+      setup: { type: "web", url: "https://plotwise.example" },
+    });
+    await connectedApiApp(`${slug}.api`);
+  }
+
+  it("hands an app's guide over once however it is reached, and each API's reference by itself", async () => {
+    const slug = `guide-${chats}`;
+    await withFurtherApi(slug);
+
+    const first = await app(["request", slug, "GET", "/me"]);
+    expect(first.exitCode).toBe(3);
+    expect(first.stderr).toContain(`The garden ${slug}.`);
+    expect(first.stderr).toContain(
+      `Its API is at https://api.unknown.invalid/v1: \`instrument app request ${slug} GET /path\``,
+    );
+    expect(await handsOver(slug)).toBe(false);
+
+    await connectedApiApp(`${slug}.reports`, "https://reports.unknown.invalid");
+    const other = await app(["request", `${slug}.reports`, "GET", "/me"]);
+    expect(other.exitCode).toBe(3);
+    expect(other.stderr).not.toContain(`The garden ${slug}.`);
+    expect(other.stderr).toContain(`request ${slug}.reports GET /path`);
+  });
+
+  it("prints the guide as it is stored, so it goes back in unchanged, and the rest on stderr", async () => {
+    const slug = `guide-${chats}`;
+    await withFurtherApi(slug);
+
+    for (const name of [slug, `${slug}.api`]) {
+      const read = await app(["guide", name]);
+      expect(read.stdout).toBe(`The garden ${slug}.\n`);
+      const wrote = await app(["guide", name], {
+        stdin: encodeUtf8ToBytes(read.stdout),
+      });
+      expect(wrote.exitCode).toBe(0);
+      expect((await app(["guide", name])).stdout).toBe(read.stdout);
+    }
+    expect((await app(["guide", slug])).stderr).toBe(
+      `What a request to ${slug}.api takes: \`instrument app guide ${slug}.api\`.\n`,
+    );
+    // Both parts were shown above, so nothing is left to read.
+    expect(await handsOver(slug)).toBe(false);
+  });
+
+  it("hands a script every further API at its first stop, each app's guide once", async () => {
+    const first = `guide-${chats}`;
+    await connectedApiApp(first);
+    await withFurtherApi(`${first}-b`);
+    await connectedApiApp(
+      `${first}-b.reports`,
+      "https://reports.unknown.invalid",
+    );
+
+    const answer = await dispatch(
+      "apps.request",
+      { app: first, method: "GET", path: "/me" },
+      capabilityContexts({ chatId, role: "task", sessionId }, "script")(),
+    );
+
+    const message = "error" in answer ? answer.error.message : "";
+    expect(message).toContain(`--- the guide to "${first}-b.api" ---`);
+    expect(message).toContain(`--- the guide to "${first}-b.reports" ---`);
+    expect(message.split(`The garden ${first}-b.`)).toHaveLength(2);
+  });
+
+  it("tells a script what the service answered an error with", async () => {
+    const slug = `guide-${chats}`;
+    const { slug: id } = await connectedApiApp(slug);
+    await writeAppGuide(id, "# Guide");
+    await app(["guide", slug]);
+    await serviceAnswering((response) => {
+      response.writeHead(404, {
+        "content-type": "application/json",
+        "x-request-id": "r-7",
+      });
+      response.end('{"error":"no such plot"}');
+    });
+
+    const answer = await dispatch(
+      "apps.request",
+      { app: slug, method: "GET", path: "/plots/90" },
+      capabilityContexts({ chatId, role: "chat", sessionId }, "script")(),
+    );
+
+    expect("error" in answer && answer.error).toMatchObject({
+      kind: "failed",
+      message: expect.stringContaining("-> 404"),
+      response: {
+        body: { error: "no such plot" },
+        headers: { "x-request-id": "r-7" },
+        status: 404,
+      },
+    });
   });
 
   it("counts writing the guide as having it", async () => {

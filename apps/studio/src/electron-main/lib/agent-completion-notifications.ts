@@ -27,7 +27,12 @@ import { type HostClient } from "@instrument-org/workspace/workspace-host-protoc
 import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
 import { mainDevicesFolder } from "@/electron-main/lib/main-place";
 import { isAppInFront } from "@/electron-main/windows/app-in-front";
+import {
+  SEND_KEYS_TITLE,
+  sendKeyTitle,
+} from "@instrument-org/shared/key-address-copy";
 import { app, BrowserWindow, Notification, powerMonitor } from "electron";
+import { unique } from "radashi";
 
 import { createChatNotifications } from "./chat-notifications";
 import { followHost } from "./follow-host";
@@ -120,15 +125,8 @@ export function cardNotice(
     return ask.answerable && line ? { buttons: false, line } : undefined;
   }
   if (ask.kind === "sign-in") {
-    const names = ask.apps.map(({ name }) => name);
     return ask.here && ask.answerable
-      ? {
-          buttons: false,
-          line:
-            names.length <= 2
-              ? `Connect ${LIST.format(names)}`
-              : `Connect ${names.length} apps`,
-        }
+      ? { buttons: false, line: signInLine(ask.apps) }
       : undefined;
   }
   if (ask.kind === "pick") {
@@ -161,6 +159,23 @@ export function cardNotice(
         line: `Waiting for you on ${siteOf(ask.page?.url) ?? "this page"}`,
       };
   }
+}
+
+/** What a sign-in card asks for: the apps to connect, or only for keys to go further. */
+function signInLine(apps: Extract<Ask, { kind: "sign-in" }>["apps"]): string {
+  // An app and a further connection of it are a row each, under one name.
+  const names = unique(
+    apps.flatMap(({ hosts, name }) => (hosts === undefined ? [name] : [])),
+  );
+  const [only] = apps;
+  if (names.length === 0 && only?.hosts !== undefined) {
+    return apps.length === 1
+      ? sendKeyTitle({ app: only.name, hosts: only.hosts })
+      : SEND_KEYS_TITLE;
+  }
+  return names.length <= 2
+    ? `Connect ${LIST.format(names)}`
+    : `Connect ${names.length} apps`;
 }
 
 /** The first card this computer can answer, which the chat waits on. */

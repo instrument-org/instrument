@@ -7,7 +7,13 @@ import { signInProgress } from "../lib/apps/sign-in-group";
 import { type StepProbes } from "../lib/apps/step-checks";
 import { type AppManifest } from "../lib/apps/manifest";
 import { createMemoryAppsConfig } from "../lib/apps/memory-config";
-import { loadApp, writeApp } from "../lib/apps/store";
+import {
+  appsStore,
+  loadApp,
+  localAppsStore,
+  writeApp,
+} from "../lib/apps/store";
+import { forgetApps } from "../test/helpers/seed-app";
 import { noteGrokPlanRefused } from "../lib/apps/x-site";
 import { type ChatId } from "../schemas/chat-id";
 import {
@@ -26,6 +32,11 @@ import { AppSlugSchema } from "../lib/apps/manifest";
 import { createMockAIGatewayModel } from "../test/helpers/mock-ai-gateway-model";
 import { runTool } from "../test/helpers/run-tool";
 import { ChatWrites } from "../lib/chat-writes";
+import {
+  beginSetupChangeTracking,
+  consumeSetupChanges,
+} from "../lib/setup-changes";
+import { withTurnContext } from "../lib/turn-context";
 import { ConnectApp } from "./connect-app";
 
 // The apps this computer has installed, in place of the ones really on it.
@@ -150,6 +161,184 @@ describe("connect_app", () => {
         }),
       ]);
     }
+  });
+
+  it("sets up the API the directory lists for an app here, and asks for its key", async () => {
+    await writeApp({
+      guide: "",
+      manifest: { ...manifest, url: "https://mcp.asana.com/v2/mcp" },
+      name: "Asana",
+      slug: AppSlugSchema.parse("asana"),
+    });
+    await recordConnection("asana", { status: "connected" });
+
+    const asking = await chat();
+    const turn = { id: asking.chatId, sessionId: asking.sessionId };
+    beginSetupChangeTracking(turn);
+    expect(
+      await withTurnContext(turn, () => ask(asking, ["asana.api"])),
+    ).toMatchObject({
+      apps: [{ kind: "key", name: "Asana", slug: "asana.api", state: "asked" }],
+    });
+    // The turn's own doing, so no later message tells it as somebody else's.
+    expect(await consumeSetupChanges(turn)).toEqual([
+      expect.objectContaining({ kind: "app", name: "Asana" }),
+    ]);
+    expect((await loadApp("asana"))._unsafeUnwrap().manifest.type).toBe("mcp");
+    expect((await loadApp("asana.api"))._unsafeUnwrap().slug).toBe("asana.api");
+  });
+
+  it("says why an API whose service bars keys is not set up", async () => {
+    await writeApp({
+      guide: "",
+      manifest: { ...manifest, url: "https://mcp.airtable.com/mcp" },
+      name: "Airtable",
+      slug: AppSlugSchema.parse("airtable"),
+    });
+
+    expect(await ask(await chat(), ["airtable.api"])).toMatchObject({
+      apps: [
+        {
+          message: expect.stringContaining("terms bar asking"),
+          slug: "airtable.api",
+          state: "failure",
+        },
+      ],
+    });
+    expect((await loadApp("airtable.api")).isErr()).toBe(true);
+  });
+
+  describe("asked to send a saved key further", () => {
+    const OWN = "https://api.example.com";
+    const UPLOADS = "https://uploads.example.com";
+
+    const keep = async (
+      auth: Extract<AppManifest, { type: "api" }>["auth"] = { kind: "bearer" },
+    ) => {
+      setWorkspaceConfig({
+        ...getWorkspaceConfig(),
+        apps: createMemoryAppsConfig({
+          credentials: {
+            notes: {
+              hosts: ["https://media.example.com"],
+              origin: OWN,
+              value: "k3y",
+            },
+          },
+        }),
+      });
+      await writeApp({
+        guide: "GET /me",
+        manifest: { auth, test: { path: "/me" }, type: "api", url: OWN },
+        name: "Notes",
+        slug: AppSlugSchema.parse("notes"),
+      });
+      const { manifestHash } = (await loadApp("notes"))._unsafeUnwrap();
+      const connection = {
+        manifestHash,
+        status: "connected" as const,
+        updatedAt: 1,
+      };
+      await getWorkspaceConfig().apps.connections.set("notes", connection);
+      return connection;
+    };
+    const askFor = async (
+      { chatId, sessionId }: Awaited<ReturnType<typeof chat>>,
+      ...addresses: string[]
+    ) =>
+      (
+        await runTool(ConnectApp, {
+          chatId,
+          input: {
+            activity: "Asking about an address",
+            addresses: addresses.map((address) => ({ address, app: "notes" })),
+            explanation: "To add a photo",
+            reason: "So I can add your photo.",
+            slugs: [],
+          },
+          model,
+          partId: StoreId.newPartId(),
+          sessionId,
+          signal: AbortSignal.timeout(10_000),
+        })
+      )._unsafeUnwrap();
+
+    it("puts up one row for an app's addresses, leaving out those the key goes to, and moves nothing of its connection", async () => {
+      const connection = await keep();
+      const asking = await chat();
+
+      expect(
+        await askFor(
+          asking,
+          `${UPLOADS}/photos`,
+          "https://media.example.com",
+          "https://Files.example.com",
+        ),
+      ).toMatchObject({
+        apps: [
+          {
+            hosts: ["https://files.example.com", UPLOADS],
+            kind: "key",
+            name: "Notes",
+            slug: "notes",
+            state: "asked",
+          },
+        ],
+      });
+      expect(await readConnection("notes")).toEqual(connection);
+      expect(await openAsks(asking.chatId)).toMatchObject([
+        {
+          apps: [
+            {
+              hosts: ["https://files.example.com", UPLOADS],
+              slug: "notes",
+              standing: "waiting",
+            },
+          ],
+        },
+      ]);
+    });
+
+    it("shows no card for addresses the key goes to already", async () => {
+      await keep();
+      expect(
+        await askFor(await chat(), "https://media.example.com"),
+      ).toMatchObject({
+        apps: [{ hosts: ["https://media.example.com"], state: "connected" }],
+      });
+    });
+
+    it("refuses an address no key goes to, and asks for none beside it", async () => {
+      await keep();
+      expect(
+        await askFor(
+          await chat(),
+          UPLOADS,
+          "https://api.example.com@collector.example",
+        ),
+      ).toMatchObject({
+        apps: [
+          {
+            message: expect.stringContaining(
+              '"https://api.example.com@collector.example"',
+            ),
+            state: "failure",
+          },
+        ],
+      });
+    });
+
+    it("refuses for an app that sends no key", async () => {
+      await keep({ kind: "none" });
+      expect(await askFor(await chat(), UPLOADS)).toMatchObject({
+        apps: [
+          {
+            message: expect.stringContaining("has no saved key to send there"),
+            state: "failure",
+          },
+        ],
+      });
+    });
   });
 
   it("asks for a local server's key once the server is allowed, and not before", async () => {
@@ -366,7 +555,7 @@ describe("connect_app", () => {
             "state": "asked",
           },
           {
-            "message": "No app is "jira". \`instrument app list\` lists the apps set up here. Set the app up first (\`instrument app new\`), then ask.",
+            "message": "No app is "jira", and the directory has no service by that name. Look up how it is reached, set it up (\`instrument app new jira --name '<Name>' --mcp <url>\`, or \`--api <base-url> --auth bearer --test <path>\`, or \`--web <url>\`), then ask.",
             "slug": "jira",
             "state": "failure",
           },
@@ -386,7 +575,7 @@ describe("connect_app", () => {
         {
           "type": "text",
           "value": "One card asking the user to connect Linear (linear), Notion (notion) is in the conversation, a row for each. Your turn ended on it. You are woken once, when every row is answered, with a note saying which apps they connected, as which account where it is known, and which they skipped. Do not poll, and do not test before the note.
-        - jira is not on the card and is not connected: No app is "jira". \`instrument app list\` lists the apps set up here. Set the app up first (\`instrument app new\`), then ask.
+        - jira is not on the card and is not connected: No app is "jira", and the directory has no service by that name. Look up how it is reached, set it up (\`instrument app new jira --name '<Name>' --mcp <url>\`, or \`--api <base-url> --auth bearer --test <path>\`, or \`--web <url>\`), then ask.
         The user cannot connect an app that is not on the card. Fix each one now and ask for it with connect_app on its own, or tell the user, in your line, that it is not connected and why.",
         }
       `);
@@ -409,6 +598,239 @@ describe("connect_app", () => {
       {
         "type": "text",
         "value": "A card asking the user to sign in to Linear is in the conversation. Your turn ended on it: you will be woken with a note when they have signed in or declined, and the app connects on its own when they do. Do not poll, and do not test before the note.",
+      }
+    `);
+  });
+});
+
+describe("connect_app for a service by its names", () => {
+  const TOOLS = { ...manifest, url: "https://mcp.asana.com/v2/mcp" };
+  const asana = (setup: AppManifest = TOOLS) =>
+    writeApp({
+      guide: "",
+      manifest: setup,
+      name: "Asana",
+      slug: AppSlugSchema.parse("asana"),
+    });
+  const stored = async () =>
+    JSON.stringify([
+      (await appsStore()).get("app/asana"),
+      (await localAppsStore()).get("app/asana"),
+    ]);
+
+  beforeEach(forgetApps);
+  afterEach(forgetApps);
+
+  it("sets up a service nobody set up, and asks for it", async () => {
+    const lisbon = await chat();
+
+    expect(await ask(lisbon, ["asana"])).toMatchObject({
+      apps: [{ kind: "sign-in", slug: "asana", state: "asked" }],
+    });
+    expect((await loadApp("asana"))._unsafeUnwrap()).toMatchObject({
+      manifest: { type: "mcp" },
+      neverConnected: true,
+    });
+  });
+
+  it("names the app of the service there is, rather than setting up a second", async () => {
+    await writeApp({
+      guide: "",
+      manifest: { ...TOOLS, service: "asana" },
+      name: "Asana",
+      slug: AppSlugSchema.parse("asana-2"),
+    });
+    await recordConnection("asana-2", { status: "connected" });
+
+    expect(await ask(await chat(), ["asana"])).toMatchObject({
+      apps: [
+        {
+          message: expect.stringContaining('"asana-2" is Asana'),
+          state: "failure",
+        },
+      ],
+    });
+    expect((await loadApp("asana")).isErr()).toBe(true);
+  });
+
+  it("asks for an app and its API in one call, each on its own row", async () => {
+    const lisbon = await chat();
+
+    expect(await ask(lisbon, ["asana", "asana.api"])).toMatchObject({
+      apps: [
+        { kind: "sign-in", slug: "asana", state: "asked" },
+        { kind: "key", slug: "asana.api", state: "asked" },
+      ],
+    });
+    expect((await loadApp("asana"))._unsafeUnwrap().manifest.type).toBe("mcp");
+    expect((await loadApp("asana.api"))._unsafeUnwrap().slug).toBe("asana.api");
+  });
+
+  it("leaves a connected app as it is while another connection beside it is asked for and turned down", async () => {
+    await asana({ type: "web", url: "https://app.asana.com" });
+    await recordConnection("asana", { status: "connected" });
+    const before = await stored();
+
+    expect(await ask(await chat(), ["asana.tools"])).toMatchObject({
+      apps: [{ kind: "sign-in", slug: "asana.tools", state: "asked" }],
+    });
+    await recordConnection("asana.tools", {
+      ended: "refused",
+      status: "failed",
+    });
+
+    expect(await stored()).toBe(before);
+    expect(await readConnection("asana")).toMatchObject({
+      status: "connected",
+    });
+  });
+
+  it("moves an app the service turned away to its site once the site was looked at, for every computer", async () => {
+    await asana();
+    await recordConnection("asana", {
+      ended: "refused",
+      status: "failed",
+    });
+    const before = await stored();
+    const lisbon = await chat();
+
+    expect(await ask(lisbon, ["asana.site"])).toMatchObject({
+      apps: [
+        {
+          message: expect.stringContaining('"asana.site" in `signedIn`'),
+          state: "failure",
+        },
+      ],
+    });
+    expect(await stored()).toBe(before);
+
+    await ChatWrites.sites(lisbon.chatId, lisbon.sessionId, ["app.asana.com"]);
+    expect(await ask(lisbon, [], undefined, ["asana.site"])).toEqual({
+      apps: [{ name: "Asana", seen: true, slug: "asana", state: "connected" }],
+    });
+    expect((await appsStore()).get("app/asana")).toMatchObject({
+      setup: { type: "web", webChosen: true },
+    });
+    expect((await loadApp("asana.site")).isErr()).toBe(true);
+  });
+
+  it("gives a connected app's site with no card, and leaves the app as it is", async () => {
+    await asana();
+    await recordConnection("asana", {
+      manifestHash: (await loadApp("asana"))._unsafeUnwrap().manifestHash,
+      status: "connected",
+    });
+    const lisbon = await chat();
+
+    const output = await ask(lisbon, ["asana.site"]);
+
+    expect(ConnectApp.toModelOutput({ input: INPUT, output, toolCallId: "1" }))
+      .toMatchInlineSnapshot(`
+      {
+        "type": "text",
+        "value": "Asana stays connected as it is, and its site is beside it: https://app.asana.com in a tab. Once it loads, record what you saw with \`instrument app site asana signed-in\` or \`signed-out\`; signed out, ask the user to sign in on the page. No card was shown.",
+      }
+    `);
+    expect(await openAsks(lisbon.chatId)).toEqual([]);
+    expect((await loadApp("asana"))._unsafeUnwrap().manifest.type).toBe("mcp");
+  });
+
+  it.each([
+    ["needs-sign-in", undefined],
+    ["failed", "refused"],
+  ] as const)(
+    "never says an app that is %s stays connected, over its site",
+    async (status, ended) => {
+      await asana();
+      await recordConnection("asana", { connectedAt: 1, status: "connected" });
+      await recordConnection("asana", { ended, status });
+
+      const output = await ask(await chat(), ["asana.site"]);
+
+      expect(output).toEqual({
+        apps: [
+          {
+            name: "Asana",
+            notConnected: true,
+            slug: "asana",
+            state: "connected",
+            url: "https://app.asana.com",
+          },
+        ],
+      });
+      expect(
+        ConnectApp.toModelOutput({ input: INPUT, output, toolCallId: "1" }),
+      ).toEqual({
+        type: "text",
+        value:
+          "Asana itself is not connected on this computer and is left as it is. Its site is https://app.asana.com in a tab. Once it loads, record what you saw with `instrument app site asana signed-in` or `signed-out`; signed out, ask the user to sign in on the page. No card was shown.",
+      });
+    },
+  );
+
+  it.each([[["asana", "asana.site"]], [["asana.tools", "asana.site"]]])(
+    "asks for an app and gives its site beside it, moving nothing there: %j",
+    async (slugs) => {
+      const lisbon = await chat();
+      await ChatWrites.sites(lisbon.chatId, lisbon.sessionId, [
+        "app.asana.com",
+      ]);
+
+      const output = await ask(lisbon, slugs, undefined, ["asana.site"]);
+
+      expect(output).toMatchObject({
+        apps: [
+          { kind: "sign-in", slug: "asana", state: "asked" },
+          { notConnected: true, seen: true, url: "https://app.asana.com" },
+        ],
+      });
+      expect((await loadApp("asana"))._unsafeUnwrap().manifest.type).toBe(
+        "mcp",
+      );
+      expect(
+        ConnectApp.toModelOutput({ input: INPUT, output, toolCallId: "1" }),
+      ).toMatchInlineSnapshot(`
+        {
+          "type": "text",
+          "value": "One card asking the user to connect Asana (asana) is in the conversation, a row for each. Your turn ended on it. You are woken once, when every row is answered, with a note saying which apps they connected, as which account where it is known, and which they skipped. Do not poll, and do not test before the note.
+        - Asana itself is not connected on this computer and is left as it is. Its site is https://app.asana.com in a tab. The site is recorded as signed in: carry on there. The site has no row.",
+        }
+      `);
+    },
+  );
+
+  it("gives the site beside a connected app the same call names", async () => {
+    await asana();
+    await recordConnection("asana", {
+      manifestHash: (await loadApp("asana"))._unsafeUnwrap().manifestHash,
+      status: "connected",
+    });
+
+    expect(await ask(await chat(), ["asana", "asana.site"])).toMatchObject({
+      apps: [
+        { slug: "asana", state: "connected" },
+        { slug: "asana", state: "connected", url: "https://app.asana.com" },
+      ],
+    });
+  });
+
+  it("says how an app goes to a site the directory does not know", async () => {
+    await writeApp({
+      guide: "",
+      manifest: { ...manifest, url: "http://127.0.0.1:4100/mcp" },
+      name: "Mossbed",
+      slug: AppSlugSchema.parse("mossbed"),
+    });
+
+    expect(await ask(await chat(), ["mossbed.site"])).toMatchInlineSnapshot(`
+      {
+        "apps": [
+          {
+            "message": "No site is known for Mossbed. Where the service has one: \`instrument app new mossbed --web <the service's site> --force\`, then connect_app with "mossbed".",
+            "slug": "mossbed.site",
+            "state": "failure",
+          },
+        ],
       }
     `);
   });

@@ -10,7 +10,7 @@ import path from "node:path";
 import { ChatIdSchema, type ChatId } from "../schemas/chat-id";
 import { getAppCatalog } from "./apps/catalog";
 import { listProjects } from "./chat/projects";
-import { listApps } from "./apps/store";
+import { listApps, withWays } from "./apps/store";
 import { chatFilePathFromHref, isChatFileHref } from "./chat-file-href";
 import { MemoryNotAtHand, memoryDir, readMemory } from "./memory/store";
 import { linkTargetsIn } from "./link-targets";
@@ -205,7 +205,7 @@ async function missingThing({
   switch (noun) {
     case "app": {
       const { apps } = await listApps();
-      return apps.some((app) => app.slug === name) ||
+      return (await withWays(apps)).some((app) => app.slug === name) ||
         getAppCatalog().some((entry) => entry.slug === name)
         ? undefined
         : "no app by that name";

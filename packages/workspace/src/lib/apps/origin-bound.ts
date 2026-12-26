@@ -13,6 +13,8 @@ export interface OriginBound<T> {
 
 /** One of an app's stored keys, with the origin it was saved for, and when, where that was recorded. */
 interface StoredAppCredential extends OriginBound<string> {
+  /** Other addresses the user allowed it to go to, beside its origin: those shown where it was given, or allowed since. */
+  hosts?: string[] | undefined;
   savedAt?: number | undefined;
 }
 

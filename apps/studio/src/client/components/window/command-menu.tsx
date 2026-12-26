@@ -9,13 +9,8 @@ import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { RelativeTime } from "@/client/components/relative-time";
 import { chatNotesAtom } from "@/client/atoms/chat-notes";
 import { bookmarkedChatsAtom, keptPathsAtom } from "@/client/bookmarks/store";
-import { createDraftAtom } from "@/client/drafts/store";
 import { InstrumentGlyph } from "@/client/components/wordmark";
 import { AddressMark } from "@/client/components/window/app-chip";
-import { useTabsAtom } from "@/client/components/window/window-tabs";
-import { draftOfTab } from "@/shared/window/tab-model";
-import { newChatHref } from "@/shared/window/window-href";
-import { ulid } from "ulid";
 import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import {
   commandMenuAllTabsAtom,
@@ -185,6 +180,10 @@ import { TabsIcon } from "@phosphor-icons/react/Tabs";
 import { WrenchIcon } from "@phosphor-icons/react/Wrench";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  type AccountFace,
+  AccountIcon,
+} from "@/client/components/window/account-mark";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import {
   type KeyboardEvent,
@@ -422,9 +421,6 @@ export function useCommandMenuRows({
   const bookmarkedChats = useAtomValue(bookmarkedChatsAtom);
   const keptPaths = useAtomValue(keptPathsAtom);
   const bookmarkedUrls = new Set(bookmarkPages.map((page) => page.url));
-  const createDraft = useSetAtom(createDraftAtom);
-  const tabsAtom = useTabsAtom();
-  const store = useStore();
   const picks = useSearchPicks({ enabled: active });
   const showChatGroup = useShowChatGroup();
   const { allTabs, select: selectTab } = useWindowTabs();
@@ -1003,30 +999,13 @@ export function useCommandMenuRows({
       );
     })();
   };
-  // A chat started with the words, as a new tab's box starts one: in a tab
-  // group of its own, sent on the default model. With no default model
-  // yet, the words wait in the new chat's box.
   const startChatItem: Item = {
     icon: <InstrumentGlyph className="size-3.5" />,
     id: "start-chat",
     label: "Start a chat",
     ranges: null,
     run: () => {
-      const createdAt = Date.now();
-      const id = ulid();
-      createDraft({ createdAt, id, updatedAt: createdAt, words });
-      openScreen(newChatHref(id), "newGroup");
-      const tab = store
-        .get(tabsAtom)
-        .tabs.find((each) => draftOfTab(each) === id);
-      const modelURI = shell.defaultModelURI;
-      if (tab !== undefined && modelURI !== undefined) {
-        shell.startChat(
-          id,
-          { modelChoice: shell.defaultModelChoice, modelURI, prompt: words },
-          tab.id,
-        );
-      }
+      shell.startChatWith(words);
     },
     type: "item",
   };
@@ -1580,12 +1559,19 @@ export function useCommandMenuRows({
 
   function appItem(
     slug: string,
-    app: { icon?: string | undefined; name: string; site: string | undefined },
+    app: {
+      face?: AccountFace | undefined;
+      icon?: string | undefined;
+      name: string;
+      site: string | undefined;
+    },
     ranges: null | number[],
   ): Item {
     return {
       icon: (
-        <AppIcon icon={app.icon} name={app.name} site={app.site} size="sm" />
+        <AccountIcon face={app.face}>
+          <AppIcon icon={app.icon} name={app.name} site={app.site} size="sm" />
+        </AccountIcon>
       ),
       id: `app:${slug}`,
       label: app.name,

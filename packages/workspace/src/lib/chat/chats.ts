@@ -14,6 +14,7 @@ import { isTypedByUser } from "../typed-by-user";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { ChatReads } from "../chat-reads";
+import { splitWay } from "../apps/app-ways";
 import { listApps } from "../apps/store";
 import { ChatWrites } from "../chat-writes";
 import { cappedTitle } from "../folder-name";
@@ -797,7 +798,7 @@ async function chatFor(
 
   const { sent } = digest;
   const made = {
-    apps: unique(knownAmong(digest.calledApps, shared.knownApps)),
+    apps: knownAmong(digest.calledApps, shared.knownApps),
     files: digest.madeFiles,
     sites: await sitesHeld(chatId, [session.id, ...digest.tasks]),
   };
@@ -1244,9 +1245,13 @@ function hasWords(message: SessionMessage.WithParts): boolean {
   );
 }
 
-/** The slugs among `slugs` that name an app the workspace has, when it has any. */
+/**
+ * The apps `slugs` name, each once, a further way counting as its app: those
+ * the workspace has, when it has any.
+ */
 function knownAmong(slugs: string[], known: Set<string>): string[] {
-  return known.size === 0 ? slugs : slugs.filter((slug) => known.has(slug));
+  const apps = unique(slugs.map((slug) => splitWay(slug).app));
+  return known.size === 0 ? apps : apps.filter((slug) => known.has(slug));
 }
 
 /**

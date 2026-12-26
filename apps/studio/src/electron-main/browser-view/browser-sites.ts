@@ -1,5 +1,6 @@
 import {
   type BrowserSite,
+  splitWay,
   type UsedAddress,
 } from "@instrument-org/workspace/electron";
 import fs from "node:fs";
@@ -100,13 +101,20 @@ async function siteDataOrigins(
   ];
 }
 
-/** The workspace's own apps by the address each reaches; a server or a command that runs here reaches none. */
+/**
+ * The workspace's own apps by each address it is reached at, its further
+ * ways' included; a server or a command that runs here reaches none.
+ */
 async function appAddresses(): Promise<SiteReads["apps"]> {
-  const { apps } = await hostClient().internal.appStore.listApps();
-  return apps.flatMap(({ manifest, slug }) =>
+  const { appStore } = hostClient().internal;
+  const [{ apps }, ways] = await Promise.all([
+    appStore.listApps(),
+    appStore.listWays(),
+  ]);
+  return [...apps, ...ways].flatMap(({ manifest, slug }) =>
     manifest.type === "mcp-local" || manifest.type === "cli"
       ? []
-      : [{ slug, url: manifest.url }],
+      : [{ slug: splitWay(slug).app, url: manifest.url }],
   );
 }
 

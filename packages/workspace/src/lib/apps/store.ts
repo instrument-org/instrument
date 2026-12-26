@@ -23,7 +23,11 @@ import {
   isOwnSetupKey,
   unusedAppName,
 } from "./app-file";
-import { type AppCatalogEntry, catalogEntryForApp } from "./catalog";
+import {
+  type AppCatalogEntry,
+  catalogApiAt,
+  catalogEntryForApp,
+} from "./catalog";
 import {
   type AppManifest,
   AppManifestSchema,
@@ -32,6 +36,7 @@ import {
   AppSlugSchema,
 } from "./manifest";
 import { isXApp } from "./x-site";
+import { ownWayId, splitWay, waySlug, wayTakes } from "./app-ways";
 
 /**
  * The workspace's apps: the `apps` synced store (`docs/architecture/synced-stores.md`),
@@ -40,6 +45,12 @@ import { isXApp } from "./x-site";
  * manifest, with every key this build does not read kept beside it) and its
  * guide; its own icon, when it has one, is a key of its own, `icon/<slug>`,
  * so a change to the guide never writes the icon's bytes again.
+ *
+ * A further way of the app (`app-ways.ts`) is a key of its own too,
+ * `way/<slug>.<id>`, whose value is its setup: the app's key is never written
+ * for one, so a build that reads no ways, and rewrites the app's key whole,
+ * leaves them as they are. Every read and write here takes a way's name as it
+ * takes an app's slug, and answers it as an app under the app's name.
  *
  * The slug is the app's identity, since the credential store and the
  * connection record are keyed by it. Nothing writes an app but the
@@ -58,7 +69,11 @@ import { isXApp } from "./x-site";
 const APPS_DOMAIN = "apps";
 
 const APP_PREFIX = "app/";
+const WAY_PREFIX = "way/";
 const ICON_PREFIX = "icon/";
+/** How the person tells one account from another (`account-look.ts`): its name and mark, and the mark's picture in a key of its own. */
+export const ACCOUNT_LOOK_PREFIX = "account/";
+export const ACCOUNT_PICTURE_PREFIX = "account-picture/";
 const SIGN_IN_PREFIX = "sign-in/";
 const TO_SET_UP_PREFIX = "to-set-up/";
 /**
@@ -68,6 +83,13 @@ const TO_SET_UP_PREFIX = "to-set-up/";
  * a build that rewrites the app's own key never drops it.
  */
 const CONNECTED_PREFIX = "connected/";
+/**
+ * In this computer's own store alone. `forgot/<slug>`: when the removal of
+ * an app that this computer last dealt with was made, so each is dealt with
+ * once. The other key says it has looked for removals before.
+ */
+const FORGOT_PREFIX = "forgot/";
+const LOOKED_FOR_REMOVED_KEY = "looked-for-removed";
 
 /**
  * An app's value in the store. Loose, so a field a newer build adds goes
@@ -81,6 +103,11 @@ const AppValueSchema = z.looseObject({
 });
 
 type AppValue = z.output<typeof AppValueSchema>;
+
+/** A further way's value: its setup alone. Its name, service and guide are its app's. */
+const WayValueSchema = z.looseObject({
+  setup: z.record(z.string(), z.unknown()).default({}),
+});
 
 const AppIconValueSchema = z.object({
   /** The icon's bytes, base64. */
@@ -104,6 +131,7 @@ export interface AppInfo {
   manifestHash: string;
   /** What the person calls it. */
   name: string;
+  /** The app's own slug, or the app's with one of its ways (`app-ways.ts`). */
   slug: AppSlug;
 }
 
@@ -151,17 +179,53 @@ export function localAppsStore(): Promise<SyncedStore> {
   return store;
 }
 
+/** The two stores an app can be in. */
+export interface AppStores {
+  local: SyncedStore;
+  workspace: SyncedStore;
+}
+
+export async function appStores(): Promise<AppStores> {
+  return { local: await localAppsStore(), workspace: await appsStore() };
+}
+
+/**
+ * Whether one of the stores has the app, or the way of one. A way written
+ * before its app was last taken out of the workspace does not count: it was
+ * the removed app's, left there by a build that knows no ways, and is not
+ * the way of an app set up under that slug since.
+ */
+function holds(
+  store: SyncedStore,
+  { workspace }: AppStores,
+  slug: string,
+): boolean {
+  const key = appKey(slug);
+  if (store.get(key) === undefined) {
+    return false;
+  }
+  const { app, way } = splitWay(slug);
+  const removed =
+    way === undefined ? undefined : workspace.deletedAt(appKey(app));
+  const changed = store.changedAt(key);
+  return removed === undefined || changed === undefined || changed > removed;
+}
+
 /**
  * The store that has the app: the workspace's, or this computer's own while
  * the app has not connected.
  */
+export function holding(
+  stores: AppStores,
+  slug: string,
+): SyncedStore | undefined {
+  return [stores.workspace, stores.local].find((store) =>
+    holds(store, stores, slug),
+  );
+}
+
 async function storeHolding(slug: AppSlug): Promise<SyncedStore | undefined> {
-  const workspace = await appsStore();
-  if (workspace.get(appKey(slug)) !== undefined) {
-    return workspace;
-  }
-  const local = await localAppsStore();
-  return local.get(appKey(slug)) === undefined ? undefined : local;
+  return holding(await appStores(), slug);
 }
 
 /** Whether the app is this computer's alone, set up here and not connected yet. */
@@ -192,14 +256,132 @@ function appValueOf(value: unknown): AppValue | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
-/** An app's key in the store. */
-export function appKey(slug: AppSlug): string {
-  return `${APP_PREFIX}${slug}`;
+/** An app's key in the store, or its way's where the slug names one. */
+export function appKey(slug: string): string {
+  return `${splitWay(slug).way === undefined ? APP_PREFIX : WAY_PREFIX}${slug}`;
+}
+
+/**
+ * What a store has for an app, or for one of its further ways as if it were
+ * an app: the app's name, service and guide, and the way's own setup.
+ * Nothing for a way whose app is not there, or whose app's own setup is that
+ * way (an earlier build moved the app onto it).
+ */
+function valueIn(
+  stores: AppStores,
+  store: SyncedStore | undefined,
+  slug: string,
+): AppValue | undefined {
+  if (store === undefined || !holds(store, stores, slug)) {
+    return undefined;
+  }
+  const raw = store.get(appKey(slug));
+  const { app, way } = splitWay(slug);
+  if (way === undefined) {
+    return appValueOf(raw);
+  }
+  const base = valueIn(stores, holding(stores, app), app);
+  const found = WayValueSchema.safeParse(raw);
+  if (
+    base === undefined ||
+    !found.success ||
+    ownWayId(base.setup) === way ||
+    !wayTakes(way, found.data.setup)
+  ) {
+    return undefined;
+  }
+  return {
+    ...found.data,
+    guide: base.guide,
+    name: base.name,
+    setup: { ...found.data.setup, ...serviceOf(base) },
+  };
+}
+
+/** The service an app's setup names, which its ways are of too. */
+function serviceOf({ setup }: AppValue): { service?: unknown } {
+  return setup.service === undefined ? {} : { service: setup.service };
+}
+
+/**
+ * The writes that make `value` what a store has for an app, or for one of
+ * its further ways, whose app's key they leave alone.
+ */
+function setOps(
+  stores: AppStores,
+  store: SyncedStore,
+  slug: string,
+  value: AppValue,
+): SyncedOp[] {
+  const key = appKey(slug);
+  const { app, way } = splitWay(slug);
+  if (way !== undefined) {
+    const base = valueIn(stores, holding(stores, app), app);
+    const { guide: _guide, name: _name, setup, ...others } = value;
+    const isOfApp = base !== undefined && setup.service === base.setup.service;
+    return wayOps(stores, store, slug, {
+      ...others,
+      setup: isOfApp ? omit(setup, ["service"]) : setup,
+    });
+  }
+  // A way the app's own setup is on is nothing any build reads beside it.
+  const own = ownWayId(value.setup);
+  return [
+    { key, t: "set", value },
+    ...(own === undefined ? [] : dropOps(store, `${slug}.${own}`)),
+  ];
+}
+
+/**
+ * The writes that make a way's value so, stamped to count after its app was
+ * last taken out of the workspace, by any computer's clock (`holds`). Where
+ * the store still has the way of the app that was removed, that goes first:
+ * a value that happens to be the same would otherwise write nothing, and the
+ * way would stay hidden.
+ */
+function wayOps(
+  stores: AppStores,
+  store: SyncedStore,
+  slug: string,
+  value: unknown,
+): SyncedOp[] {
+  const key = appKey(slug);
+  const leftBehind = holds(store, stores, slug) ? [] : dropOps(store, slug);
+  const removed = stores.workspace
+    .deletedAt(appKey(splitWay(slug).app))
+    ?.getTime();
+  const changed = store.changedAt(key)?.getTime();
+  return [
+    ...leftBehind,
+    {
+      at: Math.max(
+        Date.now(),
+        ...(removed === undefined ? [] : [removed + 1]),
+        ...(changed === undefined ? [] : [changed + leftBehind.length + 1]),
+      ),
+      key,
+      t: "set",
+      value,
+    },
+  ];
+}
+
+/**
+ * The delete of a way nothing reads, stamped just past what it deletes: a
+ * way another computer has written under the name since, which this one has
+ * yet to read, stays.
+ */
+function dropOps(store: SyncedStore, slug: string): SyncedOp[] {
+  const key = appKey(slug);
+  const changed = store.changedAt(key);
+  return changed === undefined || store.get(key) === undefined
+    ? []
+    : [{ at: changed.getTime() + 1, key, t: "del" }];
 }
 
 /** An app's icon's key in the store. */
 function appIconKey(slug: AppSlug): string {
-  return `${ICON_PREFIX}${slug}`;
+  return `${ICON_PREFIX}${splitWay(slug).app}`;
 }
 
 /** What the store holds for an app, read the way an `APP.md` was. */
@@ -241,21 +423,17 @@ export async function listApps(): Promise<{
   apps: AppInfo[];
   invalid: { message: string; slug: string }[];
 }> {
-  const workspace = await appsStore();
-  const local = await localAppsStore();
+  const stores = await appStores();
+  const { local, workspace } = stores;
   const apps: AppInfo[] = [];
   const invalid: { message: string; slug: string }[] = [];
-  const entries = [
-    ...[...workspace.entries(APP_PREFIX)].map(
-      ([key, raw]) => [key, raw, false] as const,
-    ),
-    // One the workspace has too, set up on another computer meanwhile, is
-    // the workspace's.
-    ...[...local.entries(APP_PREFIX)].flatMap(([key, raw]) =>
-      workspace.get(key) === undefined ? [[key, raw, true] as const] : [],
-    ),
-  ];
-  for (const [key, raw, isLocal] of entries) {
+  // One the workspace has too, set up on another computer meanwhile, is the
+  // workspace's.
+  const entries = new Map([
+    ...local.entries(APP_PREFIX),
+    ...workspace.entries(APP_PREFIX),
+  ]);
+  for (const [key, raw] of entries) {
     const slug = key.slice(APP_PREFIX.length);
     const value = appValueOf(raw);
     if (!value) {
@@ -264,13 +442,7 @@ export async function listApps(): Promise<{
     }
     const read = readValue(slug, value);
     if (read.kind === "app") {
-      apps.push({
-        ...appInfoOf(value.name, read.app),
-        ...(isLocal && { local: true as const }),
-        ...((isLocal || !hasConnected(workspace, slug)) && {
-          neverConnected: true as const,
-        }),
-      });
+      apps.push(appInfoOf(stores, value.name, read.app));
     } else if (read.kind === "invalid") {
       invalid.push({ message: read.message, slug });
     }
@@ -281,6 +453,58 @@ export async function listApps(): Promise<{
     ),
     invalid: invalid.toSorted((a, b) => a.slug.localeCompare(b.slug)),
   };
+}
+
+/** The name of every way either store has, readable or not. */
+function wayNames({ local, workspace }: AppStores): string[] {
+  const keys = [workspace, local].flatMap((store) => [
+    ...store.entries(WAY_PREFIX).keys(),
+  ]);
+  return [...new Set(keys)]
+    .map((key) => key.slice(WAY_PREFIX.length))
+    .toSorted();
+}
+
+/** An app's further ways, each as an app is listed, of those `named`. */
+function waysOf(stores: AppStores, app: string, named: string[]): AppInfo[] {
+  return named.flatMap((name) => {
+    if (splitWay(name).app !== app) {
+      return [];
+    }
+    const value = valueIn(stores, holding(stores, name), name);
+    const read = value && readValue(name, value);
+    return read?.kind === "app"
+      ? [appInfoOf(stores, value?.name ?? app, read.app)]
+      : [];
+  });
+}
+
+/** The apps, each followed by its further ways: everything that connects on its own. */
+export async function withWays(apps: readonly AppInfo[]): Promise<AppInfo[]> {
+  const stores = await appStores();
+  const named = wayNames(stores);
+  return apps.flatMap((app) => [app, ...waysOf(stores, app.slug, named)]);
+}
+
+/** Each app's further ways, by its slug, out of a list with both (`withWays`). */
+export function waysByApp(apps: readonly AppInfo[]): Map<string, AppInfo[]> {
+  const ways = new Map<string, AppInfo[]>();
+  for (const each of apps) {
+    const { app, way } = splitWay(each.slug);
+    if (way !== undefined) {
+      ways.set(app, [...(ways.get(app) ?? []), each]);
+    }
+  }
+  return ways;
+}
+
+/** Every further way of every app. */
+export async function listWays(): Promise<AppInfo[]> {
+  const stores = await appStores();
+  const named = wayNames(stores);
+  return [...new Set(named.map((name) => splitWay(name).app))].flatMap((app) =>
+    waysOf(stores, app, named),
+  );
 }
 
 /**
@@ -305,19 +529,28 @@ function hasConnected(workspace: SyncedStore, slug: string): boolean {
 
 /** Records that the app has connected or was added, once: what keeps it listed should its sign-in lapse everywhere later. */
 export async function markConnected(slug: AppSlug): Promise<void> {
-  const key = `${CONNECTED_PREFIX}${slug}`;
   await writeApps((store) => ({
-    // Only for an app the workspace has: one kept here alone has nothing
-    // to mark yet.
-    ops:
-      store.get(key) === undefined && store.get(appKey(slug)) !== undefined
-        ? [{ key, t: "set" as const, value: { at: Date.now() } }]
-        : [],
+    ops: connectedMark(store, slug),
     result: undefined,
   }));
 }
 
-/** One app by its id. */
+/**
+ * The write that marks an app as having connected, where nothing has yet and
+ * the workspace has the app: one kept here alone has nothing to mark.
+ */
+function connectedMark(store: SyncedStore, slug: AppSlug): SyncedOp[] {
+  const { app } = splitWay(slug);
+  const key = `${CONNECTED_PREFIX}${app}`;
+  return store.get(key) === undefined && store.get(appKey(app)) !== undefined
+    ? [{ key, t: "set", value: { at: Date.now() } }]
+    : [];
+}
+
+/**
+ * One app by its id, or one of its further ways by its name. The name of the
+ * way the app's own setup is on is the app.
+ */
 export async function loadApp(
   rawSlug: string,
 ): Promise<Result<AppInfo, AppLoadError>> {
@@ -329,25 +562,26 @@ export async function loadApp(
     });
   }
   const slug = slugResult.data;
-  const store = await storeHolding(slug);
-  const value = appValueOf(store?.get(appKey(slug)));
+  const stores = await appStores();
+  const { app, way } = splitWay(slug);
+  const base =
+    way === undefined ? undefined : valueIn(stores, holding(stores, app), app);
+  if (base !== undefined && ownWayId(base.setup) === way) {
+    return loadApp(app);
+  }
+  const value = valueIn(stores, holding(stores, slug), slug);
   if (!value) {
     return err({
-      message: `No app is "${slug}". \`${APP_COMMAND.name} list\` lists the apps set up here.`,
+      message:
+        base === undefined
+          ? `No app is "${slug}". \`${APP_COMMAND.name} list\` lists the apps set up here.`
+          : `"${app}" has no ${way === "api" ? "API" : way === "tools" ? "tools" : `"${slug}"`} set up.`,
       reason: "not-found",
     });
   }
   const read = readValue(slug, value);
-  const workspace = await appsStore();
-  const isLocal = store !== workspace;
   return read.kind === "app"
-    ? ok({
-        ...appInfoOf(value.name, read.app),
-        ...(isLocal && { local: true as const }),
-        ...((isLocal || !hasConnected(workspace, slug)) && {
-          neverConnected: true as const,
-        }),
-      })
+    ? ok(appInfoOf(stores, value.name, read.app))
     : err({
         message:
           read.kind === "invalid" ? read.message : `"${slug}" is not an app.`,
@@ -355,10 +589,23 @@ export async function loadApp(
       });
 }
 
-/** The app's guide, or nothing where it has none. */
+/** What `guideSkeleton` says of an app on a site or a command alone. */
+const NO_CALL_REACHES_IT = ` No \`${APP_COMMAND.name}\` call or request reaches it.`;
+
+/**
+ * The app's guide, or nothing where it has none: one for the app, whichever
+ * of its ways is named. What a further API's requests take is the
+ * directory's to say beside it (`wayReference`), and calls do reach an app
+ * with a further way, whatever its guide was first written to say.
+ */
 export async function readAppGuide(slug: AppSlug): Promise<null | string> {
-  const value = appValueOf((await storeHolding(slug))?.get(appKey(slug)));
-  const guide = value?.guide.trim() ?? "";
+  const { app } = splitWay(slug);
+  const stores = await appStores();
+  const stored = valueIn(stores, holding(stores, app), app)?.guide.trim() ?? "";
+  const guide =
+    waysOf(stores, app, wayNames(stores)).length === 0
+      ? stored
+      : stored.replace(NO_CALL_REACHES_IT, "");
   return guide === "" ? null : `${guide}\n`;
 }
 
@@ -369,29 +616,26 @@ export async function readAppGuide(slug: AppSlug): Promise<null | string> {
 export async function readAppSetup(
   slug: AppSlug,
 ): Promise<Record<string, unknown> | undefined> {
-  return appValueOf((await storeHolding(slug))?.get(appKey(slug)))?.setup;
+  const stores = await appStores();
+  return valueIn(stores, holding(stores, slug), slug)?.setup;
 }
 
-/** Writes the app's guide, keeping everything else about it. */
-export async function writeAppGuide(slug: AppSlug, guide: string) {
+/** Writes the app's guide, whichever of its ways is named, keeping everything else about it. */
+export async function writeAppGuide(named: AppSlug, guide: string) {
+  const slug = splitWay(named).app;
+  const stores = await appStores();
   await writeApps(
     (store) => {
-      const value = appValueOf(store.get(appKey(slug)));
+      const value = valueIn(stores, store, slug);
       if (!value) {
         throw new Error(`No app is "${slug}", so there is no guide to write.`);
       }
       return {
-        ops: [
-          {
-            key: appKey(slug),
-            t: "set",
-            value: { ...value, guide: guide.trim() },
-          },
-        ],
+        ops: setOps(stores, store, slug, { ...value, guide: guide.trim() }),
         result: undefined,
       };
     },
-    await storeHolding(slug),
+    holding(stores, slug),
   );
 }
 
@@ -404,9 +648,10 @@ export async function writeAppSetup(
   slug: AppSlug,
   setup: Record<string, unknown>,
 ): Promise<AppManifest> {
+  const stores = await appStores();
   return writeApps(
     (store) => {
-      const value = appValueOf(store.get(appKey(slug)));
+      const value = valueIn(stores, store, slug);
       if (!value) {
         throw new Error(`No app is "${slug}", so there is no setup to write.`);
       }
@@ -419,18 +664,18 @@ export async function writeAppSetup(
           read.kind === "invalid" ? read.message : "the setup names no app.",
         );
       }
+      requireWayTakes(slug, read.app.manifest);
       return {
-        ops: [
-          {
-            key: appKey(slug),
-            t: "set",
-            value: appValue({ app: read.app, kept: value, name: value.name }),
-          },
-        ],
+        ops: setOps(
+          stores,
+          store,
+          slug,
+          appValue({ app: read.app, kept: value, name: value.name }),
+        ),
         result: read.app.manifest,
       };
     },
-    await storeHolding(slug),
+    holding(stores, slug),
   );
 }
 
@@ -495,7 +740,7 @@ export function guideSkeleton(
       (surface) =>
         surface.format === "cli" && surface.name === manifest.command,
     )?.limits;
-    return `${entry ? `${entry.description}\n\n` : ""}Worked through the \`${manifest.command}\` command on this computer, run in bash: \`${manifest.command} help\` lists what it can do. No \`${APP_COMMAND.name}\` call or request reaches it.${limits ? `\n\n${limits}` : ""}\n`;
+    return `${entry ? `${entry.description}\n\n` : ""}Worked through the \`${manifest.command}\` command on this computer, run in bash: \`${manifest.command} help\` lists what it can do.${NO_CALL_REACHES_IT}${limits ? `\n\n${limits}` : ""}\n`;
   }
   const ownHome =
     "home" in manifest && manifest.home !== undefined
@@ -510,7 +755,7 @@ export function guideSkeleton(
         : isXApp(manifest)
           ? `Worked on the web at ${manifest.url}, where the user signs in in ${APP_NAME}'s browser, and searched with ${APP_NAME}'s own X tools on the user's Grok subscription: \`${APP_COMMAND.name} tools ${slug}\` lists them, \`${APP_COMMAND.name} call ${slug} search '{"query": "..."}'\` runs one.`
           : manifest.type === "web"
-            ? `Worked on the web at ${manifest.url}, where the user signs in in ${APP_NAME}'s browser: a task opens the site in a tab and works there. No \`${APP_COMMAND.name}\` call or request reaches it.`
+            ? `Worked on the web at ${manifest.url}, where the user signs in in ${APP_NAME}'s browser: a task opens the site in a tab and works there.${NO_CALL_REACHES_IT}`
             : `Reached through its MCP server at ${manifest.url}: ${tools}${ownHome}`;
     const limits =
       manifest.type === "mcp"
@@ -523,7 +768,7 @@ export function guideSkeleton(
         : undefined;
     return `${entry ? `${entry.description}\n\n` : ""}${reach}${limits ? `\n\n${limits}` : ""}\n`;
   }
-  const guide = entry?.apiGuide;
+  const guide = (entry && catalogApiAt(entry, manifest.url)) ?? entry?.apiGuide;
   return `${entry?.description ?? GUIDE_PROMPTS.purpose}\n\nReached through its API at ${manifest.url}: \`${APP_COMMAND.name} request <slug> GET /path\`, a body after the path: \`POST /path '<json>'\`.${ownHome}\n\n## Endpoints\n\n${guide?.endpoints ?? GUIDE_PROMPTS.endpoints}\n\n## Conventions\n\n${guide?.conventions ?? GUIDE_PROMPTS.conventions}\n`;
 }
 
@@ -578,9 +823,10 @@ export const APP_NAME_MAX_LENGTH = 120;
  * setup, guide, account and connection. Only an app the directory has no
  * entry for can be renamed; one it has (Gmail) keeps the directory's name,
  * and its accounts are told apart by their names (`setAppAccount`). Refuses
- * an empty name and one another app already has. Answers the name written.
+ * an empty name and one another app already has. Answers the name written. A
+ * way has its app's name, so naming one renames the app.
  */
-export async function renameApp(slug: AppSlug, raw: string): Promise<string> {
+export async function renameApp(named: AppSlug, raw: string): Promise<string> {
   const name = raw
     // eslint-disable-next-line no-control-regex -- control characters are what the pattern replaces
     .replaceAll(/[\u0000-\u001F\u007F]/g, " ")
@@ -594,16 +840,15 @@ export async function renameApp(slug: AppSlug, raw: string): Promise<string> {
       `An app’s name can be at most ${APP_NAME_MAX_LENGTH.toString()} characters.`,
     );
   }
-  const app = await requireApp(slug);
-  const entry = catalogEntryForApp(slug, app.manifest);
+  const { manifest, slug } = await requireApp(splitWay(named).app);
+  const entry = catalogEntryForApp(slug, manifest);
   if (entry !== undefined) {
     throw new AppRenameRefused(
       `${slug} is ${entry.name} from the app directory, which keeps the directory's name. Two apps of one service are told apart by their accounts: \`${APP_COMMAND.name} account ${slug} '<account>'\`.`,
     );
   }
-  const workspace = await appsStore();
-  const local = await localAppsStore();
-  const others = [workspace, local].flatMap((store) =>
+  const stores = await appStores();
+  const others = [stores.workspace, stores.local].flatMap((store) =>
     [...store.entries(APP_PREFIX)].flatMap(([key, value]) =>
       key === appKey(slug) ? [] : [appValueOf(value)?.name ?? ""],
     ),
@@ -621,11 +866,11 @@ export async function renameApp(slug: AppSlug, raw: string): Promise<string> {
         ops:
           value.name === name
             ? []
-            : [{ key: appKey(slug), t: "set", value: { ...value, name } }],
+            : setOps(stores, store, slug, { ...value, name }),
         result: undefined,
       };
     },
-    await storeHolding(slug),
+    holding(stores, slug),
   );
   return name;
 }
@@ -674,17 +919,34 @@ export async function writeApp({
   slug: AppSlug;
 }): Promise<string> {
   // An app already in the workspace's store is written there; a new one
-  // waits in this computer's own until it connects.
-  const workspace = await appsStore();
-  const local = await localAppsStore();
-  const into = workspace.get(appKey(slug)) === undefined ? local : workspace;
+  // waits in this computer's own until it connects, and so does a new way,
+  // whether or not its app has.
+  const stores = await appStores();
+  const { local, workspace } = stores;
+  const { app: baseSlug, way } = splitWay(slug);
+  const base =
+    way === undefined
+      ? undefined
+      : valueIn(stores, holding(stores, baseSlug), baseSlug);
+  if (way !== undefined) {
+    if (base === undefined) {
+      throw new Error(
+        `No app is "${baseSlug}", so there is none to add a way to.`,
+      );
+    }
+    if (ownWayId(base.setup) === way) {
+      throw new Error(`"${slug}" is how "${baseSlug}" itself is set up.`);
+    }
+    requireWayTakes(slug, manifest);
+  }
+  const into = holding(stores, slug) ?? local;
   const other = into === local ? workspace : local;
   const takenElsewhere = [...other.entries(APP_PREFIX)].flatMap(
     ([key, value]) =>
       key === appKey(slug) ? [] : [appValueOf(value)?.name ?? ""],
   );
   return writeApps((store) => {
-    const here = appValueOf(store.get(appKey(slug)));
+    const here = valueIn(stores, store, slug);
     // Keys of the old setup this build reads are the new manifest's to say,
     // so one it leaves out goes; the rest stay as they were.
     const kept = Object.fromEntries(
@@ -696,56 +958,166 @@ export async function writeApp({
         key === appKey(slug) ? [] : [appValueOf(value)?.name ?? ""],
       ),
     ];
-    const named = here?.name ?? unusedAppName(name, taken);
+    const named = here?.name ?? base?.name ?? unusedAppName(name, taken);
     const keptGuide = here === undefined || replacesGuide ? "" : here.guide;
     return {
-      ops: [
-        {
-          key: appKey(slug),
-          t: "set",
-          value: appValue({
-            app: {
-              guide: keptGuide || guide,
-              id: slug,
-              manifest,
-              ...(Object.keys(kept).length > 0 ? { others: kept } : {}),
-            },
-            ...(here ? { kept: here } : {}),
-            name: named,
-          }),
-        },
-      ],
+      ops: setOps(
+        stores,
+        store,
+        slug,
+        appValue({
+          app: {
+            guide: keptGuide || guide,
+            id: slug,
+            manifest,
+            ...(Object.keys(kept).length > 0 ? { others: kept } : {}),
+          },
+          ...(here ? { kept: here } : {}),
+          name: named,
+        }),
+      ),
       result: named,
     };
   }, into);
 }
 
 /**
- * Takes the app, its icon and every computer's sign-in for it out of the
- * workspace's store, and out of this computer's own.
+ * Takes the app, its icon, its ways and every computer's sign-in for each
+ * out of the workspace's store, and out of this computer's own; for a way,
+ * that way and its sign-ins alone.
  */
 export async function removeApp(slug: AppSlug): Promise<void> {
-  await writeApps((store) => ({
+  const { app, way } = splitWay(slug);
+  const isGone = (name: string) =>
+    name === slug || (way === undefined && splitWay(name).app === app);
+  const removes = (store: SyncedStore) => ({
     ops: [
-      { key: appKey(slug), t: "del" },
-      { key: appIconKey(slug), t: "del" },
-      { key: `${CONNECTED_PREFIX}${slug}`, t: "del" },
-      ...[...store.entries(SIGN_IN_PREFIX)].flatMap(([key]) =>
-        key.endsWith(`/${slug}`) ? [{ key, t: "del" as const }] : [],
+      { key: appKey(slug), t: "del" as const },
+      ...(way === undefined
+        ? [
+            { key: appIconKey(slug), t: "del" as const },
+            { key: `${CONNECTED_PREFIX}${slug}`, t: "del" as const },
+            { key: `${ACCOUNT_LOOK_PREFIX}${slug}`, t: "del" as const },
+            { key: `${ACCOUNT_PICTURE_PREFIX}${slug}`, t: "del" as const },
+          ]
+        : []),
+      ...[...store.entries().keys()].flatMap((key) =>
+        (key.startsWith(WAY_PREFIX) && isGone(key.slice(WAY_PREFIX.length))) ||
+        (key.startsWith(SIGN_IN_PREFIX) &&
+          isGone(key.slice(key.lastIndexOf("/") + 1)))
+          ? [{ key, t: "del" as const }]
+          : [],
       ),
     ],
     result: undefined,
-  }));
+  });
+  await writeApps(removes);
+  await writeApps(removes, await localAppsStore());
+}
+
+/**
+ * Deletes the ways of apps taken out of the workspace that are still in a
+ * store, which nothing reads: those a build that knows no ways leaves there
+ * (`holds`), and those written since by a computer that had not heard their
+ * app was gone, which the app would have again once it is set up again.
+ */
+export async function dropWaysLeftBehind(): Promise<void> {
+  const stores = await appStores();
+  for (const store of [stores.workspace, stores.local]) {
+    await writeApps(
+      () => ({
+        ops: [...store.entries(WAY_PREFIX).keys()].flatMap((key) => {
+          const slug = key.slice(WAY_PREFIX.length);
+          const { app } = splitWay(slug);
+          const isAppGone =
+            holding(stores, app) === undefined &&
+            stores.workspace.deletedAt(appKey(app)) !== undefined;
+          return holds(store, stores, slug) && !isAppGone
+            ? []
+            : dropOps(store, slug);
+        }),
+        result: undefined,
+      }),
+      store,
+    );
+  }
+}
+
+/** A removal of an app, or of one of its ways, from the workspace, by any computer, that this one has not dealt with. */
+export interface AppRemoval {
+  /** When it was made, by the clock of the computer that made it. */
+  at: Date;
+  slug: string;
+}
+
+/**
+ * The removals this computer has yet to deal with (`forgetRemovedApps`), as
+ * far as the workspace's store has read: a removal is a delete of the app's
+ * key that was read, never a key that is not there. An app set up again
+ * since has its removal here too. `isFirstLook` until this computer has
+ * dealt with them once (`markRemovalsHandled`).
+ */
+export async function unhandledRemovals(): Promise<{
+  isFirstLook: boolean;
+  removals: AppRemoval[];
+}> {
+  const workspace = await appsStore();
+  const local = await localAppsStore();
+  const removals = [APP_PREFIX, WAY_PREFIX]
+    .flatMap((prefix) =>
+      [...workspace.deletions(prefix)].map(([key, at]) => ({
+        at,
+        slug: key.slice(prefix.length),
+      })),
+    )
+    .filter(({ at, slug }) => {
+      const handled = ForgotSchema.safeParse(
+        local.get(`${FORGOT_PREFIX}${slug}`),
+      ).data;
+      return handled === undefined || handled.at < at.getTime();
+    });
+  return {
+    isFirstLook: local.get(LOOKED_FOR_REMOVED_KEY) === undefined,
+    removals,
+  };
+}
+
+const ForgotSchema = z.object({ at: z.number() });
+
+/** Records that this computer has dealt with these removals, and has looked for them. */
+export async function markRemovalsHandled(
+  removals: readonly AppRemoval[],
+): Promise<void> {
   const local = await localAppsStore();
   await writeApps(
-    () => ({
+    (store) => ({
       ops: [
-        { key: appKey(slug), t: "del" },
-        { key: appIconKey(slug), t: "del" },
+        ...removals.map(({ at, slug }) => ({
+          key: `${FORGOT_PREFIX}${slug}`,
+          t: "set" as const,
+          value: { at: at.getTime() },
+        })),
+        ...(store.get(LOOKED_FOR_REMOVED_KEY) === undefined
+          ? [
+              {
+                key: LOOKED_FOR_REMOVED_KEY,
+                t: "set" as const,
+                value: { at: Date.now() },
+              },
+            ]
+          : []),
       ],
       result: undefined,
     }),
     local,
+  );
+}
+
+/** Whether the workspace, or this computer alone, has the app, or the way, readable or not. */
+export async function hasApp(slug: string): Promise<boolean> {
+  const { local, workspace } = await appStores();
+  return [workspace, local].some(
+    (store) => store.get(appKey(slug)) !== undefined,
   );
 }
 
@@ -754,32 +1126,51 @@ export async function removeApp(slug: AppSlug): Promise<void> {
  * connects, its icon with it, so every computer has it from then on. An app
  * another computer put under the same slug meanwhile stays as it is: it is
  * the workspace's, and this computer's connection, pinned to the setup it
- * was made on, reads as changed until it is tested again.
+ * was made on, reads as changed until it is tested again. A way takes its app
+ * along where that waits here too, and moves by itself where the app has
+ * connected already.
  */
 export async function shareConnectedApp(slug: AppSlug): Promise<void> {
-  const local = await localAppsStore();
+  const { app, way } = splitWay(slug);
+  if (way !== undefined) {
+    await shareConnectedApp(AppSlugSchema.parse(app));
+  }
+  const stores = await appStores();
+  const { local } = stores;
   const value = local.get(appKey(slug));
   if (value === undefined) {
     return;
   }
-  const icon = local.get(appIconKey(slug));
+  // What goes with the app itself, and not with a further way of it.
+  const beside =
+    way === undefined
+      ? [
+          appIconKey(slug),
+          `${ACCOUNT_LOOK_PREFIX}${slug}`,
+          `${ACCOUNT_PICTURE_PREFIX}${slug}`,
+        ]
+      : [];
   await writeApps((store) => ({
-    ops:
-      store.get(appKey(slug)) === undefined
+    ops: holds(store, stores, slug)
+      ? []
+      : way === undefined
         ? [
             { key: appKey(slug), t: "set", value },
-            ...(icon === undefined
-              ? []
-              : [{ key: appIconKey(slug), t: "set" as const, value: icon }]),
+            ...beside.flatMap((key) => {
+              const kept = local.get(key);
+              return kept === undefined
+                ? []
+                : [{ key, t: "set" as const, value: kept }];
+            }),
           ]
-        : [],
+        : wayOps(stores, store, slug, value),
     result: undefined,
   }));
   await writeApps(
     () => ({
       ops: [
         { key: appKey(slug), t: "del" },
-        { key: appIconKey(slug), t: "del" },
+        ...beside.map((key) => ({ key, t: "del" as const })),
       ],
       result: undefined,
     }),
@@ -900,6 +1291,45 @@ export async function publishSignIn(
   });
 }
 
+/** The apps this computer has published a standing for, by slug. */
+export async function signInsPublishedBy(device: DeviceId): Promise<string[]> {
+  const prefix = signInKey(device, "");
+  return [...(await appsStore()).entries(prefix).keys()].map((key) =>
+    key.slice(prefix.length),
+  );
+}
+
+/**
+ * Takes back where an app stands on this computer where the computer has no
+ * connection record for it, and does nothing where it has one. A standing
+ * that says connected may be all that says the app ever was
+ * (`hasConnected`), so the app is marked first and stays listed.
+ */
+export async function unpublishSignIn(
+  device: DeviceId,
+  slug: string,
+): Promise<void> {
+  const key = signInKey(device, slug);
+  const store = await appsStore();
+  await store.exclusive(async () => {
+    const { connections } = getWorkspaceConfig().apps;
+    if (
+      store.get(key) === undefined ||
+      (await connections.get(slug)) !== undefined
+    ) {
+      return;
+    }
+    const app = AppSlugSchema.safeParse(slug);
+    const wasConnected =
+      PublishedSignInSchema.safeParse(store.get(key)).data?.status ===
+      "connected";
+    await store.apply([
+      ...(app.success && wasConnected ? connectedMark(store, app.data) : []),
+      { key, t: "del" },
+    ]);
+  });
+}
+
 /** Where each app stands on every computer but this one, by slug. */
 export async function signInsElsewhere(
   device: DeviceId,
@@ -930,7 +1360,7 @@ export async function readAppIcon(
   slug: AppSlug,
 ): Promise<AppIconValue | undefined> {
   const parsed = AppIconValueSchema.safeParse(
-    (await storeHolding(slug))?.get(appIconKey(slug)),
+    holding(await appStores(), splitWay(slug).app)?.get(appIconKey(slug)),
   );
   return parsed.success ? parsed.data : undefined;
 }
@@ -940,7 +1370,8 @@ export async function writeAppIcon(
   slug: AppSlug,
   icon: AppIconValue,
 ): Promise<void> {
-  const store = (await storeHolding(slug)) ?? (await appsStore());
+  const stores = await appStores();
+  const store = holding(stores, splitWay(slug).app) ?? stores.workspace;
   await store.exclusive(() =>
     store.apply([{ key: appIconKey(slug), t: "set", value: icon }]),
   );
@@ -949,6 +1380,7 @@ export async function writeAppIcon(
 /**
  * What the store holds for an app, its icon included, as one string that
  * changes when any of it does: what a chat's agent is told an app changed by.
+ * Its ways are no part of it, each having one of its own.
  */
 export async function appFingerprint(slug: AppSlug): Promise<string> {
   const store = await storeHolding(slug);
@@ -956,23 +1388,45 @@ export async function appFingerprint(slug: AppSlug): Promise<string> {
     .update(
       JSON.stringify([
         store?.get(appKey(slug)) ?? null,
-        store?.get(appIconKey(slug)) ?? null,
+        splitWay(slug).way === undefined
+          ? (store?.get(appIconKey(slug)) ?? null)
+          : null,
       ]),
     )
     .digest("base64url");
 }
 
-function appInfoOf(name: string, app: AppFile): AppInfo {
+/** An app, or a way read as one, as it is listed. */
+function appInfoOf(stores: AppStores, name: string, app: AppFile): AppInfo {
+  const isWay = splitWay(app.id).way !== undefined;
+  const isLocal = holding(stores, app.id) === stores.local;
   return {
+    ...(isLocal && { local: true as const }),
     manifest: app.manifest,
     manifestHash: manifestHash(app.manifest),
     name,
+    // A way is shared by its first connection, and by nothing else.
+    ...((isLocal || (!isWay && !hasConnected(stores.workspace, app.id))) && {
+      neverConnected: true as const,
+    }),
     slug: app.id,
   };
 }
 
+/** Refuses a setup a way's id does not say (`wayTakes`), which nothing would read back; an app takes any. */
+function requireWayTakes(slug: string, manifest: AppManifest): void {
+  const { app, way } = splitWay(slug);
+  if (way === undefined || wayTakes(way, manifest)) {
+    return;
+  }
+  const own = ownWayId(manifest);
+  throw new Error(
+    `"${slug}" can't be on a setup of type ${manifest.type}${own === undefined ? "" : `, which goes under "${waySlug(app, own)}"`}.`,
+  );
+}
+
 /** The app, or why there is none to write to. */
-async function requireApp(slug: AppSlug): Promise<AppInfo> {
+async function requireApp(slug: string): Promise<AppInfo> {
   const loaded = await loadApp(slug);
   if (loaded.isErr()) {
     throw new Error(loaded.error.message);
@@ -985,27 +1439,29 @@ async function writeManifest(
   slug: AppSlug,
   manifest: AppManifest,
 ): Promise<AppManifest> {
-  const into = await storeHolding(slug);
-  await writeApps((store) => {
-    const value = appValueOf(store.get(appKey(slug)));
-    const read = value ? readValue(slug, value) : undefined;
-    if (!value || read?.kind !== "app") {
-      throw new Error(`"${slug}" is not an app.`);
-    }
-    return {
-      ops: [
-        {
-          key: appKey(slug),
-          t: "set",
-          value: appValue({
+  const stores = await appStores();
+  await writeApps(
+    (store) => {
+      const value = valueIn(stores, store, slug);
+      const read = value ? readValue(slug, value) : undefined;
+      if (!value || read?.kind !== "app") {
+        throw new Error(`"${slug}" is not an app.`);
+      }
+      return {
+        ops: setOps(
+          stores,
+          store,
+          slug,
+          appValue({
             app: { ...read.app, manifest },
             kept: value,
             name: value.name,
           }),
-        },
-      ],
-      result: undefined,
-    };
-  }, into);
+        ),
+        result: undefined,
+      };
+    },
+    holding(stores, slug),
+  );
   return manifest;
 }

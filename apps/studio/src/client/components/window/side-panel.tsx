@@ -116,6 +116,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { AddressMark } from "./app-chip";
+import { AccountIcon } from "./account-mark";
 import { AppIcon } from "./app-icon";
 import { AppContextMenu } from "./app-menu";
 import { FolderEditor } from "./bookmark-editor";
@@ -1131,13 +1132,15 @@ function AppsSection({
                       {...appClicks(app, open, openScreen)}
                       type="button"
                     >
-                      <AppIcon
-                        className="size-5"
-                        icon={app.icon}
-                        name={app.name}
-                        site={app.site}
-                        size="sm"
-                      />
+                      <AccountIcon face={app.face} size={14}>
+                        <AppIcon
+                          className="size-5"
+                          icon={app.icon}
+                          name={app.name}
+                          site={app.site}
+                          size="sm"
+                        />
+                      </AccountIcon>
                     </button>
                   </TooltipTrigger>
                 </AppMenu>

@@ -1,4 +1,5 @@
 // turn end, regenerating: apps/studio/src/client/components/**/*.tsx, packages/workspace/system-skills/instrument-guide/places.md
+import { listedApp } from "@/tests/listed-app";
 import { applyBookmarkOpsAtom } from "@/client/bookmarks/store";
 import { BranchFromReply } from "@/client/components/branch-from-reply";
 import { FileActionsMenuItems } from "@/client/components/file-actions-menu";
@@ -243,22 +244,22 @@ const TAB_ACTIONS = {
   onOpenInSplit: none,
 } satisfies ComponentProps<typeof TabMenuItems>;
 // Only what the menus read of an app is here.
-const APP = {
+const APP = listedApp({
   hasCredential: true,
   name: "<app>",
   service: "app",
   slug: "app",
   status: "connected",
   type: "mcp",
-} as ComponentProps<typeof AppMenuButton>["app"];
+}) as unknown as ComponentProps<typeof AppMenuButton>["app"];
 // A site the directory doesn't list, added from its site card: named by the user, so renamable.
-const SITE_APP = {
+const SITE_APP = listedApp({
   hasCredential: false,
   name: "<app>",
   slug: "site",
   status: "connected",
   type: "web",
-} as ComponentProps<typeof AppMenuButton>["app"];
+}) as unknown as ComponentProps<typeof AppMenuButton>["app"];
 
 rpc.answers["apps.live.catalog"] = [
   { name: "<app>", offeredHere: true, offersAnotherAccount: true, slug: "app" },

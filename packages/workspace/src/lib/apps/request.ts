@@ -59,31 +59,36 @@ export function eachField(fields: Fields): [name: string, value: string][] {
 
 /**
  * Build the request URL by joining `path` onto the manifest's base; query
- * params are appended separately. A full URL is taken only on the app's own
- * origin, which its credential is bound to: the next page, an upload address,
- * or an endpoint beside the base that the service itself names. A relative
- * path stays under the base.
+ * params are appended separately. A full URL is taken only on an origin the
+ * app's credential may go to: the next page, an upload address, or an
+ * endpoint beside the base that the service itself names. A relative path
+ * stays under the base.
  */
 export function buildAppUrl({
+  origins,
   params,
   path,
   url: appUrl,
 }: {
+  /** Where the app's credential may go besides the base's own origin (`keyOrigins`). */
+  origins?: string[];
   /** The manifest's `url`, which every request starts from. */
   url: string;
   params: Fields;
   path: string;
 }): Result<URL, AppRequestError> {
   const base = new URL(appUrl);
+  const allowed = [...new Set([base.origin, ...(origins ?? [])])];
   if (/^[a-z][a-z0-9+.-]*:/i.test(path) || path.startsWith("//")) {
     const full = URL.parse(path);
     if (
-      full?.origin !== base.origin ||
+      full === null ||
+      !allowed.includes(full.origin) ||
       full.username !== "" ||
       full.password !== ""
     ) {
       return err({
-        message: `The app's key goes only to ${base.origin}, so give a path relative to the app's base URL, or a full URL there (got "${path}").`,
+        message: `The app's key goes only to ${allowed.join(" and ")}, so give a path relative to the app's base URL, or a full URL there (got "${path}").`,
         reason: "invalid-path",
       });
     }
@@ -149,7 +154,7 @@ function addParams(url: URL, params: Fields): void {
 /**
  * Perform one app request: inject each key where the manifest places
  * it, follow redirects manually (each hop re-validated, credentials
- * dropped when a redirect leaves the app's origin), and read the body
+ * dropped when a redirect leaves the origins they may go to), and read the body
  * with a size cap. The credential value never appears in the returned data;
  * callers additionally redact it from the body before showing the agent.
  */
@@ -159,6 +164,7 @@ export async function performAppRequest({
   keys,
   manifest,
   method: requestMethod,
+  origins,
   paced,
   params,
   path,
@@ -170,6 +176,8 @@ export async function performAppRequest({
   keys: PlacedKey[];
   manifest: ApiAppManifest;
   method: string;
+  /** Where the keys may go besides the app's own origin (`keyOrigins`). */
+  origins?: string[];
   /** The agent's call this is for, whose requests go at the app's pace. */
   paced?: PacedCall;
   params: Fields;
@@ -181,6 +189,7 @@ export async function performAppRequest({
     return err(own.error);
   }
   const urlResult = buildAppUrl({
+    origins,
     params,
     path,
     url: manifest.url,
@@ -189,7 +198,7 @@ export async function performAppRequest({
     return err(urlResult.error);
   }
 
-  const origin = new URL(manifest.url).origin;
+  const allowed = new Set([new URL(manifest.url).origin, ...(origins ?? [])]);
   const queryParams = appKeySlots(manifest).flatMap(({ placement }) =>
     placement.kind === "query" ? [placement.param] : [],
   );
@@ -254,7 +263,7 @@ export async function performAppRequest({
     let response: Response;
     try {
       response =
-        paced && target.origin === origin
+        paced && allowed.has(target.origin)
           ? await paced.send(send, signal)
           : await send();
     } catch (error) {
@@ -281,7 +290,7 @@ export async function performAppRequest({
       // Never carry the credential across origins. For query auth the
       // credential lives in the URL, so also strip it from the redirect target
       // (whether we injected it or the upstream reflected it into Location).
-      if (next.origin !== origin) {
+      if (!allowed.has(next.origin)) {
         authenticated = false;
         for (const param of queryParams) {
           next.searchParams.delete(param);

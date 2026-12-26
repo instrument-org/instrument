@@ -5,24 +5,34 @@ import { type SessionMessageDataPart } from "../schemas/session/message-data-par
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
-import { type ToldApps } from "../schemas/told";
+import { type ToldApps, type ToldWay } from "../schemas/told";
 import { accountHere } from "./apps/account";
+import { splitWay } from "./apps/app-ways";
 import { type AppConnection, isConnected } from "./apps/connection";
 import { connectionsAsMacosSays } from "./apps/mac-app";
 import { signsInDirectly } from "./apps/site";
-import { type AppInfo, appFingerprint, listApps } from "./apps/store";
+import {
+  type AppInfo,
+  appFingerprint,
+  listApps,
+  waysByApp,
+  withWays,
+} from "./apps/store";
 import { ChatReads } from "./chat-reads";
 import { baselineRecorded, partsAfter } from "./last-told";
 import { getWorkspaceConfig } from "./workspace-config";
 
 type ToldApp = ToldApps[string];
+type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
 
-/** The workspace's apps as a chat's agent is told about them: each one's name and whether it is connected on this computer. */
+/** The workspace's apps as a chat's agent is told about them: each one's name and whether it is connected on this computer, its further ways with it. */
 export async function currentChatApps(): Promise<ToldApps> {
   const { apps: config, deviceId } = getWorkspaceConfig();
   const { apps } = await listApps();
+  const everyWay = await withWays(apps);
+  const waysOf = waysByApp(everyWay);
   const connections = await connectionsAsMacosSays(
-    apps,
+    everyWay,
     await config.connections.list(),
   );
   return Object.fromEntries(
@@ -37,12 +47,33 @@ export async function currentChatApps(): Promise<ToldApps> {
             fingerprint: await appFingerprint(app.slug),
             name: app.name,
             ...signedInFromOf(app, connections[app.slug]),
+            ...toldWays(waysOf.get(app.slug) ?? [], connections),
             ...(app.manifest.type === "web" ? { web: app.manifest.url } : {}),
           },
         ],
       ),
     ),
   );
+}
+
+function toldWays(
+  ways: readonly AppInfo[],
+  connections: Record<string, AppConnection>,
+): Pick<ToldApp, "ways"> {
+  return ways.length === 0
+    ? {}
+    : {
+        ways: Object.fromEntries(
+          ways.map((way): [string, ToldWay] => [
+            splitWay(way.slug).way ?? way.slug,
+            {
+              ...accountOf(way, connections[way.slug]),
+              ...(way.manifest.type === "api" ? { api: true } : {}),
+              connected: isConnected(connections[way.slug], way.manifestHash),
+            },
+          ]),
+        ),
+      };
 }
 
 function accountOf(app: AppInfo, connection: AppConnection | undefined) {
@@ -166,7 +197,11 @@ export function appWakeNote({
         yield* ChatReads.history({ chatId, sessionId }),
       );
       const current = await currentChatApps();
-      const answered = new Set(events.map((event) => event.slug));
+      // An answer about an app's key at a further address says nothing of
+      // the app itself.
+      const answered = new Set(
+        events.flatMap(({ hosts, slug }) => (hosts ? [] : [slug])),
+      );
       const since =
         told === undefined
           ? []
@@ -204,8 +239,9 @@ function toldOnOtherComputer(told: ToldApps, current: ToldApps): boolean {
  * disconnected, one that gained it, or is not signed in as whom it was
  * (disconnected and signed in again between messages), is connected, a new
  * one not connected yet is added, and one whose folder holds something else
- * is changed. What the conversation's own turn did is told already
- * (`appsToldByTurn`).
+ * is changed. A further way of an app that is there on either side is told
+ * as an app is, under its own name (`asana.api`). What the conversation's
+ * own turn did is told already (`appsToldByTurn`).
  *
  * A connection is compared only between two readings on one computer: one
  * computer's against another's is no change at all (`toldOnOtherComputer`).
@@ -213,8 +249,8 @@ function toldOnOtherComputer(told: ToldApps, current: ToldApps): boolean {
 export function appEventsBetween(
   before: ToldApps,
   after: ToldApps,
-): SessionMessageDataPart.AppEventDataPart["events"] {
-  const events: SessionMessageDataPart.AppEventDataPart["events"] = [];
+): AppEventLine[] {
+  const events: AppEventLine[] = [];
   for (const [slug, was] of Object.entries(before)) {
     const now = after[slug];
     const sameComputer = now?.device === was.device;
@@ -254,8 +290,59 @@ export function appEventsBetween(
         ...(now.web ? { web: now.web } : {}),
       });
     }
+    events.push(...wayEventsBetween(slug, was, now));
   }
   return events;
+}
+
+/** What changed between two readings of one app's further ways (`appEventsBetween`). */
+function wayEventsBetween(
+  app: string,
+  was: ToldApp | undefined,
+  now: ToldApp,
+): AppEventLine[] {
+  const sameComputer = was === undefined || was.device === now.device;
+  const before = was?.ways ?? {};
+  const after = now.ways ?? {};
+  const ids = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...ids].flatMap((id): AppEventLine[] => {
+    const then = before[id];
+    const current = after[id];
+    const named = {
+      ...((current ?? then)?.api && { api: true as const }),
+      name: now.name,
+      slug: `${app}.${id}`,
+    };
+    if (current === undefined) {
+      // One waiting to connect is its computer's alone, so another computer
+      // not having it says nothing.
+      return sameComputer || then?.connected === true
+        ? [{ ...named, event: "removed" }]
+        : [];
+    }
+    if (then === undefined) {
+      return [connectedOrAdded(named, current)];
+    }
+    if (!sameComputer) {
+      return [];
+    }
+    if (then.connected && !current.connected) {
+      return [{ ...named, event: "disconnected" }];
+    }
+    return current.connected &&
+      (!then.connected || isAnotherAccount(then, current))
+      ? [connectedOrAdded(named, current)]
+      : [];
+  });
+}
+
+function connectedOrAdded(
+  named: Pick<AppEventLine, "api" | "name" | "slug">,
+  { account, connected }: ToldWay,
+): AppEventLine {
+  return connected
+    ? { ...named, ...(account && { account }), event: "connected" }
+    : { ...named, event: "added" };
 }
 
 /** Whether an app the session was told an account of is connected here as another, or as one not named yet. */
@@ -264,9 +351,12 @@ function signedInAnew(was: ToldApp, now: ToldApp): boolean {
     was.device === now.device &&
     was.connected &&
     now.connected &&
-    was.account !== undefined &&
-    was.account !== now.account
+    isAnotherAccount(was, now)
   );
+}
+
+function isAnotherAccount(was: ToldWay, now: ToldWay): boolean {
+  return was.account !== undefined && was.account !== now.account;
 }
 
 /**

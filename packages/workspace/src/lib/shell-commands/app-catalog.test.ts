@@ -71,12 +71,12 @@ describe("app catalog", () => {
     [
       "apple-reminders",
       { helper: true, server: true },
-      "set up: instrument app new apple-reminders --name 'Reminders' --local apple-reminders --runtime bundled, then connect_app",
+      "By hand: instrument app new apple-reminders --name 'Reminders' --local apple-reminders --runtime bundled, then connect_app",
     ],
     [
       "apple-mail",
       { server: true },
-      "set up: instrument app new apple-mail --name 'Mail' --local apple-mail --runtime bundled, then connect_app",
+      "By hand: instrument app new apple-mail --name 'Mail' --local apple-mail --runtime bundled, then connect_app",
     ],
     [
       "apple-notes",
@@ -134,7 +134,7 @@ describe("app catalog", () => {
           cli       obsidian
         auth: Obsidian on this computer: No sign-in: the Obsidian app has the vaults, and its command line works in them.
         docs: https://obsidian.md/help/cli
-        set up: instrument app new obsidian --name 'Obsidian' --command obsidian, then ask with connect_app, whose card walks the user through the steps below that are not done. Connected, it is worked through its own command line in bash: \`obsidian help\`.
+        set up: connect_app with "obsidian", with nothing to set up first. By hand: instrument app new obsidian --name 'Obsidian' --command obsidian, then ask with connect_app, whose card walks the user through the steps below that are not done. Connected, it is worked through its own command line in bash: \`obsidian help\`.
         steps the user takes first, in order:
           1. Install Obsidian. (done once the app md.obsidian is installed)
           2. Turn on Command line interface under Advanced at the bottom of Obsidian’s Settings › General, then click Register and enter the Mac’s password. (done once \`obsidian version\` exits 0 and prints "installer")
@@ -160,7 +160,7 @@ describe("app catalog", () => {
           mcp-app   Fantastical MCP server
         auth: Fantastical on this computer: No sign-in: the Fantastical app has the calendars, and its own server works in them.
         docs: https://flexibits.com/fantastical/help/fantastical-mcp-server-in-app
-        set up: instrument app new fantastical --name 'Fantastical' --local 'Contents/Helpers/FantasticalMCP.app/Contents/MacOS/FantasticalMCP' --runtime app --mac-app com.flexibits.fantastical2.mac, then ask with connect_app: the server Fantastical ships inside its own app, which the user allows on the card once the steps below are done.
+        set up: connect_app with "fantastical", with nothing to set up first. By hand: instrument app new fantastical --name 'Fantastical' --local 'Contents/Helpers/FantasticalMCP.app/Contents/MacOS/FantasticalMCP' --runtime app --mac-app com.flexibits.fantastical2.mac, then ask with connect_app: the server Fantastical ships inside its own app, which the user allows on the card once the steps below are done.
         steps the user takes first, in order:
           1. Install Fantastical. (done once the app com.flexibits.fantastical2.mac is installed)
         limits: Needs Fantastical 4.1.17 or later.
@@ -193,7 +193,7 @@ describe("app catalog", () => {
           mcp-local airmail-mcp
         auth: Airmail on this computer: No sign-in: the Airmail app has the accounts, and the person allows the connection in Airmail.
         docs: https://github.com/Airmail/airmail-mcp
-        set up: instrument app new airmail --name 'Airmail' --local airmail-mcp --runtime node --mac-app it.bloop.airmail2, then ask with connect_app, whose card walks the user through the steps below that are not done.
+        set up: connect_app with "airmail", with nothing to set up first. By hand: instrument app new airmail --name 'Airmail' --local airmail-mcp --runtime node --mac-app it.bloop.airmail2, then ask with connect_app, whose card walks the user through the steps below that are not done.
         steps the user takes first, in order:
           1. Install Airmail. (done once the app it.bloop.airmail2 is installed)
           2. Turn on the MCP server in Airmail’s settings, and keep Airmail open. (done once http://127.0.0.1:9876/mcp/health answers)
@@ -211,7 +211,8 @@ describe("app catalog", () => {
           mcp-app   http://127.0.0.1:3845/mcp (none)
         auth: Figma sign-in: Signs in on figma.com in Instrument's browser, on any plan. Figma's own MCP sign-in takes only clients Figma has approved, which Instrument is not.
         docs: https://developers.figma.com/docs/figma-mcp-server/local-server-installation/
-        set up: instrument app new figma --name 'Figma' --web https://www.figma.com/files  (on the web: the user signs in on the site in Instrument's browser and it is worked in a tab)
+        set up: connect_app with "figma", with nothing to set up first. By hand: instrument app new figma --name 'Figma' --web https://www.figma.com/files  (on the web: the user signs in on the site in Instrument's browser and it is worked in a tab)
+        its API as well: read files, export frames as images and post comments, among other things. \`instrument app guide figma.api\` lists its main endpoints. connect_app with "figma.api"; the user makes a personal access token and pastes it.
         through the Figma app on this computer instead, when the user asks for that: instrument app new figma --name 'Figma' --mcp http://127.0.0.1:3845/mcp --auth none, then connect_app, whose card walks the user through its steps. Answers only while the Figma desktop app is open with its desktop MCP server on, and takes a Dev or Full seat on a paid plan. It reads the file open in Figma and cannot write to the canvas.
       "
     `);
@@ -220,7 +221,7 @@ describe("app catalog", () => {
   it("names the MCP server as the way in when a service has one", async () => {
     const text = await catalog("linear");
     expect(text).toContain(
-      "set up: instrument app new linear --name 'Linear' --mcp https://mcp.linear.app/mcp",
+      "By hand: instrument app new linear --name 'Linear' --mcp https://mcp.linear.app/mcp",
     );
   });
 
@@ -231,7 +232,7 @@ describe("app catalog", () => {
   it("sets a keyed API up at its own base", async () => {
     const text = await catalog("front");
     expect(text).toContain(
-      "set up: instrument app new front --name 'Front' --api https://api2.frontapp.com --auth bearer --test",
+      "By hand: instrument app new front --name 'Front' --api https://api2.frontapp.com --auth bearer --test",
     );
     expect(text).not.toContain("<base-url>");
   });
@@ -243,7 +244,7 @@ describe("app catalog", () => {
   it("carries a keyed API's own auth placement into the set-up line", async () => {
     const text = await catalog("wakatime");
     expect(text).toContain(
-      "set up: instrument app new wakatime --name 'WakaTime' --api https://api.wakatime.com/api/v1 --auth basic --test",
+      "By hand: instrument app new wakatime --name 'WakaTime' --api https://api.wakatime.com/api/v1 --auth basic --test",
     );
   });
 
@@ -252,7 +253,7 @@ describe("app catalog", () => {
   it("puts --auth none on a keyless MCP server's line", async () => {
     const text = await catalog("paper");
     expect(text).toContain(
-      "set up: instrument app new paper --name 'Paper' --mcp http://127.0.0.1:29979/mcp --auth none",
+      "By hand: instrument app new paper --name 'Paper' --mcp http://127.0.0.1:29979/mcp --auth none",
     );
   });
 
@@ -273,7 +274,7 @@ describe("app catalog", () => {
     "sets %s up as a web app when every way in needs a client the card cannot make",
     async (slug, line) => {
       const text = await catalog(slug);
-      expect(text).toContain(`set up: ${line} `);
+      expect(text).toContain(`By hand: ${line} `);
       expect(text).not.toContain("<base-url>");
     },
   );
@@ -294,7 +295,7 @@ describe("app catalog", () => {
       ],
     ])("sets %s up on its API", async (slug, line) => {
       serveRegisteredClient(slug, "google-client");
-      expect(await catalog(slug)).toContain(`set up: ${line}\n`);
+      expect(await catalog(slug)).toContain(`By hand: ${line}\n`);
     });
   });
 
@@ -429,7 +430,7 @@ describe("app catalog", () => {
     });
     try {
       expect(await catalogOnMac("gmail")).toContain(
-        "set up: instrument app new gmail --name 'Gmail' --web https://mail.google.com",
+        "By hand: instrument app new gmail --name 'Gmail' --web https://mail.google.com",
       );
     } finally {
       setWorkspaceConfig(config);

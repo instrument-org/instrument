@@ -15,6 +15,8 @@ describe("groupSites", () => {
       groupSites({
         apps: [
           { slug: "tasky", url: "https://mcp.tasky.example/mcp" },
+          // The same app's API, on the same site.
+          { slug: "tasky", url: "https://api.tasky.example/v0" },
           { slug: "tasky-api", url: "https://api.tasky.example/v1" },
           // On no site the browser has anything for.
           { slug: "elsewhere", url: "https://api.elsewhere.example" },

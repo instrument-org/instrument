@@ -1,3 +1,4 @@
+import { listedApp } from "@/tests/listed-app";
 import { useSetAtom } from "jotai";
 import { type BrowserTabsHandle } from "@/client/components/window/browser-tabs";
 import {
@@ -34,6 +35,7 @@ const { mocks, mutation, query } = vi.hoisted(() => ({
       vi.fn<(input: { enabled: boolean; id: string }) => Promise<unknown>>(),
     signIn: vi.fn<() => Promise<unknown>>(),
     allow: vi.fn<(input: { slug: string }) => Promise<unknown>>(),
+    allowKeyHosts: vi.fn<(input: object) => Promise<unknown>>(),
     declineSignIn:
       vi.fn<(input: { askId: string; id: string }) => Promise<unknown>>(),
     dismiss:
@@ -64,6 +66,12 @@ vi.mock("@/client/rpc/client", async () => ({
           mutationFn: mocks.allow,
         }),
       },
+      allowKeyHosts: {
+        mutationOptions: (options: object) => ({
+          ...options,
+          mutationFn: mocks.allowKeyHosts,
+        }),
+      },
       cancelOAuth: mutation(),
       dismiss: {
         mutationOptions: (options: object) => ({
@@ -73,7 +81,14 @@ vi.mock("@/client/rpc/client", async () => ({
       },
       live: {
         catalogMarks: query("catalogMarks", () => Promise.resolve([])),
-        list: query("apps", mocks.apps),
+        list: query("apps", async () => {
+          const served = (await mocks.apps()) as
+            | { apps?: object[] }
+            | undefined;
+          return served?.apps
+            ? { ...served, apps: served.apps.map(listedApp) }
+            : served;
+        }),
       },
       markWebSignedIn: {
         mutationOptions: (options: object) => ({
@@ -153,7 +168,7 @@ function outlook(
   return {
     apps: [
       {
-        authKind: "oauth",
+        authKind: connection.status === "needs-key" ? "bearer" : "oauth",
         connection: { ...connection, updatedAt: 1 },
         credentialOrigin: "https://graph.microsoft.com",
         endpoint: "https://graph.microsoft.com/v1.0",
@@ -262,7 +277,8 @@ function reads(): string[] {
   return [
     ...screen
       .getAllByText(/./, {
-        selector: "p, div.font-medium, span.truncate, span.text-xs",
+        selector:
+          "p, div.font-medium, div.font-medium > span, span.truncate, span.text-xs",
       })
       .map((line) => line.textContent ?? ""),
     ...screen
@@ -285,6 +301,7 @@ beforeEach(() => {
   mocks.markWebSignedIn.mockReset();
   mocks.startOAuth.mockReset();
   mocks.setCredential.mockReset();
+  mocks.allowKeyHosts.mockReset();
   agentTabUrl = undefined;
   openPage.mockReset();
   showTab.mockReset();
@@ -736,7 +753,8 @@ describe("the card for one app", () => {
   });
 
   it("says an app with no sign-in is being tested, and offers nothing to press", async () => {
-    mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }));
+    const [app] = outlook({ status: "needs-sign-in" }).apps;
+    mocks.apps.mockResolvedValue({ apps: [{ ...app, authKind: "none" }] });
     renderCard(undefined, {
       kind: "none",
       name: "Outlook",
@@ -746,6 +764,56 @@ describe("the card for one app", () => {
 
     expect(await screen.findByText(/doesn’t need a sign-in/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Sign in/ })).toBeNull();
+  });
+
+  it.each([
+    ["a key", "needs-key", "sign-in", "[Save]"],
+    ["a sign-in", "needs-sign-in", "key", "[Sign in]"],
+  ] as const)(
+    "asks for %s once the app is set up to take one",
+    async (_, status, kind, button) => {
+      mocks.apps.mockResolvedValue(outlook({ status }));
+      renderCard(undefined, {
+        kind,
+        name: "Outlook",
+        slug: "outlook",
+        state: "asked",
+      });
+
+      await waitFor(() => {
+        expect(reads()).toContain(button);
+      });
+      expect(screen.queryAllByLabelText("Outlook key")).toHaveLength(
+        status === "needs-key" ? 1 : 0,
+      );
+    },
+  );
+
+  it("says nothing of an app asked for by its site and set up another way", () => {
+    mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }));
+    const { container } = renderCard(undefined, {
+      name: "Outlook",
+      slug: "outlook",
+      state: "connected",
+      url: "https://outlook.office.com",
+    });
+    expect(container.textContent).toBe("");
+  });
+
+  it("keeps the reason on an app asked for together with its site", async () => {
+    mocks.apps.mockResolvedValue(outlook({ status: "needs-sign-in" }));
+    renderCard(undefined, {
+      apps: [
+        { kind: "sign-in", name: "Outlook", slug: "outlook", state: "asked" },
+        {
+          name: "Outlook",
+          slug: "outlook",
+          state: "connected",
+          url: "https://outlook.office.com",
+        },
+      ],
+    });
+    expect(await screen.findByText("So I can read your mail.")).toBeDefined();
   });
 
   it("becomes a line once connected, which opens the app's page beside the chat", async () => {
@@ -844,6 +912,278 @@ describe("a web app's row", () => {
       },
       { interval: 1 },
     );
+  });
+});
+
+describe("the card asking to send an app's saved key further", () => {
+  const OWN = "https://api.shelfmark.example";
+  const UPLOADS = "https://uploads.shelfmark.example";
+  const CHAT = "2026-12-01-loan-slips";
+  const shelfmark = (extra: object = {}) => ({
+    apps: [
+      {
+        authKind: "bearer",
+        connection: { status: "connected", updatedAt: 1 },
+        credentialHosts: [UPLOADS],
+        credentialOrigin: OWN,
+        endpoint: OWN,
+        hasCredential: true,
+        keyHelp: { keyName: "access token" },
+        keys: [{ isSaved: true }],
+        name: "Shelfmark",
+        slug: "shelfmark",
+        status: "connected",
+        type: "api",
+        ...extra,
+      },
+    ],
+  });
+  /** The chat's card as the computer that asked wrote it. */
+  const asked = (extra: object = {}, row: object = {}) => ({
+    answerable: true,
+    apps: [
+      {
+        hosts: [UPLOADS],
+        name: "Shelfmark",
+        slug: "shelfmark",
+        standing: "waiting",
+        ...row,
+      },
+    ],
+    askedAt: new Date(1),
+    askers: [],
+    computer: "Studio Mac",
+    device: "dev_0WNER000",
+    here: true,
+    id: "ask-1",
+    kind: "sign-in",
+    live: true,
+    messageId: StoreId.newMessageId(),
+    partId: PART_ID,
+    ...extra,
+  });
+  const show = (hosts = [UPLOADS]) =>
+    renderCard(CHAT, {
+      hosts,
+      kind: "key",
+      name: "Shelfmark",
+      slug: "shelfmark",
+      state: "asked",
+    });
+
+  it("asks about the address alone, with nothing to paste, and allows it for the key the card found", async () => {
+    mocks.apps.mockResolvedValue(shelfmark());
+    mocks.signIn.mockResolvedValue(asked());
+    mocks.allowKeyHosts.mockResolvedValue(undefined);
+    show();
+
+    await waitFor(() => {
+      expect(reads()).toEqual([
+        "Send your Shelfmark access token to uploads.shelfmark.example?",
+        "So I can read your mail.",
+        "[Not now]",
+        "[Allow]",
+      ]);
+    });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    await waitFor(() => {
+      expect(mocks.allowKeyHosts.mock.calls[0]?.[0]).toEqual({
+        chatId: CHAT,
+        hosts: [UPLOADS],
+        origin: OWN,
+        slug: "shelfmark",
+      });
+    });
+  });
+
+  it("turns down the address and never the app on Not now", async () => {
+    mocks.apps.mockResolvedValue(shelfmark());
+    mocks.signIn.mockResolvedValue(asked());
+    mocks.dismiss.mockResolvedValue(undefined);
+    show();
+
+    await screen.findByRole("button", { name: "Allow" });
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    await waitFor(() => {
+      expect(mocks.dismiss.mock.calls.map(([input]) => input)).toEqual([
+        { hosts: [UPLOADS], slug: "shelfmark" },
+      ]);
+    });
+  });
+
+  it("names each address whole, and says which the directory does not list", async () => {
+    const long =
+      "https://shelfmark.example.regional-media-ingest.storage-gateway.example:8443";
+    mocks.apps.mockResolvedValue(
+      shelfmark({
+        keyHelp: undefined,
+        keys: [{ isSaved: true }, { isSaved: true }],
+      }),
+    );
+    mocks.signIn.mockResolvedValue(asked({}, { hosts: [UPLOADS, long] }));
+    show([UPLOADS, long]);
+
+    await waitFor(() => {
+      expect(reads().slice(0, 3)).toEqual([
+        "Send your Shelfmark keys to uploads.shelfmark.example and shelfmark.example.regional-media-ingest.storage-gateway.example:8443?",
+        "So I can read your mail.",
+        "shelfmark.example.regional-media-ingest.storage-gateway.example:8443 isn’t listed for Shelfmark in the app directory.",
+      ]);
+    });
+  });
+
+  it("leaves a line once the key goes to every address asked for, and stays up for one it does not go to", async () => {
+    mocks.signIn.mockResolvedValue(asked());
+    mocks.apps.mockResolvedValue(shelfmark({ keyHosts: [UPLOADS] }));
+    const { unmount } = show();
+    expect(
+      await screen.findByText(
+        "Your Shelfmark access token can be sent to uploads.shelfmark.example",
+      ),
+    ).toBeTruthy();
+    unmount();
+
+    show([UPLOADS, "https://files.shelfmark.example"]);
+    expect(await screen.findByRole("button", { name: "Allow" })).toBeTruthy();
+  });
+
+  it.each([
+    ["it was turned down", {}, { standing: "declined" }],
+    ["no key is saved any more", { keys: [{ isSaved: false }] }, {}],
+  ])("leaves nothing once %s", async (_, app, row) => {
+    mocks.apps.mockResolvedValue(shelfmark(app));
+    mocks.signIn.mockResolvedValue(asked({ live: false }, row));
+    show();
+
+    await screen.findByText(/^Send your/);
+    await waitFor(() => {
+      expect(screen.queryByText(/Shelfmark/)).toBeNull();
+    });
+  });
+
+  it("is a row of its own beside an app to connect, which the card is named for", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [...shelfmark().apps, ...outlook({ status: "needs-sign-in" }).apps],
+    });
+    mocks.signIn.mockResolvedValue(asked());
+    mocks.dismiss.mockResolvedValue(undefined);
+    renderCard(CHAT, {
+      apps: [
+        { kind: "sign-in", name: "Outlook", slug: "outlook", state: "asked" },
+        {
+          hosts: [UPLOADS],
+          kind: "key",
+          name: "Shelfmark",
+          slug: "shelfmark",
+          state: "asked",
+        },
+      ],
+    });
+
+    expect(await screen.findByText("Connect Outlook")).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Send your Shelfmark access token to uploads.shelfmark.example",
+      ),
+    ).toBeTruthy();
+    const [, skip] = screen.getAllByRole("button", { name: "Skip" });
+    if (skip) {
+      fireEvent.click(skip);
+    }
+    await waitFor(() => {
+      expect(mocks.dismiss.mock.calls.map(([input]) => input)).toEqual([
+        { hosts: [UPLOADS], slug: "shelfmark" },
+      ]);
+    });
+  });
+
+  it.each([
+    ["turned down", [UPLOADS], []],
+    ["not answered", undefined, ["Skip", "Allow"]],
+  ])(
+    "reads an address %s once the card up again is another row's alone",
+    async (_, declinedHosts, buttons) => {
+      mocks.apps.mockResolvedValue({
+        apps: [
+          ...shelfmark({
+            connection: { declinedHosts, status: "connected", updatedAt: 1 },
+          }).apps,
+          ...outlook({ status: "needs-sign-in" }).apps,
+        ],
+      });
+      mocks.signIn.mockResolvedValue(
+        asked({
+          apps: [{ name: "Outlook", slug: "outlook", standing: "waiting" }],
+        }),
+      );
+      renderCard(CHAT, {
+        apps: [
+          { kind: "sign-in", name: "Outlook", slug: "outlook", state: "asked" },
+          {
+            hosts: [UPLOADS],
+            kind: "key",
+            name: "Shelfmark",
+            slug: "shelfmark",
+            state: "asked",
+          },
+        ],
+      });
+
+      const line = await screen.findByText(/^Send your Shelfmark access token/);
+      await waitFor(() => {
+        expect(
+          [
+            ...(line.parentElement?.parentElement?.querySelectorAll("button") ??
+              []),
+          ].map((button) => button.textContent),
+        ).toEqual(buttons);
+      });
+      expect(screen.queryAllByText("Skipped")).toHaveLength(
+        buttons.length === 0 ? 1 : 0,
+      );
+    },
+  );
+
+  it("says on another computer where it can be allowed, with only Not now", async () => {
+    mocks.apps.mockResolvedValue(shelfmark());
+    mocks.signIn.mockResolvedValue(asked({ here: false }));
+    show();
+
+    await waitFor(() => {
+      expect(reads()).toEqual([
+        "Send your Shelfmark access token to uploads.shelfmark.example?",
+        "So I can read your mail.",
+        "Not allowed yet",
+        "You can allow it on Studio Mac.",
+        "[Not now]",
+      ]);
+    });
+  });
+});
+
+describe("a key pasted over a saved one", () => {
+  it.each([
+    [
+      "refused",
+      "Outlook didn’t accept this key, so Instrument kept the old one.",
+    ],
+    ["failed", "Instrument couldn’t check this key, so it kept the old one."],
+  ])("says the old one was kept when %s", async (outcome, line) => {
+    mocks.apps.mockResolvedValue(outlook({ status: "needs-key" }));
+    mocks.setCredential.mockResolvedValue({ outcome });
+    renderCard(undefined, {
+      kind: "key",
+      name: "Outlook",
+      slug: "outlook",
+      state: "asked",
+    });
+
+    const field = await screen.findByLabelText("Outlook key");
+    fireEvent.change(field, { target: { value: "n3w" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(line)).toBeTruthy();
+    expect(field).toHaveProperty("value", "");
   });
 });
 
@@ -1589,5 +1929,173 @@ describe("X's row asking for the Grok plan", () => {
         expect.anything(),
       );
     });
+  });
+});
+
+describe("the card for a further connection of an app", () => {
+  const CHAT = "2026-12-01-task-files";
+  const base = {
+    authKind: "oauth",
+    connection: { status: "connected", updatedAt: 1 },
+    credentialOrigin: "https://mcp.asana.com",
+    endpoint: "https://mcp.asana.com/v2/mcp",
+    hasCredential: false,
+    keys: [],
+    name: "Asana",
+    slug: "asana",
+    status: "connected",
+    type: "mcp",
+  };
+  const key = (status: "connected" | "needs-key", extra: object = {}) => ({
+    ...base,
+    authKind: "bearer",
+    connection: { status, updatedAt: 1 },
+    credentialOrigin: "https://app.asana.com",
+    endpoint: "https://app.asana.com/api/1.0",
+    keyHelp: {
+      keyName: "personal access token",
+      page: "https://app.asana.com/0/my-apps",
+    },
+    keys: [{ isSaved: status === "connected" }],
+    slug: "asana.api",
+    status,
+    type: "api",
+    ways: [],
+    ...extra,
+  });
+  const tools = (status: "connected" | "needs-sign-in") => ({
+    ...base,
+    connection: { status, updatedAt: 1 },
+    slug: "asana.tools",
+    status,
+    ways: [],
+  });
+  const list = (ways: object[], type = "mcp") => ({
+    apps: [{ ...base, type, ways }],
+  });
+  const row = (kind: "key" | "sign-in", slug = "asana.api") => ({
+    kind,
+    name: "Asana",
+    slug,
+    state: "asked" as const,
+  });
+
+  it("asks for the key by the service's own name for it, and then says it was added", async () => {
+    mocks.apps.mockResolvedValue(list([key("needs-key")]));
+    const { unmount } = renderCard(undefined, row("key"));
+    expect(
+      await screen.findByText("Add your Asana personal access token"),
+    ).toBeDefined();
+    expect(screen.getByLabelText("Asana personal access token")).toBeDefined();
+    unmount();
+
+    mocks.apps.mockResolvedValue(list([key("connected")]));
+    const { openScreen } = renderCard(CHAT, row("key"));
+    fireEvent.click(
+      await screen.findByText("Added your Asana personal access token"),
+    );
+    expect(openScreen).toHaveBeenCalledWith("/apps/asana", expect.anything());
+  });
+
+  it("asks for the direct connection beside the site", async () => {
+    mocks.apps.mockResolvedValue(list([tools("needs-sign-in")], "web"));
+    const { unmount } = renderCard(undefined, row("sign-in", "asana.tools"));
+    await waitFor(() => {
+      expect(reads()).toEqual([
+        "Add a direct connection to Asana",
+        "So I can read your mail.",
+        "[Not now]",
+        "[Sign in]",
+        "[]",
+      ]);
+    });
+    unmount();
+
+    mocks.apps.mockResolvedValue(list([tools("connected")], "web"));
+    renderCard(undefined, row("sign-in", "asana.tools"));
+    expect(
+      await screen.findByText("Added a direct connection to Asana"),
+    ).toBeDefined();
+  });
+
+  it("names the app once over a row for it and one for its key", async () => {
+    mocks.apps.mockResolvedValue({
+      apps: [
+        {
+          ...base,
+          connection: { status: "needs-sign-in", updatedAt: 1 },
+          status: "needs-sign-in",
+          ways: [key("needs-key")],
+        },
+      ],
+    });
+    renderCard(undefined, {
+      apps: [row("sign-in", "asana"), row("key")],
+    });
+    expect(await screen.findByText("Connect Asana")).toBeDefined();
+    expect(
+      await screen.findByText("Asana personal access token"),
+    ).toBeDefined();
+  });
+
+  it("says the key was removed, and never the app, once it alone is gone", async () => {
+    mocks.apps.mockResolvedValue(list([]));
+    renderCard(undefined, row("key"));
+    expect(await screen.findByText("Asana key was removed")).toBeDefined();
+  });
+
+  it("says when its key goes to an address the directory does not list, with no page to make one on", async () => {
+    mocks.apps.mockResolvedValue(
+      list([
+        key("needs-key", {
+          credentialOrigin: "https://asana.example.com",
+          endpoint: "https://asana.example.com/api",
+          keyHelp: undefined,
+          unlisted: true,
+        }),
+      ]),
+    );
+    renderCard(undefined, row("key"));
+    expect(
+      await screen.findByText(
+        "This address isn’t listed for Asana in the app directory.",
+      ),
+    ).toBeDefined();
+    expect(screen.getByText("asana.example.com")).toBeDefined();
+    expect(screen.queryByRole("button", { name: /^Create/ })).toBeNull();
+  });
+
+  it("reads the same on another computer", async () => {
+    mocks.apps.mockResolvedValue(list([key("needs-key")]));
+    const asked = {
+      answerable: true,
+      apps: [{ name: "Asana", slug: "asana.api", standing: "waiting" }],
+      askedAt: new Date(1),
+      askers: [],
+      computer: "Studio Mac",
+      device: "dev_0WNER000",
+      here: false,
+      id: "ask-1",
+      kind: "sign-in",
+      live: true,
+      messageId: StoreId.newMessageId(),
+      partId: PART_ID,
+    };
+    mocks.signIn.mockResolvedValue(asked);
+    const { unmount } = renderCard(CHAT, row("key"));
+    expect(
+      await screen.findByText("Add your Asana personal access token"),
+    ).toBeDefined();
+    unmount();
+
+    mocks.signIn.mockResolvedValue({
+      ...asked,
+      apps: [{ name: "Asana", slug: "asana.api", standing: "connected" }],
+      live: false,
+    });
+    renderCard(CHAT, row("key"));
+    expect(
+      await screen.findByText("Added your Asana personal access token"),
+    ).toBeDefined();
   });
 });

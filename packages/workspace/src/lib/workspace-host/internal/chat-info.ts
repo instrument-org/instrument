@@ -16,12 +16,18 @@ export const chatInfo = {
     .handler(({ input }) => chatStartedWithApp(input.chatId)),
   /** Waits in the chat for the sign-in to an app that its ask names. */
   waitInChat: base
-    .input(type<{ chatId: ChatId; plan?: "grok"; slug: string }>())
-    .handler(({ input }) =>
-      waitInChat(
-        input.slug,
-        input.chatId,
-        input.plan === undefined ? {} : { plan: input.plan },
-      ),
+    .input(
+      type<{
+        chatId: ChatId;
+        hosts?: string[];
+        plan?: "grok";
+        slug: string;
+      }>(),
+    )
+    .handler(({ input: { chatId, hosts, plan, slug } }) =>
+      waitInChat(slug, chatId, {
+        ...(hosts && { hosts }),
+        ...(plan && { plan }),
+      }),
     ),
 };

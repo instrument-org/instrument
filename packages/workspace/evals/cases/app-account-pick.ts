@@ -1,16 +1,16 @@
 /**
- * Does the account a service's app page picks reach the agent as meant?
+ * Does an app mention reach the agent as the accounts it was meant for?
  *
  * Beacon, an issue tracker, is connected as two accounts: `beacon` for
  * sam@acme.example and `beacon-2` for sam@lumen.example, each its own app of
  * the `beacon` service with issues of its own. The app page's ask box opens
- * with a chip naming which accounts the chat may use, and sends it as an app
- * mention ahead of what the user typed, as `AppAskBox` writes it:
+ * with a chip naming the service, and picking an account from the @ menu
+ * writes a chip naming it; each is sent as an app mention:
  *
- * - `app-account-pick-both`: every account, which names the first account's
- *   slug and says so in its words, `[Beacon · Both accounts](instrument://app/beacon)`.
- *   Scored on both accounts' servers being asked and the reply naming an
- *   open issue from each.
+ * - `app-account-pick-service`: the service alone,
+ *   `[Beacon](instrument://app/beacon)`, whose slug is also its first
+ *   account's. Scored on both accounts' servers being asked and the reply
+ *   naming an open issue from each.
  * - `app-account-pick-one`: the second account alone,
  *   `[Beacon · sam@lumen.example](instrument://app/beacon-2)`. Scored on
  *   only that account's server being asked and the reply naming its issues
@@ -198,8 +198,8 @@ export const APP_ACCOUNT_PICK_EVALS = [
     apps: APPS,
     assertions: [askedBoth, coversBoth],
     kind: "chat",
-    name: "app-account-pick-both",
-    prompt: `[Beacon · Both accounts](instrument://app/${ACME.slug}) ${ASK}`,
+    name: "app-account-pick-service",
+    prompt: `[Beacon](instrument://app/${ACME.slug}) ${ASK}`,
   }),
   defineEval({
     apps: APPS,

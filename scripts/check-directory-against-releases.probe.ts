@@ -4,9 +4,12 @@
 // DIRECTORY_PROBE_OUT names; the test fails only when it cannot run at all.
 import fs from "node:fs";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { expect, it } from "vitest";
 
 type Input = {
+  /** The directory whose services each keep the way in they have there, its revision already newer. */
+  beforeFile?: string;
   /** The released build's catalog.ts. */
   catalogFile: string;
   /** The candidate directory document, its revision already newer. */
@@ -68,6 +71,36 @@ it("reads the candidate directory", async () => {
     throw new Error("catalog.ts has no applyServedAppCatalog or getAppCatalog");
   }
   const builtIn = new Set(current() as Entry[]);
+  const wayInOf = input.functions.find(({ name }) => name === "catalogWayIn");
+  const wayIn =
+    wayInOf && callable((await import(wayInOf.file)) as Module, "catalogWayIn");
+  /** How the build sets each service of the directory in use up. */
+  const waysIn = () =>
+    new Map(
+      (current() as Entry[]).map((entry) => {
+        try {
+          return [entry.slug, wayIn?.(entry)];
+        } catch (error) {
+          return [entry.slug, String(error)];
+        }
+      }),
+    );
+  let before: Map<string, unknown> | undefined;
+  if (input.beforeFile !== undefined) {
+    if (wayIn === undefined) {
+      failures.push("nothing to compare: this build exports no catalogWayIn");
+    }
+    const applied = apply(
+      JSON.parse(fs.readFileSync(input.beforeFile, "utf8")),
+    );
+    if (applied === "used") {
+      before = waysIn();
+    } else {
+      failures.push(
+        `applyServedAppCatalog returned "${String(applied)}" for the directory compared with`,
+      );
+    }
+  }
   const candidate = JSON.parse(
     fs.readFileSync(input.candidateFile, "utf8"),
   ) as { entries: unknown[] };
@@ -76,6 +109,22 @@ it("reads the candidate directory", async () => {
     failures.push(`applyServedAppCatalog returned "${String(result)}"`);
   }
   const served = current() as Entry[];
+  if (before !== undefined) {
+    const after = waysIn();
+    let compared = 0;
+    for (const [slug, was] of before) {
+      if (!after.has(slug)) {
+        continue;
+      }
+      compared += 1;
+      if (!isDeepStrictEqual(after.get(slug), was)) {
+        failures.push(
+          `${slug}: its way in changes from ${JSON.stringify(was)} to ${JSON.stringify(after.get(slug))}`,
+        );
+      }
+    }
+    notes.push(`compared the way in of ${compared} services`);
+  }
 
   for (const raw of candidate.entries) {
     const slug = isObject(raw) ? String(raw.slug) : JSON.stringify(raw);
@@ -114,14 +163,11 @@ it("reads the candidate directory", async () => {
     }
     const label = `${path.basename(file, ".ts")}.${name}`;
     if (name === "catalogSignInKind") {
-      const wayIn = input.functions.find((f) => f.name === "catalogWayIn");
-      const toWayIn =
-        wayIn && callable(modules.get(wayIn.file) ?? {}, "catalogWayIn");
-      if (toWayIn === undefined) {
+      if (wayIn === undefined) {
         notes.push(`${label} skipped: needs catalogWayIn`);
         continue;
       }
-      loaded.push({ call: (entry) => fn(toWayIn(entry)), name: label });
+      loaded.push({ call: (entry) => fn(wayIn(entry)), name: label });
     } else {
       loaded.push({ call: (entry) => fn(entry), name: label });
     }

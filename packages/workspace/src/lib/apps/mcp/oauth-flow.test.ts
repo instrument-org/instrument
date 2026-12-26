@@ -106,10 +106,10 @@ describe("trying a sign-in again", () => {
     server?.close();
   });
 
-  const setUp = async () => {
+  const setUp = async (refusal?: number) => {
     const origin = await serveRefusing((started) => {
       server = started;
-    });
+    }, refusal);
     const store = inMemoryStore();
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
@@ -152,6 +152,17 @@ describe("trying a sign-in again", () => {
     expect(new URL(again.authorizationUrl).pathname).toBe("/authorize");
   });
 
+  // An account whose plan leaves the server out signs in and is refused.
+  it("asks for a new sign-in after one the server forbids", async () => {
+    const begin = await setUp(403);
+    const { state } = await begin();
+    const completed = await completeMcpOAuth({ code: "the-code", state });
+    expect(completed._unsafeUnwrapErr().message).toContain("HTTP 403");
+
+    const again = await begin();
+    expect(new URL(again.authorizationUrl).pathname).toBe("/authorize");
+  });
+
   // A service may drop a client nobody finished a sign-in with, and only its
   // own page says so.
   it("registers again when the last sign-in was never finished", async () => {
@@ -166,8 +177,11 @@ describe("trying a sign-in again", () => {
   });
 });
 
-/** An MCP server that registers anyone, issues and refreshes tokens, and then takes none of them. */
-async function serveRefusing(onServer: (server: http.Server) => void) {
+/** An MCP server that registers anyone, issues and refreshes tokens, and then takes none of them, answering `refusal` to one. */
+async function serveRefusing(
+  onServer: (server: http.Server) => void,
+  refusal = 401,
+) {
   let registered = 0;
   const server = http.createServer((req, res) => {
     const origin = `http://${req.headers.host ?? ""}`;
@@ -177,7 +191,7 @@ async function serveRefusing(onServer: (server: http.Server) => void) {
     };
     const path = new URL(req.url ?? "/", origin).pathname;
     if (path === "/mcp") {
-      json(401, {});
+      json(req.headers.authorization === undefined ? 401 : refusal, {});
     } else if (path.startsWith("/.well-known/oauth-protected-resource")) {
       json(200, {
         authorization_servers: [origin],

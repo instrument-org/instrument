@@ -48,12 +48,15 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   type ComponentType,
   type ReactNode,
+  useContext,
   useEffect,
   useRef,
   useState,
 } from "react";
 
+import { type AccountFace, AccountIcon } from "./account-mark";
 import { AppIcon } from "./app-icon";
+import { WindowContext } from "./context";
 import { appsOfPage } from "./app-visits";
 import { useAppsBySlug } from "./apps-by-slug";
 import {
@@ -185,7 +188,7 @@ export function SiteInfo({
   // account is, and the card has a box for each.
   const statuses = apps.map((each) =>
     each.record === undefined ||
-    isUncheckedWebApp(each.record) ||
+    isUsableApp(each.record) ||
     isUsableOnSite(each.record)
       ? "connected"
       : each.record.status,
@@ -285,6 +288,7 @@ export function SiteInfo({
                     <AppBox
                       app={each}
                       benefit={service?.benefit}
+                      isOneOfSeveral={apps.length > 1}
                       key={each.slug}
                       onDone={() => {
                         open(false);
@@ -517,11 +521,14 @@ function SubpageHead({ onBack, title }: { onBack: () => void; title: string }) {
 function AppBox({
   app,
   benefit,
+  isOneOfSeveral,
   onDone,
   onVisit,
 }: {
   app: OwnApp;
   benefit: string | undefined;
+  /** Whether other accounts are on the site, so pressing the box opens this one. */
+  isOneOfSeveral: boolean;
   onDone: () => void;
   onVisit: ((href: string) => void) | undefined;
 }) {
@@ -536,15 +543,27 @@ function AppBox({
     slug: app.slug,
   });
   const showAppPage = useShowAppPage();
+  const openPage = useContext(WindowContext)?.openPage;
+  const { opensAt } = app;
   const setSignInsDue = useSetAtom(signInsDueAtom);
-  const status = record?.status ?? "connected";
+  const status =
+    record === undefined || record.connectedHere ? "connected" : record.status;
   const isUnchecked = record !== undefined && isUncheckedWebApp(record);
   const isOnSite = record !== undefined && isUsableOnSite(record);
   const needsSignInHere =
     status === "needs-sign-in" && record?.type === "web" && !isUnchecked;
   return (
     <ServiceBox
+      face={app.face}
       icon={app.icon}
+      onOpen={
+        isOneOfSeveral && opensAt !== undefined && openPage !== undefined
+          ? () => {
+              onDone();
+              openPage(opensAt);
+            }
+          : undefined
+      }
       line={
         needsSignInHere
           ? benefit === undefined
@@ -554,7 +573,11 @@ function AppBox({
             ? `Chats use ${siteHostOf(app)} until you sign in again.`
             : undefined
       }
-      name={name}
+      name={
+        isOneOfSeveral || record?.look.name !== undefined
+          ? (record?.look.name ?? name)
+          : name
+      }
       site={app.site}
       status={[
         record?.account,
@@ -784,33 +807,58 @@ function SiteOfferBox({ origin, url }: { origin: string; url: string }) {
 
 function ServiceBox({
   children,
+  face,
   icon,
   line,
   name,
+  onOpen,
   site,
   status,
 }: {
   children: ReactNode;
+  face?: AccountFace | undefined;
   icon: string | undefined;
   line: string | undefined;
   name: string;
+  /** A press anywhere on the box but its buttons. */
+  onOpen?: (() => void) | undefined;
   site: string | undefined;
   status: string;
 }) {
   return (
-    <div className="mx-3 mb-2 rounded-lg border border-border p-2.5">
+    <div
+      className={cn(
+        "relative mx-3 mb-2 rounded-lg border border-border p-2.5",
+        onOpen && "hover:bg-foreground/3",
+      )}
+    >
       <div className="flex items-center gap-2.5">
-        <AppIcon
-          className="size-6.5 p-0.5"
-          icon={icon}
-          name={name}
-          site={site}
-        />
+        <AccountIcon face={face} reach={4} size={14}>
+          <AppIcon
+            className="size-6.5 p-0.5"
+            icon={icon}
+            name={name}
+            site={site}
+          />
+        </AccountIcon>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{name}</p>
+          {onOpen === undefined ? (
+            <p className="truncate font-medium">{name}</p>
+          ) : (
+            // Laid over the whole box, under its buttons.
+            <button
+              className="block max-w-full cursor-default truncate text-left font-medium outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:inset-ring-3 focus-visible:after:inset-ring-ring/50"
+              onClick={onOpen}
+              type="button"
+            >
+              {name}
+            </button>
+          )}
           <p className="truncate text-xs text-muted-foreground">{status}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">{children}</div>
+        <div className="relative flex shrink-0 items-center gap-1.5">
+          {children}
+        </div>
       </div>
       {line !== undefined && (
         <p className="pt-2 text-[13px] text-muted-foreground">{line}</p>

@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   started: true,
   /** Whether the workspace's host process stopped for good after it started, so no workspace answers. */
   stoppedForGood: false,
-  updates: new Set<string>(),
   /** Runs once while the next read of a sign-in is answered, after the host took its answer. */
   whileAnswering: undefined as undefined | (() => Promise<void>),
 }));
@@ -53,18 +52,6 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
   const internal = {
     appConnections: { completeMcpOAuth: mocks.complete },
     appSignIns: {
-      appUpdateEnded: ({
-        ended,
-        error,
-        slug,
-      }: {
-        ended: string;
-        error?: string;
-        slug: string;
-      }) => {
-        mocks.calls.push(["appUpdateEnded", slug, ended, error]);
-        return Promise.resolve();
-      },
       cancelMcpOAuth: ({ state }: { state: string }) => {
         mocks.calls.push(["cancelMcpOAuth", state]);
         return Promise.resolve();
@@ -73,12 +60,7 @@ vi.mock("@/electron-main/lib/workspace-host-client", () => {
         if (mocks.stoppedForGood) {
           return Promise.reject(new WorkspaceNotStartedError());
         }
-        const slug = mocks.pending.get(state);
-        return answer(
-          slug === undefined
-            ? undefined
-            : { isUpdate: mocks.updates.has(state), slug },
-        );
+        return answer(mocks.pending.get(state));
       },
     },
     appStore: {
@@ -111,7 +93,6 @@ import {
 
 beforeEach(() => {
   mocks.calls.length = 0;
-  mocks.updates.clear();
   mocks.pending = new Map([["waiting", "linear"]]);
   mocks.started = true;
   mocks.stoppedForGood = false;
@@ -132,6 +113,7 @@ describe("receiveAppCallback", () => {
         "a vendor's refusal",
         "state=waiting&error=access_denied&error_description=AADSTS65001%3A+The+user+or+administrator+has+not+consented+to+use+the+application",
       ],
+      ["an outage", "state=waiting&error=temporarily_unavailable"],
       ["an abandoned sign-in", "state=waiting"],
       ["a denial nobody waits on", "state=gone&error=access_denied"],
       ["no state", "code=code"],
@@ -247,6 +229,31 @@ describe("receiveAppCallback", () => {
             "slug": "linear",
           },
         },
+        "an outage": {
+          "calls": [
+            [
+              "settleSignIn",
+              "linear",
+            ],
+            [
+              "cancelMcpOAuth",
+              "waiting",
+            ],
+            [
+              "settleConnection",
+              "linear",
+              {
+                "error": "temporarily_unavailable",
+                "status": "failed",
+              },
+            ],
+          ],
+          "outcome": {
+            "error": "temporarily_unavailable",
+            "outcome": "failed",
+            "slug": "linear",
+          },
+        },
         "no state": {
           "calls": [],
           "outcome": {
@@ -316,56 +323,6 @@ describe("receiveAppCallback once the workspace's host process stopped for good"
   });
 });
 
-describe("receiveAppCallback for an app's update", () => {
-  it.each([
-    ["a denial", "state=waiting&error=access_denied", "declined"],
-    [
-      "a vendor's refusal",
-      "state=waiting&error=access_denied&error_description=Blocked+by+policy",
-      "refused",
-    ],
-    ["an abandoned sign-in", "state=waiting", "failed"],
-  ])("leaves the connection alone on %s", async (_, query, ended) => {
-    mocks.updates.add("waiting");
-    await receiveAppCallback(new URLSearchParams(query));
-    expect(mocks.calls.map((made) => (made as unknown[])[0])).toEqual([
-      "settleSignIn",
-      "cancelMcpOAuth",
-      "appUpdateEnded",
-    ]);
-    expect((mocks.calls.at(-1) as unknown[]).slice(1, 3)).toEqual([
-      "linear",
-      ended,
-    ]);
-  });
-});
-
-describe("receiveAppCallback when the browser comes back twice", () => {
-  it("settles an app's update as an update both times", async () => {
-    mocks.updates.add("waiting");
-    const query = "state=waiting&error=access_denied";
-    // The second callback arrives while the first one's read of the sign-in
-    // is on its way back, and tears the flow down as the host does.
-    mocks.whileAnswering = async () => {
-      await receiveAppCallback(new URLSearchParams(query));
-      mocks.pending.delete("waiting");
-      mocks.updates.delete("waiting");
-    };
-
-    const outcome = await receiveAppCallback(new URLSearchParams(query));
-
-    expect(outcome).toEqual({ outcome: "declined", slug: "linear" });
-    expect(mocks.calls.map((made) => (made as unknown[])[0])).toEqual([
-      "settleSignIn",
-      "cancelMcpOAuth",
-      "appUpdateEnded",
-      "settleSignIn",
-      "cancelMcpOAuth",
-      "appUpdateEnded",
-    ]);
-  });
-});
-
 describe("receiveAppCallback when the browser brings back one sign-in twice at once", () => {
   it("connects the app once and answers the other callback that its sign-in expired", async () => {
     const query = "state=waiting&code=code";
@@ -423,7 +380,8 @@ describe("signInRefusalOf", () => {
     ["unauthorized_client", undefined, "refused"],
     ["invalid_client", "Client authentication failed", "refused"],
     ["consent_required", undefined, "refused"],
-    ["server_error", undefined, "refused"],
+    ["server_error", undefined, "failed"],
+    ["temporarily_unavailable", "Down for maintenance", "failed"],
   ] as const)("%s (%s) is %s", (error, description, expected) => {
     expect(signInRefusalOf({ description, error })).toBe(expected);
   });

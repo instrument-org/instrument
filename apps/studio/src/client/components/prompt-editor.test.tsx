@@ -23,6 +23,7 @@ const appsBySlug = vi.hoisted(() => ({
   current: new Map<string, { icon?: string; name: string; site?: string }>(),
 }));
 vi.mock("./window/apps-by-slug", () => ({
+  namesService: () => false,
   useAppsBySlug: () => appsBySlug.current,
 }));
 

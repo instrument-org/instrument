@@ -4,11 +4,16 @@ import { APP_NAME } from "@instrument-org/shared";
 
 import { APP_COMMAND, askUnnamedService } from "../commands/app-command";
 import {
+  addressAnswered,
+  moveToOwnSite,
+  siteInstead,
+} from "../commands/app-ways-model-text";
+import {
   FAILED_SIGN_IN_LABELS,
   FAILED_SIGN_IN_OFFERS,
   type FailedSignIn,
 } from "../../lib/apps/failed-sign-in";
-import { webInsteadCommand } from "../../lib/apps/web-instead";
+import { splitWay } from "../../lib/apps/app-ways";
 import {
   signInProgressLine,
   signInsSettled,
@@ -27,7 +32,8 @@ import { systemNote } from "./system-note";
 export function appEventModelNote(
   data: SessionMessageDataPart.AppEventDataPart,
 ) {
-  const lines = data.events.map((event) => {
+  const lines = data.events.map((each) => {
+    const event = { ...each, name: connectionName(each) };
     // The detail is a sentence of the app's own where it has one, so the
     // period the clause around it ends with is already there.
     const detail = event.detail?.replace(/\.$/, "");
@@ -39,11 +45,14 @@ export function appEventModelNote(
         return `- ${event.name} (${event.slug}) was changed outside this conversation: what you read of its setup or guide is out of date.`;
       }
       case "connected": {
+        if (event.hosts !== undefined) {
+          return `- ${addressAnswered(event.name, event.hosts, "allowed")}`;
+        }
         // What else the sign-in left in the browser is for the chat that
         // asked for it, never a note carried on a message about something else.
         const cookies = data.carried ? "" : cookieSitesLine(event);
         const suggest =
-          event.suggest && !data.carried ? ` ${suggestAppLine(event)}` : "";
+          event.suggest && !data.carried ? ` ${suggestAppLine(each)}` : "";
         if (event.plan !== undefined) {
           return `- The user signed in to their Grok subscription on this computer, which ${event.name} (${event.slug}) searches on: \`${APP_COMMAND.name} tools ${event.slug}\` lists its tools, \`${APP_COMMAND.name} call ${event.slug} search '{"query": "..."}'\` runs one. Signing in to ${event.web ?? "x.com"} itself is separate, in ${APP_NAME}'s browser.`;
         }
@@ -53,6 +62,9 @@ export function appEventModelNote(
         return `- The user signed in to ${event.name} (${event.slug})${signedInWhere(event.signedInFrom)}. It is connected${detail ? `: ${detail}` : ""}. Use it now: ${event.api ? `\`${APP_COMMAND.name} request ${event.slug} GET /path\`` : `\`${APP_COMMAND.name} tools ${event.slug}\`, then \`${APP_COMMAND.name} call\``}.${nameIt(event)}${nameSiblings(event)}${suggest}${cookies}`;
       }
       case "declined": {
+        if (event.hosts !== undefined) {
+          return `- ${addressAnswered(event.name, event.hosts, "declined")}`;
+        }
         if (event.plan !== undefined) {
           return `- The user declined to sign in to their Grok subscription, which ${event.name} (${event.slug}) searches on. Do not ask again unless they bring it up; say in a line that searching X needs it, and carry on with what you can.`;
         }
@@ -127,6 +139,17 @@ function signedInWhere(from: AppEventLine["signedInFrom"]): string {
 
 type AppEventLine = SessionMessageDataPart.AppEventDataPart["events"][number];
 
+/** An app by its name, and a further way of one by what it is on: "Asana's API". */
+function connectionName({
+  api,
+  name,
+  slug,
+}: Pick<AppEventLine, "api" | "name" | "slug">): string {
+  return splitWay(slug).way === undefined
+    ? name
+    : `${name}'s ${api ? "API" : "tools"}`;
+}
+
 /**
  * The apps the card's call named that never got a row on it, which the user
  * may take as handled unless the reply says otherwise.
@@ -171,7 +194,7 @@ function signInEnded(
         ended === "canceled"
           ? `The user stopped signing in to ${name} (${slug}) before it finished.`
           : `The sign-in to ${name} (${slug}) was left unfinished and lapsed.`;
-      return `- ${what} Ask in a line whether to sign in on the web or try again. For the web: \`${webInsteadCommand(slug, web)}\`, then ${TOOL_NAMES.connectApp}. To try again: ${TOOL_NAMES.connectApp} as it is.`;
+      return `- ${what} Ask in a line whether to ${web === undefined ? "" : "use its site or "}try again.${web === undefined ? "" : ` For the site: open ${web} in a tab, then ${TOOL_NAMES.connectApp} with "${splitWay(slug).app}.site".`} To try again: ${TOOL_NAMES.connectApp} as it is.`;
     }
     case "failed": {
       return `- Signing in to ${name} (${slug}) failed${said}. ${failedSignInNext(slug, ended, web)}`;
@@ -191,7 +214,7 @@ function failedSignInNext(
   const buttons = FAILED_SIGN_IN_OFFERS[ended]
     .map((offer) => `"${FAILED_SIGN_IN_LABELS[offer]}"`)
     .join(" and ");
-  return `The card has ${buttons}. Say why in a line and wait: do not change the app or call ${TOOL_NAMES.connectApp} until they press "${FAILED_SIGN_IN_LABELS.fix}", which sends you a message asking for another way. With no better one, that is the web: \`${webInsteadCommand(slug, web)}\`, at the service's own web app and not a page an error names, then ${TOOL_NAMES.connectApp}.`;
+  return `The card has ${buttons}. Say why in a line and wait: do not change the app or call ${TOOL_NAMES.connectApp} until they press "${FAILED_SIGN_IN_LABELS.fix}", which sends you a message asking for another way.${web === undefined ? ` With no better one, its site can be used instead: ${moveToOwnSite(slug)}.` : ` With no better one, ${siteInstead(slug, web)}. Open that address, not a page an error names.`}`;
 }
 
 /**
@@ -202,17 +225,32 @@ function failedSignInNext(
 function onThisComputer(
   apps: SessionMessageDataPart.AppEventDataPart["apps"],
 ): string[] {
+  // Each app, and after it its further ways.
+  const connections = Object.entries(apps).flatMap(([slug, app]) => [
+    { account: app.account, connected: app.connected, name: app.name, slug },
+    ...Object.entries(app.ways ?? {}).map(
+      ([id, { account, api, connected }]) => {
+        const way = `${slug}.${id}`;
+        return {
+          account,
+          connected,
+          name: connectionName({ api, name: app.name, slug: way }),
+          slug: way,
+        };
+      },
+    ),
+  ]);
   const named = (connected: boolean) =>
-    Object.entries(apps)
-      .filter(([, app]) => app.connected === connected)
+    connections
+      .filter((app) => app.connected === connected)
       .map(
-        ([slug, app]) =>
-          `${app.name} (${slug})${connected && app.account !== undefined ? ` as ${app.account}` : ""}`,
+        (app) =>
+          `${app.name} (${app.slug})${connected && app.account !== undefined ? ` as ${app.account}` : ""}`,
       )
       .join(", ");
   const connected = named(true);
   const not = named(false);
-  const isUnnamed = Object.values(apps).some(
+  const isUnnamed = connections.some(
     (app) => app.connected && app.account === undefined,
   );
   return [

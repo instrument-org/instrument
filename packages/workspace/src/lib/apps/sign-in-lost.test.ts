@@ -1,6 +1,15 @@
 import { err, ok } from "neverthrow";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
+import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { type WorkspaceAppsConfig } from "../../types";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { recordConnection } from "./connection";
@@ -10,7 +19,7 @@ import { type McpOAuthStore } from "./mcp/oauth-provider";
 import { withAppMcpClient } from "./mcp/run";
 import { SignInAgainError } from "./mcp/sign-in-again-error";
 import { checkAppSignIns, noteSignInLost, signInLost } from "./sign-in-lost";
-import { loadApp, writeApp } from "./store";
+import { appsStore, loadApp, writeApp } from "./store";
 
 vi.mock("./mcp/run", () => ({ withAppMcpClient: vi.fn() }));
 
@@ -158,5 +167,35 @@ describe("checkAppSignIns", () => {
     expect(
       vi.mocked(withAppMcpClient).mock.calls.map(([call]) => call.slug),
     ).toEqual(["refused", "unreachable"]);
+  });
+
+  it("finds a further connection's lapsed sign-in, and publishes it as its own", async () => {
+    onTestFinished(forgetApps);
+    await writeConnectedApp("asana", keyedMcp);
+    await seedApp("asana.api", {
+      name: "Asana",
+      setup: {
+        auth: { kind: "oauth" },
+        test: { path: "/users/me" },
+        type: "api",
+        url: "https://app.asana.com/api/1.0",
+      },
+    });
+    await recordConnection("asana.api", {
+      manifestHash: (await loadApp("asana.api"))._unsafeUnwrap().manifestHash,
+      status: "connected",
+    });
+
+    // Its tokens are gone (`emptyOAuthStore`), so nothing is asked.
+    expect(await checkAppSignIns({})).toEqual([
+      { slug: "asana.api", why: "no-sign-in" },
+    ]);
+    const { apps, deviceId } = getWorkspaceConfig();
+    const connections = await apps.connections.list();
+    expect(connections["asana.api"]?.status).toBe("needs-sign-in");
+    expect(connections["asana"]?.status).toBe("connected");
+    expect(
+      (await appsStore()).get(`sign-in/${deviceId}/asana.api`),
+    ).toMatchObject({ status: "needs-sign-in" });
   });
 });

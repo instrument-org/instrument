@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AppManifestSchema, isMcpManifest } from "./manifest";
+import { AppManifestSchema, isMcpManifest, manifestHash } from "./manifest";
 
 const local = {
   auth: { kind: "none" },
@@ -125,4 +125,47 @@ describe("a web app's manifest", () => {
       AppManifestSchema.safeParse({ type: "web", ...fields }).success,
     ).toBe(false);
   });
+});
+
+// The digests 3.1.17 takes of these setups. A connection record is pinned to
+// its app's, here and on every other computer, so one that changes says
+// every app of that type was edited since it connected.
+it.each([
+  [
+    "bc330f2489fc5ed8334a8ae192c00e69",
+    {
+      auth: { kind: "bearer" },
+      headers: { "Notion-Version": "2022-06-28" },
+      home: "https://notes.example.com",
+      service: "notes",
+      test: { path: "/me" },
+      type: "api",
+      url: "https://api.example.com/v1",
+    },
+  ],
+  [
+    "f17e04c2eab205a3106b4c69bf962972",
+    { command: "obsidian", macApp: "md.obsidian", type: "cli" },
+  ],
+  [
+    "a2a367e92f1dcb2fb6330c2de7583710",
+    {
+      account: "name@example.com",
+      auth: { kind: "oauth" },
+      type: "mcp",
+      url: "https://mcp.example.com/mcp",
+    },
+  ],
+  ["4710b4fac77f8b3bbb46ccba4516816c", local],
+  [
+    "0ca65872468714c59cb9a87b91f722da",
+    {
+      signIn: "https://accounts.example.com/login",
+      type: "web",
+      url: "https://mail.example.com/inbox",
+      webChosen: true,
+    },
+  ],
+])("digests a setup as earlier builds do: %s", (hash, setup) => {
+  expect(manifestHash(AppManifestSchema.parse(setup))).toBe(hash);
 });

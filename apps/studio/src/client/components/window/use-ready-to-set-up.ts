@@ -11,6 +11,7 @@ import {
 
 /** What the hooks here read of a workspace's app. */
 type AppOfService = {
+  connectedHere: boolean;
   connectedOn?: string[] | undefined;
   neverConnected?: boolean | undefined;
   service?: string | undefined;
@@ -29,13 +30,13 @@ function connectedElsewhere<T extends { slug: string }>(
   listed: readonly T[],
 ): { app: string; connectedOn: string[]; entry: T }[] {
   const isConnectedHere = (service: string) =>
-    apps.some((app) => app.service === service && app.status === "connected");
+    apps.some((app) => app.service === service && app.connectedHere);
   return apps.flatMap((app) => {
     const entry = listed.find((candidate) => candidate.slug === app.service);
     return entry === undefined ||
       app.connectedOn === undefined ||
       app.connectedOn.length === 0 ||
-      app.status === "connected" ||
+      app.connectedHere ||
       app.status === "declined" ||
       isConnectedHere(entry.slug)
       ? []

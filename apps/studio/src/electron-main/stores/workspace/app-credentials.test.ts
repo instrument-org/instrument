@@ -60,6 +60,10 @@ it("keeps an app's keys apart, and from an app whose slug starts the same", asyn
     { label: "API key", origin, savedAt: 2, value: "new" },
     { label: "Key/secret", origin, savedAt: 1, value: "two" },
   ]);
+  expect([...new Set(store.appsWithCredentials())]).toEqual([
+    "notes",
+    "notes-2",
+  ]);
   store.removeAppCredentials("notes");
   expect(store.getAppCredentials("notes")).toEqual([]);
   expect(store.getAppCredentials("notes-2")).toHaveLength(1);

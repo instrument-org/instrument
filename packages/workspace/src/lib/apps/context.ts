@@ -1,6 +1,7 @@
 import { APP_NAME } from "@instrument-org/shared";
 
 import {
+  accountCalled,
   APP_COMMAND,
   cloudFoldersHere,
   googleAccountsHere as googleAccountsLine,
@@ -12,6 +13,7 @@ import { cloudFolders } from "../permissions/cloud-folders";
 import { getWorkspaceConfig } from "../workspace-config";
 import { shellPath } from "../workspace-fs-layout";
 import { accountHere, accountLabel } from "./account";
+import { accountLooks } from "./account-look";
 import {
   catalogEntryCli,
   catalogEntryExtension,
@@ -33,7 +35,18 @@ import { signsInDirectly, siteOfSignIn } from "./site";
 import { installedAppsHereAmong } from "./step-probes";
 import { grokPlanSignedIn, isXApp } from "./x-site";
 import { TOOL_NAMES } from "../../tools/name";
-import { type AppInfo, listApps, listServicesToSetUp } from "./store";
+import {
+  DIFFERENT_ACCOUNTS,
+  severalStandings,
+} from "../../model-text/commands/app-ways-model-text";
+import { ownWayId, reachWord, splitWay } from "./app-ways";
+import {
+  type AppInfo,
+  listApps,
+  listServicesToSetUp,
+  waysByApp,
+  withWays,
+} from "./store";
 
 /**
  * What the chat is told about apps when its session starts: the apps
@@ -48,16 +61,27 @@ import { type AppInfo, listApps, listServicesToSetUp } from "./store";
 export async function buildAppsContextText(): Promise<string> {
   const { apps: config } = getWorkspaceConfig();
   const { apps, invalid } = await listApps();
+  const everyWay = await withWays(apps);
   const connections = await connectionsAsMacosSays(
-    apps,
+    everyWay,
     await config.connections.list(),
   );
   const elsewhere = await connectedElsewhere(apps);
-  const googleAccounts = googleAccountsHere(apps, connections);
+  const googleAccounts = googleAccountsHere(everyWay, connections);
+  const waysOf = waysByApp(everyWay);
+  const looks = await accountLooks(apps);
 
   const rows = apps.map((app) => {
-    const account = accountNote(app, connections[app.slug]);
-    return `- ${app.slug} (${app.name}, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type === "cli" ? `the \`${app.manifest.command}\` command on this computer` : app.manifest.type}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${account === undefined ? "" : `, ${account}`}${googleAccountsClause(app, googleAccounts)}): ${appStanding(app, connections[app.slug], { nextSteps: false })}${standingElsewhere(app, connections, elsewhere)}`;
+    const ways = waysOf.get(app.slug) ?? [];
+    // With further ways, each connection says what it is on and as whom.
+    const account =
+      ways.length > 0 ? undefined : accountNote(app, connections[app.slug]);
+    const reach =
+      ways.length > 0
+        ? ""
+        : `, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type === "cli" ? commandHere(app.manifest.command) : app.manifest.type}`;
+    const called = looks.get(app.slug)?.name;
+    return `- ${app.slug} (${app.name}${reach}${called === undefined ? "" : `, ${accountCalled(called)}`}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${account === undefined ? "" : `, ${account}`}${googleAccountsClause(app, googleAccounts)}): ${standingWithWays(app, { connections, elsewhere, nextSteps: false, ways })}`;
   });
   for (const entry of invalid) {
     rows.push(`- ${entry.slug}: broken manifest, ${entry.message}`);
@@ -291,7 +315,7 @@ function xSearchHint(apps: AppInfo[]): string {
  * connection, and for an X app, the Grok plan its search runs on beside its
  * site's sign-in.
  */
-export function appStanding(
+function appStanding(
   app: AppInfo,
   connection: AppConnection | undefined,
   {
@@ -305,7 +329,8 @@ export function appStanding(
     direct: signsInDirectly(manifest),
     nextSteps,
     noSignInAt,
-    site: siteOfSignIn(app),
+    // A further way's site is its app's, whose own standing says it.
+    site: splitWay(app.slug).way === undefined ? siteOfSignIn(app) : undefined,
     web: manifest.type === "web",
   });
   if (!isXApp(manifest) || manifest.type !== "web") {
@@ -317,15 +342,112 @@ export function appStanding(
   return `search through the Grok subscription (${plan}) · ${new URL(manifest.url).host} ${standing}`;
 }
 
-/** Where an app not connected here is connected on another computer, as the end of its line. */
-export function standingElsewhere(
+/**
+ * Where an app stands, as a listing says it: its own standing, or, where it
+ * has further ways, what each of its connections is on, how it stands and
+ * whom it is signed in as, so one that works is never hidden by one that
+ * does not.
+ */
+export function standingWithWays(
   app: AppInfo,
+  {
+    connections,
+    elsewhere,
+    nextSteps = true,
+    noSignInAt,
+    ways,
+  }: {
+    connections: Record<string, AppConnection>;
+    elsewhere: Map<string, string>;
+    nextSteps?: boolean;
+    noSignInAt?: string;
+    ways: readonly AppInfo[];
+  },
+): string {
+  const standing = appStanding(app, connections[app.slug], {
+    nextSteps,
+    noSignInAt,
+  });
+  if (ways.length === 0) {
+    const clause = connectedOnAnother(app, connections, elsewhere);
+    return clause === undefined ? standing : `${standing}; ${clause}`;
+  }
+  const several = severalStandings(
+    [app, ...ways].map((each) => ({
+      reach: reachOf(each, { named: nextSteps }),
+      said: [
+        each === app
+          ? standing
+          : appStanding(each, connections[each.slug], { nextSteps }),
+        accountNote(each, connections[each.slug]),
+        connectedOnAnother(each, connections, elsewhere),
+      ].filter((words) => words !== undefined),
+    })),
+  );
+  return accountsDiffer([app, ...ways], connections)
+    ? `${several}; ${DIFFERENT_ACCOUNTS}`
+    : several;
+}
+
+/**
+ * What one of an app's several connections is on. A further way says its
+ * name where `named`, for a list whose next steps go by it, and wherever its
+ * id is not what it is on.
+ */
+function reachOf(
+  { manifest, slug }: AppInfo,
+  { named }: { named: boolean },
+): string {
+  const { way } = splitWay(slug);
+  const name =
+    way === undefined || (!named && way === ownWayId(manifest))
+      ? ""
+      : ` (${slug})`;
+  switch (manifest.type) {
+    case "cli": {
+      return commandHere(manifest.command);
+    }
+    case "web": {
+      return `site at ${manifest.url}`;
+    }
+    default: {
+      return `${reachWord(manifest)}${name}`;
+    }
+  }
+}
+
+function commandHere(command: string): string {
+  return `the \`${command}\` command on this computer`;
+}
+
+/**
+ * Whether two of an app's connections here are signed in as different
+ * accounts. An email and a name of another kind can be the same account's,
+ * so only two emails, or two that are neither, are compared.
+ */
+export function accountsDiffer(
+  app: readonly AppInfo[],
+  connections: Record<string, AppConnection>,
+): boolean {
+  const accounts = app.flatMap((each) => {
+    const connection = connections[each.slug];
+    const account = isConnected(connection, each.manifestHash)
+      ? accountHere(each, connection)
+      : undefined;
+    return account === undefined ? [] : [account.trim().toLowerCase()];
+  });
+  const emails = new Set(accounts.filter((account) => account.includes("@")));
+  const names = new Set(accounts.filter((account) => !account.includes("@")));
+  return emails.size > 1 || names.size > 1;
+}
+
+/** Where an app, or a further way of one, not connected here is connected on another computer. */
+function connectedOnAnother(
+  { manifestHash, slug }: AppInfo,
   connections: Record<string, AppConnection>,
   elsewhere: Map<string, string>,
-): string {
-  const clause = elsewhere.get(app.slug);
-  return clause === undefined ||
-    isConnected(connections[app.slug], app.manifestHash)
-    ? ""
-    : `; ${clause}`;
+): string | undefined {
+  return isConnected(connections[slug], manifestHash)
+    ? undefined
+    : elsewhere.get(slug);
 }

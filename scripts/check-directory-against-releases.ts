@@ -3,7 +3,7 @@
 // one of them cannot read, or that throws while it works out a card, breaks
 // that build until the directory changes again.
 //
-//   node scripts/check-directory-against-releases.ts [--seed <file>] [--tag <tag>]...
+//   node scripts/check-directory-against-releases.ts [--seed <file>] [--before <file>] [--tag <tag>]...
 //
 // --seed defaults to the directory this checkout assembled
 // (packages/directory/scripts/assemble-directory.ts).
@@ -19,6 +19,12 @@
 // copy. A field the build does not read is printed as a warning: new fields
 // are how the directory grows, but one whose absence changes what an entry
 // claims (as `homePathOnly` did) is the same kind of break.
+//
+// --before is a directory to compare with, for a change that should leave how
+// each listed service is set up alone (a new field, a way added beside the
+// others): the assembled file from the commit before the change. Each release
+// reads both, and it also fails on a service in both whose `catalogWayIn`
+// differs between them.
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -55,6 +61,7 @@ const LAYOUTS = [
 const repo = path.resolve(import.meta.dirname, "..");
 const { values } = parseArgs({
   options: {
+    before: { type: "string" },
     seed: {
       default: LAYOUTS[0].seed,
       type: "string",
@@ -153,7 +160,7 @@ type Outcome = {
   warnings: string[];
 };
 
-function checkTag(tag: string, candidate: unknown): string[] {
+function checkTag(tag: string, candidate: unknown, before?: unknown): string[] {
   const started = performance.now();
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "directory-check-"));
   const checkout = path.join(scratch, "checkout");
@@ -191,18 +198,24 @@ function checkTag(tag: string, candidate: unknown): string[] {
       (name) => !functions.some((found) => found.name === name),
     ).map((name) => `${name} not exported by this build; skipped`);
 
-    const candidateFile = path.join(scratch, "candidate.json");
-    fs.writeFileSync(
-      candidateFile,
-      JSON.stringify({
-        ...(candidate as object),
-        revision: new Date().toISOString(),
-      }),
-    );
+    // A build takes only a directory newer than its own.
+    const served = (name: string, directory: unknown) => {
+      const file = path.join(scratch, name);
+      fs.writeFileSync(
+        file,
+        JSON.stringify({
+          ...(directory as object),
+          revision: new Date().toISOString(),
+        }),
+      );
+      return file;
+    };
+    const candidateFile = served("candidate.json", candidate);
+    const beforeFile = before && served("before.json", before);
     const input = path.join(scratch, "input.json");
     fs.writeFileSync(
       input,
-      JSON.stringify({ catalogFile, candidateFile, functions }),
+      JSON.stringify({ beforeFile, catalogFile, candidateFile, functions }),
     );
     const out = path.join(scratch, "out.json");
     fs.copyFileSync(
@@ -261,12 +274,17 @@ function checkTag(tag: string, candidate: unknown): string[] {
   }
 }
 
-const candidate: unknown = JSON.parse(
-  fs.readFileSync(path.resolve(values.seed), "utf8"),
-);
+function readDirectory(file: string): unknown {
+  return JSON.parse(fs.readFileSync(path.resolve(file), "utf8"));
+}
+
+const candidate = readDirectory(values.seed);
+const before = values.before && readDirectory(values.before);
 const tags = values.tag ?? releaseTags();
-console.log(`Checking ${values.seed} against ${tags.join(", ")}`);
-const failures = tags.flatMap((tag) => checkTag(tag, candidate));
+console.log(
+  `Checking ${values.seed} against ${tags.join(", ")}${values.before ? `, compared with ${values.before}` : ""}`,
+);
+const failures = tags.flatMap((tag) => checkTag(tag, candidate, before));
 if (failures.length > 0) {
   console.error(`\n${failures.length} failure(s):`);
   for (const failure of failures) {

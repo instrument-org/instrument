@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-109 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+110 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `config.apps.connections.list` | call | secret |
 | `config.apps.connections.remove` | call | secret |
 | `config.apps.connections.set` | call | secret |
-| `config.apps.disconnect` | call | secret |
+| `config.apps.forget` | call | secret |
 | `config.apps.getCredentials` | call | secret |
 | `config.apps.oauth.store.clearClientInformation` | call | secret |
 | `config.apps.oauth.store.clearTokens` | call | secret |
@@ -38,6 +38,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `config.apps.oauth.store.saveCodeVerifier` | call | secret |
 | `config.apps.oauth.store.saveState` | call | secret |
 | `config.apps.oauth.store.saveTokens` | call | secret |
+| `config.apps.storedFor` | call | secret |
 | `config.appSettings.list` | call | main-store |
 | `config.appSettings.set` | call | main-store |
 | `config.browser.capture.frame` | call | electron |
@@ -174,7 +175,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-123 procedures only main may call, and the 179 of the window port below.
+129 procedures only main may call, and the 179 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -194,23 +195,28 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.activity.removeOwnActivity` | call |
 | `internal.appConnections.checkAppSignIns` | call |
 | `internal.appConnections.completeMcpOAuth` | call |
+| `internal.appConnections.disconnectApp` | call |
+| `internal.appConnections.disconnectWholeApp` | call |
 | `internal.appConnections.forgetAccount` | call |
+| `internal.appConnections.forgetThenPublish` | stream |
 | `internal.appConnections.grokPlanSignedInHere` | call |
 | `internal.appConnections.grokPlanSwitchedOnHere` | call |
 | `internal.appConnections.namedAppAccounts` | call |
-| `internal.appConnections.publishAppSignIns` | call |
 | `internal.appConnections.recordConnection` | call |
-| `internal.appSignIns.appUpdateEnded` | call |
+| `internal.appConnections.recordHostsAnswered` | call |
 | `internal.appSignIns.cancelMcpOAuth` | call |
 | `internal.appSignIns.pendingSignIn` | call |
 | `internal.appStore.appChanged` | call |
 | `internal.appStore.findAppIcon` | call |
 | `internal.appStore.listApps` | call |
 | `internal.appStore.listServicesToSetUp` | call |
+| `internal.appStore.listWays` | call |
 | `internal.appStore.loadApp` | call |
 | `internal.appStore.readConnection` | call |
+| `internal.apps.accountLooks` | call |
 | `internal.apps.addAppToWorkspace` | call |
 | `internal.apps.addServicesToSetUp` | call |
+| `internal.apps.addWay` | call |
 | `internal.apps.appListChanges` | stream |
 | `internal.apps.appSteps` | call |
 | `internal.apps.askMacosForBundledApp` | call |
@@ -219,16 +225,17 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.computersConnectedOn` | call |
 | `internal.apps.connectionsAsMacosSays` | call |
 | `internal.apps.dropServiceToSetUp` | call |
-| `internal.apps.endedAppUpdate` | call |
+| `internal.apps.forgetSharedLook` | call |
+| `internal.apps.keyHosts` | call |
 | `internal.apps.listMcpTools` | call |
 | `internal.apps.nameAppAccount` | call |
-| `internal.apps.pendingAppUpdate` | call |
 | `internal.apps.recordSiteSeen` | call |
 | `internal.apps.removeApp` | call |
 | `internal.apps.removeLocalServer` | call |
 | `internal.apps.renameApp` | call |
 | `internal.apps.runAppTest` | call |
 | `internal.apps.searchAppCatalogByMeaning` | call |
+| `internal.apps.setAccountLook` | call |
 | `internal.apps.setUpAgainIfUnreachable` | call |
 | `internal.apps.setUpFromDirectory` | call |
 | `internal.apps.setUpSite` | call |

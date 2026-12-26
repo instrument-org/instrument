@@ -1,17 +1,28 @@
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
+import { ownWayId, splitWay } from "@instrument-org/workspace/client";
 import { useQuery } from "@tanstack/react-query";
 
+import { type AccountFace, accountName, isPlain } from "./account-mark";
 import { keptApps } from "./kept-sidebar";
 import { type SignInDestination } from "./use-sign-in-landing";
 
-/** The app a slug names, a command line that no list shows included. */
+type App = RPCOutput["apps"]["list"]["apps"][number];
+
+/**
+ * The app a slug names, a command line that no list shows included, or the
+ * one of its connections a further slug does (`asana.api`).
+ */
 export function findApp(
   list: RPCOutput["apps"]["list"] | undefined,
   slug: string,
 ) {
-  return [...(list?.apps ?? []), ...(list?.commandLines ?? [])].find(
-    (app) => app.slug === slug,
+  const { app: base, way } = splitWay(slug);
+  const app = [...(list?.apps ?? []), ...(list?.commandLines ?? [])].find(
+    (each) => each.slug === base,
   );
+  return way === undefined || (app && ownWayId(app) === way)
+    ? app
+    : app?.ways.find((each) => each.slug === slug);
 }
 
 /**
@@ -31,20 +42,41 @@ export function firstSignInDestination(
   return isSiteSignedIn ? "app" : "external";
 }
 
-/** What a screen needs to draw an app it only has the slug of. */
-export type AppsBySlug = Map<string, AppOfSlug>;
+/**
+ * What a screen needs to draw an app it only has the slug of. The name of
+ * one of an app's connections (`asana.api`), as a chat's commands use it,
+ * finds the app, whether or not it still has that connection.
+ */
+export class AppsBySlug extends Map<string, AppOfSlug> {
+  override get(slug: string) {
+    return super.get(slug) ?? super.get(splitWay(slug).app);
+  }
+  override has(slug: string) {
+    return super.has(slug) || super.has(splitWay(slug).app);
+  }
+}
 
 export type AppOfSlug = {
+  /**
+   * The account's words and mark, drawn on the app's icon: where the service
+   * has several accounts here, or the person marked this one.
+   */
+  face?: AccountFace;
   /** Where the service's signed-in web app is, when the directory or the app says. */
   home?: string | undefined;
   icon?: string | undefined;
   /** Whether the app is a server that runs on this computer rather than a service on the web. */
   local?: boolean;
   name: string;
+  /** The service it is an account of, where the directory lists it. */
+  service?: string | undefined;
+  /** Whether other accounts of its service are here. */
+  shared?: boolean;
   site: string | undefined;
   /**
    * What a tab or a list of pages calls it: its name, with the account added
-   * when another app of the same service is here, so two Gmails read apart.
+   * when the person named it or another app of the same service is here, so
+   * two Gmails read apart.
    */
   title?: string;
 };
@@ -60,7 +92,7 @@ export function useAppsBySlug(): AppsBySlug {
   const catalog = useQuery(
     rpcClient.apps.live.catalogMarks.experimental_liveOptions(),
   );
-  return new Map<string, AppOfSlug>([
+  return new AppsBySlug([
     ...(apps.data && catalog.data ? [] : keptApps()),
     ...(catalog.data ?? []).map(
       (entry) =>
@@ -77,26 +109,57 @@ export function useAppsBySlug(): AppsBySlug {
     ...(apps.data?.commandLines ?? []).map(
       ({ icon, name, site, slug }) => [slug, { icon, name, site }] as const,
     ),
-    ...(apps.data?.apps ?? []).map((app, _, all) => {
-      const shared =
-        app.service !== undefined &&
-        all.some(
-          (other) => other.slug !== app.slug && other.service === app.service,
-        );
-      return [
-        app.slug,
-        {
-          home: app.home,
-          icon: app.icon,
-          local: app.type === "mcp-local",
-          name: app.name,
-          site: app.site,
-          title:
-            shared && app.account ? `${app.name} · ${app.account}` : app.name,
-        },
-      ] as const;
-    }),
+    ...(apps.data?.apps ?? []).map(
+      (app, _, all) =>
+        [
+          app.slug,
+          {
+            ...accountWords(app, all),
+            home: app.home,
+            icon: app.icon,
+            local: app.type === "mcp-local",
+            name: app.name,
+            service: app.service,
+            site: app.site,
+          },
+        ] as const,
+    ),
   ]);
+}
+
+/**
+ * How an app's account shows beside its service's others: named and marked
+ * where there are several here, or where the person did either themselves.
+ */
+export function accountWords(
+  app: Pick<App, "account" | "look" | "name" | "service" | "slug">,
+  all: readonly Pick<App, "service" | "slug">[],
+): Pick<AppOfSlug, "face" | "shared" | "title"> {
+  const { look, name, service, slug } = app;
+  const shared =
+    service !== undefined &&
+    all.some((other) => other.slug !== slug && other.service === service);
+  const account = accountName(app);
+  return {
+    ...(!isPlain(look) &&
+      (shared || look.isChosen) && {
+        face: { label: account ?? name, look },
+      }),
+    shared,
+    title:
+      account !== undefined && (shared || look.name !== undefined)
+        ? `${name} · ${account}`
+        : name,
+  };
+}
+
+/**
+ * Whether words naming an app mean its service rather than the one account
+ * its slug names: a service's first account has the service's own slug, so a
+ * plain "Gmail" among several is all of them, or whichever fits.
+ */
+export function namesService(label: string, slug: string, app: AppOfSlug) {
+  return app.shared === true && slug === app.service && label === app.name;
 }
 
 /**

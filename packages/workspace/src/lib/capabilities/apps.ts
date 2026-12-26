@@ -5,11 +5,7 @@ import path from "node:path";
 import { isPlainObject } from "radashi";
 import { z } from "zod";
 
-import {
-  describeConnection,
-  isConnected,
-  readConnection,
-} from "../apps/connection";
+import { isConnected, readConnection } from "../apps/connection";
 import { accountHere } from "../apps/account";
 import { isMcpManifest } from "../apps/manifest";
 import { bundledMacApp } from "../apps/bundled-mac-app";
@@ -25,7 +21,12 @@ import {
 import { cutText } from "../cut-note";
 import { macosRefusalIn } from "../mac-apps/refusal";
 import { macosAppCard } from "../permissions/macos";
-import { redactorFor, requireAppKeys } from "../apps/credential-origin";
+import {
+  keyAddress,
+  keyOrigins,
+  redactorFor,
+  requireAppKeys,
+} from "../apps/credential-origin";
 import {
   anyAppGuideHandedOver,
   appGuideHandedOver,
@@ -54,12 +55,14 @@ import {
 import { withSlackPageCards } from "../apps/slack-page-cards";
 import { noteServerGuidance, notedServerGuidance } from "../apps/mcp/guidance";
 import { withAppMcpClient } from "../apps/mcp/run";
-import { SignInAgainError } from "../apps/mcp/sign-in-again-error";
 import { AppPausedError, atAppPace, type PacedCall } from "../apps/app-pace";
 import { performSignedInRequest } from "../apps/api-oauth";
-import { SignInNeededError } from "../apps/sign-in-needed-error";
 import { stepUndoneAfterFailedCall } from "../apps/app-steps";
-import { noteIfSignInLost, noteSignInLost } from "../apps/sign-in-lost";
+import {
+  noteIfSignInLost,
+  noteSignInLost,
+  signInLost,
+} from "../apps/sign-in-lost";
 import { bearerKey, type PlacedKey } from "../apps/keys";
 import {
   type AppRequestBody,
@@ -70,31 +73,46 @@ import {
 } from "../apps/request";
 import { getMimeType } from "../get-mime-type";
 import { blobOfReached } from "../reached-fs";
-import { type AppInfo, listApps, loadApp, readAppGuide } from "../apps/store";
 import {
-  accountNote,
-  accountUnnamed,
-  appStanding,
-  standingElsewhere,
-} from "../apps/context";
+  type AppInfo,
+  listApps,
+  loadApp,
+  readAppGuide,
+  waysByApp,
+  withWays,
+} from "../apps/store";
+import { splitWay, waySlug } from "../apps/app-ways";
+import { addressesOf, guideToWrite, wayReference } from "../apps/way-reference";
+import { otherWays, reachFor, reachLost } from "../apps/reach";
+import {
+  addressRefused,
+  clientRefusedNext,
+  inNeeds,
+} from "../../model-text/commands/app-ways-model-text";
+import { accountLooks } from "../apps/account-look";
+import { accountNote, accountUnnamed, standingWithWays } from "../apps/context";
 import { webSignInStanding } from "../apps/browser-site-data";
 import { connectedElsewhere } from "../apps/elsewhere";
-import { siteOfSignIn, webInsteadUrl } from "../apps/site";
+import { webInsteadUrl } from "../apps/site";
 import { grokPlanSignedIn, isXApp, noteGrokPlanRefused } from "../apps/x-site";
 import { xToolsGuide } from "../../model-text/guides/x-guide";
 import { NoGrokPlan, X_TOOLS } from "./x";
-import { webInsteadCommand } from "../apps/web-instead";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
+  accountCalled,
   APP_COMMAND,
   APPS_ARE_THE_CHATS,
 } from "../../model-text/commands/app-command";
 import {
+  type AppReading,
   type CapabilityContext,
   CapabilityFailure,
   defineCapability,
   type Gate,
+  type GuidePart,
+  partsText,
   type Role,
+  ServiceFailure,
 } from "./define";
 import { scriptSurfaceOpen } from "./script-surface";
 import {
@@ -159,38 +177,13 @@ function atPaceOf<T>(
   );
 }
 
-/**
- * The app a command names. With `connected`, only one whose connection
- * record is current, so a call never goes out on a manifest nobody tested.
- */
-export async function requireApp(
-  rawSlug: string | undefined,
-  { connected, role = "chat" }: { connected: boolean; role?: Role },
-): Promise<AppInfo> {
-  if (!rawSlug) {
-    throw new Error(
-      `an app slug is required. See \`${APP_COMMAND.name} list\`.`,
-    );
-  }
+/** The app a command names, connected or not. */
+export async function requireApp(rawSlug: string): Promise<AppInfo> {
   const loaded = await loadApp(rawSlug);
   if (loaded.isErr()) {
     throw new Error(loaded.error.message);
   }
-  const app = loaded.value;
-  if (connected) {
-    const connection = await readConnection(app.slug);
-    if (!isConnected(connection, app.manifestHash)) {
-      throw new Error(
-        `"${app.slug}" is ${describeConnection(connection, app.manifestHash, { role, site: siteOfSignIn(app), web: app.manifest.type === "web" })}.`,
-      );
-    }
-  }
-  return app;
-}
-
-/** Why `call`, `tools`, and `request` refuse a web app, and how it is worked instead. */
-function webAppRefusal(slug: string, url: string): string {
-  return `"${slug}" is a web app: the user is signed in to it in ${APP_NAME}'s browser, and no \`${APP_COMMAND.name}\` call reaches it. Work it in a tab: open ${url}, where the sign-in holds, or use a tab already open there.`;
+  return loaded.value;
 }
 
 /**
@@ -229,43 +222,22 @@ async function xAppFor(
       };
 }
 
-/** The connected app a call names, or the refusal that says what to do instead. */
+/** The connection a call goes by, connected, or the refusal that says what to do instead. */
 async function connectedApp(
   slug: string,
   reach: Reach,
   role: Role,
+  url?: string,
 ): Promise<AppInfo | Extract<Gate, { kind: "refused" }>> {
   const x = await xAppFor(slug, reach);
   if (x !== undefined) {
     return x;
   }
-  let app: AppInfo;
-  try {
-    app = await requireApp(slug, { connected: true, role });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return {
-      kind: "refused",
-      message: role === "chat" ? message : `${message} ${APPS_ARE_THE_CHATS}`,
-    };
-  }
-  const { manifest } = app;
-  if (manifest.type === "web") {
-    return { kind: "refused", message: webAppRefusal(app.slug, manifest.url) };
-  }
-  if (reach !== "api" && !isMcpManifest(manifest)) {
-    return {
-      kind: "refused",
-      message: `"${app.slug}" is an API app; make requests with \`${APP_COMMAND.name} request\`, after reading its guide with \`${APP_COMMAND.name} guide ${app.slug}\`.`,
-    };
-  }
-  if (reach === "api" && manifest.type !== "api") {
-    return {
-      kind: "refused",
-      message: `"${app.slug}" is an MCP app; use \`${APP_COMMAND.name} tools\` and \`${APP_COMMAND.name} call\`.`,
-    };
-  }
-  return app;
+  const app = await reachFor(slug, reach === "api" ? "api" : "tools", {
+    role,
+    url,
+  });
+  return "refused" in app ? { kind: "refused", message: app.refused } : app;
 }
 
 async function connectedAppGate(
@@ -282,8 +254,9 @@ async function gatedApp(
   slug: string,
   reach: Reach,
   role: Role,
+  url?: string,
 ): Promise<AppInfo> {
-  const app = await connectedApp(slug, reach, role);
+  const app = await connectedApp(slug, reach, role, url);
   if ("kind" in app) {
     throw new CapabilityFailure(app.message, "refused");
   }
@@ -320,20 +293,16 @@ function stepUndoneHint(step: string): string {
 const SERVER_INSTRUCTIONS_LIMIT = 8000;
 
 /**
- * An MCP app's guide as the model is handed it: its own guide, then what its server says about itself (its instructions, and that it
- * offers documents), so the guide is what the server says today and a
- * change to it hands the guide over again. Nothing where neither has words.
+ * What an MCP app's server says about itself, as the model is handed it after
+ * the app's guide: its instructions, and that it offers documents. Counted as
+ * read apart from the guide, so a change to either hands over that one again.
+ * Nothing where the server says neither.
  */
-function mcpGuide({
-  app,
-  guidance,
-  guide,
-}: {
-  app: AppInfo;
-  guidance: McpServerGuidance;
-  guide: null | string;
-}): string | undefined {
-  const parts = guide?.trim() ? [guide.trim()] : [];
+function serverWords(
+  app: AppInfo,
+  guidance: McpServerGuidance,
+): string | undefined {
+  const parts: string[] = [];
   if (guidance.instructions !== undefined) {
     const instructions = withoutUnseen(guidance.instructions);
     const shown = cutText(
@@ -351,6 +320,49 @@ function mcpGuide({
     );
   }
   return parts.length > 0 ? parts.join("\n\n") : undefined;
+}
+
+/** The name a server's words are counted as read under, apart from its app's guide. */
+function serverWordsName({ slug }: AppInfo): string {
+  return splitWay(slug).way === undefined ? waySlug(slug, "tools") : slug;
+}
+
+/** An app's guide, and what its server says after it, each a part the model reads once. */
+async function serverParts(
+  app: AppInfo,
+  guidance: McpServerGuidance,
+): Promise<GuidePart[]> {
+  return partsOf(app, serverWordsName(app), serverWords(app, guidance));
+}
+
+/** An app's guide, and what is said of a further API beside it, each a part the model reads once. */
+async function apiParts(app: AppInfo): Promise<GuidePart[]> {
+  return partsOf(app, app.slug, wayReference(app));
+}
+
+async function partsOf(
+  app: AppInfo,
+  beside: string,
+  words: string | undefined,
+): Promise<GuidePart[]> {
+  const guide = await readAppGuide(app.slug);
+  return [
+    ...(guide === null ? [] : [{ app: splitWay(app.slug).app, guide }]),
+    ...(words === undefined ? [] : [{ app: beside, guide: words }]),
+  ];
+}
+
+/** Those of the parts no bash call in the session's model window handed over as they are now. */
+async function unreadParts(
+  parts: GuidePart[],
+  ctx: CapabilityContext,
+): Promise<GuidePart[]> {
+  const messages = await ctx.modelWindow();
+  return messages === undefined
+    ? parts
+    : parts.filter(
+        ({ app, guide }) => !appGuideHandedOver(messages, app, guide),
+      );
 }
 
 /**
@@ -393,63 +405,79 @@ async function serverGuidance(
 }
 
 /**
- * An MCP app's guide before its first call: where the model has none of
- * this app's guides yet, the call is not made and the guide comes back.
- * Any version handed over will do here, since the listing hands over a
- * changed one and a server whose words change on every connection must not
- * stop every call.
+ * An MCP app's guide, and what its server says of itself, before its first
+ * call: where the model has not had one of them, the call is not made and it
+ * comes back. Any version handed over will do here, since the listing hands
+ * over a changed one and a server whose words change on every connection must
+ * not stop every call. For the app's own server its guide is enough, however
+ * it was read; a further server's words are read before it is used.
  */
 async function mcpGuideGate(
   app: AppInfo,
   ctx: CapabilityContext,
 ): Promise<Gate> {
   const messages = await ctx.modelWindow();
-  if (messages !== undefined && anyAppGuideHandedOver(messages, app.slug)) {
+  const had = (name: string) =>
+    messages !== undefined && anyAppGuideHandedOver(messages, name);
+  const { app: base, way } = splitWay(app.slug);
+  const hadGuide = had(base);
+  const hadWords = (way === undefined && hadGuide) || had(serverWordsName(app));
+  if (hadGuide && hadWords) {
     return { kind: "allowed" };
   }
   const guidance = await serverGuidance(app, ctx);
   if (guidance === undefined) {
     return { kind: "allowed" };
   }
-  const guide = mcpGuide({
-    app,
-    guidance,
-    guide: await readAppGuide(app.slug),
-  });
-  if (guide === undefined || (await guideInWindow(app, guide, ctx))) {
-    return { kind: "allowed" };
-  }
-  return { guides: [{ app: app.slug, guide }], kind: "read-first" };
+  const parts = (await serverParts(app, guidance)).filter((part) =>
+    part.app === base ? !hadGuide : !hadWords,
+  );
+  return parts.length === 0
+    ? { kind: "allowed" }
+    : {
+        guides: [
+          { app: app.slug, beside: await besideGuide(app, ctx.role), parts },
+        ],
+        kind: "read-first",
+      };
+}
+
+/** What follows an app's guide where it is handed over: the addresses its key goes to, and what else reaches the service. */
+async function besideGuide(app: AppInfo, role: Role): Promise<string> {
+  const ways = await otherWays(app, role);
+  return `${await addressesOf(app)}${ways === undefined ? "" : `\n${ways}`}`;
 }
 
 /**
- * What a task is told when an app it uses needs the user again (a sign-in,
- * a go-ahead to run, a move to the web), in place of the cards and setup
- * words only the chat has; nothing for the chat, or for any other failure.
+ * What a call is told whose sign-in turned out to be gone while it ran: what
+ * the next one would be, from the record `noteIfSignInLost` left. For a task,
+ * the same for a key refused, a go-ahead not given or a client the server
+ * refuses, in place of setup words only the chat has. Nothing for any other
+ * failure, or for the chat where the failure says more.
  */
-function taskNeedsChat(
-  slug: string,
+async function needsUserAgain(
+  app: AppInfo,
   role: Role,
   failure: { cause?: unknown; reason?: string },
-): CapabilityFailure | undefined {
+): Promise<CapabilityFailure | undefined> {
+  if (signInLost(app.manifest, failure)) {
+    return new CapabilityFailure(await reachLost(app, role), "refused");
+  }
   if (role === "chat") {
     return undefined;
   }
   const why =
-    failure.cause instanceof SignInAgainError ||
-    failure.cause instanceof SignInNeededError
-      ? "needs the user to sign in again"
-      : failure.reason === "unauthorized"
-        ? "had its sign-in or key refused, so it needs the user again"
-        : failure.reason === "unapproved"
-          ? "needs the user's go-ahead before it runs on this machine"
-          : clientRefused(failure.cause)
-            ? `has to move to the web: its server refuses ${APP_NAME}'s sign-in client`
-            : undefined;
+    failure.reason === "unauthorized"
+      ? "had its key refused, so it needs the user again"
+      : failure.reason === "unapproved"
+        ? "needs the user's go-ahead before it runs on this machine"
+        : clientRefused(failure.cause)
+          ? `can't be signed in to directly: its server refuses ${APP_NAME}'s sign-in client`
+          : undefined;
   return why === undefined
     ? undefined
     : new CapabilityFailure(
-        `"${slug}" ${why}. ${APPS_ARE_THE_CHATS}`,
+        `"${app.slug}" ${why}. ${inNeeds(app.slug)}`,
         "refused",
       );
 }
@@ -467,7 +495,7 @@ async function keysFor(
       throw error;
     }
     throw new CapabilityFailure(
-      `"${slug}" needs a key from the user. ${APPS_ARE_THE_CHATS}`,
+      `"${slug}" needs a key from the user. ${inNeeds(slug)}`,
       "refused",
     );
   }
@@ -576,10 +604,8 @@ async function xGuideGate(app: AppInfo, ctx: CapabilityContext): Promise<Gate> {
   if (messages !== undefined && anyAppGuideHandedOver(messages, app.slug)) {
     return { kind: "allowed" };
   }
-  const guide = await xGuide(app);
-  return (await guideInWindow(app, guide, ctx))
-    ? { kind: "allowed" }
-    : { guides: [{ app: app.slug, guide }], kind: "read-first" };
+  const parts = [{ app: app.slug, guide: await xGuide(app) }];
+  return { guides: [{ app: app.slug, parts }], kind: "read-first" };
 }
 
 /**
@@ -650,6 +676,21 @@ async function runXTool(
   }
 }
 
+/** Parts as a listing opens with them, recorded as handed over by its call; nothing where there are none. */
+function handOver(
+  parts: GuidePart[],
+  redact: (said: string) => string = (said) => said,
+): string | undefined {
+  if (parts.length === 0) {
+    return undefined;
+  }
+  const text = redact(partsText(parts));
+  for (const part of parts) {
+    recordAppGuideHandOff({ ...part, printed: text });
+  }
+  return text;
+}
+
 /** An X app's tools, listed as `apps.tools` lists a server's. */
 async function xToolsListing(
   app: AppInfo,
@@ -669,17 +710,15 @@ async function xToolsListing(
       ],
     };
   }
-  const guide = ctx.surface === "cli" ? await xGuide(app) : undefined;
-  const handOff =
-    guide !== undefined && !(await guideInWindow(app, guide, ctx))
-      ? guide
+  const guide =
+    ctx.surface === "cli"
+      ? handOver(
+          await unreadParts([{ app: app.slug, guide: await xGuide(app) }], ctx),
+        )
       : undefined;
-  if (handOff !== undefined) {
-    recordAppGuideHandOff({ app: app.slug, guide: handOff, printed: handOff });
-  }
   return {
     app: app.slug,
-    ...(handOff !== undefined && { guide: handOff }),
+    ...(guide !== undefined && { guide }),
     tools: X_TOOLS.map((tool) => ({
       description: firstSentence(tool.capability.summary),
       name: tool.name,
@@ -818,25 +857,19 @@ export const appsCall = defineCapability({
         );
       }
       await noteIfSignInLost(app.slug, manifest, result.error);
-      const forTask = taskNeedsChat(app.slug, ctx.role, result.error);
-      if (forTask !== undefined) {
-        throw forTask;
+      const again = await needsUserAgain(app, ctx.role, result.error);
+      if (again !== undefined) {
+        throw again;
       }
-      const web = `\`${webInsteadCommand(app.slug, webInsteadUrl(app.slug, manifest))}\`, then ${TOOL_NAMES.connectApp}`;
       const next: Partial<Record<typeof result.error.reason, string>> = {
         forbidden: ` A 403 usually means the account lacks a permission, scope or plan on the service's side, which signing in again does not change; ${ctx.role === "chat" ? `tell the user what the server said. Some servers send it for a bad key too: \`${APP_COMMAND.name} test ${app.slug}\` checks the key.` : "say in your report what the server said."}`,
-        unauthorized:
-          manifest.auth.kind === "oauth"
-            ? ` The sign-in is gone. Ask for it again with ${TOOL_NAMES.connectApp}; if that sign-in fails or is refused, sign in on the web instead: ${web}.`
-            : ` Run \`${APP_COMMAND.name} test ${app.slug}\`; if the sign-in is gone, ask for it again with ${TOOL_NAMES.connectApp}.`,
+        unauthorized: ` Run \`${APP_COMMAND.name} test ${app.slug}\`; if the key is refused there too, ask for it again with ${TOOL_NAMES.connectApp}.`,
       };
       const undone = await stepUndoneAfterFailedCall(
         app.slug,
         ctx.signal,
         result.error.reason,
       );
-      // A sign-in the server will never take from this client, or one whose
-      // message already says what to do, needs nothing more said.
       const hint =
         undone !== undefined
           ? ` ${stepUndoneHint(undone)}`
@@ -844,11 +877,9 @@ export const appsCall = defineCapability({
               callUnanswered(result.error.cause) &&
               !onlyReads({ app: app.slug, tool })
             ? `\nNo answer came back, so ${tool} may have gone through all the same. Check in ${app.name} whether it did before calling it again.`
-            : result.error.cause instanceof SignInAgainError
-              ? ""
-              : clientRefused(result.error.cause)
-                ? ` The server refuses ${APP_NAME}'s sign-in client, so signing in again meets the same refusal. Sign in on the web instead: ${web}.`
-                : (next[result.error.reason] ?? "");
+            : clientRefused(result.error.cause)
+              ? ` ${clientRefusedNext(app.slug, webInsteadUrl(app.slug, manifest))}`
+              : (next[result.error.reason] ?? "");
       throw new CapabilityFailure(`${redact(result.error.message)}${hint}`);
     }
     const {
@@ -943,8 +974,8 @@ const ToolsListingSchema = z.object({
    * the model sees of it.
    */
   guide: z.string().optional(),
-  /** The service's own site, where what the tools do not cover is done. */
-  site: z.string().optional(),
+  /** What else reaches the service: the app's other connections, its API to ask for, its site. */
+  other_ways: z.string().optional(),
   tools: z.array(ToolSchema),
   /** Whether nobody has named the account the app is signed in as. */
   unnamed: z.boolean().optional(),
@@ -1006,7 +1037,7 @@ export const appsTools = defineCapability({
     if (result.isErr()) {
       await noteIfSignInLost(app.slug, manifest, result.error);
       throw (
-        taskNeedsChat(app.slug, ctx.role, result.error) ??
+        (await needsUserAgain(app, ctx.role, result.error)) ??
         new CapabilityFailure(redact(result.error.message))
       );
     }
@@ -1016,28 +1047,20 @@ export const appsTools = defineCapability({
       // line the guide comes first in it when the model does not have it.
       const guide =
         ctx.surface === "cli"
-          ? mcpGuide({ app, guidance, guide: await readAppGuide(app.slug) })
+          ? handOver(
+              await unreadParts(await serverParts(app, guidance), ctx),
+              redact,
+            )
           : undefined;
-      const handOff =
-        guide !== undefined && !(await guideInWindow(app, guide, ctx))
-          ? guide
-          : undefined;
-      if (handOff !== undefined) {
-        recordAppGuideHandOff({
-          app: app.slug,
-          guide: handOff,
-          printed: redact(handOff),
-        });
-      }
-      const site = webInsteadUrl(app.slug, app.manifest);
+      const others = await otherWays(app, ctx.role);
       const unnamed = accountUnnamed(
         app,
         await getWorkspaceConfig().apps.connections.get(app.slug),
       );
       return {
         app: app.slug,
-        ...(handOff !== undefined && { guide: redact(handOff) }),
-        ...(site !== undefined && { site }),
+        ...(guide !== undefined && { guide }),
+        ...(others !== undefined && { other_ways: others }),
         tools: tools.map((tool) => ({
           description: firstSentence(redact(tool.description)),
           ...toolMark(tool.annotations),
@@ -1074,32 +1097,47 @@ export const appsTools = defineCapability({
     },
     script: { positional: ["app", "tool"] },
   },
-  text({ app, guide, site, tools, unnamed }) {
-    const [one] = tools;
-    if (tools.length === 1 && one?.input_schema !== undefined) {
-      return `${one.name}\n${one.description}\n\ninput: ${JSON.stringify(one.input_schema, null, 2)}\n\n\`${APP_COMMAND.name} call ${app} ${one.name} '<json>'\` runs it.\n`;
-    }
-    // A line each: a big app lists dozens, and the schemas would make the
-    // listing longer than a turn should read.
-    const scripted = scriptSurfaceOpen()
-      ? `, and in a script \`await instrument.apps[${JSON.stringify(app)}].<name>({...})\` (Node) or \`instrument.app(${JSON.stringify(app)}).<name>(...)\` (Python) returns it as a value`
-      : "";
-    const marked = tools.some((tool) => tool.mark !== undefined)
-      ? " [read-only] and [destructive] are the server's own marks."
-      : "";
-    return `${guide === undefined ? "" : `${guide.trimEnd()}\n\n`}${tools.length} tools on ${app}. \`${APP_COMMAND.name} tool ${app} <name>\` shows one with the JSON it takes; \`${APP_COMMAND.name} call ${app} <name> '<json>'\` runs it${scripted}.${marked}\n${tools.map((tool) => `- ${tool.name}${tool.mark ? ` [${tool.mark}]` : ""}: ${tool.description}`).join("\n")}\n${
-      // The tools are a part of what the service does, and the rest is on
-      // its site, where the user may be signed in already.
-      site === undefined
-        ? ""
-        : `What these tools do not cover is done on ${site} in a tab, where the user may be signed in: open it and do it there before saying it cannot be done. Once it loads, before anything else there, a sign-in included, record what you saw with \`${APP_COMMAND.name} site ${app} signed-in\` or \`signed-out\`.\n`
-    }${
-      unnamed === true
-        ? `Its account is not named yet: before you reply, find who it is signed in as with these tools (the current user or workspace) and name it after the workspace, else the email or login: \`${APP_COMMAND.name} account ${app} '<account>'\`. If none of these tools says who it is signed in as, leave it unnamed.\n`
-        : ""
-    }`;
+  // What the tools do not cover, and what is left to do about the account, go
+  // to stderr, so a listing piped through rg or head still says them.
+  render(output) {
+    const beside = besideListing(output);
+    return {
+      ...(beside !== "" && { stderr: beside }),
+      stdout: listingText(output),
+    };
   },
+  text: (output) => `${listingText(output)}${besideListing(output)}`,
 });
+
+type ToolsListing = z.output<typeof ToolsListingSchema>;
+
+function besideListing({
+  app,
+  other_ways = "",
+  unnamed,
+}: ToolsListing): string {
+  return `${other_ways}${
+    unnamed === true
+      ? `Its account is not named yet: before you reply, find who it is signed in as with these tools (the current user or workspace) and name it after the workspace, else the email or login: \`${APP_COMMAND.name} account ${app} '<account>'\`. If none of these tools says who it is signed in as, leave it unnamed.\n`
+      : ""
+  }`;
+}
+
+function listingText({ app, guide, tools }: ToolsListing): string {
+  const [one] = tools;
+  if (tools.length === 1 && one?.input_schema !== undefined) {
+    return `${one.name}\n${one.description}\n\ninput: ${JSON.stringify(one.input_schema, null, 2)}\n\n\`${APP_COMMAND.name} call ${app} ${one.name} '<json>'\` runs it.\n`;
+  }
+  // A line each: a big app lists dozens, and the schemas would make the
+  // listing longer than a turn should read.
+  const scripted = scriptSurfaceOpen()
+    ? `, and in a script \`await instrument.apps[${JSON.stringify(app)}].<name>({...})\` (Node) or \`instrument.app(${JSON.stringify(app)}).<name>(...)\` (Python) returns it as a value`
+    : "";
+  const marked = tools.some((tool) => tool.mark !== undefined)
+    ? " [read-only] and [destructive] are the server's own marks."
+    : "";
+  return `${guide === undefined ? "" : `${guide.trimEnd()}\n\n`}${tools.length} tools on ${app}. \`${APP_COMMAND.name} tool ${app} <name>\` shows one with the JSON it takes; \`${APP_COMMAND.name} call ${app} <name> '<json>'\` runs it${scripted}.${marked}\n${tools.map((tool) => `- ${tool.name}${tool.mark ? ` [${tool.mark}]` : ""}: ${tool.description}`).join("\n")}\n`;
+}
 
 const ResponseSchema = z.object({
   body: z.json().meta({
@@ -1231,74 +1269,77 @@ function isReadable(named: string, ctx: CapabilityContext): Promise<boolean> {
   );
 }
 
-/** Whether a bash call in the session's model window handed this guide over. */
-async function guideInWindow(
-  app: AppInfo,
-  guide: string,
+/**
+ * What the model has yet to read of each of these APIs, an app's guide once
+ * however many of them are the app's.
+ */
+async function apiReadings(
+  apps: readonly AppInfo[],
   ctx: CapabilityContext,
-): Promise<boolean> {
-  const messages = await ctx.modelWindow();
-  return (
-    messages !== undefined && appGuideHandedOver(messages, app.slug, guide)
-  );
+): Promise<AppReading[]> {
+  const readings: AppReading[] = [];
+  const read = new Set<string>();
+  for (const app of apps) {
+    const parts = (await unreadParts(await apiParts(app), ctx)).filter(
+      (part) => !read.has(part.app),
+    );
+    if (parts.length > 0) {
+      parts.forEach((part) => read.add(part.app));
+      readings.push({
+        app: app.slug,
+        beside: await besideGuide(app, ctx.role),
+        parts,
+      });
+    }
+  }
+  return readings;
 }
 
 /**
- * Every other connected API app whose guide the model does not have, for a
- * script stopped on one app's guide: a script that uses several reads them
- * all at the first stop rather than one per rerun.
+ * Every other connected API, an app's own or a further way of one, for a
+ * script stopped on one app's guide: a script that uses several reads them all
+ * at the first stop rather than one per rerun.
  */
-async function otherGuidesToRead(
-  slug: string,
-  ctx: CapabilityContext,
-): Promise<{ app: string; guide: string }[]> {
+async function otherApis(slug: string): Promise<AppInfo[]> {
   const config = getWorkspaceConfig();
   const [{ apps }, connections] = await Promise.all([
     listApps(),
     config.apps.connections.list(),
   ]);
-  const others = apps.filter(
+  return (await withWays(apps)).filter(
     (app) =>
       app.slug !== slug &&
       app.manifest.type === "api" &&
       isConnected(connections[app.slug], app.manifestHash),
   );
-  const guides = await Promise.all(
-    others.map(async (app) => {
-      const guide = await readAppGuide(app.slug);
-      return guide === null || (await guideInWindow(app, guide, ctx))
-        ? []
-        : [{ app: app.slug, guide }];
-    }),
-  );
-  return guides.flat();
 }
 
 export const appsRequest = defineCapability({
-  async gate({ app: slug }, ctx: CapabilityContext): Promise<Gate> {
-    const app = await connectedApp(slug, "api", ctx.role);
+  async gate({ app: slug, path: to }, ctx: CapabilityContext): Promise<Gate> {
+    const app = await connectedApp(slug, "api", ctx.role, to);
     if ("kind" in app) {
       return app;
     }
     // The guide is the app's only documentation, so it enters the context
     // before the first real request the session makes.
-    const guide = await readAppGuide(app.slug);
-    if (guide === null) {
+    if (guideToWrite(app, await readAppGuide(app.slug)).missing) {
+      const { app: base } = splitWay(app.slug);
       return {
         kind: "refused",
-        message: `"${app.slug}" has no guide. Write one with \`${APP_COMMAND.name} guide ${app.slug} <<'EOF'\`: the endpoints and conventions a request needs.`,
+        message:
+          ctx.role === "chat"
+            ? `"${base}" has no guide. Write one with \`${APP_COMMAND.name} guide ${base} <<'EOF'\`: the endpoints and conventions a request needs.`
+            : `"${base}" has no guide yet. ${inNeeds(base)}`,
       };
     }
-    if (await guideInWindow(app, guide, ctx)) {
+    if ((await apiReadings([app], ctx)).length === 0) {
       return { kind: "allowed" };
     }
     return {
-      guides: [
-        { app: app.slug, guide },
-        ...(ctx.surface === "script"
-          ? await otherGuidesToRead(app.slug, ctx)
-          : []),
-      ],
+      guides: await apiReadings(
+        [app, ...(ctx.surface === "script" ? await otherApis(app.slug) : [])],
+        ctx,
+      ),
       kind: "read-first",
     };
   },
@@ -1327,7 +1368,7 @@ export const appsRequest = defineCapability({
       )
       .meta({
         description:
-          "The path, relative to the app's base URL, or a full URL on its host.",
+          "The path, relative to the app's base URL, or a full URL at one of its addresses.",
       }),
     params: FieldsSchema.default({}).meta({
       description: "Query parameters; one given twice is sent twice.",
@@ -1342,11 +1383,11 @@ export const appsRequest = defineCapability({
     }),
     files: FieldsSchema.optional().meta({
       description:
-        "Files to upload in a multipart form, by field name: the path of each, a full one in a script.",
+        "Files to send as fields of a multipart form, for an API that asks for a form: the path of each by its field's name, a full one in a script.",
     }),
     body_file: z.string().optional().meta({
       description:
-        "A file to send as the whole body, byte for byte, with its own type.",
+        "A file to send as the whole body, byte for byte, with its own type, for an API that takes the file itself.",
     }),
     body: z
       .json()
@@ -1366,7 +1407,7 @@ export const appsRequest = defineCapability({
     };
   },
   async run({ app: slug, method, no_wait, params, path: to, ...sent }, ctx) {
-    const app = await gatedApp(slug, "api", ctx.role);
+    const app = await gatedApp(slug, "api", ctx.role, to);
     if (app.manifest.type !== "api") {
       throw new CapabilityFailure(
         `"${app.slug}" is not an API app.`,
@@ -1375,7 +1416,8 @@ export const appsRequest = defineCapability({
     }
     const { manifest } = app;
     const { body, headers } = await requestBody(sent, ctx);
-    const { keys, result, signInLost } = await atPaceOf(
+    const origins = await keyOrigins(app.slug, manifest);
+    const { keys, refused, result } = await atPaceOf(
       app,
       ctx,
       no_wait,
@@ -1385,6 +1427,7 @@ export const appsRequest = defineCapability({
           headers,
           manifest,
           method,
+          origins,
           paced,
           params,
           path: to,
@@ -1400,7 +1443,7 @@ export const appsRequest = defineCapability({
           return {
             keys: stored,
             result: await performAppRequest({ ...request, keys: stored }),
-            signInLost: false,
+            refused: false,
           };
         }
         // A signed-in API sends its access token, and the token it sent is
@@ -1410,25 +1453,54 @@ export const appsRequest = defineCapability({
           slug: app.slug,
         }).catch(async (error: unknown) => {
           await noteIfSignInLost(app.slug, manifest, { cause: error });
-          throw taskNeedsChat(app.slug, ctx.role, { cause: error }) ?? error;
+          throw (
+            (await needsUserAgain(app, ctx.role, { cause: error })) ?? error
+          );
         });
         // A 401 after the refresh is the service refusing the sign-in it was
         // just handed.
-        const refused =
+        const turnedAway =
           signed.result.isOk() && signed.result.value.status === 401;
-        if (refused) {
+        if (turnedAway) {
           await noteSignInLost(app.slug);
         }
         return {
           keys: [bearerKey(signed.token)],
           result: signed.result,
-          signInLost: refused,
+          refused: turnedAway,
         };
       },
     );
     const redact = (value: string) => redactKeys(value, keys);
     if (result.isErr()) {
-      throw new CapabilityFailure(redact(result.error.message));
+      const address = URL.parse(to)?.origin;
+      if (
+        result.error.reason !== "invalid-path" ||
+        address === undefined ||
+        origins.includes(address)
+      ) {
+        throw new CapabilityFailure(redact(result.error.message));
+      }
+      const asked = keyAddress(to);
+      throw new CapabilityFailure(
+        addressRefused({
+          address: asked,
+          app: app.slug,
+          declined:
+            asked !== undefined &&
+            (await readConnection(app.slug))?.declinedHosts?.includes(asked) ===
+              true,
+          name: app.name,
+          origins,
+          role: ctx.role,
+          sends:
+            manifest.auth.kind === "oauth"
+              ? "sign-in"
+              : manifest.auth.kind === "none"
+                ? "nothing"
+                : "key",
+        }),
+      );
     }
     const response = result.value;
     // A text too long to hand over whole is kept as a file beside its start.
@@ -1469,22 +1541,14 @@ export const appsRequest = defineCapability({
       url: redact(response.url),
     };
     if (response.status >= 400) {
-      if (signInLost) {
-        const forTask = taskNeedsChat(app.slug, ctx.role, {
-          reason: "unauthorized",
-        });
-        if (forTask !== undefined) {
-          throw forTask;
-        }
-      }
-      const web = `\`${webInsteadCommand(app.slug, webInsteadUrl(app.slug, app.manifest))}\`, then ${TOOL_NAMES.connectApp}`;
-      const next = signInLost
-        ? `The sign-in is gone. Ask for it again with ${TOOL_NAMES.connectApp}; if that sign-in fails or is refused, sign in on the web instead: ${web}.`
+      const next = refused
+        ? await reachLost(app, ctx.role)
         : response.status === 429
           ? TOO_MANY_HINT
           : "";
-      throw new CapabilityFailure(
+      throw new ServiceFailure(
         `${statusLine(method, output)}${text}\n${truncatedNote(output)}${next}`,
+        { body: output.body, headers: output.headers, status: output.status },
       );
     }
     if (file) {
@@ -1584,7 +1648,7 @@ export const appsResources = defineCapability({
     if (result.isErr()) {
       await noteIfSignInLost(app.slug, manifest, result.error);
       throw (
-        taskNeedsChat(app.slug, ctx.role, result.error) ??
+        (await needsUserAgain(app, ctx.role, result.error)) ??
         new CapabilityFailure(redact(result.error.message))
       );
     }
@@ -1688,7 +1752,7 @@ export const appsRead = defineCapability({
     if (result.isErr()) {
       await noteIfSignInLost(app.slug, manifest, result.error);
       throw (
-        taskNeedsChat(app.slug, ctx.role, result.error) ??
+        (await needsUserAgain(app, ctx.role, result.error)) ??
         new CapabilityFailure(redact(result.error.message))
       );
     }
@@ -1728,11 +1792,24 @@ export const appsList = defineCapability({
   output: z.object({
     apps: z.array(
       z.object({
-        /** Whom it is signed in as on this computer. */
+        /** Whom it is signed in as on this computer, by its own setup or else the first of its connections that says. */
         account: z.string().optional(),
         /** What is known of the account otherwise. */
         accountNote: z.string().optional(),
+        /** What the user calls the account. */
+        accountName: z.string().optional(),
+        /** Whether any of its connections works here. */
         connected: z.boolean(),
+        /** Each of its connections, where it has several. */
+        connections: z
+          .array(
+            z.object({
+              account: z.string().optional(),
+              connected: z.boolean(),
+              slug: z.string(),
+            }),
+          )
+          .optional(),
         name: z.string(),
         slug: z.string(),
         status: z.string(),
@@ -1747,8 +1824,11 @@ export const appsList = defineCapability({
       listApps(),
       config.apps.connections.list(),
     ]);
-    const connections = await connectionsAsMacosSays(apps, recorded);
+    const everyWay = await withWays(apps);
+    const waysOf = waysByApp(everyWay);
+    const connections = await connectionsAsMacosSays(everyWay, recorded);
     const elsewhere = await connectedElsewhere(apps);
+    const looks = await accountLooks(apps);
     const noSignInAt = await Promise.all(
       apps.map(async ({ manifest, slug }) =>
         manifest.type === "web" &&
@@ -1758,14 +1838,31 @@ export const appsList = defineCapability({
           : undefined,
       ),
     );
+    const eachOf = (app: AppInfo) =>
+      [app, ...(waysOf.get(app.slug) ?? [])].map((each) => ({
+        account: accountHere(each, connections[each.slug]),
+        connected: isConnected(connections[each.slug], each.manifestHash),
+        slug: each.slug,
+      }));
     return {
       apps: apps.map((app, index) => ({
-        account: accountHere(app, connections[app.slug]),
-        accountNote: accountNote(app, connections[app.slug]),
-        connected: isConnected(connections[app.slug], app.manifestHash),
+        account: eachOf(app).find(({ account }) => account !== undefined)
+          ?.account,
+        // With further ways, `status` says each connection's.
+        accountNote: waysOf.has(app.slug)
+          ? undefined
+          : accountNote(app, connections[app.slug]),
+        accountName: looks.get(app.slug)?.name,
+        connected: eachOf(app).some(({ connected }) => connected),
+        connections: waysOf.has(app.slug) ? eachOf(app) : undefined,
         name: app.name,
         slug: app.slug,
-        status: `${appStanding(app, connections[app.slug], { noSignInAt: noSignInAt[index] })}${standingElsewhere(app, connections, elsewhere)}`,
+        status: standingWithWays(app, {
+          connections,
+          elsewhere,
+          noSignInAt: noSignInAt[index],
+          ways: waysOf.get(app.slug) ?? [],
+        }),
         type: app.manifest.type,
       })),
       invalid: invalid.map(({ message, slug }) => ({ message, slug })),
@@ -1783,7 +1880,7 @@ export const appsList = defineCapability({
     return `${[
       ...apps.map(
         (app) =>
-          `${app.slug}  ${app.name}${app.accountNote ? ` (${app.accountNote})` : ""}  ${app.type}  ${app.status}`,
+          `${app.slug}  ${app.name}${app.accountNote ? ` (${app.accountNote})` : ""}${app.accountName === undefined ? "" : ` (${accountCalled(app.accountName)})`}  ${app.type}  ${app.status}`,
       ),
       ...invalid.map(
         (entry) => `${entry.slug}  broken manifest: ${entry.message}`,

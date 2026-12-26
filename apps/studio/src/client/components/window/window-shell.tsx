@@ -489,6 +489,8 @@ export function WindowShell({
     askToCloseGroups,
     askToCloseSide,
     askToCloseTab,
+    defaultModelChoice,
+    defaultModelURI,
     discardDraft,
     groups,
     place,
@@ -555,6 +557,7 @@ export function WindowShell({
     sendContext: contexts.sendContext,
     sentWords: (chatId) => sent.get(chatId)?.words,
     projects,
+    startingIds,
   };
 
   return (
@@ -564,7 +567,8 @@ export function WindowShell({
           <PageOpenContext value={ways.openPage}>
             <WindowFrame
               aside={
-                <>
+                // An app's menu there can start a chat, as the shell does.
+                <ShellContext value={shell}>
                   <SidePanelRail
                     group={groupUp}
                     isOpen={sidePanel.isOpen}
@@ -583,7 +587,7 @@ export function WindowShell({
                       />
                     )}
                   </AnimatePresence>
-                </>
+                </ShellContext>
               }
               corner={<WindowCorner />}
               hasBar={false}

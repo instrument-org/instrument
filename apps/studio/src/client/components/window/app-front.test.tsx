@@ -1,3 +1,4 @@
+import { listedApp } from "@/tests/listed-app";
 import { rpcClient } from "@/client/rpc/client";
 import { renderWithProviders } from "@/tests/render";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -11,8 +12,8 @@ import { connectsDueAtom, signInsDueAtom } from "./use-connect-from-directory";
 import { seedWindowTabsAtom } from "./window-tabs";
 
 const served = vi.hoisted(() => ({
-  apps: [] as unknown[],
-  commandLines: [] as unknown[],
+  apps: [] as object[],
+  commandLines: [] as object[],
   calls: [] as [string, unknown][],
   catalog: [] as unknown[],
   cloudFolders: [] as unknown[],
@@ -42,8 +43,8 @@ vi.mock("@/client/rpc/client", async () => ({
             return served.catalog;
           case "apps.live.list":
             return {
-              apps: served.apps,
-              commandLines: served.commandLines,
+              apps: served.apps.map(listedApp),
+              commandLines: served.commandLines.map(listedApp),
               invalid: [],
               toSetUp: [],
             };
@@ -105,7 +106,7 @@ const added = {
 
 const PAGE_TAB = "tab-page";
 
-function setUp(apps: unknown[]) {
+function setUp(apps: object[]) {
   served.apps = apps;
   served.catalog = [
     {
@@ -153,11 +154,11 @@ function setApps(
   queryClient: {
     setQueryData: (key: readonly unknown[], data: unknown) => void;
   },
-  apps: unknown[],
+  apps: object[],
 ) {
   act(() => {
     queryClient.setQueryData(rpcClient.apps.live.list.experimental_liveKey(), {
-      apps,
+      apps: apps.map(listedApp),
       invalid: [],
       toSetUp: [],
     });
@@ -319,11 +320,11 @@ describe("a service's command line", () => {
       queryClient.setQueryData(list, {
         apps: [],
         commandLines: [
-          {
+          listedApp({
             ...commandLine,
             connection: undefined,
             status: "untested",
-          },
+          }),
         ],
         invalid: [],
         toSetUp: [],
@@ -1073,7 +1074,7 @@ describe("a service offering its Chrome extension beside its way in", () => {
     slug: "grammarly",
   };
 
-  function setUpWriting(apps: unknown[], extensions: unknown[]) {
+  function setUpWriting(apps: object[], extensions: unknown[]) {
     const set = setUp(apps);
     served.extensions = extensions;
     served.catalog = [
@@ -1100,7 +1101,7 @@ describe("a service offering its Chrome extension beside its way in", () => {
   }
 
   /** The page's text, and the extension's section as its lines and buttons. */
-  async function section(apps: unknown[], extensions: unknown[]) {
+  async function section(apps: object[], extensions: unknown[]) {
     const { onToApps, wrap } = setUpWriting(apps, extensions);
     const { container, unmount } = renderWithProviders(
       wrap(
@@ -1196,7 +1197,7 @@ describe("a service that takes a key as well as a sign-in", () => {
     type: "api",
   };
 
-  function render(apps: unknown[], keyName = "token", otherWays?: unknown[]) {
+  function render(apps: object[], keyName = "token", otherWays?: unknown[]) {
     const { onToApps, wrap } = setUp(apps);
     served.catalog = [
       {

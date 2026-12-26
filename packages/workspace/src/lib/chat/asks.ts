@@ -1,4 +1,9 @@
 import { shownName, APP_NAME } from "@instrument-org/shared";
+import {
+  SEND_KEYS_TITLE,
+  sendKeyTitle,
+} from "@instrument-org/shared/key-address-copy";
+import { unique } from "radashi";
 import { ulid } from "ulid";
 
 import {
@@ -19,6 +24,7 @@ import {
   type QuestionAsk,
   type SignInAsk,
 } from "../../schemas/chat-state";
+import { type CardRowAsk, isSameRow, rowAsk } from "../apps/card-row";
 import { type DeviceId } from "../../schemas/device-id";
 import { type PrintSettings } from "../../schemas/print-settings";
 import { type SessionMessageDataPart } from "../../schemas/session/message-data-part";
@@ -466,14 +472,16 @@ export async function releaseQuestions(
  */
 export async function recordSignIn(
   asker: AskingCall & { messageId: StoreId.Message; partId: StoreId.Part },
-  apps: { name: string; plan?: "grok"; slug: string }[],
+  apps: (CardRowAsk & { name: string })[],
   notOnCard: SessionMessageDataPart.NotOnCard | undefined,
   { id = asker.partId, since }: { id?: string; since?: StoreId.Message } = {},
 ): Promise<void> {
   if (apps.length === 0) {
     return;
   }
-  const slugs = new Set(apps.map((app) => app.slug));
+  // An app's further addresses are asked for apart from the app itself.
+  const isAskedAgain = (row: CardRowAsk) =>
+    apps.some((app) => isSameRow(app, row));
   await askWrites(asker.chatId, async () => {
     const writer = askWriter(asker.chatId);
     const states = await chatAskStates(asker.chatId);
@@ -486,12 +494,12 @@ export async function recordSignIn(
         !live ||
         ask.kind !== "sign-in" ||
         ask.device !== thisDevice() ||
-        !ask.apps.some((app) => slugs.has(app.slug))
+        !ask.apps.some(isAskedAgain)
       ) {
         continue;
       }
-      const left = ask.apps.filter((app) => !slugs.has(app.slug));
-      const notAsked = ask.notOnCard?.filter((app) => !slugs.has(app.slug));
+      const left = ask.apps.filter((app) => !isAskedAgain(app));
+      const notAsked = ask.notOnCard?.filter((app) => !isAskedAgain(app));
       writes.push(
         writer.ask(asker.chatId, asker.sessionId, {
           ...ask,
@@ -512,10 +520,9 @@ export async function recordSignIn(
     const at = getCurrentDate();
     writes.push(
       writer.ask(asker.chatId, asker.sessionId, {
-        apps: apps.map(({ name, plan, slug }) => ({
-          name,
-          ...(plan && { plan }),
-          slug,
+        apps: apps.map((app) => ({
+          name: app.name,
+          ...rowAsk(app),
           standing: "waiting",
         })),
         askedAt: at,
@@ -541,15 +548,15 @@ export async function recordSignIn(
  * call, which the answer then settles and wakes the chat with. Nothing
  * when a live card already has the app, or no card of this computer's in
  * the chat ever asked for it. `plan` is for a row asking for X's Grok
- * plan, which only a row asking for the plan matches.
+ * plan, and `hosts` for one asking for an app's key to go to further
+ * addresses, which only a row asking for the same matches (`isSameRow`).
  */
 export async function waitInChat(
   slug: string,
   chatId: ChatId,
-  { plan }: { plan?: "grok" } = {},
+  asking: Omit<CardRowAsk, "slug"> = {},
 ): Promise<void> {
-  const isRow = (app: { plan?: "grok"; slug: string }) =>
-    app.slug === slug && app.plan === plan;
+  const isRow = (app: CardRowAsk) => isSameRow(app, { ...asking, slug });
   const states = await chatAskStates(chatId);
   const own = states.flatMap(({ ask, live }) =>
     ask.kind === "sign-in" &&
@@ -576,7 +583,7 @@ export async function waitInChat(
       // The person's own press, with no call to stop.
       signal: undefined,
     },
-    [{ name: app.name, ...(app.plan && { plan: app.plan }), slug }],
+    [{ name: app.name, ...rowAsk(app) }],
     undefined,
     // Waiting from now, past whatever the person wrote since the call.
     { id: ulid(), since: StoreId.newMessageId() },
@@ -930,7 +937,16 @@ export function cardLine(
   }
   if (card.kind === "sign-in") {
     const waiting = card.apps.filter((app) => app.standing === "waiting");
-    return `Waiting for you to connect ${(waiting.length > 0 ? waiting : card.apps).map((app) => app.name).join(", ")}`;
+    const rows = waiting.length > 0 ? waiting : card.apps;
+    const apps = rows.filter(({ hosts }) => hosts === undefined);
+    const [first] = rows;
+    if (apps.length === 0 && first?.hosts !== undefined) {
+      return rows.length === 1
+        ? sendKeyTitle({ app: first.name, hosts: first.hosts })
+        : SEND_KEYS_TITLE;
+    }
+    // An app and a further connection of it are a row each, under one name.
+    return `Waiting for you to connect ${unique(apps.map((app) => app.name)).join(", ")}`;
   }
   const kind = card.kind === "permission" ? card.on : card.kind;
   const status =

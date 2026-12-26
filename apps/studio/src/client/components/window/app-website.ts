@@ -17,7 +17,13 @@ type CatalogEntry = RPCOutput["apps"]["catalogByMeaning"][number];
 export function websiteOfApp(
   app: Pick<
     App,
-    "connection" | "home" | "service" | "slug" | "status" | "type"
+    | "connectedHere"
+    | "connection"
+    | "home"
+    | "service"
+    | "slug"
+    | "status"
+    | "type"
   >,
 ): string | undefined {
   if (app.type !== "web" && app.service === undefined) {
@@ -32,23 +38,25 @@ export function websiteOfApp(
   return app.home;
 }
 
-/** Whether chats can use the app here as it stands: connected, or a web app nobody has seen signed out (`isUncheckedWebApp`). */
+/** Whether chats can use the app here as it stands: one of its connections works, or it is a web app nobody has seen signed out (`isUncheckedWebApp`). */
 export function isUsableApp(
-  app: Pick<App, "connection" | "status" | "type">,
+  app: Pick<App, "connectedHere" | "connection" | "status" | "type">,
 ): boolean {
-  return app.status === "connected" || isUncheckedWebApp(app);
+  return app.connectedHere || isUncheckedWebApp(app);
 }
 
 /**
  * An app with a sign-in of its own that lapsed while its site was last seen
  * signed in on this computer: chats work on the site until a chat needs what
  * only the sign-in gives, so it shows as usable, with a badge
- * (`SignInBadge`) where a press reaches the sign-in.
+ * (`SignInBadge`) where a press reaches the sign-in. One another of its
+ * connections still reaches needs no badge.
  */
 export function isUsableOnSite(
-  app: Pick<App, "connection" | "status" | "type">,
+  app: Pick<App, "connectedHere" | "connection" | "status" | "type">,
 ): boolean {
   return (
+    !app.connectedHere &&
     app.type !== "web" &&
     app.status === "needs-sign-in" &&
     app.connection?.connectedAt !== undefined &&

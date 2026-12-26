@@ -53,6 +53,7 @@ vi.mock("@/client/rpc/client", async () => ({
               credentialOrigin: `https://${slug}.example.com`,
               hasCredential: false,
               keys: [{ isSaved: false }],
+              look: { color: "#007fc3", isChosen: false },
               name,
               ...(type === "web"
                 ? { signIn: `https://${slug}.example.com/login` }

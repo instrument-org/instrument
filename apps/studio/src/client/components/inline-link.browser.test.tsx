@@ -22,7 +22,8 @@ vi.mock("@/client/lib/favicon-url", async (importOriginal) => ({
 // only a running app answers; here Figma wears a square mark. Inline, since
 // a directory mark comes over the app protocol too, and an image that never
 // loads is laid out as its alt text rather than at the chip's size.
-vi.mock("./window/apps-by-slug", () => ({
+vi.mock("./window/apps-by-slug", async (load) => ({
+  ...(await load<typeof import("./window/apps-by-slug")>()),
   useAppsBySlug: () =>
     new Map([
       [

@@ -3,25 +3,14 @@ import {
   PromptInput,
   type PromptInputRef,
 } from "@/client/components/prompt-input";
-import { AppChipContext } from "@/client/components/app-mention";
 import { createDraftAtom } from "@/client/drafts/store";
-import {
-  accountMention,
-  accountPickOf,
-  type ServiceAccount,
-} from "@/client/lib/account-mention";
-import {
-  type AppMention,
-  appMentionToken,
-  splitAppMentions,
-} from "@/client/lib/app-mention";
+import { appMentionToken, splitAppMentions } from "@/client/lib/app-mention";
 import { type Draft } from "@/shared/drafts";
 import { useQuery } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import { type RefObject, useEffect } from "react";
 import { ulid } from "ulid";
 
-import { AccountChip } from "./app-account-chip";
 import { chatListOptions } from "./chat-list-query";
 import { byLastUserMessage, type Chat } from "./chats";
 import { RecentChatRow } from "./chats-mark";
@@ -40,18 +29,15 @@ const RECENT_CHATS_SHOWN = 5;
  * at its head, as if picked from the @ menu. What it sends starts a chat in
  * this tab, the page turning into the chat the way a new tab's box does
  * (`startChat`), filed under no project, since the box names none, with back
- * going to the page. A service with several accounts wears a chip naming which
- * the chat may use, every one until one is picked from its menu.
+ * going to the page. For a service with several accounts the chip names the
+ * service alone, and the chat works out which the request is about.
  */
 export function AppAskBox({
-  accounts = [],
   inputRef,
   name,
   slug,
   tabId,
 }: {
-  /** The service's accounts, for one with several. */
-  accounts?: readonly ServiceAccount[];
   inputRef: RefObject<PromptInputRef | null>;
   name: string;
   slug: string;
@@ -63,22 +49,7 @@ export function AppAskBox({
   // Words are kept per app, so a tab moving between apps never carries one
   // app's words or chip into another's box.
   const key = { id: `app:${tabId}:${slug}`, scope: "transient" as const };
-  const several = accounts.length > 1;
-  const token = appMentionToken(
-    several
-      ? accountMention({ accounts, name, pick: { kind: "all" } })
-      : { name, slug },
-  );
-  // The chip as the app puts it in, or as its own menu changes it.
-  const prefilled = several
-    ? [
-        { kind: "all" as const },
-        ...accounts.map(({ slug: account }) => ({
-          kind: "one" as const,
-          slug: account,
-        })),
-      ].map((pick) => appMentionToken(accountMention({ accounts, name, pick })))
-    : [token];
+  const token = appMentionToken({ name, slug });
   // The app's chip goes in once, ahead of anything typed: words kept from
   // the last time this tab showed the page already have it, or had it taken
   // out.
@@ -88,76 +59,42 @@ export function AppAskBox({
       input.insertText(token);
     }
   }, [inputRef, token]);
-  const chip = (mention: AppMention) => {
-    const pick = several
-      ? accountPickOf(mention, { accounts, name })
-      : undefined;
-    if (pick === undefined) {
-      return undefined;
-    }
-    return (
-      <AccountChip
-        accounts={accounts}
-        name={name}
-        onClosed={() => {
-          inputRef.current?.focusEnd();
-        }}
-        onPick={(picked) => {
-          const box = inputRef.current;
-          if (!box) {
-            return;
-          }
-          const { items, prompt } = box.snapshot();
-          box.swapIn({
-            items,
-            prompt: prompt.replace(
-              appMentionToken(mention),
-              appMentionToken(accountMention({ accounts, name, pick: picked })),
-            ),
-          });
-        }}
-        pick={pick}
-      />
-    );
-  };
   return (
-    <AppChipContext value={chip}>
-      <PromptInput
-        draftKey={key}
-        isLoading={false}
-        modelChoice={shell.defaultModelChoice}
-        modelURI={shell.defaultModelURI}
-        onModelChange={shell.setDefaultModelURI}
-        onModelChoiceChange={shell.setDefaultModelChoice}
-        onSubmit={(sending) => {
-          // The app's chip alone asks nothing.
-          if (
-            splitAppMentions(sending.prompt)
-              .map((segment) => (segment.type === "text" ? segment.text : ""))
-              .join("")
-              .trim() === "" &&
-            sending.files === undefined &&
-            sending.folders === undefined
-          ) {
-            return;
-          }
-          const now = Date.now();
-          const draft: Draft = {
-            createdAt: now,
-            id: ulid(),
-            updatedAt: now,
-            words: sending.prompt,
-          };
-          createDraft(draft);
-          shell.startChat(draft.id, sending, tabId, { fromPage: true });
-          // The page comes back to this tab with an empty box.
-          setWords({ key, words: "" });
-        }}
-        placeholder={`Ask ${name}`}
-        prefilled={prefilled}
-        ref={inputRef}
-      />
-    </AppChipContext>
+    <PromptInput
+      draftKey={key}
+      isLoading={false}
+      modelChoice={shell.defaultModelChoice}
+      modelURI={shell.defaultModelURI}
+      onModelChange={shell.setDefaultModelURI}
+      onModelChoiceChange={shell.setDefaultModelChoice}
+      onSubmit={(sending) => {
+        // The app's chip alone asks nothing.
+        if (
+          splitAppMentions(sending.prompt)
+            .map((segment) => (segment.type === "text" ? segment.text : ""))
+            .join("")
+            .trim() === "" &&
+          sending.files === undefined &&
+          sending.folders === undefined
+        ) {
+          return;
+        }
+        const now = Date.now();
+        const draft: Draft = {
+          createdAt: now,
+          id: ulid(),
+          updatedAt: now,
+          words: sending.prompt,
+        };
+        createDraft(draft);
+        shell.startChat(draft.id, sending, tabId, { fromPage: true });
+        // The page comes back to this tab with an empty box.
+        setWords({ key, words: "" });
+      }}
+      placeholder={`Ask ${name}`}
+      prefilled={[token]}
+      ref={inputRef}
+    />
   );
 }
 

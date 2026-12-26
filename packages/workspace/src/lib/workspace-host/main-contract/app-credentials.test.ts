@@ -159,7 +159,8 @@ describe("the apps' credentials the host reaches through main", () => {
     expect(await apps.getCredentials("notes")).toEqual([
       { origin: "https://notes.example", value: "k" },
     ]);
-    await apps.disconnect("notes");
+    expect(await apps.storedFor()).toEqual(["notes"]);
+    await apps.forget("notes");
     expect(await apps.getCredentials("notes")).toEqual([]);
     expect(await apps.connections.get("notes")).toBeUndefined();
     expect(apps.oauth).toBeUndefined();

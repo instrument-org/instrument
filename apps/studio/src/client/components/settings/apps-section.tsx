@@ -9,6 +9,8 @@ import {
 } from "@/client/components/settings/settings-layout";
 import { Button } from "@/client/components/ui/button";
 import { Skeleton } from "@/client/components/ui/skeleton";
+import { AccountIcon } from "@/client/components/window/account-mark";
+import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { AppIcon, SignInBadge } from "@/client/components/window/app-icon";
 import { AppContextMenu } from "@/client/components/window/app-menu";
 import {
@@ -44,8 +46,8 @@ export function AppsSection() {
   // Connected first, then the ones still being set up, as the Apps page
   // lists them.
   const own = [
-    ...apps.filter((app) => app.status === "connected"),
-    ...apps.filter((app) => app.status !== "connected"),
+    ...apps.filter((app) => app.connectedHere),
+    ...apps.filter((app) => !app.connectedHere),
   ];
   return (
     <SettingsPageBody>
@@ -137,17 +139,16 @@ function AppRow({ app }: { app: App }) {
     { isLink: true },
   );
   const waits =
-    app.status !== "connected" &&
-    !isUncheckedWebApp(app) &&
-    !isUsableOnSite(app);
-  const line =
-    app.status === "connected"
-      ? app.account
-      : isUncheckedWebApp(app)
-        ? "Added"
-        : isUsableOnSite(app)
-          ? "Using the website"
-          : waitingLine(app);
+    !app.connectedHere && !isUncheckedWebApp(app) && !isUsableOnSite(app);
+  const drawn = useAppsBySlug().get(app.slug);
+  const name = drawn?.title ?? app.name;
+  const line = app.connectedHere
+    ? app.account
+    : isUncheckedWebApp(app)
+      ? "Added"
+      : isUsableOnSite(app)
+        ? "Using the website"
+        : waitingLine(app);
   // A connection that broke, which the person has to mend, stands out down
   // the list; one that only has a step left to do does not.
   const isBroken =
@@ -172,13 +173,15 @@ function AppRow({ app }: { app: App }) {
         }
         lead={
           <span className="relative inline-flex shrink-0">
-            <AppIcon
-              className="size-8"
-              icon={app.icon}
-              name={app.name}
-              plate
-              site={app.site}
-            />
+            <AccountIcon face={drawn?.face} size={16}>
+              <AppIcon
+                className="size-8"
+                icon={app.icon}
+                name={app.name}
+                plate
+                site={app.site}
+              />
+            </AccountIcon>
             {isUsableOnSite(app) && <SignInBadge className="ring-card" />}
           </span>
         }
@@ -189,7 +192,7 @@ function AppRow({ app }: { app: App }) {
             onClick={page.onClick}
             type="button"
           >
-            {app.name}
+            {name}
           </button>
         }
       >

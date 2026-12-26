@@ -104,7 +104,8 @@ export function screenIdentity(
   switch (screen.kind) {
     case "app": {
       const app = appsBySlug.get(screen.slug);
-      const name = app?.title ?? app?.name ?? screen.slug;
+      // Without the account: the page is the service's, every account on it.
+      const name = app?.name ?? screen.slug;
       return {
         icon: app ? (
           <AppIcon

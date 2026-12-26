@@ -26,14 +26,19 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { hostPathOf } from "../workspace-fs-layout";
 import { createAppCommand } from "./app";
 import { knowChat } from "../../test/helpers/mock-chat-config";
+import { seedApp } from "../../test/helpers/seed-app";
 
 // Whether the model has the app's guide, which the hand-off tests turn off;
-// the rest are about what a call prints once it goes out.
-const guide = vi.hoisted(() => ({ handedOver: true }));
+// or on for one name; the rest are about what a call prints once it goes out.
+const guide = vi.hoisted(() => ({
+  handedOver: true as boolean | string,
+}));
 vi.mock("../apps/guide-hand-off", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../apps/guide-hand-off")>()),
-  anyAppGuideHandedOver: () => guide.handedOver,
-  appGuideHandedOver: () => guide.handedOver,
+  anyAppGuideHandedOver: (_: unknown, name: string) =>
+    guide.handedOver === true || guide.handedOver === name,
+  appGuideHandedOver: (_: unknown, name: string) =>
+    guide.handedOver === true || guide.handedOver === name,
 }));
 
 // The step a look at the app's steps finds undone after a failed call, whose
@@ -502,6 +507,47 @@ describe("the app's guide", () => {
       The server also offers documents: \`instrument app resources tracker\` lists them, \`instrument app read tracker <uri>\` reads one.
       "
     `);
+  });
+});
+
+describe("a further server beside an app's own API", () => {
+  it("hands over its words alone where the app's guide was read", async () => {
+    const { manifest } = (await loadApp(slug))._unsafeUnwrap();
+    await seedApp("ledger", {
+      guide: "The co-op's books.",
+      name: "Ledger",
+      setup: {
+        auth: { kind: "bearer" },
+        test: { path: "/me" },
+        type: "api",
+        url: "https://api.ledger.example",
+      },
+    });
+    const made = await app(
+      "new",
+      "ledger.tools",
+      "--mcp",
+      manifest.type === "mcp" ? manifest.url : "",
+      "--auth",
+      "none",
+    );
+    expect(made.stderr).toBe("");
+    const { manifestHash } = (await loadApp("ledger.tools"))._unsafeUnwrap();
+    await getWorkspaceConfig().apps.connections.set("ledger.tools", {
+      manifestHash,
+      status: "connected",
+      updatedAt: 1,
+    });
+
+    guide.handedOver = "ledger";
+    const call = await app("call", "ledger", "issues");
+    expect(call.exitCode).toBe(3);
+    expect(call.stderr).toContain("What the Ledger server says about using it");
+    expect(call.stderr).not.toContain("The co-op's books.");
+    guide.handedOver = "ledger.tools";
+    const listing = await app("tools", "ledger");
+    expect(listing.stdout).toContain("The co-op's books.");
+    expect(listing.stdout).not.toContain("What the Ledger server says");
   });
 });
 

@@ -232,6 +232,7 @@ export const webSearchCapability = defineCapability({
           sessionId,
           signal,
         }),
+      isIndependent: () => true,
       readOnly: true,
       timeoutMs: () => ms("2 minutes"),
       toModelOutput: ({ output }) => {

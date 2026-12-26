@@ -2,6 +2,7 @@ import { type AIGatewayModel } from "@instrument-org/ai-gateway";
 import { omit } from "radashi";
 import { assign, fromPromise, log, setup } from "xstate";
 
+import { NeedsItsTurn } from "../lib/capabilities/define";
 import { heldAfterWake } from "../lib/chat/wake-hold";
 import { ChatWrites } from "../lib/chat-writes";
 import { getCurrentDate } from "../lib/get-current-date";
@@ -94,6 +95,12 @@ export async function saveStoppedToolCallPart(input: {
   );
 }
 
+/** What a call's child answers with once it is done. */
+export interface ToolCallEnd {
+  /** Started early, it has to wait for its turn, and has recorded nothing. */
+  needsTurn: boolean;
+}
+
 const executeToolLogic = fromPromise<
   void,
   {
@@ -101,20 +108,27 @@ const executeToolLogic = fromPromise<
     part: SessionMessagePart.ToolPartInputAvailable;
     services: WorkspaceServices;
     sessionId: StoreId.Session;
+    startedEarly: boolean;
     chatId: ChatId;
   }
->(async ({ input: { model, part, services, sessionId, chatId }, signal }) => {
-  await heldAfterWake(signal);
-  signal.throwIfAborted();
-  return runToolCall({
-    model,
-    part,
-    services,
-    sessionId,
+>(
+  async ({
+    input: { model, part, services, sessionId, startedEarly, chatId },
     signal,
-    chatId,
-  });
-});
+  }) => {
+    await heldAfterWake(signal);
+    signal.throwIfAborted();
+    return runToolCall({
+      model,
+      part,
+      services,
+      sessionId,
+      signal,
+      startedEarly,
+      chatId,
+    });
+  },
+);
 
 export const executeToolCallMachine = setup({
   actors: {
@@ -146,9 +160,11 @@ export const executeToolCallMachine = setup({
     context: {} as {
       cancellationReason: CancellationReason;
       model: AIGatewayModel.Type;
+      needsTurn: boolean;
       part: SessionMessagePart.ToolPartInputAvailable;
       services: WorkspaceServices;
       sessionId: StoreId.Session;
+      startedEarly: boolean;
       chatId: ChatId;
     },
     events: {} as { reason?: StopReason; type: "stop" },
@@ -157,20 +173,26 @@ export const executeToolCallMachine = setup({
       part: SessionMessagePart.ToolPartInputAvailable;
       services: WorkspaceServices;
       sessionId: StoreId.Session;
+      /** Whether the call was started as an independent one (`isIndependent`). */
+      startedEarly: boolean;
       chatId: ChatId;
     },
+    output: {} as ToolCallEnd,
   },
 }).createMachine({
   context: ({ input }) => ({
     cancellationReason: "unknown",
     model: input.model,
+    needsTurn: false,
     part: input.part,
     services: input.services,
     sessionId: input.sessionId,
+    startedEarly: input.startedEarly,
     chatId: input.chatId,
   }),
   id: "executeToolCall",
   initial: "Executing",
+  output: ({ context }) => ({ needsTurn: context.needsTurn }),
   states: {
     Cancelling: {
       invoke: {
@@ -195,10 +217,18 @@ export const executeToolCallMachine = setup({
           part: context.part,
           services: context.services,
           sessionId: context.sessionId,
+          startedEarly: context.startedEarly,
           chatId: context.chatId,
         }),
         onDone: "Done",
-        onError: { actions: log(({ event }) => event.error), target: "Done" },
+        onError: [
+          {
+            actions: assign({ needsTurn: true }),
+            guard: ({ event }) => event.error instanceof NeedsItsTurn,
+            target: "Done",
+          },
+          { actions: log(({ event }) => event.error), target: "Done" },
+        ],
         src: "executeToolLogic",
       },
       on: {

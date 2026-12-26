@@ -4,7 +4,10 @@ import { isIP } from "node:net";
 
 import { isFromInternet } from "./download-mark";
 import { createScopedLogger } from "./electron-logger";
-import { addressesOf, publicAddressOf } from "./private-address";
+import {
+  addressesOf,
+  publicAddressOf,
+} from "@instrument-org/shared/private-address";
 
 /**
  * Web images a file on this computer names, fetched here rather than by the

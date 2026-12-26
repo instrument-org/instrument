@@ -4,6 +4,7 @@ import { type SessionMessagePart } from "../schemas/session/message-part";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { getToolByType } from "../tools/all";
+import { NeedsItsTurn } from "./capabilities/define";
 import { ChatWrites } from "./chat-writes";
 import { getCurrentDate } from "./get-current-date";
 import { isStorageFullError } from "./is-storage-full-error";
@@ -11,12 +12,17 @@ import { streamTool } from "./stream-tool";
 import { reportUnseenError } from "./reporter";
 import { type WorkspaceServices } from "./workspace-services";
 
+/**
+ * Runs a call and records what came of it. Throws `NeedsItsTurn`, with nothing
+ * recorded, for one started early that has to wait for its turn after all.
+ */
 export async function runToolCall({
   model,
   part,
   services,
   sessionId,
   signal,
+  startedEarly,
   chatId,
 }: {
   model: AIGatewayModel.Type;
@@ -24,6 +30,7 @@ export async function runToolCall({
   services: WorkspaceServices;
   sessionId: StoreId.Session;
   signal: AbortSignal;
+  startedEarly: boolean;
   chatId: ChatId;
 }) {
   const tool = getToolByType(part.type);
@@ -57,6 +64,7 @@ export async function runToolCall({
         partId: part.metadata.id,
         sessionId,
         signal,
+        startedEarly,
         chatId,
       },
       services,
@@ -123,6 +131,9 @@ export async function runToolCall({
   } catch (error) {
     if (signal.aborted) {
       return;
+    }
+    if (error instanceof NeedsItsTurn) {
+      throw error;
     }
     const saved = await ChatWrites.updatePart(
       {

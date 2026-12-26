@@ -15,7 +15,18 @@ import { resetMockWorkspace } from "../test/helpers/mock-workspace-files";
 import { MOCK_WORKSPACE_ROOT } from "../test/helpers/mock-workspace-root";
 import { runTool } from "../test/helpers/run-tool";
 import { createMockServices, NO_APP } from "../test/helpers/mock-services";
+import { NeedsItsTurn } from "../lib/capabilities/define";
 import { WebFetch } from "./web-fetch";
+
+const addresses = vi.hoisted(() => new Map<string, string>());
+vi.mock("node:dns/promises", () => ({
+  lookup: (host: string) => {
+    const address = addresses.get(host);
+    return address === undefined
+      ? Promise.reject(new Error("ENOTFOUND"))
+      : Promise.resolve([{ address, family: 4 }]);
+  },
+}));
 
 const model = createMockAIGatewayModel();
 const { chatId } = createMockChatConfig(ChatIdSchema.parse("web-fetch-test"), {
@@ -638,5 +649,71 @@ describe("WebFetch links", () => {
         `<head><base href="https://docs.example.com/v2/"></head><a href="guide">Guide</a>`,
       ),
     ).toMatchInlineSnapshot(`"[Guide](https://docs.example.com/v2/guide)"`);
+  });
+});
+
+describe("WebFetch ahead of its turn", () => {
+  it.each([
+    ["https://example.com/", true],
+    ["http://93.184.216.34:8080/", true],
+    ["http://localhost:4000/", false],
+    ["http://2130706433/", false],
+    ["http://[::1]:4000/", false],
+    ["http://192.168.1.20/", false],
+    ["http://nas/", false],
+    ["http://printer.local./", false],
+  ])("%s depends on nothing else in the reply: %s", (url, expected) => {
+    expect(WebFetch.isIndependent({ url })).toBe(expected);
+  });
+
+  it("waits its turn when asked for a page that may have just changed", () => {
+    expect(
+      WebFetch.isIndependent({ maxAgeSeconds: 0, url: "https://example.com/" }),
+    ).toBe(false);
+  });
+
+  function fetchFrom(url: string, startedEarly: boolean) {
+    addresses.clear();
+    addresses.set("site.example.com", "93.184.216.34");
+    addresses.set("dev.example.com", "127.0.0.1");
+    const requested: string[] = [];
+    vi.stubGlobal("fetch", (at: string) => {
+      requested.push(at);
+      return Promise.resolve(
+        at.endsWith("/moved")
+          ? new Response(null, {
+              headers: { location: "http://localhost:4000/" },
+              status: 302,
+            })
+          : new Response("here", { headers: { "content-type": "text/plain" } }),
+      );
+    });
+    const result = runTool(WebFetch, {
+      chatId,
+      input: { url },
+      model,
+      signal: new AbortController().signal,
+      startedEarly,
+    });
+    return { requested, result };
+  }
+
+  it.each([
+    ["redirects to this computer", "https://site.example.com/moved", 1],
+    ["is a public name for this computer", "https://dev.example.com/", 0],
+    ["is a name nothing answers to yet", "https://tunnel.example.com/", 0],
+  ])("gives up its place when the address %s", async (_, url, requests) => {
+    const { requested, result } = fetchFrom(url, true);
+    await expect(result).rejects.toBeInstanceOf(NeedsItsTurn);
+    expect(requested).toHaveLength(requests);
+  });
+
+  it("follows the same redirect in its turn", async () => {
+    const { requested, result } = fetchFrom(
+      "https://site.example.com/moved",
+      false,
+    );
+    expect((await result)._unsafeUnwrap()).toMatchObject({ text: "here" });
+    expect(requested).toHaveLength(2);
   });
 });

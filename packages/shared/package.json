@@ -35,6 +35,7 @@
     "./page-hosts": "./src/page-hosts.ts",
     "./page-text": "./src/page-text.ts",
     "./pasted-text": "./src/pasted-text.ts",
+    "./private-address": "./src/private-address.ts",
     "./process-holds": "./src/process-holds.ts",
     "./project-marks": "./src/project-marks.ts",
     "./repeat-limiter": "./src/repeat-limiter.ts",

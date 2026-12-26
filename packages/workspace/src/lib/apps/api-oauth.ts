@@ -1,4 +1,5 @@
 import { type WorkspaceAppsConfig } from "../../types";
+import { untilAborted } from "../until-aborted";
 import {
   exchangeAuthorization,
   refreshAuthorization,
@@ -270,28 +271,6 @@ async function apiAccessToken(
   });
   refreshing.set(key, refresh);
   return untilAborted(refresh, signal);
-}
-
-/** `promise`, or its signal's reason once the caller's signal aborts first. */
-function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = () => {
-      const reason: unknown = signal.reason;
-      reject(
-        reason instanceof Error
-          ? reason
-          : new Error("The request was canceled.", { cause: reason }),
-      );
-    };
-    void promise.then(resolve, reject).finally(() => {
-      signal.removeEventListener("abort", onAbort);
-    });
-    if (signal.aborted) {
-      onAbort();
-      return;
-    }
-    signal.addEventListener("abort", onAbort, { once: true });
-  });
 }
 
 /**

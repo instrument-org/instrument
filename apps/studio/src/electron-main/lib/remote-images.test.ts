@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { isPrivateAddress } from "./private-address";
+import { isPrivateAddress } from "@instrument-org/shared/private-address";
 import {
   fetchRemoteImage,
   forgetRemoteImages,

@@ -1,8 +1,13 @@
 import ms from "ms";
 import { ok } from "neverthrow";
+import { isIP } from "node:net";
 import path from "node:path";
 import { dedent } from "radashi";
 import { z } from "zod";
+import {
+  isPrivateAddress,
+  publicAddressOf,
+} from "@instrument-org/shared/private-address";
 
 import { CHAT_FOLDER_NAMES, FOLDER_VARIABLES } from "../constants";
 import { absolutePathJoin } from "../lib/absolute-path-join";
@@ -20,12 +25,14 @@ import { RelativePathSchema } from "../schemas/paths";
 import {
   CapabilityFailure,
   defineCapability,
+  NeedsItsTurn,
 } from "../lib/capabilities/define";
 import { modelTool } from "../lib/capabilities/tool";
 import { TOOL_NAMES } from "./name";
 import { workDir, writeOwnWorkFile } from "../lib/work-dir";
 import { ConnectionDropSchema } from "../schemas/connection-drop";
 import { connectionDropLine } from "../model-text/notes/connection-drop-line";
+import { untilAborted } from "../lib/until-aborted";
 import { dropsBetween } from "../lib/connection-drops";
 import { siteGuideNoteFor } from "../lib/site-guides";
 import { AGENT_BROWSER_COMMAND } from "../lib/shell-commands/agent-browser";
@@ -145,9 +152,15 @@ export const webFetchCapability = defineCapability({
     
     It is far faster and cheaper than driving a browser, so prefer it whenever you only need to read a page. It does not run JavaScript, log in, or interact with the page: use the browser for client-rendered apps, pages behind a login, anything needing clicks, forms or scrolling, visual checks, or sites that block simple fetches. For a PDF or Office document, download it into your work folder (\`curl -L -o\`) and open it with \`read_file\`.
   `,
-      async execute({ input, partId, signal, chatId, sessionId }, services) {
+      async execute(
+        { input, partId, signal, chatId, sessionId, startedEarly = false },
+        services,
+      ) {
         const startedAt = Date.now();
-        const result = await fetchPage(input, signal, services.preferences);
+        const result = await fetchPage(input, signal, {
+          acceptLanguage: services.preferences.acceptLanguage,
+          publicOnly: startedEarly,
+        });
         if (!result.ok) {
           const connectionDrops = dropsBetween(startedAt, Date.now());
           return ok({
@@ -199,6 +212,11 @@ export const webFetchCapability = defineCapability({
           url: result.finalUrl,
         });
       },
+      // A fetch that says how old a copy it takes is of a page that moves,
+      // which a command ahead of it may be what moved. One of this computer
+      // or its network may be of a server a command ahead of it started.
+      isIndependent: (input) =>
+        input.maxAgeSeconds === undefined && !isLocalUrl(input.url),
       readOnly: true,
       timeoutMs: () => ms("2 minutes"),
       toModelOutput: ({ output }) => {
@@ -301,7 +319,10 @@ async function fetchPage(
     url: string;
   },
   signal: AbortSignal | undefined,
-  { acceptLanguage }: Pick<PreferenceReads, "acceptLanguage">,
+  {
+    acceptLanguage,
+    publicOnly = false,
+  }: Pick<PreferenceReads, "acceptLanguage"> & { publicOnly?: boolean },
 ): Promise<FetchTextualResult> {
   const parsedUrl = parseHttpUrl(input.url);
   if (!parsedUrl) {
@@ -317,10 +338,14 @@ async function fetchPage(
       format: input.format ?? "markdown",
       maxAgeSeconds: input.maxAgeSeconds,
       maxCharacters: input.maxCharacters ?? DEFAULT_TEXT_CHARACTERS,
+      publicOnly,
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       url,
     });
   } catch (error) {
+    if (error instanceof NeedsItsTurn) {
+      throw error;
+    }
     if (signal?.aborted) {
       return { error: "Fetch was cancelled.", ok: false };
     }
@@ -438,6 +463,7 @@ async function fetchTextual({
   format,
   maxAgeSeconds,
   maxCharacters,
+  publicOnly,
   signal,
   url,
 }: {
@@ -445,6 +471,7 @@ async function fetchTextual({
   format: FetchFormat;
   maxAgeSeconds: number | undefined;
   maxCharacters: number;
+  publicOnly: boolean;
   signal: AbortSignal;
   url: string;
 }): Promise<FetchTextualResult> {
@@ -468,6 +495,7 @@ async function fetchTextual({
 
   let fetched = await guardedFetch({
     headers: requestHeaders(BROWSER_USER_AGENT, acceptLanguage),
+    publicOnly,
     signal,
     url,
   });
@@ -480,6 +508,7 @@ async function fetchTextual({
     void fetched.response.body?.cancel();
     fetched = await guardedFetch({
       headers: requestHeaders(CHALLENGE_USER_AGENT, acceptLanguage),
+      publicOnly,
       signal,
       url,
     });
@@ -520,13 +549,15 @@ async function fetchTextual({
 }
 
 // Follows redirects manually so every hop is checked to be http(s) before it
-// is requested.
+// is requested, and, where only a public address will do, that it is one.
 async function guardedFetch({
   headers,
+  publicOnly,
   signal,
   url,
 }: {
   headers: Record<string, string>;
+  publicOnly: boolean;
   signal: AbortSignal;
   url: string;
 }): Promise<GuardedFetchResult> {
@@ -538,6 +569,12 @@ async function guardedFetch({
         error: "Refusing to follow a redirect to a non-http(s) URL.",
         ok: false,
       };
+    }
+    if (
+      publicOnly &&
+      (isLocalUrl(currentUrl) || !(await standsForPublic(parsed, signal)))
+    ) {
+      throw new NeedsItsTurn();
     }
     const response = await fetch(currentUrl, {
       headers,
@@ -755,6 +792,38 @@ function isTextualMime(mime: string): boolean {
 
 function mimeType(contentType: string): string {
   return contentType.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+}
+
+/**
+ * Whether an address is on this computer or the network it sits on by its
+ * host alone. A public name can stand for one too, which only looking it up
+ * tells (`standsForPublic`).
+ */
+function isLocalUrl(raw: string): boolean {
+  const url = parseHttpUrl(raw);
+  if (!url) {
+    return false;
+  }
+  const host = url.hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  return isIP(host) === 0
+    ? !host.includes(".") || LOCAL_NAME.test(host)
+    : isPrivateAddress(host);
+}
+
+/** Names that stand for this computer or one on its network, never a site. */
+const LOCAL_NAME = /\.(?:home\.arpa|internal|lan|local|localhost|test)$/;
+
+/**
+ * Whether every address a host stands for is a public one. A name that does
+ * not resolve is no public address: a command ahead may be what makes it
+ * resolve, a tunnel or a VPN coming up.
+ */
+async function standsForPublic(
+  url: URL,
+  signal: AbortSignal,
+): Promise<boolean> {
+  const address = await untilAborted(publicAddressOf(url.hostname), signal);
+  return address !== undefined;
 }
 
 function parseHttpUrl(raw: string): undefined | URL {

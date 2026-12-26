@@ -149,6 +149,7 @@ describe("executeToolCallMachine", () => {
         part,
         services,
         sessionId,
+        startedEarly: false,
         chatId: taskConfig,
       },
     });

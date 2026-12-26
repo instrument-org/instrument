@@ -1,4 +1,4 @@
-import { publicAddressOf } from "@/electron-main/lib/private-address";
+import { publicAddressOf } from "@instrument-org/shared/private-address";
 import { pageTitle } from "@instrument-org/workspace/page-title";
 
 /** How long a page has to answer with its title. */

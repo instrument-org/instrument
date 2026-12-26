@@ -368,7 +368,7 @@ describe("a video whose call ran out of time", () => {
     const clock = new SimulatedClock();
     const actor = createActor(executeToolCallMachine, {
       clock,
-      input: { chatId, model, part, services, sessionId },
+      input: { chatId, model, part, services, sessionId, startedEarly: false },
     });
     actor.start();
     return { actor, clock, part };

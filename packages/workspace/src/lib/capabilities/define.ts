@@ -292,11 +292,28 @@ export type ToolInput<In extends z.ZodObject> = z.output<ToolInputSchema<In>>;
 interface ToolCall<Input> {
   chatId: ChatId;
   input: Input;
+  /**
+   * The call was started as an independent one, whatever is ahead of it in
+   * the reply. A tool that finds it depends on this computer after all
+   * throws `NeedsItsTurn`, and the call runs again in its place.
+   */
+  startedEarly?: boolean;
   messageId: StoreId.Message;
   model: AIGatewayModel.Type;
   partId: StoreId.Part;
   sessionId: StoreId.Session;
   signal: AbortSignal;
+}
+
+/**
+ * Thrown by an independent call that turned out to depend on this computer,
+ * before it did anything: nothing is recorded, and it runs again in its turn.
+ */
+export class NeedsItsTurn extends Error {
+  constructor() {
+    super("The call has to wait for the calls ahead of it");
+    this.name = "NeedsItsTurn";
+  }
 }
 
 type ToolResult<T> = Result<T, ExecuteError>;
@@ -325,6 +342,13 @@ export interface ToolSpec<
    * ever had, so it changes only in ways the shapes before it still read as.
    */
   output: Stored;
+  /**
+   * Whether a call's result can neither depend on nor change anything else
+   * the reply asks for, so it starts at once wherever it stands in the reply.
+   * More than `readOnly`: reading a file changes nothing either, and waits
+   * for the command ahead of it that may write the file.
+   */
+  isIndependent?(input: Input): boolean;
   readOnly: boolean;
   /** How long a call may run before it is stopped. */
   timeoutMs(options: { chatId: ChatId; input: Input }): number;

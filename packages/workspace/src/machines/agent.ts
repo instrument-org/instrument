@@ -6,7 +6,6 @@ import { isLocalConnection } from "@instrument-org/ai-gateway/client";
 import { SYNTHETIC_MODEL_ID } from "@instrument-org/shared";
 import ms from "ms";
 import { type Result } from "neverthrow";
-import invariant from "tiny-invariant";
 import {
   type ActorRef,
   type ActorRefFrom,
@@ -59,6 +58,7 @@ import {
   executeToolCallMachine,
   saveStoppedToolCallPart,
   type StopReason,
+  type ToolCallEnd,
 } from "./execute-tool-call";
 import { REQUEST_ABORT_BACKSTOP_MS } from "../lib/chat/stop-failsafe";
 
@@ -89,13 +89,13 @@ export type AgentParentEvent =
       value: { error?: unknown };
     };
 
-/** A running tool call's child id, one per call so a batch can run at once. */
+/** A running tool call's child id, one per call so several can run at once. */
 type ToolCallActorId = `toolCall:${string}`;
 
 type AgentMachineEvent =
   // What a tool call's child sends as it finishes, listed here because the
   // children are spawned under ids made at runtime.
-  | DoneActorEvent<unknown, ToolCallActorId>
+  | DoneActorEvent<ToolCallEnd, ToolCallActorId>
   | ErrorActorEvent<unknown, ToolCallActorId>
   /**
    * A message that arrived while this turn runs. Held until the next point
@@ -123,6 +123,37 @@ type ParentActorRef = ActorRef<AnyMachineSnapshot, AgentParentEvent>;
 export const agentMachine = setup({
   actions: {
     assignEventError: createAssignEventError(),
+
+    /**
+     * Starts every call of the step that can run now. Nothing starts once the
+     * turn is stopped: the calls in flight write how they ended, and the
+     * finish settles the ones that never started.
+     */
+    startToolCalls: enqueueActions(({ context, enqueue }) => {
+      if (context.stopReason !== undefined) {
+        return;
+      }
+      const starting = startableToolCalls(context);
+      for (const { early, part } of starting) {
+        enqueue.spawnChild("executeToolCallMachine", {
+          id: toolCallActorId(part),
+          input: {
+            model: context.model,
+            part,
+            services: context.services,
+            sessionId: context.sessionId,
+            startedEarly: early,
+            chatId: context.chatId,
+          },
+        });
+      }
+      enqueue.assign({
+        runningToolCallActorIds: [
+          ...context.runningToolCallActorIds,
+          ...starting.map(({ part }) => toolCallActorId(part)),
+        ],
+      });
+    }),
   },
 
   actors: {
@@ -557,7 +588,10 @@ export const agentMachine = setup({
       /** Set when a stop, or an error no attempt after it can fix, ends the run. */
       stopReason?: StopReason;
       chatId: ChatId;
+      /** The step's calls that have not finished, the running ones included, in the order the model made them. */
       toolCallQueue: SessionMessagePart.ToolPartInputAvailable[];
+      /** Calls started early that asked to run in their turn (`NeedsItsTurn`). */
+      toolCallsNeedingTurn: ToolCallActorId[];
       /**
        * The last attempt was refused for size. The retry after a refusal is
        * the one that rolls the window over (`lib/context-overflow.ts`), at
@@ -609,6 +643,7 @@ export const agentMachine = setup({
     stepCount: 0,
     chatId: input.chatId,
     toolCallQueue: [],
+    toolCallsNeedingTurn: [],
     wasStopped: false,
   }),
   id: "agent",
@@ -672,12 +707,8 @@ export const agentMachine = setup({
     },
 
     /**
-     * Runs the batch at the head of the queue: a run of consecutive read-only
-     * calls all at once, or the single call there that can change something.
-     * Read-only calls cannot affect each other, so the model's eight searches
-     * take as long as the slowest one rather than all eight end to end, while
-     * a write still runs alone, after everything the model asked for before
-     * it and before everything after.
+     * Runs the step's calls, each as soon as what it could depend on is done
+     * (`startableToolCalls`), looking again whenever one finishes.
      *
      * Each call is a child of its own, so a stop or a timeout reaches every
      * call in flight and each writes its own stopped part.
@@ -687,24 +718,7 @@ export const agentMachine = setup({
         guard: ({ context }) => context.runningToolCallActorIds.length === 0,
         target: "MaybeExecutingToolCalls",
       },
-      entry: enqueueActions(({ context, enqueue }) => {
-        const batch = nextToolCallBatch(context.toolCallQueue);
-        for (const part of batch) {
-          enqueue.spawnChild("executeToolCallMachine", {
-            id: toolCallActorId(part),
-            input: {
-              model: context.model,
-              part,
-              services: context.services,
-              sessionId: context.sessionId,
-              chatId: context.chatId,
-            },
-          });
-        }
-        enqueue.assign({
-          runningToolCallActorIds: batch.map(toolCallActorId),
-        });
-      }),
+      entry: "startToolCalls",
       // Only a machine-level transition (an error) leaves with calls still
       // running; a stop waits here for every call to write its own record.
       exit: enqueueActions(({ context, enqueue }) => {
@@ -731,9 +745,14 @@ export const agentMachine = setup({
           }),
         },
         "xstate.done.actor.*": {
-          actions: assign(({ context, event }) =>
-            withoutFinishedToolCall(context, event.actorId),
-          ),
+          actions: [
+            assign(({ context, event }) =>
+              event.output.needsTurn
+                ? withToolCallNeedingTurn(context, event.actorId)
+                : withoutFinishedToolCall(context, event.actorId),
+            ),
+            "startToolCalls",
+          ],
         },
         "xstate.error.actor.*": {
           actions: [
@@ -741,6 +760,7 @@ export const agentMachine = setup({
             assign(({ context, event }) =>
               withoutFinishedToolCall(context, event.actorId),
             ),
+            "startToolCalls",
           ],
         },
       },
@@ -1252,12 +1272,14 @@ export const agentMachine = setup({
 export type AgentMachineActorRef = ActorRefFrom<typeof agentMachine>;
 
 /**
- * How many read-only calls run at once. A step asking for more runs them in
- * batches of this size, so twenty searches are not twenty provider requests
- * opened together, each a model call on a plan with its own limits, and twenty
- * image reads are not twenty decodes in memory at once. Eight is the batch
- * that showed the cost of running them one at a time, and a plan served
- * sixteen concurrent searches without refusing any.
+ * How many independent calls run at once, and how many read-only ones beside
+ * them. A step asking for more starts the next as one ends, so twenty
+ * searches are not twenty provider requests opened together, each a model
+ * call on a plan with its own limits, and twenty image reads are not twenty
+ * decodes in memory at once. Each kind has its own count, so searches never
+ * hold up the reads behind them. Eight is the number that showed the cost of
+ * running them one at a time, and a plan served sixteen concurrent searches
+ * without refusing any.
  */
 const MAX_CONCURRENT_TOOL_CALLS = 8;
 
@@ -1317,26 +1339,50 @@ function isOfflineFailure(
   );
 }
 
+interface ToolCallsInHand {
+  runningToolCallActorIds: ToolCallActorId[];
+  toolCallQueue: SessionMessagePart.ToolPartInputAvailable[];
+  toolCallsNeedingTurn: ToolCallActorId[];
+}
+
 /**
- * The calls to run together next: the read-only calls at the head of the queue
- * up to the first one that is not, at most `MAX_CONCURRENT_TOOL_CALLS` of
- * them, or that one alone when it is at the head.
+ * The calls that can start now, beside the ones running:
+ *
+ * - An independent call (a web search, a fetch of a public page) at once,
+ *   wherever it stands: nothing ahead can change what it finds, and nothing
+ *   behind waits for it.
+ * - Any other in its turn. A read-only one starts once every call ahead of it
+ *   that can change something is done, beside the reads around it, and one
+ *   that can change something starts once everything ahead of it is done and
+ *   runs alone.
  */
-function nextToolCallBatch(
-  queue: SessionMessagePart.ToolPartInputAvailable[],
-): SessionMessagePart.ToolPartInputAvailable[] {
-  const [first] = queue;
-  invariant(first, "No tool call to execute");
-  if (!getToolByType(first.type).readOnly) {
-    return [first];
-  }
-  const firstWrite = queue.findIndex(
-    (part) => !getToolByType(part.type).readOnly,
-  );
-  return (firstWrite === -1 ? queue : queue.slice(0, firstWrite)).slice(
-    0,
-    MAX_CONCURRENT_TOOL_CALLS,
-  );
+function startableToolCalls({
+  runningToolCallActorIds,
+  toolCallQueue,
+  toolCallsNeedingTurn,
+}: ToolCallsInHand) {
+  const calls = toolCallQueue.map((part) => {
+    const id = toolCallActorId(part);
+    const tool = getToolByType(part.type);
+    return {
+      early:
+        !toolCallsNeedingTurn.includes(id) &&
+        tool.isIndependent(part.input as never),
+      isReadOnly: tool.readOnly,
+      isRunning: runningToolCallActorIds.includes(id),
+      part,
+    };
+  });
+  const inTurn = calls.filter(({ early }) => !early);
+  const firstWrite = inTurn.findIndex(({ isReadOnly }) => !isReadOnly);
+  const mayRun = new Set([
+    ...calls.filter(({ early }) => early).slice(0, MAX_CONCURRENT_TOOL_CALLS),
+    ...(firstWrite === -1 ? inTurn : inTurn.slice(0, firstWrite || 1)).slice(
+      0,
+      MAX_CONCURRENT_TOOL_CALLS,
+    ),
+  ]);
+  return calls.filter((call) => mayRun.has(call) && !call.isRunning);
 }
 
 /**
@@ -1351,13 +1397,19 @@ function toolCallActorId(
   return `toolCall:${part.metadata.id}`;
 }
 
-function withoutFinishedToolCall(
-  context: {
-    runningToolCallActorIds: ToolCallActorId[];
-    toolCallQueue: SessionMessagePart.ToolPartInputAvailable[];
-  },
-  actorId: string,
-) {
+/** The call is no longer running, and waits in its place for its turn. */
+function withToolCallNeedingTurn(context: ToolCallsInHand, actorId: string) {
+  const ids = context.runningToolCallActorIds;
+  return {
+    runningToolCallActorIds: ids.filter((id) => id !== actorId),
+    toolCallsNeedingTurn: [
+      ...context.toolCallsNeedingTurn,
+      ...ids.filter((id) => id === actorId),
+    ],
+  };
+}
+
+function withoutFinishedToolCall(context: ToolCallsInHand, actorId: string) {
   return {
     runningToolCallActorIds: context.runningToolCallActorIds.filter(
       (id) => id !== actorId,

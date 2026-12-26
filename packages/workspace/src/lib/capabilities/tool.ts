@@ -117,6 +117,8 @@ export function modelTool<
       return Promise.resolve(executeError(refused));
     },
     inputSchema,
+    isIndependent: (input: ToolInput<In>) =>
+      spec.isIndependent?.(input) ?? false,
     name: spec.name,
     outputSchema: spec.output,
     readOnly: spec.readOnly,

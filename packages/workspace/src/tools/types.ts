@@ -29,6 +29,7 @@ export interface AgentTool<
   execute: (
     options: {
       input: z.output<TInputSchema>;
+      startedEarly?: boolean;
       messageId: StoreId.Message;
       model: AIGatewayModel.Type;
       partId: StoreId.Part;
@@ -41,6 +42,7 @@ export interface AgentTool<
     | AsyncGenerator<ExecuteResult<z.output<TOutputSchema>>>
     | Promise<ExecuteResult<z.output<TOutputSchema>>>;
   inputSchema: TInputSchema;
+  isIndependent: (input: z.output<TInputSchema>) => boolean;
   name: TName;
   outputSchema: TOutputSchema;
   readOnly: boolean;

@@ -1,3 +1,4 @@
+import { ZOOM_MAX, ZOOM_MIN } from "@/shared/zoom";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -24,20 +25,46 @@ export function usePageZoom(): number {
 const ZOOM_PROPERTY = "--app-zoom";
 
 /**
- * Says the page's zoom on the document as `--app-zoom`. Call before anything
- * that listens for a resize: a length over the zoom ({@link inPage}) is right
- * again before anything is measured, where one written out in px would lay
- * its box out once at the zoom's own step first, and a web page in it with it.
+ * Says the page's zoom on the document as `--app-zoom`, by a media query for
+ * each zoom the app allows. Zooming lays the page out before any script hears
+ * of it whenever a text box has the keyboard, and a media query is settled in
+ * that same layout: a length over the zoom ({@link inPage}) is never laid out
+ * at the wrong size, nor a web page in it.
  */
 export function installPageZoom() {
+  const sheet = new CSSStyleSheet();
+  document.adoptedStyleSheets.push(sheet);
+  let resolution: MediaQueryList | undefined;
+  let saidScale = 0;
   const say = () => {
-    document.documentElement.style.setProperty(
-      ZOOM_PROPERTY,
-      pageZoom().toString(),
-    );
+    resolution?.removeEventListener("change", say);
+    resolution = window.matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+    resolution.addEventListener("change", say);
+    const screenScale = devicePixelRatio / pageZoom();
+    if (Math.abs(screenScale - saidScale) > 0.001) {
+      saidScale = screenScale;
+      sheet.replaceSync(zoomRules(screenScale));
+    }
   };
   say();
   window.addEventListener("resize", say);
+}
+
+/** A rule for each whole percent, which is what the app's zoom is kept to (`clampZoom`). */
+function zoomRules(screenScale: number) {
+  const rules: string[] = [];
+  for (
+    let percent = Math.round(ZOOM_MIN * 100);
+    percent <= Math.round(ZOOM_MAX * 100);
+    percent++
+  ) {
+    const least = ((percent - 0.5) / 100) * screenScale;
+    const under = ((percent + 0.5) / 100) * screenScale;
+    rules.push(
+      `@media (${least}dppx <= resolution < ${under}dppx) { :root { ${ZOOM_PROPERTY}: ${percent / 100} } }`,
+    );
+  }
+  return rules.join("\n");
 }
 
 /** A length in the window's px as a style of the page's, which keeps its size on screen through a zoom. */

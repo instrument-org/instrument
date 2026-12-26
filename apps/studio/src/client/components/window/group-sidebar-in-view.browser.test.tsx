@@ -3,6 +3,7 @@ import { settled } from "@/tests/render-count";
 import { renderAppWindow } from "@/tests/app-window";
 import { getDefaultStore } from "jotai";
 import { expect, it } from "vitest";
+import { page } from "vitest/browser";
 
 import { runWindowCommand } from "./use-window-commands";
 import { groupOnScreenAtom } from "./window-tabs";
@@ -92,7 +93,7 @@ it("keeps another tab's mark beside the title on a row that is one line in a sho
   const title = first?.querySelector(".title-fade");
   const mark = second?.lastElementChild;
   const twoLines = row?.offsetHeight ?? 0;
-  document.documentElement.toggleAttribute("data-short-window", true);
+  await page.viewport(1280, 600);
   try {
     expect(row?.offsetHeight).toBeLessThan(twoLines);
     const titleAt = title?.getBoundingClientRect();
@@ -101,6 +102,6 @@ it("keeps another tab's mark beside the title on a row that is one line in a sho
     expect(markAt?.top).toBeLessThan(titleAt?.bottom ?? 0);
     expect(markAt?.left).toBeGreaterThanOrEqual(titleAt?.right ?? Infinity);
   } finally {
-    document.documentElement.removeAttribute("data-short-window");
+    await page.viewport(1280, 900);
   }
 });

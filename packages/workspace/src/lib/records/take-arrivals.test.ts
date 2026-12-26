@@ -6,7 +6,12 @@ import { publisher } from "../../rpc/publisher";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
-import { markChat, purgeChat, readWhole } from "../../test/helpers/chat-marks";
+import {
+  keptInMemory,
+  markChat,
+  purgeChat,
+  readWhole,
+} from "../../test/helpers/chat-marks";
 import { fakeWorkspaceRef } from "../../test/helpers/fake-workspace-ref";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { archiveChat } from "../chat/chats";
@@ -20,6 +25,7 @@ import { localRecordsLayout } from "../local-records/local-layout";
 import {
   chatDir,
   chatIds,
+  chatsFoundDeleted,
   deletedChats,
   forgetChatFolders,
   loadChatIndex,
@@ -250,7 +256,9 @@ describe("a delete another computer made", () => {
     });
     await fs.writeFile(settings, whole.slice(0, -archived.length - 1));
     await chatRecords().close(CHAT);
-    await loadChatIndex();
+    const { kept, rows } = keptInMemory();
+    await loadChatIndex(undefined, { kept });
+    expect(chatsFoundDeleted()).toEqual([CHAT]);
 
     await start();
 
@@ -263,6 +271,13 @@ describe("a delete another computer made", () => {
       });
     });
     expect(where()).toEqual(DELETED);
+
+    await vi.waitFor(() => {
+      expect(rows.size).toBe(1);
+    });
+    await loadChatIndex(undefined, { kept });
+    expect(where()).toEqual(DELETED);
+    expect(chatsFoundDeleted()).toEqual([]);
   });
 
   it("is taken in where it, or a put back, came after the index was read and before arrivals were noticed", async () => {

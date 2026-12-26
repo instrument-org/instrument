@@ -61,6 +61,8 @@ interface Index {
   deleted: Map<ChatId, { at: number; session: StoreId.Session }>;
   /** The chats found deleted as the index was read, with no answer kept from before. */
   foundDeleted: ChatId[];
+  /** Keeps answers for the next launch, where this one reads kept ones. */
+  keep?: KeptDeletions["keep"] | undefined;
   /** Every purge the devices folder had when last read. */
   purges: Purges;
   root: string;
@@ -212,6 +214,24 @@ export function chatsFoundDeleted(): readonly ChatId[] {
   return read().foundDeleted;
 }
 
+/**
+ * Keeps that the chats found deleted are, for the next launch not to find
+ * them so again. Said once what their deletes left to do is done, so a
+ * launch that goes before that leaves it to the next.
+ */
+export function keepFoundDeleted(): void {
+  const { deleted, foundDeleted, keep, stamps } = read();
+  keep?.(
+    foundDeleted.flatMap((chat) => {
+      const found = deleted.get(chat);
+      const stamp = stamps.get(chat);
+      return found && stamp !== undefined
+        ? [{ deletedAt: found.at, session: found.session, stamp }]
+        : [];
+    }),
+  );
+}
+
 /** Whether an id is a deleted chat's. */
 export function isChatDeleted(id: ChatId): boolean {
   return read().deleted.has(id);
@@ -352,6 +372,7 @@ async function judgeAll(
   known: Index,
   kept: KeptDeletions | undefined,
 ): Promise<void> {
+  known.keep = kept?.keep;
   const judgedNow: Parameters<KeptDeletions["keep"]>[0] = [];
   await parallel(JUDGED_AT_ONCE, [...known.chats], async ([chat, session]) => {
     const stamp = await judgedStamp(judgedIn(known, chat, session));
@@ -361,11 +382,10 @@ async function judgeAll(
       return;
     }
     const judged = await judge(known, chat, session, stamp);
-    if (stamp !== undefined && judged !== undefined) {
-      judgedNow.push({ deletedAt: judged, session, stamp });
-    }
     if (typeof judged === "number") {
       known.foundDeleted.push(chat);
+    } else if (stamp !== undefined && judged === null) {
+      judgedNow.push({ deletedAt: null, session, stamp });
     }
   });
   kept?.keep(judgedNow);

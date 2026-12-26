@@ -13,6 +13,7 @@ import {
   deletedChat,
   isChatDeleted,
   judgeChatAgain,
+  keepFoundDeleted,
   sessionOfChat,
 } from "./record-folders";
 import { chatRecords, writingChatRecords } from "./records/chat-records";
@@ -149,9 +150,12 @@ export async function finishDeletes(): Promise<void> {
       const deleted = deletedChat(id);
       if (deleted) {
         await writingChatRecords()?.finishDelete(id, deleted.session);
+        // By its files as they are with what that wrote.
+        await judgeChatAgain(id);
       }
     });
   }
+  keepFoundDeleted();
 }
 
 /**

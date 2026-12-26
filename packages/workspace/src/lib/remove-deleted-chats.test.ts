@@ -150,6 +150,20 @@ async function deleted(id = chat) {
   await chatStopped(id);
 }
 
+/** Has a message the person typed on another computer come into the local copy. */
+async function typedElsewhere() {
+  await fs.writeFile(
+    path.join(recordsDir(chat), logFileName(session, DEVICE_B, 1)),
+    recordLine(header(0, { chat, device: DEVICE_B, id: session })) +
+      recordLine(
+        messageRecord(
+          1,
+          userMessage(session, StoreId.newMessageId(), new Date()),
+        ),
+      ),
+  );
+}
+
 /** Tries every removal owed. */
 async function removals(id = chat) {
   removeForGood(id);
@@ -431,16 +445,7 @@ describe("a chat deleted here", () => {
 
   it("is a chat again where a message typed on another computer came in before it went", async () => {
     await deleted();
-    await fs.writeFile(
-      path.join(recordsDir(chat), logFileName(session, DEVICE_B, 1)),
-      recordLine(header(0, { chat, device: DEVICE_B, id: session })) +
-        recordLine(
-          messageRecord(
-            1,
-            userMessage(session, StoreId.newMessageId(), new Date()),
-          ),
-        ),
-    );
+    await typedElsewhere();
 
     await removals();
 
@@ -449,6 +454,26 @@ describe("a chat deleted here", () => {
       listed: [chat],
     });
     expect(await purged()).toBe(0);
+  });
+
+  it("is a chat again where one came in once this computer had said it was going", async () => {
+    await deleted();
+    const mkdir = fs.mkdir.bind(fs);
+    const noted = vi.spyOn(fs, "mkdir");
+    noted.mockImplementation(async (made, options) => {
+      if (made === inDir("machine", "records", "removing", chat)) {
+        noted.mockRestore();
+        await typedElsewhere();
+      }
+      return mkdir(made, options);
+    });
+
+    await removals();
+
+    expect(chatIds()).toEqual([chat]);
+    expect(await fs.readdir(inDir(CHATS, chat))).toContain(
+      logFileName(session, DEVICE_B, 1),
+    );
   });
 });
 
@@ -487,16 +512,7 @@ describe("a chat an older build took out of the workspace folder", () => {
     await markChat(recordsDir(chat), "delete", {
       device: chatRecords().device,
     });
-    await fs.writeFile(
-      path.join(recordsDir(chat), logFileName(session, DEVICE_B, 1)),
-      recordLine(header(0, { chat, device: DEVICE_B, id: session })) +
-        recordLine(
-          messageRecord(
-            1,
-            userMessage(session, StoreId.newMessageId(), new Date()),
-          ),
-        ),
-    );
+    await typedElsewhere();
     await installedRecordsCopier()?.settled();
     await takenOut();
 

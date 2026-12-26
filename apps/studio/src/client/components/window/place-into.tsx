@@ -72,7 +72,7 @@ export function usePlaceInto({
         withdrawUndoOffer(undone.journalId);
       });
     } catch (error) {
-      fileActionFailed("Couldn’t put that back", error);
+      fileActionFailed("Couldn’t restore that", error);
     }
     reread();
   };

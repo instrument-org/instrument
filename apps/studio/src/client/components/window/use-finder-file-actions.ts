@@ -345,7 +345,7 @@ export function useFinderFileActions({
         first = undone;
       });
     } catch (error) {
-      fileActionFailed("Couldn’t put that back", error);
+      fileActionFailed("Couldn’t restore that", error);
     }
     reread();
     // oxlint-disable-next-line typescript/no-unnecessary-condition -- set inside the callback above

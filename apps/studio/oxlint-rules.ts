@@ -3285,6 +3285,10 @@ const SETTLED_TERMS: readonly { say: string; wrong: RegExp }[] = [
   },
   { say: "default model", wrong: /\bmain model\b/iu },
   { say: "task", wrong: /\bbackground tasks?\b/iu },
+  {
+    say: "restore or restored",
+    wrong: /\bput(?:\s+(?:it|that|them|the\s+\w+))?\s+back\b/iu,
+  },
 ];
 
 /** Names of the props and fields that hold words a person reads. */

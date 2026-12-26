@@ -69,6 +69,7 @@ Then, for the words themselves:
 - **Sign in**, **sign out**, **signed in**: to an Instrument account and to an app or site. Never "log in", "log out" or "login". Logging in to the computer itself keeps the system's words ("runs every time you log in").
 - **Your Instrument folder**, in full every time. Never "your folder" or "a folder you own" where the Instrument folder is meant.
 - **Instrument** does things in a chat. Never "the agent".
+- **Restore**, **restored**: bringing back something deleted, removed or changed, where the button isn't **Undo**. Never "put back", except when naming Finder's own command.
 - **Chat**, **task**, **project**, **tab group**, **default model**, **history** ("Save history", "History is turned off."). Never "prompt", "main model" or "background task".
 
 When a person corrects a name, add it here in the same change. One that is wrong wherever a person reads it goes in `SETTLED_TERMS` (`apps/studio/oxlint-rules.ts`) too, which lint refuses.

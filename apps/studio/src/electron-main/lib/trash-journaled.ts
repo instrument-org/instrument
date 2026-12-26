@@ -94,7 +94,7 @@ export async function trashJournaled(
 export async function putBackJournaled(journalId: string): Promise<void> {
   const entry = fileJournal.byId(journalId);
   if (entry?.kind !== "trash") {
-    throw new Error("That was already put back.");
+    throw new Error("That was already restored.");
   }
   try {
     await undoEntry(entry, {

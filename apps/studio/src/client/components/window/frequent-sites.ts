@@ -22,7 +22,7 @@ export function hideFrequentSite(url: string) {
           label: UNDO_LABEL,
           onClick: () => {
             void setFrequentHidden(url, false).catch((error: unknown) => {
-              toast.error("Couldn’t put the site back", {
+              toast.error("Couldn’t restore the site", {
                 cause: error,
                 line: about.line,
               });

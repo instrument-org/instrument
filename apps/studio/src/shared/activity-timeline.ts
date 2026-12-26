@@ -330,7 +330,7 @@ export function actionText(action: ShownAction, words: Words): RowText {
     }
     case "put-back": {
       return {
-        context: `Put back from the ${words.trash}`,
+        context: `Restored from the ${words.trash}`,
         title: namesOf(action.paths),
       };
     }
@@ -505,6 +505,9 @@ function changeContext(
     case "cleared": {
       return action.to === undefined ? "Cleared" : `Cleared · ${action.to}`;
     }
+    case "put back": {
+      return `${thing} restored`;
+    }
     case "undone": {
       return `${thing} changes undone`;
     }
@@ -526,7 +529,6 @@ function changeContext(
     case "created":
     case "forgotten":
     case "opened":
-    case "put back":
     case "restored":
     case "turned off":
     case "turned on":

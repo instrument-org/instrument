@@ -123,8 +123,8 @@ export function UndoReplyFiles({
     }
     toast(
       restored.length === 1
-        ? "Put back the file"
-        : `Put back ${restored.length.toLocaleString(displayLocale)} files`,
+        ? "Restored the file"
+        : `Restored ${restored.length.toLocaleString(displayLocale)} files`,
       aboutFiles(restored.map((path) => ({ path }))),
     );
   };

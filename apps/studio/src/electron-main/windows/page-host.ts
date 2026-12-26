@@ -10,6 +10,7 @@ import { publisher } from "@/electron-main/rpc/publisher";
 import { getAppWindows } from "@/electron-main/windows/app-window";
 import { keptGroupedTabs } from "@/electron-main/stores/workspace/kept-state";
 import { askTabsInMain } from "@/electron-main/stores/workspace/serve-tab-asks";
+import { followAppZoom } from "@/electron-main/windows/app-zoom";
 import { pageHostOptions } from "@/electron-main/windows/app-window-options";
 import { windowsMayOpen } from "@/electron-main/windows/launch";
 import { BrowserWindow } from "electron";
@@ -144,6 +145,7 @@ function makePageHost() {
   // other window and goes nowhere else.
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   guardNavigation(window.webContents);
+  followAppZoom(window);
   getBrowserViewManager().bindHost(window.webContents, { isHidden: true });
   loadWindowURL(window.webContents, pageHostURL());
   // Made for a page that may yet not come.

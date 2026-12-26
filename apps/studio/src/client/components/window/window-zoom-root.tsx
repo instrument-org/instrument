@@ -1,7 +1,6 @@
 import { appZoomAfter, zoomAtom } from "@/client/atoms/zoom";
 import { ZoomToast } from "@/client/components/zoom-controls";
 import { ZoomRoot } from "@/client/components/zoom-root";
-import { useSyncZoom } from "@/client/hooks/use-sync-zoom";
 import { rpcClient } from "@/client/rpc/client";
 import { useSetAtom } from "jotai";
 import { sleep } from "radashi";
@@ -32,20 +31,14 @@ async function followZoomCommands(
 }
 
 /**
- * Drives the app window's zoom, and the router's outside it (a debug page in
- * a browser, a test). This
- * subscribes to the main-process command stream the View menu's zoom items
- * publish on, then renders the shared {@link ZoomRoot} so zoom uses the CSS
- * `zoom` mechanism (clamped range, portalled-popover compensation via
- * `useAppZoomStyle`) rather than Electron's native page zoom, and reports the
- * level back for the window's macOS traffic lights. `zoomAtom` is kept state
- * every window shares, so the level set last is applied as the window mounts
- * and reaches the other windows as it changes.
+ * The app window's root, and the router's outside it (a debug page in a
+ * browser, a test). It takes the zoom commands the View menu publishes to
+ * `zoomAtom`, which is kept state every window shares: main zooms every
+ * window's page to it (`electron-main/windows/app-zoom.ts`), so nothing here
+ * scales anything.
  */
 export function WindowZoomRoot({ children }: { children: ReactNode }) {
   const setZoom = useSetAtom(zoomAtom);
-
-  useSyncZoom();
 
   useEffect(() => {
     const controller = new AbortController();

@@ -15,6 +15,7 @@ import {
   sawOwnFileDrag,
   whenSelfFileDragEnds,
 } from "@/client/lib/self-file-drag";
+import { pageZoom } from "@/client/lib/page-zoom";
 import { afterNextPaint } from "@/client/lib/tab-view-state";
 import { toast } from "@/client/lib/toast";
 import { rpcClient } from "@/client/rpc/client";
@@ -546,6 +547,12 @@ function useKeepBookmark() {
   };
 }
 
+/** A point in the page in the window's px, which main holds a carried window by. */
+function inWindow({ x, y }: Point): Point {
+  const zoom = pageZoom();
+  return { x: x * zoom, y: y * zoom };
+}
+
 /**
  * What main carries past the window's edges: a group's tab from the first
  * movement, so its picture is ready when the tab leaves the window, and a
@@ -630,7 +637,7 @@ function useCarrier() {
       const started = await rpcClient.window.startTabCarry.call({
         // In a window of its own the tab stands first in the strip, so the
         // pointer holds it there at the same point of the tab it pressed.
-        grab: { x: strip.left + grab.x, y: event.clientY },
+        grab: inWindow({ x: strip.left + grab.x, y: event.clientY }),
         isOffRow: isOnlyTab,
         isOnlyTab,
         moving,
@@ -770,7 +777,7 @@ function useCarrier() {
         .querySelector("[data-group-list]")
         ?.getBoundingClientRect();
       await rpcClient.window.startTabCarry.call({
-        grab: { x: (list?.left ?? 0) + grab.x, y: move.clientY },
+        grab: inWindow({ x: (list?.left ?? 0) + grab.x, y: move.clientY }),
         isOffRow: true,
         isOnlyTab: isOnly,
         moving: wholeGroupStanding(store.get(windowTabsAtom), held.group),

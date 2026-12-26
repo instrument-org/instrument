@@ -164,8 +164,8 @@ export async function takeCapture(
     takenAt: Date.now(),
     theme: context.theme,
     window: {
-      height: Math.round(context.viewport.height),
-      width: Math.round(context.viewport.width),
+      height: Math.round(context.viewport.height * context.zoom),
+      width: Math.round(context.viewport.width * context.zoom),
     },
     ...(context.workspace && { workspace: context.workspace }),
     zoom: context.zoom,

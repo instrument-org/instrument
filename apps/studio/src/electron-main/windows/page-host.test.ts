@@ -66,6 +66,9 @@ vi.mock("@/electron-main/tray/keeps-running", () => ({
   mayRunInBackground: () => state.mayRunInBackground,
 }));
 vi.mock("@/electron-main/lib/urls", () => ({ pageHostURL: () => "" }));
+vi.mock("@/electron-main/windows/app-zoom", () => ({
+  followAppZoom: vi.fn(),
+}));
 vi.mock("@/electron-main/windows/app-window", () => ({
   getAppWindows: () => [],
 }));

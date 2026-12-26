@@ -415,8 +415,15 @@ export class BrowserActionAPI {
     return { activeTabId: activeTab?.id, actions, popup }
   }
 
-  private activate({ type, sender }: ExtensionEvent, details: ActivateDetails) {
+  private activate({ type, sender }: ExtensionEvent, sent: ActivateDetails) {
     if (type != 'frame') return
+    // Measured in the page's px, and popups and menus are placed in the window's.
+    const zoom = sender?.getZoomFactor() ?? 1
+    const { height, width, x, y } = sent.anchorRect
+    const details = {
+      ...sent,
+      anchorRect: { height: height * zoom, width: width * zoom, x: x * zoom, y: y * zoom },
+    }
     const { eventType, extensionId, tabId } = details
 
     d(

@@ -37,6 +37,7 @@ import {
   startAgentCompletionNotifications,
   unmarkTurnFromPhone,
 } from "./agent-completion-notifications";
+import { askOnceChatFinished } from "./feedback-question";
 import { timeBootStep, timeBootStepSync } from "./boot-timing";
 import { createWorkspaceActor } from "./create-workspace-actor";
 import {
@@ -44,6 +45,7 @@ import {
   whenOtherDeviceUsesWorkspace,
   whenPhoneUsesWorkspace,
 } from "./device-status";
+import { startPhoneRequestTiming } from "./phone-request-timing";
 import { captureServerException } from "./capture-server-exception";
 import { logger } from "./electron-logger";
 import { followHost } from "./follow-host";
@@ -329,10 +331,14 @@ export function startWorkspace(): Promise<void> {
         // running; elsewhere no window means the app is quitting.
         canRevealChat: () => !quitsWithLastWindow() || getAppWindow() !== null,
         deviceId,
+        onFinished: askOnceChatFinished,
         revealChat,
         whenOtherDevice: () => whenOtherDeviceUsesWorkspace(deviceId),
         whenPhone: whenPhoneUsesWorkspace,
       }),
+    );
+    startOnce("startPhoneRequestTiming", () =>
+      startPhoneRequestTiming({ whenPhone: whenPhoneUsesWorkspace }),
     );
     startStepOnce("startAppIconAttention", () => {
       startAppIconAttention({ appWindow: getAppWindow });

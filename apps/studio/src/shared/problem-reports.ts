@@ -68,6 +68,11 @@ export const REPORT_NOTE_MAX_LENGTH = 5000;
 
 /** One report as it is sent: the body of `POST /reports`. */
 export const ReportInputSchema = z.object({
+  /** Which answer the person pressed, by its id, where the app asked them a question. */
+  answer: z
+    .string()
+    .regex(/^[a-z-]{1,40}$/)
+    .optional(),
   /**
    * The id of the report this answers, when the team asked the person about
    * one: the service puts it with that report, and takes an id it doesn't

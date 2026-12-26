@@ -28,7 +28,9 @@ import { DeviceIdSchema } from "./device-id";
 import { parseRecordFileName } from "./file-names";
 import { ChatFold } from "./fold";
 import { installChatRecords, writingChatRecords } from "./installed-records";
+import { localPart } from "./part-paths";
 import { parseLogLine, parseSettingLine, recordLine } from "./record";
+import { asksModelNote } from "../../model-text/notes/asks-model-text";
 import { viewContextModelNote } from "../../model-text/notes/view-context-model-text";
 
 /**
@@ -71,10 +73,15 @@ function actionsFor() {
     failTurn: () => Promise.resolve(),
     runTurn: (_chatId, message) => {
       ran.push(message.id);
-      // What the model is told of what the person put on the message.
-      for (const part of message.parts) {
+      // What the model is told of what the person put on the message, with
+      // each path as this computer reads it.
+      for (const stored of message.parts) {
+        const part = localPart(stored, rootDir);
         if (part.type === "data-viewContext") {
           told.push(viewContextModelNote(part.data));
+        }
+        if (part.type === "data-asks") {
+          told.push(asksModelNote(part.data));
         }
       }
       return Promise.resolve();
@@ -238,6 +245,30 @@ describe("a computer reading the phone's logs", () => {
     expect(await states(chat)).toEqual([
       { kind: "turn", reason: undefined, status: "taken" },
     ]);
+  });
+
+  it("tells the model of the places marked in a new chat's files, where they are on this computer", async () => {
+    const chat = await placed("new-chat-asks");
+    const { actions, told } = actionsFor();
+
+    await answerAsksHere(
+      chat.chatId,
+      actions,
+      new Date(chat.at.getTime() + 5000),
+    );
+
+    const menu = path.join(rootDir, "Files", "Menu", "spring menu.md");
+    const hours = path.join(rootDir, "Files", "Menu", "opening hours.pdf");
+    expect(told.at(-1)).toContain(
+      [
+        `1. \`spring menu.md\`, lines 12-13 (\`${menu}\`; you reach it at \`${menu}\`)`,
+        "   > Lemon tart  4.50",
+        "   > Plum cake  4.00",
+        "   In the list under Desserts.",
+        "   Asked: Raise both by 50 cents",
+        `2. \`opening hours.pdf\`, page 1 (\`${hours}\`; you reach it at \`${hours}\`)`,
+      ].join("\n"),
+    );
   });
 
   it("puts a reply's message after the reply it read and runs its turn on the model and with the chat and page it names", async () => {

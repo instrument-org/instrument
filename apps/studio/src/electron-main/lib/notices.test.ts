@@ -530,8 +530,10 @@ describe("notices", () => {
     const notices = await load();
     env.version = "2.0.0-beta.60";
     notices.noteUpdate({ from: "2.0.0-beta.58", to: "2.0.0-beta.60" });
+    expect(notices.updateCardClosedSinceLaunch()).toBe(false);
     notices.dismissNotice(notices.updateCard()?.id ?? "");
     expect(notices.updateCard()).toBeNull();
+    expect(notices.updateCardClosedSinceLaunch()).toBe(true);
 
     env.version = "2.0.0-beta.61";
     notices.noteUpdate({ from: "2.0.0-beta.60", to: "2.0.0-beta.61" });

@@ -411,6 +411,7 @@ describe("a notice of another computer's chat", () => {
     startAgentCompletionNotifications({
       canRevealChat: () => true,
       deviceId: newDeviceId(),
+      onFinished: () => undefined,
       revealChat: () => undefined,
       whenOtherDevice: () => Promise.resolve(false),
       whenPhone: () => Promise.resolve(false),

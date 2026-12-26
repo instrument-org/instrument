@@ -128,6 +128,10 @@ vi.mock("./electron-logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn() },
 }));
 vi.mock("./notices", () => ({ checkDisks: vi.fn() }));
+vi.mock("./feedback-question", () => ({ askOnceChatFinished: vi.fn() }));
+vi.mock("./phone-request-timing", () => ({
+  startPhoneRequestTiming: vi.fn(),
+}));
 vi.mock("./follow-host", () => ({ followHost: vi.fn() }));
 vi.mock("./get-workspace-folder", () => ({
   getWorkspaceFolder: () => "workspace",

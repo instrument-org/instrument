@@ -31,6 +31,54 @@
         "settings.dev_PHNE0001.jsonl": 0
       }
     },
+    "new-chat-asks": {
+      "chat": "2026-12-20-get-the-menu-ready-for-w5hn",
+      "at": "2026-12-20T18:00:00.000Z",
+      "action": "newChat",
+      "session": "ses_01MAA9RJ803K7M2P9R4T6V8X0A",
+      "computer": "dev_DESK0001",
+      "ask": "01MAA9RJ805C8E1G4J7M0Q3S75",
+      "message": {
+        "id": "msg_01MAA9RJ805C8E1G4J7M0Q3S6W",
+        "textPart": "prt_01MAA9RJ805C8E1G4J7M0Q3S70",
+        "suggestionsPart": "prt_01MAA9RJ805C8E1G4J7M0Q3S71",
+        "viewContextPart": "prt_01MAA9RJ805C8E1G4J7M0Q3S72",
+        "asksPart": "prt_01MAA9RJ805C8E1G4J7M0Q3S73",
+        "attachmentsPart": "prt_01MAA9RJ805C8E1G4J7M0Q3S74",
+        "words": "Get the menu ready for the printer.",
+        "files": [
+          {
+            "name": "printer notes.txt",
+            "mimeType": "text/plain",
+            "size": 16,
+            "modifiedAt": 1797789540000
+          }
+        ],
+        "context": [
+          {
+            "url": "https://example.com/paper-sizes"
+          }
+        ],
+        "asks": [
+          {
+            "file": "workspace:/Files/Menu/spring menu.md",
+            "target": "lines 12-13",
+            "excerpt": "Lemon tart  4.50\nPlum cake  4.00",
+            "instruction": "Raise both by 50 cents ",
+            "context": "In the list under Desserts."
+          },
+          {
+            "file": "workspace:/Files/Menu/opening hours.pdf",
+            "target": "page 1",
+            "instruction": ""
+          }
+        ]
+      },
+      "writes": {
+        "ses_01MAA9RJ803K7M2P9R4T6V8X0A.dev_PHNE0001.jsonl": 0,
+        "settings.dev_PHNE0001.jsonl": 0
+      }
+    },
     "reply": {
       "chat": "2026-12-19-garden-beds-7m2c",
       "at": "2026-12-20T16:00:00.000Z",

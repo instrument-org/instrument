@@ -104,7 +104,7 @@ const INSTALL_DAY_DAYS = 30;
  * The UTC day this copy was installed (`YYYY-MM-DD`), from when its data
  * folder was made, or null where the file system doesn't keep that.
  */
-function installedDay(): null | string {
+export function installedDay(): null | string {
   try {
     const { birthtimeMs } = fs.statSync(app.getPath("userData"));
     return birthtimeMs > 0
@@ -419,6 +419,13 @@ export function updateCard(): null | {
     restarted: updated.restarted === true,
     to: updated.to,
   };
+}
+
+/** Whether the What's new card was opened or closed in this launch. */
+export function updateCardClosedSinceLaunch(): boolean {
+  const { marks, updated } = getNoticesStore().store;
+  const closedAt = updated && marks[updatedNoticeId(updated)]?.dismissedAt;
+  return closedAt !== undefined && closedAt >= Date.parse(LAUNCHED_AT);
 }
 
 /**

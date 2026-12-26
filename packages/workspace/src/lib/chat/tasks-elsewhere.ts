@@ -37,6 +37,7 @@ import {
 import { chatRecords } from "../records/chat-records";
 import { getWorkspaceConfig } from "../workspace-config";
 import { isWorking, ownMessages } from "./activity";
+import { logPhoneRequest } from "./log-phone-request";
 import { addChildTask, type ChatTask } from "./children";
 import { openOwnFileToRead, ownFolder } from "../own-file";
 import { openAsksOf } from "./open-asks";
@@ -1088,6 +1089,9 @@ export async function answerAsksHere(
       stop?.stop.ask !== undefined || stop?.stop.message !== undefined;
     if (state.ask.withdrawn || (age >= GIVE_UP_MS && !namesItsRun)) {
       continue;
+    }
+    if (turn) {
+      void logPhoneRequest(turn);
     }
     const answer = async (
       answered:

@@ -84,6 +84,7 @@ import { starterNoteAtom } from "./starter-note";
 import { StarterNoteCard } from "./starter-note-card";
 import { useDeleteProject } from "./use-delete-project";
 import { NoticeToasts } from "@/client/components/help/notices";
+import { FeedbackQuestionCard } from "./feedback-question-card";
 import { WhatsNewCard } from "./whats-new-card";
 import { projectColor } from "./project-colors";
 import { projectTint } from "./project-tint";
@@ -761,7 +762,7 @@ export function GroupSidebar({
             </GroupList>
           </ToolbarTooltipProvider>
         </div>
-        <WhatsNewCard />
+        <WhatsNewCard otherwise={<FeedbackQuestionCard />} />
         {/* The foot, the account, set off from the groups by its one line. */}
         <div className="flex shrink-0 flex-col border-t border-border/60">
           <SidebarFoot />

@@ -408,6 +408,7 @@ export function showAgentCompletionTestNotification() {
 export function startAgentCompletionNotifications({
   canRevealChat,
   deviceId,
+  onFinished,
   revealChat,
   whenOtherDevice,
   whenPhone,
@@ -416,6 +417,8 @@ export function startAgentCompletionNotifications({
   canRevealChat: () => boolean;
   /** This computer, which its notices to the person's other devices are filed under. */
   deviceId: DeviceId;
+  /** Hears each chat that came to rest without anyone stopping it. */
+  onFinished: () => void;
   /**
    * What a click on a notification does. Supplied by the caller: which window
    * a chat is shown in is the app's business, and reaching the modules that
@@ -820,7 +823,12 @@ export function startAgentCompletionNotifications({
         { signal },
       ),
     {
-      each: showNotification,
+      each: async (event) => {
+        if (event.by === undefined) {
+          onFinished();
+        }
+        await showNotification(event);
+      },
       what: "the chats that settle",
     },
   );

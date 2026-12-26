@@ -24,7 +24,7 @@ import { isUntitledChatSessionTitle } from "../generate-session-title";
 import { pathsNamedInMessage } from "../paths-named-in-message";
 import { type AskState, askStates, movedPastOf } from "./ask-states";
 import { cardLine, sortAsks } from "./asks";
-import { deletedChat, sessionOfChat } from "../record-folders";
+import { deletedChat, purgesOfChat, sessionOfChat } from "../record-folders";
 import { askOfKind } from "../../schemas/device-ask";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type SessionTurn } from "../records/session-turns";
@@ -207,7 +207,12 @@ interface Shared {
  */
 export async function archiveChat(chatId: ChatId): Promise<boolean> {
   try {
-    await putBackKeptByUnarchive(chatRecords(), chatId, sessionOfChat(chatId));
+    await putBackKeptByUnarchive(
+      chatRecords(),
+      chatId,
+      sessionOfChat(chatId),
+      purgesOfChat(chatId),
+    );
   } catch {
     return false;
   }

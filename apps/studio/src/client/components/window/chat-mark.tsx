@@ -14,7 +14,7 @@ export function isAtWork(
 }
 
 /** Whether a chat waits on the person, read or not, on screen or not. */
-export function isAsking(chat: Pick<Chat, "status"> | undefined): boolean {
+function isAsking(chat: Pick<Chat, "status"> | undefined): boolean {
   return chat?.status === "waiting";
 }
 

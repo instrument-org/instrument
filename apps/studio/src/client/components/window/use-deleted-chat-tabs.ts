@@ -318,9 +318,16 @@ export function useDeletedChatTabs({
         }
         case "deleted": {
           const title = chatTitles.get(step.chat);
+          // The atom has every window's tabs.
+          const listed = store.get(windowTabGroupsAtom) ?? [];
           const isOpen = store
             .get(windowTabsAtom)
-            .tabs.some((tab) => chatShownIn(tab) === step.chat);
+            .tabs.some(
+              (tab) =>
+                chatShownIn(tab) === step.chat &&
+                tab.group !== undefined &&
+                listed.includes(tab.group),
+            );
           chatsLeft([step.chat]);
           if (isOpen) {
             toast("The chat was deleted", aboutChat(title));

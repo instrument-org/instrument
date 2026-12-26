@@ -334,7 +334,7 @@ describe("a deleted chat's tabs", () => {
   ])(
     "deleted together bring their tab groups back in the order of $groups",
     ({ back: order, groups, on }) => {
-      const chats = groups.map((group, at) =>
+      const chats = groups.map((_, at) =>
         ChatIdSchema.parse(`2026-10-16-jam-${at.toString()}`),
       );
       openWindow({
@@ -427,9 +427,12 @@ describe("a chat deleted elsewhere", () => {
     expect(toasts()).toEqual(["The chat was deleted"]);
   });
 
-  it("says nothing of a chat with no tab here", async () => {
+  it("says nothing of a chat open only in another window", async () => {
     openWindow({
-      tabs: [screen("other", chatHref(OTHER))],
+      tabs: [
+        screen("other", chatHref(OTHER)),
+        screen("chat", chatHref(CHAT), "group:of another window"),
+      ],
       up: { active: "other" },
     });
     await hear(elsewhere);

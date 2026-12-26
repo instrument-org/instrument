@@ -269,6 +269,30 @@
       "forked": true,
       "note": "The phone wrote a message the delete had not read, dated before it by the phone's clock",
       "writes": {}
+    },
+    "deleted-then-put-back": {
+      "chat": "2026-12-20-wash-the-camping-gear-b4rk",
+      "at": "2026-12-20T21:10:00.000Z",
+      "action": "read",
+      "deleted": false,
+      "note": "Put back after it on the computer that deleted it",
+      "writes": {}
+    },
+    "deleted-then-put-back-then-deleted": {
+      "chat": "2026-12-20-sew-on-the-buttons-j7wm",
+      "at": "2026-12-20T21:10:00.000Z",
+      "action": "read",
+      "deleted": true,
+      "note": "Deleted again once it was put back, which the later delete, coming after it in the same log, had read",
+      "writes": {}
+    },
+    "deleted-then-unarchived": {
+      "chat": "2026-12-20-oil-the-garden-gate-n2cz",
+      "at": "2026-12-20T21:10:00.000Z",
+      "action": "read",
+      "deleted": false,
+      "note": "A computer on a build from before deletes were marked, which shows it under Archived, took it out of the archive",
+      "writes": {}
     }
   }
 }

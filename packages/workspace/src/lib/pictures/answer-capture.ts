@@ -19,28 +19,20 @@ export function isAnsweredCapture(method: string): boolean {
 
 /**
  * A bitmap encoded as a capture asks: a JPEG for `jpeg`, with `iccProfile`
- * in it where there is one, else a PNG, a fast one for `fast` (`encodePng`),
- * each off this thread.
+ * in it where there is one, else a PNG, each off this thread.
  */
-export async function encodeCapture(
+async function encodeCapture(
   bitmap: Bitmap,
   format: Protocol.Page.CaptureScreenshotRequest["format"],
   quality: number | undefined,
-  {
-    fast = false,
-    iccProfile,
-  }: { fast?: boolean; iccProfile?: Uint8Array | undefined } = {},
+  { iccProfile }: { iccProfile?: Uint8Array | undefined } = {},
 ): Promise<Uint8Array> {
   return format === "jpeg"
     ? await encodeJpeg(bitmap, quality ?? 80, { iccProfile })
-    : await runPictureJob(
-        "png",
-        { ...bitmap, fast },
-        { handOver: [bitmap.data] },
-      );
+    : await runPictureJob("png", bitmap, { handOver: [bitmap.data] });
 }
 
-export const base64Of = (bytes: Uint8Array) =>
+const base64Of = (bytes: Uint8Array) =>
   Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString(
     "base64",
   );
@@ -181,8 +173,7 @@ export async function answerCapture({
       capture.release(targetId);
     }
   }
-  // The viewport: the shape agent-browser's `screenshot` and its recorder
-  // ask for.
+  // The viewport: the shape agent-browser's `screenshot` asks for.
   const frame = await capture.frame(targetId, judged);
   return {
     data: base64Of(await encodeCapture(frame, asked.format, asked.quality)),

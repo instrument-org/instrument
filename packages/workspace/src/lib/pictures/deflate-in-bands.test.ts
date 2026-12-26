@@ -17,10 +17,7 @@ describe("deflateInBands", () => {
   it("opens a stream of several bands as zlib does for the same settings", async () => {
     const parts = [rowsLike(600_000, 3), rowsLike(600_000, 4)];
 
-    for (const options of [
-      { level: 6 },
-      { level: 1, strategy: zlib.constants.Z_RLE },
-    ]) {
+    for (const options of [{ level: 6 }, { level: 1 }]) {
       const stream = await deflateInBands(parts, options);
       expect({
         header: [...stream.subarray(0, 2)],

@@ -36,7 +36,6 @@ export function createStubBrowserConfig(): BrowserConfig {
     sendCommand: () => Promise.resolve({}),
     setAgentFileRoots: () => Promise.resolve(),
     sleepGuest: noop,
-    stopScreencast: noop,
     events: (_targetId, signal) =>
       Promise.resolve(createEventStream<BrowserEvent>(signal).stream),
   };

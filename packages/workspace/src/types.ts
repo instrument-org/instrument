@@ -129,17 +129,6 @@ export interface BrowserConfig {
       judged?: JudgedDocument,
     ) => Promise<Uint8Array>;
     release: (targetId: BrowserTargetId) => void;
-    /**
-     * A frame of the guest's screencast as its pixels: the part of the page
-     * at its top left that `rect` measures, in the page's own coordinates,
-     * with the agent's pointer as the person sees it; a guest the window
-     * does not show is made to draw. `judged` is as `sendCommand` takes it.
-     */
-    screencastFrame: (
-      targetId: BrowserTargetId,
-      rect: { height: number; width: number },
-      judged?: JudgedDocument,
-    ) => Promise<Bitmap>;
   };
   closeTarget: (targetId: BrowserTargetId) => Promise<void>;
   createTarget: (
@@ -345,7 +334,6 @@ export interface BrowserConfig {
     targetId: BrowserTargetId,
     roots: null | readonly string[],
   ) => Promise<void>;
-  stopScreencast: (targetId: BrowserTargetId) => void;
   /**
    * What the guest tells, in the order it happened, until `signal` aborts
    * (`BrowserEvent`): every event of its debugger, the page setting its

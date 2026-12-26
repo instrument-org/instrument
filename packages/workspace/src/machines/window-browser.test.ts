@@ -75,7 +75,6 @@ function makeBrowser() {
       slept.push(targetId);
       asleep.add(targetId);
     },
-    stopScreencast: noop,
     events: eventsOf(() => noop),
   };
   return {

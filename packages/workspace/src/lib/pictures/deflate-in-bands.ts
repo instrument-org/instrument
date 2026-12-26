@@ -39,16 +39,9 @@ export function adler32(bytes: Uint8Array, adler = 1): number {
   return ((b << 16) | a) >>> 0;
 }
 
-/** The two bytes that open a zlib stream, saying what `level` and `strategy` it was made with, as zlib writes them. */
-function zlibHeader({ level = 6, strategy = 0 }: zlib.ZlibOptions): Buffer {
-  const flagLevel =
-    strategy >= zlib.constants.Z_HUFFMAN_ONLY || level < 2
-      ? 0
-      : level < 6
-        ? 1
-        : level === 6
-          ? 2
-          : 3;
+/** The two bytes that open a zlib stream, saying what `level` it was made with, as zlib writes them. */
+function zlibHeader({ level = 6 }: zlib.ZlibOptions): Buffer {
+  const flagLevel = level < 2 ? 0 : level < 6 ? 1 : level === 6 ? 2 : 3;
   const header = (0x78 << 8) | (flagLevel << 6);
   return Buffer.from([0x78, (header + ((31 - (header % 31)) % 31)) & 0xff]);
 }
@@ -65,7 +58,7 @@ function zlibHeader({ level = 6, strategy = 0 }: zlib.ZlibOptions): Buffer {
  */
 export async function deflateInBands(
   parts: readonly Uint8Array[],
-  options: Pick<zlib.ZlibOptions, "level" | "strategy"> = {},
+  options: Pick<zlib.ZlibOptions, "level"> = {},
 ): Promise<Buffer> {
   const total = parts.reduce((sum, part) => sum + part.byteLength, 0);
   const bandSize = Math.max(SMALLEST_BAND, Math.ceil(total / BANDS_AT_ONCE));

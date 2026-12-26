@@ -25,7 +25,7 @@ The installed app's main log on the primary Mac and on the Linux and Windows tes
 
 ## What each answer means
 
-- **A browser tab's host in a sustained-CPU line while the tab should be asleep:** something keeps that guest awake. Check what `mayGuestSleep` refused (sound, download, DevTools, full screen, recording).
+- **A browser tab's host in a sustained-CPU line while the tab should be asleep:** something keeps that guest awake. Check what `mayGuestSleep` refused (sound, download, DevTools, full screen).
 - **Renderer or GPU episodes with no browser tab involved:** an app surface animates while idle. Find it the way the working-indicator shimmer was found.
 - **`frame=no` wakes on Windows:** the covered or minimized window is not drawing. Commands still run, but each one after a sleep waits 2 s.
 - **No sustained-CPU lines in a week:** close as answered. The log stays, since it costs nothing while quiet.

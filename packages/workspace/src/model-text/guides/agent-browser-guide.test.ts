@@ -101,6 +101,12 @@ describe("the agent-browser guide", () => {
     expect(AGENT_BROWSER_CORE_GUIDE).not.toContain("tab keep");
   });
 
+  it("teaches no `record`, which is refused, in the guide or its references", () => {
+    expect(agentBrowserGuide({ full: true })).not.toMatch(
+      /\brecord (?:start|stop|restart)/,
+    );
+  });
+
   it("names, in the addendum, every refused subcommand and flag the upstream guide still teaches", () => {
     const subcommands = [
       ...AGENT_BROWSER_CORE_GUIDE.matchAll(/agent-browser ([a-z][a-z-]*)/g),

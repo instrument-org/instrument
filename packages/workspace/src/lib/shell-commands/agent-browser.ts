@@ -264,6 +264,11 @@ const REDIRECTED_SUBCOMMANDS = new Map([
     "device",
     `agent-browser: \`device\` is not available in this browser: it lists iOS simulators for agent-browser's iOS provider, and ${APP_NAME}'s browser is the only one here. \`set device <name>\` is a different command.\n`,
   ],
+  // Records the page to video from a CDP screencast, which a tab has none of.
+  [
+    "record",
+    "agent-browser: `record` is not available in this browser: a page cannot be recorded to video here. Use `agent-browser screenshot` instead.\n",
+  ],
   // `window new` asks the daemon for a browser window of its own, where the
   // windows are the app's and the person's.
   [
@@ -600,7 +605,6 @@ const FILE_OPERAND_SUBCOMMANDS = new Set([
   "network",
   "pdf",
   "profiler",
-  "record",
   "screenshot",
   "trace",
   "upload",
@@ -612,7 +616,6 @@ const FLAGS_ARE_NEVER_FILES = new Set([
   "network",
   "pdf",
   "profiler",
-  "record",
   "screenshot",
   "trace",
 ]);
@@ -679,17 +682,6 @@ function fileOperandsOf(
       return first?.value === "stop"
         ? writes(positionalsOf(operands.slice(1))[0])
         : [];
-    }
-    case "record": {
-      if (first?.value !== "start" && first?.value !== "restart") {
-        return [];
-      }
-      return writes(
-        positionalsOf(operands.slice(1), {
-          bool: ["--contact-sheet", "--cursor"],
-          valued: ["--contact-sheet-threshold", "--fps"],
-        })[0],
-      );
     }
     case "screenshot": {
       const positionals = positionalsOf(operands, {

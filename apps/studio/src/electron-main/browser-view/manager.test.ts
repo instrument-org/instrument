@@ -1297,7 +1297,6 @@ describe("getBrowserViewManager", () => {
         await linked.events(targetId, new AbortController().signal)
       )[Symbol.asyncIterator]();
       const ended = events.next();
-      await linked.sendCommand(targetId, "Page.startScreencast", {});
       await linked.sendCommand(
         targetId,
         "Page.addScriptToEvaluateOnNewDocument",
@@ -1315,12 +1314,7 @@ describe("getBrowserViewManager", () => {
         "frame-session",
       );
       await linked.setAgentFileRoots(targetId, [work]);
-      // A page being cast stays awake.
-      linked.sleepGuest(targetId);
-      expect({
-        asleep: manager.browser.isGuestAsleep(targetId),
-        mayLeave: mayLeave(),
-      }).toEqual({ asleep: false, mayLeave: false });
+      expect(mayLeave()).toBe(false);
       calls.length = 0;
       sendCommand.mockClear();
 
@@ -1341,11 +1335,7 @@ describe("getBrowserViewManager", () => {
           "Security.setIgnoreCertificateErrors",
         ],
       });
-      manager.browser.sleepGuest(targetId);
-      expect({
-        asleep: manager.browser.isGuestAsleep(targetId),
-        mayLeave: mayLeave(),
-      }).toEqual({ asleep: true, mayLeave: true });
+      expect(mayLeave()).toBe(true);
     });
 
     it("keeps a page asleep for what is sent as an agent leaves it, and wakes it for a command that needs it drawing", async () => {

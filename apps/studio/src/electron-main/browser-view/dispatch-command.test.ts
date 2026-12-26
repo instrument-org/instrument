@@ -33,7 +33,6 @@ import {
   setRasterBudget,
 } from "./guest-surface";
 import { log } from "./log";
-import { captureScreencastFrame } from "./screencast";
 import { noteAgentLeaving } from "./page-dialogs";
 
 vi.mock("./page-dialogs", async (importOriginal) => ({
@@ -573,27 +572,6 @@ describe("sendCommand", () => {
       expect(frame).toEqual({ data: PIXELS, height: 1, width: 1 });
     });
 
-    it("reads a screencast frame's pixels of its rect, with the agent's pointer as the person sees it", async () => {
-      const capturePage = vi.fn().mockResolvedValue(fakeImage());
-      const entry = makeEntry({ capturePage });
-
-      const frame = await captureScreencastFrame(entry, {
-        height: 720,
-        width: 1280,
-      });
-
-      expect(capturePage).toHaveBeenCalledWith({
-        height: 720,
-        width: 1280,
-        x: 0,
-        y: 0,
-      });
-      expect(
-        entry.webContents?.executeJavaScriptInIsolatedWorld,
-      ).not.toHaveBeenCalled();
-      expect(frame).toEqual({ data: PIXELS, height: 1, width: 1 });
-    });
-
     // A page navigated to while the window is covered has no frame until the
     // window itself draws; until then its capture fails at once.
     it("makes the window draw so a guest with no frame yet can be captured", async () => {
@@ -899,24 +877,6 @@ describe("sendCommand", () => {
       ).resolves.toEqual({});
 
       expect(getDesiredGuestSurfaces()).toEqual([]);
-      expect(wcSendCommand).not.toHaveBeenCalled();
-    });
-  });
-
-  describe("screencast", () => {
-    it("keeps the guest cast from Page.startScreencast to Page.stopScreencast, without the debugger", async () => {
-      const wcSendCommand = vi.fn();
-      const entry = makeEntry({ sendCommand: wcSendCommand });
-      const entries = new Map([[TARGET_ID, entry]]);
-
-      await expect(
-        dispatch({ entries, method: "Page.startScreencast", params: {} }),
-      ).resolves.toEqual({});
-      expect(entry.screencasting).toBe(true);
-      await expect(
-        dispatch({ entries, method: "Page.stopScreencast", params: undefined }),
-      ).resolves.toEqual({});
-      expect(entry.screencasting).toBe(false);
       expect(wcSendCommand).not.toHaveBeenCalled();
     });
   });

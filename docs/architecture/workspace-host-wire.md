@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-119 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+117 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -41,7 +41,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.browser.capture.hold` | call | electron |
 | `services.browser.capture.printToPDF` | call | electron |
 | `services.browser.capture.release` | notice | electron |
-| `services.browser.capture.screencastFrame` | call | electron |
 | `services.browser.closeTarget` | call | electron |
 | `services.browser.contentBlocking` | call | electron |
 | `services.browser.createTarget` | call | electron |
@@ -58,7 +57,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.browser.sendCommand` | json | electron |
 | `services.browser.setAgentFileRoots` | call | electron |
 | `services.browser.sleepGuest` | notice | electron |
-| `services.browser.stopScreencast` | notice | electron |
 | `services.browser.tabSound` | call | electron |
 | `services.browser.takeTabSoundNews` | call | electron |
 | `services.browser.whenTargetDestroyed` | call | electron |

@@ -27,8 +27,8 @@ const waking = new WeakMap<BrowserEntry, Promise<void>>();
 
 /**
  * Whether a guest may sleep: not while a slot shows it, its page is in HTML
- * full screen, the agent is recording it, or it is busy the way the discard
- * rules count it (sound, a download, DevTools).
+ * full screen, or it is busy the way the discard rules count it (sound, a
+ * download, DevTools).
  */
 export function mayGuestSleep(
   entry: BrowserEntry,
@@ -44,7 +44,6 @@ export function mayGuestSleep(
     // on it, as a sign-in's is.
     entry.popupView === null &&
     !fullScreen &&
-    !entry.screencasting &&
     !busy
   );
 }

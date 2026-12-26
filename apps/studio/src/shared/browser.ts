@@ -22,7 +22,7 @@ const BROWSER_PARTITION_PREFIX = "persist:browser-route:";
 
 /**
  * Logical guest viewport. Kept fixed across visibility modes so the browser's
- * capture/screencast surface is stable; the visible tab scales it to fit.
+ * capture surface is stable; the visible tab scales it to fit.
  */
 export const BROWSER_GUEST_VIEWPORT = { height: 800, width: 1280 };
 

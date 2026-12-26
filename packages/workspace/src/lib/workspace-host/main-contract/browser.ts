@@ -37,7 +37,6 @@ export function browserFromMain(
       release: (...args) => {
         void browser.capture.release(...args);
       },
-      screencastFrame: browser.capture.screencastFrame,
     },
     closeTarget: browser.closeTarget,
     contentBlocking: browser.contentBlocking,
@@ -65,9 +64,6 @@ export function browserFromMain(
     setAgentFileRoots: browser.setAgentFileRoots,
     sleepGuest: (...args) => {
       void browser.sleepGuest(...args);
-    },
-    stopScreencast: (...args) => {
-      void browser.stopScreencast(...args);
     },
     tabSound: browser.tabSound,
     takeTabSoundNews: browser.takeTabSoundNews,

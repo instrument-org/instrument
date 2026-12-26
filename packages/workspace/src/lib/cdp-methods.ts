@@ -258,8 +258,7 @@ export const CDP_METHODS = {
   },
   "Page.removeScriptToEvaluateOnNewDocument": {},
   "Page.screencastFrameAck": {
-    session: "override",
-    why: "the bridge paces the frames it casts itself, one at a time, so there is nothing to acknowledge; it does not count as activity",
+    why: "answers a screencast's frames, and none starts here (`Page.startScreencast`)",
   },
   "Page.setBypassCSP": {
     session: "wrapped",
@@ -272,14 +271,11 @@ export const CDP_METHODS = {
     why: "a frozen tab stays frozen for the person, who shares it; only `tab keep`, which the agent-browser command refuses, sends it",
   },
   "Page.startScreencast": {
-    main: "override",
-    session: "wrapped",
-    why: "a guest's debugger has no screencast; main marks the tab cast, which keeps it awake, and the bridge takes a frame's pixels from main on an interval, one at a time (`capture.screencastFrame`), encodes them and sends them as Page.screencastFrame on its session",
+    main: "refuse",
+    why: "a guest's debugger has no screencast; only `record`, which the agent-browser command refuses, and the daemon's stream server, for a client nothing here is, send it",
   },
   "Page.stopScreencast": {
-    main: "override",
-    session: "wrapped",
-    why: "stops the bridge's frames, and main's keeping the tab awake for them",
+    why: "ends a screencast, and none starts here (`Page.startScreencast`)",
   },
   "Preload.disable": {},
   "Preload.enable": {},
@@ -322,7 +318,7 @@ export const CDP_METHODS = {
   },
   "Target.createBrowserContext": {
     task: "override",
-    why: "Electron has no browser contexts; a synthetic id lets agent-browser's recording go on",
+    why: "Electron has no browser contexts, so the id is synthetic; only `window new` and `poppy join`, which the agent-browser command refuses, send it",
   },
   "Target.createTarget": {
     task: "override",
@@ -337,8 +333,8 @@ export const CDP_METHODS = {
     why: "Electron has no browser contexts",
   },
   "Target.getTargetInfo": {
-    task: "override",
-    why: `${TARGET_TREE}; on a tab's session it describes that tab, which agent-browser's recording asks before it attaches a session of its own`,
+    task: "refuse",
+    why: "the task endpoint refuses a Target command it does not answer itself; only `record`, which the agent-browser command refuses, sends it",
   },
   "Target.getTargets": {
     task: "override",

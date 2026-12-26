@@ -142,9 +142,6 @@ function makeConfig() {
     sleepGuest: (target) => {
       told.push({ sleepGuest: target });
     },
-    stopScreencast: (target) => {
-      told.push({ stopScreencast: target });
-    },
     tabSound: (_target, muted) =>
       Promise.resolve({ state: muted === true ? "muted" : "playing" }),
     tabsWithSoundNews: () => [targetId],
@@ -279,7 +276,6 @@ describe("the in-app browser across a port", () => {
 
     host.sleepGuest(targetId);
     host.noteRestore?.(targetId, "https://example.com/");
-    host.stopScreencast(targetId);
     host.sleepGuest(otherTarget);
 
     await expect
@@ -287,7 +283,6 @@ describe("the in-app browser across a port", () => {
       .toEqual([
         { sleepGuest: targetId },
         { noteRestore: [targetId, "https://example.com/"] },
-        { stopScreencast: targetId },
         { sleepGuest: otherTarget },
       ]);
   });

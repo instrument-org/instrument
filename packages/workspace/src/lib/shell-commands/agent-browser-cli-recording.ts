@@ -84,7 +84,6 @@ const FILE_COMMANDS = [
   "download",
   "trace",
   "profiler",
-  "record",
   "network",
 ] as const;
 

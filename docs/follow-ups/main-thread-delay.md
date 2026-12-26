@@ -4,7 +4,7 @@
 
 ## What we're waiting to learn
 
-Whether an agent working makes the main thread late often enough for a page in the in-app browser to lose frames. The main thread hands every wheel turn, key and network request to a page, and the stall log ([main-thread-stalls](main-thread-stalls.md)) starts at 250 ms, where a scrolled page drops a frame at 16 ms. The agent runs in the workspace's host, so what an agent's turn still costs main is mostly serving its browser: the commands it sends a page, screenshots and screencast frames, and the page's own events. The `agent` part against `quiet` says what that costs a page's frames.
+Whether an agent working makes the main thread late often enough for a page in the in-app browser to lose frames. The main thread hands every wheel turn, key and network request to a page, and the stall log ([main-thread-stalls](main-thread-stalls.md)) starts at 250 ms, where a scrolled page drops a frame at 16 ms. The agent runs in the workspace's host, so what an agent's turn still costs main is mostly serving its browser: the commands it sends a page, screenshots, and the page's own events. The `agent` part against `quiet` says what that costs a page's frames.
 
 ## The signal
 

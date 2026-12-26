@@ -29,15 +29,6 @@ const CHANNELS: Record<number, number> = { 0: 1, 2: 3, 4: 2, 6: 4 };
 /** How hard zlib works on a PNG's rows: what Chromium's encoder uses. */
 const COMPRESSION_LEVEL = 6;
 
-/**
- * How zlib works on a fast PNG's rows: its fastest level, looking only for
- * runs of one byte, which the "up" filter leaves on a page's flat colors.
- * On a 2560x1440 frame that is about 7 ms where level 6 takes 40 on a page
- * of text, for a PNG about 1.8 times the size, and 30 ms where it takes 120
- * on random pixels, which no setting shrinks.
- */
-const FAST_DEFLATE = { level: 1, strategy: zlib.constants.Z_RLE };
-
 /** A PNG's size, read from its header alone; undefined for bytes that are not a PNG. */
 export function pngSize(
   png: Uint8Array,
@@ -171,21 +162,13 @@ function pngOfRows({
 }
 
 /**
- * A bitmap as a PNG (`filteredRows`). `fast` trades size for time
- * (`FAST_DEFLATE`), for a picture sent on at once and many a second, as a
- * screencast's frames are.
+ * A bitmap as a PNG (`filteredRows`).
  */
-export function encodePng(
-  bitmap: Bitmap,
-  { fast = false }: { fast?: boolean } = {},
-): Buffer {
+export function encodePng(bitmap: Bitmap): Buffer {
   const { colorType, rows } = filteredRows(bitmap);
   return pngOfRows({
     colorType,
-    compressed: zlib.deflateSync(
-      rows,
-      fast ? FAST_DEFLATE : { level: COMPRESSION_LEVEL },
-    ),
+    compressed: zlib.deflateSync(rows, { level: COMPRESSION_LEVEL }),
     height: bitmap.height,
     width: bitmap.width,
   });
@@ -195,31 +178,25 @@ export function encodePng(
  * A PNG of rows as a PNG keeps them (`parts`, one after another), compressed
  * a band at a time on several of the process's threads at once
  * (`deflateInBands`), for a picture large enough that one thread's zlib is
- * most of the wait. `fast` is `encodePng`'s, `colorChunks` `pngOfRows`'s.
+ * most of the wait. `colorChunks` is `pngOfRows`'s.
  */
-export async function pngInBands(
-  {
-    colorChunks,
-    colorType,
-    height,
-    parts,
-    width,
-  }: {
-    colorChunks?: readonly Uint8Array[] | undefined;
-    colorType: number;
-    height: number;
-    parts: readonly Uint8Array[];
-    width: number;
-  },
-  { fast = false }: { fast?: boolean } = {},
-): Promise<Buffer> {
+export async function pngInBands({
+  colorChunks,
+  colorType,
+  height,
+  parts,
+  width,
+}: {
+  colorChunks?: readonly Uint8Array[] | undefined;
+  colorType: number;
+  height: number;
+  parts: readonly Uint8Array[];
+  width: number;
+}): Promise<Buffer> {
   return pngOfRows({
     colorChunks,
     colorType,
-    compressed: await deflateInBands(
-      parts,
-      fast ? FAST_DEFLATE : { level: COMPRESSION_LEVEL },
-    ),
+    compressed: await deflateInBands(parts, { level: COMPRESSION_LEVEL }),
     height,
     width,
   });
@@ -231,22 +208,16 @@ export async function pngInBands(
  */
 export async function encodePngInBands(
   bitmap: Bitmap,
-  {
-    colorChunks,
-    ...options
-  }: { colorChunks?: readonly Uint8Array[] | undefined; fast?: boolean } = {},
+  { colorChunks }: { colorChunks?: readonly Uint8Array[] | undefined } = {},
 ): Promise<Buffer> {
   const { colorType, rows } = filteredRows(bitmap);
-  return await pngInBands(
-    {
-      colorChunks,
-      colorType,
-      height: bitmap.height,
-      parts: [rows],
-      width: bitmap.width,
-    },
-    options,
-  );
+  return await pngInBands({
+    colorChunks,
+    colorType,
+    height: bitmap.height,
+    parts: [rows],
+    width: bitmap.width,
+  });
 }
 
 function chunk(type: string, body: Uint8Array): Buffer {

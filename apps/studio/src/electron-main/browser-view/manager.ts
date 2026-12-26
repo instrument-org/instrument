@@ -240,7 +240,6 @@ import {
   startMuted,
   takeSoundNews,
 } from "./tab-sound";
-import { captureScreencastFrame, stopScreencast } from "./screencast";
 import { offerChordToPage } from "./unused-page-chords";
 import {
   isSignInTab,
@@ -348,9 +347,9 @@ export interface BrowserViewManager {
   // `browser` as one link to the workspace's host process reaches it, until
   // `closed` fires as the link closes: then what the link left running
   // ends, since a host that went away sends nothing more. Its guests'
-  // events stop, the screencasts it started stop, the pages it confined to
-  // an agent's folders are let go of, and each page it sent commands to is
-  // put back as the CDP bridge puts one back when its agent leaves.
+  // events stop, the pages it confined to an agent's folders are let go of,
+  // and each page it sent commands to is put back as the CDP bridge puts one
+  // back when its agent leaves.
   browserOverLink: (closed: AbortSignal) => BrowserConfig;
   // Every target a guest is kept for, a spare's included: each one
   // `browser.getTargetMeta` answers for.
@@ -1713,9 +1712,6 @@ function createBrowserViewManager(): BrowserViewManager {
       }
     }
     entry.disposers.add(() => {
-      stopScreencast(entry);
-    });
-    entry.disposers.add(() => {
       const wc = entry.webContents;
       if (wc && !wc.isDestroyed() && wc.debugger.isAttached()) {
         try {
@@ -2631,8 +2627,6 @@ function createBrowserViewManager(): BrowserViewManager {
         releaseCapture(entry);
       }
     },
-    screencastFrame: async (targetId, rect, judged) =>
-      captureScreencastFrame(await guestToCapture(targetId, judged), rect),
   };
 
   const browser: BrowserConfig = {
@@ -2842,12 +2836,6 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       return Promise.resolve();
     },
-    stopScreencast: (targetId) => {
-      const entry = entries.get(targetId);
-      if (entry) {
-        stopScreencast(entry);
-      }
-    },
     events: (targetId, signal, options) => {
       const { end, push, stream } = createEventStream<BrowserEvent>(signal);
       let stopTitle: () => void = noop;
@@ -2891,7 +2879,6 @@ function createBrowserViewManager(): BrowserViewManager {
 
   function browserOverLink(closed: AbortSignal): BrowserConfig {
     // What the link started on each page that outlives its calls.
-    const casting = new Set<BrowserTargetId>();
     const confined = new Set<BrowserTargetId>();
     // The holds the link took on each page for a capture in pieces.
     const held = new Map<BrowserTargetId, number>();
@@ -2904,12 +2891,6 @@ function createBrowserViewManager(): BrowserViewManager {
     closed.addEventListener(
       "abort",
       () => {
-        for (const targetId of casting) {
-          const entry = entries.get(targetId);
-          if (entry) {
-            stopScreencast(entry);
-          }
-        }
         for (const targetId of confined) {
           const entry = entries.get(targetId);
           if (entry) {
@@ -2945,7 +2926,7 @@ function createBrowserViewManager(): BrowserViewManager {
           ).catch(noop);
         }
         log.info(
-          `browser link closed screencasts=${String(casting.size)} confined=${String(confined.size)} driven=${String(driven.size)} held=${String(held.size)}`,
+          `browser link closed confined=${String(confined.size)} driven=${String(driven.size)} held=${String(held.size)}`,
         );
       },
       { once: true },
@@ -3016,12 +2997,6 @@ function createBrowserViewManager(): BrowserViewManager {
           leftOnTarget.frames.set(frameSession, left);
         }
         noteSetting(left, method);
-        if (method === "Page.startScreencast") {
-          casting.add(targetId);
-        }
-        if (method === "Page.stopScreencast") {
-          casting.delete(targetId);
-        }
         const answer = browser
           .sendCommand(targetId, method, params, frameSession, judged)
           .then((result) => {
@@ -3053,10 +3028,6 @@ function createBrowserViewManager(): BrowserViewManager {
           confined.add(targetId);
         }
         return answered(browser.setAgentFileRoots(targetId, roots));
-      },
-      stopScreencast: (targetId) => {
-        casting.delete(targetId);
-        browser.stopScreencast(targetId);
       },
       tabSound: (targetId, muted) =>
         answered(browser.tabSound(targetId, muted)),

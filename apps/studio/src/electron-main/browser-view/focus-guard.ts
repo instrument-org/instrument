@@ -205,9 +205,8 @@ export function createFocusGuard({
 
 // CDP methods that mean the agent, rather than the user, is currently driving
 // a guest. Everything else the bridge relays (screenshots, Runtime.evaluate,
-// accessibility reads, screencast frame acks) is pure observation, so counting
-// those would leave a guest permanently agent-owned while a recording session
-// acks frames at the capture rate.
+// accessibility reads) is pure observation, so counting those would leave a
+// guest agent-owned while an agent only reads it.
 export function isAgentDrivenCommand(method: string): boolean {
   return method.startsWith("Input.") || bouncesGuestFocus(method);
 }

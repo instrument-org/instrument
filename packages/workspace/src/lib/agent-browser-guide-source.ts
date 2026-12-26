@@ -89,6 +89,15 @@ const REFERENCE_FILES = [
   "trust-boundaries.md",
 ] as const;
 
+/** The sections left out of the references, by their exact heading. */
+const LEFT_OUT_REFERENCE_SECTIONS = [
+  // `record`, which is refused.
+  "## Video Recording",
+] as const;
+
+/** The words left out of a list in the references, for the same reason. */
+const LEFT_OUT_REFERENCE_WORDS = [", `record start|restart`"] as const;
+
 const req = createRequire(import.meta.url);
 
 /** The installed agent-browser release, and its core guide's folder. */
@@ -131,7 +140,13 @@ export function coreGuideFrom(coreDir: string): {
       .concat("\n"),
     references: REFERENCE_FILES.map((name) => ({
       path: `references/${name}`,
-      text: readFileSync(path.join(coreDir, "references", name), "utf8").trim(),
+      text: LEFT_OUT_REFERENCE_WORDS.reduce<string>(
+        (text, words) => text.replaceAll(words, ""),
+        withoutSections(
+          readFileSync(path.join(coreDir, "references", name), "utf8"),
+          LEFT_OUT_REFERENCE_SECTIONS,
+        ),
+      ).trim(),
     })),
   };
 }

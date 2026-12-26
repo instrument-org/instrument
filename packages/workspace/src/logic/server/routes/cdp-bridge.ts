@@ -10,7 +10,6 @@ import {
   answerCapture,
   isAnsweredCapture,
 } from "../../../lib/pictures/answer-capture";
-import { startScreencast } from "../../../lib/pictures/screencast";
 import {
   agentPathOfFileUrl,
   isLocalAddress,
@@ -218,13 +217,6 @@ export function hasLoaderId(result: unknown): boolean {
   );
 }
 
-// Agent traffic that is not the agent doing anything: a recording session acks
-// every frame it is handed, so counting those would report the browser as busy
-// for as long as the recording runs rather than while something is happening in
-// it. Everything else -- clicking, typing, navigating, reading the page --
-// counts, because from outside the pane they are all the same news.
-const SILENT_COMMANDS = new Set(["Page.screencastFrameAck"]);
-
 /** Why the agent's command is refused while its tab shows a file it may not read. */
 const PAGE_SHOWS_FILE_OUTSIDE =
   "This tab is showing a file outside the folders you can read, so it cannot be read or used from here. Open one of your own pages, or ask the user.";
@@ -244,14 +236,14 @@ const FRAME_SHOWS_FILE_OUTSIDE =
  * `Target.*` command the bridge does not answer itself.
  */
 const PASSES_CLOSED_FILE_GATE =
-  /^(?:(?:Page|Runtime|Network|DOM|CSS|Log|Accessibility|Inspector|Security|Performance)\.enable|Page\.(?:navigate|navigateToHistoryEntry|reload|stopLoading|stopScreencast|screencastFrameAck|setLifecycleEventsEnabled)|Fetch\.(?:disable|continueRequest|continueWithAuth|failRequest)|Debugger\.(?:disable|resume)|Target\.setAutoAttach)$/;
+  /^(?:(?:Page|Runtime|Network|DOM|CSS|Log|Accessibility|Inspector|Security|Performance)\.enable|Page\.(?:navigate|navigateToHistoryEntry|reload|stopLoading|setLifecycleEventsEnabled)|Fetch\.(?:disable|continueRequest|continueWithAuth|failRequest)|Debugger\.(?:disable|resume)|Target\.setAutoAttach)$/;
 
 /**
  * Events that carry a page's content or its addresses, held back while the
  * gate is closed.
  */
 const WITHHELD_EVENTS =
-  /^(?:Page\.screencastFrame|Runtime\.(?:consoleAPICalled|exceptionThrown|bindingCalled)|Log\..*|DOM\..*|CSS\..*|Accessibility\..*|Debugger\..*|Console\..*|Network\..*|Fetch\..*)$/;
+  /^(?:Runtime\.(?:consoleAPICalled|exceptionThrown|bindingCalled)|Log\..*|DOM\..*|CSS\..*|Accessibility\..*|Debugger\..*|Console\..*|Network\..*|Fetch\..*)$/;
 
 /**
  * Events that name an address, held back whenever the address is a file the
@@ -857,42 +849,6 @@ export function openTargetSession({
   const judgedNow = (): JudgedDocument =>
     documentUrl === undefined ? {} : { url: documentUrl };
 
-  // The frames of the agent's `Page.startScreencast`, taken and encoded here
-  // from the pixels main gives (`capture.screencastFrame`), where it gives
-  // them, and sent on the page's session alone. Withheld as the page's own
-  // events are while it shows a file the agent may not see.
-  let stopCasting: (() => void) | undefined;
-  const castsHere = (frame: Frame | undefined) =>
-    frame === undefined && workspaceConfig.browser.capture !== undefined;
-  const startCasting = (params: unknown) => {
-    const { capture } = workspaceConfig.browser;
-    if (!capture) {
-      return;
-    }
-    stopCasting?.();
-    stopCasting = startScreencast({
-      capture,
-      failed: (error) => {
-        if (error instanceof DocumentChangedError) {
-          documentUrl = error.documentUrl;
-        } else if (!pageGone) {
-          console.warn(
-            `screencast frame failed targetId=${targetId} err=${String(error)}`,
-          );
-        }
-      },
-      judged: judgedNow,
-      params,
-      send: (frame) => {
-        if (!fileGate.isClosed()) {
-          send({ method: "Page.screencastFrame", params: frame, sessionId });
-        }
-      },
-      targetId,
-      withheld: () => pageGone || fileGate.isClosed(),
-    });
-  };
-
   const handleCommand = async (message: CdpRequest) => {
     const { id, method } = message;
     // A command on a frame's session goes to that frame, behind the same
@@ -994,21 +950,7 @@ export function openTargetSession({
         type: "workspaceServer.updateCdpHeartbeat",
         value: { targetId },
       });
-      if (!SILENT_COMMANDS.has(method)) {
-        noteBrowserAgentActivity(targetId);
-      }
-    }
-
-    // The bridge paces the frames it casts itself, one at a time.
-    if (castsHere(frame)) {
-      if (method === "Page.screencastFrameAck") {
-        send({ id, result: {} });
-        return;
-      }
-      if (method === "Page.stopScreencast") {
-        stopCasting?.();
-        stopCasting = undefined;
-      }
+      noteBrowserAgentActivity(targetId);
     }
 
     // Arm the main-frame-load wait before forwarding the navigate, so a load
@@ -1060,14 +1002,6 @@ export function openTargetSession({
         }
         const refusal = refuseAnswer?.(method, result);
         send(refusal === undefined ? { id, result } : { error: refusal, id });
-        if (
-          method === "Page.startScreencast" &&
-          refusal === undefined &&
-          castsHere(frame) &&
-          !ended
-        ) {
-          startCasting(params);
-        }
       })
       .catch((error: unknown) => {
         heldNavigate?.cancel();
@@ -1084,12 +1018,6 @@ export function openTargetSession({
   const end = () => {
     unsubscribe?.();
     unsubscribe = null;
-    // Stop any screencast the connection started, so its frames neither go
-    // into the void nor keep the page awake into the next connection for
-    // the same target before it sends its own Page.startScreencast.
-    stopCasting?.();
-    stopCasting = undefined;
-    workspaceConfig.browser.stopScreencast(targetId);
     if (ended) {
       return;
     }

@@ -56,8 +56,6 @@ describe("the table of CDP methods", () => {
         "Page.captureScreenshot",
         "Page.handleJavaScriptDialog",
         "Page.reload",
-        "Page.startScreencast",
-        "Page.stopScreencast",
       ]
     `);
   });

@@ -173,6 +173,11 @@ describe("createAgentBrowserCommand", () => {
         "agent-browser: `window` is not available in this browser: the windows are Instrument's. Open a tab with `agent-browser tab new <url>`, or put one in front of the user with `instrument window show <url or path>`.\n",
     },
     {
+      args: ["record", "start", "take.webm"],
+      stderr:
+        "agent-browser: `record` is not available in this browser: a page cannot be recorded to video here. Use `agent-browser screenshot` instead.\n",
+    },
+    {
       args: ["--json", "device", "list"],
       stderr:
         "agent-browser: `device` is not available in this browser: it lists iOS simulators for agent-browser's iOS provider, and Instrument's browser is the only one here. `set device <name>` is a different command.\n",
@@ -709,10 +714,6 @@ describe("resolveAgentBrowserPathArgs", () => {
       ["screenshot", ".hero", host("work", "a.png")],
     ],
     [
-      ["record", "start", "out.webm"],
-      ["record", "start", host("work", "out.webm")],
-    ],
-    [
       ["screenshot", "@e2"],
       ["screenshot", "@e2"],
     ],
@@ -877,7 +878,6 @@ describe("agent-browser file operands and the folder rules", () => {
     { args: ["screenshot", "@e1", "../closed/page"] },
     { args: ["pdf", "../closed/page"] },
     { args: ["download", "@e1", "../closed/report.csv"] },
-    { args: ["record", "start", "--fps", "10", "../closed/take.webm"] },
     { args: ["trace", "stop", "../closed/trace.json"] },
     { args: ["profiler", "stop", "../closed/profile.json"] },
     { args: ["network", "har", "stop", "../closed/traffic.har"] },
@@ -899,8 +899,6 @@ describe("agent-browser file operands and the folder rules", () => {
     { args: ["pdf", "--", "../closed/page"] },
     { args: ["download", "--", "@e1", "../closed/report.csv"] },
     { args: ["download", "@e1", "--", "../closed/report.csv"] },
-    { args: ["record", "start", "--", "../closed/take.webm"] },
-    { args: ["record", "restart", "--cursor", "--", "../closed/take.webm"] },
     { args: ["trace", "stop", "--", "../closed/trace.json"] },
     { args: ["profiler", "stop", "--", "../closed/profile.json"] },
     { args: ["network", "har", "stop", "--", "../closed/traffic.har"] },
@@ -971,10 +969,6 @@ describe("agent-browser file operands and the folder rules", () => {
     [
       ["screenshot", "--", "body", "shot.png"],
       ["screenshot", "--", "body", "<root>/work/shot.png"],
-    ],
-    [
-      ["record", "start", "--", "take.webm", "https://x.com"],
-      ["record", "start", "--", "<root>/work/take.webm", "https://x.com"],
     ],
     // Text after the `--` that spells a flag is the page's, not a file.
     [

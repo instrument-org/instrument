@@ -50,7 +50,6 @@ import {
   runningScript,
   ScriptStillRunningError,
 } from "./running-scripts";
-import { startScreencast, stopScreencast } from "./screencast";
 
 // CDP commands that put text or key events into the page. Chromium routes
 // keyboard input to the widget that holds keyboard focus, not to the
@@ -247,8 +246,8 @@ export const MAIN_OVERRIDES: {
   // host window's content area to match the emulated viewport. Electron has no
   // implementation of this command, and we must not resize the Studio window.
   // agent-browser calls it as best-effort after Emulation.setDeviceMetricsOverride
-  // (which does work); the screencast path it is intended to align doesn't apply
-  // to our capturePage-based emulated screencast. Stub it out silently.
+  // (which does work), to align a screencast, which no tab here has. Stub it
+  // out silently.
   "Browser.setContentsSize": () => ({}),
 
   // Electron does not support CDP browser context management. Track the
@@ -335,20 +334,6 @@ export const MAIN_OVERRIDES: {
     }
     return {};
   },
-
-  // Electron's debugger does not expose Page.startScreencast / stopScreencast.
-  // The workspace's CDP bridge takes the frames itself, as pixels
-  // (`captureScreencastFrame`), and encodes them; main keeps the guest awake
-  // while it does.
-  "Page.startScreencast": ({ entry }) => {
-    startScreencast(entry);
-    return {};
-  },
-
-  "Page.stopScreencast": ({ entry }) => {
-    stopScreencast(entry);
-    return {};
-  },
 };
 
 /**
@@ -369,6 +354,10 @@ export const MAIN_REFUSALS: { [M in CdpMethod]?: string } = {
   // The person uses the same tab, and a frozen page stays frozen for them.
   "Page.setWebLifecycleState":
     "A tab in this browser is shared with the person using the app, so it cannot be frozen.",
+
+  // Electron's debugger has no screencast.
+  "Page.startScreencast":
+    "A tab in this browser cannot be recorded or streamed as video. Take a screenshot instead.",
 };
 
 /** Commands already reported as missing from the table, so each is logged once. */
@@ -652,8 +641,8 @@ async function forwardToDebugger({
  * directly. Neither path forces a frame on its own when the Studio window is
  * covered or minimized: a page navigated to in that state has never drawn,
  * so both wait on a frame that never comes, which the forced draw is for.
- * Throws fast on an empty frame and at the deadline, so the recorder skips a
- * frame rather than the caller hanging.
+ * Throws fast on an empty frame and at the deadline, so the caller never
+ * hangs.
  */
 export async function captureViewportFrame(
   entry: BrowserEntry,

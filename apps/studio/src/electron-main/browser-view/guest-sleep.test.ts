@@ -46,7 +46,6 @@ describe("mayGuestSleep", () => {
 
   it.each([
     ["shown", (entry: BrowserEntry) => (entry.shown = true), idle],
-    ["recorded", (entry: BrowserEntry) => (entry.screencasting = true), idle],
     ["busy", () => {}, { busy: true, fullScreen: false }],
     ["in full screen", () => {}, { busy: false, fullScreen: true }],
     [

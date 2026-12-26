@@ -161,9 +161,6 @@ export interface BrowserEntry {
   // or forward from what the tab shows (`tab-guests.ts`). Such a page is
   // closed once it makes sound (`put-away-sound.ts`).
   putAway: boolean;
-  // Whether an agent is casting this guest (`Page.startScreencast`), which
-  // keeps it awake.
-  screencasting: boolean;
   // Whether a slot in the window shows this guest rather than parking it, as
   // the renderer pool last reported (`placeGuest` in `browser-pool.ts`).
   // Main cannot see the pool's slots, and a parked guest is still laid out
@@ -245,7 +242,6 @@ export function createEntry({
     popupView: null,
     putAway: false,
     returnTo,
-    screencasting: false,
     shown: false,
     spare,
     targetId,

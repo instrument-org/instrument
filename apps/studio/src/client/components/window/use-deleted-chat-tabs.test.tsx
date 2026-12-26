@@ -314,6 +314,52 @@ describe("a deleted chat's tabs", () => {
     );
   });
 
+  // Main says each chat is back as it gets to it, in no order.
+  it.each([
+    {
+      back: [1, 2, 0],
+      groups: ["group:1", "group:2", "group:3"],
+      on: "group:2",
+    },
+    {
+      back: [2, 0, 1],
+      groups: [GROUP, "group:1", "group:2", "group:3"],
+      on: "group:1",
+    },
+    {
+      back: [0, 2, 1],
+      groups: ["group:1", "group:2", GROUP, "group:3"],
+      on: "group:3",
+    },
+  ])(
+    "deleted together bring their tab groups back in the order of $groups",
+    ({ back: order, groups, on }) => {
+      const chats = groups.map((group, at) =>
+        ChatIdSchema.parse(`2026-10-16-jam-${at.toString()}`),
+      );
+      openWindow({
+        groups,
+        on,
+        tabs: groups.map((group, at) =>
+          screen(`of ${group}`, chatHref(chats[at] ?? CHAT), group),
+        ),
+        up: { active: `of ${GROUP}` },
+      });
+      const going = chats.filter((_, at) => groups[at] !== GROUP);
+      act(() => {
+        chatsLeft(going);
+      });
+      for (const at of order) {
+        comesBack(going[at]);
+      }
+      const back = store.get(windowTabGroupsAtom) ?? [];
+      expect(back.map((group) => sides(group)[0])).toEqual(
+        groups.map((group) => `[of ${group}]`),
+      );
+      expect(sides(store.get(groupOnScreenAtom))).toEqual([`[of ${on}]`]);
+    },
+  );
+
   it("leave no new tab group behind where the Undo is of the only one", () => {
     openWindow({
       tabs: [screen("chat", chatHref(CHAT))],

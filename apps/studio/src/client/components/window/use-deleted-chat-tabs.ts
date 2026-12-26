@@ -53,11 +53,15 @@ interface Held {
   /** In the order they closed. */
   closed: {
     entry: TabsModel["recentlyClosed"][number];
+    /** The tab group it was in. */
+    group: string;
     /** Whether the keyboard was in it. */
     wasInFront: boolean;
     /** Whether it was up on its side. */
     wasUp: boolean;
   }[];
+  /** The window's tab groups as they were listed before. */
+  listed: readonly string[];
   /** Whether nothing was left in the sidebar, so the window opened a new tab group. */
   wasAll: boolean;
 }
@@ -89,6 +93,9 @@ export function useDeletedChatTabs({
   const store = useStore();
   const queryClient = useQueryClient();
   const held = useRef<Held[]>([]);
+  // The tab group each one that closed whole came back as, since a group
+  // comes back under a new id.
+  const cameBackAs = useRef(new Map<string, string>());
 
   /** The chat a tab goes with, among `chats`. */
   const ownerOf = (tab: WindowTab, chats: ReadonlySet<ChatId>) =>
@@ -144,7 +151,7 @@ export function useDeletedChatTabs({
               ...place,
             },
           ),
-          { wasInFront: group === onScreen, wasUp: true },
+          { group, wasInFront: group === onScreen, wasUp: true },
         );
         goingWhole.push(group);
         continue;
@@ -160,6 +167,7 @@ export function useDeletedChatTabs({
               ...place,
             }),
             {
+              group,
               wasInFront:
                 group === onScreen && wasUp && layout.focused === side,
               wasUp,
@@ -179,8 +187,34 @@ export function useDeletedChatTabs({
     return {
       chats: new Set(chats),
       closed,
+      listed,
       wasAll: goingWhole.length === list.length,
     };
+  };
+
+  /**
+   * Where a group goes back in the sidebar by how the groups were listed when
+   * it closed: just below the nearest one above it that is there, else just
+   * above the nearest one below. Chats deleted together come back one at a
+   * time, in any order.
+   */
+  const placeAmong = (listed: readonly string[], group: string) => {
+    const open = store.get(windowTabGroupsAtom) ?? [];
+    const nowAs = (was: string) => {
+      let as: string | undefined = was;
+      while (as !== undefined && !open.includes(as)) {
+        as = cameBackAs.current.get(as);
+      }
+      return as;
+    };
+    const at = listed.indexOf(group);
+    const after = listed
+      .slice(0, Math.max(0, at))
+      .flatMap((each) => nowAs(each) ?? [])
+      .at(-1);
+    return after === undefined
+      ? { before: listed.slice(at + 1).flatMap((each) => nowAs(each) ?? [])[0] }
+      : { after };
   };
 
   /** Brings back what closed with these chats, the last to close first, as each found its place among those still open. */
@@ -201,10 +235,14 @@ export function useDeletedChatTabs({
           each.closed.unshift({ ...was, entry: rest });
         }
         if (entry) {
-          reopenEntry(
+          const made = reopenEntry(
             entry,
             was.wasInFront ? { from } : { behind: () => !was.wasUp },
           );
+          if (made !== undefined) {
+            cameBackAs.current.set(was.group, made);
+            groups.place(made, placeAmong(each.listed, was.group));
+          }
         }
       }
     }

@@ -120,6 +120,9 @@ export async function newMessage({
    */
   without?: ReadonlySet<StoreId.Message>;
 }) {
+  // Throws for a chat that is deleted, before any file of the message's is
+  // copied into it.
+  chatDir(chatId);
   const messageId = StoreId.newMessageId();
   const createdAt = new Date();
   const parts: SessionMessagePart.Type[] = [];

@@ -61,6 +61,7 @@ vi.mock("./chat-record", () => ({
 }));
 vi.mock("./record-folders", () => ({
   chatDir: (id: string) => `/tmp/chats/${id}`,
+  recordsDir: (id: string) => `/tmp/chats/${id}`,
 }));
 vi.mock("./session-layout", () => ({
   sessionLayout: () => Promise.resolve({}),

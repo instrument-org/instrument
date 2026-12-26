@@ -99,15 +99,19 @@
         },
         "orca": {
           "source": "github:stablyai/orca",
-          "description": "Orca: an Electron workspace for running coding agents, with a built-in browser agents drive through agent-browser, a phone app and a headless server. docs/ARCHITECTURE.md maps the processes: the runtime (src/main/runtime) runs in main, in a child process (src/main/backend-desktop) or without Electron (src/main/orcad). src/main/browser is the browser: extensions/ its own Chrome extension runtime, identity/ the user agent, plus import/, webauthn/, guest-lifecycle/ and site-settings/. Also src/main/automations (scheduled runs), hang-watchdog, macos-permissions and speech; native/ the per-OS helpers; mobile/ and cloud/ the phone app and its relay."
+          "description": "Orca: an Electron workspace for running coding agents, with a built-in browser agents drive through agent-browser, a phone app and a headless server. docs/ARCHITECTURE.md maps the processes: the runtime (src/main/runtime) runs in main, in a child process (src/main/backend-desktop) or without Electron (src/main/orcad). src/main/browser is the browser: extensions/ its own Chrome extension runtime, identity/ the user agent, plus import/, webauthn/, guest-lifecycle/ and site-settings/. Also src/main/automations (scheduled runs), hang-watchdog, macos-permissions and speech; native/ the per-OS helpers; mobile/ and cloud/ the phone app and its relay. docs/agents-md-refs/ is short notes on Windows, Linux and macOS traps. The closest app to Studio, but it changes by the hour with little review: read it for the browser, system and process code, and leave out src/renderer, native-chat and bots."
+        },
+        "cindy": {
+          "source": "github:makecindy/cindy",
+          "description": "Cindy: a Chinese-built Electron and phone app for running coding agents. Worth reading for a few things: hidden and slept windows (apps/desktop/src/renderer/lib/hiddenAnimationGate.ts, renderLoopWatchdog.ts), agent process priority and cleanup per OS (apps/desktop/src/main/agent-process-priority.ts, claude-orphan-reaper.ts), and moving between a direct connection and a relay (packages/agent-net, packages/device-link/src/transport.ts). docs/performance/ has how to run a long Electron memory test. Its code comments were deleted in December 2026: for the reasons, read the same path at 06dfba48e9 (`git show 06dfba48e9:<path>`). Leave out maker-ipc, the chat store and anything named index.ts under packages/maker-core."
         },
         "signal-desktop": {
           "source": "github:signalapp/Signal-Desktop",
-          "description": "Signal's desktop app, a mature Electron app outside AI. ts/updater is its own updater per platform, app/ the main process (SystemTrayService.main.ts, WindowsNotifications.main.ts, crashReports.main.ts, global_errors.main.ts, permissions.std.ts), ts/sql the encrypted SQLite store and its migrations. AGPL-3.0: learn from it, copy no code."
+          "description": "Signal's desktop app, a mature Electron app outside AI. ts/updater is its own updater per platform, app/ the main process (SystemTrayService.main.ts, WindowsNotifications.main.ts, crashReports.main.ts, global_errors.main.ts, permissions.std.ts), ts/sql the encrypted SQLite store and its migrations (main.main.ts and WalCheckpoints.std.ts above all), ts/jobs its retrying job queue. Its issue tracker is a good place to look up an Electron, GPU or Windows symptom. Leave out ts/groups, ts/state and ts/components. AGPL-3.0: learn from it, copy no code."
         },
         "joplin": {
           "source": "github:laurent22/joplin",
-          "description": "Joplin: a notes app for desktop and phone that syncs through a plain folder, Dropbox, OneDrive or WebDAV with no server of its own, the nearest peer to Studio's records in a synced folder. readme/dev/spec/ has the designs (sync.md, sync_lock.md, conflict_auto_merge.md, background_windows.md); packages/lib/Synchronizer.ts and packages/lib/services/synchronizer/ the code and its conflict tests. AGPL-3.0 unless a folder has its own license: learn from it, copy no code."
+          "description": "Joplin: a notes app for desktop and phone that syncs through a plain folder, Dropbox, OneDrive or WebDAV with no server of its own, the nearest peer to Studio's records in a synced folder. packages/tools/fuzzer tests sync with seeded random actions across devices; packages/lib/file-api.ts notices changes in a folder something else also writes; packages/lib/Synchronizer.ts and packages/lib/services/synchronizer/ are the sync and its conflict tests; readme/dev/spec/conflict_auto_merge.md is when a text merge is safe. Its sync locks (sync_lock.md, LockHandler.ts) are switched off, and its desktop shell is dated. AGPL-3.0 unless a folder has its own license: learn from it, copy no code."
         }
       }
     },
@@ -190,11 +194,11 @@
         },
         "hermes-agent": {
           "source": "github:NousResearch/hermes-agent",
-          "description": "Hermes: Nous Research's personal assistant agent (Python), reached from a terminal, a desktop app and chat apps. Memory in agent/memory_manager.py and tools/memory_tool.py; skills it writes and tidies itself in tools/skill_manager_tool.py, agent/background_review.py and agent/curator.py; scheduled jobs in cron/; approvals in tools/approval.py."
+          "description": "Hermes: Nous Research's personal assistant agent (Python), reached from a terminal, a desktop app and chat apps. Memory in agent/memory_manager.py and tools/memory_tool.py; skills it writes and tidies itself in tools/skill_manager_tool.py, agent/background_review.py and agent/curator.py; scheduled jobs in cron/, whose AGENTS.md gives the failure behind each rule. agent/error_classifier.py sorts provider errors by what to do about them, and agent/prompt_caching.py and prompt_cache_clock.py are what each provider caches. apps/desktop/electron/ has small files on Windows, Linux and GPU failures; leave out its main.ts and agent/compaction."
         },
         "openclaw": {
           "source": "github:openclaw/openclaw",
-          "description": "OpenClaw: a personal assistant (TypeScript) that runs on a person's own computer and is reached from chat apps and its Mac, Linux and phone apps (apps/). docs/concepts/ explains its memory, compaction, sessions and queueing. src/cron is scheduled jobs, extensions/memory-core memory, extensions/imessage and extensions/browser two of its connectors."
+          "description": "OpenClaw: a personal assistant (TypeScript) that runs on a person's own computer and is reached from chat apps and its Mac, Linux and phone apps (apps/). docs/concepts/ explains its memory, compaction, sessions and queuing. src/cron is scheduled jobs, extensions/memory-core memory, extensions/browser its managed Chrome, src/process stopping commands and what they started. Its code comments were deleted in December 2026: for the reasons, read the same path at e53f981aa67 (`git show e53f981aa67:<path>`). Leave out src/gateway and src/auto-reply."
         }
       }
     },

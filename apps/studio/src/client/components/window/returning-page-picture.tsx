@@ -1,6 +1,4 @@
-import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { hasDrawnPage, subscribeDrawnPages } from "@/client/lib/browser-pool";
-import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { cn } from "@/client/lib/utils";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { type BrowserTargetId } from "@instrument-org/workspace/client";
@@ -100,7 +98,6 @@ export function ReturningPagePicture({
   targetId: BrowserTargetId;
   url: string;
 }) {
-  const zoomStyle = useAppZoomStyle();
   const slot = useRef<HTMLDivElement>(null);
   const [reach, setReach] = useState<Reach>();
   // The picture is of the whole side, its address row and any banner
@@ -119,12 +116,11 @@ export function ReturningPagePicture({
       }
       const inner = page.getBoundingClientRect();
       const outer = side.getBoundingClientRect();
-      const zoom = cssZoomOf(page);
       setReach({
-        bottom: (outer.bottom - inner.bottom) / zoom,
-        left: (inner.left - outer.left) / zoom,
-        right: (outer.right - inner.right) / zoom,
-        top: (inner.top - outer.top) / zoom,
+        bottom: outer.bottom - inner.bottom,
+        left: inner.left - outer.left,
+        right: outer.right - inner.right,
+        top: inner.top - outer.top,
       });
     };
     measure();
@@ -169,8 +165,6 @@ export function ReturningPagePicture({
           // Under the agent's glow and chip there.
           className={cn(look, "-z-1 rounded-[inherit]")}
           data-returning-page=""
-          // `OverPage` stands outside the window's zoomed root.
-          style={zoomStyle}
         >
           {picture}
         </div>

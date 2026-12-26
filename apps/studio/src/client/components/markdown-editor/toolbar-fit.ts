@@ -9,8 +9,8 @@ const SELECTION_GAP = 10;
 /**
  * Holds Crepe's selection toolbar inside the editor's scroll container and the
  * window. Crepe places it with floating-ui, whose `shift` cannot help a
- * toolbar wider than the space (a narrow pane), whose boundary is not the
- * scroll container, and which does not correct for the app's CSS `zoom`. So
+ * toolbar wider than the space (a narrow pane), and whose boundary is not the
+ * scroll container. So
  * each time it is placed, it is capped to the space's width (wrapping onto a
  * second row when that is not enough), moved back inside sideways, and put
  * below the selection when there is no room above it. Returns the teardown.
@@ -64,8 +64,7 @@ const MENU_LIST_CAP = 420;
  * Holds Crepe's slash menu, which the block handle's plus opens too, inside
  * the editor's scroll container and the window. Crepe places it below the
  * line with floating-ui's `flip`, which keeps it there when neither side fits
- * it whole, and which neither knows the scroll container nor corrects for the
- * app's CSS `zoom`, so left alone the end of the list can sit past the bottom
+ * it whole, and which does not know the scroll container, so left alone the end of the list can sit past the bottom
  * of the window. So each time it is placed it goes below the line when the whole list fits
  * there, above when it fits there instead, and otherwise on the roomier side
  * with its list cut to the room and scrolling. Returns the teardown.

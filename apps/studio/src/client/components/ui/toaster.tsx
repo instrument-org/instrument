@@ -17,7 +17,6 @@ import {
 
 import { useDeveloperMode } from "@/client/hooks/use-developer-mode";
 import { MiddleTruncate } from "@/client/components/middle-truncate";
-import { cssZoomOf } from "@/client/lib/middle-truncate";
 import { setToastDeveloperMode } from "@/client/lib/toast";
 import {
   isToastButton,
@@ -364,11 +363,7 @@ function useAutoClose(toast: Toast, isPaused: boolean) {
 }
 
 /**
- * Lets a toast be swiped right and away, off the window's edge. The app zooms its whole UI with
- * CSS `zoom`, and the pointer's coordinates are on-screen px while the swipe is
- * spent on a `translate` in the toast's own layout px, so the distance is
- * divided by the zoom the toast is drawn at, and the toast stays under the
- * pointer at every zoom (`docs/findings/css-zoom-rect-vs-layout-px.md`).
+ * Lets a toast be swiped right and away, off the window's edge.
  * A swipe whose release the page never sees ends at a cancel, a lost capture,
  * or the next move with no button held.
  */
@@ -450,9 +445,8 @@ function useSwipe(toast: Toast) {
       if ((window.getSelection()?.toString().length ?? 0) > 0) {
         return;
       }
-      const zoom = cssZoomOf(swipe.element);
-      const x = (event.clientX - swipe.x) / zoom;
-      const y = (event.clientY - swipe.y) / zoom;
+      const x = event.clientX - swipe.x;
+      const y = event.clientY - swipe.y;
       if (!swipe.isSwiping) {
         if (Math.max(Math.abs(x), Math.abs(y)) <= SWIPE_AXIS_LOCK) {
           return;

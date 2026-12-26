@@ -116,9 +116,8 @@ import { type PageRow } from "./page-rows";
 import { useComposerAsks } from "./staged-asks";
 import { glintingNewChatTabsAtom, useWindowTabs } from "./window-tabs";
 
-/** Where a new tab's box stops growing: a share of the window's height, in layout px. */
-const NEW_TAB_COMPOSER_MAX_HEIGHT =
-  "min(400px, calc(100vh / var(--app-zoom) * 0.45))";
+/** Where a new tab's box stops growing: a share of the window's height. */
+const NEW_TAB_COMPOSER_MAX_HEIGHT = "min(400px, 45vh)";
 
 /**
  * A new chat, written in its tab group: the room a chat would have, with the

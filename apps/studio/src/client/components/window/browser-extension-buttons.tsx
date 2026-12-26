@@ -19,7 +19,6 @@ import {
   PopoverAnchor,
   PopoverContent,
 } from "@/client/components/ui/popover";
-import { useWindowPointStyle } from "@/client/hooks/use-app-zoom";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
 import { useGuest } from "@/client/hooks/use-browser-targets";
 import { useIsTaskPageVisible } from "@/client/hooks/use-task-page-visible";
@@ -178,7 +177,6 @@ export function BrowserExtensionButtons({
   // Extensions let through to their own button while the list still reads
   // them as refused, after Sign in instead.
   const passing = useRef(new Set<string>());
-  const pointStyle = useWindowPointStyle(buttonMenu ?? { x: 0, y: 0 });
   useCloseOnWindowBlur(buttonMenu !== null, () => {
     setButtonMenu(null);
   });
@@ -462,7 +460,10 @@ export function BrowserExtensionButtons({
             open={buttonMenu !== null}
           >
             <DropdownMenuTrigger asChild>
-              <span className="fixed size-0" style={pointStyle} />
+              <span
+                className="fixed size-0"
+                style={{ left: buttonMenu?.x ?? 0, top: buttonMenu?.y ?? 0 }}
+              />
             </DropdownMenuTrigger>
             {buttonMenu && (
               <DropdownMenuContent align="start" className="w-64">

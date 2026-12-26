@@ -1,4 +1,3 @@
-import { zoomAtom } from "@/client/atoms/zoom";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,7 +12,6 @@ import {
 import { ChromeInsetProvider } from "@/client/hooks/use-chrome-inset";
 import { TOOLBAR_HEIGHT } from "@/shared/constants";
 import { renderInBrowser } from "@/tests/render-browser";
-import { createStore } from "jotai";
 import { type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
@@ -33,17 +31,10 @@ const OVERFLOWING_ROWS = Array.from({ length: 40 }, (_, index) => (
 ));
 
 /** How the composer menus are set up: no collisions, capped by what Radix measured. */
-const GROWS_UPWARD =
-  "max-h-[calc(var(--radix-popover-content-available-height)/var(--content-zoom))]";
+const GROWS_UPWARD = "max-h-(--radix-popover-content-available-height)";
 
 function LowInTheWindow({ children }: { children: ReactNode }) {
   return <div style={{ paddingTop: 700 }}>{children}</div>;
-}
-
-function storeAtZoom(zoom: number) {
-  const store = createStore();
-  store.set(zoomAtom, zoom);
-  return store;
 }
 
 async function topOf(role: "dialog" | "menu") {
@@ -56,37 +47,30 @@ async function topOf(role: "dialog" | "menu") {
 }
 
 describe("floating content and the window chrome", () => {
-  it.each([1, 2])(
-    "holds a popover below the toolbar at %sx zoom",
-    async (zoom) => {
-      await renderInBrowser(
-        <ChromeInsetProvider top={TOOLBAR_HEIGHT}>
-          <LowInTheWindow>
-            <Popover defaultOpen>
-              <PopoverTrigger>Open</PopoverTrigger>
-              <PopoverContent
-                avoidCollisions={false}
-                className={GROWS_UPWARD}
-                side="top"
-              >
-                {OVERFLOWING_ROWS}
-              </PopoverContent>
-            </Popover>
-          </LowInTheWindow>
-        </ChromeInsetProvider>,
-        { store: storeAtZoom(zoom) },
-      );
+  it("holds a popover below the toolbar", async () => {
+    await renderInBrowser(
+      <ChromeInsetProvider top={TOOLBAR_HEIGHT}>
+        <LowInTheWindow>
+          <Popover defaultOpen>
+            <PopoverTrigger>Open</PopoverTrigger>
+            <PopoverContent
+              avoidCollisions={false}
+              className={GROWS_UPWARD}
+              side="top"
+            >
+              {OVERFLOWING_ROWS}
+            </PopoverContent>
+          </Popover>
+        </LowInTheWindow>
+      </ChromeInsetProvider>,
+    );
 
-      // The band is layout px and this is on-screen px, so it grows with zoom
-      // the same way the toolbar under it does.
-      const band = TOOLBAR_HEIGHT * zoom;
-      const top = await topOf("dialog");
-      expect(top).toBeGreaterThanOrEqual(band - 1);
-      // And it takes the rest: a popover parked anywhere lower would clear the
-      // toolbar by accident rather than because it was told to.
-      expect(top).toBeLessThanOrEqual(band + 2);
-    },
-  );
+    const top = await topOf("dialog");
+    expect(top).toBeGreaterThanOrEqual(TOOLBAR_HEIGHT - 1);
+    // And it takes the rest: a popover parked anywhere lower would clear the
+    // toolbar by accident rather than because it was told to.
+    expect(top).toBeLessThanOrEqual(TOOLBAR_HEIGHT + 2);
+  });
 
   it("holds the menu behind a composer's plus button below the toolbar", async () => {
     await renderInBrowser(
@@ -96,7 +80,7 @@ describe("floating content and the window chrome", () => {
             <DropdownMenuTrigger>Add</DropdownMenuTrigger>
             <DropdownMenuContent
               avoidCollisions={false}
-              className="max-h-[calc(var(--radix-dropdown-menu-content-available-height)/var(--content-zoom))]"
+              className="max-h-(--radix-dropdown-menu-content-available-height)"
               side="top"
             >
               {OVERFLOWING_ROWS.map((row, index) => (

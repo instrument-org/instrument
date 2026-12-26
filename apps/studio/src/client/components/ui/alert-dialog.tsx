@@ -15,7 +15,7 @@ import {
   useDialogWindowHold,
   useDialogWindowState,
 } from "@/client/components/ui/dialog-window-hold";
-import { dialogMaxSize, useAppZoomStyle } from "@/client/hooks/use-app-zoom";
+import { dialogMaxSize } from "@/client/lib/window-max-size";
 import { useCoversGuests } from "@/client/hooks/use-covers-guests";
 import { usePortalContainer } from "@/client/hooks/use-portal-container";
 import { cn } from "@/client/lib/utils";
@@ -161,11 +161,11 @@ function AlertDialogContent({
           onExitComplete,
         )}
         ref={(element) => rememberFocus(element, ref)}
-        style={useAppZoomStyle({
+        style={{
           ...style,
           maxHeight: dialogMaxSize("height", maxHeight),
           maxWidth: dialogMaxSize("width", maxWidth),
-        })}
+        }}
         {...props}
       />
     </AlertDialogPortal>

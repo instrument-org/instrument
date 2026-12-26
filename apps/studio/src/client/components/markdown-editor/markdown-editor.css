@@ -1777,7 +1777,7 @@ textarea.md-input {
 .md-html-popover {
   display: flex;
   flex-direction: column;
-  width: min(560px, calc(100vw / var(--content-zoom, 1) - 32px));
+  width: min(560px, calc(100vw - 32px));
   box-sizing: border-box;
   padding: 8px;
   background: var(--popover);

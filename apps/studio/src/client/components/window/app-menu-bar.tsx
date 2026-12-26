@@ -60,7 +60,7 @@ export function AppMenuBar() {
       className="absolute top-1 z-30 [-webkit-app-region:no-drag]"
       onValueChange={setOpen}
       style={{
-        left: "calc(env(titlebar-area-x, 0px) / var(--app-zoom, 1) + 6px)",
+        left: "calc(env(titlebar-area-x, 0px) + 6px)",
       }}
       value={value}
     >

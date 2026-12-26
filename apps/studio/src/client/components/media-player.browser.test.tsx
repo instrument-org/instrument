@@ -105,11 +105,9 @@ it("gives the keyboard back to the row it was on when pressed beside a folder", 
   expect(skipPlayerIn(document.createElement("div"), "right")).toBe(false);
 });
 
-it("opens the volume over its button at an app zoom", async () => {
+it("opens the volume over its button", async () => {
   const screen = await renderInBrowser(
-    <div
-      style={{ height: 300, margin: "200px 0 0 60px", width: 500, zoom: 1.5 }}
-    >
+    <div style={{ height: 300, margin: "200px 0 0 60px", width: 500 }}>
       {video()}
     </div>,
   );

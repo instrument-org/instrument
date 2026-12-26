@@ -12,8 +12,7 @@ import { AnimatePresence, motion, useIsPresent } from "motion/react";
 const BAR_WIDTH = 300;
 
 /**
- * The room between the bar and the window's right edge, in screen px rather
- * than layout px, so the bar clears the curve of the window's rounded
+ * The room between the bar and the window's right edge, in screen px, so the bar clears the curve of the window's rounded
  * bottom-right corner and the edge the system draws along it, which do not
  * grow with the UI's zoom.
  */

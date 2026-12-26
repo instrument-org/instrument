@@ -99,7 +99,7 @@ export function DeveloperErrors() {
       <StripPopover
         align="end"
         className="flex h-105 w-190 font-sans"
-        style={{ maxWidth: "calc(90vw / var(--content-zoom))" }}
+        style={{ maxWidth: "90vw" }}
       >
         <ErrorsPanel
           label={label}

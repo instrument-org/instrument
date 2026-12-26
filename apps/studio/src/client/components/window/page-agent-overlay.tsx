@@ -5,7 +5,6 @@ import {
   TooltipTrigger,
 } from "@/client/components/ui/tooltip";
 import { shakeInPlace } from "@/client/components/ui/dialog-dismiss";
-import { useAppZoomStyle } from "@/client/hooks/use-app-zoom";
 import { useTargetsAgentActivity } from "@/client/hooks/use-target-agent-activity";
 import { captureException } from "@/client/lib/capture-exception";
 import { useScreenTheme } from "@/client/lib/favicon-url";
@@ -149,7 +148,6 @@ function UsingOverlay({
     setDismissed((now) => new Map(now).set(target, usingChat));
   };
 
-  const zoomStyle = useAppZoomStyle();
   const over = useRef<HTMLDivElement>(null);
   const glow = useRef<HTMLDivElement>(null);
   const chip = useRef<HTMLDivElement>(null);
@@ -234,8 +232,6 @@ function UsingOverlay({
             className="flex h-8 items-center gap-1 rounded-full border border-border bg-background/95 pr-1 pl-3 text-[12.5px] shadow-md"
             ref={chip}
             role="status"
-            // `OverPage` stands outside the window's zoomed root.
-            style={zoomStyle}
           >
             <CursorClickIcon className="size-3.5 text-muted-foreground" />
             <span className="pr-1.5 text-foreground/80" ref={label}>

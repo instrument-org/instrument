@@ -1,7 +1,5 @@
-import { zoomAtom } from "@/client/atoms/zoom";
 import { TOOLBAR_HEIGHT } from "@/shared/constants";
 import { renderInBrowser } from "@/tests/render-browser";
-import { createStore } from "jotai";
 import { describe, expect, test, vi } from "vitest";
 
 import { AppErrorFallback } from "./app-error-fallback";
@@ -21,15 +19,10 @@ vi.mock("@/client/rpc/client", async () => {
 
 describe("AppErrorFallback", () => {
   // Read off the point rather than off a class, since what the system acts on
-  // is whatever is under the pointer. At 2x the band is twice as tall on
-  // screen, which is the height the main process centers the macOS traffic
-  // lights in.
-  test.each([1, 2])("drags by the band across the top at %sx", async (zoom) => {
-    const store = createStore();
-    store.set(zoomAtom, zoom);
+  // is whatever is under the pointer.
+  test("drags by the band across the top", async () => {
     await renderInBrowser(
       <AppErrorFallback error={new Error("Simulated render crash")} />,
-      { store },
     );
 
     const regionAt = (y: number) => {
@@ -40,7 +33,7 @@ describe("AppErrorFallback", () => {
       return getComputedStyle(element).getPropertyValue("-webkit-app-region");
     };
 
-    expect(regionAt(TOOLBAR_HEIGHT * zoom - 2)).toBe("drag");
-    expect(regionAt(TOOLBAR_HEIGHT * zoom + 2)).not.toBe("drag");
+    expect(regionAt(TOOLBAR_HEIGHT - 2)).toBe("drag");
+    expect(regionAt(TOOLBAR_HEIGHT + 2)).not.toBe("drag");
   });
 });

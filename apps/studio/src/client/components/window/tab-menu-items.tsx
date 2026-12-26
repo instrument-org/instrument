@@ -8,7 +8,6 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { type MenuComponents } from "@/client/components/ui/menu-components";
-import { useWindowPointStyle } from "@/client/hooks/use-app-zoom";
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
@@ -44,7 +43,6 @@ export function TabMenuAtPoint({
   onCloseAutoFocus?: (event: Event) => void;
   onDismiss: () => void;
 }) {
-  const style = useWindowPointStyle(at ?? { x: 0, y: 0 });
   return (
     <DropdownMenu
       modal={false}
@@ -59,7 +57,7 @@ export function TabMenuAtPoint({
         <span
           aria-hidden
           className="pointer-events-none fixed size-0"
-          style={style}
+          style={{ left: at?.x ?? 0, top: at?.y ?? 0 }}
         />
       </DropdownMenuTrigger>
       {at && (

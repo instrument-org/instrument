@@ -150,3 +150,23 @@ it("closes the tab of a chat whose folder went", async () => {
     expect(onGone).toHaveBeenCalled();
   });
 });
+
+it("says a deleted chat no longer exists where Put Back finds its folder gone, and keeps the tab", async () => {
+  session.mockReturnValue({ sessionId: SESSION });
+  list.chats = [LISTED];
+  const { queryClient } = open();
+  await screen.findByText("Reply box");
+  await queryClient.prefetchQuery(rpcClient.workspaces.folder.queryOptions());
+  session.mockReturnValue(DELETED);
+  await lists(queryClient, []);
+  await screen.findByText("This chat is deleted.");
+
+  session.mockReturnValue({ sessionId: null });
+  putBack.mockRejectedValue(new Error("not there"));
+  fireEvent.click(screen.getByRole("button", { name: "Put Back" }));
+
+  await screen.findByText("This chat no longer exists.", undefined, {
+    timeout: 5000,
+  });
+  expect(onGone).not.toHaveBeenCalled();
+});

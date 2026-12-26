@@ -125,8 +125,11 @@ export function ChatScreen(props: ChatScreenProps) {
   useEffect(() => {
     if (sessionId) {
       wasHere.current = { title: listedTitle ?? wasHere.current?.title };
+    } else if (deleted) {
+      // Known to be deleted, so its folder going is no news.
+      wasHere.current = undefined;
     }
-  }, [sessionId, listedTitle]);
+  }, [deleted, sessionId, listedTitle]);
   // A chat that was open here and whose folder went (moved to the Trash by an
   // older build on another computer, or outside the app) has its tab closed
   // and a toast saying so. Nothing here can put it back.

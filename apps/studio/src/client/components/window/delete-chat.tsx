@@ -136,6 +136,8 @@ export async function putChatBack(
     await putChatBackNow(queryClient, id);
   } catch (error) {
     toast.error("Couldn’t restore the chat", { cause: error, line: title });
+    // Its folder may have gone since, moved to the Trash by an older build.
+    void readSessionAgain(queryClient, id);
   }
 }
 

@@ -27,6 +27,16 @@ const isInUse = () =>
 
 let closeStatus: (() => void) | undefined;
 
+/** Answers true once a phone or a second computer uses the open workspace. */
+export function whenOtherDeviceUsesWorkspace(
+  device: DeviceId,
+): Promise<boolean> {
+  return whenWorkspaceHasOtherDevice({
+    device,
+    devicesDir: mainDevicesFolder().devicesDir,
+  });
+}
+
 /** Answers true once a phone has used the open workspace. */
 export function whenPhoneUsesWorkspace(): Promise<boolean> {
   return whenWorkspaceHasPhone({
@@ -74,6 +84,7 @@ export function startDeviceStatus({
     launchedAt: new Date(Date.now() - process.uptime() * 1000),
     locked: powerMonitor.getSystemIdleState(1) === "locked",
     power: powerMonitor.isOnBatteryPower() ? "battery" : "plugged-in",
+    showsNotices: true,
     since: new Date(),
     state: "awake",
     takesTasks: true,

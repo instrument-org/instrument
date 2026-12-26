@@ -1210,6 +1210,7 @@ export const HOST_STREAMS = [
   "internal.schedules.liveHasScheduledChats",
   "internal.schedules.runs",
   "internal.tray.view",
+  "workspace.devices.notices",
   "workspace.devices.running",
 ] as const;
 

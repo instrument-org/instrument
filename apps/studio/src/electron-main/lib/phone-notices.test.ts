@@ -38,6 +38,11 @@ describe("phoneNoticeStep", () => {
     [
       "they work at another computer",
       { whereabouts: { ...AWAY, inUseElsewhere: true } },
+      "elsewhere",
+    ],
+    [
+      "they work here and another computer still says they are there",
+      { whereabouts: { ...HERE, inUseElsewhere: true } },
       "hold",
     ],
     [
@@ -61,15 +66,11 @@ describe("phoneNoticeStep", () => {
       "drop",
     ],
     [
-      "they worked here past half an hour with it unread",
-      { now: 31 * MINUTE, whereabouts: HERE },
-      "drop",
+      "they left ten minutes after it finished, and count as away two later",
+      { now: 12 * MINUTE },
+      "send",
     ],
-    [
-      "they worked at another computer past half an hour",
-      { now: 31 * MINUTE, whereabouts: { ...AWAY, inUseElsewhere: true } },
-      "hold",
-    ],
+    ["it finished longer ago than that", { now: 13 * MINUTE }, "drop"],
     [
       "a question has waited for hours",
       {
@@ -90,6 +91,8 @@ describe("createPhoneNotices", () => {
   let standings: Map<string, ChatStanding>;
   let saved: { name: string; title: string | undefined }[];
   let removed: string[];
+  let shownElsewhere: string[];
+  let hasPhone: boolean;
 
   const news = (chat: string, kind: "done" | "needs-you" = "done") => ({
     body: "Done.",
@@ -100,12 +103,17 @@ describe("createPhoneNotices", () => {
   const create = () =>
     createPhoneNotices({
       device: "dev_TEST",
-      isOn: () => true,
+      hasOtherDevice: () => true,
+      hasPhone: () => hasPhone,
       log: () => undefined,
       remove: (name) => Promise.resolve(removed.push(name)),
       save: (name, { title }) => {
         saved.push({ name, title });
         return Promise.resolve(true);
+      },
+      showElsewhere: ({ title }) => {
+        shownElsewhere.push(title);
+        return Promise.resolve();
       },
       standingOf: (chat) =>
         Promise.resolve(standings.get(chat) ?? { open: true, unread: true }),
@@ -118,6 +126,8 @@ describe("createPhoneNotices", () => {
     standings = new Map();
     saved = [];
     removed = [];
+    shownElsewhere = [];
+    hasPhone = true;
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -131,6 +141,42 @@ describe("createPhoneNotices", () => {
     place = AWAY;
     await vi.advanceTimersByTimeAsync(5 * MINUTE);
     expect(saved.map(({ title }) => title)).toEqual(["trip"]);
+  });
+
+  it("has the computer in use show a chat once, and tells the phone if they leave it unread", async () => {
+    place = { ...AWAY, inUseElsewhere: true };
+    await create().offer(news("trip"), { fromPhone: false });
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(shownElsewhere).toEqual(["trip"]);
+    expect(saved).toEqual([]);
+    place = AWAY;
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(saved.map(({ title }) => title)).toEqual(["trip"]);
+  });
+
+  it("never tells the phone late of a chat, and still does of a question", async () => {
+    place = { ...AWAY, inUseElsewhere: true };
+    const phone = create();
+    await phone.offer(news("trip"), { fromPhone: false });
+    await phone.offer(news("folder", "needs-you"), {
+      fromPhone: false,
+      question: "ask-1",
+    });
+    await vi.advanceTimersByTimeAsync(75 * MINUTE);
+    place = AWAY;
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(saved.map(({ title }) => title)).toEqual(["folder"]);
+  });
+
+  it("waits for a computer to come into use where there is no phone", async () => {
+    hasPhone = false;
+    await create().offer(news("trip"), { fromPhone: false });
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(shownElsewhere).toEqual([]);
+    place = { ...AWAY, inUseElsewhere: true };
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(shownElsewhere).toEqual(["trip"]);
+    expect(saved).toEqual([]);
   });
 
   it("tells of a chat left on screen, whose mark goes the moment it lands", async () => {

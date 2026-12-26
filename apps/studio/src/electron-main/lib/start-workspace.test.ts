@@ -118,6 +118,7 @@ vi.mock("./create-workspace-actor", () => ({
 }));
 vi.mock("./device-status", () => ({
   startDeviceStatus: counted("startDeviceStatus"),
+  whenOtherDeviceUsesWorkspace: vi.fn(),
   whenPhoneUsesWorkspace: vi.fn(),
 }));
 vi.mock("./capture-server-exception", () => ({

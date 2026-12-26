@@ -15,13 +15,17 @@ import {
   type ChatAtWork,
   type DeviceId,
   askTargetName,
+  dropOldDeviceNotices,
   isInPasswordsPlace,
+  NOTICE_FRESH_MS,
   notificationLine,
   siteOf,
   settleIsNews,
+  writeDeviceNotice,
 } from "@instrument-org/workspace/electron";
 import { type HostClient } from "@instrument-org/workspace/workspace-host-protocol";
 import { isScheduledRunUnderWay } from "@/electron-main/schedules/runs-under-way";
+import { mainDevicesFolder } from "@/electron-main/lib/main-place";
 import { isAppInFront } from "@/electron-main/windows/app-in-front";
 import { app, BrowserWindow, Notification, powerMonitor } from "electron";
 
@@ -30,7 +34,7 @@ import { followHost } from "./follow-host";
 import { hostClient } from "./workspace-host-client";
 import { type HostRunEnd, onHostEnd } from "./workspace-host-runs";
 import { deleteNotice, saveNotice } from "./mac-native";
-import { createPhoneNotices } from "./phone-notices";
+import { AWAY_AFTER_SECONDS, createPhoneNotices } from "./phone-notices";
 
 const MAX_BUFFERED_COMPLETION_EVENTS = 100;
 
@@ -68,6 +72,14 @@ export function markTurnFromPhone(id: ChatId) {
 export function unmarkTurnFromPhone(id: ChatId) {
   turnsFromPhone.delete(id);
 }
+
+/** A notice another computer's chat left for the one in use. */
+type OtherComputersNotice =
+  Awaited<
+    ReturnType<HostClient["workspace"]["devices"]["notices"]>
+  > extends AsyncIterable<(infer Notice)[]>
+    ? Notice
+    : never;
 
 type Chat = NonNullable<
   Awaited<ReturnType<HostClient["workspace"]["chats"]["byId"]>>
@@ -209,8 +221,8 @@ export function settledNotice({
 }
 
 /**
- * What the person's phone is told of a settled chat: the line of a card it
- * waits on that the phone has not been told of, or else its reply. Nothing
+ * What the person's phone, or the computer they are using, is told of a
+ * settled chat: the line of a card it waits on that neither was told of, or else its reply. Nothing
  * for a turn that said nothing and left no such card.
  */
 export function phoneNotice({
@@ -334,6 +346,30 @@ export async function notifyTurnsCutOff({
   }
 }
 
+/**
+ * Whether what another computer's chat tells the person is for this one to
+ * show: they are using it, its setting asks for that kind, and the notice
+ * was written since the app started. One that comes when they are not using
+ * it is left alone, since the computer that wrote it tells their phone.
+ */
+function isNoticeForHere({
+  at,
+  isInUse,
+  kind,
+  mode,
+  startedAt,
+}: {
+  at: number;
+  isInUse: boolean;
+  kind: OtherComputersNotice["kind"];
+  mode: AgentCompletionNotificationMode;
+  startedAt: number;
+}): boolean {
+  return (
+    isInUse && at >= startedAt && !(mode === "needs-you" && kind === "done")
+  );
+}
+
 export function shouldShowAgentCompletionNotification({
   canRevealChat,
   isAppWindowFocused,
@@ -373,11 +409,12 @@ export function startAgentCompletionNotifications({
   canRevealChat,
   deviceId,
   revealChat,
+  whenOtherDevice,
   whenPhone,
 }: {
   /** Whether a click can bring the chat up: a window to bring forward, or one it opens. */
   canRevealChat: () => boolean;
-  /** This computer, which its notices to a phone are filed under. */
+  /** This computer, which its notices to the person's other devices are filed under. */
   deviceId: DeviceId;
   /**
    * What a click on a notification does. Supplied by the caller: which window
@@ -385,6 +422,8 @@ export function startAgentCompletionNotifications({
    * answer that from here would pull every window's machinery in behind them.
    */
   revealChat: (id: ChatId) => void;
+  /** Answers true once a phone or a second computer uses the open workspace. */
+  whenOtherDevice: () => Promise<boolean>;
   /** Answers true once a phone has used the open workspace. */
   whenPhone: () => Promise<boolean>;
 }) {
@@ -399,10 +438,18 @@ export function startAgentCompletionNotifications({
   void whenPhone().then((found) => {
     hasPhone = found;
   });
+  let hasOtherDevice = false;
+  void whenOtherDevice().then((found) => {
+    hasOtherDevice = found;
+    if (found) {
+      dropOldNotices();
+    }
+  });
   const phoneLog = logger.scope("phoneNotices");
   const phone = createPhoneNotices({
     device: deviceId,
-    isOn: () => hasPhone,
+    hasOtherDevice: () => hasOtherDevice,
+    hasPhone: () => hasPhone,
     log: (line) => {
       phoneLog.info(line);
     },
@@ -419,6 +466,22 @@ export function startAgentCompletionNotifications({
       }
       return !("unavailable" in answer);
     },
+    showElsewhere: async (notice, { scheduled }) => {
+      try {
+        await writeDeviceNotice({
+          device: deviceId,
+          devicesDir: mainDevicesFolder().devicesDir,
+          notice: {
+            ...notice,
+            at: Date.now(),
+            ...(scheduled && { scheduled }),
+          },
+        });
+        setTimeout(dropOldNotices, NOTICE_FRESH_MS).unref();
+      } catch (error) {
+        phoneLog.warn("Could not give a notice to another computer", error);
+      }
+    },
     standingOf: async (id, question) => ({
       open:
         question !== undefined &&
@@ -433,8 +496,18 @@ export function startAgentCompletionNotifications({
       locked: powerMonitor.getSystemIdleState(1) === "locked",
     }),
   });
-  /** The cards the phone was told of, as `offered` is for this computer. */
-  const toldPhone = new Set<string>();
+  /** The cards their other devices were told of, as `offered` is for this computer. */
+  const toldAway = new Set<string>();
+
+  /** Takes the notices another computer no longer shows out of this one's file. */
+  function dropOldNotices() {
+    dropOldDeviceNotices({
+      device: deviceId,
+      devicesDir: mainDevicesFolder().devicesDir,
+    }).catch((error: unknown) => {
+      phoneLog.warn("Could not take old notices out of the file", error);
+    });
+  }
 
   /**
    * Tells the person a chat came to rest with what its last turn said. A
@@ -464,7 +537,7 @@ export function startAgentCompletionNotifications({
       canRevealChat,
       inFront: false,
     });
-    if (!mayShow && !hasPhone) {
+    if (!mayShow && !hasOtherDevice) {
       return;
     }
 
@@ -480,23 +553,24 @@ export function startAgentCompletionNotifications({
         .warn("Failed to read agent response for notification", error);
     }
     const asks = cardsAtRest(await asksOf(id));
-    const forPhone = hasPhone
-      ? phoneNotice({ asks, body, told: toldPhone })
+    const forAway = hasOtherDevice
+      ? phoneNotice({ asks, body, told: toldAway })
       : undefined;
-    if (forPhone) {
-      if (forPhone.askId !== undefined) {
-        toldPhone.add(forPhone.askId);
+    if (forAway) {
+      if (forAway.askId !== undefined) {
+        toldAway.add(forAway.askId);
       }
       void phone.offer(
         {
-          body: forPhone.body,
+          body: forAway.body,
           chat: id,
-          kind: forPhone.kind,
+          kind: forAway.kind,
           title: (await chatOf(id))?.title ?? "Task complete",
         },
         {
           fromPhone: askedByPhone || fromPhone,
-          ...(forPhone.askId === undefined ? {} : { question: forPhone.askId }),
+          scheduled,
+          ...(forAway.askId === undefined ? {} : { question: forAway.askId }),
         },
       );
     }
@@ -567,14 +641,14 @@ export function startAgentCompletionNotifications({
     askId: string;
     id: ChatId;
   }) {
-    const tellPhone = hasPhone && !toldPhone.has(askId);
+    const tellAway = hasOtherDevice && !toldAway.has(askId);
     const mayShow =
       !offered.has(askId) &&
       canShowAgentCompletionNotification({
         canRevealChat,
         inFront: false,
       });
-    if (!mayShow && !tellPhone) {
+    if (!mayShow && !tellAway) {
       return;
     }
     const ask = (await asksOf(id)).find((one) => one.id === askId);
@@ -583,8 +657,8 @@ export function startAgentCompletionNotifications({
       return;
     }
     const chat = await chatOf(id);
-    if (tellPhone) {
-      toldPhone.add(askId);
+    if (tellAway) {
+      toldAway.add(askId);
       void phone.offer(
         {
           body: notice.line,
@@ -673,6 +747,72 @@ export function startAgentCompletionNotifications({
     }
   }
 
+  const startedAt = Date.now();
+  /** The other computers' notices looked at, shown or not. */
+  const heard = new Set<string>();
+
+  /**
+   * Shows what another computer's chat tells the person while they are
+   * using this one (`isNoticeForHere`), as a chat of its own would be shown.
+   */
+  async function showOtherComputersNotice({
+    at,
+    body,
+    chat,
+    device,
+    kind,
+    scheduled = false,
+    title,
+  }: OtherComputersNotice) {
+    const key = `${device} ${at} ${chat}`;
+    if (heard.has(key)) {
+      return;
+    }
+    heard.add(key);
+    if (
+      !isNoticeForHere({
+        at,
+        isInUse:
+          powerMonitor.getSystemIdleState(AWAY_AFTER_SECONDS) === "active",
+        kind,
+        mode: getWorkspacePreferences().get("agentCompletionNotifications"),
+        startedAt,
+      })
+    ) {
+      return;
+    }
+    phoneLog.info(`${kind} notice of another computer's chat came here`);
+    const inFront = await isAppInFront();
+    if (
+      !canShowAgentCompletionNotification({
+        canRevealChat,
+        inFront: inFront && !scheduled,
+      })
+    ) {
+      return;
+    }
+    presentNotification({
+      body,
+      chat: { id: chat, overApp: inFront, run: scheduled },
+      onClick: () => {
+        revealChat(chat);
+      },
+      sound: kind === "done" ? "done" : "ask",
+      title,
+    });
+  }
+
+  followHost(
+    (host, signal) => host.workspace.devices.notices(undefined, { signal }),
+    {
+      each: async (notices) => {
+        for (const notice of notices) {
+          await showOtherComputersNotice(notice);
+        }
+      },
+      what: "the notices of the person's other computers",
+    },
+  );
   followHost(
     (host, signal) =>
       host.internal.events.chatSettles(

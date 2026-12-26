@@ -209,6 +209,11 @@ export {
   writeDeviceStatusFileSync,
 } from "./lib/records/device-status-file";
 export {
+  dropOldDeviceNotices,
+  NOTICE_FRESH_MS,
+  writeDeviceNotice,
+} from "./lib/records/device-notices-file";
+export {
   isSameModelList,
   type ListedModel,
   readDeviceModels,

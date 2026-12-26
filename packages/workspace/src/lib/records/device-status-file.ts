@@ -44,8 +44,8 @@ export type DeviceStatus = {
   darkWake?: boolean;
   /**
    * Whether the person is using this computer: unlocked, with a key or the
-   * pointer moved in the last two minutes. Another computer holds a phone's
-   * notice while it says so. Written only when true, so a file without it
+   * pointer moved in the last two minutes. Another computer has it show a
+   * chat's notice, in place of the phone, while it says so. Written only when true, so a file without it
    * reads as no.
    */
   inUse?: boolean;
@@ -59,6 +59,12 @@ export type DeviceStatus = {
   power: "battery" | "plugged-in";
   /** When `state` last changed. */
   since: Date;
+  /**
+   * Whether it shows what another computer's chats tell the person while
+   * they use this one (`device-notices-file.ts`). Written only when true:
+   * a build before it shows nothing, so nothing waits on it being in use.
+   */
+  showsNotices?: boolean;
   state: "asleep" | "awake" | "closed";
   /**
    * Whether it runs tasks other computers ask of it, which every build that
@@ -101,6 +107,7 @@ export function deviceStatusFile(
     inUse: status.inUse === true ? true : undefined,
     busy: status.busy,
     app: status.app,
+    showsNotices: status.showsNotices === true ? true : undefined,
     takesTasks: status.takesTasks === true ? true : undefined,
     takesTurns: status.takesTurns === true ? true : undefined,
     stopsTurns: status.stopsTurns === true ? true : undefined,
@@ -117,6 +124,7 @@ export function isSameDeviceStatus(a: DeviceStatus, b: DeviceStatus): boolean {
     a.launchedAt?.getTime() === b.launchedAt?.getTime() &&
     a.locked === b.locked &&
     a.power === b.power &&
+    (a.showsNotices === true) === (b.showsNotices === true) &&
     a.since.getTime() === b.since.getTime() &&
     a.state === b.state &&
     (a.takesTasks === true) === (b.takesTasks === true) &&
@@ -147,6 +155,7 @@ export type DeviceState = {
   launchedAt?: Date;
   /** Where the file says. */
   power?: DeviceStatus["power"];
+  showsNotices: boolean;
   since: Date;
   state: DeviceStatus["state"];
   stopsTurns: boolean;
@@ -179,6 +188,7 @@ export async function readDeviceState({
     inUse,
     launchedAt,
     power,
+    showsNotices,
     since,
     state,
     stopsTurns,
@@ -208,6 +218,7 @@ export async function readDeviceState({
     inUse: awake && inUse === true,
     ...(Number.isNaN(launchTime) ? {} : { launchedAt: new Date(launchTime) }),
     ...(power === "battery" || power === "plugged-in" ? { power } : {}),
+    showsNotices: showsNotices === true,
     since: new Date(stale ? writtenTime : sinceAt),
     state: stale ? "asleep" : state,
     stopsTurns: stopsTurns === true,

@@ -8,6 +8,11 @@ import {
   DEVICE_MODELS_FILE_NAME,
   ListedModelSchema,
 } from "../../lib/records/device-models-file";
+import {
+  DEVICE_NOTICES_FILE_NAME,
+  DeviceNoticeFromSchema,
+  noticesFromOtherDevices,
+} from "../../lib/records/device-notices-file";
 import { DEVICE_STATUS_FILE_NAME } from "../../lib/records/device-status-file";
 import { listWorkspaceDevices } from "../../lib/records/workspace-devices";
 import { watchDevices } from "../../lib/synced-store/watch-devices";
@@ -49,7 +54,7 @@ const WorkspaceDeviceSchema = z.object({
  */
 const REREAD_EVERY_MS = 60_000;
 
-/** Fires whenever a device's `device.json`, `status.json` or `models.json` changes, and once a minute, until `signal`. */
+/** Fires whenever a device's `device.json`, `status.json`, `models.json` or `notices.json` changes, and once a minute, until `signal`. */
 async function* deviceChanges(
   devicesDir: string,
   signal: AbortSignal | undefined,
@@ -66,7 +71,8 @@ async function* deviceChanges(
     isOurs: (name) =>
       name === DEVICE_FILE_NAME ||
       name === DEVICE_STATUS_FILE_NAME ||
-      name === DEVICE_MODELS_FILE_NAME,
+      name === DEVICE_MODELS_FILE_NAME ||
+      name === DEVICE_NOTICES_FILE_NAME,
     onChange: fire,
     // A watch that fails leaves the timer to catch up.
     onError: () => undefined,
@@ -177,13 +183,34 @@ const running = base
     );
   });
 
-/** Whether another of the person's computers says they are using it now. */
+/**
+ * What the chats of the person's other computers tell them, while it is
+ * fresh (`device-notices-file.ts`), for the computer they are using to show.
+ */
+const notices = base
+  .output(eventIterator(DeviceNoticeFromSchema.array()))
+  .handler(async function* ({ context, signal }) {
+    const { devicesDir } = runningDevicesFolder();
+    const device = context.workspaceConfig.deviceId;
+    yield* distinct(
+      liveRead({
+        changes: [deviceChanges(devicesDir, signal)],
+        read: () => noticesFromOtherDevices({ device, devicesDir }),
+      }),
+    );
+  });
+
+/**
+ * Whether another of the person's computers says they are using it now and
+ * shows them this one's notices.
+ */
 const inUseElsewhere = base.output(z.boolean()).handler(async ({ context }) => {
   const { devicesDir } = runningDevicesFolder();
   const device = context.workspaceConfig.deviceId;
   return (await listWorkspaceDevices({ device, devicesDir })).some(
-    ({ state, thisDevice }) => !thisDevice && state?.inUse === true,
+    ({ state, thisDevice }) =>
+      !thisDevice && state?.inUse === true && state.showsNotices,
   );
 });
 
-export const devices = { inUseElsewhere, live, running };
+export const devices = { inUseElsewhere, live, notices, running };

@@ -8,6 +8,7 @@ import {
   type ChatAtWork,
   ChatIdSchema,
   chatsAtWorkOf,
+  newDeviceId,
 } from "@instrument-org/workspace/electron";
 
 import { answerRunsUnderWay } from "../schedules/runs-under-way";
@@ -15,7 +16,9 @@ import { answerRunsUnderWay } from "../schedules/runs-under-way";
 /** The notifications put up, as title and body, and what the app and the setting say. */
 const electron = vi.hoisted(() => ({
   inFront: false,
-  mode: "unfocused" as "always" | "never" | "unfocused",
+  followed: new Map<string, (item: unknown) => Promise<void> | void>(),
+  idleState: "active" as "active" | "locked",
+  mode: "unfocused" as "always" | "needs-you" | "never" | "unfocused",
   shown: [] as string[],
 }));
 
@@ -30,13 +33,22 @@ vi.mock("electron", () => ({
     constructor({ body, title }: { body: string; title: string }) {
       this.#shows = `${title}: ${body}`;
     }
+    close() {}
     on() {}
     once() {}
     show() {
       electron.shown.push(this.#shows);
     }
   },
-  powerMonitor: {},
+  powerMonitor: { getSystemIdleState: () => electron.idleState },
+}));
+vi.mock("./follow-host", () => ({
+  followHost: (
+    _open: unknown,
+    { each, what }: { each: (item: unknown) => void; what: string },
+  ) => {
+    electron.followed.set(what, each);
+  },
 }));
 vi.mock("@/electron-main/windows/app-in-front", () => ({
   isAppInFront: () => Promise.resolve(electron.inFront),
@@ -55,6 +67,7 @@ const {
   phoneNotice,
   settledNotice,
   shouldShowAgentCompletionNotification,
+  startAgentCompletionNotifications,
 } = await import("./agent-completion-notifications");
 
 const base = {
@@ -389,6 +402,70 @@ const cases: {
     },
   },
 ];
+
+describe("a notice of another computer's chat", () => {
+  const show = async (
+    change: { at?: number; kind?: "done" | "needs-you" } = {},
+    times = 1,
+  ) => {
+    startAgentCompletionNotifications({
+      canRevealChat: () => true,
+      deviceId: newDeviceId(),
+      revealChat: () => undefined,
+      whenOtherDevice: () => Promise.resolve(false),
+      whenPhone: () => Promise.resolve(false),
+    });
+    const each = electron.followed.get(
+      "the notices of the person's other computers",
+    );
+    const notice = {
+      at: Date.now(),
+      body: "No rain today.",
+      chat: ChatIdSchema.parse("weather"),
+      device: "dev_0THERC0M",
+      kind: "done",
+      scheduled: true,
+      title: "Weather",
+      ...change,
+    };
+    for (let time = 0; time < times; time += 1) {
+      await each?.([notice]);
+    }
+    return electron.shown;
+  };
+  beforeEach(() => {
+    electron.shown = [];
+    electron.inFront = false;
+    electron.idleState = "active";
+    electron.mode = "unfocused";
+  });
+
+  it("shows once, however often the file is read", async () => {
+    expect(await show({}, 3)).toEqual(["Weather: No rain today."]);
+  });
+
+  it("shows a scheduled run's with the app in front", async () => {
+    electron.inFront = true;
+    expect(await show()).toEqual(["Weather: No rain today."]);
+  });
+
+  it("stays quiet where they are not using this computer", async () => {
+    electron.idleState = "locked";
+    expect(await show()).toEqual([]);
+  });
+
+  it("stays quiet about one from before the app started", async () => {
+    expect(await show({ at: Date.now() - 60_000 })).toEqual([]);
+  });
+
+  it("shows only a chat that needs them where the setting says so", async () => {
+    electron.mode = "needs-you";
+    expect(await show()).toEqual([]);
+    expect(await show({ kind: "needs-you" })).toEqual([
+      "Weather: No rain today.",
+    ]);
+  });
+});
 
 describe("shouldShowAgentCompletionNotification", () => {
   it.each(cases)("returns $expected for $input", ({ expected, input }) => {

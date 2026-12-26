@@ -422,6 +422,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.devices.inUseElsewhere` | call |
 | `workspace.devices.live` | stream |
 | `workspace.devices.notices` | stream |
+| `workspace.devices.phoneInUse` | call |
 | `workspace.devices.running` | stream |
 | `workspace.dismissals.live.list` | stream |
 | `workspace.dismissals.set` | call |

@@ -18,9 +18,10 @@ A computer whose `status.json` says `showsNotices` shows what the others' chats 
 
 Only once another device uses the workspace; until then nothing is held or saved. `phoneNoticeStep` then answers send, elsewhere, hold or drop, from what is known at that moment, and is asked again every 15 seconds while anything is held:
 
-- **Sent from the phone:** told at once.
+- **Sent from the phone:** told at once, wherever they are at a computer, unless a phone or iPad is open (below).
 - **At this computer:** held, since its own notification told them. It counts as in use while it is unlocked with a key or the pointer moved in the last two minutes.
 - **At another:** shown there, once, and held from the phone. A computer says it is in use in `inUse` in its `status.json`, which can be a minute behind.
+- **On a phone or an iPad:** held while the app is open in front of them on one and another of theirs could be told, since Apple sends a notice to all of them. Each says so in its own `in-use.json` ([`in-use-file.ts`](../../packages/workspace/src/lib/records/in-use-file.ts)): as the app comes to the front, every minute it stays there, and as it leaves. That took 4 to 21 seconds to reach a computer in six measured requests, so a notice can still get through just after the app is opened. A file that says so and is over three minutes old no longer counts. With only one phone nothing is held, since the app shows no notification while it is open.
 - **Away from all of them:** sent, or held where the workspace has no phone.
 - **Seen:** dropped. The chat stayed unread and no longer is, on whichever device, or it lost its mark within a second, since it was on screen, and the computer was used after it finished.
 - **Old:** a finished chat is news to the phone for twelve minutes, ten in which they may leave the computer that told them and the two it takes to count as away, and is dropped after that: its unread mark says it from then on, and a notification an hour late reads as something that just happened. A question waits until it is answered or read.

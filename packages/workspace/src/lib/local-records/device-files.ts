@@ -5,6 +5,7 @@ import { DEVICE_FILE_NAME } from "../records/device-file";
 import { DEVICE_MODELS_FILE_NAME } from "../records/device-models-file";
 import { DEVICE_NOTICES_FILE_NAME } from "../records/device-notices-file";
 import { DEVICE_STATUS_FILE_NAME } from "../records/device-status-file";
+import { IN_USE_FILE_NAME } from "../records/in-use-file";
 import { SYNCED_DOMAINS, type SyncedDomain } from "../synced-store/domains";
 import {
   isSyncedFileName,
@@ -78,6 +79,8 @@ export const DEVICES_KINDS: readonly CopiedKind[] = [
   wholeKind(DEVICE_MODELS_FILE_NAME),
   // What its chats tell the person, shown by the computer they are using.
   wholeKind(DEVICE_NOTICES_FILE_NAME),
+  // Whether a phone or an iPad has the app open, read by every computer.
+  wholeKind(IN_USE_FILE_NAME),
   // Read only by a phone.
   wholeKind(CHAT_LIST_FILE_NAME, true),
 ];

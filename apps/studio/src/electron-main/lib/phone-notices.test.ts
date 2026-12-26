@@ -13,6 +13,7 @@ const AWAY: Whereabouts = {
   idleSeconds: 600,
   inUseElsewhere: false,
   locked: false,
+  phoneInUse: false,
 };
 const HERE: Whereabouts = { ...AWAY, idleSeconds: 5 };
 
@@ -49,6 +50,26 @@ describe("phoneNoticeStep", () => {
       "they sent it from the phone and are here",
       { fromPhone: true, whereabouts: HERE },
       "send",
+    ],
+    [
+      "they have the app open on one of their phones",
+      { whereabouts: { ...AWAY, phoneInUse: true } },
+      "hold",
+    ],
+    [
+      "they sent it from a phone and have the app open on one",
+      { fromPhone: true, whereabouts: { ...AWAY, phoneInUse: true } },
+      "hold",
+    ],
+    [
+      "a computer shows it and a phone is open too",
+      { whereabouts: { ...AWAY, inUseElsewhere: true, phoneInUse: true } },
+      "elsewhere",
+    ],
+    [
+      "they sent it from a phone and have read it since",
+      { fromPhone: true, standing: { open: false, unread: false } },
+      "drop",
     ],
     ["it was read", { standing: { open: false, unread: false } }, "drop"],
     [
@@ -140,6 +161,26 @@ describe("createPhoneNotices", () => {
     expect(saved).toEqual([]);
     place = AWAY;
     await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(saved.map(({ title }) => title)).toEqual(["trip"]);
+  });
+
+  it("never tells of a chat read on the iPad between two looks", async () => {
+    place = { ...AWAY, phoneInUse: true };
+    await create().offer(news("trip"), { fromPhone: true });
+    await vi.advanceTimersByTimeAsync(5000);
+    standings.set("trip", { open: false, unread: false });
+    place = AWAY;
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(saved).toEqual([]);
+  });
+
+  it("tells the phone of a chat left unread on the iPad", async () => {
+    place = { ...AWAY, phoneInUse: true };
+    await create().offer(news("trip"), { fromPhone: true });
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(saved).toEqual([]);
+    place = AWAY;
+    await vi.advanceTimersByTimeAsync(MINUTE);
     expect(saved.map(({ title }) => title)).toEqual(["trip"]);
   });
 

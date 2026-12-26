@@ -501,11 +501,19 @@ export function startAgentCompletionNotifications({
         ),
       unread: (await chatOf(id))?.unread === true,
     }),
-    whereabouts: async () => ({
-      idleSeconds: powerMonitor.getSystemIdleTime(),
-      inUseElsewhere: await hostClient().workspace.devices.inUseElsewhere(),
-      locked: powerMonitor.getSystemIdleState(1) === "locked",
-    }),
+    whereabouts: async () => {
+      const { devices } = hostClient().workspace;
+      const [inUseElsewhere, phoneInUse] = await Promise.all([
+        devices.inUseElsewhere(),
+        devices.phoneInUse(),
+      ]);
+      return {
+        idleSeconds: powerMonitor.getSystemIdleTime(),
+        inUseElsewhere,
+        locked: powerMonitor.getSystemIdleState(1) === "locked",
+        phoneInUse,
+      };
+    },
   });
   /** The cards their other devices were told of, as `offered` is for this computer. */
   const toldAway = new Set<string>();

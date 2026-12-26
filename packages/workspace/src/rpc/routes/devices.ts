@@ -14,6 +14,7 @@ import {
   noticesFromOtherDevices,
 } from "../../lib/records/device-notices-file";
 import { DEVICE_STATUS_FILE_NAME } from "../../lib/records/device-status-file";
+import { isPhoneInUse } from "../../lib/records/in-use-file";
 import { listWorkspaceDevices } from "../../lib/records/workspace-devices";
 import { watchDevices } from "../../lib/synced-store/watch-devices";
 import { ChatIdSchema } from "../../schemas/chat-id";
@@ -216,4 +217,20 @@ const inUseElsewhere = base.output(z.boolean()).handler(async () => {
   );
 });
 
-export const devices = { inUseElsewhere, live, notices, running };
+/**
+ * Whether the person has the app open on a phone or an iPad while another of
+ * theirs could be told (`in-use-file.ts`).
+ */
+const phoneInUse = base
+  .output(z.boolean())
+  .handler(() =>
+    isPhoneInUse({ devicesDir: runningDevicesFolder().devicesDir }),
+  );
+
+export const devices = {
+  inUseElsewhere,
+  live,
+  notices,
+  phoneInUse,
+  running,
+};

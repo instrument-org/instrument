@@ -47,13 +47,15 @@ export type ChatStanding = {
   unread: boolean;
 };
 
-/** Where the person is, as far as their computers know. */
+/** Where the person is, as far as their devices say. */
 export type Whereabouts = {
   /** Seconds since a key or the pointer moved on this computer. */
   idleSeconds: number;
   /** Whether another of their computers that shows this one's notices says they are using it (`status.json`). */
   inUseElsewhere: boolean;
   locked: boolean;
+  /** Whether they have the app open on a phone or an iPad while another of theirs could be told (`in-use.json`). */
+  phoneInUse: boolean;
 };
 
 /**
@@ -61,14 +63,16 @@ export type Whereabouts = {
  * person is using show it (`elsewhere`), hold it and look again, or drop it.
  * This computer's own notification is not this one's business.
  *
- * - A turn the person sent from their phone is told there at once.
  * - News they have seen is dropped: the chat stayed unread and no longer is,
  *   on whichever device, or it is not marked and this computer was used since.
  *   A chat on screen when it finished loses its mark at once, so with no one
  *   at the computer since, nobody saw it.
  * - A finished chat's is dropped once it is old (`DONE_IS_NEWS_MS`), wherever
  *   they are: the chat's unread mark says it from then on.
- * - Otherwise the phone is told once they are at none of their computers.
+ * - While they have the app open on one phone or iPad it waits, since a
+ *   notice goes to all of them.
+ * - Otherwise the phone is told once they are at none of their computers, or
+ *   at once for a turn they sent from it.
  */
 export function phoneNoticeStep({
   at,
@@ -77,7 +81,7 @@ export function phoneNoticeStep({
   now,
   standing,
   wasUnread,
-  whereabouts: { idleSeconds, inUseElsewhere, locked },
+  whereabouts: { idleSeconds, inUseElsewhere, locked, phoneInUse },
 }: {
   /** When the chat's news came, epoch milliseconds. */
   at: number;
@@ -92,20 +96,26 @@ export function phoneNoticeStep({
   if (kind === "needs-you" && !standing.open) {
     return "drop";
   }
-  if (fromPhone) {
+  if (!standing.unread && wasUnread) {
+    return "drop";
+  }
+  if (fromPhone && !phoneInUse) {
     return "send";
   }
   const usedSince = now - idleSeconds * 1000 > at;
-  if (!standing.unread && (wasUnread || usedSince)) {
+  if (!standing.unread && usedSince) {
     return "drop";
   }
   if (kind === "done" && now - at > DONE_IS_NEWS_MS) {
     return "drop";
   }
-  if (!locked && idleSeconds < AWAY_AFTER_SECONDS) {
+  if (!fromPhone && !locked && idleSeconds < AWAY_AFTER_SECONDS) {
     return "hold";
   }
-  return inUseElsewhere ? "elsewhere" : "send";
+  if (!fromPhone && inUseElsewhere) {
+    return "elsewhere";
+  }
+  return phoneInUse ? "hold" : "send";
 }
 
 /** Several finished chats as one notice, which opens no one chat. */
@@ -325,6 +335,9 @@ export function createPhoneNotices({
         wasUnread: false,
       });
       timer ??= setInterval(() => void lookNow(), LOOK_EVERY_MS).unref();
+      // Sees the unread mark standing before a phone can have read the chat,
+      // which the next look in turn could come too late for.
+      setTimeout(() => void lookNow(), MARK_STANDS_MS).unref();
       return lookNow();
     },
   };

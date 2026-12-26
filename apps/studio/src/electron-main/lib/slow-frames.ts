@@ -1,4 +1,5 @@
 import { type LayoutShifts, layoutShiftsLine } from "@/shared/layout-shifts";
+import { type SlowChatOpen, slowChatOpenLine } from "@/shared/slow-chat-open";
 import { type SlowFrames } from "@/shared/slow-frames";
 import {
   type SlowInteractions,
@@ -33,4 +34,9 @@ export function noteSlowInteractions(slow: SlowInteractions) {
 /** Logs one line for how a window's contents moved by themselves over one stretch. */
 export function noteLayoutShifts(moved: LayoutShifts) {
   log.info(layoutShiftsLine(moved));
+}
+
+/** Logs one line for a chat that was slow to come up in a window. */
+export function noteSlowChatOpen(open: SlowChatOpen) {
+  log.info(slowChatOpenLine(open));
 }

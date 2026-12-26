@@ -27,6 +27,7 @@ import { ProjectOffer } from "@/client/components/window/project-offer";
 import { ShellContext } from "@/client/components/window/shell-context";
 import { useStagedAskActions } from "@/client/components/window/staged-asks";
 import { projectCommand } from "@/client/lib/app-commands";
+import { useChatOpenStep } from "@/client/lib/slow-chat-opens";
 import { isLayerUp, keyboardPlace } from "@/client/lib/keyboard-place";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import {
@@ -558,6 +559,10 @@ export function ChatConversation({
   const messagesQuery = useTranscriptFeed({
     id,
     sessionId: selectedSessionId,
+  });
+  useChatOpenStep(id, "turns", {
+    isReached: messagesQuery.data !== undefined,
+    readAt: messagesQuery.dataUpdatedAt,
   });
   const { isAgentAlive, isAgentRunning, isChatAlive, isChatRunning, whenDone } =
     useAgentSessionStatus({

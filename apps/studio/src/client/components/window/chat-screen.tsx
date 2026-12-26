@@ -13,6 +13,7 @@ import { Spinner } from "@/client/components/ui/spinner";
 import { ChatAbsence } from "@/client/components/window/not-found";
 import { useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { ChatSessionProvider } from "@/client/hooks/use-chat-session";
+import { useChatOpenStep } from "@/client/lib/slow-chat-opens";
 import { createMessageOptions } from "@/client/lib/message-sends";
 import { rpcClient } from "@/client/rpc/client";
 import {
@@ -81,6 +82,7 @@ interface ChatScreenProps {
  * by the chat's id while the list does not have it.
  */
 export function ChatScreen(props: ChatScreenProps) {
+  useChatOpenStep(props.chatId, "mount");
   // The session as the chat list has it, which a chat already listed opens
   // on without a request.
   const { data: listedSessionId } = useQuery({
@@ -176,6 +178,11 @@ function ChatScreenOfRecord({
       input: { id: chatId },
     }),
   );
+  useChatOpenStep(chatId, "session");
+  useChatOpenStep(chatId, "details", {
+    isReached: info.data !== undefined,
+    readAt: info.dataUpdatedAt,
+  });
   // The chat as the list beside the tabs knows it, for the newest reply
   // that has landed, which is what marks it read below.
   const { data: chat } = useQuery({

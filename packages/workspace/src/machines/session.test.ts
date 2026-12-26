@@ -6,8 +6,8 @@ import {
 import { type AIGatewayModel } from "@instrument-org/ai-gateway";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
-import mockFs from "mock-fs";
 import { ok, ResultAsync } from "neverthrow";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { noop, pick } from "radashi";
 import {
@@ -55,6 +55,7 @@ import {
   createMockChatConfig,
   MOCK_WORKSPACE_DIRS,
 } from "../test/helpers/mock-chat-config";
+import { resetMockWorkspace } from "../test/helpers/mock-workspace-files";
 import { sessionToShorthand } from "../test/helpers/session-to-shorthand";
 import { type WhenDoneSend } from "../lib/chat/when-done";
 import {
@@ -106,7 +107,10 @@ function createManualModelStream() {
 }
 
 describe("sessionMachine", () => {
-  const chatFolder = "pj-test";
+  // A chat of each case's own: one case's last writes can land after it ends,
+  // and would be read back as the next one's messages.
+  let caseNumber = 0;
+  let chatFolder = "";
 
   /**
    * Runs the session as a chat's, where a question goes on a card; a task's
@@ -274,11 +278,7 @@ describe("sessionMachine", () => {
   });
 
   afterEach(async () => {
-    // The chat's records stay folded in memory for as long as anything holds
-    // the chat, so letting go of it is what keeps one case's messages out of
-    // the next, which all of them write into the same session.
     await chatRecords().close(ChatIdSchema.parse(chatFolder));
-    mockFs.restore();
     vi.restoreAllMocks();
   });
 
@@ -440,19 +440,16 @@ describe("sessionMachine", () => {
     return runTestMachine(result);
   }
 
-  beforeEach(() => {
-    mockFs({
-      [MOCK_WORKSPACE_DIRS.chats]: { [chatFolder]: {} },
-      [MOCK_WORKSPACE_DIRS.work]: {
-        [chatFolder]: {
-          "image.png": mockFs.load(
-            path.resolve(
-              import.meta.dirname,
-              "../../fixtures/assets/image.png",
-            ),
-          ),
-          "test.txt": "Hello, world!",
-        },
+  beforeEach(async () => {
+    caseNumber += 1;
+    chatFolder = `pj-test-${caseNumber}`;
+    await resetMockWorkspace({
+      [path.join(MOCK_WORKSPACE_DIRS.chats, chatFolder)]: {},
+      [path.join(MOCK_WORKSPACE_DIRS.work, chatFolder)]: {
+        "image.png": await fs.readFile(
+          path.resolve(import.meta.dirname, "../../fixtures/assets/image.png"),
+        ),
+        "test.txt": "Hello, world!",
       },
     });
   });
@@ -1150,13 +1147,43 @@ describe("sessionMachine", () => {
   });
 
   it("retries a request that times out, each attempt cut off for the timeout", async () => {
+    const clock = new SimulatedClock();
     const chunkTimeoutMs = 200;
-    const session = await createAndRunTestMachine({
+    let asked = 0;
+    const result = await createActorAndTask({
+      actorOptions: { clock },
+      aiSDKModel: new MockLanguageModelV4({
+        doStream: () => {
+          asked += 1;
+          const chunks = asked === 3 ? readFileChunks : finishChunks;
+          return Promise.resolve({
+            rawCall: { rawPrompt: null, rawSettings: {} },
+            stream:
+              asked <= 2
+                ? createManualModelStream().stream
+                : simulateReadableStream<Part>({
+                    chunks: [...chunks, streamFinishChunk],
+                  }),
+          });
+        },
+      }),
       baseLLMRetryDelayMs: 0,
-      chunkSets: [readFileChunks, readFileChunks, readFileChunks, finishChunks],
-      initialChunkDelaysMs: [chunkTimeoutMs * 2, chunkTimeoutMs * 2, 1, 1],
       llmRequestChunkTimeoutMs: chunkTimeoutMs,
     });
+    result.actor.start();
+    for (const attempt of [1, 2]) {
+      await vi.waitFor(() => {
+        // Lets the retry's delay of nothing pass.
+        clock.increment(0);
+        expect(asked).toBe(attempt);
+      });
+      clock.increment(chunkTimeoutMs);
+    }
+    await vi.waitFor(() => {
+      clock.increment(0);
+      expect(asked).toBeGreaterThanOrEqual(3);
+    });
+    const session = await runTestMachine(result);
     // Cut off by its request timing out, which nobody asked for.
     expect(abortReasons(session)).toEqual(["timeout", "timeout"]);
 

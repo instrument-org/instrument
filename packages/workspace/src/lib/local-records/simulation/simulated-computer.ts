@@ -637,8 +637,15 @@ export class SimulatedComputer {
       onError: this.#onError,
       watch: false,
     });
+    const opening = this.#purgedStore;
+    // Opened again by the next removal where it could not be, as `heldStore` does.
+    opening.catch(() => {
+      if (this.#purgedStore === opening) {
+        this.#purgedStore = undefined;
+      }
+    });
     await (
-      await this.#purgedStore
+      await opening
     ).apply([
       {
         key: purgedKey(chat, this.device),
@@ -679,16 +686,14 @@ export class SimulatedComputer {
       doneLeavingOut: (name) => {
         this.#leftOut.delete(name);
       },
-      filesToSettle: () => Promise.resolve({ choice: "trash", files: [] }),
       forget: () => Promise.resolve(),
-      forgetFilesChoice: () => undefined,
       forgetSessions: () => undefined,
       leaveOut: (name) => {
         this.#leftOut.add(name);
         this.#deleted.delete(ChatIdSchema.parse(name));
       },
+      onRemoved: () => Promise.resolve(),
       refuse: (chat) => records.refuse(chat),
-      settleFile: () => Promise.resolve(),
       toTrash: () => Promise.reject(new Error("A round trashes nothing")),
       workFoldersDir: this.workFoldersDir,
     };

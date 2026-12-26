@@ -20,6 +20,16 @@
  * - A delete by a mark cut short before its `archived` line is finished as the
  *   app next starts, unless the chat was moved aside just then. It is finished
  *   at the start after that.
+ * - A rename on one computer around a delete on the other can be on one of
+ *   them alone once the chat is back, and a move or a put back that meets a
+ *   file being written can join its lines midway, which the app reports and
+ *   passes over.
+ * - A copier that ends as it takes a chat in, before it notes that it has it,
+ *   never learns that the other computer then moved the chat to its Trash, so
+ *   the chat stays on the one computer.
+ * - A chat purged by one computer and then put back from an older build's
+ *   Trash is on that computer alone: that build writes no `putBack`, and the
+ *   other removes each copy of what the purge had read.
  */
 
 /** Something wrong with a chat once all is quiet. */
@@ -33,17 +43,19 @@ export interface Problem {
   what: string;
 }
 
-/** Whether what an app reported is a file it found gone as its chat was moved aside. */
+/** Whether what an app reported is a file it found gone as its chat was moved aside, or one whose lines met midway as the chat was moved or put back. */
 export function isOfChatMovedAside(
   error: unknown,
   trashed: ReadonlySet<string>,
 ): boolean {
-  return (
-    error instanceof Error &&
-    "code" in error &&
-    error.code === "ENOENT" &&
-    [...trashed].some((chat) => error.message.includes(chat))
-  );
+  if (!(error instanceof Error)) {
+    return false;
+  }
+  return "code" in error && error.code === "ENOENT"
+    ? [...trashed].some((chat) => error.message.includes(chat))
+    : trashed.size > 0 &&
+        // oxlint-disable-next-line studio/no-word-matching -- the reader's own report, which has no code
+        error.message.includes("begins inside a record");
 }
 
 export function isKnownTrashRace(

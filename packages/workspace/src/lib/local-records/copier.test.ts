@@ -2073,6 +2073,14 @@ describe("a chat being removed for good", () => {
     expect(read(dataDir("chats", CHAT, theirs))).toBe(theirLine + newer);
     expect(read(dataDir("chats", CHAT, own))).toBe(logLine(0));
   });
+
+  it("goes where another computer purged it and this one's own purges are half a line a crash left", async () => {
+    write(dataDir("chats", CHAT, theirs), theirLine);
+    const { client } = copierAndClient();
+    await client.settled();
+    write(path.join(local().devicesDir, DEVICE_A, "purged.jsonl"), '{"t":"s');
+    expect(await client.removeForGood(CHAT)).toBe("gone");
+  });
 });
 
 describe("another device's lines while no window is in front", () => {

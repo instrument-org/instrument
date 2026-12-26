@@ -114,7 +114,7 @@ export function unreadOfGone({
 }
 
 /** The messages on a line whose number another line has, in a copy of the same log. */
-function sharingNumbers(dir: string): Set<string> {
+export function sharingNumbers(dir: string): Set<string> {
   const byNumber = group(
     recordsUnder(dir),
     ({ log, record }) => `${log} ${record.seq}`,

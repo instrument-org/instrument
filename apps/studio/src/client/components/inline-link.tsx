@@ -33,7 +33,6 @@ import { osConventionsFor } from "@/shared/os-conventions";
 import { type InstrumentLink, instrumentLinkOf } from "@instrument-org/shared";
 import { AppWindowIcon } from "@phosphor-icons/react/AppWindow";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
-import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { CubeIcon } from "@phosphor-icons/react/Cube";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/EnvelopeSimple";
 import { FadersHorizontalIcon } from "@phosphor-icons/react/FadersHorizontal";
@@ -61,12 +60,14 @@ import { LinkedTabsContext } from "./transcript/linked-tabs-context";
 import { AccountIcon } from "./window/account-mark";
 import { AppIcon } from "./window/app-icon";
 import { appTabsAtom } from "./window/app-tabs";
+import { ChatGlyph } from "./window/chat-glyph";
 import { ProjectMark } from "./window/project-mark";
 import { useProjectsById } from "./window/projects-by-id";
 import { namesService, useAppsBySlug } from "./window/apps-by-slug";
 import { contentOfAddress, useContentDrag } from "./window/drag/content-drag";
 import { closedTabsOf } from "@/shared/window/closed-entry";
 import { tabNamed } from "@/shared/window/tab-model";
+import { chatOfHref } from "@/shared/window/window-href";
 import { windowTabsAtom } from "./window/window-tabs";
 import { InstrumentGlyph } from "./wordmark";
 import { UNBROKEN_LABEL_MAX } from "./reply-blocks/rehype-unbroken-inline";
@@ -706,7 +707,12 @@ export function AppLinkIcon({
       );
     }
     case "chat": {
-      return <ChatCircleIcon className={INLINE_CHIP_ICON_CLASS_NAME} />;
+      return (
+        <ChatGlyph
+          chat={chatOfHref(link.href)}
+          className={INLINE_CHIP_ICON_CLASS_NAME}
+        />
+      );
     }
     case "memory": {
       return <FingerprintIcon className={INLINE_CHIP_ICON_CLASS_NAME} />;

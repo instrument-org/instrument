@@ -1,5 +1,4 @@
 import { hasRunLeft } from "@/client/lib/schedule-times";
-import { type ChatId } from "@instrument-org/workspace/client";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { GitBranchIcon } from "@phosphor-icons/react/GitBranch";
@@ -53,7 +52,7 @@ export function ChatGlyph({
   chat,
   className,
 }: {
-  chat: ChatId | undefined;
+  chat: string | undefined;
   className?: string;
 }) {
   const { data: listed } = useQuery({

@@ -1266,6 +1266,25 @@ describe("a file that is not as the chat was folded from", () => {
     expect((await service.read(CHAT)).chat).toEqual(await onDisk());
   });
 
+  it("reads its own log again once a folder moved aside under a write is back", async () => {
+    const { service } = records;
+    await service.setting(CHAT, SESSION, { field: "unread", value: null });
+    await service.close(CHAT);
+    await sent(service, 1);
+    const dir = records.dirOf(CHAT);
+    await fs.rename(dir, `${dir}.aside`);
+    // Makes the folder again, and folds the chat from it with no log there.
+    await service.setting(CHAT, SESSION, { field: "starred", value: true });
+    expect((await service.read(CHAT)).chat.sessions).toEqual([]);
+    await fs.rename(path.join(`${dir}.aside`, LOG), path.join(dir, LOG));
+    await fromElsewhere(2);
+    await service.catchUp(CHAT);
+
+    expect(ids((await read()).messages)).toEqual([1, 2].map(messageId));
+    await sent(service, 3);
+    expect((await service.read(CHAT)).chat).toEqual(await onDisk());
+  });
+
   it("begins another log where one was made with no header in it", async () => {
     const { service } = records;
     await sent(service, 1);

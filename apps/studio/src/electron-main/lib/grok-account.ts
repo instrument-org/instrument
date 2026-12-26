@@ -683,6 +683,11 @@ export async function signInWithGrok({
           ),
         );
       } catch (error) {
+        // A request that never reached xAI (`fetch` rejects with a TypeError)
+        // says nothing about the code, so the wait goes on until it expires.
+        if (error instanceof TypeError) {
+          continue;
+        }
         if (!(error instanceof TokenError)) {
           throw error;
         }

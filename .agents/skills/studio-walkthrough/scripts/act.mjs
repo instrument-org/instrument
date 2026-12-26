@@ -30,12 +30,17 @@ function jitter(seed) {
 }
 
 /**
+ * `viewport` is the window's size. The recording is of its page, which the
+ * app's UI zoom makes smaller (826 px across at 1.5 in a 1240 px window), so
+ * `act.viewport`, every box and the replay are in the page's px.
  * `pixels`: keep the app window's own pixels beside the recording (on unless
  * WALKTHROUGH_PIXELS=0), which shows the in-app browser's pages the DOM
  * recording cannot see.
  */
-export async function createAct(app, { out, viewport, pixels = process.env.WALKTHROUGH_PIXELS !== "0" }) {
+export async function createAct(app, { out, viewport: size, pixels = process.env.WALKTHROUGH_PIXELS !== "0" }) {
   const { cdp } = app;
+  const uiZoomNow = await app.eval(APP_ZOOM);
+  const viewport = { h: Math.floor(size.h / uiZoomNow), w: Math.floor(size.w / uiZoomNow) };
   mkdirSync(path.join(out, "stills"), { recursive: true });
   const events = [];
   // The app window's own pixels, web pages included, a frame each time it
@@ -119,6 +124,7 @@ export async function createAct(app, { out, viewport, pixels = process.env.WALKT
     events,
     script,
     evaluate,
+    viewport,
 
     /** Loads the capture and the page helpers, and dresses the app for showing. */
     /** `rootCrumb`: the workspace folder's name, above which the address bar is hidden. */
@@ -145,9 +151,7 @@ export async function createAct(app, { out, viewport, pixels = process.env.WALKT
       await evaluate("window.__walkthrough.start()");
       recording = true;
       startedAt = Date.now();
-      // The app's own UI zoom, which scales its text before any camera does.
-      const appZoom = await evaluate(APP_ZOOM);
-      note({ kind: "begin", viewport, pointer: pos, appZoom, ...meta });
+      note({ kind: "begin", viewport, pointer: pos, ...meta });
       await mouse("mouseMoved", pos.x, pos.y);
     },
 
@@ -190,7 +194,7 @@ export async function createAct(app, { out, viewport, pixels = process.env.WALKT
     /**
      * Pushes the camera in on a target's box (or a list of them), or back out
      * with null. A target may be a box itself, `{ x, y, w, h }` or
-     * `{ box: { x, y, w, h } }`, in the window's pixels. `tight` frames the box edge to edge, with no
+     * `{ box: { x, y, w, h } }`, in the page's px. `tight` frames the box edge to edge, with no
      * margin around it.
      */
     async camera(targets, { ms = 1100, tight = false, zoom } = {}) {
@@ -374,7 +378,7 @@ export async function createAct(app, { out, viewport, pixels = process.env.WALKT
   return act;
 }
 
-const APP_ZOOM = `parseFloat([...document.querySelectorAll("[style]")].find((e) => e.style.getPropertyValue("--app-zoom"))?.style.getPropertyValue("--app-zoom")) || 1`;
+const APP_ZOOM = `parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1`;
 
 /**
  * Sets the app's UI zoom with its own zoom chords, a rung of its ladder at a
@@ -430,7 +434,7 @@ export async function recordClip(
   // the window's foot: measure only once it has.
   await sleep(600);
   const closeBox = typeof close === "function" ? await close(act) : close;
-  await act.move(pointer ?? { x: viewport.w - 4, y: viewport.h - 4 }, { ms: 1 });
+  await act.move(pointer ?? { x: act.viewport.w - 4, y: act.viewport.h - 4 }, { ms: 1 });
   if (wide) await act.camera(wide, { ms: 1 });
   await act.begin({ title, build: args.build });
   try {

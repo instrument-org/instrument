@@ -27,6 +27,8 @@ export const STORE_WRITE_DELAY_MS = 250;
 type Waiting = {
   /** Whether a write of it is on its way. */
   isWriting: boolean;
+  /** Settles once `serialize` can answer it. */
+  prepared: Promise<void> | undefined;
   /** The file's text for it, through the store's serialize. */
   serialize: () => string;
   value: Record<string, unknown>;
@@ -112,6 +114,7 @@ async function writeLater(
   entry: Waiting,
   isLatest: () => boolean,
 ): Promise<boolean> {
+  await entry.prepared;
   const text = entry.serialize();
   const temporary = temporaryOf(file);
   await fs.promises.mkdir(path.dirname(file), { recursive: true });
@@ -183,6 +186,7 @@ export default class Store<
   declare private last: undefined | { stamp: string | undefined; value: T };
   /** The store's serialize, set once conf has opened the file. */
   declare private readonly serialize: ((value: T) => string) | undefined;
+  declare private readonly prepare: ((value: T) => Promise<void>) | undefined;
 
   /**
    * Takes only the options a later write keeps to: conf's own encryption,
@@ -198,9 +202,14 @@ export default class Store<
       | "fileExtension"
       | "name"
       | "serialize"
-    >,
+    > & {
+      /** What `serialize` needs done first and can't wait for, started as a value is set. */
+      prepare?: (value: T) => Promise<void>;
+    },
   ) {
-    super(options);
+    const { prepare, ...stored } = options;
+    super(stored);
+    this.prepare = prepare;
     this.serialize = options.serialize ?? confSerialize;
   }
 
@@ -236,6 +245,7 @@ export default class Store<
     const { serialize } = this;
     waiting.set(this.path, {
       isWriting: false,
+      prepared: this.prepare?.(kept),
       serialize: () => serialize(kept),
       value: kept,
       writeNow: () => {

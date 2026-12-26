@@ -3,6 +3,8 @@ import { safeStorage } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 
+import { hasKeyring } from "./keyring";
+
 /**
  * How every key store in a workspace's `keys/` folder is written: plain JSON
  * in a development run, and JSON encrypted with this computer's key
@@ -26,15 +28,93 @@ export function keyFileName(name: string): string {
   return `${name}.${KEY_FILE_EXTENSION}`;
 }
 
-/** The JSON a key file holds. Throws when it can't be decrypted. */
+// safeStorage encrypts and decrypts asynchronously, and a store reads and
+// writes its file synchronously, at the process's exit too. So the key files
+// are decrypted as the app starts (`openKeyring`), and a value is encrypted as
+// soon as it is set (`keyFileWriter`): what follows are the texts already
+// through safeStorage, by what they came from.
+
+/** The JSON of each encrypted text, or undefined for one that can't be decrypted. */
+const opened = new Map<string, string | undefined>();
+/** The encrypted text of each JSON a store is to write. */
+const sealed = new Map<string, string>();
+let isKeyringOpen = is.dev;
+
+/**
+ * Asks this computer for the key the key files are encrypted with, which may
+ * have a Mac ask the person, and decrypts `files`, so the stores on them can
+ * be read. Says whether there is a keyring. A file that is missing or can't be
+ * read is left to its store.
+ */
+export async function openKeyring(
+  files: readonly string[] = [],
+): Promise<boolean> {
+  if (is.dev) {
+    return true;
+  }
+  if (!(await hasKeyring())) {
+    return false;
+  }
+  await Promise.all(
+    files.map(async (file) => {
+      const text = await fs.promises
+        .readFile(file, "utf8")
+        // oxlint-disable-next-line studio/no-read-error-as-missing -- nothing is answered or written from here: the store on the file reads it itself, and fails as it does
+        .catch(() => undefined);
+      if (text !== undefined) {
+        await openText(text);
+      }
+    }),
+  );
+  isKeyringOpen = true;
+  return true;
+}
+
+async function openText(text: string): Promise<void> {
+  if (text === "" || opened.has(text)) {
+    return;
+  }
+  opened.set(text, await readSealed(text).catch(() => undefined));
+}
+
+/** The JSON an encrypted text holds. Rejects when it can't be decrypted. */
+export async function readSealed(text: string): Promise<string> {
+  if (is.dev) {
+    return text;
+  }
+  const { result } = await safeStorage.decryptStringAsync(
+    Buffer.from(text, "base64"),
+  );
+  return result;
+}
+
+/** `json` encrypted, or undefined where there is no keyring to encrypt with (a Linux desktop without one, or CI). */
+export async function seal(json: string): Promise<string | undefined> {
+  if (is.dev) {
+    return json;
+  }
+  if (!isKeyringOpen) {
+    return undefined;
+  }
+  return (await safeStorage.encryptStringAsync(json)).toString("base64");
+}
+
+/**
+ * The JSON a key file's text holds, from what is decrypted already. Throws
+ * for a text that can't be decrypted or that this launch hasn't.
+ */
 export function decodeKeyFile(value: string): string {
   if (is.dev) {
     return value;
   }
-  if (!safeStorage.isEncryptionAvailable()) {
+  if (!isKeyringOpen) {
     throw new Error("Encryption is not available");
   }
-  return safeStorage.decryptString(Buffer.from(value, "base64"));
+  const json = opened.get(value);
+  if (json === undefined) {
+    throw new Error("The key file can't be decrypted");
+  }
+  return json;
 }
 
 /** What the person is told when a key or sign-in can't be kept. */
@@ -43,7 +123,7 @@ export const KEYS_NOT_SAVABLE =
 
 /** Whether there is a keyring to encrypt a key file with. */
 export function canSaveKeys(): boolean {
-  return is.dev || safeStorage.isEncryptionAvailable();
+  return isKeyringOpen;
 }
 
 /**
@@ -75,30 +155,17 @@ export function requireSavableKeys({
 }
 
 /**
- * A key file holding `json`, or undefined where there is no keyring to
- * encrypt with (a Linux desktop without one, or CI).
- */
-export function encodeKeyFile(json: string): string | undefined {
-  if (is.dev) {
-    return json;
-  }
-  if (!safeStorage.isEncryptionAvailable()) {
-    return undefined;
-  }
-  return safeStorage.encryptString(json).toString("base64");
-}
-
-/**
- * A key store's `serialize`. Where there is no keyring to encrypt with (a
- * Linux desktop without one, or a launch its keyring was not reachable in),
- * it answers what the file in `dir` already holds, so the write the store
+ * A key store's `serialize`, and the `prepare` that encrypts a value as it is
+ * set, for `serialize` to answer. Where there is nothing encrypted (a Linux
+ * desktop without a keyring, or a launch its keyring was not reachable in),
+ * `serialize` answers what the file in `dir` already holds, so the write the store
  * makes puts back the same bytes: a file encrypted on a launch that had the
  * keyring is still there, whole, on the next one that does. Nothing where
  * there is no file yet, since the store writes its defaults on the first
  * read at boot and throwing there would keep the app from opening. What was
  * being saved lasts until the app quits.
  */
-export function keyFileSerializer({
+export function keyFileWriter({
   dir,
   log,
   name,
@@ -108,14 +175,55 @@ export function keyFileSerializer({
   log: { error: (...data: unknown[]) => void };
   /** The store's name, one of `KEY_STORE_NAMES`. */
   name: string;
-}): (value: unknown) => string {
-  return (value) => {
-    const encoded = encodeKeyFile(JSON.stringify(value));
+}): {
+  prepare: (value: unknown) => Promise<void>;
+  serialize: (value: unknown) => string;
+} {
+  // This store's latest encrypted values, the last of them in its file or on
+  // its way there. Older ones are dropped, so a token renewed every hour
+  // leaves nothing behind.
+  const recent: { json: string; text: string }[] = [];
+  const prepare = async (value: unknown) => {
+    const json = JSON.stringify(value);
+    if (is.dev) {
+      return;
+    }
+    let text = sealed.get(json);
+    if (text === undefined) {
+      try {
+        text = await seal(json);
+      } catch (error) {
+        log.error(`Could not encrypt the key store ${name}`, error);
+      }
+      if (text === undefined) {
+        return;
+      }
+      sealed.set(json, text);
+      opened.set(text, json);
+    }
+    // One set again is the latest again, not the next to be dropped.
+    const again = recent.findIndex((each) => each.json === json);
+    if (again !== -1) {
+      recent.splice(again, 1);
+    }
+    recent.push({ json, text });
+    const dropped = recent.length > KEPT_VALUES ? recent.shift() : undefined;
+    if (dropped) {
+      sealed.delete(dropped.json);
+      opened.delete(dropped.text);
+    }
+  };
+  const serialize = (value: unknown) => {
+    const json = JSON.stringify(value);
+    const encoded = is.dev ? json : sealed.get(json);
     if (encoded !== undefined) {
       setAsideUndecodable(path.join(dir(), keyFileName(name)), log);
       return encoded;
     }
-    log.error("Encryption is not available");
+    // A store opening its file writes its defaults before anything is set.
+    if (!isKeyringOpen) {
+      log.error("Encryption is not available");
+    }
     try {
       // oxlint-disable-next-line studio/no-sync-content-read -- a store's serialize is synchronous, and the keys folder is in this computer's machine folder, never a synced one
       return fs.readFileSync(path.join(dir(), keyFileName(name)), "utf8");
@@ -133,7 +241,11 @@ export function keyFileSerializer({
       throw error;
     }
   };
+  return { prepare, serialize };
 }
+
+/** How many of a store's values stay encrypted in memory: more than are ever waiting on one write. */
+const KEPT_VALUES = 8;
 
 /**
  * Copies `file` to `<file>.unreadable-<ms>` when it holds something this
@@ -199,15 +311,16 @@ export function keyFileDeserializer<T>({
 }): (value: string) => T {
   let unreadable: string | undefined;
   return (value) => {
-    if (value === unreadable) {
+    // An empty file is a store that has had nothing set.
+    if (value === unreadable || (value === "" && isKeyringOpen)) {
       return fallback();
     }
     try {
       return parse(JSON.parse(decodeKeyFile(value)));
     } catch (error) {
-      // Before the app is ready no file can be decrypted, so only a failure
-      // with encryption available says the file itself is unreadable.
-      if (is.dev || safeStorage.isEncryptionAvailable()) {
+      // Until the keyring is open no file can be decrypted, so only a failure
+      // with it open says the file itself is unreadable.
+      if (isKeyringOpen) {
         unreadable = value;
       }
       log.error(
@@ -215,6 +328,43 @@ export function keyFileDeserializer<T>({
         error,
       );
       return fallback();
+    }
+  };
+}
+
+/**
+ * Writes an encrypted file that has no store. The last call wins: one still
+ * being encrypted when another starts writes nothing. Undefined removes the
+ * file, at once. Answers whether the file is as asked; with no keyring it is
+ * left as it is.
+ */
+export function sealedFile(): (
+  file: string,
+  json: string | undefined,
+) => Promise<boolean> {
+  let latest = 0;
+  return async (file, json) => {
+    latest += 1;
+    const write = latest;
+    if (json === undefined) {
+      fs.rmSync(file, { force: true });
+      return true;
+    }
+    const text = await seal(json);
+    if (text === undefined || write !== latest) {
+      return false;
+    }
+    const temporary = `${file}.${String(process.pid)}.${String(write)}.tmp`;
+    await fs.promises.mkdir(path.dirname(file), { recursive: true });
+    try {
+      await fs.promises.writeFile(temporary, text, { mode: 0o600 });
+      if (write !== latest) {
+        return false;
+      }
+      fs.renameSync(temporary, file);
+      return true;
+    } finally {
+      await fs.promises.rm(temporary, { force: true });
     }
   };
 }

@@ -7,6 +7,8 @@ import {
 } from "@instrument-org/workspace/electron";
 import { type HandlerDetails, type WebContents } from "electron";
 import { EventEmitter } from "node:events";
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { registerExtensionTab } from "./extensions";
@@ -70,7 +72,16 @@ vi.mock("../lib/key-file", () => ({
   KEY_FILE_EXTENSION: "json",
   canSaveKeys: () => true,
   decodeKeyFile: (value: string) => value,
-  encodeKeyFile: (json: string) => json,
+  readSealed: (text: string) => Promise.resolve(text),
+  sealedFile: () => (file: string, json: string | undefined) => {
+    if (json === undefined) {
+      fs.rmSync(file, { force: true });
+    } else {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, json);
+    }
+    return Promise.resolve(true);
+  },
 }));
 vi.mock("./extensions", () => ({
   registerExtensionTab: vi.fn(() => () => {}),
@@ -81,11 +92,7 @@ vi.mock("./extensions", () => ({
 vi.mock("../windows/on-screen", () => ({ isDrivenInstance: () => false }));
 // The tabs' histories kept for the next launch, in a folder of the run's own.
 vi.mock("@/electron-main/lib/get-workspace-folder", async () => {
-  const [fs, os, path] = await Promise.all([
-    import("node:fs"),
-    import("node:os"),
-    import("node:path"),
-  ]);
+  const os = await import("node:os");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "manager-browser-"));
   return { workspaceBrowserDir: () => dir, workspaceWindowDir: () => dir };
 });

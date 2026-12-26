@@ -3136,7 +3136,7 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       try {
         savedHistories.writeNow(historiesToSave());
-        keptSessionStorage.writeNow(sessionStorageToSave());
+        void keptSessionStorage.writeNow(sessionStorageToSave());
       } catch (error) {
         log.warn(`quit: could not save the tabs' histories: ${String(error)}`);
       }
@@ -3152,7 +3152,7 @@ function createBrowserViewManager(): BrowserViewManager {
         }),
       );
       keptSessionStorage.forgetOrigins(isForgotten);
-      keptSessionStorage.writeNow(sessionStorageToSave());
+      await keptSessionStorage.writeNow(sessionStorageToSave());
     },
     closePagesForQuit: async () => {
       // A popup left in a window of its own has no entry, and closes too.
@@ -3174,7 +3174,7 @@ function createBrowserViewManager(): BrowserViewManager {
       await Promise.all(
         live.map(({ targetId }) => readSessionStorageOf(targetId)),
       );
-      keptSessionStorage.writeNow(sessionStorageToSave());
+      await keptSessionStorage.writeNow(sessionStorageToSave());
       await Promise.all([
         ...live.map(({ guest }) => closePageAfterAsking(guest)),
         ...popupWindows.map((contents) => closePageAfterAsking(contents)),

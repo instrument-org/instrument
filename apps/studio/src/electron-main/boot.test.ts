@@ -10,7 +10,6 @@ vi.mock("electron", () => ({
   app: { isPackaged: false, whenReady: () => Promise.resolve() },
   safeStorage: {
     getSelectedStorageBackend: () => "basic_text",
-    isEncryptionAvailable: () => true,
   },
 }));
 vi.mock("@instrument-org/workspace/test-copy", () => ({

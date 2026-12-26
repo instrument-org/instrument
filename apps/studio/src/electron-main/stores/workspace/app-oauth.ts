@@ -4,7 +4,7 @@ import {
   KEY_FILE_EXTENSION,
   KEY_STORE_NAMES,
   keyFileDeserializer,
-  keyFileSerializer,
+  keyFileWriter,
   requireSavableKeys,
 } from "@/electron-main/lib/key-file";
 import {
@@ -69,7 +69,7 @@ function getStore(): Store<AppOAuthStoreShape> {
       }),
       fileExtension: KEY_FILE_EXTENSION,
       name: KEY_STORE_NAMES.appOAuth,
-      serialize: keyFileSerializer({
+      ...keyFileWriter({
         dir: workspaceKeysDir,
         log: logger,
         name: KEY_STORE_NAMES.appOAuth,

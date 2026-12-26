@@ -3,12 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 
-import {
-  canSaveKeys,
-  decodeKeyFile,
-  encodeKeyFile,
-  KEY_FILE_EXTENSION,
-} from "../lib/key-file";
+import { KEY_FILE_EXTENSION, readSealed, sealedFile } from "../lib/key-file";
 import { log } from "./log";
 
 /**
@@ -47,7 +42,7 @@ let file: string | undefined;
 /** Whether the last run's cookies are still being set back, when `kept` is short of them and the file on disk is the whole of them. */
 let isRestoring = false;
 let writeTimer: NodeJS.Timeout | undefined;
-let writing: Promise<void> = Promise.resolve();
+const writeSealed = sealedFile();
 
 /** What names a cookie in the store: a second with the same domain, path and name replaces it. */
 function savedCookieKey(
@@ -144,7 +139,7 @@ async function restoreSaved(session: Session, from: string): Promise<void> {
 /** Forgets every kept session cookie, for clearing the browser's site data. */
 export function forgetSessionCookies(): void {
   kept.clear();
-  writeKeptNow();
+  void writeKept();
 }
 
 /**
@@ -152,30 +147,9 @@ export function forgetSessionCookies(): void {
  * quit before the last run's cookies are all set back leaves their file as
  * it is.
  */
-export function writeSessionCookiesNow(): void {
+export async function writeSessionCookies(): Promise<void> {
   if (!isRestoring) {
-    writeKeptNow();
-  }
-}
-
-function writeKeptNow(): void {
-  clearTimeout(writeTimer);
-  writeTimer = undefined;
-  const contents = encodedKept();
-  if (file === undefined || contents === null) {
-    return;
-  }
-  try {
-    if (contents === undefined) {
-      fs.rmSync(file, { force: true });
-      return;
-    }
-    const temporary = `${file}.${String(process.pid)}.tmp`;
-    // oxlint-disable-next-line studio/no-sync-write -- the quit's last flush, after which app.exit skips any pending write
-    fs.writeFileSync(temporary, contents, { mode: 0o600 });
-    fs.renameSync(temporary, file);
-  } catch (error) {
-    log.error("Could not write the session cookies", error);
+    await writeKept();
   }
 }
 
@@ -187,41 +161,25 @@ function writeLater(): void {
       writeLater();
       return;
     }
-    writing = writing.then(writeKept, writeKept);
+    void writeKept();
   }, WRITE_DELAY_MS);
 }
 
+/** Writes the kept cookies' file, or removes it when nothing is kept. Never rejects. */
 async function writeKept(): Promise<void> {
-  const contents = encodedKept();
-  if (file === undefined || contents === null) {
+  clearTimeout(writeTimer);
+  writeTimer = undefined;
+  if (file === undefined) {
     return;
   }
   try {
-    if (contents === undefined) {
-      await fs.promises.rm(file, { force: true });
-      return;
-    }
-    const temporary = `${file}.${String(process.pid)}.${String(Date.now())}.tmp`;
-    await fs.promises.writeFile(temporary, contents, { mode: 0o600 });
-    await fs.promises.rename(temporary, file);
+    await writeSealed(
+      file,
+      kept.size === 0 ? undefined : JSON.stringify([...kept.values()]),
+    );
   } catch (error) {
     log.error("Could not write the session cookies", error);
   }
-}
-
-/**
- * The file's contents, undefined when nothing is kept (the file goes), or
- * null where there is no keyring to encrypt with, which leaves the file as
- * it is.
- */
-function encodedKept(): null | string | undefined {
-  if (kept.size === 0) {
-    return undefined;
-  }
-  if (!canSaveKeys()) {
-    return null;
-  }
-  return encodeKeyFile(JSON.stringify([...kept.values()])) ?? null;
 }
 
 async function readSaved(from: string): Promise<SavedCookie[]> {
@@ -232,7 +190,7 @@ async function readSaved(from: string): Promise<SavedCookie[]> {
     return [];
   }
   try {
-    return z.array(savedCookieSchema).parse(JSON.parse(decodeKeyFile(text)));
+    return z.array(savedCookieSchema).parse(JSON.parse(await readSealed(text)));
   } catch (error) {
     log.error("Could not read the kept session cookies", error);
     return [];

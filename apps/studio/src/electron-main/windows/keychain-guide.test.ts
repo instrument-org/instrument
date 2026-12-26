@@ -18,7 +18,7 @@ async function run({
   await guideKeychainPrompt({
     readKeychain: () => {
       steps.push("read");
-      return readable;
+      return Promise.resolve(readable);
     },
     relaunch: () => steps.push("relaunch"),
     show: async (options) => {
@@ -72,7 +72,7 @@ describe("guideKeychainPrompt", () => {
   });
 
   it("leaves the read to the rest of the launch when the alert fails", async () => {
-    const readKeychain = vi.fn(() => true);
+    const readKeychain = vi.fn(() => Promise.resolve(true));
     await guideKeychainPrompt({
       readKeychain,
       show: () => Promise.reject(new Error("no alert")),

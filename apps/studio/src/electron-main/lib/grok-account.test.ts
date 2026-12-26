@@ -10,7 +10,9 @@ const { noteSignedOut, openExternal } = vi.hoisted(() => ({
 }));
 
 vi.mock("electron", () => ({
-  safeStorage: { isEncryptionAvailable: () => true },
+  safeStorage: {
+    encryptStringAsync: () => Promise.resolve(Buffer.from("sealed")),
+  },
   shell: { openExternal },
 }));
 

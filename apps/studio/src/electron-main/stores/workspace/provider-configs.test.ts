@@ -12,9 +12,13 @@ vi.mock("@electron-toolkit/utils", () => ({ is: { dev: false } }));
 vi.mock("electron", () => ({
   default: {},
   safeStorage: {
-    decryptString: (buffer: Buffer) => buffer.toString("utf8"),
-    encryptString: (text: string) => Buffer.from(text, "utf8"),
-    isEncryptionAvailable: () => true,
+    decryptStringAsync: (buffer: Buffer) =>
+      Promise.resolve({
+        result: buffer.toString("utf8"),
+        shouldReEncrypt: false,
+      }),
+    encryptStringAsync: (text: string) =>
+      Promise.resolve(Buffer.from(text, "utf8")),
   },
 }));
 vi.mock("@/electron-main/lib/get-workspace-folder", () => ({
@@ -54,6 +58,10 @@ function writeEncrypted(value: unknown) {
 }
 
 async function load() {
+  const { openKeyring } = await import("@/electron-main/lib/key-file");
+  const { rememberStoreReads } = await import("@/electron-main/stores/store");
+  await openKeyring([path.join(dir.value, "providers.json.enc")]);
+  rememberStoreReads(() => true);
   const store = await import("./provider-configs");
   const configs = await import("@/electron-main/lib/get-ai-provider-configs");
   return { ...store, ...configs };

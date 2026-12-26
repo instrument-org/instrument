@@ -40,6 +40,7 @@ import {
   OUR_PROVIDER_CONFIG,
 } from "@instrument-org/shared";
 import { call, eventIterator } from "@orpc/server";
+import { hasKeyring } from "@/electron-main/lib/keyring";
 import { safeStorage } from "electron";
 import ms from "ms";
 import { ulid } from "ulid";
@@ -452,8 +453,8 @@ const safeStorageInfo = base
       isAvailable: z.boolean(),
     }),
   )
-  .handler(() => {
-    const isAvailable = safeStorage.isEncryptionAvailable();
+  .handler(async () => {
+    const isAvailable = await hasKeyring();
     const backend =
       process.platform === "linux"
         ? safeStorage.getSelectedStorageBackend()

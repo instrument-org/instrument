@@ -135,7 +135,7 @@ import { createActor, fromPromise } from "xstate";
 
 import { getBrowserViewManager } from "../browser-view/manager";
 import { flushKeptState } from "../stores/workspace/kept-state";
-import { writeSessionCookiesNow } from "../browser-view/session-cookies";
+import { writeSessionCookies } from "../browser-view/session-cookies";
 import { searchWeb } from "../platform-api/web-search";
 import { pagePictures, pdfOfPage } from "./print-preview";
 import { printSilently } from "./print-silently";
@@ -584,7 +584,6 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           flushKeptState();
           saveUnsavedDrafts();
           writeTabGroupsFileNow();
-          writeSessionCookiesNow();
           writeDeviceStatusClosed();
           app.exit(quitExitCode());
         },
@@ -648,6 +647,9 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
           await killAllBackgroundProcesses().catch(noop);
           stopBashWorker();
           stopRecordArrivals();
+          // Encrypted, which takes a turn the exit doesn't have. The pages
+          // are closed by now, so no site changes a cookie after this.
+          await writeSessionCookies();
           // Last, so what the agents wrote as they stopped is on disk: every
           // chat's records are landed and synced before the process goes.
           await chatRecords()

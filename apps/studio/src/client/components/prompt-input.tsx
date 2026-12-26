@@ -513,6 +513,8 @@ export const PromptInput = ({
     surface: "composer",
   });
   const dictating = isDictating(dictation.phase);
+  const isSendingDictation =
+    dictation.phase.kind === "transcribing" && dictation.phase.sends === true;
   const onDictatingChangeEvent = useEffectEvent((now: boolean) => {
     onDictatingChange?.(now);
   });
@@ -565,7 +567,7 @@ export const PromptInput = ({
       void modelsRefetch();
     }
   });
-  // Dictate's chord does what a press on the microphone, then on Stop, does.
+  // Dictate's chord does what a press on the microphone, then on Done, does.
   const dictateEvent = useEffectEvent(() => {
     switch (dictation.phase.kind) {
       case "idle": {
@@ -1315,16 +1317,16 @@ export const PromptInput = ({
       submitLanded(landed.how);
     }
   }, [value]);
-  // The Send button and Enter alike. While recording, the words are
-  // transcribed and appended first; while the mic opens or the words are on
-  // their way, nothing goes, so a send never leaves them behind.
+  // The Send button and Enter alike. While recording, or while the words are
+  // on their way, they are appended first; while the mic opens, nothing goes,
+  // so a send never leaves them behind.
   const send = (how?: SendHow) => {
     switch (sendDuringDictation(dictation.phase)) {
       case "send": {
         handleSubmit(how);
         break;
       }
-      case "stop-then-send": {
+      case "land-then-send": {
         dictation.stop({
           onLanded: () => {
             sendWhenLanded.current = { how };
@@ -1721,8 +1723,9 @@ export const PromptInput = ({
                   />
                 )}
 
-                {/* While dictating: Cancel, the wave, and Stop where the
-                  microphone was. Send stays, and stops and sends, as Enter does. */}
+                {/* While dictating: Cancel, the wave, and Done where the
+                  microphone was. Send stays, and sends once the words land,
+                  as Enter does. */}
                 <div className="flex shrink-0 items-center gap-1.5">
                   <DictationControls
                     accelerator={WINDOW_SHORTCUTS.dictate.accelerator}
@@ -1765,7 +1768,8 @@ export const PromptInput = ({
                           // click, by flashing the note.
                           disabled={
                             dictating
-                              ? dictation.phase.kind !== "recording" ||
+                              ? dictation.phase.kind === "starting" ||
+                                isSendingDictation ||
                                 isLoading
                               : !canSubmit &&
                                 !onGo &&
@@ -1779,7 +1783,7 @@ export const PromptInput = ({
                           }
                           variant="brand"
                         >
-                          {isLoading ? (
+                          {isLoading || isSendingDictation ? (
                             <Spinner className="size-5" delay={0} />
                           ) : goSearches ? (
                             <MagnifyingGlassIcon className="size-5" />
@@ -1797,7 +1801,7 @@ export const PromptInput = ({
                       </TooltipTrigger>
                       {dictating ? (
                         <TooltipContent className="flex items-center gap-2">
-                          Stop and send
+                          Send
                           <ShortcutKeys accelerator="Enter" />
                         </TooltipContent>
                       ) : canSendNow && !onGo ? (

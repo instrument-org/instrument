@@ -317,7 +317,7 @@ export class SimulatedComputer {
     let shown = isArchived;
     await this.#inApp(async (records) => {
       if (isArchived && !this.usesTrash) {
-        await putBackKeptByUnarchive(records, chat, SESSION);
+        await putBackKeptByUnarchive(records, chat, SESSION, []);
       }
       await records.setting(chat, SESSION, {
         field: "archived",

@@ -18,8 +18,10 @@ import {
   NO_PURGES,
   purgedChatKey,
   type Purges,
+  purgesOf,
   readPurges,
 } from "./purged-chats";
+import { type MadeOver } from "./records/deletion";
 import { type DeviceId } from "./records/device-id";
 import { parseRecordFileName } from "./records/file-names";
 import { TypedError } from "./errors";
@@ -489,6 +491,11 @@ export async function readPurgesAgain(): Promise<Purges> {
   const known = read();
   known.purges = await readPurges(devicesBeside(known.root));
   return known.purges;
+}
+
+/** What the purges of one chat had read, as the purges were last read. */
+export function purgesOfChat(id: ChatId): readonly MadeOver[] {
+  return purgesOf(read().purges, id);
 }
 
 /** The devices folder beside a chats folder, in the local copy and the workspace folder alike. */

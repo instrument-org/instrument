@@ -18,6 +18,7 @@ import {
   forgetChatFolders,
   isChatDeleted,
   judgeChatAgain,
+  readPurgesAgain,
 } from "../../lib/record-folders";
 import { DeviceIdSchema } from "../../lib/records/device-id";
 import { workDir } from "../../lib/work-dir";
@@ -30,7 +31,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { AbsolutePathSchema } from "../../schemas/paths";
 import { StoreId } from "../../schemas/store-id";
 import { chatFor } from "../../test/helpers/chat-record";
-import { markChat } from "../../test/helpers/chat-marks";
+import { markChat, purgeChat, readWhole } from "../../test/helpers/chat-marks";
 import { chatTaskFor, writtenIn } from "../../test/helpers/chat-task";
 import { fakeWorkspaceRef } from "../../test/helpers/fake-workspace-ref";
 import { forgetRecordedActions } from "../../test/helpers/recorded-actions";
@@ -117,6 +118,24 @@ it("stays a chat put back by unarchiving it, with a delete it had not seen, once
   expect(isChatDeleted(id)).toBe(false);
 
   await archiveChat(id);
+  await judgeChatAgain(id);
+
+  expect(isChatDeleted(id)).toBe(false);
+  expect((await chatById(id))?.archived).toBe(true);
+});
+
+it("stays a chat another computer purged, listed by unarchiving it, once archived again", async () => {
+  const { id } = await chatTitled("Plum jam");
+  await archiveChat(id);
+  await unarchiveChat(id);
+  const { read } = await readWhole(chatDir(id));
+  await purgeChat(path.join(dir.path, "devices"), id, read);
+  await readPurgesAgain();
+  await judgeChatAgain(id);
+  expect(isChatDeleted(id)).toBe(false);
+
+  await archiveChat(id);
+  await readPurgesAgain();
   await judgeChatAgain(id);
 
   expect(isChatDeleted(id)).toBe(false);

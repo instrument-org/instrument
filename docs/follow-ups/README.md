@@ -79,7 +79,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Which RPC procedures send a window megabytes](rpc-payload-sizes.md): open · Check after: 2027-01-05, once `history.live.recent` and `apps.live.catalog` send less · Last checked: 2026-12-20
 - [Whether the bundled 7-Zip needs a newer release](seven-zip-security-releases.md): open · Check after: 2027-03-15 · Last checked: 2026-12-14
 - [How many skills the agent saves on its own, and how many get used](skills-the-agent-saves.md): closed 2026-12-11, the note removed (finding) · Check after: 2026-12-12 · Last checked: 2026-12-11
-- [Why Slack's MCP sign-in lapses within a day](slack-sign-in-lapses.md): open · Check after: 12 hours past the first Slack sign-in redeemed through our API · Last checked: 2026-12-25
+- [Why Slack's MCP sign-in lapses within a day](slack-sign-in-lapses.md): open · Check after: 2026-12-27 · Last checked: 2026-12-26
 - [What a chat waits on when a person can't switch to it](slow-chat-opens.md): open · Check after: 2027-01-16, or the next report of a chat that would not open from a build that logs the line · Last checked: never
 - [Which work makes the app's own window drop frames or answer input late](slow-frames.md): open: the first name to lead is fixed and long frames remain · Check after: 2027-01-06, counting only builds from 3.1.13 on, the laptop included · Last check...
 - [Whether the stacking guardrails help agents or get in their way](stacking-guardrails.md): open · Check after: 2027-01-07, the one extension;

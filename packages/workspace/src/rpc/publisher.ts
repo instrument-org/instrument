@@ -1,6 +1,6 @@
 import { type AppEvent } from "../lib/apps/changed";
 import { type SignInEnd } from "../lib/apps/connection";
-import { type RecordChanged } from "../lib/record-changes";
+import { type ChatDeletion, type RecordChanged } from "../lib/record-changes";
 import { type StoreId } from "../schemas/store-id";
 import { type ChatId } from "../schemas/chat-id";
 import { type StopNotice, type Stopper } from "../schemas/stop-notice";
@@ -107,6 +107,8 @@ export const publisher = new EventPublisherWithDropAlarm<{
     byTask: boolean;
     id: ChatId;
   };
+  /** A step in a chat's deletion (`ChatDeletion`). */
+  "chat.deletion": ChatDeletion;
   /**
    * What this computer suggests the chat's person send next came or went, or
    * the setting for it changed (`next-message.ts`). Kept in memory, so no

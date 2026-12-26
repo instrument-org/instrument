@@ -15,7 +15,6 @@ import { activity } from "../rpc/routes/activity";
 import { chatRoutes } from "../rpc/routes/chat";
 import { chats } from "../rpc/routes/chats";
 import { debug } from "../rpc/routes/debug";
-import { message as messageRoutes } from "../rpc/routes/message";
 import { window as windowRoutes } from "../rpc/routes/window";
 import { type ChatId } from "../schemas/chat-id";
 import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
@@ -46,7 +45,7 @@ import { chatPageTabs } from "./chat/chat-page-tabs";
 import { listChatIds } from "./chat/chat-records";
 import { noteOpenedTab } from "./chat/chat-tabs";
 import { chatById, listChats, renameChat } from "./chat/chats";
-import { listChildTasks, sessionRole } from "./chat/children";
+import { sessionRole } from "./chat/children";
 import { answerPrintedFile, driveOwedAsks } from "./chat/drive-asks";
 import { leftOpenOf } from "./chat/left-open";
 import { liveChatList } from "./chat/live-chat-list";
@@ -85,10 +84,10 @@ import { setWorkspaceActorRef } from "./workspace-actor-ref";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 
 /**
- * A deleted chat keeps its folder, so each of these would still find it there
- * if it looked for itself. All of them ask the index (`record-folders.ts`)
- * instead, and none may tell a deleted chat from one whose folder is gone,
- * but for a tab on it, which shows the conversation with a way to put it back.
+ * A deleted chat keeps its folder until it is removed, so each of these would
+ * still find it there if it looked for itself. All of them ask the index
+ * (`record-folders.ts`) instead, and none may tell a deleted chat from one
+ * whose folder is gone.
  * Three chats with the same in them: one kept, one deleted, one whose folder
  * went.
  */
@@ -621,25 +620,6 @@ describe("a deleted chat", () => {
 
     expect(answers[1]).toBe(answers[2]);
     expect(answers[0]).not.toBe(answers[2]);
-  });
-
-  it("has its conversation, tasks and state read by a tab on it", async () => {
-    const { id, session, task } = deleted;
-
-    const messages = await call(
-      messageRoutes.list,
-      { id, sessionId: session },
-      { context },
-    );
-    expect(messages.map((message) => message.role)).toEqual([
-      "user",
-      "user",
-      "assistant",
-    ]);
-    expect((await listChildTasks(id)).map((each) => each.id)).toEqual([task]);
-    await expect(
-      call(chatRoutes.state, { id }, { context }),
-    ).resolves.toMatchObject({ ratedReplies: {} });
   });
 
   /** The names and bytes of all a chat has: its records and its work folder. */

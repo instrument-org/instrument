@@ -18,7 +18,7 @@ import { captureOrWarn, versionMatches, workspaceTables } from "./workspace-db";
  * built under another version is thrown away and rebuilt from the records as it
  * is read: the index is derived, so it is never migrated. Its tables are in `workspace.db`, beside tables it never touches.
  */
-const INDEX_VERSION = 42;
+const INDEX_VERSION = 43;
 
 /**
  * What the index keeps, one row per session: each a value derived from that
@@ -49,11 +49,14 @@ const TABLES = [
  * What was said in each chat, a row per message with words, and the
  * full-text index over it (`chat_messages_words`), which the triggers keep in
  * step. Filled as a chat's digest is derived, so the two share a version.
+ * With `secure-delete` the words of a removed row leave the file too, where
+ * full-text search otherwise only notes that they are gone.
  */
 const MESSAGES_TABLE = "chat_messages";
 const MESSAGES_SETUP = `
   CREATE TABLE IF NOT EXISTS ${MESSAGES_TABLE} (row INTEGER PRIMARY KEY, chat TEXT NOT NULL, message TEXT NOT NULL, at INTEGER NOT NULL, text TEXT NOT NULL, UNIQUE (chat, message)) STRICT;
   CREATE VIRTUAL TABLE IF NOT EXISTS ${MESSAGES_TABLE}_words USING fts5(text, content='${MESSAGES_TABLE}', content_rowid='row');
+  INSERT INTO ${MESSAGES_TABLE}_words (${MESSAGES_TABLE}_words, rank) VALUES ('secure-delete', 1);
   CREATE TRIGGER IF NOT EXISTS ${MESSAGES_TABLE}_added AFTER INSERT ON ${MESSAGES_TABLE} BEGIN
     INSERT INTO ${MESSAGES_TABLE}_words (rowid, text) VALUES (new.row, new.text);
   END;
@@ -210,6 +213,9 @@ const indexTables = workspaceTables((database) => {
   }
   return {
     database,
+    forget: TABLES.map((table) =>
+      database.prepare(`DELETE FROM ${table} WHERE id = ?`),
+    ),
     read: new Map<string, StatementSync>(
       TABLES.map((table) => [
         table,
@@ -273,6 +279,17 @@ export function keptDeletions(file: string): KeptDeletions {
           : undefined;
     },
   };
+}
+
+/** Forgets what the index kept of sessions whose chat is gone. */
+export function forgetIndexed(sessions: readonly StoreId.Session[]): void {
+  guarded(() => {
+    for (const statement of indexTables()?.forget ?? []) {
+      for (const session of sessions) {
+        statement.run(session);
+      }
+    }
+  });
 }
 
 /** A message as the index searches it: its words as they read, without Markdown marks. */

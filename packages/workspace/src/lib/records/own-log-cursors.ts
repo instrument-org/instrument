@@ -41,6 +41,7 @@ const tables = workspaceTables((database) => {
     throw error;
   }
   return {
+    forget: database.prepare("DELETE FROM own_log_cursors WHERE chat = ?"),
     read: database.prepare(
       "SELECT name, last_seq, size, tail_hash FROM own_log_cursors WHERE chat = ? AND session = ?",
     ),
@@ -87,6 +88,11 @@ export function keepOwnLogCursor(
       cursor.tailHash,
     ),
   );
+}
+
+/** Forgets every log of a chat that is gone. */
+export function forgetOwnLogCursors(chat: ChatId): void {
+  guarded(() => tables()?.forget.run(chat));
 }
 
 /** Whether a failure to read or write the table has been reported this process. */

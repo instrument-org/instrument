@@ -8,6 +8,8 @@ import {
   type CopierChannel,
   type CopyStatus,
   type FromCopier,
+  type Removed,
+  RemovedSchema,
   type ToCopier,
 } from "./copier-protocol";
 import { localRecordsLayout } from "./local-layout";
@@ -286,6 +288,23 @@ export class CopierClient implements DevicesCopy {
   chatPutBack(chat: string): void {
     fs.rmSync(path.join(this.#layout.trashedDir, chat), { force: true });
     this.#send({ chat, t: "putBack" });
+  }
+
+  /**
+   * Takes in what the workspace folder has of one chat, as far as it can be
+   * read now. Fails where the copier is not running.
+   */
+  async lookAt(chat: string): Promise<void> {
+    await this.#call({ chat, op: "lookAt" }, this.#callWaitMs);
+  }
+
+  /** Takes a chat with a `removing/` note out of the workspace folder for good. */
+  async removeForGood(chat: string): Promise<Removed> {
+    const answer = await this.#call(
+      { chat, op: "removeForGood" },
+      this.#callWaitMs,
+    );
+    return RemovedSchema.catch("later").parse(answer);
   }
 
   /** Asks the copier to look at the workspace folder: a window came forward. */

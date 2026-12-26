@@ -23,7 +23,7 @@ vi.mock(import("./work-dir"), () => ({
 }));
 vi.mock(import("./record-folders"), async (importOriginal) => ({
   ...(await importOriginal()),
-  recordsDir: () => ChatDirSchema.parse(recordRoot),
+  chatDir: () => ChatDirSchema.parse(recordRoot),
 }));
 vi.mock(import("./chat/children"), async (importOriginal) => ({
   ...(await importOriginal()),

@@ -106,8 +106,9 @@ export async function purgeChat(
   devicesDir: string,
   chat: ChatId,
   read: Record<string, number> = {},
+  device = DEVICE_B,
 ): Promise<void> {
-  const file = path.join(devicesDir, DEVICE_B, syncedFileName("purged"));
+  const file = path.join(devicesDir, device, syncedFileName("purged"));
   await fs.mkdir(path.dirname(file), { recursive: true });
   const written = await fs.readFile(file, "utf8").catch(() => "");
   await fs.appendFile(
@@ -116,8 +117,8 @@ export async function purgeChat(
       t: "set",
       seq: written.split("\n").length - 1,
       at: new Date(),
-      device: DEVICE_B,
-      key: purgedKey(chat, DEVICE_B),
+      device,
+      key: purgedKey(chat, device),
       value: { read },
     }),
   );

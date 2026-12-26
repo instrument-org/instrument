@@ -17,6 +17,7 @@ import { withTempDir } from "../../test/helpers/temp-dir";
 import { archiveChat } from "../chat/chats";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
+import { chatStopped } from "../delete-chat";
 import { initializeChat } from "../initialize-chat";
 import { CopierClient } from "../local-records/copier-client";
 import { channelPair, type ToCopier } from "../local-records/copier-protocol";
@@ -142,6 +143,8 @@ describe("a delete another computer made", () => {
 
     await markChat(folder, "delete");
     await arrivals.look();
+    expect(where()).toEqual({ deleted: [], listed: [] });
+    await chatStopped(CHAT);
     expect(where()).toEqual(DELETED);
     expect(said.splice(0)).toEqual(["removed"]);
 
@@ -200,6 +203,7 @@ describe("a delete another computer made", () => {
     const arrivals = await start();
     await markChat(folder, "delete");
     await arrivals.look();
+    await chatStopped(CHAT);
 
     await fs.rm(folder, { recursive: true });
     await arrivals.look();
@@ -209,20 +213,18 @@ describe("a delete another computer made", () => {
     expect(said).toEqual(["removed", "removed"]);
   });
 
-  it("stops the chat's work here while it is still a chat, which leaves the lists after", async () => {
+  it("takes the chat out of the lists before it stops the chat's work here", async () => {
     let running = true;
     const sent: string[] = [];
     setWorkspaceActorRef(fakeWorkspaceRef({ running: () => running, sent }));
     const arrivals = await start();
     await markChat(chatDir(CHAT), "delete");
 
-    const looking = arrivals.look();
-    await vi.waitFor(() => {
-      expect(sent).toEqual(["prepareToTrashChat"]);
-    });
-    expect(where()).toEqual(LISTED);
+    await arrivals.look();
+    expect(sent).toEqual(["prepareToTrashChat"]);
+    expect(where()).toEqual({ deleted: [], listed: [] });
     running = false;
-    await looking;
+    await chatStopped(CHAT);
 
     expect(where()).toEqual(DELETED);
     expect(sent).toEqual(["prepareToTrashChat", "removeChatBeingTrashed"]);
@@ -324,9 +326,9 @@ describe("a delete another computer made", () => {
 
       await markChat(folder, "delete");
       await arrivals.look();
+      await chatStopped(CHAT);
 
       expect(where()).toEqual(LISTED);
-      expect(said).not.toContain("removed");
     },
   );
 
@@ -366,7 +368,7 @@ describe("a purge another computer made", () => {
     { hadRead: "all of it here", stays: false },
     { hadRead: "all but a message here", stays: true },
   ])(
-    "has the copier told whether its copy stays, where the purge had read $hadRead",
+    "has the copier told its copy stays, or takes it away, where the purge had read $hadRead",
     async ({ stays }) => {
       const { copier, told } = playedCopier();
       await start();
@@ -375,13 +377,19 @@ describe("a purge another computer made", () => {
         await says((await readWhole(chatDir(CHAT))).own.id);
       }
 
-      copier.send({ chats: ["2026-12-02-not-here-4m8x", CHAT], t: "held" });
+      copier.send({ chats: [CHAT, "2026-12-02-not-here-4m8x"], t: "held" });
 
+      // A removal starts with one more look at the workspace folder.
       await vi.waitFor(() => {
-        expect(told).toContainEqual({ chat: CHAT, stays, t: "judged" });
+        expect(told).toContainEqual(
+          stays
+            ? { chat: CHAT, stays, t: "judged" }
+            : expect.objectContaining({ call: { chat: CHAT, op: "lookAt" } }),
+        );
       });
-      // Of one with no copy here, nothing can be said.
-      expect(told.filter(({ t }) => t === "judged")).toHaveLength(1);
+      expect(told.filter(({ t }) => t === "judged")).toHaveLength(
+        stays ? 1 : 0,
+      );
       expect(where()).toEqual(stays ? LISTED : DELETED);
     },
   );

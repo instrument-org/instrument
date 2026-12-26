@@ -582,6 +582,15 @@ async function keep(id: StoreId.Part, job: Job) {
   await updateJsonRecord(jobsFile(), () => ({ [id]: job }));
 }
 
+/** Forgets the videos in the making of a chat that is gone. */
+export async function forgetVideosOf(chatId: ChatId): Promise<void> {
+  for (const [id, job] of jobs) {
+    if (job.chatId === chatId) {
+      await forget(id);
+    }
+  }
+}
+
 async function forget(id: StoreId.Part) {
   const job = jobs.get(id);
   jobs.delete(id);

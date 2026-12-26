@@ -14,7 +14,6 @@ import {
 import { officeStorage, removeOffice } from "../../lib/office/install";
 import { chatsDir } from "../../lib/record-folders";
 import {
-  deletedChatBytes,
   listWorkingFiles,
   putBackWorkingFiles,
   trashWorkingFiles,
@@ -55,8 +54,8 @@ const listInvalidFolders = base
 const trashInvalidFolder = base
   .input(z.object({ name: z.string() }))
   .output(z.void())
-  .handler(async ({ context, errors, input: { name } }) => {
-    const result = await trashInvalidChatFolder(name, context.workspaceConfig);
+  .handler(async ({ errors, input: { name } }) => {
+    const result = await trashInvalidChatFolder(name);
     if (result.isErr()) {
       throw toORPCError(result.error, errors);
     }
@@ -125,12 +124,6 @@ const putBackWorkingFilesRoute = base
       workspaceRef: context.workspaceRef,
     }),
   );
-
-/** How much a deleted chat takes up on this computer, its work folder included. */
-const deletedChatSize = base
-  .input(z.object({ id: ChatIdSchema }))
-  .output(z.object({ bytes: z.number() }))
-  .handler(async ({ input }) => ({ bytes: await deletedChatBytes(input.id) }));
 
 const RecordsSyncSchema = z
   .object({
@@ -241,9 +234,6 @@ const liveRecordsSync = base
   });
 
 export const storage = {
-  deletedChats: {
-    size: deletedChatSize,
-  },
   invalidFolders: {
     list: listInvalidFolders,
     trash: trashInvalidFolder,

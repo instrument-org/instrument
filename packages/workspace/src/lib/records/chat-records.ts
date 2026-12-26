@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import { type Stopper } from "../../schemas/stop-notice";
 import path from "node:path";
 import { isMainThread } from "node:worker_threads";
-import { isEqual, noop, sleep } from "radashi";
+import { isEqual, noop, pick, sleep } from "radashi";
 
 import {
   CUT_OFF_TOOL_CALL_ERROR_TEXT,
@@ -34,7 +34,9 @@ import { type DeviceId } from "./device-id";
 import { writingChatRecords } from "./installed-records";
 
 export { installChatRecords, writingChatRecords } from "./installed-records";
+import { deletesTogether } from "./deletion";
 import {
+  deviceOfStem,
   logFileName,
   settingsFileName,
   parseRecordFileName,
@@ -1068,8 +1070,16 @@ export class ChatRecords {
    * so the chat is deleted when this says so and not before. The `archived`
    * line it names, which older builds go by, is written after it: where that
    * one fails the chat is deleted all the same.
+   *
+   * With `ofThisDevice`, it says only what it had read of this device's own
+   * logs: for what landed in them while the chat a first delete was written
+   * for was stopping, without taking in what another device's brought since.
    */
-  async deleted(chatId: ChatId, sessionId: StoreId.Session): Promise<void> {
+  async deleted(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    { ofThisDevice = false }: { ofThisDevice?: boolean } = {},
+  ): Promise<void> {
     await this.landed(chatId);
     await this.catchUp(chatId);
     await this.#with(chatId, async (chat) => {
@@ -1079,7 +1089,10 @@ export class ChatRecords {
         standing?.value === true
           ? { at: standing.at, wrote: false }
           : { at: newerThan(at, standing?.at), wrote: true };
-      const read = chat.fold.seqsRead(sessionId);
+      const all = chat.fold.seqsRead(sessionId);
+      const read = ofThisDevice
+        ? pick(all, (_seq, stem) => deviceOfStem(stem) === this.device)
+        : all;
       await this.#log(
         chat,
         sessionId,
@@ -1103,7 +1116,7 @@ export class ChatRecords {
     await this.catchUp(chatId);
     await this.#with(chatId, async (chat) => {
       const standing = foldedSession(chat, sessionId)?.settings.archived;
-      const named = foldedSession(chat, sessionId)?.deletion?.deletes;
+      const named = deletesTogether(foldedSession(chat, sessionId)?.deletion);
       const at = this.#now();
       await this.#log(
         chat,
@@ -1133,8 +1146,9 @@ export class ChatRecords {
   ): Promise<void> {
     await this.#with(chatId, async (chat) => {
       const standing = foldedSession(chat, sessionId)?.settings.archived;
-      const named = foldedSession(chat, sessionId)?.deletion?.deletes
-        ?.archivedAt;
+      const named = deletesTogether(
+        foldedSession(chat, sessionId)?.deletion,
+      )?.archivedAt;
       if (named && (standing === undefined || standing.at < named)) {
         await this.#archive(chat, sessionId, { at: named, value: true });
       }

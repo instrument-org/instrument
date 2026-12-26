@@ -1,13 +1,28 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import ms from "ms";
 import { vi } from "vitest";
 
 import { type ChatId, ChatIdSchema } from "../../../schemas/chat-id";
 import { type StoreId } from "../../../schemas/store-id";
-import { judgeChat, judgeChatNow } from "../../chat-deletion";
+import {
+  copiesStay,
+  deletedByDevice,
+  deletesIn,
+  judgeChat,
+  judgeChatNow,
+} from "../../chat-deletion";
 import { createWriteQueue } from "../../create-write-queue";
-import { NO_PURGES } from "../../purged-chats";
+import {
+  isPurgedFile,
+  NO_PURGES,
+  purgedKey,
+  type Purges,
+  purgesOf,
+  readPurges,
+} from "../../purged-chats";
+import { isPurged } from "../../records/deletion";
 import { RecordArrivals } from "../../records/arrivals";
 import { putBackKeptByUnarchive } from "../../records/put-back-kept-by-unarchive";
 import { ChatRecords } from "../../records/chat-records";
@@ -25,11 +40,17 @@ import {
   textPart,
   userMessage,
 } from "../../records/test-records";
-import { putBackRecords, trashRecords } from "../chat-trash";
+import { type RemovalPlace, removeFolders } from "../../remove-chat-folders";
+import {
+  openSyncedStore,
+  type SyncedStore,
+} from "../../synced-store/synced-store";
+import { kindOfDomain } from "../device-files";
+import { putBackRecords, trashRecords } from "./chat-trash";
 import { runCopier } from "../copier";
 import { type CopierConnection, CopierClient } from "../copier-client";
 import { type FromCopier, type ToCopier } from "../copier-protocol";
-import { localRecordsLayout } from "../local-layout";
+import { copyDirs, localRecordsLayout } from "../local-layout";
 import {
   kill,
   runAs,
@@ -42,6 +63,10 @@ export const ROUND_START_MS = Date.parse("2026-12-01T12:00:00.000Z");
 
 /** Longer than a round, for what the copier does by the clock and a round has it do by hand. */
 const NEVER_MS = 2 ** 31 - 1;
+
+/** How long after another computer deleted a chat this one removes it, and how often a chat still being written to is read again (`remove-deleted-chats.ts`). */
+const ELSEWHERE_MS = ms("1 day");
+const READS = 5;
 
 /** Each chat's own session. */
 const SESSION = sessionId(1);
@@ -57,9 +82,13 @@ const SESSION = sessionId(1);
  *   the Trash runs, are only the steps of theirs that move the records
  *   (`chat-trash.ts`), and what the app does around them to the chat's
  *   records, since the rest stops agents and tabs a round has none of.
- * - `delete-chat.ts` and the chat index's part in it are written out again
- *   below in a few lines each, over this computer's records, since the app's
- *   own keep one workspace's for the whole process.
+ * - `delete-chat.ts`, `remove-deleted-chats.ts` and the chat index's part in
+ *   them are written out again below in a few lines each, over this
+ *   computer's records, since the app's own keep one workspace's for the
+ *   whole process. What takes a chat's folders away is the app's own
+ *   (`removeFolders`).
+ * - A build that deletes by the Trash is this one with a copier that knows
+ *   nothing of purges (`knowsPurges`).
  */
 export class SimulatedComputer {
   /** Files in the workspace folder whose contents are only in the cloud here. */
@@ -70,12 +99,27 @@ export class SimulatedComputer {
   readonly name: string;
   readonly device: DeviceId;
   readonly trashDir: string;
+  /** Where each chat's work folder is. */
+  readonly workFoldersDir: string;
   #arrivals: RecordArrivals | undefined;
   #client: CopierClient | undefined;
   readonly #clockMs: () => number;
   #copier: SimulatedProcess;
   /** The chats the app has judged deleted. */
   readonly #deleted = new Set<ChatId>();
+  /** The chats deleted whose work the app has still to stop. */
+  #leaving = new Set<ChatId>();
+  /** The chats whose removal has begun, by folder name. */
+  #leftOut = new Set<string>();
+  readonly #onPurging: (chat: ChatId) => void;
+  /** The purges as the app last read them. */
+  #purges: Purges = NO_PURGES;
+  /** The `purged` store, opened as the app first writes to it. */
+  #purgedStore: Promise<SyncedStore> | undefined;
+  /** Whether the app removes what was deleted, or leaves it, as a build stopped halfway would. */
+  readonly #removes: boolean;
+  /** When the app first saw each chat deleted that another computer deleted, as `workspace.db` keeps it. */
+  readonly #seenDeleted = new Map<ChatId, number>();
   /** One delete, put back or arrival of a chat at a time, as `delete-chat.ts` has them. */
   #inTurn = createWriteQueue();
   /** Closes `workspace.db`. */
@@ -103,7 +147,9 @@ export class SimulatedComputer {
     machineDir,
     name,
     onError,
+    onPurging,
     onStopping,
+    removes,
     usesTrash,
   }: {
     /** This computer's clock, which can be off. */
@@ -116,20 +162,26 @@ export class SimulatedComputer {
     name: string;
     /** Told what the chats' records report. */
     onError: (error: unknown) => void;
+    /** Told as the app is about to write that it purges a chat. */
+    onPurging: (chat: ChatId) => void;
     /** Told as a delete begins to stop the chat's turn, answering what to call once that is written. */
     onStopping: (chat: ChatId) => () => void;
+    removes: boolean;
     usesTrash: boolean;
   }) {
     this.name = name;
     this.device = device;
     this.layout = localRecordsLayout(machineDir);
     this.trashDir = path.join(machineDir, "trash");
+    this.workFoldersDir = path.join(machineDir, "work");
     this.#clockMs = clockMs;
     this.#files = files;
     this.#folderDir = folderDir;
     this.#machineDir = machineDir;
     this.#onError = onError;
+    this.#onPurging = onPurging;
     this.#onStopping = onStopping;
+    this.#removes = removes && !usesTrash;
     this.usesTrash = usesTrash;
     this.#main = newProcess();
     this.#copier = newProcess();
@@ -168,6 +220,8 @@ export class SimulatedComputer {
     return (
       this.has(chat) &&
       !this.#deleted.has(chat) &&
+      !this.#leaving.has(chat) &&
+      !this.#leftOut.has(chat) &&
       fs
         .readdirSync(this.chatDir(chat))
         .some(
@@ -180,7 +234,9 @@ export class SimulatedComputer {
 
   /** Whether the app has the chat among the deleted ones, to put back. */
   hasDeleted(chat: ChatId): boolean {
-    return this.has(chat) && this.#deleted.has(chat);
+    return (
+      this.has(chat) && this.#deleted.has(chat) && !this.#leftOut.has(chat)
+    );
   }
 
   isInTrash(chat: ChatId): boolean {
@@ -237,6 +293,10 @@ export class SimulatedComputer {
   async say(chat: ChatId, message: number, isNew: boolean): Promise<boolean> {
     const id = messageId(message);
     const at = this.now();
+    // What the agent makes in the chat's work folder.
+    const work = path.join(this.workFoldersDir, chat);
+    fs.mkdirSync(work, { recursive: true });
+    fs.writeFileSync(path.join(work, "notes.txt"), `made for ${message}`);
     return this.#inApp(async (records) => {
       if (isNew) {
         await records.startSession(chat, { createdAt: at, id: SESSION });
@@ -365,7 +425,7 @@ export class SimulatedComputer {
     await runAs(this.#main, () => this.#client?.settled());
   }
 
-  /** Deletes the chats by a mark each, as `deleteChat` does, one after another as with a project. */
+  /** Deletes the chats by a mark each, as `deleteChat` does, one after another as with a project, and stops what each was doing. */
   async delete(
     chats: readonly ChatId[],
     onDeleting: (chat: ChatId) => (isDone: boolean) => void,
@@ -374,13 +434,15 @@ export class SimulatedComputer {
       const landed = onDeleting(chat);
       const isDone = await this.#inApp((records) =>
         this.#inTurn(chat, async () => {
-          await this.#stopTurn(records, chat);
           const failed = await failureOf(records.deleted(chat, SESSION));
-          await this.#hideIfDeleted(records, chat);
-          if (failed) {
-            throw failed;
+          if (
+            !(await this.#isDeletedInFiles(chat)) &&
+            (failed || !(await this.#isDeletedWithOwn(records, chat)))
+          ) {
+            throw failed ?? new Error("Something new came into the chat.");
           }
-        }),
+          this.#leaving.add(chat);
+        }).then(() => this.#stopDeleted(records, chat, { isHere: true })),
       );
       landed(isDone);
     }
@@ -405,19 +467,231 @@ export class SimulatedComputer {
     }
   }
 
-  /** `takeDeletion` in `delete-chat.ts`. */
-  #takeDeletion(records: ChatRecords, chat: ChatId): Promise<unknown> {
-    return this.#inTurn(chat, async () => {
-      if (this.#deleted.has(chat)) {
-        return this.#judge(chat);
+  /** What `stopDeleted` in `delete-chat.ts` does once the chat has left the lists. */
+  async #stopDeleted(
+    records: ChatRecords,
+    chat: ChatId,
+    { isHere = false }: { isHere?: boolean } = {},
+  ): Promise<void> {
+    await this.#stopTurn(records, chat);
+    await this.#inTurn(chat, async () => {
+      if (!this.#leaving.has(chat)) {
+        return;
       }
-      await records.landed(chat);
-      if (await this.#isDeletedInFiles(chat)) {
-        await this.#stopTurn(records, chat);
+      await this.#hideIfDeleted(records, chat);
+      if (!this.#deleted.has(chat) && isHere) {
+        await this.#isDeletedWithOwn(records, chat);
         await this.#hideIfDeleted(records, chat);
       }
-      return undefined;
+      this.#leaving.delete(chat);
     });
+  }
+
+  /** `isDeletedWithOwn` in `delete-chat.ts`. */
+  async #isDeletedWithOwn(
+    records: ChatRecords,
+    chat: ChatId,
+  ): Promise<boolean> {
+    await failureOf(records.deleted(chat, SESSION, { ofThisDevice: true }));
+    return this.#isDeletedInFiles(chat);
+  }
+
+  /** `takeDeletion` in `delete-chat.ts`. */
+  async #takeDeletion(records: ChatRecords, chat: ChatId): Promise<void> {
+    const isDeletedHere = await this.#inTurn(chat, async () => {
+      if (this.#deleted.has(chat)) {
+        await this.#judge(chat);
+        return false;
+      }
+      await records.landed(chat);
+      const isDeleted = await this.#isDeletedInFiles(chat);
+      if (this.#leaving.has(chat)) {
+        if (!isDeleted) {
+          this.#leaving.delete(chat);
+        }
+        return false;
+      }
+      if (isDeleted) {
+        this.#leaving.add(chat);
+      }
+      return isDeleted;
+    });
+    if (isDeletedHere) {
+      await this.#stopDeleted(records, chat);
+    }
+  }
+
+  /** `takeDeletions` in `delete-chat.ts`, by the purges as they are now. */
+  async #takeDeletions(records: ChatRecords): Promise<void> {
+    this.#purges = await readPurges(this.layout.devicesDir);
+    for (const name of fs.readdirSync(this.layout.chatsDir)) {
+      const { data: chat } = ChatIdSchema.safeParse(name);
+      if (chat) {
+        await this.#takeDeletion(records, chat);
+      }
+    }
+  }
+
+  /** Removes for good each deleted chat whose time has come, as the app does at a launch and every few minutes. */
+  async removeDue(): Promise<void> {
+    await this.#inApp((records) => this.#sweep(records));
+  }
+
+  /** `sweep` in `remove-deleted-chats.ts`. */
+  async #sweep(records: ChatRecords): Promise<void> {
+    if (!this.#removes) {
+      return;
+    }
+    const names = await fs.promises
+      .readdir(this.layout.removingDir)
+      .catch(() => []);
+    for (const name of names) {
+      const { data: chat } = ChatIdSchema.safeParse(name);
+      if (chat) {
+        await this.#remove(records, chat);
+      }
+    }
+    for (const chat of this.#deleted) {
+      const isOwn = await deletedByDevice(
+        this.chatDir(chat),
+        SESSION,
+        this.device,
+        purgesOf(this.#purges, chat),
+      );
+      const seen = this.#seenDeleted.get(chat) ?? this.#clockMs();
+      this.#seenDeleted.set(chat, seen);
+      if (isOwn || this.#clockMs() - seen >= ELSEWHERE_MS) {
+        await this.#remove(records, chat);
+      }
+    }
+  }
+
+  /** `remove` in `remove-deleted-chats.ts`. */
+  async #remove(records: ChatRecords, chat: ChatId): Promise<void> {
+    await this.#inTurn(chat, async () => {
+      for (let read = 0; read < READS; read += 1) {
+        const done = this.#leftOut.has(chat)
+          ? await removeFolders(chat, this.#removalPlace(records))
+          : await this.#removeJudged(records, chat);
+        if (done === "gone") {
+          this.#seenDeleted.delete(chat);
+        }
+        if (done !== "changed") {
+          return;
+        }
+      }
+    });
+  }
+
+  /** `removeJudged` in `remove-deleted-chats.ts`. */
+  async #removeJudged(records: ChatRecords, chat: ChatId) {
+    const client = this.#client;
+    await client?.lookAt(chat);
+    const dir = this.chatDir(chat);
+    if (this.#deleted.has(chat)) {
+      if (!(await this.#judge(chat))) {
+        return "kept";
+      }
+      const deletion = await deletesIn(dir, SESSION);
+      const purges = purgesOf(this.#purges, chat);
+      if (!deletion && purges.length === 0) {
+        return "later";
+      }
+      if (deletion && !isPurged({ deletion: deletion.facts }, purges)) {
+        this.#onPurging(chat);
+        await this.#recordPurge(chat, deletion.deletes);
+      }
+    } else if (this.lists(chat)) {
+      return "kept";
+    }
+    this.#purges = await readPurges(this.layout.devicesDir);
+    if (purgesOf(this.#purges, chat).length === 0) {
+      return "kept";
+    }
+    const dirs = this.#copyDirs(chat);
+    const stays = await copiesStay(chat, dirs, this.#purges);
+    if (stays) {
+      client?.judged(chat, true);
+      return "kept";
+    }
+    if (stays === undefined) {
+      return "later";
+    }
+    return removeFolders(chat, this.#removalPlace(records));
+  }
+
+  /** `recordPurge` in `purged-chats-store.ts`. */
+  async #recordPurge(
+    chat: ChatId,
+    { archivedAt, read }: { archivedAt?: Date; read: Record<string, number> },
+  ): Promise<void> {
+    const client = this.#client;
+    this.#purgedStore ??= openSyncedStore({
+      ...(client && {
+        copy: { kind: kindOfDomain("purged"), records: client },
+      }),
+      device: this.device,
+      devicesDir: this.layout.devicesDir,
+      domain: "purged",
+      now: this.#clockMs,
+      onError: this.#onError,
+      watch: false,
+    });
+    await (
+      await this.#purgedStore
+    ).apply([
+      {
+        key: purgedKey(chat, this.device),
+        t: "set",
+        value: {
+          ...(archivedAt && { archived: { at: archivedAt.toISOString() } }),
+          read,
+        },
+      },
+    ]);
+  }
+
+  /** `judgeHeld` in `records/take-arrivals.ts`. */
+  async #judgeHeld(
+    records: ChatRecords,
+    held: readonly string[],
+  ): Promise<void> {
+    await this.#takeDeletions(records);
+    for (const name of held) {
+      const chat = ChatIdSchema.parse(name);
+      await records.landed(chat);
+      if (await copiesStay(chat, this.#copyDirs(chat), this.#purges)) {
+        this.#client?.judged(chat, true);
+      } else if (this.#removes) {
+        await this.#remove(records, chat);
+      }
+    }
+  }
+
+  #copyDirs(chat: ChatId): string[] {
+    return copyDirs(this.layout).map((dir) => path.join(dir, chat));
+  }
+
+  #removalPlace(records: ChatRecords): RemovalPlace {
+    return {
+      chatsDir: this.layout.chatsDir,
+      copier: this.#client,
+      doneLeavingOut: (name) => {
+        this.#leftOut.delete(name);
+      },
+      filesToSettle: () => Promise.resolve({ choice: "trash", files: [] }),
+      forget: () => Promise.resolve(),
+      forgetFilesChoice: () => undefined,
+      forgetSessions: () => undefined,
+      leaveOut: (name) => {
+        this.#leftOut.add(name);
+        this.#deleted.delete(ChatIdSchema.parse(name));
+      },
+      refuse: (chat) => records.refuse(chat),
+      settleFile: () => Promise.resolve(),
+      toTrash: () => Promise.reject(new Error("A round trashes nothing")),
+      workFoldersDir: this.workFoldersDir,
+    };
   }
 
   /** `hideIfDeleted` in `delete-chat.ts`. */
@@ -448,7 +722,7 @@ export class SimulatedComputer {
     return {
       chat,
       dir: this.chatDir(chat),
-      purges: NO_PURGES,
+      purges: this.#purges,
       session: SESSION,
     };
   }
@@ -466,7 +740,9 @@ export class SimulatedComputer {
   /** Judges every chat here as the app starts, before it lists any, as the index does (`loadChatIndex`). */
   #judgeAll(): void {
     for (const name of fs.readdirSync(this.layout.chatsDir)) {
-      const { data: chat } = ChatIdSchema.safeParse(name);
+      const { data: chat } = ChatIdSchema.safeParse(
+        this.#leftOut.has(name) ? undefined : name,
+      );
       if (chat && typeof judgeChatNow(this.#judged(chat)) === "number") {
         this.#deleted.add(chat);
       } else if (chat) {
@@ -622,6 +898,13 @@ export class SimulatedComputer {
     this.#main = main;
     this.#inTurn = createWriteQueue();
     this.#running = new Set();
+    this.#leaving = new Set();
+    this.#leftOut = new Set(
+      fs.existsSync(this.layout.removingDir)
+        ? fs.readdirSync(this.layout.removingDir)
+        : [],
+    );
+    this.#purgedStore = undefined;
     this.launches++;
     runAs(main, () => {
       const records = new ChatRecords({
@@ -664,7 +947,20 @@ export class SimulatedComputer {
       if (!this.usesTrash) {
         this.#judgeAll();
         // Refused as the app quits, and done at the next launch.
-        this.#finishDeletes(records).catch(() => undefined);
+        const refused = () => undefined;
+        client.subscribe((files) => {
+          if ([...files].some(isPurgedFile)) {
+            this.#takeDeletions(records).catch(refused);
+          }
+        });
+        client.onHeldChats((held) => {
+          this.#judgeHeld(records, held).catch(refused);
+        });
+        this.#takeDeletions(records)
+          .then(() => this.#finishDeletes(records))
+          .catch(refused)
+          .then(() => this.#sweep(records))
+          .catch(refused);
       }
       this.#records = records;
       this.#client = client;
@@ -676,6 +972,7 @@ export class SimulatedComputer {
   #startCopier(main: SimulatedProcess): CopierConnection {
     const copier = newProcess();
     copier.refusesRead = (file) => this.evicted.has(file);
+    copier.knowsPurges = !this.usesTrash;
     this.#copier = copier;
     const toCopier = this.#messagesTo<ToCopier>(copier);
     const toMain = this.#messagesTo<FromCopier>(main);

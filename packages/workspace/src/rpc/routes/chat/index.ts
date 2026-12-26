@@ -8,7 +8,7 @@ import { RECORDS_READ_PROMPTLY_MS } from "../../../lib/chat-reads";
 import { TypedError } from "../../../lib/errors";
 import { readWithin } from "../../../lib/workspace-files";
 import { getChatState, rateReply } from "../../../lib/chat-record";
-import { recordsDir } from "../../../lib/record-folders";
+import { chatDir } from "../../../lib/record-folders";
 import {
   getUsageSummary,
   UsageSummarySchema,
@@ -37,7 +37,7 @@ import { liveVideosInTheMaking } from "./videos";
 const state = base
   .input(z.object({ id: ChatIdSchema }))
   .output(StoredChatStateSchema)
-  .handler(({ input }) => getChatState(recordsDir(input.id)));
+  .handler(({ input }) => getChatState(chatDir(input.id)));
 
 /** The person sent feedback rating one reply: kept so its rate button shows the answer. */
 const rateReplyRoute = base
@@ -50,7 +50,7 @@ const rateReplyRoute = base
   )
   .output(z.void())
   .handler(async ({ input }) => {
-    await rateReply(recordsDir(input.id), input.messageId, input.rating);
+    await rateReply(chatDir(input.id), input.messageId, input.rating);
   });
 
 const info = base
@@ -88,8 +88,7 @@ const live = {
             live: false,
           }),
         ],
-        read: async () =>
-          (await getChatState(recordsDir(input.id))).ratedReplies,
+        read: async () => (await getChatState(chatDir(input.id))).ratedReplies,
       });
     }),
   info: base

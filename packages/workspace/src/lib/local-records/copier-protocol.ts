@@ -37,8 +37,21 @@ const CallSchema = z.discriminatedUnion("op", [
   /** Sends what this device wrote and the copier has not, for at most `waitMs`: the quit's last word. */
   z.object({ op: z.literal("flush"), waitMs: z.number() }),
   z.object({ op: z.literal("settled") }),
+  /** Takes in what the workspace folder has of one chat, by the purges as they are now. */
+  z.object({ chat: z.string(), op: z.literal("lookAt") }),
+  /** Takes a chat with a `removing/` note out of the workspace folder for good; answers a `Removed`. */
+  z.object({ chat: z.string(), op: z.literal("removeForGood") }),
 ]);
 export type CopierCall = z.output<typeof CallSchema>;
+
+/**
+ * What came of taking a chat out of the workspace folder for good: `gone`
+ * from there; `changed`, for a log or setting there with more in it than was
+ * taken in, so all of it is as it was; or `later`, for a folder that is not
+ * there or not answering, or a file whose download it waits on.
+ */
+export const RemovedSchema = z.enum(["gone", "changed", "later"]);
+export type Removed = z.output<typeof RemovedSchema>;
 
 export const ToCopierSchema = z.discriminatedUnion("t", [
   z.object({ call: CallSchema, id: z.number(), t: z.literal("call") }),

@@ -35,6 +35,7 @@ export function deletionProblem({
   deletes,
   dir,
   isDeleted,
+  purged,
   unarchives,
 }: {
   deletes: readonly NotedDelete[];
@@ -42,6 +43,8 @@ export function deletionProblem({
   dir: string;
   /** Whether the app there has it as a deleted one. */
   isDeleted: boolean;
+  /** The deletes some computer purged the chat with, as `marksIn` names them, which a copy that comes back can lack. */
+  purged: ReadonlySet<string>;
   /** Each Unarchive the person chose, as `readsIn` names it: a put back writes such a line too. */
   unarchives: ReadonlySet<string>;
 }):
@@ -52,7 +55,7 @@ export function deletionProblem({
       isKnown: boolean;
       what: string;
     } {
-  const marks = new Set(marksIn(dir));
+  const marks = new Set([...marksIn(dir), ...purged]);
   const made = deletes.filter(({ mark }) => marks.has(mark));
   const keeps = [...readsIn(dir)];
   const newest = archivedIn(dir, true);
@@ -86,6 +89,28 @@ export function deletionProblem({
     };
   }
   return undefined;
+}
+
+/**
+ * What of a chat that is gone everywhere no delete had read, each as
+ * `readsIn` names it, so the chat should be here. `archived` are the lines
+ * that said it was archived or not, as they were written.
+ */
+export function unreadOfGone({
+  archived,
+  deletes,
+  keeps,
+}: {
+  archived: readonly ArchivedLine[];
+  deletes: readonly NotedDelete[];
+  keeps: ReadonlySet<string>;
+}): string[] {
+  const [newest] = archived.toSorted((a, b) => b.at - a.at);
+  return [...keeps].filter(
+    (each) =>
+      !deletes.some(({ atMost }) => atMost.has(each)) &&
+      (!each.startsWith("unarchived") || each === newest?.name),
+  );
 }
 
 /** The messages on a line whose number another line has, in a copy of the same log. */
@@ -133,11 +158,18 @@ export function marksIn(dir: string): string[] {
   );
 }
 
+/** A line that says a chat is archived, or that it is not. */
+export interface ArchivedLine {
+  at: number;
+  name: string;
+  value: boolean;
+}
+
 /** The newest `archived` line of a chat, as every build orders them; one a delete wrote only where asked for. */
 export function archivedIn(
   dir: string,
   countsDeletes: boolean,
-): { name: string; value: boolean } | undefined {
+): ArchivedLine | undefined {
   const records = recordsUnder(dir);
   const [newest] = records
     .filter(({ record }) => record.field === "archived")
@@ -154,6 +186,7 @@ export function archivedIn(
       t === "delete" && archived?.wrote === true && archived.at === record.at,
   );
   return {
+    at: Date.parse(record.at ?? ""),
     name: nameOf(record, writer),
     value: record.value === true && (countsDeletes || !isOfDelete),
   };

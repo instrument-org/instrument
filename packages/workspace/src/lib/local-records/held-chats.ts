@@ -4,7 +4,7 @@ import path from "node:path";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { NO_PURGES, type Purges, purgesOf, readPurges } from "../purged-chats";
 import { parseRecordFileName } from "../records/file-names";
-import { type localRecordsLayout } from "./local-layout";
+import { copyDirs, type localRecordsLayout } from "./local-layout";
 
 /**
  * The chats some computer purged (`purged-chats.ts`), as the copier treats
@@ -27,11 +27,11 @@ export class HeldChats {
   constructor(
     local: Pick<
       ReturnType<typeof localRecordsLayout>,
-      "arrivingDir" | "chatsDir" | "devicesDir" | "removedDir"
+      "devicesDir" | keyof Parameters<typeof copyDirs>[0]
     >,
   ) {
     this.#devicesDir = local.devicesDir;
-    this.#dirs = [local.chatsDir, local.arrivingDir, local.removedDir];
+    this.#dirs = copyDirs(local);
   }
 
   isHeld(chat: string): boolean {

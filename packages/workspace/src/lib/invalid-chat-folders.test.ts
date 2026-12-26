@@ -85,7 +85,6 @@ describe("trashInvalidChatFolder", () => {
 
     const result = await trashInvalidChatFolder(
       path.join(id, "tasks", "2026-09-30-truncated"),
-      getWorkspaceConfig(),
     );
 
     expect(result.isErr()).toBe(true);

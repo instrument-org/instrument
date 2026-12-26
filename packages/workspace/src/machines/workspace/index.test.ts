@@ -1,7 +1,12 @@
 import { aiGatewayApp, noopModelCache } from "@instrument-org/ai-gateway";
 import { noop } from "radashi";
 import { describe, expect, it } from "vitest";
-import { type AnyActorLogic, createActor, fromCallback } from "xstate";
+import {
+  type AnyActorLogic,
+  createActor,
+  createMachine,
+  fromCallback,
+} from "xstate";
 
 import { createMemoryAppsConfig } from "../../lib/apps/memory-config";
 import { type SessionMessage } from "../../schemas/session/message";
@@ -90,15 +95,17 @@ const spawnSession = (
   actor: ReturnType<typeof createWorkspaceActor>,
   chatId: ChatId,
 ) => {
+  const sessionId = StoreId.newSessionId();
   actor.send({
     type: "internal.spawnSession",
     value: {
       message: buildUserMessage(),
       model: createMockAIGatewayModel(),
-      sessionId: StoreId.newSessionId(),
+      sessionId,
       chatId,
     },
   });
+  return sessionId;
 };
 
 describe("workspaceMachine config", () => {
@@ -142,6 +149,55 @@ describe("workspaceMachine task trashing", () => {
     ]);
     actor.stop();
   });
+
+  // A finished task, a scheduled wake and a message sent as the chat is
+  // deleted all come this way. A session still ending would run what it is
+  // sent as another turn.
+  it.each(["addMessage", "runTurn"] as const)(
+    "gives a chat being trashed no turn for %s",
+    (type) => {
+      const trashedId = ChatIdSchema.parse("2026-10-13-groceries");
+      const received: string[] = [];
+      // Found by the session id in its context, as a real one is.
+      const recordingSession: AnyActorLogic = createMachine({
+        context: ({ input }) => input as { sessionId: StoreId.Session },
+        on: {
+          "*": {
+            actions: ({ event }) => {
+              received.push(event.type);
+            },
+          },
+        },
+      });
+      const recording = workspaceMachine.provide({
+        actors: {
+          ...stubActors,
+          sessionMachine: recordingSession,
+        } as Parameters<typeof workspaceMachine.provide>[0]["actors"],
+      });
+      const actor = createWorkspaceActor(undefined, recording);
+      actor.start();
+      const sessionId = spawnSession(actor, trashedId);
+      actor.send({ type: "prepareToTrashChat", value: { id: trashedId } });
+
+      const value = {
+        id: trashedId,
+        model: createMockAIGatewayModel(),
+        sessionId,
+      };
+      actor.send(
+        type === "runTurn"
+          ? { type, value }
+          : { type, value: { ...value, message: buildUserMessage() } },
+      );
+
+      expect(received).toEqual(["stop"]);
+      expect(
+        actor.getSnapshot().context.sessionRefsByChatId.get(trashedId),
+      ).toHaveLength(1);
+      actor.stop();
+    },
+  );
 
   it("trashing a task does not stop a sibling whose id contains the trashed id", () => {
     const trashedId = ChatIdSchema.parse("2026-06-26-task");

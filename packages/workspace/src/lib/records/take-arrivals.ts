@@ -1,4 +1,3 @@
-import path from "node:path";
 import { noop } from "radashi";
 
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
@@ -6,9 +5,14 @@ import { copiesStay } from "../chat-deletion";
 import { chatGone } from "../chat-gone";
 import { type CopierClient } from "../local-records/copier-client";
 import { installedRecordsCopier } from "../local-records/held-copies";
-import { localRecordsLayout } from "../local-records/local-layout";
 import { isPurgedFile } from "../purged-chats";
 import { finishDeletes, takeDeletion, takeDeletions } from "../delete-chat";
+import {
+  copyDirsOf,
+  removeForGood,
+  startRemovals,
+  stopRemovals,
+} from "../remove-deleted-chats";
 import { recordChanged, recordMessageChanged } from "../record-changes";
 import {
   isChatDeleted,
@@ -18,7 +22,6 @@ import {
 } from "../record-folders";
 import { type Arrival, RecordArrivals } from "./arrivals";
 import { writingChatRecords } from "./chat-records";
-import { getWorkspaceConfig } from "../workspace-config";
 import { type DeviceId } from "./device-id";
 
 /**
@@ -56,8 +59,9 @@ async function takeArrival(arrival: Arrival): Promise<void> {
 }
 
 /**
- * Tells the copier of each chat it holds, one some computer purged, whether
- * it stays (`copiesStay`), once the index has judged it by the same purges.
+ * Tells the copier of each chat it holds, one some computer purged, that
+ * stays (`copiesStay`), once the index has judged it by the same purges, and
+ * removes the rest here too (`remove-deleted-chats.ts`).
  */
 async function judgeHeld(
   copier: CopierClient,
@@ -65,22 +69,17 @@ async function judgeHeld(
 ): Promise<void> {
   const purges = await readPurgesAgain();
   await takeDeletions();
-  const { arrivingDir, chatsDir, removedDir } = localRecordsLayout(
-    getWorkspaceConfig().workspaceMachineDir,
-  );
   for (const name of held) {
     const chat = ChatIdSchema.safeParse(name);
     if (!chat.success) {
       continue;
     }
     await writingChatRecords()?.landed(chat.data);
-    const stays = await copiesStay(
-      chat.data,
-      [chatsDir, arrivingDir, removedDir].map((dir) => path.join(dir, name)),
-      purges,
-    );
-    if (stays !== undefined) {
-      copier.judged(name, stays);
+    const stays = await copiesStay(chat.data, copyDirsOf(name), purges);
+    if (stays) {
+      copier.judged(name, true);
+    } else {
+      removeForGood(name);
     }
   }
 }
@@ -167,7 +166,12 @@ export async function startRecordArrivals({
       }
     };
   }
-  takeDeletions().then(finishDeletes).catch(onError);
+  takeDeletions()
+    .then(finishDeletes)
+    .catch(onError)
+    // Whatever one chat's files did to the steps before.
+    .then(startRemovals)
+    .catch(onError);
   return arrivals;
 }
 
@@ -177,6 +181,7 @@ export function stopRecordArrivals(): void {
   running = undefined;
   stopHearingCopier?.();
   stopHearingCopier = undefined;
+  stopRemovals();
 }
 
 /**

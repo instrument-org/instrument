@@ -1,6 +1,5 @@
 import { appZoomAfter, zoomAtom } from "@/client/atoms/zoom";
 import { ZoomToast } from "@/client/components/zoom-controls";
-import { ZoomRoot } from "@/client/components/zoom-root";
 import { rpcClient } from "@/client/rpc/client";
 import { useSetAtom } from "jotai";
 import { sleep } from "radashi";
@@ -54,7 +53,9 @@ export function WindowZoomRoot({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <ZoomRoot>{children}</ZoomRoot>
+      <div className="relative h-screen w-screen overflow-hidden">
+        {children}
+      </div>
       <ZoomToast />
     </>
   );

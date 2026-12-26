@@ -20,6 +20,31 @@ export function usePageZoom(): number {
   return useSyncExternalStore(onPageZoom, pageZoom);
 }
 
+/** The page's zoom as a stylesheet reads it. */
+const ZOOM_PROPERTY = "--app-zoom";
+
+/**
+ * Says the page's zoom on the document as `--app-zoom`. Call before anything
+ * that listens for a resize: a length over the zoom ({@link inPage}) is right
+ * again before anything is measured, where one written out in px would lay
+ * its box out once at the zoom's own step first, and a web page in it with it.
+ */
+export function installPageZoom() {
+  const say = () => {
+    document.documentElement.style.setProperty(
+      ZOOM_PROPERTY,
+      pageZoom().toString(),
+    );
+  };
+  say();
+  window.addEventListener("resize", say);
+}
+
+/** A length in the window's px as a style of the page's, which keeps its size on screen through a zoom. */
+export function inPage(length: number) {
+  return `calc(${length}px / var(${ZOOM_PROPERTY}, 1))`;
+}
+
 function onPageZoom(changed: () => void) {
   window.addEventListener("resize", changed);
   return () => {

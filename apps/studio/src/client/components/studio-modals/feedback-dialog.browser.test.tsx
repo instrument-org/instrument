@@ -1,5 +1,4 @@
 import { Dialog } from "@/client/components/ui/dialog";
-import { ZoomRoot } from "@/client/components/zoom-root";
 import { renderInBrowser } from "@/tests/render-browser";
 import { type FeedbackRequest } from "@/client/atoms/report-dialog";
 import { type FeedbackItem, MAX_REPORT_BYTES } from "@/shared/problem-reports";
@@ -99,20 +98,18 @@ async function open({
 } = {}) {
   rpc.stuck = stuck;
   const screen = await renderInBrowser(
-    <ZoomRoot>
-      <Dialog open>
-        <FeedbackDialogContent
-          onClose={() => {}}
-          onExitComplete={() => {}}
-          request={{
-            chatId: undefined,
-            kind: "feedback",
-            surface: "test",
-            ...request,
-          }}
-        />
-      </Dialog>
-    </ZoomRoot>,
+    <Dialog open>
+      <FeedbackDialogContent
+        onClose={() => {}}
+        onExitComplete={() => {}}
+        request={{
+          chatId: undefined,
+          kind: "feedback",
+          surface: "test",
+          ...request,
+        }}
+      />
+    </Dialog>,
   );
   if (!stuck) {
     await expect.element(screen.getByText("Diagnostics")).toBeVisible();

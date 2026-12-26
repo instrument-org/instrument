@@ -13,3 +13,4 @@ export * from "./lib/get-ai-sdk-image-model";
 export * from "./lib/get-ai-sdk-web-search-model";
 export * from "./lib/stream-image";
 export * from "./lib/video-jobs";
+export { takesMediaInToolResults } from "./lib/takes-media-in-tool-results";

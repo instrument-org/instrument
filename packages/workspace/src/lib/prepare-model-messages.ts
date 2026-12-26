@@ -55,7 +55,7 @@ import {
 } from "./model-change";
 import { modelWindow } from "./model-window";
 import { checklistTicksSinceTold } from "./checklist-ticks";
-import { limitModelImages } from "./limit-model-images";
+import { limitModelMedia } from "./limit-model-media";
 import { normalizeModelImages } from "./normalize-model-images";
 import { normalizeToolCallIds } from "./normalize-tool-call-ids";
 import {
@@ -862,7 +862,7 @@ export async function prepareModelMessages({
 
   const splitMessages = splitMultipartToolResults({
     messages: modelMessagesWithSystemFirst,
-    provider: model.params.provider,
+    model,
   });
 
   const filteredMessages = await filterUnsupportedMedia({
@@ -886,7 +886,7 @@ export async function prepareModelMessages({
   );
 
   // After resizing, so the size budget counts the bytes actually sent.
-  const limitedMessages = await limitModelImages(acceptedMessages);
+  const limitedMessages = await limitModelMedia(acceptedMessages);
 
   const cachedModelMessages = addCacheControlToMessages({
     messages: await sanitizeModelText(limitedMessages),

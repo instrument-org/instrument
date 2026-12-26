@@ -2758,12 +2758,13 @@ describe("llmRequestLogic", () => {
       }
     });
 
-    it("blames only the image the request newly carried, and stops when refused again", async () => {
+    it("blames the image the request newly carried first, then the older ones", async () => {
       const older = poisonedPng(64);
       const newer = poisonedPng(65);
       const chat = await chatAnswering([
         claudeRefusal(),
         claudeRefusal(),
+        "accept",
         "accept",
       ]);
       await seedReads({
@@ -2774,18 +2775,35 @@ describe("llmRequestLogic", () => {
       const first = await chat.step();
       expect(first.metadata.refusedMedia).toEqual([digestOf(newer)]);
 
-      // The retry leaves out only the newer image, and its refusal names
-      // nothing new, so the turn stops.
+      // The retry leaves out only the newer image, so its refusal is of the
+      // older one: a model the chat moved to may refuse what the last took.
       const second = await chat.step();
       expect(chat.sent[1]).toContain(older);
       expect(chat.sent[1]).not.toContain(newer);
+      expect(second.metadata.refusedMedia).toEqual([digestOf(older)]);
+      expect(getErrorAction(second)).toEqual({ type: "retry" });
+
+      // Both stay out from there on, so refusals in a row come to an end.
+      for (const _ of [1, 2]) {
+        expect((await chat.step()).metadata.error).toBeUndefined();
+      }
+      for (const prompt of chat.sent.slice(2)) {
+        expect(prompt).not.toContain(older);
+        expect(prompt).not.toContain(newer);
+      }
+    });
+
+    it("stops when a refusal has no media left to blame", async () => {
+      const chat = await chatAnswering([claudeRefusal(), claudeRefusal()]);
+      await seedReads({
+        chatId: chat.testMachine.chatId,
+        images: [poisonedPng(64)],
+      });
+
+      await chat.step();
+      const second = await chat.step();
       expect(second.metadata.refusedMedia).toBeUndefined();
       expect(getErrorAction(second)).toEqual({ type: "stop" });
-
-      // The guess was never confirmed, so the next turn sends both again.
-      await chat.step();
-      expect(chat.sent[2]).toContain(older);
-      expect(chat.sent[2]).toContain(newer);
     });
 
     it("sends a model no more images once it says it takes none", async () => {

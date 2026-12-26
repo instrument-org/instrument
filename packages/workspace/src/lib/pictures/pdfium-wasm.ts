@@ -8,7 +8,7 @@ import path from "node:path";
  */
 declare const __PDFIUM_WASM_PATH__: null | string;
 
-/** Where PDFium's WebAssembly is, which the picture worker rasterizes PDFs with. */
+/** Where PDFium's WebAssembly is, which the picture and PDF workers draw and read PDFs with. */
 export function pdfiumWasmPath(): string {
   if (__PDFIUM_WASM_PATH__ !== null) {
     return __PDFIUM_WASM_PATH__;

@@ -126,7 +126,7 @@
     "@embedpdf/core": "^2.15.1",
     "@embedpdf/engines": "^2.15.1",
     "@embedpdf/models": "^2.15.1",
-    "@embedpdf/pdfium": "^2.15.1",
+    "@embedpdf/pdfium": "catalog:",
     "@embedpdf/plugin-document-manager": "^2.15.1",
     "@embedpdf/plugin-interaction-manager": "^2.15.1",
     "@embedpdf/plugin-render": "^2.15.1",

@@ -111,12 +111,11 @@ export function isCompleteImage(bytes: Buffer, mediaType: string | undefined) {
 }
 
 /**
- * Whether a PDF is whole enough for a provider to parse.
- *
- * Both ends have to be there. The header is what says the bytes are a PDF at
- * all, and the end marker is what a truncated transfer takes with it.
+ * Whether a PDF has the header and the end marker a provider looks for. One
+ * that lost its end to a cut transfer can still have whole pages, which
+ * PDFium finds and a provider refuses.
  */
-export function isReadablePdf(bytes: Buffer) {
+export function hasPdfEnds(bytes: Buffer) {
   if (!bytes.subarray(0, PDF_HEADER_SEARCH_BYTES).includes("%PDF-")) {
     return false;
   }

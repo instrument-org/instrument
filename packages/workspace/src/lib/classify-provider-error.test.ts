@@ -902,6 +902,24 @@ describe("refusesOneFile", () => {
     },
     {
       error: apiCallError({
+        responseBody: JSON.stringify({
+          error: {
+            details: {
+              error_code: "media_processing_failed",
+              paths: ["messages.0.content.0"],
+            },
+            message:
+              "messages.0.content.0.pdf.source.base64.data: The PDF specified was not valid.",
+            type: "invalid_request_error",
+          },
+        }),
+        statusCode: 400,
+      }),
+      expected: true,
+      name: "a PDF Anthropic could not open",
+    },
+    {
+      error: apiCallError({
         message: "A maximum of 100 PDF pages may be provided.",
         statusCode: 400,
       }),

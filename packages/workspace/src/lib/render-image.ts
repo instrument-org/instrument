@@ -348,6 +348,9 @@ const HEIF_FORMATS = new Set(["avif", "heic", "heif"]);
  * leaves `[0:v]`.
  */
 async function pictureInput(file: string, format: string | undefined) {
+  if (format === "ico") {
+    return largestIcon(file);
+  }
   if (format === undefined || !HEIF_FORMATS.has(format)) {
     return "[0:v]";
   }
@@ -369,6 +372,28 @@ async function pictureInput(file: string, format: string | undefined) {
     .map((line) => line.split(","))
     .find(([, type]) => type === "Tile Grid");
   return grid?.[0] ? `[0:g:${grid[0]}]` : "[0:v]";
+}
+
+/** The largest of the sizes an ICO file holds its icon in, each a stream. */
+async function largestIcon(file: string) {
+  const probe = await execa(
+    FFPROBE_PATH,
+    [
+      "-v",
+      "error",
+      "-show_entries",
+      "stream=index,width",
+      "-of",
+      "csv=p=0",
+      file,
+    ],
+    { reject: false, stdin: "ignore" },
+  );
+  const [largest] = probe.stdout
+    .split("\n")
+    .map((line) => line.split(",").map(Number))
+    .toSorted(([, a = 0], [, b = 0]) => b - a);
+  return `[0:${largest?.[0] ?? "v"}]`;
 }
 
 /**

@@ -9,6 +9,9 @@ catalogs:
     '@electron/asar':
       specifier: ^3.4.1
       version: 3.4.1
+    '@embedpdf/pdfium':
+      specifier: ^2.15.1
+      version: 2.15.1
     '@orpc/client':
       specifier: ^1.17.3
       version: 1.17.3
@@ -308,7 +311,7 @@ importers:
         specifier: ^2.15.1
         version: 2.15.1
       '@embedpdf/pdfium':
-        specifier: ^2.15.1
+        specifier: 'catalog:'
         version: 2.15.1
       '@embedpdf/plugin-document-manager':
         specifier: ^2.15.1
@@ -1005,7 +1008,7 @@ importers:
   packages/workspace:
     dependencies:
       '@embedpdf/pdfium':
-        specifier: ^2.15.1
+        specifier: 'catalog:'
         version: 2.15.1
       '@hono/node-server':
         specifier: ^2.1.11

@@ -13,6 +13,9 @@ const COLOR_SPREAD = 24;
 /** PDFium's FPDF_ANNOT | FPDF_PRINTING: what prints, drawn as it prints. */
 const RENDER_FLAGS = 0x01 | 0x8_00;
 
+/** PDFium's FLAT_PRINT: a page as it prints. */
+const FLATTEN_AS_PRINTED = 1;
+
 /** A page of a PDF as a picture (`pagePictures`). */
 export interface PagePicture {
   color: boolean;
@@ -83,6 +86,23 @@ function readPixels(pixels: Uint8Array, width: number, height: number) {
 }
 
 /**
+ * A page with what is typed in its form boxes made part of it, since PDFium
+ * leaves the boxes out of a picture. Loading it for the form first gives a box
+ * that holds only a value a picture of that value.
+ */
+function printedPage(
+  module: WrappedPdfiumModule,
+  { doc, form, index }: { doc: number; form: number; index: number },
+) {
+  const page = module.FPDF_LoadPage(doc, index);
+  module.FORM_OnAfterLoadPage(page, form);
+  module.FORM_OnBeforeClosePage(page, form);
+  module.FPDFPage_Flatten(page, FLATTEN_AS_PRINTED);
+  module.FPDF_ClosePage(page);
+  return module.FPDF_LoadPage(doc, index);
+}
+
+/**
  * Each page of a PDF as a PNG at `dpi`, drawn by PDFium (its WebAssembly at
  * `wasmPath`) as it prints, with its size in points, whether it has color,
  * and the box around its ink in points from the page's top left corner.
@@ -105,15 +125,19 @@ export async function pagePictures({
   const data = heap.wasmExports.malloc(pdf.byteLength);
   bytes().set(pdf, data);
   const doc = module.FPDF_LoadMemDocument(data, pdf.byteLength, "");
+  const formInfo = module.PDFiumExt_OpenFormFillInfo();
+  const form = doc
+    ? module.PDFiumExt_InitFormFillEnvironment(doc, formInfo)
+    : undefined;
   try {
-    if (!doc) {
+    if (!doc || form === undefined) {
       throw new Error("The PDF couldn’t be read");
     }
     const scale = dpi / 72;
     const pages: PagePicture[] = [];
     const count = module.FPDF_GetPageCount(doc);
     for (let index = 0; index < count; index++) {
-      const page = module.FPDF_LoadPage(doc, index);
+      const page = printedPage(module, { doc, form, index });
       const width = module.FPDF_GetPageWidthF(page);
       const height = module.FPDF_GetPageHeightF(page);
       const pixelWidth = Math.max(1, Math.round(width * scale));
@@ -175,6 +199,10 @@ export async function pagePictures({
     }
     return pages;
   } finally {
+    if (form !== undefined) {
+      module.PDFiumExt_ExitFormFillEnvironment(form);
+    }
+    module.PDFiumExt_CloseFormFillInfo(formInfo);
     if (doc) {
       module.FPDF_CloseDocument(doc);
     }

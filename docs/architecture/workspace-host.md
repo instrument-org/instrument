@@ -93,12 +93,12 @@ Every function of the workspace config is sorted once in `CROSSINGS`, and `proto
 | Host procedure | main or a window to host | A call or stream of the host's router (`HOST_STREAMS` names the streams outside a `live` or `events` group). |
 | Granted port | main to host | A `main`, `host`, `shell` or `window` port, over the control port. |
 
-Why each of the 106 rows main serves lives in main (`WHY_IN_MAIN`):
+Why each of the 107 rows main serves lives in main (`WHY_IN_MAIN`):
 
 | Reason | Rows | What holds it in main |
 | --- | --- | --- |
 | `electron` | 42 | Only Electron's main process has it: the in-app browser's views and sessions (25 rows), printing, the window camera, the Trash, forking a utility process (the shell), the proxy settings and app paths, the crash reporter. |
-| `secret` | 24 | A credential main keeps encrypted: the apps' connections, keys and OAuth sign-ins (17 rows), the account and its token's refresh, what a web search is sent with, signed with the account's token, a request signed with it (location), and the platform's refusals (refusal reports, a search refused for the plan). |
+| `secret` | 25 | A credential main keeps encrypted: the apps' connections, keys and OAuth sign-ins (17 rows), the account and its token's refresh, what a web search is sent with, signed with the account's token, a request signed with it (location), the platform's refusals (refusal reports, a search refused for the plan), and the report of an error the person has no sign of. |
 | `main-store` | 19 | A store main writes and its windows read: the agent's settings, the default models and the model caches and routes, the drafts, the tabless pages, the person's history, the workspace's layout marks, main's log. |
 | `shared-limit` | 16 | One thing the whole app keeps across runs: the hosted limiter's leases, the records copier, this device's one sender (12 rows), and the process trees main ends when a run does. |
 | `person` | 2 | It waits on, or is attributed to, the person at the app: a tab's ask, and a permission macOS asks on the app's behalf. |

@@ -1,4 +1,4 @@
-import type { Plugin } from "vite";
+import type { Plugin, Rolldown } from "vite";
 
 import { ValidateEnv } from "@julr/vite-plugin-validate-env";
 import babel from "@rolldown/plugin-babel";
@@ -15,6 +15,7 @@ import { build as viteBuild } from "vite";
 import { analyzer } from "vite-bundle-analyzer";
 
 import { recordBundledPackages } from "./electron-builder/bundled-packages";
+import { licenseComments } from "./electron-builder/license-comments";
 import { noElectronInWorkspace } from "./electron-builder/no-electron-in-workspace";
 import { recordStartupBundle } from "./electron-builder/startup-bundle";
 import { cacheTransforms, transformSalt } from "./scripts/dev-transform-cache";
@@ -113,6 +114,17 @@ const previewDefine = {
     process.env.INSTRUMENT_PREVIEW_NAME ?? "",
   ),
 };
+
+// V8 keeps a source file at one byte a character only while every character is
+// below U+0100: a single curly quote doubles what the whole file takes in
+// memory, in every process that loads it. This writes the ones in code as
+// escapes. Comments and tagged templates it leaves as they are, so JSDoc is
+// dropped but for license comments (`licenseComments`), a template spells its
+// own out, and `check-startup-bundle.ts` fails on what is left.
+const oneByteOutput = {
+  charset: "ascii",
+  comments: { annotation: true, jsdoc: false, legal: true },
+} satisfies Rolldown.OutputOptions;
 
 let stagingCounter = 0;
 
@@ -464,7 +476,7 @@ export default defineConfig(({ command }) => {
       ? path.dirname(require.resolve("agent-browser/package.json"))
       : null;
   // PDFium's WebAssembly, which `copyVendorAssets` puts in resources/vendor/
-  // and the workspace's picture worker rasterizes PDFs with.
+  // and the workspace's picture and PDF workers draw and read PDFs with.
   const pdfiumWasmPath =
     command === "serve"
       ? path.resolve(import.meta.dirname, "resources/vendor/pdfium.wasm")
@@ -539,6 +551,7 @@ export default defineConfig(({ command }) => {
             }
             warn(warning);
           },
+          output: oneByteOutput,
         },
         sourcemap: isProduction,
         watch: freezeNative ? null : {}, // Rebuild and relaunch on a source change
@@ -563,6 +576,7 @@ export default defineConfig(({ command }) => {
       plugins: [
         ...(command === "serve" ? [externalizeJustBashInDev()] : []),
         copyVendorAssets(),
+        licenseComments(),
         buildBrowserGuest({ minify: isProduction, record: isProduction }),
         ...(isProduction
           ? [
@@ -627,6 +641,7 @@ export default defineConfig(({ command }) => {
             browser: path.join(process.cwd(), "src/index.html"),
           },
           output: {
+            ...oneByteOutput,
             // What the window loads before it can draw, as one file. Left to
             // itself, the build cuts the startup graph into a few hundred
             // chunks by which lazy screens share them, and every one is a
@@ -710,6 +725,7 @@ export default defineConfig(({ command }) => {
         tailwindcss(),
         xlsxWorkerDom(),
         dropViewerWasmCopies(),
+        licenseComments(),
         excalidrawFonts(),
         ...(isProduction
           ? [
@@ -751,7 +767,12 @@ export default defineConfig(({ command }) => {
       // build fails without this.
       worker: {
         format: "es",
-        plugins: () => [xlsxWorkerDom(), dropViewerWasmCopies()],
+        plugins: () => [
+          xlsxWorkerDom(),
+          dropViewerWasmCopies(),
+          licenseComments(),
+        ],
+        rollupOptions: { output: oneByteOutput },
       },
     },
   };

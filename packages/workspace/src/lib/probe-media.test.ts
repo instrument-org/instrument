@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { pngHeaderBytes } from "../test/helpers/png-header";
 import { FFMPEG_PATH } from "./ffmpeg";
-import { canDecodeMedia, isCompleteImage, isReadablePdf } from "./probe-media";
+import { canDecodeMedia, isCompleteImage, hasPdfEnds } from "./probe-media";
 
 const MINIMAL_PDF = Buffer.from(
   [
@@ -88,30 +88,30 @@ describe("canDecodeMedia", () => {
   });
 }, 60_000);
 
-describe("isReadablePdf", () => {
+describe("hasPdfEnds", () => {
   it("accepts a PDF with both ends intact", () => {
-    expect(isReadablePdf(MINIMAL_PDF)).toBe(true);
+    expect(hasPdfEnds(MINIMAL_PDF)).toBe(true);
   });
 
   it("accepts a header sitting behind leading junk", () => {
     const padded = Buffer.concat([Buffer.alloc(64, 0x20), MINIMAL_PDF]);
-    expect(isReadablePdf(padded)).toBe(true);
+    expect(hasPdfEnds(padded)).toBe(true);
   });
 
   it("refuses bytes with no PDF header", () => {
-    expect(isReadablePdf(Buffer.from("<html><body>404</body></html>"))).toBe(
+    expect(hasPdfEnds(Buffer.from("<html><body>404</body></html>"))).toBe(
       false,
     );
   });
 
   it("refuses a PDF whose end marker never arrived", () => {
     const truncated = MINIMAL_PDF.subarray(0, MINIMAL_PDF.byteLength - 6);
-    expect(isReadablePdf(truncated)).toBe(false);
+    expect(hasPdfEnds(truncated)).toBe(false);
   });
 
   it("refuses a header buried too deep to be one", () => {
     const buried = Buffer.concat([Buffer.alloc(2048, 0x20), MINIMAL_PDF]);
-    expect(isReadablePdf(buried)).toBe(false);
+    expect(hasPdfEnds(buried)).toBe(false);
   });
 });
 

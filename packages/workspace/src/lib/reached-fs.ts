@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { constants } from "node:fs";
+import { constants, openAsBlob } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -20,6 +20,14 @@ import { type ReachedPath } from "./workspace-fs-layout";
 
 export function readReachedFile(file: ReachedPath): Promise<Buffer> {
   return fs.readFile(file);
+}
+
+/**
+ * `file` as a body to send, read from the disk as it goes out and again each
+ * time it is sent. Sending it fails where the file changed since.
+ */
+export function blobOfReached(file: ReachedPath, type: string): Promise<Blob> {
+  return openAsBlob(file, { type });
 }
 
 export function statReached(file: ReachedPath) {

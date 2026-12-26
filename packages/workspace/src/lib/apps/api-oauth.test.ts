@@ -392,6 +392,7 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
       .run(
         {
           app: slug,
+          headers: {},
           method: "GET",
           no_wait: false,
           params: {},

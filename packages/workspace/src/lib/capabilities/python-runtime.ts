@@ -133,8 +133,11 @@ An app's methods: get, post, put, patch, delete (path, params=, body=) make a
 request through an API app and return its body, parsed where it is JSON (a
 service's error raises); any other name calls that MCP tool with keyword
 arguments; call(tool, args) calls one whatever its name; tools() and
-tool(name) list them. instrument.apps.request(...) returns the whole
-response: {status, url, content_type, body, truncated}.
+tool(name) list them. A request also takes headers=, form= (URL-encoded
+fields), files={"field": "/full/path"} (a multipart upload) and body_file=
+(a file as the whole body). instrument.apps.request(...) returns the whole
+response: {status, url, content_type, headers, body, truncated}, with file
+where the body was saved.
 
 The model's web and image tools are here too, returning data:
 instrument.web.fetch(url) is {url, text, truncated, ...},
@@ -242,7 +245,7 @@ def _send(request):
     if _CHANNEL is None:
         raise Error("instrument reaches Instrument only from a script the shell's python runs.")
     port, token = _CHANNEL.split(":", 1)
-    line = json.dumps(dict(request, id=1))
+    line = json.dumps(dict(request, id=1), default=os.fspath)
     with socket.create_connection(("127.0.0.1", int(port))) as connection:
         connection.sendall((token + "\\n" + line + "\\n").encode("utf-8"))
         with connection.makefile("rb") as replies:
@@ -363,32 +366,36 @@ class App:
     def __repr__(self):
         return "instrument.app(%r)" % self.slug
 
-    def request(self, method, path, params=None, body=None):
+    def request(self, method, path, params=None, body=None, **options):
         """One request through an API app, the path relative to its base: the body, parsed where it is JSON."""
-        args = dict(self._sent, method=method, path=path)
+        args = dict(options, method=method, path=path, **self._sent)
         if params is not None:
             args["params"] = params
         if body is not None:
             args["body"] = body
         response = call("apps.request", args)
         if response.get("truncated"):
-            raise Error("The body was longer than the cap and cut: request less or paginate.")
+            file = response.get("file")
+            raise Error(
+                "The body was longer than the cap and cut"
+                + (": request less or paginate." if file is None else "; all of it is in " + file)
+            )
         return response.get("body")
 
-    def get(self, path, params=None, body=None):
-        return self.request("GET", path, params, body)
+    def get(self, path, params=None, body=None, **options):
+        return self.request("GET", path, params, body, **options)
 
-    def post(self, path, params=None, body=None):
-        return self.request("POST", path, params, body)
+    def post(self, path, params=None, body=None, **options):
+        return self.request("POST", path, params, body, **options)
 
-    def put(self, path, params=None, body=None):
-        return self.request("PUT", path, params, body)
+    def put(self, path, params=None, body=None, **options):
+        return self.request("PUT", path, params, body, **options)
 
-    def patch(self, path, params=None, body=None):
-        return self.request("PATCH", path, params, body)
+    def patch(self, path, params=None, body=None, **options):
+        return self.request("PATCH", path, params, body, **options)
 
-    def delete(self, path, params=None, body=None):
-        return self.request("DELETE", path, params, body)
+    def delete(self, path, params=None, body=None, **options):
+        return self.request("DELETE", path, params, body, **options)
 
     def call(self, tool, args=None, **kwargs):
         """Calls one of the app's tools by its name."""

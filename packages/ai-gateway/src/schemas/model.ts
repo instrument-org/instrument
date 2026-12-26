@@ -187,6 +187,12 @@ export namespace AIGatewayModel {
     /** Set on the list the app shows, from `modelDetailsFor`. */
     details: DetailsSchema.optional(),
     /**
+     * Whether the model answers with pictures as well as words, when the list
+     * says so. Not one of `features`, whose names an earlier build reads as a
+     * closed set.
+     */
+    drawsPictures: z.boolean().optional(),
+    /**
      * The model line behind one of our own models ("Claude Haiku" behind
      * "Claude"), as our gateway names it, so the picker can say which line a
      * brand name serves. Absent for every other provider and an older gateway.

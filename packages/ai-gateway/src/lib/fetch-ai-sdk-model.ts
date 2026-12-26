@@ -69,6 +69,8 @@ export async function fetchAISDKModel({
     }
 
     const sdk = await aiSDKForProviderConfig(routed, workspaceServerURL, {
+      drawsPictures: (modelId) =>
+        modelId === model.providerId && model.drawsPictures === true,
       fetch,
       sourceModelIdOf: (modelId) =>
         modelId === model.providerId ? model.sourceModelId : undefined,

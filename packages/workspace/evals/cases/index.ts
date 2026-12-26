@@ -1,5 +1,6 @@
 import { APP_ANSWER_FILES_EVALS } from "./app-answer-files";
 import { APP_RATE_LIMIT_EVALS } from "./app-rate-limit";
+import { APP_UPLOAD_EVALS } from "./app-upload";
 import { APP_WRITES_ONCE_EVALS } from "./app-writes-once";
 import { SHELL_FILES_EVALS } from "./shell-files";
 import { ADMIN_SETTINGS_EVALS } from "./admin-settings";
@@ -56,6 +57,7 @@ import { BROWSER_SELECTION_EVALS } from "./browser-selection";
 import { BROWSER_TYPING_EVALS } from "./browser-typing";
 import { VIEWPORT_WIDTH_EVALS } from "./viewport-width";
 import { CHAT_HISTORY_EVALS } from "./chat-history";
+import { OWN_RECORD_EVALS } from "./own-record";
 import { ASKING_EVALS } from "./asking";
 import { BOOKMARKS_EVALS } from "./bookmarks";
 import { CHATS_ORGANIZE_EVALS } from "./chats-organize";
@@ -196,6 +198,7 @@ export const EVALS = [
   ...BROWSER_TYPING_EVALS,
   ...VIEWPORT_WIDTH_EVALS,
   ...CHAT_HISTORY_EVALS,
+  ...OWN_RECORD_EVALS,
   ...ASKING_EVALS,
   ...BOOKMARKS_EVALS,
   ...CHATS_ORGANIZE_EVALS,
@@ -288,6 +291,7 @@ export const EVALS = [
   ...WORK_FOLDER_EVALS,
   ...APP_ANSWER_FILES_EVALS,
   ...APP_RATE_LIMIT_EVALS,
+  ...APP_UPLOAD_EVALS,
   ...APP_WRITES_ONCE_EVALS,
   ...SHELL_FILES_EVALS,
 ];

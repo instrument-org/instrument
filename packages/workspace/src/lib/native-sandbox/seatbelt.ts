@@ -420,12 +420,18 @@ function profileOf(reach: NativeReach): string {
  * set of rules compiles once per launch (about 15 ms) where sandbox-exec
  * compiled it for every process. It stays in memory and reaches the launcher
  * in its arguments: a file in the temp folder is one a sandboxed program can
- * rewrite. Undefined when the launcher cannot compile it, which leaves that
- * profile on sandbox-exec.
+ * rewrite. Undefined when the launcher cannot compile it or does not answer,
+ * which leaves that profile on sandbox-exec: the same rules, a little slower.
  */
 const compiled = new Map<string, string | undefined>();
 /** Sets of rules kept compiled; past this, the longest unused goes. */
 const COMPILED_KEPT = 32;
+/**
+ * How long a compile may take. The thread every chat's commands run on waits
+ * for it, and macOS checks a program with no Developer ID signature before
+ * its first launch, which has held one for seconds on a busy Mac.
+ */
+const COMPILE_TIMEOUT_MS = 5000;
 function compiledProfile(helper: string, profile: string): string | undefined {
   if (compiled.has(profile)) {
     // Moved to the end, as the most recently used.
@@ -443,7 +449,9 @@ function compiledProfile(helper: string, profile: string): string | undefined {
     try {
       const bytes = execFileSync(helper, ["compile"], {
         input: profile,
+        killSignal: "SIGKILL",
         stdio: ["pipe", "pipe", "ignore"],
+        timeout: COMPILE_TIMEOUT_MS,
       });
       bytecode = bytes.length > 0 ? bytes.toString("base64") : undefined;
     } catch {

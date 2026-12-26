@@ -215,7 +215,10 @@ if (globalThis.instrument === undefined && token !== undefined) {
   const request = async (sent, method, path, options) => {
     const response = await call("apps.request", { ...options, ...sent, method, path });
     if (response.truncated) {
-      throw new InstrumentError("The body was longer than the cap and cut: request less or paginate.");
+      throw new InstrumentError(
+        "The body was longer than the cap and cut" +
+          (response.file === undefined ? ": request less or paginate." : "; all of it is in " + response.file),
+      );
     }
     return response.body;
   };

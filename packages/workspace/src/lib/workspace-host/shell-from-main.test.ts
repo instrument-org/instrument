@@ -1,3 +1,5 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -202,3 +204,56 @@ describe(
     });
   },
 );
+
+describe("ending a shell that no longer answers", () => {
+  it.each([
+    { when: "once it is running", waitsForStart: true },
+    { when: "while main is still starting it", waitsForStart: false },
+  ])("ends its process $when", async ({ waitsForStart }) => {
+    const child = spawn(process.execPath, [
+      "-e",
+      "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000); console.log('ready')",
+    ]);
+    const exited = once(child, "exit");
+    // Ignoring SIGTERM by now, as the shell does.
+    await once(child.stdout, "data");
+    const { pid } = child;
+    if (pid === undefined) {
+      throw new Error("the stand-in shell has no pid");
+    }
+    const { port1, port2 } = new MessageChannel();
+    let markRunning: () => void = noop;
+    const running = new Promise<void>((resolve) => {
+      markRunning = resolve;
+    });
+    const worker = shellsFromMain(
+      {
+        ...main,
+        shell: {
+          exited: () => {
+            markRunning();
+            return exited.then(() => ({ code: 1 }));
+          },
+          start: () => {
+            acceptShellPort(port2);
+            return Promise.resolve({ pid });
+          },
+        },
+      },
+      3,
+    )({ name: "bash" });
+    const ended = new Promise((resolve) => {
+      worker.on("exit", resolve);
+    });
+    try {
+      if (waitsForStart) {
+        await running;
+      }
+      worker.terminate();
+      expect(await ended).toBe(1);
+    } finally {
+      child.kill("SIGKILL");
+      port1.close();
+    }
+  });
+});

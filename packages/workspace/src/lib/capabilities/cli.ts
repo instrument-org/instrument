@@ -38,11 +38,15 @@ interface Field {
   acceptsText: boolean;
   /** The words a field takes, where its schema lists them. */
   choices?: string[];
+  /** For pairs, whether each is written `<name>: <value>`. */
+  colon: boolean;
   /** What the schema says of it, for its line in the usage. */
   description?: string;
   flag: string;
   kind: FieldKind;
   name: string;
+  /** For pairs, whether a name given twice keeps both values. */
+  repeats: boolean;
   required: boolean;
 }
 
@@ -67,6 +71,16 @@ function typeOf(node: unknown): string | undefined {
   return typeof type === "string" ? type : undefined;
 }
 
+/** Whether a record's value is a string or a list of them. */
+function takesSeveral(value: unknown): boolean {
+  const options = JsonSchemaNode.safeParse(value).data?.anyOf ?? [];
+  return (
+    options.length === 2 &&
+    typeOf(options[0]) === "string" &&
+    kindOf(options[1]) === "list"
+  );
+}
+
 function kindOf(node: unknown): FieldKind {
   const parsed = JsonSchemaNode.safeParse(node);
   if (!parsed.success) {
@@ -86,7 +100,10 @@ function kindOf(node: unknown): FieldKind {
         ? "list"
         : "json";
     case "object":
-      return typeOf(additionalProperties) === "string" ? "pairs" : "json";
+      return typeOf(additionalProperties) === "string" ||
+        takesSeveral(additionalProperties)
+        ? "pairs"
+        : "json";
     default:
       return "json";
   }
@@ -117,6 +134,8 @@ function fieldsOf(capability: Capability): Field[] {
   );
   const flagNames: Partial<Record<string, string>> =
     capability.surfaces.cli?.flagNames ?? {};
+  const colonPairs: readonly string[] =
+    capability.surfaces.cli?.colonPairs ?? [];
   const defs = schema.$defs ?? {};
   const fields = Object.entries(schema.properties).map(([name, node]) => {
     const target = resolved(node, defs);
@@ -137,9 +156,13 @@ function fieldsOf(capability: Capability): Field[] {
         (JsonSchemaNode.safeParse(target).data?.anyOf ?? []).some(
           (option) => typeOf(option) === "string",
         ),
+      colon: colonPairs.includes(name),
       flag: flagNames[name] ?? kebabCase(name),
       kind,
       name,
+      repeats: takesSeveral(
+        JsonSchemaNode.safeParse(target).data?.additionalProperties,
+      ),
       required: schema.required.includes(name),
     };
   });
@@ -159,7 +182,9 @@ function synopsisWord(field: Field, positional: boolean, rest = false): string {
     case "list":
       return `[--${field.flag} <${field.flag}>]...`;
     case "pairs":
-      return `[--${field.flag} <key>=<value>]...`;
+      return field.colon
+        ? `[--${field.flag} '<name>: <value>']...`
+        : `[--${field.flag} <key>=<value>]...`;
     case "json":
       return `[--${field.flag} '<json>']`;
     default: {
@@ -271,6 +296,34 @@ function parseJson(field: Field, text: string): unknown {
   }
 }
 
+/** A record from its flag's words, with every value of a name given several times where it takes them. */
+function pairsOf(
+  field: Field,
+  words: readonly string[],
+): Record<string, string | string[]> {
+  const values = new Map<string, string[]>();
+  for (const word of words) {
+    const index = word.search(field.colon ? /[:=]/ : /=/);
+    if (index <= 0) {
+      throw new Error(
+        `--${field.flag} takes ${field.colon ? "'<name>: <value>'" : "<key>=<value>"} (got "${word}").`,
+      );
+    }
+    const name = word.slice(0, index);
+    const value = word.slice(index + 1);
+    values.set(name, [
+      ...(field.repeats ? (values.get(name) ?? []) : []),
+      field.colon ? value.trim() : value,
+    ]);
+  }
+  return Object.fromEntries(
+    [...values].map(([name, given]) => [
+      name,
+      given.length > 1 ? given : (given[0] ?? ""),
+    ]),
+  );
+}
+
 /** The capability's raw input from what the command line gave. */
 function rawInput(
   capability: Capability,
@@ -333,17 +386,7 @@ function rawInput(
         raw[field.name] = input.all(field.flag);
         break;
       case "pairs":
-        raw[field.name] = Object.fromEntries(
-          input.all(field.flag).map((pair) => {
-            const index = pair.indexOf("=");
-            if (index <= 0) {
-              throw new Error(
-                `--${field.flag} takes <key>=<value> (got "${pair}").`,
-              );
-            }
-            return [pair.slice(0, index), pair.slice(index + 1)];
-          }),
-        );
+        raw[field.name] = pairsOf(field, input.all(field.flag));
         break;
       default:
         raw[field.name] = read(field, input.value(field.flag) ?? "");

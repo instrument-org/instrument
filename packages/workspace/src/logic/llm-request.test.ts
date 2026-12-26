@@ -48,6 +48,8 @@ import { DEFAULT_MAX_OUTPUT_TOKENS } from "../lib/llm-token-limits";
 import { mediaDigest } from "../lib/refused-media";
 import { SESSION_CONTEXT_VERSION } from "../lib/session-baseline";
 import { getWorkspaceConfig } from "../lib/workspace-config";
+import { filesNamedIn } from "../lib/parse-files-block";
+import { workDir } from "../lib/work-dir";
 import { RelativePathSchema } from "../schemas/paths";
 import { type SessionMessage } from "../schemas/session/message";
 import { SessionMessagePart } from "../schemas/session/message-part";
@@ -2454,6 +2456,42 @@ describe("llmRequestLogic", () => {
           part.type === "text" ? [`${part.state} ${part.text}`] : [],
         ),
     ).toEqual(["done Looking it up.", "done Found it."]);
+  });
+
+  it("saves a picture the model draws and shows it where it was drawn, once", async () => {
+    const picture = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00]);
+    const drawn = {
+      data: { data: new Uint8Array(picture), type: "data" as const },
+      mediaType: "image/png",
+      type: "file" as const,
+    };
+    const testMachine = await createTestMachine({
+      chunks: [
+        { id: "t", type: "text-start" },
+        { delta: "Here it is.", id: "t", type: "text-delta" },
+        drawn,
+        drawn,
+        { delta: "Want it warmer?", id: "t", type: "text-delta" },
+        { id: "t", type: "text-end" },
+      ],
+    });
+    const { messages } = await runTestMachine(testMachine);
+
+    const said =
+      messages
+        .at(-1)
+        ?.parts.flatMap((part) =>
+          part.type === "text" ? [`${part.state} ${part.text}`] : [],
+        ) ?? [];
+    expect(said).toEqual([
+      "done Here it is.",
+      expect.stringMatching(/^done ```files\npictures\/\w{12}\.png\n```$/),
+      "done Want it warmer?",
+    ]);
+    const [saved = ""] = filesNamedIn((said[1] ?? "").replace("done ", ""));
+    expect(
+      await fs.readFile(path.join(workDir(testMachine.chatId), saved)),
+    ).toEqual(picture);
   });
 
   it("refuses a Grok model's call to a tool that does not exist, rather than taking it for a search", async () => {

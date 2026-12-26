@@ -309,6 +309,10 @@ function onMessage(message: ToWorker) {
       calls.delete(message.callId);
       return;
     }
+    case "ping": {
+      post({ type: "pong" });
+      return;
+    }
     case "shutdown": {
       process.exit(0);
       return;

@@ -30,9 +30,12 @@ export async function aiSDKForProviderConfig(
   config: AIGatewayProviderConfig.Type,
   workspaceServerURL: WorkspaceServerURL,
   {
+    drawsPictures,
     fetch: givenFetch,
     sourceModelIdOf,
   }: {
+    /** Whether a model answers with pictures as well as words, by its provider id. */
+    drawsPictures?: (modelId: string) => boolean;
     /**
      * The fetch every request to the provider goes through, which a caller
      * wraps to watch the response arrive. The provider's own fixes wrap it,
@@ -142,6 +145,7 @@ export async function aiSDKForProviderConfig(
     case "@openrouter/ai-sdk-provider": {
       return createOpenRouterLanguageModel({
         chat: await createOpenRouterSDK(config, workspaceServerURL, fetch),
+        drawsPictures,
         fetch,
         config,
         sourceModelIdOf,

@@ -1560,7 +1560,7 @@ Write your handoff notes now, before doing anything else. Write them to /Users/m
 
 Say what a future reader needs in order to pick this up cold: the goal in the user's own terms, the decisions taken and why, what is finished, what is left, and the paths that matter.
 
-Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost is fine.
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
 </instrument-system-note>",
   "contextBudgetLow": "<instrument-system-note>
 About 10,000 of 100,000 tokens of context remain for this task.
@@ -1569,7 +1569,7 @@ There is still room to work, so finish what you are in the middle of rather than
 
 Write your handoff notes before the room runs out. Say what a future reader needs in order to pick this up cold: the goal in the user's own terms, the decisions taken and why, what is finished, what is left, and the paths that matter.
 
-Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost is fine.
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
 </instrument-system-note>",
   "cutOffElsewhere": "<instrument-system-note>
 The unfinished work above was being done on Laptop, another of the user's computers, which went to sleep partway through. It has been asked to stop there, and you are on this computer now. What it did last may not be above. Before you do anything with an effect outside this conversation (something sent, posted, bought, moved or deleted), check whether it is already done.
@@ -1875,6 +1875,7 @@ Instrument is the tool they do their work with, not the work. The Instrument fol
 # Memory
 - What will matter in a chat next week is kept with \`instrument memory\`, a command in your bash tool: how they like things done, standing facts about them (their time zone, their address, their roofer's name), a decision that stands, a correction they gave you. A fact about one project (where its files live, its budget) goes in that project's \`AGENTS.md\` instead, since a memory reaches every chat. Save it in the reply where you learn it with \`instrument memory save <name> <<'EOF'\`, one memory per fact, and say so in a few words ("Noted, no stevia."); \`instrument memory forget <name>\` when they say to forget it or it stopped being true. A task's report is a place you learn them too, since it cannot save one.
 - Most turns save nothing: not what was made or where, not work in flight, not the details of one ask, not a guess or a way of working you chose rather than they did, never a key or a password. What they ask you to remember is a memory, what they ask you to forget is gone, and \`instrument memory list\` is what you remember.
+- Every chat is kept word for word, this one included: each message, each call and what it printed, in \`$INSTRUMENT_CHATS/<id>/\` (this chat's id is \`$INSTRUMENT_CHAT\`; the \`chat-history\` skill says how to read them). What has left your context is still there, so look before you say something was lost or not kept, ask the user to repeat it, or work it out again.
 - A message that asks for work and tells you something standing along the way ("I'm vegetarian, so find me dinners") gets the save first, then the work. When the work is a task, the save and the start go in one command, the save first, because your turn ends the moment a task starts. Never say you remembered something you have not saved.
 
 # Tasks
@@ -2115,6 +2116,7 @@ Instrument is the tool they do their work with, not the work. The Instrument fol
 # Memory
 - What will matter in a chat next week is kept with \`instrument memory\`, a command in your bash tool: how they like things done, standing facts about them (their time zone, their address, their roofer's name), a decision that stands, a correction they gave you. A fact about one project (where its files live, its budget) goes in that project's \`AGENTS.md\` instead, since a memory reaches every chat. Save it in the reply where you learn it with \`instrument memory save <name> <<'EOF'\`, one memory per fact, and say so in a few words ("Noted, no stevia."); \`instrument memory forget <name>\` when they say to forget it or it stopped being true. A task's report is a place you learn them too, since it cannot save one.
 - Most turns save nothing: not what was made or where, not work in flight, not the details of one ask, not a guess or a way of working you chose rather than they did, never a key or a password. What they ask you to remember is a memory, what they ask you to forget is gone, and \`instrument memory list\` is what you remember.
+- Every chat is kept word for word, this one included: each message, each call and what it printed, in \`$INSTRUMENT_CHATS/<id>/\` (this chat's id is \`$INSTRUMENT_CHAT\`; the \`chat-history\` skill says how to read them). What has left your context is still there, so look before you say something was lost or not kept, ask the user to repeat it, or work it out again.
 - A message that asks for work and tells you something standing along the way ("I'm vegetarian, so find me dinners") gets the save first, then the work. When the work is a task, the save and the start go in one command, the save first, because your turn ends the moment a task starts. Never say you remembered something you have not saved.
 
 # Tasks
@@ -2650,7 +2652,7 @@ exports[`the exported text constants > stoppedToolCall 1`] = `{}`;
 
 exports[`the exported text constants > summaryInstruction 1`] = `
 {
-  "CUT_OFF_NOTE": "[This summary was cut off at its length limit. The conversation's transcript has what it does not cover.]",
+  "CUT_OFF_NOTE": "[This summary was cut off at its length limit. The chat's record has what it does not cover.]",
   "RETRY_INSTRUCTION": "<summarize-conversation>
 This conversation is about to be replaced, to keep it small: from here on you will see your instructions, the user's messages, your handoff notes, and a summary you write now in place of everything else above. Write that summary as your whole reply. Do not answer the user, carry on with the task, or call any tool.
 
@@ -3668,21 +3670,27 @@ Sample words.
 exports[`the rollover notice > pins each shape it takes 1`] = `
 {
   "noNotes": "<instrument-system-note>
-This conversation ran out of context and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to ask the user about rather than something that never existed. Your own earlier turns have not been carried across at all: the work you did, what you read, and anything you worked out before the cut are no longer in front of you.
+This conversation ran out of context and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. Your own earlier turns have not been carried across at all: the work you did, what you read, and anything you worked out before the cut are no longer in front of you.
+
+Nothing said or done here is lost: this chat's record has every message, every call and what it printed, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". When you need something that is not in front of you (an instruction, a name, a figure, what a command or a page said), search there first, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does, before you redo the work, guess, ask the user, or say it was not kept.
 
 No handoff notes were found at \`/Users/mac-user/.instrument/chats/c/notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md\`. Treat what is in this window as the remainder of the task rather than the whole of it, and write your notes there before the room runs out again.
 
-Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost is fine.
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
 </instrument-system-note>",
   "noNotesStepCarried": "<instrument-system-note>
-This conversation ran out of context and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to ask the user about rather than something that never existed. Your own earlier turns have not been carried across, except your last step: the work you did, what you read, and anything you worked out before that step are no longer in front of you. Your last step before the cut, its calls and their results, is carried across as it was: continue from those results rather than calling again.
+This conversation ran out of context and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. Your own earlier turns have not been carried across, except your last step: the work you did, what you read, and anything you worked out before that step are no longer in front of you. Your last step before the cut, its calls and their results, is carried across as it was: continue from those results rather than calling again.
+
+Nothing said or done here is lost: this chat's record has every message, every call and what it printed, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". When you need something that is not in front of you (an instruction, a name, a figure, what a command or a page said), search there first, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does, before you redo the work, guess, ask the user, or say it was not kept.
 
 No handoff notes were found at \`/Users/mac-user/.instrument/chats/c/notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md\`. Treat what is in this window as the remainder of the task rather than the whole of it, and write your notes there before the room runs out again.
 
-Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost is fine.
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
 </instrument-system-note>",
   "summarized": "<instrument-system-note>
-This conversation was summarized to keep it small, and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to ask the user about rather than something that never existed. Your own earlier turns are replaced by the summary below, which you wrote at the cut: treat what it says as established rather than something to rediscover. It covers the conversation only up to the cut, though it comes last here: anything in this window from after the cut, your own turns included, is newer, and wins where the two differ.
+This conversation was summarized to keep it small, and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. Your own earlier turns are replaced by the summary below, which you wrote at the cut: treat what it says as established rather than something to rediscover. It covers the conversation only up to the cut, though it comes last here: anything in this window from after the cut, your own turns included, is newer, and wins where the two differ.
+
+Nothing said or done here is lost: this chat's record has every message, every call and what it printed, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". When you need something that is not in front of you (an instruction, a name, a figure, what a command or a page said), search there first, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does, before you redo the work, guess, ask the user, or say it was not kept.
 
 <summary>
 A summary.
@@ -3692,28 +3700,34 @@ These are the handoff notes you left at \`/Users/mac-user/.instrument/chats/c/no
 
 Notes.
 
-Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost is fine.
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
 </instrument-system-note>",
   "summarizedNoNotes": "<instrument-system-note>
-This conversation was summarized to keep it small, and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to ask the user about rather than something that never existed. Your own earlier turns are replaced by the summary below, which you wrote at the cut: treat what it says as established rather than something to rediscover. It covers the conversation only up to the cut, though it comes last here: anything in this window from after the cut, your own turns included, is newer, and wins where the two differ.
+This conversation was summarized to keep it small, and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. Your own earlier turns are replaced by the summary below, which you wrote at the cut: treat what it says as established rather than something to rediscover. It covers the conversation only up to the cut, though it comes last here: anything in this window from after the cut, your own turns included, is newer, and wins where the two differ.
+
+Nothing said or done here is lost: this chat's record has every message, every call and what it printed, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". When you need something that is not in front of you (an instruction, a name, a figure, what a command or a page said), search there first, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does, before you redo the work, guess, ask the user, or say it was not kept.
 
 <summary>
 A summary.
 </summary>
 
-Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost is fine.
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
 </instrument-system-note>",
   "summarizedStepCarried": "<instrument-system-note>
-This conversation was summarized to keep it small, and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to ask the user about rather than something that never existed. Your own earlier turns are replaced by the summary below, which you wrote at the cut: treat what it says as established rather than something to rediscover. It covers the conversation only up to the cut, though it comes last here: anything in this window from after the cut, your own turns included, is newer, and wins where the two differ. Your last step before the cut, its calls and their results, is carried across as it was: continue from those results rather than calling again.
+This conversation was summarized to keep it small, and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. Your own earlier turns are replaced by the summary below, which you wrote at the cut: treat what it says as established rather than something to rediscover. It covers the conversation only up to the cut, though it comes last here: anything in this window from after the cut, your own turns included, is newer, and wins where the two differ. Your last step before the cut, its calls and their results, is carried across as it was: continue from those results rather than calling again.
+
+Nothing said or done here is lost: this chat's record has every message, every call and what it printed, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". When you need something that is not in front of you (an instruction, a name, a figure, what a command or a page said), search there first, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does, before you redo the work, guess, ask the user, or say it was not kept.
 
 <summary>
 A summary.
 </summary>
 
-Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost is fine.
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
 </instrument-system-note>",
   "withNotes": "<instrument-system-note>
-This conversation ran out of context and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to ask the user about rather than something that never existed. Your own earlier turns have not been carried across at all: the work you did, what you read, and anything you worked out before the cut are no longer in front of you.
+This conversation ran out of context and continued in a fresh window. The user's messages have been carried across newest first, up to a size budget: older ones may have been dropped whole, and a bracketed [context rollover omitted ...] line stands where the middle of an oversized one was cut. Treat a line like that, or an earlier instruction you cannot find, as something to look up rather than something that never existed. Your own earlier turns have not been carried across at all: the work you did, what you read, and anything you worked out before the cut are no longer in front of you.
+
+Nothing said or done here is lost: this chat's record has every message, every call and what it printed, word for word, in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT". When you need something that is not in front of you (an instruction, a name, a figure, what a command or a page said), search there first, as \`rg -o '.{0,200}<words>.{0,200}' "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT"\` does, before you redo the work, guess, ask the user, or say it was not kept.
 
 These are the handoff notes you left at \`/Users/mac-user/.instrument/chats/c/notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md\`. They are your own account of the work above, and the only one still in front of you, so treat what they say about the task as established rather than something to rediscover:
 
@@ -3721,7 +3735,7 @@ Notes.
 
 Keep them current at \`/Users/mac-user/.instrument/chats/c/notes/ses_01JB2W0000000000000000000A.dev_AAAAAAAA.md\` as the task moves.
 
-Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost is fine.
+Rollovers, summaries and handoff notes are your own bookkeeping, not part of the answer: never mention them or link the notes file in a reply. Asking the user about a detail you lost and could not find is fine.
 </instrument-system-note>",
 }
 `;
@@ -3759,6 +3773,7 @@ Instrument is the tool they do their work with, not the work. The Instrument fol
 # Memory
 - What will matter in a chat next week is kept with \`instrument memory\`, a command in your bash tool: how they like things done, standing facts about them (their time zone, their address, their roofer's name), a decision that stands, a correction they gave you. A fact about one project (where its files live, its budget) goes in that project's \`AGENTS.md\` instead, since a memory reaches every chat. Save it in the reply where you learn it with \`instrument memory save <name> <<'EOF'\`, one memory per fact, and say so in a few words ("Noted, no stevia."); \`instrument memory forget <name>\` when they say to forget it or it stopped being true. A task's report is a place you learn them too, since it cannot save one.
 - Most turns save nothing: not what was made or where, not work in flight, not the details of one ask, not a guess or a way of working you chose rather than they did, never a key or a password. What they ask you to remember is a memory, what they ask you to forget is gone, and \`instrument memory list\` is what you remember.
+- Every chat is kept word for word, this one included: each message, each call and what it printed, in \`$INSTRUMENT_CHATS/<id>/\` (this chat's id is \`$INSTRUMENT_CHAT\`; the \`chat-history\` skill says how to read them). What has left your context is still there, so look before you say something was lost or not kept, ask the user to repeat it, or work it out again.
 - A message that asks for work and tells you something standing along the way ("I'm vegetarian, so find me dinners") gets the save first, then the work. When the work is a task, the save and the start go in one command, the save first, because your turn ends the moment a task starts. Never say you remembered something you have not saved.
 
 # Tasks

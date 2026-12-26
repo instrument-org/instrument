@@ -3287,7 +3287,7 @@ const SETTLED_TERMS: readonly { say: string; wrong: RegExp }[] = [
   { say: "task", wrong: /\bbackground tasks?\b/iu },
   {
     say: "restore or restored",
-    wrong: /\bput(?:\s+(?:it|that|them|the\s+\w+))?\s+back\b/iu,
+    wrong: /\bput(?:\s+(?:it|that|them|the(?:\s+\w+){1,3}))?\s+back\b/iu,
   },
 ];
 

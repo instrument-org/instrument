@@ -1196,6 +1196,7 @@ new RuleTester({
     "const line = <p>Includes our models.</p>;",
     "const line = <Button>Put Back</Button>;",
     "toast.error('Couldn’t put the chat back');",
+    "toast.error('Couldn’t put the working files back');",
   ].map((code) => ({ code, errors: [{ messageId: "term" }] })),
   valid: [
     "const line = <p>Open Instrument when you log in to this computer.</p>;",

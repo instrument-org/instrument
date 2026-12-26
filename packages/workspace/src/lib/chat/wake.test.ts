@@ -911,7 +911,13 @@ describe("tasks started together", () => {
         .flatMap((message) => message.parts)
         .flatMap((part) => (part.type === "data-taskEvent" ? [part.data] : []));
       expect(parts).toHaveLength(count);
-      return parts;
+      // Named last changed first, which for tasks made together is whichever
+      // the clock ticked between.
+      return parts.map((part) =>
+        part.stillWorking
+          ? { ...part, stillWorking: part.stillWorking.toSorted() }
+          : part,
+      );
     }, 5000);
   }
 

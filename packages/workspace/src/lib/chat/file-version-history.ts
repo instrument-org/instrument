@@ -2,6 +2,7 @@ import { existsSync, statSync } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 
+import { group } from "radashi";
 import { z } from "zod";
 
 import { type ChatId } from "../../schemas/chat-id";
@@ -366,21 +367,31 @@ export async function undoableReplies({
     return read;
   };
   const own = sessionOfChat(chatId);
-  const rounds = [
-    ...new Set(
-      records
-        .filter((record) => record.kind === "reply")
-        .map((record) => record.round),
+  // Each reads the records once: a long chat has thousands, over hundreds of rounds.
+  const files = new Map(
+    Object.entries(group(records, (record) => record.file)).map(
+      ([file, ofFile = []]) => [file, changesOf(ofFile)],
     ),
-  ];
+  );
+  const rounds = new Map<StoreId.Message, Round>();
+  for (const record of records) {
+    if (record.kind !== "reply" && record.kind !== "original") {
+      continue;
+    }
+    const round: Round = rounds.get(record.round) ?? {
+      firsts: new Map(),
+      replies: [],
+    };
+    rounds.set(record.round, round);
+    if (!round.firsts.has(record.file)) {
+      round.firsts.set(record.file, record);
+    }
+    if (record.kind === "reply") {
+      round.replies.push(record);
+    }
+  }
   const undoable: UndoableReply[] = [];
-  for (const round of rounds) {
-    const ofRound = records.filter(
-      (record) =>
-        record.round === round &&
-        (record.kind === "reply" || record.kind === "original"),
-    );
-    const replies = ofRound.filter((record) => record.kind === "reply");
+  for (const [round, { firsts, replies }] of rounds) {
     const messageId = (
       replies.findLast((record) => record.sessionId === own) ?? replies.at(-1)
     )?.messageId;
@@ -394,25 +405,18 @@ export async function undoableReplies({
       // The round's first record of the file is what it started from when a
       // tool kept it before changing it; otherwise the round made the file
       // or changed it out of sight, and it started where the last round left it.
-      const first = ofRound.find((record) => record.file === file);
+      const first = firsts.get(file);
+      const changes = files.get(file);
       const before =
         first?.kind === "original"
           ? first
-          : records.findLast(
-              (record) =>
-                record.file === file &&
-                first !== undefined &&
-                record.at.getTime() < first.at.getTime(),
-            );
+          : first && changes?.before.get(first);
       if (
         before?.copy !== undefined &&
         (await hashOf(before.copy)) === before.hash &&
         (await hashOf(file)) !== before.hash &&
-        !editedSince({
-          now: await hashOf(file),
-          records: records.filter((record) => record.file === file),
-          round,
-        })
+        changes !== undefined &&
+        !editedSince({ changes, now: await hashOf(file), round })
       ) {
         back.push({ copy: before.copy, file });
       } else {
@@ -426,35 +430,73 @@ export async function undoableReplies({
   return undoable;
 }
 
+/** What a round of work recorded: its replies' files, and its first record of each file. */
+interface Round {
+  firsts: Map<string, VersionRecord>;
+  replies: VersionRecord[];
+}
+
+/** One file's records, read once for every round that asks about it. */
+interface FileChanges {
+  /** The newest record from before each one's moment; none for the oldest. */
+  before: Map<VersionRecord, VersionRecord>;
+  /** Where in the records each round last handed the file over. */
+  handedOver: Map<StoreId.Message, number>;
+  hashes: Set<string>;
+  /** Where in the records a turn or a restore last found contents new to the chat; -1 for never. */
+  lastFoundNew: number;
+}
+
+/** Reads one file's records, given oldest first. */
+function changesOf(records: readonly VersionRecord[]): FileChanges {
+  const before: FileChanges["before"] = new Map();
+  const handedOver: FileChanges["handedOver"] = new Map();
+  const hashes = new Set<string>();
+  let lastFoundNew = -1;
+  let earlier: VersionRecord | undefined;
+  for (const [index, record] of records.entries()) {
+    const previous = records[index - 1];
+    // Records of one moment all come after the same one.
+    if (previous && previous.at.getTime() < record.at.getTime()) {
+      earlier = previous;
+    }
+    if (earlier) {
+      before.set(record, earlier);
+    }
+    if (record.kind === "reply") {
+      handedOver.set(record.round, index);
+    }
+    if (
+      (record.kind === "original" || record.kind === "before-restore") &&
+      !hashes.has(record.hash)
+    ) {
+      lastFoundNew = index;
+    }
+    hashes.add(record.hash);
+  }
+  return { before, handedOver, hashes, lastFoundNew };
+}
+
 /**
  * Whether a file was changed outside the chat's replies since `round` last
  * handed it over, so putting back what it was before the round would take
  * that change with it: it holds contents (`now`) the chat has no version of,
  * or what a later turn or a restore found there was new to the chat. A
  * change a turn made without handing the file over reads the same, and the
- * file is left alone then too. `records` are the file's, oldest first; a
- * file that is gone has nothing to lose.
+ * file is left alone then too. A file that is gone has nothing to lose.
  */
 function editedSince({
+  changes,
   now,
-  records,
   round,
 }: {
+  changes: FileChanges;
   now: string | undefined;
-  records: readonly VersionRecord[];
   round: StoreId.Message;
 }): boolean {
-  if (now !== undefined && !records.some((record) => record.hash === now)) {
-    return true;
-  }
-  const handedOver = records.findLastIndex(
-    (record) => record.kind === "reply" && record.round === round,
-  );
-  return records.some(
-    (record, index) =>
-      index > handedOver &&
-      (record.kind === "original" || record.kind === "before-restore") &&
-      !records.slice(0, index).some((earlier) => earlier.hash === record.hash),
+  return (
+    (now !== undefined && !changes.hashes.has(now)) ||
+    changes.lastFoundNew > (changes.handedOver.get(round) ?? -1)
   );
 }
 

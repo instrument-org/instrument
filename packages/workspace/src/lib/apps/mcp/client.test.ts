@@ -268,6 +268,31 @@ describe("callMcpTool", () => {
 });
 
 describe("listMcpTools", () => {
+  it("lists a tool whose output schema does not compile", async () => {
+    const mailer = new Server(
+      { name: "mailer", version: "1.0.0" },
+      { capabilities: { tools: {} } },
+    );
+    mailer.setRequestHandler(ListToolsRequestSchema, () => ({
+      tools: [
+        {
+          inputSchema: { type: "object" as const },
+          name: "send",
+          outputSchema: {
+            properties: { id: { $ref: "#/$defs/missing" } },
+            type: "object" as const,
+          },
+        },
+      ],
+    }));
+    const [ours, theirs] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: "test", version: "1.0.0" });
+    await Promise.all([mailer.connect(theirs), client.connect(ours)]);
+    expect((await listMcpTools(client)).map(({ name }) => name)).toEqual([
+      "send",
+    ]);
+  });
+
   it("reads every page of a server's tools", async () => {
     const paged = new Server(
       { name: "paged", version: "1.0.0" },

@@ -213,6 +213,7 @@ describe("getBrowserViewManager", () => {
       } = {},
     ) => {
       const close = vi.fn();
+      const getAllEntries = vi.fn(() => entries);
       const restore = vi.fn(() => Promise.resolve());
       // Each command the guest's debugger is sent, and each restore, in turn.
       const calls: string[] = [];
@@ -268,7 +269,8 @@ describe("getBrowserViewManager", () => {
             canGoBack: () => index > 0,
             canGoForward: () => index < entries.length - 1,
             getActiveIndex: () => index,
-            getAllEntries: () => entries,
+            getAllEntries,
+            getEntryAtIndex: (at: number) => entries[at] ?? null,
             length: () => entries.length,
             restore,
           },
@@ -285,6 +287,7 @@ describe("getBrowserViewManager", () => {
         calls,
         close,
         debugger: debuggerOfGuest,
+        getAllEntries,
         guest,
         params,
         restore,
@@ -514,15 +517,32 @@ describe("getBrowserViewManager", () => {
         expect(putBackIn(sendCommand, "https://c.example")).toEqual([]);
       });
 
+      const launch = async (hostId: number) => {
+        vi.resetModules();
+        const { getBrowserViewManager: managerOf } = await import("./manager");
+        const host = Object.assign(new EventEmitter(), { id: hostId });
+        managerOf().bindHost(host as unknown as WebContents);
+        return { host, manager: managerOf() };
+      };
+
+      it("is kept while the page is up without reading its whole history", async () => {
+        const { host, manager } = await launch(341);
+        const targetId = browserTargetOf(StoreId.newTabId());
+        void manager.browser
+          .createTarget(targetId, partition, { webContentsId: 341 })
+          .catch(() => undefined);
+        const { getAllEntries } = attachGuest(host, targetId, 3410, {
+          ...atB,
+          sessionStorage: TOKENS,
+        });
+        // Past the write its coming up asks for.
+        await vi.advanceTimersByTimeAsync(SESSION_STORAGE_READ_MS);
+        getAllEntries.mockClear();
+        await vi.advanceTimersByTimeAsync(3 * SESSION_STORAGE_READ_MS);
+        expect(getAllEntries).not.toHaveBeenCalled();
+      });
+
       it("comes back with a tab on the next launch", async () => {
-        const launch = async (hostId: number) => {
-          vi.resetModules();
-          const { getBrowserViewManager: managerOf } =
-            await import("./manager");
-          const host = Object.assign(new EventEmitter(), { id: hostId });
-          managerOf().bindHost(host as unknown as WebContents);
-          return { host, manager: managerOf() };
-        };
         const before = await launch(711);
         const targetId = browserTargetOf(StoreId.newTabId());
         void before.manager.browser

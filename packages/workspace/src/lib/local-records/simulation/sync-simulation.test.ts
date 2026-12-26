@@ -13,8 +13,9 @@ import { runRound } from "./simulated-round";
 
 /**
  * Two computers share a workspace folder, and whatever a seed has happen to
- * them, every message said is on both in the end, and every turn an app wrote
- * down reads the same on both. Each round is a test of its own, and one that
+ * them, every message said is on both in the end, every turn an app wrote
+ * down reads the same on both, and a chat is deleted exactly when some delete
+ * had read all of it. Each round is a test of its own, and one that
  * fails says what happened in it, in order.
  *
  * `SYNC_SIMULATION_ROUNDS` runs more rounds and `SYNC_SIMULATION_FROM` starts
@@ -47,8 +48,10 @@ vi.mock(import("../real-timers"), () => ({
 
 const dir = withTempDir("sync-simulation");
 
-/** Rounds that ended as `known-trash-races.ts` says one may. */
+/** Rounds that ended as `known-trash-races.ts` or `deletion-check.ts` says one may. */
 const knownRaces: number[] = [];
+/** The deletes of every round, as `RoundResult.deletes` counts them. */
+const deletes = { stood: 0, undone: 0 };
 
 beforeEach(() => {
   names.made = 0;
@@ -72,7 +75,9 @@ describe("two computers sharing a workspace folder", () => {
     "both have every message in the end, seed %i",
     { timeout: 60_000 },
     async (seed) => {
-      const { broken, known, story } = await runRound(seed, dir.path);
+      const { broken, known, story, ...round } = await runRound(seed, dir.path);
+      deletes.stood += round.deletes.stood;
+      deletes.undone += round.deletes.undone;
       if (known.length > 0) {
         knownRaces.push(seed);
       }
@@ -86,7 +91,7 @@ describe("two computers sharing a workspace folder", () => {
   afterAll(() => {
     if (process.env.SYNC_SIMULATION_ROUNDS !== undefined) {
       console.info(
-        `${knownRaces.length} of ${ROUNDS} rounds ended in a known trash race: ${knownRaces.join(", ")}`,
+        `${knownRaces.length} of ${ROUNDS} rounds ended in a known race: ${knownRaces.join(", ")}. ${deletes.stood} chats ended deleted, and ${deletes.undone} came back from a delete.`,
       );
     }
   });

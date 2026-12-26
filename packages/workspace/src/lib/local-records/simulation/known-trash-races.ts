@@ -27,6 +27,9 @@
  * - A copier that ends as it takes a chat in, before it notes that it has it,
  *   never learns that the other computer then moved the chat to its Trash, so
  *   the chat stays on the one computer.
+ * - A chat moved to the Trash as the copier there takes a file of it in can
+ *   have that file noted as here. The chat then comes back to that computer
+ *   without it until the file next grows.
  * - A chat purged by one computer and then put back from an older build's
  *   Trash is on that computer alone: that build writes no `putBack`, and the
  *   other removes each copy of what the purge had read.

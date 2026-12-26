@@ -47,6 +47,7 @@ import {
   isRestartedOn,
   isRestartNote,
   isAppClosedNote,
+  isTaskNote,
   lastBeforeClosing,
 } from "./wake-event";
 import { startsTurn } from "./starts-turn";
@@ -139,6 +140,12 @@ export const ChatSchema = z.object({
   sessionId: StoreId.SessionSchema,
   /** Where the chat stands, by the one rule in `chatStatusOf`. */
   status: ChatStatusSchema,
+  /**
+   * When the chat came to stand where `status` says, in ms: the stretch of
+   * work began, the question was asked, the turn stopped short, or, while
+   * idle, its last reply finished. Absent where nothing recorded says when.
+   */
+  statusSince: z.number().optional(),
   /**
    * While `status` is `limited`, what stopped the turn: a plan the account
    * does not have (`plan`, Instrument's refusal for a missing or lapsed
@@ -647,6 +654,10 @@ interface ChatDigest {
   stepInTurn?: string;
   /** Whether the user stopped the chat's own turn, and no turn has started since. */
   stopped: boolean;
+  /** When the chat's last turn ended in an error, or the app closed on it, in ms. */
+  stoppedShortAt?: number;
+  /** When the chat's newest stretch of work began, in ms (`workBeganAt`). */
+  workBeganAt?: number;
   /**
    * The chat's own turn its records leave open: the device it is on, and
    * when that device last started a part of it, in ms. Absent once the turn
@@ -750,6 +761,13 @@ async function chatFor(
     status !== "limited" &&
     answeredSince(digest.limit);
 
+  const statusSince = statusSinceOf({
+    ask,
+    digest,
+    isUnderWay: ownWorking || runningTasks.length > 0,
+    status,
+  });
+
   const [lead] = runningTasks;
   // A turn under way names its step from what it holds in memory, where a
   // call whose input is still arriving is; the written step stands for it
@@ -824,6 +842,7 @@ async function chatFor(
     runningTasks,
     sessionId: session.id,
     status,
+    ...(statusSince !== undefined && { statusSince }),
     title: shownTitleFrom(session.title, digest.firstAsk),
     titleByApp: session.titleByApp === true,
     titled: !isUntitledChatSessionTitle(session.title),
@@ -963,6 +982,12 @@ function digestOf(
     "classification" in error &&
     error.classification === "usage-limit";
   const failed = endedInError && !limited;
+  // The app closing on tasks alone has no time here: the note of it is
+  // written at the next launch.
+  const stoppedShortAt = endedInError
+    ? (lastAssistant.metadata.finishedAt ?? lastAssistant.metadata.createdAt)
+    : reached && closedOnAt(reached);
+  const began = workBeganAt(messages, turns);
   // Instrument refusing a turn for want of a plan reads as a usage limit to
   // the provider error classifier; its own code tells the two apart.
   const planRefusal =
@@ -1019,7 +1044,30 @@ function digestOf(
     }),
     ...(stepInTurn !== undefined && { stepInTurn }),
     stopped,
+    ...(stoppedShortAt && { stoppedShortAt: stoppedShortAt.getTime() }),
+    ...(began && { workBeganAt: began.getTime() }),
   };
+}
+
+/**
+ * When the chat's newest stretch of work began: the newest message that
+ * started a turn, past those that are only news of its tasks, since the tasks
+ * were at work until they came. Try again starts another turn on the same
+ * message, so the stretch is from the message's last turn, and one tried
+ * again begins a stretch even on news of a task.
+ */
+function workBeganAt(
+  messages: readonly SessionMessage.WithParts[],
+  turns: readonly SessionTurn[],
+): Date | undefined {
+  const turnsOf = (message: SessionMessage.WithParts) =>
+    turns.filter((turn) => turn.message === message.id);
+  const opener = messages.findLast(
+    (message) =>
+      startsTurn(message) &&
+      (!isTaskNote(message) || turnsOf(message).length > 1),
+  );
+  return opener && (turnsOf(opener).at(-1)?.at ?? opener.metadata.createdAt);
 }
 
 /** The chat's own turn its records leave open (`ChatDigest.openTurn`), read from every device's log. */
@@ -1237,6 +1285,40 @@ function latestFor({
   // The last reply with words in it, since a turn can end on a tool call
   // with nothing said, and the row wants the last thing the agent told them.
   return digest.spoken && { ...digest.spoken, kind: "reply" };
+}
+
+/** When a chat came to stand where it does (`Chat.statusSince`). */
+function statusSinceOf({
+  ask,
+  digest,
+  isUnderWay,
+  status,
+}: {
+  ask: undefined | { at: number };
+  digest: ChatDigest;
+  /** Whether a turn or a task is at work, rather than only a wake on its way. */
+  isUnderWay: boolean;
+  status: Chat["status"];
+}): number | undefined {
+  switch (status) {
+    case "failed":
+    case "limited": {
+      return digest.stoppedShortAt;
+    }
+    case "idle": {
+      return digest.spoken?.at;
+    }
+    case "stopped": {
+      return undefined;
+    }
+    case "waiting": {
+      return ask?.at;
+    }
+    case "working": {
+      // A wake on its way may start a stretch no message has recorded yet.
+      return isUnderWay ? digest.workBeganAt : undefined;
+    }
+  }
 }
 
 async function loadShared(): Promise<Shared> {

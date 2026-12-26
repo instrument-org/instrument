@@ -103,7 +103,7 @@ function namesOnlyTasksStoppedBy(
 }
 
 /** Whether a message is only news of tasks, which nobody typed. */
-function isTaskNote({ parts, role }: NoteLike): boolean {
+export function isTaskNote({ parts, role }: NoteLike): boolean {
   return (
     role === "user" &&
     parts.length > 0 &&

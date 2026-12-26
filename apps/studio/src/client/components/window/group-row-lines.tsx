@@ -17,6 +17,7 @@ import { type ReactNode, useState } from "react";
 import { useAppsBySlug } from "./apps-by-slug";
 import { ChatMarkIcon, isAtWork } from "./chat-mark";
 import { ProjectWords } from "./chat-row";
+import { ChatTime } from "./chat-time";
 import { type Project } from "./chats";
 import { ProjectMark } from "./project-mark";
 import { FadeTitle } from "./fade-title";
@@ -75,7 +76,8 @@ interface MarkRun {
  * tab's mark and title, with the X that closes the whole group at its end
  * under the pointer; the second is what the lead tab says, in words under its
  * title, then every other tab's mark at the line's far end, in tab order
- * whichever side each is in. No mark stands under the lead tab's. The
+ * whichever side each is in. No mark stands under the lead tab's, only how long
+ * its chat has stood where it does, in a row that shows times (`isTimeShown`). The
  * lead tab is the group's first chat, else the left side's tab in front
  * when the group was last left (`leadTabOf`), so a group with a chat goes by
  * that chat wherever it sits, and a new tab leads only a group of new tabs.
@@ -109,6 +111,7 @@ export function GroupRowLines({
   held,
   isCloseShown = false,
   isOnScreen,
+  isTimeShown = false,
   name,
   nameField,
   pin,
@@ -127,6 +130,8 @@ export function GroupRowLines({
   isCloseShown?: boolean;
   /** Whether the group is up: the tabs in front then wear no unread dot, as in their strips. */
   isOnScreen: boolean;
+  /** Whether the lead chat's time stands under its mark (`ChatTime`). */
+  isTimeShown?: boolean;
   /** The name the group was given (`GroupOwn.name`). */
   name?: string | undefined;
   /** The field the person names the group in, shown in place of the second line while they do. */
@@ -260,6 +265,11 @@ export function GroupRowLines({
       ))}
     </span>
   );
+  const leadChat = chatOf(chatOfTab(lead));
+  const leadState = stateOf(leadChat?.id, lead);
+  // Under a spinner that is another chat's, the lead's own time would read as
+  // how long that one has worked.
+  const isTimeOfMark = !leadState.isWorking || isAtWork(leadChat);
   const isNameShown = name !== undefined && !isNamedDraft;
   // A one-line row has no line to say its lead chat is at work, so there the
   // title shimmers. Under a name the mark says it.
@@ -410,10 +420,17 @@ export function GroupRowLines({
       {hasSecondLine && (
         <div
           className={cn(
-            "flex h-5 min-w-0 items-center gap-2 pl-6 text-[12px] leading-5",
+            "relative flex h-5 min-w-0 items-center gap-2 pl-6 text-[12px] leading-5",
             !nameField && ONE_LINE_PART,
           )}
         >
+          {isTimeShown && leadChat && isTimeOfMark && (
+            <ChatTime
+              chat={leadChat}
+              className={ONE_LINE_HIDDEN}
+              isUnread={leadState.isUnread}
+            />
+          )}
           {!nameField && shownProject && (
             <>
               <span className={cn("flex shrink-0", ONE_LINE_HIDDEN)}>

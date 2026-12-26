@@ -63,6 +63,8 @@ vi.mock("./own-log-cursors", { spy: true });
 /** A line the records service has folded ahead of its file. */
 interface QueuedLine {
   file: string;
+  /** The message with parts it is of, whose lines are all written or none. */
+  group?: StoreId.Message;
   line: string;
   /**
    * `failing` from its write failing until the service has had a turn to
@@ -79,6 +81,8 @@ interface Run {
   arriving: boolean;
   cursors: Map<string, NonNullable<ReturnType<typeof cursors.ownLogCursor>>>;
   dir: string;
+  /** Each message sent with parts, and the ids of those. */
+  groups: Map<StoreId.Message, StoreId.Part[]>;
   /** By the record without its `seq`, which a line placed anew has another of. */
   lines: Map<string, QueuedLine>;
   /** How often the service set out to open each session's log, and how many of those `openLog` has been called for. */
@@ -88,6 +92,7 @@ interface Run {
 
 const FAULTS = [
   "append half a line",
+  "append until the disk is full",
   "append whole, then fail",
   "blob",
   "open to append",
@@ -106,6 +111,8 @@ interface Reading {
 }
 
 const context = new AsyncLocalStorage<{
+  /** The message being sent with its parts. */
+  group?: StoreId.Message;
   /**
    * The lines queued for a file this write has just opened, which are refused
    * if the chat cannot be read again to give them their places in it.
@@ -187,10 +194,18 @@ function bodyOf(line: string): string {
   return JSON.stringify({ ...JSON.parse(line), seq: undefined });
 }
 
-/** Marks the queued lines `which` picks as ones that will not be written. */
+/** Marks the queued lines `which` picks as ones that will not be written, and the rest of a message with them. */
 function fail(run: Run, which: (queued: QueuedLine) => boolean): void {
-  for (const queued of run.lines.values()) {
-    if (queued.stands === "queued" && which(queued)) {
+  const queuedLines = [...run.lines.values()].filter(
+    ({ stands }) => stands === "queued",
+  );
+  const picked = new Set(queuedLines.filter(which));
+  const groups = new Set([...picked].map(({ group }) => group));
+  for (const queued of queuedLines) {
+    if (
+      picked.has(queued) ||
+      (queued.group !== undefined && groups.has(queued.group))
+    ) {
       queued.stands = "failing";
       setImmediate(() => {
         queued.stands = "failed";
@@ -301,8 +316,13 @@ beforeEach(async () => {
           value: async (bytes: Uint8Array) => {
             await pause();
             if (failsNow(name, "append half a line")) {
-              await write(bytes.subarray(0, Math.floor(bytes.length / 2)));
+              // Of the first of several, which are written together.
+              const line = bytes.indexOf(10) + 1;
+              await write(bytes.subarray(0, Math.floor(line / 2)));
               throw new Error(FAILED);
+            }
+            if (failsNow(name, "append until the disk is full")) {
+              return write(bytes.subarray(0, pauses.int(1, bytes.length - 1)));
             }
             const written = await write(bytes);
             await pause();
@@ -453,8 +473,10 @@ beforeEach(async () => {
       } else {
         counts.lines += 1;
         const parsed = parseRecordFileName(file);
+        const group = context.getStore()?.group;
         lines.set(body, {
           file,
+          ...(group !== undefined && record?.t !== "session" && { group }),
           line,
           stands: "queued",
           ...(parsed?.kind === "log" && {
@@ -497,6 +519,7 @@ function newRun(dir: string, device: DeviceId, from?: Run): Run {
     arriving: false,
     cursors: new Map(from?.cursors),
     dir,
+    groups: new Map(),
     lines: new Map(),
     openings: new Map(),
     service: new ChatRecords({
@@ -529,6 +552,15 @@ async function check(run: Run): Promise<ChatRead | undefined> {
   const says = reading.expected.map(askedById);
   if (!says.some((each) => isDeepStrictEqual(chat, each))) {
     expect(chat).toEqual(says[0]);
+  }
+  for (const { messages } of read.chat.sessions) {
+    for (const { id, parts, role } of messages) {
+      // One finished since is the reply another write made of it.
+      const sent = role === "user" ? (run.groups.get(id) ?? []) : [];
+      expect(parts.map((part) => part.metadata.id)).toEqual(
+        expect.arrayContaining(sent),
+      );
+    }
   }
   for (const session of read.chat.sessions) {
     for (const part of session.messages.flatMap(({ parts }) => parts)) {
@@ -573,6 +605,22 @@ async function checkAtRest(run: Run): Promise<void> {
       !(line.startsWith('{"t":"session"') && !files.has(file)),
   );
   expect(unwritten).toEqual([]);
+  const inFiles = new Set(
+    [...files]
+      .filter(([name]) => parseRecordFileName(name)?.device === DEVICE_A)
+      .flatMap(([, bytes]) => bytes.toString().split("\n").filter(isWhole))
+      .flatMap((line) => {
+        const { message, part, t } = JSON.parse(line);
+        return [
+          ...(t === "message" && message.role === "user" ? [message.id] : []),
+          ...(t === "part" ? [part.metadata.id] : []),
+        ];
+      }),
+  );
+  for (const [id, parts] of run.groups) {
+    const written = [id, ...parts].map((each) => inFiles.has(each));
+    expect([id, written]).toEqual([id, written.map(() => written[0])]);
+  }
   const readTo = run.service.readTo(CHAT);
   for (const [name, bytes] of files) {
     const given = bytes
@@ -597,6 +645,14 @@ const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=",
   "base64",
 );
+
+/** An image no other write has, as a tool returns one. */
+function imageOf(n: number) {
+  return {
+    base64Data: Buffer.concat([PNG, Buffer.from([n % 256])]).toString("base64"),
+    mimeType: "image/png",
+  };
+}
 
 const SETTINGS: ((n: number) => SettingChange)[] = [
   (n) => ({ field: "title", value: { auto: true, text: `App title ${n}` } }),
@@ -754,15 +810,7 @@ const WRITES = {
           more: {
             endedAt: at(n),
             output: random.chance(0.5)
-              ? {
-                  image: {
-                    base64Data: Buffer.concat([
-                      PNG,
-                      Buffer.from([n % 256]),
-                    ]).toString("base64"),
-                    mimeType: "image/png",
-                  },
-                }
+              ? { image: imageOf(n) }
               : { left: undefined, stdout: `Done ${n}` },
           },
           session: call.session,
@@ -772,21 +820,38 @@ const WRITES = {
   },
   rollover: ({ message, n, service, session }) =>
     service.rollover(CHAT, session, message.id, 1000 + n),
-  sent: ({ n, service, session, written }) => {
-    written.messages.push({ id: messageId(n), n, session });
-    return service.appendMessageWithParts(CHAT, {
-      ...userMessage(session, messageId(n), at(n)),
-      parts: [1, 2].map((part) =>
-        textPart(
-          session,
-          messageId(n),
-          partId(n * 1000 + part),
-          `Hello ${part}`,
-          at(n),
-        ),
+  sent: ({ n, random, service, session, written }) => {
+    const id = messageId(n);
+    written.messages.push({ id, n, session });
+    const parts = [
+      ...[1, 2].map((part) =>
+        textPart(session, id, partId(n * 1000 + part), `Hello ${part}`, at(n)),
       ),
-      // The union of a message's roles is not told apart by a spread.
-    } as SessionMessage.WithParts);
+      ...(random.chance(0.4)
+        ? [
+            toolPart({
+              createdAt: at(n),
+              id: partId(n * 1000 + 3),
+              message: id,
+              more: { output: { image: imageOf(n) } },
+              session,
+              state: "output-available",
+            }),
+          ]
+        : []),
+    ];
+    const run = currentRun();
+    run.groups.set(
+      id,
+      parts.map((part) => part.metadata.id),
+    );
+    return context.run({ group: id, run }, () =>
+      service.appendMessageWithParts(CHAT, {
+        ...userMessage(session, id, at(n)),
+        parts,
+        // The union of a message's roles is not told apart by a spread.
+      } as SessionMessage.WithParts),
+    );
   },
   setting: ({ n, random, service, session }) =>
     service.setting(CHAT, session, random.pick(SETTINGS)(n)),
@@ -865,7 +930,12 @@ async function askForOne(
   } catch (error) {
     if (
       !(error instanceof Error) ||
-      !(error.message === FAILED || error.message.includes("has no session"))
+      !(
+        error.message === FAILED ||
+        // A write the disk had no room for the end of.
+        /^Wrote \d+ of \d+ bytes/.test(error.message) ||
+        error.message.includes("has no session")
+      )
     ) {
       throw error;
     }
@@ -943,6 +1013,7 @@ async function putBackOlder(run: Run, random: Random): Promise<void> {
     lines.slice(0, random.int(1, lines.length)).join(""),
   );
   run.lines.clear();
+  run.groups.clear();
 }
 
 function over(run: Run): Promise<void> {

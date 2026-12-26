@@ -625,6 +625,81 @@ describe("a message written with its parts", () => {
     expect((await read()).messages).toEqual([]);
     expect((await service.read(CHAT)).chat).toEqual(await onDisk());
   });
+
+  const more = recordLine(
+    messageRecord(2, userMessage(SESSION, messageId(9), at(9))),
+  );
+  it.each<{ log: string; name: string; setUp: () => Promise<unknown> }>([
+    {
+      log: logFileName(SESSION, DEVICE_A, 2),
+      name: "is started for it",
+      setUp: () => fromElsewhere(9),
+    },
+    {
+      log: LOG,
+      name: "is opened again, with more in it than was read",
+      setUp: async () => {
+        await sent(records.service, 8);
+        await settingFromElsewhere({ field: "starred", value: true });
+        await fs.appendFile(path.join(records.dirOf(CHAT), LOG), more);
+      },
+    },
+  ])(
+    "is in a log that $name whole, or not at all where the disk had room for half",
+    async ({ log, setUp }) => {
+      const { service } = records;
+      await setUp();
+      await service.catchUp(CHAT);
+      let isFull = true;
+      vi.spyOn(fs, "open").mockImplementation(async (file, ...rest) => {
+        const handle = await open(file, ...rest);
+        const write = handle.write.bind(handle);
+        return Object.defineProperty(handle, "write", {
+          value: (bytes: Uint8Array) => {
+            const isIt =
+              isFull && Buffer.from(bytes).includes(`"${messageId(1)}"`);
+            isFull &&= !isIt;
+            // All but the end of the last line.
+            return write(isIt ? bytes.subarray(0, -9) : bytes);
+          },
+        });
+      });
+      const others = ids((await read()).messages);
+      const send = () => {
+        const writing = withResults(service, at(1), at(2));
+        writing.catch(noop);
+        return { queued: service.read(CHAT), writing };
+      };
+      const first = send();
+      expect((await first.queued).chat.sessions[0]?.messages).toContainEqual(
+        expect.objectContaining({
+          id: messageId(1),
+          parts: [expect.anything(), expect.anything()],
+        }),
+      );
+
+      await expect(first.writing).rejects.toThrow(/^Wrote \d+ of/);
+
+      const left = ids((await read()).messages);
+      expect(left).not.toContain(messageId(1));
+      expect(left).toEqual(expect.arrayContaining(others));
+      expect((await service.read(CHAT)).chat).toEqual(await onDisk());
+
+      await send().writing;
+      expect((await service.read(CHAT)).chat).toEqual(await onDisk());
+      const lines = await fs.readFile(
+        path.join(records.dirOf(CHAT), log),
+        "utf8",
+      );
+      const kinds = lines.split("\n").map((line) => line.slice(0, 13));
+      expect(kinds.slice(-4)).toEqual([
+        '{"t":"message',
+        '{"t":"part","',
+        '{"t":"part","',
+        "",
+      ]);
+    },
+  );
 });
 
 describe("a write that fails", () => {

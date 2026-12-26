@@ -71,6 +71,9 @@ const APPS_DOMAIN = "apps";
 const APP_PREFIX = "app/";
 const WAY_PREFIX = "way/";
 const ICON_PREFIX = "icon/";
+/** How the person tells one account from another (`account-look.ts`): its name and mark, and the mark's picture in a key of its own. */
+export const ACCOUNT_LOOK_PREFIX = "account/";
+export const ACCOUNT_PICTURE_PREFIX = "account-picture/";
 const SIGN_IN_PREFIX = "sign-in/";
 const TO_SET_UP_PREFIX = "to-set-up/";
 /**
@@ -177,12 +180,12 @@ export function localAppsStore(): Promise<SyncedStore> {
 }
 
 /** The two stores an app can be in. */
-interface AppStores {
+export interface AppStores {
   local: SyncedStore;
   workspace: SyncedStore;
 }
 
-async function appStores(): Promise<AppStores> {
+export async function appStores(): Promise<AppStores> {
   return { local: await localAppsStore(), workspace: await appsStore() };
 }
 
@@ -212,7 +215,10 @@ function holds(
  * The store that has the app: the workspace's, or this computer's own while
  * the app has not connected.
  */
-function holding(stores: AppStores, slug: string): SyncedStore | undefined {
+export function holding(
+  stores: AppStores,
+  slug: string,
+): SyncedStore | undefined {
   return [stores.workspace, stores.local].find((store) =>
     holds(store, stores, slug),
   );
@@ -991,6 +997,8 @@ export async function removeApp(slug: AppSlug): Promise<void> {
         ? [
             { key: appIconKey(slug), t: "del" as const },
             { key: `${CONNECTED_PREFIX}${slug}`, t: "del" as const },
+            { key: `${ACCOUNT_LOOK_PREFIX}${slug}`, t: "del" as const },
+            { key: `${ACCOUNT_PICTURE_PREFIX}${slug}`, t: "del" as const },
           ]
         : []),
       ...[...store.entries().keys()].flatMap((key) =>
@@ -1133,16 +1141,27 @@ export async function shareConnectedApp(slug: AppSlug): Promise<void> {
   if (value === undefined) {
     return;
   }
-  const icon = way === undefined ? local.get(appIconKey(slug)) : undefined;
+  // What goes with the app itself, and not with a further way of it.
+  const beside =
+    way === undefined
+      ? [
+          appIconKey(slug),
+          `${ACCOUNT_LOOK_PREFIX}${slug}`,
+          `${ACCOUNT_PICTURE_PREFIX}${slug}`,
+        ]
+      : [];
   await writeApps((store) => ({
     ops: holds(store, stores, slug)
       ? []
       : way === undefined
         ? [
             { key: appKey(slug), t: "set", value },
-            ...(icon === undefined
-              ? []
-              : [{ key: appIconKey(slug), t: "set" as const, value: icon }]),
+            ...beside.flatMap((key) => {
+              const kept = local.get(key);
+              return kept === undefined
+                ? []
+                : [{ key, t: "set" as const, value: kept }];
+            }),
           ]
         : wayOps(stores, store, slug, value),
     result: undefined,
@@ -1151,9 +1170,7 @@ export async function shareConnectedApp(slug: AppSlug): Promise<void> {
     () => ({
       ops: [
         { key: appKey(slug), t: "del" },
-        ...(way === undefined
-          ? [{ key: appIconKey(slug), t: "del" as const }]
-          : []),
+        ...beside.map((key) => ({ key, t: "del" as const })),
       ],
       result: undefined,
     }),

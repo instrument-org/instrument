@@ -93,6 +93,16 @@ export {
   type SignInOpensIn,
 } from "./lib/apps/connection";
 export { accountLabel } from "./lib/apps/account";
+export {
+  ACCOUNT_NAME_MAX_LENGTH,
+  type AccountLook,
+  AccountLookRefused,
+  accountLooks,
+  accountPictureSource,
+  forgetSharedLook,
+  nextIconColor,
+  setAccountLook,
+} from "./lib/apps/account-look";
 export { isWebAppAddress } from "./lib/apps/app-address";
 export {
   commandSignInFor,

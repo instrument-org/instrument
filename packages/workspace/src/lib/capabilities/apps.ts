@@ -89,6 +89,7 @@ import {
   clientRefusedNext,
   inNeeds,
 } from "../../model-text/commands/app-ways-model-text";
+import { accountLooks } from "../apps/account-look";
 import { accountNote, accountUnnamed, standingWithWays } from "../apps/context";
 import { webSignInStanding } from "../apps/browser-site-data";
 import { connectedElsewhere } from "../apps/elsewhere";
@@ -98,6 +99,7 @@ import { xToolsGuide } from "../../model-text/guides/x-guide";
 import { NoGrokPlan, X_TOOLS } from "./x";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
+  accountCalled,
   APP_COMMAND,
   APPS_ARE_THE_CHATS,
 } from "../../model-text/commands/app-command";
@@ -1794,6 +1796,8 @@ export const appsList = defineCapability({
         account: z.string().optional(),
         /** What is known of the account otherwise. */
         accountNote: z.string().optional(),
+        /** What the user calls the account. */
+        accountName: z.string().optional(),
         /** Whether any of its connections works here. */
         connected: z.boolean(),
         /** Each of its connections, where it has several. */
@@ -1824,6 +1828,7 @@ export const appsList = defineCapability({
     const waysOf = waysByApp(everyWay);
     const connections = await connectionsAsMacosSays(everyWay, recorded);
     const elsewhere = await connectedElsewhere(apps);
+    const looks = await accountLooks(apps);
     const noSignInAt = await Promise.all(
       apps.map(async ({ manifest, slug }) =>
         manifest.type === "web" &&
@@ -1847,6 +1852,7 @@ export const appsList = defineCapability({
         accountNote: waysOf.has(app.slug)
           ? undefined
           : accountNote(app, connections[app.slug]),
+        accountName: looks.get(app.slug)?.name,
         connected: eachOf(app).some(({ connected }) => connected),
         connections: waysOf.has(app.slug) ? eachOf(app) : undefined,
         name: app.name,
@@ -1874,7 +1880,7 @@ export const appsList = defineCapability({
     return `${[
       ...apps.map(
         (app) =>
-          `${app.slug}  ${app.name}${app.accountNote ? ` (${app.accountNote})` : ""}  ${app.type}  ${app.status}`,
+          `${app.slug}  ${app.name}${app.accountNote ? ` (${app.accountNote})` : ""}${app.accountName === undefined ? "" : ` (${accountCalled(app.accountName)})`}  ${app.type}  ${app.status}`,
       ),
       ...invalid.map(
         (entry) => `${entry.slug}  broken manifest: ${entry.message}`,

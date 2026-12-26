@@ -857,6 +857,28 @@ describe("app icon", () => {
     expect((await findAppIcon(slug))?.fileName).toBe("icon.svg");
   });
 
+  it("leaves a listed service its own icon, and names the account's picture", async () => {
+    await app(
+      "new",
+      "todoist",
+      "--name",
+      "Todoist",
+      "--mcp",
+      "https://ai.todoist.net/mcp",
+    );
+    const { slug } = await appOf("todoist");
+
+    const result = await setIcon(
+      slug,
+      "acme.svg",
+      '<svg viewBox="0 0 64 64"><rect width="64" height="64"/></svg>',
+    );
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain(`app account ${slug} --picture`);
+    expect(await findAppIcon(slug)).toBeUndefined();
+  });
+
   it("refuses a file that would not draw as a square", async () => {
     const result = await setIcon(
       "drafts-icon",
@@ -1306,6 +1328,10 @@ describe("app account", () => {
     await app("account", "notion", "Personal");
     expect((await app("account", "notion-2", "Acme Inc")).stdout).toBe(
       "notion-2 is Notion 2 (Acme Inc) wherever it appears now.\n",
+    );
+    // A request naming only the service may mean either, which its guide says.
+    expect((await app("guide", "notion")).stderr).toContain(
+      "The user has 2 Notion accounts here, each an app of its own: notion (Personal), notion-2 (Acme Inc).",
     );
     for (const slug of ["notion", "notion-2"]) {
       await removeApp((await appOf(slug)).slug);

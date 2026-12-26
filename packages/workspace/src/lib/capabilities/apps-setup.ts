@@ -46,6 +46,7 @@ import {
 import {
   otherAppsOfService,
   serviceNamesAccount,
+  serviceOfApp,
   unnamedToAsk,
 } from "../apps/service-siblings";
 import { appFileOf } from "../apps/app-file";
@@ -68,6 +69,7 @@ import {
   AppRenameRefused,
   guidePlaceholdersLeft,
   guideSkeleton,
+  listApps,
   type AppInfo,
   loadApp,
   readAppGuide,
@@ -78,6 +80,12 @@ import {
   writeAppGuide,
   writeAppSetup,
 } from "../apps/store";
+import {
+  accountLooks,
+  type AccountLookChange,
+  AccountLookRefused,
+  setAccountLook,
+} from "../apps/account-look";
 import { checkAppIcon, findAppIcon, setAppIcon } from "../apps/icon";
 import { webSignInStanding } from "../apps/browser-site-data";
 import { appSiteFor } from "../apps/site";
@@ -131,6 +139,7 @@ import {
   APPS_ARE_THE_CHATS,
   askUnnamedService,
   noSignInInBrowser,
+  serviceAccounts,
 } from "../../model-text/commands/app-command";
 import { isRecord } from "../is-record";
 import { AppField, requireApp, withTimeout } from "./apps";
@@ -529,6 +538,30 @@ async function runGuide(slug: string, text: string | undefined, role: Role) {
   return guideAndBeside(app, role);
 }
 
+/** The accounts the user has of an app's service, or nothing where this is the only one. */
+async function accountsOfItsService(app: AppInfo): Promise<string> {
+  const service = serviceOfApp(app);
+  if (service === undefined) {
+    return "";
+  }
+  const { app: base } = splitWay(app.slug);
+  const others = await otherAppsOfService(base, service);
+  if (others.length === 0) {
+    return "";
+  }
+  const accounts = [await requireApp(base), ...others];
+  const connections = await getWorkspaceConfig().apps.connections.list();
+  const looks = await accountLooks(accounts);
+  return `\n${serviceAccounts(
+    findCatalogEntry(service, undefined)?.name ?? app.name,
+    accounts.map((each) => ({
+      called: looks.get(each.slug)?.name,
+      label: accountLabel(each, connections[each.slug]),
+      slug: each.slug,
+    })),
+  )}\n`;
+}
+
 /**
  * The app's guide as it is stored, so what prints goes back in unchanged, and
  * beside it what is not stored: what the API named takes and the service's
@@ -545,7 +578,7 @@ async function guideAndBeside(app: AppInfo, role: Role) {
     );
   }
   const [, ...ways] = way === undefined ? await withWays([app]) : [];
-  const beside = `${reference ?? ""}${await addressesOf(app)}${ways
+  const beside = `${await accountsOfItsService(app)}${reference ?? ""}${await addressesOf(app)}${ways
     .filter((each) => wayReference(each) !== undefined)
     .map((each) => `${guideOfWay(each.slug)}\n`)
     .join("")}${(await otherWays(app, role)) ?? ""}`;
@@ -571,6 +604,13 @@ async function runIcon(
   if (!source) {
     throw new Error(
       `icon takes the app and a file: ${APP_COMMAND.name} icon ${app.slug} <path to a .svg or .png>.`,
+    );
+  }
+  const service = catalogEntryForApp(app.slug, app.manifest);
+  if (service !== undefined) {
+    throw new CapabilityFailure(
+      `${app.slug} is drawn with ${service.name}'s own icon. A picture to tell this account apart goes on the account, and is its company's logo or the person's photo, never ${service.name}'s logo: ${APP_COMMAND.name} account ${app.slug} --picture <path to a .svg or .png>.`,
+      "refused",
     );
   }
   if (readShellFile === undefined) {
@@ -625,21 +665,18 @@ async function runSite(slug: string, state: "signed-in" | "signed-out") {
 }
 
 async function runAccount(
-  {
-    account,
-    app: slug,
-    clear,
-  }: {
-    account: string;
-    app: string;
-    clear: boolean;
-  },
-  role: Role,
+  input: z.output<typeof AccountInput>,
+  { readShellFile, role }: Pick<CapabilityContext, "readShellFile" | "role">,
 ) {
+  const { account, app: slug, clear } = input;
   const app = await requireApp(slug);
   const named = account.trim();
-  if ((clear || named !== "") && role !== "chat") {
+  const look = await lookChange(input, readShellFile);
+  if ((clear || named !== "" || look !== undefined) && role !== "chat") {
     throw new CapabilityFailure(APP_SETUP_IS_THE_CHATS, "refused");
+  }
+  if (look !== undefined) {
+    return changeLook(app, look);
   }
   if (clear) {
     await nameAppAccount(app.slug, undefined);
@@ -677,6 +714,86 @@ async function runAccount(
       : "";
   return ok(
     `${app.slug} is ${app.name} (${named}) wherever it appears now.${moved}${await besideAnotherAccount(app.slug)}${await nameUnnamedToo(siblings, "before you reply")}\n`,
+  );
+}
+
+/** What the command asks of how the account looks to the user, or nothing where it asks nothing. */
+async function lookChange(
+  { emoji, icon, name, picture, plain }: z.output<typeof AccountInput>,
+  readShellFile: CapabilityContext["readShellFile"],
+): Promise<AccountLookChange | undefined> {
+  const file = picture;
+  let mark: AccountLookChange["mark"];
+  if (file !== undefined) {
+    if (readShellFile === undefined) {
+      throw new Error("a picture is set from the shell, which reads its file.");
+    }
+    let bytes: Uint8Array;
+    try {
+      bytes = await readShellFile(file);
+    } catch {
+      throw new Error(`cannot read ${file}.`);
+    }
+    mark = { bytes, type: "picture" };
+  } else if (emoji !== undefined) {
+    mark = { emoji, type: "emoji" };
+  } else if (icon !== undefined) {
+    mark = { icon, type: "icon" };
+  } else if (plain) {
+    mark = { type: "none" };
+  }
+  return mark === undefined && name === undefined
+    ? undefined
+    : {
+        ...(mark !== undefined && { mark }),
+        ...(name !== undefined && { name }),
+      };
+}
+
+async function changeLook(app: AppInfo, change: AccountLookChange) {
+  const { slug } = app;
+  await setAccountLook(slug, change).catch((error: unknown) => {
+    throw error instanceof AccountLookRefused
+      ? new CapabilityFailure(error.message, "refused")
+      : error;
+  });
+  recordSetupTouch({ existedBefore: true, kind: "app", name: app.name });
+  await appChanged(slug);
+  const said = [
+    change.name === undefined
+      ? undefined
+      : change.name === null || change.name.trim() === ""
+        ? "goes by its own name again"
+        : `is called ${change.name.trim()}`,
+    change.mark === undefined
+      ? undefined
+      : change.mark?.type === "none"
+        ? "shows the app's plain icon"
+        : `wears that ${change.mark?.type ?? "picture"} on the app's icon`,
+  ].filter((words) => words !== undefined);
+  // Every app of Google's signed in to the account shows the same.
+  const { apps } = await listApps();
+  const looks = await accountLooks(apps);
+  const own = looks.get(slug);
+  const label = accountLabel(app, await readConnection(slug));
+  const connections = await getWorkspaceConfig().apps.connections.list();
+  const shared =
+    catalogEntryForApp(slug, app.manifest)?.family === "google" &&
+    label !== undefined
+      ? apps
+          .filter(
+            (each) =>
+              each.slug !== slug &&
+              looks.get(each.slug)?.name === own?.name &&
+              catalogEntryForApp(each.slug, each.manifest)?.family ===
+                "google" &&
+              accountLabel(each, connections[each.slug])?.toLowerCase() ===
+                label.toLowerCase(),
+          )
+          .map((each) => each.slug)
+      : [];
+  return ok(
+    `${slug}'s account ${said.join(" and ")} wherever it appears now${shared.length === 0 ? "" : `, ${shared.join(", ")} included, which ${shared.length === 1 ? "is" : "are"} signed in to the same one`}.\n`,
   );
 }
 
@@ -1662,7 +1779,7 @@ export const appsIcon = defineCapability({
     "Draw the app with this icon: a square SVG, or a square PNG of at least 128px, in place of its site's or its Mac app's.",
   surfaces: {
     cli: {
-      help: "For a service whose site has no good one, a local app that drives no Mac app,\nor when the user asks. A task can draw one; set it from the chat's folder.",
+      help: "For a service whose site has no good one, a local app that drives no Mac app,\nor when the user asks. A task can draw one; set it from the chat's folder.\nA picture for one account of a service is not this: `instrument app account\n--help` says how to choose and set it.",
       positional: ["app", "file"],
       words: ["app", "icon"],
     },
@@ -1693,22 +1810,62 @@ export const appsRename = defineCapability({
   where: CHATS,
 });
 
-export const appsAccount = defineCapability({
-  input: z.object({
+const AccountInput = z
+  .object({
     app: AppField,
     account: z.string().default(""),
     clear: z.boolean().default(false).meta({
       description: "Name no account.",
     }),
-  }),
+    name: z.string().optional().meta({
+      description:
+        "What the user calls the account ('Work', 'Harbor Desk'), shown in place of the one above; '' for none.",
+    }),
+    picture: z.string().optional().meta({
+      description:
+        "Mark it with this picture: a square PNG of at least 32px, or a square SVG, under 256 KB.",
+    }),
+    emoji: z.string().trim().min(1).max(8).optional().meta({
+      description: "Mark it with an emoji.",
+    }),
+    icon: z.string().optional().meta({
+      description:
+        "Mark it with one of the app's icons, as `instrument projects icons <words>` finds them.",
+    }),
+    plain: z.boolean().default(false).meta({
+      description: "Take its mark off.",
+    }),
+  })
+  .refine(
+    ({ emoji, icon, picture, plain }) =>
+      [emoji, icon, picture, plain || undefined].filter(
+        (mark) => mark !== undefined,
+      ).length <= 1,
+    {
+      error:
+        "one of --picture, --emoji, --icon and --plain: an account has one mark.",
+    },
+  )
+  .refine(
+    ({ account, clear, emoji, icon, name, picture, plain }) =>
+      (account.trim() === "" && !clear) ||
+      ((emoji ?? icon ?? name ?? picture) === undefined && !plain),
+    {
+      error:
+        "name the account it is signed in as, or change how it looks, in a command each.",
+    },
+  );
+
+export const appsAccount = defineCapability({
+  input: AccountInput,
   name: "apps.account",
   output: Said,
-  run: (input, ctx) => runAccount(input, ctx.role),
+  run: (input, ctx) => runAccount(input, ctx),
   summary:
-    'Name the account the app is signed in as, the way the user would know it ("name@example.com", "Acme workspace"), so two apps for one service can be told apart; it shows wherever the app does.',
+    'Name the account the app is signed in as, the way the user would know it ("name@example.com", "Acme workspace"), so two apps for one service can be told apart; it shows wherever the app does. Also sets the name and the picture, emoji or icon the user tells the account apart by in Instrument.',
   surfaces: {
     cli: {
-      help: "Name it when it is plain (the service answered it, the page shows it, or the\nuser said it); don't hunt for it. A web app whose site serves several\naccounts (Gmail) moves to that account's address. The user can rename it.\nWith no name, prints it.",
+      help: "Name it when it is plain (the service answered it, the page shows it, or the\nuser said it); don't hunt for it. A web app whose site serves several\naccounts (Gmail) moves to that account's address. The user can rename it.\nWith no name, prints it. --name and the mark are how the user tells the\naccount apart, on the app's icon and beside its name; set them when asked. A\ngood picture is the account's own: its workspace's or company's logo from the\nservice or the company's site, or the person's photo there, never the service's\nlogo, which it sits on. It shows a few pixels wide, so take a symbol over a\nwordmark. Crop it square and look at it before you set it. With\nnone to be had, offer an icon or an emoji.",
       positional: ["app", "account"],
       rest: true,
       words: ["app", "account"],

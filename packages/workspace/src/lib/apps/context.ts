@@ -1,6 +1,7 @@
 import { APP_NAME } from "@instrument-org/shared";
 
 import {
+  accountCalled,
   APP_COMMAND,
   cloudFoldersHere,
   googleAccountsHere as googleAccountsLine,
@@ -12,6 +13,7 @@ import { cloudFolders } from "../permissions/cloud-folders";
 import { getWorkspaceConfig } from "../workspace-config";
 import { shellPath } from "../workspace-fs-layout";
 import { accountHere, accountLabel } from "./account";
+import { accountLooks } from "./account-look";
 import {
   catalogEntryCli,
   catalogEntryExtension,
@@ -67,6 +69,7 @@ export async function buildAppsContextText(): Promise<string> {
   const elsewhere = await connectedElsewhere(apps);
   const googleAccounts = googleAccountsHere(everyWay, connections);
   const waysOf = waysByApp(everyWay);
+  const looks = await accountLooks(apps);
 
   const rows = apps.map((app) => {
     const ways = waysOf.get(app.slug) ?? [];
@@ -77,7 +80,8 @@ export async function buildAppsContextText(): Promise<string> {
       ways.length > 0
         ? ""
         : `, ${app.manifest.type === "web" ? `web at ${app.manifest.url}` : app.manifest.type === "cli" ? commandHere(app.manifest.command) : app.manifest.type}`;
-    return `- ${app.slug} (${app.name}${reach}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${account === undefined ? "" : `, ${account}`}${googleAccountsClause(app, googleAccounts)}): ${standingWithWays(app, { connections, elsewhere, nextSteps: false, ways })}`;
+    const called = looks.get(app.slug)?.name;
+    return `- ${app.slug} (${app.name}${reach}${called === undefined ? "" : `, ${accountCalled(called)}`}${isXApp(app.manifest) ? `, with ${APP_NAME}'s X tools: \`${APP_COMMAND.name} tools ${app.slug}\`` : ""}${account === undefined ? "" : `, ${account}`}${googleAccountsClause(app, googleAccounts)}): ${standingWithWays(app, { connections, elsewhere, nextSteps: false, ways })}`;
   });
   for (const entry of invalid) {
     rows.push(`- ${entry.slug}: broken manifest, ${entry.message}`);

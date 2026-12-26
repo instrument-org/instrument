@@ -535,6 +535,12 @@ const AppCatalogEntryFieldsSchema = z.object({
    */
   accountHomeTakes: z.literal("email").optional(),
   /**
+   * Where the service shows an account's picture to anyone, with `{account}`
+   * where its name there goes: what marks the account until the person
+   * chooses something else.
+   */
+  accountPicture: z.string().optional(),
+  /**
    * The ways in, tried in the order `instrument app catalog` describes: a hosted MCP
    * server, one that runs here, an API a key opens, the Mac's own app, a
    * command on this computer that `ways` names (`cli`), and last the web

@@ -6,7 +6,19 @@ import { type AppManifest } from "./manifest";
 import { type AppInfo, listApps } from "./store";
 
 /**
- * The apps other than `slug`'s set up for a directory service, by its slug:
+ * The service an app is an account of, by its slug: the directory's, else the
+ * one its setup names, which this build's directory may not list.
+ */
+export function serviceOfApp(
+  app: Pick<AppInfo, "manifest" | "slug">,
+): string | undefined {
+  return (
+    catalogEntryForApp(app.slug, app.manifest)?.slug ?? app.manifest.service
+  );
+}
+
+/**
+ * The apps other than `slug`'s set up for a service, by its slug:
  * other accounts of that service, which only their accounts tell apart. An
  * app and its further ways are one app, whichever of them `slug` names.
  */
@@ -15,9 +27,7 @@ export async function otherAppsOfService(
   service: string,
 ): Promise<AppInfo[]> {
   return (await listApps()).apps.filter(
-    (app) =>
-      app.slug !== splitWay(slug).app &&
-      catalogEntryForApp(app.slug, app.manifest)?.slug === service,
+    (app) => app.slug !== splitWay(slug).app && serviceOfApp(app) === service,
   );
 }
 

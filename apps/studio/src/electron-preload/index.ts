@@ -42,6 +42,7 @@ import {
   WINDOW_CLOSE_CHANNEL,
   type WindowCloseAnswer,
 } from "@/shared/window-close";
+import { APP_ZOOM_KEY, clampZoom } from "@/shared/zoom";
 import { type SetupState } from "@/shared/setup";
 import { electronAPI } from "@electron-toolkit/preload";
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
@@ -266,8 +267,10 @@ function drawLaunchShape() {
   if (isLaunchPage || initialSetupState?.facts.hasWorkspace === false) {
     return;
   }
-  // The page is at the app's zoom, which scales the shape with it.
-  const zoom = webFrame.getZoomFactor();
+  // The page is drawn at the app's zoom, which scales the shape with it. Read
+  // as it is kept, since the page's own (`webFrame`) is not yet set here.
+  const kept = keptInitial.view?.[APP_ZOOM_KEY];
+  const zoom = typeof kept === "number" ? clampZoom(kept) : 1;
   const insets = keptCardInsetsOf(keptInitial.window?.[CARD_INSETS_KEY]);
   const style = document.createElement("style");
   style.textContent = launchShapeCss({

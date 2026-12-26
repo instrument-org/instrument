@@ -299,19 +299,19 @@ describe("a page's charset", () => {
 
   // 0xE9 is "é" in windows-1252 and no character at all in UTF-8.
   it.each([
-    ["text/html", '<meta charset="windows-1252">', "Café"],
+    ["text/html", '<meta charset="windows-1252">', "Menu: é"],
     [
       "text/html",
       '<meta http-equiv="Content-Type" content="text/html; charset=windows-1252">',
-      "Café",
+      "Menu: é",
     ],
-    ["text/html; charset=windows-1252", '<meta charset="utf-8">', "Café"],
-    ["text/plain", '<meta charset="windows-1252">', "Caf\uFFFD"],
+    ["text/html; charset=windows-1252", '<meta charset="utf-8">', "Menu: é"],
+    ["text/plain", '<meta charset="windows-1252">', "Menu: \uFFFD"],
   ])("of %s with %s", async (contentType, meta, expected) => {
     await resetMockWorkspace({ [workFolder]: {} });
     vi.stubGlobal("fetch", () =>
       Promise.resolve(
-        new Response(Buffer.from(`${meta}<p>Caf\u00E9</p>`, "latin1"), {
+        new Response(Buffer.from(`${meta}<p>Menu: \u00E9</p>`, "latin1"), {
           headers: { "content-type": contentType },
         }),
       ),

@@ -225,6 +225,8 @@ const REFOLD_REST_MS = 1000;
 interface OwnFile {
   /** Where the newest write to the file ended. */
   end: number;
+  /** Whether it is open, when the lines queued for it have the `seq` they are written with. */
+  isOpen: boolean;
   /** The file's name: for a log still being opened, the one it is to be. */
   name: string;
   /** The `seq` of the next record queued for it, never given twice. */
@@ -1427,19 +1429,26 @@ export class ChatRecords {
     // From here on in one tick, so every write is in one fold or the other.
     if (moved) {
       moved.file.name = moved.name;
-      moved.file.nextSeq = moved.nextSeq;
       if (moved.first) {
         chat.queue.delete(moved.first);
       }
     }
+    // A file still being opened may have more in it than when its lines were
+    // given their places, so they go after what is read of it now.
+    const nextSeq = (name: string) =>
+      Math.max(fold.nextSeq(name), name === moved?.name ? moved.nextSeq : 0);
     for (const queued of chat.queue) {
       const { file } = queued;
-      if (file === moved?.file) {
-        queued.seq = file.nextSeq;
+      if (!file.isOpen) {
+        queued.seq = nextSeq(file.name);
         queued.line = lineWithSeq(queued.line, queued.seq);
-        file.nextSeq += 1;
       }
       fold.queue(file.name, queued.line);
+    }
+    for (const file of [moved?.file, chat.settings, ...chat.logs.values()]) {
+      if (file && !file.isOpen) {
+        file.nextSeq = nextSeq(file.name);
+      }
     }
     chat.fold = fold;
     chat.foldedAt = outdated;
@@ -1477,6 +1486,7 @@ export class ChatRecords {
     const behind = existing && Promise.allSettled(chat.writes);
     const file: OwnFile = {
       end: 0,
+      isOpen: false,
       name,
       nextSeq: 0,
       writer: Promise.resolve(behind).then(() =>
@@ -1521,7 +1531,6 @@ export class ChatRecords {
       // Where this device last left the log, read once what was queued for it
       // has landed, so one put back as an older copy is not written on top of.
       const last = ownLogCursor(chat.id, sessionId);
-      let isOpen = false;
       const writer = await openLog({
         dir: chat.dir,
         fileRead: (name) => chat.fold.fileRead(name),
@@ -1534,12 +1543,11 @@ export class ChatRecords {
         },
         // Its header comes before which log it is.
         onWrite: (bytes, offset) => {
-          if (isOpen) {
+          if (file.isOpen) {
             wrote(chat, file, bytes, offset);
           }
         },
       });
-      isOpen = true;
       const name = path.basename(writer.path);
       const { lastSeq, tailHash: hash } = writer.cursor();
       const isAsFolded =
@@ -1562,6 +1570,7 @@ export class ChatRecords {
           wrote(chat, file, Buffer.from(first.line), 0);
         }
       }
+      file.isOpen = true;
       return writer;
     } catch (error) {
       // Opened again by the next write, rather than failing every one after.
@@ -1583,6 +1592,7 @@ export class ChatRecords {
     const name = settingsFileName(this.device);
     const file: OwnFile = {
       end: 0,
+      isOpen: false,
       name,
       nextSeq: chat.fold.nextSeq(name),
       writer: openSettingsFile(chat.dir, this.device, {
@@ -1595,6 +1605,7 @@ export class ChatRecords {
           const nextSeq = found.lastSeq + 1;
           await this.#refold(chat, { file, name, nextSeq });
         }
+        file.isOpen = true;
         return writer;
       }),
     };

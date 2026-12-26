@@ -1061,6 +1061,65 @@ describe("a file that is not as the chat was folded from", () => {
     release();
   });
 
+  it("has two writes that each open a log go after the last record put back in it since", async () => {
+    const { service } = records;
+    await sent(service, 1);
+    await settingFromElsewhere({ field: "starred", value: true });
+    await service.catchUp(CHAT);
+    await fs.appendFile(
+      path.join(records.dirOf(CHAT), LOG),
+      recordLine(messageRecord(2, userMessage(SESSION, messageId(2), at(2)))),
+    );
+    const { mkdir } = fs;
+    const opening = withResolvers<void>();
+    vi.spyOn(fs, "mkdir").mockImplementationOnce(async (...args) => {
+      await opening.promise;
+      return mkdir(...args);
+    });
+    const first = sent(service, 3);
+    // Has the log opened again before the next write to it.
+    await settingFromElsewhere({ field: "starred", value: false }, at(60));
+    await service.catchUp(CHAT);
+    const second = sent(service, 4);
+    opening.resolve();
+    await Promise.all([first, second]);
+
+    expect(ids((await read()).messages)).toEqual([1, 2, 3, 4].map(messageId));
+    expect((await service.read(CHAT)).chat).toEqual(await onDisk());
+  });
+
+  it("has a write go after those queued for a log still being opened, once the chat is folded again", async () => {
+    const { service } = records;
+    await sent(service, 1);
+    await settingFromElsewhere({ field: "starred", value: true });
+    await service.catchUp(CHAT);
+    await fs.appendFile(
+      path.join(records.dirOf(CHAT), LOG),
+      recordLine(messageRecord(2, userMessage(SESSION, messageId(2), at(2)))),
+    );
+    failNextAppend(settingsFileName(DEVICE_A));
+    const { mkdir } = fs;
+    const isOpening = withResolvers<void>();
+    const opening = withResolvers<void>();
+    vi.spyOn(fs, "mkdir").mockImplementationOnce(async (...args) => {
+      isOpening.resolve();
+      await opening.promise;
+      return mkdir(...args);
+    });
+    const first = sent(service, 3);
+    await isOpening.promise;
+    await expect(
+      service.setting(CHAT, SESSION, { field: "unread", value: null }),
+    ).rejects.toThrow("No space left");
+    expect(ids((await read()).messages)).toEqual([1, 2, 3].map(messageId));
+    const second = sent(service, 4);
+    opening.resolve();
+    await Promise.all([first, second]);
+
+    expect(ids((await read()).messages)).toEqual([1, 2, 3, 4].map(messageId));
+    expect((await service.read(CHAT)).chat).toEqual(await onDisk());
+  });
+
   it("has a setting go after the last of a settings file put back since", async () => {
     const { service } = records;
     const file = path.join(records.dirOf(CHAT), settingsFileName(DEVICE_A));

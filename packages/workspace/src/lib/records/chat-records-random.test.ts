@@ -426,6 +426,18 @@ beforeEach(async () => {
       const body = bodyOf(line);
       const known = lines.get(body);
       if (known) {
+        // Placed anew in another log than was expected, whose header may be
+        // the one queued for that, word for word.
+        for (const other of lines.values()) {
+          if (
+            known.opening !== undefined &&
+            other.opening === known.opening &&
+            other.file === known.file &&
+            other.line.startsWith('{"t":"session"')
+          ) {
+            other.file = file;
+          }
+        }
         Object.assign(known, { file, line });
       } else {
         counts.lines += 1;

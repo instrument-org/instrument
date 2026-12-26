@@ -1278,7 +1278,9 @@ describe("a file that is not as the chat was folded from", () => {
         throw new Error("No space left");
       }
     });
+    // Listened to from the start: a slow disk can fail it before the next lines end.
     const failing = sent(service, 3);
+    failing.catch(noop);
     // Has the log opened again before the next write to it.
     await settingFromElsewhere({ field: "starred", value: true });
     await service.catchUp(CHAT);

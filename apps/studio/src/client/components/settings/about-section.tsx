@@ -257,7 +257,7 @@ export function About({
           noteLink: (
             <Button asChild variant="inline-link">
               <ExternalLink
-                href={`${MANUAL_DOWNLOAD_URL}?ref=studio-settings-error`}
+                href={`${MANUAL_DOWNLOAD_URL}?utm_source=instrument-app&utm_content=update-failed`}
                 target="_blank"
               >
                 Download manually

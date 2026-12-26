@@ -17,7 +17,7 @@ import {
   runtimeLayout,
   startLoginShellPath,
 } from "@instrument-org/workspace/launch";
-import { app, protocol } from "electron";
+import { app, Notification, protocol } from "electron";
 import path from "node:path";
 
 import { logger } from "./lib/electron-logger";
@@ -110,6 +110,18 @@ if (gotTheLock) {
   // window.
   if (process.platform === "win32" && app.isPackaged) {
     app.setAppUserModelId(WINDOWS_APP_USER_MODEL_ID);
+    // Clicking a notification left by an earlier run starts the app with
+    // `-Embedding`, and Windows ends the app two minutes later unless it has
+    // registered to be told about the click. Electron registers when it first
+    // needs notifications, which asking whether they are supported makes it
+    // do. A little after `ready`, to stay out of the first window's way.
+    if (process.argv.some((arg) => /^[-/]embedding$/i.test(arg))) {
+      void app.whenReady().then(() => {
+        setTimeout(() => {
+          Notification.isSupported();
+        }, 5000);
+      });
+    }
   }
 
   noteStage("register-crash-diagnostics");

@@ -445,7 +445,9 @@ export async function openRecoveryWindow({
           return;
         }
         case "download": {
-          await shell.openExternal(MANUAL_DOWNLOAD_URL);
+          await shell.openExternal(
+            `${MANUAL_DOWNLOAD_URL}?utm_source=instrument-app&utm_content=recovery`,
+          );
           return;
         }
         case "hide-log":

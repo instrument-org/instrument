@@ -20,6 +20,9 @@ const openedOnAllTabsAtom = atom(false);
 /** Whether that list shows the actions of the tab picked in it (`commandMenuTabActionsAtom`). */
 const tabActionsAtom = atom(false);
 
+/** Whether the arrow keys are among that list's pictures (`commandMenuInPicturesAtom`). */
+const inPicturesAtom = atom(false);
+
 export interface CommandMenuPage {
   host: string;
   /** The page's guest contents id. */
@@ -42,6 +45,7 @@ export const commandMenuOpenAtom = atom(
       set(allTabsAtom, false);
       set(openedOnAllTabsAtom, false);
       set(tabActionsAtom, false);
+      set(inPicturesAtom, false);
     }
     set(openAtom, open);
   },
@@ -74,6 +78,7 @@ export const commandMenuAllTabsAtom = atom(
     set(allTabsAtom, allTabs);
     set(openedOnAllTabsAtom, false);
     set(tabActionsAtom, false);
+    set(inPicturesAtom, false);
   },
 );
 
@@ -86,6 +91,17 @@ export const commandMenuTabActionsAtom = atom(
   (get) => get(allTabsAtom) && get(tabActionsAtom),
   (_get, set, actions: boolean) => {
     set(tabActionsAtom, actions);
+  },
+);
+
+/**
+ * Whether the arrow keys in All Tabs go through the pictures of the picked
+ * tab group's tabs, in place of the list of tab groups.
+ */
+export const commandMenuInPicturesAtom = atom(
+  (get) => get(inPicturesAtom),
+  (_get, set, inPictures: boolean) => {
+    set(inPicturesAtom, inPictures);
   },
 );
 
@@ -104,6 +120,22 @@ export const commandMenuBackAtom = atom(
       set(tabActionsAtom, false);
     } else {
       set(commandMenuAllTabsAtom, false);
+    }
+  },
+);
+
+/**
+ * Whether Escape has somewhere to go before it closes the menu: out from
+ * among All Tabs' pictures to its list, else back (`commandMenuBackAtom`).
+ * Setting it goes there.
+ */
+export const commandMenuEscapeAtom = atom(
+  (get) => get(commandMenuInPicturesAtom) || get(commandMenuBackAtom),
+  (get, set) => {
+    if (get(commandMenuInPicturesAtom) && !get(commandMenuTabActionsAtom)) {
+      set(inPicturesAtom, false);
+    } else {
+      set(commandMenuBackAtom);
     }
   },
 );

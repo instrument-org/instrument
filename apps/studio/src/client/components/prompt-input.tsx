@@ -352,6 +352,8 @@ interface PromptInputProps {
   /** Return can open an address or a path the box holds, as a new tab's box does. */
   opensAddresses?: boolean;
   placeholder?: string;
+  /** What the host itself puts in the box (`PromptEditor.prefilled`). */
+  prefilled?: readonly string[];
   /**
    * A chat's places, for its plus to open beside it (the web, the computer)
    * and the apps to name. Given these, the plus leads with them as tiles.
@@ -432,6 +434,7 @@ export const PromptInput = ({
   opensAddresses,
   overlay,
   placeholder,
+  prefilled,
   places,
   ref,
   selectedSessionId,
@@ -1945,6 +1948,7 @@ export const PromptInput = ({
             }}
             opensAddresses={opensAddresses}
             placeholder={placeholder}
+            prefilled={prefilled}
             ref={promptEditorRef}
             skills={userInvocableSkills}
           />

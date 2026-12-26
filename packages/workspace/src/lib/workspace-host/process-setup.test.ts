@@ -16,6 +16,7 @@ import { type WorkspaceConfig } from "../../types";
 import { installedAppsHereAmong } from "../apps/step-probes";
 import { loginShellAnswered, shellPathReady } from "../login-shell-path";
 import { programEnv } from "../program-search-path";
+import { withoutExpired } from "../system-certificates";
 import { type ProxyRoute } from "../system-proxy";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { hostSetupInbox } from "./internal/inbox/host-setup";
@@ -185,11 +186,10 @@ describe("the host process's setup", () => {
     expect(asked.installedApps).toEqual([["on.mail", "off.notes"]]);
   });
 
-  it("trusts the system's certificates", () => {
+  it("trusts the system's certificates that are in date", () => {
     const trusted = new Set(tls.getCACertificates("default"));
-    expect(
-      tls.getCACertificates("system").filter((cert) => !trusted.has(cert)),
-    ).toEqual([]);
+    const current = withoutExpired(tls.getCACertificates("system"), Date.now());
+    expect(current.filter((cert) => !trusted.has(cert))).toEqual([]);
   });
 
   it("keeps as many stack frames as main, and logs the AI SDK's warnings itself", () => {

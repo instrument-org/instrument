@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { browserStatusModelNote } from "./browser-status-model-text";
 import { contextRolloverNotice } from "../request/context-rollover-notice";
-import { neutralizeTags, systemNote, systemNoteBody } from "./system-note";
+import {
+  neutralizeTags,
+  NOTE_TAG,
+  systemNote,
+  systemNoteBody,
+} from "./system-note";
 import { projectModelNote } from "./project-model-text";
 import { workspaceInstructionsModelNote } from "./workspace-instructions-model-text";
 
@@ -86,11 +91,8 @@ describe("neutralizeTags", () => {
     ],
     [
       "rollover notes",
-      "context-rollover",
-      contextRolloverNotice(
-        hostile.replace("TAG", "context-rollover"),
-        "notes.md",
-      ),
+      NOTE_TAG,
+      contextRolloverNotice(hostile.replace("TAG", NOTE_TAG), "notes.md"),
     ],
   ])("keeps %s from closing their block", (_label, tag, text) => {
     expect(text.split(`</${tag}>`)).toHaveLength(2);

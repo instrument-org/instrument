@@ -330,7 +330,8 @@ describe("PromptEditor app chips", () => {
 });
 
 describe("the placeholder after chips", () => {
-  const placeholderAt = (defaultValue: string) =>
+  const APP_CHIP = "[Paper](instrument://app/paper)";
+  const placeholderAt = (defaultValue: string, prefilled?: string[]) =>
     renderWithProviders(
       <PromptEditor
         apps={[]}
@@ -339,15 +340,21 @@ describe("the placeholder after chips", () => {
         defaultValue={defaultValue}
         onChange={noop}
         placeholder="Talk to Instrument"
+        prefilled={prefilled}
       />,
     )
       .container.querySelector(".prompt-editor")
       ?.getAttribute("data-placeholder-at");
 
-  it("follows an app's chip", () => {
-    expect(placeholderAt("[Paper](instrument://app/paper)")).toBe(
-      "after-chips",
-    );
+  it("follows a chip the app put in the box", () => {
+    expect(placeholderAt(`${APP_CHIP} `, [APP_CHIP])).toBe("after-chips");
+  });
+
+  it("is gone after a chip the person put in, alone or beside the app's", () => {
+    expect(placeholderAt(`${APP_CHIP} `)).toBeNull();
+    expect(
+      placeholderAt(`${APP_CHIP} [Notes](instrument://app/notes) `, [APP_CHIP]),
+    ).toBeNull();
   });
 
   it("is gone once a long paste is in the box", () => {
@@ -376,6 +383,7 @@ describe("dictating into the box", () => {
         dictatingWords={dictating ? { interim: "", settled } : undefined}
         onChange={onChange}
         placeholder="Talk to Instrument"
+        prefilled={["[Paper](instrument://app/paper)"]}
         ref={ref}
       />
     );

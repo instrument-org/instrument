@@ -1,4 +1,4 @@
-import { neutralizeTags } from "../notes/system-note";
+import { neutralizeTags, NOTE_TAG } from "../notes/system-note";
 
 /**
  * What the agent is handed once its own earlier turns have stopped being sent.
@@ -61,13 +61,13 @@ export function contextRolloverNotice(
         ];
 
   return [
-    "<context-rollover>",
+    `<${NOTE_TAG}>`,
     preamble,
     ...summary,
     ...handedBack,
     "",
     CONTEXT_PRIVATE,
-    "</context-rollover>",
+    `</${NOTE_TAG}>`,
   ].join("\n");
 }
 
@@ -81,5 +81,5 @@ export const CONTEXT_PRIVATE =
 
 /** Model-written text set inside this notice, kept from closing it. */
 function fenced(text: string) {
-  return neutralizeTags(text, ["context-rollover", "summary"]);
+  return neutralizeTags(text, ["summary"]);
 }

@@ -103,4 +103,14 @@ describe("pathsNamedInMessage", () => {
 
     expect([...named].sort()).toEqual(["output/one.png", "output/two.png"]);
   });
+
+  // Each read of a chat builds its messages anew, and its digest asks for
+  // every one of them, so a reply already read is not parsed again.
+  it("keeps what it read of a reply for a new object with the same text", () => {
+    const text = "I saved [the plan](output/plan.pdf) for you.";
+
+    expect(pathsNamedInMessage(assistantSaying(text))).toBe(
+      pathsNamedInMessage(assistantSaying(text)),
+    );
+  });
 });

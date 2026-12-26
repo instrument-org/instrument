@@ -69,13 +69,23 @@ export function AppAskBox({
       ? accountMention({ accounts, name, pick: { kind: "all" } })
       : { name, slug },
   );
+  // The chip as the app puts it in, or as its own menu changes it.
+  const prefilled = several
+    ? [
+        { kind: "all" as const },
+        ...accounts.map(({ slug: account }) => ({
+          kind: "one" as const,
+          slug: account,
+        })),
+      ].map((pick) => appMentionToken(accountMention({ accounts, name, pick })))
+    : [token];
   // The app's chip goes in once, ahead of anything typed: words kept from
   // the last time this tab showed the page already have it, or had it taken
   // out.
   useEffect(() => {
     const input = inputRef.current;
     if (input && input.snapshot().prompt === "") {
-      input.insertText(`${token} `);
+      input.insertText(token);
     }
   }, [inputRef, token]);
   const chip = (mention: AppMention) => {
@@ -144,6 +154,7 @@ export function AppAskBox({
           setWords({ key, words: "" });
         }}
         placeholder={`Ask ${name}`}
+        prefilled={prefilled}
         ref={inputRef}
       />
     </AppChipContext>

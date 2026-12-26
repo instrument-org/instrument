@@ -1,11 +1,11 @@
 import { setClaudeCodeSystemProxy } from "@instrument-org/ai-gateway";
 import { isExpectedNetworkError } from "@instrument-org/shared";
 import { STACK_FRAME_LIMIT } from "@instrument-org/shared/exceptions";
-import tls from "node:tls";
 
 import { registerInstalledApps } from "../apps/step-probes";
 import { installAISDKWarningLogger } from "../log-ai-sdk-warnings";
 import { adoptProgramSearchPath } from "../login-shell-path";
+import { trustSystemCertificates } from "../system-certificates";
 import {
   createProxyRoutes,
   installProxyDispatcher,
@@ -26,7 +26,7 @@ export async function setUpHostProcess(main: MainClient): Promise<void> {
   // V8 keeps 10 frames by default, which an async call through the
   // workspace uses up before reaching the code that started it.
   Error.stackTraceLimit = STACK_FRAME_LIMIT;
-  trustSystemCertificates();
+  trustSystemCertificates(console);
   installAISDKWarningLogger();
   // Before anything here fetches. Main reads the system's proxy settings
   // through its default session, which this process has none of.
@@ -115,23 +115,4 @@ function describeError(error: unknown): string {
   return error instanceof Error
     ? (error.stack ?? error.message)
     : String(error);
-}
-
-/**
- * Adds the certificates this computer trusts to the ones Node trusts, as
- * main does (`system-certificates.ts`), so a model request or a page
- * web_fetch reads gets through a company network that inspects TLS with its
- * own root. Node otherwise trusts only its bundled list.
- */
-function trustSystemCertificates(): void {
-  try {
-    const bundled = tls.getCACertificates("default");
-    const system = tls.getCACertificates("system");
-    tls.setDefaultCACertificates([...new Set([...bundled, ...system])]);
-    console.info(
-      `Trusting ${system.length} certificates from the system store`,
-    );
-  } catch (error) {
-    console.warn("Couldn't read the system's certificates", error);
-  }
 }

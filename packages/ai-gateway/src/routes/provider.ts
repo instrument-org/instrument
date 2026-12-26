@@ -199,6 +199,7 @@ providerApp.all("/:providerConfigId/*", async (context) => {
         ? await sendDroppingStaleThinking(targetUrl, {
             body: await holdBody(context.req.raw.body),
             headers,
+            sessionId: turnSessionId ?? sessionId,
             signal: context.req.raw.signal,
           })
         : await proxy(targetUrl.toString(), {
@@ -330,20 +331,40 @@ function sendingAgainOnRefusedKey(
   };
 }
 
+/** Sessions Anthropic has refused over thinking it could not verify, since this process started. */
+const staleThinkingSessions = new Set<string>();
+
 /**
  * Sends an Anthropic request, and once more with Anthropic told to drop the
  * thinking it cannot verify when it refuses the request over that thinking
  * (`isStaleThinkingRefusal`). Without the second send, a chat whose history
  * changed under its thinking would be refused on every turn from then on.
+ *
+ * A session refused once has the drop asked for on its later requests, since
+ * the same blocks fail on each of them and every refusal costs a trip. It is
+ * not asked for before a refusal: some models accept thinking they cannot
+ * verify, and dropping it makes them think it through again.
  */
 async function sendDroppingStaleThinking(
   url: URL,
   {
     body,
     headers,
+    sessionId,
     signal,
-  }: { body: HeldBody; headers: Headers; signal: AbortSignal },
+  }: {
+    body: HeldBody;
+    headers: Headers;
+    sessionId: null | string;
+    signal: AbortSignal;
+  },
 ): Promise<Response> {
+  if (sessionId && staleThinkingSessions.has(sessionId)) {
+    const dropping = droppingStaleThinking(body, headers);
+    if (dropping) {
+      return sendHeldBody(url, { ...dropping, signal })();
+    }
+  }
   const response = await sendHeldBody(url, {
     body,
     headers: new Headers(headers),
@@ -355,6 +376,9 @@ async function sendDroppingStaleThinking(
   const retried = droppingStaleThinking(body, headers);
   if (!retried) {
     return response;
+  }
+  if (sessionId) {
+    staleThinkingSessions.add(sessionId);
   }
   console.warn(
     "[ai-gateway] Anthropic refused thinking it could not verify; sending again with it dropped",

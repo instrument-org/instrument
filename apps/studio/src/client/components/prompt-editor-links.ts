@@ -79,7 +79,9 @@ export function promptLinksPlugin() {
                   Decoration.widget(link.from, () => linkIcon(link.href), {
                     ignoreSelection: true,
                     key: `site-icon-${getFaviconUrl(link.href)}`,
-                    side: -1,
+                    // After the caret at the link's start, where a letter
+                    // typed goes.
+                    side: 1,
                   }),
                 ]
               : []),

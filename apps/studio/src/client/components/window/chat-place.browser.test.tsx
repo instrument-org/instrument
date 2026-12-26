@@ -57,7 +57,7 @@ function messagesOf(name: string, turns: number) {
  * Puts an answered chat of `TURNS` turns where the window reads it, all of them
  * read in, and says how to land one more turn in it.
  */
-function seedChat(name: string) {
+function seedChat(name: string, { hasFolders = true } = {}) {
   const id = ChatIdSchema.parse(name);
   const all = messagesOf(name, TURNS + 1);
   const messages = all.slice(
@@ -96,12 +96,14 @@ function seedChat(name: string) {
     }).queryKey,
     { createdAt: now, id, title: name, updatedAt: now },
   );
-  sharedQueryClient.setQueryData(
-    rpcClient.workspace.chats.live.folders.experimental_liveOptions({
-      input: { id },
-    }).queryKey,
-    {},
-  );
+  if (hasFolders) {
+    sharedQueryClient.setQueryData(
+      rpcClient.workspace.chats.live.folders.experimental_liveOptions({
+        input: { id },
+      }).queryKey,
+      {},
+    );
+  }
   const show = (shown: typeof messages) => {
     sharedQueryClient.setQueryData(
       transcriptFeedOptions({ id, sessionId }).queryKey,
@@ -317,4 +319,14 @@ it("keeps a message being edited, words and all, across a switch to another grou
   await bringUp("harbor");
   expect(box()).toBeNull();
   expect(viewport().textContent).not.toContain("at dawn");
+}, 30_000);
+
+// Each folder a chat reaches is looked for on disk, and one on a drive that
+// doesn't answer takes seconds.
+it("opens a chat whose folders are still being looked for", async () => {
+  await renderAppWindow();
+  const chat = seedChat("no-folders-yet", { hasFolders: false });
+  window.__studioDrive?.goto(`/chats/${chat.id}`);
+  await settled();
+  expect(viewport().textContent).toContain("no-folders-yet 29.");
 }, 30_000);

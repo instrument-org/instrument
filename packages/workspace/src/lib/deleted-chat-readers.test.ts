@@ -76,6 +76,10 @@ import {
 } from "./records/take-arrivals";
 import { DEVICE_B } from "./records/test-records";
 import { listWorkingFiles } from "./working-files";
+import {
+  closeRecordsCopies,
+  settleRecordsCopies,
+} from "./local-records/held-copies";
 import { closeWorkspaceDb } from "./workspace-db";
 import { setWorkspaceActorRef } from "./workspace-actor-ref";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
@@ -177,6 +181,9 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
+  // Files still being sent open the database again.
+  await settleRecordsCopies();
+  closeRecordsCopies();
   closeWorkspaceDb();
   await removeChatsDir(rootDir);
 });

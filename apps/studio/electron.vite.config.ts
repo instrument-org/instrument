@@ -123,6 +123,17 @@ const oneByteOutput = {
   comments: { annotation: true, jsdoc: false, legal: true },
 } satisfies Rolldown.OutputOptions;
 
+// What main and the renderer ship: compressed, with every name kept, so a stack
+// or a profile from someone's computer reads without its source map.
+const builtOutput = {
+  ...oneByteOutput,
+  minify: {
+    codegen: { removeWhitespace: true },
+    compress: { keepNames: { class: true, function: true } },
+    mangle: false,
+  },
+} satisfies Rolldown.OutputOptions;
+
 let stagingCounter = 0;
 
 /**
@@ -577,7 +588,7 @@ export default defineConfig(({ command }) => {
             }
             warn(warning);
           },
-          output: oneByteOutput,
+          output: isProduction ? builtOutput : oneByteOutput,
         },
         sourcemap: isProduction,
         watch: freezeNative ? null : {}, // Rebuild and relaunch on a source change
@@ -662,7 +673,7 @@ export default defineConfig(({ command }) => {
             browser: path.join(process.cwd(), "src/index.html"),
           },
           output: {
-            ...oneByteOutput,
+            ...(isProduction ? builtOutput : oneByteOutput),
             // What the window loads before it can draw, as one file. Left to
             // itself, the build cuts the startup graph into a few hundred
             // chunks by which lazy screens share them, and every one is a
@@ -796,7 +807,7 @@ export default defineConfig(({ command }) => {
           dropViewerWasmCopies(),
           licenseComments(),
         ],
-        rollupOptions: { output: oneByteOutput },
+        rollupOptions: { output: isProduction ? builtOutput : oneByteOutput },
       },
     },
   };

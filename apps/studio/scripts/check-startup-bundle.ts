@@ -49,7 +49,7 @@ const STARTUP = {
       "htmlparser2",
       "parse5",
     ],
-    budgetBytes: 12.6 * MB,
+    budgetBytes: 10.6 * MB,
   },
   // What main evaluates before its first window is up: `boot.ts` and
   // `before-ready.ts`, which settle the workspace's folders and make the
@@ -58,7 +58,7 @@ const STARTUP = {
   // `index.ts`, which loads once the window is up.
   "main before-window": {
     banned: ["@modelcontextprotocol/sdk", "ai", "just-bash"],
-    budgetBytes: 1.2 * MB,
+    budgetBytes: 0.95 * MB,
     hint: "Load it from `index.ts` or with `import()` once the window is up, or import the workspace from `@instrument-org/workspace/launch`.",
   },
   preload: {
@@ -77,7 +77,7 @@ const STARTUP = {
       "pele",
       "prosemirror-view",
     ],
-    budgetBytes: 13 * MB,
+    budgetBytes: 10.5 * MB,
   },
 } satisfies Partial<
   Record<

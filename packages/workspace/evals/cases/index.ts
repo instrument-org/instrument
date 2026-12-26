@@ -59,6 +59,7 @@ import { BROWSER_LATE_FILL_EVALS } from "./browser-late-fill";
 import { BROWSER_PAGED_ORDERS_EVALS } from "./browser-paged-orders";
 import { BROWSER_PLAYLIST_BUILD_EVALS } from "./browser-playlist-build";
 import { BROWSER_SELECTION_EVALS } from "./browser-selection";
+import { CALL_ORDER_EVALS } from "./call-order";
 import { BROWSER_TYPING_EVALS } from "./browser-typing";
 import { VIEWPORT_WIDTH_EVALS } from "./viewport-width";
 import { CHAT_HISTORY_EVALS } from "./chat-history";
@@ -231,6 +232,7 @@ export const EVALS = [
   ...BROWSER_PLAYLIST_BUILD_EVALS,
   ...BROWSER_SELECTION_EVALS,
   ...BROWSER_TYPING_EVALS,
+  ...CALL_ORDER_EVALS,
   ...VIEWPORT_WIDTH_EVALS,
   ...CHAT_HISTORY_EVALS,
   ...OWN_RECORD_EVALS,

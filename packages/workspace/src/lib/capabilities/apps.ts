@@ -36,6 +36,7 @@ import {
   type FileAnswer,
   keepAppFile,
   recordAppBeside,
+  recordAppGuideBeside,
   recordFileAnswer,
   saveAppFile,
 } from "../apps/kept-files";
@@ -97,12 +98,14 @@ import { webInsteadUrl } from "../apps/site";
 import { grokPlanSignedIn, isXApp, noteGrokPlanRefused } from "../apps/x-site";
 import { xToolsGuide } from "../../model-text/guides/x-guide";
 import { NoGrokPlan, X_TOOLS } from "./x";
+import { truncateMiddle } from "../truncate-buffer";
 import { getWorkspaceConfig } from "../workspace-config";
 import {
   accountCalled,
   APP_COMMAND,
   APPS_ARE_THE_CHATS,
 } from "../../model-text/commands/app-command";
+import { unreadGuideLine } from "../../model-text/notes/app-beside-line";
 import {
   type AppReading,
   type CapabilityContext,
@@ -367,8 +370,9 @@ async function unreadParts(
 
 /**
  * What an MCP app's server says about itself: as the last connection noted
- * it, else from a connection made for it. Nothing where it cannot be
- * reached, which the call itself then reports.
+ * it, else from a connection made for it, which notes the tools it marks as
+ * only reading too (`onlyReads`). Nothing where it cannot be reached, which
+ * the call itself then reports.
  */
 async function serverGuidance(
   app: AppInfo,
@@ -379,7 +383,7 @@ async function serverGuidance(
     return undefined;
   }
   const noted = notedServerGuidance(app.slug, app.manifestHash);
-  if (noted) {
+  if (noted && knowsReadOnlyTools(app.slug)) {
     return noted;
   }
   try {
@@ -390,30 +394,32 @@ async function serverGuidance(
         manifest,
         manifestHash: app.manifestHash,
         paced,
-        run: (client) =>
-          Promise.resolve(
-            noteServerGuidance(app.slug, app.manifestHash, client),
-          ),
+        run: async (client) => {
+          noteMarkedTools(app.slug, await listMcpTools(client).catch(() => []));
+          return noteServerGuidance(app.slug, app.manifestHash, client);
+        },
         signal: withTimeout(ctx.signal, REQUEST_TIMEOUT_MS),
         slug: app.slug,
       }),
     );
-    return result.isOk() ? result.value : undefined;
+    return result.isOk() ? result.value : noted;
   } catch {
-    return undefined;
+    return noted;
   }
 }
 
 /**
  * An MCP app's guide, and what its server says of itself, before its first
  * call: where the model has not had one of them, the call is not made and it
- * comes back. Any version handed over will do here, since the listing hands
+ * comes back, or, for a tool the server marks as only reading, the call goes
+ * out and it is shown beside the answer. Any version handed over will do here, since the listing hands
  * over a changed one and a server whose words change on every connection must
  * not stop every call. For the app's own server its guide is enough, however
  * it was read; a further server's words are read before it is used.
  */
 async function mcpGuideGate(
   app: AppInfo,
+  tool: string,
   ctx: CapabilityContext,
 ): Promise<Gate> {
   const messages = await ctx.modelWindow();
@@ -432,14 +438,19 @@ async function mcpGuideGate(
   const parts = (await serverParts(app, guidance)).filter((part) =>
     part.app === base ? !hadGuide : !hadWords,
   );
-  return parts.length === 0
-    ? { kind: "allowed" }
-    : {
-        guides: [
-          { app: app.slug, beside: await besideGuide(app, ctx.role), parts },
-        ],
-        kind: "read-first",
-      };
+  if (parts.length === 0) {
+    return { kind: "allowed" };
+  }
+  const beside = await besideGuide(app, ctx.role);
+  const text = `${partsText(parts)}\n${beside}`.trimEnd();
+  // What is shown beside an answer is shown whole, so a guide too long to
+  // print whole stops the call and is cut as any output is.
+  if (onlyReads({ app: app.slug, tool }) && !truncateMiddle(text).truncated) {
+    recordAppGuideBeside(unreadGuideLine(app.slug, text));
+    parts.forEach(recordAppGuideHandOff);
+    return { kind: "allowed" };
+  }
+  return { guides: [{ app: app.slug, beside, parts }], kind: "read-first" };
 }
 
 /** What follows an app's guide where it is handed over: the addresses its key goes to, and what else reaches the service. */
@@ -585,7 +596,7 @@ async function callGate(
           ? await macosAppCard(ctx.asker, macApp, { automation: true })
           : undefined))
       : undefined;
-  return card ? { ...card, kind: "card" } : mcpGuideGate(app, ctx);
+  return card ? { ...card, kind: "card" } : mcpGuideGate(app, tool, ctx);
 }
 
 /**
@@ -799,12 +810,9 @@ export const appsCall = defineCapability({
         run: async (client) => {
           noteServerGuidance(app.slug, app.manifestHash, client);
           if (!knowsReadOnlyTools(app.slug)) {
-            const listed = await listMcpTools(client).catch(() => []);
-            noteReadOnlyTools(
+            noteMarkedTools(
               app.slug,
-              listed
-                .filter((each) => each.annotations?.readOnlyHint === true)
-                .map((each) => each.name),
+              await listMcpTools(client).catch(() => []),
             );
           }
           let name = tool;
@@ -996,6 +1004,19 @@ function toolMark(
   return annotations?.destructiveHint === true ? { mark: "destructive" } : {};
 }
 
+/** Notes which of an app's tools its server marks as only reading. */
+function noteMarkedTools(
+  slug: string,
+  tools: Awaited<ReturnType<typeof listMcpTools>>,
+): void {
+  noteReadOnlyTools(
+    slug,
+    tools
+      .filter((tool) => tool.annotations?.readOnlyHint === true)
+      .map((tool) => tool.name),
+  );
+}
+
 export const appsTools = defineCapability({
   gate: ({ app }, ctx) => connectedAppGate(app, "tools", ctx.role),
   input: z.object({
@@ -1042,6 +1063,7 @@ export const appsTools = defineCapability({
       );
     }
     const { guidance, tools } = result.value;
+    noteMarkedTools(app.slug, tools);
     if (only === undefined) {
       // The listing is where a session meets an MCP app, so on the command
       // line the guide comes first in it when the model does not have it.

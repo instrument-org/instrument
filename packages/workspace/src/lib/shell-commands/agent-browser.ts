@@ -158,7 +158,7 @@ export const AGENT_BROWSER_COMMAND = {
 
 export function agentBrowserCommandDescription() {
   return [
-    `Control the in-app browser, the only browser available (never the user's own Chrome, profiles or logins). The first agent-browser command in a session returns its guide, led by what differs in this app: read it before the next (\`agent-browser skills get core\` prints it again).`,
+    `Control the in-app browser, the only browser available (never the user's own Chrome, profiles or logins). The first agent-browser command in a session also returns its guide, led by what differs in this app, so start with the command you need and read the guide before the next (\`agent-browser skills get core\` only prints it again).`,
     `A call ending on a page-changing command (open, click, press, select, ...) ends with the page's interactive snapshot or what changed in it: act on those refs rather than running \`snapshot -i\`. Don't pass session, config, namespace or plugin flags.`,
   ].join("\n");
 }

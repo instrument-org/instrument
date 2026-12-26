@@ -57,8 +57,6 @@ function zoomWindows() {
   const off = [...windows.keys()].filter(
     (window) =>
       !window.isDestroyed() &&
-      // The launch's shape draws itself at the zoom (`launch-page.ts`).
-      !window.webContents.getURL().startsWith("data:") &&
       Math.abs(window.webContents.getZoomFactor() - zoom) >= SAME_ZOOM,
   );
   if (off.length === 0) {

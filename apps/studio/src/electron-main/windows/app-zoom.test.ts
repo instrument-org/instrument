@@ -24,10 +24,9 @@ vi.mock("@/electron-main/browser-view/site-zoom", () => ({
 }));
 
 /** A window as main sees it, whose page Chromium starts at `factor`. */
-function fakeWindow(url: string, factor = 1) {
+function fakeWindow(factor = 1) {
   const page = Object.assign(new EventEmitter(), {
     factor,
-    getURL: () => url,
     getZoomFactor: () => page.factor,
     setZoomFactor: (next: number) => {
       page.factor = next;
@@ -45,7 +44,7 @@ beforeEach(() => {
 
 it("puts a document at the kept zoom as it commits, over what Chromium remembered", () => {
   mocks.zoom = 1.25;
-  const window = fakeWindow("app://bundle/", 1.5);
+  const window = fakeWindow(1.5);
   followAppZoom(window as never);
   window.webContents.emit("did-navigate");
   expect(window.webContents.factor).toBe(1.25);
@@ -53,8 +52,8 @@ it("puts a document at the kept zoom as it commits, over what Chromium remembere
 
 it("zooms every window as the kept zoom changes, and places what is over each", () => {
   const placed = vi.fn();
-  const one = fakeWindow("app://bundle/");
-  const other = fakeWindow("app://bundle/");
+  const one = fakeWindow();
+  const other = fakeWindow();
   followAppZoom(one as never, placed);
   followAppZoom(other as never);
   mocks.zoom = 0.8;
@@ -67,16 +66,8 @@ it("zooms every window as the kept zoom changes, and places what is over each", 
 
 it("zooms a window again that Chromium let go of as it came back", () => {
   mocks.zoom = 1.25;
-  const window = fakeWindow("app://bundle/");
+  const window = fakeWindow();
   followAppZoom(window as never);
   window.emit("restore");
   expect(window.webContents.factor).toBe(1.25);
-});
-
-it("leaves the launch's own page, which draws itself at the zoom", () => {
-  mocks.zoom = 1.25;
-  const window = fakeWindow("data:text/html,shape");
-  followAppZoom(window as never);
-  window.webContents.emit("did-navigate");
-  expect(window.webContents.factor).toBe(1);
 });

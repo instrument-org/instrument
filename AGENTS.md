@@ -222,7 +222,7 @@ A test earns its place by the break it catches, so before keeping one you write:
 Before giving a flaking test more time (a longer timeout, a `vi.waitFor`), read the code it drives and settle whether the state it failed on is a slow one or a different ordering. A different ordering that the product accepts gets an assertion that holds in every ordering; one it doesn't is a bug in the code, not the test.
 
 - Run one file, a directory, or a whole package **from the repo root**, with the package-relative path: `pnpm --filter @instrument-org/workspace exec vitest run [src/path/to/file.test.ts]` (`@instrument-org/studio` for `apps/studio`).
-- A run of more than one test file waits for one of three test turns every checkout on the computer shares (`scripts/test-turn.ts`), so `waiting for a tests slot` is a line, not a hang: leave it, and don't start it again.
+- A run of more than one test file waits for one of three test turns every checkout on the computer shares (`scripts/test-turn.ts`), and one of 100 files or more first waits up to 5 minutes for a landing that is checking. `waiting for a tests slot` and `waiting up to 300s for the landing` are lines, not a hang: leave it, and don't start it again.
 - A run gets a temp folder of its own, deleted when it ends (`scripts/test-temp-folder.ts`). `TEST_KEEP_TEMP=1` keeps what its tests leave, in the shared temp folder.
 - Never `cd packages/<name> && …`: the shell keeps its working directory, so the next one fails. Where a command has to run inside a package, `cd` to its absolute path.
 - Prefer `toMatchInlineSnapshot` so expected output stays visible in the test file. Generate it empty and let the run fill it in.

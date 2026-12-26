@@ -430,6 +430,7 @@ export {
   listChats,
   settleIsNews,
 } from "./lib/chat/chats";
+export { appUseInChats, type ChatAppUse } from "./lib/chat/app-use";
 export { liveChatList } from "./lib/chat/live-chat-list";
 export { FILES_FENCE } from "./lib/parse-files-block";
 export { MESSAGE_FENCE, parseMessage } from "./lib/parse-message";

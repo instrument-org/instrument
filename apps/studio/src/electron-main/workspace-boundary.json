@@ -249,6 +249,7 @@
     ],
     "appListChanges": ["rpc/routes/apps.ts"],
     "appSteps": ["rpc/routes/apps.ts"],
+    "appUseInChats": ["lib/app-use.ts"],
     "applyServedAppCatalog": ["lib/app-catalog.ts"],
     "askMacosForBundledApp": ["rpc/routes/apps.ts"],
     "attachChats": ["lib/create-workspace-actor.ts"],

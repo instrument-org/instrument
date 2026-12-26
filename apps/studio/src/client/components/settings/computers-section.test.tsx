@@ -179,6 +179,7 @@ function showPage({
         commandLines: [],
         invalid: [],
         toSetUp: [],
+        use: {},
       },
     );
   });

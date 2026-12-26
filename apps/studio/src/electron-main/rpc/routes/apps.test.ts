@@ -1,5 +1,13 @@
 import { call, os } from "@orpc/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import {
   type AppInfo,
@@ -15,6 +23,8 @@ import { wayOfApp } from "@instrument-org/workspace/electron";
 import { apps } from "./apps";
 
 const mocks = vi.hoisted(() => ({
+  /** How much each app is used, by slug. */
+  use: {} as Record<string, number>,
   addWay: vi.fn(),
   /** The workspace's other computers each connection works on, by slug. */
   connectedOn: new Map<string, string[]>(),
@@ -126,6 +136,7 @@ vi.mock("../../lib/apps", () => ({
     `https://api.example/oauth/${service}/token`,
 }));
 // The browser's profile, which opens Electron's session.
+vi.mock("@/electron-main/lib/app-use", () => ({ appUse: () => mocks.use }));
 vi.mock("@/electron-main/browser-view/browser-sites", () => ({
   usedInBrowser: vi.fn(),
 }));
@@ -1243,6 +1254,21 @@ describe("list", () => {
       },
     ]);
     expect(commandLines).toEqual([]);
+  });
+
+  it("lists the most used app first", async () => {
+    for (const name of ["Asana", "Notion"]) {
+      await writeApp(name, name.toLowerCase(), {
+        type: "web",
+        url: `https://${name.toLowerCase()}.test`,
+      });
+    }
+    mocks.use = { notion: 3 };
+    onTestFinished(() => {
+      mocks.use = {};
+    });
+    const { apps: listed } = await call(apps.list, undefined, options);
+    expect(listed.map(({ slug }) => slug)).toEqual(["notion", "asana"]);
   });
 
   it("names the computers any of an app's connections works on, while none works here", async () => {

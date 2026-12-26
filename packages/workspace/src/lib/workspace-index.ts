@@ -24,7 +24,11 @@ const INDEX_VERSION = 36;
  * What the index keeps, one row per session: each a value derived from that
  * session in its chat's store, and the stamp of the store it was derived from.
  */
-export type IndexTable = "chat_digests" | "task_hosts" | "task_statuses";
+export type IndexTable =
+  | "app_uses"
+  | "chat_digests"
+  | "task_hosts"
+  | "task_statuses";
 
 /**
  * Whether each chat is deleted, by its session: what `loadChatIndex` reads
@@ -34,6 +38,7 @@ export type IndexTable = "chat_digests" | "task_hosts" | "task_statuses";
 const DELETIONS_TABLE = "chat_deletions";
 
 const TABLES = [
+  "app_uses",
   "chat_digests",
   "task_hosts",
   "task_statuses",

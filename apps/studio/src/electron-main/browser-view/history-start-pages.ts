@@ -310,7 +310,7 @@ function titlesOn(
  * a page carrying the address to go on to once signed in as a parameter
  * (`continue=https://…`, `return_to=https://…`).
  */
-function isSignInStep(page: URL): boolean {
+export function isSignInStep(page: URL): boolean {
   const query = page.searchParams;
   return (
     (query.has("client_id") &&
@@ -372,7 +372,7 @@ function siteKeyOf(host: string | undefined): string | undefined {
  * (`SegmentScorer::RecencyFactorClassic`), so a site used this week passes
  * one used as often last month. `day` is a local calendar date.
  */
-function recencyOf(day: string, now: number): number {
+export function recencyOf(day: string, now: number): number {
   const [year = 0, month = 1, date = 1] = day.split("-").map(Number);
   const today = new Date(now);
   const daysAgo = Math.max(

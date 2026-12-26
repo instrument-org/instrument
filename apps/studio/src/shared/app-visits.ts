@@ -1,4 +1,3 @@
-import { type AccountFace } from "./account-mark";
 import { withoutWww } from "@instrument-org/shared";
 /**
  * Whether a page is on an app's site: on the site's own host, or on one
@@ -20,25 +19,13 @@ export function isOnSite(pageUrl: string, site: string): boolean {
   return page === host || page.endsWith(`.${host}`);
 }
 
-/** An app the workspace has, by the sites its pages are on. */
-export interface SiteApp {
-  /** The account's mark, where its icon wears one. */
-  face?: AccountFace | undefined;
-  icon?: string | undefined;
-  name: string;
-  site: string | undefined;
-  /** The addresses its pages are on: its own site and its signed-in web app. */
-  sites: readonly string[];
-  slug: string;
-}
-
 /**
  * The apps a page is on the site of: those whose site names the page's host
  * most exactly, so a page in Google Drive is Drive's and not Google's. More
  * than one where several accounts of a service share its site, since nothing
  * about the page says which account it is signed in to.
  */
-export function appsOfPage<App extends SiteApp>(
+export function appsOfPage<App extends { sites: readonly string[] }>(
   url: string,
   apps: readonly App[],
 ): App[] {

@@ -1174,10 +1174,11 @@ export function useCommandMenuRows({
       words: foldWords(projectAsk.name),
     },
     {
-      entries: [...appsBySlug]
-        .filter(([slug]) =>
-          installed.data?.apps.some((app) => app.slug === slug),
-        )
+      entries: (installed.data?.apps ?? [])
+        .flatMap(({ slug }) => {
+          const app = appsBySlug.get(slug);
+          return app === undefined ? [] : [[slug, app] as const];
+        })
         .map(([slug, app]) => ({
           id: `app:${slug}`,
           name: app.title ?? app.name,

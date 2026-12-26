@@ -56,7 +56,7 @@ export function WebStart({
   onVisit: (href: string) => void;
 }) {
   const bookmarks = useAtomValue(bookmarksStateAtom).bookmarks;
-  const apps = useOwnApps().toSorted((a, b) => a.name.localeCompare(b.name));
+  const apps = useOwnApps();
   const { recent, frequent } = useBrowserStartPages(
     bookmarks.map((bookmark) => bookmark.url),
     apps.flatMap((app) => app.opensAt ?? []),

@@ -3,15 +3,29 @@ import { useConnectedPlans } from "@/client/hooks/use-connected-plans";
 import { planOfApp } from "@/client/lib/ai-apps";
 import { useQuery } from "@tanstack/react-query";
 
-import { type SiteApp } from "./app-visits";
+import { byUse } from "@/shared/app-order";
+import { type AccountFace } from "./account-mark";
 import { websiteOfApp, websiteOfService } from "./app-website";
 import { useAppsBySlug } from "./apps-by-slug";
 import { pickedToSetUp } from "./ready-to-set-up";
 
+/** An app the workspace has, by the sites its pages are on. */
+interface SiteApp {
+  /** The account's mark, where its icon wears one. */
+  face?: AccountFace | undefined;
+  icon?: string | undefined;
+  name: string;
+  site: string | undefined;
+  /** The addresses its pages are on: its own site and its signed-in web app. */
+  sites: readonly string[];
+  slug: string;
+}
+
 /**
  * The apps a person set up, as rows and chips name them: what the workspace
  * lists, less what they said no to and what never connected, and an AI whose
- * plan is connected. One that runs on this computer has no site of its own.
+ * plan is connected, most used first (`byUse`). One that runs on this
+ * computer has no site of its own.
  */
 export function useOwnApps() {
   const apps = useQuery(rpcClient.apps.live.list.experimental_liveOptions());
@@ -46,7 +60,7 @@ export function useOwnApps() {
       slug,
     };
   };
-  return [
+  return byUse(apps.data?.use, [
     ...listed.map((app) => ({
       ...own(app.slug, app.type === "mcp-local"),
       /** Where picking it goes when it has a website (`websiteOfApp`); its page in Instrument otherwise. */
@@ -59,7 +73,7 @@ export function useOwnApps() {
       opensAt: websiteOfService(entry),
       record: undefined,
     })),
-  ];
+  ]);
 }
 
 /**

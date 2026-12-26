@@ -57,6 +57,7 @@ import {
 import { listChatIds } from "./chat-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { type ChatActivity } from "./activity";
+import { appUseInChats } from "./app-use";
 import {
   archiveChat,
   type Chat,
@@ -253,6 +254,8 @@ async function agentSays(
     commands = [],
     error,
     failed = false,
+    failedApps = [],
+    hosts = [],
     finished = true,
     finishedMinute,
     handOffs,
@@ -262,6 +265,10 @@ async function agentSays(
   }: {
     /** The apps a shell call of the step reached, as its facts record them. */
     apps?: string[];
+    /** The apps whose every call in the step failed. */
+    failedApps?: string[];
+    /** The sites the step's browser reached. */
+    hosts?: string[];
     commands?: string[];
     /** The error the step ended in, when it ended in one. */
     error?: SessionMessage.Assistant["metadata"]["error"];
@@ -320,20 +327,20 @@ async function agentSays(
         toolCallId: `call_${StoreId.newPartId()}`,
         type: "tool-bash" as const,
       })),
-      ...(apps.length > 0
+      ...(apps.length + failedApps.length + hosts.length > 0
         ? [
             {
               data: {
-                apps: apps.map((app) => ({
+                apps: [...apps, ...failedApps].map((app) => ({
                   app,
                   calls: 1,
-                  failed: 0,
+                  failed: failedApps.includes(app) ? 1 : 0,
                   ms: 10,
                   tool: "search",
                 })),
                 counts: [],
                 files: [],
-                hosts: [],
+                hosts,
                 settled: true,
                 step: StoreId.newPartId(),
               },
@@ -2088,6 +2095,35 @@ describe("listChats", () => {
       ],
       sites: ["www.instacart.com", "www.costco.com", "www.target.com"],
     });
+  });
+
+  it("tells which apps a chat and its tasks used, leaving out failed calls and earlier use", async () => {
+    const chatId = await freshChat();
+    const sessionId = await session(chatId, "Groceries");
+    await userSays(chatId, sessionId, "make me a grocery list", 1);
+    await agentSays(chatId, sessionId, "Here it is.", {
+      apps: ["notion.api", "notion"],
+      failedApps: ["slack"],
+      hosts: ["instacart.com"],
+      minute: 2,
+    });
+    const task = await fileTask(sessionId);
+    await agentSays(chatId, task, "Found them.", {
+      apps: ["apple-reminders"],
+      inChat: sessionId,
+      minute: 3,
+    });
+    const used = async (since: number) =>
+      (await appUseInChats(since)).map((use) =>
+        "app" in use ? use.app : use.host,
+      );
+
+    expect((await used(0)).toSorted()).toEqual([
+      "apple-reminders",
+      "instacart.com",
+      "notion",
+    ]);
+    expect(await used(Date.now() + 60_000)).toEqual([]);
   });
 
   it("holds what was selected in a folder the user sent from, in place of the folder", async () => {

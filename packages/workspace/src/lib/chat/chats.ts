@@ -450,7 +450,7 @@ export function startChatSettle(): void {
  * without the chat's records: any agent of the chat's alive stands in for
  * both its own turn and a task at work.
  */
-function mayBeWorking(chatId: ChatId): boolean {
+export function mayBeWorking(chatId: ChatId): boolean {
   let alive = false;
   try {
     alive = isWorking(chatId);
@@ -864,7 +864,7 @@ const chatDigests = indexedByRecords<ChatDigest | undefined>("chat_digests", {
 });
 
 /** A chat's digest, or none when its record or its messages cannot be read. */
-function chatDigest(
+export function chatDigest(
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<ChatDigest | undefined> {

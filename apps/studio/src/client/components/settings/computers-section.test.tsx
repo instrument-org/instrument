@@ -139,6 +139,7 @@ function showPage({
       frame_profiler: false,
       guides: false,
       other_computers: flag,
+      chat_times: false,
       scheduled_chats: false,
       workspace_process: false,
     });

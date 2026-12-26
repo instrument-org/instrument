@@ -181,3 +181,107 @@ describe("a group of two chats", () => {
     },
   );
 });
+
+describe("the time under a chat's icon", () => {
+  const leadId = ChatIdSchema.parse("2026-09-16-plan-the-garden");
+  const otherId = ChatIdSchema.parse("2026-09-17-order-the-seeds");
+  const tabOf = (id: typeof leadId): WindowTab => ({
+    group: "group:a",
+    href: chatHref(id),
+    id: `screen-${id}`,
+    kind: "screen",
+  });
+  const MINUTE = 60_000;
+  const ago = (minutes: number) => Date.now() - minutes * MINUTE;
+  const chat = (id: typeof leadId, state: Partial<Chat>): Chat => ({
+    archived: false,
+    firstAsk: "Plan the garden",
+    holds: { apps: [], files: [], sites: [] },
+    id,
+    lastUserMessageAt: 0,
+    latest: { at: 0, kind: "reply", text: "The beds are planned." },
+    messageCount: 0,
+    sessionId: StoreId.newSessionId(),
+    starred: false,
+    status: "idle",
+    title: id,
+    titleByApp: true,
+    unread: false,
+    unreadByUser: false,
+    working: false,
+    ...state,
+  });
+  const timeIn = (
+    lead: Partial<Chat>,
+    {
+      isOnScreen = false,
+      other,
+    }: { isOnScreen?: boolean; other?: Partial<Chat> } = {},
+  ) => {
+    const tabs: [WindowTab, ...WindowTab[]] = [
+      tabOf(leadId),
+      ...(other ? [tabOf(otherId)] : []),
+    ];
+    renderWithProviders(
+      <RowSourcesContext
+        value={{
+          chats: [chat(leadId, lead), ...(other ? [chat(otherId, other)] : [])],
+          drafts: [],
+        }}
+      >
+        <GroupRowLines
+          chatTitles={new Map()}
+          isOnScreen={isOnScreen}
+          isTimeShown
+          sides={[{ tabs, up: tabs[0] }]}
+        />
+      </RowSourcesContext>,
+    );
+    const time = document.querySelector("[data-chat-time]");
+    return time && [time.textContent, time.getAttribute("aria-label")];
+  };
+
+  it.each<[Partial<Chat>, string, string]>([
+    [{ status: "working", working: true }, "14m", "Working for 14 minutes"],
+    [{ status: "waiting" }, "14m", "Waiting on you for 14 minutes"],
+    [{ status: "failed" }, "14m", "Stopped 14 minutes ago"],
+    [{ unread: true }, "14m", "Done 14 minutes ago"],
+  ])("of %o", (state, short, words) => {
+    expect(timeIn({ ...state, statusSince: ago(14.5) })).toEqual([
+      short,
+      words,
+    ]);
+  });
+
+  it.each([
+    [59.5, "59m"],
+    [23.5 * 60, "23h"],
+    [99.5 * 24 * 60, "99d"],
+    [101 * 24 * 60, "14w"],
+    [800 * 24 * 60, "2y"],
+  ])("after %d minutes is %s", (minutes, short) => {
+    expect(timeIn({ status: "waiting", statusSince: ago(minutes) })?.[0]).toBe(
+      short,
+    );
+  });
+
+  it("is left out in a state's first minute", () => {
+    expect(timeIn({ status: "waiting", statusSince: ago(0.5) })).toBeNull();
+  });
+
+  it("is left out of a reply already read, or on screen", () => {
+    expect(timeIn({ statusSince: ago(14) })).toBeNull();
+    expect(
+      timeIn({ statusSince: ago(14), unread: true }, { isOnScreen: true }),
+    ).toBeNull();
+  });
+
+  it("is left out under a spinner another chat of the group turns", () => {
+    expect(
+      timeIn(
+        { status: "failed", statusSince: ago(14) },
+        { other: { status: "working", statusSince: ago(3), working: true } },
+      ),
+    ).toBeNull();
+  });
+});

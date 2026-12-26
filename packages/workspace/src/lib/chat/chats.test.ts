@@ -1368,6 +1368,85 @@ describe("listChats", () => {
 
   // A note a stop leaves is written into the chat while its own turn may
   // still be going, and starts nothing: the turn's step is still its step.
+  describe("since when a chat stands where it does", () => {
+    const taskFinished = (sessionId: StoreId.Session, task: StoreId.Session) =>
+      noteSays(sessionId, 30, (metadata) => ({
+        data: {
+          events: [
+            {
+              activeMs: 0,
+              cachedTokens: 0,
+              handle: "t1",
+              sessionId: task,
+              status: "done",
+              title: "Grocery list",
+              tokens: 0,
+            },
+          ],
+        },
+        metadata,
+        type: "data-taskEvent",
+      }));
+    const since = async () => {
+      const [chat] = await listChats();
+      return [chat?.status, chat?.statusSince] as const;
+    };
+
+    it("counts a turn, the task it left at work and the turn its finish starts as one stretch", async () => {
+      const chatId = await freshChat();
+      const sessionId = await session(chatId, "Groceries");
+      await userSays(chatId, sessionId, "hello", 1);
+      await agentSays(chatId, sessionId, "Hi.", { minute: 2 });
+      await userSays(chatId, sessionId, "make me a grocery list", 10);
+      alive.value = new Set([sessionId]);
+      expect(await since()).toEqual(["working", at(10).getTime()]);
+
+      await agentSays(chatId, sessionId, "Starting it.", { minute: 11 });
+      const task = await fileTask(sessionId);
+      await taskFinished(sessionId, task);
+      expect(await since()).toEqual(["working", at(10).getTime()]);
+
+      await agentSays(chatId, sessionId, "Done.", {
+        finishedMinute: 33,
+        minute: 31,
+      });
+      alive.value = new Set();
+      expect(await since()).toEqual(["idle", at(33).getTime()]);
+    });
+
+    it("has none while only a wake is on its way", async () => {
+      const chatId = await freshChat();
+      const sessionId = await session(chatId, "Groceries");
+      await userSays(chatId, sessionId, "make me a grocery list", 1);
+      await agentSays(chatId, sessionId, "Done.", { minute: 2 });
+      pendingWakes.value = new Set([await chatFor(sessionId)]);
+      expect(await since()).toEqual(["working", undefined]);
+    });
+
+    it("is when the turn that failed ended", async () => {
+      const chatId = await freshChat();
+      const sessionId = await session(chatId, "Groceries");
+      await userSays(chatId, sessionId, "make me a grocery list", 1);
+      await agentSays(chatId, sessionId, "", {
+        failed: true,
+        finishedMinute: 7,
+        minute: 2,
+      });
+      expect(await since()).toEqual(["failed", at(7).getTime()]);
+    });
+
+    it("is when the question it waits on was asked", async () => {
+      const chatId = await freshChat();
+      const sessionId = await session(chatId, "Groceries");
+      await userSays(chatId, sessionId, "make me a grocery list", 1);
+      await agentAsks(chatId, sessionId);
+      const [chat] = await listChats();
+      expect(chat?.status).toBe("waiting");
+      expect(chat?.statusSince).toBeGreaterThan(at(1).getTime());
+      expect(chat?.statusSince).toBe(chat?.latest?.at);
+    });
+  });
+
   it("names its turn's step past a note a stopped task leaves mid-turn", async () => {
     const chatId = await freshChat();
     const sessionId = await session(chatId, "Counts", 1);

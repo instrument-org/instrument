@@ -1,3 +1,4 @@
+import { featuresAtom } from "@/client/atoms/features";
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { openSettings } from "@/client/atoms/settings-modal";
 import {
@@ -1387,6 +1388,7 @@ export function GroupRow({
   // The tab the row is named for, whose own items lead its menu; none where
   // the row goes by the group's name.
   const lead = sides && !isNamedDraft ? leadTabOf(sides, held) : undefined;
+  const isTimeShown = useAtomValue(featuresAtom).chat_times === true;
   // The lead chat being renamed in the row, in place of its title.
   const [renamingChat, setRenamingChat] = useState<ChatId>();
   const tabCount = sides?.flatMap((side) => side.tabs).length ?? 0;
@@ -1416,6 +1418,7 @@ export function GroupRow({
       held={held}
       isCloseShown={isCloseShown}
       isOnScreen={isUp}
+      isTimeShown={isTimeShown}
       name={name}
       nameField={
         naming.isEditing ? (

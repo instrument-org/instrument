@@ -477,7 +477,10 @@ describe("listMemoriesAtHand", () => {
       vi.spyOn(fs, "stat").mockImplementation(async (at, ...rest) => {
         const stats = await stat(at, ...rest);
         // What macOS says of a dataless file: contents, and no blocks on disk.
-        return at === file ? Object.assign(stats, { blocks: 0 }) : stats;
+        if (at === file && stats) {
+          stats.blocks = typeof stats.blocks === "bigint" ? 0n : 0;
+        }
+        return stats;
       });
       const readFile = vi.spyOn(fs, "readFile");
       const config = getWorkspaceConfig();

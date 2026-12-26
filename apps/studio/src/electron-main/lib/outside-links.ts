@@ -104,7 +104,7 @@ type PathChecks = {
   fetchPage?: typeof fetchHostedPage;
   /** The person's home folder, which `~` at the start of a path means. */
   home?: string;
-  hostPaths?: path.PlatformPath;
+  hostPaths?: typeof path;
   isDownloaded?: (hostPath: string) => Promise<boolean>;
   isRefused?: (hostPath: string) => Promise<boolean>;
   keepPage?: (id: string, body: Uint8Array) => Promise<string>;

@@ -68,7 +68,6 @@ import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import { GroupRowMenu, type GroupRowMenuActions } from "./group-row-menu";
 import { HelpButton } from "./help-button";
 import { useSidebarTopInset } from "./inbox-toggle";
-import { isAsking } from "./chat-mark";
 import { type Project } from "./chats";
 import { EmptySlot, ProjectsHeading, WellHead } from "./project-well-head";
 import {
@@ -256,10 +255,17 @@ export function GroupSidebar({
   const deleteProject = useDeleteProject();
   const [starterNote, setStarterNote] = useAtom(starterNoteAtom);
   const { dismiss, dismissals } = useDismissals();
-  // The group up as the person folded its well, which folds with the rest;
-  // a group that comes up in a folded well later stays out of it.
+  // The group up as the person folded its well, which folds with the rest
+  // until a chat in it has something for them, which keeps it out for as long
+  // as it is up; a group that comes up in a folded well later stays out of it.
   const [foldedAway, setFoldedAway] = useState<string>();
-  if (foldedAway !== undefined && foldedAway !== groupUp) {
+  if (
+    foldedAway !== undefined &&
+    (foldedAway !== groupUp ||
+      open.some(
+        (entry) => entry.group === foldedAway && entry.need !== undefined,
+      ))
+  ) {
     setFoldedAway(undefined);
   }
   const listed = useAtomValue(windowTabGroupsAtom) ?? NO_GROUPS;
@@ -633,9 +639,6 @@ export function GroupSidebar({
               isDropInto={drop?.kind === "well" && drop.project === id}
               isFolded={well.folded}
               isPinned={isPinned}
-              isWaiting={well.groups.some(
-                (entry) => entry.kind === "chat" && isAsking(entry.chat),
-              )}
               onCloseGroups={() => {
                 onCloseAll(well.groups.map((entry) => entry.group));
               }}

@@ -203,7 +203,7 @@ describe("a group of two chats", () => {
       "the other at work",
       {},
       atWork,
-      { badges: [], dots: [], spinners: [lead] },
+      { badges: [], dots: [], spinners: [other] },
     ],
     [
       "the other unread",
@@ -215,7 +215,7 @@ describe("a group of two chats", () => {
       "the other at work and unread",
       {},
       { ...atWork, unread: true },
-      { badges: [], dots: [other], spinners: [lead] },
+      { badges: [], dots: [other], spinners: [other] },
     ],
     [
       "the other asking",
@@ -233,7 +233,7 @@ describe("a group of two chats", () => {
       "both at work",
       atWork,
       atWork,
-      { badges: [], dots: [], spinners: [lead] },
+      { badges: [], dots: [], spinners: [lead, other] },
     ],
     [
       "the lead asking and unread, the other at work",
@@ -248,7 +248,7 @@ describe("a group of two chats", () => {
       { badges: [lead], dots: [], spinners: [other] },
     ],
   ])(
-    "with %s: one spinner stands for work and never covers the lead's badge",
+    "with %s: each chat's mark says its own state",
     (_, leadState, otherState, expected) => {
       const tabs = [tabOf(leadId, 1), tabOf(otherId, 2)] as const;
       renderWithProviders(
@@ -277,6 +277,36 @@ describe("a group of two chats", () => {
       }).toEqual(expected);
     },
   );
+
+  it("keeps a working chat past the fifth mark, in tab order", () => {
+    const pages = [2, 3, 4, 5, 6, 7].map(
+      (n): WindowTab => ({
+        group: "group:a",
+        id: `page-${n}`,
+        kind: "page",
+        openedAt: 0,
+        openedUrl: `https://site-${n}.test/`,
+      }),
+    );
+    const tabs = [tabOf(leadId, 1), ...pages, tabOf(otherId, 8)] as const;
+    renderWithProviders(
+      <RowSourcesContext
+        value={{
+          chats: [chat(leadId, {}), chat(otherId, atWork)],
+          drafts: [],
+        }}
+      >
+        <GroupRowLines chatTitles={new Map()} sides={[{ tabs, up: tabs[0] }]} />
+      </RowSourcesContext>,
+    );
+    const marks = document
+      .querySelector("[data-chat-working]")
+      ?.closest("[data-row-half] > div > span");
+    expect(marks?.children).toHaveLength(5);
+    expect(
+      marks?.lastElementChild?.querySelector("[data-chat-working]"),
+    ).not.toBeNull();
+  });
 });
 
 describe("the time under a chat's icon", () => {
@@ -363,12 +393,12 @@ describe("the time under a chat's icon", () => {
     expect(timeIn({ statusSince: ago(14) })).toBeNull();
   });
 
-  it("is left out under a spinner another chat of the group turns", () => {
+  it("is the lead's own while another chat of the group works", () => {
     expect(
       timeIn(
         { statusSince: ago(14), unread: true },
         { status: "working", statusSince: ago(3), working: true },
-      ),
-    ).toBeNull();
+      )?.[1],
+    ).toBe("Done 14 minutes ago");
   });
 });

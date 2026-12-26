@@ -428,13 +428,10 @@ function usePageLoad(tab: WindowTab): PageLoad | undefined {
 export function TabMark({
   appsBySlug,
   chatTitles,
-  isWorking,
   tab,
 }: {
   appsBySlug: ReturnType<typeof useAppsBySlug>;
   chatTitles: Map<ChatId, string>;
-  /** Whether a chat's mark is the spinner, where that is not the chat's own to say (`ChatMark`). */
-  isWorking?: boolean;
   tab: WindowTab;
 }) {
   const [chatUp] = useChatsUpIn(tab.group ?? "");
@@ -468,12 +465,7 @@ export function TabMark({
     );
   }
   if (chat !== undefined) {
-    return (
-      <ChatMark
-        chat={chats.find((each) => each.id === chat)}
-        isWorking={isWorking}
-      />
-    );
+    return <ChatMark chat={chats.find((each) => each.id === chat)} />;
   }
   // Every mark is capped at the slot's 14px, so a larger one (a 16px version
   // badge) never spills into the count beside it.

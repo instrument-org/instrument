@@ -2,6 +2,7 @@ import { Spinner } from "@/client/components/ui/spinner";
 import { type Chat } from "@/client/components/window/chats";
 import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { cn } from "@/client/lib/utils";
+import { type ReactNode } from "react";
 
 import { ChatTypeIcon } from "./chat-glyph";
 
@@ -22,14 +23,40 @@ function isStopped(chat: Pick<Chat, "status"> | undefined): boolean {
   return chat?.status === "failed" || chat?.status === "limited";
 }
 
+/** What a state badge says of a chat: it waits on the person, or its last turn stopped short. */
+export type ChatBadge = "asking" | "stopped";
+
 /** The badge a chat's mark has: a question mark while it waits on the person, an exclamation mark once its last turn stopped short. */
 export function chatBadgeOf(
   chat: Pick<Chat, "status"> | undefined,
-): "asking" | "stopped" | undefined {
+): ChatBadge | undefined {
   if (isAsking(chat)) {
     return "asking";
   }
   return isStopped(chat) ? "stopped" : undefined;
+}
+
+/** What a chat has for the person: its badge's state, or something in it not yet seen. */
+export type ChatNeed = "unread" | ChatBadge;
+
+/** Strongest first. */
+const NEEDS = ["asking", "stopped", "unread"] as const satisfies ChatNeed[];
+
+/**
+ * The strongest thing any of these chats has for the person, which a tab
+ * group, a folded project and the hidden sidebar's button all go by. Work is
+ * none of them, since it asks nothing.
+ */
+export function chatNeedOf(
+  chats: readonly (Pick<Chat, "status" | "unread"> | undefined)[],
+): ChatNeed | undefined {
+  const needs = new Set(
+    chats.flatMap((chat) => [
+      chatBadgeOf(chat),
+      ...(chat?.unread === true ? (["unread"] as const) : []),
+    ]),
+  );
+  return NEEDS.find((need) => needs.has(need));
 }
 
 /** What is cut out of the icon around the 8px dot at its top right corner, which sits 2px over it and 4px past it. */
@@ -50,28 +77,56 @@ const BADGE_CUT =
  * list has not read yet is a plain bubble.
  *
  * The icon is cut away around the dot and the badge, so they read apart on any
- * background; both reach past the icon's box, so what holds a mark leaves 5px
- * at its right and must not clip it. `className` is for the type icon alone,
- * to fade it and leave the badge and the dot at full strength.
+ * background. `className` is for the type icon alone, to fade it and leave
+ * the badge and the dot at full strength.
  */
 export function ChatMark({
   chat,
   className,
-  isWorking = isAtWork(chat),
   size = 14,
 }: {
   chat:
     | Pick<Chat, "branched" | "schedule" | "status" | "unread" | "working">
     | undefined;
   className?: string;
-  /** Whether the spinner is up, where a chat's work is not said by its own mark (`GroupRowLines`). */
-  isWorking?: boolean;
   /** The icon's size, in px. */
   size?: 14 | 16;
 }) {
-  const isUnread = chat?.unread === true;
+  const isWorking = isAtWork(chat);
+  return (
+    <BadgedIcon
+      badge={isWorking ? undefined : chatBadgeOf(chat)}
+      isUnread={chat?.unread === true}
+      size={size}
+    >
+      {isWorking ? (
+        <WorkingMark />
+      ) : (
+        <ChatTypeIcon chat={chat} className={cn("size-full", className)} />
+      )}
+    </BadgedIcon>
+  );
+}
+
+/**
+ * An icon with what a chat says over it: a state badge at its lower right, a
+ * green dot at its top right, or both, the icon cut away around each. Both
+ * reach past the icon's box, so what holds it leaves 5px at its right and must
+ * not clip it.
+ */
+export function BadgedIcon({
+  badge,
+  children,
+  isUnread = false,
+  size,
+}: {
+  badge: ChatBadge | undefined;
+  children: ReactNode;
+  isUnread?: boolean;
+  /** The icon's size, in px. */
+  size: 14 | 16;
+}) {
   const { dotRef } = useDotArrival(isUnread);
-  const badge = isWorking ? undefined : chatBadgeOf(chat);
   const cuts = [...(isUnread ? [DOT_CUT] : []), ...(badge ? [BADGE_CUT] : [])];
   return (
     <span
@@ -88,11 +143,7 @@ export function ChatMark({
             : undefined
         }
       >
-        {isWorking ? (
-          <WorkingMark />
-        ) : (
-          <ChatTypeIcon chat={chat} className={cn("size-full", className)} />
-        )}
+        {children}
       </span>
       {badge && <StateBadge badge={badge} />}
       {isUnread && (
@@ -122,7 +173,7 @@ export function WorkingMark() {
 }
 
 /** The badge's mark, drawn in white in its 10px disc. */
-function StateBadge({ badge }: { badge: "asking" | "stopped" }) {
+function StateBadge({ badge }: { badge: ChatBadge }) {
   return (
     <span
       aria-hidden

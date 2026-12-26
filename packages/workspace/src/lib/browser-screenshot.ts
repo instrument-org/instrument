@@ -15,7 +15,7 @@ import { shellPath } from "./workspace-fs-layout";
  *
  * A browser screenshot is encoded as JPEG, where `read_file` keeps a PNG. A
  * browsing session takes one after another, and every image stays in the
- * request until the oldest are cut to fit (`limitModelImages`), which misses the
+ * request until the oldest are cut to fit (`limitModelMedia`), which misses the
  * provider's prompt cache. At about half the PNG's bytes for a page of text
  * and far less for a page of photos (`renderImage` has the numbers), that cut
  * comes much later. The file on disk is untouched, so `read_file` and a region

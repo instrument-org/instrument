@@ -2,7 +2,7 @@ import type { ModelMessage } from "ai";
 
 import { describe, expect, it } from "vitest";
 
-import { firstKept, limitModelImages } from "./limit-model-images";
+import { firstKept, limitModelMedia } from "./limit-model-media";
 
 const SMALL = 100_000;
 
@@ -57,22 +57,24 @@ describe("firstKept", () => {
   });
 });
 
-describe("limitModelImages", () => {
+describe("limitModelMedia", () => {
   it("leaves a request within the limits untouched", async () => {
     const messages = [imageResult(1), imageResult(2)];
-    expect(await limitModelImages(messages)).toBe(messages);
+    expect(await limitModelMedia(messages)).toBe(messages);
   });
 
   it("puts a note where each of the oldest images was and keeps the newest", async () => {
     const messages = Array.from({ length: 91 }, (_, index) =>
       imageResult(index),
     );
-    const limited = await limitModelImages(messages);
+    const limited = await limitModelMedia(messages);
     const kinds = limited.map((message) =>
       JSON.stringify(message).includes("image/png") ? "image" : "note",
     );
     expect(kinds.filter((kind) => kind === "note")).toHaveLength(41);
     expect(kinds.slice(41).every((kind) => kind === "image")).toBe(true);
-    expect(JSON.stringify(limited[0])).toContain("This image was left out");
+    expect(JSON.stringify(limited[0])).toContain(
+      "This image or PDF was left out",
+    );
   });
 });

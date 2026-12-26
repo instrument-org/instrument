@@ -92,9 +92,11 @@ import {
 } from "@/electron-main/windows/finish-before-leaving";
 import { getForegroundWindow } from "@/electron-main/windows/foreground";
 import { scheduledChatsQuitStops } from "@/electron-main/schedules/start-schedules";
+import { getResourcePath } from "@/electron-main/lib/resource-path";
 import { is } from "@electron-toolkit/utils";
 import { aiGatewayApp } from "@instrument-org/ai-gateway";
 import createHtmlToMarkdownWorker from "@instrument-org/workspace/html-to-markdown-worker?nodeWorker";
+import createPdfPagesWorker from "@instrument-org/workspace/pdf-pages-worker?nodeWorker";
 import {
   attachChats,
   BACKGROUND_PROCESS_TEARDOWN_MS,
@@ -110,6 +112,7 @@ import {
   setBashWorkerFactory,
   stopBashWorker,
   setHtmlToMarkdownWorkerFactory,
+  setPdfWorker,
   setWorkspaceInFront,
   startRecordArrivals,
   nextMessageSettingChanged,
@@ -224,6 +227,10 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
   warmBashWorker();
   // Pages web_fetch reads turn into Markdown in a thread, under a time limit.
   setHtmlToMarkdownWorkerFactory(createHtmlToMarkdownWorker);
+  setPdfWorker({
+    start: createPdfPagesWorker,
+    wasmPath: getResourcePath("vendor", "pdfium.wasm"),
+  });
   registerInstalledApps(findInstalledMacApps);
 
   // Before anything opens a chat or a synced store: the workspace's records

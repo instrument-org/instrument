@@ -3,7 +3,7 @@ import { bodyOfText, type HeldBody } from "../held-body";
 /**
  * Anthropic signs each thinking block over everything sent before it, so a
  * request whose earlier messages changed since (an image cut to fit, by
- * `limitModelImages`) carries blocks it can no longer verify. Claude 5.5
+ * `limitModelMedia`) carries blocks it can no longer verify. Claude 5.5
  * models may refuse such a request, and Fable 5.2 and later always do, with a
  * 400 naming the block. The cut is the same on every later request, so a
  * refusal would repeat on every turn of the chat.

@@ -31,13 +31,23 @@ import { imageViewSize, PREVIEW_LIMITS } from "../lib/image-view-size";
 import {
   canDecodeMedia,
   isCompleteImage,
-  isReadablePdf,
+  hasPdfEnds,
 } from "../lib/probe-media";
 import {
   exceedsDecodeBudget,
   MAX_DECODED_PIXELS,
   measureImage,
 } from "../lib/render-image";
+import {
+  MAX_PAGE_PICTURES,
+  parsePages,
+  PDF_READ_TOKENS,
+  pdfReadOutput,
+  PdfReadSchema,
+  readPdf,
+  zoomPdfPage,
+} from "../lib/pdf-pages/read-pdf";
+import { roomForRead } from "../lib/room-for-read";
 import { FFPROBE_COMMAND } from "../lib/shell-commands/ffprobe";
 import { systemNote } from "../model-text/notes/system-note";
 import { SANDBOX_MAX_BYTES } from "../lib/shell-fs";
@@ -66,10 +76,11 @@ const INPUT_PARAMS = {
   filePath: "filePath",
   limit: "limit",
   offset: "offset",
+  pages: "pages",
   region: "region",
 } as const;
 
-type MediaFileState = "audio" | "image" | "pdf" | "video";
+type MediaFileState = "audio" | "image" | "video";
 
 /**
  * Whether a rectangle names a place, judged without knowing the image.
@@ -120,13 +131,6 @@ const MEDIA_CONFIG: Record<
     unreadableHint:
       "Work from what command-line tools can tell about it, such as its dimensions and metadata.",
   },
-  pdf: {
-    feature: "inputFile",
-    label: "PDF",
-    maxSize: 10 * 1024 * 1024,
-    unreadableHint:
-      "Read it as Markdown with `darkline export FILE --to md --ocr auto`, which keeps its tables and recognizes scanned pages (`-p 3-5` for some pages).",
-  },
   video: {
     feature: "inputVideo",
     label: "Video",
@@ -136,27 +140,42 @@ const MEDIA_CONFIG: Record<
   },
 };
 
+/** The largest PDF read. */
+const MAX_PDF_BYTES = 50 * 1024 * 1024;
+
 const MEDIA_KINDS: { plural: string; state: MediaFileState }[] = [
   { plural: "images", state: "image" },
-  { plural: "PDFs", state: "pdf" },
   { plural: "audio files", state: "audio" },
   { plural: "video files", state: "video" },
 ];
 
-/** Which media the active model can be shown, since the rest reach it as nothing. */
+/**
+ * Which media the active model can be shown, since the rest reach it as
+ * nothing. A PDF reaches every model: as text, and as pictures where it takes
+ * them.
+ */
 function describeReadableMedia(model: AIGatewayModel.Type) {
   const [readable, unreadable] = fork(MEDIA_KINDS, ({ state }) =>
     model.features.includes(MEDIA_CONFIG[state].feature),
   );
-  const canRead =
-    readable.length > 0
-      ? `You can read ${new Intl.ListFormat("en").format(readable.map(({ plural }) => plural))} by using this tool.`
-      : "";
+  const seesPages = model.features.includes("inputImage");
+  const canRead = [
+    ...readable.map(({ plural }) => plural),
+    seesPages ? "PDFs" : "the text of PDFs",
+  ];
   const cannotRead =
     unreadable.length > 0
-      ? `This model cannot take ${new Intl.ListFormat("en", { type: "disjunction" }).format(unreadable.map(({ plural }) => plural))} as input, in any format: get at what they hold with other tools instead, such as a transcript of audio or the extracted text of a PDF.`
+      ? `This model cannot take ${new Intl.ListFormat("en", { type: "disjunction" }).format(unreadable.map(({ plural }) => plural))} as input, in any format: get at what they hold with other tools instead, such as a transcript of audio.`
       : "";
-  return [canRead, cannotRead].filter(Boolean).join(" ");
+  return [
+    `You can read ${new Intl.ListFormat("en").format(canRead)} by using this tool.`,
+    seesPages
+      ? `Open a PDF here to answer from it: you get its text and a picture of each page, up to ${MAX_PAGE_PICTURES} at a time.`
+      : "",
+    cannotRead,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 async function handleMediaFile({
@@ -213,22 +232,14 @@ async function handleMediaFile({
 
   if (state !== "image") {
     // Same reason images are checked: these go out as media with nothing but a
-    // size cap between them and the provider, so a corrupt PDF or a half-
-    // downloaded video ends the conversation the way a corrupt image used to.
-    const decodable =
-      state === "pdf"
-        ? isReadablePdf(fileData)
-        : await canDecodeMedia({ absolutePath: await hostPath(), signal });
-
-    if (!decodable) {
+    // size cap between them and the provider, so a half-downloaded video ends
+    // the conversation the way a corrupt image used to.
+    if (!(await canDecodeMedia({ absolutePath: await hostPath(), signal }))) {
       return ok({
         filePath: fixedPath,
         mimeType,
         modifiedAt,
-        reason:
-          state === "pdf"
-            ? ("undecodable-pdf" as const)
-            : ("undecodable-media" as const),
+        reason: "undecodable-media" as const,
         state: "unsupported-format" as const,
       });
     }
@@ -373,6 +384,140 @@ async function handleMediaFile({
   });
 }
 
+/** A PDF's text and pages, or one part of one page magnified. */
+async function readPdfFile({
+  fileBytes,
+  fixedPath,
+  mimeType,
+  model,
+  modifiedAt,
+  pages,
+  readWhole,
+  region,
+  room,
+  signal,
+}: {
+  fileBytes: number;
+  fixedPath: string;
+  mimeType: string;
+  model: AIGatewayModel.Type;
+  modifiedAt: number;
+  /** Which pages were asked for, as typed. */
+  pages: string | undefined;
+  readWhole: () => Promise<Buffer>;
+  region: RegionInput | undefined;
+  /** Tokens the read may take, at most `wanted`. */
+  room: (wanted: number) => Promise<number>;
+  signal: AbortSignal;
+}) {
+  if (fileBytes > MAX_PDF_BYTES) {
+    return executeError(
+      `PDF too large: ${fixedPath} (${formatBytes(fileBytes)}, max ${formatBytes(MAX_PDF_BYTES)}). Take the pages you need into a file of their own with \`darkline pages\`, or read its text with \`darkline text\`.`,
+    );
+  }
+  const typed = pages?.trim() ?? "";
+  const asked = typed === "" ? undefined : parsePages(typed);
+  if (typed !== "" && asked === undefined) {
+    return executeError(
+      `\`${INPUT_PARAMS.pages}\` names pages by number, as "3", "11-20" or "3,5,8-10", and "${typed}" doesn't.`,
+    );
+  }
+  const pdf = await readWhole();
+  const textOnly = !model.features.includes("inputImage");
+  const onePage =
+    asked?.length === 1 && asked[0]?.first === asked[0]?.last
+      ? asked[0]?.first
+      : undefined;
+
+  try {
+    if (region && aimsSomewhere(region) && !textOnly) {
+      if (onePage === undefined && typed !== "") {
+        return executeError(
+          `\`${INPUT_PARAMS.region}\` magnifies part of one page: name that page alone in \`${INPUT_PARAMS.pages}\`.`,
+        );
+      }
+      const zoomed = await zoomPdfPage({
+        page: onePage ?? 1,
+        pdf,
+        region,
+        signal,
+      });
+      if (zoomed?.isErr()) {
+        return err(zoomed.error);
+      }
+      const crop = zoomed?.isOk() ? zoomed.value : undefined;
+      if (crop) {
+        return ok({
+          base64Data: crop.rendered.bytes.toString("base64"),
+          filePath: fixedPath,
+          height: crop.view.height,
+          mimeType: crop.rendered.mediaType,
+          modifiedAt,
+          pdfPage: crop.page,
+          pdfPageCount: crop.pageCount,
+          region: crop.region,
+          renderedHeight: crop.rendered.height,
+          renderedWidth: crop.rendered.width,
+          requestedRegion: crop.asked,
+          state: "image" as const,
+          width: crop.view.width,
+        });
+      }
+      // It named no part of the page: the page is read as usual.
+    }
+
+    const result = await readPdf({
+      asked,
+      endMissing: !hasPdfEnds(pdf),
+      pdf,
+      room: await room(PDF_READ_TOKENS),
+      signal,
+      textOnly,
+    });
+    switch (result.state) {
+      case "locked": {
+        return executeError(
+          `\`${fixedPath}\` is locked with a password. Ask the user for the password, then unlock a copy with \`darkline decrypt\` and read that.`,
+        );
+      }
+      case "no-such-page": {
+        return executeError(
+          `\`${fixedPath}\` has ${result.pageCount} ${result.pageCount === 1 ? "page" : "pages"}, so there is no page ${typed}.`,
+        );
+      }
+      case "read": {
+        const lines = result.content.split("\n").length;
+        return ok({
+          content: result.content,
+          displayedLines: lines,
+          filePath: fixedPath,
+          hasMoreLines: false,
+          modifiedAt,
+          offset: 1,
+          pdf: result.read,
+          state: "exists" as const,
+          totalLines: lines,
+          truncatedByBytes: false,
+        });
+      }
+      case "unreadable": {
+        return ok({
+          filePath: fixedPath,
+          mimeType,
+          modifiedAt,
+          reason: "undecodable-pdf" as const,
+          state: "unsupported-format" as const,
+        });
+      }
+    }
+  } catch (error) {
+    signal.throwIfAborted();
+    return executeError(
+      `\`${fixedPath}\` could not be read as a PDF: ${error instanceof Error ? error.message : String(error)}. Try its text with \`darkline text\`, or one page of it with \`darkline render\`.`,
+    );
+  }
+}
+
 /** The bytes at the head of a file that tell text from binary. */
 const BINARY_SNIFF_BYTES = 1024;
 
@@ -413,12 +558,18 @@ async function readOpenedFile({
   model,
   modifiedAt,
   opened,
+  room,
   signal,
   target,
 }: {
   displayPath: string;
   files: ToolFs;
-  input: { limit?: number; offset?: number; region?: RegionInput };
+  input: {
+    limit?: number;
+    offset?: number;
+    pages?: string;
+    region?: RegionInput;
+  };
   model: AIGatewayModel.Type;
   modifiedAt: number;
   /**
@@ -426,6 +577,8 @@ async function readOpenedFile({
    * file open for reading.
    */
   opened: { bytes: Buffer } | { handle: FileHandle };
+  /** Tokens a read may take of the chat's room, at most `wanted`. */
+  room: (wanted: number) => Promise<number>;
   signal: AbortSignal;
   target: string;
 }) {
@@ -515,7 +668,7 @@ async function readOpenedFile({
   }
 
   if (mimeType === "application/pdf") {
-    return handleMediaFile({ ...media, state: "pdf" });
+    return readPdfFile({ ...media, pages: input.pages, region, room });
   }
 
   if (mimeType.startsWith("audio/")) {
@@ -557,9 +710,15 @@ const readFileCapability = defineCapability({
       description:
         "The line number to start reading from (1-based, defaults to 1)",
     }),
+    [INPUT_PARAMS.pages]: z
+      .string()
+      .optional()
+      .meta({
+        description: `PDFs only. The pages to read, as "3", "11-20" or "3,5,8-10" (defaults to all of them, as text, with pictures of the first ${MAX_PAGE_PICTURES})`,
+      }),
     [INPUT_PARAMS.region]: RegionSchema.optional().meta({
       description:
-        "Images only. Two opposite corners of a rectangle, in the pixel space the image was shown to you at -- the first size the read states, which for a large file is smaller than the file's own dimensions on disk (origin at the top-left, x right, y down). Not the file's dimensions, and not the pixel space of a magnified crop from an earlier read. Returns that region cropped from the full-resolution file and magnified.",
+        "Images, and one page of a PDF named in `pages`. Two opposite corners of a rectangle, in the pixel space the image was shown to you at -- the first size the read states, which for a large file is smaller than the file's own dimensions on disk (origin at the top-left, x right, y down). Not the file's dimensions, and not the pixel space of a magnified crop from an earlier read. Returns that region cropped from the full-resolution file and magnified.",
     }),
   }),
   name: "files.read",
@@ -581,7 +740,15 @@ const readFileCapability = defineCapability({
     - Reading an image tells you the size you are shown it at, and, when the file is too large to render whole, the larger dimensions it has on disk.
     - Seeing an image is not the same as reading it: small text, closely spaced lines, and dense chart or table values are unreliable at whole-image scale, and a confident first impression of one is often simply wrong. So when an answer turns on a detail that small -- a chart label, a value in a dense table, which of two lines sits higher, text in a screenshot -- read the image again with ${INPUT_PARAMS.region} set to the corners of the area in question. It comes back cropped from the full-resolution file and magnified, so what was a few pixels becomes legible. Coordinates are pixels in the space the image was shown to you at, which is the first size the read states and is smaller than the file's own dimensions whenever the file is large. Never the file's dimensions, and never pixels in a magnified crop you got back. To narrow further, give a smaller rectangle in those same shown-at coordinates; each response repeats the rectangle it used, so subdivide that. Trust what you read magnified over your first impression of the whole image.
   `,
-      execute: async ({ input, partId, model, sessionId, signal, chatId }) => {
+      execute: async ({
+        input,
+        messageId,
+        partId,
+        model,
+        sessionId,
+        signal,
+        chatId,
+      }) => {
         const files = await sessionToolFs({
           chatId,
           maxFileReadSize: WHOLE_READ_BYTES,
@@ -692,6 +859,15 @@ const readFileCapability = defineCapability({
               stats ?? (await files.fs.stat(target))
             ).mtime.getTime(),
             opened,
+            room: (wanted) =>
+              roomForRead({
+                chatId,
+                messageId,
+                model,
+                partId,
+                sessionId,
+                wanted,
+              }),
             signal,
             target,
           });
@@ -702,7 +878,8 @@ const readFileCapability = defineCapability({
         }
       },
       readOnly: true,
-      timeoutMs: () => ms("15 seconds"),
+      // A long PDF of scans is the slowest read: its text, then its pictures.
+      timeoutMs: () => ms("45 seconds"),
       toModelOutput: ({ output }) => {
         if (output.state === "does-not-exist") {
           const suggestionText =
@@ -810,7 +987,7 @@ const readFileCapability = defineCapability({
               type: "error-text",
               value: [
                 `Cannot read \`${output.filePath}\` as a PDF.`,
-                "Its header or its end marker is missing, so it is truncated, incomplete, or not a PDF at all.",
+                "No PDF page could be found in it, so it is cut short, damaged, or not a PDF at all.",
                 "Fetch it again or convert it before reading.",
               ].join(" "),
             };
@@ -849,18 +1026,23 @@ const readFileCapability = defineCapability({
           case "image":
           case "pdf":
           case "video": {
-            const config = MEDIA_CONFIG[output.state];
-
+            const label =
+              output.state === "pdf" ||
+              (output.state === "image" && output.pdfPage !== undefined)
+                ? "PDF"
+                : MEDIA_CONFIG[output.state].label;
             const size =
               output.state === "image"
-                ? `${describeImageSize(output)}${getMimeType(output.filePath) === "image/gif" ? ". A GIF is shown as its first frame, whether or not it moves" : ""}`
+                ? output.pdfPage === undefined
+                  ? `${describeImageSize(output)}${getMimeType(output.filePath) === "image/gif" ? ". A GIF is shown as its first frame, whether or not it moves" : ""}`
+                  : `, page ${output.pdfPage} of ${output.pdfPageCount ?? output.pdfPage}${describeImageSize(output)}`
                 : "";
 
             return {
               type: "content",
               value: [
                 {
-                  text: `${config.label} file: \`${output.filePath}\`${size}.`,
+                  text: `${label} file: \`${output.filePath}\`${size}.`,
                   type: "text",
                 },
                 {
@@ -874,6 +1056,17 @@ const readFileCapability = defineCapability({
           case "exists": {
             break;
           }
+        }
+
+        if (output.pdf) {
+          return {
+            type: "content",
+            value: pdfReadOutput({
+              content: output.content,
+              filePath: output.filePath,
+              read: output.pdf,
+            }),
+          };
         }
 
         if (output.content === "") {
@@ -948,6 +1141,9 @@ const readFileCapability = defineCapability({
           hasMoreLines: z.boolean(),
           modifiedAt: z.number(),
           offset: z.number(),
+          // A PDF's pages, whose text is `content`. A build that knows none of
+          // this shows the text alone.
+          pdf: PdfReadSchema.optional(),
           // Set when a region aimed at a place came with a file that is not an
           // image, which is read as usual instead.
           regionIgnored: z.literal("not-an-image").optional(),
@@ -962,6 +1158,9 @@ const readFileCapability = defineCapability({
           height: z.number().optional(),
           mimeType: z.string(),
           modifiedAt: z.number(),
+          // Set for a part of one page of a PDF, magnified.
+          pdfPage: z.number().optional(),
+          pdfPageCount: z.number().optional(),
           // Set when a region was requested: the rectangle as interpreted, after
           // clamping, in the view's pixel space.
           region: RegionSchema.optional(),
@@ -981,6 +1180,7 @@ const readFileCapability = defineCapability({
           width: z.number().optional(),
         }),
         z.object({
+          // A whole PDF, from a build that showed a model the file itself.
           base64Data: z.string(),
           filePath: z.string(),
           mimeType: z.string(),

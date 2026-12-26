@@ -29,7 +29,7 @@ const MEDIA = [
   ["image/webp", "inputImage", "Image file removed - your model lacks image"],
   ["video/mp4", "inputVideo", "Video file removed - your model lacks video"],
   ["video/webm", "inputVideo", "Video file removed - your model lacks video"],
-  ["application/pdf", "inputFile", "File file removed - your model lacks file"],
+  ["application/pdf", "inputFile", "PDF file left out"],
 ] as const;
 
 describe("filterUnsupportedMedia", () => {

@@ -156,6 +156,119 @@
       "at": "2026-12-20T18:00:05.000Z",
       "action": "read",
       "writes": {}
+    },
+    "turns": {
+      "chat": "2026-12-20-water-the-ferns-h2kd",
+      "at": "2026-12-20T20:10:00.000Z",
+      "action": "read",
+      "turns": [
+        {
+          "note": "An older build's, which wrote neither",
+          "message": "msg_01MAAGM9G0AAAAAAAAAAAAAAAA",
+          "device": "dev_DESK0001",
+          "standing": "over",
+          "how": "finished",
+          "replies": ["msg_01MAAGMCDRRRRRRRRRRRRRRRRR"]
+        },
+        {
+          "note": "Finished",
+          "message": "msg_01MAAGP430AAAAAAAAAAAAAAAA",
+          "device": "dev_DESK0001",
+          "standing": "over",
+          "how": "finished",
+          "replies": ["msg_01MAAGP70RRRRRRRRRRRRRRRRR"]
+        },
+        {
+          "note": "Failed",
+          "message": "msg_01MAAGQYP0AAAAAAAAAAAAAAAA",
+          "device": "dev_DESK0001",
+          "standing": "over",
+          "how": "failed",
+          "replies": ["msg_01MAAGR1KRRRRRRRRRRRRRRRRR"]
+        },
+        {
+          "note": "The same message, by Try again",
+          "message": "msg_01MAAGQYP0AAAAAAAAAAAAAAAA",
+          "device": "dev_DESK0001",
+          "standing": "over",
+          "how": "finished",
+          "replies": ["msg_01MAAGRN4RRRRRRRRRRRRRRRRR"]
+        },
+        {
+          "note": "Stopped",
+          "message": "msg_01MAAGSS90AAAAAAAAAAAAAAAA",
+          "device": "dev_DESK0001",
+          "standing": "over",
+          "how": "stopped",
+          "replies": ["msg_01MAAGSW6RRRRRRRRRRRRRRRRR"]
+        },
+        {
+          "note": "Left open by a crash, and closed by that computer's next turn",
+          "message": "msg_01MAAGVKW0AAAAAAAAAAAAAAAA",
+          "device": "dev_DESK0001",
+          "standing": "over",
+          "how": "cutOff",
+          "replies": []
+        },
+        {
+          "note": "Finished on calls that handed its work to a task, which no reply follows",
+          "message": "msg_01MAAGXEF0AAAAAAAAAAAAAAAA",
+          "device": "dev_DESK0001",
+          "standing": "over",
+          "how": "finished",
+          "replies": ["msg_01MAAGXHCRRRRRRRRRRRRRRRRR"]
+        },
+        {
+          "note": "Asked for by the phone, begun by the computer's own notes, and ended a way no build here knows",
+          "message": "msg_01MAAGZDY8AAAAAAAAAAAAAAAA",
+          "device": "dev_SPARE001",
+          "ask": "01MAAGZ920QQQQQQQQQQQQQQQQ",
+          "standing": "over",
+          "how": "handedOver",
+          "replies": ["msg_01MAAGZGW0RRRRRRRRRRRRRRRR"]
+        },
+        {
+          "note": "Its begin did not arrive",
+          "message": "msg_01MAAH13N0AAAAAAAAAAAAAAAA",
+          "device": "dev_SPARE001",
+          "standing": "over",
+          "how": "finished",
+          "replies": ["msg_01MAAH16JRRRRRRRRRRRRRRRRR"]
+        },
+        {
+          "note": "Under way, though its newest reply is finished",
+          "message": "msg_01MAAH2Y80AAAAAAAAAAAAAAAA",
+          "device": "dev_SPARE001",
+          "standing": "atWork",
+          "replies": ["msg_01MAAH315RRRRRRRRRRRRRRRRR"]
+        },
+        {
+          "note": "At rest on a question",
+          "message": "msg_01MAAH4RV0AAAAAAAAAAAAAAAA",
+          "device": "dev_DESK0001",
+          "standing": "onCard",
+          "how": "card",
+          "replies": ["msg_01MAAH4VRRRRRRRRRRRRRRRRRR"]
+        }
+      ],
+      "writes": {}
+    },
+    "deleted": {
+      "chat": "2026-12-20-return-the-library-books-v5jt",
+      "at": "2026-12-20T21:10:00.000Z",
+      "action": "read",
+      "deleted": true,
+      "note": "Its delete had read everything the person wrote",
+      "writes": {}
+    },
+    "deleted-then-answered": {
+      "chat": "2026-12-20-measure-the-attic-c9wn",
+      "at": "2026-12-20T21:10:00.000Z",
+      "action": "read",
+      "deleted": false,
+      "forked": true,
+      "note": "The phone wrote a message the delete had not read, dated before it by the phone's clock",
+      "writes": {}
     }
   }
 }

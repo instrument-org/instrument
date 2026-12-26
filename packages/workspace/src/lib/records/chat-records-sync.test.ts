@@ -5,9 +5,10 @@ import { describe, expect, it } from "vitest";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { withTestRecords } from "../../test/helpers/with-test-records";
 import { type SettingChange } from "./chat-records";
-import { logFileName, settingsFileName } from "./file-names";
+import { isDeleted, type SeqsRead } from "./deletion";
+import { logFileName, logStem, settingsFileName } from "./file-names";
 import { foldChat } from "./fold";
-import { recordLine } from "./record";
+import { type LogRecord, recordLine } from "./record";
 import { createRandom, type Random } from "./seeded-random";
 import {
   at,
@@ -71,7 +72,18 @@ const SETTINGS: (() => SettingChange)[] = [
   () => ({ field: "unread", value: null }),
 ];
 
-async function run(seed: number): Promise<void> {
+function deleted(seq: number, read: SeqsRead = {}): LogRecord {
+  return {
+    t: "delete",
+    seq,
+    at: at(101),
+    archived: { at: at(101), wrote: true },
+    read,
+  };
+}
+
+/** Runs one seed, and answers whether the chat ends up deleted. */
+async function run(seed: number): Promise<boolean> {
   const random = createRandom(seed);
   const { service } = records;
   const chatId = ChatIdSchema.parse(`chat-records-sync-${seed}`);
@@ -99,6 +111,11 @@ async function run(seed: number): Promise<void> {
     }
   })();
 
+  // What the other device had read of the logs before its second.
+  const read = {
+    [logStem(DEVICE_A, 1)]: random.int(0, 8),
+    [logStem(DEVICE_B, 1)]: 3,
+  };
   // Another device's settings and log, appended a few bytes at a time, so
   // a catch-up can find a line half there.
   const otherLines = new Map<string, string>([
@@ -125,6 +142,22 @@ async function run(seed: number): Promise<void> {
         recordLine(
           messageRecord(1, userMessage(session, messageId(100), at(100))),
         ),
+        recordLine(deleted(2)),
+        recordLine({ t: "putBack", seq: 3, at: at(101) }),
+      ].join(""),
+    ],
+    [
+      logFileName(session, DEVICE_B, 2),
+      [
+        recordLine(
+          header(0, {
+            chat: chatId,
+            continues: read,
+            device: DEVICE_B,
+            id: session,
+          }),
+        ),
+        recordLine(deleted(1, read)),
       ].join(""),
     ],
   ]);
@@ -173,16 +206,19 @@ async function run(seed: number): Promise<void> {
       name,
     })),
   );
-  expect(held).toEqual(foldChat(files));
+  const folded = foldChat(files);
+  expect(held).toEqual(folded);
   release?.();
+  return folded.sessions.some((each) => isDeleted(each));
 }
 
 describe("a chat held in memory, against its files", () => {
   it("comes to what its files hold, however writes, arrivals and catch-ups interleave", async () => {
+    const answers = new Set<boolean>();
     for (let seed = 1; seed <= SEEDS; seed++) {
       errors.length = 0;
       try {
-        await run(seed);
+        answers.add(await run(seed));
         expect(errors).toEqual([]);
       } catch (error) {
         if (error instanceof Error) {
@@ -191,5 +227,7 @@ describe("a chat held in memory, against its files", () => {
         throw error;
       }
     }
+    // The other device's delete had read all of some chats and not of others.
+    expect(answers.size).toBe(2);
   });
 });

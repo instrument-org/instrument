@@ -7,7 +7,7 @@ import { type FoldedSession } from "./fold";
  * A folded session in the shape its callers have always read a session in:
  * a task's row when its header names a parent, else the chat's own.
  * The settings say what was set and when, so each `*At` is when its setting
- * was made; a stop holds until a message that starts a turn comes after it;
+ * was made; a stop holds until a message or a turn's begin comes after it;
  * the title is the newest title setting, else the one it reads as started
  * with.
  */
@@ -17,10 +17,13 @@ export function sessionOf(session: FoldedSession): Session.Type {
   const unread = settings.unread;
   const turnSinceStop =
     stopped !== undefined &&
-    session.messages.some(
+    (session.messages.some(
       (message) =>
         message.role === "user" && message.metadata.createdAt > stopped.at,
-    );
+    ) ||
+      session.turnRecords?.some(
+        ({ at, t }) => t === "turnBegan" && at > stopped.at,
+      ) === true);
   const row = {
     createdAt: session.createdAt,
     id: session.id,

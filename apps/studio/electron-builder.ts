@@ -30,6 +30,7 @@ import {
   writeWindowsInstallerScript,
 } from "./electron-builder/file-associations";
 import { signMacApp } from "./electron-builder/mac-sign";
+import { rewriteMacUpdateZip } from "./electron-builder/mac-update-zip";
 
 if (process.env.CI !== "true") {
   dotenv.config({
@@ -95,6 +96,7 @@ const config: Configuration = {
   appImage: {
     artifactName: "${productName}-${os}-${version}-${arch}.${ext}",
   },
+  artifactBuildCompleted: rewriteMacUpdateZip,
   // dugite's git distribution has to sit on the real filesystem to be
   // executable; dugite resolves it by rewriting `app.asar` to
   // `app.asar.unpacked` and gets ENOENT if it was never unpacked.

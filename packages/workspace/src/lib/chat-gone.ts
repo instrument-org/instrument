@@ -1,6 +1,6 @@
 import { type ChatId } from "../schemas/chat-id";
 import { recordRemoved } from "./record-changes";
-import { forgetChat, sessionOfChat } from "./record-folders";
+import { forgetChat, isChatDeleted, sessionOfChat } from "./record-folders";
 import { writingChatRecords } from "./records/chat-records";
 
 /**
@@ -10,9 +10,14 @@ import { writingChatRecords } from "./records/chat-records";
  * trash here and by a look that finds the folder gone (a trash on another
  * device arriving by sync, a delete in a file manager), which also sees the
  * trash here, so a chat the index has already forgotten is left alone and
- * each is said gone once.
+ * each is said gone once. A deleted chat, which left the lists when it was
+ * deleted, is only forgotten.
  */
 export async function chatGone(id: ChatId): Promise<void> {
+  if (isChatDeleted(id)) {
+    forgetChat(id);
+    return;
+  }
   if (sessionOfChat(id) === undefined) {
     return;
   }

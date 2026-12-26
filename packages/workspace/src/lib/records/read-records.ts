@@ -4,7 +4,13 @@ import {
   parseLogLine,
   parseSettingLine,
 } from "./record";
-import { decode, FILE_START, readLines, type RecordsRead } from "./read-lines";
+import {
+  decode,
+  FILE_START,
+  readLines,
+  type RecordsRead,
+  type UnreadLine,
+} from "./read-lines";
 
 export type LogRead =
   | ({ kind: "read" } & RecordsRead<LogRecord>)
@@ -16,6 +22,8 @@ export type LogRead =
   | {
       kind: "refused";
       reason: "no-session-header" | "unknown-session-header";
+      /** Every line of it that is a JSON object with a `seq`. */
+      unread: UnreadLine[];
     };
 
 /**
@@ -38,6 +46,13 @@ export function readLog(bytes: Uint8Array, cursor = FILE_START): LogRead {
         reason: saysSession(decode(bytes.subarray(0, bytes.indexOf(0x0a))))
           ? "unknown-session-header"
           : "no-session-header",
+        unread: [
+          ...read.unread,
+          ...read.records.map(({ record }) => ({
+            seq: record.seq,
+            value: { ...record },
+          })),
+        ],
       }
     : { kind: "read", ...read };
 }

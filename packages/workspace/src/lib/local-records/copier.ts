@@ -13,6 +13,7 @@ import {
   removeOldTaskRecords,
   upgradeLeftoversDir,
 } from "../upgrade-leftovers";
+import { isPurgedFile } from "../purged-chats";
 import { keptByNameOnly, placeholderOf } from "../workspace-files";
 import { WORKSPACE_DATA_ENTRIES } from "../workspace-layout";
 import { chatKinds, chatsLayout, finishPutBackAsides } from "./chat-files";
@@ -27,6 +28,7 @@ import {
 import { FolderGate, FolderHeldUpError } from "./folder-gate";
 import { tallyWrites, WRITES_EVERY_MS } from "./copy-writes";
 import { DEVICES_KINDS } from "./device-files";
+import { HeldChats } from "./held-chats";
 import { localRecordsLayout } from "./local-layout";
 import { type CopiedKind, RecordsCopy } from "./records-copy";
 import { watchGroups } from "./watch-groups";
@@ -191,9 +193,12 @@ export function runCopier(
   });
   /** Every chat arriving since none were, those that came between two statuses too. */
   const arrivingSeen = new Set<string>();
+  const heldChats = new HeldChats(local);
   const chatLayout = chatsLayout({
     arrivingDir: local.arrivingDir,
     chatsDir: local.chatsDir,
+    isHeld: (chat) => heldChats.isHeld(chat),
+    staysHere: (chat) => heldChats.staysHere(chat),
     onLookedAt: (chat, behind) => {
       if (!behind) {
         failed.delete(chat);
@@ -242,6 +247,18 @@ export function runCopier(
     return kind;
   };
 
+  /**
+   * Names to the workspace the chats some computer purged that are held here
+   * (`held-chats.ts`), by the purges as they are now.
+   */
+  const sayHeld = async ({ every = false } = {}) => {
+    await heldChats.read();
+    const held = await heldChats.toJudge({ every });
+    if (held.length > 0 && !closed) {
+      channel.send({ chats: held, t: "held" });
+    }
+  };
+
   let closed = false;
   /** The first look and what follows it, once they are done. */
   let started: Promise<void> = Promise.resolve();
@@ -272,6 +289,7 @@ export function runCopier(
     } finally {
       looks -= 1;
     }
+    await sayHeld({ every: true });
     lookedSinceSynced = true;
   };
 
@@ -433,6 +451,21 @@ export function runCopier(
           .then(() => chats.putBackGroup(message.chat))
           .catch(onError);
         break;
+      case "judged":
+        if (heldChats.judged(message.chat, message.stays)) {
+          void rows.ready
+            .then(() => chats.keepHere(message.chat))
+            .catch((error: unknown) => {
+              onError(error);
+              return false;
+            })
+            .then((isDone) => {
+              if (!isDone) {
+                heldChats.holdAgain(message.chat);
+              }
+            });
+        }
+        break;
       case "look":
         if (rowsRead && Date.now() - lastLook >= ASKED_LOOK_MS) {
           void lookAtAll().catch(onError);
@@ -443,6 +476,9 @@ export function runCopier(
 
   const stopChanged = devices.subscribe((files) => {
     channel.send({ files: [...files], t: "changed" });
+    if ([...files].some(isPurgedFile)) {
+      void sayHeld().catch(onError);
+    }
   });
   // Main's watch on the local copy can hear of a file late or never, and
   // passes over this device's own, so it is told of each.
@@ -511,6 +547,7 @@ export function runCopier(
       void devices.sendChanged().catch(onError);
       void chats.putBackWaiting().catch(onError);
       void chats.sendChanged().catch(onError);
+      void sayHeld().catch(onError);
     }
   }, options.passEveryMs ?? PASS_EVERY_MS);
   passing.unref();
@@ -529,7 +566,10 @@ export function runCopier(
           (chat) => !fs.existsSync(path.join(local.chatsDir, chat)),
         ),
       ]),
-    ].toSorted();
+    ]
+      // One held is not on its way to the lists.
+      .filter((chat) => !heldChats.isHeld(chat))
+      .toSorted();
     for (const chat of arriving) {
       arrivingSeen.add(chat);
     }
@@ -592,12 +632,14 @@ export function runCopier(
           force: true,
         });
       }
+      await heldChats.read();
       await removeTrashed();
       await chats.putBackWaiting();
     })
     .then(async () => {
       lastLook = Date.now();
       await Promise.all([devices.start(), chats.start()]);
+      await sayHeld();
       await lookForOtherDevice();
       lookedOnce = true;
       await sayStatus();

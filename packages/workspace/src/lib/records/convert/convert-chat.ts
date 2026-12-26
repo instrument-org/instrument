@@ -404,6 +404,10 @@ const RESTATES = {
   cardEdit: false,
   deviceAsk: false,
   deviceAnswer: false,
+  turnBegan: false,
+  turnEnded: false,
+  delete: false,
+  putBack: false,
 } satisfies Record<LogRecord["t"] | SettingRecord["t"], boolean>;
 
 /**

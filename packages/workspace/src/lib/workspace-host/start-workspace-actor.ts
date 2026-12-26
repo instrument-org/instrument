@@ -9,6 +9,7 @@ import { workspaceMachine } from "../../machines/workspace";
 import { attachChats } from "../chat/attach";
 import { loadChatIndex } from "../record-folders";
 import { setWorkspaceConfig } from "../workspace-config";
+import { keptDeletions } from "../workspace-index";
 import { type WorkspaceConfig } from "../../types";
 
 /**
@@ -33,7 +34,10 @@ export async function startWorkspaceActor(
 }> {
   // Read before the config is published, which every use of the chat index
   // needs, so each one after it answers from memory.
-  await loadChatIndex(input.config.chatsDir);
+  const { chatsDir, workspaceDbFile } = input.config;
+  await loadChatIndex(chatsDir, {
+    kept: workspaceDbFile && keptDeletions(workspaceDbFile),
+  });
   setWorkspaceConfig(input.config);
 
   const actor = createActor(workspaceMachine, {

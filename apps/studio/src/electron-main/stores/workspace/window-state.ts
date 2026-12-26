@@ -30,12 +30,22 @@ interface StoredWindowState {
   openIds?: string[];
   /** By window, keyed by its name. */
   windows?: Partial<
-    Record<string, { bounds?: Partial<WindowBounds>; isMaximized?: boolean }>
+    Record<
+      string,
+      {
+        bounds?: Partial<WindowBounds>;
+        isFullScreen?: boolean;
+        isMaximized?: boolean;
+      }
+    >
   >;
 }
 
 interface WindowState {
+  /** As an ordinary window, which leaving full screen or maximized goes back to. */
   bounds: WindowBounds;
+  /** Full screen by the person's choice, not a page's (a video's). */
+  isFullScreen: boolean;
   isMaximized: boolean;
 }
 
@@ -101,6 +111,7 @@ export function getWindowState(
       x: stored?.bounds?.x ?? defaults.bounds.x,
       y: stored?.bounds?.y ?? defaults.bounds.y,
     },
+    isFullScreen: stored?.isFullScreen ?? defaults.isFullScreen,
     isMaximized: stored?.isMaximized ?? defaults.isMaximized,
   };
 
@@ -300,6 +311,7 @@ function getDefaultState(size: { height: number; width: number }): WindowState {
       x: workArea.x + Math.round((workArea.width - width) / 2),
       y: workArea.y + Math.round((workArea.height - height) / 2),
     },
+    isFullScreen: false,
     isMaximized: false,
   };
 }

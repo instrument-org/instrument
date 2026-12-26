@@ -38,8 +38,9 @@ const {
   appAccounts: [] as string[],
   // This computer's sign-ins to apps, which main keeps, by slug.
   appConnections: {} as Record<string, { account?: string }>,
-  // The workspace's chats, and the record folder `chatDir` gives for any of them.
+  // The workspace's chats, the deleted ones apart, and the record folder `chatDir` gives for any of them.
   chats: {
+    deleted: [] as string[],
     dir: "",
     ids: [] as string[],
     memories: [] as { name: string; text: string }[],
@@ -97,6 +98,7 @@ vi.mock("./workspace-host-client", () => ({
             },
             chatIds: () => Promise.resolve(chats.ids),
             chatSessions: () => Promise.resolve([]),
+            deletedChats: () => Promise.resolve(chats.deleted),
             memories: () => Promise.resolve(chats.memories),
             readActions: () => Promise.resolve([]),
           },
@@ -921,12 +923,17 @@ describe("feedback", () => {
     ).toEqual(["slow read", "chats.get failed: gone"]);
   });
 
-  it("leaves the chat's id out of the diagnostics sent without the chat", async () => {
+  it("leaves the chat's id, and a deleted chat's, out of the diagnostics sent without the chat", async () => {
     // The id's brand, since the module that parses one is mocked here.
     const chatId = "2026-11-17-give-me-five-names-for-zbe0" as ChatId;
     chats.dir = fs.mkdtempSync(path.join(os.tmpdir(), "feedback-chat-"));
     chats.ids = [chatId];
-    stored.events = [crashEvent(THROW, `Couldn’t open ${chatId}`)];
+    // Undated, so nothing but the list says it is a chat's.
+    const deletedId = "allotment-shed-2";
+    chats.deleted = [deletedId];
+    stored.events = [
+      crashEvent(THROW, `Couldn’t open ${chatId} after ${deletedId}`),
+    ];
     try {
       const described = await reports.describeFeedback(chatId);
       const about = (item: typeof described.diagnostics | undefined) =>
@@ -937,9 +944,11 @@ describe("feedback", () => {
       expect(JSON.stringify(described.diagnostics.events)).toContain(chatId);
       expect(about(withoutChat)).toContain("startedWith");
       expect(JSON.stringify(withoutChat)).not.toContain(chatId);
+      expect(JSON.stringify(withoutChat)).not.toContain(deletedId);
       expect(JSON.stringify(withoutChat?.events)).toContain("[other chat]");
     } finally {
       fs.rmSync(chats.dir, { force: true, recursive: true });
+      chats.deleted = [];
       chats.dir = "";
       chats.ids = [];
       stored.events = [];

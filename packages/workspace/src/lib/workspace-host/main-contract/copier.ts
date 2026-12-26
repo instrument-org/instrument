@@ -71,6 +71,20 @@ export function copierServiceOf(copier: () => CopierClient): CopierService {
       return Promise.resolve();
     },
     fetched: () => copier().fetched(),
+    heldChats: (signal) =>
+      Promise.resolve(
+        heardUntil<string[]>(
+          (listener) =>
+            copier().onHeldChats((chats) => {
+              listener([...chats]);
+            }),
+          signal,
+        ),
+      ),
+    judged: (chat, stays) => {
+      copier().judged(chat, stays);
+      return Promise.resolve();
+    },
     look: () => {
       copier().look();
       return Promise.resolve();

@@ -48,7 +48,7 @@ import {
   type WireResult,
   WORKER_CONFIG_KEYS,
 } from "./protocol";
-import { chatDir, resolveChat } from "../record-folders";
+import { chatDir, deletedChats, resolveChat } from "../record-folders";
 
 /**
  * A started worker, as this half uses it: a `node:worker_threads` Worker is
@@ -259,6 +259,7 @@ export function createRemoteBash(
             execOptions,
             id,
             chat: chatId ? { dir: chatDir(chatId), id: chatId } : undefined,
+            deletedChats: deletedChats(),
             path: programSearchPath(),
             projects,
             ...(spillTo !== undefined && { spillTo }),

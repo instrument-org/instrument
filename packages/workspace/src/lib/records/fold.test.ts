@@ -443,7 +443,7 @@ describe("foldChat", () => {
     ]);
   });
 
-  it("says what a log it starts carries on from, through what others had read", () => {
+  it("says what a log it starts carries on from, through what others had read, and what it has read itself", () => {
     const fold = new ChatFold();
     for (const { bytes, name } of [
       log(DEVICE_B, [
@@ -461,6 +461,10 @@ describe("foldChat", () => {
 
     expect(fold.continuesFor(chatSession)).toEqual({
       [DEVICE_A]: 7,
+      [DEVICE_B]: 1,
+    });
+    expect(fold.seqsRead(chatSession)).toEqual({
+      [DEVICE_A]: 1,
       [DEVICE_B]: 1,
     });
     expect(fold.continuesFor(taskSession)).toEqual({});

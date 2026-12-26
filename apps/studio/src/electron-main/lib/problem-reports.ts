@@ -607,7 +607,12 @@ async function reportKnownValues({
   }
   let chats: string[] | undefined;
   try {
-    chats = await hostClient().internal.activity.chatIds();
+    const { activity } = hostClient().internal;
+    const [listed, deleted] = await Promise.all([
+      activity.chatIds(),
+      activity.deletedChats(),
+    ]);
+    chats = [...listed, ...deleted];
   } catch {
     // No workspace open yet, as on a report from setup, or none answering:
     // chats stopped, or a run of the host process ended mid-report.

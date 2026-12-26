@@ -594,6 +594,10 @@ export interface CopierService {
   /** Says the local copy of a chat is in the Trash (`chatTrashed`). */
   chatTrashed(chat: string): Promise<void>;
   fetched(): Promise<void>;
+  /** Each list of chats some computer purged that the copier holds until each is judged (`onHeldChats`). */
+  heldChats(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
+  /** Says whether a chat the copier holds stays (`judged`). */
+  judged(chat: string, stays: boolean): Promise<void>;
   /** Asks the copier to look at the workspace folder. */
   look(): Promise<void>;
   /** Settles once the copier has looked at the workspace folder once. */
@@ -763,6 +767,8 @@ export const MAIN_ROWS = {
       chatPutBack: "call",
       chatTrashed: "call",
       fetched: "call",
+      heldChats: "stream",
+      judged: "call",
       look: "call",
       lookedOnce: "call",
       chatFiles: "stream",
@@ -918,6 +924,8 @@ export const WHY_IN_MAIN = {
   "services.copier.chatPutBack": "shared-limit",
   "services.copier.chatTrashed": "shared-limit",
   "services.copier.fetched": "shared-limit",
+  "services.copier.heldChats": "shared-limit",
+  "services.copier.judged": "shared-limit",
   "services.copier.look": "shared-limit",
   "services.copier.lookedOnce": "shared-limit",
   "services.copier.ownReady": "shared-limit",

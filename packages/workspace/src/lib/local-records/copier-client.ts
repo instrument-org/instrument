@@ -71,12 +71,16 @@ export interface RecordsCopier extends DevicesCopy {
   chatTrashed(chat: string): void;
   /** Says a chat is going to the Trash here, before its local copy goes. */
   chatTrashing(chat: string): void;
+  /** Says whether a chat the copier holds stays. */
+  judged(chat: string, stays: boolean): void;
   /** Asks the copier to look at the workspace folder. */
   look(): void;
   /** Answers once a copier has looked through the whole workspace folder. */
   lookedOnce(): Promise<void>;
   /** Hears of the files of a chat, any device's, the copier took in or set aside; answers the stop. */
   onChatFiles(listener: (files: readonly string[]) => void): () => void;
+  /** Hears of chats some computer purged that the copier holds, each to be judged (`judged`); answers the stop. */
+  onHeldChats(listener: (chats: readonly string[]) => void): () => void;
   /** Hears each status the copier says; answers the stop. */
   onStatus(listener: (status: CopyStatus) => void): () => void;
   /** Answers once the copier has nothing waiting; for tests. */
@@ -128,6 +132,9 @@ export class CopierClient implements RecordsCopier {
   readonly #chatFiles = new Set<(files: readonly string[]) => void>();
   readonly #connect: () => CopierConnection;
   #ends = 0;
+  /** Chats the copier said it holds before anything listened. */
+  readonly #heldUnheard = new Set<string>();
+  readonly #heldListeners = new Set<(chats: readonly string[]) => void>();
   readonly #machineDir: string;
   #nextId = 0;
   readonly #onError: (error: unknown) => void;
@@ -251,6 +258,27 @@ export class CopierClient implements RecordsCopier {
     return () => {
       this.#chatFiles.delete(listener);
     };
+  }
+
+  /**
+   * Hears of chats some computer purged that the copier holds, each to be
+   * judged (`judged`): those it said before anything listened too. Answers
+   * the stop.
+   */
+  onHeldChats(listener: (chats: readonly string[]) => void): () => void {
+    this.#heldListeners.add(listener);
+    if (this.#heldUnheard.size > 0) {
+      listener([...this.#heldUnheard]);
+      this.#heldUnheard.clear();
+    }
+    return () => {
+      this.#heldListeners.delete(listener);
+    };
+  }
+
+  /** Says whether a chat the copier holds stays. */
+  judged(chat: string, stays: boolean): void {
+    this.#send({ chat, stays, t: "judged" });
   }
 
   /**
@@ -466,6 +494,20 @@ export class CopierClient implements RecordsCopier {
         for (const listener of this.#chatFiles) {
           try {
             listener(message.files);
+          } catch (error) {
+            this.#onError(error);
+          }
+        }
+        break;
+      case "held":
+        if (this.#heldListeners.size === 0) {
+          for (const chat of message.chats) {
+            this.#heldUnheard.add(chat);
+          }
+        }
+        for (const listener of this.#heldListeners) {
+          try {
+            listener(message.chats);
           } catch (error) {
             this.#onError(error);
           }

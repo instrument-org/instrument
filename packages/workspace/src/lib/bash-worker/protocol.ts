@@ -172,6 +172,8 @@ export type ToWorker =
        * reads the index itself.
        */
       chat: { dir: ChatDir; id: ChatId } | undefined;
+      /** The deleted chats as the host knows them, whose folders the shell's rules close. */
+      deletedChats: readonly ChatId[];
       /** The host's PATH as the command starts, which the login shell's read may have changed since the worker started. */
       path: string | undefined;
       /** The projects as the host read them, for the worker has no projects store. */

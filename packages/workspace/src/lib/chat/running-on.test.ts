@@ -42,6 +42,7 @@ async function chatWithMessage(): Promise<
   const sessionId = StoreId.newSessionId();
   const chatId = await chatFor(sessionId);
   await writtenIn(chatId);
+  await replied({ chatId, sessionId });
   const messageId = StoreId.newMessageId();
   const createdAt = new Date();
   const written = await ChatWrites.saveMessageWithParts(

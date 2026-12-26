@@ -522,6 +522,58 @@ describe("a turn asked of this computer", () => {
     expect(ran).toEqual([]);
   });
 
+  it("is not run again once it was stopped before it replied", async () => {
+    const chat = await chatWithMessage();
+    const id = await askedHere(chat);
+    await taken(chat, id);
+    const after = await notesFor(chat.chatId, chat.sessionId, id);
+    for (const written of [
+      await ChatWrites.turnBegan(chat.chatId, chat.sessionId, { after }),
+      await ChatWrites.turnEnded(chat.chatId, chat.sessionId, "stopped"),
+    ]) {
+      if (written.isErr()) throw written.error;
+    }
+    const { actions, ran } = actionsFor();
+
+    await answerAsksHere(chat.chatId, actions);
+
+    expect(ran).toEqual([]);
+  });
+
+  it("is not started again once the chat has gone on here since it was cut off", async () => {
+    const chat = await chatWithMessage();
+    const id = await askedHere(chat);
+    await taken(chat, id);
+    await notesFor(chat.chatId, chat.sessionId, id);
+    await chatWithMessageIn(chat);
+    await replied(chat, "stop");
+    const { actions, ran } = actionsFor();
+
+    await answerAsksHere(chat.chatId, actions);
+
+    expect(ran).toEqual([]);
+  });
+
+  it("is over where it failed to start, as its records name it", async () => {
+    const chat = await chatWithMessage();
+    const ask = await askedHere(chat);
+    await taken(chat, ask);
+    // A failed turn is written without the actor.
+    const workspaceRef = {} as unknown as WorkspaceActorRef;
+
+    await askActionsFor(workspaceRef).failTurn(chat.chatId, chat.sessionId, {
+      ask,
+      message: chat.messageId,
+    });
+
+    expect((await ChatReads.turns(chat))._unsafeUnwrap().at(-1)).toMatchObject({
+      ask,
+      ended: { how: "failed" },
+      message: chat.messageId,
+      standing: "over",
+    });
+  });
+
   it("ends with an error reply when the model it took is gone at the next look", async () => {
     const chat = await chatWithMessage();
     const id = await askedHere(chat);
@@ -616,6 +668,38 @@ describe("a turn asked of this computer", () => {
       { kind: "stop", status: "taken" },
     ]);
   });
+
+  it("is stopped without starting again when a crash cut it off before it replied", async () => {
+    const chat = await chatWithMessage();
+    const id = await askedHere(chat);
+    await taken(chat, id);
+    const after = await notesFor(chat.chatId, chat.sessionId, id);
+    for (const written of [
+      await ChatWrites.turnBegan(chat.chatId, chat.sessionId, { after }),
+      await ChatWrites.turnEnded(chat.chatId, chat.sessionId, "cutOff"),
+      await ChatWrites.deviceAsk(chat.chatId, chat.sessionId, {
+        at: new Date(),
+        device: chatRecords().device,
+        from: DEVICE_B,
+        id: "stop-1",
+        kind: "stop",
+        stop: { ask: id, by: "person", session: chat.sessionId },
+      }),
+    ]) {
+      if (written.isErr()) throw written.error;
+    }
+    const { actions, ran, stopped } = actionsFor();
+
+    await answerAsksHere(chat.chatId, actions);
+
+    expect(ran).toEqual([]);
+    expect(stopped).toEqual([]);
+    const asks = (await ChatReads.deviceAsks(chat))._unsafeUnwrap();
+    expect(asks.at(-1)).toMatchObject({
+      answer: { reason: "unstarted" },
+      status: "taken",
+    });
+  });
 });
 
 describe("a stop naming the message whose turn it stops", () => {
@@ -668,6 +752,10 @@ describe("a stop naming the message whose turn it stops", () => {
 
   it("stops the turn that also reads a message added while it ran", async () => {
     const chat = await chatWithMessage();
+    const began = await ChatWrites.turnBegan(chat.chatId, chat.sessionId, {
+      after: chat.messageId,
+    });
+    if (began.isErr()) throw began.error;
     await replied(chat);
     await chatWithMessageIn(chat);
     const { stopped } = await stopAsked(chat);
@@ -825,6 +913,22 @@ describe("a turn this computer asked of another", () => {
     expect((await ChatReads.messageIds(chat))._unsafeUnwrap()).toContain(
       chat.messageId,
     );
+  });
+
+  it("stays sent once the computer it was moved from has begun on it", async () => {
+    const chat = await chatWithMessage(undefined, "draft-1");
+    const began = await ChatWrites.turnBegan(chat.chatId, chat.sessionId, {
+      after: chat.messageId,
+    });
+    if (began.isErr()) throw began.error;
+    await askTurnElsewhere({
+      chatId: chat.chatId,
+      device: DEVICE_B,
+      message: chat.messageId,
+      model: SONNET,
+    });
+
+    expect(await takeBackAskedTurn(chat.chatId, chat.messageId)).toBe("sent");
   });
 
   it("asks the same computer again with Try again, on the model chosen", async () => {

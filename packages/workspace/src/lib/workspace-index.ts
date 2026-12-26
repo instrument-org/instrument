@@ -1,15 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
+import { type StatementSync } from "node:sqlite";
 import superjson from "superjson";
 
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
 import { cacheByChatGeneration } from "./chat-generation";
-import { chatDir } from "./record-folders";
+import { chatDir, type KeptDeletions } from "./record-folders";
 import { writingChatRecords } from "./records/chat-records";
 import { parseRecordFileName } from "./records/file-names";
-import { getWorkspaceConfig } from "./workspace-config";
-import { versionMatches, workspaceTables } from "./workspace-db";
+import { captureOrWarn, versionMatches, workspaceTables } from "./workspace-db";
 
 /**
  * The shape of what the index holds. Any change to a table, or to the value a
@@ -18,7 +18,7 @@ import { versionMatches, workspaceTables } from "./workspace-db";
  * built under another version is thrown away and rebuilt from the records as it
  * is read: the index is derived, so it is never migrated. Its tables are in `workspace.db`, beside tables it never touches.
  */
-const INDEX_VERSION = 33;
+const INDEX_VERSION = 36;
 
 /**
  * What the index keeps, one row per session: each a value derived from that
@@ -26,7 +26,19 @@ const INDEX_VERSION = 33;
  */
 export type IndexTable = "chat_digests" | "task_hosts" | "task_statuses";
 
-const TABLES: IndexTable[] = ["chat_digests", "task_hosts", "task_statuses"];
+/**
+ * Whether each chat is deleted, by its session: what `loadChatIndex` reads
+ * before anything lists, so not derived through `indexedByRecords`, which
+ * reads a listed chat's records by its id.
+ */
+const DELETIONS_TABLE = "chat_deletions";
+
+const TABLES = [
+  "chat_digests",
+  "task_hosts",
+  "task_statuses",
+  DELETIONS_TABLE,
+] as const satisfies (IndexTable | typeof DELETIONS_TABLE)[];
 
 /** Tables an index of an earlier version kept, dropped with the rest of it. */
 const RETIRED_TABLES = ["task_standings"];
@@ -171,13 +183,14 @@ const indexTables = workspaceTables((database) => {
     throw error;
   }
   return {
-    read: new Map(
+    database,
+    read: new Map<string, StatementSync>(
       TABLES.map((table) => [
         table,
         database.prepare(`SELECT stamp, value FROM ${table} WHERE id = ?`),
       ]),
     ),
-    write: new Map(
+    write: new Map<string, StatementSync>(
       TABLES.map((table) => [
         table,
         database.prepare(
@@ -187,6 +200,54 @@ const indexTables = workspaceTables((database) => {
     ),
   };
 });
+
+/**
+ * Which chats are deleted as the index keeps it, in the workspace database
+ * at `file`, for `loadChatIndex` as the app starts, before the workspace's
+ * config is published.
+ */
+export function keptDeletions(file: string): KeptDeletions {
+  return {
+    keep: (judged) => {
+      guarded(() => {
+        const tables = judged.length > 0 ? indexTables(file) : undefined;
+        if (!tables) {
+          return;
+        }
+        const { database, write } = tables;
+        // One transaction, for a first launch that keeps every chat's.
+        database.exec("BEGIN");
+        try {
+          for (const { deletedAt, session, stamp } of judged) {
+            write
+              .get(DELETIONS_TABLE)
+              ?.run(session, stamp, JSON.stringify(deletedAt));
+          }
+          database.exec("COMMIT");
+        } catch (error) {
+          if (database.isTransaction) {
+            database.exec("ROLLBACK");
+          }
+          throw error;
+        }
+      });
+    },
+    read: (session) => {
+      const row = guarded(() =>
+        indexTables(file)?.read.get(DELETIONS_TABLE)?.get(session),
+      );
+      if (typeof row?.stamp !== "string" || typeof row.value !== "string") {
+        return undefined;
+      }
+      const at = Number(row.value);
+      return row.value === "null"
+        ? { deletedAt: null, stamp: row.stamp }
+        : Number.isInteger(at)
+          ? { deletedAt: at, stamp: row.stamp }
+          : undefined;
+    },
+  };
+}
 
 /** Whether a failure to read or write the index has been reported this process. */
 let reported = false;
@@ -202,7 +263,7 @@ function guarded<T>(operation: () => T): T | undefined {
   } catch (error) {
     if (!reported) {
       reported = true;
-      getWorkspaceConfig().captureException(error);
+      captureOrWarn(error);
     }
     return undefined;
   }

@@ -20,6 +20,7 @@ import { writingChatRecords } from "../records/chat-records";
 import { logFileName } from "../records/file-names";
 import { recordLine } from "../records/record";
 import { DEVICE_A, header } from "../records/test-records";
+import { markChat } from "../../test/helpers/chat-marks";
 import { chatFor } from "../../test/helpers/chat-record";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
 import { createTsxBashWorker } from "../../test/helpers/tsx-bash-worker";
@@ -28,7 +29,7 @@ import {
   type BashRunner,
   createLocalBashEnv,
 } from "../create-bash-env";
-import { resolveChat, chatDir } from "../record-folders";
+import { resolveChat, chatDir, judgeChatAgain } from "../record-folders";
 import { workDir } from "../work-dir";
 import { CommandRuns, withCommandRuns } from "../shell-commands/command-runs";
 import { withShellOutputSink } from "../shell-commands/output-sink";
@@ -405,6 +406,30 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
       chatId: made,
     }).exec("cat work/here.txt");
     expect(result.stdout).toBe("handed\n");
+  });
+
+  it("closes the folder of a chat deleted since the worker started", async () => {
+    const [kept, deleted] = [await chatFor(), await chatFor()];
+    const folders = [kept, deleted].map(chatDir);
+    for (const folder of folders) {
+      await fs.writeFile(path.join(folder, "said.txt"), "here\n");
+    }
+    const bash = remoteBash({ sessionId: StoreId.newSessionId(), chatId });
+    const read = () =>
+      Promise.all(
+        folders.map(async (folder) => {
+          const { stdout } = await bash.exec(
+            `cat '${shellPath(folder)}/said.txt'`,
+          );
+          return stdout;
+        }),
+      );
+    expect(await read()).toEqual(["here\n", "here\n"]);
+
+    await markChat(chatDir(deleted), "delete");
+    expect(await judgeChatAgain(deleted)).toBe(true);
+
+    expect(await read()).toEqual(["here\n", ""]);
   });
 
   // A chat's records sit in the workspace, apart from the work folder its

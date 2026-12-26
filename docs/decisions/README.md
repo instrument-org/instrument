@@ -13,6 +13,7 @@ Newest first. A decision whose head says it was superseded, retired or narrowed 
 - 2026-12-26 [Every model reads a PDF as its text and a picture of each page](2026-12-26-every-model-reads-a-pdf-as-text-and-page-pictures.md)
 - 2026-12-26 [Darkline ships in the app](2026-12-26-darkline-ships-in-the-app.md)
 - 2026-12-24 [A new folder in the home folder needs no card](2026-12-24-a-new-home-folder-needs-no-card.md)
+- 2026-12-24 [A device writes down when its turn began and ended](2026-12-24-a-device-writes-down-when-its-turn-began-and-ended.md)
 - 2026-12-23 [Local models stay behind a provider the person sets up](2026-12-23-local-models-stay-behind-a-provider-the-person-sets-up.md)
 - 2026-12-23 [Git uses the gh sign-in for github.com](2026-12-23-git-uses-the-gh-sign-in.md)
 - 2026-12-23 [A downloaded skill is checked and asked about, never blocked](2026-12-23-a-downloaded-skill-is-asked-about.md)

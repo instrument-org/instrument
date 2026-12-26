@@ -16,7 +16,7 @@ import {
 import { appEnv, spellings } from "./host";
 import { type MxcLaunch, mxcVerdict, sandboxStateDir } from "./mxc-canary";
 import { type ProbeResult } from "./probe";
-import { type NativeReach } from "./reach";
+import { closingAtMost, type NativeReach } from "./reach";
 import { appExecPath } from "../app-exec-path";
 
 /**
@@ -60,6 +60,12 @@ export function mxcCanaryLaunch(exec: string): MxcLaunch {
     );
   };
 }
+
+/**
+ * How many deleted chats a policy closes, two folders each, since every entry
+ * adds a third of a millisecond to each program's start.
+ */
+const DELETED_CHATS_CLOSED = 100;
 
 /** A drive's root, as a rule names one. */
 const DRIVE_ROOT = /^[A-Za-z]:[\\/]?$/;
@@ -111,7 +117,8 @@ export function mxcPolicyFor(
   } = {},
 ): MxcFilesystemPolicy {
   const inputs = policyInputs(given);
-  const { home, rules, dangerouslyAllowEveryFolder } = reach.rules;
+  const { home, dangerouslyAllowEveryFolder } = reach.rules;
+  const rules = closingAtMost(DELETED_CHATS_CLOSED, reach.rules.rules);
   const key = JSON.stringify([
     reach.readOnly,
     reach.readWrite,
@@ -171,7 +178,8 @@ export function mxcFilesystemPolicy(
   { disk = liveDisk, ...given }: Partial<PolicyInputs> & { disk?: Disk } = {},
 ): MxcFilesystemPolicy {
   const { appFolders, closed, root } = policyInputs(given);
-  const { home, rules, dangerouslyAllowEveryFolder } = reach.rules;
+  const { home, dangerouslyAllowEveryFolder } = reach.rules;
+  const rules = closingAtMost(DELETED_CHATS_CLOSED, reach.rules.rules);
   // The app's own folders are made before they are granted, as bubblewrap
   // makes them, so a first run can write one the app makes later; and
   // before anything is read, so the policy is built from the disk as it is

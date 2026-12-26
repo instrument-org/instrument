@@ -17,10 +17,20 @@ import { type SessionMessage } from "../../schemas/session/message";
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { type StoreId } from "../../schemas/store-id";
 import { isDeveloperNotePart } from "../data-part-visibility";
+import { isTypedByUser } from "../typed-by-user";
+import {
+  type DeletionFacts,
+  madeOverAll,
+  type MadeOver,
+  mayKeepListed,
+  readByDelete,
+  type SeqsRead,
+} from "./deletion";
 import { type DeviceId } from "./device-id";
 import { parseRecordFileName } from "./file-names";
-import { FILE_START, type ReadCursor } from "./read-lines";
+import { FILE_START, type ReadCursor, type UnreadLine } from "./read-lines";
 import { type LogRead, readLog, readSettings } from "./read-records";
+import { type TurnRecord } from "./recorded-turns";
 import { inRunOrder } from "./run-order";
 import { type SessionStop, standingStop } from "./standing-stop";
 import {
@@ -37,7 +47,8 @@ import {
  * - The newest snapshot of a message, a part, a rollover, a stop, or each
  *   thing a session was told wins, and so does an ask's.
  *   Messages are ordered by id, parts by id under their message. Every
- *   answer to an ask is kept, in place order, since the first one wins.
+ *   answer to an ask is kept, in place order, since the first one wins, and
+ *   every begin and end of a turn, which are read in pairs.
  * - A retract drops its messages and their parts, wherever it is read. One
  *   that names the message the person edited keeps them as an earlier
  *   version (`earlierVersions`), and a rollover after one of them no longer
@@ -56,13 +67,19 @@ import {
  * - Settings merge across devices: the newest `at` per session and field,
  *   ties to the larger device id, and a title the app may still change
  *   never over one that settled.
+ * - A chat's own session says what its deletes had read and what keeps it
+ *   listed unless one had (`deletion.ts`), which decide whether it is
+ *   deleted.
  *
  * A fold takes each file as it grows, from where it last stopped, and comes
  * to the same chat however the files and their bytes arrived. A session is
  * built again only once a record of its own, or a setting on it, arrives.
  */
 
-/** The newest of each of a session's settings, as it was set. */
+/**
+ * The newest of each of a session's settings, as it was set. An `archived`
+ * line a delete wrote is there for older builds, and reads as not archived.
+ */
 export type FoldedSettings = {
   [F in SettingField]?: Omit<Extract<SettingRecord, { field: F }>, "seq">;
 };
@@ -78,6 +95,11 @@ export interface FoldedSession {
   appTitle?: string;
   chat: ChatId;
   createdAt: Date;
+  /**
+   * Whether the chat is deleted, as far as its records say (`isDeleted`): on
+   * the chat's own session alone, and not on one still being started.
+   */
+  deletion?: DeletionFacts;
   /** Whether two devices each carried the session on past what the other had read; `messages` holds both. */
   forked: boolean;
   forkedAt?: StoreId.Message;
@@ -114,6 +136,12 @@ export interface FoldedSession {
   stopped?: { at: Date; by: Stopper };
   /** Each device's newest stop, oldest first, which `stopped` is chosen from. */
   stops?: SessionStop[];
+  /**
+   * Every begin and end of a turn of the session's, from every device, in
+   * log order, but those of a message since taken out: what
+   * `sessionTurns` reads.
+   */
+  turnRecords?: TurnRecord[];
   /** The hosts the session's browser has been on, from its newest `sites` record. */
   sites?: string[];
   /** What the chat waits on the person for, each as its newest `ask` record has it. */
@@ -159,6 +187,11 @@ interface Written<T> {
 }
 
 interface SessionState {
+  /** When each `archived` line a delete wrote was made, in ms. */
+  archivedByDeletes: Set<number>;
+  deletes: MadeOver[];
+  /** The first record of each message with the role `user`, by the message's id. */
+  firstRecords: Map<string, Newest<{ seq: number; stem: string }>>;
   headers: Map<string, Newest<SessionHeader>>;
   messages: Map<string, Newest<Written<SessionMessage.Type>>>;
   parts: Map<string, Newest<Written<SessionMessagePart.Type>>>;
@@ -175,10 +208,16 @@ interface SessionState {
   sites?: Newest<string[]>;
   /** Each device's newest stop. */
   stops: Map<DeviceId, Newest<SessionStop>>;
+  turnRecords: Newest<TurnRecord>[];
   asks: Map<string, Newest<AskRecord>>;
   deviceAsks: Map<string, Newest<DeviceAsk>>;
   deviceAnswers: Newest<DeviceAnswerGiven>[];
   answers: Newest<AskAnswer>[];
+  /**
+   * By log, the last `seq` in it of a put back or of an unread line that may
+   * keep the chat listed (`mayKeepListed`); Infinity for a log not read.
+   */
+  keeps: Map<string, number>;
   ticks: Map<string, Newest<FoldedTick>>;
   cardEdits: Map<string, Newest<FoldedCardEdit>>;
   updatedAt: number;
@@ -293,7 +332,8 @@ export class ChatFold {
       tail: NO_BYTES,
     };
     this.#files.set(name, file);
-    if (file.refused) {
+    // More of a log with no header may still be lines that keep the chat listed.
+    if (file.refused && file.refused !== "no-session-header") {
       return;
     }
     const alreadyRead = file.cursor.offset - at;
@@ -312,16 +352,26 @@ export class ChatFold {
       return;
     }
     const read = readLog(fresh, file.cursor);
+    const refuse = (reason: LogRefusal) => {
+      if (file.refused) {
+        return;
+      }
+      file.refused = reason;
+      this.#onRefused(name, reason);
+      if (reason !== "no-session-header") {
+        // Something else's log, or one in a shape this build does not know.
+        this.#keepListed(parsed.session, parsed.stem, Infinity);
+      }
+    };
+    this.#keepUnread(parsed.session, parsed.stem, read.unread);
     if (read.kind === "refused") {
-      file.refused = read.reason;
-      this.#onRefused(name, read.reason);
+      refuse(read.reason);
       return;
     }
     const first = read.records[0]?.record;
     if (file.header === undefined && first?.t === "session") {
       if (first.id !== parsed.session || first.device !== parsed.device) {
-        file.refused = "header-names-another-log";
-        this.#onRefused(name, file.refused);
+        refuse("header-names-another-log");
         return;
       }
       file.header = first;
@@ -335,6 +385,27 @@ export class ChatFold {
     }
     for (const { line, record } of read.records) {
       this.#addLogRecord(header, parsed.stem, record, line);
+    }
+  }
+
+  /** Notes the lines of a log this build could not read that may keep the chat listed. */
+  #keepUnread(
+    session: string,
+    stem: string,
+    unread: readonly UnreadLine[],
+  ): void {
+    for (const line of unread) {
+      if (mayKeepListed(line)) {
+        this.#keepListed(session, stem, line.seq);
+      }
+    }
+  }
+
+  #keepListed(id: string, stem: string, seq: number): void {
+    const { keeps } = this.#session(id);
+    if (seq > (keeps.get(stem) ?? -1)) {
+      raise(keeps, stem, seq);
+      this.#changed(id);
     }
   }
 
@@ -371,6 +442,21 @@ export class ChatFold {
     }
     return Object.fromEntries(
       [...read].toSorted(([a], [b]) => compare([a], [b])),
+    );
+  }
+
+  /**
+   * What this device has read of the session: every log of it folded so far,
+   * by stem, with the last `seq` read of each. A `delete` and a `purged`
+   * entry say this of the chat's own session, and never what a header says
+   * another device had read, which may not have arrived here.
+   */
+  seqsRead(id: StoreId.Session): SeqsRead {
+    const seqs = [...(this.#sessions.get(id)?.seqs ?? [])];
+    return Object.fromEntries(
+      seqs
+        .map(([stem, { last }]) => [stem, last] as const)
+        .toSorted(([a], [b]) => compare([a], [b])),
     );
   }
 
@@ -436,7 +522,12 @@ export class ChatFold {
         record.t === "session" ? seqs.data : Math.max(seqs.data, record.seq),
       last: Math.max(seqs.last, record.seq),
     });
-    if (record.t !== "part" || !isDeveloperNotePart(record.part)) {
+    if (
+      // The lists sort by this, and a chat put back goes where it was.
+      record.t !== "delete" &&
+      record.t !== "putBack" &&
+      (record.t !== "part" || !isDeveloperNotePart(record.part))
+    ) {
       session.updatedAt = Math.max(session.updatedAt, record.at.getTime());
     }
     switch (record.t) {
@@ -450,6 +541,14 @@ export class ChatFold {
           { device: header.device, value: record.message },
           place,
         );
+        if (record.message.role === "user") {
+          keepOldest(
+            session.firstRecords,
+            record.message.id,
+            { seq: record.seq, stem },
+            place,
+          );
+        }
         break;
       case "part":
         keepNewest(
@@ -499,6 +598,30 @@ export class ChatFold {
           },
           place,
         );
+        break;
+      case "turnBegan":
+        session.turnRecords.push({
+          place,
+          value: {
+            at: record.at,
+            device: header.device,
+            t: record.t,
+            turn: record.turn,
+            ...(record.ask === undefined ? {} : { ask: record.ask }),
+          },
+        });
+        break;
+      case "turnEnded":
+        session.turnRecords.push({
+          place,
+          value: {
+            at: record.at,
+            device: header.device,
+            how: record.how,
+            t: record.t,
+            turn: record.turn,
+          },
+        });
         break;
       case "sites":
         session.sites = newer(session.sites, record.visited, place);
@@ -552,6 +675,19 @@ export class ChatFold {
         );
         break;
       }
+      case "delete":
+        session.deletes.push({
+          archivedAt: record.archived.at,
+          at: record.at,
+          read: readByDelete(record, stem),
+        });
+        if (record.archived.wrote) {
+          session.archivedByDeletes.add(record.archived.at.getTime());
+        }
+        break;
+      case "putBack":
+        this.#keepListed(header.id, stem, record.seq);
+        break;
     }
   }
 
@@ -619,9 +755,13 @@ export class ChatFold {
       asks: new Map(),
       deviceAnswers: [],
       deviceAsks: new Map(),
+      archivedByDeletes: new Set(),
       cardEdits: new Map(),
+      deletes: [],
       edits: new Map(),
+      firstRecords: new Map(),
       headers: new Map(),
+      keeps: new Map(),
       messages: new Map(),
       parts: new Map(),
       retracted: new Set(),
@@ -629,6 +769,7 @@ export class ChatFold {
       seqs: new Map(),
       stops: new Map(),
       ticks: new Map(),
+      turnRecords: [],
       updatedAt: 0,
     };
     this.#sessions.set(id, session);
@@ -873,11 +1014,18 @@ function folded(
     .toSorted((a, b) => compare(a.place, b.place))
     .map(({ value }) => value);
   const stopped = standingStop(stops, messages, writtenBy);
+  const turnRecords = session.turnRecords
+    .filter(({ value }) => !session.retracted.has(value.turn))
+    .toSorted((a, b) => compare(a.place, b.place))
+    .map(({ value }) => value);
   return {
     app: header.app,
     ...(settings.appTitle && { appTitle: settings.appTitle.value }),
     chat: header.chat,
     createdAt: header.createdAt,
+    ...(header.parent === undefined && {
+      deletion: deletionFacts(session, messages, settings.archived?.value),
+    }),
     forked: isForked(
       headersOf(session),
       new Map([...session.seqs].map(([stem, { data }]) => [stem, data])),
@@ -885,7 +1033,7 @@ function folded(
     ...(header.forkedAt === undefined ? {} : { forkedAt: header.forkedAt }),
     ...(header.handle === undefined ? {} : { handle: header.handle }),
     id: header.id,
-    settings: foldedSettings(settings),
+    settings: foldedSettings(settings, session.archivedByDeletes),
     messages,
     earlierVersions,
     replacedBaselines,
@@ -918,9 +1066,35 @@ function folded(
     }),
     ...(stopped && { stopped }),
     ...(stops.length > 0 && { stops }),
+    ...(turnRecords.length > 0 && { turnRecords }),
     ...(header.startedAs === undefined ? {} : { startedAs: header.startedAs }),
     updatedAt: new Date(session.updatedAt),
     writtenBy,
+  };
+}
+
+/** What a chat's own session says of its being deleted (`DeletionFacts`). */
+function deletionFacts(
+  session: SessionState,
+  /** The session's messages, the retracted ones left out. */
+  messages: readonly SessionMessage.WithParts[],
+  archived: Extract<SettingRecord, { field: "archived" }> | undefined,
+): DeletionFacts {
+  const keeps = new Map(session.keeps);
+  for (const message of messages) {
+    const first = isTypedByUser(message)
+      ? session.firstRecords.get(message.id)?.value
+      : undefined;
+    if (first) {
+      raise(keeps, first.stem, first.seq);
+    }
+  }
+  return {
+    ...(session.deletes.length > 0 && {
+      deletes: madeOverAll(session.deletes),
+    }),
+    keeps: Object.fromEntries(keeps),
+    ...(archived?.value === false && { unarchivedAt: archived.at }),
   };
 }
 
@@ -991,9 +1165,18 @@ function messagesOf(session: SessionState): {
   };
 }
 
-function foldedSettings(settings: SettingState): FoldedSettings {
+function foldedSettings(
+  settings: SettingState,
+  archivedByDeletes: ReadonlySet<number>,
+): FoldedSettings {
+  const archived = settings.archived?.value;
   return {
-    ...(settings.archived && { archived: made(settings.archived.value) }),
+    ...(archived && {
+      archived: {
+        ...made(archived),
+        value: archived.value && !archivedByDeletes.has(archived.at.getTime()),
+      },
+    }),
     ...(settings.choice && { choice: made(settings.choice.value) }),
     ...(settings.computer && { computer: made(settings.computer.value) }),
     ...(settings.model && { model: made(settings.model.value) }),
@@ -1086,6 +1269,18 @@ function keepNewest<K, T>(
   place: Place,
 ): void {
   map.set(key, newer(map.get(key), value, place));
+}
+
+function keepOldest<K, T>(
+  map: Map<K, Newest<T>>,
+  key: K,
+  value: T,
+  place: Place,
+): void {
+  const current = map.get(key);
+  if (!current || compare(current.place, place) > 0) {
+    map.set(key, { place, value });
+  }
 }
 
 function newer<T>(

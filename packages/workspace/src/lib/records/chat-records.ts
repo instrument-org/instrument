@@ -35,6 +35,7 @@ import { type Session } from "../../schemas/session";
 import { type SessionMessage } from "../../schemas/session/message";
 import { SessionMessagePart } from "../../schemas/session/message-part";
 import { type StoreId } from "../../schemas/store-id";
+import { startsTurn } from "../chat/starts-turn";
 import { isDeveloperNotePart } from "../data-part-visibility";
 import { getCurrentDate } from "../get-current-date";
 import { isToolPart } from "../is-tool-part";
@@ -72,9 +73,11 @@ import {
   type SessionHeader,
 } from "./record";
 import { type Unsequenced } from "./record-writer";
+import { type TurnOutcome, type TurnRecord } from "./recorded-turns";
 import { inRunOrder } from "./run-order";
 import { sessionOf } from "./session-of";
-import { newestTurnOf, type SessionStop, standingStop } from "./standing-stop";
+import { sessionTurns } from "./session-turns";
+import { type SessionStop, standingStop } from "./standing-stop";
 
 /**
  * A chat's records as this process writes and reads them: one service per
@@ -247,6 +250,8 @@ interface PendingSession {
   rollover?: Queued<NonNullable<FoldedSession["rollover"]>>;
   sites?: Queued<string[]>;
   stopped?: Queued<SessionStop>;
+  /** By ticket, in the order they were queued. */
+  turnRecords: Map<number, TurnRecord>;
   asks: Map<string, Queued<AskRecord>>;
   deviceAsks: Map<string, Queued<DeviceAsk>>;
   /** By ticket, in the order they were queued. */
@@ -502,7 +507,7 @@ export class ChatRecords {
   /** The chat as it stands: its fold with what is pending over it, and its running turns. */
   read(chatId: ChatId): Promise<ChatRead> {
     return this.#with(chatId, (chat) => ({
-      chat: withPending(chat.fold.chat(), chat.pending, chat.id, this.device),
+      chat: this.#asRead(chat),
       live: this.#liveOf(chatId),
       load: (name) => fs.readFile(blobPath(chat.dir, name)),
       loadPromptly: (name) =>
@@ -816,12 +821,8 @@ export class ChatRecords {
     } = {},
   ): Promise<void> {
     return this.#with(chatId, (chat) => {
-      const read = withPending(
-        chat.fold.chat(),
-        chat.pending,
-        chat.id,
-        this.device,
-      ).sessions.find(({ id }) => id === sessionId);
+      const asRead = this.#asRead(chat);
+      const read = asRead.sessions.find(({ id }) => id === sessionId);
       if (
         read &&
         (sessionOf(read).stoppedBy === by ||
@@ -834,10 +835,11 @@ export class ChatRecords {
         return undefined;
       }
       const at = asked ?? this.#now();
-      const turn =
-        read && endsTurn
-          ? newestTurnOf(this.device, read.messages, read.writtenBy)
-          : undefined;
+      const turn = endsTurn
+        ? sessionTurns(asRead, sessionId).findLast(
+            ({ device }) => device === this.device,
+          )?.message
+        : undefined;
       const stop = { at, by, ...(turn === undefined ? {} : { turn }) };
       return this.#log(chat, sessionId, {
         at,
@@ -856,6 +858,112 @@ export class ChatRecords {
         record: () => ({ t: "stop", ...stop }),
       });
     });
+  }
+
+  /**
+   * That a turn of this device's began in the session, for what `after`, the
+   * message it answers up to, brought: the message that started a turn last
+   * by then, which a Try again names once more. `ask` is the turn ask it
+   * runs for, where the message doesn't say.
+   *
+   * Not a commit point: the message is already synced, and the turn's first
+   * finished step or call syncs the same file. A power cut before that
+   * leaves the message with no turn, which is as far as it had got.
+   */
+  turnBegan(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    { after, ask }: { after: StoreId.Message; ask?: string | undefined },
+  ): Promise<void> {
+    return this.#with(chatId, (chat) => {
+      const read = this.#asRead(chat).sessions.find(
+        ({ id }) => id === sessionId,
+      );
+      const messages = read?.messages ?? [];
+      const opener = messages
+        .slice(0, messages.findIndex(({ id }) => id === after) + 1)
+        .findLast(startsTurn);
+      // Another device's notes name an ask of that device.
+      const askedOf =
+        opener?.role === "user" &&
+        read?.writtenBy.get(opener.id) === this.device
+          ? opener.metadata.turnAsk
+          : undefined;
+      const runsFor = ask ?? askedOf;
+      return this.#turn(chat, sessionId, {
+        ...(runsFor === undefined ? {} : { ask: runsFor }),
+        at: this.#now(),
+        t: "turnBegan",
+        turn: opener?.id ?? after,
+      });
+    });
+  }
+
+  /**
+   * That this device's turn of the session ended, and how. Nothing where it
+   * has none open, so whatever ends a turn can say so without asking whether
+   * something else already did.
+   *
+   * A commit point, once per turn: nothing after it syncs the file, and a
+   * turn whose end a power cut took reads as cut off, which tells a chat
+   * that a task it was told had finished did not.
+   */
+  turnEnded(
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    how: TurnOutcome,
+  ): Promise<void> {
+    return this.#with(chatId, (chat) =>
+      this.#endTurn(chat, sessionId, how, { commit: true }),
+    );
+  }
+
+  #endTurn(
+    chat: OpenChat,
+    sessionId: StoreId.Session,
+    how: TurnOutcome,
+    { commit }: { commit: boolean },
+  ): Promise<void> | undefined {
+    const last = this.#asRead(chat)
+      .sessions.find(({ id }) => id === sessionId)
+      ?.turnRecords?.findLast(({ device }) => device === this.device);
+    return last?.t === "turnBegan"
+      ? this.#turn(
+          chat,
+          sessionId,
+          { at: this.#now(), how, t: "turnEnded", turn: last.turn },
+          commit,
+        )
+      : undefined;
+  }
+
+  #turn(
+    chat: OpenChat,
+    sessionId: StoreId.Session,
+    record: Unsequenced<Extract<LogRecord, { t: TurnRecord["t"] }>>,
+    commit = false,
+  ): Promise<void> {
+    return this.#log(
+      chat,
+      sessionId,
+      {
+        at: record.at,
+        changed: () => recordChanged(chat.id, "session"),
+        hold: (session, ticket) => {
+          session.turnRecords.set(ticket, { ...record, device: this.device });
+          return (held) => {
+            held.turnRecords.delete(ticket);
+          };
+        },
+        record: () => record,
+      },
+      commit,
+    );
+  }
+
+  /** The chat as a read of its records finds it, with what is queued over it. */
+  #asRead(chat: OpenChat): FoldedChat {
+    return withPending(chat.fold.chat(), chat.pending, chat.id, this.device);
   }
 
   /** The hosts the session's browser has been on, the whole list. */
@@ -1597,12 +1705,12 @@ export class ChatRecords {
   /**
    * Settles what a process of this device's that is gone left in flight in
    * each session: the calls in its newest reply that never finished, as
-   * interrupted, and the reply itself, as cut off, by the app closing or,
-   * for a reply since this launch (`launchedAt`), by chats restarting.
-   * Another device's are its
-   * own to settle, since that device may still be at work. Once the replies
-   * are settled it names their sessions on `sessions.cutOff`, which is how
-   * a chat hears of a task a crash ended (`lib/chat/wake.ts`).
+   * interrupted, the reply itself, as cut off, by the app closing or, for a
+   * reply since this launch (`launchedAt`), by chats restarting, and the
+   * turn, as ended by that. Another device's are its own to settle, since
+   * that device may still be at work. Once they are settled it names their
+   * sessions on `sessions.cutOff`, which is how a chat hears of a task a
+   * crash ended (`lib/chat/wake.ts`).
    */
   #sweep(chat: OpenChat): void {
     const now = this.#now();
@@ -1674,6 +1782,16 @@ export class ChatRecords {
       }
       if (wasCutOff) {
         cutOff.push(session.id);
+      }
+    }
+    for (const { id } of chat.fold.chat().sessions) {
+      // One a power cut takes is written again at the next open.
+      const ended = this.#endTurn(chat, id, "cutOff", { commit: false });
+      if (ended) {
+        settling.push(ended.catch(this.#onError));
+        if (!cutOff.includes(id)) {
+          cutOff.push(id);
+        }
       }
     }
     if (cutOff.length > 0) {
@@ -1926,6 +2044,7 @@ function pendingOf(chat: OpenChat, sessionId: StoreId.Session): PendingSession {
     deviceAnswers: new Map(),
     deviceAsks: new Map(),
     ticks: new Map(),
+    turnRecords: new Map(),
   };
   chat.pending.set(sessionId, session);
   return session;
@@ -1967,6 +2086,7 @@ function isQueued(session: PendingSession): boolean {
     deviceAnswers: session.deviceAnswers.size > 0,
     deviceAsks: session.deviceAsks.size > 0,
     ticks: session.ticks.size > 0,
+    turnRecords: session.turnRecords.size > 0,
   } satisfies Record<Exclude<keyof PendingSession, "at">, boolean>;
   return Object.values(queued).some(Boolean);
 }
@@ -2307,7 +2427,7 @@ function overlaid(
   for (const { value } of queued.settings.values()) {
     settings = withSetting(settings, value);
   }
-  const { stopped: _stopped, ...rest } = session;
+  const { stopped: _stopped, turnRecords: _turnRecords, ...rest } = session;
   const asked = deviceAsksOverlaid(session, queued);
   const ordered = inRunOrder(
     [...messages.values()].toSorted((a, b) => byId(a.id, b.id)),
@@ -2320,6 +2440,7 @@ function overlaid(
     ...(queued.stopped ? [queued.stopped.value] : []),
   ];
   const stopped = standingStop(stops, ordered, writtenBy);
+  const turnRecords = turnRecordsOverlaid(session, queued);
   return {
     ...rest,
     settings,
@@ -2328,6 +2449,7 @@ function overlaid(
     ...(queued.sites && { sites: queued.sites.value }),
     ...(stopped && { stopped }),
     ...(stops.length > 0 && { stops }),
+    ...(turnRecords.length > 0 && { turnRecords }),
     ...asksOverlaid(session, queued),
     ...asked,
     ...ticksOverlaid(session, queued),
@@ -2374,6 +2496,22 @@ function deviceAsksOverlaid(
     ],
     deviceAsks: [...asks.values()],
   };
+}
+
+/** A session's turn records with this device's queued ones after them. */
+function turnRecordsOverlaid(
+  session: FoldedSession,
+  queued: PendingSession,
+): TurnRecord[] {
+  const folded = session.turnRecords ?? [];
+  // One being synced is in the fold and queued still, and one read twice
+  // would end a turn begun meanwhile.
+  const waiting = [...queued.turnRecords.values()].filter(
+    (record) => !folded.some((each) => isEqual(each, record)),
+  );
+  return [...folded, ...waiting].filter(
+    ({ turn }) => !queued.retracted.has(turn),
+  );
 }
 
 /** A session's ticks with this device's queued ones over them. */

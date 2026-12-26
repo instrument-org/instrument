@@ -95,7 +95,13 @@ export function walkBounds(layout: Pick<WorkspaceFsLayout, "rules">): {
       ),
     );
   return {
-    closed: [...own.closed, ...named],
+    closed: [
+      ...own.closed,
+      ...[...own.deleted].flatMap(([folder, chats]) =>
+        chats.map((chat) => nodePath.join(folder, chat)),
+      ),
+      ...named,
+    ],
     // Stepped over on the way down, whatever the rules say: a rule allowing
     // one says the person let the agent in, not that macOS let the app in,
     // and a walk that crosses into one unasked puts macOS's prompt up. One
@@ -541,7 +547,7 @@ function child(display, name) {
 
 const fold = (hostPath) =>
   windows || process.platform === "darwin" ? hostPath.toLowerCase() : hostPath;
-const closed = bounds.closed.map(fold);
+const closed = new Set(bounds.closed.map(fold));
 const open = bounds.open.map(fold);
 const named = new Set(bounds.named.map(fold));
 const guarded = new Set(bounds.guarded.map(fold));
@@ -559,14 +565,12 @@ function holds(root, hostPath) {
 // and what opens in them is closed, and which holds nothing that opens.
 function leftOut(hostPath) {
   const folded = fold(hostPath);
-  let deepest = -1;
-  let isClosed = false;
-  for (const folder of closed) {
-    if (holds(folder, folded) && folder.length > deepest) {
-      deepest = folder.length;
-      isClosed = true;
-    }
+  let holder = folded;
+  while (!closed.has(holder) && holder !== path.dirname(holder)) {
+    holder = path.dirname(holder);
   }
+  let isClosed = closed.has(holder);
+  let deepest = isClosed ? holder.length : -1;
   for (const opened of open) {
     if (holds(opened, folded) && opened.length >= deepest) {
       deepest = opened.length;

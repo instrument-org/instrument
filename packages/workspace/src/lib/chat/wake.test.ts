@@ -633,6 +633,14 @@ describe("a wake whose chat's model cannot be found", () => {
         "synthetic": true,
       }
     `);
+    // Another computer reads it as over, whichever way it reads turns.
+    expect(
+      (await ChatReads.turns({ chatId, sessionId }))._unsafeUnwrap().at(-1),
+    ).toMatchObject({
+      ended: { how: "failed" },
+      message: history.at(-2)?.id,
+      standing: "over",
+    });
     // What Try again's turn sends: the failure dropped, the note last.
     expect(
       dropTrailingFailedMessages(history)
@@ -904,7 +912,13 @@ describe("tasks started together", () => {
         .flatMap((message) => message.parts)
         .flatMap((part) => (part.type === "data-taskEvent" ? [part.data] : []));
       expect(parts).toHaveLength(count);
-      return parts;
+      // Named last changed first, which for tasks made together is whichever
+      // the clock ticked between.
+      return parts.map((part) =>
+        part.stillWorking
+          ? { ...part, stillWorking: part.stillWorking.toSorted() }
+          : part,
+      );
     }, 5000);
   }
 

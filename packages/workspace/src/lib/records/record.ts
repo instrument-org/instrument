@@ -33,14 +33,20 @@ import { GENERATION_PATTERN } from "./file-names";
 export const RECORD_FORMAT = 1;
 
 /**
- * Which log of a session a `continues` entry names: the device that wrote it,
- * with the log's number after the first.
+ * Which log of a session a record or a `purged` entry names: the device that
+ * wrote it, with the log's number after the first.
  */
 const LogStemSchema = z
   .string()
   .regex(new RegExp(`^${DEVICE_ID_PATTERN}(?:\\.(?:${GENERATION_PATTERN}))?$`));
 
-const DateSchema = z.iso
+/** How far a device had read a session: the last `seq` it had folded of each log, by stem (`ChatFold.seqsRead`). */
+export const SeqsReadSchema = z.record(
+  LogStemSchema,
+  z.number().int().nonnegative(),
+);
+
+export const DateSchema = z.iso
   .datetime({ offset: true })
   .transform((value) => new Date(value));
 
@@ -175,6 +181,31 @@ const LogRecordSchema = z.discriminatedUnion("t", [
     turn: StoreId.MessageSchema.optional(),
   }),
   z.object({
+    t: z.literal("turnBegan"),
+    ...envelope,
+    /**
+     * The message that began a turn of the log's device, written before its
+     * first request to the model. A message can begin several turns, one
+     * after another: each Try again is a turn of its own.
+     */
+    turn: StoreId.MessageSchema,
+    /** The `turn` ask it runs for, by id, when it was asked for. */
+    ask: z.string().optional(),
+  }),
+  z.object({
+    t: z.literal("turnEnded"),
+    ...envelope,
+    /** The message its `turnBegan` names, whose newest turn there this ends. */
+    turn: StoreId.MessageSchema,
+    /**
+     * How it ended (`TurnOutcome`). A plain string, so a way a newer build
+     * gives still reads, as a turn that is over and did not finish. To add
+     * one, add it to `TurnOutcome` and leave this a string: an enum would
+     * have an older build skip the line and read the turn as under way.
+     */
+    how: z.string(),
+  }),
+  z.object({
     t: z.literal("sites"),
     ...envelope,
     /**
@@ -235,6 +266,28 @@ const LogRecordSchema = z.discriminatedUnion("t", [
      */
     ...MessageCardEditSchema.shape,
   }),
+  z.object({
+    t: z.literal("delete"),
+    ...envelope,
+    /**
+     * The person deleting the chat, in the chat's own session's log. The
+     * `archived` line it stands on, by its `at`, for a build that does not
+     * know this record and shows the chat under Archived; `wrote` is false
+     * where the chat was archived already.
+     */
+    archived: z.object({ at: DateSchema, wrote: z.boolean() }),
+    /**
+     * What its device had read of the session's other logs, which its
+     * header's `continues` can be past; of its own it had read what is
+     * before this line (`deletion.ts`).
+     */
+    read: SeqsReadSchema,
+  }),
+  /**
+   * The person putting a deleted chat back, in the chat's own session's log.
+   * No delete that had not read it holds.
+   */
+  z.object({ t: z.literal("putBack"), ...envelope }),
 ]);
 
 export type LogRecord = z.output<typeof LogRecordSchema>;

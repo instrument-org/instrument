@@ -61,7 +61,7 @@ const CROP_PAD_PX = 16;
 const OPENS_PER_SCREEN = 12;
 
 /** The app's UI zoom, from the custom property the page says it in. */
-const APP_ZOOM = `parseFloat([...document.querySelectorAll("[style]")].find((e) => e.style.getPropertyValue("--app-zoom"))?.style.getPropertyValue("--app-zoom")) || 1`;
+const APP_ZOOM = `parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--app-zoom")) || 1`;
 
 /** Helpers every in-page measurement shares. */
 const HELPERS = `

@@ -70,6 +70,8 @@ interface Removal {
 
 /** The chats being removed, by folder name. */
 const owed = new Map<string, Removal>();
+/** The chats this launch has said could not be removed yet, by folder name. */
+const saidStuck = new Set<string>();
 /** One removal at a time, so a project's worth of chats never holds up the disk. */
 let working: Promise<void> = Promise.resolve();
 let sweeping: NodeJS.Timeout | undefined;
@@ -86,7 +88,8 @@ export function removeForGood(name: string): void {
   owed.set(name, removal);
   working = working.then(async () => {
     const isDone = await remove(name).catch((error: unknown) => {
-      if (removal.tries === 0) {
+      if (!saidStuck.has(name)) {
+        saidStuck.add(name);
         getWorkspaceConfig().captureException(
           new Error("A deleted chat could not be removed yet", {
             cause: error,
@@ -97,6 +100,7 @@ export function removeForGood(name: string): void {
     });
     if (isDone) {
       owed.delete(name);
+      saidStuck.delete(name);
       // Asked for as it was being kept, which its Undo going changes.
       if (removal.isAskedAgain) {
         removeForGood(name);

@@ -164,6 +164,18 @@ async function typedElsewhere() {
   );
 }
 
+/** Has a program hold a file of the chat's records open, as on Windows, until restored. */
+function heldOpen() {
+  const rename = fs.rename.bind(fs);
+  return vi
+    .spyOn(fs, "rename")
+    .mockImplementation((from, to) =>
+      String(from).endsWith(chat)
+        ? Promise.reject(new Error("EBUSY"))
+        : rename(from, to),
+    );
+}
+
 /** Tries every removal owed. */
 async function removals(id = chat) {
   removeForGood(id);
@@ -309,14 +321,7 @@ describe("a chat deleted here", () => {
 
   it("goes a few seconds later where a program held one of its files open, with nothing said but a report", async () => {
     await deleted();
-    const rename = fs.rename.bind(fs);
-    const held = vi
-      .spyOn(fs, "rename")
-      .mockImplementation((from, to) =>
-        String(from).endsWith(chat)
-          ? Promise.reject(new Error("EBUSY"))
-          : rename(from, to),
-      );
+    const held = heldOpen();
     const later = withoutWaits();
     await removals();
     // In no list, and no chat to anything, while it waits.
@@ -335,6 +340,22 @@ describe("a chat deleted here", () => {
 
     expect(await leftOf(chat)).toEqual([]);
     expect(reported).toEqual(["A deleted chat could not be removed yet"]);
+  });
+
+  it("is reported once however often it is tried while a file is held open", async () => {
+    await deleted();
+    const held = heldOpen();
+    withoutWaits();
+    // Every wait there is, then as a sweep starts it over.
+    for (let tried = 0; tried < 6; tried += 1) {
+      await removals();
+    }
+    expect(await leftOf(chat)).not.toEqual([]);
+    expect(reported).toEqual(["A deleted chat could not be removed yet"]);
+
+    held.mockRestore();
+    await removals();
+    expect(await leftOf(chat)).toEqual([]);
   });
 
   it("goes without its work folder where a file in that is held open, which goes once it is let go", async () => {

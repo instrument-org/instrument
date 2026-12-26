@@ -1512,7 +1512,8 @@ const SideCard = memo(function SideCard({
   // closed there, since its own × closes it; in a split, each side's × in
   // its place, since the window shows two sides at most and a split shows
   // the panel only when it was open first. A page, a folder or a file opens
-  // a chat beside it from its field instead (`onChatBeside`).
+  // a chat beside it from its row instead, and a chat the browser from its
+  // head (`onNewTabBeside`).
   const sidePanel = useSidePanel(group);
   const splitControl =
     layout.sides.length === 2 ? (
@@ -1712,7 +1713,7 @@ const SideCard = memo(function SideCard({
                       closeTab={shell.requestClose}
                       group={group}
                       {...(layout.sides.length === 1
-                        ? { onChatBeside: split.onNewChatInSplit }
+                        ? { onNewTabBeside: split.onNewChatInSplit }
                         : {})}
                       drawsSidePanel={drawsSidePanel && isTabUp}
                       hasKeyboard={hasKeyboard && isTabUp}

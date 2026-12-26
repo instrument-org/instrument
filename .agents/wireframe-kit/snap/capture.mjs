@@ -337,12 +337,14 @@ export const STATES = {
     run: async (h) => h.go("/apps", 1400),
   },
   feedback: {
-    about: "Send feedback open over the pricing chat, from the chat head's Feedback: topic chips, the note, Add images, what's sent with it.",
+    about: "Send feedback open over the pricing chat, from the chat's menu: topic chips, the note, Add images, what's sent with it.",
     themes: ["light", "dark"],
     run: async (h) => {
       await h.bookmarksBar(false);
       await h.chatAlone(h.chats.pricing);
-      await h.app.words.button("Feedback").click();
+      await h.app.click({ selector: 'button[aria-label="Chat menu"]' }, "chat menu");
+      await wait(300);
+      await h.app.eval(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim().startsWith("Send Feedback")).click()`);
       await wait(500);
     },
   },

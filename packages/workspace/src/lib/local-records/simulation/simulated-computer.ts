@@ -380,6 +380,10 @@ export class SimulatedComputer {
       if (isArchived && !this.usesTrash) {
         await putBackKeptByUnarchive(records, chat, SESSION, []);
       }
+      // As `ChatWrites.setting` does; an older build wrote it over what it had read.
+      if (!this.usesTrash) {
+        await records.catchUp(chat);
+      }
       await records.setting(chat, SESSION, {
         field: "archived",
         value: isArchived,

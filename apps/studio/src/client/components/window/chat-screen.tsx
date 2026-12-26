@@ -199,14 +199,16 @@ function ChatScreenOfRecord({
   // Being looked at in the focused window is what takes its notifications away.
   useChatOnScreen({ chatId, isUp });
 
-  const loadError = info.error ?? folders.error;
-  if (loadError) {
+  // A chat already up stays up when a later read of it fails. Its folders are
+  // only for what was marked in files, so it opens without them: each is
+  // looked for on disk, and one on a drive that doesn't answer takes seconds.
+  if (info.error && !info.data) {
     return (
       <div className="flex h-full items-center justify-center p-6">
         <Alert className="max-w-md" variant="warning">
           <AlertTitle>This chat couldn’t open</AlertTitle>
           <AlertDescription className="flex flex-col gap-4">
-            <DeveloperCause cause={loadError} />
+            <DeveloperCause cause={info.error} />
             <div className="flex gap-2">
               <Button
                 onClick={() => {
@@ -226,7 +228,7 @@ function ChatScreenOfRecord({
   // once, the words sent standing in it: its model is the one the message
   // went to, which is the default now, and nothing marked waits on its
   // folders yet.
-  if ((!info.data || !folders.data) && sentPrompt === undefined) {
+  if (!info.data && sentPrompt === undefined) {
     return (
       <div className="flex h-full items-center justify-center">
         <Spinner className="size-5" />

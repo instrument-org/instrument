@@ -112,7 +112,8 @@ export function useReopenClosed({
   /**
    * What a closed entry holds back in the window, as `reopenClosed` says. One
    * coming back `behind` changes nothing of what is in front, and its tab
-   * comes up on its side unless `behind` says it is to wait there.
+   * comes up on its side unless `behind` says it is to wait there. Answers
+   * the tab group it made, where it came back as one.
    */
   const reopenEntry = (
     entry: TabsModel["recentlyClosed"][number],
@@ -123,7 +124,7 @@ export function useReopenClosed({
       behind?: (group: string, tab: string) => boolean;
       from?: string | undefined;
     } = {},
-  ) => {
+  ): string | undefined => {
     // A tab id is never opened twice. A page's guest went with it, and
     // comes back when the page shows, at the address it had, the way a
     // launch brings a tab's page back.
@@ -134,20 +135,20 @@ export function useReopenClosed({
         windowTabs.allTabs.some((each) => each.group === group),
     });
     if (!reopening) {
-      return;
+      return undefined;
     }
     noteRestoredTabs(closedTabsOf(entry));
     if (reopening.kind !== "group" && behind) {
       if (reopening.kind === "side") {
         windowTabs.reopenSide({ ...reopening.placing, focused: false });
-        return;
+        return undefined;
       }
       const { index, tab } = reopening.placing;
       windowTabs.reopen(tab, index, { select: false });
       if (!behind(reopening.group, tab.id)) {
         windowTabs.raise(tab.id);
       }
-      return;
+      return undefined;
     }
     if (reopening.kind !== "group") {
       if (reopening.kind === "side") {
@@ -156,7 +157,7 @@ export function useReopenClosed({
         windowTabs.reopen(reopening.placing.tab, reopening.placing.index);
       }
       showGroup(reopening.group, { from });
-      return;
+      return undefined;
     }
     const leaving = givesWay(from) ? from : undefined;
     const made = groups.make({
@@ -198,6 +199,7 @@ export function useReopenClosed({
     if (leaving !== undefined) {
       groups.closeAll([leaving], made);
     }
+    return made;
   };
   /**
    * What this window closed last back, unless a window or another window's

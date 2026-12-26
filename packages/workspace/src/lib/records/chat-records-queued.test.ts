@@ -20,6 +20,7 @@ import { type DeviceId } from "./device-id";
 import { logFileName, settingsFileName } from "./file-names";
 import { type FoldedSession } from "./fold";
 import { foldChatInFolder } from "./fold-folder";
+import * as cursors from "./own-log-cursors";
 import { type LogRecord, recordLine } from "./record";
 import { RecordWriter } from "./record-writer";
 import { sessionOf } from "./session-of";
@@ -39,6 +40,8 @@ import {
   toolPart,
   userMessage,
 } from "./test-records";
+
+vi.mock("./own-log-cursors", { spy: true });
 
 /**
  * A read while a write is on its way to disk: what the chat's files say
@@ -1118,6 +1121,74 @@ describe("a file that is not as the chat was folded from", () => {
 
     expect(ids((await read()).messages)).toEqual([1, 2, 3, 4].map(messageId));
     expect((await service.read(CHAT)).chat).toEqual(await onDisk());
+  });
+
+  it("begins another log where one was made with no header in it", async () => {
+    const { service } = records;
+    await sent(service, 1);
+    await fromElsewhere(2);
+    await service.catchUp(CHAT);
+    let failed = false;
+    onAppend(({ name }) => {
+      if (!failed && name === logFileName(SESSION, DEVICE_A, 2)) {
+        failed = true;
+        throw new Error("No space left");
+      }
+    });
+    const failing = sent(service, 3);
+    // Has the log opened again before the next write to it.
+    await settingFromElsewhere({ field: "starred", value: true });
+    await service.catchUp(CHAT);
+    const sending = sent(service, 4);
+    await expect(failing).rejects.toThrow("No space left");
+    await sending;
+
+    const chat = await onDisk();
+    expect(ids(chat.sessions[0]?.messages ?? [])).toEqual(
+      [1, 2, 4].map(messageId),
+    );
+    expect((await service.read(CHAT)).chat).toEqual(chat);
+  });
+
+  it("places what is queued for a new log by where this device left its last one", async () => {
+    const { service } = records;
+    await sent(service, 1, 2, 3);
+    await service.close(CHAT);
+    // Put back as an older copy, with the message sent first alone in it.
+    const file = path.join(records.dirOf(CHAT), LOG);
+    const lines = (await fs.readFile(file, "utf8")).split("\n");
+    await fs.writeFile(file, `${lines.slice(0, 2).join("\n")}\n`);
+    vi.spyOn(cursors, "ownLogCursor").mockReturnValue({
+      cursor: { lastSeq: 3, size: 10_000, tailHash: "" },
+      name: LOG,
+    });
+    const visitedElsewhere = (...visited: string[]) =>
+      put(DEVICE_B, [
+        header(0, {
+          continues: { [DEVICE_A]: 1 },
+          device: DEVICE_B,
+          id: SESSION,
+        }),
+        ...visited.map((site, index) => ({
+          at: at(index),
+          seq: index + 1,
+          t: "sites" as const,
+          visited: [site],
+        })),
+      ]);
+    await visitedElsewhere();
+    const release = await service.open(CHAT);
+    holdAppends();
+    const writing = service.sites(CHAT, SESSION, ["here.example"]);
+    await visitedElsewhere("one.example", "two.example");
+    await service.catchUp(CHAT);
+    const queued = (await read()).sites;
+    releaseAppends();
+    await writing;
+
+    expect(queued).toEqual(["here.example"]);
+    expect((await onDisk()).sessions[0]?.sites).toEqual(queued);
+    release();
   });
 
   it("has a setting go after the last of a settings file put back since", async () => {

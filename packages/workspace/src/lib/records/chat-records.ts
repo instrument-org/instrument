@@ -41,12 +41,14 @@ import {
 } from "./file-names";
 import { ChatFold, type FoldedChat, type FoldedSession } from "./fold";
 import {
-  type LogHeader,
   headerRecord,
+  type LogHeader,
   type LogWriter,
   openLog,
   openSettingsFile,
+  ownLog,
   readMoreThan,
+  withSeen,
 } from "./open-log";
 import { keepOwnLogCursor, ownLogCursor } from "./own-log-cursors";
 import { type LoadBlob, partToRecord } from "./part-blobs";
@@ -1473,13 +1475,34 @@ export class ChatRecords {
       return existing;
     }
     chat.reopen.delete(sessionId);
-    const header = this.#header(chat, sessionId, start);
+    const said = this.#header(chat, sessionId, start);
     const { highest, newest } = chat.fold.logsOf(sessionId, this.device);
+    // Where this device left its last log, which may have been put back
+    // since as an older copy, or be gone: then that is where it goes on from.
+    const left = ownLogCursor(chat.id, sessionId);
+    const last = left && ownLog(left.name, said);
+    const isBehind =
+      last !== undefined &&
+      left !== undefined &&
+      left.cursor.size > chat.fold.cursor(left.name).offset;
+    const continues = isBehind
+      ? withSeen(said.continues, { [last.stem]: left.cursor.lastSeq })
+      : said.continues;
+    const header = { ...said, ...(continues && { continues }) };
     const carriesOn =
-      newest?.header !== undefined && !readMoreThan(header, newest.header);
+      newest?.header !== undefined &&
+      !(
+        isBehind &&
+        last.generation >= (ownLog(newest.name, said)?.generation ?? 0)
+      ) &&
+      !readMoreThan(header, newest.header);
     const name = carriesOn
       ? newest.name
-      : logFileName(sessionId, this.device, highest + 1);
+      : logFileName(
+          sessionId,
+          this.device,
+          Math.max(highest, last?.generation ?? 0) + 1,
+        );
     // Opened again once what was queued for the log it had has landed, or two
     // writers would be at one file. Taken now: the write about to be queued
     // waits on this, so it must not be among what this waits on.

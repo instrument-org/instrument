@@ -371,7 +371,7 @@ export class ChatFold {
     const file = this.#files.get(name);
     return (
       file && {
-        ...(file.header && { header: file.header }),
+        ...(file.header && file.cursor.offset > 0 && { header: file.header }),
         lastSeq: file.highestSeq,
         size: file.cursor.offset,
         tail: file.tail,

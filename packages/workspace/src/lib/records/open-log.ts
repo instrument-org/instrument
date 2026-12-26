@@ -183,7 +183,10 @@ export async function openSettingsFile(
 type OwnLogName = { generation: number; name: string; stem: string };
 
 /** A log name, when it is one of this device's logs of the session. */
-function ownLog(name: string, header: LogHeader): OwnLogName | undefined {
+export function ownLog(
+  name: string,
+  header: Pick<LogHeader, "device" | "id">,
+): OwnLogName | undefined {
   const parsed = parseRecordFileName(name);
   return parsed?.kind === "log" &&
     parsed.session === header.id &&
@@ -294,7 +297,7 @@ export function readMoreThan(
   );
 }
 
-function withSeen(
+export function withSeen(
   continues: Record<string, number> | undefined,
   seen: Record<string, number>,
 ): Record<string, number> | undefined {

@@ -352,11 +352,13 @@ beforeEach(async () => {
     try {
       const writer = await actual.openLog(options);
       const written = nodeFs.readFileSync(writer.path, "utf8");
-      // A log that was not to be started, or says more than was thought.
+      // A log that was there after all, or says more than was thought. One
+      // expected elsewhere stands until its lines are placed in this one.
       fail(
         run,
         (queued) =>
           ofLog(queued) &&
+          queued.file === path.basename(writer.path) &&
           queued.line.startsWith('{"t":"session"') &&
           !written.includes(queued.line),
       );
@@ -426,16 +428,20 @@ beforeEach(async () => {
       const body = bodyOf(line);
       const known = lines.get(body);
       if (known) {
-        // Placed anew in another log than was expected, whose header may be
-        // the one queued for that, word for word.
+        // Placed anew in another log than was expected, which begins with the
+        // header queued for that one, or with its own.
         for (const other of lines.values()) {
           if (
+            known.file !== file &&
             known.opening !== undefined &&
             other.opening === known.opening &&
             other.file === known.file &&
             other.line.startsWith('{"t":"session"')
           ) {
             other.file = file;
+            if (!filesIn(dir).get(file)?.includes(other.line)) {
+              other.stands = "failed";
+            }
           }
         }
         Object.assign(known, { file, line });
@@ -558,7 +564,10 @@ async function checkAtRest(run: Run): Promise<void> {
   const files = filesIn(run.dir);
   const unwritten = [...run.lines.values()].filter(
     ({ file, line, stands }) =>
-      stands === "queued" && !files.get(file)?.includes(line),
+      stands === "queued" &&
+      !files.get(file)?.includes(line) &&
+      // A log another was opened in place of, with nothing queued for it.
+      !(line.startsWith('{"t":"session"') && !files.has(file)),
   );
   expect(unwritten).toEqual([]);
   const readTo = run.service.readTo(CHAT);
@@ -1040,11 +1049,24 @@ describe("a chat read as it is written", () => {
     "is its files with what is queued for them at their end",
     { timeout: 60_000 + SEEDS * 5000 },
     async () => {
+      const failed: unknown[] = [];
       for (let seed = FIRST; seed < FIRST + SEEDS; seed++) {
-        await runSeed(seed);
+        await runSeed(seed).catch((error: unknown) => {
+          failed.push(error);
+        });
+        // Its fault may not have come to a file, and its calls are kept.
+        next = undefined;
+        vi.clearAllMocks();
       }
       if (process.env.CHAT_RECORDS_RANDOM_SEEDS !== undefined) {
         console.log(counts);
+        for (const error of failed) {
+          console.log(String(error).slice(0, 200));
+        }
+        console.log(`${failed.length} of ${SEEDS} seeds failed`);
+      }
+      if (failed.length > 0) {
+        throw failed[0];
       }
       expect(counts.rejected).toBeGreaterThan(0);
     },

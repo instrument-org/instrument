@@ -150,6 +150,7 @@ These hold for every build:
 - A computer that brings a chat back after a purge can send only what it had, so lines it never received are gone.
 - A message typed on a computer that never syncs again was never anywhere else.
 - A sync engine's conflict copy of a log shares its original's name and `seq`s, so a message only the copy has counts as read by a delete made before the copy arrived.
+- The same goes for a copy the copier sets aside. A computer that goes back to 3.0.4 or before, which keeps no local copy, writes past the end of its log in the workspace folder. Until the copier can read that file again, which a cloud service keeping it by name only delays, the newer build gives its next lines the same numbers, and a delete that had read those counts the older build's message as read. Once the copier has read it, `openLog` starts the device's next log.
 
 ## A folder an older build took away
 

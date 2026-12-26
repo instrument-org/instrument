@@ -9,6 +9,8 @@ import {
 } from "@/client/components/settings/settings-layout";
 import { Button } from "@/client/components/ui/button";
 import { Skeleton } from "@/client/components/ui/skeleton";
+import { AccountIcon } from "@/client/components/window/account-mark";
+import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { AppIcon, SignInBadge } from "@/client/components/window/app-icon";
 import { AppContextMenu } from "@/client/components/window/app-menu";
 import {
@@ -138,6 +140,8 @@ function AppRow({ app }: { app: App }) {
   );
   const waits =
     !app.connectedHere && !isUncheckedWebApp(app) && !isUsableOnSite(app);
+  const drawn = useAppsBySlug().get(app.slug);
+  const name = drawn?.title ?? app.name;
   const line = app.connectedHere
     ? app.account
     : isUncheckedWebApp(app)
@@ -169,13 +173,15 @@ function AppRow({ app }: { app: App }) {
         }
         lead={
           <span className="relative inline-flex shrink-0">
-            <AppIcon
-              className="size-8"
-              icon={app.icon}
-              name={app.name}
-              plate
-              site={app.site}
-            />
+            <AccountIcon face={drawn?.face} size={16}>
+              <AppIcon
+                className="size-8"
+                icon={app.icon}
+                name={app.name}
+                plate
+                site={app.site}
+              />
+            </AccountIcon>
             {isUsableOnSite(app) && <SignInBadge className="ring-card" />}
           </span>
         }
@@ -186,7 +192,7 @@ function AppRow({ app }: { app: App }) {
             onClick={page.onClick}
             type="button"
           >
-            {app.name}
+            {name}
           </button>
         }
       >

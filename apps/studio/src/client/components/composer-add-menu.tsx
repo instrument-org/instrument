@@ -25,6 +25,7 @@ import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useAtomValue } from "jotai";
 import { useRef } from "react";
 
+import { AccountIcon } from "./window/account-mark";
 import { AppIcon } from "./window/app-icon";
 
 /**
@@ -221,12 +222,14 @@ export function ComposerAddMenu({
                     places.onNameApp(app);
                   }}
                 >
-                  <AppIcon
-                    name={app.name}
-                    icon={app.icon}
-                    site={app.site}
-                    size="sm"
-                  />
+                  <AccountIcon face={app.face}>
+                    <AppIcon
+                      name={app.name}
+                      icon={app.icon}
+                      site={app.site}
+                      size="sm"
+                    />
+                  </AccountIcon>
                   {app.name}
                 </DropdownMenuItem>
               ))}

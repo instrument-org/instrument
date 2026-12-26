@@ -1,3 +1,4 @@
+import { listedApp } from "@/tests/listed-app";
 import { useSetAtom } from "jotai";
 import { type BrowserTabsHandle } from "@/client/components/window/browser-tabs";
 import {
@@ -80,7 +81,14 @@ vi.mock("@/client/rpc/client", async () => ({
       },
       live: {
         catalogMarks: query("catalogMarks", () => Promise.resolve([])),
-        list: query("apps", mocks.apps),
+        list: query("apps", async () => {
+          const served = (await mocks.apps()) as
+            | { apps?: object[] }
+            | undefined;
+          return served?.apps
+            ? { ...served, apps: served.apps.map(listedApp) }
+            : served;
+        }),
       },
       markWebSignedIn: {
         mutationOptions: (options: object) => ({

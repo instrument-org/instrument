@@ -101,7 +101,17 @@ vi.mock("@/client/hooks/use-connected-plans", () => ({
 vi.mock("./use-plan-connect", () => ({
   usePlanConnect: () => ({ phase: () => "idle", start: mocks.startPlan }),
 }));
-vi.mock("./use-own-apps", () => ({ useOwnApps: mocks.ownApps }));
+vi.mock("./use-own-apps", () => ({
+  // Every record has a look; the cases say only what they are about.
+  useOwnApps: () =>
+    (mocks.ownApps() as { record?: object }[]).map((app) => ({
+      ...app,
+      record: app.record && {
+        look: { color: "#007fc3", isChosen: false },
+        ...app.record,
+      },
+    })),
+}));
 vi.mock("./apps-by-slug", () => ({ useAppsBySlug: () => new Map() }));
 vi.mock("./use-app-test", () => ({
   useAppTest: () => ({ isPending: false, mutate: vi.fn() }),

@@ -12,6 +12,7 @@ import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { useAtomValue } from "jotai";
 import { type ReactNode } from "react";
 
+import { AccountIcon } from "./account-mark";
 import { AppIcon } from "./app-icon";
 import { hostOf } from "./bookmark-edits";
 import { BrowserImportRow } from "./browser-import-row";
@@ -201,13 +202,15 @@ function AppsLine({
               onPointerEnter={titleCutName}
               type="button"
             >
-              <AppIcon
-                className="size-10"
-                icon={app.icon}
-                name={app.name}
-                plate
-                site={app.site}
-              />
+              <AccountIcon face={app.face} size={18}>
+                <AppIcon
+                  className="size-10"
+                  icon={app.icon}
+                  name={app.name}
+                  plate
+                  site={app.site}
+                />
+              </AccountIcon>
               <span
                 data-cell-name
                 className="block max-w-full truncate px-0.5 text-[11px] leading-tight text-muted-foreground"

@@ -59,11 +59,12 @@ import { OpenAppLinkDialog } from "./open-app-link-dialog";
 import { OutsideHintTooltip } from "./outside-hint";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { LinkedTabsContext } from "./transcript/linked-tabs-context";
+import { AccountIcon } from "./window/account-mark";
 import { AppIcon } from "./window/app-icon";
 import { appTabsAtom } from "./window/app-tabs";
 import { ProjectMark } from "./window/project-mark";
 import { useProjectsById } from "./window/projects-by-id";
-import { useAppsBySlug } from "./window/apps-by-slug";
+import { namesService, useAppsBySlug } from "./window/apps-by-slug";
 import { contentOfAddress, useContentDrag } from "./window/drag/content-drag";
 import { closedTabsOf } from "@/shared/window/closed-entry";
 import { tabNamed } from "@/shared/window/tab-model";
@@ -125,7 +126,7 @@ export const INLINE_CHIP_CLASS_NAME = [
  * does rather than on the letter's own baseline.
  */
 export const INLINE_CHIP_ICON_SLOT_CLASS_NAME =
-  "not-prose mr-1 inline-flex size-3 items-center justify-center align-[-1px] [contain:layout]";
+  "not-prose mr-1 inline-flex h-3 min-w-3 items-center justify-center align-[-1px] [contain:layout]";
 
 /** The icon that leads a chip, sized to what the chip's height leaves it. */
 export const INLINE_CHIP_ICON_CLASS_NAME =
@@ -553,20 +554,36 @@ function SystemSettingsLink({
 /**
  * An app's own icon at the chip's size, looked up by slug the way the tab
  * strip looks one up; a slug the window has no app for gets the generic mark.
+ * An account's mark sits within the chip's edge, beside an icon a little
+ * smaller, unless the chip's `label` says only the service's name.
  */
-export function AppChipIcon({ slug }: { slug: string }) {
+export function AppChipIcon({ label, slug }: { label?: string; slug: string }) {
   const app = useAppsBySlug().get(slug);
   if (!app) {
     return <GenericAppIcon className={INLINE_CHIP_ICON_CLASS_NAME} />;
   }
-  return (
+  const face =
+    label !== undefined && namesService(label, slug, app)
+      ? undefined
+      : app.face;
+  const icon = (
     <AppIcon
-      className="size-3! rounded-xs"
+      className={face ? "size-[11px]! rounded-xs" : "size-3! rounded-xs"}
       name={app.name}
       icon={app.icon}
       site={app.site}
       size="sm"
     />
+  );
+  return face === undefined ? (
+    icon
+  ) : (
+    // Up by the mark's reach, so the two together sit in the line's middle.
+    <span className="inline-flex -translate-y-px pr-[4px]">
+      <AccountIcon face={face} reach={4} size={9}>
+        {icon}
+      </AccountIcon>
+    </span>
   );
 }
 
@@ -632,7 +649,9 @@ function AppLink({
   );
   const open = gestures.destinations.find((entry) => entry.id === "open");
   const body = (
-    <ChipBody icon={<AppLinkIcon link={link} />}>{children}</ChipBody>
+    <ChipBody icon={<AppLinkIcon label={textOf(children)} link={link} />}>
+      {children}
+    </ChipBody>
   );
 
   if (!open) {
@@ -672,10 +691,19 @@ function AppLink({
  * The icon for a kind of thing, the same one the app shows for it elsewhere,
  * and for an app, the app's own icon.
  */
-export function AppLinkIcon({ link }: { link: InstrumentLink }) {
+export function AppLinkIcon({
+  label,
+  link,
+}: {
+  /** The words the link is on. */
+  label?: string | undefined;
+  link: InstrumentLink;
+}) {
   switch (link.kind) {
     case "app": {
-      return <AppChipIcon slug={link.name} />;
+      return (
+        <AppChipIcon {...(label !== undefined && { label })} slug={link.name} />
+      );
     }
     case "chat": {
       return <ChatCircleIcon className={INLINE_CHIP_ICON_CLASS_NAME} />;

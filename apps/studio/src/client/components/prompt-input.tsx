@@ -674,6 +674,7 @@ export const PromptInput = ({
   const appsBySlug = useAppsBySlug();
   // Named with the account where the service has several, so two Gmails read apart.
   const composerApps: ComposerApp[] = (appList?.apps ?? []).map((app) => ({
+    face: appsBySlug.get(app.slug)?.face,
     icon: app.icon,
     name: appsBySlug.get(app.slug)?.title ?? app.name,
     site: app.site,

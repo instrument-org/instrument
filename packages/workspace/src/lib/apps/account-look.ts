@@ -64,7 +64,7 @@ const PictureSchema = z.object({
   fileName: z.enum(["icon.svg", "icon.png"]),
 });
 
-export type AccountMark = z.output<typeof MarkSchema>;
+type AccountMark = z.output<typeof MarkSchema>;
 
 export interface AccountLook {
   /** What the person chose; with none, the app shows what it can find. */

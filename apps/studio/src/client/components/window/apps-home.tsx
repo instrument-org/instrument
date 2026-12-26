@@ -10,6 +10,8 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { Skeleton } from "@/client/components/ui/skeleton";
+import { AccountIcon } from "@/client/components/window/account-mark";
+import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
 import { AppIcon, SignInBadge } from "@/client/components/window/app-icon";
 import {
   appCategoryGroups,
@@ -263,6 +265,7 @@ export function AppsHome({
   const asksMeaning =
     canAskMeaning === true && typed.length >= MEANING_MIN_LENGTH && !isFound;
   const settled = useDebouncedValue(typed, 300);
+  const appsBySlug = useAppsBySlug();
   const byMeaning = useQuery(
     rpcClient.apps.catalogByMeaning.queryOptions({
       enabled: asksMeaning && settled === typed,
@@ -380,6 +383,7 @@ export function AppsHome({
       const isUnchecked = isUncheckedWebApp(app);
       const isOnSite = isUsableOnSite(app);
       const count = shown.count ?? 1;
+      const drawn = count > 1 ? undefined : appsBySlug.get(app.slug);
       return (
         <AppRow
           end={
@@ -395,16 +399,20 @@ export function AppsHome({
           href={`/apps/${app.slug}`}
           icon={
             <span className="relative inline-flex">
-              <AppIcon
-                className="size-10"
-                icon={app.icon ?? entry?.icon}
-                name={app.name}
-                plate
-                site={
-                  app.site ??
-                  (entry === undefined ? undefined : `https://${entry.domain}`)
-                }
-              />
+              <AccountIcon face={drawn?.face} size={18}>
+                <AppIcon
+                  className="size-10"
+                  icon={app.icon ?? entry?.icon}
+                  name={app.name}
+                  plate
+                  site={
+                    app.site ??
+                    (entry === undefined
+                      ? undefined
+                      : `https://${entry.domain}`)
+                  }
+                />
+              </AccountIcon>
               {isOnSite && <SignInBadge />}
             </span>
           }
@@ -422,7 +430,9 @@ export function AppsHome({
                     ? "Using the website"
                     : waitingLine(app)
           }
-          name={app.name}
+          name={
+            app.look.name === undefined ? app.name : (drawn?.title ?? app.name)
+          }
           onPress={() => {
             onOpenApp(app.slug);
           }}
@@ -1180,6 +1190,9 @@ function OwnLine({
 function OwnCell({ onOpen, tile }: { onOpen: () => void; tile: OwnTile }) {
   const app = "app" in tile ? tile.app : undefined;
   const face = tileFace(tile);
+  // One tile stands for all of a service's accounts, with none's mark on it.
+  const own = useAppsBySlug().get(face.slug);
+  const drawn = own?.shared === true ? undefined : own;
   const press = useAppPress({
     name: face.name,
     onOpen,
@@ -1206,13 +1219,15 @@ function OwnCell({ onOpen, tile }: { onOpen: () => void; tile: OwnTile }) {
       type="button"
     >
       <span className="relative inline-flex">
-        <AppIcon
-          className={cn("size-10", waiting !== undefined && "opacity-50")}
-          icon={face.icon}
-          name={face.name}
-          plate
-          site={face.site}
-        />
+        <AccountIcon face={drawn?.face} size={18}>
+          <AppIcon
+            className={cn("size-10", waiting !== undefined && "opacity-50")}
+            icon={face.icon}
+            name={face.name}
+            plate
+            site={face.site}
+          />
+        </AccountIcon>
         {isOnSite && <SignInBadge />}
       </span>
       {waiting === undefined ? (
@@ -1476,7 +1491,7 @@ const READY_CARD_GROUND = {
 function searchOwn(own: App[], typed: string): App[] {
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
   return own.filter((app) => {
-    const haystack = [app.name, app.slug, app.site, app.account]
+    const haystack = [app.name, app.slug, app.site, app.account, app.look.name]
       .join(" ")
       .toLowerCase();
     return words.every((word) => haystack.includes(word));

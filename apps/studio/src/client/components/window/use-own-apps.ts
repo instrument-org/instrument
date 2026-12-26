@@ -36,6 +36,7 @@ export function useOwnApps() {
   const own = (slug: string, isLocal: boolean): SiteApp => {
     const drawn = bySlug.get(slug);
     return {
+      face: drawn?.face,
       icon: drawn?.icon,
       name: drawn?.title ?? drawn?.name ?? slug,
       site: drawn?.site,

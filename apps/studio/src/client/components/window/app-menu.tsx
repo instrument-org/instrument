@@ -1,3 +1,4 @@
+import { AccountDialog } from "@/client/components/window/account-dialog";
 import { AppLead } from "@/client/components/toast-leads";
 import {
   connectionsToCheck,
@@ -19,7 +20,6 @@ import { Button } from "@/client/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -69,7 +69,7 @@ type AppMenuProps = {
 };
 
 /**
- * Which items the menu has: `account` on one account's row (naming and
+ * Which items the menu has: `account` on one account's row (editing and
  * disconnecting it), `page` by the name of a page whose accounts have rows
  * of their own, `all` where the app has no rows (one account, or a tile).
  */
@@ -158,7 +158,7 @@ export function AppContextMenu({
 /**
  * An app's own menu, authored once for both menu packages: `items` renders
  * the rows under either, and `dialog` is the dialogs they open (renaming the
- * app, naming the account, and the question before Remove, which takes the app's sign-in
+ * app, editing the account, and the question before Remove, which takes the app's sign-in
  * for good), mounted beside the menu so they outlive the menu closing.
  */
 function useAppMenu({
@@ -178,20 +178,20 @@ function useAppMenu({
   );
   const connectOnPage = useConnectOnPage();
   const appWindow = useContext(WindowContext);
-  const [isNaming, setIsNaming] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [isConfirmingRemove, setConfirmingRemove] = useState(false);
   // Asked for in the menu, opened once the menu has let go of the
   // keyboard: a closing menu keeps it while it fades out, so the dialog's
   // field opened any sooner lost it at once.
-  const wantsDialog = useRef<"name" | "remove" | "rename" | null>(null);
+  const wantsDialog = useRef<"edit" | "remove" | "rename" | null>(null);
   const onCloseAutoFocus = (event: Event) => {
     const wanted = wantsDialog.current;
     if (wanted !== null) {
       wantsDialog.current = null;
       event.preventDefault();
-      if (wanted === "name") {
-        setIsNaming(true);
+      if (wanted === "edit") {
+        setIsEditing(true);
       } else if (wanted === "rename") {
         setIsRenaming(true);
       } else {
@@ -209,13 +209,6 @@ function useAppMenu({
   // person or the agent added and named can take another.
   const canRename = app.service === undefined;
 
-  const setAccount = useMutation(
-    rpcClient.apps.setAccount.mutationOptions({
-      onError: (error) => {
-        toast.error("Couldn’t name the account", { cause: error, line: name });
-      },
-    }),
-  );
   const rename = useMutation(
     rpcClient.apps.rename.mutationOptions({
       onError: (error) => {
@@ -281,12 +274,12 @@ function useAppMenu({
       ),
       scope === "page" || isMacApp ? null : (
         <Item
-          key="name"
+          key="edit"
           onSelect={() => {
-            wantsDialog.current = "name";
+            wantsDialog.current = "edit";
           }}
         >
-          {app.account ? "Rename Account…" : "Name Account…"}
+          Edit Account…
         </Item>
       ),
       entry?.offersAnotherAccount === true && scope === "all" && !isMacApp ? (
@@ -340,16 +333,11 @@ function useAppMenu({
   const dialog = (
     <>
       <AccountDialog
-        initial={app.account ?? ""}
-        name={name}
-        onOpenChange={setIsNaming}
-        onSave={(account) => {
-          setIsNaming(false);
-          if (account !== (app.account ?? "")) {
-            setAccount.mutate({ account, slug });
-          }
-        }}
-        open={isNaming}
+        app={app}
+        onOpenChange={setIsEditing}
+        open={isEditing}
+        serviceIcon={app.icon ?? entry?.icon}
+        serviceSite={app.site ?? (entry && `https://${entry.domain}`)}
       />
       <AppNameDialog
         initial={app.name}
@@ -389,102 +377,6 @@ function useAppMenu({
   );
 
   return { dialog, items, onCloseAutoFocus };
-}
-
-/**
- * Names the account an app is signed in as. Saving an empty field clears
- * the name.
- */
-function AccountDialog({
-  initial,
-  name,
-  onOpenChange,
-  onSave,
-  open,
-}: {
-  initial: string;
-  name: string;
-  onOpenChange: (open: boolean) => void;
-  onSave: (account: string) => void;
-  open: boolean;
-}) {
-  const [isEdited, setIsEdited] = useState(false);
-  return (
-    <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent edits={isEdited ? "unsaved" : undefined} maxWidth="26rem">
-        {/* Mounted only while open, so the field starts from the saved name each time. */}
-        {open ? (
-          <AccountForm
-            initial={initial}
-            name={name}
-            onCancel={() => {
-              onOpenChange(false);
-            }}
-            onEdited={setIsEdited}
-            onSave={onSave}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function AccountForm({
-  initial,
-  name,
-  onCancel,
-  onEdited,
-  onSave,
-}: {
-  initial: string;
-  name: string;
-  onCancel: () => void;
-  /** Says whether the field differs from the saved name, from the form opening on. */
-  onEdited: (isEdited: boolean) => void;
-  onSave: (account: string) => void;
-}) {
-  const [value, setValue] = useState(initial);
-  const isEdited = value !== initial;
-  useEffect(() => {
-    onEdited(isEdited);
-  }, [isEdited, onEdited]);
-  return (
-    <form
-      className="contents"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSave(value.trim());
-      }}
-    >
-      <DialogHeader>
-        <DialogTitle>
-          {initial ? "Rename account" : "Name this account"}
-        </DialogTitle>
-        <DialogDescription>
-          A name like your email helps you tell your {name} accounts apart.
-        </DialogDescription>
-      </DialogHeader>
-      <Input
-        aria-label="Account name"
-        autoFocus
-        maxLength={120}
-        onChange={(event) => {
-          setValue(event.target.value);
-        }}
-        onFocus={(event) => {
-          event.currentTarget.select();
-        }}
-        placeholder="name@example.com"
-        value={value}
-      />
-      <DialogFooter>
-        <Button onClick={onCancel} type="button" variant="ghost">
-          Cancel
-        </Button>
-        <Button type="submit">Save</Button>
-      </DialogFooter>
-    </form>
-  );
 }
 
 /** Gives an app the person added another name. */

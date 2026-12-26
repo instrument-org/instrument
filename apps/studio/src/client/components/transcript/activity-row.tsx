@@ -36,6 +36,7 @@ import { ModelMakerIcon } from "../model-maker-icon";
 import { FileTypeIcon, resolveFileTypeIcon } from "../extend/file-system-icons";
 import { useMaterialFileIconSprite } from "../extend/material-file-icons";
 import { AppChipIcon } from "../inline-link";
+import { AccountIcon } from "../window/account-mark";
 import { AppIcon } from "../window/app-icon";
 import { isSiteOf, useAppsBySlug } from "../window/apps-by-slug";
 import { SessionMarkdown } from "../session-markdown";
@@ -225,7 +226,7 @@ export function Badges({
       ...apps.map((app) => ({
         icon: <AppChipIcon slug={app} />,
         key: app,
-        names: [appsBySlug.get(app)?.name ?? app],
+        names: [appsBySlug.get(app)?.title ?? appsBySlug.get(app)?.name ?? app],
       })),
       ...imageModels.map(({ model }) => ({
         icon: <ImageModelMark model={model} />,
@@ -416,13 +417,15 @@ function StepMark({
       {warns ? (
         <WarningMark />
       ) : lead ? (
-        <span aria-label={lead.name} className="flex" role="img">
-          <AppIcon
-            icon={lead.icon}
-            name={lead.name}
-            site={lead.site}
-            size="sm"
-          />
+        <span aria-label={lead.title ?? lead.name} className="flex" role="img">
+          <AccountIcon face={lead.face}>
+            <AppIcon
+              icon={lead.icon}
+              name={lead.name}
+              site={lead.site}
+              size="sm"
+            />
+          </AccountIcon>
         </span>
       ) : (
         Icon && <Icon className="size-4" />

@@ -108,7 +108,7 @@ export function AccountRow({
   lead?: ReactNode;
   /** Where the account stands; none for one whose ways in stand under it. */
   line?: ReactNode;
-  title: string;
+  title: ReactNode;
 }) {
   const [isMenuOpen, setMenuOpen] = useState(false);
   return (

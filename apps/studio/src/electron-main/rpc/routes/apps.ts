@@ -87,6 +87,14 @@ import {
   nameAppAccount,
   forgetAccount,
   accountLabel,
+  ACCOUNT_NAME_MAX_LENGTH,
+  type AccountLook,
+  AccountLookRefused,
+  accountLooks,
+  accountPictureSource,
+  forgetSharedLook,
+  nextIconColor,
+  setAccountLook,
   pendingMcpOAuthSlug,
   removeApp,
   removeLocalServer,
@@ -145,7 +153,7 @@ import {
   openStepsWindow,
   type StepsWindow,
 } from "@/electron-main/windows/steps-window";
-import { type BrowserWindow } from "electron";
+import { type BrowserWindow, net } from "electron";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
@@ -218,9 +226,28 @@ function shownKeys(
   });
 }
 
+/**
+ * How an account is told from the service's others: the name the person gave
+ * it and the mark on the app's icon, chosen or found.
+ */
+const AccountLookSchema = z.object({
+  /** The color its icon wears, or would if it were given one. */
+  color: z.string(),
+  emoji: z.string().optional(),
+  icon: z.string().optional(),
+  /** Whether the mark, or none at all, was chosen rather than found. */
+  isChosen: z.boolean(),
+  name: z.string().optional(),
+  /** The address of its picture as it is drawn. */
+  picture: z.string().optional(),
+  /** With no picture of its own, the site whose icon marks it: its company's, from its email. */
+  site: z.string().optional(),
+});
+
 const AppListItemBaseSchema = z.object({
   /** Which account of the service the app is signed in as, when the agent or the user named it. */
   account: z.string().optional(),
+  look: AccountLookSchema,
   connection: AppConnectionSchema.optional(),
   /**
    * Where a key or sign-in given now would go: the card shows it and sends it
@@ -382,6 +409,90 @@ async function iconFor(app: {
  */
 const ownIcons = new Map<string, Promise<null | string>>();
 
+/** Drawn at 44px in the dialog that changes it, and far smaller everywhere else. */
+const ACCOUNT_PICTURE_SIZE = 128;
+
+/** An account's look as the window draws it. */
+async function lookFor(
+  app: AppInfo,
+  account: string | undefined,
+  look: AccountLook | undefined,
+  nextColor: string,
+): Promise<z.output<typeof AccountLookSchema>> {
+  const named = {
+    color: nextColor,
+    ...(look?.name !== undefined && { name: look.name }),
+  };
+  const mark = look?.mark;
+  switch (mark?.type) {
+    case "emoji": {
+      return { ...named, emoji: mark.emoji, isChosen: true };
+    }
+    case "icon": {
+      return { ...named, color: mark.color, icon: mark.icon, isChosen: true };
+    }
+    case "none": {
+      return { ...named, isChosen: true };
+    }
+    case "picture": {
+      const url = look?.picture && (await storedOwnIcon(look.picture));
+      return { ...named, ...(url && { picture: url }), isChosen: true };
+    }
+    case undefined: {
+      const source = accountPictureSource(app, account);
+      if (source === undefined || "site" in source) {
+        return { ...named, ...source, isChosen: false };
+      }
+      const picture = publicPicture(source.picture);
+      return { ...named, ...(picture && { picture }), isChosen: false };
+    }
+  }
+}
+
+/** Pictures a service shows to anyone, by address: null once one could not be had. */
+const publicPictures = new Map<string, null | string>();
+
+/**
+ * A picture at a public address, once it is here. The list never waits on
+ * the network for one: it is read again when the picture arrives, and one
+ * that could not be had is not asked for again until the next launch.
+ */
+function publicPicture(address: string): string | undefined {
+  const known = publicPictures.get(address);
+  if (known === undefined) {
+    publicPictures.set(address, null);
+    void fetchPicture(address).then((url) => {
+      if (url !== null) {
+        publicPictures.set(address, url);
+        publisher.publish("apps.account-pictures-changed", null);
+      }
+    });
+  }
+  return known ?? undefined;
+}
+
+async function fetchPicture(address: string): Promise<null | string> {
+  try {
+    const response = await net.fetch(address, {
+      credentials: "omit",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (
+      !response.ok ||
+      response.headers.get("content-type")?.startsWith("image/") !== true
+    ) {
+      return null;
+    }
+    const bytes = Buffer.from(await response.arrayBuffer());
+    return await storeFileOpenIcon(
+      bytes.toString("base64"),
+      ACCOUNT_PICTURE_SIZE,
+    );
+  } catch {
+    return null;
+  }
+}
+
 function storedOwnIcon(
   own: NonNullable<Awaited<ReturnType<typeof findAppIcon>>>,
 ) {
@@ -493,6 +604,8 @@ const list = base.output(AppListSchema).handler(async () => {
   );
   const computers = await computersConnectedOn(apps);
   const elsewhere = connectedElsewhereClauses(computers);
+  const looks = await accountLooks(apps);
+  const nextColor = nextIconColor(looks.values());
   const items = await Promise.all(
     [...apps, ...ways].map(async (app) => {
       const connection = connections[app.slug];
@@ -504,6 +617,12 @@ const list = base.output(AppListSchema).handler(async () => {
       const account = accountLabel(app, connection);
       const listed = {
         ...(account ? { account } : {}),
+        look: await lookFor(
+          app,
+          account,
+          looks.get(splitWay(app.slug).app),
+          nextColor,
+        ),
         connection,
         credentialOrigin: credentialOrigin(app.manifest),
         ...withHosts(await otherKeyHosts(app.slug, app.manifest)),
@@ -656,7 +775,11 @@ const live = {
     signal,
   }) {
     yield* liveRead({
-      changes: [appListChanges(signal), macIconRestyles(signal)],
+      changes: [
+        appListChanges(signal),
+        macIconRestyles(signal),
+        publisher.subscribe("apps.account-pictures-changed", { signal }),
+      ],
       read: () => call(list, {}, { context, signal }),
     });
   }),
@@ -2042,24 +2165,62 @@ const addConnection = base
     return { signsIn: status === "needs-sign-in", slug: added.slug };
   });
 
-/** The user naming the account an app is signed in as, or clearing the name. */
-const setAccount = base
+/**
+ * The person changing how an account looks: the name they call it by and the
+ * mark on the app's icon. An email given to an account nobody has named says
+ * which account it is, and is kept as that.
+ */
+const setLook = base
   .input(
     z.object({
-      account: z.string().trim().max(120).optional(),
+      mark: z
+        .discriminatedUnion("type", [
+          z.object({ type: z.literal("none") }),
+          z.object({ emoji: z.string().min(1), type: z.literal("emoji") }),
+          z.object({ icon: z.string(), type: z.literal("icon") }),
+          z.object({
+            /** A square PNG, base64. */
+            data: z.string().min(1),
+            type: z.literal("picture"),
+          }),
+        ])
+        .optional(),
+      name: z.string().trim().max(ACCOUNT_NAME_MAX_LENGTH).optional(),
       slug: AppSlugSchema,
     }),
   )
-  .handler(async ({ input }) => {
-    await nameAppAccount(
-      input.slug,
-      input.account === "" ? undefined : input.account,
-    ).catch((error: unknown) => {
-      throw error instanceof AccountNameRefused
+  .handler(async ({ input: { mark, name, slug } }) => {
+    const loaded = await loadApp(slug);
+    const isWhose =
+      name !== undefined &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name) &&
+      loaded.isOk() &&
+      accountLabel(loaded.value, await readConnection(slug)) === undefined;
+    try {
+      if (isWhose) {
+        await nameAppAccount(slug, name);
+      }
+      if (mark !== undefined || (name !== undefined && !isWhose)) {
+        await setAccountLook(slug, {
+          ...(mark && {
+            mark:
+              mark.type === "picture"
+                ? {
+                    bytes: Buffer.from(mark.data, "base64"),
+                    type: "picture" as const,
+                  }
+                : mark,
+          }),
+          ...(name !== undefined && !isWhose && { name }),
+        });
+      }
+    } catch (error) {
+      throw error instanceof AccountLookRefused ||
+        error instanceof AccountNameRefused
         ? new ORPCError("BAD_REQUEST", { message: error.message })
         : error;
-    });
-    await appChanged(input.slug);
+    }
+    await appChanged(slug);
   });
 
 /** The person giving an app they added another name: refused for one the directory names. */
@@ -2152,6 +2313,7 @@ const remove = base
         ? catalogEntryForApp(input.slug, loaded.value.manifest)
         : undefined;
     await disconnectWholeApp(input.slug, { event: "removed" });
+    await forgetSharedLook(input.slug);
     await removeApp(input.slug);
     await removeLocalServer(input.slug);
     await appChanged(input.slug);
@@ -2438,7 +2600,7 @@ export const apps = {
   read,
   remove,
   rename,
-  setAccount,
+  setLook,
   replaceCredential,
   setCredential,
   setUp,

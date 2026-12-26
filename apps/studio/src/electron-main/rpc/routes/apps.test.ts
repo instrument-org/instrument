@@ -183,6 +183,7 @@ vi.mock(
       listWays: () =>
         Promise.resolve(storedApps().filter(({ slug }) => slug.includes("."))),
       listServicesToSetUp: () => Promise.resolve([]),
+      accountLooks: () => Promise.resolve(new Map()),
       computersConnectedOn: () =>
         Promise.resolve(
           new Map(

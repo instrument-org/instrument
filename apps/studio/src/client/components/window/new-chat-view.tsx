@@ -334,7 +334,11 @@ export function NewChatView({
     }
     const bound = drafts.find((entry) => entry.id === boundId);
     const isSentElsewhere =
-      bound !== undefined && isOnItsWay(bound) && sentHere.current !== bound.id;
+      bound !== undefined &&
+      isOnItsWay(bound) &&
+      sentHere.current !== bound.id &&
+      // Sent by the window as it opened this tab (`startChatWith`).
+      !shell.startingIds.has(bound.id);
     if (bound !== undefined && !isSentElsewhere) {
       return;
     }

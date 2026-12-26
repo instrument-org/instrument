@@ -14,7 +14,12 @@ import {
   AppRecentChats,
   useAppRecentChats,
 } from "@/client/components/window/app-ask";
-import { accountMention } from "@/client/lib/account-mention";
+import { AccountDialog } from "@/client/components/window/account-dialog";
+import {
+  AccountMark,
+  accountName,
+  isPlain,
+} from "@/client/components/window/account-mark";
 import { AppIcon } from "@/client/components/window/app-icon";
 import {
   isUsableOnSite,
@@ -100,7 +105,7 @@ import { useModalBack } from "@/client/hooks/use-modal-back";
 import { planOfApp } from "@/client/lib/ai-apps";
 import { appMentionToken, splitAppMentions } from "@/client/lib/app-mention";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { cn, osConventions } from "@/client/lib/utils";
+import { osConventions } from "@/client/lib/utils";
 import { macAppPermission, privacyPaneForApp } from "@/client/lib/privacy-pane";
 import { toast } from "@/client/lib/toast";
 import { ArrowBendDownRightIcon } from "@phosphor-icons/react/ArrowBendDownRight";
@@ -362,9 +367,6 @@ export function AppFront({
   const domain =
     macApp !== undefined ? undefined : home ? new URL(home).host : undefined;
   const examples = entry?.examples ?? [];
-  // One of the Mac's own apps runs on a server the app ships, so connecting
-  // it installs nothing; macOS asks the person itself on first use.
-  const isBundled = app?.type === "mcp-local" && app.bundled;
 
   // An AI signs in to its site and its plan in rows of their own.
   const plan = planOfApp({ service, slug });
@@ -386,6 +388,9 @@ export function AppFront({
     (each) => isNewAccount(each) && !takesSignIn(each),
   );
   const isRow = rows.some((each) => each.slug === slug);
+  // One of the Mac's own apps runs on a server the app ships, so connecting
+  // it installs nothing; macOS asks the person itself on first use.
+  const isBundled = app?.type === "mcp-local" && app.bundled;
   // The one account, connected, with no ways in of its own to show: its
   // standing is the line under the name, and its upkeep is the head's menu.
   const [onlyRow] = rows.length === 1 ? rows : [];
@@ -393,7 +398,9 @@ export function AppFront({
     onlyRow !== undefined &&
     onlyRow.slug === slug &&
     !isNewAccount(onlyRow) &&
-    !hasWaysIn(onlyRow);
+    !hasWaysIn(onlyRow) &&
+    // One that can have accounts beside it has a row as they would.
+    (entry?.offersAnotherAccount !== true || isBundled);
   // Not connected yet: the card that connects it is what the page offers,
   // with no box to ask it.
   // A folder every chat may use is all a service worked on its site needs,
@@ -414,16 +421,12 @@ export function AppFront({
   // and no requests, set up or not.
   const isAskable = extensionWay === undefined;
   // Two accounts or more, past any still being added: each row opens its
-  // own, the head opens none, and the box names which the chat may use.
+  // own, the head opens none.
   const added =
     isOnAiSite || xApp ? [] : accounts.filter((each) => !isNewAccount(each));
   const isSeveral = added.length > 1;
-  const boxAccounts = isSeveral
-    ? added.map((each) => ({
-        label: accountTitle(each, entry?.name),
-        slug: each.slug,
-      }))
-    : undefined;
+  // What a chip for the page names: the service where it has several accounts.
+  const mention = { name, slug: isSeveral ? service : slug };
   // Its further connections, where its own is drawn another way than as a
   // row. While the page only asks for its own, those that need something: one
   // that was disconnected or never made here has no record.
@@ -443,25 +446,18 @@ export function AppFront({
   // Puts a line in the box to edit and send, on the end of what it has.
   const putInBox = (line: string) => {
     const box = boxRef.current;
-    const token = appMentionToken(
-      boxAccounts
-        ? accountMention({
-            accounts: boxAccounts,
-            name,
-            pick: { kind: "all" },
-          })
-        : { name, slug },
-    );
+    const token = appMentionToken(mention);
     if (!box) {
       ask(`${token}: ${line}`);
       return;
     }
-    // The line goes after the box's own chip, with the account picked on
-    // it; with the chip taken out, the app's goes in with the line.
+    // The line goes after the box's own chip; with the chip taken out, the
+    // app's goes in with the line.
     const hasChip = splitAppMentions(box.snapshot().prompt).some(
       (segment) =>
         segment.type === "app" &&
-        accounts.some((each) => each.slug === segment.app.slug),
+        (segment.app.slug === mention.slug ||
+          accounts.some((each) => each.slug === segment.app.slug)),
     );
     box.focusEnd();
     box.insertText(hasChip ? line : `${token} ${line}`);
@@ -724,10 +720,9 @@ export function AppFront({
         {boxTabId === undefined || isSettingUp ? null : (
           <div className="mt-8">
             <AppAskBox
-              accounts={boxAccounts}
               inputRef={boxRef}
-              name={name}
-              slug={slug}
+              name={mention.name}
+              slug={mention.slug}
               tabId={boxTabId}
             />
           </div>
@@ -882,7 +877,7 @@ function takesSignIn(app: App): boolean {
  */
 function accountTitle(app: App, serviceName: string | undefined): string {
   return (
-    app.account ??
+    accountName(app) ??
     (app.slug === app.service || app.name !== serviceName ? app.name : app.slug)
   );
 }
@@ -947,7 +942,45 @@ function AppAccountRow({
     isSignedOut && !hasWaysIn(app),
   );
   const title = accountTitle(app, serviceName);
-  const lead = hasAvatar ? <AccountAvatar title={title} /> : undefined;
+  const [isEditing, setIsEditing] = useState(false);
+  const edit = () => {
+    setIsEditing(true);
+  };
+  const face = { label: title, look: app.look };
+  // The row's own mark, once there is something to tell apart; pressing it
+  // or the name edits the account.
+  const lead = isPlain(app.look) ? undefined : hasAvatar ||
+    app.look.isChosen ? (
+    <button
+      aria-label="Edit account"
+      className="cursor-default rounded-full hover:opacity-80"
+      onClick={edit}
+      tabIndex={-1}
+      type="button"
+    >
+      <AccountMark face={face} size={28} />
+    </button>
+  ) : undefined;
+  const dialog = (
+    <AccountDialog
+      app={app}
+      onOpenChange={setIsEditing}
+      open={isEditing}
+      serviceIcon={app.icon}
+      serviceSite={app.site}
+    />
+  );
+  const titled = (
+    <button
+      className="max-w-full cursor-default truncate"
+      onClick={edit}
+      type="button"
+    >
+      {title}
+    </button>
+  );
+  // The account itself, where the person calls it something else.
+  const account = app.look.name === undefined ? undefined : app.account;
   const open = onOpen ? (
     <Button
       className="text-foreground"
@@ -962,13 +995,14 @@ function AppAccountRow({
     <AppMenuButton
       app={app}
       scope="account"
-      name={app.account ?? name}
+      name={title}
       {...(onRemoved && { onRemoved })}
     />
   );
   if (hasWaysIn(app)) {
     return (
       <div>
+        {dialog}
         <AccountRow
           end={
             <>
@@ -977,7 +1011,8 @@ function AppAccountRow({
             </>
           }
           lead={lead}
-          title={title}
+          {...(account !== undefined && { line: account })}
+          title={titled}
         />
         <AppWaysIn
           app={app}
@@ -988,45 +1023,52 @@ function AppAccountRow({
       </div>
     );
   }
+  const standing =
+    waitingIn !== undefined && !isConnected
+      ? undefined
+      : isConnected
+        ? "Connected"
+        : isUsableOnSite(app)
+          ? "Using the website"
+          : isSignedOut
+            ? "Signed out"
+            : waitingLine(app);
   return (
-    <AccountRow
-      end={
-        <>
-          {isSignedOut ? (
-            <ConnectControls
-              kind={app.type === "web" ? "web" : "sign-in"}
-              label="Sign in again"
-              name={name}
-              onStarted={settle}
-              primary={false}
-              slug={app.slug}
-              startsIn={due}
-            />
-          ) : (
-            open
-          )}
-          {menu}
-        </>
-      }
-      isWarning={
-        !isConnected && !isUsableOnSite(app) && waitingIn === undefined
-      }
-      lead={lead}
-      line={
-        waitingIn !== undefined && !isConnected ? (
-          <SignInWaitingLine where={waitingIn} />
-        ) : isConnected ? (
-          "Connected"
-        ) : isUsableOnSite(app) ? (
-          "Using the website"
-        ) : isSignedOut ? (
-          "Signed out"
-        ) : (
-          waitingLine(app)
-        )
-      }
-      title={title}
-    />
+    <>
+      {dialog}
+      <AccountRow
+        end={
+          <>
+            {isSignedOut ? (
+              <ConnectControls
+                kind={app.type === "web" ? "web" : "sign-in"}
+                label="Sign in again"
+                name={name}
+                onStarted={settle}
+                primary={false}
+                slug={app.slug}
+                startsIn={due}
+              />
+            ) : (
+              open
+            )}
+            {menu}
+          </>
+        }
+        isWarning={
+          !isConnected && !isUsableOnSite(app) && waitingIn === undefined
+        }
+        lead={lead}
+        line={
+          standing === undefined
+            ? waitingIn && <SignInWaitingLine where={waitingIn} />
+            : account === undefined
+              ? standing
+              : `${account} · ${standing}`
+        }
+        title={titled}
+      />
+    </>
   );
 }
 
@@ -1148,7 +1190,7 @@ function NewAccountRow({
           </>
         )
       }
-      lead={hasAvatar ? <AccountAvatar /> : undefined}
+      lead={hasAvatar ? <NewAccountMark /> : undefined}
       line={
         waitingIn !== undefined ? (
           <SignInWaitingLine where={waitingIn} />
@@ -1169,41 +1211,11 @@ function NewAccountRow({
   );
 }
 
-/** Tones an account's avatar takes, picked by its title so each keeps one. */
-const AVATAR_TONES = [
-  "bg-brand-600",
-  "bg-warning-500",
-  "bg-success-700",
-  "bg-brown-500",
-  "bg-yellow-700",
-];
-
-/**
- * An account's initial in a circle, telling a service's accounts apart at
- * a glance; with no title, the dashed circle of one still being added.
- */
-function AccountAvatar({ title }: { title?: string }) {
-  if (title === undefined) {
-    return (
-      <span className="grid size-7 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-muted-foreground/50 text-muted-foreground">
-        <UserIcon className="size-3.5" />
-      </span>
-    );
-  }
-  const tone =
-    AVATAR_TONES[
-      Array.from({ length: title.length }, (_, at) =>
-        title.charCodeAt(at),
-      ).reduce((sum, code) => sum + code, 0) % AVATAR_TONES.length
-    ];
+/** The dashed circle of an account still being added. */
+function NewAccountMark() {
   return (
-    <span
-      className={cn(
-        "grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-semibold text-white",
-        tone,
-      )}
-    >
-      {title.charAt(0).toUpperCase()}
+    <span className="grid size-7 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-muted-foreground/50 text-muted-foreground">
+      <UserIcon className="size-3.5" />
     </span>
   );
 }

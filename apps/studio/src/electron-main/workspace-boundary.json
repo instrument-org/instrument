@@ -1,7 +1,9 @@
 {
   "pure": [
+    "ACCOUNT_NAME_MAX_LENGTH",
     "APP_NAME_MAX_LENGTH",
     "ASIDE_INFIX",
+    "AccountLookRefused",
     "AccountNameRefused",
     "ActionSchema",
     "AppConnectionSchema",
@@ -50,6 +52,7 @@
     "WORKSPACE_LAYOUT_VERSION",
     "WebSearchResponseSchema",
     "accountLabel",
+    "accountPictureSource",
     "addressOnThisComputer",
     "appBundleId",
     "appHomeFor",
@@ -140,6 +143,7 @@
     "namedByOtherDrafts",
     "newDeviceId",
     "newestActionIn",
+    "nextIconColor",
     "nextRunTimes",
     "offersAnotherAccount",
     "oneDriveDirsHere",
@@ -225,6 +229,7 @@
       "lib/create-workspace-actor.ts"
     ],
     "BACKGROUND_PROCESS_TEARDOWN_MS": ["lib/create-workspace-actor.ts"],
+    "accountLooks": ["rpc/routes/apps.ts"],
     "accountSignedIn": ["auth/client.ts"],
     "actionLog": ["rpc/routes/activity.ts"],
     "activityCsv": ["rpc/routes/activity.ts"],
@@ -296,6 +301,7 @@
     "findAppIcon": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "forgetAccount": ["rpc/routes/apps.ts"],
     "forgetAppsAsRemoved": ["lib/app-sign-in-check.ts"],
+    "forgetSharedLook": ["rpc/routes/apps.ts"],
     "getBrowserSessionDir": [
       "browser-view/browser-sites.ts",
       "browser-view/browsing-data.ts",
@@ -338,8 +344,8 @@
       "getting-started/make-getting-started.ts",
       "rpc/routes/apps.ts"
     ],
-    "liveChatList": ["tray/tray.ts"],
     "listWays": ["rpc/routes/apps.ts"],
+    "liveChatList": ["tray/tray.ts"],
     "loadApp": ["lib/apps.ts", "rpc/routes/apps.ts"],
     "loadChatIndex": ["lib/create-workspace-actor.ts"],
     "lookAgainAtBundledMacApps": ["lib/create-workspace-actor.ts"],
@@ -413,6 +419,7 @@
     "scheduledRunVerdict": ["schedules/start-schedules.ts"],
     "searchAppCatalogByMeaning": ["rpc/routes/apps.ts"],
     "sentAppKeys": ["rpc/routes/apps.ts"],
+    "setAccountLook": ["rpc/routes/apps.ts"],
     "setBashWorkerFactory": ["lib/create-workspace-actor.ts"],
     "setHtmlToMarkdownWorkerFactory": ["lib/create-workspace-actor.ts"],
     "setPdfWorker": ["lib/create-workspace-actor.ts"],
@@ -446,8 +453,8 @@
     "waitInChat": ["rpc/routes/apps.ts", "rpc/routes/grok-account.ts"],
     "warmBashWorker": ["lib/create-workspace-actor.ts"],
     "withAppMcpClient": ["rpc/routes/apps.ts"],
-    "withholdChats": ["lib/upgrade-workspace.ts"],
     "withWays": ["browser-view/browser-sites.ts"],
+    "withholdChats": ["lib/upgrade-workspace.ts"],
     "workDir": ["rpc/routes/utils.ts"],
     "workspaceMachine": ["lib/create-workspace-actor.ts"],
     "workspaceRouter": [

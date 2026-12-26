@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { type WindowTab } from "@/shared/window/window-tab";
 import {
   addressOfTab,
@@ -20,7 +21,6 @@ import {
 } from "@/shared/bookmarks";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 
-import { segmentsOf } from "@/shared/window/host-path";
 import { bareAddress } from "@/shared/window/omnibar-match";
 import { useWindowTabs } from "../window-tabs";
 import { holds, type Point } from "./landing";
@@ -51,7 +51,7 @@ function keptAt(
 /** A file or a folder as the address it is kept under, by its name. */
 function fileKept({ hostPath, isFolder }: DroppedFile) {
   return {
-    title: segmentsOf(hostPath).at(-1) ?? hostPath,
+    title: shownName(hostPath),
     url: fileAddressOf(hostPath, { isFolder }),
   };
 }

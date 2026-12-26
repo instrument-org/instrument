@@ -24,15 +24,17 @@ import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { type DictationSurface } from "@/shared/dictation";
 import { type ShortcutAccelerator } from "@/shared/shortcuts";
+import { CheckIcon } from "@phosphor-icons/react/Check";
 import { MicrophoneIcon } from "@phosphor-icons/react/Microphone";
-import { StopIcon } from "@phosphor-icons/react/Stop";
 import { XIcon } from "@phosphor-icons/react/X";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /**
- * The microphone, then Stop in the same place while recording, so the click
- * that starts a take can end it. It never stands in for Send: where there is
- * a Send, it sits to its left.
+ * The microphone, then Done in the same place while recording, so the click
+ * that starts a take can end it. Its check mark says the words are kept, where
+ * the square that stops a chat would read as throwing them away. It never
+ * stands in for Send: where there is a Send, it sits to its left, and gives
+ * the spinner to it once Send was pressed for the take.
  */
 function DictationButton({
   accelerator,
@@ -55,33 +57,34 @@ function DictationButton({
 
   if (phase.kind === "recording" || phase.kind === "transcribing") {
     const working = phase.kind === "transcribing";
+    const sending = working && phase.sends === true;
     return (
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
-            aria-label={working ? "Transcribing" : "Stop"}
+            aria-hidden={sending}
+            aria-label={working ? "Transcribing" : "Done"}
             className={cn(
               box,
-              // A red tint that says it is recording, its hover and press the
-              // same red deeper, in both themes.
-              "shrink-0 rounded-full bg-destructive/12 p-0 not-disabled:hover:bg-destructive/20 not-disabled:active:bg-destructive/28 disabled:opacity-100 dark:bg-destructive/18 dark:not-disabled:hover:bg-destructive/28 dark:not-disabled:active:bg-destructive/36",
+              "shrink-0 rounded-full bg-foreground/9 p-0 text-foreground not-disabled:hover:bg-foreground/14 not-disabled:active:bg-foreground/18 disabled:opacity-100 dark:bg-foreground/12 dark:not-disabled:hover:bg-foreground/18 dark:not-disabled:active:bg-foreground/22",
+              sending && "invisible",
               className,
             )}
             disabled={working}
             onClick={() => {
               dictation.stop();
             }}
-            variant="ghost-destructive"
+            variant="ghost-muted"
           >
             {working ? (
               <Spinner className={icon} delay={0} />
             ) : (
-              <StopIcon className="size-3.5" weight="fill" />
+              <CheckIcon className={icon} />
             )}
           </Button>
         </TooltipTrigger>
         <TooltipContent className="flex items-center gap-2">
-          Stop
+          Done
           {accelerator && <ShortcutKeys accelerator={accelerator} />}
         </TooltipContent>
       </Tooltip>
@@ -116,7 +119,7 @@ function DictationButton({
 }
 
 /**
- * Throws the recording away, as a round ✕ ahead of the wave, away from Stop.
+ * Throws the recording away, as a round ✕ ahead of the wave, away from Done.
  * Only while there is audio to lose: once it has been sent there is nothing
  * here to discard, so it goes invisible but keeps its place, and nothing
  * beside it moves as the words land.
@@ -166,9 +169,9 @@ function DictationCancel({
 }
 
 /**
- * Cancel, the wave and the microphone or Stop, in a row: Cancel and the wave
+ * Cancel, the wave and the microphone or Done, in a row: Cancel and the wave
  * only while dictating, the microphone alone otherwise. The microphone and
- * Stop share the last place, so the row grows to the left as a take starts.
+ * Done share the last place, so the row grows to the left as a take starts.
  */
 export function DictationControls({
   accelerator,
@@ -311,7 +314,7 @@ function DictationWave({
  * What stands in for the words when there are none to show: that it waits
  * on the system's microphone prompt, that it is listening, or that they are
  * on their way. A live stream that is gone loses no words, since the whole
- * take is transcribed at Stop, so it changes nothing the person sees.
+ * take is transcribed once it ends, so it changes nothing the person sees.
  */
 function quietLine({ phase }: Dictation) {
   if (phase.kind === "starting" && phase.asking) {
@@ -450,7 +453,7 @@ export function useCanDictate() {
 /**
  * A textarea with dictation along its foot, inside the box: the microphone at
  * the right, and while recording, the words being heard along the foot with
- * Cancel, the wave and Stop together at its right. What is already in the box stays, editable, and gets the new
+ * Cancel, the wave and Done together at its right. What is already in the box stays, editable, and gets the new
  * words after it. With no way to dictate, it is a plain textarea: the way to
  * sign in or a plan is the composer's microphone, not this box's.
  */

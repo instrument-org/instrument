@@ -22,9 +22,11 @@ export interface WindowContextValue {
    * group's tab (`from`) with a chat or a new chat up beside it, the line
    * goes on the end of that box instead, which takes the caret; with
    * anything else beside, the draft opens beside that tab, as a click in a
-   * chat opens what it names (`openBesideChat`).
+   * chat opens what it names (`openBesideChat`). `isTyped` says the person
+   * typed some of the line, so its draft is theirs as it stands and not one
+   * the app filled in (`isUntouched`).
    */
-  ask: (prompt: string, options?: { from?: string }) => void;
+  ask: (prompt: string, options?: { from?: string; isTyped?: boolean }) => void;
   /** The window's browser, mounted once by the layout and kept across screens; null until it is. */
   browser: BrowserTabsHandle | null;
   /**

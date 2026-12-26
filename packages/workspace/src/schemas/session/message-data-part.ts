@@ -30,6 +30,7 @@ export namespace SessionMessageDataPart {
   export const NameSchema = z.enum([
     "actions",
     "adminAskOpen",
+    "openQuestions",
     "appEvent",
     "asks",
     "folderChanges",
@@ -159,6 +160,9 @@ export namespace SessionMessageDataPart {
     // person wrote: the card is theirs to see, the note the agent's.
     adminAskOpen: { author: "any", cadence: "event", shown: "dev" },
     appEvent: { author: "app", cadence: "event", shown: "always" },
+    // The chat's questions still open as a wake reached it: the card is the
+    // person's to see, the note the agent's.
+    openQuestions: { author: "any", cadence: "event", shown: "dev" },
     // The places the user marked in their files, as the pills they sent.
     asks: { author: "person", cadence: "event", shown: "always" },
     attachments: { author: "person", cadence: "event", shown: "hidden" },
@@ -808,7 +812,22 @@ export namespace SessionMessageDataPart {
            * was a write to its file, which says only that it changed.
            */
           fields: z.array(ProjectFieldChangeSchema).min(1).optional(),
-          kind: z.enum(["app", "memory", "skill", "project"]),
+          /**
+           * The other folders a command gave a project or took out of it, as
+           * the shell spelled them on the computer that did.
+           */
+          folders: z
+            .object({
+              added: z.array(z.string()),
+              removed: z.array(z.string()),
+            })
+            .optional(),
+          /** A project's id. Absent in a part from before it was recorded. */
+          id: z.string().optional(),
+          /** Set where the turn wrote to a project's instructions file. */
+          instructions: z.literal(true).optional(),
+          /** `instructions` is the workspace's own, which every chat follows. */
+          kind: z.enum(["app", "instructions", "memory", "skill", "project"]),
           name: z.string(),
           /**
            * A project a command changed or made, as it looked on either side
@@ -839,13 +858,18 @@ export namespace SessionMessageDataPart {
      * What the agent now knows of each app, memory and skill it changed, so
      * the next message's notes do not tell it what it did itself: an app by
      * its id, a memory by its name, a skill as `skill:<name>`, `null` for one
-     * it took away. Absent where the turn changed none of them.
+     * it took away. Instructions it wrote are as it left them
+     * (`instructionsDigest`), a project's by its id and the workspace's own,
+     * so the card under the next message does not tell the person of them as
+     * news. Absent where the turn changed none.
      */
     told: z
       .object({
         apps: z.record(z.string(), ToldAppsSchema.valueType.nullable()),
         memory: z.record(z.string(), z.string().nullable()),
+        projects: z.record(z.string(), z.string()),
         skills: z.record(z.string(), z.string().nullable()),
+        workspaceInstructions: z.string(),
       })
       .partial()
       .optional(),
@@ -1311,6 +1335,20 @@ export namespace SessionMessageDataPart {
    * because a wake that names only the last finisher loses the rest.
    */
   export const TaskEventDataPartSchema = z.object({
+    /**
+     * On the note that wakes the chat once a box of tasks is through, the
+     * handles of those that finished before it, each told in a quiet note the
+     * chat has not been woken for: the answer to give covers them too.
+     */
+    earlier: z.array(z.string()).optional(),
+    /**
+     * Written without waking the chat, since others in the task's box are
+     * still working (`stillWorking`). It starts no turn; any turn begun
+     * meanwhile reads it.
+     */
+    quiet: z.literal(true).optional(),
+    /** The handles of the tasks in the same box still working as it was written. */
+    stillWorking: z.array(z.string()).optional(),
     events: z
       .array(
         z.object({
@@ -1325,8 +1363,9 @@ export namespace SessionMessageDataPart {
           /**
            * The questions on the chat's own cards still open as the turn
            * ended, which the person has not answered: what the chat already
-           * asked, whatever the task's words say of it. Absent when none
-           * are, and on an overdue event.
+           * asked, whatever the task's words say of it. Only on events an
+           * earlier build wrote: `data-openQuestions` beside the event says
+           * it.
            */
           chatQuestions: z.array(z.string()).optional(),
           /**
@@ -1605,6 +1644,12 @@ export namespace SessionMessageDataPart {
     .array(
       z.object({
         account: z.string().optional(),
+        /**
+         * For a row asking whether an app's saved key may go to further
+         * addresses of its service, those addresses, each an origin: it
+         * stands by where the key may go, the app being connected already.
+         */
+        hosts: z.array(z.string()).optional(),
         name: z.string(),
         /**
          * For an X app's row asking for the Grok plan its search runs on,
@@ -1671,6 +1716,12 @@ export namespace SessionMessageDataPart {
             "failed",
             "removed",
           ]),
+          /**
+           * That what the user allowed (`connected`) or turned down
+           * (`declined`) is the app's saved key going to these further
+           * addresses of its service, never the app's connection.
+           */
+          hosts: z.array(z.string()).optional(),
           name: z.string(),
           /**
            * For an app that connected with no account of a service to name:
@@ -2370,6 +2421,21 @@ export namespace SessionMessageDataPart {
   >;
 
   /**
+   * The questions on the chat's own cards the person had not answered as a
+   * wake about something else reached it, each by its ask's id, which the
+   * agent takes one down by.
+   */
+  const OpenQuestionsDataPartSchema = z.object({
+    questions: z
+      .array(z.object({ ask: z.string(), question: z.string() }))
+      .min(1),
+  });
+
+  export type OpenQuestionsDataPart = z.output<
+    typeof OpenQuestionsDataPartSchema
+  >;
+
+  /**
    * Whole minutes since the user last wrote in this chat, written to a
    * message they sent after a long enough silence to mean they went away and
    * came back.
@@ -2724,6 +2790,7 @@ export namespace SessionMessageDataPart {
     [NameSchema.enum.folderSkills]: FolderSkillsDataPartSchema,
     [NameSchema.enum.pageTakeover]: PageTakeoverDataPartSchema,
     [NameSchema.enum.adminAskOpen]: AdminAskOpenDataPartSchema,
+    [NameSchema.enum.openQuestions]: OpenQuestionsDataPartSchema,
     [NameSchema.enum.permissionAnswer]: PermissionAnswerDataPartSchema,
     [NameSchema.enum.printAnswer]: PrintAnswerDataPartSchema,
     [NameSchema.enum.questionAnswer]: QuestionAnswerDataPartSchema,

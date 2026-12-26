@@ -117,6 +117,6 @@ async function putChatBack({ id, title }: Chat, putBack: string[]) {
   try {
     await rpcClient.workspace.chats.putBack.call({ id, putBack });
   } catch (error) {
-    toast.error("Couldn’t put the chat back", { cause: error, line: title });
+    toast.error("Couldn’t restore the chat", { cause: error, line: title });
   }
 }

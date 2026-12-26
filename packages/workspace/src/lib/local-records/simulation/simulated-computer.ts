@@ -4,12 +4,16 @@ import { DatabaseSync } from "node:sqlite";
 import { vi } from "vitest";
 
 import { type ChatId, ChatIdSchema } from "../../../schemas/chat-id";
+import { type StoreId } from "../../../schemas/store-id";
 import { RecordArrivals } from "../../records/arrivals";
 import { ChatRecords } from "../../records/chat-records";
 import { type DeviceId } from "../../records/device-id";
 import { settingsFileName } from "../../records/file-names";
 import { recordLine } from "../../records/record";
+import { type TurnOutcome } from "../../records/recorded-turns";
+import { type SessionTurn, sessionTurns } from "../../records/session-turns";
 import {
+  assistantMessage,
   messageId,
   messageRecord,
   partId,
@@ -52,6 +56,8 @@ const SESSION = sessionId(1);
 export class SimulatedComputer {
   /** Files in the workspace folder whose contents are only in the cloud here. */
   readonly evicted = new Set<string>();
+  /** How many times the app has been started here. */
+  launches = 0;
   readonly layout: ReturnType<typeof localRecordsLayout>;
   readonly name: string;
   readonly device: DeviceId;
@@ -198,10 +204,58 @@ export class SimulatedComputer {
     });
   }
 
+  /**
+   * Begins a turn on the newest message the chat shows here. Answers which,
+   * and whether the app wrote so before it ended; nothing where no message
+   * has arrived here, or the app ended before it looked.
+   */
+  async beginTurn(
+    chat: ChatId,
+  ): Promise<{ message: StoreId.Message; written: boolean } | undefined> {
+    let message: StoreId.Message | undefined;
+    const written = await this.#inApp(async (records) => {
+      const read = await records.read(chat);
+      message = read.chat.sessions[0]?.messages.findLast(
+        ({ role }) => role === "user",
+      )?.id;
+      if (message) {
+        await records.turnBegan(chat, SESSION, { after: message });
+      }
+    });
+    return message && { message, written };
+  }
+
+  /** Ends the turn under way in the chat with a reply; answers whether the app wrote all of it. */
+  async endTurn(
+    chat: ChatId,
+    reply: number,
+    how: TurnOutcome,
+  ): Promise<boolean> {
+    const at = this.now();
+    return this.#inApp(async (records) => {
+      await records.appendMessage(
+        chat,
+        assistantMessage(SESSION, messageId(reply), at, { finishedAt: at }),
+      );
+      await records.turnEnded(chat, SESSION, how);
+    });
+  }
+
+  /** The turns the app reads the chat to have had. */
+  async turnsOf(chat: ChatId): Promise<SessionTurn[]> {
+    let turns: SessionTurn[] = [];
+    await this.#inApp(async (records) => {
+      turns = sessionTurns((await records.read(chat)).chat, SESSION);
+    });
+    return turns;
+  }
+
   /** Renames the chat, and answers the title the app shows for it right after, or nothing where it ended first. */
   async rename(chat: ChatId, title: string): Promise<string | undefined> {
     let shown: string | undefined;
     await this.#inApp(async (records) => {
+      // As `ChatWrites.setting` does.
+      await records.catchUp(chat);
       await records.setting(chat, SESSION, {
         field: "title",
         value: { auto: false, text: title },
@@ -380,6 +434,7 @@ export class SimulatedComputer {
   #launch(): void {
     const main = newProcess();
     this.#main = main;
+    this.launches++;
     runAs(main, () => {
       const records = new ChatRecords({
         app: "0.0.0-test",
@@ -405,8 +460,8 @@ export class SimulatedComputer {
         onGone: (chat) => records.close(ChatIdSchema.parse(chat)),
         watch: false,
       });
-      client.onOwnChatFiles((files) => {
-        arrivals.ownArrived(files);
+      client.onChatFiles((files) => {
+        arrivals.filesArrived(files);
       });
       client.start();
       void arrivals.start();

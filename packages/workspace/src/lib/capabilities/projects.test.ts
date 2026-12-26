@@ -21,6 +21,8 @@ import {
   beginSetupChangeTracking,
   consumeSetupChanges,
 } from "../setup-changes";
+import { instructionsToldByTurn } from "../setup-news";
+import { instructionsDigest } from "../transcript/instructions-changes";
 import { withTurnContext } from "../turn-context";
 import { shellPath } from "../shell-path";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
@@ -97,6 +99,7 @@ describe("instrument projects set", () => {
     expect(
       changes.map((change) => ({
         ...change,
+        id: "<id>",
         ...(change.project && { project: { ...change.project, id: "<id>" } }),
       })),
     ).toMatchInlineSnapshot(`
@@ -120,6 +123,7 @@ describe("instrument projects set", () => {
               "field": "icon",
             },
           ],
+          "id": "<id>",
           "kind": "project",
           "name": "Remy",
           "project": {
@@ -172,6 +176,7 @@ describe("instrument projects set", () => {
           { after: "Habits", before: "Old Habit", field: "name" },
           { after: "bank", before: null, field: "icon" },
         ],
+        id,
         kind: "project",
         name: "Habits",
         project: {
@@ -243,6 +248,7 @@ describe("instrument projects create", () => {
     expect(changes).toEqual([
       {
         change: "added",
+        id: kitchen?.id,
         kind: "project",
         name: "Kitchen",
         project: {
@@ -351,12 +357,13 @@ EOF`;
       instructions: "Run the tests before every commit.",
     });
     expect(fs.readdirSync(outside)).toEqual(["AGENTS.md"]);
-    const { created: _created, ...record } =
-      projectRecords(await projectsStore()).get(site?.id ?? "") ?? {};
-    expect(record).toEqual({
+    // Its hints also have a shown path where the temp folder is in the home folder.
+    const record = projectRecords(await projectsStore()).get(site?.id ?? "");
+    expect(record).toMatchObject({
       hints: { folderName: path.basename(outside) },
       name: "Site",
     });
+    expect(record).not.toHaveProperty("home");
   });
 
   it.skipIf(process.platform === "win32")(
@@ -407,13 +414,22 @@ EOF`);
     expect((await project("Kitchen"))?.folders).toBeUndefined();
 
     await grantFolder({ chatId: own.chatId, path: outside, source: "card" });
-    expect((await turn(add)).results[0]?.exitCode).toBe(0);
+    const added = await turn(add);
+    expect(added.results[0]?.exitCode).toBe(0);
+    expect(added.changes).toMatchObject([
+      { folders: { added: [shellPath(outside)], removed: [] } },
+    ]);
+    // Its instructions were not written, so none are taken for the turn's.
+    await expect(instructionsToldByTurn(added.changes)).resolves.toEqual({});
     expect((await project("Kitchen"))?.folders).toEqual([{ path: outside }]);
 
     const removed = await turn(
       `instrument projects remove-folder Kitchen ${shellPath(outside)}`,
     );
     expect(removed.results[0]?.exitCode).toBe(0);
+    expect(removed.changes).toMatchObject([
+      { folders: { added: [], removed: [shellPath(outside)] } },
+    ]);
     expect((await project("Kitchen"))?.folders).toBeUndefined();
     expect(fs.existsSync(outside)).toBe(true);
   });
@@ -447,7 +463,11 @@ EOF`);
       "Vegetarian only.\n",
     );
     expect((await project("Kitchen"))?.instructions).toBe("Vegetarian only.");
-    expect(changes).toEqual([
+    // What the next message's card is compared with.
+    await expect(instructionsToldByTurn(changes)).resolves.toEqual({
+      projects: { [kitchen.id]: instructionsDigest("Vegetarian only.") },
+    });
+    expect(changes).toMatchObject([
       { change: "changed", kind: "project", name: "Kitchen" },
     ]);
   });

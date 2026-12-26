@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://b.stripecdn.com/link-statics-srv/assets/images/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "4333df75a4970cfff1ae4d091db53d5b585595d5783ffac0b72afd57557bdc91",
+    "ink": {
+      "height": 1,
+      "light": 0.88,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

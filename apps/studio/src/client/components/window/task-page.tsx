@@ -23,10 +23,10 @@ import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
 import { useDropToFit } from "../../hooks/use-drop-to-fit";
+import { BrowserBesideButton } from "./browser-beside-button";
 import { ChatCrumb, HEAD_DROPS } from "./chat-crumb";
 import { useListedChat } from "./chat-tab-menu";
 import { useWindow } from "./context";
-import { FeedbackButton } from "./feedback-button";
 import { useGroupTab } from "./group-tab";
 import { PANE_TOP_ROW, usePaneTop } from "./pane-top";
 import { useShell } from "./shell-context";
@@ -113,8 +113,7 @@ function TaskHead({
   return (
     <div
       className={cn(
-        "@container/head flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background",
-        top ? "pr-1.5" : "pr-3",
+        "@container/head flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background pr-1.5",
         top?.lead ? "pl-0" : "pl-4",
         top && PANE_TOP_ROW,
       )}
@@ -178,7 +177,7 @@ function TaskHead({
         </h2>
       </div>
       <div className="flex h-8 shrink-0 items-center gap-x-1">
-        <FeedbackButton chatId={chatId} />
+        <BrowserBesideButton />
       </div>
       {top?.corner}
     </div>

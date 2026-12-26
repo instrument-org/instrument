@@ -121,7 +121,7 @@ import { z } from "zod";
  * would: make a folder, rename one thing, duplicate it, put it in the trash.
  * These are the user's own actions on their own files, taken from the folder
  * they are looking at, so nothing here is gated by what the agent may reach.
- * Deleting is `shell.trashItem`, which is undoable in the Finder; no route
+ * Deleting is a move to the Trash, which is undoable in the Finder; no route
  * here unlinks anything. Each action is written to the file journal before it
  * answers, so `undo` can take it back.
  */
@@ -405,7 +405,7 @@ const placingLeftovers = createLeftovers({
 export function finishPlacingLeftovers() {
   return finishLeftovers(placingLeftovers, {
     identity: identityOf,
-    trash: (at) => shell.trashItem(at),
+    trash: (at) => trashAndLocate(at, { mayPrompt: false }),
   });
 }
 
@@ -1006,7 +1006,9 @@ const undo = base
       try {
         const undone = await undoEntry(entry, {
           leftovers: placingLeftovers,
-          trash: (at) => shell.trashItem(at),
+          trash: async (at) => {
+            await trashAndLocate(at);
+          },
         });
         fileJournal.remove(entry.id);
         if (undone.already && input?.journalId === undefined) {

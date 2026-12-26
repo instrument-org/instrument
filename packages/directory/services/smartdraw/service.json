@@ -1,0 +1,18 @@
+{
+  "slug": "smartdraw",
+  "name": "SmartDraw",
+  "tagline": "Diagrams, floor plans, and org charts.",
+  "benefit": "find and edit your diagrams",
+  "description": "SmartDraw makes floor plans, flowcharts, org charts, and other diagrams from templates. Reached on the web: the user signs in to smartdraw.com in Instrument's browser.",
+  "domain": "smartdraw.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.smartdraw.com",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Which diagrams did I work on recently?",
+    "Make an org chart from this list",
+    "Draw a flowchart of this process"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "slug": "clio",
+  "name": "Clio",
+  "tagline": "Matters, tasks, time, and bills.",
+  "benefit": "check your matters, tasks, and unbilled time",
+  "description": "Clio Manage is practice management for law firms: matters, tasks, time and expenses, bills, and reports. A firm's account is in one region, each with its own address: app.clio.com in the US, ca.app.clio.com, eu.app.clio.com, or au.app.clio.com. Reached on the web: the user signs in to clio.com in Instrument's browser.",
+  "domain": "clio.com",
+  "addresses": [
+    "https://ca.app.clio.com",
+    "https://eu.app.clio.com",
+    "https://au.app.clio.com"
+  ],
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.clio.com",
+  "category": "tasks",
+  "aliases": ["clio manage"],
+  "tier": "listed",
+  "examples": [
+    "Which tasks are due this week?",
+    "How many hours did I bill this month?",
+    "Which bills are unpaid?"
+  ]
+}

@@ -13,7 +13,7 @@ import {
 import { type ActivityFilter } from "../../activity/schema";
 import { chatSessions } from "../../chat-info";
 import { listMemories, memoryDir } from "../../memory/store";
-import { chatDir, chatIds } from "../../record-folders";
+import { chatDir, chatIds, deletedChats } from "../../record-folders";
 import { base } from "../../../rpc/base";
 
 /** The kind a line of the action log is about: a capped line, the kind it left out. */
@@ -56,6 +56,8 @@ export const activity = {
         return Object.hasOwn(kinds, kind) ? kinds[kind] === true : otherKinds;
       });
     }),
+  /** The chats marked deleted, whose ids a report leaves out too. */
+  deletedChats: base.handler(() => deletedChats()),
   clearOwnActivity: base
     .input(type<{ since?: number }>())
     .handler(({ input }) => clearOwnActivity(input.since)),

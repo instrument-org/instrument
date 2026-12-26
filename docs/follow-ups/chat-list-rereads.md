@@ -1,6 +1,6 @@
 # Whether the chat list reads rows again it did not need to
 
-**Status:** open · **Check after:** 2026-12-10, after a week on a beta that times reads without the time the computer slept · **Last checked:** 2026-11-26
+**Status:** closed 2026-12-24: one chat's change never reads every row, and an apps change costs 15 ms or less · **Last checked:** 2026-12-24
 
 ## What we're waiting to learn
 
@@ -41,6 +41,8 @@ Read the installed main logs on the primary Mac (November 9 to 26) and a laptop 
 
 The limits caught real cases, so they are not too high. Nothing reads every row for a change to one chat.
 
-## Next check
+## Result, 2026-12-24
 
-After a week on a beta carrying the held-time fix: a one-row record-change line over a few seconds would now be a slow read, not a sleep. Read why the apps set moves back and forth within a minute, and whether first reads still match the bookmarks step at cold launch.
+The primary Mac's log from 2026-12-09 to 2026-12-24, 37 launches on 3.0.8 to 3.1.16, with 573 to 645 chats. No line shows one chat's change reading every row. The apps bursts (12, each 6 to 15 ms) mostly sit beside a real edit: one app added and removed ten seconds later, two apps added 29 seconds apart. No one-row read took over a second.
+
+First reads no longer match the bookmarks step. Nine of the 37 launches passed two seconds, but a read has waited at most two seconds on any chat since `010dc80359`, so a first read of about 2,200 ms mostly means it reached that limit. The rows still out then arrive as `reads that ended late`, a cause added by the same commit, whose few milliseconds leave out the wait. One launch spent 45.7 s in the bookmarks step, which held back the list and which no chat list warning reports.

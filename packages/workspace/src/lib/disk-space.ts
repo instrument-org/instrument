@@ -12,6 +12,7 @@ import { shellPath } from "./shell-path";
  */
 
 export { type DiskSpace } from "../schemas/disk-space";
+export { isStorageFullError } from "./is-storage-full-error";
 
 const GB = 1024 ** 3;
 
@@ -21,8 +22,23 @@ const GB = 1024 ** 3;
  * twice that free, so one hovering at the line is not told each way in turn.
  */
 export function isLowOnSpace(disk: DiskSpace, wasLow: boolean): boolean {
-  const line = Math.min(5 * GB, disk.total * 0.05);
+  const line = lowLine(disk);
   return disk.free < (wasLow ? 2 * line : line);
+}
+
+/**
+ * Whether a disk is as good as full, so that saving fails: under a fiftieth
+ * of what counts as low, about 100 MB. One already counted full stays full
+ * until it has that much more free than it had then (`fullWith`), since a
+ * system can refuse every write with space still shown as free: macOS did at
+ * 21 MB on a 1 GB disk.
+ */
+export function isOutOfSpace(disk: DiskSpace, fullWith?: number): boolean {
+  return disk.free < (fullWith ?? 0) + lowLine(disk) / 50;
+}
+
+function lowLine(disk: DiskSpace): number {
+  return Math.min(5 * GB, disk.total * 0.05);
 }
 
 /** A size as a person reads it: megabytes under a gigabyte, a decimal place under ten gigabytes or a terabyte. */

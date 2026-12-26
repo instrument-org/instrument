@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.lsatlab.com/favicon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "c2fa6b5f0b5e5c2d6613a011a3c7435e8f3ef2aa0c160f0f951358a945018b7b",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.94,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

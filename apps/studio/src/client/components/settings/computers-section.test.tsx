@@ -1,3 +1,4 @@
+import { listedApp } from "@/tests/listed-app";
 import { featuresAtom } from "@/client/atoms/features";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
 import { act, screen, within } from "@testing-library/react";
@@ -100,7 +101,7 @@ describe("a computer's line in the list", () => {
 function app(slug: string, name: string, status: App["status"]): App {
   // The list's own type asks for every field of the app's way in, which the
   // page reads none of.
-  return {
+  return listedApp({
     authKind: "oauth",
     credentialOrigin: `https://${slug}.example.com`,
     endpoint: `https://${slug}.example.com/mcp`,
@@ -110,7 +111,7 @@ function app(slug: string, name: string, status: App["status"]): App {
     slug,
     status,
     type: "mcp",
-  } as App;
+  }) as App;
 }
 
 function showPage({
@@ -139,6 +140,7 @@ function showPage({
       frame_profiler: false,
       guides: false,
       other_computers: flag,
+      chat_times: false,
     });
     queryClient.setQueryData(rpcClient.preferences.getAppVersion.queryKey(), {
       version: "3.1.8",
@@ -175,6 +177,7 @@ function showPage({
         commandLines: [],
         invalid: [],
         toSetUp: [],
+        use: {},
       },
     );
   });

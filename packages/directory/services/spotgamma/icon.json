@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://spotgamma.com/wp-content/uploads/2020/12/cropped-SpotGamma-AI-RGB-PNG_7-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "a380eec106e35732ce6ba691c9bc0738d34ba2a44127c3739bfedbb25d0efd12",
+    "ink": {
+      "height": 0.844,
+      "light": 1,
+      "solidity": 0.473,
+      "width": 0.844,
+      "x": 0.078,
+      "y": 0.078
+    }
+  }
+}

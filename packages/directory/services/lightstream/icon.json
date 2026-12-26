@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://golightstream.com/wp-content/themes/infiniscene/icons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.594,
+      "light": 1,
+      "solidity": 0.344,
+      "width": 0.688,
+      "x": 0.156,
+      "y": 0.203
+    },
+    "digest": "05e6ee8e468d17494a75d7780573c96a7b1c2d90c6398cafa6ea71c3f882a4a5",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

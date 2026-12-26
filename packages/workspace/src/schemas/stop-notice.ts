@@ -22,6 +22,8 @@ export interface StopNotice {
    * then, the turn's end says nothing of whether that message stays.
    */
   takesBack?: true;
+  /** The Stop was the whole chat's, every task of it included, rather than one session's. */
+  wholeChat?: true;
   /** Whether the chat is told the task was stopped, in a note written into it that starts no turn. */
   wakesChat: boolean;
 }

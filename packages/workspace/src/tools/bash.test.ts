@@ -265,6 +265,71 @@ describe("BashTool toModelOutput", () => {
     `);
   });
 
+  it("names the errors of commands that failed out of sight, and how many more", () => {
+    expect(
+      renderedText({
+        commands: ["rg", "head"],
+        hiddenErrors: {
+          failed: [
+            {
+              error: "rg: nodir: No such file or directory (os error 2)",
+              exitCode: 2,
+              name: "rg",
+            },
+          ],
+          more: 2,
+        },
+        output: "./a.txt\n",
+      }),
+    ).toMatchInlineSnapshot(`
+      "Exit code: 0
+
+      Command output:
+
+      ./a.txt
+
+      \`rg\` exited 2, and the output does not show its error: rg: nodir: No such file or directory (os error 2)
+      2 more failed with an error the output does not show.
+
+      Duration: 0 ms"
+    `);
+  });
+
+  it("names what the call's apps sent besides their data, and how many more", () => {
+    expect(
+      renderedText({
+        appBesides: Array.from(
+          { length: 12 },
+          (_, index) =>
+            `[canvas sent a file, saved to .tool-output/canvas-${index}.png: image/png, 4.0 KB]`,
+        ),
+        commands: ["instrument", "jq"],
+        output: "[]\n",
+      }),
+    ).toMatchInlineSnapshot(`
+      "Exit code: 0
+
+      Command output:
+
+      []
+
+      Besides the data above, the apps this call used sent:
+      [canvas sent a file, saved to .tool-output/canvas-0.png: image/png, 4.0 KB]
+      [canvas sent a file, saved to .tool-output/canvas-1.png: image/png, 4.0 KB]
+      [canvas sent a file, saved to .tool-output/canvas-2.png: image/png, 4.0 KB]
+      [canvas sent a file, saved to .tool-output/canvas-3.png: image/png, 4.0 KB]
+      [canvas sent a file, saved to .tool-output/canvas-4.png: image/png, 4.0 KB]
+      [canvas sent a file, saved to .tool-output/canvas-5.png: image/png, 4.0 KB]
+      [canvas sent a file, saved to .tool-output/canvas-6.png: image/png, 4.0 KB]
+      [canvas sent a file, saved to .tool-output/canvas-7.png: image/png, 4.0 KB]
+      [canvas sent a file, saved to .tool-output/canvas-8.png: image/png, 4.0 KB]
+      [canvas sent a file, saved to .tool-output/canvas-9.png: image/png, 4.0 KB]
+      Showing the first 10 of 12 of these. Files among the others are saved beside the ones named.
+
+      Duration: 0 ms"
+    `);
+  });
+
   it("names browser commands that failed where the output does not show it", () => {
     expect({
       quiet: renderedText({

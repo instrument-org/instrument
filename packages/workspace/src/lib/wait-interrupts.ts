@@ -5,12 +5,20 @@ import { type StoreId } from "../schemas/store-id";
  * end them. A steer is heard at the agent's next step, and a step that is a
  * ten-minute `fg` puts the message ten minutes away; the wait is not work, so
  * ending it early loses nothing and delivers the message now. A foreground
- * `bash` command is a wait of the same kind: the command moves to the
- * background and keeps running, and only the call waiting on it ends.
+ * `bash` command is work, so it gets `MESSAGE_GRACE_MS` to finish first; one
+ * still going then moves to the background and keeps running, and only the
+ * call waiting on it ends.
  *
  * Process-local, like the background process registry the waits belong to.
  */
 const waitsBySession = new Map<StoreId.Session, Set<AbortController>>();
+
+/**
+ * How long a foreground command goes on once a message arrives for its
+ * session, before it moves to the background for the message to be read. Most
+ * commands end within it, and the message is then heard at the next step.
+ */
+export const MESSAGE_GRACE_MS: number = 10_000;
 
 /**
  * Who wrote the message that ended a wait, carried as the signal's `reason`:

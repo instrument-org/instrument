@@ -1,8 +1,8 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** "8:00 AM", in this computer's own time. */
-export function clockTime(at: number): string {
-  return new Date(at).toLocaleTimeString("en-US", {
+/** "8:00 AM", or "08:00" where the region writes it so, in this computer's own time. */
+export function clockTime(at: number, locale: string): string {
+  return new Date(at).toLocaleTimeString(locale, {
     hour: "numeric",
     minute: "2-digit",
   });
@@ -32,6 +32,7 @@ export function daysAhead(at: number, now: number): number {
 export function dayWords(
   at: number,
   now: number,
+  locale: string,
   { inSentence = false }: { inSentence?: boolean } = {},
 ): string {
   const days = daysAhead(at, now);
@@ -40,9 +41,9 @@ export function dayWords(
     return inSentence ? near.toLowerCase() : near;
   }
   if (Math.abs(days) < 7) {
-    return new Date(at).toLocaleDateString("en-US", { weekday: "long" });
+    return new Date(at).toLocaleDateString(locale, { weekday: "long" });
   }
-  return new Date(at).toLocaleDateString("en-US", {
+  return new Date(at).toLocaleDateString(locale, {
     day: "numeric",
     month: "short",
     weekday: "short",
@@ -56,7 +57,8 @@ export function dayWords(
 export function runTimeWords(
   at: number,
   now: number,
+  locale: string,
   { inSentence = false }: { inSentence?: boolean } = {},
 ): string {
-  return `${dayWords(at, now, { inSentence })} at ${clockTime(at)}`;
+  return `${dayWords(at, now, locale, { inSentence })} at ${clockTime(at, locale)}`;
 }

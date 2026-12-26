@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
-  getComputerFileUrl,
+  getComputerFileAddress,
   hostPathOfComputerFileUrl,
   resolveComputerFileBase,
 } from "./computer-file-url";
@@ -20,7 +20,7 @@ beforeAll(async () => {
   await resolveComputerFileBase();
 });
 
-describe("getComputerFileUrl", () => {
+describe("getComputerFileAddress", () => {
   it.each([
     ["/Users/sam/notes.txt", "instrument-file://token/Users/sam/notes.txt"],
     // A backslash is a character a name can hold on a Mac or Linux.
@@ -30,13 +30,13 @@ describe("getComputerFileUrl", () => {
       "instrument-file://token/C%3A/Users/sam/notes.txt",
     ],
   ])("addresses %s at %s", (hostPath, url) => {
-    expect(getComputerFileUrl({ hostPath })).toBe(url);
+    expect(getComputerFileAddress(hostPath)).toBe(url);
   });
 
   it.each(["/Users/sam/a\\b.txt", "C:\\Users\\sam\\notes.txt"])(
     "reads %s back off its URL",
     (hostPath) => {
-      expect(hostPathOfComputerFileUrl(getComputerFileUrl({ hostPath }))).toBe(
+      expect(hostPathOfComputerFileUrl(getComputerFileAddress(hostPath))).toBe(
         hostPath,
       );
     },

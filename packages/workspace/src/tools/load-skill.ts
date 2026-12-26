@@ -1,3 +1,4 @@
+import { cutNote } from "../lib/cut-note";
 import { APP_NAME, APP_NAME_SLUG, withoutUnseen } from "@instrument-org/shared";
 import nodeIgnore from "ignore";
 import ms from "ms";
@@ -30,7 +31,6 @@ import { getSkillRuntime } from "../lib/skill-runtime";
 import { chatSkills } from "../lib/chat/chat-skills";
 import {
   BUNDLED_SOURCE_IDS,
-  FILE_LIST_LIMIT,
   listSkillFiles,
   resolveSkillName,
   SKILL_CONTENT_LIMIT,
@@ -207,7 +207,11 @@ const loadSkillCapability = defineCapability({
           ].join("\n");
 
           const truncationNote = output.truncated
-            ? `\nNote: file list truncated at ${FILE_LIST_LIMIT} entries.`
+            ? `\n${cutNote({
+                rest: `\`find "${skill}/" -type f\` lists them all.`,
+                shown: output.files.length,
+                what: "files",
+              })}`
             : "";
 
           fileSection = `\n\n${fileSectionText} Its files, in its folder:\n\n${fileListXml}${truncationNote}`;

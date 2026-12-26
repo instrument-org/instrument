@@ -1,6 +1,6 @@
 # Whether a page off screen still takes the keyboard
 
-**Status:** open · **Check after:** 2026-12-24, on every computer running a beta: this Mac, the MacBook and the Windows PC · **Last checked:** 2026-12-17
+**Status:** open · **Check after:** 2027-01-02, after two weeks on 3.1.6 or later on this Mac, the MacBook and the Windows PC · **Last checked:** 2026-12-24, on this Mac only
 
 ## What we're waiting to learn
 
@@ -39,3 +39,5 @@ The `window.webContents.focus()` calls ahead of `commandWindow` in the chords of
 The MacBook's main logs (2026-11-24 to 2026-12-08, 1,134 takes and 52 chords, nine `shown=false`) have one real case. Six came as a page parked or closed. The other three are 2026-11-29 at 16:32 on 2.1.0-beta.12: a task was driving a parked music.youtube.com tab with `agent press` (`tab=parked`), and the person's keys reached that page off screen for about 45 seconds, with three `tab chord from page ... shown=false` from it. That build had a57344d7b, which made the focus guard track a page the person holds, but not e6a0eb391 or b37b27a51, which fixed where that claim is seeded and recorded and were checked on the macOS test VM with an agent press on a hidden page; none of the three computers shows a case after 2026-11-29. The Windows PC's logs (2026-10-24 to 2026-12-09) have seven takes and none off screen. Kept open to confirm on all three computers that nothing like it comes back on builds since 2.1.0-beta.14: any `shown=false` line after an `agent press` on a parked tab is this case.
 
 2026-12-17, the Mac Studio's main log from 2026-12-09 (builds 3.0.7 on): 2,528 takes, seven `shown=false`. Five came within milliseconds of that page changing slots or closing. Two are real: on 2026-12-10 a page out of sight for at least 15 minutes, which no agent had driven, took the keyboard and heard a key of the person's 170 ms later; on 2026-12-14 one took it 21 seconds after an agent's press there. Tab reproduces the first: from a new tab, the seventeenth press landed in an awake page behind it, and 60 presses never do with parked pages out of the Tab order. The two hand-backs stay in until builds with that fix show no such line.
+
+2026-12-24, the Mac Studio, a week on the build with the Tab fix (3.1.6 on): 1,829 takes, two `shown=false`, both within 126 ms of that page closing. 82 tab chords, none `shown=false`. No key went to a page no slot shows, and none was passed on from a page off screen.

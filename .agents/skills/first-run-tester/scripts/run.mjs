@@ -80,6 +80,12 @@ const SANDBOX = path.join(WORK, "sandbox");
 // The stand-in home, seeded afresh from homes/<name>/ on each boot.
 const HOME_NAME = flag("--home", SCENARIO === "new" ? "first-launch" : SCENARIO);
 const SANDBOX_HOME = path.join(SANDBOX, "home", HOME_NAME);
+// The folders every Mac's home has. Made on each boot, since git keeps no
+// empty folder and so the seeds hold only those with a file in them.
+const HOME_FOLDERS = ["Desktop", "Documents", "Downloads", "Movies", "Music", "Pictures", "Public"];
+// The skills the app comes with, from the checkout itself: a worktree's env
+// copy can name a checkout elsewhere, which the profile keeps the app out of.
+const REGISTRY = path.join(CHECKOUT, "registry");
 const RUNS = path.join(WORK, "runs");
 // The same home and temp folder for every studio-drive command, so each one
 // finds the instance record and the cache the boot made under them.
@@ -184,8 +190,22 @@ function preflight() {
   return checks;
 }
 
+/** Refuses a checkout with no built-in skills, which the app would run without and say nothing. */
+function requireSkills() {
+  const skills = path.join(REGISTRY, "skills");
+  const found = existsSync(skills)
+    ? readdirSync(skills).filter((name) => existsSync(path.join(skills, name, "SKILL.md")))
+    : [];
+  if (found.length === 0) {
+    throw new Error(
+      `No built-in skills in ${skills}, so the app would run without them. Fill it first: git -C ${JSON.stringify(CHECKOUT)} submodule update --init registry`,
+    );
+  }
+}
+
 async function boot() {
   preflight();
+  requireSkills();
   const api = flag("--api");
   const account = flag("--account");
   mkdirSync(path.join(SANDBOX, "tmp"), { recursive: true });
@@ -202,6 +222,9 @@ async function boot() {
     }
     rmSync(SANDBOX_HOME, { force: true, recursive: true });
     cpSync(seed, SANDBOX_HOME, { recursive: true });
+  }
+  for (const folder of HOME_FOLDERS) {
+    mkdirSync(path.join(SANDBOX_HOME, folder), { recursive: true });
   }
   // The app reads the account from inside the sandbox, the only place it may.
   const accountCopy = path.join(SANDBOX, "operator", "account.json");
@@ -243,6 +266,8 @@ async function boot() {
         // test notification counts as clicked, since the tester cannot reach
         // a real one (the guard records it instead of posting it).
         INSTRUMENT_NOTIFICATION_ANSWER: "clicked",
+        // Over whatever the checkout's .env files name.
+        MAIN_VITE_APP_REGISTRY_DIR_PATH: REGISTRY,
         // Chromium cannot start its own helper sandbox inside this profile,
         // so its helpers run under the profile alone (electron-vite reads it).
         NO_SANDBOX: "1",

@@ -1,0 +1,20 @@
+{
+  "slug": "mlgw",
+  "name": "MLGW",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your utility bills and usage",
+  "description": "MLGW is an electric, gas, and water utility in Memphis, Tennessee. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to mlgw.org in Instrument's browser.",
+  "domain": "mlgw.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://mymlgw.mlgw.org",
+  "signIn": "https://mymlgw.mlgw.org/",
+  "category": "home",
+  "aliases": ["memphis light gas and water", "memphis light"],
+  "tier": "listed",
+  "examples": [
+    "When is my utility bill due?",
+    "How much energy did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

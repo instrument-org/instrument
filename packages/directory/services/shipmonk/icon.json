@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.shipmonk.com/wp-content/uploads/2025/01/cropped-shipmonk-symbol-green-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "66aa7a380e1e071628adcb8d1d3c20ea9d956c23d7009d05e0a720eb55cb6762",
+    "ink": {
+      "height": 0.969,
+      "light": 1,
+      "solidity": 0.581,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0.016
+    }
+  }
+}

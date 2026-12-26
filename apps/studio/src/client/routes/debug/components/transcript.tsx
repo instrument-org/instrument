@@ -363,7 +363,7 @@ function taskRecordsAt({
         start: at,
         task,
       });
-      const step = latestStepIn(messages);
+      const step = latestStepIn(messages, task.title);
       const createdAt = messages[0]?.metadata.createdAt ?? startedAt;
       records.push({
         ...known,

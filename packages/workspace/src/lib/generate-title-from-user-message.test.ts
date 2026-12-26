@@ -15,7 +15,7 @@ import {
   namesNothing,
   withoutUnaskedYears,
 } from "./generate-title-from-user-message";
-import { TASK_NAME_MAX_OUTPUT_TOKENS } from "./llm-token-limits";
+import { SHORT_ANSWER_MAX_OUTPUT_TOKENS } from "./llm-token-limits";
 import { getWorkspaceConfig } from "./workspace-config";
 import { installReporter } from "./reporter";
 
@@ -175,7 +175,7 @@ describe("generateTitleFromUserMessage", () => {
     expect(result.isOk()).toBe(true);
     expect(mockLanguageModel.doGenerateCalls).toHaveLength(1);
     expect(mockLanguageModel.doGenerateCalls[0]?.maxOutputTokens).toBe(
-      TASK_NAME_MAX_OUTPUT_TOKENS,
+      SHORT_ANSWER_MAX_OUTPUT_TOKENS,
     );
   });
 
@@ -231,7 +231,7 @@ describe("generateTitleFromUserMessage", () => {
     const { generate } = setupTest("", {
       captureException,
       finishReason: "length",
-      reasoningTokens: TASK_NAME_MAX_OUTPUT_TOKENS,
+      reasoningTokens: SHORT_ANSWER_MAX_OUTPUT_TOKENS,
     });
 
     const result = await generate();

@@ -20,9 +20,14 @@ import {
 } from "../lib/apps/guide-hand-off";
 import { ampersandUse } from "../lib/background-ampersand";
 import { disksAfterFailure } from "../lib/chat-disk-space";
+import { appWaitLines } from "../model-text/notes/app-wait-line";
+import { appBesideLines } from "../model-text/notes/app-beside-line";
+import { withAppBesides } from "../lib/apps/kept-files";
 import { connectionDropLine } from "../model-text/notes/connection-drop-line";
+import { hiddenErrorLines } from "../model-text/notes/hidden-error-model-text";
 import { UNSHOWN_REFUSALS_LEAD } from "../model-text/notes/unshown-refusals-model-text";
 import { diskSpaceLine } from "../model-text/notes/disk-space-model-text";
+import { AppWaitSchema } from "../schemas/app-wait";
 import { ConnectionDropSchema } from "../schemas/connection-drop";
 import { DiskSpaceSchema } from "../schemas/disk-space";
 import {
@@ -82,6 +87,10 @@ import {
   withCommandRuns,
 } from "../lib/shell-commands/command-runs";
 import {
+  hiddenErrors,
+  HiddenErrorSchema,
+} from "../lib/shell-commands/hidden-errors";
+import {
   type HandOff,
   HandOffSchema,
   withHandOffs,
@@ -114,9 +123,11 @@ import { workDir, writeOwnWorkFile } from "../lib/work-dir";
 import {
   interruptedByUser,
   interruptibleWait,
+  MESSAGE_GRACE_MS,
   type WaitInterrupt,
 } from "../lib/wait-interrupts";
 import { awakeMs } from "../lib/awake-clock";
+import { appWaitsSince } from "../lib/apps/app-pace";
 import { dropsBetween } from "../lib/connection-drops";
 
 /**
@@ -156,13 +167,6 @@ function formatBytes(bytes: number) {
   }
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
-
-/**
- * How long a command a message interrupted still gets to finish on its own
- * before it moves to the background. Long enough for an `fg` the same message
- * ended to answer for itself, rather than being promoted as a second process.
- */
-const MESSAGE_GRACE_MS = 1000;
 
 /**
  * Resolves with the run's outcome, with `"still-running"` once `yieldMs` has
@@ -277,6 +281,8 @@ const bashOutputSchema = z.object({
    * non-zero ran, so the failure reads as the connection's.
    */
   connectionDrops: z.array(ConnectionDropSchema).optional(),
+  /** The app calls that waited before they were sent while the command ran. */
+  appWaits: z.array(AppWaitSchema).optional(),
   /** Absent when the command was still running when the call returned. */
   exitCode: z.number().optional(),
   /** The cards the call's commands raised for the person to answer, by their ids. */
@@ -299,6 +305,19 @@ const bashOutputSchema = z.object({
    * not show, as after `2>/dev/null` or a pipe.
    */
   unshownRefusals: z.array(z.string()).optional(),
+  /**
+   * The call's other commands that failed where its output does not show
+   * their error, and how many more failed past those.
+   */
+  hiddenErrors: z
+    .object({ failed: z.array(HiddenErrorSchema), more: z.number().int() })
+    .optional(),
+  /**
+   * What the call's apps sent besides the data they answered with, where its
+   * output does not show it: files saved here, and words beside a structured
+   * result.
+   */
+  appBesides: z.array(z.string()).optional(),
   /**
    * The call's agent-browser commands that failed where its output does not
    * show their error, and how many more failed past those.
@@ -571,6 +590,7 @@ const bashCapability = defineCapability({
         const handOffs: HandOff[] = [];
         const asks: string[] = [];
         const appGuides: RecordedAppGuide[] = [];
+        const appBesides: string[] = [];
         const commandRuns = new CommandRuns();
         const windowPictures: WindowPictures = {};
         let stderr = "";
@@ -596,13 +616,15 @@ const bashCapability = defineCapability({
                 withHandOffs(handOffs, () =>
                   withRaisedAsks(asks, () =>
                     withAppGuideHandOffs(appGuides, () =>
-                      withBrowserFollowUp(browserFollowUp, () =>
-                        withWindowPictures(windowPictures, () =>
-                          bash.exec(input.command, {
-                            joinOutput: true,
-                            signal: runSignal,
-                            spillTo,
-                          }),
+                      withAppBesides(appBesides, () =>
+                        withBrowserFollowUp(browserFollowUp, () =>
+                          withWindowPictures(windowPictures, () =>
+                            bash.exec(input.command, {
+                              joinOutput: true,
+                              signal: runSignal,
+                              spillTo,
+                            }),
+                          ),
                         ),
                       ),
                     ),
@@ -700,7 +722,12 @@ const bashCapability = defineCapability({
           interrupt.signal,
         );
         if (outcome === "interrupted") {
-          outcome = await raceYield(handle.completion, MESSAGE_GRACE_MS);
+          const windowLeftMs = () =>
+            Math.max(0, yieldMs - (performance.now() - startedAt));
+          outcome = await raceYield(
+            handle.completion,
+            Math.min(MESSAGE_GRACE_MS, windowLeftMs()),
+          );
           if (outcome === "still-running") {
             const promoted = promoteBackgroundProcess({
               handle,
@@ -716,10 +743,7 @@ const bashCapability = defineCapability({
             // One that cannot move to the background (the cap, a closing
             // session) stays in the foreground for the rest of its window, as if
             // no message had come.
-            outcome = await raceYield(
-              handle.completion,
-              Math.max(0, yieldMs - (performance.now() - startedAt)),
-            );
+            outcome = await raceYield(handle.completion, windowLeftMs());
           }
         }
         const durationMs = awakeMs(startedOnClock, Date.now());
@@ -772,6 +796,7 @@ const bashCapability = defineCapability({
         const unshownRefusals = [
           ...new Set(commandRuns.rows().flatMap((row) => row.refused ?? [])),
         ].filter((refusal) => !outcome.output.includes(refusal));
+        const hidden = hiddenErrors(commandRuns.rows(), outcome.output);
         const [pageAfter, tabPlace] = await Promise.all([
           browserFollowUp.take(signal),
           browserFollowUp.takePlace(signal),
@@ -816,6 +841,10 @@ const bashCapability = defineCapability({
           outcome.exitCode === 0
             ? []
             : dropsBetween(startedOnClock, Date.now());
+        const appWaits = appWaitsSince(sessionId, startedOnClock);
+        const unshownBesides = [...new Set(appBesides)].filter(
+          (line) => !outcome.output.includes(line),
+        );
 
         return ok({
           ...(guidesShown.length > 0 ? { appGuides: guidesShown } : {}),
@@ -826,6 +855,8 @@ const bashCapability = defineCapability({
           commands,
           ...(diskSpace.length > 0 ? { diskSpace } : {}),
           ...(connectionDrops.length > 0 ? { connectionDrops } : {}),
+          ...(appWaits.length > 0 ? { appWaits } : {}),
+          ...(unshownBesides.length > 0 ? { appBesides: unshownBesides } : {}),
           durationMs,
           exitCode: outcome.exitCode,
           ...(handOffs.length > 0 ? { handOffs } : {}),
@@ -838,6 +869,7 @@ const bashCapability = defineCapability({
           ...ran(),
           ...(outcome.exitCode !== 0 && stderr ? { stderr } : {}),
           ...(unshownRefusals.length > 0 ? { unshownRefusals } : {}),
+          ...(hidden.failed.length > 0 ? { hiddenErrors: hidden } : {}),
           ...(screenshot ? { screenshot } : {}),
           spillFilePath,
           ...(spilled ? { spilled } : {}),
@@ -999,6 +1031,9 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       ...(output.unshownRefusals
         ? ["", UNSHOWN_REFUSALS_LEAD, ...output.unshownRefusals]
         : []),
+      ...(output.hiddenErrors
+        ? ["", ...hiddenErrorLines(output.hiddenErrors)]
+        : []),
       ...(failures
         ? [
             "",
@@ -1017,6 +1052,8 @@ function bashOutputText(output: z.output<typeof bashOutputSchema>): {
       ...(output.connectionDrops
         ? ["", connectionDropLine(output.connectionDrops)]
         : []),
+      ...(output.appBesides ? ["", ...appBesideLines(output.appBesides)] : []),
+      ...(output.appWaits ? ["", ...appWaitLines(output.appWaits)] : []),
     ];
     // Ahead of the page, since whether the user sees it is what a reply
     // about it turns on.

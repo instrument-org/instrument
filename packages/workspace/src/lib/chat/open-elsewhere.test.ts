@@ -32,6 +32,7 @@ import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { prepareModelMessages } from "../prepare-model-messages";
 import { forgetChatFolders } from "../record-folders";
+import { type ChatRecords, chatRecords } from "../records/chat-records";
 import { DEVICE_B } from "../records/test-records";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { askTurnStopElsewhere, turnElsewhere } from "./turns-elsewhere";
@@ -260,6 +261,85 @@ describe("a message sent here", () => {
   });
 });
 
+describe("a turn asked of that computer", () => {
+  /** A turn here for another message, over. */
+  async function finishesHere() {
+    const after = StoreId.newMessageId();
+    for (const written of [
+      await ChatWrites.saveMessageWithParts(
+        {
+          id: after,
+          metadata: { createdAt: new Date(), sessionId },
+          parts: [],
+          role: "user",
+        },
+        chatId,
+      ),
+      await ChatWrites.turnBegan(chatId, sessionId, { after }),
+      await ChatWrites.saveMessageWithParts(
+        {
+          id: StoreId.newMessageId(),
+          metadata: {
+            createdAt: new Date(),
+            finishReason: "stop",
+            finishedAt: new Date(),
+            modelId: "m",
+            providerId: "p",
+            sessionId,
+          },
+          parts: [],
+          role: "assistant",
+        },
+        chatId,
+      ),
+      await ChatWrites.turnEnded(chatId, sessionId, "finished"),
+    ]) {
+      written._unsafeUnwrap();
+    }
+  }
+  const askedOfStudio = async () => {
+    await studioIs("awake");
+    await studioBegins(chatId, sessionId, "order-shelves");
+    await sends();
+    await studioFinishes(chatId, sessionId);
+    const [asked] = (
+      await ChatReads.deviceAsks({ chatId, sessionId })
+    )._unsafeUnwrap();
+    if (!asked) {
+      throw new Error("The message was not asked of the other computer");
+    }
+    return asked.ask.id;
+  };
+
+  it("is not waited for once the chat has gone on here", async () => {
+    await askedOfStudio();
+    expect(await turnElsewhere(chatId)).toMatchObject({ status: "waiting" });
+
+    await finishesHere();
+
+    expect(await turnElsewhere(chatId)).toBeUndefined();
+  });
+
+  it("is not running there, as far as the chat goes, once it has gone on here", async () => {
+    const ask = await askedOfStudio();
+    await asStudio(chatId, async (records) => {
+      await records.deviceAnswer(chatId, sessionId, { ask, result: "taken" });
+      const after = StoreId.newMessageId();
+      await records.appendMessage(chatId, {
+        id: after,
+        metadata: { createdAt: new Date(), sessionId, turnAsk: ask },
+        role: "user",
+      });
+      await records.turnBegan(chatId, sessionId, { after });
+    });
+    expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
+
+    await finishesHere();
+
+    expect(await turnElsewhere(chatId)).toBeUndefined();
+  });
+});
+
 describe("a turn that computer's app crashed in", () => {
   /** Has the app of the other computer launched since all it wrote. */
   const studioLaunchedSince = () =>
@@ -284,6 +364,19 @@ describe("a turn that computer's app crashed in", () => {
       () => studioBegins(chatId, sessionId, "order-shelves").then(() => {}),
     ],
     ["before any reply", () => studioOpens()],
+    [
+      "with its begin written",
+      () =>
+        asStudio(chatId, async (records) => {
+          const id = StoreId.newMessageId();
+          await records.appendMessage(chatId, {
+            id,
+            metadata: { createdAt: new Date(), sessionId },
+            role: "user",
+          });
+          await records.turnBegan(chatId, sessionId, { after: id });
+        }),
+    ],
   ])("is over once the app is open again, %s", async (_, crashed) => {
     await crashed();
     await studioIs("awake");
@@ -295,6 +388,34 @@ describe("a turn that computer's app crashed in", () => {
 
     expect(startedHere()).toHaveLength(1);
     expect(await asksMade()).toEqual([]);
+  });
+
+  it("runs again there once it replies to the same message since", async () => {
+    const TWO_HOURS = 2 * 60 * 60 * 1000;
+    await studioIs("awake");
+    await asStudio(chatId, (records) =>
+      records.appendMessage(chatId, {
+        id: StoreId.newMessageId(),
+        metadata: { createdAt: new Date(Date.now() - TWO_HOURS), sessionId },
+        role: "user",
+      }),
+    );
+    expect(await turnElsewhere(chatId)).toBeUndefined();
+    await asStudio(chatId, (records) =>
+      records.appendMessage(chatId, {
+        id: StoreId.newMessageId(),
+        metadata: {
+          createdAt: new Date(),
+          finishReason: "tool-calls",
+          finishedAt: new Date(),
+          modelId: "m",
+          providerId: "p",
+          sessionId,
+        },
+        role: "assistant",
+      }),
+    );
+    expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
   });
 
   it("holds no wake here", async () => {
@@ -359,6 +480,143 @@ describe("a turn that computer's app crashed in", () => {
     expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
     await studioLaunchedSince();
     expect(await turnElsewhere(chatId)).toBeUndefined();
+  });
+});
+
+describe("a turn that computer writes the begin and the end of", () => {
+  const createdAt = new Date();
+
+  const opens = async (records: ChatRecords) => {
+    const id = StoreId.newMessageId();
+    await records.appendMessage(chatId, {
+      id,
+      metadata: { createdAt, sessionId },
+      role: "user",
+    });
+    return id;
+  };
+  const replies = (records: ChatRecords, finishReason: "stop" | "tool-calls") =>
+    records.appendMessage(chatId, {
+      id: StoreId.newMessageId(),
+      metadata: {
+        createdAt: new Date(),
+        finishedAt: new Date(),
+        finishReason,
+        modelId: "m",
+        providerId: "p",
+        sessionId,
+      },
+      role: "assistant",
+    });
+  /** What this computer reads of the turn once all that one wrote is here. */
+  const readsHere = async (records: ChatRecords) => {
+    await records.landed(chatId);
+    await chatRecords().catchUp(chatId);
+    return (await turnElsewhere(chatId))?.status;
+  };
+
+  it("runs there until its end arrives, whatever its replies say", async () => {
+    await studioIs("awake");
+    await asStudio(chatId, async (records) => {
+      const after = await opens(records);
+      await records.turnBegan(chatId, sessionId, { after });
+      await replies(records, "stop");
+      expect(await readsHere(records)).toBe("running");
+
+      // Handing its work to a task ends a turn on the calls that did it.
+      await replies(records, "tool-calls");
+      await records.turnEnded(chatId, sessionId, "finished");
+      expect(await readsHere(records)).toBeUndefined();
+
+      // Try again there, on the same message.
+      await records.turnBegan(chatId, sessionId, { after });
+      expect(await readsHere(records)).toBe("running");
+    });
+  });
+
+  it("is over once a crash there is swept, though its launch says nothing", async () => {
+    await studioIs("awake");
+    await asStudio(chatId, async (records) => {
+      const after = await opens(records);
+      await records.turnBegan(chatId, sessionId, { after });
+      expect(await readsHere(records)).toBe("running");
+    });
+    // Opened there again, by the same launch of the app as far as this one knows.
+    await asStudio(chatId, async (records) => {
+      await records.read(chatId);
+    });
+    expect(await turnElsewhere(chatId)).toBeUndefined();
+  });
+
+  it("rests there on its card, as a message sent here starts one here", async () => {
+    await studioIs("awake");
+    await asStudio(chatId, async (records) => {
+      const after = await opens(records);
+      await records.turnBegan(chatId, sessionId, { after });
+      await replies(records, "tool-calls");
+      await records.turnEnded(chatId, sessionId, "card");
+      expect(await readsHere(records)).toBeUndefined();
+    });
+    await sends();
+    expect(startedHere()).toHaveLength(1);
+  });
+});
+
+describe("a turn at rest there on a card it put up", () => {
+  /** The other computer's turn ends on a question, `held` while it goes on. */
+  async function studioAsks({ held = false } = {}) {
+    await asStudio(chatId, async (records) => {
+      const createdAt = new Date();
+      const metadata = { createdAt, sessionId };
+      await records.appendMessage(chatId, {
+        id: StoreId.newMessageId(),
+        metadata,
+        role: "user",
+      });
+      const messageId = StoreId.newMessageId();
+      const partId = StoreId.newPartId();
+      await records.appendMessage(chatId, {
+        id: messageId,
+        metadata: {
+          ...metadata,
+          finishReason: "tool-calls",
+          finishedAt: createdAt,
+          modelId: "m",
+          providerId: "p",
+        },
+        role: "assistant",
+      });
+      await records.ask(chatId, sessionId, {
+        askedAt: createdAt,
+        askers: [{ at: createdAt, partId, sessionId }],
+        device: DEVICE_B,
+        ...(held && { held: true as const }),
+        id: partId,
+        kind: "question",
+        messageId,
+        partId,
+        questions: ["Which shelves?"],
+        stage: { is: "open" },
+      });
+    });
+  }
+
+  it("is not running there, and a message sent here starts a turn here", async () => {
+    await studioIs("awake");
+    await studioAsks();
+
+    expect(await turnElsewhere(chatId)).toBeUndefined();
+    await sends();
+
+    expect(startedHere()).toHaveLength(1);
+    expect(await asksMade()).toEqual([]);
+  });
+
+  it("is running there while the turn that asked goes on", async () => {
+    await studioIs("awake");
+    await studioAsks({ held: true });
+
+    expect(await turnElsewhere(chatId)).toMatchObject({ status: "running" });
   });
 });
 

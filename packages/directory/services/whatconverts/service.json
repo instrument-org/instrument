@@ -1,0 +1,18 @@
+{
+  "slug": "whatconverts",
+  "name": "WhatConverts",
+  "tagline": "Calls, forms, and chats by ad.",
+  "benefit": "see which ads bring in leads",
+  "description": "WhatConverts tracks which marketing brings in each call, form, and chat, for agencies and businesses. Reached on the web: the user signs in to whatconverts.com in Instrument's browser.",
+  "domain": "whatconverts.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.whatconverts.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "Which ads brought in leads this week?",
+    "Which leads became customers?",
+    "How many calls came from Google?"
+  ]
+}

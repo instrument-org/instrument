@@ -1,0 +1,19 @@
+{
+  "slug": "artwork-archive",
+  "name": "Artwork Archive",
+  "tagline": "An inventory for artists and collectors.",
+  "benefit": "look up your artwork, sales, and contacts",
+  "description": "Artwork Archive keeps an art inventory for artists, collectors, and organizations: pieces, locations, contacts, and sales, with a public profile and private rooms for showing work. Reached on the web: the user signs in to artworkarchive.com in Instrument's browser.",
+  "domain": "artworkarchive.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.artworkarchive.com",
+  "signIn": "https://www.artworkarchive.com/logins/sign_in",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Which pieces are still available?",
+    "What did I sell this year?",
+    "Where is each piece right now?"
+  ]
+}

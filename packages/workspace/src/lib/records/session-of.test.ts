@@ -254,5 +254,15 @@ describe("sessionOf", () => {
     );
     expect(resumed).not.toHaveProperty("stoppedBy");
     expect(resumed.updatedAt).toEqual(at(5));
+
+    // Try again begins a turn with no message of its own.
+    const triedAgain = sessionOf(
+      folded(
+        [...task, { t: "turnBegan", seq: 5, at: at(5), turn: messageId(2) }],
+        [],
+        taskSession,
+      ),
+    );
+    expect(triedAgain).not.toHaveProperty("stoppedBy");
   });
 });

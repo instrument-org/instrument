@@ -11,7 +11,7 @@ export type TrayChat = Pick<
 > & {
   /** Where the chat stands (`Chat.latest`), its text cut to its first line. */
   latest?: { at: number; text: string };
-  /** The step the chat's own turn is on, or else its first task at work's, cut to its first line. */
+  /** The step the chat's own turn is on, cut to its first line. `latest` says how its tasks are doing. */
   step?: string;
 };
 
@@ -32,7 +32,7 @@ export function trayChatsOf(chats: readonly Chat[]): TrayChat[] {
     ) {
       return [];
     }
-    const step = chat.ownStep ?? chat.runningTasks[0]?.step;
+    const step = chat.ownStep;
     return [
       {
         id: chat.id,

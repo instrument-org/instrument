@@ -1,0 +1,18 @@
+{
+  "slug": "guesty",
+  "name": "Guesty",
+  "tagline": "Vacation rental management.",
+  "benefit": "check bookings and guest messages",
+  "description": "Guesty is software for short-term rental hosts and managers: reservations, guest messages, listings, and cleaning. Reached on the web: the user signs in to guesty.com in Instrument's browser.",
+  "domain": "guesty.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.guesty.com",
+  "category": "travel",
+  "tier": "listed",
+  "examples": [
+    "Who’s checking in today?",
+    "Which guest messages need a reply?",
+    "Which nights are still open this month?"
+  ]
+}

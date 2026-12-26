@@ -1,0 +1,18 @@
+{
+  "slug": "screencastify",
+  "name": "Screencastify",
+  "tagline": "Screen recordings for lessons and how-tos.",
+  "benefit": "find your screen recordings",
+  "description": "Screencastify records, edits, and shares screen videos in the browser, and is popular with teachers. Reached on the web: the user signs in to screencastify.com in Instrument's browser.",
+  "domain": "screencastify.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.screencastify.com",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Find my last recording",
+    "Who watched my video?",
+    "Write a title and summary for this video"
+  ]
+}

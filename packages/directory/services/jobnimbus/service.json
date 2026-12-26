@@ -1,0 +1,18 @@
+{
+  "slug": "jobnimbus",
+  "name": "JobNimbus",
+  "tagline": "Roofing jobs and leads.",
+  "benefit": "check leads, jobs and payments",
+  "description": "JobNimbus is a CRM for roofing and other contractors: leads, estimates, jobs, photos, and payments. Reached on the web: the user signs in to jobnimbus.com in Instrument's browser.",
+  "domain": "jobnimbus.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.jobnimbus.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which leads need a follow-up?",
+    "Which jobs are in production?",
+    "Which estimates haven’t been signed?"
+  ]
+}

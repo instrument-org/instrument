@@ -1,0 +1,32 @@
+{
+  "slug": "plaid",
+  "name": "Plaid",
+  "tagline": "Bank connections for apps.",
+  "benefit": "check your Plaid usage and connections",
+  "description": "Plaid connects people’s bank accounts to apps. Its MCP server is for developers with a Plaid Dashboard account; people manage their own connections at my.plaid.com.",
+  "domain": "plaid.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Plaid MCP server",
+      "endpoint": "https://api.dashboard.plaid.com/mcp/",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://dashboard.plaid.com",
+  "category": "developer",
+  "tier": "listed",
+  "examples": [
+    "Which connections are failing?",
+    "How many Link sessions converted this week?",
+    "What did we use this month?"
+  ],
+  "docsUrl": "https://plaid.com/docs/resources/mcp/"
+}

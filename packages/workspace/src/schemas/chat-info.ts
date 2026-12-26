@@ -24,6 +24,11 @@ export const ChatInfoSchema = z.object({
   // The model the chat's sessions run on, absent until the composer first
   // sends with one. See chatModelURI.
   modelURI: AIGatewayModelURI.Schema.optional(),
+  /**
+   * The model chosen for the chat on another computer, while `modelURI` is
+   * this computer's default because nothing here runs it.
+   */
+  modelURIElsewhere: AIGatewayModelURI.Schema.optional(),
   title: z.string(),
   updatedAt: z.date(),
 });

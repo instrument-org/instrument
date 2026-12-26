@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.fathomhq.com/content/icons/fathom/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "865fe5b7aa17c11850828300f48fdf27551effdd36e47951ffd8981170533d70",
+    "ink": {
+      "height": 1,
+      "light": 0.178,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

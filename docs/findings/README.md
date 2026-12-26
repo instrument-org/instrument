@@ -19,7 +19,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A fetch that succeeds and returns no content](a-fetch-that-succeeds-and-returns-no-content.md): open.
 - [A file the user asks for gets copied somewhere writable](a-fetched-file-gets-copied-somewhere-writable.md): fixed in 0c256870d, measured below;
 - [A file tab's new page loses what the workspace kept by page](a-file-tabs-new-page-loses-what-was-kept-by-page.md): fixed for the records;
-- [A Mac update fetches the whole asar again](a-mac-update-fetches-the-whole-asar.md): open, measured 2026-11-28 on the arm64 zips of 2.1.0-beta.6, 7, 8 and 10.
+- [A Mac update fetches the whole asar again](a-mac-update-fetches-the-whole-asar.md): the asar's part fixed in the build, checked 2026-12-26 on the released arm64 zips of 3.1.15 to 3.1.17: compressing it one packed file at a time takes an upda...
 - [A part the store took is not a record yet](a-part-the-store-took-is-not-a-record-yet.md): closed 2026-10-15.
 - [A refused show leaves a page with no tab as a hidden tab](a-refused-show-leaves-a-tabless-page-a-hidden-tab.md): fixed, checked 2026-12-14.
 - [A reply that arrives twice](a-reply-that-arrives-twice.md): fixed in f35744340, checked 2026-10-02.
@@ -27,9 +27,11 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A script's python at a first launch is not the shell's](a-scripts-python-at-a-first-launch-is-not-the-shells.md): open.
 - [A sleeping Mac answers in dark wakes, late and with no promise](a-sleeping-mac-answers-in-dark-wakes.md): working as the platform designs it, researched and observed 2026-11-12.
 - [A stalled disk parks whatever reads it, the app and a test run alike](a-stalled-disk-parks-the-whole-test-run.md): the app path is bounded;
+- [A stuck shell worker stops every chat's commands](a-stuck-shell-worker-stops-every-chats-commands.md): fixed for any cause, checked 2026-12-24 in the app on macOS: a shell that stops answering for a minute is replaced.
 - [A task cannot look at what it drew](a-task-cannot-look-at-what-it-drew.md): harness gap fixed in 95af4cfc3 (`hasNoWindow`;
 - [A copier started from Terminal or SSH cannot ask iCloud to download](a-terminal-launched-copier-cannot-ask-icloud-to-download.md): open, affects testing only.
 - [A thumbnail request nobody wants is still drawn](a-thumbnail-request-nobody-wants-is-still-drawn.md): contained, checked 2026-10-27.
+- [A utility process with one inherited stream crashes main on Windows](a-utility-process-with-one-inherited-stream-crashes-windows.md): fixed for the workspace host, which ignores stdout and pipes stderr.
 - [A context or prop value the React Compiler cannot keep renders everything that reads it](a-value-the-react-compiler-cannot-keep.md): open, recorded 2026-12-19.
 - [A window stuck above other apps that macOS reports as normal](a-window-stuck-above-other-apps.md): open, seen twice, on 2.1.0-beta.22 (macOS 27.0) and 3.0.10-beta.0 (macOS 27.0.1, 2026-12-10), and not reproduced.
 - [Acting on another device through file sync: claims, at most once, and what it means for sends to other computers](acting-on-another-device-through-file-sync.md): research.
@@ -62,6 +64,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [A ChatGPT account cannot generate images, so a plan-only user has no image tool](chatgpt-account-cannot-generate-images.md): known, by design upstream.
 - [OpenAI models cite our search results in ChatGPT's private-use encoding, and the fix costs more than the bug](chatgpt-citation-markers-in-model-output.md): known, deliberately not fixed.
 - [A ChatGPT account's default thinking level is its own](chatgpt-default-reasoning-level-differs-by-account.md): working as designed, measured 2026-12-16 on 3.1.3;
+- [The Claude Agent SDK is going to refuse the history a Claude account chat replays](claude-agent-sdk-will-refuse-assistant-history.md): contained, checked 2026-12-23 against Agent SDK 0.3.354, which we pin, and 0.3.357.
 - [The tab groups introduction shows over setup's notifications step](coach-marks-show-over-setup.md): resolved: the window counts a page setup holds on screen as setup being up, and the introduction waits under setup.
 - [Command-drag never drops in Electron on the Mac](command-drag-never-drops-in-electron-on-mac.md)
 - [Connector authentication: technical notes](connector-authentication-technical-notes.md): reference, partly overtaken.
@@ -132,6 +135,7 @@ Each entry is the finding's title and the opening of its own `Status:` line.
 - [Token cost per task: where it goes and what would move it](token-cost-per-task-baseline.md): record of one baseline, measured 2026-09-24 over one developer's local task history.
 - [Tool errors that invite repair loops](tool-errors-that-invite-repair-loops.md): fixed, checked 2026-10-02.
 - [The transcript column jumps while a turn runs](transcript-column-jumps-while-a-turn-runs.md): still open, instrumented but not diagnosed, checked 2026-10-02.
+- [Two development runs on one user data folder can drop each other's newest records](two-development-runs-share-a-local-copy.md): open, development builds only, checked 2026-12-24.
 - [Typed text landed reversed in a search box](typed-text-landed-reversed-in-a-search-box.md): open, seen once (a chat on 2026-12-10), checked 2026-12-16 across every chat on one Mac.
 - [TypeScript 7 (tsgo): why we ran a dual TypeScript setup](typescript-7-native-preview-dual-package.md): resolved, checked 2026-10-15.
 - [A macOS update check un-stages the build it just confirmed](update-check-un-stages-the-macos-build.md): resolved in `create-app-updater.ts` (a check downloads only when nothing is staged) and `update.ts` (on macOS a download is reported only once Squirrel.Mac h...

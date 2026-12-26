@@ -1,0 +1,20 @@
+{
+  "slug": "pedernales-electric",
+  "name": "Pedernales Electric Cooperative",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your electric bills and usage",
+  "description": "Pedernales Electric Cooperative is an electric cooperative in Texas. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to pec.smarthub.coop in Instrument's browser.",
+  "domain": "mypec.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://pec.smarthub.coop",
+  "signIn": "https://pec.smarthub.coop/ui/",
+  "category": "home",
+  "aliases": ["pedernales electric"],
+  "tier": "listed",
+  "examples": [
+    "When is my electric bill due?",
+    "How much electricity did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

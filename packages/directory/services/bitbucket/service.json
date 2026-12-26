@@ -1,0 +1,19 @@
+{
+  "slug": "bitbucket",
+  "name": "Bitbucket",
+  "tagline": "Repositories and pull requests.",
+  "benefit": "check pull requests waiting on you",
+  "description": "Atlassian's code hosting: workspaces, repositories, and pull requests. Signs in with an Atlassian account. Reached on the web: the user signs in to bitbucket.org in Instrument's browser.",
+  "domain": "bitbucket.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://bitbucket.org/account/workspaces/",
+  "category": "developer",
+  "family": "atlassian",
+  "tier": "listed",
+  "examples": [
+    "Which pull requests are waiting on me?",
+    "What was merged this week?",
+    "Which of my pull requests are open?"
+  ]
+}

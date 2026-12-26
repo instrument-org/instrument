@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://www.tawk.to/apple-icon.png?apple-icon.2cb02985.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.781,
+      "light": 0.969,
+      "solidity": 0.461,
+      "width": 0.75,
+      "x": 0.125,
+      "y": 0.109
+    },
+    "digest": "370eb369ef6c41116794b77b4a237dd2dd34260440d345dcb873f903149ff6ed",
+    "ink": {
+      "height": 1,
+      "light": 0.999,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

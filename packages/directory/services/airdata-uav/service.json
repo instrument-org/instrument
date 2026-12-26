@@ -1,0 +1,18 @@
+{
+  "slug": "airdata-uav",
+  "name": "AirData UAV",
+  "tagline": "Drone flight logs.",
+  "benefit": "check your flights and batteries",
+  "description": "AirData UAV stores and analyzes drone flights: logs, batteries, maintenance, and alerts. Reached on the web: the user signs in to airdata.com in Instrument's browser.",
+  "domain": "airdata.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.airdata.com",
+  "category": "data",
+  "tier": "listed",
+  "examples": [
+    "How did my last flight go?",
+    "Which batteries are wearing out?",
+    "How many hours have I flown this year?"
+  ]
+}

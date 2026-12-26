@@ -1,0 +1,18 @@
+{
+  "slug": "planet-express",
+  "name": "Planet Express",
+  "tagline": "A US address that forwards packages.",
+  "benefit": "check your packages and shipments",
+  "description": "Planet Express gives people outside the US an address for US stores, then combines and forwards their packages. Reached on the web: the user signs in to planetexpress.com in Instrument's browser.",
+  "domain": "planetexpress.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.planetexpress.com",
+  "category": "shopping",
+  "tier": "listed",
+  "examples": [
+    "Which packages have arrived?",
+    "What would it cost to ship them together?",
+    "Where is my shipment?"
+  ]
+}

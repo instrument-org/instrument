@@ -1,3 +1,4 @@
+import { useShownSince } from "@/client/hooks/use-shown-since";
 import { MARKDOWN_EXTENSIONS as MARKDOWN } from "@instrument-org/shared";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
 import { cn } from "@/client/lib/utils";
@@ -14,6 +15,7 @@ import {
 import { FileTextIcon } from "@phosphor-icons/react/FileText";
 import { GlobeIcon } from "@phosphor-icons/react/Globe";
 import { ImageIcon } from "@phosphor-icons/react/Image";
+import { omit } from "radashi";
 import {
   use,
   useEffect,
@@ -35,6 +37,7 @@ import { useTheme } from "../theme-provider";
 import { LivePage } from "./live-page";
 import { type TranscriptSurface, TranscriptSurfaceContext } from "./surface";
 import { useDrivenPage, useTranscriptHostPaths } from "./transcript-data";
+import { useShownPage } from "./use-page-picture";
 
 /** The files whose words a card shows as they read rather than as typed. */
 const MARKDOWN_EXTENSIONS = new Set(MARKDOWN);
@@ -63,9 +66,16 @@ export function WorkCardView({
 }) {
   const surface = use(TranscriptSurfaceContext);
   const places = useTranscriptHostPaths(workCardPaths(card));
-  const drivenPage = useDrivenPage(
+  const newestPage = useDrivenPage(
     card.kind === "page" ? sessionId : undefined,
   );
+  // Its picture, name and icon are all of one page; only the load line is the
+  // newest page's.
+  const shown = useShownPage(newestPage && omit(newestPage, ["loadStage"]));
+  const drivenPage = shown && {
+    ...shown.page,
+    loadStage: newestPage?.loadStage,
+  };
   const face = workCardFace(card, {
     ...(drivenPage && { drivenPage }),
     places,
@@ -82,6 +92,7 @@ export function WorkCardView({
         {viewOf(face, {
           drivenPage,
           PagePicture: surface?.PagePicture,
+          picture: shown?.picture,
           sessionId,
         })}
       </div>
@@ -138,6 +149,8 @@ export function WorkCardView({
 interface ViewContext {
   drivenPage: ReturnType<typeof useDrivenPage>;
   PagePicture: TranscriptSurface["PagePicture"] | undefined;
+  /** The picture of `drivenPage`, once there is one. */
+  picture: string | undefined;
   sessionId: StoreId.Session;
 }
 
@@ -186,12 +199,18 @@ const VIEWS: {
   "images/pictures": (face) => (
     <PictureRow newest={face.newest} strip={face.strip} />
   ),
-  "page/picture": (face, { drivenPage, PagePicture, sessionId }) => (
+  "page/picture": (face, { drivenPage, PagePicture, picture, sessionId }) => (
     <PageView
       // Until the page can be read, a call still going is bringing it up.
       loadStage={drivenPage?.loadStage ?? (face.isGoing ? "waiting" : "idle")}
     >
-      {PagePicture && <PagePicture sessionId={sessionId} />}
+      {PagePicture && (
+        <PagePicture
+          page={drivenPage?.url}
+          picture={picture}
+          sessionId={sessionId}
+        />
+      )}
     </PageView>
   ),
 };
@@ -339,11 +358,12 @@ function FilePicture({
   picture: WorkCardPicture;
 }) {
   const { resolvedTheme } = useTheme();
+  const since = useShownSince();
   const src = getComputerThumbnailUrl({
     hostPath: place,
     size: 1024,
     theme: resolvedTheme,
-    ...(version !== undefined && { version }),
+    version: version ?? since,
   });
   const [shown, setShown] = useState<{ place: string; src: string }>();
   useEffect(() => {

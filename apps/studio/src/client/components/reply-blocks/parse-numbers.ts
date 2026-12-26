@@ -44,13 +44,16 @@ const FIGURE =
 // and `− $45` are `−$1,240` and `−$45`.
 const NEGATIVE_SIGN = /^[-−]\s*(?=[$€£¥\d.])/u;
 
-const AMOUNT = String.raw`[-−+~≈]?[$€£¥₹]?\d[\d,]*(?:\.\d+)?(?:%|k|K|M|B|bn)?(?:\s(?:kWh|kW|kg|lb|km|mi|mm|cm|m|h|hr|hrs|min|GB|MB|TB))?`;
+// The escapes are −, ≈, € and ₹, and an en dash in the range below: a raw
+// template keeps the character itself in the built file (`oneByteOutput` in
+// electron.vite.config.ts).
+const AMOUNT = String.raw`[-\u2212+~\u2248]?[$\u20ac£¥\u20b9]?\d[\d,]*(?:\.\d+)?(?:%|k|K|M|B|bn)?(?:\s(?:kWh|kW|kg|lb|km|mi|mm|cm|m|h|hr|hrs|min|GB|MB|TB))?`;
 
 // A figure inside the words written around it, with a unit of its own or
 // none. `about $19,900 a month` is "about", `$19,900` and "a month"; a range
 // (`$14 to $18`) is one figure.
 const FIGURE_IN_WORDS = new RegExp(
-  String.raw`^(?:(?<lead>about|around|roughly|approximately|approx\.?|nearly|almost|just over|just under|over|under|up to|at least|at most|only)\s+)?(?<figure>${AMOUNT}(?:\s?(?:to|–|-)\s?${AMOUNT})?)(?:\s+(?<tail>\p{L}.*))?$`,
+  String.raw`^(?:(?<lead>about|around|roughly|approximately|approx\.?|nearly|almost|just over|just under|over|under|up to|at least|at most|only)\s+)?(?<figure>${AMOUNT}(?:\s?(?:to|\u2013|-)\s?${AMOUNT})?)(?:\s+(?<tail>\p{L}.*))?$`,
   "iu",
 );
 

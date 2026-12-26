@@ -7,6 +7,7 @@ import { appChanged } from "../../src/lib/apps/changed";
 import { type SignInCookieSite } from "../../src/schemas/session/message-data-part";
 import {
   recordConnection,
+  recordHostsAnswered,
   type SignInEnd,
 } from "../../src/lib/apps/connection";
 import { type McpOAuthStore } from "../../src/lib/apps/mcp/oauth-provider";
@@ -16,9 +17,16 @@ import { getWorkspaceConfig } from "../../src/lib/workspace-config";
 import {
   credentialOrigin,
   type OriginBound,
+  type StoredAppKey,
 } from "../../src/lib/apps/origin-bound";
 import { type WorkspaceAppsConfig } from "../../src/types";
+import {
+  otherKeyHosts,
+  sentAppKeys,
+} from "../../src/lib/apps/credential-origin";
+import { appKeySlots } from "../../src/lib/apps/keys";
 import { SIGNED_IN_TOKEN } from "./connected-app";
+import { STAND_IN_KEY } from "./ways-stand-in";
 
 /**
  * Sign-ins for a run that shows the card and has nobody to finish it: the
@@ -66,6 +74,36 @@ export async function endSignIn(
 }
 
 /**
+ * Answers a card's row asking for an app's saved key to go to further
+ * addresses the way the user does in the app: Allow keeps them beside the
+ * key, and Skip leaves the app as it was.
+ */
+export async function answerAddresses(
+  slug: string,
+  hosts: string[],
+  answer: "connected" | "declined",
+  { saveKeys }: { saveKeys: (slug: string, keys: StoredAppKey[]) => void },
+): Promise<void> {
+  if (answer === "connected") {
+    const loaded = await loadApp(slug);
+    if (loaded.isErr()) {
+      throw new Error(`${slug}: ${loaded.error.message}`);
+    }
+    const sent = await sentAppKeys(slug, loaded.value.manifest);
+    saveKeys(
+      slug,
+      sent.map((key) => ({ ...key, hosts: [...(key.hosts ?? []), ...hosts] })),
+    );
+  }
+  await recordHostsAnswered(
+    slug,
+    hosts,
+    answer === "connected" ? "allowed" : "declined",
+  );
+  await appChanged(slug, { event: answer, hosts });
+}
+
+/**
  * Answers an app's sign-in card the way the user does in the app: a sign-in
  * that connected as `account`, or as nobody the sign-in learned, as an MCP
  * server's usually does, or Skip. The connection is recorded and the chats
@@ -77,10 +115,13 @@ export async function answerSignIn(
   {
     account,
     cookieSites,
+    saveKeys,
   }: {
     account?: string;
     /** The other sites that set cookies while the user signed in. */
     cookieSites?: SignInCookieSite[];
+    /** Keeps the key the user pastes, for an app that takes one. */
+    saveKeys?: (slug: string, keys: StoredAppKey[]) => void;
   } = {},
 ): Promise<void> {
   if (answer === "declined") {
@@ -100,6 +141,28 @@ export async function answerSignIn(
       origin: credentialOrigin(manifest),
       value: { access_token: SIGNED_IN_TOKEN, token_type: "Bearer" },
     });
+  }
+  // The key the user pastes goes through the app's own test, as the card's
+  // Save does.
+  if (saveKeys && appKeySlots(manifest).length > 0) {
+    saveKeys(slug, [
+      {
+        hosts: await otherKeyHosts(slug, manifest),
+        origin: credentialOrigin(manifest),
+        value: STAND_IN_KEY,
+      },
+    ]);
+    const report = await runAppTest({
+      signal: AbortSignal.timeout(30_000),
+      slug,
+    });
+    await appChanged(slug, {
+      detail: report.passed
+        ? "the key was tested and works"
+        : report.checks.find((check) => check.status === "fail")?.detail,
+      event: report.passed ? "connected" : "failed",
+    });
+    return;
   }
   // A command line's card gives leave to use the sign-in the command has,
   // which the app then reads from the command itself.

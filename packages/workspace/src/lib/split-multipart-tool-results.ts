@@ -1,7 +1,9 @@
-import type { AIProviderType } from "@instrument-org/shared";
-import type { FilePart, ModelMessage } from "ai";
+import type { FilePart, ModelMessage, TextPart } from "ai";
 
-import { getProviderMetadata } from "@instrument-org/ai-gateway";
+import {
+  type AIGatewayModel,
+  takesMediaInToolResults,
+} from "@instrument-org/ai-gateway";
 
 import { viewToolOutputItem } from "./model-message-parts";
 
@@ -9,19 +11,20 @@ import { viewToolOutputItem } from "./model-message-parts";
  * Move media out of tool results for providers that only take text there.
  *
  * The text stays with the tool result and the media follows as its own user
- * message, which is the shape every provider accepts. Only `tool` messages are
- * rewritten: a provider-executed result rides on an assistant message, and a
- * provider that ran the tool itself can read back what it produced.
+ * message, which is the shape every provider accepts, saying which call each
+ * came from: the message is no one's, and several calls can share it. Only
+ * `tool` messages are rewritten: a provider-executed result rides on an
+ * assistant message, and a provider that ran the tool itself can read back
+ * what it produced.
  */
 export function splitMultipartToolResults({
   messages,
-  provider,
+  model,
 }: {
   messages: ModelMessage[];
-  provider: AIProviderType;
+  model: AIGatewayModel.Type;
 }): ModelMessage[] {
-  const quirks = getProviderMetadata(provider).quirks;
-  if (quirks.supportsMultipartToolResults) {
+  if (takesMediaInToolResults(model)) {
     return messages;
   }
   const result: ModelMessage[] = [];
@@ -32,13 +35,14 @@ export function splitMultipartToolResults({
       continue;
     }
 
-    const media: FilePart[] = [];
+    const moved: (FilePart | TextPart)[] = [];
 
     const content = message.content.map((part) => {
       if (part.type !== "tool-result" || part.output.type !== "content") {
         return part;
       }
       const text: string[] = [];
+      const media: FilePart[] = [];
       for (const item of part.output.value) {
         const view = viewToolOutputItem(item);
         if (view.kind === "text") {
@@ -53,20 +57,29 @@ export function splitMultipartToolResults({
         // Anything else is a reference we cannot carry into a text output, and
         // no tool produces one.
       }
+      if (media.length > 0) {
+        moved.push(
+          {
+            text: `[From the ${part.toolName} result above, not the user: ${text[0] ?? "what it returned"}]`,
+            type: "text",
+          },
+          ...media,
+        );
+      }
       return {
         ...part,
         output: { type: "text" as const, value: text.join("\n") },
       };
     });
 
-    if (media.length === 0) {
+    if (moved.length === 0) {
       // Collapsing a text-only content output to a text output would be a
       // rewrite with nothing to show for it.
       result.push(message);
       continue;
     }
 
-    result.push({ ...message, content }, { content: media, role: "user" });
+    result.push({ ...message, content }, { content: moved, role: "user" });
   }
 
   return result;

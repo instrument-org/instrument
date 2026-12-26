@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -22,21 +22,30 @@ const home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ask-home-")));
 for (const folder of ["Desktop", "Music"]) {
   mkdirSync(path.join(home, folder));
 }
+writeFileSync(path.join(home, "notes.md"), "");
 vi.spyOn(os, "homedir").mockReturnValue(home);
 
-// The folders macOS keeps to their own app, which a look inside as the app
-// is refused.
+// The folders macOS refuses the app.
 const macosPrivate = vi.hoisted(() => new Set<string>());
-// What a look inside a folder waits on, by the folder.
-const looks = vi.hoisted(() => new Map<string, () => Promise<"open">>());
+vi.mock(
+  import("../lib/permissions/account-can-write"),
+  async (importOriginal) => ({
+    ...(await importOriginal()),
+    macosKeepsOut: (folder: string) => macosPrivate.has(folder),
+  }),
+);
+// What a look inside a folder waits on, by the folder, and every folder
+// looked inside, since macOS can show the person a notice for one.
+const looks = vi.hoisted(() => new Map<string, () => Promise<"system">>());
+const lookedInside = vi.hoisted(() => new Set<string>());
 vi.mock(import("../lib/chat/folder-look"), async (importOriginal) => {
   const original = await importOriginal();
   return {
     ...original,
-    listFolder: (folderPath: string) =>
-      macosPrivate.has(folderPath)
-        ? Promise.resolve("system" as const)
-        : (looks.get(folderPath)?.() ?? original.listFolder(folderPath)),
+    listFolder: (folderPath: string) => {
+      lookedInside.add(folderPath);
+      return looks.get(folderPath)?.() ?? original.listFolder(folderPath);
+    },
   };
 });
 
@@ -108,6 +117,10 @@ describe("ask_permission", () => {
       "~/Music/Loops",
       "~",
       "~/notes.md",
+      // Not there, as a folder, a file or something inside one.
+      "~/Invoices",
+      "~/new.md",
+      "~/Invoices/2026/a.pdf",
       "Desktop",
     ]) {
       decided[target] = await ask(chatId, "folder", target);
@@ -135,11 +148,26 @@ describe("ask_permission", () => {
           "state": "asked",
           "target": "~/Desktop",
         },
+        "~/Invoices": {
+          "message": ""~/Invoices" does not exist, so no card can ask for it. List "~" to check the name. For something new, make a folder in "~" with \`mkdir\`, which needs no yes, and work in it.",
+          "state": "refused",
+          "why": "That file or folder doesn’t exist.",
+        },
+        "~/Invoices/2026/a.pdf": {
+          "message": ""~/Invoices" does not exist, so no card can ask for it. List "~" to check the name. For something new, make a folder in "~" with \`mkdir\`, which needs no yes, and work in it.",
+          "state": "refused",
+          "why": "That file or folder doesn’t exist.",
+        },
         "~/Music/Loops": {
           "agentTarget": "~/Music",
           "kind": "folder",
           "state": "asked",
           "target": "~/Music",
+        },
+        "~/new.md": {
+          "message": ""~/new.md" does not exist, so no card can ask for it. List "~" to check the name. For something new, make a folder in "~" with \`mkdir\`, which needs no yes, and work in it.",
+          "state": "refused",
+          "why": "That file or folder doesn’t exist.",
         },
         "~/notes.md": {
           "agentTarget": "~/notes.md",
@@ -252,15 +280,41 @@ describe("ask_permission", () => {
       macosPrivate.add(trash);
       expect(inHome(await ask(chatId, "folder", "~/.Trash"))).toEqual({
         message:
-          "macOS keeps \"~/.Trash\" to its own app: only Full Disk Access opens it, which Instrument never asks for, so no card can. Instrument moves things to the Trash itself, so a command that couldn't isn't helped by asking. Say in a line what you can't do without it.",
+          "macOS keeps \"~/.Trash\" to its own app, so no card can open it. Instrument moves things to the Trash itself, so a command that couldn't isn't helped by asking. Say in a line what you can't do without it.",
         state: "refused",
       });
       expect(await openAsks(chatId)).toEqual([]);
     },
   );
 
-  // Music asks first and macOS guards nothing there, so the app looks inside
-  // for macOS's own refusal before the card goes up.
+  it.runIf(process.platform === "darwin")(
+    "asks for another app's container, which the person can open",
+    async () => {
+      const chatId = await chatNamed("ask-permission-container");
+      const container = path.join(
+        home,
+        "Library/Group Containers/A1B2C3.recipes",
+      );
+      mkdirSync(container, { recursive: true });
+      macosPrivate.add(container);
+      lookedInside.clear();
+      expect(await ask(chatId, "folder", container)).toMatchObject({
+        state: "asked",
+        target: container,
+      });
+      expect([...lookedInside]).toEqual([]);
+    },
+  );
+
+  it("looks inside no folder the person has not allowed", async () => {
+    const chatId = await chatNamed("ask-permission-no-look");
+    lookedInside.clear();
+    expect((await ask(chatId, "folder", "~/Music")).state).toBe("asked");
+    expect([...lookedInside]).toEqual([]);
+  });
+
+  // The person allowed Music, so the app looks inside for macOS's own
+  // refusal, which takes a card of its own.
   describe.runIf(process.platform === "darwin")(
     "while the look inside the folder waits",
     () => {
@@ -275,7 +329,12 @@ describe("ask_permission", () => {
       /** Asks for Music, whose look waits on `answer`, once the look began. */
       async function askWhileLooking(name: string, signal: AbortSignal) {
         const chatId = await chatNamed(name);
-        let answer = (_: "open") => {};
+        await grantFolder({
+          chatId,
+          path: path.join(home, "Music"),
+          source: "card",
+        });
+        let answer = (_: "system") => {};
         let began = () => {};
         const looking = new Promise<void>((resolve) => {
           began = resolve;
@@ -299,7 +358,7 @@ describe("ask_permission", () => {
         await looking;
         return {
           answer: () => {
-            answer("open");
+            answer("system");
           },
           asked,
           chatId,
@@ -318,7 +377,7 @@ describe("ask_permission", () => {
         expect(await openAsks(chatId)).toEqual([]);
       });
 
-      it("puts the card up within the call's limit when the look never answers", async () => {
+      it("answers within the call's limit when the look never does", async () => {
         vi.useFakeTimers({
           toFake: ["setTimeout", "clearTimeout"],
         });
@@ -337,8 +396,8 @@ describe("ask_permission", () => {
           AskPermission.timeoutMs({ chatId, input: MUSIC }) - 1,
         );
         await settled;
-        expect(output).toMatchObject({ kind: "folder", state: "asked" });
-        expect(await openAsks(chatId)).toHaveLength(1);
+        expect(output).toMatchObject({ state: "allowed" });
+        expect(await openAsks(chatId)).toEqual([]);
       });
     },
   );

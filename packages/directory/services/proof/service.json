@@ -1,0 +1,33 @@
+{
+  "slug": "proof",
+  "name": "Proof",
+  "tagline": "Online notarization and signing.",
+  "benefit": "check your notarizations and documents",
+  "description": "Proof, formerly Notarize, notarizes documents online over video and verifies the identity of people who sign.",
+  "domain": "proof.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Proof MCP server",
+      "endpoint": "https://mcp.proof.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.proof.com",
+  "category": "notes",
+  "aliases": ["Notarize"],
+  "tier": "listed",
+  "examples": [
+    "Is my document notarized yet?",
+    "What do I need to notarize this?",
+    "Which documents are waiting for a signer?"
+  ],
+  "docsUrl": "https://api.proof.com/llms.txt"
+}

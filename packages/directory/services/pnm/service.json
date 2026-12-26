@@ -1,0 +1,20 @@
+{
+  "slug": "pnm",
+  "name": "PNM",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your electric bills and usage",
+  "description": "PNM is an electric utility in New Mexico. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to pnm.com in Instrument's browser.",
+  "domain": "pnm.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://www.pnm.com",
+  "signIn": "https://www.pnm.com/c/portal/login",
+  "category": "home",
+  "aliases": ["public service company of new mexico"],
+  "tier": "listed",
+  "examples": [
+    "When is my electric bill due?",
+    "How much electricity did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

@@ -237,7 +237,7 @@ describe("FeedbackDialogContent in a browser", () => {
     const screen = await open();
     await screen.getByRole("button", { name: "Add to your feedback" }).click();
     await screen
-      .getByRole("menuitem", { name: "Screenshot of the app" })
+      .getByRole("menuitem", { name: "Screenshot of the App" })
       .click();
     await expect.element(screen.getByText("Screenshot")).toBeVisible();
     expect(rpc.shown).toEqual(["hidden", "hidden"]);

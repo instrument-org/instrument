@@ -1,0 +1,19 @@
+{
+  "slug": "easypost",
+  "name": "EasyPost",
+  "tagline": "Shipping labels, rates, and tracking.",
+  "benefit": "check shipments and tracking",
+  "description": "EasyPost is a shipping API for labels, rates, tracking, and insurance across many carriers. Reached on the web: the user signs in to easypost.com in Instrument's browser.",
+  "domain": "easypost.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.easypost.com",
+  "signIn": "https://app.easypost.com/login",
+  "category": "developer",
+  "tier": "listed",
+  "examples": [
+    "Where is this package?",
+    "What did we spend on labels this month?",
+    "Which shipments are delayed?"
+  ]
+}

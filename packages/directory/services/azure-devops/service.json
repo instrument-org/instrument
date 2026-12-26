@@ -1,0 +1,20 @@
+{
+  "slug": "azure-devops",
+  "name": "Azure DevOps",
+  "tagline": "Boards, repos, and pipelines.",
+  "benefit": "check your work items and pipeline runs",
+  "description": "Microsoft's tools for software teams: boards of work items, code repositories, and pipelines. Each organization is at dev.azure.com/<organization>. Reached on the web: the user signs in to microsoft.com in Instrument's browser.",
+  "domain": "dev.azure.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dev.azure.com",
+  "category": "developer",
+  "family": "microsoft",
+  "signIn": "https://aex.dev.azure.com/me",
+  "tier": "listed",
+  "examples": [
+    "Which work items are assigned to me?",
+    "Which pipelines failed today?",
+    "Which pull requests are waiting on me?"
+  ]
+}

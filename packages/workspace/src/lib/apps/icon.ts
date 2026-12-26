@@ -18,19 +18,21 @@ const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
 
-type IconFileName = (typeof APP_ICON_FILE_NAMES)[number];
+export type IconFileName = (typeof APP_ICON_FILE_NAMES)[number];
 
 /**
  * Which file the bytes make, or why they are not an icon. Square, because
  * every surface draws an app in a square; a PNG large enough not to blur.
+ * What is drawn smaller than an app's icon passes limits of its own.
  */
 export function checkAppIcon(
   bytes: Uint8Array,
+  { maxBytes = MAX_BYTES, minSize = MIN_PNG_SIZE } = {},
 ): { error: string } | { fileName: IconFileName } {
   const buffer = Buffer.from(bytes);
-  if (buffer.length > MAX_BYTES) {
+  if (buffer.length > maxBytes) {
     return {
-      error: `the icon is ${Math.round(buffer.length / 1024)} KB; keep it under 1 MB.`,
+      error: `the icon is ${Math.round(buffer.length / 1024)} KB; keep it under ${maxBytes === MAX_BYTES ? "1 MB" : `${maxBytes / 1024} KB`}.`,
     };
   }
   if (buffer.subarray(0, 8).equals(PNG_SIGNATURE)) {
@@ -40,9 +42,9 @@ export function checkAppIcon(
     if (width !== height) {
       return { error: `the PNG is ${width}x${height}; an icon is square.` };
     }
-    if (width < MIN_PNG_SIZE) {
+    if (width < minSize) {
       return {
-        error: `the PNG is ${width}px; an icon needs at least ${MIN_PNG_SIZE}px, or draw it as an SVG.`,
+        error: `the PNG is ${width}px; an icon needs at least ${minSize}px, or draw it as an SVG.`,
       };
     }
     return { fileName: "icon.png" };

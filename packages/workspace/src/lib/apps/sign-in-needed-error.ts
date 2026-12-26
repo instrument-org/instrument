@@ -1,5 +1,4 @@
-import { TOOL_NAMES } from "../../tools/name";
-import { webInsteadCommand } from "./web-instead";
+import { signInAgain } from "../../model-text/commands/app-ways-model-text";
 
 /**
  * Thrown when only a new sign-in by the user gets an API app a token again,
@@ -11,9 +10,6 @@ export class SignInNeededError extends Error {
     { slug, webUrl }: { slug: string; webUrl: string | undefined },
     options?: ErrorOptions,
   ) {
-    super(
-      `This app needs the user to sign in again. Ask with ${TOOL_NAMES.connectApp}; if that sign-in fails or is refused, sign in on the web instead: \`${webInsteadCommand(slug, webUrl)}\`, then ${TOOL_NAMES.connectApp}.`,
-      options,
-    );
+    super(signInAgain(slug, webUrl), options);
   }
 }

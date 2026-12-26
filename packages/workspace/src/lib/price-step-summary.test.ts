@@ -125,7 +125,7 @@ describe("summarizeBeforePriceStep", () => {
   it("says when the length limit cut a summary off", async () => {
     const cut = `## Goal\nPlan the move.\n## Done and found\n${FOUND}`;
     expect((await summarize(writing(cut, "length")))?.summary).toBe(
-      `${cut.trim()}\n\n[This summary was cut off at its length limit. The conversation's transcript has what it does not cover.]`,
+      `${cut.trim()}\n\n[This summary was cut off at its length limit. The chat's record has what it does not cover.]`,
     );
   });
 

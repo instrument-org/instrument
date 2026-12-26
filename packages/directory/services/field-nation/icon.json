@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://fieldnation.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.828,
+      "light": 0,
+      "solidity": 0.602,
+      "width": 0.813,
+      "x": 0.094,
+      "y": 0.078
+    },
+    "digest": "ed61777b80a5f45c73ab43c727c5b1d0b1a2c9d5c1b91387237e1885a465fd2a",
+    "ink": {
+      "height": 1,
+      "light": 0.667,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

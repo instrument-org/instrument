@@ -1,0 +1,18 @@
+{
+  "slug": "unbounce",
+  "name": "Unbounce",
+  "tagline": "Landing pages and tests.",
+  "benefit": "check how your landing pages convert",
+  "description": "Unbounce builds landing pages with AI, templates, or drag and drop, and tests versions against each other. Reached on the web: the user signs in to unbounce.com in Instrument's browser.",
+  "domain": "unbounce.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.unbounce.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "Which landing page converts best?",
+    "Which test is winning?",
+    "Rewrite the headline on this page"
+  ]
+}

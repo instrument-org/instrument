@@ -107,6 +107,23 @@ describe("EditFile", () => {
     await expect(readBack("grep-test.txt")).resolves.toBe(GREP_FILE_CONTENT);
   });
 
+  it("refuses a file past 2 MB, with another way to change it", async () => {
+    const edit = makeExecuteArgs({
+      filePath: "./big.txt",
+      newString: "end",
+      oldString: "tail",
+    });
+    setupMockFs({ "big.txt": `${"a".repeat(2 * 1024 * 1024 - 4)}tail` });
+    expect((await runTool(TOOLS.EditFile, edit)).isOk()).toBe(true);
+
+    setupMockFs({ "big.txt": `${"a".repeat(2 * 1024 * 1024)}tail` });
+    expect(
+      (await runTool(TOOLS.EditFile, edit))._unsafeUnwrapErr().message,
+    ).toBe(
+      "File ./big.txt is 2,097,156 bytes, and edit_file takes one up to 2,097,152. Change it in bash with `python` or `sed -i`, checking first that what you replace is there exactly as often as you expect.",
+    );
+  });
+
   it("replaces the one match and tells the model how many places and which lines changed", async () => {
     setupMockFs({ "index.ts": "const x = 1;\nconst y = 1;\n" });
 

@@ -407,9 +407,7 @@ export function FolderMenuItems({
     packages: one && onShowPackageContents !== undefined,
     previews: one && onQuickLook !== undefined,
     shares: isMacOS() && sharedPaths.length > 0,
-    // The Open With list already offers the Finder, so a row of its own
-    // would name it twice.
-    showsInFiles: one && !openIn,
+    showsInFiles: one,
   };
   const rows = destinationsOf(
     linkMenuRows("file", surface, {

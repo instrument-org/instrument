@@ -69,7 +69,8 @@ vi.mock("@/client/rpc/client", async (importOriginal) => {
   };
 });
 // The system's picture of the video: a still at its shape.
-vi.mock("@/client/lib/computer-file-url", () => ({
+vi.mock(import("@/client/lib/computer-file-url"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getComputerFileUrl: ({ hostPath }: { hostPath: string }) =>
     `http://files.localhost${hostPath}`,
   getComputerThumbnailUrl: () =>

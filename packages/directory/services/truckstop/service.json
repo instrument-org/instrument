@@ -1,0 +1,18 @@
+{
+  "slug": "truckstop",
+  "name": "Truckstop",
+  "tagline": "Loads for truckers.",
+  "benefit": "find loads and check rates",
+  "description": "Truckstop is a freight marketplace with a load board, rate information, and broker credit details. Reached on the web: the user signs in to truckstop.com in Instrument's browser.",
+  "domain": "truckstop.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.truckstop.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which loads go from Dallas to Atlanta?",
+    "What’s the going rate on this route?",
+    "Is this broker reliable?"
+  ]
+}

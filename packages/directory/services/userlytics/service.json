@@ -1,0 +1,32 @@
+{
+  "slug": "userlytics",
+  "name": "Userlytics",
+  "tagline": "Remote user tests.",
+  "benefit": "check your user tests and results",
+  "description": "Userlytics runs remote usability tests with recorded sessions, surveys, and reports.",
+  "domain": "userlytics.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Userlytics MCP server",
+      "endpoint": "https://mcp.userlytics.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://dashboard.userlytics.com/client/",
+  "category": "research",
+  "tier": "listed",
+  "examples": [
+    "Which tests finished this week?",
+    "Summarize what testers said",
+    "Where did people get stuck?"
+  ],
+  "docsUrl": "https://www.userlytics.com/helpcenter/clients/connect-userlytics-mcp-claude-chatgpt-gemini/"
+}

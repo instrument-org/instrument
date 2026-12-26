@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://app.sparkhire.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.813,
+      "light": 0.988,
+      "solidity": 0.63,
+      "width": 0.656,
+      "x": 0.172,
+      "y": 0.094
+    },
+    "digest": "e584694003ab3a8198c2c90d2b0b8edc179c320b01f0c65131417a4e1c78e571",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

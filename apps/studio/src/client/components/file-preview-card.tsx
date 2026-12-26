@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { displayLocale } from "@/client/lib/display-locale";
 
 import { type ViewerFile } from "@/client/atoms/viewer-file";
@@ -14,7 +15,6 @@ import { downloadFile } from "@/client/lib/file-actions";
 import { getFileKindLabel, getFileType } from "@/shared/get-file-type";
 import { displayPath } from "@/client/lib/path-utils";
 import { cn } from "@/client/lib/utils";
-import { nameOfPath } from "@instrument-org/workspace/client";
 import { ArrowLineDownIcon } from "@phosphor-icons/react/ArrowLineDown";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/ArrowUpRight";
 import { rpcClient } from "@/client/rpc/client";
@@ -156,7 +156,7 @@ export function FolderRowCard({
   onClick: () => void;
   path: string;
 }) {
-  const name = nameOfPath(path);
+  const name = shownName(path);
   const { count, ref, size } = useFolderSummary(hostPath);
   return (
     <div className={ROW_CARD} ref={ref}>
@@ -299,7 +299,7 @@ export function UnreachableFileRowCard({
   label: string;
   path: string;
 }) {
-  const name = nameOfPath(path);
+  const name = shownName(path);
   return (
     <div className={ROW_CARD} data-slot="unreachable-file">
       <span className="grid h-11.5 w-9 shrink-0 place-items-center">

@@ -1,0 +1,19 @@
+{
+  "slug": "microsoft-loop",
+  "name": "Microsoft Loop",
+  "tagline": "Shared workspaces and pages.",
+  "benefit": "find your pages and catch up on them",
+  "description": "Microsoft's shared notes: workspaces, pages, and components that stay in sync wherever they are pasted. Reached on the web: the user signs in to microsoft.com in Instrument's browser.",
+  "domain": "loop.cloud.microsoft",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://loop.cloud.microsoft/home",
+  "category": "notes",
+  "family": "microsoft",
+  "tier": "listed",
+  "examples": [
+    "What changed in my workspaces this week?",
+    "Find the page with our launch plan",
+    "Summarize my latest page"
+  ]
+}

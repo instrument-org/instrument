@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.glofox.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "40253cf9ea53971c69065a24f4bea7fd37f5b004bdaf9a1b065b079da05e298e",
+    "ink": {
+      "height": 1,
+      "light": 0.802,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

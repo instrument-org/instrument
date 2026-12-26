@@ -1,0 +1,18 @@
+{
+  "slug": "aplos",
+  "name": "Aplos",
+  "tagline": "Accounting for nonprofits and churches.",
+  "benefit": "check funds, donations and reports",
+  "description": "Aplos is accounting software for nonprofits and churches: funds, donations, budgets, and reports. Reached on the web: the user signs in to aplos.com in Instrument's browser.",
+  "domain": "aplos.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.aplos.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How are we doing against budget?",
+    "What did we receive this month?",
+    "How much is left in this fund?"
+  ]
+}

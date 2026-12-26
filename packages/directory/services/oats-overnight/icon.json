@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.oatsovernight.com/apple-touch-icon-180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "d004ce07f5a915f0653e6a08acca2a61209997fb9d4c6420cdf416e94e345c3d",
+    "ink": {
+      "height": 1,
+      "light": 0.837,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

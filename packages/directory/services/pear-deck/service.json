@@ -1,0 +1,18 @@
+{
+  "slug": "pear-deck",
+  "name": "Pear Deck",
+  "tagline": "Interactive slides for class.",
+  "benefit": "find your lessons and student answers",
+  "description": "Pear Deck adds questions and activities to slides so students answer during class. Reached on the web: the user signs in to peardeck.com in Instrument's browser.",
+  "domain": "peardeck.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.peardeck.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "How did students answer the last question?",
+    "Which sessions did I run this week?",
+    "Write three questions for this slide"
+  ]
+}

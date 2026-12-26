@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { forgetApps } from "../../test/helpers/seed-app";
+import { forgetApps, seedApp } from "../../test/helpers/seed-app";
 import { readConnection, recordConnection, recordSiteSeen } from "./connection";
 import { createMemoryAppsConfig } from "./memory-config";
 import { setUpFromDirectory } from "./set-up";
@@ -72,5 +72,25 @@ describe("recordSiteSeen", () => {
     await recordConnection("linear", { status: "connected" });
 
     expect((await readConnection("linear"))?.site?.state).toBe("signed-in");
+  });
+
+  it("keeps what is seen under a further connection's name on its app, which has the site", async () => {
+    await setUpFromDirectory({ way: "site", slug: "linear" });
+    await seedApp("linear.tools", {
+      name: "Linear",
+      setup: {
+        auth: { kind: "oauth" },
+        type: "mcp",
+        url: "https://mcp.linear.app/mcp",
+      },
+    });
+
+    await seen("linear.tools", "signed-in");
+
+    expect(await readConnection("linear")).toMatchObject({
+      site: { by: "chat", state: "signed-in" },
+      status: "connected",
+    });
+    expect(await readConnection("linear.tools")).toBeUndefined();
   });
 });

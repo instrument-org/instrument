@@ -1,0 +1,18 @@
+{
+  "slug": "ce-broker",
+  "name": "CE Broker",
+  "tagline": "Continuing education credits.",
+  "benefit": "check your credits before renewal",
+  "description": "CE Broker tracks continuing education for license renewal in health care and other professions, for many state boards. Reached on the web: the user signs in to cebroker.com in Instrument's browser.",
+  "domain": "cebroker.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.cebroker.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "How many hours do I still need?",
+    "When does my license renew?",
+    "Find courses my board accepts"
+  ]
+}

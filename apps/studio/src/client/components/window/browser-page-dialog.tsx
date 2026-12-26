@@ -28,7 +28,9 @@ export function useGuestPageDialog(
 
 /**
  * A page's own dialog over its tab, the way a browser shows one, with the
- * page in view under it (`OverPage` places it).
+ * page in view under it (`OverPage` places it). The page writes the message,
+ * at any length, so it scrolls between the site's name and the buttons, and
+ * neither is ever pushed out of the page's box.
  */
 function PageDialogSheet({
   dialog,
@@ -87,7 +89,7 @@ function PageDialogSheet({
         aria-label={title}
         className={cn(
           dialogSurface,
-          "w-full space-y-4 rounded-2xl bg-popover p-5",
+          "flex max-h-full w-full flex-col space-y-4 rounded-2xl bg-popover p-5",
           // Room for the keys beside Leave Page.
           leaveKeys ? "max-w-80" : "max-w-72",
         )}
@@ -110,9 +112,9 @@ function PageDialogSheet({
         }}
         role="dialog"
       >
-        <div className="space-y-1">
-          <p className="text-sm font-semibold break-words">{title}</p>
-          <p className="text-sm break-words whitespace-pre-wrap">
+        <div className="flex min-h-0 flex-col space-y-1">
+          <p className="shrink-0 text-sm font-semibold break-words">{title}</p>
+          <p className="min-h-0 overflow-y-auto scroll-fade-y text-sm wrap-anywhere whitespace-pre-wrap">
             {going?.message ?? dialog.message}
           </p>
         </div>
@@ -127,7 +129,7 @@ function PageDialogSheet({
             value={text}
           />
         )}
-        <div className="flex gap-2 *:flex-1">
+        <div className="flex shrink-0 gap-2 *:flex-1">
           {dialog.kind !== "alert" && (
             <Button
               disabled={isPending}

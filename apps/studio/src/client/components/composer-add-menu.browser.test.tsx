@@ -205,7 +205,7 @@ describe("a chat's plus", () => {
     await open();
     await userEvent.click(page.getByRole("menuitem", { name: "Apps" }));
     await userEvent.click(
-      page.getByRole("menuitem", { name: "Connect an app…" }),
+      page.getByRole("menuitem", { name: "Connect an App…" }),
     );
     expect(onOpenApps).toHaveBeenCalledOnce();
   });

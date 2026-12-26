@@ -4,7 +4,10 @@ import { publisher } from "../../rpc/publisher";
 import { serveRegisteredClient } from "../../test/helpers/serve-registered-client";
 import {
   appCatalogEntriesHash,
+  catalogApi,
+  catalogApiHosts,
   catalogApiSignInClient,
+  catalogKeyHelp,
   builtInAppCatalogRevision,
   catalogEntryAt,
   catalogEntryForApp,
@@ -12,6 +15,7 @@ import {
   catalogInterfaceLacksClient,
   catalogRelayedSignIn,
   getAppCatalog,
+  isListedAddress,
   isWebsiteEntry,
   resetServedAppCatalog,
   isOfferedOn,
@@ -121,7 +125,7 @@ describe("catalogEntryAt", () => {
     ["https://docs.google.com/document/d/abc/edit", "google-docs"],
     ["https://docs.google.com/spreadsheets/d/abc/edit", "google-sheets"],
     ["https://docs.google.com/presentation/d/abc/edit", "google-slides"],
-    ["https://docs.google.com/forms/d/abc/edit", undefined],
+    ["https://docs.google.com/forms/d/abc/edit", "google-forms"],
     ["https://docs.google.com/spreadsheetsfoo", undefined],
     ["https://example.invalid/", undefined],
   ])("finds %s as %s", (address, slug) => {
@@ -143,6 +147,88 @@ describe("catalogEntryForApp", () => {
     expect(
       catalogEntryForApp("notion", { service: "gmail", type: "web" })?.slug,
     ).toBe("gmail");
+  });
+});
+
+describe("a service's API beside its other ways in", () => {
+  const api = {
+    adds: "Set reminders on plots",
+    auth: "token",
+    conventions: "Bodies are JSON.",
+    endpoint: "https://api.plotwise.example",
+    endpoints: "- `GET /plots`",
+    hosts: ["https://uploads.plotwise.example"],
+    keyName: "plot token",
+    keyPage: "https://plotwise.example/settings/tokens",
+    keySteps: "Choose New token.",
+    test: { path: "/me" },
+  };
+
+  function serve(fields: Record<string, unknown>) {
+    applyServedAppCatalog({
+      ...seed,
+      entries: [
+        ...seed.entries,
+        {
+          category: "home",
+          description: "Runs a community garden.",
+          domain: "plotwise.example",
+          interfaces: [
+            {
+              auth: "token",
+              endpoint: "https://mcp.plotwise.example",
+              format: "mcp",
+              keyPage: "https://plotwise.example/settings/server-tokens",
+              name: "Plotwise MCP",
+            },
+          ],
+          name: "Plotwise",
+          slug: "plotwise",
+          tagline: "Community garden plots.",
+          tier: "listed",
+          ...fields,
+        },
+      ],
+    });
+    return getAppCatalog().find(({ slug }) => slug === "plotwise");
+  }
+
+  afterEach(() => {
+    resetServedAppCatalog();
+  });
+
+  it("costs only itself where this build cannot read it", () => {
+    const entry = serve({ api: { ...api, test: "/me" } });
+    expect(entry).toMatchObject({ name: "Plotwise" });
+    expect(entry && catalogApi(entry)).toBeUndefined();
+  });
+
+  it("is none where the service's terms bar asking for keys", () => {
+    const entry = serve({ api, barsUserKeys: true });
+    expect(entry && catalogApi(entry)).toBeUndefined();
+  });
+
+  it("lists its other addresses for the API at its origin alone", () => {
+    const entry = serve({ api });
+    expect(entry && catalogApiHosts(entry, `${api.endpoint}/v2`)).toEqual(
+      api.hosts,
+    );
+    expect(
+      entry && catalogApiHosts(entry, "https://mcp.plotwise.example"),
+    ).toEqual([]);
+  });
+
+  it.each([
+    ["plotwise.api", api.endpoint, api.keyPage],
+    [
+      "plotwise",
+      "https://mcp.plotwise.example",
+      "https://plotwise.example/settings/server-tokens",
+    ],
+    ["plotwise", "https://plotwise.invalid", undefined],
+  ])("says where the key for %s at %s is made", (slug, endpoint, page) => {
+    serve({ api });
+    expect(catalogKeyHelp(slug, endpoint)?.page).toBe(page);
   });
 });
 
@@ -856,6 +942,14 @@ describe("what the directory offers on each platform", () => {
     expect(isOfferedOn(entry(slug))).toBe(true);
   });
 
+  it("reaches a server its app serves off the Mac, where only its Mac steps open the app", () => {
+    on("darwin");
+    const onMac = catalogWayIn(entry("paper"));
+    on("win32");
+    expect(onMac.kind).not.toBe("web");
+    expect(catalogWayIn(entry("paper"))).toEqual(onMac);
+  });
+
   it("reaches Apple's own app on the Mac and its iCloud page elsewhere", () => {
     on("darwin");
     expect(catalogWayIn(entry("apple-notes")).kind).toBe("mac-app");
@@ -915,5 +1009,49 @@ describe("isPackageInDirectory", () => {
     expect(
       isPackageInDirectory({ package: "airmail-mcps", runtime: "node" }),
     ).toBe(false);
+  });
+});
+
+describe("isListedAddress", () => {
+  const entry = (slug: string) =>
+    getAppCatalog().find((each) => each.slug === slug);
+
+  it.each([
+    ["its server", "asana", "https://mcp.asana.com/v2/mcp", true],
+    ["its API", "asana", "https://app.asana.com/api/1.0", true],
+    [
+      "a further host of its API",
+      "github",
+      "https://uploads.github.com/repos",
+      true,
+    ],
+    [
+      "one that only starts like it",
+      "asana",
+      "https://app.asana.com.evil.example",
+      false,
+    ],
+    ["another of the service's", "asana", "https://status.asana.com", false],
+    [
+      "an account's own",
+      "shopify",
+      "https://corner-shop.myshopify.com/admin",
+      true,
+    ],
+    [
+      "one with more before the account's",
+      "shopify",
+      "https://evil.example.corner-shop.myshopify.com",
+      false,
+    ],
+    [
+      "an account's own, unencrypted",
+      "shopify",
+      "http://corner-shop.myshopify.com",
+      false,
+    ],
+    ["any of a service not listed", "none", "https://api.example.com", false],
+  ])("%s", (_, slug, address, expected) => {
+    expect(isListedAddress(entry(slug), address)).toBe(expected);
   });
 });

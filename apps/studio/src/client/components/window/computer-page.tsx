@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { PAGE_SIDEBAR_CLASS } from "@/client/components/page-sidebar";
 import {
   computerColumnWidthAtom,
@@ -36,7 +37,6 @@ import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
 import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
 import { NO_FAVORITE_CHANGES, favoritePlaces } from "@/shared/favorite-places";
-import { folderNameFromPath } from "@instrument-org/shared";
 import { WINDOW_ID } from "@instrument-org/workspace/client";
 import {
   keepPreviousData,
@@ -74,7 +74,7 @@ import {
   previewBounds,
   previewWidthAtomOf,
 } from "./files-preview";
-import { isInside, joinHostPath, segmentsOf } from "@/shared/window/host-path";
+import { isInside, joinHostPath } from "@/shared/window/host-path";
 import { ICloudAccessBanner } from "./icloud-access-banner";
 import { FinderPlaces, placeMenuOf } from "./finder-places";
 import { FolderMenu, FolderOverflowMenu, SORT_BY } from "./folder-menu";
@@ -242,7 +242,7 @@ export function ComputerPage({
     favoriteChanges,
     (place) => ({
       kind: "folder" as const,
-      name: folderNameFromPath(place),
+      name: shownName(place),
       path: place,
     }),
   );
@@ -762,10 +762,9 @@ export function ComputerPage({
     : isComputer
       ? osConventions().computer
       : root === "~"
-        ? folderNameFromPath(homePath)
+        ? shownName(homePath)
         : (places.data.volumes.find((volume) => volume.path === root)?.name ??
-          segmentsOf(root).at(-1) ??
-          "Root");
+          (root === "/" ? "Root" : shownName(root)));
   // The folder on screen, which is the only row the sidebar marks: a place
   // walked down out of is no longer where the user is, so nothing is marked
   // until a folder is one of the places itself.

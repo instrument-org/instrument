@@ -3,6 +3,8 @@ import path from "node:path";
 import { MessageChannel } from "node:worker_threads";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { ChatIdSchema } from "../../schemas/chat-id";
+import { purgeChat } from "../../test/helpers/chat-marks";
 import { servicesOfConfig } from "../../test/helpers/services-of-config";
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { type Copier, runCopier } from "../local-records/copier";
@@ -265,12 +267,16 @@ describe("the host's records copier, through main", () => {
     expect(fs.readdirSync(local().trashedDir)).toEqual([chat]);
   });
 
-  it("tells of a log of this device's the copier took into a chat already here", async () => {
+  it("tells of each device's log the copier took into a chat already here", async () => {
     const chat = "2026-12-03-bread-starter-9x2k";
     const { deviceId } = place();
     const theirs = `${sessionId(1)}.${DEVICE_B}.jsonl`;
-    write(path.join(local().chatsDir, chat, theirs), "here");
-    write(dataDir("chats", chat, theirs), "here");
+    const line = recordLine(header(0, { device: DEVICE_B, id: sessionId(1) }));
+    write(path.join(local().chatsDir, chat, theirs), line);
+    write(
+      dataDir("chats", chat, theirs),
+      line + recordLine(header(1, { device: DEVICE_B, id: sessionId(1) })),
+    );
     const own = `${sessionId(2)}.${deviceId}.jsonl`;
     write(
       dataDir("chats", chat, own),
@@ -278,15 +284,44 @@ describe("the host's records copier, through main", () => {
     );
     const { copier, copiers } = hostCopierOverMain();
     const heard: string[] = [];
-    copier.onOwnChatFiles((files) => {
+    copier.onChatFiles((files) => {
       heard.push(...files);
     });
 
     await copiers.at(-1)?.chats.takeInGroup(chat);
 
     await vi.waitFor(() => {
-      expect(heard).toContain(`${chat}/${own}`);
+      expect(heard.toSorted()).toEqual(
+        [`${chat}/${own}`, `${chat}/${theirs}`].toSorted(),
+      );
     });
-    expect(heard).not.toContain(`${chat}/${theirs}`);
+  });
+
+  it("hears of a purged chat the copier held before it listened, and has it sent once it says it stays", async () => {
+    const chat = ChatIdSchema.parse("2026-12-05-seed-swap-3k7d");
+    const { deviceId } = place();
+    const log = `${sessionId(1)}.${deviceId}.jsonl`;
+    const line = recordLine(header(0, { device: deviceId, id: sessionId(1) }));
+    write(path.join(local().chatsDir, chat, log), line);
+    await purgeChat(local().devicesDir, chat);
+    fs.mkdirSync(dataDir("chats"), { recursive: true });
+    const { copier } = hostCopierOverMain();
+    await copier.lookedOnce();
+    await copier.settled();
+    expect(fs.existsSync(dataDir("chats", chat))).toBe(false);
+
+    const heard: string[] = [];
+    const stop = copier.onHeldChats((chats) => {
+      heard.push(...chats);
+    });
+    await vi.waitFor(() => {
+      expect(heard).toEqual([chat]);
+    });
+    stop();
+
+    copier.judged(chat, true);
+    await vi.waitFor(() => {
+      expect(read(dataDir("chats", chat, log))).toBe(line);
+    });
   });
 });

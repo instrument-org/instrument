@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://media.qr-code-generator.com/wp-content/uploads/2026/04/20174334/favicon-qrcg.png",
+  "license": "trademark",
+  "look": {
+    "digest": "8aff645beb8914f8dddd521a0c6ccef6a70fea9abf3b705c486e386aa107f2fe",
+    "ink": {
+      "height": 1,
+      "light": 0.771,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

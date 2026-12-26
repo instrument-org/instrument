@@ -90,6 +90,7 @@ function rowsOf(view: ReturnType<typeof trayView>) {
 
 const SCHEDULES = {
   here: HERE,
+  locale: "en-US",
   nameOf: (device: string) => (device === MAC_MINI ? "Mac mini" : undefined),
   now: NOW,
 };
@@ -118,13 +119,7 @@ describe("trayView", () => {
         title: "Pricing",
       }),
       chat({
-        runningTasks: [
-          {
-            id: "ses_task",
-            step: "Writing q3-board-update.md",
-            title: "Board",
-          },
-        ],
+        latest: { at: 100, kind: "step", text: "Writing q3-board-update.md" },
         status: "working",
         title: "Board update",
       }),

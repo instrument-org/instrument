@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type ListedModel,
   modelOnComputer,
+  modelToMoveOn,
   newModelOn,
   offeredComputers,
   pickedComputer,
@@ -146,6 +147,18 @@ describe("the model a message moved to a computer changes to", () => {
       }),
     ).toBe(expected);
   });
+});
+
+it("names the chat's own model as people know it when the message moves here", () => {
+  expect(
+    modelToMoveOn({
+      asked: undefined,
+      computer: HERE,
+      ownName: "Claude Sonnet 5.5",
+      ownURI:
+        "anthropic/claude-sonnet-5-5?provider=anthropic&providerConfigId=here",
+    }),
+  ).toMatchObject({ id: "claude-sonnet-5-5", name: "Claude Sonnet 5.5" });
 });
 
 describe("another computer's models as the model picker takes them", () => {

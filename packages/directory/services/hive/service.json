@@ -1,0 +1,18 @@
+{
+  "slug": "hive",
+  "name": "Hive",
+  "tagline": "Email and texts for live events.",
+  "benefit": "check event campaigns and ticket sales",
+  "description": "Hive is marketing software for live events and venues: email and text campaigns, audiences, and ticket sales they bring in. Reached on the web: the user signs in to hive.co in Instrument's browser.",
+  "domain": "hive.co",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.hive.co",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "How did our last campaign do?",
+    "Who bought tickets last year but not this year?",
+    "Draft an email for Friday’s show"
+  ]
+}

@@ -1,10 +1,13 @@
 import { TOOL_NAMES } from "../../tools/name";
 import { APP_COMMAND } from "../../model-text/commands/app-command";
 import { getWorkspaceConfig } from "../workspace-config";
-import { type AppManifest } from "./manifest";
+import { isLoopbackHost } from "./app-address";
+import { catalogApiHosts, catalogEntryForApp } from "./catalog";
+import { type ApiAppManifest, type AppManifest } from "./manifest";
 import { appKeySlots, type GivenKey, type PlacedKey } from "./keys";
-import { credentialOrigin } from "./origin-bound";
+import { credentialOrigin, type StoredAppKey } from "./origin-bound";
 import { redactCredential, redactKeys } from "./request";
+import { onSameSite } from "./same-site";
 
 /**
  * The words that send the agent back to the user when a secret is stored for
@@ -59,6 +62,101 @@ export async function lookupAppKeys(
     }
   }
   return isMissing ? { kind: "missing", labels } : { keys, kind: "ok" };
+}
+
+/**
+ * Where a key may be sent by this address: its https origin, or undefined for
+ * one no key goes to whoever names it, such as plain http, this computer, or
+ * an address with a username in it, which reads as another host's. A host
+ * spelled with a closing dot is refused, since the card would show it as the
+ * host without one.
+ */
+export function keyAddress(address: string): string | undefined {
+  const url = URL.parse(address);
+  return url?.protocol === "https:" &&
+    url.username === "" &&
+    url.password === "" &&
+    !url.hostname.endsWith(".") &&
+    !url.hostname.endsWith(".localhost") &&
+    !isLoopbackHost(url.hostname)
+    ? url.origin
+    : undefined;
+}
+
+const isKeyAddress = (host: string) => keyAddress(host) === host;
+
+/** The stored keys an app's requests send, with where each may go; none while one of them is missing or was saved for another origin. */
+export async function sentAppKeys(
+  slug: string,
+  manifest: AppManifest,
+): Promise<StoredAppKey[]> {
+  const stored = await getWorkspaceConfig().apps.getCredentials(slug);
+  const origin = credentialOrigin(manifest);
+  const slots = appKeySlots(manifest);
+  const sent = slots.flatMap(
+    ({ label }) =>
+      stored.find((key) => key.label === label && key.origin === origin) ?? [],
+  );
+  return sent.length === slots.length ? sent : [];
+}
+
+/**
+ * The service's addresses the app's keys, or its sign-in, may be sent to: its
+ * own, those the directory lists for its API on the same site, and those the
+ * user allowed every key it sends to go to. The directory changes with no
+ * release, so one it lists on another site is the user's to allow, as is one
+ * the agent, a page or an answer names, on the service's site or not.
+ */
+export async function keyOrigins(
+  slug: string,
+  manifest: ApiAppManifest,
+): Promise<string[]> {
+  return [
+    ...new Set([
+      credentialOrigin(manifest),
+      ...listedHosts(slug, manifest).filter((host) =>
+        onSameSite(new URL(host).hostname, manifest.url),
+      ),
+      ...(await allowedHosts(slug, manifest)),
+    ]),
+  ];
+}
+
+/** The addresses the user allowed for every key the app sends, each kept beside the key it was allowed for. */
+async function allowedHosts(
+  slug: string,
+  manifest: AppManifest,
+): Promise<string[]> {
+  const [first, ...rest] = await sentAppKeys(slug, manifest);
+  return (first?.hosts ?? []).filter(
+    (host) =>
+      isKeyAddress(host) && rest.every(({ hosts }) => hosts?.includes(host)),
+  );
+}
+
+/** The service's other addresses the directory lists for the API an app's setup is on. */
+function listedHosts(slug: string, manifest: ApiAppManifest): string[] {
+  const entry = catalogEntryForApp(slug, manifest);
+  return entry ? catalogApiHosts(entry, manifest.url).filter(isKeyAddress) : [];
+}
+
+/**
+ * The addresses a key given now would go to besides the app's own, which a
+ * card or page shows beside its field and saving the key records on it: every
+ * one the directory lists, and those the key it replaces was allowed for.
+ */
+export async function otherKeyHosts(
+  slug: string,
+  manifest: AppManifest,
+): Promise<string[]> {
+  return manifest.type === "api" && appKeySlots(manifest).length > 0
+    ? [
+        ...new Set([
+          ...listedHosts(slug, manifest),
+          ...(await allowedHosts(slug, manifest)),
+        ]),
+      ]
+    : [];
 }
 
 /** That an app has no key stored, or which of its keys it has none of, to follow its name. */

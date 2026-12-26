@@ -56,6 +56,7 @@ describe("the feature flags in a workspace's preferences", () => {
       frame_profiler: false,
       guides: false,
       other_computers: false,
+      chat_times: false,
     });
   });
 
@@ -67,6 +68,7 @@ describe("the feature flags in a workspace's preferences", () => {
       frame_profiler: false,
       guides: false,
       other_computers: false,
+      chat_times: false,
       scheduled_chats: true,
     });
 
@@ -82,6 +84,7 @@ describe("the feature flags in a workspace's preferences", () => {
       frame_profiler: false,
       guides: true,
       other_computers: false,
+      chat_times: false,
     });
   });
 
@@ -94,6 +97,7 @@ describe("the feature flags in a workspace's preferences", () => {
       frame_profiler: false,
       guides: false,
       other_computers: false,
+      chat_times: false,
     });
   });
 
@@ -103,6 +107,7 @@ describe("the feature flags in a workspace's preferences", () => {
       frame_profiler: false,
       guides: false,
       other_computers: false,
+      chat_times: false,
     });
   });
 });

@@ -1,0 +1,32 @@
+{
+  "slug": "dscout",
+  "name": "dscout",
+  "tagline": "Diary studies and interviews.",
+  "benefit": "check your research projects and entries",
+  "description": "dscout is a research platform for diary studies, interviews, surveys, and usability tests, with participants who answer from their phones.",
+  "domain": "dscout.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "dscout MCP server",
+      "endpoint": "https://app.dscout.com/astro/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.dscout.com",
+  "category": "research",
+  "tier": "listed",
+  "examples": [
+    "What themes came up in this study?",
+    "Which entries came in today?",
+    "Which projects are still recruiting?"
+  ],
+  "docsUrl": "https://help.dscout.com/dscout-ai/dscout-mcp/set-up-the-dscout-mcp"
+}

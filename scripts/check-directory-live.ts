@@ -14,8 +14,8 @@
 //   its OAuth protected-resource and authorization-server metadata, for
 //   whether it registers a client on the spot (a registration endpoint) or
 //   reads a client metadata document, when the entry has no client of its own
-// - each API with a test path (`apiGuide.test`): that path with no key,
-//   which should be refused for want of one rather than missing
+// - each API with a test path (`apiGuide.test`, `api.test`): that path with
+//   no key, which should be refused for want of one rather than missing
 // - each Chrome extension's store page, and each App Store id the services'
 //   icons and steps name, by Apple's lookup
 // - each entry's domain and web app host in DNS
@@ -57,6 +57,7 @@ type Interface = {
   storeId?: string;
 };
 type Entry = {
+  api?: { endpoint: string; test: { path: string } };
   apiGuide?: { test: string };
   browserExtension?: { storeId: string };
   domain: string;
@@ -471,6 +472,12 @@ for (const entry of entries) {
       const storeId = surface.storeId;
       jobs.push(() => checkExtension(entry.slug, storeId));
     }
+  }
+  if (entry.api) {
+    const { endpoint, test } = entry.api;
+    jobs.push(() =>
+      checkApi(entry, { endpoint, format: "openapi", name: "API" }, test.path),
+    );
   }
   if (entry.browserExtension) {
     const storeId = entry.browserExtension.storeId;

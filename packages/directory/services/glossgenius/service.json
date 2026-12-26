@@ -1,0 +1,18 @@
+{
+  "slug": "glossgenius",
+  "name": "GlossGenius",
+  "tagline": "Salon bookings and payments.",
+  "benefit": "check your appointments and sales",
+  "description": "GlossGenius is booking and payment software for salons and beauty professionals: appointments, clients, and marketing. Reached on the web: the user signs in to glossgenius.com in Instrument's browser.",
+  "domain": "glossgenius.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.glossgenius.com",
+  "category": "calendar",
+  "tier": "listed",
+  "examples": [
+    "Who’s booked today?",
+    "What did I make this week?",
+    "Which clients are due for a visit?"
+  ]
+}

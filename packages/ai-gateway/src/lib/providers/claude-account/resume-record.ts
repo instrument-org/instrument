@@ -76,7 +76,7 @@ function recordPath(configDir: string | undefined, slot: string) {
  * digits turned to `-`. Names past 200 characters are hashed in a way the
  * docs do not spell out, so those are not checked.
  */
-function transcriptPath(
+export function transcriptPath(
   configDir: string | undefined,
   claudeSessionId: string,
 ) {

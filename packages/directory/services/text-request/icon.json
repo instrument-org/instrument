@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.textrequest.com/txr-assets/images/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "0f7acbe6bf60102a8306ffbc78ce054fb4272eb01ddab6697e2532e86ff828f7",
+    "ink": {
+      "height": 0.734,
+      "light": 1,
+      "solidity": 0.251,
+      "width": 0.688,
+      "x": 0.156,
+      "y": 0.125
+    }
+  }
+}

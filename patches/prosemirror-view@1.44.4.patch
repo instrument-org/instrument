@@ -1,0 +1,44 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 525a282f6f29eb16ed1e85f1e7e5c1fdfefb983d..fd63d62543de270484eb92afe5e37f712e930310 100644
+--- a/dist/index.cjs	
++++ b/dist/index.cjs	
+@@ -255,10 +255,13 @@ function scrollRectIntoView(view, rect, startDOM) {
+       } else {
+         var startX = parent.scrollLeft,
+           startY = parent.scrollTop;
+-        if (moveY) parent.scrollTop += moveY;
+-        if (moveX) parent.scrollLeft += moveX;
+-        var dX = parent.scrollLeft - startX,
+-          dY = parent.scrollTop - startY;
++        // The move is in on-screen px and a scroll offset in layout px,
++        // which differ under a CSS zoom.
++        var zoom = parent.currentCSSZoom || 1;
++        if (moveY) parent.scrollTop += moveY / zoom;
++        if (moveX) parent.scrollLeft += moveX / zoom;
++        var dX = (parent.scrollLeft - startX) * zoom,
++          dY = (parent.scrollTop - startY) * zoom;
+         rect = {
+           left: rect.left - dX,
+           top: rect.top - dY,
+diff --git a/dist/index.js b/dist/index.js
+index e591db2ab5ed9051ce2de8e015707f5f46507c90..92f3f10e04c446418b139729100ff1747dc018a4 100644
+--- a/dist/index.js	
++++ b/dist/index.js	
+@@ -272,11 +272,14 @@ function scrollRectIntoView(view, rect, startDOM) {
+             }
+             else {
+                 let startX = parent.scrollLeft, startY = parent.scrollTop;
++                // The move is in on-screen px and a scroll offset in layout px,
++                // which differ under a CSS zoom.
++                let zoom = parent.currentCSSZoom || 1;
+                 if (moveY)
+-                    parent.scrollTop += moveY;
++                    parent.scrollTop += moveY / zoom;
+                 if (moveX)
+-                    parent.scrollLeft += moveX;
+-                let dX = parent.scrollLeft - startX, dY = parent.scrollTop - startY;
++                    parent.scrollLeft += moveX / zoom;
++                let dX = (parent.scrollLeft - startX) * zoom, dY = (parent.scrollTop - startY) * zoom;
+                 rect = { left: rect.left - dX, top: rect.top - dY, right: rect.right - dX, bottom: rect.bottom - dY };
+             }
+         }

@@ -21,6 +21,7 @@ import { report } from "../reporter";
 import { layoutParts } from "../group-layout-parts";
 import { layoutNow } from "./window-tab";
 import { isWorking } from "./activity";
+import { openQuestions } from "./open-asks";
 import { turnsElsewhereOver } from "./open-elsewhere";
 
 /**
@@ -340,7 +341,7 @@ async function deliver(wake: Wake, part: WakePart | undefined): Promise<void> {
     const model = await wakeModel(
       await wakeModelURI(chatId, sessionId, modelRead),
     ).catch(async (error: unknown) => {
-      await saveFailedTurn(chatId, sessionId, error);
+      await saveFailedTurn(chatId, sessionId, error, { after: message.id });
       throw error;
     });
     // The note is in the chat for a computer already on its turn to read,
@@ -418,15 +419,17 @@ export async function saveNote(
             sessionId,
           })
         : []),
-      {
-        ...part,
-        metadata: {
-          createdAt,
-          id: StoreId.newPartId(),
-          messageId,
-          sessionId,
-        },
-      },
+      ...[part, ...(await openQuestionsPart(chatId, sessionId, part))].map(
+        (each) => ({
+          ...each,
+          metadata: {
+            createdAt,
+            id: StoreId.newPartId(),
+            messageId,
+            sessionId,
+          },
+        }),
+      ),
     ],
     role: "user",
   };
@@ -441,16 +444,54 @@ export async function saveNote(
 }
 
 /**
+ * The chat's questions the person has not answered, beside a note that wakes
+ * the chat about something else: what happened may have settled one, which
+ * only its agent can tell. None beside an answer to them, beside a note that
+ * wakes nobody because more of its tasks work on, in a task, or for one held
+ * until the turn asking it is over.
+ */
+async function openQuestionsPart(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+  { data, type }: WakePart,
+): Promise<
+  {
+    data: SessionMessageDataPart.OpenQuestionsDataPart;
+    type: "data-openQuestions";
+  }[]
+> {
+  if (
+    type === "data-questionAnswer" ||
+    ("quiet" in data && data.quiet) ||
+    sessionId !== sessionOfChat(chatId)
+  ) {
+    return [];
+  }
+  const questions = (await openQuestions(chatId)).flatMap((ask) =>
+    ask.held || ask.answered ? [] : [{ ask: ask.id, question: ask.question }],
+  );
+  return questions.length > 0
+    ? [{ data: { questions }, type: "data-openQuestions" }]
+    : [];
+}
+
+/**
  * Ends the turn a wake could not start as a turn that fails ends: an
  * assistant message holding only the error, stored as `llm-request` stores
  * one it has no closer kind for, so the transcript says why nothing answered
  * and offers Try again. Written by the workspace, since no model answered.
+ * Its begin and end are written around it, for `opened`, unless a turn of
+ * the session is under way here, whose end is its own to write.
  */
 export async function saveFailedTurn(
   chatId: ChatId,
   sessionId: StoreId.Session,
   error: unknown,
+  opened: Parameters<typeof ChatWrites.turnBegan>[2],
 ): Promise<void> {
+  const began = isWorking(chatId, sessionId)
+    ? undefined
+    : await ChatWrites.turnBegan(chatId, sessionId, opened);
   const now = new Date();
   const written = await ChatWrites.saveMessageWithParts(
     {
@@ -476,8 +517,12 @@ export async function saveFailedTurn(
     },
     chatId,
   );
-  if (written.isErr()) {
-    report(written.error);
+  const ended =
+    began && (await ChatWrites.turnEnded(chatId, sessionId, "failed"));
+  for (const each of [began, written, ended]) {
+    if (each?.isErr()) {
+      report(each.error);
+    }
   }
 }
 

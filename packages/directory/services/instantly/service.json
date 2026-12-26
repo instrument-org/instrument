@@ -1,0 +1,32 @@
+{
+  "slug": "instantly",
+  "name": "Instantly",
+  "tagline": "Cold email outreach and leads.",
+  "benefit": "check your campaigns and replies",
+  "description": "Instantly sends cold email campaigns, warms up sending accounts, finds leads, and collects replies in one inbox.",
+  "domain": "instantly.ai",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Instantly MCP server",
+      "endpoint": "https://mcp.instantly.ai/",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.instantly.ai",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which leads replied today?",
+    "Which campaign gets the most replies?",
+    "Are my sending accounts healthy?"
+  ],
+  "docsUrl": "https://developer.instantly.ai/mcp/authentication"
+}

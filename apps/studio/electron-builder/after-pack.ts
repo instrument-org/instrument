@@ -15,6 +15,7 @@ import {
   type ElectronPlatform,
   isElectronPlatform,
   resolvePackagedAgentBrowser,
+  resolvePackagedDarkline,
   resolvePackagedFfmpegDir,
   resolvePackagedPnpm,
   resolvePackagedRipgrep,
@@ -37,6 +38,7 @@ import {
 } from "./third-party-licenses";
 import { verifyAgentBrowserBinary } from "./verify-agent-browser";
 import { findStrayAsarFiles } from "./verify-asar-files";
+import { verifyDarklineBinary } from "./verify-darkline";
 import { verifyFfmpegBinary, verifyFfmpegTree } from "./verify-ffmpeg";
 import { writeThirdPartyNotices } from "./third-party-notices";
 import {
@@ -59,6 +61,7 @@ export function runAfterPack(context: AfterPackContext) {
   verifyPackagedUv(context);
   verifyPackagedUutils(context);
   verifyPackagedSevenZip(context);
+  verifyPackagedDarkline(context);
   verifyPackagedDataTools(context);
   verifyPackagedPnpm(context);
   verifyPackagedFfmpeg(context);
@@ -469,6 +472,20 @@ function verifyPackagedDataTools(context: AfterPackContext) {
   });
   console.log(
     `afterPack: verified data tools at ${dir} (${verified.join(", ")})`,
+  );
+}
+
+function verifyPackagedDarkline(context: AfterPackContext) {
+  const platformName = context.electronPlatformName;
+  if (!isElectronPlatform(platformName)) {
+    throw new Error(`Unsupported electron platform: ${platformName}`);
+  }
+  const binaryPath = resolvePackagedDarkline(context.appOutDir, platformName);
+  const { size, version } = verifyDarklineBinary(binaryPath, {
+    execute: canExecuteForTarget({ arch: context.arch, platformName }),
+  });
+  console.log(
+    `afterPack: verified Darkline at ${binaryPath} (${size} bytes, ${version ?? "size-only"})`,
   );
 }
 

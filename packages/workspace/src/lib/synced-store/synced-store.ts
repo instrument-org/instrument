@@ -54,6 +54,10 @@ export interface SyncedStore {
   changedAt(key: string): Date | undefined;
   /** Stops watching. Writes already asked for still land. */
   close(): void;
+  /** When a key was last deleted, on any device, whether or not it was set again since. */
+  deletedAt(key: string): Date | undefined;
+  /** When each key under `prefix` that was ever deleted last was, on any device, whether or not it was set again since. */
+  deletions(prefix?: string): Map<string, Date>;
   /** Every key that has a value, under `prefix` when one is given. */
   entries(prefix?: string): Map<string, unknown>;
   /**
@@ -354,6 +358,8 @@ export async function openSyncedStore({
       stopCopied?.();
       listeners.clear();
     },
+    deletedAt: (key) => fold.deletedAt(key),
+    deletions: (prefix) => fold.deletions(prefix),
     entries: (prefix) => fold.entries(prefix),
     exclusive: (run) => {
       const result = running.then(run);

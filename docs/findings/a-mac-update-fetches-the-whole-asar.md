@@ -1,10 +1,49 @@
 # A Mac update fetches the whole asar again
 
-**Status:** open, measured 2026-11-28 on the arm64 zips of 2.1.0-beta.6, 7, 8 and 10. An update downloads 36 to 39 MB of a 263 MB zip, 30.4 to 30.7 MB of it `app.asar`. Nothing was built: no layout the packager supports for the Mac zip gets near the 10 MB a split into two archives was expected to give, and the one that helps most needs a change to electron-builder and a larger zip.
+**Status:** the asar's part fixed in the build, checked 2026-12-26 on the released arm64 zips of 3.1.15 to 3.1.17: compressing it one packed file at a time takes an update from 58 to 31 MB and from 69 to 40 MB. A signed app updated through rewritten zips in [a test VM](#seen-in-an-installed-app). What is outside the asar, 15 to 21 MB of each, is open.
 
-On macOS electron-updater downloads the blocks of the new zip that the last downloaded zip does not have (`MacUpdater.ts` and `differentialDownloader/downloadPlanBuilder.ts` in electron-updater). `app.asar` is one deflated member of that zip, and a deflate stream differs from its first changed byte to its end: each release below fetched the whole member again, and a two-string edit fetches 23.4 of its 28.9 MB. The Windows installer stopped paying this when `nsis.differentialPackage: "store-asar"` stored the asar uncompressed ([the Windows differential follow-up](../follow-ups/windows-differential-update-failures.md)). electron-builder 26.18.1 has no such option for the Mac zip: `archive()` takes `storedPaths`, and only the NSIS target passes it, where `ArchiveTarget.ts` builds the zip without it and the blockmap with the default chunker.
+On macOS electron-updater downloads the blocks of the new zip that the last downloaded zip does not have (`MacUpdater.ts` and `differentialDownloader/downloadPlanBuilder.ts` in electron-updater). `app.asar` is one deflated member of that zip, and a deflate stream differs from its first changed byte to its end: each release measured below, from before the fix, fetched the whole member again, and a two-string edit fetched 23.4 of its 28.9 MB. The Windows installer stopped paying this when `nsis.differentialPackage: "store-asar"` stored the asar uncompressed ([the Windows differential follow-up](../follow-ups/windows-differential-update-failures.md)). electron-builder 26.18.1 has no such option for the Mac zip: `archive()` takes `storedPaths`, and only the NSIS target passes it, where `ArchiveTarget.ts` builds the zip without it and the blockmap with the default chunker.
 
-## What an update downloads today
+## The fix
+
+[`mac-update-zip.ts`](../../apps/studio/electron-builder/mac-update-zip.ts), electron-builder's `artifactBuildCompleted` hook, rewrites the asar's member with a full flush of the compressor at each packed file's offset. A full flush ends on a byte and forgets what came before, so a file's compressed bytes depend on that file alone, and one that did not change is the same bytes in every version. It is still one ordinary deflate stream. The hook then corrects the zip's sizes and offsets, builds the blockmap again with electron-builder's own chunker, and sets the hash and size the feed gets. It fails the build when the asar read back from the new zip is not the original's bytes.
+
+The released arm64 zips, before and after rewriting both sides of each pair, by electron-updater's own `computeOperations`. All figures are MB.
+
+| From, to | Downloaded before | After | Of it `app.asar` | Outside it | Zip before | After |
+| --- | --- | --- | --- | --- | --- | --- |
+| 3.1.15 to 3.1.16 | 58.0 | 30.9 | 16.0 | 14.9 | 268.9 | 272.3 |
+| 3.1.16 to 3.1.17 | 69.3 | 40.1 | 19.2 | 20.9 | 274.7 | 278.2 |
+
+The first update to a rewritten zip has an old one to build on and shares none of the asar with it: 3.1.16 as released to 3.1.17 rewritten downloads 72.8 MB.
+
+Two variations buy little. Flushing only around files of 16 KB and up gives back 1.4 of the 3.5 MB the zip grows by and downloads 0.1 and 0.4 MB more. NSIS's finer 4/8/16 KB blocks over the asar's region save 1.1 and 1.4 MB and add 0.05 MB to the blockmap, which is fetched whole.
+
+What was checked on those zips: `ditto -xk`, which is how Squirrel.Mac unpacks an update (`SQRLZipArchiver.m`), gives the same files, permissions, links and extended attributes as from the released zip; the app passes `codesign --verify --deep --strict`, `spctl` and `stapler validate`; the 3.1.17 one meets the designated requirement of 3.1.16, which is what Squirrel.Mac asks of an update; and following the updater's plan over the old zip and the new one rebuilds the new one to its hash.
+
+electron-builder awaits the hook before it passes the zip on (`emitArtifactBuildCompleted` in its `packager.ts`), and the feed is written from the same `updateInfo` object once everything is built. It announces the blockmap before the zip, so packaging with `--publish` would upload the blockmap from before the rewrite; releases package with `--publish never` and upload the output folder. A feed with the wrong hash would stop every Mac's updates, so [`merge-mac-feeds.ts`](../../apps/studio/scripts/merge-mac-feeds.ts) checks each file against its hash before anything is uploaded.
+
+## Seen in an installed app
+
+Two signed and notarized builds of one preview, 3.1.17 and 3.1.18, on a macOS 15.8 VM. Each time the app downloaded the update, restarted itself into 3.1.18 and passed `codesign --verify --deep --strict`, `spctl` and `stapler validate`; Squirrel.Mac logged `Installation completed successfully`, and `Cannot download differentially` never showed.
+
+| 3.1.17's zip in the updater's cache | The updater's own line |
+| --- | --- |
+| Rewritten | `Full: 297,021.36 KB, To download: 19,110.59 KB (6%)` |
+| As electron-builder makes it, for a person's first update to a rewritten zip | `Full: 297,021.36 KB, To download: 69,808.52 KB (24%)` |
+| None, as after a fresh install | a full download |
+
+The two builds share their code, so these show that the path works and that the plan's figure is what is fetched; the table above is what a release saves. The second row's zip was packed again from the preview, since a released app has another identity and Squirrel.Mac refuses it the preview.
+
+To run it again:
+
+1. Run `preview.yml` for macOS with `update_test_version` set to a version above the branch's. It uploads two signed zips and neither blockmap nor feed.
+2. Build each zip's blockmap with `buildBlockMap(zip, "gzip", "<zip>.blockmap")` from electron-builder's `app-builder-lib/out/targets/blockmap/blockmap.js`, and write a `latest-mac.yml` naming the second zip with the `sha512` and `size` that call returns.
+3. Serve the zips, blockmaps and feed from one folder, by a server that answers a request for several ranges with `multipart/byteranges`, and with both zips named as electron-builder named them, since the updater finds the old blockmap by putting the running version in the new zip's name.
+4. Unpack the first zip into `/Applications` with `ditto -xk`, and copy it to `update.zip` in `~/Library/Caches/<updaterCacheDirName>/`, the name in the app's `Contents/Resources/app-update.yml`, which each preview has its own of.
+5. Start it with `open --env INSTRUMENT_TEST_UPDATE_FEED=<address>`, without `INSTRUMENT_TEST_COPY`, under which it never checks. Left alone, it installs the update by itself within a couple of minutes.
+
+## What an update downloaded before
 
 Read from the published blockmaps the way electron-updater plans a download, and placed in the zip by its central directory. All figures are MB.
 
@@ -31,7 +70,7 @@ Half of the renderer's files change name in every release, the vendor chunks inc
 
 Outside the asar, 2.7 to 2.8 MB of each update is members whose bytes did not change at all. Each member's header in the zip carries the file's modification time, which is the time of the build, and the icons, registry skills and license texts are small enough that every block of them holds a header: all 800 or so unchanged members differ from the release before by their timestamp alone. `Assets.car` (1.45 MB deflated) is different in every build, two local builds from the same icon included. The rest is binaries signed again.
 
-## What each layout would have downloaded
+## What other layouts would have downloaded
 
 For the same three pairs, plus the two local builds that differ by two strings, whose asar is 10 MB smaller than the releases'. Stored figures come from electron-builder's own chunker (`buildBlockMap`) run over each release's asar, which is what a stored member's region of the blockmap holds; the two-archive sizes are each half's bytes deflated with zlib and scaled by 0.96, the ratio between zlib and the real member.
 
@@ -52,7 +91,6 @@ For the same three pairs, plus the two local builds that differ by two strings, 
 
 In the order of what each is worth per update:
 
-- **Store the asar in the Mac zip**, as the Windows installer does: 10.7 to 21.6 MB less per update, 81 MB more for every full download. It needs `ArchiveTarget.ts` to pass `storedPaths` and the stored region to the blockmap, upstream or as a patch.
-- **Stop the renames.** Chunk names that do not carry the hash of what they import (an import map, or stable names for vendor chunks) would take 4.4 to 4.9 MB off a stored update, and are what any file-level layout needs before it can work.
-- **Give unchanged files the same modification time in every build**, 2.7 MB per update. Check first what reads those times: `folder-fingerprint.ts` and `skill-package-fingerprint.ts` tell a changed file by its size and time, and a packaged file whose time never moves would read as unchanged to anything like them.
+- **Stop the renames.** Chunk names that do not carry the hash of what they import (an import map, or stable names for vendor chunks) would leave the renamed files alone from one release to the next: up to the renderer's 10.0 MB in the table above.
+- **Give unchanged files the same modification time in every build**, by taking the time from the content as the zip is rewritten: 30.9 to 20.4 MB for 3.1.15 to 3.1.16 and 40.1 to 36.5 MB for 3.1.16 to 3.1.17, measured by writing each member's checksum into its header as its time. The unpacked app's files would then show made-up dates. Check first what reads those times: `folder-fingerprint.ts` and `skill-package-fingerprint.ts` tell a changed file by its size and time, so a time that did not move with the content would read as unchanged to anything like them.
 - **A reproducible `Assets.car`**, 1.45 MB per update.

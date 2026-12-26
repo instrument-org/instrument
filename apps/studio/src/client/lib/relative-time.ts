@@ -1,6 +1,6 @@
-import { format } from "date-fns/format";
+import { dayOfYear } from "@/client/lib/date-words";
+import { displayLocale } from "@/client/lib/display-locale";
 import { formatDistance } from "date-fns/formatDistance";
-import { isSameYear } from "date-fns/isSameYear";
 
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;
@@ -16,7 +16,10 @@ export const RELATIVE_TIME_MAX_AGE_MS = 7 * DAY_MS;
 
 /** The full timestamp behind a relative rendering, for tooltips and titles. */
 export function formatAbsoluteTime(date: Date) {
-  return format(date, "PPpp");
+  return date.toLocaleString(displayLocale, {
+    dateStyle: "medium",
+    timeStyle: "medium",
+  });
 }
 
 /**
@@ -34,7 +37,7 @@ export function formatRelativeTime(date: Date, now: number) {
   const nowDate = new Date(now);
 
   if (now - date.getTime() >= RELATIVE_TIME_MAX_AGE_MS) {
-    return format(date, isSameYear(date, nowDate) ? "MMM d" : "MMM d, yyyy");
+    return dayOfYear(date, now);
   }
 
   return formatDistance(date, nowDate, { addSuffix: true })

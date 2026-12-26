@@ -1,0 +1,32 @@
+{
+  "slug": "birdeye",
+  "name": "Birdeye",
+  "tagline": "Reviews and customer messages by location.",
+  "benefit": "check reviews and ratings for every location",
+  "description": "Birdeye manages reviews, listings, messages, and surveys for businesses with one or many locations.",
+  "domain": "birdeye.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Birdeye MCP server",
+      "endpoint": "https://mcp.birdeye.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.birdeye.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "What did our newest reviews say?",
+    "Which location has the lowest rating?",
+    "Draft a reply to this review"
+  ],
+  "docsUrl": "https://docs.birdeye.com/mcp/introduction"
+}

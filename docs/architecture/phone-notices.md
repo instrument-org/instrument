@@ -1,6 +1,6 @@
 # Phone notices
 
-How a computer tells the person's iPhone that a chat is done or waits on them, with the phone's app closed: through the person's own iCloud, with no server and no Instrument account in between.
+How a computer tells the person that a chat is done or waits on them when they are not at it: on the computer they are using, or on their iPhone with its app closed, through the person's own iCloud, with no server and no Instrument account in between.
 
 ## The path
 
@@ -8,17 +8,22 @@ How a computer tells the person's iPhone that a chat is done or waits on them, w
 2. [`phone-notices.ts`](../../apps/studio/src/electron-main/lib/phone-notices.ts) decides when, and saves a `Notice` record through the Mac bridge's `saveNotice` ([`cloudkit/notice.m`](../../apps/studio/native/mac-helper/cloudkit/notice.m)) to the person's private CloudKit database, in the container `iCloud.com.oldhabit.instrument`.
 3. The iPhone app has a CloudKit subscription to `Notice` with a visible alert, so Apple's servers push it and iOS shows it. A tap opens the chat. The person chooses in the phone's Settings between every notice, only those that need them (by the record's `kind`), and none; the choice is which subscription exists, so it covers every device on their iCloud account.
 
-A notice is only a notification. The chat's records reach the phone through the Instrument folder as ever, and nothing reads a notice back, so one lost or late costs nothing but the alert.
+A notice is only a notification. The chat's records reach the phone through the Instrument folder as ever, and nothing reads a notice back, so one lost costs nothing but the alert.
+
+## On another computer
+
+A computer whose `status.json` says `showsNotices` shows what the others' chats tell the person. The computer a chat ran on adds the notice to its own `.instrument/devices/<device>/notices.json` ([`device-notices-file.ts`](../../packages/workspace/src/lib/records/device-notices-file.ts)), and the one in use hears the file change (`devices.notices`) and shows the notice as it would a chat of its own, under its own notification setting (`isNoticeForHere`). iCloud carries the file, so it can come up to about a minute later. A notice is shown for ten minutes after it is written and then taken out of the file, since it repeats a chat's words outside the chat's records. A build that doesn't say `showsNotices` shows nothing, so the phone is told as if that computer were not in use.
 
 ## When the phone is told
 
-Only once a phone uses the workspace; until then nothing is held or saved. `phoneNoticeStep` then answers send, hold or drop, from what is known at that moment, and is asked again every 15 seconds while anything is held:
+Only once another device uses the workspace; until then nothing is held or saved. `phoneNoticeStep` then answers send, elsewhere, hold or drop, from what is known at that moment, and is asked again every 15 seconds while anything is held:
 
 - **Sent from the phone:** told at once.
-- **At a computer:** held. This one counts as in use while it is unlocked with a key or the pointer moved in the last two minutes. Another says so of itself in `inUse` in its `status.json`, which can be a minute behind, so a notice may wait that much longer and is never lost for it.
-- **Away from all of them:** sent.
+- **At this computer:** held, since its own notification told them. It counts as in use while it is unlocked with a key or the pointer moved in the last two minutes.
+- **At another:** shown there, once, and held from the phone. A computer says it is in use in `inUse` in its `status.json`, which can be a minute behind.
+- **Away from all of them:** sent, or held where the workspace has no phone.
 - **Seen:** dropped. The chat stayed unread and no longer is, on whichever device, or it lost its mark within a second, since it was on screen, and the computer was used after it finished.
-- **Old:** a finished chat left unread for half an hour while the person works here is dropped, since this computer's own notification told them; four hours when they work elsewhere. A question waits until it is answered or read.
+- **Old:** a finished chat is news to the phone for twelve minutes, ten in which they may leave the computer that told them and the two it takes to count as away, and is dropped after that: its unread mark says it from then on, and a notification an hour late reads as something that just happened. A question waits until it is answered or read.
 
 Finished chats within a minute of one another become one more notice ("3 more chats finished"); a question never waits for others. What is held is in memory alone, so a quit lets it go.
 

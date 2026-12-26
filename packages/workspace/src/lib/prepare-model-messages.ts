@@ -55,10 +55,14 @@ import {
 } from "./model-change";
 import { modelWindow } from "./model-window";
 import { checklistTicksSinceTold } from "./checklist-ticks";
-import { limitModelImages } from "./limit-model-images";
+import { limitModelMedia } from "./limit-model-media";
 import { normalizeModelImages } from "./normalize-model-images";
 import { normalizeToolCallIds } from "./normalize-tool-call-ids";
-import { dropRefusedMedia, standingRefusals } from "./refused-media";
+import {
+  dropRefusedMedia,
+  modelAsRefused,
+  standingRefusals,
+} from "./refused-media";
 import { chatDir, shellChatsCopy } from "./record-folders";
 import { ownHistory } from "./records/fold";
 import { removeCrossModelReasoningDetails } from "./remove-cross-model-reasoning-details";
@@ -70,6 +74,8 @@ import { whileSummarizing } from "./while-summarizing";
 import { markRepeatSearchSources } from "./repeat-search-sources";
 import {
   clearOldToolResults,
+  measuredSinceClearing,
+  messagesSinceClearing,
   toolResultsClearedThrough,
   withCarriedResultsCapped,
 } from "./tool-result-clearing";
@@ -555,6 +561,7 @@ export async function prepareModelMessages({
   // Read before failed replies are dropped below, since a refusal is recorded
   // on the reply that failed.
   const refusedMedia = standingRefusals(messages);
+  const modelHere = modelAsRefused(model, messages);
 
   const storedNonContextMessages = messages.filter(
     (message) => message.role !== "session-context",
@@ -855,12 +862,12 @@ export async function prepareModelMessages({
 
   const splitMessages = splitMultipartToolResults({
     messages: modelMessagesWithSystemFirst,
-    provider: model.params.provider,
+    model,
   });
 
   const filteredMessages = await filterUnsupportedMedia({
     messages: splitMessages,
-    model,
+    model: modelHere,
   });
 
   // After filtering, so we never spend a resize on an image this model was
@@ -879,7 +886,7 @@ export async function prepareModelMessages({
   );
 
   // After resizing, so the size budget counts the bytes actually sent.
-  const limitedMessages = await limitModelImages(acceptedMessages);
+  const limitedMessages = await limitModelMedia(acceptedMessages);
 
   const cachedModelMessages = addCacheControlToMessages({
     messages: await sanitizeModelText(limitedMessages),
@@ -984,7 +991,9 @@ export async function prepareModelMessages({
   // left. Read the other way around, the instruction to write notes arrives
   // before the agent has been given the ones it already wrote. Its count moves
   // every step, so it is added again when its status changes and not for a
-  // new count alone.
+  // new count alone. A clearing gives room back, so a count from before one
+  // says nothing of this request, and a notice from before one is said again
+  // when the room runs out again.
   const notice = contextBudgetNotice(
     budget,
     agentHandoffNotesPath(chatId, sessionId),
@@ -992,7 +1001,9 @@ export async function prepareModelMessages({
 
   if (
     notice !== undefined &&
-    lastSaid(orderedMessages, "budget", ownIds)?.status !== budget.status
+    measuredSinceClearing(nonContextMessages) &&
+    lastSaid(messagesSinceClearing(orderedMessages), "budget", ownIds)
+      ?.status !== budget.status
   ) {
     await makeHandoffNotesFolder(chatId);
     preparedMessages.push(requestNote("budget", notice, budget.status));

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.duquesnelight.com/apple-touch-icon-precomposed.png",
+  "license": "trademark",
+  "look": {
+    "digest": "edb2e9cb3df590ae2e5093da64160cb876b30af651bcfe9a5c6ce24e6337a58f",
+    "ink": {
+      "height": 0.375,
+      "light": 0.248,
+      "solidity": 0.607,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0.313
+    }
+  }
+}

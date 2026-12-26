@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://www.wufoo.com/wp-content/themes/wufoo-site/img/favicons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.797,
+      "light": 0.291,
+      "solidity": 0.796,
+      "width": 0.813,
+      "x": 0.094,
+      "y": 0.109
+    },
+    "digest": "cea3c2e4af63e350be096f53fb2794da6faf90d41e683dd676b2ab1e7a877cec",
+    "ink": {
+      "height": 1,
+      "light": 0.666,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

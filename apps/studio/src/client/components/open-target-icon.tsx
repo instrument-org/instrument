@@ -1,9 +1,9 @@
+import { shownName } from "@instrument-org/shared";
 import { type ViewerFile } from "@/client/atoms/viewer-file";
 import { useFileOpenTarget } from "@/client/hooks/use-file-open-target";
 
 import { FileTypeIcon } from "./extend/file-system-icons";
 import { IconWithFallback } from "./icon-with-fallback";
-import { nameOf } from "@/shared/window/host-path";
 
 // Icon of the default app for the file, with a file-type fallback when the
 // platform can't resolve an app icon or the cached icon fails to load.
@@ -15,7 +15,7 @@ export function OpenTargetIcon({
   file: Pick<ViewerFile, "hostPath">;
 }) {
   const { iconUrl } = useFileOpenTarget(file);
-  const filename = nameOf(file.hostPath);
+  const filename = shownName(file.hostPath);
 
   return (
     <IconWithFallback

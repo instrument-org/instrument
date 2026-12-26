@@ -1,0 +1,32 @@
+{
+  "slug": "nifty",
+  "name": "Nifty",
+  "tagline": "Crosslisting and sales for resellers.",
+  "benefit": "check your listings, sales and profit",
+  "description": "Nifty lists and automates sales for resellers across Poshmark, eBay, Mercari, Depop, Etsy, and Whatnot, with analytics. Its MCP server is in beta and needs a plan that includes it.",
+  "domain": "nifty.ai",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Nifty MCP server",
+      "endpoint": "https://api.nifty.ai/api/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.nifty.ai",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "Which items sold this week?",
+    "Which listings are getting stale?",
+    "What was my profit this month?"
+  ],
+  "docsUrl": "https://docs.nifty.ai/mcp-server/mcp-server"
+}

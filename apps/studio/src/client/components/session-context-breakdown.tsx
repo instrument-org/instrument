@@ -6,7 +6,8 @@ import { type ChatId, type StoreId } from "@instrument-org/workspace/client";
 import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/ArrowsOutSimple";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useQuery } from "@tanstack/react-query";
-import { format } from "date-fns/format";
+import { timeOfDay } from "@/client/lib/date-words";
+import { displayLocale } from "@/client/lib/display-locale";
 import { isToday } from "date-fns/isToday";
 import { useState } from "react";
 
@@ -372,7 +373,9 @@ export function rolloverLine({
   droppedMessages,
   retainedUserMessages,
 }: NonNullable<ContextBreakdown["rollover"]>): string {
-  const when = isToday(at) ? `at ${format(at, "p")}` : `on ${format(at, "PP")}`;
+  const when = isToday(at)
+    ? `at ${timeOfDay(at)}`
+    : `on ${at.toLocaleDateString(displayLocale, { dateStyle: "medium" })}`;
   const dropped =
     droppedMessages === 1
       ? "1 earlier message was"

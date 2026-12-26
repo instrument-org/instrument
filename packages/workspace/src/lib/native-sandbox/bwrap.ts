@@ -17,9 +17,17 @@ import { getWorkspaceConfig } from "../workspace-config";
 import { dotEntriesIn } from "./disk";
 import { appEnv, depthOf, resolveReal, toolCaches } from "./host";
 import { probeSandbox, type ProbeResult } from "./probe";
-import { type NativeReach, reachesSshKeys } from "./reach";
+import { closingAtMost, type NativeReach, reachesSshKeys } from "./reach";
 
 const BWRAP = "/usr/bin/bwrap";
+
+/**
+ * How many deleted chats a command's sandbox closes, two folders each.
+ * bubblewrap makes every mount again for each command, reading the ones
+ * before it as it goes: this many add about 50 ms to a command's start, and
+ * three times as many about 250.
+ */
+const DELETED_CHATS_CLOSED = 100;
 
 /**
  * A step inside the sandbox that closes every file descriptor the command
@@ -125,13 +133,15 @@ export function bwrapArgs(
       appEnv.XDG_RUNTIME_DIR ?? `/run/user/${process.getuid?.() ?? 0}`,
   },
 ): string[] {
-  const { home, rules, dangerouslyAllowEveryFolder } = reach.rules;
+  const { home, dangerouslyAllowEveryFolder } = reach.rules;
+  const rules = closingAtMost(DELETED_CHATS_CLOSED, reach.rules.rules);
   type Access = "none" | "read" | "write";
   const entries: {
     access: Access;
     depth: number;
     path: string;
     rank: number;
+    real: string;
   }[] = [];
   const added = new Set<string>();
   const add = (target: string, access: Access, rank: number) => {
@@ -141,12 +151,8 @@ export function bwrapArgs(
       // Ordered by where the folder really is, which is where it is bound:
       // a folder named deep through a link that leads somewhere shallow
       // binds there before the deeper rules that close what is inside.
-      entries.push({
-        access,
-        depth: depthOf(resolveReal(target)),
-        path: target,
-        rank,
-      });
+      const real = resolveReal(target);
+      entries.push({ access, depth: depthOf(real), path: target, rank, real });
     }
   };
   add(home, "read", -1);
@@ -287,6 +293,10 @@ export function bwrapArgs(
   const mounted = new Set<string>();
   const passedThrough = new Set<string>();
   const shut = new Set<string>();
+  const isShut = (real: string): boolean =>
+    shut.has(real) ||
+    (real !== path.dirname(real) && isShut(path.dirname(real)));
+  const opened = ordered.filter(({ access }) => access !== "none");
   const madeOnTheWay = new Set<string>();
   // The folders between `real` and a closed folder passed through around it,
   // made searchable and no more where bubblewrap would make them listable.
@@ -313,7 +323,7 @@ export function bwrapArgs(
     return [];
   };
   for (const entry of ordered) {
-    const real = resolveReal(entry.path);
+    const { real } = entry;
     if (
       !existsSync(real) &&
       (ours.has(entry.path) ||
@@ -331,10 +341,7 @@ export function bwrapArgs(
     // A closed place in a folder closed with nothing open in it is closed
     // with it. bubblewrap would have to make what stands in for it in that
     // folder's empty one, which is read-only, and would start nothing.
-    if (
-      entry.access === "none" &&
-      [...shut].some((folder) => hostPathWithin(folder, real) !== null)
-    ) {
+    if (entry.access === "none" && isShut(real)) {
       continue;
     }
     args.push(...onTheWay(real));
@@ -351,11 +358,10 @@ export function bwrapArgs(
       // what opens in it: a program naming anything else there finds it
       // missing. Where each really is, since that is where it is bound: a
       // folder named through a link can open inside this one.
-      const opensInside = ordered.some(
+      const opensInside = opened.some(
         (other) =>
-          other.access !== "none" &&
           other.depth > entry.depth &&
-          hostPathWithin(real, resolveReal(other.path)) !== null,
+          hostPathWithin(real, other.real) !== null,
       );
       // Read-only too, so nothing can be made in it to stand in for what it
       // closes and its mode cannot be given back; one a folder opens inside

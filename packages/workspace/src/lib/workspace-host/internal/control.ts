@@ -14,7 +14,6 @@ import { adoptProjectFolders } from "../../chat/adopt-project-folders";
 import { stopAgentsForQuit } from "../../chat/stop-for-quit";
 import { projectFoldersAdopted } from "../../chat/project-folders-file";
 import { restoreProjectNames } from "../../chat/restore-project-names";
-import { linkDarklineIfInstalled } from "../../darkline/install";
 import { writeDataDirReadme } from "../../data-dir-readme";
 import { settleKeyFolderCase } from "../../key-folder-case";
 import { type LayoutMarks } from "../../layout-marks";
@@ -181,7 +180,6 @@ const bootMigrations = {
 /** What main starts in the workspace once it is up, each the workspace's own of that name. */
 const start = {
   ensurePythonBase: base.handler(() => ensurePythonBase()),
-  linkDarklineIfInstalled: base.handler(() => linkDarklineIfInstalled()),
   linkOfficeIfInstalled: base.handler(() => linkOfficeIfInstalled()),
   prepareBundledSkills: base.handler(({ context }) =>
     prepareBundledSkills(context.workspaceConfig),

@@ -84,7 +84,7 @@ describe("ProjectChangesCard", () => {
     );
     // A project with no icon or emoji is marked with its initial.
     const marks = () =>
-      [...container.querySelectorAll("li [aria-hidden]")].map(
+      [...container.querySelectorAll(".project-tint")].map(
         (mark) => mark.textContent,
       );
     expect(marks()).toEqual(["H"]);
@@ -102,7 +102,7 @@ describe("ProjectChangesCard", () => {
     );
   });
 
-  it("shows a project the turn made as new", () => {
+  it("heads the card with the one project the turn made, as new", () => {
     renderWithProviders(
       <ProjectChangesCard
         changes={[
@@ -114,8 +114,24 @@ describe("ProjectChangesCard", () => {
         ]}
       />,
     );
-    expect(screen.getByText("Created a project")).toBeTruthy();
+    expect(screen.getByText("Pantry")).toBeTruthy();
     expect(screen.getByText("New project")).toBeTruthy();
+  });
+
+  it("says one project was updated when what changed shows nowhere", () => {
+    renderWithProviders(
+      <ProjectChangesCard
+        changes={[
+          {
+            fields: [
+              { after: "Weeknight meals", before: null, field: "about" },
+            ],
+            name: "Kitchen",
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Updated")).toBeTruthy();
   });
 
   it("shows a card undone on another device or before a reload as undone", () => {

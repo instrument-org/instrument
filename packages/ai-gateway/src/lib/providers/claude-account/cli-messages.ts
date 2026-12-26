@@ -6,7 +6,6 @@ import {
   type SDKResultMessage,
 } from "@anthropic-ai/claude-agent-sdk";
 
-import { OLDEST_CLAUDE_CODE, runsClaudeCode } from "./release";
 import { isUsageLimitText, usageLimitTextResetsAt } from "./usage-limit-text";
 
 /** What reading Claude Code's output takes from the process it comes from. */
@@ -110,34 +109,6 @@ function resultFailureKind(message: SDKResultMessage): PlanErrorKind {
     return "server_error";
   }
   return status >= 400 ? "invalid_request" : "unknown";
-}
-
-/**
- * Waits for Claude Code to take a frame of history that asked for no turn,
- * which it acknowledges with a result of no turns.
- */
-export async function historyFrameTaken(source: MessageSource) {
-  while (true) {
-    const message = await nextMessage(source);
-    // An older build takes the frames out of order, which would hand the
-    // model a scrambled conversation; failing the step says why instead.
-    if (
-      message.type === "system" &&
-      message.subtype === "init" &&
-      !runsClaudeCode(message.claude_code_version)
-    ) {
-      throw new Error(
-        `Claude Code ${message.claude_code_version} is older than ${OLDEST_CLAUDE_CODE}, the oldest that takes a replayed conversation in order.`,
-      );
-    }
-    if (message.type !== "result") {
-      continue;
-    }
-    if (message.num_turns !== 0) {
-      throw new Error("Claude Code ran a turn on a frame of history.");
-    }
-    return;
-  }
 }
 
 /**

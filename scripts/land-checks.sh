@@ -102,7 +102,7 @@ run_checks() {
   if grep -E '^(apps/studio/(src/|electron-builder/|electron\.vite\.config\.|scripts/check-startup-bundle\.ts|package\.json)|packages/[^/]+/(src/|package\.json)|pnpm-lock\.yaml|pnpm-workspace\.yaml)' <<< "$changed" |
     grep -qvE '\.test\.tsx?$|\.test-d\.ts$|/__tests__/|/test-utils?/'; then
     pnpm --filter @instrument-org/studio run --if-present check:startup ||
-      fail "Studio's startup bundle is over budget or takes in a banned package; see apps/studio/scripts/check-startup-bundle.ts"
+      fail "Studio's startup bundle is over budget or takes in a banned package, or a built file has a character that doubles its memory; see apps/studio/scripts/check-startup-bundle.ts"
   fi
 
   # What the React Compiler skips in the client files the branch changes
@@ -119,7 +119,20 @@ run_checks() {
       fail "the React Compiler skips or lets go of more than apps/studio/scripts/react-compiler-skips.ts records; fix what is printed"
   fi
 
+  check_claude_code
   related_tests "$changed"
+}
+
+# Whether the Claude Code a new Agent SDK brings still reads the transcripts
+# the app writes for it. A bump changes no source file, so no test is related
+# to it, and a release that skips part of a chat's history says nothing.
+check_claude_code() {
+  local manifests
+  manifests=$(git diff "$target"...HEAD -- pnpm-lock.yaml '*package.json')
+  grep -qE '^[+-].*@anthropic-ai/claude-agent-sdk' <<< "$manifests" || return 0
+  (cd packages/ai-gateway && CI=true pnpm exec vitest run \
+    src/lib/providers/claude-account/replay-transcript-claude-code.test.ts) ||
+    fail "the new Agent SDK's Claude Code does not send the model all of the history we write for it; see docs/findings/claude-agent-sdk-will-refuse-assistant-history.md"
 }
 
 # Appends a line to the shared check-slots log, as agent-hooks' check-slots.sh

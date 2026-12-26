@@ -6,7 +6,7 @@
 // bookmarks-submenu.tsx, ad-blocking-panel.tsx, browser-page-hang.tsx,
 // browser-page-dialog.tsx, page-agent-overlay.tsx), measured off tg-page-alone,
 // tg-page-alone-panel, tg-pages-strip-no-sidebar, tg-page-bar, tg-page-more-menu,
-// tg-page-star-card, tg-two-pages, tg-web-start and tg-bookmarks-page (2026-12-17).
+// tg-page-star-card, tg-two-pages, tg-web-start and tg-bookmarks-page (2026-12-24).
 // One page alone has no tab strip: its toolbar row is the side's top, with the sidebar
 // toggle before it and New Tab and the side's end after. Two or more pages put a
 // 40px strip over the toolbar: the tabs (32px, growing to 240px, the one up raised
@@ -26,7 +26,7 @@ const pageTab = (t, { on = false, rule = false } = {}) =>
     ? t
     : `<div class="relative flex h-8 max-w-60 min-w-20 flex-1 items-center gap-2 rounded-lg px-2.5 ${rule ? "after:absolute after:top-1/4 after:-right-0.5 after:h-1/2 after:w-px after:bg-gray-300 after:content-['']" : ""} text-sm font-medium ${on ? "bg-card text-foreground shadow-xs" : "text-foreground/55"}"><span class="flex size-4 shrink-0 items-center justify-center">${t.chats && t.working ? groupSpinner : tabMark(t, "size-3.5 text-[7px]")}</span><span class="min-w-0 flex-1 overflow-hidden whitespace-nowrap ${fadeEnd}">${(t.chats && t.working) || t.agent ? groupWorkLine(t.title ?? tabTitle(t)) : (t.title ?? tabTitle(t))}</span>${t.sound ? `<i class="ph ph-speaker-high shrink-0 text-[14px] text-foreground/60 ${on ? "mr-5" : ""}"></i>` : ""}${on ? `<span class="absolute top-1/2 right-1.5 grid size-5 -translate-y-1/2 place-items-center rounded-md"><i class="ph ph-x text-[12px]"></i></span>` : ""}</div>`;
 
-/** The group's name as a small gray chip leading the strip (group-name-chip.tsx; a group named from its row's Name Tab Group). */
+/** The group's name as a small gray chip leading the strip (group-name-chip.tsx; a group named from its row's Name Tab Group). (checked 2026-12-24) */
 const groupNameChip = (name) =>
   `<span class="flex min-w-0 shrink items-center pr-2 pl-1"><span class="max-w-44 min-w-0 truncate rounded-[5px] bg-foreground/8 px-1.5 pb-px text-[11px] leading-3.75 font-semibold text-foreground/70">${name}</span></span>`;
 
@@ -40,7 +40,7 @@ const sideEnd = (end) => (end === "panel" ? bareGlyph("sidebar-simple", { cls: "
  */
 const tabStrip = ({ tabs, active = 0, toggle = false, name = "", end = "panel" } = {}) => `
   <div class="flex h-10 shrink-0 items-center pr-1.5">
-    ${toggle ? `<div class="flex shrink-0 items-center px-1.5">${bareGlyph("sidebar-simple")}</div>` : `<span class="w-1.5"></span>`}
+    ${toggle ? `<div class="flex shrink-0 items-center px-1.5">${sidebarToggle}</div>` : `<span class="w-1.5"></span>`}
     <div class="flex min-w-0 flex-1 items-center gap-1 pl-1">${name ? groupNameChip(name) : ""}${tabs.map((t, i) => pageTab(t, { on: i === active, rule: i !== active && i + 1 !== active && i + 1 < tabs.length })).join("")}<span class="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground/70"><i class="ph ph-plus text-[16px]"></i></span></div>
     <span class="w-10 shrink-0"></span>
     ${sideEnd(end)}
@@ -60,6 +60,7 @@ const barBookmark = (mark, name) =>
  * folder, Notion pricing and Hacker News), » when `more` of them don't fit, and All
  * Bookmarks after a line at the right. `bleeds` leaves off its rule and ground, as on
  * the web's start.
+ * (checked 2026-12-24)
  */
 const bookmarksBar = ({ items = BAR_BOOKMARKS, more = false, bleeds = false } = {}) => `
   <div class="flex h-8 shrink-0 items-center gap-1 px-1.5 ${bleeds ? "" : "border-b border-border bg-background"}">
@@ -88,13 +89,13 @@ const bookmarksBar = ({ items = BAR_BOOKMARKS, more = false, bleeds = false } = 
 const pageSide = ({ tabs = [{ site: "zendesk" }], active = 0, url, body, over = "", bookmarks = false, toggle = false, name = "", end = "panel", plus = true, field = {}, controls = "", chat = true, extensions = [], shield = true, forward = true } = {}) => {
   const t = tabs[active];
   const lone = tabs.length === 1 && !name;
-  const lead = lone && toggle ? bareGlyph("sidebar-simple") : "";
+  const lead = lone && toggle ? sidebarToggle : "";
   const trail = lone ? `${plus ? bareGlyph("plus") : ""}${sideEnd(end)}` : "";
   const isStart = Boolean(t?.browser);
   return `
   <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col">
     ${lone ? "" : tabStrip({ tabs, active, toggle, name, end })}
-    ${toolbarRow(t, { lead, trail, field: { url, sound: t?.sound, ...field }, controls, chat, extensions, shield, forward, border: !isStart })}
+    ${toolbarRow(t, { lead, trail, field: { url, sound: t?.sound, ...field }, controls, chat, extensions, shield, forward })}
     ${bookmarks ? bookmarksBar({ bleeds: isStart, ...(typeof bookmarks === "object" ? bookmarks : {}) }) : ""}
     <div class="relative min-h-0 flex-1 overflow-hidden ${t?.site || t?.file ? "bg-white" : "bg-background"}">${body ?? (t?.site ? PAGES[t.site]() : "")}${over}</div>
   </div>`;
@@ -118,10 +119,11 @@ const noBookmarksPanel = () =>
  * line under Apps, the no-bookmarks panel while there are none (`noBookmarks`), the
  * sites visited most (`frequent`: SITES keys) as white cards, then Recent pages
  * (`recent`: SITES keys) as gray cards at least 320px wide. With none of them it says
- * No websites yet. Drawn inside pageSide as its `body`, with `tabs` holding
+ * No websites yet. `importFrom` (Chrome, Microsoft Edge or Brave) ends it with the offer to import
+ * that browser's bookmarks (browser-import-row.tsx). Drawn inside pageSide as its `body`, with `tabs` holding
  * `{ browser: true }`.
  */
-const webStart = ({ recent = ["zendesk"], frequent = [], apps = [], noBookmarks = false } = {}) => {
+const webStart = ({ recent = ["zendesk"], frequent = [], apps = [], noBookmarks = false, importFrom = "" } = {}) => {
   const shelves = [
     apps.length
       ? pageSection(
@@ -146,6 +148,9 @@ const webStart = ({ recent = ["zendesk"], frequent = [], apps = [], noBookmarks 
           `<div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-2">${recent.map((k) => `<div class="flex min-h-16 items-center gap-2.5 rounded-lg bg-accent/60 px-3 py-2.5">${SITES[k].mark("size-4 text-[8px]")}<div class="min-w-0"><div class="truncate text-[13px] font-medium">${SITES[k].title}</div><div class="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">${SITES[k].host}<span>·</span>6 minutes ago</div></div></div>`).join("")}</div>`,
         )
       : "",
+    importFrom
+      ? `<div class="flex items-center gap-3 rounded-xl px-4 py-3 ring-1 ring-border"><span class="grid size-6 shrink-0 place-items-center">${brand({ Chrome: "googlechrome", "Microsoft Edge": "microsoftedge", Brave: "brave" }[importFrom], "size-4.5")}</span><span class="min-w-0 flex-1 truncate text-[13px] font-medium">Import from ${importFrom}</span>${button("Import", { tone: "outline", size: "sm" })}<span class="-mr-1.5 grid size-8 place-items-center text-muted-foreground"><i class="ph ph-x text-[14px]"></i></span></div>`
+      : "",
   ].filter(Boolean);
   return `<div class="h-full overflow-hidden"><div class="mx-auto w-full max-w-5xl space-y-10 px-10 pt-20 pb-14">${shelves.join("")}</div></div>`;
 };
@@ -156,6 +161,7 @@ const webStart = ({ recent = ["zendesk"], frequent = [], apps = [], noBookmarks 
  * mark) opened. `rows` are [depth, kind, name, detail, open] (kind folder, or a mark's
  * HTML). Its name, ⋯ and Search bookmarks are on the tab's row: pass pageSide
  * `field: BOOKMARKS_FIELD` and `controls: barSearchField("Search bookmarks")`.
+ * (checked 2026-12-24)
  */
 const bookmarksPage = ({ rows = BOOKMARK_ROWS } = {}) => `
   <div class="h-full overflow-hidden bg-background px-6 py-4">
@@ -200,9 +206,16 @@ const adBlockCard = ({ site = "intercom.com", on = true, blocked = ["doubleclick
     { left, top, ...at, w: 320, p: 0 },
   );
 
-/** The card over a page that stopped answering (browser-page-hang.tsx), centered on it: This page isn’t responding, Wait and Reload. An `over` for pageSide. */
-const pageHang = () =>
-  `<div class="absolute inset-0 z-20 flex items-center justify-center p-6"><div class="flex w-full max-w-sm flex-col items-center gap-3 rounded-xl border bg-popover p-5 text-center shadow-xl"><i class="ph ph-warning-circle text-[32px] text-muted-foreground"></i><p class="text-base font-medium">This page isn’t responding</p><div class="flex gap-2">${button("Wait", { tone: "outline", size: "sm" })}${button("Reload", { tone: "outline", size: "sm" })}</div></div></div>`;
+/** The surface of a question over a page (dialog-surface.ts, OverPage), centered on it: `inner` in a card `w` wide at most. */
+const overPage = (w, inner) =>
+  `<div class="absolute inset-0 z-20 flex items-center justify-center p-6"><div class="w-full space-y-4 rounded-2xl border border-border bg-popover p-5 shadow-dialog" style="max-width:${w}px">${inner}</div></div>`;
+
+/** The question over a page that stopped answering (browser-page-hang.tsx): This page isn’t responding, what each choice does, Reload and Wait. An `over` for pageSide. */
+const pageHang = ({ site = "intercom.com" } = {}) =>
+  overPage(
+    340,
+    `<div class="space-y-1 text-sm"><p class="font-semibold">This page isn’t responding</p><p class="text-muted-foreground">You can wait for ${site} to respond, or reload the page. Reloading loses anything you typed on it.</p></div><div class="flex justify-end gap-2">${button("Reload", { tone: "outline" })}${button("Wait", { tone: "brand" })}</div>`,
+  );
 
 /**
  * A page's own question over it (browser-page-dialog.tsx), centered: From “site”: and
@@ -210,12 +223,35 @@ const pageHang = () =>
  * Leave Page with `keys`, the close or quit keys that leave on a second press).
  */
 const pageQuestion = ({ site = "intercom.com", message = "", leave = false, keys = "⌘W" } = {}) =>
-  `<div class="absolute inset-0 z-20 flex items-center justify-center p-6"><div class="w-full ${leave && keys ? "max-w-80" : "max-w-72"} space-y-4 rounded-2xl border bg-popover p-5 shadow-xl"><div class="space-y-1 text-sm"><p class="font-semibold">From “${site}”:</p><p>${leave ? "Are you sure you want to leave this page?" : message}</p></div><div class="flex gap-2 *:flex-1">${button(leave ? "Stay on Page" : "Cancel", { tone: "secondary" })}${button(`${leave ? "Leave Page" : "OK"}${leave && keys ? ` <span class="ml-1 text-white/70">${keys}</span>` : ""}`, { tone: "brand" })}</div></div></div>`;
+  overPage(
+    leave && keys ? 320 : 288,
+    `<div class="space-y-1 text-sm"><p class="font-semibold">From “${site}”:</p><p>${leave ? "Are you sure you want to leave this page?" : message}</p></div><div class="flex gap-2 *:flex-1">${button(leave ? "Stay on Page" : "Cancel", { tone: "secondary" })}${button(`${leave ? "Leave Page" : "OK"}${leave && keys ? ` ${buttonKeys(keys)}` : ""}`, { tone: "brand" })}</div>`,
+  );
+
+/**
+ * What a tab shows in place of a page it has none of (page-error-layout.tsx), as pageSide's
+ * `body`: a column on the address field's left edge (`left`, from the side's edge) with an
+ * icon, a heading, `line`, the error's `code`, then `actions`, the first filled. The
+ * defaults are a site that refused to connect. A page that keeps crashing has the heading
+ * "This page keeps crashing"; no internet has the icon "wifi-slash"; a refused certificate
+ * (`warning`, the icon "warning") is red and offers Go back and Advanced.
+ */
+const pageProblem = ({
+  heading = "This site can’t be reached",
+  line = "intercom.com refused to connect.",
+  code = "ERR_CONNECTION_REFUSED",
+  icon = "warning-circle",
+  actions = ["Reload", "Send feedback"],
+  warning = false,
+  left = 132,
+} = {}) =>
+  `<div class="absolute inset-0 bg-card"><div class="flex max-w-160 flex-col items-start pt-24 pr-6 pb-6 text-sm" style="margin-left:${left}px"><i class="ph ph-${icon} text-[32px] ${warning ? "text-destructive" : "text-muted-foreground"}"></i><h2 class="mt-4 text-xl/7 font-semibold text-foreground">${heading}</h2>${line || code ? `<div class="mt-2 space-y-2 text-muted-foreground">${line ? `<p>${line}</p>` : ""}${code ? `<p class="font-mono text-xs">${code}</p>` : ""}</div>` : ""}<div class="mt-6 flex flex-wrap items-center gap-2">${actions.map((a, i) => button(a, { size: "sm", tone: i ? "ghost-muted" : "brand" })).join("")}</div></div></div>`;
 
 /**
  * The agent's glow over a page it is using (page-agent-overlay.tsx): a brand glow
  * inside the page's edges (amber with `waiting`, while it waits on the person), and
  * with `chip` the pill at the page's foot, Instrument is using this page, and its ×.
+ * (checked 2026-12-24)
  */
 const pageGlow = ({ waiting = false, chip = true } = {}) =>
   `<div class="pointer-events-none absolute inset-0 z-10" style="box-shadow: inset 0 0 56px 10px color-mix(in oklab, var(--color-${waiting ? "warning" : "brand"}-500) ${waiting ? 45 : 75}%, transparent)">${

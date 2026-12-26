@@ -1,0 +1,18 @@
+{
+  "slug": "the-princeton-review",
+  "name": "The Princeton Review",
+  "tagline": "SAT, ACT, and graduate test prep.",
+  "benefit": "check your prep course and scores",
+  "description": "The Princeton Review offers test preparation for the SAT, ACT, GRE, MCAT, and other exams: courses, practice tests, and tutoring. Reached on the web: the user signs in to princetonreview.com in Instrument's browser.",
+  "domain": "princetonreview.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.princetonreview.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "When is my next class?",
+    "How did my last practice test go?",
+    "What should I study this week?"
+  ]
+}

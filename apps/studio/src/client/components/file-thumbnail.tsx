@@ -1,5 +1,9 @@
 import { type ViewerFile } from "@/client/atoms/viewer-file";
-import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
+import {
+  getComputerFileAddress,
+  getComputerThumbnailUrl,
+  versionOfComputerFileUrl,
+} from "@/client/lib/computer-file-url";
 import { type FileType, getFileType } from "@/shared/get-file-type";
 import { useSeenSrc } from "@/client/lib/use-seen-src";
 import { cn, tv } from "@/client/lib/utils";
@@ -147,9 +151,7 @@ export function FileThumbnail({
 }
 
 function hasFileChannel(hostPath: string) {
-  return (
-    getComputerThumbnailUrl({ hostPath, size: 512, theme: "light" }) !== ""
-  );
+  return getComputerFileAddress(hostPath) !== "";
 }
 
 function ThumbnailFrame({
@@ -204,7 +206,7 @@ function ThumbnailPicture({
     // sixty-four: blurred at twice the density a Mac draws at.
     size: 512,
     theme: resolvedTheme,
-    version: URL.parse(file.url)?.searchParams.get("version") ?? undefined,
+    version: versionOfComputerFileUrl(file.url),
   });
   const [failed, setFailed] = useState<string>();
   const [loaded, setLoaded] = useState<string>();

@@ -1,0 +1,17 @@
+{
+  "source": "thesvg",
+  "path": "icons/contentful/default.svg",
+  "version": "3cc8a0fe7a277de5bf60c61e2c9090d72fae6ba2",
+  "license": "CC0-1.0",
+  "look": {
+    "digest": "b86b100316778237e80a14670e3d7213824ef795fe4018376ecaee2a0ffad40c",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.27,
+      "width": 0.906,
+      "x": 0.047,
+      "y": 0
+    }
+  }
+}

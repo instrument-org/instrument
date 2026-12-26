@@ -293,6 +293,44 @@ describe("WebFetch failures", () => {
   });
 });
 
+describe("a page's charset", () => {
+  afterEach(() => {
+    clearCachedPages();
+    mockFs.restore();
+    vi.unstubAllGlobals();
+  });
+
+  // 0xE9 is "é" in windows-1252 and no character at all in UTF-8.
+  it.each([
+    ["text/html", '<meta charset="windows-1252">', "Café"],
+    [
+      "text/html",
+      '<meta http-equiv="Content-Type" content="text/html; charset=windows-1252">',
+      "Café",
+    ],
+    ["text/html; charset=windows-1252", '<meta charset="utf-8">', "Café"],
+    ["text/plain", '<meta charset="windows-1252">', "Caf\uFFFD"],
+  ])("of %s with %s", async (contentType, meta, expected) => {
+    mockFs({ [MOCK_WORKSPACE_DIRS.work]: { [chatId]: {} } });
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(
+        new Response(Buffer.from(`${meta}<p>Caf\u00E9</p>`, "latin1"), {
+          headers: { "content-type": contentType },
+        }),
+      ),
+    );
+    const result = await runTool(WebFetch, {
+      chatId,
+      input: { url: "https://93.184.216.34/menu" },
+      model,
+      partId: StoreId.newPartId(),
+      signal: AbortSignal.timeout(10_000),
+    });
+    const output = result._unsafeUnwrap();
+    expect(output.state === "success" && output.text).toContain(expected);
+  });
+});
+
 describe("WebFetch page cache", () => {
   afterEach(() => {
     clearCachedPages();

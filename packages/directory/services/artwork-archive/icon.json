@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.artworkarchive.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "3703d00cd696e58f5c02fa29418342f2a5aea848ee7ea68b30ca34b66cbaf48f",
+    "ink": {
+      "height": 0.984,
+      "light": 0.642,
+      "solidity": 0.708,
+      "width": 0.766,
+      "x": 0.125,
+      "y": 0.016
+    }
+  }
+}

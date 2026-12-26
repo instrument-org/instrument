@@ -1,8 +1,9 @@
 /**
- * Which calls of the bundled uutils may run without the OS sandbox.
+ * Which calls of the bundled uutils, and of sed, may run without the OS
+ * sandbox.
  *
  * Starting a program under Seatbelt, bubblewrap or MXC costs from a few
- * milliseconds to tens of them, and a loop of `head -1 "$f"` or a pipeline
+ * milliseconds to over a hundred, and a loop of `head -1 "$f"` or a pipeline
  * ending in `| head` pays it for every program it starts. A uutils program
  * given no path can reach the disk only through its environment, its own
  * files, or an option that names a file, so a call whose options are all on
@@ -18,6 +19,8 @@
  * `--files0-from`), so only the exact spellings here are accepted, and
  * anything else goes to the sandbox.
  */
+
+import { sedScriptOnlyEditsText } from "./unsandboxed-sed";
 
 /** How an option takes its value. */
 type Takes =
@@ -46,7 +49,7 @@ interface UutilsOption {
 type Positionals =
   /** Each one a file the program opens (`-` is stdin). */
   | "files"
-  /** grep's: the pattern, then files. */
+  /** grep's and sed's: the pattern or script, then files. */
   | "patternThenFiles"
   /** Never paths: numbers, words. */
   | "values"
@@ -83,6 +86,12 @@ interface UutilsRule {
   oneOf?: readonly string[];
   options: readonly UutilsOption[];
   positionals: Positionals;
+  /**
+   * What the program runs, for one that takes a script: the values of an
+   * option or else the first positional, each of which `accepts` has to
+   * allow.
+   */
+  script?: { accepts: (script: string) => boolean; option: string };
   /** Options that change what the positionals are (`grep -e`, `shuf -e`). */
   switches?: readonly { ids: readonly string[]; positionals: Positionals }[];
   tierB?: TierBFixup;
@@ -118,6 +127,21 @@ const HEAD_TAIL: UutilsRule = {
     opt("z", "zero-terminated"),
   ],
   positionals: "files",
+  tierB: "asStdin",
+};
+
+const SED: UutilsRule = {
+  options: [
+    opt("n", ["quiet", "silent"]),
+    opt("E", "regexp-extended"),
+    opt("r", []),
+    opt("s", "separate"),
+    opt("z", ["null-data", "zero-terminated"]),
+    opt("e", "expression", "value"),
+  ],
+  positionals: "patternThenFiles",
+  script: { accepts: sedScriptOnlyEditsText, option: "expression" },
+  switches: [{ ids: ["expression"], positionals: "files" }],
   tierB: "asStdin",
 };
 
@@ -327,6 +351,8 @@ export const UNSANDBOXED_RULES: Readonly<Record<string, UutilsRule>> = {
   // since `f` is no count for `-c`.
   tail: { ...HEAD_TAIL, leadingObsolete: ["-cf"] },
   uname: ANY_VALUES,
+  gsed: SED,
+  sed: SED,
   // A second operand is the file uniq writes.
   uniq: {
     options: [
@@ -388,6 +414,7 @@ export function classifyUnsandboxed(
     return SANDBOX;
   }
   const seen = new Set<string>();
+  const scripts: string[] = [];
   const positionals: { arg: string; index: number }[] = [];
   let onlyOperands = false;
   for (let index = 0; index < argv.length; index++) {
@@ -418,6 +445,9 @@ export function classifyUnsandboxed(
     for (const id of step.ids) {
       seen.add(id);
     }
+    if (step.ids.at(-1) === rule.script?.option) {
+      scripts.push(step.value ?? "");
+    }
     index += step.consumed;
   }
   if (rule.anyOption && rule.positionals === "values") {
@@ -426,6 +456,14 @@ export function classifyUnsandboxed(
   const kind =
     rule.switches?.find((each) => each.ids.some((id) => seen.has(id)))
       ?.positionals ?? rule.positionals;
+  if (rule.script !== undefined) {
+    if (kind === "patternThenFiles") {
+      scripts.push(...positionals.slice(0, 1).map(({ arg }) => arg));
+    }
+    if (scripts.length === 0 || !scripts.every(rule.script.accepts)) {
+      return SANDBOX;
+    }
+  }
   switch (kind) {
     case "values":
       return { tier: "A" };
@@ -473,8 +511,8 @@ export function classifyUnsandboxed(
   }
 }
 
-/** What one option argument named, and how many arguments after it it took. */
-type Step = { consumed: number; ids: string[] };
+/** What one option argument named, how many arguments after it it took, and the value of an option that takes one. */
+type Step = { consumed: number; ids: string[]; value?: string };
 
 function readLong(
   rule: UutilsRule,
@@ -493,9 +531,9 @@ function readLong(
       return eq === -1 ? { consumed: 0, ids } : undefined;
     case "value":
       if (eq !== -1) {
-        return { consumed: 0, ids };
+        return { consumed: 0, ids, value: arg.slice(eq + 1) };
       }
-      return next === undefined ? undefined : { consumed: 1, ids };
+      return next === undefined ? undefined : { consumed: 1, ids, value: next };
     case "joined":
       return { consumed: 0, ids };
     case "maybeNext":
@@ -529,9 +567,11 @@ function readShortCluster(
         continue;
       case "value":
         if (!last) {
-          return { consumed: 0, ids };
+          return { consumed: 0, ids, value: arg.slice(at + 1) };
         }
-        return next === undefined ? undefined : { consumed: 1, ids };
+        return next === undefined
+          ? undefined
+          : { consumed: 1, ids, value: next };
       case "joined":
         if (last) {
           continue;

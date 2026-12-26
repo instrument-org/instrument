@@ -1,0 +1,34 @@
+diff --git a/dist/chunk-3WK4PUNS.js b/dist/chunk-3WK4PUNS.js
+index 4bbb3fe3dbe967c8f26416d98f9a59869a9feaa5..dd2faa93de52d46ca2504ee244c71cbb0152d272 100644
+--- a/dist/chunk-3WK4PUNS.js	
++++ b/dist/chunk-3WK4PUNS.js	
+@@ -5238,7 +5238,7 @@ var NormalizedPresentationViewer = class {
+         const previousScrollLeft = scroller.scrollLeft;
+         const previousStride = itemStride;
+         const previousSlideHeight = slideHeight;
+-        const listStart = scroller === this.container ? 0 : this.container.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
++        const listStart = scroller === this.container ? 0 : (this.container.getBoundingClientRect().top - scroller.getBoundingClientRect().top) / (scroller.currentCSSZoom || 1) + scroller.scrollTop;
+         const listOffset = scroller.scrollTop - listStart;
+         const anchorIndex = Math.max(
+           0,
+@@ -5322,7 +5322,8 @@ var NormalizedPresentationViewer = class {
+     };
+     const measureViewportRect = () => {
+       const rect = scroller.getBoundingClientRect();
+-      if (rect.width > 0 && rect.height > 0) return { width: rect.width, height: rect.height };
++      const zoom = scroller.currentCSSZoom || 1;
++      if (rect.width > 0 && rect.height > 0) return { width: rect.width / zoom, height: rect.height / zoom };
+       if (scroller.clientHeight > 0) {
+         return { width: scroller.clientWidth, height: scroller.clientHeight };
+       }
+@@ -5332,7 +5333,9 @@ var NormalizedPresentationViewer = class {
+     const requestedOverscan = options.overscanViewport ?? 1.5;
+     const overscanViewports = Number.isFinite(requestedOverscan) && requestedOverscan >= 0 ? requestedOverscan : 1.5;
+     let overscan = Math.max(1, Math.ceil(overscanViewports * initialRect.height / itemStride));
+-    const measureScrollMargin = () => sizer.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
++    // Rects are in on-screen px and scroll offsets in layout px, which differ
++    // under a CSS zoom.
++    const measureScrollMargin = () => (sizer.getBoundingClientRect().top - scroller.getBoundingClientRect().top) / (scroller.currentCSSZoom || 1) + scroller.scrollTop;
+     let scrollMargin = measureScrollMargin();
+     let needsSettleAlignment = initialIndex > 0;
+     let lastProgrammaticTop;

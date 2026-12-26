@@ -1,6 +1,12 @@
 import { type TurnOpener, type ChatId } from "@instrument-org/workspace/client";
 import { useStore } from "jotai";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { storedWordsAtom } from "@/client/atoms/prompt-value";
 
@@ -12,14 +18,16 @@ import {
 import { normalizeAttachmentFilePath } from "../sent-file-chips";
 import { Button } from "../ui/button";
 import { type MessageEditing } from "./message-editing";
+import { editDraftKey, editItems } from "./open-edits";
 import { useTranscriptHostPaths } from "./transcript-data";
 
 /**
  * A message the person sent, open in a box like the reply box where it
  * stands, with the files that went with it. Nothing is stopped or replaced
- * until Send; Cancel and Escape put the message back. The words typed into it
- * are kept with the window as a transient draft's, so a reload opens it with
- * them; its files and folders after a reload are the message's own again.
+ * until Send; Cancel and Escape put the message back. What it holds is kept
+ * until then (`open-edits.ts`), so the box comes back as it was left when the
+ * chat is drawn again, without taking the caret. A reload keeps its words
+ * alone; its files and folders are then the message's own again.
  */
 export function EditMessageBox({
   chatId,
@@ -41,27 +49,33 @@ export function EditMessageBox({
     chatId,
   );
   const words = opener.text?.text ?? "";
-  const draftKey = { id: `edit:${id}`, scope: "transient" } as const;
+  const draftKey = editDraftKey(id);
+  // What the box held when it was last drawn; nothing for one just opened.
+  const [left] = useState(() => editItems.get(id));
   const store = useStore();
   const startWith = useEffectEvent(() => {
     ref.current?.swapIn({
-      items: opener.folders.map(
-        (folder): AttachedItem => ({
-          id: folder.path,
-          path: folder.path,
-          type: "folder",
-        }),
-      ),
+      items:
+        left?.items ??
+        opener.folders.map(
+          (folder): AttachedItem => ({
+            id: folder.path,
+            path: folder.path,
+            type: "folder",
+          }),
+        ),
       prompt: store.get(storedWordsAtom(draftKey)) || words,
     });
-    ref.current?.focusEnd();
+    if (!left) {
+      ref.current?.focusEnd();
+    }
   });
   useLayoutEffect(() => {
     startWith();
   }, []);
   // Where each file is comes a moment after the box, once for each, so one
   // taken out of the box stays out.
-  const placed = useRef(new Set<string>());
+  const placed = useRef(new Set(left?.placed));
   useEffect(() => {
     const arrived = files.flatMap((file): AttachedItem[] => {
       const path = hostPaths[file.filePath];
@@ -116,9 +130,13 @@ export function EditMessageBox({
         }
         draftKey={draftKey}
         isLoading={editing.isSending}
+        keepsWords
         modelChoice={editing.modelChoice}
         modelURI={editing.modelURI}
         onEscape={editing.isSending ? undefined : editing.onCancel}
+        onItemsChange={(items) => {
+          editItems.set(id, { items, placed: placed.current });
+        }}
         onModelChange={editing.onModelChange}
         onModelChoiceChange={editing.onModelChoiceChange}
         onSubmit={(value) => {

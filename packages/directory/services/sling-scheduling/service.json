@@ -1,0 +1,18 @@
+{
+  "slug": "sling-scheduling",
+  "name": "Sling Scheduling",
+  "tagline": "Shift schedules for your team.",
+  "benefit": "see your shifts and the team schedule",
+  "description": "Sling is employee scheduling software: shifts, time off, availability, tasks, and team messages. Reached on the web: the user signs in to getsling.com in Instrument's browser.",
+  "domain": "getsling.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.getsling.com",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "When do I work this week?",
+    "Which shifts are still open?",
+    "Who asked for time off?"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "tradervue",
+  "name": "Tradervue",
+  "tagline": "Trading journal and reports.",
+  "benefit": "review your trades and notes",
+  "description": "Tradervue is a trading journal that imports trades and finds patterns in the results. Reached on the web: the user signs in to tradervue.com in Instrument's browser.",
+  "domain": "tradervue.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.tradervue.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How did I do this week?",
+    "Which time of day do I trade best?",
+    "Show my biggest losses"
+  ]
+}

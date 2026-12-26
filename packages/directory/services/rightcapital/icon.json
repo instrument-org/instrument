@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.rightcapital.com/icons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "0426b290402bebd410056d8fcf78e3dfde0ad4039a048f5c33a4297b128335fc",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

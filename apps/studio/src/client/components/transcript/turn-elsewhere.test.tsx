@@ -2,6 +2,9 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { StoreId } from "@instrument-org/workspace/client";
 import { afterEach, expect, it } from "vitest";
 
+import { thisComputerInLine } from "@/client/components/computer-picker";
+import { osConventions } from "@/client/lib/utils";
+
 import {
   keptHereBy,
   onlyHereName,
@@ -31,7 +34,10 @@ function buttons(
   {
     asleep = false,
     canChooseModel = true,
+    isHere = false,
     isRunningHere = false,
+    modelName,
+    name = "MacBook Air",
     offer,
   }: Partial<Parameters<typeof turnElsewhereNote>[0]> = {},
 ) {
@@ -39,10 +45,12 @@ function buttons(
     asleep,
     canChooseModel,
     fromName: "Studio Mac",
+    isHere,
     isRunningHere,
+    modelName,
+    name,
     offer,
     onDismiss: () => {},
-    name: "MacBook Air",
     onChooseModel: () => {},
     onRunHere: () => {},
     onTryAgain: () => {},
@@ -72,6 +80,17 @@ it("takes Run here away once pressed", () => {
   expect(buttons(refused("expired"), { isRunningHere: true })).toEqual([
     "Try again",
   ]);
+});
+
+it("offers only Run here for a message this computer refused", () => {
+  expect(
+    buttons(refused("no-model"), {
+      isHere: true,
+      modelName: "Claude Sonnet 5.5",
+      name: thisComputerInLine(),
+    }),
+  ).toEqual(["Run here"]);
+  screen.getByText(`${osConventions().computer} couldn’t run this message`);
 });
 
 it("offers another computer awake beside this one while a message waits on one asleep", () => {

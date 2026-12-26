@@ -1,0 +1,18 @@
+{
+  "slug": "contentful",
+  "name": "Contentful",
+  "tagline": "Content for websites and apps.",
+  "benefit": "find and edit your content",
+  "description": "Contentful stores and publishes content for websites and apps: content types, entries, media, and environments. Reached on the web: the user signs in to contentful.com in Instrument's browser.",
+  "domain": "contentful.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.contentful.com",
+  "category": "developer",
+  "tier": "listed",
+  "examples": [
+    "Which entries are still drafts?",
+    "Which entries changed this week?",
+    "Find the text for our pricing page"
+  ]
+}

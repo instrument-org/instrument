@@ -11,6 +11,7 @@ export function capturedOf(event: ExceptionEvent): ExceptionValue | undefined {
 
 /** A frame's file with no folders and its line: `chat-row.tsx:142`. */
 export function frameLocation(frame: StackFrame) {
+  // oxlint-disable-next-line studio/shown-name -- a script's address in a stack trace
   const file = frame.filename.split("/").at(-1) ?? frame.filename;
   return frame.lineno === undefined ? file : `${file}:${frame.lineno}`;
 }

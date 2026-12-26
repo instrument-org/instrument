@@ -7,6 +7,7 @@
  * own name, so a new kind of record shows up without code here.
  */
 
+import { shownName } from "@instrument-org/shared";
 import { windowsName } from "@instrument-org/shared/windows-version";
 
 /** A field of a record, by its path in the record, and what goes for it. */
@@ -305,7 +306,7 @@ export function chatGroups(
     if (!file.path.endsWith(".jsonl")) {
       continue;
     }
-    const title = file.label ?? file.path.split("/").pop() ?? file.path;
+    const title = file.label ?? shownName(file.path);
     // A record with no time of its own sorts where the one before it does.
     let at = "";
     const rows = recordRows(file.content).map((row) => {

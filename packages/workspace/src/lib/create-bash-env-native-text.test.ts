@@ -14,6 +14,7 @@ import {
   quoteWindowsArgument,
   splitPrefix,
   findNamingItsPrograms,
+  startingBundledPrograms,
   xargsNamingItsProgram,
   xargsRunsParallel,
 } from "./shell-commands/native-text";
@@ -138,6 +139,46 @@ describe("quoteWindowsArgument", () => {
     ['a\\"b', '"a\\\\\\"b"'],
   ])("%j becomes %s", (arg, quoted) => {
     expect(quoteWindowsArgument(arg)).toBe(quoted);
+  });
+});
+
+describe("startingBundledPrograms", () => {
+  it.each<["find" | "xargs", string[], string[]]>([
+    ["xargs", ["-0", "awk", "1"], ["-0", "/tools/gawk", "1"]],
+    ["xargs", ["sed", "-i", "", "s/a/b/"], ["/tools/sed", "-i", "s/a/b/"]],
+    ["xargs", ["-n", "1", "wc"], ["-n", "1", "wc"]],
+    ["xargs", ["-0"], ["-0"]],
+    [
+      "find",
+      [".", "-name", "sed", "-exec", "sed", "-i", "", "p", "{}", "+", "-print"],
+      [
+        ".",
+        "-name",
+        "sed",
+        "-exec",
+        "/tools/sed",
+        "-i",
+        "p",
+        "{}",
+        "+",
+        "-print",
+      ],
+    ],
+    [
+      "find",
+      [".", "-exec", "wc", "{}", ";", "-exec", "gawk", "1", "{}", ";"],
+      [".", "-exec", "wc", "{}", ";", "-exec", "/tools/gawk", "1", "{}", ";"],
+    ],
+  ])("%s %j", (route, args, expected) => {
+    // On Windows both also get the option that keeps line endings.
+    const kept = startingBundledPrograms(
+      route,
+      args,
+      (name) => `/tools/${name}`,
+    )
+      .join(" ")
+      .replaceAll(/ (?:-b|-v BINMODE=3)(?= )/g, "");
+    expect(kept).toBe(expected.join(" "));
   });
 });
 

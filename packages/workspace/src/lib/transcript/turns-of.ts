@@ -5,9 +5,14 @@ import { type SessionMessageDataPart } from "../../schemas/session/message-data-
 import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { type StoreId } from "../../schemas/store-id";
 import { askedOnCard } from "../../tools/connect-app-output";
+import { isSameRow } from "../apps/card-row";
 import { chooseAnswer, chooseInReply } from "../choose-call";
 import { MID_TURN_NOTE } from "../chat/mid-turn";
-import { isAppClosedNote, lastBeforeClosing } from "../chat/wake-event";
+import {
+  isAppClosedNote,
+  isQuietTaskNote,
+  lastBeforeClosing,
+} from "../chat/wake-event";
 import { dataPartVisibility } from "../data-part-visibility";
 import { isModelSwitch } from "../model-change";
 import { isSummarizing } from "../summarizing";
@@ -108,6 +113,8 @@ export type TurnRow =
        * their message or session.
        */
       id: StoreId.Message | StoreId.Part | StoreId.Session;
+      /** What the agent called the work its call was part of. */
+      activity?: string;
       kind: "task";
       /** The new task's name from its call, which its card shows until it reads the task's own. */
       name?: string;
@@ -314,10 +321,13 @@ export type TurnsCache = Map<
  * keeps its turn, so a token streaming into the last reply rebuilds one turn.
  */
 export function turnsOf(
-  messages: readonly TranscriptMessage[],
+  all: readonly TranscriptMessage[],
   { isRunning, personFiles, sessionId, videosInTheMaking = [] }: TurnsOfOptions,
   cache?: TurnsCache,
 ): Turn[] {
+  // A task's finish that waits for the rest of its box draws nothing, and
+  // must neither open a turn nor sit between a reply and what follows it.
+  const messages = all.filter((message) => !isQuietTaskNote(message));
   const slices = turnSlices(messages);
   // Once a turn is running, whatever it is on is past what the app closed on.
   const lastMessage = isRunning ? messages.at(-1) : lastBeforeClosing(messages);
@@ -1284,8 +1294,10 @@ function rowsOf(
         const startedAt = part.metadata.startedAt ?? part.metadata.createdAt;
         const step = part.metadata.id;
         const name = started.length === 1 ? part.startsTask?.name : undefined;
+        const work = part.activity !== undefined && { activity: part.activity };
         const cards: TurnRow[] = [
           ...started.map((sessionId) => ({
+            ...work,
             id: sessionId,
             kind: "task" as const,
             ...(name !== undefined && { name }),
@@ -1294,6 +1306,7 @@ function rowsOf(
             step,
           })),
           ...sent.map(({ messageId, sessionId }) => ({
+            ...work,
             from: messageId,
             id: messageId,
             kind: "task" as const,
@@ -1305,6 +1318,7 @@ function rowsOf(
         const [first, ...rest] = pending
           ? [
               {
+                ...work,
                 id: step,
                 kind: "task" as const,
                 ...(part.startsTask?.name !== undefined && {
@@ -1580,8 +1594,15 @@ function stillAsks(
       if (part.state !== "output-available") {
         return true;
       }
-      const settled = new Set(later.flatMap(appsSettledBy));
-      return askedOnCard(part.output).some((app) => !settled.has(app.slug));
+      const settled = later.flatMap(appsSettledBy);
+      return askedOnCard(part.output).some(
+        (app) =>
+          !settled.some((event) =>
+            event.event === "removed"
+              ? event.slug === app.slug
+              : isSameRow(event, app),
+          ),
+      );
     }
     case "tool-offer_feedback": {
       return (
@@ -1598,16 +1619,20 @@ function stillAsks(
 }
 
 /**
- * The apps a message's events finish with. A failed sign-in leaves its card up
+ * A message's events that finish with an app, or with one further thing a
+ * card asked of it. A failed sign-in leaves its card up
  * to try again, and other news of an app leaves the question of signing in open.
  */
-function appsSettledBy(message: TranscriptMessage): string[] {
+function appsSettledBy(
+  message: TranscriptMessage,
+): SessionMessageDataPart.AppEventDataPart["events"] {
   return message.parts.flatMap((part) =>
     part.type === "data-appEvent"
-      ? part.data.events.flatMap(({ event, slug }) =>
-          event === "connected" || event === "declined" || event === "removed"
-            ? [slug]
-            : [],
+      ? part.data.events.filter(
+          ({ event }) =>
+            event === "connected" ||
+            event === "declined" ||
+            event === "removed",
         )
       : [],
   );

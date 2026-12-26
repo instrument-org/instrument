@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { rewriteFileSync } from "./rewrite-file";
+import { replaceTextFile, rewriteFileSync } from "./rewrite-file";
 
 let dir: string;
 
@@ -12,6 +12,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   fs.rmSync(dir, { force: true, recursive: true });
 });
 
@@ -90,4 +91,44 @@ describe("rewriteFileSync", () => {
     expect(fs.readdirSync(dir)).toEqual(["kept.md"]);
     expect(fs.readFileSync(file, "utf8")).toBe("kept");
   });
+});
+
+describe("replaceTextFile", () => {
+  it("leaves the file as it was when the disk fills partway, and no temp file", async () => {
+    const file = path.join(dir, "AGENTS.md");
+    fs.writeFileSync(file, "House rules");
+    const write = fs.promises.writeFile;
+    vi.spyOn(fs.promises, "writeFile").mockImplementation(
+      async (at, _text, options) => {
+        await write(at, "Hou", options);
+        throw Object.assign(new Error("no space left on device"), {
+          code: "ENOSPC",
+        });
+      },
+    );
+
+    await expect(replaceTextFile(file, "House rules, longer")).rejects.toThrow(
+      "no space left",
+    );
+
+    expect(fs.readFileSync(file, "utf8")).toBe("House rules");
+    expect(fs.readdirSync(dir)).toEqual(["AGENTS.md"]);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "writes the file a link leads to, keeping the link and the file's permissions",
+    async () => {
+      const file = path.join(dir, "AGENTS.md");
+      const link = path.join(dir, "CLAUDE.md");
+      fs.writeFileSync(file, "House rules");
+      fs.chmodSync(file, 0o640);
+      fs.symlinkSync("AGENTS.md", link);
+
+      await replaceTextFile(link, "New rules");
+
+      expect(fs.readFileSync(file, "utf8")).toBe("New rules");
+      expect(fs.readlinkSync(link)).toBe("AGENTS.md");
+      expect(fs.statSync(file).mode & 0o777).toBe(0o640);
+    },
+  );
 });

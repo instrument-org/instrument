@@ -38,11 +38,10 @@ import {
 } from "@/client/components/ui/dropdown-menu";
 import { useICloudFolderName } from "@/client/components/window/computer-volumes";
 import { folderOf } from "@/shared/window/host-path";
-import { folderLabel } from "@/client/lib/path-utils";
 import { showInFolder, showInFolderLabel } from "@/client/lib/show-in-files";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient, type RPCOutput } from "@/client/rpc/client";
-import { APP_NAME } from "@instrument-org/shared";
+import { shownName, APP_NAME } from "@instrument-org/shared";
 import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { ArrowRightIcon } from "@phosphor-icons/react/ArrowRight";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
@@ -446,7 +445,7 @@ function InstrumentFolder() {
   const choose = () => {
     void pick.choose(to ? folderOf(to.path) : folder.suggested);
   };
-  const name = iCloudName ?? folderLabel(folder.path);
+  const name = iCloudName ?? shownName(folder.path);
   return (
     <>
       <SettingsSection title={`${APP_NAME} folder`}>
@@ -571,7 +570,7 @@ function InstrumentFolder() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Open “{opening ? folderLabel(opening) : ""}”?
+              Open “{opening ? shownName(opening) : ""}”?
             </AlertDialogTitle>
             <AlertDialogDescription>
               It has its own chats and memories. {APP_NAME} will restart and

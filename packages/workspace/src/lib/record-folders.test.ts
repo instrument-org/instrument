@@ -9,28 +9,41 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { WINDOW_ID } from "../schemas/window-id";
+import { markChat, purgeChat } from "../test/helpers/chat-marks";
+import { TypedError } from "./errors";
 import { chatFolderName } from "./chat-folder-name";
 import { chatSessions, chatTitle, getChatInfos } from "./chat-info";
 import { ChatWrites } from "./chat-writes";
 import { initializeChat } from "./initialize-chat";
 import { newChatId } from "./new-chat-id";
 import { writingChatRecords } from "./records/chat-records";
-import { logFileName, parseRecordFileName } from "./records/file-names";
+import {
+  logFileName,
+  parseRecordFileName,
+  settingsFileName,
+} from "./records/file-names";
 import { recordLine } from "./records/record";
 import {
   startRecordArrivals,
   stopRecordArrivals,
 } from "./records/take-arrivals";
-import { DEVICE_A, DEVICE_B, header } from "./records/test-records";
+import { DEVICE_A, DEVICE_B, DEVICE_C, header } from "./records/test-records";
 import {
   chatDir,
   chatIds,
   chatSessionIn,
   chatIdTaken,
   chatOfSession,
+  chatsToJudgeAgain,
+  deletedChats,
   forgetChat,
   forgetChatFolders,
+  isChatDeleted,
+  judgeChatAgain,
+  type KeptDeletions,
   loadChatIndex,
+  placeChat,
+  readPurgesAgain,
   resolveChat,
   sessionOfChat,
   withholdChats,
@@ -476,6 +489,129 @@ describe("the index read before its first use", () => {
       expect(log).toContain(NAME);
     },
   );
+});
+
+describe("a deleted chat", () => {
+  const OTHER = StoreId.SessionSchema.parse("ses_01M3AX9RF3C2E9RTATMB602W0C");
+  const DELETED = ChatIdSchema.parse("2026-10-30-old-plans");
+
+  /** Two chats, one of them deleted on another computer, and that one's folder. */
+  async function oneOfTwoDeleted() {
+    const kept = await makeChat("2026-10-30-garden");
+    await makeChat(DELETED, OTHER);
+    const dir = chatDir(DELETED);
+    await markChat(dir, "delete");
+    return { dir, kept };
+  }
+
+  const devices = () => path.join(rootDir, "devices");
+
+  function expectNoChat(id: ChatId, session: StoreId.Session) {
+    expect(chatIds()).not.toContain(id);
+    expect(resolveChat(id)).toBeUndefined();
+    expect(() => chatDir(id)).toThrow(TypedError.NotFound);
+    expect(sessionOfChat(id)).toBeUndefined();
+    expect(chatOfSession(session)).toBeUndefined();
+  }
+
+  it("is no chat to the index, but to what asks for deleted ones", async () => {
+    const { kept } = await oneOfTwoDeleted();
+    await loadChatIndex();
+
+    expect(chatIds()).toEqual([kept]);
+    expectNoChat(DELETED, OTHER);
+    expect(deletedChats()).toEqual([DELETED]);
+    expect(isChatDeleted(DELETED)).toBe(true);
+    expect(isChatDeleted(kept)).toBe(false);
+    // Its id names a folder that is still here.
+    expect(chatIdTaken(DELETED)).toBe(true);
+    expect(() => placeChat(DELETED, OTHER)).toThrow("already has the id");
+  });
+
+  it("is not found where the index had not heard of it", async () => {
+    const { dir } = await oneOfTwoDeleted();
+    const away = path.join(rootDir, "away");
+    await fs.rename(dir, away);
+    await loadChatIndex();
+    expect(deletedChats()).toEqual([]);
+    await fs.rename(away, dir);
+
+    expectNoChat(DELETED, OTHER);
+    expect(deletedChats()).toEqual([DELETED]);
+  });
+
+  it("is listed where a file of it can't be read", async () => {
+    const { dir, kept } = await oneOfTwoDeleted();
+    await fs.mkdir(path.join(dir, logFileName(OTHER, DEVICE_C)));
+    await loadChatIndex();
+
+    expect(chatIds().toSorted()).toEqual([kept, DELETED].toSorted());
+    expect(await judgeChatAgain(DELETED)).toBe(false);
+  });
+
+  it("is judged from its files again only once they or its purges change", async () => {
+    const { dir, kept } = await oneOfTwoDeleted();
+    const rows = new Map<string, { deletedAt: null | number; stamp: string }>();
+    const keeps = {
+      keep: (judged: Parameters<KeptDeletions["keep"]>[0]) => {
+        for (const { session, ...row } of judged) {
+          rows.set(session, row);
+        }
+      },
+      read: (session: StoreId.Session) => rows.get(session),
+    };
+    await loadChatIndex(undefined, { kept: keeps });
+    expect(deletedChats()).toEqual([DELETED]);
+
+    // The kept answers turned round, so an answer read from them shows.
+    for (const [session, row] of rows) {
+      rows.set(session, {
+        ...row,
+        deletedAt: row.deletedAt === null ? 0 : null,
+      });
+    }
+    await loadChatIndex(undefined, { kept: keeps });
+    expect(chatIds()).toEqual([DELETED]);
+    expect(await chatsToJudgeAgain()).toEqual([]);
+
+    await fs.appendFile(path.join(dir, settingsFileName(DEVICE_B)), "\n");
+    expect(await chatsToJudgeAgain()).toEqual([DELETED]);
+    await loadChatIndex(undefined, { kept: keeps });
+    expect(deletedChats().toSorted()).toEqual([kept, DELETED].toSorted());
+
+    await purgeChat(devices(), kept);
+    await readPurgesAgain();
+    expect(await chatsToJudgeAgain()).toEqual([kept]);
+  });
+
+  it("comes after one deleted since by its last delete, and one only purged comes last", async () => {
+    const purged = await makeChat("2026-10-30-garden");
+    const once = await makeChat("2026-10-30-shed", StoreId.newSessionId());
+    const often = await makeChat("2026-10-30-fence", StoreId.newSessionId());
+    await purgeChat(devices(), purged);
+    await markChat(chatDir(once), "delete", { at: new Date("2026-11-02") });
+    // Each in a log of its own, and the newest is neither the first nor the
+    // last of them by name.
+    for (const day of ["2026-10-31", "2026-11-01", "2026-11-03"]) {
+      await markChat(chatDir(often), "delete", { at: new Date(day) });
+    }
+    await loadChatIndex();
+
+    expect(deletedChats()).toEqual([often, once, purged]);
+  });
+
+  it("is one another computer purged, whose id no new chat takes", async () => {
+    const chat = await makeChat("2026-10-30-garden");
+    const gone = ChatIdSchema.parse("2026-10-29-purged-everywhere");
+    await purgeChat(devices(), chat);
+    await purgeChat(devices(), gone);
+    await loadChatIndex();
+
+    // Nothing was said in the chat, so the purge had read all there is.
+    expect(deletedChats()).toEqual([chat]);
+    expect(chatIdTaken(gone)).toBe(true);
+    expect(chatIdTaken("2026-10-29-another")).toBe(false);
+  });
 });
 
 describe("chat titles", () => {

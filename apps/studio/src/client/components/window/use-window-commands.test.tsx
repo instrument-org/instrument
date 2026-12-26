@@ -142,6 +142,36 @@ describe("useWindowCommands", () => {
 
   // Only what main marked as asked from outside the app arrives as such: a
   // link clicked in the window or a notification brings its screen up plainly.
+  it("closes what can go before a link opens, down to the first hold that can't", async () => {
+    const calls: string[] = [];
+    handlers.openScreen.mockImplementationOnce(() => calls.push("opened"));
+    const hold = (name: string) => ({
+      closeForLink: () => {
+        calls.push(name);
+      },
+    });
+    getDefaultStore().set(windowHoldsAtom, [
+      hold("under a question"),
+      {
+        close: () => {
+          calls.push("question");
+        },
+      },
+      hold("menu"),
+      hold("list in the menu"),
+    ]);
+    renderWithDefaultStore(<Window />);
+    // Said, not opened, so it closes nothing.
+    stream.push({ count: 1, type: "notOpened" });
+    stream.push({ fromOutside: true, href: "/chats/abc", type: "openScreen" });
+    await vi.waitFor(
+      () => {
+        expect(calls).toEqual(["list in the menu", "menu", "opened"]);
+      },
+      { interval: 1 },
+    );
+  });
+
   it("brings in only what a link from outside asked for as from outside", async () => {
     handlers.fromOutside.mockClear();
     renderWithDefaultStore(<Window />);

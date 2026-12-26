@@ -55,9 +55,8 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { ExportIcon } from "@phosphor-icons/react/Export";
 import { ChatCircleIcon } from "@phosphor-icons/react/ChatCircle";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns/format";
+import { dayOfYear, timeOfDay } from "@/client/lib/date-words";
 import { isSameDay } from "date-fns/isSameDay";
-import { isSameYear } from "date-fns/isSameYear";
 import {
   type ReactNode,
   type Ref,
@@ -592,6 +591,21 @@ export function MessageCard({
     );
   }
 
+  const subject = shown.subject ?? "";
+  const bodyWords = (
+    <p className="text-sm/5.5 whitespace-pre-wrap">
+      {stretches ? (
+        <EditedBody stretches={stretches} />
+      ) : shown.body && isStreaming ? (
+        <ArrivingWords stretches={placeholderStretches} text={shown.body} />
+      ) : shown.body ? (
+        <WithPlaceholders text={shown.body} />
+      ) : (
+        " "
+      )}
+    </p>
+  );
+
   return (
     <ChatBox
       className={cn(
@@ -761,8 +775,8 @@ export function MessageCard({
         </>
       ) : (
         <>
-          {shown.subject !== undefined && shown.subject !== "" && (
-            <CopyablePart label="Copy subject" value={shown.subject}>
+          {subject !== "" && (
+            <CopyablePart label="Copy subject" value={subject}>
               <p className="flex items-baseline text-sm/5.5">
                 <span className="mr-1 shrink-0 text-muted-foreground">
                   Subject
@@ -771,31 +785,23 @@ export function MessageCard({
                   {isStreaming ? (
                     <ArrivingWords
                       stretches={placeholderStretches}
-                      text={shown.subject}
+                      text={subject}
                     />
                   ) : (
-                    <WithPlaceholders text={shown.subject} />
+                    <WithPlaceholders text={subject} />
                   )}
                 </span>
               </p>
             </CopyablePart>
           )}
-          <CopyablePart label="Copy body" value={shown.body}>
-            <p className="text-sm/5.5 whitespace-pre-wrap">
-              {stretches ? (
-                <EditedBody stretches={stretches} />
-              ) : shown.body && isStreaming ? (
-                <ArrivingWords
-                  stretches={placeholderStretches}
-                  text={shown.body}
-                />
-              ) : shown.body ? (
-                <WithPlaceholders text={shown.body} />
-              ) : (
-                " "
-              )}
-            </p>
-          </CopyablePart>
+          {subject !== "" ? (
+            <CopyablePart label="Copy body" value={shown.body}>
+              {bodyWords}
+            </CopyablePart>
+          ) : (
+            // With no subject, Copy already takes just the body.
+            <ChatBoxBody className="mt-2">{bodyWords}</ChatBoxBody>
+          )}
         </>
       )}
       {settled &&
@@ -1391,9 +1397,9 @@ function modifiersOf(event: ClickModifiers): ClickModifiers {
 function sentTime(at: Date): string {
   const now = new Date();
   if (isSameDay(at, now)) {
-    return format(at, "p");
+    return timeOfDay(at);
   }
-  return format(at, isSameYear(at, now) ? "MMM d" : "MMM d, yyyy");
+  return dayOfYear(at, now);
 }
 
 /** The icon of the app a Send row opens, or a glyph where there is none. */
@@ -1455,7 +1461,7 @@ function CopyablePart({
     <ChatBoxBody className="group/part relative mt-2">
       {children}
       <CopyButton
-        className="absolute -top-0.5 -right-2.5 rounded-sm bg-card p-1 text-muted-foreground opacity-0 shadow-xs ring-1 ring-border group-hover/part:opacity-100 hover:text-foreground focus-visible:opacity-100"
+        className="absolute top-0 right-0 rounded-sm bg-card p-1 text-muted-foreground opacity-0 shadow-xs ring-1 ring-border group-hover/part:opacity-100 hover:text-foreground focus-visible:opacity-100"
         iconSize={13}
         label={label}
         onCopy={() => navigator.clipboard.writeText(value)}

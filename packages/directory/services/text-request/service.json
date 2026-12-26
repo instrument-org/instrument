@@ -1,0 +1,18 @@
+{
+  "slug": "text-request",
+  "name": "Text Request",
+  "tagline": "Business texting from your office number.",
+  "benefit": "read and answer customer texts",
+  "description": "Text Request is business texting software: conversations with customers, group messages, appointment reminders, and payment requests by text. Reached on the web: the user signs in to textrequest.com in Instrument's browser.",
+  "domain": "textrequest.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.textrequest.com",
+  "category": "mail",
+  "tier": "listed",
+  "examples": [
+    "Which texts are waiting for a reply?",
+    "Draft a reminder for tomorrow’s appointments",
+    "Which contacts have opted out?"
+  ]
+}

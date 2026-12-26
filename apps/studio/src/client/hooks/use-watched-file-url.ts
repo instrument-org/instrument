@@ -1,4 +1,7 @@
-import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import {
+  getComputerFileAddress,
+  getComputerFileUrl,
+} from "@/client/lib/computer-file-url";
 import { listedModifiedAt } from "@/client/lib/live-computer-folder";
 import { rpcClient } from "@/client/rpc/client";
 import { useIsActiveTab } from "@/client/hooks/use-active-tab";
@@ -34,10 +37,9 @@ export function useWatchedFileUrl(hostPath: string | undefined) {
   const url =
     hostPath === undefined
       ? undefined
-      : getComputerFileUrl({
-          hostPath,
-          ...(version === undefined ? {} : { version }),
-        });
+      : version === undefined
+        ? getComputerFileAddress(hostPath)
+        : getComputerFileUrl({ hostPath, version });
   const [kept, setKept] = useState(url);
   if (isActiveTab && kept !== url) {
     setKept(url);

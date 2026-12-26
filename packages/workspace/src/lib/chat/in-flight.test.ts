@@ -160,6 +160,20 @@ describe("stepInFlightIn", () => {
     );
   });
 
+  it("says a request the app is still holding is in line", () => {
+    const messages = [
+      user(at(0)),
+      step(at(1), [bash(at(5), "output-available")], at(6)),
+      step(at(7), []),
+    ];
+    expect(stepInFlightIn(messages, at(45), at(10))).toMatchInlineSnapshot(
+      `"working 45s · last tool call 40s ago · in line for 35s under this account's request limits, not sent to the model yet"`,
+    );
+    expect(stepInFlightIn([user(at(0))], at(45), at(10))).toMatchInlineSnapshot(
+      `"working 45s · in line for 35s under this account's request limits, not sent to the model yet"`,
+    );
+  });
+
   it("has nothing to say without a turn", () => {
     expect(stepInFlightIn([], at(0))).toBeUndefined();
   });

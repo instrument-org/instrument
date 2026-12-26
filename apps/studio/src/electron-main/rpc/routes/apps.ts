@@ -49,15 +49,17 @@ import {
   appHomeFor,
   appKeySlots,
   credentialOrigin,
+  keyAddress,
   appSiteFor,
+  appOffers,
   AppSlugSchema,
-  appUpdate,
   boundTo,
   describeLocalLaunch,
   isPackageInDirectory,
   packageFirstPublished,
   catalogEntryIconApp,
   isDesktopAppOnly,
+  isListedAddress,
   isOfferedOn,
   catalogEntriesFromBrowser,
   catalogEntriesOnThisMac,
@@ -69,6 +71,10 @@ import {
   getAppCatalog,
   APP_NAME_MAX_LENGTH,
   accountLabel,
+  ACCOUNT_NAME_MAX_LENGTH,
+  type AccountLook,
+  accountPictureSource,
+  nextIconColor,
   catalogSignInKind,
   catalogWayIn,
   offersAnotherAccount,
@@ -79,10 +85,13 @@ import {
   wayOfApp,
   bundledMacApp,
   macosRefusalError,
+  type AppInfo,
+  type AppOffer,
   type AppSlug,
   type AppTestReport,
   shownAppName,
   DeviceIdSchema,
+  splitWay,
   unsendableKey,
   ChatIdSchema,
   type AppManifest,
@@ -92,6 +101,8 @@ import {
   isWebAppAddress,
   isXApp,
 } from "@instrument-org/workspace/electron";
+import { byUse } from "@/shared/app-order";
+import { appUse } from "@/electron-main/lib/app-use";
 import { call, eventIterator, ORPCError } from "@orpc/server";
 import { getCallingWindow } from "@/electron-main/windows/calling-window";
 import { focusAppWindow } from "@/electron-main/windows/foreground";
@@ -99,7 +110,7 @@ import {
   openStepsWindow,
   type StepsWindow,
 } from "@/electron-main/windows/steps-window";
-import { type BrowserWindow } from "electron";
+import { type BrowserWindow, net } from "electron";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
@@ -109,7 +120,6 @@ import {
   announceConnected,
   appName,
   appOAuthRedirectUrl,
-  disconnectApp,
 } from "../../lib/apps";
 import {
   AppStatusSchema,
@@ -171,15 +181,38 @@ function shownKeys(
   });
 }
 
+/**
+ * How an account is told from the service's others: the name the person gave
+ * it and the mark on the app's icon, chosen or found.
+ */
+const AccountLookSchema = z.object({
+  /** The color its icon wears, or would if it were given one. */
+  color: z.string(),
+  emoji: z.string().optional(),
+  icon: z.string().optional(),
+  /** Whether the mark, or none at all, was chosen rather than found. */
+  isChosen: z.boolean(),
+  name: z.string().optional(),
+  /** The address of its picture as it is drawn. */
+  picture: z.string().optional(),
+  /** With no picture of its own, the site whose icon marks it: its company's, from its email. */
+  site: z.string().optional(),
+});
+
 const AppListItemBaseSchema = z.object({
   /** Which account of the service the app is signed in as, when the agent or the user named it. */
   account: z.string().optional(),
+  look: AccountLookSchema,
   connection: AppConnectionSchema.optional(),
   /**
    * Where a key or sign-in given now would go: the card shows it and sends it
    * back with the key, so the user approves the place along with the secret.
    */
   credentialOrigin: z.string(),
+  /** The service's other addresses the key would go to, shown and sent back the same way. */
+  credentialHosts: z.array(z.string()).optional(),
+  /** The service's other addresses its saved key goes to as things stand. */
+  keyHosts: z.array(z.string()).optional(),
   /**
    * Where the app is connected on the workspace's other computers while it
    * isn't here, as words: "connected on Sam's MacBook Air as sam@example.com".
@@ -187,7 +220,8 @@ const AppListItemBaseSchema = z.object({
   elsewhere: z.string().optional(),
   /**
    * The workspace's other computers the app is connected on while it isn't
-   * here, by name ("Mac Studio"), for Ready to set up.
+   * here, by name ("Mac Studio"), for Ready to set up. An app connected
+   * nowhere here has the ones any of its connections is on.
    */
   connectedOn: z.array(z.string()).optional(),
   /** API base URL, MCP server URL, or the package a local server runs from. */
@@ -211,6 +245,8 @@ const AppListItemBaseSchema = z.object({
   site: z.string().optional(),
   slug: z.string(),
   status: AppStatusSchema,
+  /** Whether its key goes to an address the app directory does not list for the service. */
+  unlisted: z.literal(true).optional(),
 });
 
 /**
@@ -225,37 +261,7 @@ const KeyHelpSchema = z
   })
   .optional();
 
-const AppUpdateSchema = z.object({
-  /** How the last try ended, when it did not go through. */
-  ended: z
-    .object({
-      at: z.number(),
-      ended: z.enum(["declined", "expired", "failed", "refused"]),
-      error: z.string().optional(),
-    })
-    .optional(),
-  /** Where its sign-in is open, while it waits. */
-  opensIn: z.enum(["app", "external"]).optional(),
-});
-
-/** The update offered on an app's page; none for one with nothing to update to. */
-async function updateOf(
-  app: Parameters<typeof appUpdate>[0],
-  status: z.output<typeof AppStatusSchema>,
-): Promise<{ update?: z.output<typeof AppUpdateSchema> }> {
-  if (status !== "connected" || appUpdate(app) === undefined) {
-    return {};
-  }
-  const { apps } = hostClient().internal;
-  return {
-    update: {
-      ended: await apps.endedAppUpdate({ slug: app.slug }),
-      opensIn: await apps.pendingAppUpdate({ slug: app.slug }),
-    },
-  };
-}
-
-const AppListItemSchema = z.discriminatedUnion("type", [
+const AppConnectionItemSchema = z.discriminatedUnion("type", [
   AppListItemBaseSchema.extend({
     authKind: z.enum([
       "basic",
@@ -300,10 +306,33 @@ const AppListItemSchema = z.discriminatedUnion("type", [
     /** The page its sign-in opens in the window's browser. */
     signIn: z.string(),
     type: z.literal("web"),
-    /** For a connected one whose service has a direct sign-in: how its update stands. */
-    update: AppUpdateSchema.optional(),
   }),
 ]);
+
+/** A connection an app's page can add beside the one it has (`appOffers`). */
+const AppOfferSchema = z.object({
+  adds: z.string().optional(),
+  id: z.string(),
+  keyName: z.string().optional(),
+  kind: z.enum(["key", "sign-in"]),
+}) satisfies z.ZodType<AppOffer>;
+
+type AppListItem = z.output<typeof AppConnectionItemSchema> & {
+  /** Whether any connection of the app works here: its own, or a further one. */
+  connectedHere: boolean;
+  /** The connections its page can add; none while it is connected nowhere here. */
+  offers: AppOffer[];
+  /** Its further connections, each an app as far as its key, sign-in and status go. */
+  ways: AppListItem[];
+};
+
+const AppListItemSchema: z.ZodType<AppListItem> = AppConnectionItemSchema.and(
+  z.object({
+    connectedHere: z.boolean(),
+    offers: z.array(AppOfferSchema),
+    ways: z.array(z.lazy(() => AppListItemSchema)),
+  }),
+);
 
 /**
  * The app's own icon, else its Mac app's, else the icon the directory's entry
@@ -337,6 +366,90 @@ async function iconFor(app: {
  */
 const ownIcons = new Map<string, Promise<null | string>>();
 
+/** Drawn at 44px in the dialog that changes it, and far smaller everywhere else. */
+const ACCOUNT_PICTURE_SIZE = 128;
+
+/** An account's look as the window draws it. */
+async function lookFor(
+  app: AppInfo,
+  account: string | undefined,
+  look: AccountLook | undefined,
+  nextColor: string,
+): Promise<z.output<typeof AccountLookSchema>> {
+  const named = {
+    color: nextColor,
+    ...(look?.name !== undefined && { name: look.name }),
+  };
+  const mark = look?.mark;
+  switch (mark?.type) {
+    case "emoji": {
+      return { ...named, emoji: mark.emoji, isChosen: true };
+    }
+    case "icon": {
+      return { ...named, color: mark.color, icon: mark.icon, isChosen: true };
+    }
+    case "none": {
+      return { ...named, isChosen: true };
+    }
+    case "picture": {
+      const url = look?.picture && (await storedOwnIcon(look.picture));
+      return { ...named, ...(url && { picture: url }), isChosen: true };
+    }
+    case undefined: {
+      const source = accountPictureSource(app, account);
+      if (source === undefined || "site" in source) {
+        return { ...named, ...source, isChosen: false };
+      }
+      const picture = publicPicture(source.picture);
+      return { ...named, ...(picture && { picture }), isChosen: false };
+    }
+  }
+}
+
+/** Pictures a service shows to anyone, by address: null once one could not be had. */
+const publicPictures = new Map<string, null | string>();
+
+/**
+ * A picture at a public address, once it is here. The list never waits on
+ * the network for one: it is read again when the picture arrives, and one
+ * that could not be had is not asked for again until the next launch.
+ */
+function publicPicture(address: string): string | undefined {
+  const known = publicPictures.get(address);
+  if (known === undefined) {
+    publicPictures.set(address, null);
+    void fetchPicture(address).then((url) => {
+      if (url !== null) {
+        publicPictures.set(address, url);
+        publisher.publish("apps.account-pictures-changed", null);
+      }
+    });
+  }
+  return known ?? undefined;
+}
+
+async function fetchPicture(address: string): Promise<null | string> {
+  try {
+    const response = await net.fetch(address, {
+      credentials: "omit",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (
+      !response.ok ||
+      response.headers.get("content-type")?.startsWith("image/") !== true
+    ) {
+      return null;
+    }
+    const bytes = Buffer.from(await response.arrayBuffer());
+    return await storeFileOpenIcon(
+      bytes.toString("base64"),
+      ACCOUNT_PICTURE_SIZE,
+    );
+  } catch {
+    return null;
+  }
+}
+
 function storedOwnIcon(own: { bytes: Uint8Array; fileName: string }) {
   const key = `${own.fileName}:${createHash("sha256").update(own.bytes).digest("hex")}`;
   const cached = ownIcons.get(key);
@@ -368,11 +481,14 @@ async function macAppIconFor(
     : undefined;
 }
 
-/** What the key for an app opened with one is called and where it is made, when the directory knows. */
+/**
+ * What the key for an app opened with one is called and where it is made,
+ * when the directory knows, and whether it lists the address the key goes to.
+ */
 function keyHelpFor(
   slug: string,
   manifest: AppManifest,
-): { keyHelp?: ReturnType<typeof catalogKeyHelp> } {
+): { keyHelp?: ReturnType<typeof catalogKeyHelp>; unlisted?: true } {
   if (
     manifest.type === "web" ||
     manifest.type === "cli" ||
@@ -385,7 +501,13 @@ function keyHelpFor(
     slug,
     manifest.type === "mcp-local" ? manifest.package : manifest.url,
   );
-  return keyHelp ? { keyHelp } : {};
+  return {
+    ...(keyHelp && { keyHelp }),
+    ...(manifest.type !== "mcp-local" &&
+      !isListedAddress(catalogEntryForApp(slug, manifest), manifest.url) && {
+        unlisted: true,
+      }),
+  };
 }
 
 function withService(service: string | undefined): { service?: string } {
@@ -403,19 +525,36 @@ const AppListSchema = z.object({
   invalid: z.array(z.object({ message: z.string(), slug: z.string() })),
   /** The directory's services the person means to set up on this computer, oldest first. */
   toSetUp: z.array(z.string()),
+  /**
+   * How much each app is used, by slug, an AI's by its service's (`appUse`):
+   * the order `apps` is in. Empty until it is first worked out.
+   */
+  use: z.record(z.string(), z.number()),
 });
+
+const withHosts = (credentialHosts: string[]) =>
+  credentialHosts.length === 0 ? {} : { credentialHosts };
+
+const withKeyHosts = (keyHosts: string[]) =>
+  keyHosts.length === 0 ? {} : { keyHosts };
 
 const list = base.output(AppListSchema).handler(async () => {
   const host = hostClient().internal;
-  const { apps, invalid } = await host.appStore.listApps();
+  const [{ apps, invalid }, ways] = await Promise.all([
+    host.appStore.listApps(),
+    host.appStore.listWays(),
+  ]);
   const connections = await host.apps.connectionsAsMacosSays({
     apps,
     connections: await appConnectionStore.list(),
   });
   const computers = await host.apps.computersConnectedOn({ apps });
   const elsewhere = connectedElsewhereClauses(computers);
+  const looks = await host.apps.accountLooks({ apps });
+  const keyHosts = await host.apps.keyHosts({ apps: [...apps, ...ways] });
+  const nextColor = nextIconColor(looks.values());
   const items = await Promise.all(
-    apps.map(async (app) => {
+    [...apps, ...ways].map(async (app) => {
       const connection = connections[app.slug];
       const status = statusOf(connection, app.manifestHash);
       const elsewhereClause =
@@ -425,8 +564,16 @@ const list = base.output(AppListSchema).handler(async () => {
       const account = accountLabel(app, connection);
       const listed = {
         ...(account ? { account } : {}),
+        look: await lookFor(
+          app,
+          account,
+          looks.get(splitWay(app.slug).app),
+          nextColor,
+        ),
         connection,
         credentialOrigin: credentialOrigin(app.manifest),
+        ...withHosts(keyHosts.get(app.slug)?.given ?? []),
+        ...withKeyHosts(keyHosts.get(app.slug)?.saved ?? []),
         ...(elsewhereClause === undefined
           ? {}
           : {
@@ -439,6 +586,7 @@ const list = base.output(AppListSchema).handler(async () => {
         keys: shownKeys(app.slug, app.manifest),
         ...(app.neverConnected && { neverConnected: true }),
         ...(app.neverConnected &&
+          splitWay(app.slug).way === undefined &&
           (app.manifest.type === "api" || app.manifest.type === "mcp") &&
           entry !== undefined &&
           directoryKeyWay(entry) !== undefined && { hasOtherWays: true }),
@@ -509,29 +657,59 @@ const list = base.output(AppListSchema).handler(async () => {
             ...(isXApp(manifest) && { plan: "grok" as const }),
             signIn: manifest.signIn ?? manifest.url,
             type: manifest.type,
-            ...(await updateOf(app, listed.status)),
           };
         }
       }
     }),
   );
-  const commandLines = new Set<string>(
-    apps
-      .filter(({ manifest, manifestHash, slug }) => {
-        const signIn = commandSignInFor(manifest);
-        return (
-          signIn !== undefined &&
-          (!isConnected(connections[slug], manifestHash) ||
-            !isServicesOnlyApp(signIn, apps))
-        );
-      })
-      .map(({ slug }) => slug),
-  );
+  const connectionOf = new Map(items.map((item) => [item.slug, item]));
+  const itemOf = (app: AppInfo): AppListItem[] => {
+    const item = connectionOf.get(app.slug);
+    if (item === undefined) {
+      return [];
+    }
+    const further = ways
+      .filter(
+        ({ slug }) => slug !== app.slug && splitWay(slug).app === app.slug,
+      )
+      .flatMap(itemOf);
+    const connectedHere = [item, ...further].some(
+      ({ status }) => status === "connected",
+    );
+    const connectedOn = [item, ...further].flatMap(
+      (each) => each.connectedOn ?? [],
+    );
+    return [
+      {
+        ...item,
+        connectedOn:
+          connectedHere || connectedOn.length === 0
+            ? undefined
+            : [...new Set(connectedOn)],
+        connectedHere,
+        offers:
+          connectedHere && splitWay(app.slug).way === undefined
+            ? appOffers(app)
+            : [],
+        ways: further,
+      },
+    ];
+  };
+  const isCommandLine = ({ manifest, manifestHash, slug }: AppInfo) => {
+    const signIn = commandSignInFor(manifest);
+    return (
+      signIn !== undefined &&
+      (!isConnected(connections[slug], manifestHash) ||
+        !isServicesOnlyApp(signIn, apps))
+    );
+  };
+  const use = appUse();
   return {
-    apps: items.filter(({ slug }) => !commandLines.has(slug)),
-    commandLines: items.filter(({ slug }) => commandLines.has(slug)),
+    apps: byUse(use, apps.filter((app) => !isCommandLine(app)).flatMap(itemOf)),
+    commandLines: apps.filter(isCommandLine).flatMap(itemOf),
     invalid,
     toSetUp: await host.appStore.listServicesToSetUp(),
+    use,
   };
 });
 
@@ -560,7 +738,12 @@ const live = {
     signal,
   }) {
     yield* liveRead({
-      changes: [await appListChanges(signal), macIconRestyles(signal)],
+      changes: [
+        await appListChanges(signal),
+        macIconRestyles(signal),
+        publisher.subscribe("apps.account-pictures-changed", { signal }),
+        publisher.subscribe("apps.use-updated", { signal }),
+      ],
       read: () => call(list, {}, { context, signal }),
     });
   }),
@@ -568,7 +751,8 @@ const live = {
    * Where each of the workspace's apps stands on another of its computers,
    * as that computer last published it: its status there, the account, and
    * whether it stands for the app's setup as it is here (`current`), since
-   * one on an earlier setup may be for another site. Apps not in the
+   * one on an earlier setup may be for another site. An app with several
+   * connections is one row, connected where any of them is. Apps not in the
    * workspace's store are left out.
    */
   signInsOn: base
@@ -590,24 +774,32 @@ const live = {
       yield* liveRead({
         changes: [await appListChanges(signal)],
         read: async () => {
-          const [{ apps }, standings] = await Promise.all([
+          const [{ apps }, ways, standings] = await Promise.all([
             host.appStore.listApps(),
+            host.appStore.listWays(),
             host.apps.signInsOn({ device: input.device }),
           ]);
-          return apps.flatMap((app) => {
-            const standing = standings.get(app.slug);
-            return standing
-              ? [
-                  {
-                    ...(standing.account === undefined
-                      ? {}
-                      : { account: standing.account }),
-                    current: standing.manifestHash === app.manifestHash,
-                    slug: app.slug,
-                    status: standing.status,
-                  },
-                ]
-              : [];
+          return apps.flatMap(({ slug }) => {
+            const stood = [...apps, ...ways].flatMap((each) => {
+              const standing = standings.get(each.slug);
+              return standing && splitWay(each.slug).app === slug
+                ? [
+                    {
+                      ...(standing.account === undefined
+                        ? {}
+                        : { account: standing.account }),
+                      current: standing.manifestHash === each.manifestHash,
+                      slug,
+                      status: standing.status,
+                    },
+                  ]
+                : [];
+            });
+            const shown =
+              stood.find(
+                (each) => each.current && each.status === "connected",
+              ) ?? stood[0];
+            return shown ? [shown] : [];
           });
         },
       });
@@ -1158,7 +1350,7 @@ async function inspectorAnswer<A extends InspectorAnswer>({
       // (the app quit, its setting turned off): the app goes back on its
       // steps, and its page asks for them.
       await hostClient().internal.apps.stepUndoneAfterFailedCall(
-        { slug },
+        { reason: error.reason, slug },
         { signal },
       );
       // Carried as the cause so a server that is not there (a desktop app's
@@ -1302,62 +1494,6 @@ const startOAuth = base
   });
 
 /**
- * Start moving an app worked on the web to its service's direct sign-in: the
- * sign-in of `startOAuth` against the address the directory has, with the app
- * left as it is until it lands.
- */
-const startUpdate = base
-  .input(
-    z.object({
-      /** Where the page opens, so the callback can land the right way. */
-      opensIn: z.enum(["app", "external"]),
-      slug: AppSlugSchema,
-    }),
-  )
-  .output(z.object({ url: z.string() }))
-  .handler(async ({ errors, input: { opensIn, slug } }) => {
-    const host = hostClient().internal;
-    const loaded = await host.appStore.loadApp({ slug });
-    if (loaded.app === undefined) {
-      throw errors.NOT_FOUND({ message: loaded.error.message });
-    }
-    const update = appUpdate(loaded.app);
-    if (update === undefined) {
-      throw errors.API_ERROR({
-        message: `${loaded.app.name} has no update.`,
-      });
-    }
-    await startAuthCallbackServer();
-    const result = await host.apps.beginMcpOAuth({
-      opensIn,
-      redirectUrl: appOAuthRedirectUrl(),
-      slug,
-      updatesTo: update.manifest,
-    });
-    if (result.error !== undefined) {
-      await host.appSignIns.appUpdateEnded({
-        ended: "failed",
-        error: result.error.message,
-        slug,
-      });
-      throw errors.API_ERROR({
-        cause: result.error.cause && fromWireError(result.error.cause),
-        message: result.error.message,
-      });
-    }
-    if (result.begun.alreadyConnected) {
-      throw errors.API_ERROR({
-        message: `${loaded.app.name} is already updated.`,
-      });
-    }
-    if (opensIn === "app") {
-      expectSignIn(slug, result.begun.authorizationUrl);
-    }
-    await host.appStore.appChanged({ slug });
-    return { url: result.begun.authorizationUrl };
-  });
-
-/**
  * The user stopped a sign-in that was started: the flow is torn down, so its
  * callback is refused. A sign-in that was still waiting is recorded as
  * stopped, which wakes the chat that asked with the way on (the web, or
@@ -1370,20 +1506,14 @@ const cancelOAuth = base
     const host = hostClient().internal;
     const state = await appOAuthStore.getState(input.slug);
     // Read before the flow is torn down, which forgets it.
-    const pending =
-      state === undefined
-        ? undefined
-        : await host.appSignIns.pendingSignIn({ state });
-    const waiting = pending?.slug === input.slug;
-    const isUpdate = waiting && pending.isUpdate;
+    const waiting =
+      state !== undefined &&
+      (await host.appSignIns.pendingSignIn({ state })) === input.slug;
     if (state !== undefined) {
       await host.appSignIns.cancelMcpOAuth({ state });
     }
     await appOAuthStore.clearTransient(input.slug);
-    if (isUpdate) {
-      // The app works on as it did.
-      await host.appStore.appChanged({ slug: input.slug });
-    } else if (waiting) {
+    if (waiting) {
       // The user changed their mind, which nobody needs to hear about.
       await settleConnection(input.slug, { status: "needs-sign-in" });
     }
@@ -1422,9 +1552,42 @@ function requireKeepable(
 function keptKeys(
   given: z.output<typeof GivenKeySchema>[],
   origin: string,
+  hosts: string[],
 ): Parameters<typeof setAppCredentials>[1] {
   const savedAt = Date.now();
-  return given.map((key) => ({ ...key, origin, savedAt }));
+  return given.map((key) => ({
+    ...key,
+    ...(hosts.length > 0 && { hosts }),
+    origin,
+    savedAt,
+  }));
+}
+
+/**
+ * Refuses keys whose card or page did not name every address they would go
+ * to beside the app's own, and answers those it did, to be kept with them.
+ */
+async function requireShownHosts({
+  errors,
+  manifest,
+  shown,
+  slug,
+}: {
+  errors: { API_ERROR: (options: { message: string }) => Error };
+  manifest: AppManifest;
+  shown: string[];
+  slug: AppSlug;
+}): Promise<string[]> {
+  const host = hostClient().internal;
+  const keyHosts = await host.apps.keyHosts({ apps: [{ manifest, slug }] });
+  const asked = keyHosts.get(slug)?.given ?? [];
+  if (asked.some((address) => !shown.includes(address))) {
+    await host.appStore.appChanged({ slug });
+    throw errors.API_ERROR({
+      message: `The app now sends its key to ${asked.join(" and ")} too. Check the new address before going on.`,
+    });
+  }
+  return asked;
 }
 
 /**
@@ -1432,6 +1595,10 @@ function keptKeys(
  * wrote the manifest and asked, and a green test is what turns the keys into
  * a connection. The agent hears the outcome, never a key. A key left out
  * stays the one already saved.
+ *
+ * One given over a key already saved is tested first, and a key the service
+ * refuses replaces nothing, so a bad paste leaves the app as it was and only
+ * the card or page it was pasted on says so.
  */
 const setCredential = base
   .input(
@@ -1439,9 +1606,22 @@ const setCredential = base
       /** The chat whose card this was answered on, which hears the answer. */
       chatId: ChatIdSchema.optional(),
       keys: z.array(GivenKeySchema).min(1),
+      /** The service's other addresses the card told the user they would go to. */
+      hosts: z.array(z.string()).default([]),
       /** Where the card told the user the keys would go. */
       origin: z.string().min(1),
       slug: AppSlugSchema,
+    }),
+  )
+  .output(
+    z.object({
+      /**
+       * `refused` and `failed` kept the saved key in place of the one given,
+       * and `refused-again` is the first of them where the service had
+       * refused the saved one too. `saved` keeps the one given, whether or
+       * not its test connected the app, which the app's connection says.
+       */
+      outcome: z.enum(["failed", "refused", "refused-again", "saved"]),
     }),
   )
   .handler(async ({ errors, input, signal }) => {
@@ -1457,19 +1637,61 @@ const setCredential = base
     if (loaded.app === undefined) {
       throw errors.NOT_FOUND({ message: loaded.error.message });
     }
-    requireKeepable(loaded.app.manifest, input.keys);
+    const { manifest, manifestHash } = loaded.app;
+    requireKeepable(manifest, input.keys);
+    const hosts = await requireShownHosts({
+      errors,
+      manifest,
+      shown: input.hosts,
+      slug: input.slug,
+    });
+    // One saved for another address goes nowhere from here, so there is none to keep.
+    const replaces = getAppCredentials(input.slug).some(
+      (saved) =>
+        saved.origin === input.origin &&
+        input.keys.some(({ label }) => label === saved.label),
+    );
+    const tried = replaces
+      ? await host.apps.runAppTest(
+          { slug: input.slug, timeoutMs: 60_000, trying: input.keys },
+          { signal },
+        )
+      : undefined;
+    if (tried !== undefined) {
+      const wasRefused =
+        (await host.appStore.readConnection({ slug: input.slug }))
+          ?.keyRefused === true;
+      if (tried.keyRefused) {
+        return { outcome: wasRefused ? "refused-again" : "refused" } as const;
+      }
+      // One that could not be tested replaces only a key known not to work.
+      // The test took a moment, and the manifest is the agent's to rewrite.
+      const now = await host.appStore.loadApp({ slug: input.slug });
+      if (
+        (!tried.passed && !wasRefused) ||
+        now.app === undefined ||
+        now.app.manifestHash !== manifestHash
+      ) {
+        return { outcome: "failed" } as const;
+      }
+    }
     if (input.chatId !== undefined) {
       await host.chatInfo.waitInChat({
         chatId: input.chatId,
         slug: input.slug,
       });
     }
-    setAppCredentials(input.slug, keptKeys(input.keys, input.origin));
-    await host.appConnections.forgetAccount({ slug: input.slug });
-    const report = await host.apps.runAppTest(
-      { slug: input.slug, timeoutMs: 60_000 },
-      { signal },
-    );
+    setAppCredentials(input.slug, keptKeys(input.keys, input.origin, hosts));
+    await host.appConnections.forgetAccount({
+      answered: tried?.account,
+      slug: input.slug,
+    });
+    const report = tried?.passed
+      ? tried
+      : await host.apps.runAppTest(
+          { slug: input.slug, timeoutMs: 60_000 },
+          { signal },
+        );
     if (report.passed) {
       await host.appStore.appChanged({
         happened: {
@@ -1478,7 +1700,7 @@ const setCredential = base
         },
         slug: input.slug,
       });
-      return;
+      return { outcome: "saved" } as const;
     }
     const failure = report.checks.find((check) => check.status === "fail");
     await host.appStore.appChanged({
@@ -1487,6 +1709,78 @@ const setCredential = base
         event: "failed",
       },
       slug: input.slug,
+    });
+    return { outcome: "saved" } as const;
+  });
+
+/**
+ * The user lets an app's saved key go to further addresses of its service,
+ * from the card that named them. Each is kept beside every key the app sends,
+ * for the origin the card showed, so a new key asks again and a setup pointed
+ * elsewhere sends to none of them. The key itself is untouched, and nothing
+ * is asked of the service.
+ */
+const allowKeyHosts = base
+  .input(
+    z.object({
+      /** The chat whose card this was answered on, which hears the answer. */
+      chatId: ChatIdSchema.optional(),
+      /** The further addresses the card named. */
+      hosts: z.array(z.string()).min(1),
+      /** Where the card found the key going already. */
+      origin: z.string().min(1),
+      slug: AppSlugSchema,
+    }),
+  )
+  .handler(async ({ errors, input }) => {
+    const { chatId, hosts, origin, slug } = input;
+    if (hosts.some((host) => keyAddress(host) !== host)) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: "A key goes only to an https address on another computer.",
+      });
+    }
+    await requireShownOrigin({ errors, origin, slug });
+    const { appConnections, appStore, chatInfo } = hostClient().internal;
+    if (chatId !== undefined) {
+      await chatInfo.waitInChat({ chatId, hosts, slug });
+    }
+    // Read once nothing is left to wait for, so a key saved meanwhile is not
+    // written over.
+    const loaded = await appStore.loadApp({ slug });
+    if (loaded.app === undefined) {
+      throw errors.NOT_FOUND({ message: loaded.error.message });
+    }
+    const { manifest } = loaded.app;
+    const labels = appKeySlots(manifest).map(({ label }) => label);
+    const sent = getAppCredentials(slug).filter(
+      (key) => key.origin === origin && labels.includes(key.label),
+    );
+    if (
+      manifest.type !== "api" ||
+      credentialOrigin(manifest) !== origin ||
+      sent.length === 0 ||
+      sent.length < labels.length
+    ) {
+      await appStore.appChanged({ slug });
+      throw errors.API_ERROR({
+        message: `${loaded.app.name} has no saved key to send there.`,
+      });
+    }
+    setAppCredentials(
+      slug,
+      sent.map((key) => ({
+        ...key,
+        hosts: [...new Set([...(key.hosts ?? []), ...hosts])],
+      })),
+    );
+    await appConnections.recordHostsAnswered({
+      answer: "allowed",
+      hosts,
+      slug,
+    });
+    await appStore.appChanged({
+      happened: { event: "connected", hosts },
+      slug,
     });
   });
 
@@ -1499,6 +1793,8 @@ const replaceCredential = base
   .input(
     z.object({
       key: GivenKeySchema,
+      /** The service's other addresses the page told the user it would go to. */
+      hosts: z.array(z.string()).default([]),
       /** Where the page told the user the key would go. */
       origin: z.string().min(1),
       slug: AppSlugSchema,
@@ -1519,6 +1815,12 @@ const replaceCredential = base
     }
     const { manifestHash, manifest } = loaded.app;
     requireKeepable(manifest, [key]);
+    const hosts = await requireShownHosts({
+      errors,
+      manifest,
+      shown: input.hosts,
+      slug,
+    });
     const report = await host.apps.runAppTest(
       { slug, timeoutMs: 60_000, trying: [key] },
       { signal },
@@ -1531,8 +1833,8 @@ const replaceCredential = base
     if (now.app === undefined || now.app.manifestHash !== manifestHash) {
       return { outcome: "failed" } as const;
     }
-    setAppCredentials(slug, keptKeys([key], origin));
-    await host.appConnections.forgetAccount({ slug });
+    setAppCredentials(slug, keptKeys([key], origin, hosts));
+    await host.appConnections.forgetAccount({ answered: report.account, slug });
     await host.appStore.appChanged({ slug });
     return { outcome: "replaced" } as const;
   });
@@ -1803,21 +2105,90 @@ const switchWay = base
     hostClient().internal.apps.switchWayIn({ slug: input.slug, to: input.to }),
   );
 
-/** The user naming the account an app is signed in as, or clearing the name. */
-const setAccount = base
+/**
+ * Add and Add key on an app's page: one more connection of the app
+ * (`appOffers`), written beside the one it has and waiting on its sign-in or
+ * key, which is given under the slug this answers. The app works on as it
+ * did, whatever comes of it. `signsIn` when it waits on a sign-in, which the
+ * press that added it starts.
+ */
+const addConnection = base
+  .input(z.object({ id: z.string(), slug: AppSlugSchema }))
+  .output(z.object({ signsIn: z.boolean(), slug: z.string() }))
+  .handler(async ({ errors, input, signal }) => {
+    const host = hostClient().internal;
+    const added = await host.apps.addWay(
+      { id: input.id, slug: input.slug },
+      { signal },
+    );
+    if (added.kind !== "ready") {
+      throw errors.API_ERROR({
+        message:
+          added.kind === "refused"
+            ? added.message
+            : `${await appName(input.slug)} has no other way to connect.`,
+      });
+    }
+    await host.appStore.appChanged({ slug: added.slug });
+    const status = (await host.appStore.readConnection({ slug: added.slug }))
+      ?.status;
+    return { signsIn: status === "needs-sign-in", slug: added.slug };
+  });
+
+/**
+ * The person changing how an account looks: the name they call it by and the
+ * mark on the app's icon. An email given to an account nobody has named says
+ * which account it is, and is kept as that.
+ */
+const setLook = base
   .input(
     z.object({
-      account: z.string().trim().max(120).optional(),
+      mark: z
+        .discriminatedUnion("type", [
+          z.object({ type: z.literal("none") }),
+          z.object({ emoji: z.string().min(1), type: z.literal("emoji") }),
+          z.object({ icon: z.string(), type: z.literal("icon") }),
+          z.object({
+            /** A square PNG, base64. */
+            data: z.string().min(1),
+            type: z.literal("picture"),
+          }),
+        ])
+        .optional(),
+      name: z.string().trim().max(ACCOUNT_NAME_MAX_LENGTH).optional(),
       slug: AppSlugSchema,
     }),
   )
-  .handler(async ({ input }) => {
+  .handler(async ({ input: { mark, name, slug } }) => {
     const host = hostClient().internal;
-    await host.apps.nameAppAccount({
-      account: input.account === "" ? undefined : input.account,
-      slug: input.slug,
-    });
-    await host.appStore.appChanged({ slug: input.slug });
+    const loaded = await host.appStore.loadApp({ slug });
+    const isWhose =
+      name !== undefined &&
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name) &&
+      loaded.app !== undefined &&
+      accountLabel(loaded.app, await host.appStore.readConnection({ slug })) ===
+        undefined;
+    if (isWhose) {
+      await host.apps.nameAppAccount({ account: name, slug });
+    }
+    if (mark !== undefined || (name !== undefined && !isWhose)) {
+      await host.apps.setAccountLook({
+        change: {
+          ...(mark && {
+            mark:
+              mark.type === "picture"
+                ? {
+                    bytes: Buffer.from(mark.data, "base64"),
+                    type: "picture" as const,
+                  }
+                : mark,
+          }),
+          ...(name !== undefined && !isWhose && { name }),
+        },
+        slug,
+      });
+    }
+    await host.appStore.appChanged({ slug });
   });
 
 /** The person giving an app they added another name: refused for one the directory names. */
@@ -1837,11 +2208,14 @@ const rename = base
 /**
  * "Not now" on the card. A row asking for X's Grok plan turns the plan down
  * on the cards waiting on it, and leaves the app's own connection, which
- * is its site's.
+ * is its site's. So does one asking for its saved key to go to further
+ * addresses, which stays going where it went.
  */
 const dismiss = base
   .input(
     z.object({
+      /** For a row asking for the app's saved key to go to further addresses. */
+      hosts: z.array(z.string()).min(1).optional(),
       /** For a row asking for the Grok plan the app's search runs on. */
       plan: z.literal("grok").optional(),
       slug: AppSlugSchema,
@@ -1855,45 +2229,76 @@ const dismiss = base
       });
       return;
     }
+    if (input.hosts !== undefined) {
+      const { appConnections, appStore } = hostClient().internal;
+      await appConnections.recordHostsAnswered({
+        answer: "declined",
+        hosts: input.hosts,
+        slug: input.slug,
+      });
+      await appStore.appChanged({
+        happened: { event: "declined", hosts: input.hosts },
+        slug: input.slug,
+      });
+      return;
+    }
     await settleConnection(input.slug, { status: "declined" });
   });
 
 /**
- * Take the key or sign-in away; the app stays, for connecting again. The
+ * Take the key or sign-in away; the app stays, for connecting again. An
+ * app's slug ends every connection it has, and one connection's name
+ * (`asana.api`, or `asana.tools` for the app's own) ends that one. The
  * person asked from the app's page, so the action log keeps it, by the
  * app's name.
  */
 const disconnect = base
   .input(z.object({ slug: AppSlugSchema }))
   .handler(async ({ input }) => {
-    const name = await appName(input.slug);
-    await disconnectApp(input.slug);
+    const { appConnections, appStore } = hostClient().internal;
+    const name = await actionName(input.slug);
+    if (splitWay(input.slug).way === undefined) {
+      await appConnections.disconnectWholeApp({ slug: input.slug });
+    } else {
+      const { app } = await appStore.loadApp({ slug: input.slug });
+      await appConnections.disconnectApp({ slug: app?.slug ?? input.slug });
+    }
     recordPersonAction({ did: "disconnected", kind: "app", name });
   });
+
+/** An app as the action log names it, and one of its connections as the `app` command does too. */
+async function actionName(slug: string): Promise<string> {
+  const name = await appName(slug);
+  return splitWay(slug).way === undefined
+    ? name
+    : `one connection to ${name} (${slug})`;
+}
 
 /**
  * The app out of the apps store, with everything the other stores hold about
  * it, and the hosts the connect banner offered its service on forgotten, so
- * the banner can offer it there again.
+ * the banner can offer it there again. One of its further connections goes
+ * alone, and leaves the rest of the app as it is.
  */
 const remove = base
   .input(z.object({ slug: AppSlugSchema }))
   .handler(async ({ input }) => {
     const host = hostClient().internal;
     const loaded = await host.appStore.loadApp({ slug: input.slug });
+    const name = await actionName(input.slug);
     const entry =
-      loaded.app !== undefined
+      loaded.app !== undefined && splitWay(input.slug).way === undefined
         ? catalogEntryForApp(input.slug, loaded.app.manifest)
         : undefined;
-    await disconnectApp(input.slug, { event: "removed" });
+    await host.appConnections.disconnectWholeApp({
+      event: "removed",
+      slug: input.slug,
+    });
+    await host.apps.forgetSharedLook({ slug: input.slug });
     await host.apps.removeApp({ slug: input.slug });
     await host.apps.removeLocalServer({ slug: input.slug });
     await host.appStore.appChanged({ slug: input.slug });
-    recordPersonAction({
-      did: "removed",
-      kind: "app",
-      name: loaded.app !== undefined ? loaded.app.name : input.slug,
-    });
+    recordPersonAction({ did: "removed", kind: "app", name });
     if (entry !== undefined) {
       forgetConnectBannerHosts(
         connectBannerHostsOffering({ entry, hosts: readConnectBannerHosts() }),
@@ -2120,28 +2525,33 @@ function showStepBeside(
         }
       },
       opener,
-      ...(step.check && {
-        watch: async () => {
-          const states = await hostClient().internal.apps.appSteps({
-            slug,
-            timeoutMs: 60_000,
-          });
-          const state = states?.find((each) => each.index === index);
-          if (!states || (state && state.state !== "done")) {
-            return undefined;
-          }
-          return {
-            button: { action: "back", label: `Back to ${APP_NAME}` },
-            // A connected app's list leaves out the steps that came before
-            // it connected.
-            done: state
-              ? `Done. The next step is in ${APP_NAME}.`
-              : `${name} is connected.`,
-            ...(state && { isPartway: true }),
-            title,
-          };
-        },
-      }),
+      watch: async () => {
+        // A step nothing can check is tried as done on each look, which
+        // starts a server the person has let run. Only the app connecting
+        // says it was.
+        const states = await hostClient().internal.apps.appSteps({
+          slug,
+          timeoutMs: 60_000,
+          ...(!step.check && { taken: [index] }),
+        });
+        const state = states?.find((each) => each.index === index);
+        if (
+          !states ||
+          (state && (state.state !== "done" || step.check === undefined))
+        ) {
+          return undefined;
+        }
+        return {
+          button: { action: "back", label: `Back to ${APP_NAME}` },
+          // A connected app's list leaves out the steps that came before
+          // it connected.
+          done: state
+            ? `Done. The next step is in ${APP_NAME}.`
+            : `${name} is connected.`,
+          ...(state && { isPartway: true }),
+          title,
+        };
+      },
     },
   );
   if (card) {
@@ -2151,9 +2561,11 @@ function showStepBeside(
 }
 
 export const apps = {
+  addConnection,
   addSite,
   addToSetUp,
   allow,
+  allowKeyHosts,
   cancelOAuth,
   catalogByMeaning,
   connectBannerAt,
@@ -2179,13 +2591,12 @@ export const apps = {
   read,
   remove,
   rename,
-  setAccount,
+  setLook,
   replaceCredential,
   setCredential,
   setUp,
   siteNameAt,
   startOAuth,
-  startUpdate,
   startWebSignIn,
   steps,
   switchWay,

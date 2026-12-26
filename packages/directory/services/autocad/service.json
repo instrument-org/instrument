@@ -1,0 +1,19 @@
+{
+  "slug": "autocad",
+  "name": "AutoCAD",
+  "tagline": "Drawings in the browser.",
+  "benefit": "open and look over your drawings",
+  "description": "Autodesk's drafting software, in its web version: opens and edits a person's CAD drawings. Reached on the web: the user signs in to web.autocad.com in Instrument's browser.",
+  "domain": "web.autocad.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.autocad.com",
+  "category": "design",
+  "aliases": ["autodesk", "autocad web"],
+  "tier": "listed",
+  "examples": [
+    "Which drawings did I open last?",
+    "What layers are in this drawing?",
+    "Find the latest floor plan"
+  ]
+}

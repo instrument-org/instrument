@@ -1,0 +1,18 @@
+{
+  "slug": "lawmatics",
+  "name": "Lawmatics",
+  "tagline": "New clients for law firms.",
+  "benefit": "check leads and intake",
+  "description": "Lawmatics is a CRM for law firms: leads, intake forms, appointments, email marketing, and signatures. Reached on the web: the user signs in to lawmatics.com in Instrument's browser.",
+  "domain": "lawmatics.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.lawmatics.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which leads are new this week?",
+    "Who hasn’t finished their intake form?",
+    "Where do our clients come from?"
+  ]
+}

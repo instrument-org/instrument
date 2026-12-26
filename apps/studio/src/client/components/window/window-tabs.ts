@@ -225,6 +225,12 @@ export const groupOnScreenAtom = atom((get) => {
     : undefined;
 });
 
+/** The chat the group on screen has up (`chatUpIn`), if it has one. */
+export const chatUpAtom = atom((get) => {
+  const group = get(groupOnScreenAtom);
+  return group === undefined ? undefined : chatUpIn(get(windowTabsAtom), group);
+});
+
 /** Whose pictures the window's tabs keep. */
 export const openPictureKeysAtom = atom(
   (get) => new Set(openPictureKeys(get(shownTabsAtom))),

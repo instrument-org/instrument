@@ -13,6 +13,12 @@
 // between the window, main and the pages that holds on an idle machine is
 // tried the other way round.
 //
+// Between the menu commands the person presses in a page, in the address field
+// and on a button, and an agent presses in pages the person is not in, by the
+// way its own commands take (`debug.drive.pressAsAgent`). After each step the
+// keyboard has to be where the person put it, or where the command takes it,
+// both as the window has it and by where a key typed arrives.
+//
 // Boots its own instance on the `documents` fixture (studio-drive), serves the
 // pages it opens from 127.0.0.1, and stops the instance when it ends.
 
@@ -39,6 +45,14 @@ export const APP_RULES = {
     "Focus Left Side and Focus Right Side move the keyboard and nothing else",
   groupAndBack:
     "Next Tab Group then Previous Tab Group leaves the group as it was",
+  keyboardFollowsPress:
+    "A press of the person's in a page or the address field puts the keyboard there, and what they type goes in",
+  keyboardInPageUp:
+    "A person typing in a page who brings up another tab or side has the keyboard in the page up there",
+  keyboardKept:
+    "An agent's press in another page, and the person's press on a button, leave the keyboard and what was typed where they were",
+  keyboardOnShow:
+    "The keyboard is in something on show, off the side without it, and a key typed arrives there",
   noErrors: "The page throws nothing",
   nothingUnderPage:
     "Every open menu, list and dialog stands over the window's pages, none of which paints over it",
@@ -81,6 +95,8 @@ const RunSchema = z.object({
   value: z
     .object({
       found: z.record(z.string(), FindingSchema),
+      /** How often each step was played, which leaves out one that never applied. */
+      played: z.record(z.string(), z.number()),
       seconds: z.number(),
       sequences: z.number(),
       steps: z.number(),
@@ -129,11 +145,23 @@ function drive(args: string[], timeoutMs = 300_000) {
   });
 }
 
-/** A page with nothing on it, at a new address for each `?x=`. */
+/**
+ * A page that is one text box, at a new address for each `?x=`. It logs each
+ * key it hears, which the run listens for in main: where a key arrives is
+ * where the browser process has the keyboard, whatever the window says.
+ */
+const PAGE = `<!doctype html><title>Page</title>
+<textarea style="position:fixed;inset:40px 0 0 0;border:0;resize:none"></textarea>
+<script>
+  addEventListener("keydown", (e) => {
+    console.log("tab-drive heard " + e.key + " in " + document.activeElement.tagName);
+  }, true);
+</script>`;
+
 function servePages() {
   const server = http.createServer((_, response) => {
     response.writeHead(200, { "content-type": "text/html" });
-    response.end("<!doctype html><title>Page</title><p>Page</p>");
+    response.end(PAGE);
   });
   return new Promise<{ close: () => void; url: string }>((resolve) => {
     server.listen(0, "127.0.0.1", () => {
@@ -216,9 +244,14 @@ async function main() {
     if (!run.value) {
       throw new Error(`the run stopped: ${run.error ?? "no result"}`);
     }
-    const { found, seconds, sequences, steps } = run.value;
+    const { found, played, seconds, sequences, steps } = run.value;
     console.log(
       `${String(sequences)} sequences, ${String(steps)} steps, ${String(seconds)}s`,
+    );
+    console.log(
+      Object.entries(played)
+        .map(([name, times]) => `${name} ${String(times)}`)
+        .join(", "),
     );
     for (const [rule, finding] of Object.entries(found)) {
       console.log(

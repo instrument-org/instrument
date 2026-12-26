@@ -3,9 +3,10 @@ import { useLayoutEffect } from "react";
 import { useMessageScroller } from "../ui/message-scroller";
 
 /**
- * Takes the transcript to its end whenever `signal` changes: another session
- * shown in the same scroller. The scroller holds the end from there while what
- * arrived lays out, and opens at the end on its own the first time.
+ * Opens the transcript again whenever `signal` changes: its messages landing,
+ * or another session shown in the same scroller. The scroller goes to its end,
+ * or back to the place its reader left, and holds it there while what arrived
+ * lays out.
  *
  * Renders nothing: the scroll commands come from the provider's context, so
  * they are only reachable below it. Sending a message is not an arrival: its
@@ -15,12 +16,12 @@ import { useMessageScroller } from "../ui/message-scroller";
 export function ScrollToEndBridge({
   signal,
 }: {
-  /** Changes whenever the end should be taken afresh. */
+  /** Changes whenever the transcript should be opened afresh. */
   signal: string;
 }) {
-  const { scrollToEnd } = useMessageScroller();
+  const { open } = useMessageScroller();
   useLayoutEffect(() => {
-    scrollToEnd();
-  }, [scrollToEnd, signal]);
+    open();
+  }, [open, signal]);
   return null;
 }

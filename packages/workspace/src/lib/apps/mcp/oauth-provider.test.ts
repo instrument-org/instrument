@@ -431,14 +431,13 @@ describe("mcpSignInClient", () => {
     "signs in to %s with the client the directory gives",
     (serverUrl) => {
       serveRegisteredClient("slack", "registered-slack-client");
-      expect(
-        mcpSignInClient({
-          loopbackRedirectUrl,
-          relayRedirectUrl,
-          relayTokenUrl,
-          serverUrl,
-        }),
-      ).toMatchInlineSnapshot(`
+      const { tokenExchange, ...client } = mcpSignInClient({
+        loopbackRedirectUrl,
+        relayRedirectUrl,
+        relayTokenUrl,
+        serverUrl,
+      });
+      expect(client).toMatchInlineSnapshot(`
         {
           "clientId": "registered-slack-client",
           "redirectUrl": "https://api.example/oauth/slack/callback",
@@ -446,6 +445,10 @@ describe("mcpSignInClient", () => {
           "statePrefix": "49200",
         }
       `);
+      expect(tokenExchange).toEqual({
+        serverUrl,
+        tokenUrl: "https://api.example/oauth/slack/token",
+      });
     },
   );
 
@@ -862,4 +865,102 @@ describe("HubSpot's and Asana's registered clients", () => {
       expect(tokenUrls).toEqual([`https://api.example/oauth/${slug}/token`]);
     },
   );
+});
+
+describe("Slack's sign-in, refreshed at our API", () => {
+  const serverUrl = "https://mcp.slack.com/mcp";
+  const origin = new URL(serverUrl).origin;
+
+  /** Slack's discovery as it answers, and our API's token route, which passes on `answers` in turn. */
+  function serveSlack(answers: unknown[]) {
+    const refreshed: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      if (url === `${origin}/.well-known/oauth-protected-resource`) {
+        return Response.json({
+          authorization_servers: [origin],
+          resource: origin,
+        });
+      }
+      if (url === `${origin}/.well-known/oauth-authorization-server`) {
+        return Response.json({
+          authorization_endpoint: "https://slack.com/oauth/v2_user/authorize",
+          code_challenge_methods_supported: ["S256"],
+          issuer: origin,
+          response_types_supported: ["code"],
+          token_endpoint: "https://slack.com/api/oauth.v2.user.access",
+          token_endpoint_auth_methods_supported: ["client_secret_post"],
+        });
+      }
+      if (
+        url === "https://api.example/oauth/slack/token" &&
+        init?.body instanceof URLSearchParams
+      ) {
+        refreshed.push(init.body.get("refresh_token") ?? "");
+        return Response.json(answers.shift());
+      }
+      return new Response(null, { status: 404 });
+    });
+    return refreshed;
+  }
+
+  beforeEach(() => {
+    serveRegisteredClient("slack", "slack-client");
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    resetServedAppCatalog();
+  });
+
+  it("keeps the tokens a refresh brings, and asks for a new sign-in once Slack refuses one", async () => {
+    const refreshed = serveSlack([
+      {
+        access_token: "at-2",
+        ok: true,
+        refresh_token: "rt-2",
+        token_type: "Bearer",
+      },
+      { error: "invalid_refresh_token", ok: false },
+    ]);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const store = inMemoryStore();
+    await store.saveTokens("slack", {
+      origin,
+      value: { access_token: "at", refresh_token: "rt", token_type: "Bearer" },
+    });
+    const openAuthorization = vi.fn<(url: URL, why: string) => void>();
+    const refresh = () =>
+      auth(
+        createMcpOAuthProvider({
+          ...mcpSignInClient({
+            loopbackRedirectUrl: "http://127.0.0.1:49200/auth/callback/app",
+            relayRedirectUrl: (service) =>
+              `https://api.example/oauth/${service}/callback`,
+            relayTokenUrl: (service) =>
+              `https://api.example/oauth/${service}/token`,
+            serverUrl,
+          }),
+          openAuthorization,
+          origin,
+          slug: "slack",
+          store,
+        }),
+        { fetchFn: fetchForMcp, serverUrl },
+      );
+
+    expect(await refresh()).toBe("AUTHORIZED");
+    expect((await store.getTokens("slack"))?.value).toMatchObject({
+      access_token: "at-2",
+      refresh_token: "rt-2",
+    });
+
+    expect(await refresh()).toBe("REDIRECT");
+    expect(refreshed).toEqual(["rt", "rt-2"]);
+    expect(openAuthorization.mock.calls[0]?.[1]).toBe("refresh-refused");
+    expect(await store.getTokens("slack")).toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(
+      "MCP token refresh refused: api.example HTTP 200 (invalid_refresh_token)",
+    );
+  });
 });

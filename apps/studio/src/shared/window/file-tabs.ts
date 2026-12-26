@@ -1,9 +1,9 @@
 import { hostPathOfFileUrl } from "@/shared/file-url";
 import { windowApi } from "@/shared/window-api";
 import { COMPUTER_ROOT, RECENTS_ROOT } from "@/shared/computer-href";
-import { expandHomePath } from "@instrument-org/shared";
+import { shownName, expandHomePath } from "@instrument-org/shared";
 
-import { isInside, joinHostPath, segmentsOf } from "./host-path";
+import { isInside, joinHostPath } from "./host-path";
 import { shownAddress } from "./omnibar-match";
 import { type ComputerTab, matchScreen } from "./window-href";
 
@@ -86,7 +86,7 @@ export function pageTabTitle(tab: {
   const url = tab.url ?? tab.openedUrl;
   const filePath = hostPathOfFileUrl(url);
   if (filePath !== undefined) {
-    return segmentsOf(filePath).at(-1) ?? filePath;
+    return shownName(filePath);
   }
   return url === undefined || url === "" || url === "about:blank"
     ? "New Tab"

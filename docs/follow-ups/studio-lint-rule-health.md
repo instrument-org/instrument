@@ -1,6 +1,6 @@
 # Whether Studio's own lint rules still pay for themselves
 
-**Status:** open · **Check after:** 2026-12-24 · **Last checked:** never
+**Status:** open: two rules mostly collect exceptions · **Check after:** 2027-01-24 · **Last checked:** 2026-12-24
 
 ## What we're waiting to learn
 
@@ -45,4 +45,6 @@ The stacking rule, `float-outside-tab`, has a follow-up of its own, `stacking-gu
 
 ## Result
 
-Not checked yet.
+Two weeks from 2026-12-10, the plugin having grown from 22 rules to 39. Disables that rose: `no-os-words` 51 to 62, `no-sync-content-read` 30 to 46, `no-loose-timers` 6 to 15, `no-sync-write` 4 to 8. Most `no-os-words` reasons say the text shows on one system only or is a path nobody sees, and most `no-sync-content-read` ones say the file is on the local disk or in the machine folder. Those are the cases to teach the two rules.
+
+The end-of-turn hook reported these rules 57 times. A disable followed 24 of the 66 rule reports; no rule came back in the next report of the same turn, and the median was four tool calls to clear one. `no-doubled-edge`, `no-title-under-tooltip` and `stage-reader-opts-out` have no disables and no reports.

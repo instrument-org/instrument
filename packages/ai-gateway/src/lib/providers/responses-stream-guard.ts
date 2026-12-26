@@ -3,6 +3,11 @@ import {
   STREAM_ENDED_EARLY_MESSAGE,
 } from "@instrument-org/shared";
 
+import {
+  isUnreadableReasoningRefusal,
+  namesUnreadableReasoning,
+} from "./encrypted-reasoning";
+
 /**
  * A Responses API stream is over only when it says so: `response.completed`,
  * `response.incomplete`, `response.failed` or `error`. A body that closes
@@ -16,6 +21,11 @@ import {
  * knowing. Past that point the client may already have text or a tool call
  * in hand, so a stream that closes early instead ends with an `error` event
  * the SDK reports as a failure.
+ *
+ * A provider that cannot read the encrypted reasoning a request carries
+ * refuses it with a 400, or, behind a ChatGPT account, with a 200 whose
+ * stream opens on the error. Both come before any output, so the request is
+ * sent again without that reasoning, once.
  */
 
 const LIFECYCLE_EVENTS = new Set([
@@ -102,24 +112,37 @@ interface Opened {
 
 type AttemptEnd = "canceled" | "completed" | "ended-early" | "failed";
 
+interface Sends {
+  /**
+   * Takes the encrypted reasoning out of the request `send` sends. False when
+   * it carries none, which is also what bounds a refused request to one more
+   * send.
+   */
+  dropEncryptedReasoning?: () => Promise<boolean>;
+  send: () => Promise<Response>;
+  signal?: AbortSignal;
+}
+
 /**
  * `signal` is the client's request: once it is aborted the upstream body is
  * let go, and a stream that closed early is not asked for again.
  */
 export async function guardResponsesStream({
+  dropEncryptedReasoning,
   onEndedEarly,
   send,
   signal,
-}: {
+}: Sends & {
   onEndedEarly: (report: StreamEndedEarly) => void;
-  send: () => Promise<Response>;
-  signal?: AbortSignal;
 }): Promise<Response> {
-  const first = await send();
-  if (!isEventStream(first)) {
+  const { opened, response: first } = await sendReadably({
+    dropEncryptedReasoning,
+    send,
+    signal,
+  });
+  if (!opened) {
     return first;
   }
-  const opened = await openStream(first.body, signal);
   if (signal?.aborted) {
     return relay(first, opened, () => {});
   }
@@ -134,9 +157,9 @@ export async function guardResponsesStream({
   }
 
   const firstEvents = opened.log.summary();
-  let second: Response;
+  let second: Sent;
   try {
-    second = await send();
+    second = await sendReadably({ dropEncryptedReasoning, send, signal });
   } catch {
     // The client's abort reaches the retry's request too.
     onEndedEarly({
@@ -145,21 +168,58 @@ export async function guardResponsesStream({
     });
     return relay(first, opened, () => {});
   }
-  if (!isEventStream(second)) {
+  if (!second.opened) {
     onEndedEarly({
       first: firstEvents,
       retry: "refused",
-      retryStatus: second.status,
+      retryStatus: second.response.status,
     });
-    return second;
+    return second.response;
   }
-  return relay(second, await openStream(second.body, signal), (end, log) => {
+  return relay(second.response, second.opened, (end, log) => {
     onEndedEarly({
       first: firstEvents,
       retry: end,
       ...(end === "ended-early" && { second: log.summary() }),
     });
   });
+}
+
+/** An answer, and its stream read up to its first event past the lifecycle ones. */
+interface Sent {
+  /** Absent when the answer is not an event stream. */
+  opened?: Opened;
+  response: Response;
+}
+
+/**
+ * Sends the request, and once more without its encrypted reasoning when the
+ * provider refuses it over that. A function of its own, so that no closure
+ * the relayed reply keeps holds `send` and the request body behind it.
+ */
+async function sendReadably(sends: Sends): Promise<Sent> {
+  const { dropEncryptedReasoning, send, signal } = sends;
+  const response = await send();
+  if (!isEventStream(response)) {
+    if (
+      (await isUnreadableReasoningRefusal(response)) &&
+      (await dropEncryptedReasoning?.())
+    ) {
+      await response.body?.cancel();
+      return sendReadably(sends);
+    }
+    return { response };
+  }
+  const opened = await openStream(response.body, signal);
+  if (
+    opened.log.openedOnUnreadableReasoning &&
+    !signal?.aborted &&
+    (await dropEncryptedReasoning?.())
+  ) {
+    await opened.reader?.cancel();
+    return sendReadably(sends);
+  }
+  return { opened, response };
 }
 
 function isEventStream(
@@ -326,6 +386,11 @@ class EventLog {
   /** Whether the body ended partway through an event, which was dropped. */
   endedMidEvent = false;
   lastSequence = -1;
+  /**
+   * Whether the first event past the lifecycle ones is the provider refusing
+   * the reasoning it was sent.
+   */
+  openedOnUnreadableReasoning = false;
   pastLifecycle = false;
   terminal = false;
 
@@ -412,7 +477,33 @@ class EventLog {
       this.terminal = true;
     }
     if (!LIFECYCLE_EVENTS.has(type)) {
+      if (!this.pastLifecycle) {
+        const error = streamError(event);
+        this.openedOnUnreadableReasoning =
+          error !== undefined &&
+          namesUnreadableReasoning(JSON.stringify(error));
+      }
       this.pastLifecycle = true;
     }
   }
+}
+
+/**
+ * The error an `error` or `response.failed` event reports, apart from the
+ * rest of a failed response, which repeats the request's instructions.
+ */
+function streamError(event: object): unknown {
+  if (!("type" in event)) {
+    return undefined;
+  }
+  if (event.type === "error") {
+    return "error" in event ? event.error : event;
+  }
+  return event.type === "response.failed" &&
+    "response" in event &&
+    typeof event.response === "object" &&
+    event.response !== null &&
+    "error" in event.response
+    ? event.response.error
+    : undefined;
 }

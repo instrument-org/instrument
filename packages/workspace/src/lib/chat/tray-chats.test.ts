@@ -50,6 +50,7 @@ describe("the chats the menu bar can show", () => {
         }),
         chat({
           id: "board",
+          latest: { at: 6, kind: "step", text: "Writing\nthe board" },
           runningTasks: [{ id: "ses_t", step: "Writing", title: "Board" }],
           status: "working",
         }),
@@ -67,8 +68,8 @@ describe("the chats the menu bar can show", () => {
       {
         id: "board",
         lastUserMessageAt: 1,
+        latest: { at: 6, text: "Writing" },
         status: "working",
-        step: "Writing",
         title: "board",
       },
       {

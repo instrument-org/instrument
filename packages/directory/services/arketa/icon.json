@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://dashboard.arketa.com/arketa-apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "6554831c202f09d05ab345f8456d713ad1fe50b7ba371c5924513635fb4607f6",
+    "ink": {
+      "height": 1,
+      "light": 0.073,
+      "solidity": 0.963,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.dreaming.com/favicon/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "7a91fafee306fa1ea74e237259e709c0513ad113dd288bfd5f1a76832cdb7792",
+    "ink": {
+      "height": 0.844,
+      "light": 0.672,
+      "solidity": 0.748,
+      "width": 0.969,
+      "x": 0.016,
+      "y": 0.078
+    }
+  }
+}

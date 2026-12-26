@@ -1,0 +1,18 @@
+{
+  "slug": "buildingconnected",
+  "name": "BuildingConnected",
+  "tagline": "Construction bids.",
+  "benefit": "check bid invitations and due dates",
+  "description": "BuildingConnected, from Autodesk, connects general contractors and subcontractors for bidding on construction projects. Reached on the web: the user signs in to buildingconnected.com in Instrument's browser.",
+  "domain": "buildingconnected.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.buildingconnected.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which bids are due this week?",
+    "Which invitations haven’t I answered?",
+    "Compare the bids for this trade"
+  ]
+}

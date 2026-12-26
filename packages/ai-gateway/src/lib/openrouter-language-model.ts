@@ -14,16 +14,19 @@ import { gatewayEndpoint } from "./gateway-endpoint";
  * OpenAI Responses model or `chat`, the OpenRouter provider's own, both
  * reached through the config's gateway URL. `sourceModelIdOf` names the model
  * an alias such as `instrument/auto` resolves to right now, which decides the
- * alias's shape.
+ * alias's shape. A chat model that `drawsPictures` is asked for them with every
+ * request, since OpenRouter sends words alone otherwise.
  */
 export async function createOpenRouterLanguageModel({
   chat,
   config,
+  drawsPictures = () => false,
   fetch,
   sourceModelIdOf = () => undefined,
 }: {
   chat: (modelId: string) => LanguageModelV4;
   config: AIGatewayProviderConfig.Type;
+  drawsPictures?: (modelId: string) => boolean;
   /** The fetch that reaches the gateway (`gatewayEndpoint`). */
   fetch: typeof globalThis.fetch;
   sourceModelIdOf?: (modelId: string) => string | undefined;
@@ -41,8 +44,19 @@ export async function createOpenRouterLanguageModel({
   return (modelId) =>
     isServedThroughResponses(modelId, sourceModelIdOf(modelId))
       ? wrapLanguageModel({ middleware, model: openai.responses(modelId) })
-      : chat(modelId);
+      : drawsPictures(modelId)
+        ? wrapLanguageModel({
+            middleware: picturesMiddleware,
+            model: chat(modelId),
+          })
+        : chat(modelId);
 }
+
+const picturesMiddleware = defaultSettingsMiddleware({
+  settings: {
+    providerOptions: { openrouter: { modalities: ["image", "text"] } },
+  },
+});
 
 /**
  * Whether a model behind an OpenRouter-shaped config is asked through

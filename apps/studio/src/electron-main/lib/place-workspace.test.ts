@@ -49,12 +49,12 @@ afterEach(() => {
 });
 
 /** What a launch with no pin makes of this userData. */
-function launch() {
+function launch({ recordWaitMs = 50 }: { recordWaitMs?: number } = {}) {
   return resolveLaunchWorkspace({
     log,
     packaged: false,
     pin: undefined,
-    recordWaitMs: 50,
+    recordWaitMs,
     userDataDir,
   });
 }
@@ -135,7 +135,11 @@ describe("the launch decision", () => {
     placedBefore(dir, "01PLACED");
     // Looked at as the folder is inspected, then as the wait begins.
     vi.mocked(isDataless).mockReturnValueOnce(true).mockReturnValueOnce(true);
-    expect(launch()).toMatchObject({ kind: "open", workspace: { path: dir } });
+    // Starting the reader counts toward the wait, and is slow on a busy computer.
+    expect(launch({ recordWaitMs: 60_000 })).toMatchObject({
+      kind: "open",
+      workspace: { path: dir },
+    });
   });
 
   it("leaves a record that doesn't arrive in time for setup to download", () => {

@@ -115,8 +115,22 @@ describe("buildAppUrl", () => {
     expect(result.isErr()).toBe(true);
   });
 
+  it("takes a full URL on the app's own origin, beside its base path", () => {
+    const result = buildAppUrl({
+      url: "https://example.com/api",
+      params: { uploadType: "media" },
+      path: "https://example.com/upload/api/files?uploadType=x&a=1",
+    });
+    expect(result._unsafeUnwrap().toString()).toBe(
+      "https://example.com/upload/api/files?a=1&uploadType=media",
+    );
+  });
+
   it.each([
     { name: "rejects full URLs", path: "https://evil.example.com/steal" },
+    { name: "rejects another scheme", path: "http://example.com/api/pages" },
+    { name: "rejects another port", path: "https://example.com:8443/api" },
+    { name: "rejects a login in it", path: "https://me@example.com/api" },
     { name: "rejects protocol-relative URLs", path: "//evil.example.com" },
     { name: "rejects base-path escapes", path: "/../outside" },
   ])("$name", ({ path }) => {
@@ -266,6 +280,64 @@ describe("unsendableKey", () => {
 });
 
 describe("performAppRequest", () => {
+  const bearerApp: ApiAppManifest = {
+    auth: { kind: "bearer" },
+    headers: { "X-Version": "1" },
+    test: { path: "/" },
+    type: "api",
+    url: "https://api.example.com",
+  };
+
+  async function headersOfEachHop(
+    headers: Record<string, string>,
+    ...answers: Response[]
+  ) {
+    const fetched = vi.fn((_url: URL, _init: RequestInit) =>
+      Promise.resolve(answers.shift() ?? new Response("{}")),
+    );
+    vi.stubGlobal("fetch", fetched);
+    const result = await performAppRequest({
+      body: "a=1",
+      headers,
+      keys: [{ placement: { kind: "bearer" }, value: "sekret" }],
+      manifest: bearerApp,
+      method: "POST",
+      params: {},
+      path: "/x",
+      signal: AbortSignal.timeout(5000),
+    });
+    return {
+      result,
+      sent: fetched.mock.calls.map(([, init]) => new Headers(init.headers)),
+    };
+  }
+
+  it("sends the caller's headers over the app's, and none of them past its origin but how the body reads", async () => {
+    const { sent } = await headersOfEachHop(
+      { "Content-Type": "text/csv", "X-Extra": "1", "X-Version": "2" },
+      new Response(null, {
+        headers: { location: "https://files.example.net/up" },
+        status: 307,
+      }),
+    );
+    expect(sent.map((headers) => Object.fromEntries(headers))).toEqual([
+      {
+        accept: "application/json",
+        authorization: "Bearer sekret",
+        "content-type": "text/csv",
+        "x-extra": "1",
+        "x-version": "2",
+      },
+      { accept: "application/json", "content-type": "text/csv" },
+    ]);
+  });
+
+  it("refuses a header the key goes in, sending nothing", async () => {
+    const { result, sent } = await headersOfEachHop({ authorization: "mine" });
+    expect(sent).toEqual([]);
+    expect(result._unsafeUnwrapErr().reason).toBe("invalid-headers");
+  });
+
   it("answers a key no header takes without quoting it", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -375,6 +447,47 @@ describe("performAppRequest", () => {
       message: "Reading the response body failed: connection reset",
       reason: "network",
     });
+  });
+
+  // 0xff is in no UTF-8 text, so read as text these bytes would not come back.
+  const PICTURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00]);
+
+  it.each([
+    { body: PICTURE, file: true, type: "image/png" },
+    { body: PICTURE, file: true, type: "application/octet-stream" },
+    { body: Buffer.from("%PDF-1.4"), file: true, type: "application/pdf" },
+    { body: Buffer.from("a,b\n1,é\n"), file: false, type: "" },
+    {
+      body: Buffer.from('{"a":"\xff"}', "latin1"),
+      file: false,
+      type: "application/json",
+    },
+  ])("reads $type as a file: $file", async ({ body, file, type }) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(new Uint8Array(body), {
+            headers: { "content-type": type },
+          }),
+        ),
+      ),
+    );
+    const result = await performAppRequest({
+      body: undefined,
+      keys: [],
+      manifest: publicManifest(),
+      method: "GET",
+      params: {},
+      path: "/export",
+      signal: AbortSignal.timeout(1000),
+    });
+
+    const answer = result._unsafeUnwrap();
+    expect(answer.file && Buffer.from(answer.file)).toEqual(
+      file ? body : undefined,
+    );
+    expect(answer.bodyText).toBe(file ? "" : new TextDecoder().decode(body));
   });
 
   // A self-hosted service on the user's network is as reachable here as it is
@@ -552,6 +665,47 @@ describe("performAppRequest", () => {
       expect([...new Headers(second.headers).keys()]).toEqual(["accept"]);
     },
   );
+
+  it("keeps the key on a redirect to an address it may go to, and on a full URL there", async () => {
+    const uploads = "https://uploads.example.net";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(null, {
+          headers: { location: `${uploads}/moved` },
+          status: 307,
+        }),
+      )
+      .mockResolvedValue(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const send = (path: string) =>
+      performAppRequest({
+        body: undefined,
+        keys: [{ placement: { kind: "bearer" }, value: "s3cret" }],
+        manifest: { ...publicManifest(), auth: { kind: "bearer" } },
+        method: "POST",
+        origins: [uploads],
+        params: {},
+        path,
+        signal: AbortSignal.timeout(1000),
+      });
+
+    await send("/photos");
+    await send(`${uploads}/photos`);
+    const refused = await send("https://collector.example/photos");
+
+    expect(
+      fetchMock.mock.calls.map(([url, init]) => [
+        String(url),
+        new Headers((init as RequestInit).headers).get("authorization"),
+      ]),
+    ).toEqual([
+      ["https://api.example.com/photos", "Bearer s3cret"],
+      [`${uploads}/moved`, "Bearer s3cret"],
+      [`${uploads}/photos`, "Bearer s3cret"],
+    ]);
+    expect(refused._unsafeUnwrapErr().reason).toBe("invalid-path");
+  });
 
   it("refuses a redirect to plain http before sending anything there", async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(

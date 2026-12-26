@@ -1,3 +1,5 @@
+import { displayLocale } from "@/client/lib/display-locale";
+import { shownName } from "@instrument-org/shared";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { formatByteSize } from "@/client/components/extend/file-system-format";
 import { FileActionsMenuItems } from "@/client/components/file-actions-menu";
@@ -26,7 +28,7 @@ import {
 import { VersionMark, VersionTag } from "@/client/components/version-tag";
 import { useAgentSessionStatus } from "@/client/hooks/use-agent-session-status";
 import { useCloseOnWindowBlur } from "@/client/hooks/use-close-on-window-blur";
-import { getComputerFileUrl } from "@/client/lib/computer-file-url";
+import { getComputerFileUrl, KEPT_COPY } from "@/client/lib/computer-file-url";
 import { getFileType } from "@/shared/get-file-type";
 import { takeInFileWrites } from "@/client/lib/live-file";
 import { aboutFile, fileLine } from "@/client/components/toast-leads";
@@ -227,7 +229,7 @@ function VersionsList({
   onPick: (version: Version) => void;
   path: string;
 }) {
-  const name = segmentsOf(history.file).at(-1) ?? history.file;
+  const name = shownName(history.file);
   return (
     <>
       <p className="px-2 pt-1 pb-1.5 text-xs text-muted-foreground">
@@ -284,7 +286,10 @@ function VersionRow({
           <img
             alt=""
             className="size-full object-cover"
-            src={getComputerFileUrl({ hostPath: version.copy })}
+            src={getComputerFileUrl({
+              hostPath: version.copy,
+              version: KEPT_COPY,
+            })}
           />
         ) : version.copy !== undefined &&
           getFileType({ filename: name }) === "unknown" ? (
@@ -294,6 +299,7 @@ function VersionRow({
             className="size-full"
             fallback={mark}
             hostPath={version.copy}
+            version={KEPT_COPY}
           />
         ) : (
           mark
@@ -437,7 +443,7 @@ function VersionModeRow({
   // Newest first, so older is further down the list.
   const older = at === -1 ? undefined : versions.slice(at + 1).find(canOpen);
   const newer = at === -1 ? undefined : versions.slice(0, at).findLast(canOpen);
-  const name = segmentsOf(copy).at(-1) ?? copy;
+  const name = shownName(copy);
   return (
     <div
       className={cn(
@@ -533,7 +539,7 @@ function VersionModeRow({
             file={{
               filename: name,
               hostPath: copy,
-              url: getComputerFileUrl({ hostPath: copy }),
+              url: getComputerFileUrl({ hostPath: copy, version: KEPT_COPY }),
             }}
             menuComponents={dropdownMenuComponents}
           />
@@ -620,7 +626,7 @@ export function ShownVersion({
         viewing && file !== undefined
           ? {
               line: lineOf(viewing),
-              name: segmentsOf(file).at(-1) ?? file,
+              name: shownName(file),
               number: viewing.number,
               size: viewing.size,
             }
@@ -670,7 +676,7 @@ export function useVersionNamed(
   const number = history.data?.viewing?.number;
   return file === undefined || number === undefined
     ? undefined
-    : { name: segmentsOf(file).at(-1) ?? file, number };
+    : { name: shownName(file), number };
 }
 
 /**
@@ -783,7 +789,7 @@ function lineOf(version: Version): string {
 /** `12:01 PM` today, `Nov 14, 12:01 PM` before. */
 function timeOf(at: Date): string {
   const isToday = at.toDateString() === new Date().toDateString();
-  return at.toLocaleString(undefined, {
+  return at.toLocaleString(displayLocale, {
     ...(isToday ? {} : { day: "numeric", month: "short" }),
     hour: "numeric",
     minute: "2-digit",

@@ -273,7 +273,7 @@ describe("a folder's card", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Choose files from “Documents”…",
+        name: "Limit access to “Documents”…",
       }),
     );
 
@@ -295,7 +295,7 @@ describe("a folder's card", () => {
     renderWithProviders(<PermissionAsksFoot chatId={chatId} />);
 
     expect(await screen.findByRole("button", { name: "Allow" })).toBeDefined();
-    expect(screen.queryByRole("button", { name: /^Choose files/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Limit access/ })).toBeNull();
   });
 
   // Files chosen go to the chat's own conversation, which would leave the
@@ -304,7 +304,7 @@ describe("a folder's card", () => {
     show([{ ...folderAsk(), byTask: true }]);
 
     expect(await screen.findByRole("button", { name: "Allow" })).toBeDefined();
-    expect(screen.queryByRole("button", { name: /^Choose files/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Limit access/ })).toBeNull();
   });
 });
 

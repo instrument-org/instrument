@@ -519,3 +519,43 @@ it("keeps the answered card inline and whole, each question over its choices", a
   await expect.element(screen.getByText("Skipped")).toBeVisible();
   expect(screen.container.querySelectorAll("button")).toHaveLength(0);
 });
+
+it.each([
+  { name: "open", props: { status: "open" as const } },
+  {
+    name: "answered",
+    props: {
+      output: { replies: [{ picked: ["Intercom", "Help Scout"] }] },
+      status: "closed" as const,
+    },
+  },
+])(
+  "stands an $name card's numbers under its icon and its choices under its title",
+  async ({ props }) => {
+    const screen = await renderInBrowser(
+      <div style={{ width: 600 }}>
+        <QuestionCard onAnswer={noop} questions={[COMPETITORS]} {...props} />
+      </div>,
+    );
+    const left = (element: Element | null | undefined) =>
+      element?.getBoundingClientRect().left;
+    const center = (element: Element | null | undefined) => {
+      const box = element?.getBoundingClientRect();
+      return box && box.left + box.width / 2;
+    };
+    const title = left(screen.getByText(COMPETITORS.question).element());
+    const icon = center(screen.container.querySelector(".chat-box svg"));
+    const rows = [
+      ...screen.container.querySelectorAll("li, [role=radio]"),
+      screen.container.querySelector("textarea")?.closest(".rounded-lg"),
+    ].filter((row) => row != null);
+
+    expect(rows).toHaveLength(4);
+    expect(rows.map((row) => center(row.firstElementChild))).toEqual(
+      rows.map(() => icon),
+    );
+    expect(rows.map((row) => left(row.children[1]))).toEqual(
+      rows.map(() => title),
+    );
+  },
+);

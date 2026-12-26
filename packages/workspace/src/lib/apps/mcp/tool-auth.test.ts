@@ -100,7 +100,7 @@ describe("mcpAuthProviderForCommand", () => {
     expect(() =>
       provider?.redirectToAuthorization(new URL("https://linear.app/oauth")),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[Error: This app needs the user to sign in again. Ask with connect_app; if that sign-in fails or is refused, sign in on the web instead: \`instrument app new linear --web https://linear.app --force\`, then connect_app.]`,
+      `[Error: The user has to sign in again: connect_app with "linear". If that sign-in fails or is refused, its site can be used instead: open https://linear.app in a tab, then connect_app with "linear.site".]`,
     );
     // Its type is what reads the app as needing sign-in (`authFailure` in
     // client.ts); a plain Error read as a failed connect and kept it looking

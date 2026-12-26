@@ -9,6 +9,7 @@
   "interfaces": [],
   "home": "https://appstoreconnect.apple.com/apps",
   "category": "developer",
+  "aliases": ["testflight"],
   "tier": "listed",
   "rank": 105,
   "examples": [

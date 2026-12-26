@@ -194,7 +194,7 @@ export async function putBackWorkingFiles({
 }): Promise<void> {
   const { putBackFromTrash } = workspaceConfig;
   if (!putBackFromTrash || resolveChat(chatId) === undefined) {
-    throw new Error("Those files can’t be put back.");
+    throw new Error("Those files can’t be restored.");
   }
   if (chatAtWork(chatId, workspaceRef)) {
     throw new Error(

@@ -1,0 +1,18 @@
+{
+  "slug": "iterable",
+  "name": "Iterable",
+  "tagline": "Customer messages across channels.",
+  "benefit": "check your campaigns and journeys",
+  "description": "Iterable sends marketing messages by email, text, push, and in-app, with journeys, audiences, and experiments. Reached on the web: the user signs in to iterable.com in Instrument's browser.",
+  "domain": "iterable.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.iterable.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "How did last week’s campaign do?",
+    "Which journeys are running?",
+    "Which experiment is winning?"
+  ]
+}

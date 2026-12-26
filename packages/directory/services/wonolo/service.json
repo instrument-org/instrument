@@ -1,0 +1,18 @@
+{
+  "slug": "wonolo",
+  "name": "Wonolo",
+  "tagline": "On-demand workers for shifts.",
+  "benefit": "check your shifts and workers",
+  "description": "Wonolo is a staffing marketplace where businesses post hourly jobs and workers take them. Reached on the web: the user signs in to wonolo.com in Instrument's browser.",
+  "domain": "wonolo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.wonolo.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which shifts are still unfilled?",
+    "Who worked for us last week?",
+    "What did we spend this month?"
+  ]
+}

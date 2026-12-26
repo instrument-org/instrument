@@ -1,0 +1,18 @@
+{
+  "slug": "copper",
+  "name": "Copper",
+  "tagline": "A CRM inside Google Workspace.",
+  "benefit": "check your deals and contacts",
+  "description": "Copper is a CRM built into Google Workspace: people, companies, deals, and tasks alongside Gmail. Reached on the web: the user signs in to copper.com in Instrument's browser.",
+  "domain": "copper.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.copper.com",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which deals are going quiet?",
+    "What tasks are due today?",
+    "When did we last talk to this client?"
+  ]
+}

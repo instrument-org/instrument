@@ -24,7 +24,7 @@ A service is listed when all three hold:
 
 1. **A person has their own account there.** Something of theirs lives in it: messages, orders, files, a library, bookings, history. A site that only offers the same thing to everyone needs no listing, since a chat can already read any public page.
 2. **Instrument can reach that account.** At least one of: an MCP server or API the vendor publishes; the service's own app on the Mac; a web version the person signs in to in Instrument's browser and can do real things on (not only billing or settings); or a browser extension that runs in Instrument's browser.
-3. **People really use it.** It appears in a public measure of use: the Chrome UX Report's US site ranks, App Store top charts in the US, the Claude connector directory or Zapier's app popularity. Being small is not a reason to leave a service out once it passes the first two tests.
+3. **People really use it.** It appears in a public measure of use: the Chrome UX Report's US site ranks, App Store top charts in the US, the Claude connector directory or Zapier's app popularity. A utility's measure is its count of residential customers, which the US government publishes for every electric and gas company: 300,000 is enough by itself. Being small is not a reason to leave a service out once it passes the first two tests.
 
 ## What is left out, and why
 
@@ -39,7 +39,7 @@ Each rule names a kind of service, never a company. A service is left out when i
 | Children's products and graded school work | The account holder is a child or the work is graded; neither should be done by an agent. |
 | Partisan and religious organizations | A listing would read as taking a side. |
 | Tools no individual signs in to as themselves | A listing is for a login of the person's own. One they got through their job counts, so a tool they use at work is listed; a tool a business reaches only through a shared account or a key has no account of theirs to work in. |
-| Health portals, insurers and government services | Held until each has a category of its own, with rules suited to records that sensitive. |
+| Health portals, insurers and government services | Held until each has a category of its own, with rules suited to records that sensitive. A power, gas or water company that a city or public district owns is a utility, not a government service. |
 | Sites that refuse Instrument's browser | A listing that can't work is worse than none. Recorded with the reason, and listed once the site works. |
 
 ## Listed, but never featured
@@ -49,9 +49,13 @@ Services that move money (banks, cards, brokerages, crypto) or hold health recor
 ## How a row is written
 
 - From the service's own pages: its sign-in page, its help center and what a signed-in person sees. Never copied from a list's description, and never from memory.
+- A company is listed by the name on its customers' bills, never its holding company's or the sign-in vendor's: each co-op on SmartHub is a row of its own, with its own SmartHub address as `home`.
 - A row claims only the product's own address. A product on a company's subdomain gets that host; a product sharing a company's domain with others is limited to its own path (`homePathOnly`), so the directory never names a page as a service it isn't.
 - `addresses` names where else people's own copies of the service live, each an origin whose first label may be `*` for the part that is theirs: Sanity's row has `https://*.sanity.studio`. The site card and the banner recognize the service there, and Add saves the origin the person is on (`knownAddressAt`) in place of `home`. A host the vendor shares with other products or gives to anyone's sites is never one. Builds that don't know the field drop it and offer nothing there.
 - A row's `home` is never a plain `http://` address on the local network: builds before web apps could be at one still offer the service, and their Add fails.
+- `api` is the service's API as something to add to an app that is set up another way: the word for its key, the page that makes one, the request that proves it, and the endpoints and conventions a chat reads before its first request. Everything in it comes from the service's own docs, including `adds`, the work its other ways in can't do. It goes in a field of its own because an interface with a `keyPage` comes before the site in `catalogWayIn`, so a site-first service listed that way would start asking for a key. A service whose `interfaces` already list a keyed API with an `apiGuide` needs no `api` for one to be offered (`catalogApi`); one is written where the interface's words, which every installed build reads, can't say what is needed. `test.account` is where the answer names the account, as a path of keys.
+- An `apiGuide` is read by every installed build, so it describes only requests the oldest supported one can send, or says how to tell.
+- `barsUserKeys` marks a service whose developer terms forbid an app from asking people for their keys. No key is ever asked for there, and its row lists none.
 - Its suggested questions are about the person's own data there ("Which orders arrive this week?").
 - Its icon is the service's own, from its App Store listing or its site, recorded with its source in the folder's `icon.json`.
 
@@ -66,6 +70,7 @@ The Apps page shows each category's first nine services and names its first thre
 | Openly licensed lists of sites with accounts (2fa.directory, JustDeleteMe, Apple's password-manager-resources, Station, Ferdium), ranked by the Chrome UX Report | Established websites |
 | App Store top charts, US, every genre, free and grossing, iPhone and Mac | App-first and new services, AI above all |
 | The official MCP Registry and the Claude connector directory | Services with a server for agents |
+| The US Energy Information Administration's yearly counts of each utility's customers (forms EIA-861 and EIA-176), checked once a year | Electric and gas companies |
 | Reports from people using the app, and services a chat looked for and didn't find | What the lists miss |
 
 A chart pass compares the charts with the directory by the seller's domain, never by name alone, since names collide ("Copilot" is three products).
@@ -87,6 +92,7 @@ Each verdict cites the page that settled it and the date. A pass is done only wh
 - Before a lead is excluded as phone-only: the service's site checked for a web sign-in.
 - A test fails when two rows claim the same host, or when a row claims a whole company domain that other listed products share.
 - A test keeps a list of services past passes missed and fails if any is missing again.
-- [`directory-rules.test.ts`](../../packages/workspace/src/lib/apps/directory-rules.test.ts) fails, naming the slug and the reason, on what Connect cannot work: a way it offers whose setup the app refuses or hands to a chat, an auth an interface's format cannot carry, a hosted endpoint not on https or a loopback one outside an `mcp-app`, a key with no page, steps or name, a step this build reads as a plain Done or one that sends the person elsewhere with nothing to check, a featured money service, and a slug, domain, address or bundle id the app cannot use.
+- [`directory-rules.test.ts`](../../packages/workspace/src/lib/apps/directory-rules.test.ts) fails, naming the slug and the reason, on what Connect cannot work: a way it offers whose setup the app refuses or hands to a chat, an auth an interface's format cannot carry, a hosted endpoint not on https or a loopback one outside an `mcp-app`, a key with no page, steps or name, a step this build reads as a plain Done or one that sends the person elsewhere with nothing to check, an `api` this build would drop or can't set up, a key's further address off the API's own site, a key listed where the terms bar one, a featured money service, and a slug, domain, address or bundle id the app cannot use.
 - [`check-directory-live.ts`](../../scripts/check-directory-live.ts), run by hand and never in CI, asks each service whether it still answers: each hosted MCP server's sign-in metadata or a plain answer, each API's test path for an auth error, each extension and App Store id, and each website's domain.
 - A pull request touching `packages/directory/` runs the released-build check (`check-directory-against-releases.ts`) before merge; only a push to `main` publishes.
+- A change meant to leave how services are set up alone is checked with `--before <file>`, the directory assembled from the commit before it: the released-build check then also fails on any service whose first way in differs between the two on a released build.

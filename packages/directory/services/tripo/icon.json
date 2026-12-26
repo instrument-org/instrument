@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://studio.tripo3d.ai/favicon.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "e72c4108213eda62d884843f2e9a163ec0c6c4651bf0d936c4598618f5cc6bec",
+    "ink": {
+      "height": 1,
+      "light": 0.185,
+      "solidity": 0.974,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -10,6 +10,7 @@ import { dataPartVisibility } from "../data-part-visibility";
 import { layoutChangesLine } from "../group-layout";
 import { errorOutcomeOf } from "./error-outcome";
 import { thoughtText, transcriptMessage } from "./transcript-message";
+import { taskBoxesOf } from "./task-boxes";
 import { type Turn, type TurnRow, turnsOf } from "./turns-of";
 
 /** What a margin note stands for. */
@@ -115,6 +116,7 @@ const MARK_OF_PART: Record<
 > = {
   "data-actions": "screen",
   "data-adminAskOpen": "permission",
+  "data-openQuestions": "chats",
   "data-appEvent": "apps",
   "data-asks": "files",
   "data-attachments": "files",
@@ -364,6 +366,12 @@ function labelOfPart(part: SessionMessagePart.DataPart): string {
     case "data-adminAskOpen": {
       return named("Admin card up", someOf(part.data.commands));
     }
+    case "data-openQuestions": {
+      return named(
+        "Questions open",
+        someOf(part.data.questions.map(({ question }) => question)),
+      );
+    }
     case "data-movedFrom": {
       return named("Moved from", part.data.computer);
     }
@@ -582,9 +590,11 @@ function rowLabelOf(row: TurnRow): string {
 /** The row each stored part draws in, for the rows that stand for a part. */
 function rowsByPart(rows: readonly TurnRow[]): Map<string, Place> {
   const found = new Map<string, Place>();
+  const boxes = taskBoxesOf(rows);
   for (const row of rows) {
     const place = {
-      row: row.id,
+      // Tasks boxed together are one row on the page.
+      row: boxes.find((box) => box.rowIds.has(row.id))?.id ?? row.id,
       rowKind: row.kind,
       rowLabel: rowLabelOf(row),
     };

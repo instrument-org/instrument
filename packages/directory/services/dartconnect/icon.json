@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.dartconnect.com/images/apple-touch-icon.png?v=2",
+  "license": "trademark",
+  "look": {
+    "digest": "8055e91571bc078dd5561b53fb949d55ee7b6dd4adbc67b4d888da59382c41e4",
+    "ink": {
+      "height": 1,
+      "light": 0.181,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

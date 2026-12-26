@@ -182,16 +182,15 @@ describe("createGitCommand arg policy", () => {
   });
 
   it.each([
-    [["init", "newproj"], `"~/newproj" needs the person's yes first.`],
-    [
-      ["clone", "https://example.com/r.git", "newproj"],
-      `"~/newproj" needs the person's yes first.`,
-    ],
+    [["init", "proj"], `"~/proj" needs the person's yes first.`],
+    [["init", "newproj"], `"~/newproj" does not exist`],
     [["add", "notes.txt"], `"~/notes.txt" needs the person's yes first.`],
   ])(
-    "asks for a new repository or a file directly in the home folder: %j",
+    "asks for a repository or a file directly in the home folder, once it is there: %j",
     async (args, refusal) => {
       const home = realpathSync(mkdtempSync(path.join(tmpdir(), "git-home-")));
+      mkdirSync(path.join(home, "proj"));
+      writeFileSync(path.join(home, "notes.txt"), "");
       const homeCommand = createGitCommand({
         chatId,
         layout: {

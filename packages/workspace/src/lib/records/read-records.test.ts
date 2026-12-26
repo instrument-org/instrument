@@ -147,6 +147,7 @@ describe("readLog", () => {
       cursor: { lastSeq: 1 },
       highestSeq: 2,
       skipped: 1,
+      unread: [{ seq: 2, value: { t: "from-a-newer-build" } }],
     });
   });
 
@@ -165,7 +166,7 @@ describe("readLog", () => {
     ["a line that is not JSON", bytes("{oops\n", HEADER)],
     ["a blank line", bytes("\n", HEADER)],
   ])("refuses a file that starts with %s", (_name, file) => {
-    expect(readLog(file)).toEqual({
+    expect(readLog(file)).toMatchObject({
       kind: "refused",
       reason: "no-session-header",
     });
@@ -182,6 +183,7 @@ describe("readLog", () => {
       midRecord: [],
       records: [],
       skipped: 0,
+      unread: [],
     });
   });
 

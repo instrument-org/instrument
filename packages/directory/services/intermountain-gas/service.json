@@ -1,0 +1,20 @@
+{
+  "slug": "intermountain-gas",
+  "name": "Intermountain Gas",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your gas bills and usage",
+  "description": "Intermountain Gas is a natural gas utility in Idaho. A signed-in person has their bills, payment history, and gas usage. Reached on the web: the user signs in to intgas.com in Instrument's browser.",
+  "domain": "intgas.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://customer.intgas.com",
+  "signIn": "https://customer.intgas.com/login",
+  "category": "home",
+  "aliases": ["intermountain gas company"],
+  "tier": "listed",
+  "examples": [
+    "When is my gas bill due?",
+    "How much gas did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

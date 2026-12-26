@@ -20,7 +20,6 @@ import { useContext, useEffect, useRef } from "react";
 import { groupOnScreenAtom, useTabsAtom } from "./window-tabs";
 
 import { WindowContext } from "./context";
-import { segmentsOf } from "@/shared/window/host-path";
 import {
   besideOf,
   chatOfTab,
@@ -111,11 +110,6 @@ export const askTrayAtom = atom<null | string>(null);
 /** Staged asks as a person counts them: "1 comment", "3 comments". */
 export function commentCount(count: number) {
   return count === 1 ? "1 comment" : `${count} comments`;
-}
-
-/** A file's name, from its path. */
-export function fileNameOf(path: string) {
-  return segmentsOf(path).at(-1) ?? path;
 }
 
 /** Lines as a reader says them: "line 3", "lines 3-5". */

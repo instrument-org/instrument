@@ -4,7 +4,19 @@ import { base } from "../../../rpc/base";
 import { appSteps, stepUndoneAfterFailedCall } from "../../apps/app-steps";
 import { searchAppCatalogByMeaning } from "../../apps/catalog";
 import { recordSiteSeen, nameAppAccount } from "../../apps/connection";
-import { requireAppKeys } from "../../apps/credential-origin";
+import {
+  AccountLookRefused,
+  accountLooks,
+  forgetSharedLook,
+  setAccountLook,
+} from "../../apps/account-look";
+import {
+  keyOrigins,
+  otherKeyHosts,
+  requireAppKeys,
+  sentAppKeys,
+} from "../../apps/credential-origin";
+import { credentialOrigin } from "../../apps/origin-bound";
 import { computersConnectedOn, signInsOn } from "../../apps/elsewhere";
 import {
   askMacosForBundledApp,
@@ -14,9 +26,10 @@ import { isMcpManifest } from "../../apps/manifest";
 import { listMcpTools, type McpConnectionError } from "../../apps/mcp/client";
 import { toWireError } from "../../bash-worker/protocol";
 import { removeLocalServer } from "../../apps/mcp/local-server";
-import { beginMcpOAuth, pendingAppUpdate } from "../../apps/mcp/oauth-flow";
+import { beginMcpOAuth } from "../../apps/mcp/oauth-flow";
 import { withAppMcpClient } from "../../apps/mcp/run";
 import {
+  addWay,
   setUpAgainIfUnreachable,
   setUpFromDirectory,
   setUpSite,
@@ -26,6 +39,7 @@ import {
   AccountNameRefused,
   addAppToWorkspace,
   addServicesToSetUp,
+  type AppInfo,
   AppRenameRefused,
   dropServiceToSetUp,
   loadApp,
@@ -33,7 +47,6 @@ import {
   renameApp,
 } from "../../apps/store";
 import { runAppTest } from "../../apps/test-app";
-import { endedAppUpdate } from "../../apps/update-connection";
 import { appListChanges } from "../../host-events";
 
 /**
@@ -136,12 +149,20 @@ function untilSignalOrTimeout(
 
 /** The apps main lists, adds, sets up, tests and removes, and the MCP tools it calls for them. */
 export const apps = {
+  /** Each app's account's look that has one, by slug. */
+  accountLooks: base
+    .input(type<{ apps: AppInfo[] }>())
+    .handler(({ input }) => accountLooks(input.apps)),
   addAppToWorkspace: base
     .input(type<{ slug: Parameters<typeof addAppToWorkspace>[0] }>())
     .handler(({ input }) => addAppToWorkspace(input.slug)),
   addServicesToSetUp: base
     .input(type<{ services: string[] }>())
     .handler(({ input }) => addServicesToSetUp(input.services)),
+  /** Adds a way the directory lists to an app (`addWay`). */
+  addWay: base
+    .input(type<{ id: string; slug: string }>())
+    .handler(({ input, signal }) => addWay(input.slug, input.id, { signal })),
   /**
    * Fires each time the workspace's apps change, until the call's signal
    * aborts. Subscribed as it is called, so a read made after the call
@@ -176,7 +197,7 @@ export const apps = {
       type<
         Pick<
           Parameters<typeof beginMcpOAuth>[0],
-          "opensIn" | "redirectUrl" | "slug" | "updatesTo"
+          "opensIn" | "redirectUrl" | "slug"
         >
       >(),
     )
@@ -263,9 +284,36 @@ export const apps = {
   dropServiceToSetUp: base
     .input(type<{ service: string }>())
     .handler(({ input }) => dropServiceToSetUp(input.service)),
-  endedAppUpdate: base
-    .input(type<{ slug: string }>())
-    .handler(({ input }) => endedAppUpdate(input.slug)),
+  /** Forgets the look an app about to be removed shares with no other (`forgetSharedLook`). */
+  forgetSharedLook: base
+    .input(type<{ slug: Parameters<typeof forgetSharedLook>[0] }>())
+    .handler(({ input }) => forgetSharedLook(input.slug)),
+  /**
+   * The further addresses of each app's service its key goes to, by slug:
+   * those one given now would go to as well (`given`), and those the saved
+   * one goes to (`saved`), none where no key is saved.
+   */
+  keyHosts: base
+    .input(type<{ apps: Pick<AppInfo, "manifest" | "slug">[] }>())
+    .handler(
+      async ({ input }) =>
+        new Map(
+          await Promise.all(
+            input.apps.map(async ({ manifest, slug }) => {
+              const own = credentialOrigin(manifest);
+              const saved =
+                manifest.type === "api" &&
+                (await sentAppKeys(slug, manifest)).length > 0
+                  ? (await keyOrigins(slug, manifest)).filter(
+                      (origin) => origin !== own,
+                    )
+                  : [];
+              const given = await otherKeyHosts(slug, manifest);
+              return [slug, { given, saved }] as const;
+            }),
+          ),
+        ),
+    ),
   /** An MCP app's tools as the inspector reads them, each with whether it may be pressed there. */
   listMcpTools: base
     .input(type<{ slug: string }>())
@@ -297,9 +345,6 @@ export const apps = {
         },
       );
     }),
-  pendingAppUpdate: base
-    .input(type<{ slug: string }>())
-    .handler(({ input }) => pendingAppUpdate(input.slug)),
   recordSiteSeen: base
     .input(
       type<{
@@ -352,6 +397,21 @@ export const apps = {
         signal,
       }),
     ),
+  /** Changes how the account an app is signed in to looks; a look refused is a bad request. */
+  setAccountLook: base
+    .input(
+      type<{
+        change: Parameters<typeof setAccountLook>[1];
+        slug: Parameters<typeof setAccountLook>[0];
+      }>(),
+    )
+    .handler(async ({ input }) => {
+      await setAccountLook(input.slug, input.change).catch((error: unknown) => {
+        throw error instanceof AccountLookRefused
+          ? new ORPCError("BAD_REQUEST", { message: error.message })
+          : error;
+      });
+    }),
   setUpAgainIfUnreachable: base
     .input(type<{ slug: Parameters<typeof setUpAgainIfUnreachable>[0] }>())
     .handler(({ input, signal }) =>
@@ -374,9 +434,14 @@ export const apps = {
     .input(type<{ device: Parameters<typeof signInsOn>[0] }>())
     .handler(({ input }) => signInsOn(input.device)),
   stepUndoneAfterFailedCall: base
-    .input(type<{ slug: string }>())
+    .input(
+      type<{
+        reason?: Parameters<typeof stepUndoneAfterFailedCall>[2];
+        slug: string;
+      }>(),
+    )
     .handler(({ input, signal }) =>
-      stepUndoneAfterFailedCall(input.slug, signal),
+      stepUndoneAfterFailedCall(input.slug, signal, input.reason),
     ),
   switchWayIn: base
     .input(

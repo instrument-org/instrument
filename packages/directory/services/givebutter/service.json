@@ -1,0 +1,32 @@
+{
+  "slug": "givebutter",
+  "name": "Givebutter",
+  "tagline": "Fundraising, donations, and donors.",
+  "benefit": "check donations, donors, and campaigns",
+  "description": "Givebutter runs fundraising for nonprofits, schools, and teams: campaigns, donation forms, events, auctions, contacts, and recurring gifts. Its MCP server only reads.",
+  "domain": "givebutter.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Givebutter MCP server",
+      "endpoint": "https://mcp.givebutter.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://dashboard.givebutter.com",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "How much did we raise in the last 30 days?",
+    "Who are our newest donors?",
+    "Which campaign raised the most?"
+  ],
+  "docsUrl": "https://docs.givebutter.com/ai-connectors/overview"
+}

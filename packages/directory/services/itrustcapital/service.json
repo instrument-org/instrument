@@ -1,0 +1,18 @@
+{
+  "slug": "itrustcapital",
+  "name": "iTrustCapital",
+  "tagline": "Crypto in a retirement account.",
+  "benefit": "check your crypto IRA",
+  "description": "iTrustCapital offers retirement accounts that hold cryptocurrencies, gold, and silver. Reached on the web: the user signs in to itrustcapital.com in Instrument's browser.",
+  "domain": "itrustcapital.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.itrustcapital.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What’s my account worth?",
+    "Which assets do I hold?",
+    "How much have I contributed this year?"
+  ]
+}

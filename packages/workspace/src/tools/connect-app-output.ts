@@ -6,6 +6,12 @@ const ConnectAppResultSchema = z.discriminatedUnion("state", [
     /** For a command line whose sign-in the app may use (`commandSignIn`), the command. */
     command: z.string().optional(),
     /**
+     * For a connected app whose saved key is asked to go to further
+     * addresses of its service, those addresses, each an origin. A build that
+     * does not read it draws the app as connected.
+     */
+    hosts: z.array(z.string()).optional(),
+    /**
      * What the card asks for: a browser sign-in, a key, leave to run a
      * server on this machine, the steps of a way on this computer, a
      * sign-in on the service's own site, or nothing.
@@ -28,15 +34,23 @@ const ConnectAppResultSchema = z.discriminatedUnion("state", [
     url: z.string().optional(),
   }),
   z.object({
+    /** For further addresses its key was asked to go to, that it goes to them already. */
+    hosts: z.array(z.string()).optional(),
     name: z.string(),
-    /** For a web app, that this call recorded the sign-in the agent saw on its site. */
+    /** For an app asked for by its site (`url`), that it is not itself connected on this computer. */
+    notConnected: z.literal(true).optional(),
+    /** That this call recorded the sign-in the agent saw on the app's site. */
     seen: z.literal(true).optional(),
     slug: z.string(),
     state: z.literal("connected"),
+    /** For an app asked for by its site and set up another way: where the site is. */
+    url: z.string().optional(),
     /** For an app this call recorded that the directory doesn't list, that the chat may offer to suggest it. */
     suggest: z.literal(true).optional(),
   }),
   z.object({
+    /** That what could not be asked for is its key going to further addresses, which leaves the app as it was. */
+    hosts: z.array(z.string()).optional(),
     message: z.string(),
     slug: z.string(),
     state: z.literal("failure"),

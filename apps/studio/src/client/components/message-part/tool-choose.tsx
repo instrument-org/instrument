@@ -3,6 +3,7 @@ import {
   type ChatId,
   chooseAnswer,
   chooseInReply,
+  chooseWithdrawn,
   type ChooseQuestion,
   chooseQuestions,
   type SessionMessageDataPart,
@@ -41,14 +42,19 @@ import {
   ChatBoxLine,
 } from "../chat-box";
 import { ChatLine } from "../chat-line";
+import { ClippedText } from "../clipped-text";
 import { Button } from "../ui/button";
 import {
   DictationControls,
   DictationReadout,
   useCanDictate,
-  useDictatedText,
 } from "../dictation-controls";
-import { type Dictation, isDictating } from "@/client/hooks/use-dictation";
+import {
+  type Dictation,
+  isDictating,
+  useDictation,
+} from "@/client/hooks/use-dictation";
+import { appendDictatedText } from "@/client/lib/dictation-text";
 import { focusDockedCard } from "../composer-dock";
 import { CodeBlockWrapContext } from "../code-block";
 import { Markdown } from "../markdown";
@@ -134,9 +140,9 @@ function isSettled(draft: Draft) {
  * narrow chat, for the choice the keyboard is on or the pointer rests on.
  *
  * `ended` is a card nothing is listening to any more; `closed` is one that
- * was answered or failed, and `inReply` one the person answered by writing
- * in the chat instead. Anything but open draws whole, each question over its
- * answer.
+ * was answered or failed, `inReply` one the person answered by writing in
+ * the chat instead, and `withdrawn` one the agent took down. Anything but
+ * open draws whole, each question over its answer.
  *
  * `askId` keeps where the person is with the card until its answer is taken;
  * a card with none keeps it only while it is drawn.
@@ -163,6 +169,7 @@ export function QuestionCard({
   questions,
   sending,
   status,
+  withdrawn = false,
 }: {
   askId?: string;
   inReply?: boolean;
@@ -174,6 +181,7 @@ export function QuestionCard({
   questions: ChooseQuestion[];
   sending?: ChooseOutput;
   status: "closed" | "ended" | "open";
+  withdrawn?: boolean;
 }) {
   const [shownDrafts, setShownDrafts] = useState<Draft[]>([]);
   const [keptDrafts, keepDrafts] = useKeptById(questionCardDraftsAtom, askId);
@@ -192,32 +200,35 @@ export function QuestionCard({
 
   const isOpen = status === "open" && sending === undefined;
   const draftAt = (index: number) => drafts[index] ?? EMPTY_DRAFT;
-  const typeOwnAt = (index: number, own: string) => {
+  const typeOwnAt = (index: number, typed: SetStateAction<string>) => {
     setDrafts((all) =>
       questions.map((question, each) => {
         const draft = all[each] ?? EMPTY_DRAFT;
-        return each === index
-          ? {
-              own,
-              // Their own words are the answer to a question of one choice,
-              // so a choice picked before goes.
-              picked:
-                question.multiSelect || own.trim() === "" ? draft.picked : [],
-              skipped: false,
-            }
-          : draft;
+        if (each !== index) {
+          return draft;
+        }
+        const own = typeof typed === "function" ? typed(draft.own) : typed;
+        return {
+          own,
+          // Their own words are the answer to a question of one choice,
+          // so a choice picked before goes.
+          picked: question.multiSelect || own.trim() === "" ? draft.picked : [],
+          skipped: false,
+        };
       }),
     );
   };
   // The question a take into the own-answer row writes into: the one on show
   // as it starts, kept until its words land, whichever step is on show then.
   const [ownAt, setOwnAt] = useState(0);
-  const ownDictation = useDictatedText({
-    onChange: (own) => {
-      typeOwnAt(ownAt, own);
+  // Finished even if the card goes away mid-recording, as it does when another
+  // tab comes up: the words land in what is kept of the card.
+  const ownDictation = useDictation({
+    finishOnUnmount: askId !== undefined,
+    onText: (text) => {
+      typeOwnAt(ownAt, (own) => appendDictatedText(own, text));
     },
     surface: "question-note",
-    value: draftAt(ownAt).own,
   });
   if (!isDictating(ownDictation.phase) && ownAt !== step) {
     setOwnAt(step);
@@ -268,6 +279,7 @@ export function QuestionCard({
         inReply={inReply && (output ?? sending) === undefined}
         isWide={isWide}
         questions={questions}
+        withdrawn={withdrawn && (output ?? sending) === undefined}
       />
     );
   }
@@ -427,7 +439,9 @@ export function QuestionCard({
         }
       />
 
-      <ChatBoxBody className="mt-2.5 short:mt-1">
+      {/* From the card's own edge, so each choice's number stands under the
+          icon and its words under the title. */}
+      <ChatBoxBody className="mt-2.5 ml-0 short:mt-1">
         {isSeveral ? (
           // Every step is laid out in the one cell and all but the current
           // one hidden, so the card keeps the height of its tallest step
@@ -838,7 +852,8 @@ function revealTypedRow(list: HTMLElement) {
  * choice in its place with its number, so a reply that goes on to discuss
  * the answers (grading a quiz) reads against what was there to pick. A
  * picked choice keeps its filled mark and its description, and words the
- * person typed sit whole in a row of their own under the pencil. The rest
+ * person typed sit in a row of their own under the pencil, long ones cut
+ * with Show more. The rest
  * are bare gray numbers with nothing to press. A question skipped, or left
  * when the card ended, says so beside it; a card answered by a reply in the
  * chat says so once, under its questions.
@@ -849,12 +864,14 @@ function AnsweredCard({
   inReply,
   isWide,
   questions,
+  withdrawn,
 }: {
   answer: ChooseOutput | undefined;
   ended: boolean;
   inReply: boolean;
   isWide: boolean;
   questions: ChooseQuestion[];
+  withdrawn: boolean;
 }) {
   return (
     <ChatBox className="flex flex-col gap-3" isWide={isWide}>
@@ -865,11 +882,13 @@ function AnsweredCard({
         const own = picked.filter((each) => !labels.has(each));
         const status = inReply
           ? undefined
-          : reply && "skipped" in reply
-            ? "Skipped"
-            : !reply && ended
-              ? "No answer"
-              : undefined;
+          : withdrawn
+            ? "No longer needed"
+            : reply && "skipped" in reply
+              ? "Skipped"
+              : !reply && ended
+                ? "No answer"
+                : undefined;
         return (
           <div
             className={cn(index > 0 && "border-t border-border pt-3")}
@@ -880,7 +899,7 @@ function AnsweredCard({
               icon={<QuestionIcon />}
               title={question.question || question.header}
             />
-            <ul className="mt-1 ml-7.5 flex flex-col">
+            <ul className="mt-1 flex flex-col">
               {question.choices.map((choice, at) => {
                 const isPicked = picked.includes(choice.label);
                 return (
@@ -890,7 +909,7 @@ function AnsweredCard({
                     ) : (
                       <span
                         aria-hidden
-                        className="mt-px grid size-4.5 shrink-0 place-items-center text-[11px] leading-none text-faint-foreground tabular-nums"
+                        className={cn(numberClassName, "text-faint-foreground")}
                       >
                         {at + 1}
                       </span>
@@ -921,9 +940,14 @@ function AnsweredCard({
                   <NumberKey isPicked>
                     <PencilSimpleIcon className="size-3" />
                   </NumberKey>
-                  <span className="min-w-0 flex-1 text-pretty whitespace-pre-wrap">
+                  <span className="min-w-0 flex-1 text-pretty">
                     <span className="sr-only">Your own answer: </span>
-                    {words}
+                    <ClippedText
+                      keptAs={`answer:${question.question}:${String(at)}`}
+                      linePx={20}
+                      lines={5}
+                      text={words}
+                    />
                   </span>
                 </li>
               ))}
@@ -1004,6 +1028,8 @@ export function ToolChoose({
     part.state === "output-available" ? chooseAnswer(part.output) : undefined;
   const inReply =
     part.state === "output-available" && chooseInReply(part.output);
+  const withdrawn =
+    part.state === "output-available" && chooseWithdrawn(part.output);
   // Answered on any device and not taken yet by the computer that asked,
   // which writes it onto the call: drawn as given meanwhile.
   const given = output === undefined ? ask?.answered : undefined;
@@ -1014,11 +1040,13 @@ export function ToolChoose({
     ask.answerable &&
     output === undefined &&
     !inReply &&
+    !withdrawn &&
     part.state === "output-available";
   if (
     ask?.card !== undefined &&
     output === undefined &&
     !inReply &&
+    !withdrawn &&
     given === undefined &&
     sending === undefined
   ) {
@@ -1065,12 +1093,13 @@ export function ToolChoose({
       status={
         // Closed with no answer drawn while the chat's asks load, so the card
         // neither offers buttons nor says it ended before it knows.
-        output !== undefined || inReply || asks === undefined
+        output !== undefined || inReply || withdrawn || asks === undefined
           ? "closed"
           : isOpen || sending !== undefined || given !== undefined
             ? "open"
             : "ended"
       }
+      withdrawn={withdrawn}
     />
   );
   return line === undefined ? (
@@ -1082,6 +1111,10 @@ export function ToolChoose({
     </div>
   );
 }
+
+/** A choice's number, 18px in the 20px column a box's icon stands in. */
+const numberClassName =
+  "mx-px mt-px grid size-4.5 shrink-0 place-items-center text-[11px] leading-none tabular-nums";
 
 /**
  * A choice's number on a small key, so it reads as the label a reply can name
@@ -1099,7 +1132,8 @@ function NumberKey({
     <span
       aria-hidden
       className={cn(
-        "mt-px grid size-4.5 shrink-0 place-items-center rounded-[5px] text-[11px] leading-none font-medium tabular-nums",
+        numberClassName,
+        "rounded-[5px] font-medium",
         isPicked
           ? "bg-brand-600 text-brand-foreground"
           : "bg-foreground/5 text-muted-foreground inset-ring inset-ring-foreground/10",

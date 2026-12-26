@@ -9,7 +9,6 @@ import {
   type BookmarkChange,
   type BookmarkSide,
 } from "@instrument-org/workspace/client";
-import { FolderSimpleIcon } from "@phosphor-icons/react/FolderSimple";
 import { useAtomValue, useStore } from "jotai";
 import { useState } from "react";
 
@@ -93,13 +92,6 @@ export function BookmarkChangesNote({
         return (
           <ChangeRow
             key={change.id}
-            // The heading's icon stands for the bookmarks, so only a folder
-            // among them wears a mark.
-            lead={
-              side?.kind === "folder" && (
-                <FolderSimpleIcon className="size-4 text-faint-foreground" />
-              )
-            }
             lines={linesOf(change)}
             name={nameOf(side)}
             quiet={undone || change.after === null}

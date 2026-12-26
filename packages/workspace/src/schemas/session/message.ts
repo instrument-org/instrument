@@ -56,6 +56,7 @@ import { outputLimitModelNote } from "../../model-text/notes/output-limit-model-
 import { memoryModelNote } from "../../model-text/notes/memory-model-text";
 import { setupNewsModelNote } from "../../model-text/notes/setup-news-model-text";
 import { adminAskOpenModelNote } from "../../model-text/notes/admin-command-model-text";
+import { openQuestionsModelNote } from "../../model-text/notes/open-questions-model-text";
 import { messageGapModelNote } from "../../model-text/notes/message-gap-model-text";
 import { movedFromModelNote } from "../../model-text/notes/moved-from-model-text";
 import { checklistTicksModelNote } from "../../model-text/notes/checklist-ticks-model-text";
@@ -323,6 +324,11 @@ export namespace SessionMessage {
      * one file, or is a 400 nothing names.
      */
     refusedMedia: z.array(z.string()).optional(),
+    /**
+     * Set on a reply whose request carried an image and was refused because
+     * the model takes none: later requests to that model leave them out.
+     */
+    refusedImageInput: z.boolean().optional(),
     finishedAt: z.date().optional(),
     finishReason: z
       .enum([
@@ -1022,6 +1028,7 @@ const USER_TURN_NOTES = [
   noted("signedIn", ({ data }) => signedInModelNote(data)),
   noted("videoEvent", ({ data }) => videoEventModelNote(data)),
   noted("adminAskOpen", ({ data }) => adminAskOpenModelNote(data)),
+  noted("openQuestions", ({ data }) => openQuestionsModelNote(data)),
   noted("viewContext", stated),
   tabGroupNote,
   noted("actions", ({ data }) => actionsModelNote(data)),

@@ -7,6 +7,7 @@ import { noteDrawn as noteLoadDrawn } from "@/electron-main/lib/load-note";
 import { createScopedLogger } from "@/electron-main/lib/electron-logger";
 import {
   noteLayoutShifts as logLayoutShifts,
+  noteSlowChatOpen as logSlowChatOpen,
   noteSlowFrames as logSlowFrames,
   noteSlowInteractions as logSlowInteractions,
 } from "@/electron-main/lib/slow-frames";
@@ -54,6 +55,7 @@ import {
   setKeptState,
 } from "@/electron-main/stores/workspace/kept-state";
 import { RECENT_CHATS_KEY } from "@/shared/kept-state";
+import { SlowChatOpenSchema } from "@/shared/slow-chat-open";
 import { SlowFramesSchema } from "@/shared/slow-frames";
 import { LayoutShiftsSchema } from "@/shared/layout-shifts";
 import { SlowInteractionsSchema } from "@/shared/slow-interactions";
@@ -354,6 +356,11 @@ const noteCommandMenuPick = base
     );
   });
 
+/** A chat that was slow to come up in the calling window, for the log. */
+const noteSlowChatOpen = base.input(SlowChatOpenSchema).handler(({ input }) => {
+  logSlowChatOpen(input);
+});
+
 /** The calling window's slow frames over one stretch, for the log. */
 const noteSlowFrames = base.input(SlowFramesSchema).handler(({ input }) => {
   logSlowFrames(input);
@@ -568,6 +575,7 @@ export const window = {
   noteDrawn,
   noteLayoutShifts,
   noteMenuActions,
+  noteSlowChatOpen,
   noteSlowFrames,
   noteSlowInteractions,
   noteTabCarry,

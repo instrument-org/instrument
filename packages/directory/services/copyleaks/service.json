@@ -1,0 +1,32 @@
+{
+  "slug": "copyleaks",
+  "name": "Copyleaks",
+  "tagline": "Plagiarism and AI writing checks.",
+  "benefit": "check text for copying and AI writing",
+  "description": "Copyleaks checks text for plagiarism and AI writing, and images for AI generation.",
+  "domain": "copyleaks.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Copyleaks MCP server",
+      "endpoint": "https://extensions.copyleaks.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.copyleaks.com",
+  "category": "research",
+  "tier": "listed",
+  "examples": [
+    "Check this article for plagiarism",
+    "Does this read as AI-written?",
+    "Show my recent scans"
+  ],
+  "docsUrl": "https://docs.copyleaks.com/mcp/quickstart"
+}

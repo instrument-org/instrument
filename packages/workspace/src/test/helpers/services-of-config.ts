@@ -83,7 +83,11 @@ export function servicesOfConfig(
       "tablessPages",
       "windowCamera",
     ]),
-    telemetry: pick(config, ["captureException", "reportPlatformRefusal"]),
+    telemetry: pick(config, [
+      "captureException",
+      "reportPlatformRefusal",
+      "reportUnseenError",
+    ]),
     trash: pick(config, ["putBackFromTrash", "trashItem", "trashItemUndoably"]),
     ...services,
   };

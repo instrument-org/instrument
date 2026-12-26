@@ -48,7 +48,7 @@ class CopierFromMain implements RecordsCopier {
   readonly #changed = new Set<(files: ReadonlySet<string>) => void>();
   readonly #copier: CopierService;
   readonly #machineDir: string;
-  readonly #ownChatFiles = new Set<(files: readonly string[]) => void>();
+  readonly #chatFiles = new Set<(files: readonly string[]) => void>();
   #status: CopyStatus | undefined;
   readonly #statusListeners = new Set<(status: CopyStatus) => void>();
 
@@ -67,8 +67,8 @@ class CopierFromMain implements RecordsCopier {
     this.#follow("changes", copier.changes(signal), (files) => {
       tell(this.#changed, new Set(files));
     });
-    this.#follow("ownChatFiles", copier.ownChatFiles(signal), (files) => {
-      tell(this.#ownChatFiles, files);
+    this.#follow("chatFiles", copier.chatFiles(signal), (files) => {
+      tell(this.#chatFiles, files);
     });
   }
 
@@ -93,6 +93,10 @@ class CopierFromMain implements RecordsCopier {
     await this.#copier.fetched().catch(() => undefined);
   }
 
+  judged(chat: string, stays: boolean): void {
+    this.#send("judged", this.#copier.judged(chat, stays));
+  }
+
   localPath(file: string): string {
     return path.join(this.localDir, file);
   }
@@ -105,10 +109,27 @@ class CopierFromMain implements RecordsCopier {
     return this.#copier.lookedOnce();
   }
 
-  onOwnChatFiles(listener: (files: readonly string[]) => void): () => void {
-    this.#ownChatFiles.add(listener);
+  onChatFiles(listener: (files: readonly string[]) => void): () => void {
+    this.#chatFiles.add(listener);
     return () => {
-      this.#ownChatFiles.delete(listener);
+      this.#chatFiles.delete(listener);
+    };
+  }
+
+  /**
+   * A stream of its own for each listener, opened as it starts to hear:
+   * main's client keeps what the copier says until something does.
+   */
+  onHeldChats(listener: (chats: readonly string[]) => void): () => void {
+    const hearing = new AbortController();
+    this.#follow(
+      "heldChats",
+      this.#copier.heldChats(hearing.signal),
+      listener,
+      hearing.signal,
+    );
+    return () => {
+      hearing.abort();
     };
   }
 
@@ -161,11 +182,12 @@ class CopierFromMain implements RecordsCopier {
     });
   }
 
-  /** Hands each item of one of main's streams to `heard`. */
+  /** Hands each item of one of main's streams to `heard`, until `signal`, where there is one, ends it. */
   #follow<T>(
     what: string,
     stream: Promise<AsyncIterable<T>>,
     heard: (item: T) => void,
+    signal?: AbortSignal,
   ): void {
     void (async () => {
       try {
@@ -173,7 +195,9 @@ class CopierFromMain implements RecordsCopier {
           heard(item);
         }
       } catch (error) {
-        console.warn(`The records copier's ${what} from main ended`, error);
+        if (!signal?.aborted) {
+          console.warn(`The records copier's ${what} from main ended`, error);
+        }
       }
     })();
   }

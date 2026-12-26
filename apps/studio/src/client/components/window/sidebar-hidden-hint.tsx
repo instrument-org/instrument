@@ -33,8 +33,7 @@ function findToggle(): DOMRect | undefined {
 /**
  * The first time the sidebar is put away on this computer, however it was,
  * a ring around its toggle and a card under it saying how to bring it back.
- * It shows once, never over setup or with no toggle on screen, and a look
- * while ⌃ is held (`sidebarPeekAtom`) never puts the sidebar away. It goes on
+ * It shows once, never over setup or with no toggle on screen. It goes on
  * Got it, a click elsewhere, Escape, or the sidebar coming back.
  */
 export function SidebarHiddenHint() {

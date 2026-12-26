@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { isSiteOf } from "./apps-by-slug";
+import {
+  accountWords,
+  AppsBySlug,
+  findApp,
+  isSiteOf,
+  namesService,
+} from "./apps-by-slug";
 
 const gmail = {
   home: "https://mail.google.com",
@@ -23,5 +29,87 @@ describe("isSiteOf", () => {
     ["mail.google.com", undefined, false],
   ])("%s for %o is %s", (host, app, expected) => {
     expect(isSiteOf(host, app)).toBe(expected);
+  });
+});
+
+describe("one of an app's connections by its name", () => {
+  const api = { name: "Asana", slug: "asana.api", type: "api", ways: [] };
+  const asana = { name: "Asana", slug: "asana", type: "mcp", ways: [api] };
+  // Only what finding an app reads is here.
+  const list = {
+    apps: [asana],
+    commandLines: [],
+  } as unknown as Parameters<typeof findApp>[0];
+
+  it.each([
+    ["asana", asana],
+    ["asana.tools", asana],
+    ["asana.api", api],
+    ["asana.team", undefined],
+    ["linear.api", undefined],
+  ])("%s", (slug, expected) => {
+    expect(findApp(list, slug)).toBe(expected);
+  });
+
+  it("is drawn as the app, whether or not it is still there", () => {
+    const drawn = { name: "Asana", site: "https://asana.com" };
+    const apps = new AppsBySlug([["asana", drawn]]);
+    expect(apps.get("asana.api")).toBe(drawn);
+    expect(apps.has("asana.api")).toBe(true);
+    expect(apps.get("linear.api")).toBeUndefined();
+  });
+});
+
+describe("an account's words and mark", () => {
+  const plain = { color: "#007fc3", isChosen: false };
+  const app = (slug: string, account: string | undefined, look: object) => ({
+    ...(account !== undefined && { account }),
+    look: { ...plain, ...look },
+    name: "Gmail",
+    service: "gmail",
+    slug,
+  });
+  const second = app("gmail-2", "sam@northwind.example", {});
+  const words = (...[of, others]: [ReturnType<typeof app>, object[]]) => {
+    const { face, title } = accountWords(of, [of, ...others] as (typeof of)[]);
+    return { mark: face?.label, title };
+  };
+
+  it("leaves an app with one account as it is until the person names or marks it", () => {
+    const mail = "sam@harbordesk.example";
+    expect(words(app("gmail", mail, {}), [])).toEqual({
+      mark: undefined,
+      title: "Gmail",
+    });
+    expect(words(app("gmail", mail, { name: "Work" }), [])).toEqual({
+      mark: undefined,
+      title: "Gmail · Work",
+    });
+    expect(
+      words(app("gmail", mail, { emoji: "🏡", isChosen: true }), []),
+    ).toEqual({ mark: mail, title: "Gmail" });
+  });
+
+  it("tells several apart, but for the mark of one whose mark was taken off", () => {
+    const mail = "sam@harbordesk.example";
+    expect(words(app("gmail", mail, { name: "Work" }), [second])).toEqual({
+      mark: "Work",
+      title: "Gmail · Work",
+    });
+    expect(words(app("gmail", mail, { isChosen: true }), [second])).toEqual({
+      mark: undefined,
+      title: `Gmail · ${mail}`,
+    });
+  });
+
+  it("reads the service's plain name as all of several accounts, and as the one there is", () => {
+    const several = { name: "Gmail", service: "gmail", shared: true };
+    const drawn = { ...several, site: undefined };
+    expect(namesService("Gmail", "gmail", drawn)).toBe(true);
+    expect(namesService("Gmail · Work", "gmail", drawn)).toBe(false);
+    expect(namesService("Gmail", "gmail-2", drawn)).toBe(false);
+    expect(namesService("Gmail", "gmail", { ...drawn, shared: false })).toBe(
+      false,
+    );
   });
 });

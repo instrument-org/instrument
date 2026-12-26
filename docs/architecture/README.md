@@ -6,6 +6,7 @@ Nothing here carries a status or a date. If a statement stops being true, correc
 
 ## Index
 
+- [feedback-question.md](feedback-question.md) — the question asked on a card at the sidebar's foot: when it is due, what puts it away, and how its answers are sent and counted.
 - [system-overview.md](system-overview.md) — the top-level map: packages and layering, chats, tasks, and the app window, main-vs-renderer topology, on-disk layout, and how an agent turn flows end to end. **Start here.**
 - [workspace-host.md](workspace-host.md): the workspace in a process of its own: its ports, startup, restart and quit, main's state and the inbox the host reads it through, every kind of crossing and why each row main serves lives in main, secrets, and what a process other than the app has to serve it.
 - [workspace-host-wire.md](workspace-host-wire.md): every procedure on every port between main, the host and the windows, generated from `protocol.ts` and the routers.

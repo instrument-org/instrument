@@ -4,7 +4,12 @@ import { appChanged } from "../../apps/changed";
 import { readConnection } from "../../apps/connection";
 import { findAppIcon } from "../../apps/icon";
 import { type AppSlug } from "../../apps/manifest";
-import { listApps, listServicesToSetUp, loadApp } from "../../apps/store";
+import {
+  listApps,
+  listServicesToSetUp,
+  listWays,
+  loadApp,
+} from "../../apps/store";
 import { base } from "../../../rpc/base";
 
 /** The apps in the workspace's store, as main lists and reads them. */
@@ -31,6 +36,8 @@ export const appStore = {
     }),
   listApps: base.handler(() => listApps()),
   listServicesToSetUp: base.handler(() => listServicesToSetUp()),
+  /** Every further way of every app. */
+  listWays: base.handler(() => listWays()),
   /** The app, or why it could not be read. */
   loadApp: base.input(type<{ slug: string }>()).handler(async ({ input }) => {
     const loaded = await loadApp(input.slug);

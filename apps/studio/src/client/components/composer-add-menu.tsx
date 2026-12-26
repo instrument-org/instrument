@@ -25,6 +25,7 @@ import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { useAtomValue } from "jotai";
 import { useRef } from "react";
 
+import { AccountIcon } from "./window/account-mark";
 import { AppIcon } from "./window/app-icon";
 
 /**
@@ -127,7 +128,7 @@ export function ComposerAddMenu({
     chose.current = "prompt";
     action.onSelect();
   };
-  // After the skills, the way Connect an app… ends the apps.
+  // After the skills, the way Connect an App… ends the apps.
   const newSkillItem = onNewSkill && (
     <>
       {skills.length > 0 && <DropdownMenuSeparator />}
@@ -138,7 +139,7 @@ export function ComposerAddMenu({
         }}
       >
         <PlusIcon className="size-4" />
-        New skill…
+        New Skill…
       </DropdownMenuItem>
     </>
   );
@@ -221,12 +222,14 @@ export function ComposerAddMenu({
                     places.onNameApp(app);
                   }}
                 >
-                  <AppIcon
-                    name={app.name}
-                    icon={app.icon}
-                    site={app.site}
-                    size="sm"
-                  />
+                  <AccountIcon face={app.face}>
+                    <AppIcon
+                      name={app.name}
+                      icon={app.icon}
+                      site={app.site}
+                      size="sm"
+                    />
+                  </AccountIcon>
                   {app.name}
                 </DropdownMenuItem>
               ))}
@@ -237,7 +240,7 @@ export function ComposerAddMenu({
                 }}
               >
                 <PlusIcon className="size-4" />
-                Connect an app…
+                Connect an App…
               </DropdownMenuItem>
             </>
           ) : view === "skills" && places ? (

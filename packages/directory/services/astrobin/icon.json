@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.astrobin.com/assets/icons/icon-192x192.png?v=20260113-1",
+  "license": "trademark",
+  "look": {
+    "digest": "edde3434d65d2d92146f751a09659d6e09ece3e623d3859cc8853edccb0aba10",
+    "ink": {
+      "height": 1,
+      "light": 0.103,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

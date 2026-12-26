@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { appTabsAtom } from "@/client/components/window/app-tabs";
 import { matchScreen } from "@/shared/window/window-href";
@@ -134,7 +135,7 @@ export async function trashCapture(capture: Capture) {
   };
   toast(`Moved to ${osConventions().trash}`, {
     lead: captureLead(capture),
-    line: meta && runTimeWords(meta.takenAt, Date.now()),
+    line: meta && runTimeWords(meta.takenAt, Date.now(), displayLocale),
     action: {
       label: UNDO_LABEL,
       onClick: () => {
@@ -146,7 +147,7 @@ export async function trashCapture(capture: Capture) {
             capturesChanged();
           })
           .catch((error: unknown) => {
-            toast.error("Couldn’t put the capture back", { cause: error });
+            toast.error("Couldn’t restore the capture", { cause: error });
           });
       },
     },

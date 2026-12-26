@@ -1,4 +1,5 @@
 import ms from "ms";
+import { sort, unique } from "radashi";
 
 import { INTERRUPTED_TOOL_CALL_ERROR_TEXT } from "../../constants";
 import { type Workspace } from "../workspace";
@@ -45,7 +46,8 @@ import {
   markTaskStopped,
 } from "./children";
 import { stepInFlight } from "./in-flight";
-import { cutForNote, lastAssistantText } from "./latest-session";
+import { taskBoxOf } from "./task-box-line";
+import { lastAssistantText } from "./latest-session";
 import {
   appClosedLine,
   cutShort,
@@ -58,7 +60,9 @@ import { type CallWaitMs, lastProgressAt, stallWatch } from "./stall";
 import { replacesPendingEvent } from "./wake-event";
 import { enqueueWake, holdWake, saveNote, type WakePart } from "./wake-queue";
 import { WAKE_SUMMARY_MAX_LENGTH } from "./wake-summary";
+import { TASK_COMMAND } from "../../model-text/commands/task-command";
 import { type ChatId } from "../../schemas/chat-id";
+import { cutText } from "../cut-note";
 import { sleepsBetween } from "../awake-clock";
 import { onChatArrival } from "../records/take-arrivals";
 import {
@@ -680,22 +684,14 @@ async function onSessionDone(
   const summary =
     receipt === undefined
       ? undefined
-      : cutForNote(
+      : cutText(
           needs.length > 0 ? withoutNeedsFences(receipt) : receipt,
           WAKE_SUMMARY_MAX_LENGTH,
-        );
-  // The chat's own questions still up, which a task's words may misstate.
-  const chatSessionOf = sessionOfChat(chatId);
-  const chatQuestions =
-    chatSessionOf === undefined
-      ? []
-      : (await openAsksOf(chatId, chatSessionOf)).flatMap((ask) =>
-          ask.kind === "question" ? [ask.question] : [],
+          `\`${TASK_COMMAND.name} log ${task.handle}\` has the rest`,
         );
   const event: TaskEvent = {
     activeMs: usage.activeMs,
     cachedTokens: usage.inputTokenDetails.cacheReadTokens,
-    ...(chatQuestions.length > 0 ? { chatQuestions } : {}),
     ...(ending
       ? {
           ended:
@@ -720,7 +716,12 @@ async function onSessionDone(
   };
   if (stop?.by === "person") {
     const chatSessionId = sessionOfChat(chatId);
-    if (chatSessionId !== undefined) {
+    const box = stop.wholeChat ? undefined : await restOfBox(chatId, sessionId);
+    if (box && box.stillWorking.length === 0 && box.earlier.length > 0) {
+      // The rest of its box is through, and nothing else will wake the chat
+      // for what they found.
+      schedule(chatId, event, workspaceRef, { earlier: box.earlier });
+    } else if (chatSessionId !== undefined) {
       await saveNote(chatId, chatSessionId, {
         data: { events: [event] },
         type: "data-taskEvent",
@@ -728,7 +729,98 @@ async function onSessionDone(
     }
     return;
   }
-  schedule(chatId, event, workspaceRef);
+  await tellOfEnd(chatId, event, workspaceRef);
+}
+
+/**
+ * Tells a chat a task's turn ended. One whose box still has others working
+ * is written as a quiet note, so tasks started together are answered once,
+ * by the wake of the last of them. One the chat can do something about now
+ * (it needs something, it failed, it can be picked up again) wakes it at
+ * once.
+ */
+async function tellOfEnd(
+  chatId: ChatId,
+  event: TaskEvent,
+  workspaceRef: Workspace,
+): Promise<void> {
+  const chatSessionId = sessionOfChat(chatId);
+  const { earlier, stillWorking } = await restOfBox(chatId, event.sessionId);
+  if (stillWorking.length === 0) {
+    schedule(
+      chatId,
+      event,
+      workspaceRef,
+      earlier.length > 0 ? { earlier } : {},
+    );
+    return;
+  }
+  const canWait =
+    event.status === "done" && !event.needs?.length && !event.resumable;
+  if (!canWait || chatSessionId === undefined) {
+    schedule(chatId, event, workspaceRef, { stillWorking });
+    return;
+  }
+  await saveNote(chatId, chatSessionId, {
+    data: { events: [event], quiet: true, stillWorking },
+    type: "data-taskEvent",
+  });
+}
+
+/**
+ * The other tasks in a task's box, by handle: those still working on this
+ * computer, and those told in quiet notes no wake has answered for. One on
+ * another computer holds nobody back, since a computer that goes to sleep
+ * partway says nothing for as long as it sleeps.
+ */
+async function restOfBox(
+  chatId: ChatId,
+  sessionId: StoreId.Session,
+): Promise<{ earlier: string[]; stillWorking: string[] }> {
+  const chatSessionId = sessionOfChat(chatId);
+  const box =
+    chatSessionId &&
+    (await taskBoxOf({ chatId, sessionId: chatSessionId, task: sessionId }));
+  if (!box) {
+    return { earlier: [], stillWorking: [] };
+  }
+  const others = sort(
+    await listChildTasks(chatId, (id) => id !== sessionId && box.includes(id)),
+    (task) => task.createdAt.getTime(),
+  );
+  const working = await reportedHere(
+    others.filter((task) => isWorking(chatId, task.id)),
+  );
+  const quiet = new Set<string>();
+  const history = await ChatReads.transcript({
+    chatId,
+    live: false,
+    sessionId: chatSessionId,
+  });
+  for (const message of history.isOk() ? history.value : []) {
+    for (const part of message.parts) {
+      if (part.type !== "data-taskEvent") {
+        continue;
+      }
+      for (const { sessionId: told } of part.data.quiet
+        ? part.data.events
+        : []) {
+        quiet.add(told);
+      }
+      for (const handle of part.data.earlier ?? []) {
+        const answered = others.find((task) => task.handle === handle);
+        if (answered) {
+          quiet.delete(answered.id);
+        }
+      }
+    }
+  }
+  return {
+    earlier: others
+      .filter((task) => quiet.has(task.id) && !working.includes(task))
+      .map((task) => task.handle),
+    stillWorking: working.map((task) => task.handle),
+  };
 }
 
 /**
@@ -797,9 +889,18 @@ export async function noteTaskStoppedOnCard(
   sessionId: StoreId.Session,
   workspaceRef: Workspace,
   by: Extract<Stopper, "agent" | "person">,
+  { wholeChat = false }: { wholeChat?: boolean } = {},
 ): Promise<void> {
   await onSessionDone(
-    { id: chatId, notice: { by, wakesChat: by === "person" }, sessionId },
+    {
+      id: chatId,
+      notice: {
+        by,
+        wakesChat: by === "person",
+        ...(wholeChat ? { wholeChat } : {}),
+      },
+      sessionId,
+    },
     workspaceRef,
   );
 }
@@ -838,13 +939,21 @@ export function wakeChatOnceStopped(
   });
 }
 
-function schedule(chatId: ChatId, event: TaskEvent, workspaceRef: Workspace) {
+function schedule(
+  chatId: ChatId,
+  event: TaskEvent,
+  workspaceRef: Workspace,
+  box: Pick<
+    SessionMessageDataPart.TaskEventDataPart,
+    "earlier" | "stillWorking"
+  > = {},
+) {
   void enqueueWake({
     chatId,
     debounceMs: WAKE_DEBOUNCE_MS,
     key: "tasks",
     merge: mergeTaskEvents,
-    part: { data: { events: [event] }, type: "data-taskEvent" },
+    part: { data: { ...box, events: [event] }, type: "data-taskEvent" },
     workspaceRef,
   });
 }
@@ -872,7 +981,28 @@ function mergeTaskEvents(
     events.delete(event.sessionId);
     events.set(event.sessionId, event);
   }
-  return { data: { events: [...events.values()] }, type: "data-taskEvent" };
+  const ended = new Set(
+    [...events.values()]
+      .filter((event) => event.status === "done" || event.status === "error")
+      .map((event) => event.handle),
+  );
+  // Of different boxes, or of one at different moments: what either says,
+  // less the tasks the note itself says ended.
+  const joined = (key: "earlier" | "stillWorking") => {
+    const handles = unique([
+      ...(waiting.data[key] ?? []),
+      ...(next.data[key] ?? []),
+    ]).filter((handle) => !ended.has(handle));
+    return handles.length > 0 ? { [key]: handles } : {};
+  };
+  return {
+    data: {
+      ...joined("earlier"),
+      ...joined("stillWorking"),
+      events: [...events.values()],
+    },
+    type: "data-taskEvent",
+  };
 }
 
 /**

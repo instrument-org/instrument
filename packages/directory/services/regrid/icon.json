@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.regrid.com/assets/favicons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "5c6be2dbcc4e722e12bd918f34eed1a6077bb7728e0c1738deb4f7a5ff947e81",
+    "ink": {
+      "height": 1,
+      "light": 0.343,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

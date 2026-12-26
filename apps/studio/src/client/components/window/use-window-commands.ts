@@ -19,6 +19,7 @@ import { requestCapture } from "@/client/components/captures/capture-store";
 import { openShortcutGuide } from "@/client/atoms/shortcut-guide-modal";
 import { helpMenuReport } from "@/client/lib/problem-reports";
 import {
+  closeHoldsForLink,
   isWindowHeld,
   modalBackStackAtom,
   windowHoldsAtom,
@@ -835,14 +836,25 @@ type AskHandlers = {
   ) => void;
 };
 
+/** The asks that open something a person pressed: a link, a file, a notification, New Chat in a menu. */
+const OPENED_BY_PERSON: ReadonlySet<
+  RPCOutput["window"]["takePending"][number]["type"]
+> = new Set(["newChat", "openFile", "openGroup", "openNewChat", "openScreen"]);
+
 /**
  * Puts up what something outside the window asked for (`put`), through
  * `fromOutside` where a link or files from outside the app asked for it.
+ * What a person opened closes the command menu and the like first, so it is
+ * not left behind them; what only says something, and a reopened tab, which
+ * an agent can ask for, leave them up.
  */
 function answer(
   handlers: AskHandlers,
   ask: RPCOutput["window"]["takePending"][number],
 ) {
+  if (OPENED_BY_PERSON.has(ask.type)) {
+    closeHoldsForLink();
+  }
   if ("fromOutside" in ask && ask.fromOutside === true) {
     handlers.fromOutside(() => {
       put(handlers, ask);

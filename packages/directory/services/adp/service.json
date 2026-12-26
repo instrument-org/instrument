@@ -10,6 +10,7 @@
   "home": "https://workforcenow.adp.com",
   "signIn": "https://signin.adp.com/",
   "category": "money",
+  "aliases": ["adp workforce now"],
   "tier": "listed",
   "rank": 85,
   "examples": [

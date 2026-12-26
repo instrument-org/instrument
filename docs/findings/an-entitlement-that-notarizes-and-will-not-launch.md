@@ -50,13 +50,15 @@ Done, and shipped in `v1.6.14-beta.3`. The profile is committed at `apps/studio/
 
 ## The part that will go stale
 
-A profile grants a fixed set, and the binary may claim no more than that set. So the moment a team-scoped entitlement is added -- push notifications, app groups, associated domains, sign in with Apple -- the committed profile is out of date, and the build signs, notarizes, and will not launch, exactly as before. Regenerate the profile in the portal and re-commit it in the same change that adds the entitlement.
+A profile grants a fixed set, and the binary may claim no more than that set. So the moment a team-scoped entitlement is added -- push notifications, app groups, associated domains, sign in with Apple -- the committed profile is out of date, and the build signs, notarizes, and will not launch, exactly as before. Regenerate the profile in the portal and re-commit it in the same change that adds the entitlement. `node apps/studio/scripts/check-provisioning-profile.ts` says whether the committed profile grants everything `entitlements.mac.plist` claims, and the release job runs it before it packages anything.
 
 For iCloud, turning the capability on is not enough: the container has to be checked for the App ID before the profile is made, or the profile grants CloudKit with an empty container list. Read the grant before committing one: `security cms -D -i <profile>`.
 
 Hardened-runtime entitlements (`com.apple.security.cs.*`) are not in this class. They are self-granted, need no profile, and are safe to add on their own.
 
 The release gate turns all of this from a shipped outage into a failed build, but it does not remove the step.
+
+A new claim can be tried before a release on a Mac with no Developer ID certificate, where Xcode has made a Mac development profile for the App ID that lists that Mac and grants the entitlement. Package with `--dir --config.mac.type=development --config.mac.provisioningProfile=<that profile>` and `ELECTRON_BUILDER_OUTPUT_DIR` outside the checkout, then run `verify-packaged-app.ts` on the app. The kernel holds the claim to the embedded profile either way, so what is left unproven is the committed profile, which the check above reads.
 
 ## Why nothing caught it, and what does now
 

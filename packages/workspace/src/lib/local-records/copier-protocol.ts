@@ -46,6 +46,12 @@ export const ToCopierSchema = z.discriminatedUnion("t", [
   z.object({ chat: z.string(), t: z.literal("trashed") }),
   /** A chat trashed here is back in the local copy, its note gone: send it whole. */
   z.object({ chat: z.string(), t: z.literal("putBack") }),
+  /**
+   * Whether a chat some computer purged, which the copier holds (`held`),
+   * stays: something in its copies here no purge had read. One that does not
+   * goes on being held.
+   */
+  z.object({ chat: z.string(), stays: z.boolean(), t: z.literal("judged") }),
   /** A window came forward: look at the workspace folder. */
   z.object({ t: z.literal("look") }),
 ]);
@@ -55,8 +61,9 @@ const CopyStatusSchema = z.object({
   /** Chats whose logs and settings are still coming in, on a first launch above all. */
   arriving: z.array(z.string()),
   /**
-   * How many chats have been in `arriving` since it was last empty, those
-   * here since included, so a count of them never goes backward.
+   * How many chats have been arriving since the last status that listed
+   * none, those here since included, so a count of them never goes
+   * backward. The first status that lists none again still has the count.
    */
   arrivingTotal: z.number(),
   /** Files kept by name only that are downloading or waiting to. */
@@ -88,8 +95,13 @@ export const FromCopierSchema = z.discriminatedUnion("t", [
   }),
   /** Files of the devices folder the copier took in or set aside. */
   z.object({ files: z.array(z.string()), t: z.literal("changed") }),
-  /** This device's log and settings files of the chats the copier took in or set aside (`chat/name`). */
-  z.object({ files: z.array(z.string()), t: z.literal("ownChatFiles") }),
+  /** Every device's log and settings files of the chats the copier took in or set aside (`chat/name`). */
+  z.object({ files: z.array(z.string()), t: z.literal("chatFiles") }),
+  /**
+   * Chats some computer purged that this one has a copy of, taken in and
+   * neither placed, sent nor followed until the workspace has judged each.
+   */
+  z.object({ chats: z.array(z.string()), t: z.literal("held") }),
   z.object({ status: CopyStatusSchema, t: z.literal("status") }),
   /** What the copier has to say of its work, for main's log. */
   z.object({ message: z.string(), t: z.literal("note") }),

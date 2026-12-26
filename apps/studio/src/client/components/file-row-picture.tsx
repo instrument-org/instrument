@@ -1,8 +1,9 @@
+import { useShownSince } from "@/client/hooks/use-shown-since";
+import { shownName } from "@instrument-org/shared";
 import { FileSystemFolderGlyph } from "@/client/components/extend/file-system-icons";
 import { useTheme } from "@/client/components/theme-provider";
 import { FileMark } from "@/client/components/window/file-mark";
 import { getComputerThumbnailUrl } from "@/client/lib/computer-file-url";
-import { nameOf } from "@/shared/window/host-path";
 import { useState } from "react";
 
 /**
@@ -16,16 +17,18 @@ export function FileRowPicture({
 }: {
   hostPath: string;
   isFolder?: boolean;
-  version?: number | undefined;
+  /** When the file was last written, or `KEPT_COPY`; nothing where that is unknown. */
+  version: number | string | undefined;
 }) {
   const { resolvedTheme } = useTheme();
+  const since = useShownSince();
   const src = isFolder
     ? ""
     : getComputerThumbnailUrl({
         hostPath,
         size: 64,
         theme: resolvedTheme,
-        version,
+        version: version ?? since,
       });
   const [failed, setFailed] = useState<string>();
   if (isFolder) {
@@ -51,7 +54,7 @@ export function FileRowPicture({
         <FileMark
           className="size-5"
           hostPath={hostPath}
-          name={nameOf(hostPath)}
+          name={shownName(hostPath)}
         />
       )}
     </div>

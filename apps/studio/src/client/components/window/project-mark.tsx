@@ -61,6 +61,21 @@ export function ProjectMark({
 }
 
 /**
+ * A project's mark set before its own name in a line: a chat's heading, the
+ * row or tab of its page out of its well. Its icon or emoji stands bare at
+ * the 16px of the icons around it, since the name beside it says the rest. A
+ * project with neither is marked by its first letter, which keeps its tile:
+ * a lone letter before the name reads as part of it.
+ */
+export function ProjectLineMark({ project }: { project: ProjectMarkSpec }) {
+  return projectIcon(project.icon) || project.emoji ? (
+    <ProjectMark className="size-4 text-[13px]" plain project={project} />
+  ) : (
+    <ProjectMark project={project} />
+  );
+}
+
+/**
  * What stands for a project on its tile: its icon or its emoji if it has one,
  * and otherwise the first letter of its name, so a project whose mark the user
  * never chose still has to be told apart from its neighbors at a glance.

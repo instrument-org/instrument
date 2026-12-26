@@ -1,0 +1,19 @@
+{
+  "slug": "wrapbook",
+  "name": "Wrapbook",
+  "tagline": "Payroll for film and TV crews.",
+  "benefit": "check production payroll and timecards",
+  "description": "Wrapbook runs payroll and accounting for film, TV, and commercial productions: timecards, crew onboarding, and paychecks. Reached on the web: the user signs in to wrapbook.com in Instrument's browser.",
+  "domain": "wrapbook.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.wrapbook.com",
+  "signIn": "https://app.wrapbook.com/login",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "Which timecards need approval?",
+    "Who hasn’t finished their start paperwork?",
+    "What did payroll cost this week?"
+  ]
+}

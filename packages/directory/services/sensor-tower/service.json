@@ -1,0 +1,19 @@
+{
+  "slug": "sensor-tower",
+  "name": "Sensor Tower",
+  "tagline": "App download and ad estimates.",
+  "benefit": "look up app downloads and rankings",
+  "description": "Sensor Tower estimates app downloads, revenue, rankings, and advertising across the app stores. Reached on the web: the user signs in to sensortower.com in Instrument's browser.",
+  "domain": "sensortower.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.sensortower.com",
+  "signIn": "https://app.sensortower.com/users/sign_in",
+  "category": "research",
+  "tier": "listed",
+  "examples": [
+    "How many downloads does this app get?",
+    "Which apps are climbing this month?",
+    "How do our rankings compare to competitors?"
+  ]
+}

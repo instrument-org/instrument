@@ -13,7 +13,7 @@ import {
 } from "@/client/components/window/closed-groups";
 import { GROUP_PICTURE_LOOK } from "@/client/components/window/hover-picture";
 import { useClosedGroupPicture } from "@/client/components/window/use-closed-group-picture";
-import { GroupRowLines } from "@/client/components/window/group-row-lines";
+import { ClosedGroupLines } from "@/client/components/window/closed-group-lines";
 import { ShellContext } from "@/client/components/window/shell-context";
 import { useTabTitle } from "@/client/components/window/tab-title";
 import { cn } from "@/client/lib/utils";
@@ -135,9 +135,8 @@ function ClosedGroupCard({
           type="button"
           {...picture}
         >
-          <GroupRowLines
+          <ClosedGroupLines
             chatTitles={shell?.chatTitles ?? NO_TITLES}
-            isOnScreen={false}
             sides={group.sides}
           />
         </button>

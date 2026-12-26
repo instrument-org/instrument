@@ -5,8 +5,15 @@ import {
   INLINE_CHIP_CLASS_NAME,
   ProjectChipIcon,
 } from "@/client/components/inline-link";
+import {
+  type AccountFace,
+  AccountIcon,
+} from "@/client/components/window/account-mark";
 import { AppIcon } from "@/client/components/window/app-icon";
-import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
+import {
+  namesService,
+  useAppsBySlug,
+} from "@/client/components/window/apps-by-slug";
 import {
   ProjectMark,
   type ProjectMarkSpec,
@@ -16,18 +23,11 @@ import {
   type ProjectMention as ProjectMentionRef,
 } from "@/client/lib/app-mention";
 import { cn } from "@/client/lib/utils";
-import { createContext, type ReactNode, useContext } from "react";
-
-/**
- * Draws an app's chip in the composer in place of the plain one, where the
- * host has its own for that app; undefined leaves the plain chip.
- */
-export const AppChipContext = createContext<
-  ((app: AppMentionRef) => ReactNode) | null
->(null);
 
 /** What a menu needs of an app to offer it and draw its row. */
 export interface ComposerApp extends AppMentionRef {
+  /** The account's mark, where the app's icon wears one. */
+  face?: AccountFace | undefined;
   /** The installed app's own icon, for a local server that drives one. */
   icon?: string | undefined;
   /** The service's origin, for its icon. */
@@ -41,21 +41,21 @@ export interface ComposerApp extends AppMentionRef {
  * apps the workspace has and the directory's catalog, so an app named before
  * it is connected (a directory card's Connect) has its face in the draft too.
  * A slug neither knows wears the generic mark and the name the token carries.
- * A host with its own chip for the app (`AppChipContext`) draws that instead.
+ * One that names an account goes by what the account is called at the moment.
  */
 export function AppMention({ app }: { app: AppMentionRef }) {
   const known = useAppsBySlug().get(app.slug);
-  const own = useContext(AppChipContext)?.(app);
-  if (own !== undefined) {
-    return own;
-  }
   return (
     <span
       className={cn(INLINE_CHIP_CLASS_NAME, "hover:bg-muted/50")}
       data-app={app.slug}
     >
-      <ChipBody icon={<AppChipIcon slug={app.slug} />}>
-        {known?.name ?? app.name}
+      <ChipBody icon={<AppChipIcon label={app.name} slug={app.slug} />}>
+        {known === undefined
+          ? app.name
+          : namesService(app.name, app.slug, known)
+            ? known.name
+            : (known.title ?? known.name)}
       </ChipBody>
     </span>
   );
@@ -71,13 +71,15 @@ export function AppMenuRow({
 }) {
   return (
     <>
-      <AppIcon
-        className="size-4! rounded-[3px]"
-        name={app.name}
-        icon={app.icon}
-        site={app.site}
-        size="sm"
-      />
+      <AccountIcon face={app.face}>
+        <AppIcon
+          className="size-4! rounded-[3px]"
+          name={app.name}
+          icon={app.icon}
+          site={app.site}
+          size="sm"
+        />
+      </AccountIcon>
       <span className="min-w-0 flex-1 truncate text-sm font-medium">
         <FuzzyHighlight ranges={ranges} text={app.name} />
       </span>

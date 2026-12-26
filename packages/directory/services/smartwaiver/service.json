@@ -1,0 +1,18 @@
+{
+  "slug": "smartwaiver",
+  "name": "Smartwaiver",
+  "tagline": "Digital waivers and signatures.",
+  "benefit": "find signed waivers",
+  "description": "Smartwaiver collects signed waivers online and on site for gyms, tours, events, and other businesses. Reached on the web: the user signs in to smartwaiver.com in Instrument's browser.",
+  "domain": "smartwaiver.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.smartwaiver.com",
+  "category": "notes",
+  "tier": "listed",
+  "examples": [
+    "Has this person signed our waiver?",
+    "How many waivers were signed today?",
+    "Which waivers expire soon?"
+  ]
+}

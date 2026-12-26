@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.mymusicstaff.com/icons/180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "95de5f9023967c3e06ecc102f37868580735d6b1430f29d46470c57d7319df5f",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

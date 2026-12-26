@@ -17,6 +17,7 @@ export type AppKey = RPCOutput["apps"]["list"]["apps"][number]["keys"][number];
 export function KeyForm({
   alongside,
   askedIn,
+  hosts = [],
   keyName,
   keys,
   name,
@@ -29,6 +30,8 @@ export function KeyForm({
   alongside?: ReactNode;
   /** For a card in a chat, the chat, which hears what the user does here. */
   askedIn?: ChatId;
+  /** The service's other addresses the key goes to. */
+  hosts?: string[];
   /** What the service calls its key, such as "token". */
   keyName: string;
   keys: AppKey[];
@@ -73,6 +76,7 @@ export function KeyForm({
     if (canSave) {
       setCredential.mutate({
         ...(askedIn !== undefined && { chatId: askedIn }),
+        hosts,
         keys: given,
         origin,
         slug,
@@ -136,8 +140,16 @@ export function KeyForm({
     </Button>
   );
   const [only] = keys;
+  const outcome = setCredential.data?.outcome;
   return (
     <div className="flex flex-col gap-2">
+      {outcome === "refused" || outcome === "failed" ? (
+        <KeptOldKey
+          areSeveral={keys.length > 1}
+          name={name}
+          outcome={outcome}
+        />
+      ) : null}
       {keys.length > 1 ? (
         <div className="flex flex-col gap-2.5">
           {keys.map((key, index) => (
@@ -154,11 +166,36 @@ export function KeyForm({
           {saveButton}
         </div>
       ) : null}
-      <Destination origin={origin}>Sent only to</Destination>
+      <Destination hosts={hosts} origin={origin}>
+        Sent only to
+      </Destination>
       {alongside ? (
         <div className="flex flex-wrap gap-2">{alongside}</div>
       ) : null}
     </div>
+  );
+}
+
+/** That a key given over a saved one was not kept, and why. */
+export function KeptOldKey({
+  areSeveral = false,
+  name,
+  outcome,
+}: {
+  /** Whether the app takes several keys. */
+  areSeveral?: boolean;
+  name: string;
+  outcome: "failed" | "refused";
+}) {
+  const [given, saved] = areSeveral
+    ? ["these keys", "ones"]
+    : ["this key", "one"];
+  return (
+    <p className="text-xs text-error-700 dark:text-error-300">
+      {outcome === "refused"
+        ? `${name} didn’t accept ${given}, so Instrument kept the old ${saved}.`
+        : `Instrument couldn’t check ${given}, so it kept the old ${saved}.`}
+    </p>
   );
 }
 

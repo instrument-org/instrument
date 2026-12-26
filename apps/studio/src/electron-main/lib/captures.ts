@@ -1,3 +1,4 @@
+import { systemDisplayLocale } from "./system-country";
 import { openPathOnComputer } from "@/electron-main/lib/open-path";
 import { checkoutRoot, worktreeName } from "@/electron-main/lib/worktree-name";
 import {
@@ -329,6 +330,7 @@ export async function restoreCapture(name: string) {
 export async function finishTrashingCapture(name: string) {
   for (const [, held] of trashPairs(name)) {
     try {
+      // oxlint-disable-next-line no-restricted-properties -- captures are in the home folder's .instrument, which nothing syncs
       await shell.trashItem(held);
     } catch {
       // Already gone, or already sent.
@@ -350,6 +352,7 @@ async function sweepTrashed() {
       try {
         const stat = await fs.stat(file);
         if (Date.now() - stat.ctimeMs > TRASHED_GRACE_MS) {
+          // oxlint-disable-next-line no-restricted-properties -- captures are in the home folder's .instrument, which nothing syncs
           await shell.trashItem(file);
         }
       } catch {
@@ -380,7 +383,7 @@ export async function captureAgentNote(name: string) {
     ].filter(Boolean);
     lines.push(
       "",
-      `Taken: ${new Date(meta.takenAt).toLocaleString()}`,
+      `Taken: ${new Date(meta.takenAt).toLocaleString(systemDisplayLocale())}`,
       `Build: ${build.version} ${build.env}${checkout.length > 0 ? ` (${checkout.join(", ")})` : ""}`,
       `Screen: ${meta.screen}${meta.chatTitle ? `, chat "${meta.chatTitle}"` : ""}${meta.chatId ? ` (id ${meta.chatId})` : ""}`,
       `Window: ${meta.window.width} × ${meta.window.height} at ${Math.round(meta.zoom * 100)}% zoom, ${meta.theme} theme, ${meta.os.platform} ${meta.os.release} ${meta.os.arch}`,

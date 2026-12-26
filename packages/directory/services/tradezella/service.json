@@ -1,0 +1,32 @@
+{
+  "slug": "tradezella",
+  "name": "TradeZella",
+  "tagline": "A trading journal.",
+  "benefit": "review your trades and results",
+  "description": "TradeZella is a trading journal that imports trades and shows statistics, playbooks, and replays.",
+  "domain": "tradezella.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "TradeZella MCP server",
+      "endpoint": "https://mcp.tradezella.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.tradezella.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What’s my win rate this month?",
+    "Which setup makes me the most?",
+    "What do my losing trades have in common?"
+  ],
+  "docsUrl": "https://www.tradezella.com/mcp"
+}

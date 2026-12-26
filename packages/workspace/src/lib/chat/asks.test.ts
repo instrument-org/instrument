@@ -1,3 +1,4 @@
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { expect, it, vi } from "vitest";
@@ -33,9 +34,13 @@ const settings = {
   dangerouslyAllowEveryFolder: false,
 };
 
+/** A home folder on this disk, with a Documents folder and a file in it. */
+const home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "asks-home-")));
+mkdirSync(path.join(home, "Documents"));
+writeFileSync(path.join(home, "notes.md"), "");
+
 it("names the folder to ask for, and raises no card itself", async () => {
   const chatId = createMockChatConfig(ChatIdSchema.parse("asks-test"));
-  const home = os.homedir();
   const rules = {
     ...rulesFor({ home, settings }),
     asker: { chatId, sessionId: StoreId.newSessionId() },
@@ -232,7 +237,6 @@ it("stops counting a session as waiting once it asks with a call that ends its t
 });
 
 it("never asks for the home folder whole, and asks for a file directly in it alone", () => {
-  const home = os.homedir();
   const refusalFor = (hostPath: string, isDirectory: boolean) =>
     ruleRefusal({
       hostPath,
@@ -265,4 +269,50 @@ it.each([
   ["app", "Reminders", "Waiting for your OK to use Reminders"],
 ] as const)("names the %s a card waits on", (kind, target, line) => {
   expect(cardLine({ kind, status: "open", target })).toBe(line);
+});
+
+it("names a connected app's card for a further address by the address, once no app on it is left to connect", async () => {
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  await recordSignIn(
+    {
+      chatId,
+      messageId: StoreId.newMessageId(),
+      partId: StoreId.newPartId(),
+      sessionId,
+      signal: undefined,
+    },
+    [
+      { name: "Linear", slug: "linear" },
+      {
+        hosts: ["https://uploads.shelfmark.example"],
+        name: "Shelfmark",
+        slug: "shelfmark",
+      },
+    ],
+    undefined,
+  );
+  const [card] = await openAsks(chatId);
+  if (card?.kind !== "sign-in") {
+    throw new Error("expected the sign-in card up");
+  }
+  expect(cardLine(card)).toBe("Waiting for you to connect Linear");
+  // Its API beside it is a row of its own, under the same name.
+  expect(
+    cardLine({
+      ...card,
+      apps: [
+        ...card.apps,
+        { name: "Linear", slug: "linear.api", standing: "waiting" },
+      ],
+    }),
+  ).toBe("Waiting for you to connect Linear");
+  expect(
+    cardLine({
+      ...card,
+      apps: card.apps.map((app) =>
+        app.slug === "linear" ? { ...app, standing: "connected" } : app,
+      ),
+    }),
+  ).toBe("Send your Shelfmark key to uploads.shelfmark.example?");
 });

@@ -12,7 +12,15 @@ import {
 import { type McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { beforeAll, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { transientPrintsOf } from "./continuation";
 import { ClaudeCodeSession, loadAgentSdk } from "./session";
@@ -162,7 +170,7 @@ async function pendingCall(session: ClaudeCodeSession, toolUseId: string) {
   return { done };
 }
 
-function bashSession() {
+function bashSession({ isBranch = false } = {}) {
   return new ClaudeCodeSession(
     "chat",
     {
@@ -182,6 +190,8 @@ function bashSession() {
       ],
     },
     () => {},
+    undefined,
+    isBranch,
   );
 }
 
@@ -304,4 +314,40 @@ it("remembers the notes it was given since its turn began", () => {
     new Set(transientPrintsOf([note("budget, later")])),
   );
   session.close();
+});
+
+describe("how long a process stays up", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const MINUTE = 60_000;
+
+  it.each([
+    { isBranch: true, minutes: 2, whose: "a branch" },
+    { isBranch: false, minutes: 30, whose: "a session of its own" },
+  ])("is $minutes idle minutes for $whose", ({ isBranch, minutes }) => {
+    const session = bashSession({ isBranch });
+    session.beginStep([]);
+    session.endStep();
+    vi.advanceTimersByTime(minutes * MINUTE - 1);
+    expect(session.closed).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(session.closed).toBe(true);
+  });
+
+  it("does not count a branch's own long step or a slow tool as idle", () => {
+    const session = bashSession({ isBranch: true });
+    session.beginStep([]);
+    vi.advanceTimersByTime(20 * MINUTE);
+    expect(session.closed).toBe(false);
+    session.awaitingToolCallIds = ["toolu_1"];
+    session.endStep();
+    vi.advanceTimersByTime(60 * MINUTE);
+    expect(session.closed).toBe(false);
+    session.close();
+  });
 });

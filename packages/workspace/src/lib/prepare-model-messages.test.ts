@@ -1253,7 +1253,7 @@ describe("prepareModelMessages", () => {
     /** The notice, if this request carries one. */
     function noticeIn(messages: ModelMessage[]) {
       return modelTexts(messages).find((text) =>
-        text.includes("<context-budget>"),
+        text.includes("tokens of context"),
       );
     }
 
@@ -1395,7 +1395,7 @@ describe("prepareModelMessages", () => {
 
         const last = messages.at(-1);
         expect(last?.role).toBe("user");
-        expect(JSON.stringify(last?.content)).toContain("<context-budget>");
+        expect(JSON.stringify(last?.content)).toContain("tokens of context");
       });
 
       it("keeps the notice out of the transcript", async () => {
@@ -1406,7 +1406,7 @@ describe("prepareModelMessages", () => {
 
         const stored = await ChatReads.transcript({ sessionId, chatId });
         expect(JSON.stringify(stored._unsafeUnwrap())).not.toContain(
-          "<context-budget>",
+          "tokens of context",
         );
       });
 
@@ -1423,7 +1423,9 @@ describe("prepareModelMessages", () => {
         );
         expect(requestNotesIn(later)).toEqual([]);
         expect(
-          modelTexts(later).filter((text) => text.includes("<context-budget>")),
+          modelTexts(later).filter((text) =>
+            text.includes("tokens of context"),
+          ),
         ).toHaveLength(1);
       });
 
@@ -1605,7 +1607,7 @@ describe("prepareModelMessages", () => {
 
         const messages = await prepare(smallWindowModel);
         const notice = modelTexts(messages).find((text) =>
-          text.includes("<context-rollover>"),
+          text.includes("continued in a fresh window"),
         );
 
         // Inlined, not pointed at. An agent told where its notes were did not
@@ -1618,7 +1620,7 @@ describe("prepareModelMessages", () => {
 
         const messages = await prepare(smallWindowModel);
         const notice = modelTexts(messages).find((text) =>
-          text.includes("<context-rollover>"),
+          text.includes("continued in a fresh window"),
         );
 
         expect(notice).toContain("No handoff notes were found");
@@ -1646,7 +1648,7 @@ describe("prepareModelMessages", () => {
         );
         expect(
           modelTexts(later).filter((text) =>
-            text.includes("<context-rollover>"),
+            text.includes("continued in a fresh window"),
           ),
         ).toHaveLength(1);
       });
@@ -1664,7 +1666,7 @@ describe("prepareModelMessages", () => {
         expect(requestNotesIn(later)).toEqual([]);
         expect(
           modelTexts(later).filter((text) =>
-            text.includes("<context-rollover>"),
+            text.includes("continued in a fresh window"),
           ),
         ).toHaveLength(1);
       });
@@ -1675,7 +1677,7 @@ describe("prepareModelMessages", () => {
 
         expect(
           modelTexts(await prepare(smallWindowModel)).some((text) =>
-            text.includes("<context-rollover>"),
+            text.includes("continued in a fresh window"),
           ),
         ).toBe(false);
       });
@@ -1697,7 +1699,7 @@ describe("prepareModelMessages", () => {
 
         const messages = await prepare(smallWindowModel);
         const notice = modelTexts(messages).find((text) =>
-          text.includes("<context-rollover>"),
+          text.includes("continued in a fresh window"),
         );
 
         expect(await storedBoundary()).toBeDefined();
@@ -1999,7 +2001,7 @@ describe("prepareModelMessages", () => {
           texts.some((text) => text.includes("Task renamed 12 photos.")),
         ).toBe(false);
         expect(
-          texts.find((text) => text.includes("<context-rollover>")),
+          texts.find((text) => text.includes("continued in a fresh window")),
         ).toContain("Your last step before the cut");
       });
 
@@ -2152,6 +2154,41 @@ describe("prepareModelMessages", () => {
         },
       );
 
+      const budgetNotes = (messages: ModelMessage[]) =>
+        requestNotesIn(messages).filter(({ kind }) => kind === "budget");
+
+      // The newest count is of the request before the clearing, so a notice
+      // read from it says the room is nearly gone when most of it is back.
+      it("says nothing of the room left until a count since the clearing", async () => {
+        await save(userMessage("Read them all"));
+        for (let index = 0; index < 5; index++) {
+          await save(readStep(3000, 900));
+        }
+
+        const messages = await prepare(windowedModel);
+
+        expect(
+          modelTexts(messages).some((text) =>
+            text.includes("cleared from context to save space"),
+          ),
+        ).toBe(true);
+        expect(budgetNotes(messages)).toEqual([]);
+      });
+
+      it("says again that room is running out when it does after a clearing", async () => {
+        await save(userMessage("Read them all"));
+        await save(readStep(3000, 900));
+        const early = await prepare(windowedModel);
+        expect(budgetNotes(early)).toHaveLength(1);
+        await answer(early, "noted", 900);
+        for (let index = 0; index < 4; index++) {
+          await save(readStep(3000, 900));
+        }
+        await answer(await prepare(windowedModel), "full again", 900);
+
+        expect(budgetNotes(await prepare(windowedModel))).toHaveLength(1);
+      });
+
       // A chat records its next clearing on its newest message, which can be
       // the step that started a task; the running task keeps its results.
       it("keeps a task's request as it was when its chat then clears", async () => {
@@ -2250,7 +2287,7 @@ describe("prepareModelMessages", () => {
         expect(summarize).toHaveBeenCalledOnce();
         expect(
           modelTexts(messages).find((text) =>
-            text.includes("<context-rollover>"),
+            text.includes("continued in a fresh window"),
           ),
         ).toContain("Answered a first question.");
       });
@@ -2272,7 +2309,7 @@ describe("prepareModelMessages", () => {
 
           const messages = await prepareWith(summarize, model);
           const notice = modelTexts(messages).find((text) =>
-            text.includes("<context-rollover>"),
+            text.includes("continued in a fresh window"),
           );
 
           expect(summarize).toHaveBeenCalledOnce();
@@ -2289,7 +2326,7 @@ describe("prepareModelMessages", () => {
           const later = await prepareWith(undefined, model);
           expect(
             modelTexts(later).find((text) =>
-              text.includes("<context-rollover>"),
+              text.includes("continued in a fresh window"),
             ),
           ).toContain("The user asked a first question.");
         },
@@ -2316,7 +2353,7 @@ describe("prepareModelMessages", () => {
         expect(result).toContain("omitted");
         expect(result?.length).toBeLessThan(25_000);
         expect(
-          texts.find((text) => text.includes("<context-rollover>")),
+          texts.find((text) => text.includes("continued in a fresh window")),
         ).toContain("Your last step before the cut");
       });
 
@@ -2891,7 +2928,7 @@ describe("prepareModelMessages", () => {
         ).toBe(true);
         expect(
           modelTexts(messages).some((text) =>
-            text.includes("<context-rollover>"),
+            text.includes("continued in a fresh window"),
           ),
         ).toBe(false);
       });

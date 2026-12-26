@@ -108,6 +108,12 @@ export interface Draft {
    * changes it; a composer shows what turns up here and drops what goes.
    */
   inFolder?: DraftAttachment[];
+  /**
+   * The words the app put in the draft as it made it (a link's, a button's,
+   * Getting started's), until the person makes the draft theirs. See
+   * {@link isUntouched}.
+   */
+  prefilled?: string;
   projectId?: string;
   /**
    * Where the draft's send stands, one stage at a time; none while it is
@@ -153,7 +159,7 @@ export interface DraftCarried {
 /** The fields an update may set; the draft's identity, its send and its folder are not among them. */
 type DraftFields = Omit<
   Draft,
-  "createdAt" | "folder" | "id" | "inFolder" | "send"
+  "createdAt" | "folder" | "id" | "inFolder" | "prefilled" | "send"
 >;
 
 /**
@@ -332,7 +338,7 @@ function applyDraftOp(drafts: Draft[], op: DraftOp): Draft[] {
         isOnItsWay(draft)
           ? draft
           : {
-              ...draft,
+              ...asTheirs(draft),
               send: {
                 chatId: op.chatId,
                 ...(op.device === undefined ? {} : { device: op.device }),
@@ -389,8 +395,12 @@ function applyDraftOp(drafts: Draft[], op: DraftOp): Draft[] {
     }
     case "update": {
       return changeDraft(drafts, op.id, (draft) => {
+        // Words are compared; any other field changed is the person's doing.
+        const isWordsOnly = [...Object.keys(op.set), ...(op.unset ?? [])].every(
+          (key) => key === "words",
+        );
         const next: Draft = {
-          ...draft,
+          ...(isWordsOnly ? draft : asTheirs(draft)),
           ...op.set,
           ...(op.at === undefined ? {} : { updatedAt: op.at }),
         };
@@ -401,6 +411,11 @@ function applyDraftOp(drafts: Draft[], op: DraftOp): Draft[] {
       });
     }
   }
+}
+
+/** The draft as one the person has made theirs, whatever words it was made with. */
+function asTheirs({ prefilled: _prefilled, ...draft }: Draft): Draft {
+  return draft;
 }
 
 function changeDraft(
@@ -459,6 +474,7 @@ function isField(key: string): key is keyof DraftFields {
     key !== "id" &&
     key !== "folder" &&
     key !== "inFolder" &&
+    key !== "prefilled" &&
     key !== "send" &&
     key !== "updatedAt"
   );
@@ -495,6 +511,20 @@ export function isLeftEmpty(
     !holdsSomething({ ...draft, words: "" }) &&
     draft.projectId === undefined &&
     !hasTabs
+  );
+}
+
+/**
+ * Whether a draft is only the words the app made it with, which the person
+ * neither changed, added to nor sent: nothing of theirs is lost with it.
+ */
+export function isUntouched(draft: Draft): boolean {
+  return (
+    draft.prefilled !== undefined &&
+    draft.prefilled === draft.words &&
+    draft.chatId === undefined &&
+    draft.send === undefined &&
+    !holdsSomething({ ...draft, words: "" })
   );
 }
 

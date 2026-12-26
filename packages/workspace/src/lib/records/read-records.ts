@@ -4,12 +4,27 @@ import {
   parseLogLine,
   parseSettingLine,
 } from "./record";
-import { FILE_START, readLines, type RecordsRead } from "./read-lines";
+import {
+  decode,
+  FILE_START,
+  readLines,
+  type RecordsRead,
+  type UnreadLine,
+} from "./read-lines";
 
 export type LogRead =
   | ({ kind: "read" } & RecordsRead<LogRecord>)
-  /** The file's first line is not a session header, so it is not a log to read. */
-  | { kind: "refused"; reason: "no-session-header" };
+  /**
+   * The file's first line is not a session header this build can read, so it
+   * is not a log to read: one another build wrote in a shape of its own, or
+   * no header at all.
+   */
+  | {
+      kind: "refused";
+      reason: "no-session-header" | "unknown-session-header";
+      /** Every line of it that is a JSON object with a `seq`. */
+      unread: UnreadLine[];
+    };
 
 /**
  * Reads a log from `cursor` on; `bytes` is the file from that offset. A
@@ -26,7 +41,19 @@ export function readLog(bytes: Uint8Array, cursor = FILE_START): LogRead {
     read.cursor.offset > 0 &&
     read.records[0]?.offset !== 0;
   return headerless
-    ? { kind: "refused", reason: "no-session-header" }
+    ? {
+        kind: "refused",
+        reason: saysSession(decode(bytes.subarray(0, bytes.indexOf(0x0a))))
+          ? "unknown-session-header"
+          : "no-session-header",
+        unread: [
+          ...read.unread,
+          ...read.records.map(({ record }) => ({
+            seq: record.seq,
+            value: { ...record },
+          })),
+        ],
+      }
     : { kind: "read", ...read };
 }
 
@@ -39,4 +66,19 @@ export function readSettings(
   cursor = FILE_START,
 ): RecordsRead<SettingRecord> {
   return readLines(bytes, cursor, (text) => parseSettingLine(text));
+}
+
+/** Whether a line is a JSON record that says it is a session header, whatever else is in it. */
+function saysSession(text: string | undefined): boolean {
+  try {
+    const parsed: unknown = JSON.parse(text ?? "");
+    return (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      "t" in parsed &&
+      parsed.t === "session"
+    );
+  } catch {
+    return false;
+  }
 }

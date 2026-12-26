@@ -1,0 +1,21 @@
+{
+  "slug": "data-studio",
+  "name": "Data Studio",
+  "tagline": "Reports and data sources.",
+  "benefit": "read your reports and sum up what changed",
+  "description": "Google's report builder, called Looker Studio until its old name came back: reports and the data sources behind them. Reached on the web: the user signs in to google.com in Instrument's browser.",
+  "domain": "datastudio.google.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://datastudio.google.com",
+  "category": "data",
+  "aliases": ["google data studio", "looker studio"],
+  "family": "google",
+  "signIn": "https://accounts.google.com/ServiceLogin?continue=https://datastudio.google.com/",
+  "tier": "listed",
+  "examples": [
+    "What does my latest report show?",
+    "Which reports were shared with me?",
+    "Which data sources do my reports use?"
+  ]
+}

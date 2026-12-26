@@ -1,3 +1,4 @@
+import { APP_NAME } from "@instrument-org/shared";
 import {
   type SessionMessagePart,
   toolLabel,
@@ -130,7 +131,7 @@ export function ToolBash({ part }: { part: BashPart }) {
       {windowPicture && (
         <div className="flex justify-center border-t border-border p-4">
           <ImageWithFallback
-            alt="The window, as the agent saw it"
+            alt={`The window, as ${APP_NAME} saw it`}
             className="max-h-96 w-auto rounded-lg object-contain"
             fallbackClassName="min-h-32 w-full"
             filename="window.png"

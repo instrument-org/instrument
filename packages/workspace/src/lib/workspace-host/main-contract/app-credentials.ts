@@ -17,11 +17,12 @@ export function appCredentialsFromMain(
   return {
     apps: {
       connections: apps.connections,
-      disconnect: apps.disconnect,
+      forget: apps.forget,
       getCredentials: apps.getCredentials,
       ...(hasOAuth && {
         oauth: { ...credentialsReads(main.state), store: apps.oauth.store },
       }),
+      storedFor: apps.storedFor,
     },
   };
 }

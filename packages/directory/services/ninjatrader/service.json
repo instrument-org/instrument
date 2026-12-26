@@ -1,0 +1,18 @@
+{
+  "slug": "ninjatrader",
+  "name": "NinjaTrader",
+  "tagline": "Futures trading.",
+  "benefit": "check your account and trades",
+  "description": "NinjaTrader is a futures broker with charts, trading, and simulated accounts. Reached on the web: the user signs in to ninjatrader.com in Instrument's browser.",
+  "domain": "ninjatrader.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://account.ninjatrader.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How did I do this week?",
+    "Which positions are open?",
+    "What fees did I pay this month?"
+  ]
+}

@@ -23,7 +23,7 @@ export interface SessionStop {
 export function standingStop(
   stops: readonly SessionStop[],
   messages: readonly SessionMessage.WithParts[],
-  writtenBy: ReadonlyMap<string, DeviceId>,
+  writtenBy: Pick<ReadonlyMap<string, DeviceId>, "get">,
 ): { at: Date; by: Stopper } | undefined {
   const stop = stops.findLast(
     ({ device, turn }) =>
@@ -36,15 +36,4 @@ export function standingStop(
       ),
   );
   return stop && { at: stop.at, by: stop.by };
-}
-
-/** The message that began a device's newest turn of a session. */
-export function newestTurnOf(
-  device: DeviceId,
-  messages: readonly SessionMessage.WithParts[],
-  writtenBy: ReadonlyMap<string, DeviceId>,
-): StoreId.Message | undefined {
-  return messages.findLast(
-    (message) => writtenBy.get(message.id) === device && startsTurn(message),
-  )?.id;
 }

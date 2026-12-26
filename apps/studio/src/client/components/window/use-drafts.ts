@@ -8,7 +8,12 @@ import {
   releaseDraftAtom,
   removeDraftAtom,
 } from "@/client/drafts/store";
-import { claimTook, type Draft, isOnItsWay } from "@/shared/drafts";
+import {
+  claimTook,
+  type Draft,
+  isOnItsWay,
+  isUntouched,
+} from "@/shared/drafts";
 import { type useDefaultModelURI } from "@/client/hooks/use-default-model-uri";
 import { holdSendsUntilOpened } from "@/client/lib/message-sends";
 import { rpcClient } from "@/client/rpc/client";
@@ -179,17 +184,25 @@ export function useDrafts({
    * it when a button handed some over, and brings it up where drafts are
    * written from where the tab stands (see `showDraft`).
    * Every ask is a new draft, beside the ones already open. `show` puts it
-   * up somewhere else.
+   * up somewhere else. The words are the app's own until the person changes
+   * them (`isUntouched`), but where they typed them elsewhere (`isTyped`).
    */
   const startDraft = (
     projectId: string | undefined,
     words = "",
-    show: (id: string) => void = showDraft,
+    {
+      isTyped = false,
+      show = showDraft,
+    }: {
+      isTyped?: boolean;
+      show?: ((id: string) => void) | undefined;
+    } = {},
   ) => {
     const now = Date.now();
     const draft: Draft = {
       createdAt: now,
       id: ulid(),
+      ...(words === "" || isTyped ? {} : { prefilled: words }),
       ...(projectId ? { projectId } : {}),
       updatedAt: now,
       words,
@@ -202,19 +215,31 @@ export function useDrafts({
    * A draft a button hands over a line to, made at once since it has
    * something in it, filed under no project, put up by `show` when given.
    */
-  const draftWith = (words = "", show?: (id: string) => void) =>
-    startDraft(undefined, words, show);
+  const draftWith = (words = "", options?: Parameters<typeof startDraft>[2]) =>
+    startDraft(undefined, words, options);
   /**
    * A new chat a link from outside asked for, with its words: a draft of its
    * own beside any already open, so nothing the person wrote is replaced,
    * filed under the project it names only when there is one by that id.
-   * The words write in as the box takes the draft up.
+   * The words write in as the box takes the draft up. A link followed again
+   * brings up the draft it made while that is untouched (`isUntouched`).
    */
   const draftFromLink = (words: string, projectId?: string) => {
-    const id = startDraft(
-      projects.find((project) => project.id === projectId)?.id,
-      words,
-    );
+    const project = projects.find((each) => each.id === projectId)?.id;
+    const made = store
+      .get(draftsAtom)
+      .find(
+        (draft) =>
+          isUntouched(draft) &&
+          draft.words === words &&
+          draft.projectId === project &&
+          !discardingIds.has(draft.id),
+      );
+    if (made !== undefined) {
+      showDraft(made.id);
+      return;
+    }
+    const id = startDraft(project, words);
     void writeInWordsFromLink(store, id, words);
   };
   // What a draft's composer held is kept only as long as the draft: a

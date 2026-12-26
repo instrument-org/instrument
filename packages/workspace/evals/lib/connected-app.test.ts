@@ -26,7 +26,7 @@ it("a signed-out app is refused as a lost sign-in until it has the card's token"
   setWorkspaceConfig({ ...getWorkspaceConfig(), apps });
   ({ close } = await seedConnectedApps(
     [{ kind: "signed-out", name: "Beacon", slug: "beacon" }],
-    { apps },
+    { apps, saveKeys: () => undefined },
   ));
 
   expect(await checkAppSignIns()).toMatchObject([{ slug: "beacon" }]);

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.barn2door.com/favicons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "f50cb6ea80d6bc91acb892b2d5a13d444c88a699f44c6b73d84082c0e761e746",
+    "ink": {
+      "height": 0.75,
+      "light": 0,
+      "solidity": 0.647,
+      "width": 0.578,
+      "x": 0.234,
+      "y": 0.109
+    }
+  }
+}

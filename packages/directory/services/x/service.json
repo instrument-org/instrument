@@ -10,7 +10,7 @@
   "interfaces": [],
   "home": "https://x.com",
   "category": "social",
-  "aliases": ["twitter"],
+  "aliases": ["twitter", "tweetdeck"],
   "tier": "listed",
   "rank": 800
 }

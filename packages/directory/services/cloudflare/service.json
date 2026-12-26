@@ -3,7 +3,7 @@
   "name": "Cloudflare",
   "tagline": "Workers, bindings, docs, and observability over one sign-in.",
   "benefit": "check your Workers and read their logs",
-  "description": "Cloudflare runs a separate MCP server per product: Workers bindings, documentation, observability, Radar and more. Each registers a client on the spot and signs in with OAuth in the browser. The server covering the whole API is not reachable from here, since it only accepts clients Cloudflare has issued in advance, so use a product-scoped one or the REST API, which takes an API token.",
+  "description": "Cloudflare runs a separate MCP server per product: Workers bindings, documentation, observability, Radar and more. Each registers a client on the spot and signs in with OAuth in the browser. The one server covering the whole API (https://mcp.cloudflare.com/mcp) is not one the directory sets up, so use a product-scoped one or the REST API, which takes an API token.",
   "domain": "cloudflare.com",
   "authMethods": [
     {

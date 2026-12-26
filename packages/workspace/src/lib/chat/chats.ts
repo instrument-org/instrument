@@ -14,6 +14,7 @@ import { isTypedByUser } from "../typed-by-user";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
 import { ChatReads } from "../chat-reads";
+import { splitWay } from "../apps/app-ways";
 import { listApps } from "../apps/store";
 import { ChatWrites } from "../chat-writes";
 import { cappedTitle } from "../folder-name";
@@ -23,6 +24,7 @@ import { type AskState, askStates, movedPastOf } from "./ask-states";
 import { cardLine, sortAsks } from "./asks";
 import { sessionOfChat } from "../record-folders";
 import { askOfKind } from "../../schemas/device-ask";
+import { type SessionTurn } from "../records/session-turns";
 import { report } from "../reporter";
 import { indexedByRecords, kept, unkept } from "../workspace-index";
 import {
@@ -34,8 +36,8 @@ import {
 import { listChatIds } from "./chat-records";
 import { listChildTasks } from "./children";
 import { deviceAskStates } from "./tasks-elsewhere";
-import { turnEndedAt } from "./turn-ended-at";
 import { latestStepIn } from "./step-label";
+import { taskBoxLine } from "./task-box-line";
 import { shownTitleFrom } from "./shown-title";
 import { excerptOf } from "./reply-excerpt";
 import { isProject } from "./projects";
@@ -46,6 +48,7 @@ import {
   isRestartedOn,
   isRestartNote,
   isAppClosedNote,
+  isTaskNote,
   lastBeforeClosing,
 } from "./wake-event";
 import { startsTurn } from "./starts-turn";
@@ -138,6 +141,12 @@ export const ChatSchema = z.object({
   sessionId: StoreId.SessionSchema,
   /** Where the chat stands, by the one rule in `chatStatusOf`. */
   status: ChatStatusSchema,
+  /**
+   * When the chat came to stand where `status` says, in ms: the stretch of
+   * work began, the question was asked, the turn stopped short, or, while
+   * idle, its last reply finished. Absent where nothing recorded says when.
+   */
+  statusSince: z.number().optional(),
   /**
    * While `status` is `limited`, what stopped the turn: a plan the account
    * does not have (`plan`, Instrument's refusal for a missing or lapsed
@@ -439,7 +448,7 @@ export function startChatSettle(): void {
  * without the chat's records: any agent of the chat's alive stands in for
  * both its own turn and a task at work.
  */
-function mayBeWorking(chatId: ChatId): boolean {
+export function mayBeWorking(chatId: ChatId): boolean {
   let alive = false;
   try {
     alive = isWorking(chatId);
@@ -646,10 +655,14 @@ interface ChatDigest {
   stepInTurn?: string;
   /** Whether the user stopped the chat's own turn, and no turn has started since. */
   stopped: boolean;
+  /** When the chat's last turn ended in an error, or the app closed on it, in ms. */
+  stoppedShortAt?: number;
+  /** When the chat's newest stretch of work began, in ms (`workBeganAt`). */
+  workBeganAt?: number;
   /**
-   * The chat's own turn its records leave open: the device whose log holds
-   * its newest message, and when that device last started a part of it, in
-   * ms. Absent once the turn ended, was stopped, or before one began.
+   * The chat's own turn its records leave open: the device it is on, and
+   * when that device last started a part of it, in ms. Absent once the turn
+   * ended, was stopped or came to rest on a card, or before one began.
    */
   openTurn?: { device: DeviceId; heardAt: number };
 }
@@ -749,6 +762,13 @@ async function chatFor(
     status !== "limited" &&
     answeredSince(digest.limit);
 
+  const statusSince = statusSinceOf({
+    ask,
+    digest,
+    isUnderWay: ownWorking || runningTasks.length > 0,
+    status,
+  });
+
   const [lead] = runningTasks;
   // A turn under way names its step from what it holds in memory, where a
   // call whose input is still arriving is; the written step stands for it
@@ -757,18 +777,28 @@ async function chatFor(
     ? (latestStepIn(await liveMessages({ chatId, sessionId: session.id })) ??
       digest.stepInTurn)
     : undefined;
+  const boxLine =
+    status === "working" && ownStep === undefined && lead
+      ? await taskBoxLine({
+          chatId,
+          lead: lead.id,
+          running: new Set(runningTasks.map((task) => task.id)),
+          sessionId: session.id,
+        })
+      : undefined;
   const latest = latestFor({
     ask,
     digest,
     // The chat's own turn names its step first, as the line under its title
-    // does; a task at work, its step or else its name.
-    step: ownStep ?? lead?.step ?? lead?.title,
+    // does; then how many of the tasks boxed together are done; then a task
+    // at work, its step or else its name.
+    step: ownStep ?? boxLine ?? lead?.step ?? lead?.title,
     status,
   });
 
   const { sent } = digest;
   const made = {
-    apps: unique(knownAmong(digest.calledApps, shared.knownApps)),
+    apps: knownAmong(digest.calledApps, shared.knownApps),
     files: digest.madeFiles,
     sites: await sitesHeld(chatId, [session.id, ...digest.tasks]),
   };
@@ -813,6 +843,7 @@ async function chatFor(
     runningTasks,
     sessionId: session.id,
     status,
+    ...(statusSince !== undefined && { statusSince }),
     title: shownTitleFrom(session.title, digest.firstAsk),
     titleByApp: session.titleByApp === true,
     titled: !isUntitledChatSessionTitle(session.title),
@@ -837,7 +868,7 @@ const chatDigests = indexedByRecords<ChatDigest | undefined>("chat_digests", {
 });
 
 /** A chat's digest, or none when its record or its messages cannot be read. */
-function chatDigest(
+export function chatDigest(
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<ChatDigest | undefined> {
@@ -857,13 +888,13 @@ function chatDigest(
     const stop = await ChatReads.stopped({ chatId, sessionId });
     const asks = await ChatReads.asks({ chatId, sessionId });
     const tasks = (await listChildTasks(chatId)).map((task) => task.id);
-    const openTurn =
-      messages.isOk() && stop.isOk()
-        ? await openTurnOf(chatId, messages.value, stop.value)
-        : undefined;
+    const turns = (await ChatReads.turns({ chatId, sessionId })).unwrapOr([]);
+    const openTurn = messages.isOk()
+      ? await openTurnOf(chatId, sessionId, messages.value, turns)
+      : undefined;
     return messages.isOk() && stop.isOk() && asks.isOk()
       ? kept({
-          ...digestOf(session.value, messages.value, stop.value),
+          ...digestOf(session.value, messages.value, stop.value, turns),
           ...(openTurn && { openTurn }),
           tasks,
           asks: askStates({
@@ -881,6 +912,7 @@ function digestOf(
   messages: SessionMessage.WithParts[],
   /** The session's newest stop, whatever came after it. */
   stop: { at: Date; by: Stopper } | undefined,
+  turns: readonly SessionTurn[],
 ): Omit<ChatDigest, "asks" | "tasks"> {
   // Every chat is listed: the first thing the user sent opens it, whether
   // words, files, or an ask marked on a file.
@@ -951,6 +983,12 @@ function digestOf(
     "classification" in error &&
     error.classification === "usage-limit";
   const failed = endedInError && !limited;
+  // The app closing on tasks alone has no time here: the note of it is
+  // written at the next launch.
+  const stoppedShortAt = endedInError
+    ? (lastAssistant.metadata.finishedAt ?? lastAssistant.metadata.createdAt)
+    : reached && closedOnAt(reached);
+  const began = workBeganAt(messages, turns);
   // Instrument refusing a turn for want of a plan reads as a usage limit to
   // the provider error classifier; its own code tells the two apart.
   const planRefusal =
@@ -967,10 +1005,12 @@ function digestOf(
       : undefined;
   // The user's Stop, rather than what it left behind: a turn stopped before
   // it began left only the message no turn took up, and one stopped between
-  // steps left nothing at all.
+  // steps left nothing at all. Try again starts a turn on the same message,
+  // so only the turn's begin says it came after the Stop.
   const stopped =
     stop?.by === "person" &&
-    (lastOpener === undefined || stop.at >= lastOpener.metadata.createdAt);
+    (lastOpener === undefined || stop.at >= lastOpener.metadata.createdAt) &&
+    !turns.some(({ at }) => at > stop.at);
   return {
     branched: messages.some(
       (message) =>
@@ -1005,23 +1045,42 @@ function digestOf(
     }),
     ...(stepInTurn !== undefined && { stepInTurn }),
     stopped,
+    ...(stoppedShortAt && { stoppedShortAt: stoppedShortAt.getTime() }),
+    ...(began && { workBeganAt: began.getTime() }),
   };
+}
+
+/**
+ * When the chat's newest stretch of work began: the newest message that
+ * started a turn, past those that are only news of its tasks, since the tasks
+ * were at work until they came. Try again starts another turn on the same
+ * message, so the stretch is from the message's last turn, and one tried
+ * again begins a stretch even on news of a task.
+ */
+function workBeganAt(
+  messages: readonly SessionMessage.WithParts[],
+  turns: readonly SessionTurn[],
+): Date | undefined {
+  const turnsOf = (message: SessionMessage.WithParts) =>
+    turns.filter((turn) => turn.message === message.id);
+  const opener = messages.findLast(
+    (message) =>
+      startsTurn(message) &&
+      (!isTaskNote(message) || turnsOf(message).length > 1),
+  );
+  return opener && (turnsOf(opener).at(-1)?.at ?? opener.metadata.createdAt);
 }
 
 /** The chat's own turn its records leave open (`ChatDigest.openTurn`), read from every device's log. */
 async function openTurnOf(
   chatId: ChatId,
+  sessionId: StoreId.Session,
   messages: readonly SessionMessage.WithParts[],
-  stop: { at: Date } | undefined,
+  turns: readonly SessionTurn[],
 ): Promise<ChatDigest["openTurn"]> {
   const last = messages.at(-1);
   const started = messages.findLast(startsTurn);
-  const sessionId = sessionOfChat(chatId);
-  if (
-    last === undefined ||
-    started?.role !== "user" ||
-    sessionId === undefined
-  ) {
+  if (last === undefined || started?.role !== "user") {
     return undefined;
   }
   // A turn asked of another computer is that computer's from the ask,
@@ -1036,17 +1095,14 @@ async function openTurnOf(
       askOfKind(state.ask, "turn")?.turn.message === message &&
       (state.status === "taken" || state.status === "pending"),
   );
-  if (
-    asked?.status !== "pending" &&
-    turnEndedAt(messages, stop) !== undefined
-  ) {
-    return undefined;
-  }
-  const writers = await ChatReads.writers({ chatId });
-  const device =
-    asked?.ask.device ??
-    (writers.isOk() ? writers.value.get(last.id) : undefined);
-  if (device === undefined) {
+  const turn = asked
+    ? turns.findLast(
+        ({ ask, device }) =>
+          ask === asked.ask.id && device === asked.ask.device,
+      )
+    : turns.at(-1);
+  const device = asked?.ask.device ?? turn?.device;
+  if (device === undefined || (turn && turn.standing !== "atWork")) {
     return undefined;
   }
   const heardAt = Math.max(
@@ -1060,9 +1116,9 @@ async function openTurnOf(
  * The chat's own turn while another of the person's computers runs it, as
  * the records that computer wrote last said: which computer, and when it
  * last started a part of the turn. None while this computer runs the turn,
- * or once the turn ended. A computer that quit or lost power mid-turn
- * leaves its turn open in the records, so how long ago it was last heard
- * from is the measure of whether it still runs.
+ * or once the turn ended or came to rest on a card. A computer that lost
+ * power mid-turn leaves its turn open in the records, so how long ago it
+ * was last heard from is the measure of whether it still runs.
  */
 export async function chatTurnElsewhere(
   chatId: ChatId,
@@ -1072,9 +1128,7 @@ export async function chatTurnElsewhere(
     return undefined;
   }
   const open = (await chatDigest(chatId, sessionId))?.openTurn;
-  return open !== undefined && open.device !== chatRecords().device
-    ? open
-    : undefined;
+  return open?.device === chatRecords().device ? undefined : open;
 }
 
 /** The connection a reply ran on, by its provider config id. */
@@ -1191,9 +1245,13 @@ function hasWords(message: SessionMessage.WithParts): boolean {
   );
 }
 
-/** The slugs among `slugs` that name an app the workspace has, when it has any. */
+/**
+ * The apps `slugs` name, each once, a further way counting as its app: those
+ * the workspace has, when it has any.
+ */
 function knownAmong(slugs: string[], known: Set<string>): string[] {
-  return known.size === 0 ? slugs : slugs.filter((slug) => known.has(slug));
+  const apps = unique(slugs.map((slug) => splitWay(slug).app));
+  return known.size === 0 ? apps : apps.filter((slug) => known.has(slug));
 }
 
 /**
@@ -1232,6 +1290,40 @@ function latestFor({
   // The last reply with words in it, since a turn can end on a tool call
   // with nothing said, and the row wants the last thing the agent told them.
   return digest.spoken && { ...digest.spoken, kind: "reply" };
+}
+
+/** When a chat came to stand where it does (`Chat.statusSince`). */
+function statusSinceOf({
+  ask,
+  digest,
+  isUnderWay,
+  status,
+}: {
+  ask: undefined | { at: number };
+  digest: ChatDigest;
+  /** Whether a turn or a task is at work, rather than only a wake on its way. */
+  isUnderWay: boolean;
+  status: Chat["status"];
+}): number | undefined {
+  switch (status) {
+    case "failed":
+    case "limited": {
+      return digest.stoppedShortAt;
+    }
+    case "idle": {
+      return digest.spoken?.at;
+    }
+    case "stopped": {
+      return undefined;
+    }
+    case "waiting": {
+      return ask?.at;
+    }
+    case "working": {
+      // A wake on its way may start a stretch no message has recorded yet.
+      return isUnderWay ? digest.workBeganAt : undefined;
+    }
+  }
 }
 
 async function loadShared(): Promise<Shared> {

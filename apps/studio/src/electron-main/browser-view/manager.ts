@@ -151,6 +151,7 @@ import { pageIdentities } from "./page-identity";
 import {
   createSavedHistories,
   historyToSave,
+  isSavable,
   SAVED_HISTORIES_FILE,
   type SavedHistory,
 } from "./saved-histories";
@@ -251,6 +252,7 @@ import {
   guestWindowOpenHandler,
   isBlankPopup,
   isFileUrl,
+  needsOwnTab,
   newTabOpenOf,
   newWindowOpenOf,
   pageAddressOfLink,
@@ -419,8 +421,14 @@ export interface BrowserViewManager {
   // which is what tells a person taking the guest from focus the agent's own
   // command caused. `webContents.isFocused()` is unreliable for `<webview>`
   // guests (it can get stuck `true` after focus moves to a plain host-page
-  // element).
-  setGuestFocus: (targetId: BrowserTargetId, focused: boolean) => void;
+  // element). `byPerson` is the window's word that it holds the page as the
+  // person's: they went to its tab or side, which it may be while an agent's
+  // command holds the page.
+  setGuestFocus: (
+    targetId: BrowserTargetId,
+    focused: boolean,
+    options?: { byPerson?: boolean },
+  ) => void;
   // A popup's page, for the window's handle on it, and its state; null for a
   // target that is not a popup.
   popupOf: (
@@ -701,33 +709,54 @@ function createBrowserViewManager(): BrowserViewManager {
       keptSessionStorage.readSaved();
     }
   };
-  const historiesToSave = (): [BrowserTargetId, SavedHistory][] => {
+  // The tabs whose histories are kept for the next launch, each with how to
+  // read its history. Which they are is told by the page each stands on, since
+  // reading a live guest's whole history takes in every page's state.
+  const tabsToSave = () => {
     readSavedHistories();
+    type ReadHistory =
+      | null
+      | undefined
+      | { entries: NavigationEntry[]; index: number };
+    const saved = new Map<BrowserTargetId, () => ReadHistory>();
     // A person who keeps no history keeps no tab's pages behind it either.
     if (!keepsHistory()) {
-      return [];
+      return saved;
     }
-    const saved = new Map<BrowserTargetId, SavedHistory>();
     const save = (
       targetId: BrowserTargetId,
-      history: null | { entries: NavigationEntry[]; index: number },
+      url: string | undefined,
+      read: () => ReadHistory,
     ) => {
-      const kept = history && historyToSave(history.entries, history.index);
-      if (kept) {
+      if (url !== undefined && isSavable(url)) {
         saved.delete(targetId);
-        saved.set(targetId, kept);
+        saved.set(targetId, read);
       }
     };
     for (const [targetId, history] of keptHistories.all()) {
-      save(targetId, history);
+      save(targetId, history.entries[history.index]?.url, () => history);
     }
-    for (const entry of entries.values()) {
-      if (!entry.spare) {
-        save(entry.targetId, historyOfGuest(entry.targetId) ?? entry.returnTo);
+    for (const { returnTo, spare, targetId } of entries.values()) {
+      if (spare) {
+        continue;
+      }
+      const url = pageOfGuest(targetId);
+      if (url === null) {
+        save(targetId, returnTo?.entries[returnTo.index]?.url, () => returnTo);
+      } else {
+        save(targetId, url, () => historyOfGuest(targetId));
       }
     }
-    return [...saved];
+    return saved;
   };
+  const historiesToSave = () =>
+    [...tabsToSave()].flatMap(
+      ([targetId, read]): [BrowserTargetId, SavedHistory][] => {
+        const history = read();
+        const kept = history && historyToSave(history.entries, history.index);
+        return kept ? [[targetId, kept]] : [];
+      },
+    );
   // Set once a quit has saved them, so the guests closing after it save
   // nothing over what they had.
   let isQuitting = false;
@@ -738,8 +767,7 @@ function createBrowserViewManager(): BrowserViewManager {
   };
   // The tabs whose `sessionStorage` is kept for the next launch: those whose
   // histories are.
-  const sessionStorageToSave = () =>
-    historiesToSave().map(([targetId]) => targetId);
+  const sessionStorageToSave = () => tabsToSave().keys();
   /** Reads a live page's `sessionStorage` into what its tab keeps, unless its guest has gone meanwhile. */
   const readSessionStorageOf = async (targetId: BrowserTargetId) => {
     const guest = liveGuestOf(targetId);
@@ -1042,8 +1070,26 @@ function createBrowserViewManager(): BrowserViewManager {
         return { tabId };
       };
       // A tab-open gets a tab of its own, as a browser does, while a person
-      // rather than an agent is driving the page.
-      const newTab = byAgent ? null : newTabOpenOf(details, pageDocument());
+      // rather than an agent is driving the page. An agent's gets one, behind
+      // and named in its result as a popup is, only where its page can't go
+      // there itself.
+      const newTab =
+        byAgent && !needsOwnTab(details)
+          ? null
+          : newTabOpenOf(details, pageDocument());
+      if (newTab && byAgent && mayOpenFromPage(newTab.url)) {
+        const { url } = newTab;
+        const { tabId = StoreId.newTabId() } = signInTab(url);
+        publisher.publish("browser.open-in-new-tab", {
+          background: true,
+          byAgent: true,
+          tabId,
+          targetId,
+          url,
+        });
+        notePageOpenedTab(targetId, { tabId, url });
+        return response;
+      }
       if (newTab && mayOpenFromPage(newTab.url)) {
         publisher.publish("browser.open-in-new-tab", {
           ...newTab,
@@ -2089,6 +2135,17 @@ function createBrowserViewManager(): BrowserViewManager {
     }
   }
 
+  /** The address a live guest stands on in its history; null where it has been nowhere, as `historyOfGuest` is. */
+  function pageOfGuest(targetId: BrowserTargetId) {
+    const history = liveGuestOf(targetId)?.navigationHistory;
+    // Null for a guest with no pages yet, whatever Electron's type says.
+    const page = history?.getEntryAtIndex(history.getActiveIndex()) as
+      | NavigationEntry
+      | null
+      | undefined;
+    return !page || page.url === "about:blank" ? null : page.url;
+  }
+
   /** A live guest's whole history. */
   function historyOfGuest(targetId: BrowserTargetId) {
     const guest = liveGuestOf(targetId);
@@ -3063,13 +3120,21 @@ function createBrowserViewManager(): BrowserViewManager {
     setDeviceEmulation({ device, ensureDebuggerAttached, entry });
   }
 
-  function setGuestFocus(targetId: BrowserTargetId, focused: boolean) {
+  function setGuestFocus(
+    targetId: BrowserTargetId,
+    focused: boolean,
+    { byPerson = false }: { byPerson?: boolean } = {},
+  ) {
     const entry = entries.get(targetId);
     log.info(
       `page keyboard ${focused ? "taken" : "left"} targetId=${targetId} shown=${String(entry?.shown ?? false)} asleep=${String(entry?.asleep ?? false)}`,
     );
     if (!focused) {
       keysForWindow.letGo(targetId);
+      return;
+    }
+    if (byPerson) {
+      focusGuard.personTookGuest(targetId);
       return;
     }
     if (focusGuard.bounceGuestFocus(targetId)) {

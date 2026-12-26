@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://assets.transistor.fm/assets/apple-touch-icon-75ae95af2cfea616defa238057e5c64340280deff172c003ea652b5140798724.png",
+  "license": "trademark",
+  "look": {
+    "digest": "07aa0e7f732e1634dd3ef84650c228a1380b778b838247903fb4b27df767bcd1",
+    "ink": {
+      "height": 1,
+      "light": 0.154,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

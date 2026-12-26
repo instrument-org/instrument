@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.schoolai.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "339d456273cc3d0ab37641bd7339af0374e63228244560aab76e77bef88988bc",
+    "ink": {
+      "height": 1,
+      "light": 0.21,
+      "solidity": 0.969,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

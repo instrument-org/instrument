@@ -1,0 +1,20 @@
+{
+  "slug": "tableau",
+  "name": "Tableau",
+  "tagline": "Dashboards, workbooks, and views.",
+  "benefit": "open your dashboards and read what changed",
+  "description": "Tableau Cloud is where a company's Tableau dashboards live on the web: views, workbooks, favorites, recents, and subscriptions. A company that runs its own Tableau Server has a different address. Reached on the web: the user signs in to tableau.com in Instrument's browser.",
+  "domain": "tableau.com",
+  "addresses": ["https://*.online.tableau.com"],
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://online.tableau.com",
+  "category": "data",
+  "aliases": ["tableau cloud", "tableau online"],
+  "tier": "listed",
+  "examples": [
+    "What does my favorite dashboard show today?",
+    "Which views did I open recently?",
+    "Which workbooks were updated this week?"
+  ]
+}

@@ -106,44 +106,42 @@ function notHidden(name: string): boolean {
  * in the local chats folder by writing into it, so one trashed as a look
  * takes a file into it stays gone. A chat with a `trashed/` note is left
  * alone. A chat the workspace folder no longer lists, once sent or taken
- * in, is gone from the local copy too.
+ * in, is moved out of the local copy, and out of `arriving/` too, where a
+ * chat put back can have lines written here that were never sent; but not
+ * one some computer purged: that is held (`isHeld`), or stays here
+ * (`staysHere`).
  */
 export function chatsLayout({
   arrivingDir,
   chatsDir,
+  isHeld = () => false,
   onLookedAt = () => undefined,
+  onPlaced = () => undefined,
+  staysHere = () => false,
   trashedDir,
-}: {
+}: Pick<CopiedLayout, "isHeld" | "staysHere"> & {
   arrivingDir: string;
   chatsDir: string;
   /** Told once a look went through a chat, whether some file of it is still to come. */
   onLookedAt?: (chat: string, behind: boolean) => void;
+  /** Told as a chat new to this computer is moved into the local chats folder. */
+  onPlaced?: (chat: string) => void;
   trashedDir: string;
 }): CopiedLayout {
   const placed = (chat: string) => path.join(chatsDir, chat);
   const arriving = (chat: string) => path.join(arrivingDir, chat);
   return {
+    arriving: () => fs.promises.readdir(arrivingDir).catch(() => []),
     followsRemoval: true,
     isGroup: (name) => ChatIdSchema.safeParse(name).success,
-    listed: async (chats) => {
-      // A chat that went from the folder before it had all arrived.
-      for (const chat of await fs.promises
-        .readdir(arrivingDir)
-        .catch(() => [])) {
-        if (!chats.has(chat)) {
-          await fs.promises.rm(arriving(chat), {
-            force: true,
-            recursive: true,
-          });
-        }
-      }
-    },
+    isHeld,
     localGroupDir: (chat) =>
       fs.existsSync(placed(chat)) ? placed(chat) : arriving(chat),
     lookedAt: async (chat, behind) => {
       onLookedAt(chat, behind.any);
       if (
         behind.records ||
+        isHeld(chat) ||
         fs.existsSync(path.join(trashedDir, chat)) ||
         !(await isDir(arriving(chat)))
       ) {
@@ -157,9 +155,11 @@ export function chatsLayout({
       }
       await fs.promises.mkdir(chatsDir, { recursive: true });
       await fs.promises.rename(arriving(chat), placed(chat));
+      onPlaced(chat);
     },
     passesOver: (chat) => fs.existsSync(path.join(trashedDir, chat)),
     placedWhole: true,
+    staysHere,
     writesIn: () => true,
   };
 }

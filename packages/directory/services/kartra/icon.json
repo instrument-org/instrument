@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://kartra.com/wp-content/themes/kartra/assets/build/images/pwa/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "52d50310de482cf3931479761273ccb0d2d2832ecaf4f61d1bc8d9a0b8c6c01b",
+    "ink": {
+      "height": 0.938,
+      "light": 1,
+      "solidity": 0.559,
+      "width": 0.906,
+      "x": 0.047,
+      "y": 0.031
+    }
+  }
+}

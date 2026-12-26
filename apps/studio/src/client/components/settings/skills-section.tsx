@@ -372,7 +372,7 @@ function useTrashSkill() {
       const undone = await rpcClient.files.undo.call({ journalId });
       withdrawUndoOffer(undone.journalId);
     } catch (error) {
-      toast.error("Couldn’t put the skill back", {
+      toast.error("Couldn’t restore the skill", {
         cause: error,
         line: skill.title,
       });

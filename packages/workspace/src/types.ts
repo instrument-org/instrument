@@ -19,6 +19,7 @@ import {
   type VideoModelCache,
 } from "@instrument-org/ai-gateway";
 import {
+  type CaptureContext,
   type CaptureExceptionFunction,
   type PlanSignInOpensIn,
 } from "@instrument-org/shared";
@@ -409,13 +410,15 @@ export {
  */
 export interface WorkspaceAppsConfig {
   connections: AppConnectionStore;
-  /** Take an app's credential, tokens, and connection away, and tell the UI. */
-  disconnect: (slug: string) => Promise<void>;
+  /** Take away an app's keys, tokens and connection on this computer; `disconnectApp` says so. */
+  forget: (slug: string) => Promise<void>;
   /**
    * The app's stored keys, each with the origin it was saved for. The
-   * workspace sends a key only to that origin.
+   * workspace sends a key only to the addresses `keyOrigins` gives for it.
    */
   getCredentials: (slug: string) => Promise<StoredAppKey[]>;
+  /** The slug of every app a key, tokens or a connection is stored for on this computer. */
+  storedFor: () => Promise<string[]>;
   /**
    * Present in the desktop app: backs OAuth MCP apps with the app's encrypted
    * store. Optional so headless and test contexts run without sign-in. The
@@ -479,6 +482,8 @@ export interface HostedLeases {
    */
   acquire(
     request: {
+      /** Goes ahead of the requests in its queue that are not `ahead`. */
+      ahead?: boolean;
       /** The queue it waits in: the chat's session, or "" for none. */
       key: string;
       /** `agent` (the default) is paced under the per-minute limit. */
@@ -1029,6 +1034,26 @@ export interface WorkspaceConfig {
   platformSearchRequest?: () => Promise<PlatformSearchRequest | undefined>;
   /** Told about each hosted request our platform refused (no plan, a spent window). */
   reportPlatformRefusal?: ReportPlatformRefusal;
+  /**
+   * Told of an error as bad as a crash that the person has no sign of.
+   * `shown` is what the app says of it to them, which can name a chat and is
+   * never sent; without it they are told nothing. It says nothing of a
+   * report, which the app adds. `evenIfSent` is for what helps them where
+   * the report goes on its own; the rest is then left unsaid.
+   */
+  reportUnseenError?: (
+    error: unknown,
+    about: {
+      context?: CaptureContext;
+      shown?: {
+        body: string;
+        chatId?: ChatId;
+        chatTitle?: string;
+        evenIfSent?: boolean;
+        title: string;
+      };
+    },
+  ) => void;
   registryDir: AbsolutePath;
   rootDir: WorkspaceDir;
   /**
@@ -1095,7 +1120,7 @@ export interface WorkspaceConfig {
   // `grep`) that answer the shell's GNU text commands natively; absent, those
   // commands stay the shell's own.
   uutilsDir?: AbsolutePath;
-  // Whether a uutils call the reviewed rules allow runs outside the native
+  // Whether a uutils or sed call the reviewed rules allow runs outside the native
   // sandbox (`shell-commands/unsandboxed-uutils.ts`). Off, every call runs
   // sandboxed, which is what a test gets unless it asks.
   uutilsOutsideSandbox?: boolean;

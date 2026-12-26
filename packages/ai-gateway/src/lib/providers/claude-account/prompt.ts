@@ -95,7 +95,7 @@ export function coldStartContent(
 }
 
 /**
- * One message of history as Claude Code takes it on its input: a user-side
+ * One message of history as Claude Code's transcript has it: a user-side
  * message (text, files, tool results) or an assistant message of ours.
  */
 export type ReplayFrame =

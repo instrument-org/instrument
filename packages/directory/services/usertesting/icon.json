@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://static-cdn.usertesting.com/design-system-static-assets-public/toolkit-png-assets/v82.0.0/favicon/favicon/180/blue.png",
+  "license": "trademark",
+  "look": {
+    "digest": "2672ec6a77e9046e65b11a0d132cf6c83cb061845e1c57fc601b1a224522f2ee",
+    "ink": {
+      "height": 0.906,
+      "light": 0.181,
+      "solidity": 0.829,
+      "width": 0.719,
+      "x": 0.141,
+      "y": 0.047
+    }
+  }
+}

@@ -34,9 +34,9 @@ Every command takes `--work <folder>` (default `~/.instrument-first-run-tester`)
 
 ## The pieces
 
-- **The build.** A detached worktree at a release tag, set up with `.claude/hooks/worktree-setup.sh`, with signing and API keys stripped from its env copies. Never the primary checkout. `make-fixture.mjs <worktree>` writes the `returning-user` scenario and its workspace fixture into it (five old chats); `new` is studio-drive's own first launch.
+- **The build.** A detached worktree at a release tag, set up with `.claude/hooks/worktree-setup.sh`, with signing and API keys stripped from its env copies. Never the primary checkout. The boot runs the app with the worktree's own `registry/`, whatever its env copies name, and refuses a worktree where that holds no skills, since the app runs without its built-in skills and says so only in its log. `make-fixture.mjs <worktree>` writes the `returning-user` scenario and its workspace fixture into it (five old chats); `new` is studio-drive's own first launch.
 - **The local API.** The `internal` reference's `apps/api`, served by `pnpm api` at `http://localhost:49100` (pass `--api` to `boot`). A trial account comes from `pnpm --silent billing scenario trial --email <fixture address> --out <account file>` run from `apps/api` (sign-up refuses example.com); `set-name.mjs <account file> "<first and last name>"` gives it the persona's name, which setup greets.
-- **The stand-in home.** Seeded afresh on each boot from `scripts/homes/<scenario>/`, so whatever a run left there is gone: a few everyday files in Documents, Desktop, Downloads and Pictures, so Files is not empty.
+- **The stand-in home.** Seeded afresh on each boot from `scripts/homes/<scenario>/`, so whatever a run left there is gone: a few everyday files, so Files is not empty, in the folders every Mac has (Desktop, Documents, Downloads, Movies, Music, Pictures, Public), which the boot makes where the seed has none.
 - **The watch.** The runner ends the session when the tool server reports a rig failure, when the tester calls `finish` (after a 60 s grace), after 6 minutes with no step, or over time. `result.json` and `report.md` land in the run folder.
 
 ## Personas and scenarios
@@ -51,7 +51,7 @@ Write the person's habits, not the app's features: the apps they live in, the ge
 
 ## Proof, then one run
 
-`prove.sh` boots the scenario and walks it through the tester's own tool server with no model: setup (each step passed by its button's label, so a redesigned setup needs no new coordinates, and the folder step's restart included), a reply from a seeded chat, the seeded HTML page in a tab beside the chat and from Files (each painted below the fold and scrolling), and a turn of over a minute sat through with no false restart. Every check is read from outside the tester's view: the chat's records, the main process's scroll positions. `PROOFS="1 2 3"` repeats it on fresh boots. Run it after any change to the rig or the build; a failing proof means no run.
+`prove.sh` boots the scenario and walks it through the tester's own tool server with no model: setup (each step passed by its button's label, so a redesigned setup needs no new coordinates, and the folder step's restart included), a reply from a seeded chat, the seeded HTML page in a tab beside the chat and from Files (each painted below the fold and scrolling), and a turn of over a minute sat through with no false restart. Both scenarios end on the rig itself (`lib/proof-rig.mjs`): the built-in skills are there, no location is, and Save As…, Share… and Print… put nothing on the screen, are told to the tester, and leave the saved file in the stand-in home. Every check is read from outside the tester's view: the chat's records, the main process's scroll positions, the windows macOS has on the screen. `PROOFS="1 2 3"` repeats it on fresh boots. Run it after any change to the rig or the build; a failing proof means no run.
 
 Then boot once and run once. Caps from 40 actions and 25 minutes (errands) to 90 and 50 (wandering) have worked; a run of 86 actions took 7 to 13 minutes.
 
@@ -65,7 +65,8 @@ Then boot once and run once. Caps from 40 actions and 25 minutes (errands) to 90
 
 These show up as stumbles the build does not have. Leave them out of the results and name them in one line at the end.
 
-- **Outside the app.** Browser opens, Finder, Mail, file pickers, message boxes and system notifications never reach the screen; the guard (`lib/outside.mjs`) answers each with a plain sentence the tester reads instead (a page's file input or `alert` included). A sign-in in an outside browser cannot finish.
+- **Outside the app.** Browser opens, Finder, Mail, file pickers, message boxes, share menus, print windows and system notifications never reach the screen; the guard (`lib/outside.mjs`) answers each with a plain sentence the tester reads instead (a page's file input or `alert` included). A save window is answered with Save: the file goes where the window offered, or to the stand-in home's Downloads. A sign-in in an outside browser cannot finish.
+- **Location.** The app is told there is none, so a chat that needs it asks where the person is instead of putting up its location card.
 - **System prompts.** Privacy prompts and the personal data behind them (Calendar, Reminders, Contacts, Photos) are refused by the profile, so a connect fails where a person would see a dialog or their own data. Move to Trash fails, so Delete Chat does too.
 - **Main-process shortcuts.** Keys the app's menu handles (Cmd+N) arrive through the page, not the menu, so they can do nothing.
 - **The profile's own marks.** The app's program sandbox is turned off so its agent can run anything inside the outer profile, which Settings › Permissions shows as a warning. The agent's in-app browser cannot open its socket. The plan page is held back.

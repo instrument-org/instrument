@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { useFileDrag } from "@/client/hooks/use-file-drag";
 import { cn, osConventions } from "@/client/lib/utils";
 import { buildLabel, type Capture, captureUrl } from "@/shared/captures";
@@ -5,12 +6,12 @@ import { CheckIcon } from "@phosphor-icons/react/Check";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
 import { type ComponentProps } from "react";
 
-const dayFormat = new Intl.DateTimeFormat(undefined, {
+const dayFormat = new Intl.DateTimeFormat(displayLocale, {
   day: "numeric",
   month: "long",
   weekday: "long",
 });
-const timeFormat = new Intl.DateTimeFormat(undefined, {
+const timeFormat = new Intl.DateTimeFormat(displayLocale, {
   hour: "numeric",
   minute: "2-digit",
 });

@@ -45,6 +45,10 @@ export interface CopierClientOptions {
   folderDataDir: string;
   machineDir: string;
   onError?: (error: unknown) => void;
+  /** Told when the copier has ended soon after each of several starts in a row: nothing is being copied. */
+  onKeepsEnding?: (error: Error) => void;
+  /** Told when a copier has run long enough to say it works, at every start that does. */
+  onRunsWell?: () => void;
   /** Told what the copier says of its work, for the log. */
   onNote?: (message: string) => void;
   /** How long after each end the copier is started again, the last repeated. */
@@ -67,12 +71,16 @@ export interface RecordsCopier extends DevicesCopy {
   chatTrashed(chat: string): void;
   /** Says a chat is going to the Trash here, before its local copy goes. */
   chatTrashing(chat: string): void;
+  /** Says whether a chat the copier holds stays. */
+  judged(chat: string, stays: boolean): void;
   /** Asks the copier to look at the workspace folder. */
   look(): void;
   /** Answers once a copier has looked through the whole workspace folder. */
   lookedOnce(): Promise<void>;
-  /** Hears of this device's files of a chat the copier took in or set aside; answers the stop. */
-  onOwnChatFiles(listener: (files: readonly string[]) => void): () => void;
+  /** Hears of the files of a chat, any device's, the copier took in or set aside; answers the stop. */
+  onChatFiles(listener: (files: readonly string[]) => void): () => void;
+  /** Hears of chats some computer purged that the copier holds, each to be judged (`judged`); answers the stop. */
+  onHeldChats(listener: (chats: readonly string[]) => void): () => void;
   /** Hears each status the copier says; answers the stop. */
   onStatus(listener: (status: CopyStatus) => void): () => void;
   /** Answers once the copier has nothing waiting; for tests. */
@@ -100,6 +108,8 @@ const RESTART_DELAYS_MS = [ms("1 second"), ms("5 seconds"), ms("30 seconds")];
 const CALL_WAIT_MS = ms("1 minute");
 /** A copier that ran this long before it ended starts again at the first delay. */
 const RAN_WELL_MS = ms("2 minutes");
+/** How many ends in a row, none after running well, are a copier that keeps ending. */
+const KEEPS_ENDING = 5;
 
 /**
  * The main process's side of the copier (`copier.ts`): what the synced
@@ -119,12 +129,17 @@ export class CopierClient implements RecordsCopier {
   readonly #callWaitMs: number;
   #connection: CopierConnection | undefined;
   readonly #changed = new Set<(files: ReadonlySet<string>) => void>();
-  readonly #ownChatFiles = new Set<(files: readonly string[]) => void>();
+  readonly #chatFiles = new Set<(files: readonly string[]) => void>();
   readonly #connect: () => CopierConnection;
   #ends = 0;
+  /** Chats the copier said it holds before anything listened. */
+  readonly #heldUnheard = new Set<string>();
+  readonly #heldListeners = new Set<(chats: readonly string[]) => void>();
   readonly #machineDir: string;
   #nextId = 0;
   readonly #onError: (error: unknown) => void;
+  readonly #onKeepsEnding: (error: Error) => void;
+  readonly #onRunsWell: () => void;
   readonly #onNote: (message: string) => void;
   readonly #pending = new Map<
     number,
@@ -132,6 +147,7 @@ export class CopierClient implements RecordsCopier {
   >();
   readonly #restartDelaysMs: readonly number[];
   #restartTimer: NodeJS.Timeout | undefined;
+  #runsWellTimer: NodeJS.Timeout | undefined;
   #status: CopyStatus | undefined;
   readonly #statusListeners = new Set<(status: CopyStatus) => void>();
   #stopped = false;
@@ -144,6 +160,8 @@ export class CopierClient implements RecordsCopier {
     this.#callWaitMs = options.callWaitMs ?? CALL_WAIT_MS;
     this.#connect = options.connect;
     this.#onError = options.onError ?? (() => undefined);
+    this.#onKeepsEnding = options.onKeepsEnding ?? (() => undefined);
+    this.#onRunsWell = options.onRunsWell ?? (() => undefined);
     this.#onNote = options.onNote ?? (() => undefined);
     this.#restartDelaysMs = options.restartDelaysMs ?? RESTART_DELAYS_MS;
   }
@@ -185,18 +203,21 @@ export class CopierClient implements RecordsCopier {
       connection = this.#connect();
     } catch (error) {
       this.#onError(error);
-      this.#ended(startedAt);
+      this.#ended(startedAt, error);
       return;
     }
     this.#connection = connection;
+    this.#runsWellTimer = setTimeout(this.#onRunsWell, RAN_WELL_MS).unref();
     connection.onMessage((message) => {
       this.#heard(message);
     });
     connection.onExit((exit) => {
       if (this.#connection === connection) {
         this.#connection = undefined;
-        this.#onError(endedError(Date.now() - startedAt, exit));
-        this.#ended(startedAt);
+        clearTimeout(this.#runsWellTimer);
+        const error = endedError(Date.now() - startedAt, exit);
+        this.#onError(error);
+        this.#ended(startedAt, error);
       }
     });
   }
@@ -215,6 +236,7 @@ export class CopierClient implements RecordsCopier {
   stop(): void {
     this.#stopped = true;
     clearTimeout(this.#restartTimer);
+    clearTimeout(this.#runsWellTimer);
     const connection = this.#connection;
     this.#connection = undefined;
     this.#failPending();
@@ -227,15 +249,36 @@ export class CopierClient implements RecordsCopier {
   }
 
   /**
-   * Hears of this device's log and settings files of a chat that the copier
-   * took in or set aside (`chat/name`), which no write here made; answers the
-   * stop.
+   * Hears of the log and settings files of a chat, any device's, that the
+   * copier took in or set aside (`chat/name`), which no write here made;
+   * answers the stop.
    */
-  onOwnChatFiles(listener: (files: readonly string[]) => void): () => void {
-    this.#ownChatFiles.add(listener);
+  onChatFiles(listener: (files: readonly string[]) => void): () => void {
+    this.#chatFiles.add(listener);
     return () => {
-      this.#ownChatFiles.delete(listener);
+      this.#chatFiles.delete(listener);
     };
+  }
+
+  /**
+   * Hears of chats some computer purged that the copier holds, each to be
+   * judged (`judged`): those it said before anything listened too. Answers
+   * the stop.
+   */
+  onHeldChats(listener: (chats: readonly string[]) => void): () => void {
+    this.#heldListeners.add(listener);
+    if (this.#heldUnheard.size > 0) {
+      listener([...this.#heldUnheard]);
+      this.#heldUnheard.clear();
+    }
+    return () => {
+      this.#heldListeners.delete(listener);
+    };
+  }
+
+  /** Says whether a chat the copier holds stays. */
+  judged(chat: string, stays: boolean): void {
+    this.#send({ chat, stays, t: "judged" });
   }
 
   /**
@@ -447,10 +490,24 @@ export class CopierClient implements RecordsCopier {
         }
         break;
       }
-      case "ownChatFiles":
-        for (const listener of this.#ownChatFiles) {
+      case "chatFiles":
+        for (const listener of this.#chatFiles) {
           try {
             listener(message.files);
+          } catch (error) {
+            this.#onError(error);
+          }
+        }
+        break;
+      case "held":
+        if (this.#heldListeners.size === 0) {
+          for (const chat of message.chats) {
+            this.#heldUnheard.add(chat);
+          }
+        }
+        for (const listener of this.#heldListeners) {
+          try {
+            listener(message.chats);
           } catch (error) {
             this.#onError(error);
           }
@@ -483,12 +540,17 @@ export class CopierClient implements RecordsCopier {
   }
 
   /** The copier ended on its own: what it had under way fails, and it starts again after a while. */
-  #ended(startedAt: number): void {
+  #ended(startedAt: number, error: unknown): void {
     this.#failPending();
     if (this.#stopped) {
       return;
     }
     this.#ends = Date.now() - startedAt >= RAN_WELL_MS ? 1 : this.#ends + 1;
+    if (this.#ends === KEEPS_ENDING) {
+      this.#onKeepsEnding(
+        new Error("The records copier keeps ending", { cause: error }),
+      );
+    }
     const delays = this.#restartDelaysMs;
     const delay = delays[Math.min(this.#ends - 1, delays.length - 1)] ?? 0;
     this.#restartTimer = setTimeout(() => {

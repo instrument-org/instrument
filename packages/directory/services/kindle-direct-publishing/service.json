@@ -1,0 +1,19 @@
+{
+  "slug": "kindle-direct-publishing",
+  "name": "Kindle Direct Publishing",
+  "tagline": "Your books, reports, and royalties.",
+  "benefit": "check your book sales and royalties",
+  "description": "Amazon's self-publishing service: an author's bookshelf, sales reports, and royalties. Reached on the web: the user signs in to kdp.amazon.com in Instrument's browser.",
+  "domain": "kdp.amazon.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://kdp.amazon.com/en_US/bookshelf",
+  "category": "stores",
+  "aliases": ["kdp", "amazon kdp"],
+  "tier": "listed",
+  "examples": [
+    "How many copies did I sell this month?",
+    "What royalties did I earn?",
+    "Which books are still in draft?"
+  ]
+}

@@ -1041,7 +1041,9 @@ class Driver {
       this.fail(op, "newest-user-text", `${marker} is not in the request`);
     }
 
-    const notice = texts.find((text) => text.includes("<context-rollover>"));
+    const notice = texts.find((text) =>
+      text.includes("continued in a fresh window"),
+    );
     if (notice !== undefined) {
       // The boundary's step, or for a boundary at the person's messages the
       // step just before them.

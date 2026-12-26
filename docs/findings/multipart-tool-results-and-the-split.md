@@ -1,6 +1,6 @@
 # Splitting media out of tool results
 
-**Status:** partly retired. `anthropic`, `chatgpt-account`, `claude-account`, `google`, `openai`, `openrouter` and the app's own type send media inside tool results unsplit (`supportsMultipartToolResults` in `ai-gateway/src/lib/providers/metadata.ts`); every other type still splits, and `openai-compatible` cannot be cleared at all. Checked 2026-10-29.
+**Status:** partly retired. `anthropic`, `chatgpt-account`, `claude-account`, `google`, `grok-account`, `openai`, `openrouter`, `x-ai` and the app's own type send media inside tool results unsplit (`supportsMultipartToolResults` in `ai-gateway/src/lib/providers/metadata.ts`), and so does an OpenCode model on any endpoint but chat completions (`takesMediaInToolResults`). Every other type still splits, and `openai-compatible` cannot be cleared at all. Checked 2026-12-25.
 
 A tool result can carry text and media together. Some providers accept that; others take only a string there. For the ones that do not, [split-multipart-tool-results.ts](../../packages/workspace/src/lib/split-multipart-tool-results.ts) rewrites the tool result down to its text and re-attaches the media as a following user message.
 
@@ -13,7 +13,8 @@ The wire bodies, same conversation both ways, captured against the real provider
 ```jsonc
 // split
 { "role": "tool",  "tool_call_id": "call-1", "content": "Image file: shot.png (1456x819)." }
-{ "role": "user",  "content": [ { "type": "image_url", "image_url": { "url": "data:image/png;base64,..." } } ] }
+{ "role": "user",  "content": [ { "type": "text", "text": "[From the read_file result above, not the user: Image file: shot.png (1456x819).]" },
+                                { "type": "image_url", "image_url": { "url": "data:image/png;base64,..." } } ] }
 { "role": "user",  "content": "what does it show?" }
 
 // unsplit
@@ -23,7 +24,7 @@ The wire bodies, same conversation both ways, captured against the real provider
 { "role": "user",  "content": "what does it show?" }
 ```
 
-The split invents a user turn the user never took. The model reads a tool result announcing an image it does not contain, then an unattributed image apparently sent by the user, then the real user message. It also breaks user/assistant alternation and adds a message boundary the prompt cache has to work around, and because the transcript is replayed whole, every later turn carries it again.
+The split invents a user turn the user never took. A line ahead of the media says which result it came from and that the user did not send it, as other agents that split do ("Attached image(s) from tool result:"). It also breaks user/assistant alternation and adds a message boundary the prompt cache has to work around, and because the transcript is replayed whole, every later turn carries it again.
 
 Whether that measurably degrades answers is unmeasured. The structural cost is not in doubt.
 
@@ -48,24 +49,25 @@ So the shape arrives as something the provider maps correctly. Worth knowing if 
 
 Coverage spanned OpenAI, Anthropic, Google, xAI, Qwen, Moonshot, MiniMax, Z-AI, Mistral, Meta, StepFun, and Gemma model families.
 
-## Why only OpenRouter was flipped
+## Clearing one more provider
 
-The quirk is per provider type, and a model family says nothing about the provider type that reaches it. Testing `x-ai/grok-4.5` **through OpenRouter** exercises OpenRouter's endpoint and the OpenRouter provider package. The `x-ai` provider type goes direct through `@ai-sdk/xai`, a different converter against a different API, and remains untested.
-
-`supportsMultipartToolResults` is therefore true for `anthropic`, `chatgpt-account`, `claude-account`, `google`, `openai`, `openrouter`, and the app's own provider type, which is served by OpenRouter and inherits its capabilities. Every other type still splits.
+The quirk is per provider type, and a model family says nothing about the provider type that reaches it: testing a Grok model through OpenRouter exercises OpenRouter's endpoint and the OpenRouter provider package, never `@ai-sdk/xai`.
 
 Clearing another one means the same two checks: read that provider package's tool-result converter to confirm it preserves content parts, then send the shape to real models on that provider and confirm the API accepts it, parallel tool calls included.
 
+`x-ai` and `grok-account` were cleared that way. `@ai-sdk/xai` 5 answers a bare `sdk(modelId)` with the Responses API, whose converter maps an image in a tool result to `input_image`. Live on a Grok account, `grok-4.7`, `grok-4.5` and `grok-4.20-0309-non-reasoning` each described a picture in a tool result, a picture beside a parallel call's text, and two pictures from two parallel calls without mixing them up. A broken PNG is refused with `{"code":"invalid_image"}`, which the recovery in `refused-media.ts` reads. The same converter drops a PDF from a tool result without a word, so neither type is given `inputFile`. A PDF reaches every model as its text and its pages' pictures (`pdf-pages/read-pdf.ts`), which that converter keeps.
+
+OpenCode's endpoints other than chat completions are OpenAI's, Anthropic's and Google's own APIs through their own packages, so its models follow the endpoint. That is read from the code and those packages' converters, not from a live OpenCode call.
+
 ## What the other likely providers do
 
-The first check has been run on the types most likely to be used. It settles four of them on its own, because a converter that discards content parts cannot be rescued by anything downstream.
+The first check has been run on the types most likely to be used. It settles three of them on its own, because a converter that discards content parts cannot be rescued by anything downstream.
 
 | Provider type | Package                                  | Tool result carrying media becomes          |
 | ------------- | ---------------------------------------- | ------------------------------------------- |
 | `cerebras`    | `@ai-sdk/openai-compatible`, via wrapper | `JSON.stringify` of the whole content array |
 | `together`    | `@ai-sdk/openai-compatible`, via wrapper | same                                        |
 | `z-ai`        | `@ai-sdk/openai-compatible`, by fallback | same                                        |
-| `x-ai`        | `@ai-sdk/xai`, chat path                 | same                                        |
 | `vercel`      | `@ai-sdk/gateway`                        | converted server-side, not locally          |
 
 `JSON.stringify` is worse than the split, not merely different: it puts the base64 payload into the transcript as prose, so the image's bytes are spent as text tokens, the model learns nothing from them, and the result is saved and replayed on every later turn.
@@ -78,12 +80,9 @@ Providers not examined here still split, which is the safe default. `openai-comp
 
 ### Whether a newer package would change any of that
 
-Mostly no, and the exception is not reachable by upgrading alone. `@ai-sdk/provider` 3.x is the AI SDK v6 line this repo is on; 4.x is v7.
+`@ai-sdk/openai-compatible` 3.0.105 has an opt-in, `supportsMultiPartToolContent`, that sends the parts as they are. It is off here: chat completions servers disagree on whether a tool message may hold an image, and a server that refuses one fails the whole request. opencode, pi, cline and goose all move the picture to a following user message on chat completions too.
 
-- **`@ai-sdk/openai-compatible` is not a version problem.** The `JSON.stringify` branch is identical in the version pinned here, in the highest v6-compatible release, and in the current v7 release. The package exposes only a chat surface, with no responses path to carry structured output, so `cerebras`, `together`, `z-ai`, and every user-configured endpoint stay incapable no matter what is installed.
-- **`@ai-sdk/xai` is a version problem with a catch.** Its responses path gained real handling within the v6 line, mapping `image-data` and `image-url` to `input_image`. Its chat path still stringifies, in every release including the current v7 one. Models are created with a bare `sdk(modelId)` call in [fetch-ai-sdk-model.ts](../../packages/ai-gateway/src/lib/fetch-ai-sdk-model.ts), which resolves to chat on the v6 line, so bumping the package changes nothing on its own. On the v7 line that bare call defaults to responses instead, so the AI SDK v7 upgrade would land xAI on the working path as a side effect. Re-test it then rather than reaching for `sdk.responses` early, which swaps the whole API surface for one fix.
-- **`@ai-sdk/gateway` is unaffected either way**, since it forwards the prompt and converts nothing locally.
-- **The OpenRouter provider is already at its v6 ceiling**, so there is no headroom left to take there.
+`@ai-sdk/gateway` forwards the prompt and converts nothing locally.
 
 ## The capability filter has to come first
 

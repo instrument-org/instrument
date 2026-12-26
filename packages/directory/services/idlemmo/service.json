@@ -1,0 +1,18 @@
+{
+  "slug": "idlemmo",
+  "name": "IdleMMO",
+  "tagline": "A role-playing game that runs on its own.",
+  "benefit": "check your character and skills",
+  "description": "IdleMMO is an idle online role-playing game where characters keep training skills and fighting while the player is away. Reached on the web: the user signs in to idle-mmo.com in Instrument's browser.",
+  "domain": "idle-mmo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://web.idle-mmo.com",
+  "category": "games",
+  "tier": "listed",
+  "examples": [
+    "What is my character doing?",
+    "Which skill is closest to leveling up?",
+    "What should I craft next?"
+  ]
+}

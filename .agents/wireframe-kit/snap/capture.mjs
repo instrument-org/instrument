@@ -217,6 +217,28 @@ const cmdkGroups = async (/** @type {any} */ h) => {
   await wait(600);
 };
 
+/** cmdkGroups with the sidebar hidden, brought back before the groups are put away. */
+const groupsNoSidebar = async (/** @type {any} */ h) => {
+  h.after(async () => {
+    await h.app.eval(`document.querySelector('button[aria-label="Show the sidebar"]')?.click()`);
+    await wait(600);
+  });
+  await cmdkGroups(h);
+  await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
+  await wait(600);
+};
+
+/** groupsNoSidebar with All Tabs up, put away first. */
+const allTabs = async (/** @type {any} */ h) => {
+  h.after(async () => {
+    if (await h.app.eval(`!!document.querySelector('[role="dialog"]')`)) await h.app.words.press("Shift+Meta+a");
+    await wait(400);
+  });
+  await groupsNoSidebar(h);
+  await h.app.words.press("Shift+Meta+a");
+  await wait(900);
+};
+
 /** Names the group up through its sidebar row's Name Tab Group, as a person does. */
 const nameUpGroup = async (/** @type {any} */ h, /** @type {string} */ name) => {
   await h.app.click({ selector: 'nav[aria-label="Tab groups"] [data-group-row][data-up]' }, "group row", { button: "right" });
@@ -315,12 +337,14 @@ export const STATES = {
     run: async (h) => h.go("/apps", 1400),
   },
   feedback: {
-    about: "Send feedback open over the pricing chat, from the chat head's Feedback: topic chips, the note, Add images, what's sent with it.",
+    about: "Send feedback open over the pricing chat, from the chat's menu: topic chips, the note, Add images, what's sent with it.",
     themes: ["light", "dark"],
     run: async (h) => {
       await h.bookmarksBar(false);
       await h.chatAlone(h.chats.pricing);
-      await h.app.words.button("Feedback").click();
+      await h.app.click({ selector: 'button[aria-label="Chat menu"]' }, "chat menu");
+      await wait(300);
+      await h.app.eval(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => e.textContent.trim().startsWith("Send Feedback")).click()`);
       await wait(500);
     },
   },
@@ -615,6 +639,20 @@ export const STATES = {
       await cmdkGroups(h);
       await h.app.words.press("Meta+k");
       await wait(600);
+    },
+  },
+  "all-tabs-no-sidebar": {
+    about: "All Tabs over the open tab groups with the sidebar hidden: the groups as their sidebar rows, the picked one's sides pictured beside them, the keys under them.",
+    themes: ["light", "dark"],
+    run: async (h) => allTabs(h),
+  },
+  "all-tabs-no-match": {
+    about: "all-tabs-no-sidebar with \"notion\" typed, which no open tab has: nothing found.",
+    themes: ["light"],
+    run: async (h) => {
+      await allTabs(h);
+      await h.app.type("notion");
+      await wait(700);
     },
   },
   "cmdk-search": {

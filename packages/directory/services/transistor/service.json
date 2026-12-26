@@ -1,0 +1,32 @@
+{
+  "slug": "transistor",
+  "name": "Transistor",
+  "tagline": "Podcast hosting and statistics.",
+  "benefit": "check your episodes and downloads",
+  "description": "Transistor hosts podcasts: shows, episodes, analytics, subscribers, and websites.",
+  "domain": "transistor.fm",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Transistor MCP server",
+      "endpoint": "https://mcp.transistor.fm/",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://dashboard.transistor.fm",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "How many downloads did my last episode get?",
+    "Which episodes are scheduled?",
+    "Write show notes for this episode"
+  ],
+  "docsUrl": "https://mcp.transistor.fm/"
+}

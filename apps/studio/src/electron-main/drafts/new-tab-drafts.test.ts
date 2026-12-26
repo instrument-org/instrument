@@ -103,6 +103,16 @@ it.each<[string, Partial<Draft>]>([
   expect(lostAfterADay([start(more)])).toEqual([]);
 });
 
+it("throws away a link's words nobody wrote in, though filed in its project and cleared from history", () => {
+  const cleared = (more: Partial<Draft>) => {
+    const made = start({ projectId: "home", ...more });
+    launch().keepNamedIn({ href: `/chats?draft=${ID}` }, [made]);
+    return lostAfterADay([made]);
+  };
+  expect(cleared({ prefilled: "asdf" })).toEqual([ID]);
+  expect(cleared({ prefilled: "as" })).toEqual([]);
+});
+
 it("keeps a draft it did not see started, or one changed elsewhere", () => {
   expect(lostAfterADay([draft()])).toEqual([]);
   start();
@@ -117,7 +127,7 @@ it("compares times to the second, as the file keeps them", () => {
 it("keeps one opened from Drafts, or named in what the person cleared", () => {
   expect(lostAfterADay([start({}, { id: ID, type: "keep" })])).toEqual([]);
   const made = start();
-  launch().keepNamedIn([{ pathname: `/chats?draft=${ID}` }]);
+  launch().keepNamedIn([{ pathname: `/chats?draft=${ID}` }], [draft()]);
   expect(lostAfterADay([made])).toEqual([]);
 });
 

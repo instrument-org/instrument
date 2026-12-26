@@ -59,11 +59,11 @@ export interface ToolFs {
    * name that macOS gives a file a model often retypes another way.
    */
   existing: (resolved: string) => Promise<string>;
-  /** A folder's entries, sorted, each folder marked with a trailing slash. */
+  /** A folder's first entries, sorted, each folder marked with a trailing slash, and how many it has in all. */
   list: (
     resolved: string,
     limit: number,
-  ) => Promise<{ entries: string[]; truncated: boolean }>;
+  ) => Promise<{ entries: string[]; total: number }>;
   /** Names beside a missing path that look like the one asked for. */
   similar: (resolved: string) => Promise<string[]>;
   /**
@@ -208,7 +208,7 @@ export async function toolFs(
           return stat?.isDirectory ? `${name}/` : name;
         }),
       );
-      return { entries, truncated: names.length > limit };
+      return { entries, total: names.length };
     },
     resolve: (typed) => {
       const trimmed = typed.trim();

@@ -1,6 +1,7 @@
+import { shownName, nameOnDisk } from "@instrument-org/shared";
 import { aboutFiles, fileLine } from "@/client/components/toast-leads";
 import { WindowContext } from "@/client/components/window/context";
-import { folderOf, nameOf, segmentsOf } from "@/shared/window/host-path";
+import { folderOf } from "@/shared/window/host-path";
 import { osConventions } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";
@@ -29,7 +30,7 @@ export async function revealInFileManager(hostPath: string) {
   if (error) {
     toast.error(`Couldn’t show it in ${osConventions().inFileManager}`, {
       cause: error,
-      line: nameOf(hostPath),
+      line: shownName(hostPath),
     });
   }
 }
@@ -82,7 +83,7 @@ export async function showSelectedInFolder(
   { isFolder }: { isFolder: boolean },
 ) {
   if (hasFilesView()) {
-    const name = segmentsOf(hostPath).at(-1) ?? hostPath;
+    const name = nameOnDisk(hostPath);
     openTabInWindow?.(
       folderHref(folderOf(hostPath), {
         select: isFolder ? `${name}/` : name,
@@ -97,7 +98,7 @@ export async function showSelectedInFolder(
 function filesHrefOf(hostPath: string, kind: "file" | "folder") {
   return kind === "folder"
     ? folderHref(hostPath)
-    : folderHref(folderOf(hostPath), { select: segmentsOf(hostPath).at(-1) });
+    : folderHref(folderOf(hostPath), { select: nameOnDisk(hostPath) });
 }
 
 /**
@@ -210,9 +211,9 @@ export async function showSkillFolder(name: string) {
 
 /**
  * The words of a file menu's rows that name a part of the system here: the
- * Trash's, Info's, and the row that shows a thing where it is, which is the
- * system's file manager inside Files itself (`inFiles`) and this window's
- * Show in Files elsewhere.
+ * Trash's, Info's, the system's file manager's, and the row that shows a
+ * thing where it is, which is that file manager inside Files itself
+ * (`inFiles`) and this window's Show in Files elsewhere.
  */
 export function fileRowWords({
   inFiles = false,
@@ -220,6 +221,7 @@ export function fileRowWords({
   const os = osConventions();
   return {
     info: os.files.infoLabel,
+    showInFileManager: os.showInFileManager,
     showInFiles: inFiles ? os.showInFileManager : showInFolderLabel(),
     trash: `Move to ${os.trash}`,
   };

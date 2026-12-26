@@ -15,7 +15,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Main port: the host calls main
 
-115 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
+119 rows (`MAIN_ROWS`). A `notice` goes one way through the notice lane, `notices.post`, in the order the host said it; the rest are procedures of their own, a `json` one answering its answer's JSON text. Why each lives in main is `WhyInMain` in `protocol.ts`.
 
 | Row | Kind | Why in main |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.appCredentials.connections.list` | call | main-store |
 | `services.appCredentials.connections.remove` | call | main-store |
 | `services.appCredentials.connections.set` | call | main-store |
-| `services.appCredentials.disconnect` | call | secret |
+| `services.appCredentials.forget` | call | secret |
 | `services.appCredentials.getCredentials` | call | secret |
 | `services.appCredentials.oauth.store.clearClientInformation` | call | secret |
 | `services.appCredentials.oauth.store.clearTokens` | call | secret |
@@ -36,6 +36,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.appCredentials.oauth.store.saveCodeVerifier` | call | secret |
 | `services.appCredentials.oauth.store.saveState` | call | secret |
 | `services.appCredentials.oauth.store.saveTokens` | call | secret |
+| `services.appCredentials.storedFor` | call | secret |
 | `services.browser.capture.frame` | call | electron |
 | `services.browser.capture.hold` | call | electron |
 | `services.browser.capture.printToPDF` | call | electron |
@@ -63,12 +64,14 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.browser.whenTargetDestroyed` | call | electron |
 | `services.browser.zoomOutForAgent` | call | electron |
 | `services.copier.changes` | stream | shared-limit |
+| `services.copier.chatFiles` | stream | shared-limit |
 | `services.copier.chatPutBack` | call | shared-limit |
 | `services.copier.chatTrashed` | call | shared-limit |
 | `services.copier.fetched` | call | shared-limit |
+| `services.copier.heldChats` | stream | shared-limit |
+| `services.copier.judged` | call | shared-limit |
 | `services.copier.look` | call | shared-limit |
 | `services.copier.lookedOnce` | call | shared-limit |
-| `services.copier.ownChatFiles` | stream | shared-limit |
 | `services.copier.ownReady` | call | shared-limit |
 | `services.copier.settled` | call | shared-limit |
 | `services.copier.statuses` | stream | shared-limit |
@@ -131,6 +134,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `services.tabHost.windowCamera.pageShows` | call | electron |
 | `services.telemetry.captureException` | notice | electron |
 | `services.telemetry.reportPlatformRefusal` | notice | secret |
+| `services.telemetry.reportUnseenError` | notice | secret |
 | `services.trash.putBackFromTrash` | call | electron |
 | `services.trash.trashItem` | call | electron |
 | `services.trash.trashItemUndoably` | call | electron |
@@ -191,7 +195,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 
 ## Host port: main calls the workspace
 
-133 procedures only main may call, and the 204 of the window port below.
+140 procedures only main may call, and the 205 of the window port below.
 
 | Procedure | Kind |
 | --- | --- |
@@ -206,6 +210,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.activity.clearActions` | call |
 | `internal.activity.clearOwnActivity` | call |
 | `internal.activity.countOwnActivity` | call |
+| `internal.activity.deletedChats` | call |
 | `internal.activity.memories` | call |
 | `internal.activity.readActions` | call |
 | `internal.activity.readActionsNewestFirst` | call |
@@ -214,23 +219,28 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.activity.removeOwnActivity` | call |
 | `internal.appConnections.checkAppSignIns` | call |
 | `internal.appConnections.completeMcpOAuth` | call |
+| `internal.appConnections.disconnectApp` | call |
+| `internal.appConnections.disconnectWholeApp` | call |
 | `internal.appConnections.forgetAccount` | call |
+| `internal.appConnections.forgetThenPublish` | stream |
 | `internal.appConnections.grokPlanSignedInHere` | call |
 | `internal.appConnections.grokPlanSwitchedOnHere` | call |
 | `internal.appConnections.namedAppAccounts` | call |
-| `internal.appConnections.publishAppSignIns` | call |
 | `internal.appConnections.recordConnection` | call |
-| `internal.appSignIns.appUpdateEnded` | call |
+| `internal.appConnections.recordHostsAnswered` | call |
 | `internal.appSignIns.cancelMcpOAuth` | call |
 | `internal.appSignIns.pendingSignIn` | call |
 | `internal.appStore.appChanged` | call |
 | `internal.appStore.findAppIcon` | call |
 | `internal.appStore.listApps` | call |
 | `internal.appStore.listServicesToSetUp` | call |
+| `internal.appStore.listWays` | call |
 | `internal.appStore.loadApp` | call |
 | `internal.appStore.readConnection` | call |
+| `internal.apps.accountLooks` | call |
 | `internal.apps.addAppToWorkspace` | call |
 | `internal.apps.addServicesToSetUp` | call |
+| `internal.apps.addWay` | call |
 | `internal.apps.appListChanges` | stream |
 | `internal.apps.appSteps` | call |
 | `internal.apps.askMacosForBundledApp` | call |
@@ -239,16 +249,17 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.apps.computersConnectedOn` | call |
 | `internal.apps.connectionsAsMacosSays` | call |
 | `internal.apps.dropServiceToSetUp` | call |
-| `internal.apps.endedAppUpdate` | call |
+| `internal.apps.forgetSharedLook` | call |
+| `internal.apps.keyHosts` | call |
 | `internal.apps.listMcpTools` | call |
 | `internal.apps.nameAppAccount` | call |
-| `internal.apps.pendingAppUpdate` | call |
 | `internal.apps.recordSiteSeen` | call |
 | `internal.apps.removeApp` | call |
 | `internal.apps.removeLocalServer` | call |
 | `internal.apps.renameApp` | call |
 | `internal.apps.runAppTest` | call |
 | `internal.apps.searchAppCatalogByMeaning` | call |
+| `internal.apps.setAccountLook` | call |
 | `internal.apps.setUpAgainIfUnreachable` | call |
 | `internal.apps.setUpFromDirectory` | call |
 | `internal.apps.setUpSite` | call |
@@ -261,6 +272,7 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.chatInfo.chatModelURI` | call |
 | `internal.chatInfo.chatStartedWithApp` | call |
 | `internal.chatInfo.waitInChat` | call |
+| `internal.chats.appUse` | call |
 | `internal.chats.asksRaisedSince` | call |
 | `internal.chats.atWork` | stream |
 | `internal.chats.chatPlaces` | call |
@@ -295,7 +307,6 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `internal.control.quit.stopAgents` | call |
 | `internal.control.quit.stopServices` | call |
 | `internal.control.start.ensurePythonBase` | call |
-| `internal.control.start.linkDarklineIfInstalled` | call |
 | `internal.control.start.linkOfficeIfInstalled` | call |
 | `internal.control.start.prepareBundledSkills` | call |
 | `internal.control.start.startRecordArrivals` | stream |
@@ -355,7 +366,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 
 ## Window ports: a window calls the workspace
 
-204 procedures, served to each window on a port of its own and to main on the host port.
+205 procedures, served to each window on a port of its own and to main on the host port.
 
 | Procedure | Kind |
 | --- | --- |
@@ -453,6 +464,7 @@ What main tells the host one way, in numbered batches through `internal.inbox.po
 | `workspace.decision.available` | call |
 | `workspace.devices.inUseElsewhere` | call |
 | `workspace.devices.live` | stream |
+| `workspace.devices.notices` | stream |
 | `workspace.devices.running` | stream |
 | `workspace.dismissals.live.list` | stream |
 | `workspace.dismissals.set` | call |

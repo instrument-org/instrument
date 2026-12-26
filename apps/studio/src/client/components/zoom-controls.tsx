@@ -163,7 +163,7 @@ export function ZoomLevelItems({
     <>
       {onFit && (
         <DropdownMenuCheckboxItem checked={isFit} onClick={onFit}>
-          Fit width
+          Fit Width
         </DropdownMenuCheckboxItem>
       )}
       {ZOOM_LEVELS.filter((level) => level >= min && level <= max).map(

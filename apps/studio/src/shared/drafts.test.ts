@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest";
 import {
   applyDraftOps,
   type Draft,
+  type DraftOp,
   draftUpdateOf,
   holdsSomething,
+  isUntouched,
   repliesOf,
 } from "./drafts";
 
@@ -18,6 +20,61 @@ const draft = (id: string, more: Partial<Draft> = {}): Draft => ({
   updatedAt: 1,
   words: "",
   ...more,
+});
+
+describe("a draft the app filled in", () => {
+  const link = draft("a", {
+    prefilled: "Add this skill",
+    projectId: "house",
+    words: "Add this skill",
+  });
+  const after = (...ops: DraftOp[]) =>
+    applyDraftOps([link], ops).map(isUntouched);
+
+  it("is untouched as it was made, and once an edit is undone", () => {
+    const words = (text: string): DraftOp => ({
+      at: 2,
+      id: "a",
+      set: { words: text },
+      type: "update",
+    });
+    expect(after()).toEqual([true]);
+    expect(after(words("Add this skill please"))).toEqual([false]);
+    expect(after(words("Add"), words("Add this skill"))).toEqual([true]);
+  });
+
+  it.each<[string, DraftOp[]]>([
+    [
+      "given a file",
+      [
+        {
+          at: 2,
+          id: "a",
+          items: [{ kind: "folder", path: "/b" }],
+          type: "attach",
+        },
+      ],
+    ],
+    [
+      "filed elsewhere",
+      [{ at: 2, id: "a", set: { projectId: "garden" }, type: "update" }],
+    ],
+    [
+      "sent and taken back",
+      [
+        {
+          at: 2,
+          chatId: "2026-10-19-hi-abcd" as ChatId,
+          id: "a",
+          type: "claim",
+          words: "Add this skill",
+        },
+        { id: "a", type: "release" },
+      ],
+    ],
+  ])("is the person's once %s", (_what, ops) => {
+    expect(after(...ops)).toEqual([false]);
+  });
 });
 
 describe("applying ops", () => {

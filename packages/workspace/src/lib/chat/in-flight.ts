@@ -5,6 +5,7 @@ import { type SessionMessagePart } from "../../schemas/session/message-part";
 import { isToolPart } from "../is-tool-part";
 import { ownMessages, type SessionRef } from "./activity";
 import { awakeMs } from "../awake-clock";
+import { inHostedLineSince } from "../hosted-line";
 
 /**
  * Characters per token for the estimate of what a step has written. Rough on
@@ -21,7 +22,11 @@ export async function stepInFlight(
   ref: SessionRef,
   now = new Date(),
 ): Promise<string | undefined> {
-  return stepInFlightIn(await ownMessages(ref), now);
+  return stepInFlightIn(
+    await ownMessages(ref),
+    now,
+    inHostedLineSince(ref.sessionId),
+  );
 }
 
 /**
@@ -39,6 +44,8 @@ export async function stepInFlight(
 export function stepInFlightIn(
   messages: SessionMessage.WithParts[],
   now: Date,
+  /** When the step's request joined the line for the account, still in it. */
+  inLineSince?: Date,
 ): string | undefined {
   const turnStart = messages.findLastIndex(
     (message) => message.role === "user",
@@ -58,8 +65,14 @@ export function stepInFlightIn(
     .map((part) => part.metadata.createdAt.getTime());
   const lastCallAt = callTimes.length > 0 ? Math.max(...callTimes) : undefined;
   const working = `working ${formatSpan(awakeMs(startedAt.getTime(), now.getTime()))}`;
+  const inLine =
+    inLineSince &&
+    `in line for ${formatSpan(awakeMs(inLineSince.getTime(), now.getTime()))} under this account's request limits, not sent to the model yet`;
   const current = steps.at(-1);
   if (!current) {
+    if (inLine) {
+      return `${working} · ${inLine}`;
+    }
     return `${working} · waiting on the model`;
   }
 
@@ -88,6 +101,9 @@ export function stepInFlightIn(
     lastCallAt === undefined
       ? "no tool call this turn"
       : `last tool call ${formatSpan(awakeMs(lastCallAt, now.getTime()))} ago`;
+  if (inLine) {
+    return `${working} · ${lastCall} · ${inLine}`;
+  }
   if (current.metadata.finishedAt) {
     return `${working} · ${lastCall} · between steps`;
   }

@@ -1,0 +1,32 @@
+{
+  "slug": "double",
+  "name": "Double",
+  "tagline": "Month-end close for bookkeepers.",
+  "benefit": "check closes and client questions",
+  "description": "Double, formerly Keeper, is month-end close software for bookkeeping and accounting firms: tasks, file reviews, and client questions.",
+  "domain": "doublehq.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Double MCP server",
+      "endpoint": "https://api.doublehq.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.doublehq.com",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "Which closes are behind?",
+    "Which clients haven’t answered our questions?",
+    "Which transactions need review?"
+  ],
+  "docsUrl": "https://help.doublehq.com/en/articles/14301574-double-s-mcp-server"
+}

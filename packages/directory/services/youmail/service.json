@@ -1,0 +1,18 @@
+{
+  "slug": "youmail",
+  "name": "YouMail",
+  "tagline": "Voicemail and spam call blocking.",
+  "benefit": "read your voicemails and block spam calls",
+  "description": "YouMail replaces a phone’s voicemail and blocks spam calls, with voicemail transcripts, custom greetings, and extra phone numbers. Reached on the web: the user signs in to youmail.com in Instrument's browser.",
+  "domain": "youmail.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.youmail.com",
+  "category": "mail",
+  "tier": "listed",
+  "examples": [
+    "Do I have any new voicemails?",
+    "Which calls were blocked this week?",
+    "Look up this number"
+  ]
+}

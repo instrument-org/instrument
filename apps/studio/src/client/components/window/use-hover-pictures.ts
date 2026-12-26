@@ -1,6 +1,7 @@
 import { coveringOverlayCountAtom } from "@/client/atoms/guest-coverage";
 import { isShownPageBlank, onShownPageLoaded } from "@/client/lib/browser-pool";
 import { isPointerHeld } from "@/client/lib/page-pointer";
+import { railSlides } from "@/client/lib/page-width-hold";
 import { rpcClient } from "@/client/rpc/client";
 import { safe } from "@orpc/client";
 import { useStore } from "jotai";
@@ -67,7 +68,9 @@ interface Up {
  * instead, so one is kept only when what is up never changed between asking
  * for it and getting it, and none is taken of what has only just come up.
  * Nothing is taken while something stands over the group, or while a page in
- * it has yet to draw its first page, which keeps the picture it had. The
+ * it has yet to draw its first page, which keeps the picture it had. One a
+ * rail slid during, which a chord's own modifier can ask for, shows the page
+ * partway across its place, so it is dropped and taken again. The
  * pictures other windows took, and those of an earlier run, are read in as
  * the pointer arrives, so a card has its picture at once.
  */
@@ -97,6 +100,7 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
       store.get(coveringOverlayCountAtom) > 0 ||
       isPointerHeld("tab-held") ||
       isShownPageBlank() ||
+      railSlides().isSliding ||
       document.querySelector(OVER)
     ) {
       return false;
@@ -107,10 +111,15 @@ function watchForPictures(store: ReturnType<typeof useStore>) {
       return false;
     }
     const before = changes;
+    const slidesBefore = railSlides().begun;
     isTaking = true;
     void safe(rpcClient.tabPictures.take.call({ parts })).then(
       async ({ data: id }) => {
         isTaking = false;
+        if (railSlides().begun !== slidesBefore) {
+          soon(SETTLE_MS, RETRIES);
+          return;
+        }
         // Something that came over the group while the frame was on its way,
         // such as a hover card opening, may be in it.
         if (

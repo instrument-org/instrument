@@ -188,7 +188,7 @@ export function NoteWithAttachments({
                 }}
               >
                 <MonitorIcon />
-                Screenshot of the app
+                Screenshot of the App
               </DropdownMenuItem>
               <DropdownMenuItem disabled={!canAdd} onSelect={onAddImages}>
                 <ImageIcon />

@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.atmosenergy.com/accountcenter/images/mobile/touch-icon-ipad-retina.png",
+  "license": "trademark",
+  "look": {
+    "digest": "a1ac266ea484339845e0967d1e5c68126674ff528989ac9b565ec05b808b84fe",
+    "ink": {
+      "height": 1,
+      "light": 0.919,
+      "solidity": 0.978,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -6,7 +6,7 @@ import {
   DocumentChangedError,
   StoreId,
 } from "@instrument-org/workspace/electron";
-import { type WebContents } from "electron";
+import { type HandlerDetails, type WebContents } from "electron";
 import { EventEmitter } from "node:events";
 import os from "node:os";
 import path from "node:path";
@@ -213,6 +213,7 @@ describe("getBrowserViewManager", () => {
       } = {},
     ) => {
       const close = vi.fn();
+      const getAllEntries = vi.fn(() => entries);
       const restore = vi.fn(() => Promise.resolve());
       // Each command the guest's debugger is sent, and each restore, in turn.
       const calls: string[] = [];
@@ -268,7 +269,8 @@ describe("getBrowserViewManager", () => {
             canGoBack: () => index > 0,
             canGoForward: () => index < entries.length - 1,
             getActiveIndex: () => index,
-            getAllEntries: () => entries,
+            getAllEntries,
+            getEntryAtIndex: (at: number) => entries[at] ?? null,
             length: () => entries.length,
             restore,
           },
@@ -285,6 +287,7 @@ describe("getBrowserViewManager", () => {
         calls,
         close,
         debugger: debuggerOfGuest,
+        getAllEntries,
         guest,
         params,
         restore,
@@ -514,15 +517,32 @@ describe("getBrowserViewManager", () => {
         expect(putBackIn(sendCommand, "https://c.example")).toEqual([]);
       });
 
+      const launch = async (hostId: number) => {
+        vi.resetModules();
+        const { getBrowserViewManager: managerOf } = await import("./manager");
+        const host = Object.assign(new EventEmitter(), { id: hostId });
+        managerOf().bindHost(host as unknown as WebContents);
+        return { host, manager: managerOf() };
+      };
+
+      it("is kept while the page is up without reading its whole history", async () => {
+        const { host, manager } = await launch(341);
+        const targetId = browserTargetOf(StoreId.newTabId());
+        void manager.browser
+          .createTarget(targetId, partition, { webContentsId: 341 })
+          .catch(() => undefined);
+        const { getAllEntries } = attachGuest(host, targetId, 3410, {
+          ...atB,
+          sessionStorage: TOKENS,
+        });
+        // Past the write its coming up asks for.
+        await vi.advanceTimersByTimeAsync(SESSION_STORAGE_READ_MS);
+        getAllEntries.mockClear();
+        await vi.advanceTimersByTimeAsync(3 * SESSION_STORAGE_READ_MS);
+        expect(getAllEntries).not.toHaveBeenCalled();
+      });
+
       it("comes back with a tab on the next launch", async () => {
-        const launch = async (hostId: number) => {
-          vi.resetModules();
-          const { getBrowserViewManager: managerOf } =
-            await import("./manager");
-          const host = Object.assign(new EventEmitter(), { id: hostId });
-          managerOf().bindHost(host as unknown as WebContents);
-          return { host, manager: managerOf() };
-        };
         const before = await launch(711);
         const targetId = browserTargetOf(StoreId.newTabId());
         void before.manager.browser
@@ -773,6 +793,87 @@ describe("getBrowserViewManager", () => {
         { type: "mouseWheel" },
       );
       expect(notePersonUsedTab).toHaveBeenCalledTimes(2);
+    });
+
+    it("opens an agent's tab behind, under an id, only where its page can't go there itself", async () => {
+      const host = Object.assign(hostWith(1256), {
+        isDestroyed: () => true,
+        isFocused: () => false,
+      });
+      const { browser } = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void browser
+        .createTarget(targetId, partition, { webContentsId: 1256 })
+        .catch(() => undefined);
+      const { guest } = attachGuest(host, targetId, 12560);
+      guests.track(guest as unknown as WebContents, "webview");
+      void browser
+        .sendCommand(targetId, "DOM.focus", {})
+        .catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(100);
+      const [openFromPage] = guest.setWindowOpenHandler.mock.calls[0] ?? [];
+      const opened = (overrides: Partial<HandlerDetails>) => {
+        vi.mocked(publisher.publish).mockClear();
+        openFromPage({
+          disposition: "foreground-tab",
+          features: "",
+          frameName: "",
+          ...overrides,
+        });
+        return vi
+          .mocked(publisher.publish)
+          .mock.calls.filter(([event]) => event === "browser.open-in-new-tab")
+          .map(([, sent]) => sent);
+      };
+
+      expect(opened({ url: "https://example.com/report" })).toEqual([]);
+      for (const overrides of [
+        { url: "blob:https://example.com/1f2e" },
+        {
+          disposition: "new-window" as const,
+          features: "noopener,width=600,height=400",
+          url: "https://example.com/share",
+        },
+      ]) {
+        expect(opened(overrides)).toEqual([
+          {
+            background: true,
+            byAgent: true,
+            tabId: expect.any(String),
+            targetId,
+            url: overrides.url,
+          },
+        ]);
+      }
+    });
+
+    it("leaves the keyboard in a page the person comes to while an agent works in it", async () => {
+      const host = Object.assign(hostWith(1261), {
+        isDestroyed: () => false,
+        isFocused: () => true,
+      });
+      const manager = getBrowserViewManager();
+      const targetId = browserTargetOf(StoreId.newTabId());
+      void manager.browser
+        .createTarget(targetId, partition, { webContentsId: 1261 })
+        .catch(() => undefined);
+      attachGuest(host, targetId, 12610);
+      manager.setHostFocus();
+      const asksForKeyboardBack = async (byPerson: boolean) => {
+        void manager.browser
+          .sendCommand(targetId, "DOM.focus", {})
+          .catch(() => undefined);
+        await vi.advanceTimersByTimeAsync(100);
+        vi.mocked(publisher.publish).mockClear();
+        manager.setGuestFocus(targetId, true, { byPerson });
+        await vi.advanceTimersByTimeAsync(3000);
+        return vi
+          .mocked(publisher.publish)
+          .mock.calls.some(([event]) => event === "browser.restore-host-focus");
+      };
+
+      await expect(asksForKeyboardBack(false)).resolves.toBe(true);
+      await expect(asksForKeyboardBack(true)).resolves.toBe(false);
     });
 
     it("asks to leave only in a page a window shows, not one out of sight", async () => {

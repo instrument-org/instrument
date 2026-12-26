@@ -1,0 +1,18 @@
+{
+  "slug": "aircall",
+  "name": "Aircall",
+  "tagline": "Phone system for sales and support teams.",
+  "benefit": "check your team’s calls and voicemails",
+  "description": "Aircall is a cloud phone system for sales and support teams: calls, voicemails, recordings, tags, and call analytics. Reached on the web: the user signs in to aircall.io in Instrument's browser.",
+  "domain": "aircall.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.aircall.io",
+  "category": "mail",
+  "tier": "listed",
+  "examples": [
+    "Which calls did we miss today?",
+    "How many calls did each person take this week?",
+    "Which voicemails need a reply?"
+  ]
+}

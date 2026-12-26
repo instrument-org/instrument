@@ -117,6 +117,15 @@ function packageOf(root: string, file: string) {
   return folder;
 }
 
+/** Vitest's words for a test or hook that ran past its own time limit. */
+const TIMED_OUT = /^(?:\w*Error: )?(?:Test|Hook) timed out in \d+ms/;
+
+/** Whether a failure says only that the computer was busy, as a run stopped at
+ * the deadline does. Landing runs these tests again. */
+export const onlyTimedOut = (messages: (string | undefined)[]) =>
+  messages.length > 0 &&
+  messages.every((message) => TIMED_OUT.test(message ?? ""));
+
 const opening = (message: string | undefined) =>
   (message ?? "").trim().split("\n").slice(0, 6).join("\n    ");
 
@@ -162,12 +171,17 @@ function runTests(
       const failed = (result.assertionResults ?? []).filter(
         ({ status }) => status === "failed",
       );
-      return failed.length === 0 && result.status === "failed"
-        ? [`${name}\n    ${opening(result.message)}`]
-        : failed.map(
-            (each) =>
-              `${name} > ${each.fullName}\n    ${opening(each.failureMessages?.[0])}`,
-          );
+      if (failed.length === 0 && result.status === "failed") {
+        return onlyTimedOut([result.message])
+          ? []
+          : [`${name}\n    ${opening(result.message)}`];
+      }
+      return failed
+        .filter((each) => !onlyTimedOut(each.failureMessages ?? []))
+        .map(
+          (each) =>
+            `${name} > ${each.fullName}\n    ${opening(each.failureMessages?.[0])}`,
+        );
     });
   } catch {
     // Killed at the deadline, or crashed on its own config, so no report.

@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://www.piedmontng.com/android-chrome-192x192.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.844,
+      "light": 0.612,
+      "solidity": 0.412,
+      "width": 0.844,
+      "x": 0.078,
+      "y": 0.078
+    },
+    "digest": "a345aa6ad38e557b97407ecf272f3c2449d689e6db9796dc6076e76ebe87a405",
+    "ink": {
+      "height": 1,
+      "light": 0.904,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

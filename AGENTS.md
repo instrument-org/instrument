@@ -69,9 +69,10 @@ Then, for the words themselves:
 - **Sign in**, **sign out**, **signed in**: to an Instrument account and to an app or site. Never "log in", "log out" or "login". Logging in to the computer itself keeps the system's words ("runs every time you log in").
 - **Your Instrument folder**, in full every time. Never "your folder" or "a folder you own" where the Instrument folder is meant.
 - **Instrument** does things in a chat. Never "the agent".
+- **Restore**, **restored**: bringing back something deleted, removed or changed, where the button isn't **Undo**. Never "put back", except when naming Finder's own command.
 - **Chat**, **task**, **project**, **tab group**, **default model**, **history** ("Save history", "History is turned off."). Never "prompt", "main model" or "background task".
 
-When a person corrects a name, add it here in the same change.
+When a person corrects a name, add it here in the same change. One that is wrong wherever a person reads it goes in `SETTLED_TERMS` (`apps/studio/oxlint-rules.ts`) too, which lint refuses.
 
 ### Words a person gives you
 
@@ -221,6 +222,8 @@ A test earns its place by the break it catches, so before keeping one you write:
 Before giving a flaking test more time (a longer timeout, a `vi.waitFor`), read the code it drives and settle whether the state it failed on is a slow one or a different ordering. A different ordering that the product accepts gets an assertion that holds in every ordering; one it doesn't is a bug in the code, not the test.
 
 - Run one file, a directory, or a whole package **from the repo root**, with the package-relative path: `pnpm --filter @instrument-org/workspace exec vitest run [src/path/to/file.test.ts]` (`@instrument-org/studio` for `apps/studio`).
+- A run of more than one test file waits for one of three test turns every checkout on the computer shares (`scripts/test-turn.ts`), so `waiting for a tests slot` is a line, not a hang: leave it, and don't start it again.
+- A run gets a temp folder of its own, deleted when it ends (`scripts/test-temp-folder.ts`). `TEST_KEEP_TEMP=1` keeps what its tests leave, in the shared temp folder.
 - Never `cd packages/<name> && …`: the shell keeps its working directory, so the next one fails. Where a command has to run inside a package, `cd` to its absolute path.
 - Prefer `toMatchInlineSnapshot` so expected output stays visible in the test file. Generate it empty and let the run fill it in.
 - Use `it.each` for repetitive cases.
@@ -246,7 +249,6 @@ Durable, versioned docs are the system of record; prefer them over chat/history.
 - `docs/follow-ups/`: checks we owe later, each with the signal to look for and a date to look. A change that ships logging, a counter or a cap to learn from later adds one in the same commit. When working in an area, check its index for a follow-up past its date.
 - `docs/principles/`: the standing rules behind many decisions. Before raising a product or design question, check here; if one answers it, cite it and go.
 - `docs/decisions/` — why we chose one approach over another, dated. One file per decision.
-- `docs/changes/`: dated, screenshot-backed summaries of user-facing changes for design follow-up and possible changelog input.
 - `docs/reviews/`: code reviews, the range each read and what came of each finding. Read before reviewing; a fix for a finding carries a `Review:` trailer.
 
 ## Additional guidance

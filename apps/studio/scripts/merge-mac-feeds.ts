@@ -16,7 +16,8 @@
  * among them, which Intel installs from before the shared feed are pinned
  * to), stay at the last build those can install. Fails when a channel has one
  * leg's manifest and not the other's, the legs' versions differ, or a file a
- * feed names is missing, so the publish job uploads no feed at all.
+ * feed names is missing or isn't the one its hash describes, which every app
+ * would download and refuse, so the publish job uploads no feed at all.
  *
  * Dependency-free so the publish job runs it with Node alone: it reads YAML
  * through `yq`, which the Ubuntu runner image carries, and writes JSON, which
@@ -24,6 +25,7 @@
  * unquoted `releaseDate` would come back as a Date).
  */
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -120,6 +122,18 @@ export function mergeMacFeedFiles(
   return { feeds, files: [...files] };
 }
 
+/** The files in `dir` that `feed` lists with the hash of other bytes. */
+export function filesUnlikeFeed(dir: string, feed: Feed): string[] {
+  return feed.files
+    .filter(
+      ({ sha512, url }) =>
+        createHash("sha512")
+          .update(readFileSync(path.join(dir, url)))
+          .digest("base64") !== sha512,
+    )
+    .map(({ url }) => url);
+}
+
 function parseWithYq(text: string): Feed {
   const feed = JSON.parse(
     execFileSync("yq", ["-p=yaml", "-o=json", "-"], {
@@ -151,6 +165,14 @@ if (
   if (missing.length > 0) {
     throw new Error(
       `The Mac feeds name files no leg uploaded: ${missing.join(", ")}`,
+    );
+  }
+  const wrong = perArch.flatMap((name) =>
+    filesUnlikeFeed(dir, parseWithYq(texts[name] ?? "")),
+  );
+  if (wrong.length > 0) {
+    throw new Error(
+      `The Mac feeds give the wrong hash for: ${[...new Set(wrong)].join(", ")}`,
     );
   }
   const folder = path.join(dir, MAC_FEED_FOLDER);

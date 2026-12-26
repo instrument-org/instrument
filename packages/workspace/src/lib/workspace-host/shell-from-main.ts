@@ -65,7 +65,9 @@ function shellFromMain(
   const events = new EventEmitter();
   const held: ToWorker[] = [];
   let port: SupportedMessagePort | undefined;
+  let pid: number | undefined;
   let ended = false;
+  let isTerminated = false;
   const end = (event: "error" | "exit", value: Error | number) => {
     if (ended) {
       return;
@@ -77,7 +79,8 @@ function shellFromMain(
     }
   };
   startShell(main, run).then(
-    ({ pid, port: granted }) => {
+    ({ pid: startedPid, port: granted }) => {
+      pid = startedPid;
       port = granted;
       onMessagePortMessage(granted, (message: FromWorker) => {
         events.emit("message", message);
@@ -86,9 +89,12 @@ function shellFromMain(
       for (const message of held.splice(0)) {
         postMessagePortMessage(granted, message);
       }
+      if (isTerminated) {
+        kill(startedPid);
+      }
       // Main forked it, so main hears its exit, and fails this only where
       // the link to main has gone, with the shell out of reach too.
-      main.shell.exited({ pid }).then(
+      main.shell.exited({ pid: startedPid }).then(
         ({ code }) => {
           end("exit", code);
         },
@@ -121,6 +127,14 @@ function shellFromMain(
     },
     // The host's process lives as long as main keeps it, whatever runs here.
     ref: () => undefined,
+    // By its pid, as a stuck shell reads nothing it is sent. Main hears it
+    // exit as it hears any other.
+    terminate: () => {
+      isTerminated = true;
+      if (pid !== undefined && !ended) {
+        kill(pid);
+      }
+    },
     unref: () => undefined,
   };
 }
@@ -149,6 +163,15 @@ function startShell(
   });
   lastStart = started.catch(() => undefined);
   return started;
+}
+
+/** Ends a process at once, however stuck: a shell takes no notice of SIGTERM. */
+function kill(pid: number): void {
+  try {
+    process.kill(pid, "SIGKILL");
+  } catch {
+    // Already gone.
+  }
 }
 
 /** Electron's `MessagePortMain` and Node's `MessagePort` hold their messages until started. */

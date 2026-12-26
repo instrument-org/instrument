@@ -74,7 +74,7 @@ beforeAll(async () => {
   await fs.writeFile(path.join(chatRoot, "binary.bin"), BINARY);
   await fs.writeFile(
     path.join(chatRoot, "secret.txt"),
-    "password=hunter2\nhttps://user:token@example.com\n",
+    "https://sam:hunter2@example.com\nuser\n",
   );
   chatId = createMockChatConfigForDir(ChatDirSchema.parse(chatRoot));
   const { uutilsDir: _, ...config } = getWorkspaceConfig();
@@ -171,11 +171,11 @@ describe("a native program's stdout shown as the shell's output", () => {
   ])("writes credentials to a file as they are: %s", async (_, command) => {
     await fs.writeFile(
       path.join(chatRoot, "secret.js"),
-      'console.log("password=hunter2")',
+      'console.log("https://sam:hunter2@example.com")',
     );
     const result = await run(command);
     expect(result.exitCode).toBe(0);
-    expect((await read("out.txt")).toString()).toContain("password=hunter2");
+    expect((await read("out.txt")).toString()).toContain("sam:hunter2@");
     expect(result.stdout).not.toContain("hunter2");
   });
 

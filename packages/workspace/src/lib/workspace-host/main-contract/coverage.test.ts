@@ -235,6 +235,7 @@ function hostConfigOverPort(reached: Set<string>) {
  */
 const ARGUMENTS: Partial<Record<keyof typeof CROSSINGS, unknown[]>> = {
   "hostedLimiter.acquire": [{ key: "" }],
+  reportUnseenError: ["error", {}],
   "storedDefaultModel.save": ["model", {}],
   "tablessPages.keep": [{ chatId: "chat", tabId: StoreId.newTabId() }],
 };
@@ -342,7 +343,8 @@ function sourceFiles(dir: string): string[] {
 
 describe("what main and the host serve each other", () => {
   // Fails, naming each, until every stub left for later work is filled.
-  it("has no row left answering not served yet", () => {
+  // Reads every source file of both packages, seconds on a busy disk.
+  it("has no row left answering not served yet", { timeout: 60_000 }, () => {
     const stubs = [
       path.join(REPO_ROOT, "packages/workspace/src"),
       path.join(REPO_ROOT, "apps/studio/src"),

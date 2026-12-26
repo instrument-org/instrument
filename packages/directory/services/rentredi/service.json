@@ -1,0 +1,18 @@
+{
+  "slug": "rentredi",
+  "name": "RentRedi",
+  "tagline": "Rent collection for landlords.",
+  "benefit": "check rent payments and repairs",
+  "description": "RentRedi helps landlords collect rent, screen tenants, and track maintenance. Reached on the web: the user signs in to rentredi.com in Instrument's browser.",
+  "domain": "rentredi.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.rentredi.com",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "Who hasn’t paid rent?",
+    "Which repair requests are open?",
+    "Which leases end soon?"
+  ]
+}

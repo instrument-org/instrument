@@ -1,0 +1,19 @@
+{
+  "slug": "teal",
+  "name": "Teal",
+  "tagline": "Job tracker and résumé builder.",
+  "benefit": "check your job applications",
+  "description": "Teal is a job search tool: a tracker for saved jobs and applications, and a builder for tailored résumés. Reached on the web: the user signs in to tealhq.com in Instrument's browser.",
+  "domain": "tealhq.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.tealhq.com",
+  "signIn": "https://app.tealhq.com/sign-in",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which jobs should I follow up on?",
+    "Compare my résumé to this job",
+    "Which applications are still open?"
+  ]
+}

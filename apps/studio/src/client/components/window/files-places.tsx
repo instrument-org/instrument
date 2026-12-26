@@ -1,6 +1,6 @@
+import { shownName } from "@instrument-org/shared";
 import { rpcClient } from "@/client/rpc/client";
 import { NO_FAVORITE_CHANGES, favoritePlaces } from "@/shared/favorite-places";
-import { folderNameFromPath } from "@instrument-org/shared";
 import { useQuery } from "@tanstack/react-query";
 import { unique } from "radashi";
 import { type ReactNode } from "react";
@@ -38,7 +38,7 @@ export function useFilesPlaces(): {
       (place) => place !== instrumentPlace,
     ),
     preferences.data?.favoriteChanges ?? NO_FAVORITE_CHANGES,
-    (path) => ({ name: folderNameFromPath(path), path }),
+    (path) => ({ name: shownName(path), path }),
   );
   const toPlace = (place: { name: string; path: string }): Place => ({
     icon: <FolderMark path={place.path} size="large" />,

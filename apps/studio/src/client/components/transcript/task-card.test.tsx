@@ -157,22 +157,24 @@ describe("TaskCardRow for a task sent more work", () => {
     expect(document.body.textContent).toBe("Starting2s");
   });
 
-  it("leaves the check off a first card the chat sent on from mid-step", () => {
-    const glyphsOnFirst = (task: ChildTask) => {
+  it("marks a first card the chat sent on from mid-step as continued below", () => {
+    const isContinued = (task: ChildTask) => {
       renderBoth(task);
-      const count = screen.getByTestId("first").querySelectorAll("svg").length;
-      document.body.innerHTML = "";
-      return count;
+      const mark = within(screen.getByTestId("first")).queryByRole("img", {
+        name: "Continued below",
+      });
+      cleanup();
+      return mark !== null;
     };
     const busy = resumed(true);
     const [first, ...rest] = busy.slices;
     expect({
-      finished: glyphsOnFirst(busy),
-      handedOn: glyphsOnFirst({
+      finished: isContinued(busy),
+      handedOn: isContinued({
         ...busy,
         slices: first ? [{ ...first, handedOn: true }, ...rest] : rest,
       }),
-    }).toStrictEqual({ finished: 1, handedOn: 0 });
+    }).toStrictEqual({ finished: false, handedOn: true });
   });
 });
 

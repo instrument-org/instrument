@@ -1,0 +1,20 @@
+{
+  "slug": "seattle-city-light",
+  "name": "Seattle City Light",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your electric bills and usage",
+  "description": "Seattle City Light is Seattle's electric utility. Its account is on the city's utility site, which also has Seattle Public Utilities' water, sewer, and trash bills. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to myutilities.seattle.gov in Instrument's browser.",
+  "domain": "myutilities.seattle.gov",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myutilities.seattle.gov/eportal/",
+  "signIn": "https://myutilities.seattle.gov/eportal/",
+  "category": "home",
+  "aliases": ["seattle public utilities", "seattle utility services"],
+  "tier": "listed",
+  "examples": [
+    "When is my electric bill due?",
+    "How much electricity did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "source": "site",
+  "url": "https://cdn.buymeacoffee.com/assets/homepage/meta/apple-icon-180x180.png",
+  "license": "trademark",
+  "override": "the App Store icon is its seasonal holiday one",
+  "look": {
+    "digest": "78d5e702ef9e69f700d78cfe289a6b6b614df7a7193b64204c85f8546468b88f",
+    "ink": {
+      "height": 1,
+      "light": 0.853,
+      "solidity": 0.951,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

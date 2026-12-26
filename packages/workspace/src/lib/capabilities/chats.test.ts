@@ -640,6 +640,8 @@ describe("instrument chats history", () => {
 
         porto  2026-09-16  2026-09-16  about porto
           2026-09-16  said: about porto
+
+        This chat is not in the list. Everything said and done in it, what each command printed included, is in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT".
         "
       `);
     expect((await one("instrument chats history tesco basket")).stdout)
@@ -648,19 +650,23 @@ describe("instrument chats history", () => {
 
         groceries  2026-09-16  2026-09-16  Groceries for the week
           2026-09-16  said: about groceries  did: Added oat milk to the Tesco basket
+
+        This chat is not in the list. Everything said and done in it, what each command printed included, is in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT".
         "
       `);
     expect((await one("instrument chats history about lisbon")).stdout)
       .toMatchInlineSnapshot(`
-      "1 chat, newest first (id, began, last active, title, then its turns):
+        "1 chat, newest first (id, began, last active, title, then its turns):
 
-      lisbon  2026-09-16  2026-09-16  Trip to Lisbon
-        2026-09-16  said: about lisbon  did: Booked castle tickets on the Lisbon site
-      "
-    `);
+        lisbon  2026-09-16  2026-09-16  Trip to Lisbon
+          2026-09-16  said: about lisbon  did: Booked castle tickets on the Lisbon site
+
+        This chat is not in the list. Everything said and done in it, what each command printed included, is in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT".
+        "
+      `);
     expect((await one("instrument chats history oat castle")).stdout)
       .toMatchInlineSnapshot(`
-        "No chats match.
+        "No other chats match. This chat is not in the list. Everything said and done in it, what each command printed included, is in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT".
         "
       `);
   });
@@ -674,6 +680,8 @@ describe("instrument chats history", () => {
           2026-09-16  said: about groceries
 
         2 more; --limit lists more.
+
+        This chat is not in the list. Everything said and done in it, what each command printed included, is in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT".
         "
       `);
   });
@@ -709,24 +717,26 @@ describe("instrument chats history", () => {
     }
     expect((await one("instrument chats history bakery")).stdout)
       .toMatchInlineSnapshot(`
-      "1 chat, newest first (id, began, last active, title, then its turns):
+        "1 chat, newest first (id, began, last active, title, then its turns):
 
-      groceries  2026-09-16  2026-09-16  Groceries for the week
-        2026-09-16  said: about groceries  did: Compared bakery prices
-        2026-09-16  said: week 3 list  did: Added week 3 staples to the basket
-        2026-09-16  said: week 4 list  did: Added week 4 staples to the basket
-        2026-09-16  said: week 5 list  did: Added week 5 staples to the basket
-        2026-09-16  said: week 6 list  did: Added week 6 staples to the basket
-        2026-09-16  said: week 7 list  did: Added week 7 staples to the basket
-        2026-09-16  said: week 8 list  did: Added week 8 staples to the basket
-        2026-09-16  said: week 9 list  did: Added week 9 staples to the basket
-        2026-09-16  said: week 10 list  did: Added week 10 staples to the basket
-        2026-09-16  said: week 11 list  did: Added week 11 staples to the basket
-        2026-09-16  said: week 12 list  did: Added week 12 staples to the basket
-        2026-09-16  said: week 13 list  did: Added week 13 staples to the basket
-        (2 more turns)
-      "
-    `);
+        groceries  2026-09-16  2026-09-16  Groceries for the week
+          2026-09-16  said: about groceries  did: Compared bakery prices
+          2026-09-16  said: week 3 list  did: Added week 3 staples to the basket
+          2026-09-16  said: week 4 list  did: Added week 4 staples to the basket
+          2026-09-16  said: week 5 list  did: Added week 5 staples to the basket
+          2026-09-16  said: week 6 list  did: Added week 6 staples to the basket
+          2026-09-16  said: week 7 list  did: Added week 7 staples to the basket
+          2026-09-16  said: week 8 list  did: Added week 8 staples to the basket
+          2026-09-16  said: week 9 list  did: Added week 9 staples to the basket
+          2026-09-16  said: week 10 list  did: Added week 10 staples to the basket
+          2026-09-16  said: week 11 list  did: Added week 11 staples to the basket
+          2026-09-16  said: week 12 list  did: Added week 12 staples to the basket
+          2026-09-16  said: week 13 list  did: Added week 13 staples to the basket
+          (2 more turns)
+
+        This chat is not in the list. Everything said and done in it, what each command printed included, is in "$INSTRUMENT_CHATS/$INSTRUMENT_CHAT".
+        "
+      `);
   });
 
   it("runs in a task's shell too", async () => {
@@ -863,6 +873,7 @@ describe("instrument chats archive and unarchive", () => {
             "notice": {
               "by": "person",
               "wakesChat": true,
+              "wholeChat": true,
             },
           },
         },
@@ -1061,6 +1072,7 @@ describe("instrument chats stop", () => {
             "notice": {
               "by": "person",
               "wakesChat": true,
+              "wholeChat": true,
             },
           },
         },

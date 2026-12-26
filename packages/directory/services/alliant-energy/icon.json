@@ -1,0 +1,24 @@
+{
+  "source": "app-store",
+  "id": 1309147007,
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.75,
+      "light": 0.948,
+      "solidity": 0.461,
+      "width": 0.891,
+      "x": 0.047,
+      "y": 0.125
+    },
+    "digest": "e336f8f201fef12396ec002ff666f3b377d7126b470d4ecaecdb901b6d3ab0c1",
+    "ink": {
+      "height": 1,
+      "light": 0.996,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

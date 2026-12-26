@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://www.avalara.com/etc.clientlibs/avalara/clientlibs/clientlib-ava-26-site/resources/favicons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.609,
+      "light": 0.196,
+      "solidity": 0.393,
+      "width": 0.578,
+      "x": 0.219,
+      "y": 0.188
+    },
+    "digest": "05618411a00c12b618e3aa39340d76b520b4ab459cf69ec4a09fabaa3e804a62",
+    "ink": {
+      "height": 1,
+      "light": 0.922,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

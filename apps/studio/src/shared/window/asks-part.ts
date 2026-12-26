@@ -1,8 +1,8 @@
+import { nameOnDisk } from "@instrument-org/shared";
 import { type DraftAsk } from "@/shared/drafts";
 import { type SessionMessageDataPart } from "@instrument-org/workspace/client";
 
 import { reachablePath } from "./file-tabs";
-import { nameOf } from "./host-path";
 
 /**
  * Asks as the message carries them, each file with the path the agent
@@ -24,7 +24,7 @@ export function asksPart(
         ...(ask.excerpt ? { excerpt: ask.excerpt } : {}),
         file: {
           ...(mount === undefined ? {} : { mount }),
-          name: nameOf(ask.path),
+          name: nameOnDisk(ask.path),
           path: ask.path,
         },
         instruction: ask.instruction.trim(),

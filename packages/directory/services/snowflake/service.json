@@ -1,0 +1,19 @@
+{
+  "slug": "snowflake",
+  "name": "Snowflake",
+  "tagline": "Databases, queries, and query history.",
+  "benefit": "query your data and check past queries",
+  "description": "Snowflake is a cloud data warehouse, used on the web through Snowsight: worksheets that run SQL or Python, databases, and query history. The sign-in page asks for the company's account identifier first. Reached on the web: the user signs in to snowflake.com in Instrument's browser.",
+  "domain": "snowflake.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.snowflake.com",
+  "category": "data",
+  "aliases": ["snowsight"],
+  "tier": "listed",
+  "examples": [
+    "Which of my queries failed today?",
+    "Which of my queries took longest this week?",
+    "What tables can I query?"
+  ]
+}

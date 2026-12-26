@@ -7,6 +7,7 @@ import {
   SerializedErrorSchema,
 } from "@instrument-org/shared/exceptions";
 
+import { type WorkspaceConfig } from "../../../types";
 import { type WorkspaceInput } from "../../workspace";
 import { isRecord } from "../../is-record";
 import { fromCrossingWireError, toCrossingWireError } from "../wire-error";
@@ -25,15 +26,15 @@ function contextAsItCrosses(context: CaptureContext): CaptureContext {
 }
 
 /**
- * Exceptions and the platform's refusals, as the host tells main: notices on
- * the link's one lane. An exception crosses as a `WireError`, so its class,
+ * Exceptions, the errors no one sees and the platform's refusals, as the host
+ * tells main: notices on the link's one lane. An exception crosses as a `WireError`, so its class,
  * own properties and cause chain reach main (`captureFromHost`).
  */
 export function telemetryFromMain({
   client,
 }: FromMain): Pick<
   WorkspaceInput,
-  "captureException" | "reportPlatformRefusal"
+  "captureException" | "reportPlatformRefusal" | "reportUnseenError"
 > {
   const rows = client.telemetry;
   return {
@@ -45,6 +46,12 @@ export function telemetryFromMain({
     },
     reportPlatformRefusal: (...args) => {
       void rows.reportPlatformRefusal(...args);
+    },
+    reportUnseenError: (error, { context, shown }) => {
+      void rows.reportUnseenError(toCrossingWireError(error), {
+        context: context && contextAsItCrosses(context),
+        shown,
+      });
     },
   };
 }
@@ -58,7 +65,23 @@ export function captureFromHost(
   capture: CaptureExceptionFunction,
 ): CaptureExceptionFunction {
   return (error, context) => {
-    const wire = SerializedErrorSchema.safeParse(error);
-    capture(wire.success ? fromCrossingWireError(wire.data) : error, context);
+    capture(asItWasThrown(error), context);
   };
+}
+
+/** Main's `reportUnseenError` for what the host reports, each error rebuilt as `captureFromHost` does. */
+export function reportUnseenFromHost(
+  report: WorkspaceConfig["reportUnseenError"],
+): WorkspaceConfig["reportUnseenError"] {
+  return (
+    report &&
+    ((error, about) => {
+      report(asItWasThrown(error), about);
+    })
+  );
+}
+
+function asItWasThrown(error: unknown): unknown {
+  const wire = SerializedErrorSchema.safeParse(error);
+  return wire.success ? fromCrossingWireError(wire.data) : error;
 }

@@ -146,6 +146,31 @@ describe("providerConfig.create", () => {
   });
 });
 
+describe("providerConfig.create while the list changes", () => {
+  it("keeps a removal made while the new key was being checked", async () => {
+    await saved(key("k1"), key("k2"));
+    mocks.verifyAPIKey.mockImplementation(async () => {
+      await call(
+        providerConfig.remove,
+        { id: AIProviderConfigIdSchema.parse("k1") },
+        { context },
+      );
+      return { ok: true };
+    });
+
+    const { id } = await call(
+      providerConfig.create,
+      { config: { apiKey: "sk-new", displayName: "New", type: "openai" } },
+      { context },
+    );
+
+    expect(sealed()).toEqual([
+      expect.objectContaining({ id: "k2" }),
+      expect.objectContaining({ id }),
+    ]);
+  });
+});
+
 describe("providerConfig.update", () => {
   const work = { ...key("k1"), apiKey: "sk-old", displayName: "Work" };
 

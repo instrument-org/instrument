@@ -37,7 +37,7 @@ import {
 import { matchComposerActions } from "@/client/lib/composer-action-search";
 import { matchSkills, type SkillMatch } from "@/client/lib/skill-search";
 import { pathToQuote } from "@/client/lib/path-text";
-import { cn, commandKeyHeld } from "@/client/lib/utils";
+import { cn, commandKeyHeld, isMacOS } from "@/client/lib/utils";
 import { baseKeymap, splitBlock } from "prosemirror-commands";
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
 import {
@@ -116,6 +116,12 @@ import {
   promptListsPlugin,
   removeListMarker,
 } from "./prompt-editor-lists";
+import {
+  deleteToLineStart,
+  lineKeysPlugin,
+  moveByLine,
+  moveToLineStart,
+} from "./prompt-editor-line-keys";
 import { selectedTokensPlugin } from "./prompt-editor-selected-tokens";
 import {
   dispatchPaste,
@@ -140,7 +146,6 @@ import {
   promptSchema,
   projectOfNode,
   promptTextFromDoc,
-  moveOverQuote,
   quoteOfNode,
   removeQuote,
 } from "./prompt-editor-model";
@@ -155,6 +160,7 @@ import {
 import { PromptLinkBar } from "./prompt-link-bar";
 import { addressToken } from "./prompt-editor-address-token";
 import { withAddresses } from "./prompt-editor-addresses";
+import { chipPunctuationPlugin } from "./prompt-editor-chip-punctuation";
 import { isInCode, promptCodePlugin } from "./prompt-editor-code";
 import { PromptQuote } from "./prompt-quote";
 
@@ -162,20 +168,23 @@ import { PromptQuote } from "./prompt-quote";
 // keys are bound alongside the history plugin.
 // `data-placeholder-at` says where the placeholder shows (`placeholderAt`), and
 // the stylesheet only puts it there.
-const editorAttributes = (placeholder?: string) => (state: EditorState) => ({
-  "aria-label": placeholder ?? "Prompt",
-  "aria-multiline": "true",
-  class:
-    "prompt-editor min-h-12 flex-1 whitespace-pre-wrap short:min-h-6 break-words text-[14px] leading-6 outline-none",
-  ...(placeholder && placeholderAttributes(placeholder, state)),
-  role: "textbox",
-});
+const editorAttributes =
+  (placeholder?: string, prefilled?: readonly string[]) =>
+  (state: EditorState) => ({
+    "aria-label": placeholder ?? "Prompt",
+    "aria-multiline": "true",
+    class:
+      "prompt-editor min-h-12 flex-1 whitespace-pre-wrap short:min-h-6 break-words text-[14px] leading-6 outline-none",
+    ...(placeholder && placeholderAttributes(placeholder, state, prefilled)),
+    role: "textbox",
+  });
 
 function placeholderAttributes(
   placeholder: string,
   state: EditorState,
+  prefilled: readonly string[] | undefined,
 ): Record<string, string> {
-  const at = placeholderAt(state);
+  const at = placeholderAt(state, prefilled);
   return at === undefined
     ? {}
     : {
@@ -186,11 +195,13 @@ function placeholderAttributes(
 
 /**
  * Where the box shows its placeholder: over an empty line, or after the chips
- * of a box holding nothing else (an app's page puts the app's in). Nowhere
+ * the app itself put in the box (`prefilled`), while they are all it has. A
+ * chip the person put in is them writing, so nothing shows after it. Nowhere
  * while someone dictates, whose words show in its place.
  */
 function placeholderAt(
   state: EditorState,
+  prefilled: readonly string[] | undefined,
 ): "after-chips" | "start" | undefined {
   if (dictationKey.getState(state)?.dictating) {
     return undefined;
@@ -199,7 +210,10 @@ function placeholderAt(
   if (state.doc.content.size <= 2) {
     return "start";
   }
-  return holdsOnlyTokens(state.doc) ? "after-chips" : undefined;
+  return holdsOnlyTokens(state.doc) &&
+    prefilled?.includes(promptTextFromDoc(state.doc).trim())
+    ? "after-chips"
+    : undefined;
 }
 
 /** Whether a paste puts in all the box holds: nothing but the selection is in it. */
@@ -233,6 +247,9 @@ function holdsOnlyTokens(doc: ProseMirrorNode): boolean {
   return tokens > 0 && !typed;
 }
 
+/** The height of `scroll-fade-y`'s fade, in layout px. */
+const FADE_PX = 24;
+
 // One for every editor: a plugin keeps no state of its own, and `setValue`
 // finds it to take it out and put it back.
 const undoHistory = history();
@@ -261,9 +278,11 @@ const editorPlugins = () => [
   pathsPlugin(window.electron.process.platform),
   pastedPathsPlugin(),
   promptLinksPlugin(),
+  chipPunctuationPlugin(),
   promptListsPlugin(),
   promptCodePlugin(),
   selectedTokensPlugin(),
+  lineKeysPlugin(),
   undoHistory,
   // A list item's own keys, ahead of the general ones below, each giving way
   // off a list item: Shift-Enter carries the marker on, Backspace just past
@@ -275,9 +294,19 @@ const editorPlugins = () => [
     Tab: indentListItem(1),
   }),
   keymap({
-    ArrowDown: moveOverQuote("down"),
-    ArrowUp: moveOverQuote("up"),
+    ArrowDown: moveByLine("down"),
+    ArrowUp: moveByLine("up"),
     Backspace: deleteQuoteBackward,
+    Home: moveToLineStart({ extend: false }),
+    "Shift-Home": moveToLineStart({ extend: true }),
+    // The Mac's own keys for a line, whose Command is the Windows key
+    // elsewhere.
+    ...(isMacOS() && {
+      "Ctrl-a": moveToLineStart({ extend: false }),
+      "Meta-ArrowLeft": moveToLineStart({ extend: false }),
+      "Meta-Backspace": deleteToLineStart,
+      "Shift-Meta-ArrowLeft": moveToLineStart({ extend: true }),
+    }),
   }),
   keymap({
     Backspace: deleteTokenBackward,
@@ -495,12 +524,36 @@ const applyMenuEntry = (
 // is after it. No wider than the line, so the chip's own `max-w-full` has a
 // width to cut its label at: a link whose site name is long ends in an ellipsis
 // rather than scrolling the box sideways.
+//
+// Its own line is as tall as its font, as the caret beside words is, since
+// the caret beside a chip alone is as tall as the chip's box. And nothing in
+// it can be selected: a caret the browser put among its letters is one the
+// editor has no place for, where typing does nothing.
 const tokenTarget = () => {
   const target = document.createElement("span");
   target.contentEditable = "false";
-  target.className = "inline-block max-w-full";
+  target.className = "inline-block max-w-full leading-[normal] select-none";
   return target;
 };
+
+/** Whether a press in a chip is for something in it that does something: a link, a menu. The rest are the box's, to put its caret by the chip. */
+const isForChipControl = (event: Event) =>
+  event.target instanceof Element && event.target.closest("a, button") !== null;
+
+/** Scrolls the caret's line out from under the fade at the box's edges (`scroll-padding`), before the editor brings it into view at all. */
+function keepClearOfFade(view: EditorView, scroller: HTMLElement) {
+  const zoom = scroller.currentCSSZoom || 1;
+  const box = scroller.getBoundingClientRect();
+  const fade = Math.min(FADE_PX * zoom, box.height / 4);
+  const caret = view.coordsAtPos(view.state.selection.head, 1);
+  const above = box.top + fade - caret.top;
+  const below = caret.bottom - (box.bottom - fade);
+  if (above > 0) {
+    scroller.scrollTop -= above / zoom;
+  } else if (below > 0) {
+    scroller.scrollTop += below / zoom;
+  }
+}
 
 const preventDefault = (event: Event) => {
   event.preventDefault();
@@ -527,6 +580,7 @@ export function PromptEditor({
   onSubmit,
   opensAddresses = false,
   placeholder,
+  prefilled,
   projects = [],
   ref,
   skills,
@@ -579,6 +633,11 @@ export function PromptEditor({
   /** Return can open an address or a path the box holds, as a new tab's box does. */
   opensAddresses?: boolean;
   placeholder?: string;
+  /**
+   * What the app may itself put in the box before the person writes, any one
+   * of these: chips alone here leave the placeholder showing after them.
+   */
+  prefilled?: readonly string[];
   /** The projects an @ can name, each becoming a chip in the words. */
   projects?: ComposerProject[];
   ref?: React.Ref<PromptEditorRef>;
@@ -680,7 +739,7 @@ export function PromptEditor({
     openerRef.current?.(href, newTab);
   };
   const chipIdRef = useRef(0);
-  const initialPropsRef = useRef({ autoFocus, placeholder });
+  const initialPropsRef = useRef({ autoFocus, placeholder, prefilled });
   // Kept current rather than captured, because the view below is not built only
   // once: a hidden `<Activity>` runs every effect's cleanup, so the task page
   // showing its file list destroys this editor and builds it again on the way
@@ -747,7 +806,10 @@ export function PromptEditor({
     const initialProps = initialPropsRef.current;
     const doc = withTokens(promptDocFromText(defaultValueRef.current));
     const view = new EditorView(mount, {
-      attributes: editorAttributes(initialProps.placeholder),
+      attributes: editorAttributes(
+        initialProps.placeholder,
+        initialProps.prefilled,
+      ),
       clipboardTextParser: (text) =>
         Slice.maxOpen(
           withTokens(promptDocFromPastedText(text, currentSkills())).content,
@@ -913,6 +975,23 @@ export function PromptEditor({
         clicked.focus();
         return true;
       },
+      // As on a word: the whole token, for a letter typed to replace.
+      handleDoubleClickOn: (clicked, _pos, node, nodePos, _event, direct) => {
+        if (!direct || !node.isInline || !node.isAtom) {
+          return false;
+        }
+        clicked.dispatch(
+          clicked.state.tr.setSelection(
+            TextSelection.create(
+              clicked.state.doc,
+              nodePos,
+              nodePos + node.nodeSize,
+            ),
+          ),
+        );
+        clicked.focus();
+        return true;
+      },
       handleClick: (clicked, pos, event) => {
         const link = commandKeyHeld(event) && linkAtPos(clicked.state, pos);
         if (!link) {
@@ -921,6 +1000,10 @@ export function PromptEditor({
         event.preventDefault();
         openLink(link.href, true);
         return true;
+      },
+      handleScrollToSelection: (scrolled) => {
+        keepClearOfFade(scrolled, mount);
+        return false;
       },
       handlePaste: (editorView, event) => {
         // What is pasted goes in place of letters written in ahead, never
@@ -1014,7 +1097,7 @@ export function PromptEditor({
             },
             dom: target,
             ignoreMutation: () => true,
-            stopEvent: () => true,
+            stopEvent: isForChipControl,
           };
         },
         project: (node) => {
@@ -1034,7 +1117,7 @@ export function PromptEditor({
             },
             dom: target,
             ignoreMutation: () => true,
-            stopEvent: () => true,
+            stopEvent: isForChipControl,
           };
         },
         pasted: (node, editorView, getPos) => {
@@ -1129,8 +1212,7 @@ export function PromptEditor({
             dom: target,
             // React's writes below `target` are not document edits.
             ignoreMutation: () => true,
-            // The chip is a link with a tooltip; its events are its own.
-            stopEvent: () => true,
+            stopEvent: isForChipControl,
           };
         },
       },
@@ -1246,9 +1328,9 @@ export function PromptEditor({
   // the prop rather than the value captured when the view was constructed.
   useEffect(() => {
     viewRef.current?.setProps({
-      attributes: editorAttributes(placeholder),
+      attributes: editorAttributes(placeholder, prefilled),
     });
-  }, [placeholder]);
+  }, [placeholder, prefilled]);
 
   // Replace the content through a transaction rather than a fresh EditorState,
   // which would also start every plugin's state over.
@@ -1539,6 +1621,9 @@ export function PromptEditor({
             <div
               className={cn(
                 "min-h-0 flex-1 overflow-y-auto scroll-fade-y",
+                // The browser and `keepClearOfFade` bring the caret's line
+                // to rest inside the fade rather than under it.
+                "scroll-py-[min(1.5rem,25%)]",
                 // A quote's card sits 6px past the words on both sides, and
                 // on top as well when it opens the box.
                 "has-data-quote:-mx-1.5 has-data-quote:px-1.5 has-[.ProseMirror>[data-quote]:first-child]:-mt-1.5",

@@ -1,4 +1,5 @@
 import { type ContextBudget } from "../../lib/context-budget";
+import { NOTE_TAG } from "../notes/system-note";
 import { CONTEXT_PRIVATE } from "./context-rollover-notice";
 
 /**
@@ -30,7 +31,7 @@ export function contextBudgetNotice(
 
   if (budget.status === "exhausted") {
     return [
-      "<context-budget>",
+      `<${NOTE_TAG}>`,
       `This task has used all ${budget.usable.toLocaleString("en-US")} tokens of context available to it.`,
       "",
       `Write your handoff notes now, before doing anything else. ${preserve}`,
@@ -38,12 +39,12 @@ export function contextBudgetNotice(
       record,
       "",
       CONTEXT_PRIVATE,
-      "</context-budget>",
+      `</${NOTE_TAG}>`,
     ].join("\n");
   }
 
   return [
-    "<context-budget>",
+    `<${NOTE_TAG}>`,
     `About ${budget.remaining.toLocaleString("en-US")} of ${budget.usable.toLocaleString("en-US")} tokens of context remain for this task.`,
     "",
     `There is still room to work, so finish what you are in the middle of rather than stopping to write notes. ${preserve}`,
@@ -51,6 +52,6 @@ export function contextBudgetNotice(
     `Write your handoff notes before the room runs out. ${record}`,
     "",
     CONTEXT_PRIVATE,
-    "</context-budget>",
+    `</${NOTE_TAG}>`,
   ].join("\n");
 }

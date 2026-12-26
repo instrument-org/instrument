@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { UNDO_LABEL } from "@/client/lib/undo-toast";
 import { openSettings } from "@/client/atoms/settings-modal";
 import { useIsSetupUp } from "@/client/components/setup/use-setup-state";
@@ -199,14 +200,14 @@ function ErrorsPanel({
                   variant="destructive"
                 >
                   <TrashIcon />
-                  Clear all errors
+                  Clear All Errors
                 </DropdownMenuItem>
                 {onViewLog && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onSelect={onViewLog}>
                       <FileTextIcon />
-                      Open diagnostic log
+                      Open Diagnostic Log
                     </DropdownMenuItem>
                   </>
                 )}
@@ -368,7 +369,7 @@ function ErrorDetail({ event, now }: { event: ExceptionEvent; now: number }) {
             {recentBreadcrumbs(event).map((crumb, index) => (
               <div className="flex gap-3 py-0.5" key={index}>
                 <span className="shrink-0 text-muted-foreground">
-                  {new Date(crumb.timestamp).toLocaleTimeString()}
+                  {new Date(crumb.timestamp).toLocaleTimeString(displayLocale)}
                 </span>
                 <span
                   className="min-w-0 truncate text-foreground/80"

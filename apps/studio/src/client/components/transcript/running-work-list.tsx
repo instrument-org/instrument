@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { Button } from "@/client/components/ui/button";
 import { formatElapsed } from "@/client/lib/format-time";
 import { cn } from "@/client/lib/utils";
@@ -15,7 +16,7 @@ import { taskHref } from "../window/tab-location";
 import { TranscriptSurfaceContext } from "./surface";
 import { LiveChatContext } from "./transcript-data";
 
-const CLOCK_TIME = new Intl.DateTimeFormat(undefined, {
+const CLOCK_TIME = new Intl.DateTimeFormat(displayLocale, {
   hour: "numeric",
   minute: "2-digit",
 });
@@ -75,8 +76,8 @@ export function RunningWorkList({
 const ROW =
   "group/run flex h-8 min-w-0 items-center gap-2 rounded-lg px-2 text-sm hover:bg-foreground/5";
 
-/** The clock, and Stop in its place under the pointer or the keyboard's focus. */
-function ClockOrStop({
+/** The clock, and Stop in its place under the pointer or the keyboard's focus of a `group/run` row. */
+export function ClockOrStop({
   clock,
   label,
   onStop,

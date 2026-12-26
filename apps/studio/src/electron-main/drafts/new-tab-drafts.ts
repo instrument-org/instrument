@@ -1,4 +1,4 @@
-import { type Draft, type DraftOpBatch } from "@/shared/drafts";
+import { type Draft, type DraftOpBatch, isUntouched } from "@/shared/drafts";
 import fs from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -82,12 +82,16 @@ export function createNewTabDrafts({
       }
     },
 
-    /** Leaves for good the drafts any of this names, whatever tabs do after. */
-    keepNamedIn(value: unknown) {
+    /** Leaves for good the drafts any of this names, whatever tabs do after, but those nobody wrote in. */
+    keepNamedIn(value: unknown, drafts: Draft[]) {
       // oxlint-disable-next-line typescript/no-unnecessary-condition -- undefined for a value JSON cannot hold
       const text = JSON.stringify(value) ?? "";
       const next = Object.fromEntries(
-        Object.entries(records).filter(([id]) => !text.includes(id)),
+        Object.entries(records).filter(
+          ([id]) =>
+            !text.includes(id) ||
+            drafts.some((draft) => draft.id === id && isUntouched(draft)),
+        ),
       );
       if (Object.keys(next).length < Object.keys(records).length) {
         write(next);
@@ -144,7 +148,8 @@ function isWordsAlone(draft: Draft): boolean {
   return (
     draft.chatId === undefined &&
     draft.send === undefined &&
-    draft.projectId === undefined &&
+    // A link's own project is not one the person picked.
+    (draft.projectId === undefined || isUntouched(draft)) &&
     (draft.attached ?? []).length === 0 &&
     (draft.inFolder ?? []).length === 0 &&
     (draft.context ?? []).length === 0 &&

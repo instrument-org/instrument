@@ -1,0 +1,18 @@
+{
+  "slug": "tock",
+  "name": "Tock",
+  "tagline": "Restaurant and winery reservations.",
+  "benefit": "check reservations for your restaurant",
+  "description": "Tock runs reservations, events, and takeout for restaurants, bars, and wineries. This opens the dashboard for businesses. Reached on the web: the user signs in to exploretock.com in Instrument's browser.",
+  "domain": "exploretock.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.exploretock.com",
+  "category": "food",
+  "tier": "listed",
+  "examples": [
+    "How many guests do we have tonight?",
+    "Which reservations have allergies?",
+    "Which nights still have open tables?"
+  ]
+}

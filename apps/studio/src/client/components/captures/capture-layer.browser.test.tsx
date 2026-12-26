@@ -40,8 +40,8 @@ vi.mock("@/client/components/theme-provider", () => ({
 
 describe("CaptureLayer's corner thumbnail", () => {
   it.each([
-    ["Copy path", "/captures/capture.png"],
-    ["Copy for an agent", "A note for an agent"],
+    ["Copy Path", "/captures/capture.png"],
+    ["Copy for an Agent", "A note for an agent"],
   ])("copies from its menu with %s", async (item, copied) => {
     const writeText = vi
       .spyOn(navigator.clipboard, "writeText")

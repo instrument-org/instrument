@@ -1,0 +1,19 @@
+{
+  "slug": "later",
+  "name": "Later",
+  "tagline": "Social posts, calendar, and analytics.",
+  "benefit": "check your scheduled posts and results",
+  "description": "Schedules a business's or creator's social media posts: a content calendar and analytics. Reached on the web: the user signs in to later.com in Instrument's browser.",
+  "domain": "later.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.later.com",
+  "category": "marketing",
+  "aliases": ["later social"],
+  "tier": "listed",
+  "examples": [
+    "Which posts are scheduled this week?",
+    "Which post did best last month?",
+    "Which days have nothing scheduled?"
+  ]
+}

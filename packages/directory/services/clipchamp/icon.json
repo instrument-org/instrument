@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://clipchamp.com/icon3.png",
+  "license": "trademark",
+  "look": {
+    "digest": "53e9cbf1ef60c0c2a3637b1789aaea275fa667025fdfefe3b8ef6f2e151edd7b",
+    "ink": {
+      "height": 1,
+      "light": 0.495,
+      "solidity": 0.877,
+      "width": 0.938,
+      "x": 0.031,
+      "y": 0
+    }
+  }
+}

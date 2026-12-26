@@ -9,7 +9,7 @@ import { canonicalizeAnthropicModelId } from "../canonicalize-model-id";
 import { TypedError } from "../errors";
 import { fetchJson } from "../fetch-json";
 import { generateModelName } from "../generate-model-name";
-import { getModelFeatures } from "../get-model-features";
+import { featuresByModelId } from "../get-model-features";
 import { isModelNew } from "../is-model-new";
 import { modelReleaseDate, parseModelDate } from "../parse-model-date";
 import { apiURL } from "../providers/api-url";
@@ -94,15 +94,13 @@ export function fetchAndParseAnthropicModels(
         tags.push("new");
       }
 
-      const features = getModelFeatures(canonicalModelId);
-
       const params = { provider: config.type, providerConfigId: config.id };
 
       return addHeuristicTags(
         {
           author,
           canonicalId: canonicalModelId,
-          features,
+          ...featuresByModelId(canonicalModelId),
           name: model.display_name ?? generateModelName(canonicalModelId),
           params,
           providerId,

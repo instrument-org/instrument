@@ -56,6 +56,17 @@ export function isInMacosGuardedFolder(
 }
 
 /**
+ * The folder to choose in the folder panel to open `hostPath` to this app: for
+ * a sandboxed app's own container, the `Data` folder in it, which macOS
+ * guards apart from the container around it.
+ */
+export function folderToChoose(hostPath: string): string {
+  return /\/Library\/Containers\/[^/]+$/.test(hostPath)
+    ? `${hostPath}/Data`
+    : hostPath;
+}
+
+/**
  * Whether a file is in another app's container, where macOS may ask the person
  * to let this app into other apps' data before the system draws a thumbnail of
  * it, even of a file they dropped in, which plain reads may open.

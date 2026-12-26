@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.rienergy.com/dist/ppl-jss-app/browser/assets/images/apple-touch-icon-ri.png",
+  "license": "trademark",
+  "look": {
+    "digest": "45b4dfdf16f63f1360b8191aae456459da8b5eab0b96e1c7e7eb428540269c8d",
+    "ink": {
+      "height": 1,
+      "light": 0.956,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

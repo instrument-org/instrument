@@ -1,0 +1,32 @@
+{
+  "slug": "redo",
+  "name": "Redo",
+  "tagline": "Returns and marketing for online stores.",
+  "benefit": "check returns and customer messages",
+  "description": "Redo handles returns, order tracking, customer support, and marketing for online stores.",
+  "domain": "getredo.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Redo MCP server",
+      "endpoint": "https://mcp.getredo.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.getredo.com",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "How many returns came in this week?",
+    "Which products get returned most, and why?",
+    "Which return needs my attention?"
+  ],
+  "docsUrl": "https://redo.com/ai/mcp"
+}

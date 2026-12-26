@@ -3,6 +3,7 @@ import {
   type DeviceId,
   spawnCopier,
 } from "@instrument-org/workspace/electron";
+import { APP_NAME } from "@instrument-org/shared";
 import { workspaceLayout } from "@instrument-org/workspace/layout";
 import { app } from "electron";
 import ms from "ms";
@@ -10,8 +11,11 @@ import path from "node:path";
 
 import { threadPoolEnv } from "@/electron-main/thread-pool";
 import { logger } from "./electron-logger";
+import { captureServerException } from "./capture-server-exception";
 import { workspaceMachineDir } from "./get-workspace-folder";
 import { recordsCopierLauncherPath } from "./mac-native";
+import { clearProblemsUntil } from "./problem-reports";
+import { reportUnseenError } from "./report-unseen-error";
 import { workspaceDbFileOf } from "@instrument-org/workspace/launch";
 
 /** The copier's entry, built beside the main process's own (`electron.vite.config.ts`). */
@@ -58,6 +62,20 @@ export function startRecordsCopier({
     onError: (error) => {
       logger.warn("Records copier:", error);
     },
+    onKeepsEnding: (error) => {
+      void reportUnseenError(error, {
+        context: { area: "workspace" },
+        shown: {
+          body: `Your latest chats are saved on this computer, but may be missing from your ${APP_NAME} folder and your other computers.`,
+          evenIfSent: true,
+          title: "Chats aren’t syncing",
+          until: "chats-sync",
+        },
+      }).catch(captureServerException);
+    },
+    onRunsWell: () => {
+      clearProblemsUntil("chats-sync");
+    },
     onNote: (message) => {
       logger.info(`Records copier: ${message}`);
     },
@@ -76,7 +94,6 @@ function logSyncMilestones(client: CopierClient): void {
   let last:
     | {
         arriving: number;
-        arrivingTotal: number;
         heldUp: boolean;
         lookedOnce: boolean;
       }
@@ -93,7 +110,7 @@ function logSyncMilestones(client: CopierClient): void {
     }
     if (status.arriving.length === 0 && last?.arriving) {
       logger.info(
-        `Records copier: ${last.arrivingTotal} chats arrived in ${ms(Date.now() - arrivingSince)}`,
+        `Records copier: ${status.arrivingTotal} chats arrived in ${ms(Date.now() - arrivingSince)}`,
       );
     }
     if (status.heldUp !== (last?.heldUp ?? false)) {
@@ -105,7 +122,6 @@ function logSyncMilestones(client: CopierClient): void {
     }
     last = {
       arriving: status.arriving.length,
-      arrivingTotal: status.arrivingTotal,
       heldUp: status.heldUp,
       lookedOnce: status.lookedOnce,
     };

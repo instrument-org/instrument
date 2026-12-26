@@ -13,7 +13,6 @@ import {
 } from "node:child_process";
 import { constants as bufferConstants } from "node:buffer";
 import { randomUUID } from "node:crypto";
-import { constants } from "node:os";
 import { PassThrough, type Readable } from "node:stream";
 
 import { ensureBinPrograms } from "../bin-programs";
@@ -28,6 +27,7 @@ import { watchSubprocessTree } from "../subprocess-tree";
 import {
   execShim,
   launchWithChannel,
+  shellStatus,
   tooMuchOutput,
   withShimNotes,
 } from "./exec-shim";
@@ -70,6 +70,8 @@ export interface StageResult {
   file: string;
   isMaxBuffer: boolean;
   shortMessage?: string;
+  /** The signal that ended it, where nothing here sent one. */
+  signal?: NodeJS.Signals;
   stderr: string;
   /** stdout decoded as UTF-8, for reading what the program said. */
   stdout: string;
@@ -195,15 +197,6 @@ function absorbThenClose(stream: Readable) {
 }
 
 const PIPE_CAPACITY = 64 * 1024;
-
-/** The status a shell reports: the exit code, or 128 plus the signal. */
-function shellStatus(code: number | null, signal: NodeJS.Signals | null) {
-  if (code !== null) {
-    return code;
-  }
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- Windows numbers only a few signals
-  return signal ? 128 + (constants.signals[signal] ?? 0) : undefined;
-}
 
 /**
  * Run a native program as one stage of a pipeline: under the same sandbox
@@ -387,12 +380,16 @@ export function startPipeStage(
     collect(child.stdout, live, endLive, maxStdout, stopAtMax);
 
   let spawnError: Error | undefined;
+  let endedBy: NodeJS.Signals | undefined;
   const exited = new Promise<number | undefined>((resolve) => {
     child.on("error", (error) => {
       spawnError = error;
       resolve(undefined);
     });
-    child.on("close", (code, signal) => resolve(shellStatus(code, signal)));
+    child.on("close", (code, signal) => {
+      endedBy = stop.signal.aborted ? undefined : (signal ?? undefined);
+      resolve(shellStatus(code ?? undefined, signal ?? undefined));
+    });
   });
   const finish = async (stdout: Promise<Buffer>): Promise<StageResult> => {
     const [status, written, outBytes] = await Promise.all([
@@ -428,6 +425,7 @@ export function startPipeStage(
       file,
       isMaxBuffer,
       shortMessage: spawnError?.message,
+      signal: endedBy,
       stderr: isMaxBuffer ? tooMuchOutput(file) : noted.stderr,
       stdout: out,
       stdoutBytes,

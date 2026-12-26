@@ -1,0 +1,32 @@
+{
+  "slug": "ticket-tailor",
+  "name": "Ticket Tailor",
+  "tagline": "Event tickets and check-ins.",
+  "benefit": "check ticket sales and manage your events",
+  "description": "Ticket Tailor sells event tickets from a person’s own box office: events, ticket types, orders, discounts, and check-ins.",
+  "domain": "tickettailor.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser. Its page asks for a Ticket Tailor API key, made in Settings > API."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Ticket Tailor MCP server",
+      "endpoint": "https://mcp.tickettailor.ai/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.tickettailor.com",
+  "category": "stores",
+  "tier": "listed",
+  "examples": [
+    "How many tickets have I sold?",
+    "Which events are coming up?",
+    "Who ordered tickets today?"
+  ],
+  "docsUrl": "https://developers.tickettailor.com/docs/mcp/"
+}

@@ -1,37 +1,45 @@
 import {
   DARKLINE_COMMAND,
-  darklineUnavailable,
+  DARKLINE_PRINTER_REFUSED,
+  DARKLINE_UPDATE_REFUSED,
 } from "../../model-text/commands/darkline-command";
 import { type ChatId } from "../../schemas/chat-id";
-import { ensureDarkline, linkDarkline } from "../darkline/install";
+import { DARKLINE_PATH } from "../darkline";
 import { shellSpelledOutput } from "../filter-shell-output";
 import { getWorkspaceConfig } from "../workspace-config";
 import { binaryStdout, mapStreams, shimOutput } from "./exec-shim";
-import { currentShellOutputSink } from "./output-sink";
 import { defineNativeCommand } from "./pipe-stage";
 import { hostPathArgs, resolveCommandContext } from "./utils";
 
 /**
- * Darkline's own command line, installed first when it is not, held to the
- * chat's rules like every native command.
+ * Why Darkline does not run with `args`, or undefined when it does. Its
+ * `update` replaces the program it runs from, which is the app's, and its
+ * `print` to a printer sends the job with nobody pressing Print.
+ */
+function refusal(args: readonly string[]): string | undefined {
+  const command = args.find((arg) => !arg.startsWith("-"));
+  if (command === "update") {
+    return DARKLINE_UPDATE_REFUSED;
+  }
+  return command === "print" &&
+    args.some((arg) => /^--(default-)?printer(=|$)/.test(arg))
+    ? DARKLINE_PRINTER_REFUSED
+    : undefined;
+}
+
+/**
+ * Darkline's own command line, held to the chat's rules like every native
+ * command.
  */
 export function createDarklineCommand(chatId: ChatId) {
   return defineNativeCommand(DARKLINE_COMMAND, async (args, ctx, run) => {
-    const sink = currentShellOutputSink();
-    const install = await ensureDarkline((line) => {
-      void sink?.(`${line}\n`);
-    });
-    if ("reason" in install) {
-      return {
-        exitCode: 1,
-        stderr: `${darklineUnavailable(install.reason)}\n`,
-        stdout: "",
-      };
+    const refused = refusal(args);
+    if (refused) {
+      return { exitCode: 1, stderr: `${refused}\n`, stdout: "" };
     }
-    await linkDarkline(install).catch(() => undefined);
     const { env, hostCwd } = resolveCommandContext(chatId, ctx);
     return run(
-      install.program,
+      DARKLINE_PATH,
       hostPathArgs(args),
       {
         cwd: hostCwd,

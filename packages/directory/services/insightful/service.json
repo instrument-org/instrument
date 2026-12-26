@@ -1,0 +1,32 @@
+{
+  "slug": "insightful",
+  "name": "Insightful",
+  "tagline": "Where work time goes.",
+  "benefit": "see how your team’s time is spent",
+  "description": "Insightful tracks work time and app use for teams, with activity reports, attendance, and projects.",
+  "domain": "insightful.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Insightful MCP server",
+      "endpoint": "https://app.insightful.io/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.insightful.io",
+  "category": "tasks",
+  "tier": "listed",
+  "examples": [
+    "How did we spend our time this week?",
+    "Which apps take the most time?",
+    "Who worked late this week?"
+  ],
+  "docsUrl": "https://help.insightful.io/en/articles/16097733-how-to-set-up-insightful-mcp-server"
+}

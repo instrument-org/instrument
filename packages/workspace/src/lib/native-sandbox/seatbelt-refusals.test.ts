@@ -94,14 +94,20 @@ describe.skipIf(process.platform === "win32")("a profile's refusals", () => {
 
 // Seatbelt runs only on macOS, so the paths it refuses are POSIX ones.
 describe.skipIf(process.platform === "win32")("seatbeltRefusalNotes", () => {
+  const home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "refused-")));
+  const asked = path.join(home, "Asked");
+  mkdirSync(asked);
+  afterAll(() => {
+    rmSync(home, { force: true, recursive: true });
+  });
   const rules: Rules = {
     asker: {
       chatId: ChatIdSchema.parse("01m9c2ybgcx3bmsyhq7qb8nxg9"),
       sessionId: StoreId.newSessionId(),
     },
     dangerouslyAllowEveryFolder: false,
-    home: "/nope/home",
-    rules: [{ level: "ask", path: "/nope/home/Asked", source: "place" }],
+    home,
+    rules: [{ level: "ask", path: asked, source: "place" }],
   };
   const notes = (refused: { operation: string; path: string }[]) =>
     seatbeltRefusalNotes(refused, rules, (hostPath) => hostPath);
@@ -109,26 +115,24 @@ describe.skipIf(process.platform === "win32")("seatbeltRefusalNotes", () => {
   it("names the folder to ask for, once per path", () => {
     expect(
       notes([
-        { operation: "file-read-data", path: "/nope/home/Asked/a.toml" },
-        { operation: "file-read-data", path: "/nope/home/Asked/a.toml" },
+        { operation: "file-read-data", path: `${asked}/a.toml` },
+        { operation: "file-read-data", path: `${asked}/a.toml` },
       ]),
     ).toEqual([
-      `"/nope/home/Asked/a.toml" needs the person's yes. If the work needs it, ask for "/nope/home/Asked" with ask_permission.`,
+      `"${asked}/a.toml" needs the person's yes. If the work needs it, ask for "${asked}" with ask_permission.`,
     ]);
   });
 
   it("passes over a refused look at metadata", () => {
     expect(
-      notes([
-        { operation: "file-read-metadata", path: "/nope/home/Asked/a.toml" },
-      ]),
+      notes([{ operation: "file-read-metadata", path: `${asked}/a.toml` }]),
     ).toEqual([]);
   });
 
   it("counts what is past the first few", () => {
     const refused = ["a", "b", "c", "d", "e"].map((name) => ({
       operation: "file-write-create",
-      path: `/nope/home/Asked/${name}`,
+      path: `${asked}/${name}`,
     }));
     expect(notes(refused).at(-1)).toBe(
       "The sandbox refused 2 more paths as well.",

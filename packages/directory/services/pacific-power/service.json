@@ -1,0 +1,19 @@
+{
+  "slug": "pacific-power",
+  "name": "Pacific Power",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your electric bills and usage",
+  "description": "Pacific Power is an electric utility in Oregon, Washington, and California. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to pacificpower.net in Instrument's browser.",
+  "domain": "pacificpower.net",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://csapps.pacificpower.net",
+  "signIn": "https://csapps.pacificpower.net/idm/login",
+  "category": "home",
+  "tier": "listed",
+  "examples": [
+    "When is my electric bill due?",
+    "How much electricity did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

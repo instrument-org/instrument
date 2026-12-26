@@ -39,6 +39,14 @@ describe("a draft's file", () => {
     `);
   });
 
+  it("keeps the words the app filled in beside the person's own", () => {
+    const written = draft({
+      prefilled: 'Add "this": skill\n# now',
+      words: "Add that",
+    });
+    expect(roundTrip(written)).toEqual(written);
+  });
+
   it("keeps front matter it does not know, so another writer's key survives", () => {
     const written = parseDraftFile(
       [

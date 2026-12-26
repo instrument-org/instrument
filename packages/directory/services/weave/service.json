@@ -1,0 +1,19 @@
+{
+  "slug": "weave",
+  "name": "Weave",
+  "tagline": "Phones, texts, and scheduling for practices.",
+  "benefit": "check patient messages and today’s schedule",
+  "description": "Weave gives dental, optometry, and other local practices phones, texting, scheduling, payments, and review requests in one place. Reached on the web: the user signs in to getweave.com in Instrument's browser.",
+  "domain": "getweave.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.getweave.com",
+  "category": "mail",
+  "aliases": ["Weave Communications"],
+  "tier": "listed",
+  "examples": [
+    "Which texts are waiting for a reply?",
+    "Which calls did we miss today?",
+    "Who hasn’t confirmed tomorrow’s appointment?"
+  ]
+}

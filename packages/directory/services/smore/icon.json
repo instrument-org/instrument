@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.smore.com/wp-content/themes/smore/assets/build/images/pwa/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "e640354e2494722202441a27db55021dfb8c1620bfb723af530fd7fd6cd725cb",
+    "ink": {
+      "height": 0.938,
+      "light": 0.798,
+      "solidity": 0.744,
+      "width": 0.781,
+      "x": 0.109,
+      "y": 0.031
+    }
+  }
+}

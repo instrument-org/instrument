@@ -446,6 +446,20 @@ describe("paging", () => {
     );
   });
 
+  it("reaches back to the turn holding a message a reader left off at", () => {
+    // A reply's message: its turn comes whole, from the message over it.
+    const through = [session[3]!.id];
+    const feed = lastTurnsOf(session, { through, turns: 2 });
+    expect(feed.messages[0]?.id).toBe(session[2]?.id);
+    expect(feed.olderTurns).toBe(1);
+    // One already among the last turns, or gone since, asks for nothing more.
+    for (const id of [session[8]!.id, StoreId.newMessageId()]) {
+      expect(lastTurnsOf(session, { through: [id], turns: 2 })).toEqual(
+        lastTurnsOf(session, { turns: 2 }),
+      );
+    }
+  });
+
   it("counts only the session's own turns above, not those a task has from its chat", () => {
     const task = StoreId.newSessionId();
     const own = Array.from({ length: 3 }, (_, turn) => {
@@ -480,6 +494,15 @@ describe("lastPageOf", () => {
     expect(lastPageOf(whole, sessionId)).toEqual(
       lastTurnsOf(session, { sessionId }),
     );
+  });
+
+  it("keeps the turns above that back to where a reader left off", () => {
+    const whole = lastTurnsOf(session, { turns: 25 });
+    const through = [session[10]!.id];
+    expect(lastPageOf(whole, sessionId, through)).toEqual(
+      lastTurnsOf(session, { sessionId, through }),
+    );
+    expect(lastPageOf(whole, sessionId, through).olderTurns).toBe(5);
   });
 
   it("gives back a feed of one page as it is", () => {

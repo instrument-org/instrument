@@ -13,6 +13,7 @@ import {
   type QuoteSelectionRef,
 } from "@/client/components/transcript/quote-selection";
 import { quotesOf } from "@/shared/message-quotes";
+import { type FeedbackTag } from "@/shared/problem-reports";
 import {
   type PromptDraftKey,
   promptDraftRefAtom,
@@ -27,6 +28,7 @@ import { ProjectOffer } from "@/client/components/window/project-offer";
 import { ShellContext } from "@/client/components/window/shell-context";
 import { useStagedAskActions } from "@/client/components/window/staged-asks";
 import { projectCommand } from "@/client/lib/app-commands";
+import { useChatOpenStep } from "@/client/lib/slow-chat-opens";
 import { isLayerUp, keyboardPlace } from "@/client/lib/keyboard-place";
 import { isTypingTarget } from "@/client/lib/is-typing-target";
 import {
@@ -66,8 +68,7 @@ import {
 } from "@/client/components/draft-staging";
 import { reachModel } from "@/client/lib/model-status";
 import { createMessageOptions } from "@/client/lib/message-sends";
-import { keptByIdAtom, useKeptById, withKept } from "@/client/lib/kept-by-id";
-import { WINDOW_KEPT_FILE } from "@/shared/kept-state";
+import { useKeptById } from "@/client/lib/kept-by-id";
 import { cn, commandKeyHeld, osConventions } from "@/client/lib/utils";
 import { NotificationsOffer } from "@/client/components/notifications-offer";
 import {
@@ -120,7 +121,9 @@ import { ComposerDraftContext } from "../composer-draft-context";
 import {
   ComputerMenu,
   ComputerPicker,
+  kindOfURI,
   lineNameOf,
+  modelNameOn,
   modelToMoveOn,
   newModelOn,
   useComputerChoice,
@@ -172,11 +175,23 @@ import {
   messageCardKey,
 } from "../message-card-sends";
 import { LeftOpenLine } from "../transcript/left-open-line";
+import {
+  closeEditAtom,
+  editingMessagesAtom,
+  openEditAtom,
+} from "../transcript/open-edits";
 import { NextStepsContext } from "../transcript/next-steps";
 import { StoppedContext } from "../transcript/stopped-line";
 import { Transcript } from "../transcript/transcript";
 import { ThinkingRow } from "../transcript/turn-view";
 import { type WhenDoneActions } from "../transcript/when-done-cluster";
+import {
+  type KeptTranscript,
+  newestReply,
+  type NewestReply,
+  useHasUnseenReply,
+  useKeptTranscript,
+} from "../transcript/kept-transcripts";
 import { useTranscriptFeed } from "../transcript/use-transcript-feed";
 import { UserMessage } from "../user-message";
 import { ChatSeparatorRow } from "../chat-separator";
@@ -220,18 +235,6 @@ const SEND_THIS: Record<
   text: "Send this text",
 };
 
-/**
- * The message each chat has open in its edit box, by chat id, kept with the
- * window so a reload opens the box again with the words typed into it (kept
- * as a transient draft's, `edit-message-box.tsx`). Removed on Cancel, once the
- * edit is sent, and as the chat goes from the window.
- */
-const editingMessagesAtom = keptByIdAtom(
-  WINDOW_KEPT_FILE,
-  "editing-messages.v1",
-  StoreId.MessageSchema,
-);
-
 // The composer's whole box, notes inside it and buttons included: a share of
 // the chat's height (`--conversation-height`), up to a handful of lines.
 const CONVERSATION_COMPOSER_MAX_HEIGHT =
@@ -253,6 +256,7 @@ export function ChatConversation({
   layoutContext: givenLayoutContext,
   keptComputer,
   selectedModelChoice: initialModelChoice,
+  modelURIElsewhere,
   selectedModelURI: initialSelectedModelURI,
   onSentStored,
   selectedSessionId,
@@ -292,6 +296,8 @@ export function ChatConversation({
    */
   layoutContext?: () => LayoutRead | undefined;
   selectedModelChoice?: ModelChoice;
+  /** The model chosen for the chat on another computer, while this one lacks it. */
+  modelURIElsewhere?: AIGatewayModelURI.Type | undefined;
   selectedModelURI?: AIGatewayModelURI.Type;
   /** Called once the stored transcript has `sentPrompt`'s message. */
   onSentStored?: () => void;
@@ -484,6 +490,11 @@ export function ChatConversation({
   >(initialSelectedModelURI);
   const [lastInitialSelectedModelURI, setLastInitialSelectedModelURI] =
     useState(initialSelectedModelURI);
+  // What another computer is asked for, until the person picks one here.
+  const chosenModelURI =
+    selectedModelURI === initialSelectedModelURI
+      ? (modelURIElsewhere ?? selectedModelURI)
+      : selectedModelURI;
   const modelPickerThere = useModelPickerThere({
     choice: computerChoice,
     onPick: (picked) => {
@@ -503,7 +514,7 @@ export function ChatConversation({
         });
       }
     },
-    ownURI: selectedModelURI,
+    ownURI: chosenModelURI,
   });
 
   if (initialSelectedModelURI !== lastInitialSelectedModelURI) {
@@ -545,9 +556,14 @@ export function ChatConversation({
   };
 
   const isDeveloperMode = useTabDeveloperMode();
+  const keptTranscript = useKeptTranscript(selectedSessionId);
   const messagesQuery = useTranscriptFeed({
     id,
     sessionId: selectedSessionId,
+  });
+  useChatOpenStep(id, "turns", {
+    isReached: messagesQuery.data !== undefined,
+    readAt: messagesQuery.dataUpdatedAt,
   });
   const { isAgentAlive, isAgentRunning, isChatAlive, isChatRunning, whenDone } =
     useAgentSessionStatus({
@@ -706,9 +722,9 @@ export function ChatConversation({
   const sendStopFeedback =
     preferences?.offerFeedback === false
       ? undefined
-      : () => {
+      : (tag: FeedbackTag) => {
           openReportDialog(
-            feedbackReport({ chatId: id, surface: "stopped", tag: "bad" }),
+            feedbackReport({ chatId: id, surface: "stopped", tag }),
           );
         };
   const { data: isArchived = false } = useQuery({
@@ -744,21 +760,12 @@ export function ChatConversation({
     latestWindow.current = appWindow;
   });
 
-  // Editing a sent message, kept with the window (`editingMessagesAtom`), and
-  // looking back at one's earlier versions: nothing is kept of where it was
-  // looking.
-  const [editingMessage, setEditingMessage] = useKeptById(
-    editingMessagesAtom,
-    id,
-  );
-  // Leaving the chat closes its edit box, as its own words go with it; a
-  // reload unmounts nothing.
-  useEffect(
-    () => () => {
-      store.set(editingMessagesAtom, (all) => withKept(all, id, undefined));
-    },
-    [id, store],
-  );
+  // Editing a sent message, kept until it is sent or canceled
+  // (`open-edits.ts`), and looking back at one's earlier versions: nothing is
+  // kept of where it was looking.
+  const [editingMessage] = useKeptById(editingMessagesAtom, id);
+  const openEdit = useSetAtom(openEditAtom);
+  const closeEdit = useSetAtom(closeEditAtom);
   const [shownVersion, setShownVersion] = useState<ShownVersion>();
   const versionQuery = useQuery(
     rpcClient.workspace.message.version.queryOptions({
@@ -777,6 +784,16 @@ export function ChatConversation({
       onError: (error) => {
         toast.error("Couldn’t send your edit", { cause: error });
       },
+      // Here rather than on the send, whose own callbacks never run once the
+      // chat is no longer drawn.
+      onSuccess: (_sent, { edits }) => {
+        if (edits !== undefined) {
+          closeEdit({
+            chatId: id,
+            message: StoreId.MessageSchema.parse(edits),
+          });
+        }
+      },
     }),
   );
   const isOwnSession = draftKey.scope === "chat";
@@ -791,10 +808,14 @@ export function ChatConversation({
           modelChoice,
           modelURI: selectedModelURI,
           onCancel: () => {
-            setEditingMessage(undefined);
+            if (editingMessage !== undefined) {
+              closeEdit({ chatId: id, message: editingMessage });
+            }
             store.get(promptEditorAtom)?.focus();
           },
-          onEdit: setEditingMessage,
+          onEdit: (message) => {
+            openEdit({ chatId: id, message });
+          },
           onModelChange: pickModel,
           onModelChoiceChange: pickModelChoice,
           onSend: (
@@ -816,7 +837,6 @@ export function ChatConversation({
               },
               {
                 onSuccess: () => {
-                  setEditingMessage(undefined);
                   setIsFollowingSubmit(true);
                   slideToSentRef.current();
                   store.get(promptEditorAtom)?.focus();
@@ -981,6 +1001,15 @@ export function ChatConversation({
       : isAgentRunning
         ? computerChoice.here
         : undefined;
+  // What the chat's model is called: by this computer's list, or another
+  // computer's where nothing here lists it.
+  const modelHere = reachModel(modelsData, selectedModelURI).model;
+  const ownModelName =
+    modelHere?.name ??
+    modelNameOn(computerChoice.computers, kindOfURI(selectedModelURI));
+  const isTurnRefusedHere =
+    turnElsewhere?.status === "refused" &&
+    turnElsewhere.device === computerChoice.here;
   const moveTo = (device: string) => {
     const computer = computerChoice.computers.find(
       (each) => each.device === device,
@@ -992,7 +1021,8 @@ export function ChatConversation({
     const model = modelToMoveOn({
       asked: turnElsewhere?.model,
       computer,
-      ownURI: selectedModelURI,
+      ownName: ownModelName,
+      ownURI: computer.thisDevice ? selectedModelURI : chosenModelURI,
     });
     moveTurn({ device, id: chatId, ...(model && { model }) });
   };
@@ -1005,10 +1035,8 @@ export function ChatConversation({
             newModelOn({
               asked: turnElsewhere?.model,
               computer,
-              ownName: modelsData?.models.find(
-                (model) => model.uri === selectedModelURI,
-              )?.name,
-              ownURI: selectedModelURI,
+              ownName: ownModelName,
+              ownURI: computer.thisDevice ? selectedModelURI : chosenModelURI,
             }),
           onlyHere: keptHereBy(messages, workspaceFolder),
           onMove: moveTo,
@@ -1049,7 +1077,11 @@ export function ChatConversation({
           computerChoice.sendsOn === turnElsewhere.device &&
           (modelPickerThere.pickerProps.models?.length ?? 0) > 0,
         fromName: lineNameOf(turnElsewhere.movedFrom ?? "", computerChoice),
+        isHere: isTurnRefusedHere,
         isRunningHere,
+        modelName:
+          modelNameOn(computerChoice.computers, turnElsewhere.model) ??
+          turnElsewhere.model?.name,
         name: elsewhereName,
         ...(awakeComputer && {
           offer: {
@@ -1066,6 +1098,20 @@ export function ChatConversation({
           setDismissedAsk(turnElsewhere.askId);
         },
         onRunHere: () => {
+          if (isTurnRefusedHere) {
+            // On the model the box has now.
+            askAgain({
+              id: chatId,
+              ...(modelHere && {
+                model: {
+                  id: modelHere.canonicalId,
+                  name: modelHere.name,
+                  provider: modelHere.params.provider,
+                },
+              }),
+            });
+            return;
+          }
           // Another computer may have begun on it, which stops it there.
           if (turnElsewhere.movedFrom && computerChoice.here !== undefined) {
             moveTo(computerChoice.here);
@@ -1368,7 +1414,8 @@ export function ChatConversation({
     draftKey.scope === "chat" &&
     !isWaitingToSettle &&
     !isLookingBack &&
-    editingMessage === undefined &&
+    // One kept open whose message has since gone is no longer an edit.
+    !messages.some((message) => message.id === editingMessage) &&
     preferences?.suggestNextMessage !== false
       ? (nextMessages ?? NO_NEXT_STEPS)
       : NO_NEXT_STEPS;
@@ -2013,7 +2060,10 @@ export function ChatConversation({
   };
   const stopped =
     isStopped && !isLookingBack && !isRunningElsewhere
-      ? { onSendFeedback: sendStopFeedback }
+      ? {
+          onSendFeedback: sendStopFeedback,
+          personFiles: messagesQuery.data?.personFiles,
+        }
       : undefined;
   const loadedIds = new Set(shownMessages.map((message) => message.id));
 
@@ -2037,15 +2087,17 @@ export function ChatConversation({
         <MessageScrollerProvider
           // Never while the find is up, which puts the reader on a match.
           autoScroll={isFollowingOutput && !isFindOpen}
+          kept={keptTranscript}
           key={selectedSessionId}
           scrollPreviousItemPeek={TRANSCRIPT_PREVIOUS_TURN_PEEK}
         >
           {/* The session is part of the signal: arriving in a conversation puts
-        you at its live edge the way opening one does, and switching chats
-        is arriving. Without it the transcript kept whatever offset the
-        previous chat happened to leave behind. The messages landing is the
-        other part: they are read after the conversation mounts, and the end
-        of a spinner is not the end of the chat. */}
+        you at its live edge, or where you left off above it, the way opening
+        one does, and switching chats is arriving. Without it the transcript
+        kept whatever offset the previous chat happened to leave behind. The
+        messages landing is the other part: they are read after the
+        conversation mounts, and the end of a spinner is not the end of the
+        chat. */}
           <MessageKeys
             contentRef={contentRef}
             onLeave={() => {
@@ -2164,6 +2216,7 @@ export function ChatConversation({
                                   isDeveloperMode={isDeveloperMode}
                                   isLoadingOlder={messagesQuery.isLoadingOlder}
                                   isRunning={isTranscriptRunning}
+                                  keptOpen={keptTranscript.open}
                                   messages={transcriptMessages}
                                   olderTurns={messagesQuery.data?.olderTurns}
                                   onBranch={handleBranch}
@@ -2221,7 +2274,12 @@ export function ChatConversation({
                   fully within the fade. */}
                   <div className="absolute inset-x-0 bottom-0 h-6 bg-linear-to-t from-background to-transparent" />
                   <div className="absolute inset-x-0 bottom-4 flex justify-center">
-                    <JumpToLatest busy={isAgentRunning} waiting={isWaiting} />
+                    <JumpToLatest
+                      busy={isAgentRunning}
+                      kept={keptTranscript}
+                      newestReply={messagesQuery.data && newestReply(messages)}
+                      waiting={isWaiting}
+                    />
                   </div>
                 </MessageScrollerFoot>
               </MessageScrollerViewport>
@@ -2424,16 +2482,34 @@ function madeImage(part: TranscriptPart) {
 
 /**
  * The button to the end, with a question mark for a question the chat waits
- * on. It spins while the chat works or one of its tasks does, whose card or
- * line is at the end.
+ * on, or a green dot for a reply that landed since the reader was last there.
+ * It spins while the chat works or one of its tasks does, whose card or line
+ * is at the end.
  */
-function JumpToLatest({ busy, waiting }: { busy: boolean; waiting: boolean }) {
+function JumpToLatest({
+  busy,
+  kept,
+  newestReply: newest,
+  waiting,
+}: {
+  busy: boolean;
+  kept: KeptTranscript;
+  newestReply: NewestReply;
+  waiting: boolean;
+}) {
   const isTaskWorking = useRunningWork().some((item) => item.kind === "task");
+  const scrollable = useMessageScrollerScrollable();
+  const hasUnseen = useHasUnseenReply({
+    isAtEnd: !scrollable.end,
+    kept,
+    newest,
+  });
   return (
     <MessageScrollerButton
       busy={busy || isTaskWorking}
       // A slide counts as room left to scroll while it runs.
       className="pointer-events-auto group-data-sliding/message-scroller:opacity-0"
+      unseen={hasUnseen}
       waiting={waiting}
     />
   );

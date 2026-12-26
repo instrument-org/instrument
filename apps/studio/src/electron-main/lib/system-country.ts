@@ -1,3 +1,4 @@
+import { displayLocaleFor } from "@/shared/display-locale";
 import { app } from "electron";
 
 /**
@@ -13,6 +14,11 @@ export function systemCountry(): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The locale the main process formats dates and numbers in (`displayLocaleFor`). */
+export function systemDisplayLocale(): string {
+  return displayLocaleFor(systemCountry());
 }
 
 /**

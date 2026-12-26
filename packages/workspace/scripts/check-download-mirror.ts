@@ -1,5 +1,5 @@
-// Says which pinned Darkline and LibreOffice builds are missing from
-// Instrument's download mirror. The app falls back to the original host for
+// Says which pinned LibreOffice builds are missing from Instrument's
+// download mirror. The app falls back to the original host for
 // a missing one, so this warns rather than fails. The "Sync download mirror"
 // workflow uploads what it lists (`--json` prints each missing build's
 // bucket key, original URL and SHA-256 for it); the internal repo's
@@ -7,10 +7,6 @@
 //
 //   pnpm --filter @instrument-org/workspace script:check-download-mirror [--json]
 
-import {
-  DARKLINE_ARTIFACTS,
-  darklineDownloadUrls,
-} from "../src/lib/darkline/manifest";
 import { OFFICE_MANIFEST } from "../src/lib/office/manifest.generated";
 import { officeDownloadUrls } from "../src/lib/office/manifest";
 
@@ -26,14 +22,9 @@ function pinned(urls: string[], sha256: string): Pinned {
   return { mirror, origin, sha256 };
 }
 
-const builds = [
-  ...Object.values(DARKLINE_ARTIFACTS).map((artifact) =>
-    pinned(darklineDownloadUrls(artifact), artifact.sha256),
-  ),
-  ...Object.values(OFFICE_MANIFEST.artifacts).map((artifact) =>
-    pinned(officeDownloadUrls(artifact), artifact.sha256),
-  ),
-];
+const builds = Object.values(OFFICE_MANIFEST.artifacts).map((artifact) =>
+  pinned(officeDownloadUrls(artifact), artifact.sha256),
+);
 
 const missing: (Pinned & { status: number })[] = [];
 for (const build of builds) {

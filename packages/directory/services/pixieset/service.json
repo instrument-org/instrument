@@ -1,0 +1,19 @@
+{
+  "slug": "pixieset",
+  "name": "Pixieset",
+  "tagline": "Client galleries for photographers.",
+  "benefit": "check your galleries and client favorites",
+  "description": "Pixieset runs a photography business: client galleries for sharing, proofing, and selling photos, a website, and a studio manager for bookings, contracts, and invoices. Reached on the web: the user signs in to pixieset.com in Instrument's browser.",
+  "domain": "pixieset.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://galleries.pixieset.com",
+  "signIn": "https://accounts.pixieset.com/login/",
+  "category": "files",
+  "tier": "listed",
+  "examples": [
+    "Which galleries did I share recently?",
+    "Which photos did my client pick as favorites?",
+    "Do I have any new store orders?"
+  ]
+}

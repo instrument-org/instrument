@@ -1,21 +1,33 @@
 import { getWorkspaceConfig } from "../workspace-config";
 import { accountHere } from "./account";
+import { splitWay } from "./app-ways";
 import { catalogEntryForApp } from "./catalog";
 import { type AppManifest } from "./manifest";
 import { type AppInfo, listApps } from "./store";
 
 /**
- * The apps other than `slug` set up for a directory service, by its slug:
- * other accounts of that service, which only their accounts tell apart.
+ * The service an app is an account of, by its slug: the directory's, else the
+ * one its setup names, which this build's directory may not list.
+ */
+export function serviceOfApp(
+  app: Pick<AppInfo, "manifest" | "slug">,
+): string | undefined {
+  return (
+    catalogEntryForApp(app.slug, app.manifest)?.slug ?? app.manifest.service
+  );
+}
+
+/**
+ * The apps other than `slug`'s set up for a service, by its slug:
+ * other accounts of that service, which only their accounts tell apart. An
+ * app and its further ways are one app, whichever of them `slug` names.
  */
 export async function otherAppsOfService(
   slug: string,
   service: string,
 ): Promise<AppInfo[]> {
   return (await listApps()).apps.filter(
-    (app) =>
-      app.slug !== slug &&
-      catalogEntryForApp(app.slug, app.manifest)?.slug === service,
+    (app) => app.slug !== splitWay(slug).app && serviceOfApp(app) === service,
   );
 }
 

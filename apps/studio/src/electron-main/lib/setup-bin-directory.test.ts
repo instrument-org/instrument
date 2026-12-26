@@ -13,13 +13,15 @@ vi.mock("./capture-server-exception", () => ({ captureServerException }));
 
 // A real directory, because the link juggling under test is real `fs` work.
 let userDataDir = "";
+// Nowhere real unless a test sets it, so every bundled-binary target fails
+// its access check and the test stays about the node link.
+const NO_APP = path.join(os.tmpdir(), "setup-bin-directory-no-app");
+let appPath = NO_APP;
 const binDir = () => path.join(userDataDir, "runtime", "bin");
 
 vi.mock("electron", () => ({
   app: {
-    // Nowhere real, so every bundled-binary target fails its access check and
-    // the test stays about the node link.
-    getAppPath: () => path.join(os.tmpdir(), "setup-bin-directory-no-app"),
+    getAppPath: () => appPath,
     getPath: () => userDataDir,
     isPackaged: false,
   },
@@ -140,6 +142,7 @@ describe("setupBinDirectory on Windows", () => {
     });
 
     return async () => {
+      appPath = NO_APP;
       Object.defineProperty(process, "platform", { value: platform });
       Object.defineProperty(process, "execPath", { value: execPath });
       process.env.PATH = originalPath;
@@ -199,5 +202,23 @@ describe("setupBinDirectory on Windows", () => {
     await expect(
       fs.readFile(path.join(binDir(), "node.exe"), "utf8"),
     ).resolves.toBe("a newer build");
+  });
+
+  it("links darkline.exe, which a script starts by name, in place of the wrapper for a downloaded one", async () => {
+    appPath = appDir;
+    const program = path.join(appDir, "resources", "darkline", "darkline.exe");
+    await fs.mkdir(path.dirname(program), { recursive: true });
+    await fs.writeFile(program, "the app's darkline");
+    await fs.mkdir(binDir(), { recursive: true });
+    await fs.writeFile(path.join(binDir(), "darkline.cmd"), "the wrapper");
+
+    await setupBinDirectory();
+
+    await expect(
+      fs.readFile(path.join(binDir(), "darkline.exe"), "utf8"),
+    ).resolves.toBe("the app's darkline");
+    await expect(
+      fs.access(path.join(binDir(), "darkline.cmd")),
+    ).rejects.toThrow();
   });
 });

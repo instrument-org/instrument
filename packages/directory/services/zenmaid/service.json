@@ -1,0 +1,18 @@
+{
+  "slug": "zenmaid",
+  "name": "ZenMaid",
+  "tagline": "Schedules for cleaning businesses.",
+  "benefit": "check cleanings and staff schedules",
+  "description": "ZenMaid is scheduling software for maid services: appointments, cleaners, reminders, and invoices. Reached on the web: the user signs in to zenmaid.com in Instrument's browser.",
+  "domain": "zenmaid.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.zenmaid.com",
+  "category": "calendar",
+  "tier": "listed",
+  "examples": [
+    "Which cleanings are today?",
+    "Who’s working tomorrow?",
+    "Which customers haven’t booked again?"
+  ]
+}

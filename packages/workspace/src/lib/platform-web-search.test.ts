@@ -41,12 +41,16 @@ describe("platformWebSearch", () => {
     const signal = new AbortController().signal;
 
     await searchWeb({
+      ahead: true,
       input: { query: "weather" },
       sessionId: "ses_1",
       signal,
     });
 
-    expect(acquire).toHaveBeenCalledWith({ key: "ses_1" }, { signal });
+    expect(acquire).toHaveBeenCalledWith(
+      { ahead: true, key: "ses_1" },
+      { signal },
+    );
     expect(release).toHaveBeenCalledExactlyOnceWith({
       lease: "lease-1",
       refusal: undefined,

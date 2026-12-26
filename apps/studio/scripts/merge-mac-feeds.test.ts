@@ -1,7 +1,15 @@
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
-import { MAC_FEED_FOLDER, mergeMacFeedFiles } from "./merge-mac-feeds";
+import {
+  filesUnlikeFeed,
+  MAC_FEED_FOLDER,
+  mergeMacFeedFiles,
+} from "./merge-mac-feeds";
 
 const feed = (version: string, zip: string, dmg: string) => `version: ${version}
 files:
@@ -148,5 +156,28 @@ describe("mergeMacFeedFiles", () => {
     ],
   ])("fails when %s", (_, texts, message) => {
     expect(() => merge(texts)).toThrow(message);
+  });
+});
+
+describe("filesUnlikeFeed", () => {
+  it("names the file whose bytes the feed's hash doesn't describe", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mac-feeds-"));
+    try {
+      fs.writeFileSync(path.join(dir, "app.dmg"), "dmg");
+      fs.writeFileSync(path.join(dir, "app.zip"), "rewritten zip");
+      const sha512 = (text: string) =>
+        createHash("sha512").update(text).digest("base64");
+      expect(
+        filesUnlikeFeed(dir, {
+          files: [
+            { sha512: sha512("dmg"), url: "app.dmg" },
+            { sha512: sha512("zip"), url: "app.zip" },
+          ],
+          version: "1.0.0",
+        }),
+      ).toEqual(["app.zip"]);
+    } finally {
+      fs.rmSync(dir, { force: true, recursive: true });
+    }
   });
 });

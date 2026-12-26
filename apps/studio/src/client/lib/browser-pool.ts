@@ -1,7 +1,11 @@
 import { captureException } from "@/client/lib/capture-exception";
 import { toast } from "@/client/lib/toast";
 import { keepListening } from "@/client/lib/keep-listening";
-import { focusPage, returnKeyboardFromAgent } from "@/client/lib/keyboard-home";
+import {
+  focusPage,
+  isPersonInPage,
+  returnKeyboardFromAgent,
+} from "@/client/lib/keyboard-home";
 import { onKeyboardLentToPage } from "@/client/lib/keyboard-loan";
 import {
   isPageOnSideWithoutKeyboard,
@@ -1315,7 +1319,11 @@ function ensureWebview(
   // unreliable for `<webview>` guests, but focus/blur on the element itself
   // tracks the host document's activeElement correctly.
   webview.addEventListener("focus", () => {
-    void rpcClient.browser.syncFocus.call({ focused: true, targetId });
+    void rpcClient.browser.syncFocus.call({
+      byPerson: isPersonInPage(webview),
+      focused: true,
+      targetId,
+    });
     keepKeyboardOnItsSide(targetId);
   });
   webview.addEventListener("blur", () => {

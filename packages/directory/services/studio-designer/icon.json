@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://app.studiodesigner.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.75,
+      "light": 0,
+      "solidity": 0.639,
+      "width": 0.844,
+      "x": 0.078,
+      "y": 0.125
+    },
+    "digest": "5a18137381f4c2e44853dd23141cadee9aa4b9791ec913aa874bc1bb9f8d64ed",
+    "ink": {
+      "height": 1,
+      "light": 0.661,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

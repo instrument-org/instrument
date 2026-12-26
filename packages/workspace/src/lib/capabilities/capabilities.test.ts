@@ -58,14 +58,29 @@ const echo = defineCapability({
             ? { askId: "ask-1", kind: "card", message: "macOS is asking." }
             : app === "guided"
               ? {
-                  guides: [{ app, guide: "# Guide\n\nPages are 25." }],
+                  guides: [
+                    {
+                      app,
+                      parts: [{ app, guide: "# Guide\n\nPages are 25." }],
+                    },
+                  ],
                   kind: "read-first",
                 }
               : app === "both"
                 ? {
                     guides: [
-                      { app: "docs", guide: "# Docs\n\nPOST /documents." },
-                      { app: "gmail", guide: "# Gmail\n\nDrafts only." },
+                      {
+                        app: "docs",
+                        parts: [
+                          { app: "docs", guide: "# Docs\n\nPOST /documents." },
+                        ],
+                      },
+                      {
+                        app: "gmail",
+                        parts: [
+                          { app: "gmail", guide: "# Gmail\n\nDrafts only." },
+                        ],
+                      },
                     ],
                     kind: "read-first",
                   }
@@ -646,6 +661,7 @@ describe("the registry", () => {
         "projects.retire": "only the chat changes the user's projects. Say in your report what the chat should create, rename, mark, give folders or instructions to, or delete.",
         "projects.set": "only the chat changes the user's projects. Say in your report what the chat should create, rename, mark, give folders or instructions to, or delete.",
         "projects.unretire": "only the chat changes the user's projects. Say in your report what the chat should create, rename, mark, give folders or instructions to, or delete.",
+        "question.withdraw": "only the chat asks the user questions, and only it takes one down.",
         "settings.set": "only the chat changes the user's settings. Say in your report what the chat should change.",
         "task.list": "you are a task the chat started, and the chat alone starts and steers tasks. Do your assignment here, and say in your report what is left.",
         "task.log": "you are a task the chat started, and the chat alone starts and steers tasks. Do your assignment here, and say in your report what is left.",

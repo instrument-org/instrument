@@ -12,6 +12,7 @@ import { userEvent } from "vitest/browser";
 
 import { EditMessageBox } from "./edit-message-box";
 import { type MessageEditing } from "./message-editing";
+import { closeEditAtom, editDraftKey, editItems } from "./open-edits";
 
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
@@ -62,16 +63,14 @@ const editing: MessageEditing = {
   onShowVersion: vi.fn(),
 };
 
-test("words typed into the box are still there after the window reloads", async () => {
+test("words typed into the box stay through a reload and the chat going, until the edit closes", async () => {
+  const chatId = ChatIdSchema.parse("c1");
   const opener = sent("Plan the bake sale");
   const box = (
-    <EditMessageBox
-      chatId={ChatIdSchema.parse("c1")}
-      editing={editing}
-      opener={opener}
-    />
+    <EditMessageBox chatId={chatId} editing={editing} opener={opener} />
   );
-  const first = await renderInBrowser(box);
+  const store = createStore();
+  const first = await renderInBrowser(box, { store });
   const words = first.getByRole("textbox");
   await expect.element(words).toHaveTextContent("Plan the bake sale");
   await userEvent.type(words, " for Saturday");
@@ -82,20 +81,32 @@ test("words typed into the box are still there after the window reloads", async 
   // A fresh store, as a reloaded window starts with, holding what the window
   // kept before the first render, as a reloaded window's modules read it; a
   // reload unmounts nothing.
-  const store = createStore();
-  store.sub(
-    storedWordsAtom({ id: `edit:${opener.message.id}`, scope: "transient" }),
+  const reloaded = createStore();
+  reloaded.sub(
+    storedWordsAtom(editDraftKey(opener.message.id)),
     () => undefined,
   );
-  const again = await renderInBrowser(box, { store });
+  editItems.clear();
+  const again = await renderInBrowser(box, { store: reloaded });
   await expect
     .element(again.getByRole("textbox").nth(1))
     .toHaveTextContent("Plan the bake sale for Saturday");
 
-  // Cancel and Send both close the box, which lets go of the words.
+  // The chat goes each time another tab comes up, and the box with it.
   await first.unmount();
   await again.unmount();
-  const reopened = await renderInBrowser(box);
+  const back = await renderInBrowser(box, { store });
+  await expect
+    .element(back.getByRole("textbox"))
+    .toHaveTextContent("Plan the bake sale for Saturday");
+  expect(document.activeElement?.closest("[data-slot=edit-message-box]")).toBe(
+    null,
+  );
+  await back.unmount();
+
+  // Cancel and Send both close the edit, which lets go of the words.
+  store.set(closeEditAtom, { chatId, message: opener.message.id });
+  const reopened = await renderInBrowser(box, { store });
   await expect
     .element(reopened.getByRole("textbox"))
     .toHaveTextContent("Plan the bake sale");

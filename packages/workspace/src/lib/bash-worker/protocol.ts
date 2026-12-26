@@ -23,6 +23,7 @@ import { type CommandRun } from "../shell-commands/command-runs";
 import { type ShellExecResult } from "../shell-output-spill";
 import { type ProxyRoute } from "../system-proxy";
 import { type VenvError } from "../venv";
+import { type MadeFolder } from "../chat/grants";
 import { type Original } from "../chat/turn-originals";
 import { type KeptAnswer } from "../original-keeping-fs";
 import { SubprocessTreeTerminationError } from "../subprocess-tree";
@@ -110,6 +111,8 @@ export type FromWorker =
       hostPath: string;
       type: "macos-folder-answer";
     }
+  /** Answers a `ping`. */
+  | { type: "pong" }
   | { id: number; result: WireResult; type: "result" }
   /**
    * What answered each command so far, whole: sent when a run adds a row,
@@ -151,7 +154,9 @@ export type FromWorker =
    * What a file held before a write first replaces it, kept on the host,
    * which records the turn; the write waits for `keep-original-done`.
    */
-  | { original: Original; requestId: number; type: "keep-original" };
+  | { original: Original; requestId: number; type: "keep-original" }
+  /** A new folder a command made directly in the home folder, granted to its chat on the host. */
+  | { made: MadeFolder; requestId: number; type: "grant-made-folder" };
 
 export type ToWorker =
   | {
@@ -167,6 +172,8 @@ export type ToWorker =
        * reads the index itself.
        */
       chat: { dir: ChatDir; id: ChatId } | undefined;
+      /** The deleted chats as the host knows them, whose folders the shell's rules close. */
+      deletedChats: readonly ChatId[];
       /** The host's PATH as the command starts, which the login shell's read may have changed since the worker started. */
       path: string | undefined;
       /** The projects as the host read them, for the worker has no projects store. */
@@ -189,6 +196,8 @@ export type ToWorker =
   | { callId: number; error: WireError; type: "call-error" }
   | { callId: number; result: WireResult; type: "call-result" }
   | { id: number; type: "abort" }
+  /** Asks whether the worker still answers, while it runs a command. */
+  | { type: "ping" }
   /** The app is quitting: the worker exits, running its own exit handlers. */
   | { type: "shutdown" }
   | { callId: number; reply: ChannelReply; type: "capability-reply" }
@@ -206,6 +215,7 @@ export type ToWorker =
     }
   /** Whether the turn takes more originals, and the note for the agent the write earned. */
   | { answer: KeptAnswer; requestId: number; type: "keep-original-done" }
+  | { isGranted: boolean; requestId: number; type: "made-folder-done" }
   | { seq: number; type: "chunk-ack" };
 
 /**

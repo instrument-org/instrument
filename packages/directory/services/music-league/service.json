@@ -1,0 +1,18 @@
+{
+  "slug": "music-league",
+  "name": "Music League",
+  "tagline": "Song contests with friends.",
+  "benefit": "check your leagues and rounds",
+  "description": "Music League is a game where friends submit songs for a theme and vote on each other’s picks. It signs in with Spotify. Reached on the web: the user signs in to musicleague.com in Instrument's browser.",
+  "domain": "musicleague.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.musicleague.com",
+  "category": "games",
+  "tier": "listed",
+  "examples": [
+    "What’s the theme this round?",
+    "When are votes due?",
+    "Suggest a song for this theme"
+  ]
+}

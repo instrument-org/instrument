@@ -1,0 +1,18 @@
+{
+  "slug": "courtreserve",
+  "name": "CourtReserve",
+  "tagline": "Tennis and pickleball court bookings.",
+  "benefit": "check and book courts",
+  "description": "CourtReserve is software for tennis and pickleball clubs: court reservations, events, memberships, and payments. Reached on the web: the user signs in to courtreserve.com in Instrument's browser.",
+  "domain": "courtreserve.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.courtreserve.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which courts are open tonight?",
+    "What have I booked this week?",
+    "Sign me up for this clinic"
+  ]
+}

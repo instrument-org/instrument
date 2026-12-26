@@ -21,19 +21,28 @@ import { ChatReads } from "../chat-reads";
 import { MOVE_WAIT_MS } from "../chat/moved-turn";
 import { type AskActions, answerAsksHere } from "../chat/tasks-elsewhere";
 import { turnElsewhere } from "../chat/turns-elsewhere";
-import { chatDir, forgetChatFolders, loadChatIndex } from "../record-folders";
+import {
+  chatDir,
+  chatIds,
+  forgetChatFolders,
+  isChatDeleted,
+  loadChatIndex,
+} from "../record-folders";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import { ChatRecords } from "./chat-records";
 import { DeviceIdSchema } from "./device-id";
 import { parseRecordFileName } from "./file-names";
 import { ChatFold } from "./fold";
 import { installChatRecords, writingChatRecords } from "./installed-records";
+import { localPart } from "./part-paths";
 import { parseLogLine, parseSettingLine, recordLine } from "./record";
+import { asksModelNote } from "../../model-text/notes/asks-model-text";
+import { type SessionTurn, sessionTurns } from "./session-turns";
 import { viewContextModelNote } from "../../model-text/notes/view-context-model-text";
 
 /**
  * The logs a phone build writes to have a computer run a chat's turn or
- * stop it (`fixtures/phone/`): the phone app's writer is a second writer of
+ * stop it, and those it reads (`fixtures/phone/`): the phone app's writer is a second writer of
  * the record format, in Swift, and its tests check it writes these same
  * lines from `cases.json`. This side checks each line reads as written, and
  * that a computer folding the folder takes the phone's asks as it takes
@@ -43,7 +52,21 @@ import { viewContextModelNote } from "../../model-text/notes/view-context-model-
 
 const FIXTURES = path.join(import.meta.dirname, "fixtures", "phone");
 
-type Case = { at: string; chat: string };
+/** A turn of the case's chat as every reader must read it, `note` saying which kind it is. */
+type CaseTurn = Pick<SessionTurn, "ask" | "device" | "message" | "standing"> & {
+  how?: string;
+  note: string;
+  replies: string[];
+};
+type Case = {
+  at: string;
+  chat: string;
+  /** Whether every reader must take the chat for deleted, where the case is about that. */
+  deleted?: boolean;
+  /** Whether two of its logs were written without either having read the other. */
+  forked?: boolean;
+  turns?: CaseTurn[];
+};
 type Manifest = {
   app: string;
   cases: Record<string, Case>;
@@ -71,10 +94,15 @@ function actionsFor() {
     failTurn: () => Promise.resolve(),
     runTurn: (_chatId, message) => {
       ran.push(message.id);
-      // What the model is told of what the person put on the message.
-      for (const part of message.parts) {
+      // What the model is told of what the person put on the message, with
+      // each path as this computer reads it.
+      for (const stored of message.parts) {
+        const part = localPart(stored, rootDir);
         if (part.type === "data-viewContext") {
           told.push(viewContextModelNote(part.data));
+        }
+        if (part.type === "data-asks") {
+          told.push(asksModelNote(part.data));
         }
       }
       return Promise.resolve();
@@ -197,7 +225,9 @@ describe("the phone's fixture logs", () => {
       }
       const { chat, problems } = await folded(dir);
       expect(problems).toEqual([]);
-      expect(chat.sessions.map((session) => session.forked)).toEqual([false]);
+      expect(chat.sessions.map((session) => session.forked)).toEqual([
+        manifest.cases[name]?.forked ?? false,
+      ]);
     },
   );
 });
@@ -238,6 +268,30 @@ describe("a computer reading the phone's logs", () => {
     expect(await states(chat)).toEqual([
       { kind: "turn", reason: undefined, status: "taken" },
     ]);
+  });
+
+  it("tells the model of the places marked in a new chat's files, where they are on this computer", async () => {
+    const chat = await placed("new-chat-asks");
+    const { actions, told } = actionsFor();
+
+    await answerAsksHere(
+      chat.chatId,
+      actions,
+      new Date(chat.at.getTime() + 5000),
+    );
+
+    const menu = path.join(rootDir, "Files", "Menu", "spring menu.md");
+    const hours = path.join(rootDir, "Files", "Menu", "opening hours.pdf");
+    expect(told.at(-1)).toContain(
+      [
+        `1. \`spring menu.md\`, lines 12-13 (\`${menu}\`; you reach it at \`${menu}\`)`,
+        "   > Lemon tart  4.50",
+        "   > Plum cake  4.00",
+        "   In the list under Desserts.",
+        "   Asked: Raise both by 50 cents",
+        `2. \`opening hours.pdf\`, page 1 (\`${hours}\`; you reach it at \`${hours}\`)`,
+      ].join("\n"),
+    );
   });
 
   it("puts a reply's message after the reply it read and runs its turn on the model and with the chat and page it names", async () => {
@@ -331,6 +385,34 @@ describe("a computer reading the phone's logs", () => {
       { kind: "turn", reason: undefined, status: "taken" },
       { kind: "turn", reason: undefined, status: "taken" },
     ]);
+  });
+
+  it("reads each turn the logs hold as the case says the phone must", async () => {
+    const { fold, sessionId } = await placed("turns");
+    const { turns = [] } = manifest.cases.turns ?? {};
+    expect(
+      sessionTurns(fold.chat, sessionId).map(
+        ({ ask, device, ended, message, replies, standing }) => ({
+          ...(ask === undefined ? {} : { ask }),
+          device,
+          ...(ended && { how: ended.how }),
+          message,
+          replies: replies.map(({ id }) => id),
+          standing,
+        }),
+      ),
+    ).toEqual(turns.map(({ note: _note, ...turn }) => turn));
+  });
+
+  it.each(
+    Object.entries(manifest.cases).flatMap(([name, { deleted }]) =>
+      deleted === undefined ? [] : [{ deleted, name }],
+    ),
+  )("takes $name for deleted: $deleted", async ({ deleted, name }) => {
+    const { chatId } = await placed(name);
+
+    expect(isChatDeleted(chatId)).toBe(deleted);
+    expect(chatIds()).toEqual(deleted ? [] : [chatId]);
   });
 
   it("reads its own refusal of the phone's turn", async () => {

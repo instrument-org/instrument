@@ -18,7 +18,9 @@ export type AppWaySteps = {
  * its service's directory entry says comes before it connects (installing
  * the app, turning on a setting in it), then what the entry says they may
  * still do once it has (`thenSteps`). A command with no entry has the one
- * step every command needs. Undefined for an app with no steps either side.
+ * step every command needs. A step that asks for the key is left out: the
+ * app waits on its key once its steps are done (`needs-key`), and the key
+ * card asks for it. Undefined for an app with no steps either side.
  */
 export function wayOfApp(
   slug: string,
@@ -60,7 +62,9 @@ export function wayOfApp(
             : candidate.format === "mcp-local" &&
               candidate.package === manifest.package,
   );
-  const before = surface?.steps ?? [];
+  const before = (surface?.steps ?? []).filter(
+    ({ action }) => !(action !== undefined && "key" in action),
+  );
   const after = surface?.thenSteps ?? [];
   return before.length + after.length === 0
     ? undefined

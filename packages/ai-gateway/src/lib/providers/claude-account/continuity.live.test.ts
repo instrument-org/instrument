@@ -25,6 +25,7 @@ import {
   closeClaudeAccountSessions,
   createClaudeAccountLanguageModel,
 } from "./language-model";
+import { SESSION_CWD } from "./resume-record";
 import { shippedClaudeCode } from "./shipped-claude-code";
 
 // Carries one chat through what a synced chat meets on the Claude account,
@@ -33,12 +34,15 @@ import { shippedClaudeCode } from "./shipped-claude-code";
 // whose color only a model shown that picture can name. Pick the models with
 // CLAUDE_CONTINUITY_MODEL and CLAUDE_CONTINUITY_SWITCH_MODEL and the CLI with
 // CLAUDE_CONTINUITY_CLI. A JSON report goes to CLAUDE_CONTINUITY_OUT (a temp
-// folder when unset).
+// folder when unset). CLAUDE_CONTINUITY_CONFIG_DIR names a config folder whose
+// sign-in to use in place of the default one, and HOME a folder to file the
+// transcripts under, apart from the person's own.
 const live = process.env.CLAUDE_ACCOUNT_LIVE === "1";
 const modelId = process.env.CLAUDE_CONTINUITY_MODEL ?? "claude-sonnet-5-5";
 const switchModelId =
   process.env.CLAUDE_CONTINUITY_SWITCH_MODEL ?? "claude-haiku-5-5";
-const realHome = userInfo().homedir;
+const configDir = process.env.CLAUDE_CONTINUITY_CONFIG_DIR;
+const configRoot = configDir ?? join(userInfo().homedir, ".claude");
 const executablePath =
   process.env.CLAUDE_CONTINUITY_CLI ?? (live ? shippedClaudeCode() : "");
 const outDir =
@@ -202,12 +206,11 @@ function runTool(
  */
 function localState(marker: string) {
   const startedAt = Date.now();
-  const records = join(realHome, ".claude", "instrument-sessions");
+  const records = join(configRoot, "instrument-sessions");
   const project = join(
-    realHome,
-    ".claude",
+    configRoot,
     "projects",
-    realpathSync(realHome).replaceAll(/[^a-zA-Z0-9]/g, "-"),
+    realpathSync(SESSION_CWD).replaceAll(/[^a-zA-Z0-9]/g, "-"),
   );
   const sessionIds = new Set<string>();
   const entries = () => (existsSync(project) ? readdirSync(project) : []);
@@ -342,12 +345,12 @@ it.skipIf(!live)(
     const info = vi.spyOn(console, "info").mockImplementation(capture);
     const models = {
       main: createClaudeAccountLanguageModel({
-        configDir: undefined,
+        configDir,
         executablePath,
         providerConfigId: "claude-account",
       })(modelId),
       switched: createClaudeAccountLanguageModel({
-        configDir: undefined,
+        configDir,
         executablePath,
         providerConfigId: "claude-account",
       })(switchModelId),
@@ -360,15 +363,20 @@ it.skipIf(!live)(
       {
         claudeAccount = { sessionId: chatKey },
         model = models.main,
+        stopAfter = Infinity,
       }: {
         claudeAccount?: Record<string, string>;
         model?: (typeof models)["main"];
+        /** How many characters of a reply to stop it after. */
+        stopAfter?: number;
       } = {},
     ) {
       const logStart = logs.length;
       const started = performance.now();
       let firstPartMs = -1;
+      const stop = new AbortController();
       const { stream } = await model.doStream({
+        abortSignal: stop.signal,
         prompt,
         providerOptions: { "claude-account": claudeAccount },
         tools,
@@ -405,11 +413,18 @@ it.skipIf(!live)(
         }
         switch (part.type) {
           case "error": {
-            report.error = String(part.error);
+            if (stop.signal.aborted) {
+              report.finish = "stopped";
+            } else {
+              report.error = String(part.error);
+            }
             break;
           }
           case "text-delta": {
             report.text += part.delta;
+            if (report.text.length >= stopAfter) {
+              stop.abort();
+            }
             break;
           }
           case "reasoning-start": {
@@ -729,6 +744,29 @@ it.skipIf(!live)(
         /resumed its Claude Code transcript/,
       );
 
+      // A reply the person stopped, which our records keep and Claude Code's
+      // transcript may not.
+      prompt.push(
+        user(
+          "Without calling any tool, count from 301 to 600 in digits, separated by commas.",
+        ),
+      );
+      const stopped = await step("10-stopped-reply", prompt, { stopAfter: 60 });
+      prompt.push(
+        stopped.assistant,
+        ask("I stopped your count. Which was the last number you wrote"),
+      );
+      const afterStop = await turn("11-after-stopped-reply", prompt);
+      // The last one may be cut short.
+      const counted = stopped.report.text.match(/\d+/g)?.slice(-2) ?? [];
+      check(
+        "stopped reply",
+        afterStop,
+        stopped.report.finish === "stopped" &&
+          counted.some((number) => afterStop.text.includes(number)),
+        /resumed its Claude Code transcript .*replaying 3 messages/,
+      );
+
       // A task forked from the chat's step that started it: that step's
       // input, then the task's assignment.
       prompt.push(
@@ -737,14 +775,14 @@ it.skipIf(!live)(
         ),
       );
       const handOffInput = [...prompt];
-      const handOff = await step("10-hand-off", prompt);
+      const handOff = await step("12-hand-off", prompt);
       prompt.push(handOff.assistant);
       const task = await step(
-        "11-task-first-step",
+        "13-task-first-step",
         [
           ...handOffInput,
           user(
-            `You are task t1. Before anything else, without tools, answer in one line: the code word, and ${colorOf("f")}.`,
+            `The task is started, and you are it: task t1. Before anything else, without calling any tool, answer in one line: the code word, and ${colorOf("f")}.`,
           ),
         ],
         {

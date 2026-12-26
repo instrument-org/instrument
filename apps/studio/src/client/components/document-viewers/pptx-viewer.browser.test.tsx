@@ -1,5 +1,10 @@
+import { renderInBrowser } from "@/tests/render-browser";
 import { describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
+
+import deckUrl from "../../../tests/fixtures/thirty-slides.pptx?url";
+import { PptxViewer } from "./pptx-viewer";
 // The question here is which of three stylesheets wins, so all three are loaded
 // exactly as the app loads them and the answers are read off the cascade.
 import "@extend-ai/react-pptx/styles.css";
@@ -54,4 +59,44 @@ describe("pptx viewer theming", () => {
       TRANSPARENT,
     );
   });
+});
+
+// The deck measures where it stands when its panel is resized, which only
+// tells on-screen px from layout px once it has scrolled.
+it("lands a search on its slide, drawn, after a resize partway down at an app zoom", async () => {
+  const { getByRole, getByTestId } = await renderInBrowser(
+    <div
+      data-testid="panel"
+      style={{ height: 500, overflow: "hidden", width: 700, zoom: 1.5 }}
+    >
+      <PptxViewer filename="thirty-slides.pptx" url={deckUrl} />
+    </div>,
+  );
+  const slides = () => document.querySelectorAll("[data-rpv-list-item]");
+  const drawnAtTop = (slide: number) => {
+    const item = slides()[slide - 1];
+    const viewport = getByTestId("pptx-viewport").element();
+    const top =
+      (item?.getBoundingClientRect().top ?? Number.NaN) -
+      viewport.getBoundingClientRect().top;
+    return (
+      Math.abs(top) < 100 && !!item?.querySelector("[data-rpv-slide-index]")
+    );
+  };
+  // Reading the deck is slow while other files' tests run beside this one.
+  await expect.poll(() => slides().length, { timeout: 10_000 }).toBe(30);
+  const search = getByRole("textbox", { name: "Search" });
+  await userEvent.fill(search, "Slide 15");
+  await expect.poll(() => drawnAtTop(15), { timeout: 5000 }).toBe(true);
+
+  const widthBefore = slides()[0]?.getBoundingClientRect().width ?? 0;
+  const panel = getByTestId("panel").element();
+  if (panel instanceof HTMLElement) {
+    panel.style.width = "600px";
+  }
+  await expect
+    .poll(() => slides()[0]?.getBoundingClientRect().width)
+    .toBeLessThan(widthBefore);
+  await userEvent.fill(search, "Slide 28");
+  await expect.poll(() => drawnAtTop(28), { timeout: 5000 }).toBe(true);
 });

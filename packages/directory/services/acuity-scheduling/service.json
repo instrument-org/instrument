@@ -1,0 +1,19 @@
+{
+  "slug": "acuity-scheduling",
+  "name": "Acuity Scheduling",
+  "tagline": "Appointments clients book themselves.",
+  "benefit": "check your appointments and open times",
+  "description": "Acuity Scheduling, from Squarespace, lets clients book and pay for appointments and classes: the calendar, availability, client details, and payments. Reached on the web: the user signs in to acuityscheduling.com in Instrument's browser.",
+  "domain": "acuityscheduling.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.acuityscheduling.com",
+  "category": "calendar",
+  "tier": "listed",
+  "examples": [
+    "Who’s booked for tomorrow?",
+    "What openings do I have this week?",
+    "Which clients haven’t booked again?"
+  ],
+  "aliases": ["Acuity", "Squarespace Scheduling"]
+}

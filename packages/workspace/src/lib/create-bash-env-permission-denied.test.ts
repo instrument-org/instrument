@@ -18,6 +18,7 @@ import { createRemoteBash, setBashWorkerFactory } from "./bash-worker/client";
 import { type BashEnvOptions, createLocalBashEnv } from "./create-bash-env";
 import { updatePermissionSettings } from "./permissions/rules";
 import { CommandRuns, withCommandRuns } from "./shell-commands/command-runs";
+import { hiddenErrors } from "./shell-commands/hidden-errors";
 import { getWorkspaceConfig, setWorkspaceConfig } from "./workspace-config";
 import { shellPath } from "./workspace-fs-layout";
 
@@ -229,6 +230,20 @@ describe.each(Object.entries(shells))(
           new RegExp(`^rg: ${asks}: Permission denied\n.*ask_permission`),
         ),
       ]);
+    });
+
+    it("rg records a refusal for a path that is not there in a folder it may not read", async () => {
+      const bash = await shell();
+      const runs = new CommandRuns();
+      const missing = `${shown(docs)}/asks/missing`;
+      await withCommandRuns(runs, () =>
+        bash.exec(`rg secret ${missing} 2>/dev/null; true`),
+      );
+      expect(runs.rows().flatMap((row) => row.refused ?? [])).toEqual([
+        `rg: ${missing}: path is not accessible`,
+      ]);
+      // The refusal is told as one, so not a second time as an error.
+      expect(hiddenErrors(runs.rows(), "").failed).toEqual([]);
     });
 
     it("rg refuses rather than walking the working folder with no path left", async () => {

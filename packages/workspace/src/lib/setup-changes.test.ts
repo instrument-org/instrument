@@ -297,7 +297,7 @@ describe("the workspace's top level as a folder of the chat's", () => {
   // As it is when the output folder is the workspace itself.
   it("reads a project's instructions and memories the agent's shell wrote there", async () => {
     try {
-      await createProject({ name: "Travel" });
+      const travel = await createProject({ name: "Travel" });
       const agent = await agentFs({ folders: [rootDir] });
       const at = (...segments: string[]) =>
         shellPath(path.join(rootDir, ...segments));
@@ -317,7 +317,13 @@ describe("the workspace's top level as a folder of the chat's", () => {
 
       await expect(consumeSetupChanges(turn)).resolves.toEqual([
         { change: "added", kind: "memory", name: "mornings" },
-        { change: "changed", kind: "project", name: "Travel" },
+        {
+          change: "changed",
+          id: travel.id,
+          instructions: true,
+          kind: "project",
+          name: "Travel",
+        },
       ]);
     } finally {
       await fs.rm(path.join(rootDir, PROJECTS_FOLDER_NAME), {
@@ -379,7 +385,7 @@ describe("the workspace's top level as a folder of the chat's", () => {
         });
       });
 
-      await expect(consumeSetupChanges(turn)).resolves.toEqual([
+      await expect(consumeSetupChanges(turn)).resolves.toMatchObject([
         { change: "changed", kind: "project", name: "Climbing" },
         { change: "changed", kind: "project", name: "Hiking" },
       ]);
@@ -388,6 +394,30 @@ describe("the workspace's top level as a folder of the chat's", () => {
         force: true,
         recursive: true,
       });
+    }
+  });
+});
+
+describe("the instructions every chat follows", () => {
+  it("reads the file written at the workspace's top level as a change, and no other file there", async () => {
+    const agent = await agentFs({ folders: [rootDir] });
+    const write = (name: string) =>
+      withTurnContext(turn, () =>
+        agent.fs.writeFile(shellPath(path.join(rootDir, name)), "Be kind.\n"),
+      );
+    try {
+      beginSetupChangeTracking(turn);
+      await write("notes.md");
+      await expect(consumeSetupChanges(turn)).resolves.toEqual([]);
+
+      beginSetupChangeTracking(turn);
+      await write(PROJECT_FILE_NAME);
+      await expect(consumeSetupChanges(turn)).resolves.toEqual([
+        { change: "changed", kind: "instructions", name: "workspace" },
+      ]);
+    } finally {
+      await fs.rm(path.join(rootDir, "notes.md"), { force: true });
+      await fs.rm(path.join(rootDir, PROJECT_FILE_NAME), { force: true });
     }
   });
 });
@@ -411,7 +441,7 @@ describe("a project's folder outside the workspace", () => {
         );
       });
 
-      await expect(consumeSetupChanges(turn)).resolves.toEqual([
+      await expect(consumeSetupChanges(turn)).resolves.toMatchObject([
         { change: "changed", kind: "project", name: "Site" },
       ]);
     } finally {

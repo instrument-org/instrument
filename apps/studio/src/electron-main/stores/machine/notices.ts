@@ -2,6 +2,7 @@ import { storeJson } from "@/electron-main/stores/store-json";
 import { logger } from "@/electron-main/lib/electron-logger";
 import { publisher } from "@/electron-main/rpc/publisher";
 import { NoticeSchema } from "@/shared/notices";
+import { ReportInputSchema } from "@/shared/problem-reports";
 import { app } from "electron";
 import Store from "@/electron-main/stores/store";
 import { z } from "zod";
@@ -38,10 +39,16 @@ const NoticesStoreSchema = z.object({
   /**
    * A disk the app writes to that is low on space, as last measured, and
    * since when. One slot: the lowest such disk, cleared once it has room
-   * again, so the next time it runs low is a new notice.
+   * again, so the next time it runs low is a new notice. `full` is since
+   * when it has had no room to save in, and what it had free then.
    */
   diskLow: z
-    .object({ at: z.number(), free: z.number(), total: z.number() })
+    .object({
+      at: z.number(),
+      free: z.number(),
+      full: z.object({ at: z.number(), free: z.number() }).optional(),
+      total: z.number(),
+    })
     .optional()
     .catch(undefined),
   /**
@@ -56,6 +63,31 @@ const NoticesStoreSchema = z.object({
    */
   startedOver: z
     .object({ at: z.number(), path: z.string() })
+    .optional()
+    .catch(undefined),
+  /**
+   * The question asked at the sidebar's foot (`lib/feedback-question.ts`):
+   * how many days the app has been used and the last of them (`toDateString`,
+   * this computer's day), which of those days the question went up on while
+   * it is up, when it may next be asked, and what was answered but not sent
+   * yet. `answerReport` is the last answer's report, which the follow-up names.
+   */
+  feedbackQuestion: z
+    .object({
+      answerReport: z.string().optional(),
+      days: z.number(),
+      lastDay: z.string().optional(),
+      notBefore: z.number().optional(),
+      shownOnDay: z.number().optional(),
+      unsent: z
+        .object({
+          answer: ReportInputSchema.optional(),
+          at: z.number(),
+          followUp: ReportInputSchema.optional(),
+        })
+        .optional()
+        .catch(undefined),
+    })
     .optional()
     .catch(undefined),
   fetchedAt: z.number().default(0),

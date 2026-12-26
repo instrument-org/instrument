@@ -78,7 +78,7 @@ export type {
 };
 
 /** The version `hello` exchanges; raised when a message changes shape. */
-export const HOST_PROTOCOL_VERSION = 9;
+export const HOST_PROTOCOL_VERSION = 10;
 
 /** What the host process is started with, as its one argument. */
 export const HostStartSchema = z.object({
@@ -461,7 +461,7 @@ type RowAt<R, P extends string> = P extends `${infer Group}.${infer Rest}`
  */
 export type AppCredentialsService = Pick<
   WorkspaceAppsConfig,
-  "connections" | "disconnect" | "getCredentials"
+  "connections" | "forget" | "getCredentials" | "storedFor"
 > & {
   /** Where main keeps the apps' sign-ins with OAuth; absent where it keeps none. */
   oauth?: Pick<NonNullable<WorkspaceAppsConfig["oauth"]>, "store">;
@@ -469,7 +469,7 @@ export type AppCredentialsService = Pick<
 
 const appCredentialsRows = {
   connections: { get: "call", list: "call", remove: "call", set: "call" },
-  disconnect: "call",
+  forget: "call",
   getCredentials: "call",
   oauth: {
     store: {
@@ -486,6 +486,7 @@ const appCredentialsRows = {
       saveTokens: "call",
     },
   },
+  storedFor: "call",
 } as const satisfies RowTable<AppCredentialsService>;
 
 /**
@@ -684,12 +685,13 @@ const tabHostRows = {
 /** Where the workspace reports its errors and the platform's refusals. */
 export type TelemetryService = Pick<
   WorkspaceConfig,
-  "captureException" | "reportPlatformRefusal"
+  "captureException" | "reportPlatformRefusal" | "reportUnseenError"
 >;
 
 const telemetryRows = {
   captureException: "notice",
   reportPlatformRefusal: "notice",
+  reportUnseenError: "notice",
 } as const satisfies RowTable<TelemetryService>;
 
 /** Moving things to the Trash, and putting them back. */
@@ -718,12 +720,16 @@ export interface CopierService {
   /** Says the local copy of a chat is in the Trash (`chatTrashed`). */
   chatTrashed(chat: string): Promise<void>;
   fetched(): Promise<void>;
+  /** Each list of chats some computer purged that the copier holds until each is judged (`onHeldChats`). */
+  heldChats(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
+  /** Says whether a chat the copier holds stays (`judged`). */
+  judged(chat: string, stays: boolean): Promise<void>;
   /** Asks the copier to look at the workspace folder. */
   look(): Promise<void>;
   /** Settles once the copier has looked at the workspace folder once. */
   lookedOnce(): Promise<void>;
-  /** Each list of this device's chat files the copier took in or set aside (`onOwnChatFiles`). */
-  ownChatFiles(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
+  /** Each list of chat files, any device's, the copier took in or set aside (`onChatFiles`). */
+  chatFiles(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
   ownReady(file: string, waitMs: number): Promise<void>;
   /** Answers once the copier has nothing waiting; for tests. */
   settled(): Promise<void>;
@@ -887,9 +893,11 @@ export const MAIN_ROWS = {
       chatPutBack: "call",
       chatTrashed: "call",
       fetched: "call",
+      heldChats: "stream",
+      judged: "call",
       look: "call",
       lookedOnce: "call",
-      ownChatFiles: "stream",
+      chatFiles: "stream",
       ownReady: "call",
       settled: "call",
       statuses: "stream",
@@ -969,7 +977,7 @@ export const WHY_IN_MAIN = {
   "services.appCredentials.connections.list": "main-store",
   "services.appCredentials.connections.remove": "main-store",
   "services.appCredentials.connections.set": "main-store",
-  "services.appCredentials.disconnect": "secret",
+  "services.appCredentials.forget": "secret",
   "services.appCredentials.getCredentials": "secret",
   "services.appCredentials.oauth.store.clearClientInformation": "secret",
   "services.appCredentials.oauth.store.clearTokens": "secret",
@@ -982,6 +990,7 @@ export const WHY_IN_MAIN = {
   "services.appCredentials.oauth.store.saveCodeVerifier": "secret",
   "services.appCredentials.oauth.store.saveState": "secret",
   "services.appCredentials.oauth.store.saveTokens": "secret",
+  "services.appCredentials.storedFor": "secret",
   "services.browser.capture.frame": "electron",
   "services.browser.capture.hold": "electron",
   "services.browser.capture.printToPDF": "electron",
@@ -1009,12 +1018,14 @@ export const WHY_IN_MAIN = {
   "services.browser.whenTargetDestroyed": "electron",
   "services.browser.zoomOutForAgent": "electron",
   "services.copier.changes": "shared-limit",
+  "services.copier.chatFiles": "shared-limit",
   "services.copier.chatPutBack": "shared-limit",
   "services.copier.chatTrashed": "shared-limit",
   "services.copier.fetched": "shared-limit",
+  "services.copier.heldChats": "shared-limit",
+  "services.copier.judged": "shared-limit",
   "services.copier.look": "shared-limit",
   "services.copier.lookedOnce": "shared-limit",
-  "services.copier.ownChatFiles": "shared-limit",
   "services.copier.ownReady": "shared-limit",
   "services.copier.settled": "shared-limit",
   "services.copier.statuses": "shared-limit",
@@ -1077,6 +1088,7 @@ export const WHY_IN_MAIN = {
   "services.tabHost.windowCamera.pageShows": "electron",
   "services.telemetry.captureException": "electron",
   "services.telemetry.reportPlatformRefusal": "secret",
+  "services.telemetry.reportUnseenError": "secret",
   "services.trash.putBackFromTrash": "electron",
   "services.trash.trashItem": "electron",
   "services.trash.trashItemUndoably": "electron",
@@ -1380,12 +1392,14 @@ export interface Notice {
  * nothing else is.
  */
 export const HOST_STREAMS = [
+  "internal.appConnections.forgetThenPublish",
   "internal.apps.appListChanges",
   "internal.chats.atWork",
   "internal.control.start.startRecordArrivals",
   "internal.schedules.liveHasScheduledChats",
   "internal.schedules.runs",
   "internal.tray.view",
+  "workspace.devices.notices",
   "workspace.devices.running",
 ] as const;
 

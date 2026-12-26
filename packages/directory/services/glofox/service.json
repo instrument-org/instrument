@@ -1,0 +1,18 @@
+{
+  "slug": "glofox",
+  "name": "Glofox",
+  "tagline": "Bookings and members for gyms.",
+  "benefit": "check classes, members and payments",
+  "description": "Glofox, from ABC Fitness, is software for gyms and studios: classes, memberships, payments, and leads. Reached on the web: the user signs in to glofox.com in Instrument's browser.",
+  "domain": "glofox.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.glofox.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "Which classes are full this week?",
+    "Which memberships expire this month?",
+    "Which payments failed?"
+  ]
+}

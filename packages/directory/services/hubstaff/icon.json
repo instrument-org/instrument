@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://hubstaff.com/images/icons/favicon/hubstaff/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.656,
+      "light": 0.667,
+      "solidity": 0.54,
+      "width": 0.656,
+      "x": 0.172,
+      "y": 0.172
+    },
+    "digest": "8f5b5d9ea2fa4a974a8fd9b443f40ad2551cb0ee842c15e1d5aadcdf6605b324",
+    "ink": {
+      "height": 1,
+      "light": 0.933,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

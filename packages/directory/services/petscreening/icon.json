@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.petscreening.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "88d035eef19874470de192c0e44de282c4e9ccbaca25e7bcf5e9558556e034e6",
+    "ink": {
+      "height": 0.875,
+      "light": 0,
+      "solidity": 0.322,
+      "width": 0.938,
+      "x": 0.063,
+      "y": 0.063
+    }
+  }
+}

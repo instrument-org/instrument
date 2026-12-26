@@ -276,16 +276,19 @@ export function modelOnComputer({
 export function modelToMoveOn({
   asked,
   computer,
+  ownName,
   ownURI,
 }: {
   /** The model the message was asked for on, where another computer was asked. */
   asked: (ModelKind & { name: string }) | undefined;
   computer: WorkspaceDevice;
+  /** What the chat's own model is called. */
+  ownName: string | undefined;
   ownURI: string | undefined;
 }): (ModelKind & { name: string }) | undefined {
   const own = kindOfURI(ownURI);
   if (computer.thisDevice) {
-    return own && { ...own, name: asked?.id === own.id ? asked.name : own.id };
+    return own && { ...own, name: ownName ?? own.id };
   }
   const listed = modelOnComputer({
     models: computer.models,
@@ -308,20 +311,31 @@ export function newModelOn({
   computer,
   ownName,
   ownURI,
-}: Parameters<typeof modelToMoveOn>[0] & {
-  /** What this computer calls the chat's own model. */
-  ownName: string | undefined;
-}): string | undefined {
+}: Parameters<typeof modelToMoveOn>[0]): string | undefined {
   const runsOn = asked ?? kindOfURI(ownURI);
-  const model = modelToMoveOn({ asked, computer, ownURI });
+  const model = modelToMoveOn({ asked, computer, ownName, ownURI });
   if (!runsOn || !model || model.id === runsOn.id) {
     return undefined;
   }
   return computer.thisDevice ? ownName : model.name;
 }
 
+/**
+ * What a model is called, out of the lists of the person's computers: this
+ * one has no name for a model none of its connections list.
+ */
+export function modelNameOn(
+  computers: readonly WorkspaceDevice[],
+  model: ModelKind | undefined,
+): string | undefined {
+  return computers
+    .flatMap((computer) => computer.models ?? [])
+    .find((each) => each.id === model?.id && each.provider === model.provider)
+    ?.name;
+}
+
 /** A model URI's kind of provider and canonical id, the way another computer lists it. */
-function kindOfURI(uri: string | undefined): ModelKind | undefined {
+export function kindOfURI(uri: string | undefined): ModelKind | undefined {
   const read = uri === undefined ? null : readModelURI(uri);
   return read === null
     ? undefined

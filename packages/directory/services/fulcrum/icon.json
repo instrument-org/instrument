@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://webassets.fulcrumapp.com/assets-08e39ad450a20eb0f5f06aa96994fb16e195102f/images/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.875,
+      "light": 0.659,
+      "solidity": 0.772,
+      "width": 0.875,
+      "x": 0.063,
+      "y": 0.063
+    },
+    "digest": "0432bf9ad1a7a04990377eaa047f00ca7af1a9c72bb3f437e8bc479456628bf8",
+    "ink": {
+      "height": 1,
+      "light": 0.819,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

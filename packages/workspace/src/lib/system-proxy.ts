@@ -1,6 +1,7 @@
 import type { Dispatcher } from "undici";
 
 import { EventEmitter } from "node:events";
+import net from "node:net";
 
 /**
  * Routes a thread's `fetch` by the system's proxy settings, PAC files
@@ -406,6 +407,16 @@ type GlobalWithDispatcher = typeof globalThis & {
   [GLOBAL_DISPATCHER_V2]?: Dispatcher;
 };
 
+/**
+ * How long a connection to one of a host's addresses has before the next is
+ * tried. Node drops an attempt when it moves on and allows each 250 ms, so on
+ * a satellite, VPN or weak connection it drops the address that works and
+ * fails on one that does not (nodejs/node PR 67919 keeps the attempts going).
+ * This is long enough for a first packet lost once, which is sent again
+ * after about a second.
+ */
+const CONNECT_ATTEMPT_TIMEOUT_MS = 2000;
+
 /** The routes this thread's `fetch` follows, once `installProxyDispatcher` put them there. */
 let installedRoutes: ProxyRoutes | undefined;
 
@@ -428,6 +439,13 @@ export function installProxyDispatcher({
   makeProxyAgent?: (uri: string) => Promise<Dispatcher>;
   routes: ProxyRoutes;
 }) {
+  // Node keeps this per thread, and it holds for a direct route as well.
+  net.setDefaultAutoSelectFamilyAttemptTimeout(
+    Math.max(
+      net.getDefaultAutoSelectFamilyAttemptTimeout(),
+      CONNECT_ATTEMPT_TIMEOUT_MS,
+    ),
+  );
   const global = globalThis as GlobalWithDispatcher;
   Reflect.get(globalThis, "Response");
   const direct = global[GLOBAL_DISPATCHER];

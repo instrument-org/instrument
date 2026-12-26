@@ -1,0 +1,33 @@
+{
+  "slug": "honeybook",
+  "name": "HoneyBook",
+  "tagline": "Clients, contracts, and invoices.",
+  "benefit": "check your projects, contracts, and invoices",
+  "description": "HoneyBook runs client work for small businesses: inquiries, projects, proposals, contracts, invoices, payments, and scheduling.",
+  "domain": "honeybook.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "HoneyBook MCP server",
+      "endpoint": "https://mcp.api.honeybook.com/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.honeybook.com",
+  "signIn": "https://app.honeybook.com/app/login",
+  "category": "sales",
+  "tier": "listed",
+  "examples": [
+    "Which open invoices are overdue?",
+    "What projects do I have booked this month?",
+    "Which contracts are waiting for a signature?"
+  ],
+  "docsUrl": "https://help.honeybook.com/en/articles/16381018-set-up-the-honeybook-connector"
+}

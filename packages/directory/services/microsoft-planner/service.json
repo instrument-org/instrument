@@ -1,0 +1,20 @@
+{
+  "slug": "microsoft-planner",
+  "name": "Microsoft Planner",
+  "tagline": "Plans, tasks, and buckets.",
+  "benefit": "check the tasks assigned to you",
+  "description": "Microsoft's task boards for teams: plans, buckets, and the tasks assigned to a person. Reached on the web: the user signs in to microsoft.com in Instrument's browser.",
+  "domain": "planner.cloud.microsoft",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://planner.cloud.microsoft",
+  "category": "tasks",
+  "aliases": ["ms planner"],
+  "family": "microsoft",
+  "tier": "listed",
+  "examples": [
+    "Which tasks are assigned to me?",
+    "What’s due this week?",
+    "Which tasks are late?"
+  ]
+}

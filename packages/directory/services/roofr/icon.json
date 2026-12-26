@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.roofr.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "5c1916c5921f094fb076069c2e5c6ad0b6fb6d7e13786ce427364280e8c1645b",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.91,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

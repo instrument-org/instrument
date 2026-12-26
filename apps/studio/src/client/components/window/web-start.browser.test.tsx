@@ -4,6 +4,8 @@ import { page, userEvent } from "vitest/browser";
 
 import { applyBookmarkOpsAtom } from "@/client/bookmarks/store";
 
+import { WindowContext, type WindowContextValue } from "./context";
+import { type OwnApp } from "./side-panel";
 import { WebStart } from "./web-start";
 
 const GARDEN = {
@@ -21,6 +23,8 @@ const history = vi.hoisted(() => ({
   recent: [] as (typeof GARDEN)[],
 }));
 
+const ownApps = vi.hoisted(() => ({ list: [] as OwnApp[] }));
+
 vi.mock("@/client/rpc/client", async () => ({
   rpcClient: (await import("@/tests/rpc-client")).fakeRpcClient(),
 }));
@@ -32,7 +36,7 @@ vi.mock("@/client/hooks/use-browser-history", async (importOriginal) => ({
 }));
 vi.mock("./use-own-apps", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-own-apps")>()),
-  useOwnApps: () => [],
+  useOwnApps: () => ownApps.list,
 }));
 
 describe("the web start page", () => {
@@ -75,5 +79,38 @@ describe("the web start page", () => {
     ]);
     await expect.element(page.getByText("No websites yet")).toBeVisible();
     expect(page.getByText("No bookmarks yet").query()).toBeNull();
+  });
+
+  it("titles an app with its name on hover only where the name is cut", async () => {
+    ownApps.list = ["Gmail · gardener@example.com", "Notes"].map((name) => ({
+      icon: undefined,
+      name,
+      opensAt: undefined,
+      record: undefined,
+      site: undefined,
+      sites: [],
+      slug: name.toLowerCase(),
+    }));
+    const appWindow = {
+      ask: vi.fn(),
+      browser: null,
+      openPage: vi.fn(),
+      openPath: vi.fn(),
+      openScreen: vi.fn(),
+    } satisfies WindowContextValue;
+    await renderInBrowser(
+      <WindowContext value={appWindow}>
+        <WebStart onOpenPage={vi.fn()} onVisit={vi.fn()} />
+      </WindowContext>,
+    );
+    const long = page.getByRole("button", { name: /Gmail/ });
+    const short = page.getByRole("button", { name: /Notes/ });
+
+    await userEvent.hover(long);
+    expect(long.element().getAttribute("title")).toBe(
+      "Gmail · gardener@example.com",
+    );
+    await userEvent.hover(short);
+    expect(short.element().hasAttribute("title")).toBe(false);
   });
 });

@@ -24,9 +24,16 @@ const LOG_RECORDS = {
   sites:
     "the hosts the session's browser has been on, oldest first, in `visited`; the newest record stands",
   stop: "the turn was stopped, `by` saying who: `person`, `agent` (the chat's agent stopping its task) or `app` (it quit), and `turn`, when present, the message that began the turn it ended: a stop from one device says nothing of a turn another device began after that message",
+  turnBegan:
+    "a turn of the session began on the log's device, for the message in `turn`, before its first request to the model; `ask`, when present, is the `turn` ask of a `deviceAsk` it runs for. Trying again is another turn of the same message",
+  turnEnded:
+    "that device's newest turn of the message in `turn` ended, `how` saying how: `finished`, `stopped` (by a stop, the app quitting or a newer message), `failed` (an error or a timeout), `limit` (its reply ran out of room to write), `card` (it put up a card, and the answer begins the next) or `cutOff` (the app went without quitting, written the next time it opened the chat). A begin with no end is a turn still under way, or cut off with the chat not opened there since; logs from before these records have neither",
   ask: "something the chat waits on the person for, whole in `ask`: a `permission` for a folder, app or tab (`on`, `target`), a `question` (a `choose` call), a `sign-in` (a `connect_app` call), or a `pick` (a `pick_files` call: files or photos for the person to choose on its computer, moved past by the message carrying them), written by the computer it belongs to (`ask.device`) and only there; the newest record of an ask's `id` stands, and its `stage` says where it is: `open`, `taken` (the answer it took), `waiting` on the system with the yes given, or `closed` with its `outcome` and whether its askers were `woken`",
   answer:
     "a device's answer to the ask `ask` names, the device being the log's, in `given`: a permission's `allowed`, `always` or `declined`, a question's replies, a sign-in's Not now, the first fresh one in the logs winning, or `stopped`, a Stop that took the `askers` entries it names (each a `sessionId` and the `at` the ask gave it) off it",
+  delete:
+    "the user deleted the chat, in the log of its own session: the chat is deleted when its `delete` records had read every message of the user's and every `putBack` in that session, each what is before it in its own log and, of every other log, up to the `seq` that `read` gives for it, by the `dev_` part of its name; `archived` names the `archived` setting it stands on",
+  putBack: "the user put the deleted chat back, in the log of its own session",
   tick: "the user ticked (`checked`) or unticked an item of a task list in a reply: the reply's text part in `part`, the item's words in `item`, and `written`, how the reply wrote it; the newest record of a `part` and `item` stands",
   cardEdit:
     "the user edited a message card in a reply before sending it: the card in `card` (the reply's text part in `partId`, its place among that part's message fences in `fence`), and its words and recipients as edited in `words`, or no `words` when they put it back as written; the newest record of a card stands",

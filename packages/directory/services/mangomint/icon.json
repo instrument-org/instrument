@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.mangomint.com/icons/apple-touch-icon-v2.png",
+  "license": "trademark",
+  "look": {
+    "digest": "c1700f58f961d24f930c85ca16384c0cd3bdbfe1ba4845cb312dda44fbfc2290",
+    "ink": {
+      "height": 1,
+      "light": 0.237,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

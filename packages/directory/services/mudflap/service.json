@@ -1,0 +1,18 @@
+{
+  "slug": "mudflap",
+  "name": "Mudflap",
+  "tagline": "Diesel discounts for truckers.",
+  "benefit": "check fuel savings and transactions",
+  "description": "Mudflap gives owner-operators and fleets discounts on diesel at truck stops, with a dashboard for fuel spending. Reached on the web: the user signs in to mudflapinc.com in Instrument's browser.",
+  "domain": "mudflapinc.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.mudflapinc.com",
+  "category": "cars",
+  "tier": "listed",
+  "examples": [
+    "How much did we save on fuel this month?",
+    "Which driver bought the most fuel?",
+    "Find receipts from last week"
+  ]
+}

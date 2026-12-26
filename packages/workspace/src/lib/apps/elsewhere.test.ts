@@ -7,7 +7,7 @@ import { runningDevicesFolder } from "../local-records/held-copies";
 import { writeDeviceFile } from "../records/device-file";
 import { DeviceIdSchema } from "../records/device-id";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { computersConnectedOn } from "./elsewhere";
+import { computersConnectedOn, namedAppAccounts } from "./elsewhere";
 import { createMemoryAppsConfig } from "./memory-config";
 import { listApps, loadApp, publishSignIn } from "./store";
 
@@ -53,9 +53,13 @@ async function seen(device: typeof STUDIO, name: string, daysAgo: number) {
   });
 }
 
-async function connectedOn(device: typeof STUDIO) {
-  const app = (await loadApp("craft"))._unsafeUnwrap();
-  await publishSignIn(device, "craft", {
+async function connectedOn(
+  device: typeof STUDIO,
+  { account, slug = "craft" }: { account?: string; slug?: string } = {},
+) {
+  const app = (await loadApp(slug))._unsafeUnwrap();
+  await publishSignIn(device, slug, {
+    ...(account && { account }),
     manifestHash: app.manifestHash,
     status: "connected",
     updatedAt: 1,
@@ -73,5 +77,36 @@ describe("computersConnectedOn", () => {
     expect(await computersConnectedOn(apps)).toEqual(
       new Map([["craft", [{ computer: "Mac Studio" }]]]),
     );
+  });
+
+  it("names them for each of an app's connections, by its own name", async () => {
+    await seedApp("craft.api", {
+      name: "Craft",
+      setup: {
+        account: "Garden Club",
+        auth: { kind: "bearer" },
+        test: { path: "/me" },
+        type: "api",
+        url: "https://api.craft.example",
+      },
+    });
+    await seen(STUDIO, "Mac Studio", 1);
+    await connectedOn(STUDIO, {
+      account: "sam@example.com",
+      slug: "craft.api",
+    });
+
+    const { apps } = await listApps();
+    expect(await computersConnectedOn(apps)).toEqual(
+      new Map([
+        ["craft.api", [{ account: "sam@example.com", computer: "Mac Studio" }]],
+      ]),
+    );
+    // What a problem report takes out: the name in its setup, which no
+    // connection has, and the one it is signed in as elsewhere.
+    expect((await namedAppAccounts()).toSorted()).toEqual([
+      "Garden Club",
+      "sam@example.com",
+    ]);
   });
 });

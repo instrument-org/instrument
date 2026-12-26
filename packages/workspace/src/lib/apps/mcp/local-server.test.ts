@@ -13,7 +13,7 @@ import { setAppExecPath } from "../../app-exec-path";
 import { programEnv, setProgramSearchPath } from "../../program-search-path";
 import { runtimeLayout } from "../../runtime-dir";
 import { AppManifestSchema } from "../manifest";
-import { prepareLocalServer } from "./local-server";
+import { prepareLocalServer, removeLocalServer } from "./local-server";
 
 vi.mock("execa");
 
@@ -140,6 +140,25 @@ describe("prepareLocalServer", () => {
     } finally {
       setAppExecPath(process.execPath);
     }
+  });
+
+  it("takes a removed app's server away with those of its ways, and a way's alone", async () => {
+    const servers = path.join(
+      getWorkspaceConfig().workspaceMachineDir,
+      WORKSPACE_MACHINE_ENTRIES.appServers,
+    );
+    for (const name of ["drafts.eu", "drafts.tools", "drafts-2"]) {
+      fs.mkdirSync(path.join(servers, name));
+    }
+
+    await removeLocalServer("drafts.eu");
+    expect(fs.readdirSync(servers).toSorted()).toEqual([
+      "drafts",
+      "drafts-2",
+      "drafts.tools",
+    ]);
+    await removeLocalServer("drafts");
+    expect(fs.readdirSync(servers)).toEqual(["drafts-2"]);
   });
 
   // uv would otherwise take a release the minute it is published, and pip

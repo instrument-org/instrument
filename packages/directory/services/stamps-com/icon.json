@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.stamps.com/wp-content/themes/stamps/assets/img/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "2025a03db91d71bb6378c7475275dd871fb0f2199fb08817d956d19ae91b2d1a",
+    "ink": {
+      "height": 0.625,
+      "light": 0,
+      "solidity": 0.605,
+      "width": 0.625,
+      "x": 0.188,
+      "y": 0.188
+    }
+  }
+}

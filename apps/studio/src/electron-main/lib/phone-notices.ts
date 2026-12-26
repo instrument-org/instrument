@@ -4,15 +4,11 @@ import { type ChatId } from "@instrument-org/workspace/electron";
 export const AWAY_AFTER_SECONDS = 2 * 60;
 
 /**
- * How long a finished chat's notice waits while the person works at this
- * computer without opening the chat: its own notification told them, and by
- * then leaving is no reason to say it again. A question's waits until it is
- * answered or read.
+ * How long a finished chat is news to the phone: ten minutes in which the
+ * person may leave the computer that told them, and the time it takes for
+ * them to count as away. A question is news until it is answered or read.
  */
-const HELD_HERE_MS = 30 * 60 * 1000;
-
-/** How long it waits while they work at another of their computers, which may not have told them. */
-const HELD_ELSEWHERE_MS = 4 * 60 * 60 * 1000;
+const DONE_IS_NEWS_MS = (10 * 60 + AWAY_AFTER_SECONDS) * 1000;
 
 /** How often the waiting notices, and the sent ones not read yet, are looked at again. */
 const LOOK_EVERY_MS = 15 * 1000;
@@ -55,21 +51,24 @@ export type ChatStanding = {
 export type Whereabouts = {
   /** Seconds since a key or the pointer moved on this computer. */
   idleSeconds: number;
-  /** Whether another of their computers says they are using it (`status.json`). */
+  /** Whether another of their computers that shows this one's notices says they are using it (`status.json`). */
   inUseElsewhere: boolean;
   locked: boolean;
 };
 
 /**
- * What to do now with a chat's news: tell the phone, hold it and look again,
- * or drop it.
+ * What to do now with a chat's news: tell the phone, have the computer the
+ * person is using show it (`elsewhere`), hold it and look again, or drop it.
+ * This computer's own notification is not this one's business.
  *
  * - A turn the person sent from their phone is told there at once.
  * - News they have seen is dropped: the chat stayed unread and no longer is,
  *   on whichever device, or it is not marked and this computer was used since.
  *   A chat on screen when it finished loses its mark at once, so with no one
  *   at the computer since, nobody saw it.
- * - Otherwise it goes once they are at none of their computers.
+ * - A finished chat's is dropped once it is old (`DONE_IS_NEWS_MS`), wherever
+ *   they are: the chat's unread mark says it from then on.
+ * - Otherwise the phone is told once they are at none of their computers.
  */
 export function phoneNoticeStep({
   at,
@@ -89,7 +88,7 @@ export function phoneNoticeStep({
   /** Whether the chat's unread mark outlasted its finish (`MARK_STANDS_MS`). */
   wasUnread: boolean;
   whereabouts: Whereabouts;
-}): "drop" | "hold" | "send" {
+}): "drop" | "elsewhere" | "hold" | "send" {
   if (kind === "needs-you" && !standing.open) {
     return "drop";
   }
@@ -100,14 +99,13 @@ export function phoneNoticeStep({
   if (!standing.unread && (wasUnread || usedSince)) {
     return "drop";
   }
-  const isHere = !locked && idleSeconds < AWAY_AFTER_SECONDS;
-  if (
-    kind === "done" &&
-    now - at > (isHere ? HELD_HERE_MS : HELD_ELSEWHERE_MS)
-  ) {
+  if (kind === "done" && now - at > DONE_IS_NEWS_MS) {
     return "drop";
   }
-  return isHere || inUseElsewhere ? "hold" : "send";
+  if (!locked && idleSeconds < AWAY_AFTER_SECONDS) {
+    return "hold";
+  }
+  return inUseElsewhere ? "elsewhere" : "send";
 }
 
 /** Several finished chats as one notice, which opens no one chat. */
@@ -127,13 +125,19 @@ type Held = {
   notice: PhoneNotice;
   /** The question a `needs-you` notice asks. */
   question?: string;
+  /** Whether a scheduled run is what finished. */
+  scheduled: boolean;
+  /** Whether the computer they were using was given it to show. */
+  toldElsewhere: boolean;
   wasUnread: boolean;
 };
 
 /**
- * Tells the person's phone of their chats' news through their own iCloud
- * (`cloudkit/notice.m`), by `phoneNoticeStep`. Waiting news is kept in
- * memory alone, so a quit lets it go.
+ * Tells the person of their chats' news where they are when it is not this
+ * computer, by `phoneNoticeStep`: on their phone through their own iCloud
+ * (`cloudkit/notice.m`), or on the computer they are using, once. News shown
+ * there still goes to the phone if they leave with it unread. Waiting news is
+ * kept in memory alone, so a quit lets it go.
  *
  * One chat's newer news takes the place of what it had waiting. Finished
  * chats within a minute of one another make one more notice, not one each; a
@@ -141,22 +145,30 @@ type Held = {
  */
 export function createPhoneNotices({
   device,
-  isOn,
+  hasOtherDevice,
+  hasPhone,
   log,
   remove,
   save,
+  showElsewhere,
   standingOf,
   whereabouts,
 }: {
   /** This computer, which its notices are filed under. */
   device: string;
-  /** Whether the phone is to be told of anything now. */
-  isOn: () => boolean;
+  /** Whether a phone or a second computer uses the workspace. */
+  hasOtherDevice: () => boolean;
+  hasPhone: () => boolean;
   log: (line: string) => void;
   /** Takes back the notice saved under a name. */
   remove: (name: string) => Promise<unknown>;
   /** Answers false in a build that can never save one. */
   save: (name: string, fields: Record<string, string>) => Promise<boolean>;
+  /** Gives a notice to the computer the person is using. */
+  showElsewhere: (
+    notice: PhoneNotice,
+    options: { scheduled: boolean },
+  ) => Promise<void>;
   standingOf: (chat: ChatId, question?: string) => Promise<ChatStanding>;
   whereabouts: () => Promise<Whereabouts>;
 }) {
@@ -213,7 +225,14 @@ export function createPhoneNotices({
         wasUnread: one.wasUnread,
         whereabouts: place,
       });
-      if (step === "hold") {
+      if (step === "elsewhere" && !one.toldElsewhere) {
+        one.toldElsewhere = true;
+        await showElsewhere(one.notice, { scheduled: one.scheduled });
+        log(`${one.notice.kind} notice given to the computer in use`);
+      }
+      // With no phone to tell, it waits for them to be at a computer again.
+      const isWaiting = step === "send" && !(canSave && hasPhone());
+      if (step === "elsewhere" || step === "hold" || isWaiting) {
         continue;
       }
       // Newer news of the chat may have come while this look read it.
@@ -283,12 +302,16 @@ export function createPhoneNotices({
   };
 
   return {
-    /** Takes in a chat's news, to tell the phone of when it is time. */
+    /** Takes in a chat's news, to tell them of when it is time. */
     offer: (
       notice: PhoneNotice,
-      { fromPhone, question }: { fromPhone: boolean; question?: string },
+      {
+        fromPhone,
+        question,
+        scheduled = false,
+      }: { fromPhone: boolean; question?: string; scheduled?: boolean },
     ): Promise<void> => {
-      if (!canSave || !isOn()) {
+      if (!hasOtherDevice()) {
         return Promise.resolve();
       }
       gathering = gathering.filter((one) => one.notice.chat !== notice.chat);
@@ -297,6 +320,8 @@ export function createPhoneNotices({
         fromPhone,
         notice,
         ...(question === undefined ? {} : { question }),
+        scheduled,
+        toldElsewhere: false,
         wasUnread: false,
       });
       timer ??= setInterval(() => void lookNow(), LOOK_EVERY_MS).unref();

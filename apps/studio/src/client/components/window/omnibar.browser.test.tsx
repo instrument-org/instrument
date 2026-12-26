@@ -8,6 +8,7 @@ import { createStore, useSetAtom } from "jotai";
 import { useEffect } from "react";
 
 import { Omnibar } from "./omnibar";
+import { focusHomeIn } from "@/client/lib/keyboard-home";
 import { editField } from "./omnibar-field";
 import { seedWindowTabsAtom } from "./window-tabs";
 import { ShellContext, type WindowShell } from "./shell-context";
@@ -187,6 +188,31 @@ describe("a path the field found nothing at", () => {
 
 // A new tab's page already shows the bookmarks, so its field pressed with
 // nothing typed lists none of them again.
+// A tab opened across the split while a reply is being written leaves the
+// caret in the reply as its field arrives, and the side taking the keyboard
+// asks for its home.
+it("takes the keyboard its side is given on a new tab", async () => {
+  await renderInBrowser(
+    <div data-app-tab-active>
+      <textarea aria-label="Reply" />
+      <div data-group-side="1" data-keyboard>
+        <Omnibar location={{ kind: "newTab" }} />
+      </div>
+    </div>,
+  );
+  await userEvent.click(page.getByRole("textbox", { name: "Reply" }));
+  const side = document.querySelector<HTMLElement>("[data-group-side]");
+  if (!side) {
+    throw new Error("fixture missing");
+  }
+
+  focusHomeIn(side);
+
+  await expect
+    .element(page.getByRole("combobox", { name: "Search or enter address" }))
+    .toHaveFocus();
+});
+
 describe("a new tab's field pressed with nothing typed", () => {
   it("lists nothing", async () => {
     await renderInBrowser(<Omnibar location={{ kind: "newTab" }} />);

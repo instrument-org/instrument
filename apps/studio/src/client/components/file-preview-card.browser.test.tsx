@@ -8,6 +8,8 @@ import { FilePreviewCard } from "./file-preview-card";
 
 vi.mock(import("@/client/lib/computer-file-url"), async (importOriginal) => ({
   ...(await importOriginal()),
+  getComputerFileAddress: (hostPath: string) =>
+    `instrument://computer-test${hostPath}`,
   getComputerThumbnailUrl: vi.fn(() => ""),
 }));
 vi.mock("./theme-provider", () => ({

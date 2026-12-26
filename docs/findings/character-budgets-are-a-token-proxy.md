@@ -10,7 +10,7 @@ Every limit on what a tool puts in front of the model is a size in characters or
 |---|---|---|---|
 | `bash` head + tail | 10 KB + 10 KB, 2000 lines | bytes | [truncate-buffer.ts](../../packages/workspace/src/lib/truncate-buffer.ts) |
 | `web_fetch` page text | 50,000 | UTF-16 code units | [web-fetch.ts](../../packages/workspace/src/tools/web-fetch.ts) |
-| `read_file` text | 50 KB, 2000 lines, 2000 per line | bytes and code units | [read-file.ts](../../packages/workspace/src/tools/read-file.ts) |
+| `read_file` text | 50 KB, 2000 lines, and 2000 of a line over 50 KB | bytes and code units | [read-file.ts](../../packages/workspace/src/tools/read-file.ts) |
 | Inlined skill body | 40,000 | UTF-16 code units | [skills.ts](../../packages/workspace/src/lib/skills.ts) |
 | Skill catalog | 8,000 | UTF-16 code units | [skill-catalog.ts](../../packages/workspace/src/lib/skill-catalog.ts) |
 | Project instructions | 20,000 | UTF-16 code units | [constants.ts](../../packages/workspace/src/constants.ts) |

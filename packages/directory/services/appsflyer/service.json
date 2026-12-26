@@ -1,0 +1,33 @@
+{
+  "slug": "appsflyer",
+  "name": "AppsFlyer",
+  "tagline": "Where app installs come from.",
+  "benefit": "check installs and ad results",
+  "description": "AppsFlyer measures mobile app marketing: installs, in-app events, campaigns, deep links, and ad fraud.",
+  "domain": "appsflyer.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "AppsFlyer MCP server",
+      "endpoint": "https://mcp.appsflyer.com/auth/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://hq1.appsflyer.com",
+  "signIn": "https://hq1.appsflyer.com/auth/login",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "Which campaigns brought the most installs?",
+    "What did each install cost?",
+    "Which media source keeps users longest?"
+  ],
+  "docsUrl": "https://support.appsflyer.com/marketers/docs/beta-appsflyer-mcp"
+}

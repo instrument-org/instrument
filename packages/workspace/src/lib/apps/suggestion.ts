@@ -1,8 +1,12 @@
 import { siteSuggested } from "../feedback-offers";
 import { getWorkspaceConfig } from "../workspace-config";
 import { isLocalNetworkHost } from "./app-address";
-import { catalogEntryForApp, getAppCatalog } from "./catalog";
-import { onSameSite } from "./same-site";
+import {
+  type AppCatalogEntry,
+  catalogEntryForApp,
+  getAppCatalog,
+} from "./catalog";
+import { onSameSite, siteOf } from "./same-site";
 import { appSiteFor } from "./site";
 import { type AppInfo } from "./store";
 import { isXApp } from "./x-site";
@@ -15,7 +19,8 @@ import { isXApp } from "./x-site";
  * An app counts as listed when the directory has its name or anything on its
  * site, so one set up at another address of a listed service is never
  * suggested. The cost is an unlisted app that shares a listed one's site,
- * which goes unsuggested.
+ * which goes unsuggested, except where the site is a vendor's that hosts
+ * several listed services (`hostsSeveral`).
  */
 export function suggestableSite({
   manifest,
@@ -49,20 +54,44 @@ function isInDirectory({
   name: string;
 }): boolean {
   const called = name.trim().toLowerCase();
-  return getAppCatalog().some(
+  const catalog = getAppCatalog();
+  const isShared = hostsSeveral(catalog, siteOf(hostname));
+  return catalog.some(
     (entry) =>
       entry.name.toLowerCase() === called ||
-      [
-        `https://${entry.domain}`,
-        entry.home,
-        ...(entry.addresses ?? []),
-        ...entry.interfaces.map((surface) => surface.endpoint),
-      ].some(
+      onSameSite(hostname, `https://${entry.domain}`) ||
+      isUnder(hostname, `https://${entry.domain}`) ||
+      addressesOf(entry).some(
         (address) =>
-          address !== undefined &&
-          (onSameSite(hostname, address) || isUnder(hostname, address)),
+          isUnder(hostname, address) ||
+          (!isShared && onSameSite(hostname, address)),
       ),
   );
+}
+
+/** Where an entry's service is reached, beside its own domain. */
+function addressesOf(entry: AppCatalogEntry): string[] {
+  return [
+    entry.home,
+    ...(entry.addresses ?? []),
+    ...entry.interfaces.map((surface) => surface.endpoint),
+  ].filter((address) => address !== undefined);
+}
+
+/**
+ * Whether a site is a vendor's that several listed companies' accounts are
+ * on, each at a host of its own (`mtemc.smarthub.coop`, an electric co-op's),
+ * so that one of them being listed says nothing of the next.
+ */
+function hostsSeveral(catalog: AppCatalogEntry[], site: string): boolean {
+  const companies = new Set(
+    catalog
+      .filter((entry) =>
+        addressesOf(entry).some((address) => onSameSite(site, address)),
+      )
+      .map((entry) => siteOf(entry.domain)),
+  );
+  return companies.size > 1;
 }
 
 /** Whether a host is an address's own or below it, for a short name in a country's domain (`app.n8n.io`), which `siteOf` takes for a site of its own. */

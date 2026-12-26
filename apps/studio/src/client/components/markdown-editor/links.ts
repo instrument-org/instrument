@@ -462,6 +462,19 @@ function linkRanges(doc: PMNode) {
 }
 
 /**
+ * An icon out of the line, in room its slot keeps while it shows. A line can
+ * break on either side of a picture in it, which would leave the icon, or a
+ * bracket written before the link, at the end of the line above the words.
+ */
+function iconSlot(drawn: HTMLElement) {
+  const slot = document.createElement("span");
+  slot.className = "md-link-icon";
+  slot.contentEditable = "false";
+  slot.append(drawn);
+  return slot;
+}
+
+/**
  * A site's icon at the front of a link to it, drawn once it has loaded, so a
  * site with none, or one still being looked up, leaves no gap in the line.
  */
@@ -478,7 +491,7 @@ function siteIcon(href: string, src: string) {
     markIconlessThisSession(href);
   });
   img.src = src;
-  return img;
+  return iconSlot(img);
 }
 
 /** The glyph for each kind of thing a link into the app names, as the viewer's chips draw them. */
@@ -501,7 +514,6 @@ const APP_CHIP_ICONS: Record<
 function appChipIcon(link: InstrumentLink) {
   const dom = document.createElement("span");
   dom.className = `md-app-chip-icon${link.kind === "task" ? " is-task" : ""}`;
-  dom.contentEditable = "false";
   dom.innerHTML =
     link.kind === "task"
       ? instrumentMark(12)
@@ -511,5 +523,5 @@ function appChipIcon(link: InstrumentLink) {
             : APP_CHIP_ICONS[link.kind],
           12,
         );
-  return dom;
+  return iconSlot(dom);
 }

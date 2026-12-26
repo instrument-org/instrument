@@ -1,0 +1,18 @@
+{
+  "slug": "mercor",
+  "name": "Mercor",
+  "tagline": "Expert work for AI labs.",
+  "benefit": "check your applications and projects",
+  "description": "Mercor hires experts to work on AI research and evaluation projects. Reached on the web: the user signs in to mercor.com in Instrument's browser.",
+  "domain": "mercor.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://studio.mercor.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "Where are my applications?",
+    "Which openings fit my background?",
+    "How many hours did I log this week?"
+  ]
+}

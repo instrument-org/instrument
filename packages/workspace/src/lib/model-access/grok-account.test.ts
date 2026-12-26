@@ -188,6 +188,19 @@ describe("Grok sign-in", () => {
     ]);
   });
 
+  it("keeps waiting for the approval past a request that never got through", async () => {
+    tokenAnswers = [
+      json({ error: "authorization_pending" }, 400),
+      tokensFor("user-1"),
+    ];
+    const signingIn = grok.signInWithGrok();
+    await vi.advanceTimersByTimeAsync(0);
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("fetch failed"));
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(await signingIn).toMatchObject({ outcome: "signed-in" });
+  });
+
   it("signs in to the client and issuer our API serves", async () => {
     servedSetup = {
       apiBaseURL: "https://api.x.ai/v1",

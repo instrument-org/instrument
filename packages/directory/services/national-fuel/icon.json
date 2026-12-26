@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.nationalfuel.com/wp-content/uploads/2021/02/cropped-nfg-logo.png?w=192",
+  "license": "trademark",
+  "look": {
+    "digest": "baa97aeb6322dd29901d85a1a45b3b11ab08c7941df62e7fa6e9f6c106a19385",
+    "ink": {
+      "height": 1,
+      "light": 0.807,
+      "solidity": 0.799,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

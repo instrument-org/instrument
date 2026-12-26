@@ -52,13 +52,13 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 - Under a reply: Branch from here
 - Reply box: Add to this prompt, Model, Dictate, Send; Stop while it works
 - Reply box's +: Browser, <this computer>; Attach files, Attach photos (Mac only), Add a folder; Apps (@), Skills (/)
-- Reply box's + › Skills: Skills, <skill>; New skill…
+- Reply box's + › Skills: Skills, <skill>; New Skill…
 - A command that needs an administrator, a card over the reply box: Copy command, Don’t allow, Run as administrator, What does this do?, Try without administrator, I’ll run it myself
 
 ## Side panel
 
 - Top to bottom, a heading opening all of its list: Close Side Panel, Apps, Scheduled, Chats, Files, Web, Bookmarks
-- Right-click an app in it: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Manage; Check Connection; Name Account…, Connect Another Account; Disconnect, Remove <app>…
+- Right-click an app in it: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Manage; Check Connection; Edit Account…, Connect Another Account; Disconnect, Remove <app>…
 
 ## Chats in the side panel
 
@@ -69,22 +69,22 @@ Read one section, `sed -n '/^## Tabs/,/^## /p'` on this file; the sections are S
 
 ## Files
 
-- Right-click a file: Open (⌘O / Enter), Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Open in <default app>, Move to Recycle Bin (Del, Windows only), Open With (Mac only) › [<apps that open it>; Show in Finder]; Move to Trash (⌘⌫ / Del, Mac and Linux only); Rename (↩ / F2), Cut (Ctrl+X, Windows and Linux only), Copy (⌘C / Ctrl+C), Duplicate (⌘D), Preview (Space), Properties (Alt+Enter, Windows and Linux only), Info (⌘I, Mac only); Add to Bookmarks, Copy Path (⌥⌘C / Ctrl+Shift+C), Show in File Manager (Linux only), Show in File Explorer (Windows only), Share… (Mac only)
+- Right-click a file: Open (⌘O / Enter), Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Open in <default app>, Move to Recycle Bin (Del, Windows only), Open With (Mac only) › [<apps that open it>; Show in Finder]; Move to Trash (⌘⌫ / Del, Mac and Linux only); Rename (↩ / F2), Cut (Ctrl+X, Windows and Linux only), Copy (⌘C / Ctrl+C), Duplicate (⌘D), Preview (Space), Properties (Alt+Enter, Windows and Linux only), Info (⌘I, Mac only); Add to Bookmarks, Copy Path (⌥⌘C / Ctrl+Shift+C), Show in File Manager (Linux only), Show in File Explorer (Windows only), Show in Finder (Mac only), Share… (Mac only)
 - A folder also has: Add to Favorites
 - Right-click the empty space: New Folder (⇧⌘N / Ctrl+Shift+N); Paste into “<folder>” (⌘V / Ctrl+V), Move into “<folder>” (⌥⌘V, Mac only)
-- Right-click a place in the sidebar or the address: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Open in <default app> (Mac only), Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Properties (Windows and Linux only), Info (Mac only); Add to Bookmarks, Copy Path, Show in File Manager (Linux only), Show in File Explorer (Windows only), Remove from Favorites
-- Right-click a file in a chat: Open in <default app>, Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Save As…, Properties (Windows and Linux only), Info (Mac only); Copy Path, Show in Files, Share… (Mac only)
-- Right-click a link to a file in a page or a Markdown file: Open Link, Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group; Preview, Properties (Windows and Linux only), Info (Mac only); Add Link to Bookmarks…, Copy Path, Show in Files, Share… (Mac only)
+- Right-click a place in the sidebar or the address: Open, Open in New Tab, Open in New Window, Open in Split, Open in New Tab Group; Open in <default app> (Mac only), Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Properties (Windows and Linux only), Info (Mac only); Add to Bookmarks, Copy Path, Show in File Manager (Linux only), Show in File Explorer (Windows only), Show in Finder (Mac only), Remove from Favorites
+- Right-click a file in a chat: Open in <default app>, Open With (Mac only) › [<apps that open it>; Show in Finder]; Copy, Save As…, Properties (Windows and Linux only), Info (Mac only); Copy Path, Show in Files, Show in File Manager (Linux only), Show in File Explorer (Windows only), Show in Finder (Mac only), Share… (Mac only)
+- Right-click a link to a file in a page or a Markdown file: Open Link, Open Link in New Tab, Open Link in New Window, Open Link in Split, Open Link in New Tab Group; Preview, Properties (Windows and Linux only), Info (Mac only); Add Link to Bookmarks…, Copy Path, Show in Files, Show in File Manager (Linux only), Show in File Explorer (Windows only), Show in Finder (Mac only), Share… (Mac only)
 - More, the ⋯ at the toolbar's right, with nothing selected: New Folder (⇧⌘N / Ctrl+Shift+N); Paste into “<folder>” (⌘V / Ctrl+V), Move into “<folder>” (⌥⌘V, Mac only); Hide Sidebar, Show Sidebar
 
 ## Apps
 
 - A row under Ready to set up, a service used here and not added: <service> (In this browser), Remove <service> from list, Set up
-- Right-click an app's tile: Check Connection; Name Account…, Connect Another Account; Disconnect, Remove <app>…
+- Right-click an app's tile: Check Connection; Edit Account…, Connect Another Account; Disconnect, Remove <app>…
 - ⋯ by the app's name on its page, with several accounts: Check Connection; Remove…
-- ⋯ by the app's name on its page, with one account: Check Connection; Name Account…, Connect Another Account; Disconnect, Remove <app>…
+- ⋯ by the app's name on its page, with one account: Check Connection; Edit Account…, Connect Another Account; Disconnect, Remove <app>…
 - ⋯ by the name of a site the user added, on its page: Check Connection; Rename App…; Remove…
-- ⋯ on an account's row: Name Account…; Disconnect, Remove…
+- ⋯ on an account's row: Edit Account…; Disconnect, Remove…
 
 ## Settings
 

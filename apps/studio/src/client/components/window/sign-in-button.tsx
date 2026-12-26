@@ -95,7 +95,7 @@ export function SignInButton({
         }}
       >
         <InstrumentGlyph className="size-4 shrink-0 text-brand-600 dark:text-brand-400" />
-        Sign in here
+        Sign in Here
       </DropdownMenuItem>
     ),
     external: (
@@ -184,7 +184,7 @@ export function SignInButton({
               {onCopyLink ? (
                 <DropdownMenuItem onSelect={onCopyLink}>
                   <LinkIcon className="size-4" />
-                  Copy sign-in link
+                  Copy Sign-in Link
                 </DropdownMenuItem>
               ) : null}
               {onOtherWays ? (
@@ -221,7 +221,7 @@ export function WaitingLine({ children }: { children: ReactNode }) {
   );
 }
 
-/** Puts a sign-in page's address on the clipboard, for Copy sign-in link. */
+/** Puts a sign-in page's address on the clipboard, for Copy Sign-in Link. */
 export function copySignInLink(url: string) {
   navigator.clipboard.writeText(url).catch((error: unknown) => {
     toast.error("Couldn’t copy the link", { cause: error });

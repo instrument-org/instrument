@@ -1,0 +1,19 @@
+{
+  "slug": "zoho-books",
+  "name": "Zoho Books",
+  "tagline": "Invoices, expenses, and accounts.",
+  "benefit": "check unpaid invoices and expenses",
+  "description": "Zoho's accounting software: invoices and expenses. This is the US address; accounts in other regions have their own. Reached on the web: the user signs in to books.zoho.com in Instrument's browser.",
+  "domain": "books.zoho.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://books.zoho.com",
+  "category": "money",
+  "signIn": "https://accounts.zoho.com/signin?servicename=ZohoBooks",
+  "tier": "listed",
+  "examples": [
+    "Which invoices are overdue?",
+    "What did we spend last month?",
+    "Who owes us the most?"
+  ]
+}

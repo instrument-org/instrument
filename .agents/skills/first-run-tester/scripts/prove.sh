@@ -38,15 +38,16 @@ for n in ${PROOFS:-1}; do
   fi
   port=$(node -p "require('$WORK/sandbox/instance.json').port")
   supervisor=$(node -p "require('$WORK/sandbox/instance.json').pid")
+  rig=(--home "$STANDIN" --checkout "$CHECKOUT" --booted "$(node -p "require('$WORK/sandbox/instance.json').startedAt")")
   # The scenario's workspace, under the cache studio-drive keeps in the stand-in home.
   # setup creates it, so for a first launch it appears only partway through.
   chats="$(ls -d "$STANDIN"/Library/Caches/instrument-studio-drive/*/scenario-"$SCENARIO"-home | head -1)/Documents/Instrument Dev/.instrument/chats"
   run="$WORK/runs/proof-$SCENARIO-$n"
   rm -rf "$run" && mkdir -p "$run"
   if [ "$SCENARIO" = new ]; then
-    FRT_SUPERVISOR_PID=$supervisor FRT_FIRST_LAUNCH_ACCOUNT="$ACCOUNT" node proof-fresh.mjs --greets "$4" --port "$port" --inspect $INSPECT --run "$run" --chats "$chats"
+    FRT_SUPERVISOR_PID=$supervisor FRT_FIRST_LAUNCH_ACCOUNT="$ACCOUNT" node proof-fresh.mjs --greets "$4" --port "$port" --inspect $INSPECT --run "$run" --chats "$chats" "${rig[@]}"
   else
-    FRT_SUPERVISOR_PID=$supervisor node proof.mjs --greets "$4" --port "$port" --inspect $INSPECT --run "$run" --chats "$chats" --page "$STANDIN/Documents/neighborhood-walks.html"
+    FRT_SUPERVISOR_PID=$supervisor node proof.mjs --greets "$4" --port "$port" --inspect $INSPECT --run "$run" --chats "$chats" --page "$STANDIN/Documents/neighborhood-walks.html" "${rig[@]}"
   fi
   echo "exit=$? windows on screen: $("$WORK/bin/onscreen" "$(lsof -nP -iTCP:"$port" -sTCP:LISTEN -t | head -1)" | wc -l | tr -d ' ') front app: $(lsappinfo front)"
 done

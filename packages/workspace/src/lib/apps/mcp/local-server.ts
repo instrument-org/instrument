@@ -16,6 +16,7 @@ import { programEnv, programSearchPath } from "../../program-search-path";
 import { getWorkspaceConfig } from "../../workspace-config";
 import { macAppNamed } from "../../mac-apps/bundled-apps";
 import { appProgramPath } from "../app-program";
+import { splitWay } from "../app-ways";
 import { appProgramLaunch } from "../catalog";
 import { type LocalMcpAppManifest, packageName } from "../manifest";
 import { workspaceMachineDir } from "../../workspace-machine-dir";
@@ -189,9 +190,15 @@ async function appProgramLaunchFor(
   });
 }
 
-/** Throw away a local server's installed code, for an app being removed. */
+/** Throw away a local server's installed code, and that of every way of an app, for one being removed. */
 export async function removeLocalServer(slug: string): Promise<void> {
-  await fs.rm(localServerDir(slug), { force: true, recursive: true });
+  const servers = path.dirname(localServerDir(slug));
+  const installed = await fs.readdir(servers).catch(() => []);
+  for (const name of installed) {
+    if (name === slug || splitWay(name).app === slug) {
+      await fs.rm(path.join(servers, name), { force: true, recursive: true });
+    }
+  }
 }
 
 /**

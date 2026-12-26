@@ -8,7 +8,7 @@
     "What contacts were added this week?",
     "Which deals have gone quiet?"
   ],
-  "description": "Query key CRM objects like contacts, deals, companies, and tickets based on your permissions, all without switching contexts. Reached through HubSpot's MCP server after you sign in with HubSpot, or through the REST API with a private app token.",
+  "description": "Query key CRM objects like contacts, deals, companies, and tickets based on your permissions, all without switching contexts. Reached through HubSpot's MCP server after you sign in with HubSpot, or through the REST API with a service key.",
   "domain": "hubspot.com",
   "authMethods": [
     {
@@ -18,8 +18,8 @@
     },
     {
       "type": "token",
-      "label": "Private app token",
-      "note": "From a private app in the HubSpot account's settings; sent as a Bearer header."
+      "label": "Service key",
+      "note": "Made under Development, Keys, Service keys in the HubSpot account, by a super admin or someone with Developer tools access; sent as a Bearer header."
     }
   ],
   "interfaces": [
@@ -40,6 +40,7 @@
   ],
   "home": "https://app.hubspot.com",
   "category": "sales",
+  "aliases": ["hubspot crm"],
   "tier": "featured",
   "rank": 6,
   "signIn": "https://app.hubspot.com/login"

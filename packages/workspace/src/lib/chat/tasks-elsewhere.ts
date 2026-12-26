@@ -35,16 +35,16 @@ import {
   sessionOfChat,
 } from "../record-folders";
 import { chatRecords } from "../records/chat-records";
+import { type SessionTurn, startsAgain } from "../records/session-turns";
 import { getWorkspaceConfig } from "../workspace-config";
 import { report } from "../reporter";
 import { isWorking, ownMessages } from "./activity";
+import { logPhoneRequest } from "./log-phone-request";
 import { addChildTask, type ChatTask } from "./children";
 import { openOwnFileToRead, ownFolder } from "../own-file";
 import { openAsksOf } from "./open-asks";
 import { type OpenTurn, openTurnsElsewhere } from "./open-elsewhere";
 import { movedOnTo, moveStep, runRecords } from "./moved-turn";
-import { startsTurn } from "./starts-turn";
-import { turnEndedAt } from "./turn-ended-at";
 import { saveFailedTurn } from "./wake-queue";
 
 /**
@@ -153,11 +153,9 @@ export async function askedFromElsewhere(
 
 /**
  * Whether the turn of this computer that read a message is over, so one
- * running now is a later one: it was stopped after the message, or its
- * reply ended before the next message here, or ended with none after it. A
- * message the person adds while the turn runs is read by that same turn.
- * What other computers wrote since says nothing of it. A message the chat
- * does not have reads as over.
+ * running now is a later one: the turn it began, or for one that joined a
+ * turn or waits behind it, that turn. A message the chat does not have
+ * reads as over.
  */
 async function turnOfMessageEnded(
   chatId: ChatId,
@@ -165,29 +163,24 @@ async function turnOfMessageEnded(
   messageId: StoreId.Message,
 ): Promise<boolean> {
   const ref = { chatId, sessionId };
-  const history = await ChatReads.history(ref);
-  const stops = await ChatReads.stops(ref);
-  const writers = await ChatReads.writers({ chatId });
-  if (history.isErr() || stops.isErr() || writers.isErr()) {
-    return true;
-  }
+  const ids: StoreId.Message[] = (await ChatReads.messageIds(ref)).unwrapOr([]);
+  const upTo = ids.slice(0, ids.indexOf(messageId) + 1);
+  const turn = (await turnsHere(ref))?.findLast(({ message }) =>
+    upTo.includes(message),
+  );
+  return turn === undefined || turn.standing === "over";
+}
+
+/** The turns this computer has run in a session, oldest first; none given where its records don't read. */
+async function turnsHere(ref: {
+  chatId: ChatId;
+  sessionId: StoreId.Session;
+}): Promise<SessionTurn[] | undefined> {
   const here = chatRecords().device;
-  const stopped = stops.value.findLast(({ device }) => device === here);
-  const messages = history.value.messages.filter(
-    ({ id }) => id === messageId || (writers.value.get(id) ?? here) === here,
-  );
-  const at = messages.findIndex(({ id }) => id === messageId);
-  const message = messages[at];
-  if (!message || (stopped && stopped.at >= message.metadata.createdAt)) {
-    return true;
-  }
-  const since = messages.slice(at);
-  const nextAsked = since.flatMap(({ role }, index) =>
-    index > 0 && role === "user" ? [index] : [],
-  );
-  return [...nextAsked, since.length].some(
-    (end) => turnEndedAt(since.slice(0, end), undefined) !== undefined,
-  );
+  const turns = await ChatReads.turns(ref);
+  return turns.isOk()
+    ? turns.value.filter(({ device }) => device === here)
+    : undefined;
 }
 
 /**
@@ -614,25 +607,28 @@ async function stopEvent(
 }
 
 /**
- * When a task's latest turn ended, as its log says (`turnEndedAt`), and who
- * stopped it when a stop ended it.
+ * When a task's latest turn ended, as its log says, and who stopped it when
+ * a stop ended it. None while it runs or is at rest on a card.
  */
 async function taskTurnEnd(
   chatId: ChatId,
   sessionId: StoreId.Session,
 ): Promise<{ at: Date; stoppedBy?: Stopper } | undefined> {
   const ref = { chatId, sessionId };
-  const session = await ChatReads.session(ref);
-  const stoppedBy = session.isOk() ? session.value.stoppedBy : undefined;
-  const stop =
-    session.isOk() && stoppedBy
-      ? { at: session.value.updatedAt ?? session.value.createdAt }
-      : undefined;
-  const at = turnEndedAt(await ownMessages(ref), stop);
-  if (at === undefined) {
+  const turn = (await ChatReads.turns(ref)).unwrapOr([]).at(-1);
+  if (turn?.standing !== "over" || turn.ended === undefined) {
     return undefined;
   }
-  return stop && at === stop.at ? { at, stoppedBy } : { at };
+  const { at, how } = turn.ended;
+  const session = await ChatReads.session(ref);
+  const stoppedBy = session.isOk() ? session.value.stoppedBy : undefined;
+  const stopped = (await ChatReads.stopped(ref)).unwrapOr(undefined);
+  if (how === "finished" || !stoppedBy || !stopped) {
+    return { at };
+  }
+  // Who stopped it is written once the turn is over, so it can arrive after
+  // the end does.
+  return { at: stopped.at > at ? stopped.at : at, stoppedBy };
 }
 
 /** What each refusal reason says in a note on an ask refused. */
@@ -799,8 +795,15 @@ export interface AskActions {
   ) => Promise<unknown>;
   /** Has the chat's asks looked at again in a while: a turn waits on another computer. */
   lookAgain?: (chatId: ChatId, inMs: number) => void;
-  /** Ends a turn taken here that cannot run, with an error reply the asker reads. */
-  failTurn: (chatId: ChatId, sessionId: StoreId.Session) => Promise<unknown>;
+  /**
+   * Ends a turn taken here that cannot run, for the turn ask `ask` of a
+   * message, with an error reply the asker reads.
+   */
+  failTurn: (
+    chatId: ChatId,
+    sessionId: StoreId.Session,
+    turn: { ask: string; message: StoreId.Message },
+  ) => Promise<unknown>;
 }
 
 /** A model as a computer lists it in its `models.json`. */
@@ -919,7 +922,10 @@ async function endUnstarted(
       updatedAt: now,
     });
   }
-  await saveFailedTurn(chatId, task.id, error);
+  const own = await ChatReads.messageIds({ chatId, sessionId: task.id });
+  await saveFailedTurn(chatId, task.id, error, {
+    after: own.unwrapOr([]).at(-1) ?? task.forkedAt,
+  });
 }
 
 /** The turn asks this process has run, each once. */
@@ -996,10 +1002,8 @@ export async function answerAsksHere(
       await endUnstarted(chatId, task, error);
     }
   };
-  // A turn taken here runs once: its notes name its ask, and once the turn
-  // has answered after them it is begun. Notes with no answer after them
-  // are a run cut off before it started (the app quit between), which
-  // starts again from them.
+  // A turn taken here runs once. One cut off before it replied (the app went
+  // without quitting) starts again, from the notes it wrote.
   const runTurn = async (
     ask: string,
     turn: {
@@ -1018,18 +1022,24 @@ export async function answerAsksHere(
     if (history.isErr()) {
       return;
     }
-    const messages = history.value.messages;
-    const notes = messages.find(
-      (each): each is SessionMessage.UserWithParts =>
-        each.role === "user" && each.metadata.turnAsk === ask,
-    );
+    const turns = await turnsHere({ chatId, sessionId: chatSessionId });
+    if (!turns) {
+      return;
+    }
+    const at = turns.findLastIndex((each) => each.ask === ask);
+    const begun = turns[at];
     if (
-      notes &&
-      messages.some((each) => each.role === "assistant" && each.id > notes.id)
+      begun &&
+      (!startsAgain(begun) ||
+        turns.slice(at + 1).some(({ replies }) => replies.length > 0))
     ) {
       turnsRunHere.add(ask);
       return;
     }
+    const notes = history.value.messages.find(
+      (each): each is SessionMessage.UserWithParts =>
+        each.role === "user" && each.metadata.turnAsk === ask,
+    );
     const message = await arrivedMessage(chatId, chatSessionId, turn.message);
     if (!message) {
       return;
@@ -1044,7 +1054,10 @@ export async function answerAsksHere(
           notes,
         });
       } else {
-        await actions.failTurn(chatId, chatSessionId);
+        await actions.failTurn(chatId, chatSessionId, {
+          ask,
+          message: turn.message,
+        });
       }
     } catch (error) {
       turnsRunHere.delete(ask);
@@ -1089,6 +1102,9 @@ export async function answerAsksHere(
       stop?.stop.ask !== undefined || stop?.stop.message !== undefined;
     if (state.ask.withdrawn || (age >= GIVE_UP_MS && !namesItsRun)) {
       continue;
+    }
+    if (turn) {
+      void logPhoneRequest(turn);
     }
     const answer = async (
       answered:
@@ -1219,36 +1235,28 @@ export async function answerAsksHere(
 }
 
 /**
- * Whether the turn an ask is for has begun here, which its notes and the
- * start of an answer after them say, and is the newest turn this computer
- * began in the chat, or `past` once a later one has.
+ * Whether the turn an ask is for has begun here and is the newest turn this
+ * computer began in the chat, or `past` once a later one has. One cut off
+ * before it replied, which this process has not started again, has not.
  */
 async function turnBegunHere(
   chatId: ChatId,
   sessionId: StoreId.Session,
   ask: string,
 ): Promise<"newest" | "no" | "past"> {
-  const history = await ChatReads.history({ chatId, sessionId });
-  const writers = await ChatReads.writers({ chatId });
-  if (history.isErr() || writers.isErr()) {
+  const turns = await turnsHere({ chatId, sessionId });
+  if (!turns) {
     return "past";
   }
-  const mine = history.value.messages.filter(
-    ({ id }) => writers.value.get(id) === chatRecords().device,
-  );
-  const notes = mine.findIndex(
-    (each) => each.role === "user" && each.metadata.turnAsk === ask,
-  );
-  if (notes === -1) {
+  const at = turns.findLastIndex((each) => each.ask === ask);
+  const turn = turns[at];
+  if (turn === undefined) {
     return "no";
   }
-  if (mine.slice(notes + 1).some(startsTurn)) {
+  if (at < turns.length - 1) {
     return "past";
   }
-  return turnsRunHere.has(ask) ||
-    mine.slice(notes).some(({ role }) => role === "assistant")
-    ? "newest"
-    : "no";
+  return turnsRunHere.has(ask) || !startsAgain(turn) ? "newest" : "no";
 }
 
 /** What asking another computer to stop a task of the chat came to. */
@@ -1409,8 +1417,8 @@ async function holdsMessage(
 
 /**
  * Whether a task another computer runs is at work, as its log says: it has
- * started and its latest turn has not ended. This computer holds no agent
- * of it, so `isWorking` never says so.
+ * started and its latest turn is not over, one at rest on a card included.
+ * This computer holds no agent of it, so `isWorking` never says so.
  */
 export async function workingElsewhere(
   chatId: ChatId,
@@ -1419,18 +1427,7 @@ export async function workingElsewhere(
   if (!(await runsElsewhere(chatId, sessionId))) {
     return (await begunElsewhere(chatId, sessionId)) !== undefined;
   }
-  const ref = { chatId, sessionId };
-  const session = await ChatReads.session(ref);
-  const messages = await ChatReads.transcript({ ...ref, inherited: false });
-  if (session.isErr() || messages.isErr() || messages.value.length === 0) {
-    return false;
-  }
-  return (
-    turnEndedAt(
-      messages.value,
-      session.value.stoppedBy
-        ? { at: session.value.updatedAt ?? session.value.createdAt }
-        : undefined,
-    ) === undefined
-  );
+  const turns = await ChatReads.turns({ chatId, sessionId });
+  const newest = turns.unwrapOr([]).at(-1);
+  return newest !== undefined && newest.standing !== "over";
 }

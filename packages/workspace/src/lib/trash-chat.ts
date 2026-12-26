@@ -222,7 +222,7 @@ export async function putBackChat({
   const [records, ...rest] = putBack;
   const { putBackFromTrash } = workspaceConfig;
   if (records === undefined || !putBackFromTrash) {
-    throw new Error("That chat can't be put back.");
+    throw new Error("That chat can’t be restored.");
   }
   // Sent whole to the workspace folder once its local copy is back.
   await putBackRecords({

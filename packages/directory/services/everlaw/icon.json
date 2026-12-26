@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.everlaw.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "9f2cb7f1a3a445f7687b077a99a9971cce8e3e4c5cdff4947d2d0979cea98fec",
+    "ink": {
+      "height": 1,
+      "light": 0.881,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

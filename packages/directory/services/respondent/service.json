@@ -1,0 +1,32 @@
+{
+  "slug": "respondent",
+  "name": "Respondent",
+  "tagline": "Paid interviews and research participants.",
+  "benefit": "check your research projects and participants",
+  "description": "Respondent recruits people for paid interviews and other research studies.",
+  "domain": "respondent.io",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Respondent MCP server",
+      "endpoint": "https://mcp.respondent.io/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.respondent.io",
+  "category": "research",
+  "tier": "listed",
+  "examples": [
+    "Who qualified for my study?",
+    "Which interviews are scheduled?",
+    "Which participants still need to be paid?"
+  ],
+  "docsUrl": "https://developers.respondent.io/docs/mcp"
+}

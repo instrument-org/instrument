@@ -1,0 +1,19 @@
+{
+  "slug": "notion-calendar",
+  "name": "Notion Calendar",
+  "tagline": "Events, availability, and scheduling.",
+  "benefit": "check your day and share times you’re free",
+  "description": "Notion's calendar, which shows a person's connected calendars and shares their availability. Reached on the web: the user signs in to calendar.notion.so in Instrument's browser.",
+  "domain": "calendar.notion.so",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://calendar.notion.so",
+  "category": "calendar",
+  "aliases": ["cron calendar"],
+  "tier": "listed",
+  "examples": [
+    "What’s on my calendar today?",
+    "When am I free this week?",
+    "Which meetings overlap tomorrow?"
+  ]
+}

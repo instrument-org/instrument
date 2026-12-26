@@ -67,15 +67,16 @@ vi.mock("@/client/hooks/use-host-paths", () => ({
           ]),
         ),
 }));
-vi.mock("@/client/lib/computer-file-url", () => ({
+vi.mock("@/client/hooks/use-shown-since", () => ({ useShownSince: () => 1 }));
+vi.mock(import("@/client/lib/computer-file-url"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getComputerFileUrl: ({
     hostPath,
     version,
   }: {
     hostPath: string;
-    version?: string;
-  }) =>
-    `instrument://computer-test${hostPath}${version === undefined ? "" : `?version=${version}`}`,
+    version: number | string;
+  }) => `instrument://computer-test${hostPath}?version=${version}`,
 }));
 
 const TASK_ID = ChatIdSchema.parse("a-task");
@@ -117,8 +118,8 @@ describe("AgentFilesBlock", () => {
 
     expect(shownFiles()).toMatchInlineSnapshot(`
       [
-        "output/notes.md @ /Users/casey/tasks/a-task/output/notes.md @ instrument://computer-test/Users/casey/tasks/a-task/output/notes.md",
-        "output/chart.png @ /Users/casey/tasks/a-task/output/chart.png @ instrument://computer-test/Users/casey/tasks/a-task/output/chart.png",
+        "output/notes.md @ /Users/casey/tasks/a-task/output/notes.md @ instrument://computer-test/Users/casey/tasks/a-task/output/notes.md?version=1",
+        "output/chart.png @ /Users/casey/tasks/a-task/output/chart.png @ instrument://computer-test/Users/casey/tasks/a-task/output/chart.png?version=1",
       ]
     `);
   });
@@ -147,7 +148,7 @@ describe("AgentFilesBlock", () => {
 
     expect(shownFiles()).toMatchInlineSnapshot(`
       [
-        "/Users/casey/Photos/cat.png @ /Users/casey/Photos/cat.png @ instrument://computer-test/Users/casey/Photos/cat.png",
+        "/Users/casey/Photos/cat.png @ /Users/casey/Photos/cat.png @ instrument://computer-test/Users/casey/Photos/cat.png?version=1",
       ]
     `);
   });
@@ -162,7 +163,7 @@ describe("AgentFilesBlock", () => {
 
     expect(shownFiles()).toMatchInlineSnapshot(`
       [
-        "/Users/casey/Instrument/report.html @ /Users/casey/Instrument/report.html @ instrument://computer-test/Users/casey/Instrument/report.html",
+        "/Users/casey/Instrument/report.html @ /Users/casey/Instrument/report.html @ instrument://computer-test/Users/casey/Instrument/report.html?version=1",
       ]
     `);
     expect(screen.getByRole("button", { name: "Open backups" })).toBeTruthy();
@@ -182,7 +183,7 @@ describe("AgentFilesBlock", () => {
 
     expect(shownFiles()).toMatchInlineSnapshot(`
       [
-        "output/gone.png @ /Users/casey/tasks/a-task/output/gone.png @ instrument://computer-test/Users/casey/tasks/a-task/output/gone.png",
+        "output/gone.png @ /Users/casey/tasks/a-task/output/gone.png @ instrument://computer-test/Users/casey/tasks/a-task/output/gone.png?version=1",
       ]
     `);
   });
@@ -196,7 +197,7 @@ describe("AgentFilesBlock", () => {
     renderBlock(path);
 
     expect(shownFiles()).toEqual([
-      "/c/Users/sam/Documents/sp ace/notes.txt @ /c/Users/sam/Documents/sp ace/notes.txt @ instrument://computer-test/c/Users/sam/Documents/sp ace/notes.txt",
+      "/c/Users/sam/Documents/sp ace/notes.txt @ /c/Users/sam/Documents/sp ace/notes.txt @ instrument://computer-test/c/Users/sam/Documents/sp ace/notes.txt?version=1",
     ]);
   });
 
@@ -220,7 +221,7 @@ describe("AgentFilesBlock", () => {
 
     expect(shownFiles()).toMatchInlineSnapshot(`
       [
-        "output/chart.png @ /Users/casey/tasks/a-task/output/chart.png @ instrument://computer-test/Users/casey/tasks/a-task/output/chart.png",
+        "output/chart.png @ /Users/casey/tasks/a-task/output/chart.png @ instrument://computer-test/Users/casey/tasks/a-task/output/chart.png?version=1",
       ]
     `);
   });
@@ -280,7 +281,7 @@ describe("AgentFilesBlock", () => {
 
     expect(shownFiles()).toMatchInlineSnapshot(`
       [
-        "output/chart.png @ /Users/casey/tasks/a-task/output/chart.png @ instrument://computer-test/Users/casey/tasks/a-task/output/chart.png",
+        "output/chart.png @ /Users/casey/tasks/a-task/output/chart.png @ instrument://computer-test/Users/casey/tasks/a-task/output/chart.png?version=1",
       ]
     `);
     expect(screen.queryByText(/Here are your files/u)).toBeNull();

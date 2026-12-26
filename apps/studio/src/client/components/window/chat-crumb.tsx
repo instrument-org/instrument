@@ -5,7 +5,7 @@ import { type ReactNode } from "react";
 import { ScreenMark } from "./app-chip";
 import { type Project } from "./chats";
 import { projectColor } from "./project-colors";
-import { ProjectMark } from "./project-mark";
+import { ProjectLineMark } from "./project-mark";
 import { ProjectPicker } from "./project-picker";
 import { projectTint } from "./project-tint";
 
@@ -50,7 +50,7 @@ export function ChatCrumb({
 }) {
   const name = project?.name ?? "Chats";
   const mark: ReactNode = project ? (
-    <ProjectMark project={project} />
+    <ProjectLineMark project={project} />
   ) : (
     <ScreenMark className="size-4" name="chats" />
   );

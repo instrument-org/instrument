@@ -1,0 +1,20 @@
+{
+  "slug": "middle-tennessee-electric",
+  "name": "Middle Tennessee Electric",
+  "tagline": "Payments, usage, and autopay.",
+  "benefit": "check your payments and energy usage",
+  "description": "Middle Tennessee Electric is an electric cooperative in Tennessee. A signed-in person has their payments, energy usage, and autopay settings. Reached on the web: the user signs in to mtemc.smarthub.coop in Instrument's browser.",
+  "domain": "mte.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://mtemc.smarthub.coop",
+  "signIn": "https://mtemc.smarthub.coop/",
+  "category": "home",
+  "aliases": ["mte", "mymte", "mtemc"],
+  "tier": "listed",
+  "examples": [
+    "When is my next payment due?",
+    "How much electricity did I use last month?",
+    "Is autopay on for my account?"
+  ]
+}

@@ -8,6 +8,12 @@ import {
 } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 
+import {
+  LIST_HANG,
+  LIST_MARKER,
+  textMeasureOf,
+} from "@/client/lib/list-marker";
+
 import { codeLinesIn } from "./prompt-editor-code";
 
 // Lists in the reply box, kept as the text they are: a line starting with
@@ -16,9 +22,6 @@ import { codeLinesIn } from "./prompt-editor-code";
 // list, and a wrapped item lines up under its first word rather than under
 // the marker. What is sent is exactly what was typed. A line of code is never
 // a list item, whatever it starts with.
-
-/** A list item's marker at the start of a line: its indent, the marker, and the space after it. */
-const MARKER = /^( *)(?:([-*•])|(\d{1,3})([.)]))( +)/u;
 
 /**
  * The plugin's memory: where the line the box last carried a marker onto
@@ -48,7 +51,7 @@ interface ListLine {
 /** The list item a paragraph is, if its first words are a marker. */
 function listLineOf(paragraph: ProseMirrorNode, start: number) {
   const first = paragraph.firstChild;
-  const match = first?.isText ? MARKER.exec(first.text ?? "") : null;
+  const match = first?.isText ? LIST_MARKER.exec(first.text ?? "") : null;
   if (!match) {
     return undefined;
   }
@@ -230,8 +233,8 @@ export function promptListsPlugin() {
           if (line) {
             decorations.push(
               Decoration.node(offset, offset + paragraph.nodeSize, {
-                class: "prompt-list-line",
-                style: `--prompt-hang: ${width(line.marker).toFixed(1)}px`,
+                class: "message-list-line",
+                style: `${LIST_HANG}: ${width(line.marker).toFixed(1)}px`,
               }),
             );
           }
@@ -242,16 +245,8 @@ export function promptListsPlugin() {
       },
     },
     view(view) {
-      // A document with no canvas to measure with (a jsdom test) draws no
-      // hanging indent, and asking it for one only logs that it has none.
-      const context =
-        typeof CanvasRenderingContext2D === "undefined"
-          ? null
-          : document.createElement("canvas").getContext("2d");
-      if (context) {
-        const style = getComputedStyle(view.dom);
-        context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-        measure = (text) => context.measureText(text).width;
+      measure = textMeasureOf(view.dom);
+      if (measure) {
         // Drawn again now that there is something to measure with, once the
         // view is built: its owner's dispatch reads the view it is building.
         queueMicrotask(() => {

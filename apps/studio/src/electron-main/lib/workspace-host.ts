@@ -331,7 +331,13 @@ function forkHost({
       // and stdin as anything but `ignore` fails the fork. Stderr is read
       // into main's log (`followHostStderr`), since V8 running out of
       // memory is written there and nowhere else.
-      stdio: ["ignore", "inherit", "pipe"],
+      //
+      // Stdout is never `inherit` beside it: on Windows an app opened from
+      // Explorer, or by `app.relaunch()`, has no stdout to hand on, and the
+      // fork then crashes main
+      // (docs/findings/a-utility-process-with-one-inherited-stream-crashes-windows.md).
+      // The host's console goes to main's log over its link.
+      stdio: ["ignore", "ignore", "pipe"],
       // Never `disclaim`: the folders the agent reaches are reachable through
       // what macOS granted this app, and a disclaimed process is a separate
       // entity to TCC, outside those grants.

@@ -1,0 +1,18 @@
+{
+  "slug": "kosmi",
+  "name": "Kosmi",
+  "tagline": "Watch parties and games online.",
+  "benefit": "find your rooms and friends",
+  "description": "Kosmi is an online hangout where friends watch video together, play games, and talk in a shared room. Reached on the web: the user signs in to kosmi.io in Instrument's browser.",
+  "domain": "kosmi.io",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.kosmi.io",
+  "category": "entertainment",
+  "tier": "listed",
+  "examples": [
+    "Which rooms am I in?",
+    "Set up a room for movie night",
+    "What games can we play with six people?"
+  ]
+}

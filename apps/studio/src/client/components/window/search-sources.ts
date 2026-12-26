@@ -4,7 +4,11 @@ import { bookmarkedChatsAtom, keptPathsAtom } from "@/client/bookmarks/store";
 import { useRecentFiles } from "@/client/hooks/use-recent-files";
 import { rpcClient } from "@/client/rpc/client";
 import { NO_FAVORITE_CHANGES, favoritePlaces } from "@/shared/favorite-places";
-import { folderNameFromPath, instrumentLinkOf } from "@instrument-org/shared";
+import {
+  shownName,
+  parentSegmentFromPath,
+  instrumentLinkOf,
+} from "@instrument-org/shared";
 import { type ChatId } from "@instrument-org/workspace/client";
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
@@ -15,11 +19,7 @@ import { useKnownPages } from "./known-pages";
 import { type Named, usageOf } from "./name-search";
 import { searchedWordsOf } from "@/shared/resolve-url-or-search";
 
-import {
-  bareAddress,
-  folderNameOf,
-  type OfferedPage,
-} from "@/shared/window/omnibar-match";
+import { bareAddress, type OfferedPage } from "@/shared/window/omnibar-match";
 import { whereOfAddress } from "./row-text";
 import { useShell } from "./shell-context";
 import { type OpenGroupRow, useOpenGroupRows } from "./open-group-rows";
@@ -157,7 +157,7 @@ export function useSearchSources({
     if (target?.kind === "path") {
       if (!listedFiles.has(target.path)) {
         (target.isFolder ? keptFolders : keptFiles).push({
-          name: page.title || folderNameFromPath(target.path),
+          name: page.title || shownName(target.path),
           path: target.path,
         });
       }
@@ -304,7 +304,7 @@ export function useSearchSources({
   const favoriteFolders = favoritePlaces(
     (places.data?.favorites ?? []).filter((place) => place !== instrumentPlace),
     favoriteChanges,
-    (path) => ({ name: folderNameFromPath(path), path }),
+    (path) => ({ name: shownName(path), path }),
   );
   const sidebarFolders = [
     ...(instrumentPlace ? [{ isPinned: false, place: instrumentPlace }] : []),
@@ -336,7 +336,7 @@ export function useSearchSources({
           folderNames.indexOf(place.name) ===
           folderNames.lastIndexOf(place.name)
             ? undefined
-            : folderNameOf(place.path),
+            : parentSegmentFromPath(place.path),
       },
     }),
   );
@@ -351,7 +351,7 @@ export function useSearchSources({
       value: {
         file: { name: file.name, path: file.path },
         kind: "file" as const,
-        where: folderNameOf(file.path),
+        where: parentSegmentFromPath(file.path),
       },
     })),
     ...keptFiles.map((file) => ({
@@ -359,7 +359,11 @@ export function useSearchSources({
       name: file.name,
       open: openPaths.has(file.path),
       pinned: true,
-      value: { file, kind: "file" as const, where: folderNameOf(file.path) },
+      value: {
+        file,
+        kind: "file" as const,
+        where: parentSegmentFromPath(file.path),
+      },
     })),
   ];
 

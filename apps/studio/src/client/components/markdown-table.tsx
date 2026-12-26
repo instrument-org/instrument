@@ -570,7 +570,7 @@ export const MarkdownTable = ({
                 copyTable("table");
               }}
             >
-              Copy table
+              Copy Table
             </DropdownMenuItem>
             {TABLE_COPY_ALTERNATES.map(({ format, label }) => (
               <DropdownMenuItem
@@ -609,7 +609,7 @@ export const MarkdownTable = ({
                 copyRow("table");
               }}
             >
-              Copy row
+              Copy Row
             </DropdownMenuItem>
             {TABLE_COPY_ALTERNATES.map(({ format, label }) => (
               <DropdownMenuItem

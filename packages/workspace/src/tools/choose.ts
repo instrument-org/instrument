@@ -113,6 +113,11 @@ const chooseCapability = defineCapability({
            * card was up, which closes it: the reply is their answer.
            */
           inReply: z.literal(true).optional(),
+          /**
+           * Written onto the call when the agent took the card down, what
+           * happened since having settled the question.
+           */
+          withdrawn: z.literal(true).optional(),
         }),
         z.object({ declined: z.literal(true), note: NoteSchema }),
         z.object({

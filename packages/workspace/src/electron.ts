@@ -24,6 +24,7 @@ export {
   isDesktopAppOnly,
   isOfferedOn,
   catalogEntryForApp,
+  isListedAddress,
   catalogKeyHelp,
   appCatalogChanges,
   applyServedAppCatalog,
@@ -62,6 +63,12 @@ export {
   type SignInEnd,
 } from "./lib/apps/connection";
 export { accountLabel } from "./lib/apps/account";
+export {
+  ACCOUNT_NAME_MAX_LENGTH,
+  type AccountLook,
+  accountPictureSource,
+  nextIconColor,
+} from "./lib/apps/account-look";
 export { isWebAppAddress } from "./lib/apps/app-address";
 export {
   commandSignInFor,
@@ -76,6 +83,7 @@ export {
   type AppSlug,
   AppSlugSchema,
 } from "./lib/apps/manifest";
+export { keyAddress } from "./lib/apps/credential-origin";
 export { appKeySlots } from "./lib/apps/keys";
 export { unsendableKey } from "./lib/apps/request";
 export { describeLocalLaunch } from "./lib/apps/mcp/local-server";
@@ -87,6 +95,7 @@ export {
   type StoredAppKey,
 } from "./lib/apps/origin-bound";
 export { connectedElsewhereClauses } from "./lib/apps/elsewhere";
+export { type AppOffer, appOffers } from "./lib/apps/offers";
 export { appHomeFor, appSiteFor } from "./lib/apps/site";
 export {
   DIRECTORY_ICON_FILE_PATTERN,
@@ -104,11 +113,11 @@ export {
   offersAnotherAccount,
 } from "./lib/apps/way-in";
 export { bundledMacApp, macosRefusalError } from "./lib/apps/bundled-mac-app";
-export { APP_NAME_MAX_LENGTH, listApps } from "./lib/apps/store";
+export { type AppInfo, APP_NAME_MAX_LENGTH, listApps } from "./lib/apps/store";
+export { splitWay } from "./lib/apps/app-ways";
 export { shownAppName } from "./lib/apps/app-file";
 export { isXApp } from "./lib/apps/x-site";
 export { type AppTestReport } from "./lib/apps/test-app";
-export { appUpdate } from "./lib/apps/update-connection";
 export { BACKGROUND_PROCESS_TEARDOWN_MS } from "./lib/background-process-teardown";
 export {
   fromWireError,
@@ -199,6 +208,11 @@ export {
   writeDeviceStatusFileSync,
 } from "./lib/records/device-status-file";
 export {
+  dropOldDeviceNotices,
+  NOTICE_FRESH_MS,
+  writeDeviceNotice,
+} from "./lib/records/device-notices-file";
+export {
   openSyncedStore,
   type SyncedStore,
   type SyncedStoreOptions,
@@ -234,6 +248,7 @@ export { settleIsNews } from "./lib/chat/settle-is-news";
 export { type TrayChat, trayChatsOf } from "./lib/chat/tray-chats";
 export { type ChatAtWork, chatsAtWorkOf } from "./lib/chat/chats-at-work";
 export { notificationLine } from "./lib/chat/notification-text";
+export { type ChatAppUse } from "./lib/chat/app-use";
 
 export { setOutputFolderHere } from "./lib/chat/output-folder";
 export {
@@ -242,6 +257,7 @@ export {
 } from "./lib/chat/chat-for-agent";
 export { watchFolder } from "./lib/folder-watch";
 export { watch } from "./lib/watcher-worker/client";
+export { leftOutNotice } from "./lib/left-out-notice";
 export { osName } from "./lib/get-system-info";
 export { getMimeType } from "./lib/get-mime-type";
 export { serveStaticFile } from "./logic/server/serve-static";

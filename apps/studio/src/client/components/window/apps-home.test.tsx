@@ -1,3 +1,4 @@
+import { listedApp } from "@/tests/listed-app";
 import { osConventions } from "@/client/lib/utils";
 import { renderWithProviders } from "@/tests/render";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -12,7 +13,7 @@ vi.mock("@/client/hooks/use-open-external-link", () => ({
 }));
 const served = vi.hoisted(() => ({
   ask: vi.fn(),
-  apps: [] as unknown[],
+  apps: [] as object[],
   catalog: [] as unknown[],
   closeReady: vi.fn(),
   dropPick: vi.fn(),
@@ -72,7 +73,7 @@ vi.mock("@/client/rpc/client", async () => {
         live: {
           catalog: live("catalog", () => served.catalog),
           list: live("list", () => ({
-            apps: served.apps,
+            apps: served.apps.map(listedApp),
             invalid: [],
             toSetUp: served.toSetUp,
           })),
@@ -267,6 +268,7 @@ describe("AppsHome search", () => {
     fireEvent.click(await screen.findByText("Connect “monarch”"));
     expect(served.ask).toHaveBeenCalledWith("Connect monarch", {
       from: undefined,
+      isTyped: true,
     });
   });
 

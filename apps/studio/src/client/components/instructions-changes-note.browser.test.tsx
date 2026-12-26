@@ -48,25 +48,37 @@ describe("InstructionsChangesNote", () => {
       .toBeVisible();
     const cards = [
       ...container.querySelectorAll('[data-slot="instructions-changes"]'),
-    ].map((card) =>
-      [...card.querySelectorAll("li")].map((row) => row.textContent),
-    );
-    expect(cards).toEqual([
+    ];
+    // The one project that changed is its card's title.
+    expect(
+      cards.map((card) =>
+        [
+          card.querySelector("div.font-medium"),
+          ...card.querySelectorAll("li"),
+        ].map((line) => line?.textContent),
+      ),
+    ).toEqual([
       [
+        "Changed 2 instructions",
         "🎮GamingInstructions updated1 folder added",
         "Instructions for every chatUpdated",
       ],
-      ["OOldThis chat moved here"],
-      ["Instructions for every chatCleared", "OOld1 folder removed"],
+      ["Old"],
+      [
+        "Changed instructions and project",
+        "Instructions for every chatCleared",
+        "OOld1 folder removed",
+      ],
     ]);
-    for (const heading of [
-      "Changed 2 instructions",
-      "Changed project",
-      "Changed instructions and project",
-    ]) {
-      await expect
-        .element(page.getByText(heading, { exact: true }))
-        .toBeVisible();
-    }
+    await expect.element(page.getByText("This chat moved here")).toBeVisible();
+    // A row's own mark starts where the title does, so the heading's icon is
+    // the only one at the card's left edge.
+    const left = (element: Element | null | undefined) =>
+      element?.getBoundingClientRect().left;
+    const title = left(cards[0]?.querySelector("div.font-medium"));
+    expect(left(cards[0]?.querySelector(".project-tint"))).toBe(title);
+    expect(left(page.getByText("Updated", { exact: true }).element())).toBe(
+      title,
+    );
   });
 });

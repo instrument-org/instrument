@@ -43,7 +43,7 @@
   ],
   "macBundleIds": ["com.microsoft.Outlook"],
   "category": "mail",
-  "aliases": ["microsoft outlook", "hotmail", "outlook.com"],
+  "aliases": ["microsoft outlook", "hotmail", "outlook.com", "office 365"],
   "family": "microsoft",
   "tier": "featured",
   "rank": 13

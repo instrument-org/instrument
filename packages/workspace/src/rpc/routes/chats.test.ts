@@ -3,7 +3,8 @@ import { call } from "@orpc/server";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { err } from "neverthrow";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { chatModelChoice, chatModelURI } from "../../lib/chat-settings";
 import { renameChat } from "../../lib/chat/chats";
@@ -11,6 +12,7 @@ import { grantFolder } from "../../lib/chat/grants";
 import { recordAsk } from "../../lib/chat/asks";
 import { ChatReads } from "../../lib/chat-reads";
 import { ChatWrites } from "../../lib/chat-writes";
+import { TypedError } from "../../lib/errors";
 import { sessionOfChat } from "../../lib/record-folders";
 import { setWorkspaceRef } from "../../lib/workspace-ref";
 import {
@@ -307,6 +309,27 @@ describe("chats.rename", () => {
       ["archived", cut],
       ["unarchived", cut],
     ]);
+  });
+});
+
+// The window has shown the change already, and takes it back and says so
+// only where the route fails.
+describe("a change to a chat that is not saved", () => {
+  const context: WorkspaceRPCContext = {
+    workspaceConfig: getWorkspaceConfig(),
+    workspaceRef: undefined as never,
+  };
+  it.each([
+    [
+      "rename",
+      () => call(chats.rename, { id: chatId, title: "Unsaved" }, { context }),
+    ],
+    ["archive", () => call(chats.archive, { id: chatId }, { context })],
+  ])("fails its %s", async (_name, change) => {
+    vi.spyOn(ChatWrites, "setting").mockResolvedValueOnce(
+      err(new TypedError.Storage("disk full")),
+    );
+    await expect(change()).rejects.toThrow("not saved");
   });
 });
 

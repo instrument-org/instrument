@@ -334,7 +334,11 @@ export function NewChatView({
     }
     const bound = drafts.find((entry) => entry.id === boundId);
     const isSentElsewhere =
-      bound !== undefined && isOnItsWay(bound) && sentHere.current !== bound.id;
+      bound !== undefined &&
+      isOnItsWay(bound) &&
+      sentHere.current !== bound.id &&
+      // Sent by the window as it opened this tab (`startChatWith`).
+      !shell.startingIds.has(bound.id);
     if (bound !== undefined && !isSentElsewhere) {
       return;
     }
@@ -430,7 +434,7 @@ export function NewChatView({
     mutationFn: (project: Project) =>
       rpcClient.workspace.projects.restore.call({ projectId: project.id }),
     onError: (error, project) => {
-      toast.error("Couldn’t put the project back", {
+      toast.error("Couldn’t restore the project", {
         cause: error,
         line: project.name,
       });

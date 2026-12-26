@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.mrpeasy.com/wp-content/themes/mrpeasy/assets/dist/gfx/favicons/apple-touch-icon-180x180.png",
+  "license": "trademark",
+  "look": {
+    "digest": "f5ee26efc100f22f29350dbbb5a500ae8d3753967802ef1c82ee04e485d5fd24",
+    "ink": {
+      "height": 0.75,
+      "light": 0.49,
+      "solidity": 0.962,
+      "width": 0.75,
+      "x": 0.125,
+      "y": 0.125
+    }
+  }
+}

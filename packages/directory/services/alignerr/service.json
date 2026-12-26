@@ -1,0 +1,18 @@
+{
+  "slug": "alignerr",
+  "name": "Alignerr",
+  "tagline": "Expert work training AI.",
+  "benefit": "check your projects and pay",
+  "description": "Alignerr, from Labelbox, pays engineers, scientists, and other experts for remote work training AI. Reached on the web: the user signs in to alignerr.com in Instrument's browser.",
+  "domain": "alignerr.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.alignerr.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "Which projects am I on?",
+    "How much did I earn this month?",
+    "Which openings fit my background?"
+  ]
+}

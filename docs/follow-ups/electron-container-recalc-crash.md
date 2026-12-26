@@ -1,6 +1,6 @@
 # Whether Electron has fixed the container recalc CHECK that kills renderers
 
-**Status:** open · **Check after:** 2026-12-28, or at the next Electron 45 release · **Last checked:** 2026-12-21
+**Status:** open · **Check after:** 2027-01-05, when Electron 46 is due, or at the next Electron 45 release · **Last checked:** 2026-12-26
 
 ## What we're waiting to learn
 
@@ -23,9 +23,18 @@ A single insert and read does not crash, so a short static repro passing says no
 
 How common it is, measured 2026-12-21 on 45.8.2: 223 sites loaded signed out (113 domains from real in-app browser history, 110 popular public sites), each scanned for an element with both properties (not for a container inside a `content-visibility` element, which crashes as well), then hidden and shown, restyled, scrolled and probed with `checkVisibility`, `getAnimations` and `getComputedStyle` on every element. One site (expedia.com) has the combination and none crashed. The crash needs elements a script inserts while their contents are skipped, followed by style reads, which is what a signed-in web app with virtualized lists does; the sweep reached none of those, so it bounds neither the nested shape nor apps like PostHog.
 
+Electron 46.0.0-beta.7 (Chromium 160, Node 26.15.1) carries the same patch and does not crash. Measured 2026-12-26 on macOS arm64 in bare Electron with hidden windows, the upstream repro read three ways (`checkVisibility`, `getComputedStyle`, `getAnimations`; 3 runs each) and pages that keep changing (6 seeds a shape):
+
+| Page | 45.8.0 | 45.8.2 | 46.0.0-beta.7 |
+| --- | --- | --- | --- |
+| Upstream repro | 0 of 9 | 9 of 9 | 0 of 9 |
+| Container inside `hidden`, inside `hidden` toggled, inside `auto` | 0 of 18 | 18 of 18 | 0 of 18 |
+
+What in 46 avoids it is not known, and the app itself has not been run on 46.
+
 ## The signal
 
-- An Electron 45 release whose notes or `patches/chromium` change that `CHECK`, or that closes electron/electron#56405.
+- Electron 46 stable, or an Electron 45 release whose notes or `patches/chromium` change that `CHECK`, or that closes electron/electron#56405.
 - `render-process-gone ... reason=crashed exitCode=5` lines in `main.log`, counted against `guest awake` lines, and crash reports with that stack.
 
 ## Where to look

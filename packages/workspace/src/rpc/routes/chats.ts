@@ -5,6 +5,7 @@ import {
 import { call, eventIterator, ORPCError } from "@orpc/server";
 import { z } from "zod";
 
+import { TypedError } from "../../lib/errors";
 import { recordAction } from "../../lib/actions/log";
 import { modelWords } from "../../lib/actions/model-words";
 import { type ActionInput } from "../../lib/actions/schema";
@@ -176,11 +177,15 @@ async function childTaskRow(id: ChatId, task: ChatTask): Promise<ChildTask> {
   // computer to stop it.
   const working = running || (await workingElsewhere(id, task.id));
   const messages = await ownMessages(ref);
-  const step = latestStepIn(messages);
+  const step = latestStepIn(messages, task.title);
   return {
     ...task,
     slices: await readTaskSlices(ref, { messages, working }),
-    status: await taskStatus({ ...ref, isRunning: working }),
+    status: await taskStatus({
+      ...ref,
+      isRunning: working,
+      title: task.title,
+    }),
     ...(step ? { step } : {}),
     stoppable: working || (await openAsksOf(id, task.id)).length > 0,
     working,
@@ -353,18 +358,19 @@ function recordChatChange(
 }
 
 /**
- * Acts on the chat an id names; an id that is no chat's does nothing.
+ * Acts on the chat an id names; an id that is no chat's does nothing, and
+ * an act that answers `false`, for a change that was not saved, throws.
  * Answers with where the live chat list stands once it has read the chat's
  * row again after the act, changed or not, which is what a window waits for
  * before it takes back what it painted ahead of the request.
  */
 async function whenChat(
   id: ChatId,
-  act: (chatId: ChatId) => Promise<unknown>,
+  act: (chatId: ChatId) => Promise<boolean>,
 ): Promise<ListedAt | null> {
   const chatId = resolveChat(id);
-  if (chatId) {
-    await act(chatId);
+  if (chatId && !(await act(chatId))) {
+    throw new TypedError.Storage("The change to the chat was not saved");
   }
   return await refreshChatRow(chatId ?? id);
 }
@@ -444,6 +450,7 @@ const archiveChatRoute = base
       if (archived && !wasArchived) {
         recordChatChange(chatId, await chatTitle(chatId), { did: "archived" });
       }
+      return archived;
     });
   });
 
@@ -464,11 +471,13 @@ const unarchiveChatRoute = base
   .handler(async ({ input }) => {
     return await whenChat(input.id, async (chatId) => {
       const wasArchived = (await chatById(chatId))?.archived === true;
-      if ((await unarchiveChat(chatId)) && wasArchived) {
+      const unarchived = await unarchiveChat(chatId);
+      if (unarchived && wasArchived) {
         recordChatChange(chatId, await chatTitle(chatId), {
           did: "unarchived",
         });
       }
+      return unarchived;
     });
   });
 
@@ -504,12 +513,14 @@ const renameChatRoute = base
       // The title as it is stored, which a long one is cut to.
       const title = cappedTitle(input.title);
       const from = await chatTitle(chatId);
-      if ((await renameChat(chatId, input.title)) && from !== title) {
+      const renamed = await renameChat(chatId, input.title);
+      if (renamed && from !== title) {
         recordChatChange(chatId, title, {
           did: "renamed",
           ...(from === undefined ? {} : { from }),
         });
       }
+      return renamed;
     });
   });
 
@@ -590,12 +601,12 @@ const setChatProjectRoute = base
     return await whenChat(input.id, async (chatId) => {
       const before = (await chatById(chatId))?.project ?? null;
       if (!(await setChatProject(chatId, input.project))) {
-        return;
+        return false;
       }
       // Read back, since a project that is none any more files it under none.
       const after = (await chatById(chatId))?.project ?? null;
       if (after === before) {
-        return;
+        return true;
       }
       const project =
         after === null ? undefined : (await projectDetails(after))?.name;
@@ -603,6 +614,7 @@ const setChatProjectRoute = base
         did: "moved",
         ...(project === undefined ? {} : { to: project }),
       });
+      return true;
     });
   });
 

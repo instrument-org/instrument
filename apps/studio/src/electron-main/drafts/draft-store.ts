@@ -25,10 +25,14 @@ import {
   readDrafts,
   removeDraft,
   removeSentFromDraft,
+  removeUnfinished,
+  renameWhenAllowed,
   trashLeftInDraft,
   renderDraftFile,
+  unfinishedPath,
   writeDraftFile,
 } from "@instrument-org/workspace/drafts";
+import { isStorageFullError } from "@instrument-org/workspace/disk-space";
 import { watchFolder } from "@instrument-org/workspace/electron";
 import ms from "ms";
 import { createHash } from "node:crypto";
@@ -47,6 +51,9 @@ import { freeNameIn } from "./free-name";
  * the drafts folder alone.
  */
 export const PHONE_DRAFTS_RECHECK_MS = ms("15 seconds");
+
+/** How long after a draft could not be written it is written again. */
+export const UNSAVED_RETRY_MS = ms("5 seconds");
 
 /** An id a window made, which one draft or one pasted item is known by. */
 const IdSchema = z.string().regex(/^[\w-]+$/);
@@ -117,6 +124,7 @@ interface OnDisk {
 export function createDraftStore({
   deviceId,
   onChange,
+  onDiskFull,
   rootDir,
   timeZone,
   moveToTrash,
@@ -125,20 +133,30 @@ export function createDraftStore({
   deviceId: string;
   /** Called with the drafts each time they change, from a window or from disk. */
   onChange: (snapshot: DraftsSnapshot) => void;
+  /** Called when a draft or a paste finds no room on the disk. */
+  onDiskFull: () => void;
   /** The workspace's own folder, whose `.instrument/drafts/` the drafts are in. */
   rootDir: string;
   /** The zone a new draft's folder is named in: this computer's own. */
   timeZone: string;
   /**
    * Moves a file or folder to the system's Trash: how something the person
-   * may have only the one copy of leaves a draft's folder.
+   * may have only the one copy of leaves a draft's folder. `mayPrompt` says
+   * the person asked for it, so macOS may ask them to allow it.
    */
-  moveToTrash: (target: string) => Promise<void>;
+  moveToTrash: (
+    target: string,
+    options: { mayPrompt: boolean },
+  ) => Promise<void>;
 }) {
   let drafts: Draft[] = [];
   const onDisk = new Map<string, OnDisk>();
   /** The drafts finished while the store runs, by id: each stays gone. */
   const finished = new Set<string>();
+  /** What each draft taken away said, by id, which tells a copy of it that says something else. */
+  const lastWords = new Map<string, string>();
+  /** The copies of drafts on their way to the Trash, by file, which a look passes over. */
+  const leaving = new Set<string>();
   /**
    * The drafts this app has on its way, by id: a file read while one is in
    * flight does not take it off its way, since the file is only as far
@@ -170,6 +188,9 @@ export function createDraftStore({
    */
   const unsentAsks = new Set<string>();
   const sendingAsked = new Set<string>();
+  /** The drafts whose last write failed, by id: only this store has their latest words. */
+  const unsaved = new Set<string>();
+  let retry: NodeJS.Timeout | undefined;
 
   const snapshot = (): DraftsSnapshot => {
     const unsent = drafts.flatMap((draft) =>
@@ -286,10 +307,38 @@ export function createDraftStore({
           entry.id === draft.id ? { ...entry, folder: made.dir } : entry,
         );
       }
-      return save(draft);
+      const saved = save(draft);
+      unsaved.delete(draft.id);
+      return saved;
     } catch (error) {
-      logger.error(`Could not write draft ${draft.id}`, error);
+      if (!unsaved.has(draft.id)) {
+        logger.error(`Could not write draft ${draft.id}`, error);
+        if (isStorageFullError(error)) {
+          onDiskFull();
+        }
+      }
+      unsaved.add(draft.id);
+      retry ??= setTimeout(saveUnsaved, UNSAVED_RETRY_MS).unref();
       return undefined;
+    }
+  };
+
+  /** Writes each draft whose last write failed, and again later those that fail again. */
+  const saveUnsaved = () => {
+    clearTimeout(retry);
+    retry = undefined;
+    const before = drafts;
+    refresh(unsaved);
+    for (const id of unsaved) {
+      const draft = drafts.find((entry) => entry.id === id);
+      if (draft === undefined) {
+        unsaved.delete(id);
+      } else {
+        write(draft, { force: false });
+      }
+    }
+    if (drafts !== before) {
+      onChange(snapshot());
     }
   };
 
@@ -311,11 +360,11 @@ export function createDraftStore({
 
   /**
    * A draft taken away: every file holding it, conflict copies too, and its
-   * folder once that leaves it empty. What a finished draft's message
-   * carried is taken out of the folder first, since the chat has its own
-   * copy; whatever is left there, of a finished draft or a thrown-away one,
-   * goes to the Trash, since it may be the only copy of something the person
-   * put there.
+   * folder once that leaves it empty. A copy with other words goes to the
+   * Trash ({@link throwAway}). What a finished draft's message carried is
+   * taken out of the folder first, since the chat has its own copy; whatever
+   * is left there, of a finished draft or a thrown-away one, goes to the
+   * Trash, since it may be the only copy of something the person put there.
    *
    * The files are the one this store wrote, as it wrote it, and the others
    * the latest look found holding the draft: synchronous, since a quit runs
@@ -324,6 +373,7 @@ export function createDraftStore({
   const forget = (draft: Draft) => {
     const id = draft.id;
     const known = onDisk.get(id);
+    lastWords.set(id, draft.words);
     onDisk.delete(id);
     sending.delete(id);
     const sent = finished.has(id) ? carried.get(id) : undefined;
@@ -358,15 +408,33 @@ export function createDraftStore({
     }
   };
 
-  /** A draft's file taken away, and what its folder still had to the Trash. */
+  /**
+   * Moves what a draft that is gone left to the Trash. The person threw the
+   * draft away, unless it finished, which it does on its own.
+   */
+  const trashLeftBy = (id: string, target: string) =>
+    moveToTrash(target, { mayPrompt: !finished.has(id) });
+
+  /**
+   * A draft's file taken away, and what its folder still had to the Trash. A
+   * sync engine's copy with words the draft did not have when it went goes to
+   * the Trash too: another computer's edit may be nowhere else.
+   */
   const throwAway = (entry: DraftOnDisk) => {
-    const left = removeDraft(entry);
+    const words = entry.draft.words.trim();
+    const isOther =
+      words !== "" && words !== (lastWords.get(entry.draft.id) ?? "").trim();
+    const left = removeDraft(entry, { keepFile: isOther });
     changes += 1;
+    if (isOther) {
+      leaving.add(entry.file);
+    }
     void trashLeftInDraft({
       dir: entry.dir,
       left,
-      moveToTrash,
+      moveToTrash: (target) => trashLeftBy(entry.draft.id, target),
     }).then((kept) => {
+      leaving.delete(entry.file);
       for (const { error, path: where } of kept) {
         logger.error(`Could not move ${where} to the Trash`, error);
       }
@@ -381,7 +449,9 @@ export function createDraftStore({
   const look = async (): Promise<Map<string, DraftOnDisk[]>> => {
     for (;;) {
       const at = changes;
-      const found = byDraft(await readDrafts(rootDir));
+      const found = byDraft(
+        (await readDrafts(rootDir)).filter(({ file }) => !leaving.has(file)),
+      );
       if (at === changes) {
         seen = found;
         return found;
@@ -565,7 +635,7 @@ export function createDraftStore({
                 name === path.basename(known.file) || isSystemClutter(name),
             );
           if (isAlone) {
-            await moveToTrash(known.dir);
+            await moveToTrash(known.dir, { mayPrompt: false });
             changes += 1;
           }
         } catch (error) {
@@ -576,13 +646,16 @@ export function createDraftStore({
     },
 
     /** Every draft in the folder, read once as the store opens. */
-    load(): Promise<void> {
+    async load(): Promise<void> {
       drafts = [];
       onDisk.clear();
-      return reconcile();
+      await removeUnfinished(rootDir);
+      await reconcile();
     },
 
     reconcile,
+
+    saveUnsaved,
 
     snapshot,
 
@@ -612,17 +685,43 @@ export function createDraftStore({
           .filter((other) => path.dirname(other) === where.dir)
           .map((other) => path.basename(other)),
       );
-      const file =
-        was !== undefined && path.dirname(was) === where.dir
-          ? was
-          : path.join(where.dir, freeNameIn(where.dir, request.name, pasted));
+      const isAgain = was !== undefined && path.dirname(was) === where.dir;
+      const nameIn = () =>
+        path.join(where.dir, freeNameIn(where.dir, request.name, pasted));
+      let file = isAgain ? was : nameIn();
       staged.set(item, file);
       const bytes = Buffer.from(request.content, "base64");
-      await fs.promises.writeFile(file, bytes);
+      // Under its own name only once whole: a write a full disk or a crash
+      // cut short would go with the message as the person's picture.
+      const unfinished = unfinishedPath(file);
+      try {
+        await fs.promises.writeFile(unfinished, bytes);
+        if (!isAgain && fs.existsSync(file)) {
+          // Something else took the name meanwhile.
+          file = nameIn();
+          if (staged.has(item)) {
+            staged.set(item, file);
+          }
+        }
+        await renameWhenAllowed(unfinished, file);
+      } catch (error) {
+        if (!isAgain) {
+          staged.delete(item);
+        }
+        await fs.promises.rm(unfinished, { force: true });
+        if (isStorageFullError(error)) {
+          onDiskFull();
+        }
+        throw error;
+      }
       // The draft was thrown away while its bytes were written: they go to
       // the Trash with the rest of what it had.
       if (!staged.has(item)) {
-        await moveToTrash(file);
+        await trashLeftInDraft({
+          dir: where.dir,
+          left: [{ kind: "file", path: file }],
+          moveToTrash: (target) => trashLeftBy(request.draftId, target),
+        });
         throw new Error(`Draft ${request.draftId} was thrown away`);
       }
       return { path: file, size: bytes.byteLength };
@@ -660,7 +759,7 @@ export function createDraftStore({
         staged.set(item, file);
         await moveFile(from, file);
         if (!staged.has(item)) {
-          await moveToTrash(file);
+          await trashLeftBy(draftId, file);
           throw new Error(`Draft ${draftId} was thrown away`);
         }
         moved.push({ path: file, size: (await fs.promises.stat(file)).size });
@@ -738,7 +837,7 @@ export function createDraftStore({
       ) {
         return;
       }
-      await moveToTrash(at);
+      await moveToTrash(at, { mayPrompt: true });
     },
 
     /**
@@ -833,7 +932,14 @@ async function moveFile(from: string, to: string): Promise<void> {
     if ((error as NodeJS.ErrnoException).code !== "EXDEV") {
       throw error;
     }
-    await fs.promises.copyFile(from, to);
+    const unfinished = unfinishedPath(to);
+    try {
+      await fs.promises.copyFile(from, unfinished);
+      await renameWhenAllowed(unfinished, to);
+    } catch (copyError) {
+      await fs.promises.rm(unfinished, { force: true });
+      throw copyError;
+    }
     await fs.promises.rm(from, { force: true });
   }
 }

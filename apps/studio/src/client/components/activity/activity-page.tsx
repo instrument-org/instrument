@@ -107,7 +107,7 @@ import {
   useContentDrag,
 } from "@/client/components/window/drag/content-drag";
 import { pressPlace } from "@/client/components/window/drag/press-bookmark";
-import { nameOf } from "@/shared/window/host-path";
+
 import { toast } from "@/client/lib/toast";
 import {
   cn,
@@ -116,7 +116,7 @@ import {
   osConventions,
 } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
-import { APP_NAME } from "@instrument-org/shared";
+import { shownName, APP_NAME } from "@instrument-org/shared";
 import { BroomIcon } from "@phosphor-icons/react/Broom";
 import { DotsThreeIcon } from "@phosphor-icons/react/DotsThree";
 import { DotsThreeVerticalIcon } from "@phosphor-icons/react/DotsThreeVertical";
@@ -883,7 +883,7 @@ function heldOf(
   const content = contentOfAddress(address, title);
   if (content.kind === "file" && address.endsWith("/")) {
     return {
-      place: { name: nameOf(content.hostPath), path: content.hostPath },
+      place: { name: shownName(content.hostPath), path: content.hostPath },
     };
   }
   return { content };

@@ -12,12 +12,15 @@ import { type ChatId } from "../../schemas/chat-id";
 import { type ChannelAnswer } from "../capabilities/channel";
 import { setChatProject } from "../chat/chats";
 import { createProject } from "../chat/projects";
+import { folderReach } from "../chat/folder-reach";
+import { chatGrants } from "../chat/grants";
 import { beginTurnFileVersions, takeOriginals } from "../chat/turn-originals";
 import { keptReader } from "../chat/version-records";
 import { writingChatRecords } from "../records/chat-records";
 import { logFileName } from "../records/file-names";
 import { recordLine } from "../records/record";
 import { DEVICE_A, header } from "../records/test-records";
+import { markChat } from "../../test/helpers/chat-marks";
 import { chatFor } from "../../test/helpers/chat-record";
 import { createMockChatConfigForDir } from "../../test/helpers/mock-chat-config";
 import { createTsxBashWorker } from "../../test/helpers/tsx-bash-worker";
@@ -26,7 +29,7 @@ import {
   type BashRunner,
   createLocalBashEnv,
 } from "../create-bash-env";
-import { resolveChat, chatDir } from "../record-folders";
+import { resolveChat, chatDir, judgeChatAgain } from "../record-folders";
 import { workDir } from "../work-dir";
 import { CommandRuns, withCommandRuns } from "../shell-commands/command-runs";
 import { withShellOutputSink } from "../shell-commands/output-sink";
@@ -263,11 +266,12 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
 
   it("answers a script's instrument calls on the main thread", async () => {
     const result = await remoteBash().exec(
-      `node --input-type=module -e 'console.log(JSON.stringify(await instrument.apps["my-app"].list({ page: 2 }))); try { await instrument.no.way(); } catch (error) { console.log(error.message); }'`,
+      `node --input-type=module -e 'console.log(JSON.stringify(await instrument.apps["my-app"].list({ page: 2 }))); console.log(JSON.stringify(await instrument.app("my-app", { wait: false }).list())); try { await instrument.no.way(); } catch (error) { console.log(error.message); }'`,
     );
     expect(result.stderr).toBe("");
     expect(result.stdout).toMatchInlineSnapshot(`
       "{"args":{"app":"my-app","args":{"page":2},"tool":"list"},"capability":"apps.call"}
+      {"args":{"app":"my-app","no_wait":true,"args":{},"tool":"list"},"capability":"apps.call"}
       refused no.way
       "
     `);
@@ -329,6 +333,29 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     await expect(fs.readFile(file, "utf8")).resolves.toBe("after\n");
   });
 
+  it("grants the chat a new home folder on main before the line goes on", async () => {
+    const home = path.join(root, "home");
+    await fs.mkdir(home, { recursive: true });
+    vi.stubEnv("HOME", home);
+    // Where Windows reads the home folder from.
+    vi.stubEnv("USERPROFILE", home);
+    try {
+      const folder = path.join(home, "bakery-site");
+      const result = await remoteBash({
+        ...options(),
+        folders: await folderReach(chatId),
+      }).exec(
+        `mkdir ${shellPath(folder)} && echo hi > ${shellPath(folder)}/a.txt`,
+      );
+      expect(result).toMatchObject({ exitCode: 0, stderr: "" });
+      expect(
+        (await chatGrants(chatId)).map((grant) => [grant.path, grant.source]),
+      ).toEqual([[folder, "made"]]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it.skipIf(process.platform === "win32")(
     "finds programs on the PATH main has when the command starts",
     async () => {
@@ -380,6 +407,30 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
       chatId: made,
     }).exec("cat work/here.txt");
     expect(result.stdout).toBe("handed\n");
+  });
+
+  it("closes the folder of a chat deleted since the worker started", async () => {
+    const [kept, deleted] = [await chatFor(), await chatFor()];
+    const folders = [kept, deleted].map(chatDir);
+    for (const folder of folders) {
+      await fs.writeFile(path.join(folder, "said.txt"), "here\n");
+    }
+    const bash = remoteBash({ sessionId: StoreId.newSessionId(), chatId });
+    const read = () =>
+      Promise.all(
+        folders.map(async (folder) => {
+          const { stdout } = await bash.exec(
+            `cat '${shellPath(folder)}/said.txt'`,
+          );
+          return stdout;
+        }),
+      );
+    expect(await read()).toEqual(["here\n", "here\n"]);
+
+    await markChat(chatDir(deleted), "delete");
+    expect(await judgeChatAgain(deleted)).toBe(true);
+
+    expect(await read()).toEqual(["here\n", ""]);
   });
 
   // A chat's records sit in the workspace, apart from the work folder its
@@ -531,6 +582,25 @@ describe("bash worker", { timeout: WORKER_TIMEOUT_MS }, () => {
     }, 50);
     await run.catch(noop);
     expect(performance.now() - started).toBeLessThan(10_000);
+  });
+
+  it("answers a check while a command runs", async () => {
+    const run = remoteBash().exec("sleep 1");
+    const worker = currentWorker();
+    const answered = new Promise<void>((resolve) => {
+      const onMessage = (message: FromWorker) => {
+        if (message.type === "pong") {
+          worker.off("message", onMessage);
+          resolve();
+        }
+      };
+      worker.on("message", onMessage);
+    });
+    worker.postMessage({ type: "ping" });
+    expect(await Promise.race([answered.then(() => "check"), run])).toBe(
+      "check",
+    );
+    await run;
   });
 
   it("ends a dead worker's process trees and starts a fresh worker", async () => {

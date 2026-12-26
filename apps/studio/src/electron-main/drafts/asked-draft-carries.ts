@@ -1,7 +1,7 @@
+import { nameOnDisk } from "@instrument-org/shared";
 import { asksPart } from "@/shared/window/asks-part";
 import { sentLinkOf } from "@/shared/window/draft-links";
 import { reachablePath } from "@/shared/window/file-tabs";
-import { nameOf } from "@/shared/window/host-path";
 import { type Draft, type DraftContextItem } from "@/shared/drafts";
 import {
   type ChatId,
@@ -96,7 +96,7 @@ export async function askedDraftCarries(
           chosen.push({
             kind: item.kind,
             ...(mount === undefined ? {} : { mount }),
-            name: nameOf(item.path),
+            name: nameOnDisk(item.path),
             path: item.path,
           });
         }

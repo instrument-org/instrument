@@ -1,0 +1,18 @@
+{
+  "slug": "dupr",
+  "name": "DUPR",
+  "tagline": "Your pickleball rating.",
+  "benefit": "check your rating and matches",
+  "description": "DUPR rates pickleball players from their match results, with player profiles, clubs, and events. Reached on the web: the user signs in to dupr.com in Instrument's browser.",
+  "domain": "dupr.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.dupr.com",
+  "category": "life",
+  "tier": "listed",
+  "examples": [
+    "What’s my rating?",
+    "How did my last matches change it?",
+    "Which events are near me?"
+  ]
+}

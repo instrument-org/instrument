@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.turno.com/favicons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "27e8a89cc1262ee6d29ac575cd3c9a4c7070d9f35b2b783b35aa9e0ffbd51486",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -459,37 +459,6 @@ export const deleteQuoteBackward: Command = (state, dispatch) => {
 };
 
 /**
- * The arrow keys step over a quote to the line on its other side: the card is
- * no line the caret can stand on, so the browser stops at it.
- */
-export function moveOverQuote(dir: "down" | "up"): Command {
-  return (state, dispatch, view) => {
-    const { $cursor } = state.selection as TextSelection;
-    if (!$cursor || $cursor.depth !== 1 || !view?.endOfTextblock(dir)) {
-      return false;
-    }
-    const index = $cursor.index(0);
-    const step = dir === "up" ? -1 : 1;
-    const next = state.doc.maybeChild(index + step);
-    const beyond = state.doc.maybeChild(index + 2 * step);
-    if (!next || quoteOfNode(next) === undefined || !beyond) {
-      return false;
-    }
-    const lineStart = $cursor.before(1);
-    const at =
-      dir === "up"
-        ? lineStart - next.nodeSize - 1
-        : $cursor.after(1) + next.nodeSize + 1;
-    dispatch?.(
-      state.tr
-        .setSelection(TextSelection.create(state.doc, at))
-        .scrollIntoView(),
-    );
-    return true;
-  };
-}
-
-/**
  * The space dictated words need before them at the end of `doc`: none on an
  * empty last line or after a space, one after anything else, a chip included.
  */

@@ -60,7 +60,6 @@ const UnsentFeedbackSchema = z.object({
   note: z.string(),
   sendActions: z.boolean(),
   sendChat: z.boolean(),
-  suggestedApp: z.string().optional(),
   surface: z.string(),
   tag: FeedbackTagSchema.optional(),
   writeups: z.array(z.object({ text: z.string(), title: z.string() })),
@@ -81,7 +80,6 @@ function keptOf(draft: FeedbackDraft): z.input<typeof UnsentFeedbackSchema> {
     note: draft.note,
     sendActions: draft.sendActions,
     sendChat: draft.sendChat,
-    suggestedApp: draft.suggestedApp,
     surface: draft.request.surface,
     tag: draft.tag,
     writeups: draft.writeups,
@@ -154,7 +152,6 @@ function draftOf({
   note,
   sendActions,
   sendChat,
-  suggestedApp,
   surface,
   tag,
   writeups,
@@ -162,7 +159,6 @@ function draftOf({
   const request = feedbackReport({
     answerTo,
     chatId,
-    suggestedApp,
     surface,
     tag,
   });
@@ -213,6 +209,9 @@ export function helpMenuReport(): FeedbackRequest {
 
 /** What Help and the report's dialog call a waiting problem. */
 export function problemTitle(problem: PendingProblem): string {
+  if (problem.shown) {
+    return problem.shown.title;
+  }
   if (problem.whileStarting) {
     return `${APP_NAME} didn’t open`;
   }
@@ -230,7 +229,7 @@ export function problemTitle(problem: PendingProblem): string {
     : `${APP_NAME} didn’t close properly`;
 }
 
-/** A crash or hang waiting in Help. */
+/** A problem waiting in Help. */
 export function pendingProblemReport(
   problem: PendingProblem,
 ): ProblemReportRequest {
@@ -243,9 +242,11 @@ export function pendingProblemReport(
       ? "It includes version numbers and each step of starting up."
       : problem.slowOnly
         ? "It includes version numbers, recent errors and the end of the app’s log. No chats are included."
-        : crashed
-          ? "It includes the crash, version numbers, recent errors and the end of the app’s log. No chats are included."
-          : "It probably stopped responding and was quit. The report includes version numbers, recent errors and the end of the app’s log. No chats are included.",
+        : problem.kind === "error"
+          ? "It includes the error, version numbers, recent errors and the end of the app’s log. No chats are included."
+          : crashed
+            ? "It includes the crash, version numbers, recent errors and the end of the app’s log. No chats are included."
+            : "It probably stopped responding and was quit. The report includes version numbers, recent errors and the end of the app’s log. No chats are included.",
     events: problem.events ?? [],
     kind: problem.kind,
     noteLabel: "Comments",

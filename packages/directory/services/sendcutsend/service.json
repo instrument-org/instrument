@@ -1,0 +1,18 @@
+{
+  "slug": "sendcutsend",
+  "name": "SendCutSend",
+  "tagline": "Custom metal parts, cut to order.",
+  "benefit": "check your parts, quotes and orders",
+  "description": "SendCutSend makes custom sheet metal and other parts from uploaded files, with instant pricing. Reached on the web: the user signs in to sendcutsend.com in Instrument's browser.",
+  "domain": "sendcutsend.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.sendcutsend.com",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Where is my order?",
+    "What would this part cost in aluminum?",
+    "Order the same parts as last time"
+  ]
+}

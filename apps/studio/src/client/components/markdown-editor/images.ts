@@ -113,6 +113,7 @@ async function placeFile(folder: string, file: File): Promise<Placed> {
   const relative = path.startsWith(folder) ? path.slice(folder.length) : path;
   return {
     image,
+    // oxlint-disable-next-line studio/shown-name -- a picture's path relative to its document, in either slash
     name: relative.split(/[/\\]/).at(-1) ?? relative,
     src: relative.split(/[/\\]/).map(encodeURIComponent).join("/"),
   };
@@ -452,6 +453,7 @@ export function imageView(
       img.title = String(n.attrs.title ?? "");
       const width = n.attrs.width as null | number;
       img.style.width = width === null ? "" : `${String(width)}px`;
+      // oxlint-disable-next-line studio/shown-name -- a picture's address as the document writes it, in either slash
       let shownName = raw.split(/[/\\]/).at(-1) ?? raw;
       try {
         shownName = decodeURIComponent(shownName);

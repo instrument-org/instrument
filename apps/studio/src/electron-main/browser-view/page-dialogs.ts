@@ -11,6 +11,9 @@ import { isDrivenByWorkingAgent } from "./workspace-browser";
 import { log } from "./log";
 import { publisher } from "@/electron-main/rpc/publisher";
 
+/** The most of a page's message a dialog shows, about what Chromium's own shows, since a page can send any amount. */
+const MAX_MESSAGE_CHARS = 4000;
+
 /**
  * The dialogs pages are waiting on, each with the reply its page is waiting
  * for, in the order they were asked. A dialog is answered once: by the
@@ -37,7 +40,11 @@ export function createPageDialogs(onChange: () => void) {
     ): string {
       next += 1;
       const id = String(next);
-      pending.set(id, { dialog: { ...dialog, id }, guestId, reply });
+      const message =
+        dialog.message.length > MAX_MESSAGE_CHARS
+          ? `${dialog.message.slice(0, MAX_MESSAGE_CHARS)}…`
+          : dialog.message;
+      pending.set(id, { dialog: { ...dialog, id, message }, guestId, reply });
       onChange();
       return id;
     },

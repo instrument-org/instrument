@@ -23,6 +23,7 @@ import {
   rawPage,
   snapRecorder,
   template,
+  withStudioSkin,
 } from "./kit.mjs";
 import { filesBehindApp } from "./behind-app.mjs";
 import { loadState, pageClasses, trimState } from "./snap/lib.mjs";
@@ -178,14 +179,16 @@ if (FRAMES) {
     const json = JSON.stringify(store).replace(/</g, "\\u003c");
     head = `<script type="application/json" id="wireframe-snapshots">${json}</script>\n<script id="wireframe-snapshot-frames">${fs.readFileSync(path.join(SKILL, "snapshot-frames.js"), "utf8")}</script>\n`;
   }
-  const html = frames.assemble({
-    part,
-    runtime,
-    meta: result.meta,
-    tileMin: 560,
-    head,
-    repoDir: here,
-  });
+  const html = withStudioSkin(
+    frames.assemble({
+      part,
+      runtime,
+      meta: result.meta,
+      tileMin: 560,
+      head,
+      repoDir: here,
+    }),
+  );
   fs.writeFileSync(outPath, html);
   const raw = writeRaw(result.states);
   // The frames by label, so a frame the reader names is a block to go to.
@@ -232,7 +235,7 @@ main = main.replace(
 // Drop the template's authoring comments inside <main>.
 main = main.replace(/<!--(?!\s*Keep type)[\s\S]*?-->\s*/g, "");
 
-let html = starter
+let html = withStudioSkin(starter)
   .replace("<title>TITLE</title>", `<title>${META.title}</title>`)
   .replace('content="TEMPLATE@1"', 'content="wireframe@1"');
 // Name this repository in `instrument:repo` the way the skill's new.mjs does. A skill

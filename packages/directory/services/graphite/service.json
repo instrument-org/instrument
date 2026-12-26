@@ -1,0 +1,18 @@
+{
+  "slug": "graphite",
+  "name": "Graphite",
+  "tagline": "Code review for GitHub teams.",
+  "benefit": "check pull requests waiting for you",
+  "description": "Graphite is a code review platform for teams on GitHub: stacked pull requests, an inbox of reviews, and a merge queue. Reached on the web: the user signs in to graphite.com in Instrument's browser.",
+  "domain": "graphite.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.graphite.com",
+  "category": "developer",
+  "tier": "listed",
+  "examples": [
+    "Which pull requests need my review?",
+    "Which of mine are ready to merge?",
+    "Summarize this pull request"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "motus",
+  "name": "Motus",
+  "tagline": "Mileage pay for driving at work.",
+  "benefit": "check your mileage and reimbursements",
+  "description": "Motus reimburses employees for driving their own vehicles for work, with mileage logs and reimbursement rates. Reached on the web: the user signs in to motus.com in Instrument's browser.",
+  "domain": "motus.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.motus.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How many miles did I log this month?",
+    "When is my next reimbursement?",
+    "Which trips still need a purpose?"
+  ]
+}

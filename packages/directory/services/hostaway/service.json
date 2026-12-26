@@ -1,0 +1,18 @@
+{
+  "slug": "hostaway",
+  "name": "Hostaway",
+  "tagline": "Vacation rentals across booking sites.",
+  "benefit": "check bookings and guest messages",
+  "description": "Hostaway manages short-term rentals across Airbnb, Vrbo, and Booking.com: calendars, guest messages, pricing, and tasks. Reached on the web: the user signs in to hostaway.com in Instrument's browser.",
+  "domain": "hostaway.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://dashboard.hostaway.com",
+  "category": "travel",
+  "tier": "listed",
+  "examples": [
+    "Who’s checking in today?",
+    "Which guest messages need a reply?",
+    "How full are we next month?"
+  ]
+}

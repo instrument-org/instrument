@@ -1,0 +1,19 @@
+{
+  "slug": "alchemer",
+  "name": "Alchemer",
+  "tagline": "Surveys and customer feedback.",
+  "benefit": "check your surveys and responses",
+  "description": "Alchemer, formerly SurveyGizmo, is survey and customer feedback software. Reached on the web: the user signs in to alchemer.com in Instrument's browser.",
+  "domain": "alchemer.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://login.alchemer.com",
+  "category": "data",
+  "aliases": ["SurveyGizmo"],
+  "tier": "listed",
+  "examples": [
+    "How many responses came in this week?",
+    "Summarize the comments",
+    "Which question do people skip most?"
+  ]
+}

@@ -1,4 +1,4 @@
-import { APP_NAME } from "@instrument-org/shared";
+import { shownName, APP_NAME } from "@instrument-org/shared";
 import { DefenseInDepthBox, type IFileSystem } from "just-bash";
 import { existsSync, statSync } from "node:fs";
 import { readdir } from "node:fs/promises";
@@ -27,8 +27,11 @@ import {
 } from "./macos";
 import { isClosedDiskRoot } from "../disk-root";
 import {
+  deletedChatsIn,
   folderToAskFor,
   holdsAppData,
+  newHomeFolder,
+  openFolder,
   type Reach,
   reachOf,
   type Rules,
@@ -115,9 +118,12 @@ export function ruleRefusal({
  * The folder a card opens to reach `hostPath`, or why no card can: the home
  * folder, a disk's root, and a folder holding the app's own data beyond a
  * workspace's `.instrument/` are never asked for whole. `onDisk` takes the nearest folder that exists.
- * A file directly in the home folder, there or not yet, is asked for alone
- * (`file`), and a folder there that the card would otherwise pass over is
- * asked for itself.
+ * A file directly in the home folder is asked for alone (`file`), and a
+ * folder there that the card would otherwise pass over is asked for itself.
+ * One that is not there is refused, and so is anything in it: no card names
+ * a path that does not exist, which could be a file or a folder. Where the
+ * agent may make a folder by that name itself (`newHomeFolder`), the refusal
+ * says so.
  */
 function askableFolder({
   hostPath,
@@ -158,10 +164,24 @@ function askableFolder({
       why: `${APP_NAME} never asks for your whole home folder or a whole disk.`,
     };
   }
-  if (folder === rules.home && inHome?.split("/").length === 2) {
-    return existsSync(hostPath) && statSync(hostPath).isDirectory()
-      ? { folder: hostPath }
-      : { file: true, folder: hostPath };
+  const [, topName] = inHome?.split("/") ?? [];
+  if (topName !== undefined) {
+    const top = nodePath.join(rules.home, topName);
+    if (!existsSync(top)) {
+      return {
+        refusal: `${shown(top)} does not exist, so no card can ask for it. List ${shown(rules.home)} to check the name. ${
+          newHomeFolder(rules, top)
+            ? `For something new, make a folder in ${shown(rules.home)} with \`mkdir\`, which needs no yes, and work in it.`
+            : "Nothing new can go there: work in your work folder or in a folder the person already has."
+        }`,
+        why: "That file or folder doesn’t exist.",
+      };
+    }
+    if (folder === rules.home && top === hostPath) {
+      return statSync(hostPath).isDirectory()
+        ? { folder: hostPath }
+        : { file: true, folder: hostPath };
+    }
   }
   if (folder === rules.home || isClosedDiskRoot(folder)) {
     return {
@@ -280,8 +300,7 @@ function closedWhy(reach: Reach): { inSettings?: true; why?: string } {
     };
   }
   // The home folder's own name is the account's, which nobody calls it by.
-  const name =
-    rule && rule.path !== homedir() ? nodePath.basename(rule.path) : "";
+  const name = rule && rule.path !== homedir() ? shownName(rule.path) : "";
   return {
     inSettings: true,
     why: `${name === "" ? "This folder" : name} is set to ${PERMISSION_LEVEL_WORDS.never} in Settings.`,
@@ -325,6 +344,16 @@ export interface Listings {
   count: number;
 }
 
+/** Whether `mkdir` was asked to make the folders on the way too. */
+function isRecursive(options: unknown): boolean {
+  return (
+    typeof options === "object" &&
+    options !== null &&
+    "recursive" in options &&
+    options.recursive === true
+  );
+}
+
 /** The hidden entries directly in a folder, as host paths; none when it can't be read. */
 async function hiddenEntriesIn(folder: string): Promise<string[]> {
   try {
@@ -340,12 +369,13 @@ async function hiddenEntriesIn(folder: string): Promise<string[]> {
  * Wrap a folder mount so the rules decide what in it the agent may read and
  * change. File contents are reads and listings are lists, which a listed
  * place allows; stat and exists answer, so a listing of the folder around a
- * closed one still shows it. Paths arrive
+ * closed one still shows it, but for a deleted chat's. Paths arrive
  * already resolved and relative to the mount, as `MountableFs` routes them.
  */
 export function rulesFs({
   delegate,
   followsLinks = false,
+  grantMade,
   hostRoot,
   listings = { count: 0 },
   onRefusal,
@@ -358,6 +388,11 @@ export function rulesFs({
    * rules are asked of where a path really is as well as of the path.
    */
   followsLinks?: boolean;
+  /**
+   * Grants the chat a new folder it made directly in the home folder, which
+   * `mkdir` then makes with no card (`newHomeFolder`). Absent, it is refused.
+   */
+  grantMade?: (folder: string) => Promise<void>;
   hostRoot: string;
   listings?: Listings;
   /**
@@ -404,6 +439,27 @@ export function rulesFs({
     }
   };
   /**
+   * Makes the new folder directly in the home folder that `mkdir` of
+   * `mountPath` starts with, where the chat may, and opens it to the chat.
+   * It is made alone, so one the person makes at the same moment fails as
+   * already there rather than being opened.
+   */
+  const makeHomeFolder = async (mountPath: string, recursive: boolean) => {
+    const folder = grantMade && newHomeFolder(rules, given(mountPath));
+    if (!grantMade || folder === undefined) {
+      return "none";
+    }
+    const isAll = hostPathWithin(folder, given(mountPath)) === "/";
+    const inMount = hostPathWithin(hostRoot, folder);
+    if (inMount === null || (!isAll && !recursive)) {
+      return "none";
+    }
+    await delegate.mkdir(inMount);
+    await DefenseInDepthBox.runTrustedAsync(() => grantMade(folder));
+    openFolder(rules, folder);
+    return isAll ? "all" : "start";
+  };
+  /**
    * Refuses a delete, move or copy of a folder when something in it is
    * kept from the agent (the workspace's `.instrument/`, a folder closed in
    * Settings) for `op`: the delegate takes the whole tree on disk without
@@ -444,6 +500,18 @@ export function rulesFs({
         }
       }
     }
+  };
+  /** A listing of a folder, without the deleted chats in it. */
+  const withoutDeletedChats = (mountPath: string, listed: unknown) => {
+    const deleted = hostsOf(mountPath).flatMap(
+      (hostPath) => deletedChatsIn(rules, hostPath) ?? [],
+    );
+    return deleted.length === 0 || !Array.isArray(listed)
+      ? listed
+      : listed.filter((entry: string | { name: string }) => {
+          const name = typeof entry === "string" ? entry : entry.name;
+          return !deleted.some((chats) => chats.has(name));
+        });
   };
   const reads = new Set([
     "readFile",
@@ -541,13 +609,23 @@ export function rulesFs({
           const named = listings.count === 0;
           listings.count++;
           check("list", key, dir, named);
-          return named
-            ? macosRefused(dir, () => call(...args), { isListing: true })
-            : call(...args);
+          return withoutDeletedChats(
+            dir,
+            await (named
+              ? macosRefused(dir, () => call(...args), { isListing: true })
+              : call(...args)),
+          );
         };
       }
       if (reads.has(key) || writes.has(key)) {
         return async (...args: unknown[]) => {
+          if (
+            key === "mkdir" &&
+            (await makeHomeFolder(String(args[0]), isRecursive(args[1]))) ===
+              "all"
+          ) {
+            return undefined;
+          }
           check(reads.has(key) ? "read" : "write", key, String(args[0]));
           if (key === "rm") {
             await checkNothingKeptWithin("write", key, String(args[0]));

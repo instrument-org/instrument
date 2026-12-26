@@ -1,4 +1,7 @@
-import { commandMenuTabActionsAtom } from "@/client/atoms/command-menu";
+import {
+  commandMenuInPicturesAtom,
+  commandMenuTabActionsAtom,
+} from "@/client/atoms/command-menu";
 import {
   SIDE_PANEL_WIDTH_MIN,
   sidePanelWidthAtom,
@@ -12,11 +15,14 @@ import { useHoldWindow } from "@/client/hooks/use-hold-window";
 import { noResultsFor } from "@/client/lib/no-results";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
+import { projectWellCommand } from "@/shared/project-wells";
 import { foldWords, matchName } from "@/shared/name-match";
 import { leftWidthAt, sideShare } from "@/shared/window/side-widths";
 import { groupLayoutOf, projectsGroupIn } from "@/shared/window/tab-model";
 import { type WindowTab } from "@/shared/window/window-tab";
+import { TOOLBAR_HEIGHT } from "@/shared/constants";
 import { WINDOW_SHORTCUTS } from "@/shared/window-shortcuts";
+import { XIcon } from "@phosphor-icons/react/X";
 import { useAtom, useAtomValue } from "jotai";
 import {
   type KeyboardEvent,
@@ -25,6 +31,7 @@ import {
   useContext,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -45,6 +52,7 @@ import { windowTabGroupsAtom } from "./open-groups";
 import { askForSecondClose, pinnedGroupCloses } from "./pinned-group-close";
 import { ProjectMark } from "./project-mark";
 import {
+  groupPinOf,
   projectWellsAtom,
   rowShownProject,
   sidebarRows,
@@ -53,17 +61,14 @@ import {
 import { TabMark } from "./row-half";
 import { useShell } from "./shell-context";
 import { useSidePanel } from "./side-panel-state";
-import { type TabGroup, useOpenGroups } from "./tab-groups";
+import { type TabGroup, useOpenGroups, useTabGroupActions } from "./tab-groups";
 import { useTabTitle } from "./tab-title";
 import { useWindowTabs, windowTabsAtom } from "./window-tabs";
 
 const NO_GROUPS: readonly string[] = [];
 
-/** The shape of a group on screen where none is drawn to measure. */
-const SHAPE_DEFAULT = { ratio: 4 / 3, width: 1000 };
-
-/** How tall a side's row of tab names is with the gap under it, in px (`h-7`, `gap-1.5`). */
-const TAB_NAMES_PX = 34;
+/** How wide a picture beside the list is for its height. */
+const PICTURE_SHAPE = 1.6;
 
 /** A key the menu answers, said under it. */
 interface KeyHint {
@@ -72,16 +77,26 @@ interface KeyHint {
   label: string;
 }
 
-/**
- * The keys the list of tab groups answers. At the far end, the window's
- * close chords, which close what is picked and go where the row has no room
- * for them, and the command menu's, which lists the actions of the tab
- * picked, the close chords' among them.
- */
-const KEY_HINTS: KeyHint[] = [
+/** The keys the list of tab groups answers. */
+const LIST_HINTS: KeyHint[] = [
   { keys: ["Up", "Down"], label: "Tab groups" },
-  { keys: ["Left", "Right"], label: "Tabs" },
+  { keys: ["Right"], label: "Tabs" },
+  { keys: ["Enter"], label: "Switch to tab group" },
+];
+
+/** The keys answered among the pictures of the tab group's tabs. */
+const PICTURE_HINTS: KeyHint[] = [
+  { keys: ["Up", "Down", "Left", "Right"], label: "Tabs" },
   { keys: ["Enter"], label: "Switch to tab" },
+  { keys: ["Escape"], label: "Tab groups" },
+];
+
+/**
+ * At the far end in both, the window's close chords, which close what is
+ * picked and go where the row has no room for them, and the command menu's,
+ * which lists the actions of the tab picked, the close chords' among them.
+ */
+const CHORD_HINTS: KeyHint[] = [
   {
     className: "ml-auto @max-[56rem]:hidden",
     keys: [WINDOW_SHORTCUTS.closeTab.accelerator],
@@ -218,22 +233,43 @@ function useSections(words: string, enabled: boolean): Section[] {
   return sections.filter((section) => section.groups.length > 0);
 }
 
-/** How wide and how tall the group on screen is drawn, which the group beside the list is drawn to. */
-function shapeOnScreen() {
-  const row = document.querySelector("[data-group-up] [data-group-sides]");
-  const box = row?.getBoundingClientRect();
-  return box && box.width > 0 && box.height > 0
-    ? { ratio: box.width / box.height, width: box.width }
-    : SHAPE_DEFAULT;
+/** How many pictures stand in a row, for how many tabs there are. */
+const columnsFor = (tabs: number) => (tabs < 2 ? 1 : tabs < 5 ? 2 : 3);
+
+/** The tab an arrow key goes to from the one at `at`, by where their pictures stand; none past an edge. */
+function tabToward(key: string, tabs: readonly WindowTab[], at: number) {
+  const columns = columnsFor(tabs.length);
+  const column = at % columns;
+  switch (key) {
+    case "ArrowDown": {
+      // A last row with nothing right under goes to its last tab.
+      return Math.floor(at / columns) < Math.floor((tabs.length - 1) / columns)
+        ? tabs[Math.min(at + columns, tabs.length - 1)]
+        : undefined;
+    }
+    case "ArrowLeft": {
+      return column > 0 ? tabs[at - 1] : undefined;
+    }
+    case "ArrowRight": {
+      return column < columns - 1 ? tabs[at + 1] : undefined;
+    }
+    case "ArrowUp": {
+      return tabs[at - columns];
+    }
+    default: {
+      return undefined;
+    }
+  }
 }
 
 /**
  * The command menu's list of every tab group in this window (All Tabs): each
  * as its sidebar row, in the sidebar's order from the top, and beside the
- * list the group picked as it would come up, each side's tabs over a picture
- * of the one it shows. Up and down move through the groups, right and left
- * along the picked group's tabs from the one that has the keyboard there,
- * and Return brings up the group with the tab picked showing. Words typed
+ * list a picture of each of the picked group's tabs. Up and down move
+ * through the groups and Return brings one up; right steps in among its
+ * pictures, on the tab in front, where the arrows go from one to the next
+ * and Return brings up the group with that tab showing. Left past the first
+ * of a row, or Escape, steps back out to the list. Words typed
  * keep the groups that have a tab they find, each coming up with that tab
  * picked. Backspace in the empty field goes back to the menu's own rows, as
  * Escape does when they were opened from there (`commandMenuBackAtom`).
@@ -283,14 +319,14 @@ export function AllTabsMenu({
   // The group and the tab picked for these words. With no group picked it
   // is the one on screen while nothing is typed, else the first listed. With
   // no tab picked by hand it is the one the words found, else the one that
-  // has the keyboard in its group. `isStepping` while the arrows are walking the tabs.
-  // `next` is the group the pick goes to once a close takes its own.
+  // has the keyboard in its group. `next` is the group the pick goes to once
+  // a close takes its own, and `nextTab` the tab.
   const [picked, setPicked] = useState<{
     group: string;
     isKeyed: boolean;
-    isStepping?: true;
-    tab?: string;
-    next?: string;
+    next?: string | undefined;
+    nextTab?: string | undefined;
+    tab?: string | undefined;
     words: string;
   }>();
   const kept =
@@ -308,8 +344,16 @@ export function AllTabsMenu({
       ? undefined
       : (current.row.sides[groupLayoutOf(windowTabs, current.group).focused]
           ?.up ?? current.row.sides[0].up);
+  // Whether the arrows are among the picked group's pictures, where a tab is
+  // picked by hand.
+  const [picturesAsked, setInPictures] = useAtom(commandMenuInPicturesAtom);
+  const isInPictures =
+    picturesAsked && kept !== undefined && kept.group === picked?.group;
   const tab =
-    tabs.find((each) => kept !== undefined && each.id === picked?.tab) ??
+    (isInPictures
+      ? (tabs.find((each) => each.id === picked.tab) ??
+        tabs.find((each) => each.id === picked.nextTab))
+      : undefined) ??
     tabs.find((each) => each.id === current?.found) ??
     front;
   // How much of the window's width the side panel takes from the group on
@@ -387,23 +431,37 @@ export function AllTabsMenu({
     }
   };
 
-  // A close chord closes what is picked, and the pick stays on its group
-  // while that has a tab left, else goes to the row after it, or the one
-  // before the last.
+  // The pick stays on a group while a close leaves it a tab, else goes to
+  // the row after it, or the one before the last; among the pictures it goes
+  // to the tab after the one closed in the same way.
+  const pickPast = (
+    group: ListedGroup,
+    closing: undefined | WindowTab,
+    isKeyed: boolean,
+  ) => {
+    const at = listed.indexOf(group);
+    const its = group.row.sides.flatMap((side) => side.tabs);
+    const from = isInPictures && group === current ? tab : undefined;
+    const tabAt = closing === undefined ? -1 : its.indexOf(closing);
+    setPicked({
+      group: group.group,
+      isKeyed,
+      next: (listed[at + 1] ?? listed[at - 1])?.group,
+      nextTab: (its[tabAt + 1] ?? its[tabAt - 1])?.id,
+      tab: from?.id,
+      words,
+    });
+    if (closing === undefined || its.length === 1) {
+      setInPictures(false);
+    }
+  };
   const [pinnedCloses] = useState(pinnedGroupCloses);
   const closePicked = (chord: CloseChord) => {
     if (current === undefined) {
       return;
     }
-    const at = listed.indexOf(current);
-    setPicked({
-      group: current.group,
-      isKeyed: true,
-      ...(tab === undefined ? {} : { tab: tab.id }),
-      next: (listed[at + 1] ?? listed[at - 1])?.group,
-      words,
-    });
     if (chord === "closeGroup" || tab === undefined) {
+      pickPast(current, undefined, true);
       closeGroups([current.group], undefined, chord);
       return;
     }
@@ -416,6 +474,7 @@ export function AllTabsMenu({
       askForSecondClose(current.row.title);
       return;
     }
+    pickPast(current, tab, true);
     shell.requestClose(tab.id, { chord });
   };
   const dialog = useContext(DialogWindowContext);
@@ -437,6 +496,7 @@ export function AllTabsMenu({
       { chord: "reopenTab", run: shell.reopenTab },
     ],
     back: false,
+    closeForLink: close,
     onClose: close,
   });
 
@@ -533,6 +593,7 @@ export function AllTabsMenu({
   const activeId = showsActions
     ? action && actionId(action.id)
     : current && `${listId}-${current.group}`;
+  const tabOptionId = (id: string) => `${listId}-tab-${id}`;
   const isKeyed = (showsActions ? actionPicked : picked)?.isKeyed !== false;
   const isUnpicked = !showsActions && picked === undefined;
   const end =
@@ -599,6 +660,23 @@ export function AllTabsMenu({
       }
       return;
     }
+    const pickTab = (to: undefined | WindowTab) => {
+      setPicked({ group: current.group, isKeyed: true, tab: to?.id, words });
+    };
+    if (isInPictures && event.key.startsWith("Arrow")) {
+      event.preventDefault();
+      const at = tab === undefined ? 0 : tabs.indexOf(tab);
+      const to = tabToward(event.key, tabs, at);
+      if (to !== undefined) {
+        pickTab(to);
+      } else if (
+        event.key === "ArrowLeft" &&
+        at % columnsFor(tabs.length) === 0
+      ) {
+        setInPictures(false);
+      }
+      return;
+    }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const by = event.key === "ArrowDown" ? 1 : -1;
@@ -615,29 +693,16 @@ export function AllTabsMenu({
       }
       return;
     }
-    // With nothing typed, left and right are the tabs'. With words typed
-    // they are the caret's until right is pressed at the end of the words,
-    // and the tabs' from then until left runs out of tabs.
-    const at = tab === undefined ? -1 : tabs.indexOf(tab);
-    const isAtEnd =
+    // Left and right are the caret's in typed words, until right is pressed
+    // at the end of them.
+    if (
+      event.key === "ArrowRight" &&
       input.selectionStart === input.value.length &&
-      input.selectionEnd === input.value.length;
-    const isStepping =
-      input.value === "" || (kept !== undefined && picked?.isStepping === true);
-    const step = (to: undefined | WindowTab, stays: boolean) => {
+      input.selectionEnd === input.value.length
+    ) {
       event.preventDefault();
-      setPicked({
-        group: current.group,
-        isKeyed: true,
-        tab: (to ?? tab)?.id,
-        words,
-        ...(stays ? { isStepping: true } : {}),
-      });
-    };
-    if (event.key === "ArrowRight" && (isStepping || isAtEnd)) {
-      step(tabs[at + 1], true);
-    } else if (event.key === "ArrowLeft" && isStepping) {
-      step(tabs[at - 1], at > 0);
+      pickTab(tab);
+      setInPictures(true);
     }
   };
 
@@ -652,6 +717,7 @@ export function AllTabsMenu({
   const onRowMove = (group: string, event: MouseEvent) => {
     if (hasMovedTo(event) && group !== current?.group) {
       setPicked({ group, isKeyed: false, words });
+      setInPictures(false);
     }
   };
   const onActionMove = (id: string, event: MouseEvent) => {
@@ -663,10 +729,16 @@ export function AllTabsMenu({
   return (
     <>
       {field({
-        activeId,
+        activeId:
+          isInPictures && !showsActions && tab ? tabOptionId(tab.id) : activeId,
         isActions: showsActions,
         onKeyDown,
-        onValueChange: showsActions ? setActionSearch : setSearch,
+        onValueChange: showsActions
+          ? setActionSearch
+          : (value) => {
+              setSearch(value);
+              setInPictures(false);
+            },
         value: showsActions ? actionSearch : search,
       })}
       {current === undefined ? (
@@ -676,7 +748,7 @@ export function AllTabsMenu({
       ) : (
         // A press on a row or a tab must not take the caret from the field.
         <div
-          className="flex h-[min(33rem,calc(100vh/var(--content-zoom)-168px))] gap-2 px-2 pb-2"
+          className="flex h-[min(33rem,calc(100vh/var(--content-zoom)-168px))] gap-2 pl-2"
           onMouseDown={(event) => {
             event.preventDefault();
           }}
@@ -697,7 +769,7 @@ export function AllTabsMenu({
           ) : (
             <div
               aria-label="Tab groups"
-              className="w-84 min-w-52 shrink overflow-y-auto scroll-fade-y"
+              className="mb-2 w-84 min-w-52 shrink overflow-y-auto scroll-fade-y"
               id={listId}
               ref={list}
               role="listbox"
@@ -745,6 +817,10 @@ export function AllTabsMenu({
                       isHere={group.group === here}
                       isPicked={group === current}
                       key={group.group}
+                      onClose={() => {
+                        pickPast(group, undefined, false);
+                        closeGroups([group.group]);
+                      }}
                       onMove={onRowMove}
                       onPress={() => {
                         go(group, undefined, "click");
@@ -757,7 +833,13 @@ export function AllTabsMenu({
           )}
           <GroupBeside
             group={current}
+            isInPictures={isInPictures && !showsActions}
             key={current.group}
+            onClose={(closing) => {
+              pickPast(current, closing, false);
+              shell.requestClose(closing.id);
+            }}
+            optionId={tabOptionId}
             onPress={(to) => {
               go(current, to, "click");
             }}
@@ -789,7 +871,7 @@ export function AllTabsMenu({
                   label: "Back to tabs",
                 },
               ] satisfies KeyHint[])
-            : KEY_HINTS
+            : [...(isInPictures ? PICTURE_HINTS : LIST_HINTS), ...CHORD_HINTS]
           ).map(({ className, keys, label }: KeyHint) => (
             <span
               className={cn("flex shrink-0 items-center gap-1.5", className)}
@@ -809,12 +891,13 @@ export function AllTabsMenu({
   );
 }
 
-/** A tab group in the list, as its row in the sidebar (`GroupRowLines`). */
+/** A tab group in the list, as its row in the sidebar (`GroupRowLines`), its pin and X under the pointer. */
 function GroupOption({
   group,
   id,
   isHere,
   isPicked,
+  onClose,
   onMove,
   onPress,
 }: {
@@ -822,16 +905,20 @@ function GroupOption({
   id: string;
   isHere: boolean;
   isPicked: boolean;
+  onClose: () => void;
   onMove: (group: string, event: MouseEvent) => void;
   onPress: () => void;
 }) {
-  const { chatTitles } = useShell();
+  const { chatTitles, projects } = useShell();
   const own = useWindowTabs().groupOwn[group.group];
+  const groupActions = useTabGroupActions();
+  const [wells, changeWells] = useAtom(projectWellsAtom);
+  const pin = groupPinOf(group.row.entry, projects, wells);
   return (
     <div
       aria-selected={isPicked}
       // The command menu's own row for a tab group.
-      className="relative flex cursor-default flex-col items-stretch rounded-lg px-2.5 py-1.5 text-[13px] leading-5 font-medium text-foreground/85 outline-hidden select-none data-[selected=true]:bg-foreground/6 data-[selected=true]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground"
+      className="group/row relative flex cursor-default flex-col items-stretch rounded-lg px-2.5 py-1.5 text-[13px] leading-5 font-medium text-foreground/85 outline-hidden select-none data-[selected=true]:bg-foreground/6 data-[selected=true]:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground"
       data-selected={isPicked}
       id={id}
       onClick={onPress}
@@ -843,9 +930,37 @@ function GroupOption({
       <GroupRowLines
         shownProject={group.shownProject}
         chatTitles={chatTitles}
+        close={{
+          ...(isPicked
+            ? { chord: WINDOW_SHORTCUTS.closeGroup.accelerator }
+            : {}),
+          label: WINDOW_SHORTCUTS.closeGroup.label,
+          run: onClose,
+        }}
         held={own?.lead}
         isOnScreen={isHere}
         name={own?.name}
+        pin={
+          pin.kind === "group"
+            ? {
+                isPinned: pin.isPinned,
+                run: () => {
+                  groupActions.pin(group.group, !pin.isPinned);
+                },
+              }
+            : // A pinned project's own heading says it is pinned.
+              pin.isPinned
+              ? undefined
+              : {
+                  isPinned: false,
+                  label: "Pin Project to Sidebar",
+                  run: () => {
+                    changeWells(
+                      projectWellCommand("pin", { id: pin.project.id }),
+                    );
+                  },
+                }
+        }
         sides={group.row.sides}
         titleRanges={group.titleRanges}
       />
@@ -854,143 +969,142 @@ function GroupOption({
 }
 
 /**
- * The group picked, beside the list, from the top: each side as wide as its
- * share of the split, its tabs in a row over the picture of the tab it shows
- * (`useTabPictures`), which is the one picked when that is on the side, else
- * the one up there. The sides are as tall for their width as those pictures
- * were taken, so one taken of the side as it is now is shown whole; one
- * taken of another shape shows its top left. A tab with no picture, which
- * nobody has had up yet, is its mark and title on a blank card in the shape
- * the group on screen has.
+ * The tabs of the group picked, beside the list, both sides of a split
+ * together: a picture of each (`useTabPictures`) over its title, one alone,
+ * two across, or three from five tabs on, scrolling past what fits. One is
+ * ringed: the tab Return brings up and Close Tab closes, in the brand color
+ * once the arrows are among the pictures. A lone tab is ringed only then. A
+ * tab with no picture, which nobody has had up yet, is its mark on a blank
+ * card.
  */
 function GroupBeside({
   group,
+  isInPictures,
+  onClose,
   onPress,
+  optionId,
   picked,
 }: {
   group: ListedGroup;
+  isInPictures: boolean;
+  onClose: (tab: WindowTab) => void;
   onPress: (tab: WindowTab) => void;
+  /** A tab's element id. */
+  optionId: (tab: string) => string;
   picked: undefined | WindowTab;
 }) {
   const { chatTitles } = useShell();
   const appsBySlug = useAppsBySlug();
   const titleOfTab = useTabTitle(chatTitles);
-  const own = useWindowTabs().groupOwn[group.group];
-  const { sides } = group.row;
-  const every = sides.flatMap((side) => side.tabs);
-  const pictures = useTabPictures(every);
-  const ratios = useTabPictureRatios(every);
-  const [shape] = useState(shapeOnScreen);
-  const leftShare =
-    sides.length < 2
-      ? 1
-      : sideShare({
-          chatSide: own?.chatSide,
-          room: shape.width,
-          share: own?.share,
-          sideWidth: own?.sideWidth,
-        });
-  const shown = sides.map(
-    (side) => side.tabs.find((tab) => tab.id === picked?.id) ?? side.up,
-  );
-  // How wide the row of sides is for the height of its pictures: what each
-  // side's picture says of the whole row, the tallest of them winning, so a
-  // picture is cut at its right before its bottom.
-  const ratio = Math.min(
-    ...shown.map((tab, at) => {
-      const share = sides.length < 2 ? 1 : at === 0 ? leftShare : 1 - leftShare;
-      const taken = ratios.get(tab.id);
-      return taken === undefined ? shape.ratio : taken / share;
-    }),
-  ).toString();
-  // The tab picked is kept in sight in its side's row of tabs.
+  const tabs = group.row.sides.flatMap((side) => side.tabs);
+  const pictures = useTabPictures(tabs);
+  const ratios = useTabPictureRatios(tabs);
+  const columns = columnsFor(tabs.length);
+  // How much of a picture's height is the app's toolbar over the page, which
+  // is cut off it.
+  const [toolbar] = useState(() => {
+    const height =
+      document.querySelector<HTMLElement>("[data-group-up] [data-side-page]")
+        ?.offsetHeight ?? 0;
+    return height > TOOLBAR_HEIGHT * 2 ? TOOLBAR_HEIGHT / height : 0;
+  });
   const pickedRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    pickedRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  useLayoutEffect(() => {
+    pickedRef.current?.scrollIntoView({ block: "nearest" });
   }, [picked?.id]);
   return (
-    <div className="[container-type:size] flex min-w-96 flex-1 items-start justify-center rounded-xl bg-ground p-3">
+    <div className="flex min-w-96 flex-1 overflow-y-auto border-l-[0.5px] scroll-fade-y p-3">
       <div
-        className="flex gap-2"
-        style={{
-          height: `min(100cqh, calc(100cqw / ${ratio} + ${TAB_NAMES_PX.toString()}px))`,
-          width: `min(100cqw, calc((100cqh - ${TAB_NAMES_PX.toString()}px) * ${ratio}))`,
-        }}
+        aria-label="Tabs"
+        className={cn(
+          "m-auto grid w-full gap-x-3 gap-y-3.5",
+          columns === 1
+            ? "max-w-130"
+            : columns === 2
+              ? "grid-cols-2"
+              : "grid-cols-3",
+        )}
+        role="listbox"
       >
-        {sides.map((side, at) => {
-          const up = shown[at] ?? side.up;
-          const picture = pictures.get(up.id);
+        {tabs.map((tab) => {
+          const picture = pictures.get(tab.id);
+          const isPicked = tab.id === picked?.id;
+          // How tall the picture is for its card: as wide as the card, and
+          // taller when that leaves its foot short of the card's.
+          const height = Math.max(
+            PICTURE_SHAPE / (ratios.get(tab.id) ?? PICTURE_SHAPE),
+            1 / (1 - toolbar),
+          );
           return (
             <div
-              className="flex min-w-0 basis-0 flex-col gap-1.5"
-              key={side.tabs[0]?.id ?? at}
-              style={{ flexGrow: at === 0 ? leftShare : 1 - leftShare }}
+              aria-selected={isPicked}
+              className="group/tab relative min-w-0 scroll-m-3"
+              id={optionId(tab.id)}
+              key={tab.id}
+              onClick={() => {
+                onPress(tab);
+              }}
+              ref={isPicked ? pickedRef : undefined}
+              role="option"
             >
-              <div className="flex h-7 shrink-0 [scrollbar-width:none] items-center gap-0.5 overflow-x-auto scroll-fade-x">
-                {side.tabs.map((tab) => (
-                  <div
-                    className={cn(
-                      "flex h-7 items-center gap-1.5 rounded-md px-2 text-xs leading-4",
-                      // The tab picked keeps its whole name, up to a width, and
-                      // the rest give way to it before the row scrolls.
-                      tab.id === picked?.id
-                        ? "max-w-56 shrink-0 bg-foreground/10 font-medium text-foreground"
-                        : "max-w-44 min-w-20 shrink",
-                      tab.id !== picked?.id &&
-                        (tab === up
-                          ? "font-medium text-foreground/85"
-                          : "text-muted-foreground"),
-                    )}
-                    key={tab.id}
-                    onClick={() => {
-                      onPress(tab);
-                    }}
-                    ref={tab.id === picked?.id ? pickedRef : undefined}
-                  >
-                    <TabMark
-                      appsBySlug={appsBySlug}
-                      chatTitles={chatTitles}
-                      tab={tab}
-                    />
-                    <span className="truncate">
-                      <FuzzyHighlight
-                        ranges={group.tabRanges.get(tab.id) ?? null}
-                        text={titleOfTab(tab)}
-                      />
-                    </span>
-                  </div>
-                ))}
-              </div>
               <div
-                className="min-h-0 flex-1 overflow-hidden rounded-lg bg-background shadow-xs ring-1 ring-foreground/8"
-                onClick={() => {
-                  onPress(up);
-                }}
-                {...{ [TAB_PICTURE]: up.id }}
+                className={cn(
+                  "relative aspect-[1.6] overflow-hidden rounded-lg bg-foreground/6 shadow-xs outline-offset-2 after:absolute after:inset-0 after:rounded-lg after:ring-1 after:ring-foreground/10 after:ring-inset group-hover/tab:after:bg-foreground/5",
+                  isPicked &&
+                    (isInPictures
+                      ? "outline-[2.5px] outline-brand-500 dark:outline-brand-400"
+                      : tabs.length > 1 && "outline-2 outline-foreground/50"),
+                )}
+                {...{ [TAB_PICTURE]: tab.id }}
               >
                 {picture === undefined ? (
-                  <div className="flex size-full flex-col items-center justify-center gap-4 px-4 text-xs text-muted-foreground">
-                    <span className="scale-[2.25] opacity-50">
+                  <div className="grid size-full place-items-center">
+                    <span className="scale-[2.25] opacity-60">
                       <TabMark
                         appsBySlug={appsBySlug}
                         chatTitles={chatTitles}
-                        tab={up}
+                        tab={tab}
                       />
-                    </span>
-                    <span className="max-w-full truncate">
-                      {titleOfTab(up)}
                     </span>
                   </div>
                 ) : (
                   <img
                     alt=""
-                    className="block size-full object-cover object-top-left"
+                    className="absolute left-0 max-w-none"
                     // Drawn with the group rather than a frame after it.
                     decoding="sync"
                     src={picture}
+                    style={{
+                      height: `${(height * 100).toString()}%`,
+                      top: `${(-toolbar * height * 100).toString()}%`,
+                    }}
                   />
                 )}
               </div>
+              <div
+                className={cn(
+                  "mt-1.75 px-1 text-center text-xs leading-4 text-balance wrap-anywhere",
+                  columns === 3 ? "line-clamp-2 min-h-8" : "line-clamp-1",
+                  isPicked ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
+                <FuzzyHighlight
+                  ranges={group.tabRanges.get(tab.id) ?? null}
+                  text={titleOfTab(tab)}
+                />
+              </div>
+              <button
+                aria-label={`Close ${titleOfTab(tab)}`}
+                className="absolute -top-1.75 -right-1.75 hidden size-5 place-items-center rounded-full bg-popover text-foreground shadow-float-sm group-hover/tab:grid hover:bg-accent"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onClose(tab);
+                }}
+                tabIndex={-1}
+                type="button"
+              >
+                <XIcon className="size-3" />
+              </button>
             </div>
           );
         })}

@@ -8,7 +8,7 @@ import { SignInAgainError } from "./mcp/sign-in-again-error";
 import { mcpAuthProviderForCommand } from "./mcp/tool-auth";
 import { SignInNeededError } from "./sign-in-needed-error";
 import { signsInDirectly } from "./site";
-import { listApps } from "./store";
+import { listApps, withWays } from "./store";
 
 /** What the record says when a service refused the sign-in it held. */
 const SIGN_IN_LOST = "The service no longer accepts the sign-in.";
@@ -73,14 +73,14 @@ export async function noteIfSignInLost(
 }
 
 /**
- * Asks each connected app that signs in directly whether its sign-in still
- * holds, one at a time, and writes down the ones that do not. An MCP app
- * lists its tools and an API app runs its test request, the same calls
- * `app test` makes, but only a refused sign-in changes the record: an app
- * that is unreachable, slow or broken in some other way is left for the
- * test to judge, so a launch with no network marks nothing. Web apps are
- * the person's word and local servers would have to be started, so neither
- * is asked.
+ * Asks each connected app, and each further way of one, that signs in
+ * directly whether its sign-in still holds, one at a time, and writes down
+ * the ones that do not. An MCP app lists its tools and an API app runs its
+ * test request, the same calls `app test` makes, but only a refused sign-in
+ * changes the record: an app that is unreachable, slow or broken in some
+ * other way is left for the test to judge, so a launch with no network marks
+ * nothing. Web apps are the person's word and local servers would have to be
+ * started, so neither is asked.
  */
 export async function checkAppSignIns({
   signal,
@@ -90,7 +90,7 @@ export async function checkAppSignIns({
   const { apps } = await listApps();
   const connections = await getWorkspaceConfig().apps.connections.list();
   const lost: { slug: string; why: string }[] = [];
-  for (const app of apps) {
+  for (const app of await withWays(apps)) {
     if (signal?.aborted) {
       break;
     }

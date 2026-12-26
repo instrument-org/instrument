@@ -1,0 +1,18 @@
+{
+  "slug": "survey-junkie",
+  "name": "Survey Junkie",
+  "tagline": "Paid online surveys.",
+  "benefit": "check your points and surveys",
+  "description": "Survey Junkie pays people in cash and gift cards for taking surveys. Reached on the web: the user signs in to surveyjunkie.com in Instrument's browser.",
+  "domain": "surveyjunkie.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.surveyjunkie.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "How many points do I have?",
+    "Which surveys are open?",
+    "How much have I earned this year?"
+  ]
+}

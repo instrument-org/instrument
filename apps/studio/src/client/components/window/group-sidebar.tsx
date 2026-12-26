@@ -1,3 +1,4 @@
+import { featuresAtom } from "@/client/atoms/features";
 import { openProjectDetails } from "@/client/atoms/project-details-modal";
 import { openSettings } from "@/client/atoms/settings-modal";
 import {
@@ -84,6 +85,7 @@ import { starterNoteAtom } from "./starter-note";
 import { StarterNoteCard } from "./starter-note-card";
 import { useDeleteProject } from "./use-delete-project";
 import { NoticeToasts } from "@/client/components/help/notices";
+import { FeedbackQuestionCard } from "./feedback-question-card";
 import { WhatsNewCard } from "./whats-new-card";
 import { projectColor } from "./project-colors";
 import { projectTint } from "./project-tint";
@@ -761,7 +763,7 @@ export function GroupSidebar({
             </GroupList>
           </ToolbarTooltipProvider>
         </div>
-        <WhatsNewCard />
+        <WhatsNewCard otherwise={<FeedbackQuestionCard />} />
         {/* The foot, the account, set off from the groups by its one line. */}
         <div className="flex shrink-0 flex-col border-t border-border/60">
           <SidebarFoot />
@@ -1386,6 +1388,7 @@ export function GroupRow({
   // The tab the row is named for, whose own items lead its menu; none where
   // the row goes by the group's name.
   const lead = sides && !isNamedDraft ? leadTabOf(sides, held) : undefined;
+  const isTimeShown = useAtomValue(featuresAtom).chat_times === true;
   // The lead chat being renamed in the row, in place of its title.
   const [renamingChat, setRenamingChat] = useState<ChatId>();
   const tabCount = sides?.flatMap((side) => side.tabs).length ?? 0;
@@ -1415,6 +1418,7 @@ export function GroupRow({
       held={held}
       isCloseShown={isCloseShown}
       isOnScreen={isUp}
+      isTimeShown={isTimeShown}
       name={name}
       nameField={
         naming.isEditing ? (

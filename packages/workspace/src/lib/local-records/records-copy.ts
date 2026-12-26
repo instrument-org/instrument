@@ -99,6 +99,17 @@ export interface CopiedLayout {
   /** Whether a group is left alone, on its way out of both sides. */
   passesOver?(group: string): boolean;
   /**
+   * Whether a group is held: its files are taken in, and it is neither
+   * placed, sent, nor taken out of the local copy where the folder no longer
+   * lists it.
+   */
+  isHeld?(group: string): boolean;
+  /**
+   * Whether a group stays in the local copy whatever the folder lists of it:
+   * every file the folder lacks is sent, other devices' included.
+   */
+  staysHere?(group: string): boolean;
+  /**
    * Whether a group's folder in the local copy is made only by moving it
    * there whole (a chat placed from `arriving/`), so the copy never makes
    * one by writing into it: one gone meanwhile went to the Trash or aside.
@@ -113,8 +124,8 @@ export interface CopiedLayout {
     group: string,
     behind: { any: boolean; records: boolean },
   ): Promise<void>;
-  /** Told of every group the folder lists, once a look listed them. */
-  listed?(groups: ReadonlySet<string>): Promise<void>;
+  /** Every group on its way into the local copy, whose folder there is not made yet. */
+  arriving?(): Promise<string[]>;
   /**
    * Whether a group the folder no longer lists goes from the local copy
    * too, once some file of it was sent or taken in: a chat trashed on
@@ -390,6 +401,7 @@ export class RecordsCopy implements DevicesCopy {
       this.#layout.followsRemoval &&
       this.#layout.isGroup(group) &&
       !this.#puttingBack.has(group) &&
+      !this.#layout.staysHere?.(group) &&
       (this.#positions.hasUnder(`${group}/`) ||
         this.#takenIn.hasUnder(`${group}/`)) &&
       !(await exists(path.join(this.folderDir, group))) &&
@@ -791,7 +803,8 @@ export class RecordsCopy implements DevicesCopy {
       if (
         !(await exists(kept)) ||
         !(await exists(path.join(this.localDir, group))) ||
-        this.#layout.passesOver?.(group)
+        this.#layout.passesOver?.(group) ||
+        this.#layout.isHeld?.(group)
       ) {
         return false;
       }
@@ -802,6 +815,50 @@ export class RecordsCopy implements DevicesCopy {
         this.#puttingBack.delete(group);
       }
     });
+  }
+
+  /**
+   * Brings a group the layout has just said stays (`staysHere`) back in
+   * step: what was moved aside of it, and what was taken in while it was
+   * held, go into the local copy, and every file of it the folder lacks is
+   * sent. Answers whether the folder could be looked at to do so.
+   */
+  keepHere(group: string): Promise<boolean> {
+    return this.#enqueue(async () => {
+      if (!(await this.#folderHas(this.folderDir))) {
+        return false;
+      }
+      const there = await this.#folderHas(this.folderPath(group));
+      if (there) {
+        await this.#takeIn(this.#kinds, group);
+      } else if (there === false) {
+        await this.#putBackRemoved(group);
+        // Nothing more of it is to come from a folder that has none of it.
+        await this.#layout.lookedAt?.(group, { any: false, records: false });
+        await this.#sendLacking(group);
+      }
+      return there !== undefined;
+    });
+  }
+
+  /** Sends every file of a group's local copy the folder lacks, other devices' included. */
+  async #sendLacking(group: string): Promise<void> {
+    for (const name of (await filesUnder(this.localPath(group), (each) =>
+      this.#keepsSystemFile(group, each),
+    )) ?? []) {
+      const file = path.posix.join(group, name);
+      if (
+        this.#kindOf(file) &&
+        !(await this.#folderStat(this.folderPath(file)))
+      ) {
+        // The folder has none of it, whatever was sent or taken in before.
+        this.#positions.delete(file);
+        this.#takenIn.delete(file);
+      }
+    }
+    await this.#sendOthers(group);
+    await this.#listOwn([group]);
+    await this.#sendWaiting();
   }
 
   /**
@@ -1470,7 +1527,6 @@ export class RecordsCopy implements DevicesCopy {
     behind ||= listed === undefined;
     const groups = (listed ?? []).filter((name) => this.#layout.isGroup(name));
     if (!onlyGroup && listed !== undefined) {
-      await this.#layout.listed?.(new Set(groups));
       // A folder that lists none is followed only where it is there to
       // list: one missing (a sync service that has not made it yet, a
       // disk not mounted) says nothing of what was removed.
@@ -1547,7 +1603,11 @@ export class RecordsCopy implements DevicesCopy {
             }
           }
         }
-        if (!once) {
+        if (
+          !once &&
+          !this.#layout.isHeld?.(group) &&
+          !this.#layout.staysHere?.(group)
+        ) {
           for (const file of await this.#goneFrom(group, kind, names)) {
             changed.add(file);
           }
@@ -1561,6 +1621,9 @@ export class RecordsCopy implements DevicesCopy {
         any: groupBehind,
         records: recordsBehind,
       });
+      if (this.#layout.staysHere?.(group)) {
+        await this.#sendLacking(group);
+      }
     }
     this.#tell(changed);
     return { behind };
@@ -1583,8 +1646,8 @@ export class RecordsCopy implements DevicesCopy {
 
   /**
    * Moves out of the local copy each group the folder no longer lists that
-   * was sent or taken in before, or only `onlyGroup`: another device
-   * removed it.
+   * was sent or taken in before or is still arriving, or only `onlyGroup`:
+   * another device removed it.
    */
   async #followRemovals(
     listed: ReadonlySet<string>,
@@ -1596,9 +1659,12 @@ export class RecordsCopy implements DevicesCopy {
         this.#notDownloaded.delete(file);
       }
     }
+    const arriving = new Set(await this.#layout.arriving?.());
     const local =
-      onlyGroup === undefined ? await namesIn(this.localDir) : [onlyGroup];
-    for (const group of local ?? []) {
+      onlyGroup === undefined
+        ? [...((await namesIn(this.localDir)) ?? []), ...arriving]
+        : [onlyGroup];
+    for (const group of local) {
       if (
         listed.has(group) ||
         !(await exists(this.localPath(group))) ||
@@ -1606,12 +1672,18 @@ export class RecordsCopy implements DevicesCopy {
         (this.#trashedFromFolderDir !== undefined &&
           (await exists(path.join(this.#trashedFromFolderDir, group)))) ||
         !this.#layout.isGroup(group) ||
-        this.#layout.passesOver?.(group)
+        this.#layout.passesOver?.(group) ||
+        this.#layout.isHeld?.(group)
       ) {
+        continue;
+      }
+      if (this.#layout.staysHere?.(group)) {
+        await this.#sendLacking(group);
         continue;
       }
       const prefix = `${group}/`;
       if (
+        arriving.has(group) ||
         this.#positions.hasUnder(prefix) ||
         this.#takenIn.hasUnder(prefix) ||
         (await this.#wasRemoved(group))
@@ -2256,6 +2328,7 @@ export class RecordsCopy implements DevicesCopy {
     if (
       !found ||
       this.#layout.passesOver?.(found.group) ||
+      this.#layout.isHeld?.(found.group) ||
       // Made again by a write after the group moved aside: merged into it
       // by the next look, and never sent, which would bring the group back.
       (await this.#wasRemoved(found.group)) ||

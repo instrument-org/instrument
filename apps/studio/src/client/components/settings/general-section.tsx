@@ -287,6 +287,7 @@ function Background() {
           />
         </SettingsSwitchRow>
         <SettingsSwitchRow
+          // oxlint-disable-next-line studio/settled-terms -- logging in to the computer itself, in the system's words
           description={`Open ${APP_NAME} when you log in, so scheduled chats run on time.`}
           title="Open at login"
           {...settingAnchor("open-at-login")}

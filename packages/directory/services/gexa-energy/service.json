@@ -1,0 +1,20 @@
+{
+  "slug": "gexa-energy",
+  "name": "Gexa Energy",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your electric bills and usage",
+  "description": "Gexa Energy is an electricity provider in Texas. A signed-in person has their bills, payment history, and energy usage. Reached on the web: the user signs in to gexaenergy.com in Instrument's browser.",
+  "domain": "gexaenergy.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.gexaenergy.com",
+  "signIn": "https://myaccount.gexaenergy.com/",
+  "category": "home",
+  "aliases": ["gexa"],
+  "tier": "listed",
+  "examples": [
+    "When is my electric bill due?",
+    "How much electricity did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

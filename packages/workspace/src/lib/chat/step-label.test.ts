@@ -103,4 +103,36 @@ describe("latestStepIn", () => {
   ])("reads %s", (_case, calls, expected) => {
     expect(latestStepIn([assistant(...calls)])).toBe(expected);
   });
+
+  const title = "Reading the 2018 plans";
+  it.each([
+    [
+      "the call's own label",
+      [{ input: { activity: title, explanation: "Reading part 3" } }],
+      "Reading part 3",
+    ],
+    [
+      "the last whole label while the next is still arriving",
+      [
+        { input: { activity: title, explanation: "Reading part 2" } },
+        { input: { activity: title, explanation: "Rea" }, streaming: true },
+      ],
+      "Reading part 2",
+    ],
+    [
+      "the phase over a label from the phase before it",
+      [
+        { input: { activity: "Finding the plans", explanation: "Looking" } },
+        { input: { activity: title, explanation: "Rea" }, streaming: true },
+      ],
+      title,
+    ],
+    [
+      "the phase when the call has no label",
+      [{ input: { activity: title } }],
+      title,
+    ],
+  ])("under a name the phase repeats, reads %s", (_case, calls, expected) => {
+    expect(latestStepIn([assistant(...calls)], title)).toBe(expected);
+  });
 });

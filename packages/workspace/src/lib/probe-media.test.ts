@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { pngHeaderBytes } from "../test/helpers/png-header";
 import { FFMPEG_PATH } from "./ffmpeg";
-import { canDecodeMedia, isCompleteImage, isReadablePdf } from "./probe-media";
+import { canDecodeMedia, isCompleteImage, hasPdfEnds } from "./probe-media";
 
 const MINIMAL_PDF = Buffer.from(
   [
@@ -88,30 +88,30 @@ describe("canDecodeMedia", () => {
   });
 }, 60_000);
 
-describe("isReadablePdf", () => {
+describe("hasPdfEnds", () => {
   it("accepts a PDF with both ends intact", () => {
-    expect(isReadablePdf(MINIMAL_PDF)).toBe(true);
+    expect(hasPdfEnds(MINIMAL_PDF)).toBe(true);
   });
 
   it("accepts a header sitting behind leading junk", () => {
     const padded = Buffer.concat([Buffer.alloc(64, 0x20), MINIMAL_PDF]);
-    expect(isReadablePdf(padded)).toBe(true);
+    expect(hasPdfEnds(padded)).toBe(true);
   });
 
   it("refuses bytes with no PDF header", () => {
-    expect(isReadablePdf(Buffer.from("<html><body>404</body></html>"))).toBe(
+    expect(hasPdfEnds(Buffer.from("<html><body>404</body></html>"))).toBe(
       false,
     );
   });
 
   it("refuses a PDF whose end marker never arrived", () => {
     const truncated = MINIMAL_PDF.subarray(0, MINIMAL_PDF.byteLength - 6);
-    expect(isReadablePdf(truncated)).toBe(false);
+    expect(hasPdfEnds(truncated)).toBe(false);
   });
 
   it("refuses a header buried too deep to be one", () => {
     const buried = Buffer.concat([Buffer.alloc(2048, 0x20), MINIMAL_PDF]);
-    expect(isReadablePdf(buried)).toBe(false);
+    expect(hasPdfEnds(buried)).toBe(false);
   });
 });
 
@@ -156,6 +156,40 @@ describe("isCompleteImage", () => {
   ])("$name", ({ bytes, expected, name }) => {
     const mediaType = name.includes("JPEG") ? "image/jpeg" : "image/png";
     expect(isCompleteImage(bytes(), mediaType)).toBe(expected);
+  });
+
+  // A motion photo is a JPEG with its clip after it, and other programs append
+  // data of their own.
+  it.each([
+    { extension: "jpg", mediaType: "image/jpeg" },
+    { extension: "png", mediaType: "image/png" },
+  ])(
+    "accepts a $extension with other data after it, and not one cut short",
+    async ({ extension, mediaType }) => {
+      const file = path.join(directory, `whole.${extension}`);
+      await execa(FFMPEG_PATH, ["-y", "-i", videoPath, "-frames:v", "1", file]);
+      const whole = await fs.readFile(file);
+
+      expect(
+        isCompleteImage(Buffer.concat([whole, Buffer.alloc(5000)]), mediaType),
+      ).toBe(true);
+      expect(
+        isCompleteImage(whole.subarray(0, whole.byteLength - 20), mediaType),
+      ).toBe(false);
+    },
+  );
+
+  it("does not take the end of a JPEG's thumbnail for the picture's", () => {
+    const thumbnail = Buffer.from([
+      0xff, 0xe1, 0x00, 0x06, 0xff, 0xd8, 0xff, 0xd9,
+    ]);
+    const cutShort = Buffer.concat([
+      Buffer.from([0xff, 0xd8]),
+      thumbnail,
+      Buffer.from([0xff, 0xda]),
+      Buffer.alloc(100),
+    ]);
+    expect(isCompleteImage(cutShort, "image/jpeg")).toBe(false);
   });
 
   it("catches a WebP whose payload is shorter than its RIFF header claims", () => {

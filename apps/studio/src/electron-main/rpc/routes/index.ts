@@ -19,6 +19,7 @@ import { claudeAccount } from "./claude-account";
 import { debug } from "./debug";
 import { dictation } from "./dictation";
 import { features } from "./features";
+import { feedbackQuestion } from "./feedback-question";
 import { files } from "./files";
 import { gateway } from "./gateway";
 import { history } from "./history";
@@ -61,6 +62,7 @@ export const router = {
   debug,
   dictation,
   features,
+  feedbackQuestion,
   files,
   gateway,
   history,

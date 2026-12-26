@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.playtestcloud.com/assets/apple-touch-icon-7185a51e.png",
+  "license": "trademark",
+  "look": {
+    "digest": "5fd77dc858be944ab543ace12e7e0e7b80f78da58e11aef6b07afde3c9c660d9",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 0.626,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

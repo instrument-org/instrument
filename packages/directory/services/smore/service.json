@@ -1,0 +1,18 @@
+{
+  "slug": "smore",
+  "name": "Smore",
+  "tagline": "School and community newsletters.",
+  "benefit": "check and write your newsletters",
+  "description": "Smore makes online newsletters, often for schools, with templates and reader statistics. Reached on the web: the user signs in to smore.com in Instrument's browser.",
+  "domain": "smore.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://secure.smore.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "How many families read the last newsletter?",
+    "Draft this week’s newsletter",
+    "Find last month’s newsletter"
+  ]
+}

@@ -110,7 +110,7 @@ describe("createMemoryPart", () => {
         memories: [
           {
             name: "pacific-time",
-            text: "You are on Pacific time.",
+            text: "You are on Pacific time. Mornings are best for calls.",
           },
         ],
         more: 0,
@@ -120,6 +120,19 @@ describe("createMemoryPart", () => {
       type: "data-memory",
     });
     expect(await build()).toBeUndefined();
+  });
+
+  it("cuts a long memory and names the command that shows the rest", async () => {
+    await saveMemory(memoryDir(), { name: "roofer", text: "a".repeat(501) });
+    expect(await build()).toMatchObject({
+      data: {
+        memories: [
+          {
+            text: `${"a".repeat(500)}… [cut at 500 of 501 characters; \`instrument memory show roofer\` has the rest]`,
+          },
+        ],
+      },
+    });
   });
 
   it("tells only what was saved, corrected, or forgotten once the whole has been told", async () => {

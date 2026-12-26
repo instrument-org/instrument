@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.pageproof.com/img/interface/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "05a5a79b993e0fc96cf0b4b6a6133c3ea6f587a7829bcc621897daf0a4d80c39",
+    "ink": {
+      "height": 0.781,
+      "light": 0,
+      "solidity": 0.437,
+      "width": 0.578,
+      "x": 0.219,
+      "y": 0.109
+    }
+  }
+}

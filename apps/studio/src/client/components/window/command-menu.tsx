@@ -1,3 +1,4 @@
+import { displayLocale } from "@/client/lib/display-locale";
 import { featuresAtom } from "@/client/atoms/features";
 import { pastedAddressInField } from "@/client/lib/pasted-address";
 import { hasRunLeft } from "@/client/lib/schedule-times";
@@ -8,17 +9,13 @@ import { MiddleTruncate } from "@/client/components/middle-truncate";
 import { RelativeTime } from "@/client/components/relative-time";
 import { chatNotesAtom } from "@/client/atoms/chat-notes";
 import { bookmarkedChatsAtom, keptPathsAtom } from "@/client/bookmarks/store";
-import { createDraftAtom } from "@/client/drafts/store";
 import { InstrumentGlyph } from "@/client/components/wordmark";
 import { AddressMark } from "@/client/components/window/app-chip";
-import { useTabsAtom } from "@/client/components/window/window-tabs";
-import { draftOfTab } from "@/shared/window/tab-model";
-import { newChatHref } from "@/shared/window/window-href";
-import { ulid } from "ulid";
 import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import {
   commandMenuAllTabsAtom,
   commandMenuBackAtom,
+  commandMenuEscapeAtom,
   commandMenuOpenAtom,
   commandMenuMovingTabAtom,
   commandMenuPageAtom,
@@ -134,7 +131,6 @@ import { typedAddress } from "@/client/lib/typed-address";
 import { cn } from "@/client/lib/utils";
 import {
   bareAddress,
-  folderNameOf,
   isSearchWords,
   pastSearches,
 } from "@/shared/window/omnibar-match";
@@ -184,6 +180,10 @@ import { TabsIcon } from "@phosphor-icons/react/Tabs";
 import { WrenchIcon } from "@phosphor-icons/react/Wrench";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
+import {
+  type AccountFace,
+  AccountIcon,
+} from "@/client/components/window/account-mark";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import {
   type KeyboardEvent,
@@ -198,7 +198,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { displayHostPath } from "@instrument-org/shared";
+import { parentSegmentFromPath, displayHostPath } from "@instrument-org/shared";
 import { toast } from "@/client/lib/toast";
 import { showChatsInPanel } from "@/client/components/window/chats-ask";
 import { fileUrlOf } from "@/shared/file-url";
@@ -421,9 +421,6 @@ export function useCommandMenuRows({
   const bookmarkedChats = useAtomValue(bookmarkedChatsAtom);
   const keptPaths = useAtomValue(keptPathsAtom);
   const bookmarkedUrls = new Set(bookmarkPages.map((page) => page.url));
-  const createDraft = useSetAtom(createDraftAtom);
-  const tabsAtom = useTabsAtom();
-  const store = useStore();
   const picks = useSearchPicks({ enabled: active });
   const showChatGroup = useShowChatGroup();
   const { allTabs, select: selectTab } = useWindowTabs();
@@ -1002,30 +999,13 @@ export function useCommandMenuRows({
       );
     })();
   };
-  // A chat started with the words, as a new tab's box starts one: in a tab
-  // group of its own, sent on the default model. With no default model
-  // yet, the words wait in the new chat's box.
   const startChatItem: Item = {
     icon: <InstrumentGlyph className="size-3.5" />,
     id: "start-chat",
     label: "Start a chat",
     ranges: null,
     run: () => {
-      const createdAt = Date.now();
-      const id = ulid();
-      createDraft({ createdAt, id, updatedAt: createdAt, words });
-      openScreen(newChatHref(id), "newGroup");
-      const tab = store
-        .get(tabsAtom)
-        .tabs.find((each) => draftOfTab(each) === id);
-      const modelURI = shell.defaultModelURI;
-      if (tab !== undefined && modelURI !== undefined) {
-        shell.startChat(
-          id,
-          { modelChoice: shell.defaultModelChoice, modelURI, prompt: words },
-          tab.id,
-        );
-      }
+      shell.startChatWith(words);
     },
     type: "item",
   };
@@ -1194,10 +1174,11 @@ export function useCommandMenuRows({
       words: foldWords(projectAsk.name),
     },
     {
-      entries: [...appsBySlug]
-        .filter(([slug]) =>
-          installed.data?.apps.some((app) => app.slug === slug),
-        )
+      entries: (installed.data?.apps ?? [])
+        .flatMap(({ slug }) => {
+          const app = appsBySlug.get(slug);
+          return app === undefined ? [] : [[slug, app] as const];
+        })
         .map(([slug, app]) => ({
           id: `app:${slug}`,
           name: app.title ?? app.name,
@@ -1376,7 +1357,7 @@ export function useCommandMenuRows({
     label:
       archivedCount === 1
         ? "1 archived chat"
-        : `${archivedCount.toLocaleString()} archived chats`,
+        : `${archivedCount.toLocaleString(displayLocale)} archived chats`,
     ranges: null,
     run: () => {
       showChatsInPanel({ place: "archived", search: words });
@@ -1579,12 +1560,19 @@ export function useCommandMenuRows({
 
   function appItem(
     slug: string,
-    app: { icon?: string | undefined; name: string; site: string | undefined },
+    app: {
+      face?: AccountFace | undefined;
+      icon?: string | undefined;
+      name: string;
+      site: string | undefined;
+    },
     ranges: null | number[],
   ): Item {
     return {
       icon: (
-        <AppIcon icon={app.icon} name={app.name} site={app.site} size="sm" />
+        <AccountIcon face={app.face}>
+          <AppIcon icon={app.icon} name={app.name} site={app.site} size="sm" />
+        </AccountIcon>
       ),
       id: `app:${slug}`,
       label: app.name,
@@ -1708,7 +1696,7 @@ export function useCommandMenuRows({
     ranges: null | number[],
   ): Item {
     return {
-      detail: folderNameOf(file.path),
+      detail: parentSegmentFromPath(file.path),
       icon: <FilePicture hostPath={file.path} name={file.name} />,
       id: `file:${file.path}`,
       isBookmarked: keptPaths.has(file.path),
@@ -2357,6 +2345,7 @@ export function CommandMenu(picks: CommandMenuPicks) {
         // Held by its top, so the field stays put as the list under it grows
         // and shrinks.
         className="top-[12%] translate-y-0 overflow-hidden rounded-2xl p-0 motion-safe:transition-[max-width] motion-safe:ease-out"
+        closesForLink
         // Every tab group with the one picked beside the list takes more room.
         maxWidth={allTabs ? "60rem" : "40rem"}
         // Escape goes back where there is a list to go back to. Read as it
@@ -2365,10 +2354,10 @@ export function CommandMenu(picks: CommandMenuPicks) {
         onEscapeKeyDown={(event) => {
           if (
             store.get(commandMenuOpenAtom) &&
-            store.get(commandMenuBackAtom)
+            store.get(commandMenuEscapeAtom)
           ) {
             event.preventDefault();
-            store.set(commandMenuBackAtom);
+            store.set(commandMenuEscapeAtom);
           }
         }}
         showCloseButton={false}

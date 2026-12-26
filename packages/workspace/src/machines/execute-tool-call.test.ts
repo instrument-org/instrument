@@ -1,10 +1,16 @@
 import mockFs from "mock-fs";
+import { errAsync } from "neverthrow";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createActor, waitFor } from "xstate";
 
 import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
+import { TypedError } from "../lib/errors";
+import {
+  getWorkspaceConfig,
+  setWorkspaceConfig,
+} from "../lib/workspace-config";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
 import { ChatIdSchema } from "../schemas/chat-id";
@@ -510,4 +516,32 @@ describe("executeToolCallMachine", () => {
       expect(stored).not.toHaveProperty("preliminary", true);
     });
   });
+
+  // A full disk is the person's to see to; anything else is a bug to hear of.
+  it.each([
+    { cause: new Error("EIO: i/o error, write"), reports: 1 },
+    {
+      cause: Object.assign(new Error("No space left"), { code: "ENOSPC" }),
+      reports: 0,
+    },
+  ])(
+    "reports a result that was not saved $reports times, for $cause.message",
+    async ({ cause, reports }) => {
+      const reportUnseenError = vi.fn();
+      setWorkspaceConfig({ ...getWorkspaceConfig(), reportUnseenError });
+      const part = createShellCommandPart("pnpm install");
+      await ChatWrites.savePart(part, taskConfig);
+      const update = vi
+        .spyOn(ChatWrites, "updatePart")
+        .mockReturnValue(
+          errAsync(new TypedError.Storage(cause.message, { cause })),
+        );
+      const actor = createTestActor({ part });
+      actor.start();
+      await waitFor(actor, (state) => state.status === "done");
+      update.mockRestore();
+
+      expect(reportUnseenError).toHaveBeenCalledTimes(reports);
+    },
+  );
 });

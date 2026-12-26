@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.getmaintainx.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "2bba8e3dad2cac508dd275f97b99741b83d4214175324a326ea5a2e832d2879a",
+    "ink": {
+      "height": 0.75,
+      "light": 0,
+      "solidity": 0.657,
+      "width": 0.891,
+      "x": 0.063,
+      "y": 0.125
+    }
+  }
+}

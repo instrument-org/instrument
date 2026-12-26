@@ -1,0 +1,18 @@
+{
+  "slug": "holistiplan",
+  "name": "Holistiplan",
+  "tagline": "Tax planning for financial advisors.",
+  "benefit": "check client tax reports",
+  "description": "Holistiplan is planning software for financial advisors that reads tax returns, insurance policies, and estate documents. Reached on the web: the user signs in to holistiplan.com in Instrument's browser.",
+  "domain": "holistiplan.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.holistiplan.com",
+  "category": "money",
+  "tier": "listed",
+  "examples": [
+    "What stands out on this tax return?",
+    "Which clients could do a Roth conversion?",
+    "Which returns haven’t been uploaded?"
+  ]
+}

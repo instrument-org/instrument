@@ -53,7 +53,8 @@ vi.mock("@/client/rpc/client", async (importOriginal) => {
     }),
   };
 });
-vi.mock("@/client/lib/computer-file-url", () => ({
+vi.mock(import("@/client/lib/computer-file-url"), async (importOriginal) => ({
+  ...(await importOriginal()),
   getComputerFileUrl: ({ hostPath }: { hostPath: string }) =>
     `http://files.example.test${hostPath}`,
   getComputerThumbnailUrl: () => "",

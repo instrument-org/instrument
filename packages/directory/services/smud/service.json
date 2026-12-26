@@ -1,0 +1,20 @@
+{
+  "slug": "smud",
+  "name": "SMUD",
+  "tagline": "Bills, usage, and payments.",
+  "benefit": "find your electric bills and usage",
+  "description": "SMUD is an electric utility in California. A signed-in person has their bills, payments, and energy usage. Reached on the web: the user signs in to smud.org in Instrument's browser.",
+  "domain": "smud.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://myaccount.smud.org",
+  "signIn": "https://myaccount.smud.org/signin",
+  "category": "home",
+  "aliases": ["sacramento municipal utility district"],
+  "tier": "listed",
+  "examples": [
+    "When is my electric bill due?",
+    "How much electricity did I use last month?",
+    "How does this bill compare with last month's?"
+  ]
+}

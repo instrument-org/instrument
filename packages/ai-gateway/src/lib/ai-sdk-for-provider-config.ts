@@ -31,8 +31,11 @@ export async function aiSDKForProviderConfig(
   config: AIGatewayProviderConfig.Type,
   gatewayFetch: Fetch,
   {
+    drawsPictures,
     sourceModelIdOf,
   }: {
+    /** Whether a model answers with pictures as well as words, by its provider id. */
+    drawsPictures?: (modelId: string) => boolean;
     /** The model an alias resolves to right now, by its provider id. */
     sourceModelIdOf?: (modelId: string) => string | undefined;
   } = {},
@@ -135,6 +138,7 @@ export async function aiSDKForProviderConfig(
     case "@openrouter/ai-sdk-provider": {
       return createOpenRouterLanguageModel({
         chat: await createOpenRouterSDK(config, fetch),
+        drawsPictures,
         config,
         fetch,
         sourceModelIdOf,

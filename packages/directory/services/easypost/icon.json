@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.easypost.com/wp-content/uploads/2025/03/icon.svg",
+  "license": "trademark",
+  "look": {
+    "digest": "37e714736edd8e7c705db1e5021134f60f951032fd8b0611269361421275407d",
+    "ink": {
+      "height": 1,
+      "light": 0,
+      "solidity": 0.625,
+      "width": 0.891,
+      "x": 0.063,
+      "y": 0
+    }
+  }
+}

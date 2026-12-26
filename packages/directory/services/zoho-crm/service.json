@@ -1,0 +1,19 @@
+{
+  "slug": "zoho-crm",
+  "name": "Zoho CRM",
+  "tagline": "Leads, contacts, and deals.",
+  "benefit": "look up leads and open deals",
+  "description": "Zoho's customer records for sales teams: leads, contacts, and deals. This is the US address; accounts in other regions have their own. Reached on the web: the user signs in to crm.zoho.com in Instrument's browser.",
+  "domain": "crm.zoho.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://crm.zoho.com",
+  "category": "sales",
+  "signIn": "https://accounts.zoho.com/signin?servicename=ZohoCRM",
+  "tier": "listed",
+  "examples": [
+    "Which deals close this month?",
+    "Which leads came in this week?",
+    "Which contacts haven’t I followed up with?"
+  ]
+}

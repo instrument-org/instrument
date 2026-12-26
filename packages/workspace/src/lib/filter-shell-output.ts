@@ -1,7 +1,8 @@
 /**
  * Scheme plus the userinfo that precedes `@` in a URL authority. Neither the
  * user nor the password segment may contain `/`, so a path segment ending in
- * `@` (`https://host/a@b`) cannot match. The user segment may be empty:
+ * `@` (`https://host/a@b`) cannot match, nor `?` or `#`, which end the
+ * authority too (`https://host?email=a@b`). The user segment may be empty:
  * `https://:token@host` is the usual spelling for a token with no username.
  *
  * The scheme run is length-bounded, which is what keeps this linear. Unbounded,
@@ -17,13 +18,24 @@
  * would let exactly those glued spellings through.
  */
 const URL_USERINFO_PATTERN =
-  /([a-z][\w+.-]{0,31}:\/\/)[^\s/@:]*(?::[^\s/@]*)?@/gi;
+  /([a-z][\w+.-]{0,31}:\/\/)[^\s/@:?#]*(?::[^\s/@?#]*)?@/gi;
 
 /**
  * git's credential protocol writes `password=<secret>` on its own line, which
- * `git credential fill` prints to stdout.
+ * `git credential fill` prints to stdout. A config file or a form prints lines
+ * spelled the same, so only git's own output has every one masked.
  */
 const CREDENTIAL_FIELD_PATTERN = /^(password|username)=.*$/gim;
+
+/**
+ * A credential as git's protocol hands it over, `protocol=` first and the
+ * other fields on the lines right after: what a program that ran git, or a
+ * credential helper such as `gh auth git-credential`, passes on.
+ */
+const CREDENTIAL_BLOCK_PATTERN = /^protocol=.*(?:\r?\n[a-z_]+(?:\[\])?=.*)+/gm;
+
+/** git, and the credential helpers it ships as programs of their own. */
+const GIT_PROGRAM = /(?:^|[\\/])git(?:-[\w-]+)?(?:\.exe)?$/i;
 
 /**
  * A drive-absolute Windows path a native tool printed (`C:\Users\sam\a.txt`,
@@ -47,18 +59,36 @@ export function filterShellOutput(
 /**
  * `output` with the credentials in it masked: those in a URL's userinfo
  * (`https://user:token@host`, `https://token@host`), the form a token reaches
- * git, curl, and package managers in, and git's credential fields. Without
- * this a token the agent put in a remote or a fetch URL echoes back through
- * progress output, `git remote -v`, and auth errors. For what the agent
- * reads: a file, a pipe or a variable keeps what the program printed.
+ * git, curl, and package managers in, and those git's credential protocol
+ * hands over. Without this a token the agent put in a remote or a fetch URL
+ * echoes back through progress output, `git remote -v`, and auth errors. For
+ * what the agent reads: a file, a pipe or a variable keeps what the program
+ * printed.
  */
-export function maskCredentials(output: string): string {
+function maskCredentials(output: string): string {
   // The pattern cannot match without `://`, and a scan for that literal is
   // several times cheaper than the regex on output of tens of megabytes.
   const masked = output.includes("://")
     ? output.replaceAll(URL_USERINFO_PATTERN, "$1***@")
     : output;
-  return masked.replaceAll(CREDENTIAL_FIELD_PATTERN, "$1=***");
+  return masked.includes("protocol=")
+    ? masked.replaceAll(CREDENTIAL_BLOCK_PATTERN, maskCredentialFields)
+    : masked;
+}
+
+function maskCredentialFields(output: string): string {
+  return output.replaceAll(CREDENTIAL_FIELD_PATTERN, "$1=***");
+}
+
+/**
+ * How a program's output is masked, by its name or path: git's of every
+ * `password=` and `username=` line as well, since a helper of its prints them
+ * with nothing around to tell them by.
+ */
+export function maskFor(program: string): (output: string) => string {
+  return GIT_PROGRAM.test(program)
+    ? (output) => maskCredentialFields(maskCredentials(output))
+    : maskCredentials;
 }
 
 /**

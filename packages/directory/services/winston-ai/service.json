@@ -1,0 +1,33 @@
+{
+  "slug": "winston-ai",
+  "name": "Winston AI",
+  "tagline": "AI writing and plagiarism checks.",
+  "benefit": "check text for AI writing and copying",
+  "description": "Winston AI checks whether text was written by AI and whether it was copied, with a readability score.",
+  "domain": "gowinston.ai",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Winston AI MCP server",
+      "endpoint": "https://api.gowinston.ai/mcp/v1",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.gowinston.ai",
+  "category": "research",
+  "aliases": ["Winston"],
+  "tier": "listed",
+  "examples": [
+    "Does this text read as AI-written?",
+    "Check this paper for plagiarism",
+    "Show my recent scans"
+  ],
+  "docsUrl": "https://docs.gowinston.ai/api-reference/mcp-server"
+}

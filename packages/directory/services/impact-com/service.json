@@ -1,0 +1,18 @@
+{
+  "slug": "impact-com",
+  "name": "impact.com",
+  "tagline": "Affiliate and partner programs.",
+  "benefit": "check partners, links and commissions",
+  "description": "impact.com runs affiliate, influencer, and referral programs: partners, contracts, tracking links, and payouts. Reached on the web: the user signs in to impact.com in Instrument's browser.",
+  "domain": "impact.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.impact.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "Which partners drove the most sales?",
+    "How much commission is pending?",
+    "Which partner applications need review?"
+  ]
+}

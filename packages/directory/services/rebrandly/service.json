@@ -1,0 +1,32 @@
+{
+  "slug": "rebrandly",
+  "name": "Rebrandly",
+  "tagline": "Short links on your own domain.",
+  "benefit": "make short links and check clicks",
+  "description": "Rebrandly makes branded short links and QR codes and tracks their clicks.",
+  "domain": "rebrandly.com",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Rebrandly MCP server",
+      "endpoint": "https://mcp.rebrandly.com/v1/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://app.rebrandly.com",
+  "category": "marketing",
+  "tier": "listed",
+  "examples": [
+    "Make a short link for this page",
+    "Which links got the most clicks this week?",
+    "Where do my clicks come from?"
+  ],
+  "docsUrl": "https://www.rebrandly.com/blog/link-shortener-mcp"
+}

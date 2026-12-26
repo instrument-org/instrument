@@ -46,8 +46,11 @@ export function accountCanWrite(hostPath: string): boolean {
  * Whether macOS's privacy protection, rather than the account, is what keeps
  * the app out of `hostPath`: it refuses the app a look (`EPERM`) that owner
  * and modes would refuse as `EACCES`, and a locked file can still be read.
+ *
+ * `access` is answered without a word to the person. Opening the folder is
+ * not: macOS then shows its prompt, or its "Data Access Blocked" notice.
  */
-function macosKeepsOut(hostPath: string): boolean {
+export function macosKeepsOut(hostPath: string): boolean {
   if (process.platform !== "darwin") {
     return false;
   }
@@ -70,6 +73,18 @@ const APPLE_STORAGE =
 /** Whether `hostPath` is in Apple's own storage and macOS keeps the app out of it. */
 export function isMacosPrivate(hostPath: string): boolean {
   return APPLE_STORAGE.test(hostPath) && macosKeepsOut(hostPath);
+}
+
+/**
+ * Whether `hostPath` is in another developer's app's container, which the
+ * person can open to the app from its folder panel or System Settings, as
+ * they can't Apple's own.
+ */
+export function isOtherAppsContainer(hostPath: string): boolean {
+  return (
+    /\/Library\/(?:Group )?Containers\/[^/]/.test(hostPath) &&
+    !APPLE_STORAGE.test(hostPath)
+  );
 }
 
 /** `hostPath`, or the first folder above it that is on disk. */

@@ -1,3 +1,4 @@
+import { shownName } from "@instrument-org/shared";
 import { displayLocale } from "@/client/lib/display-locale";
 import { rpcClient } from "@/client/rpc/client";
 import { toast } from "@/client/lib/toast";
@@ -40,7 +41,7 @@ const PAGES_PATTERN = /^\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*$/;
 
 /** The file's name, as the card's title says it. */
 function printFileName(file: string): string {
-  return file.split(/[\\/]/).pop() ?? file;
+  return shownName(file);
 }
 
 /** The pages a range picks, 1-based, out of `count`; every page for none. */

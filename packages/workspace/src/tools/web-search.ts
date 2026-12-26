@@ -208,7 +208,7 @@ export const webSearchCapability = defineCapability({
     A result's \`Lead image:\` and \`Site icon:\` are real URLs on the source's own CDN, so use them when a deliverable wants a picture of what a result describes. They are the only images available without opening the page, and the sites most worth illustrating are the ones most likely to refuse a fetch. Never assemble an image URL yourself from a pattern you see in one.
 
     Good for:
-    - Discovering URLs before browser navigation — use this to find a product page, search result, or deep link rather than guessing or manually browsing
+    - Discovering URLs before browser navigation \u2014 use this to find a product page, search result, or deep link rather than guessing or manually browsing
     - Finding top results for any query without opening a browser
     - Verifying facts or getting up-to-date data
     - Current events, recent news, technology updates

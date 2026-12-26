@@ -7,17 +7,27 @@ import {
 } from "@/client/components/chat-box";
 import { Button } from "@/client/components/ui/button";
 import { AppIcon } from "@/client/components/window/app-icon";
-import { useAppsBySlug } from "@/client/components/window/apps-by-slug";
+import {
+  findApp,
+  useAppsBySlug,
+} from "@/client/components/window/apps-by-slug";
 import { WindowContext } from "@/client/components/window/context";
 import { toast } from "@/client/lib/toast";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
+import {
+  keyMayGoLine,
+  SEND_KEYS_TITLE,
+  sendKeyRow,
+  sendKeyTitle,
+} from "@instrument-org/shared/key-address-copy";
 import {
   askedOnCard,
   type CardRow,
   type ConnectAppResult,
   connectAppResults,
   type ChatId,
+  isSameRow,
   type SessionMessagePart,
   type SignInAsk,
 } from "@instrument-org/workspace/client";
@@ -26,6 +36,8 @@ import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useContext } from "react";
 
 import { ToolCardSection } from "./tool-card";
+import { appNamesOf, furtherWords } from "./further-connection";
+import { keyToSend } from "./key-address-row";
 import { ConnectAppCard, ConnectedLine } from "./tool-connect-app-card";
 
 type ConnectAppPart = Extract<
@@ -63,7 +75,11 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
   // The model wrote the reason for every app it named, so it is shown only
   // when each of them has a row: one the call could not ask for, or found
   // connected, is not on the card for the line to speak of.
-  const reason = rows.length === results.length ? part.input.reason : undefined;
+  const reason = results.every(({ slug }) =>
+    rows.some((row) => row.slug === slug),
+  )
+    ? part.input.reason
+    : undefined;
   if (chatId !== undefined) {
     // Which computer asked is not known yet: neither card, rather than
     // controls that might be the wrong computer's.
@@ -96,10 +112,18 @@ export function ToolConnectApp({ part }: { part: ConnectAppPart }) {
       />
     );
   }
+  // An app's site worked beside it asks nothing of the person and says
+  // nothing of whether the app itself is connected.
+  const told = results.filter(
+    (result) => result.state !== "connected" || result.url === undefined,
+  );
+  if (told.length === 0) {
+    return null;
+  }
   return (
     <ChatBox className="overflow-hidden p-0">
       <ToolCardSection collapsedHeight={256}>
-        {results.map((result) => (
+        {told.map((result) => (
           <p
             className="text-[13px] leading-5 text-muted-foreground"
             key={result.slug}
@@ -134,14 +158,28 @@ function RemoteSignInCard({
 }) {
   const drawn = useAppsBySlug();
   const [only] = ask.apps;
-  const row = rows.find((each) => each.slug === only?.slug);
+  const row = rows.find((each) => only !== undefined && isSameRow(each, only));
   // An app moved to the web signs in there, as the asking computer reads it
   // from the app's folder, which syncs.
+  const listed = useQuery(
+    rpcClient.apps.live.list.experimental_liveOptions(),
+  ).data;
   const onWeb =
-    useQuery(
-      rpcClient.apps.live.list.experimental_liveOptions(),
-    ).data?.apps.find((entry) => entry.slug === only?.slug)?.type === "web";
+    listed?.apps.find((entry) => entry.slug === only?.slug)?.type === "web";
   const kind = onWeb ? "web" : (row?.kind ?? "sign-in");
+  const appNames = appNamesOf(
+    ask.apps.filter((app) => app.hosts === undefined),
+  );
+  const wordsOf = (app: (typeof ask.apps)[number]) => {
+    const asked = rows.find((each) => isSameRow(each, app));
+    return app.hosts === undefined && asked !== undefined
+      ? furtherWords(asked, findApp(listed, app.slug))
+      : undefined;
+  };
+  const keyOf = (app: (typeof ask.apps)[number]) =>
+    app.hosts &&
+    keyToSend({ ...app, hosts: app.hosts }, findApp(listed, app.slug));
+  const onlyKey = ask.apps.length === 1 && only ? keyOf(only) : undefined;
   const decline = useMutation(
     rpcClient.workspace.chats.declineSignIn.mutationOptions({
       onError: (error: Error) => {
@@ -172,34 +210,49 @@ function RemoteSignInCard({
   ) {
     return ask.apps
       .filter(({ standing }) => standing === "connected")
-      .map((app) => (
-        <ConnectedLine
-          icon={
-            <AppIcon
-              icon={drawn.get(app.slug)?.icon}
-              name={app.name}
-              site={
-                drawn.get(app.slug)?.site ??
-                rows.find((each) => each.slug === app.slug)?.site
-              }
-              size="sm"
-            />
-          }
-          key={app.slug}
-          name={app.plan === undefined ? app.name : "your Grok subscription"}
-        />
-      ));
+      .map((app) => {
+        const key = keyOf(app);
+        return (
+          <ConnectedLine
+            icon={
+              <AppIcon
+                icon={drawn.get(app.slug)?.icon}
+                name={app.name}
+                site={
+                  drawn.get(app.slug)?.site ??
+                  rows.find((each) => each.slug === app.slug)?.site
+                }
+                size="sm"
+              />
+            }
+            key={[app.slug, ...(app.hosts ?? [])].join(" ")}
+            line={
+              key
+                ? keyMayGoLine(key)
+                : (wordsOf(app)?.added ??
+                  `Connected ${app.plan === undefined ? app.name : "your Grok subscription"}`)
+            }
+          />
+        );
+      });
   }
   return (
     <ChatBox>
       <ChatBoxHead
         icon={alone === undefined ? <PlugsConnectedIcon /> : markOf(alone.slug)}
         title={
-          ask.apps.length > 1
-            ? `Connect ${ask.apps.length} apps`
-            : only?.plan === undefined
-              ? connectTitle(kind, only?.name ?? "the app", ask.computer)
-              : "Connect your Grok subscription"
+          onlyKey ? (
+            <span className="wrap-anywhere">{sendKeyTitle(onlyKey)}</span>
+          ) : appNames.length === 0 ? (
+            SEND_KEYS_TITLE
+          ) : ask.apps.length > 1 ? (
+            `Connect ${appNames.length === 1 ? (appNames[0] ?? "the app") : `${appNames.length} apps`}`
+          ) : only?.plan === undefined ? (
+            ((only && wordsOf(only)?.ask) ??
+            connectTitle(kind, only?.name ?? "the app", ask.computer))
+          ) : (
+            "Connect your Grok subscription"
+          )
         }
       >
         {reason === undefined ? null : <ChatBoxLine>{reason}</ChatBoxLine>}
@@ -208,18 +261,29 @@ function RemoteSignInCard({
         )}
       </ChatBoxHead>
       {alone === undefined ? (
-        <div className="mt-1.5 flex flex-col divide-y divide-border">
-          {ask.apps.map((app) => (
-            <div className="flex items-center gap-2.5 py-2.5" key={app.slug}>
-              <ChatBoxIcon>{markOf(app.slug)}</ChatBoxIcon>
-              <span className="min-w-0 flex-1 truncate text-[13px] leading-5 font-medium">
-                {app.name}
-              </span>
-              <span className="shrink-0 text-xs text-muted-foreground">
-                {remoteRowLine(app)}
-              </span>
-            </div>
-          ))}
+        <div className="mt-1.5 ml-7.5 flex flex-col divide-y divide-border">
+          {ask.apps.map((app) => {
+            const key = keyOf(app);
+            return (
+              <div
+                className="flex items-center gap-2.5 py-2.5"
+                key={[app.slug, ...(app.hosts ?? [])].join(" ")}
+              >
+                <ChatBoxIcon>{markOf(app.slug)}</ChatBoxIcon>
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 text-[13px] leading-5 font-medium",
+                    key ? "wrap-anywhere" : "truncate",
+                  )}
+                >
+                  {key ? sendKeyRow(key) : (wordsOf(app)?.row ?? app.name)}
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {remoteRowLine(app)}
+                </span>
+              </div>
+            );
+          })}
         </div>
       ) : null}
       {ask.live ? (
@@ -229,7 +293,7 @@ function RemoteSignInCard({
             <span className="text-xs text-muted-foreground">
               {ask.answered
                 ? `You said not now from ${ask.answered.by}. ${ask.computer} needs to be on for it to take effect.`
-                : `You can sign in on ${ask.computer}.`}
+                : `You can ${appNames.length === 0 ? "allow it" : "sign in"} on ${ask.computer}.`}
             </span>
           }
         >
@@ -277,9 +341,16 @@ function connectTitle(
 }
 
 /** Where a row of another computer's sign-in stands, as that computer last wrote it. */
-function remoteRowLine(app: { account?: string; standing: string }): string {
+function remoteRowLine(app: {
+  account?: string;
+  hosts?: string[];
+  standing: string;
+}): string {
   switch (app.standing) {
     case "connected": {
+      if (app.hosts !== undefined) {
+        return "Allowed";
+      }
       return app.account === undefined
         ? "Connected"
         : `Connected as ${app.account}`;
@@ -291,7 +362,7 @@ function remoteRowLine(app: { account?: string; standing: string }): string {
       return "The sign-in didn’t go through.";
     }
     default: {
-      return "Not signed in yet";
+      return app.hosts === undefined ? "Not signed in yet" : "Not allowed yet";
     }
   }
 }

@@ -1,0 +1,18 @@
+{
+  "slug": "planbook",
+  "name": "Planbook",
+  "tagline": "Lesson plans on a calendar.",
+  "benefit": "check and write your lesson plans",
+  "description": "Planbook is online lesson planning for teachers: a class schedule, plans, standards, and sharing. Reached on the web: the user signs in to planbook.com in Instrument's browser.",
+  "domain": "planbook.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.planbook.com",
+  "category": "calendar",
+  "tier": "listed",
+  "examples": [
+    "What am I teaching tomorrow?",
+    "Which days don’t have a plan yet?",
+    "Draft next week’s plans for math"
+  ]
+}

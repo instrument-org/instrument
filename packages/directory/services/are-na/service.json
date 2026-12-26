@@ -1,0 +1,33 @@
+{
+  "slug": "are-na",
+  "name": "Are.na",
+  "tagline": "Channels of links, images, and notes.",
+  "benefit": "search your channels and add to them",
+  "description": "Are.na is a place to save links, images, files, and text as blocks, arranged in channels that are open, closed, or private.",
+  "domain": "are.na",
+  "authMethods": [
+    {
+      "type": "oauth2",
+      "label": "OAuth 2.0",
+      "note": "Signs in with OAuth in the browser; the MCP server registers a client on the spot, so there is no key to paste."
+    }
+  ],
+  "interfaces": [
+    {
+      "format": "mcp",
+      "name": "Are.na MCP server",
+      "endpoint": "https://mcp.are.na/mcp",
+      "auth": "oauth"
+    }
+  ],
+  "home": "https://www.are.na",
+  "signIn": "https://www.are.na/log-in",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Which channels do I have?",
+    "What did I save most recently?",
+    "Add this link to one of my channels"
+  ],
+  "docsUrl": "https://github.com/aredotna/mcp"
+}

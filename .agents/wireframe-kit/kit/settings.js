@@ -6,13 +6,13 @@
 // pages in labeled groups, the picked one a raised white chip, and the page in a 640px
 // column, every page built from settings-layout.tsx: a serif title, then sections under a
 // 15px label, each a white card whose rows are ruled apart.
-// Measured 2026-12-17 off settings (General). The other pages are measured from their
+// Measured 2026-12-24 off settings (General). The other pages are measured from their
 // components, which no state reaches: general-section.tsx, dictation-settings.tsx,
 // theme-toggle.tsx, zoom-controls.tsx, providers-section.tsx, instrument-account-card.tsx,
 // plan-accounts-card.tsx, chatgpt-account-card.tsx, claude-account-card.tsx,
 // grok-account-card.tsx, permissions-section.tsx, folder-row.tsx, memory-section.tsx.
 
-/** The pages in the sidebar's groups (use-settings-tabs.ts), each [name, icon]; Developer joins the last group in developer mode, and Computers the third while a second computer uses the folder. */
+/** The pages in the sidebar's groups (use-settings-tabs.ts), each [name, icon]; Developer joins the last group in developer mode, and Computers the third while a second computer uses the folder. (checked 2026-12-24) */
 const SETTINGS_GROUPS = [
   [
     ["General", "faders-horizontal"],
@@ -67,7 +67,7 @@ const settingsSide = ({ on = "General", body, dev = false, search = "", extra = 
         `<div>${SETTINGS_GROUP_LABELS[i] ? `<div class="px-2 pb-1 text-xs font-medium text-muted-foreground">${SETTINGS_GROUP_LABELS[i]}</div>` : ""}<div class="flex flex-col gap-px">${g
           .map(
             ([name, icon]) =>
-              `<div class="flex h-8 items-center gap-2.5 rounded-lg px-2 text-sm ${name === on ? "bg-card font-medium text-foreground shadow-xs" : "text-foreground/80"} ${name === "Developer" ? DEV_INK : ""}"><i class="ph ph-${icon} text-[16px] ${name === on || name === "Developer" ? "" : "text-muted-foreground"}"></i>${name}</div>`,
+              `<div class="flex h-8 items-center gap-2.5 rounded-lg px-2 text-sm ${name === on ? "bg-card font-medium text-foreground shadow-xs" : "text-foreground/80"} "><i class="ph ph-${icon} text-[16px] ${name === on ? "" : "text-muted-foreground"}"></i>${name === "Developer" ? `<span class="${DEV_INK}">${name}</span>` : name}</div>`,
           )
           .join("")}</div></div>`,
     )
@@ -123,6 +123,9 @@ const settingsEmpty = (title, line = "", buttons = "") =>
 const settingsButtonRow = (title, line = "", { open = false } = {}) =>
   settingsRow({ title, line, end: `<i class="ph ph-caret-right text-[14px] text-muted-foreground ${open ? "rotate-90" : ""}"></i>` });
 
+/** The theme that follows the system (system-theme-icon.tsx): a monitor split corner to corner, light above and dark below. */
+const SYSTEM_THEME = `<svg class="size-3.5 shrink-0" viewBox="0 0 256 256" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="24"><rect height="144" rx="16" width="192" x="32" y="48"/><path d="M96 224h64"/><path d="M216 56V184H40Z" fill="currentColor" stroke="none"/></svg>`;
+
 /** The zoom stepper General draws (ZoomStepperControl, 32px there): −, the percent, +, on a raised white ground. */
 const zoomStepper = (pct = 100) =>
   `<span class="inline-flex h-8 shrink-0 items-stretch divide-x divide-border overflow-hidden rounded-lg bg-card text-sm shadow-xs"><span class="grid w-9 place-items-center text-muted-foreground"><i class="ph ph-minus text-[16px]"></i></span><span class="grid min-w-12 place-items-center px-2 font-medium tabular-nums">${pct}%</span><span class="grid w-9 place-items-center text-muted-foreground"><i class="ph ph-plus text-[16px]"></i></span></span>`;
@@ -137,7 +140,7 @@ const settingsGeneral = ({ notify = false } = {}) =>
   settingsSection(
     "Appearance",
     settingsCard([
-      settingsRow({ title: "Theme", end: segmented([["Light", "sun"], ["Dark", "moon"], ["System", "monitor"]], 0) }),
+      settingsRow({ title: "Theme", end: segmented([["Light", "sun"], ["Dark", "moon"], ["System", SYSTEM_THEME]], 0) }),
       settingsRow({ title: "Zoom", line: "Scales the app. Websites keep their own zoom.", end: zoomStepper() }),
     ]),
   ) +
@@ -158,7 +161,7 @@ const settingsGeneral = ({ notify = false } = {}) =>
       settingsRow({ title: "Badge the app icon", line: "The Dock icon shows how many chats are waiting for your answer.", end: toggle(true) }),
     ]),
   ) +
-  settingsSection("Chats", settingsCard([settingsRow({ title: "Suggest a next message", line: "Suggestions show after each reply and add a little to your AI usage.", end: toggle(true) })])) +
+  settingsSection("Chats", settingsCard([settingsRow({ title: "Instructions", line: "Instrument follows these in every chat. A project can have its own.", end: button("Create", { size: "sm", icon: "plus" }) }), settingsRow({ title: "Suggest a next message", line: "Suggestions show after each reply and add a little to your AI usage.", end: toggle(true) })])) +
   settingsSection(
     "Dictation",
     settingsCard([
@@ -169,44 +172,52 @@ const settingsGeneral = ({ notify = false } = {}) =>
   );
 
 /**
- * AI providers as built (providers-section.tsx): the default model in a card of its own,
- * then Subscriptions, one card of Instrument, ChatGPT, Claude and Grok, then API keys.
+ * AI providers as built (providers-section.tsx): the default model and the image model
+ * (`image`, "None" for none; media-model-rows.tsx) in a card of their own, then
+ * Subscriptions, one card of Instrument, ChatGPT, Claude and Grok, then Keys and local
+ * models. Sign in's caret holds the other ways to sign in.
  * Signed out, Instrument offers what the server's offer says (a trial here); `signedIn`
  * names the account by its email with its plan's badge, and Account. `connected` names
  * the subscriptions already signed in, each by its account with its ⋯ (ChatGPT adds
- * Manage usage, Claude Usage). `keys` lists providers added with a key as [name, mark].
+ * Manage usage, Claude Usage). `keys` lists providers added with a key or run on this
+ * computer as [name, mark, line]: its host, or what is left to spend.
  */
-const settingsProviders = ({ signedIn = false, connected = [], plan = "Pro", email = "mac-user@example.com", model = "Auto", modelMark = brand("instrumentglyph", "size-4"), keys = [] } = {}) => {
+const settingsProviders = ({ signedIn = false, connected = [], plan = "Pro", email = "mac-user@example.com", model = "Auto", modelMark = brand("instrumentglyph", "size-4"), image = "Auto", video = "", keys = [] } = {}) => {
   const more = `<span class="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground"><i class="ph ph-dots-three text-[16px]"></i></span>`;
   const logo = (mark) => `<span class="grid size-7 shrink-0 place-items-center">${mark}</span>`;
+  const picker = (name, mark) => `<span class="inline-flex h-8 max-w-72 shrink-0 items-center gap-2 rounded-lg ${FIELD_SURFACE} px-3 text-sm whitespace-nowrap ${name === "None" ? "text-muted-foreground" : ""}">${mark}<span class="min-w-0 flex-1 truncate">${name}</span><i class="ph ph-caret-down text-[16px] opacity-50"></i></span>`;
   const plan_ = (mark, name, empty, ready = "") =>
     connected.includes(name)
       ? settingsRow({ icon: logo(mark), title: name, line: email, end: more + ready })
-      : settingsRow({ icon: logo(mark), title: name, line: empty, end: button("Sign in", { size: "sm" }) });
+      : settingsRow({ icon: logo(mark), title: name, line: empty, end: button("Sign in", { size: "sm", caret: true }) });
   return (
     settingsHead("AI providers") +
-    settingsCard([settingsRow({ title: "Default model", line: "New chats start with this model.", end: `<span class="inline-flex h-8 max-w-72 shrink-0 items-center gap-2 rounded-lg ${FIELD_SURFACE} px-3 text-sm whitespace-nowrap">${modelMark}<span class="min-w-0 flex-1 truncate">${model}</span><i class="ph ph-caret-down text-[16px] opacity-50"></i></span>` })]) +
+    settingsCard([
+      settingsRow({ title: "Default model", line: "New chats start with this model.", end: picker(model, modelMark) }),
+      settingsRow({ title: "Image model", line: "Chats make images with this model.", end: picker(image, image === "None" ? "" : modelMark) }),
+      ...(video ? [settingsRow({ title: "Video model", line: "Chats make videos with this model.", end: picker(video, modelMark) })] : []),
+    ]) +
     settingsSection(
       "Subscriptions",
       settingsCard([
         signedIn
-          ? settingsRow({ icon: logo(brand("instrumentglyph", "size-5.5")), title: `Instrument${badge(plan, { tone: "brand" })}`, line: email, end: button("Account", { size: "sm" }) })
-          : settingsRow({ icon: logo(brand("instrumentglyph", "size-5.5")), title: "Instrument", line: "Sign in with Google for 7 days free. No card needed.", end: button("Start free trial", { tone: "brand", size: "sm" }) }),
+          ? settingsRow({ icon: logo(brand("instrumentline", "size-5.5")), title: `Instrument${badge(plan, { tone: "brand" })}`, line: email, end: button("Account", { size: "sm" }) })
+          : settingsRow({ icon: logo(brand("instrumentline", "size-5.5")), title: "Instrument", line: "Sign in with Google for 7 days free. No card needed.", end: button("Start free trial", { tone: "brand", size: "sm" }) }),
         plan_(brand("openai", "size-5"), "ChatGPT", "Pay for ChatGPT Plus or Pro? Use it here.", button("Manage usage", { size: "sm" })),
-        plan_(brand("claude", "size-5 grayscale brightness-0"), "Claude", "Pay for a Claude plan? Use it here.", button("Usage", { size: "sm", icon: "caret-right" })),
+        plan_(brand("claude", "size-5 grayscale brightness-0"), "Claude", "Pay for a Claude subscription? Use it here.", button("Usage", { size: "sm", icon: "caret-right" })),
         plan_(brand("grok", "size-5"), "Grok", "Use your eligible Grok or X subscription here."),
       ]),
       { line: "Use Instrument’s AI or bring your own paid AI subscription." },
     ) +
     settingsSection(
-      "API keys",
-      keys.length ? settingsCard(keys.map(([name, mark]) => settingsRow({ icon: logo(mark), title: name, end: toggle(true) }))) : settingsEmpty("No API keys", "Add a provider to use its models with your own key."),
+      "Keys and local models",
+      keys.length ? settingsCard(keys.map(([name, mark, line = ""]) => settingsRow({ icon: logo(mark), title: name, line, end: more + button("Manage", { size: "sm" }) }))) : settingsEmpty("No keys or local models", "Add a provider to use its models with your own key or on your computer."),
       { right: button("Add provider", { size: "sm", icon: "plus" }) },
     )
   );
 };
 
-/** The dot before an answer's word (LEVEL_DOTS in permissions-section.tsx). */
+/** The dot before an answer's word (LEVEL_DOTS in permissions-section.tsx). (checked 2026-12-24) */
 const LEVEL_DOT = { Allowed: "bg-brand-500", "Ask first": "bg-foreground/25", "Not allowed": "bg-destructive" };
 
 /** An answer's select (LevelSelect): 148px, its dot, then Allowed, Ask first or Not allowed. */
@@ -215,20 +226,23 @@ const levelSelect = (answer = "Ask first") =>
 
 /**
  * Permissions as built: the head and its line, then Folders (its ⋯ and Add folder…),
- * each place with its path and its answer, Apps, Location, and Folders every chat can
- * use folded at the foot. `answers` sets a place's answer by name ("Allowed", "Ask
+ * each place with its path and its answer, Apps, Location, Local network, and Folders
+ * every chat can use folded at the foot. `answers` sets a place's answer by name ("Allowed", "Ask
  * first", "Not allowed"); `reset` adds Reset permissions… once anything was changed.
  */
-const settingsPermissions = ({ answers = {}, reset = false } = {}) =>
+const settingsPermissions = ({ answers = {}, reset = false } = {}) => {
+  const trail = (name) => `<span class="inline-flex items-center">mac-user${pathSeparator}${name}</span>`;
+  return (
   settingsHead("Permissions", "Instrument asks before using a folder or app for the first time. You can change what’s allowed here.") +
   settingsSection(
     "Folders",
     settingsCard(
       [
-        ["Desktop", "folder", "mac-user › Desktop"],
-        ["Documents", "folder", "mac-user › Documents"],
-        ["Downloads", "folder", "mac-user › Downloads"],
+        ["Desktop", "folder", trail("Desktop")],
+        ["Documents", "folder", trail("Documents")],
+        ["Downloads", "folder", trail("Downloads")],
         ["iCloud Drive", "cloud", ""],
+        ["Cloud storage", "cloud", ""],
         ["Drives you plug in", "hard-drive", "/Volumes"],
         ["Other apps’ files", "folders", "mac-user/Library"],
         ["Photos library", "images", "mac-user/Pictures/Photos Library.photoslibrary"],
@@ -238,7 +252,7 @@ const settingsPermissions = ({ answers = {}, reset = false } = {}) =>
         settingsRow({
           icon: icon === "folder" ? fileMark("folder", "text-[22px]") : icon,
           title: name,
-          line: path,
+          line: path && `<span class="block truncate">${path}</span>`,
           end: levelSelect(answers[name] || "Ask first"),
         }),
       ),
@@ -246,8 +260,11 @@ const settingsPermissions = ({ answers = {}, reset = false } = {}) =>
     { right: `<span class="grid size-8 shrink-0 place-items-center rounded-md bg-card text-card-foreground shadow-sm"><i class="ph ph-dots-three text-[16px]"></i></span>` + button("Add folder…", { icon: "plus", size: "sm" }) },
   ) +
   settingsSection("Apps", settingsCard([`<p class="p-4 text-[13px] leading-[18px] text-muted-foreground">Instrument hasn’t asked to control any apps yet.</p>`])) +
-  settingsSection("Location", settingsCard([settingsRow({ icon: "map-pin", title: "Approximate location", line: "From your internet address · Austin, Texas", end: levelSelect(answers["Approximate location"] || "Ask first") })])) +
-  `<div class="flex flex-col gap-5">${settingsCard([settingsButtonRow("Folders every chat can use", "Instrument needs these to work.")])}${reset ? `<span class="-ml-3 self-start">${button("Reset permissions…", { tone: "ghost-destructive", size: "sm" })}</span>` : ""}</div>`;
+  settingsSection("Location", settingsCard([settingsRow({ icon: "map-pin", title: "Approximate location", line: `From your internet address <span class="mx-0.5">·</span> <span class="font-medium text-foreground underline decoration-foreground/25 underline-offset-2">Check</span>`, end: levelSelect(answers["Approximate location"] || "Ask first") })])) +
+  settingsSection("Local network", settingsCard([settingsRow({ icon: "network", title: "Local network", line: "Find and connect to devices on your network, such as a file server or smart home hub.", end: `<span class="text-sm text-muted-foreground">Allowed</span>${button("Open System Settings", { size: "sm" })}` })])) +
+  `<div class="flex flex-col gap-5">${settingsCard([settingsButtonRow("Folders every chat can use", "Instrument needs these to work.")])}${reset ? `<span class="-ml-3 self-start">${button("Reset permissions…", { tone: "ghost-destructive", size: "sm" })}</span>` : ""}</div>`
+  );
+};
 
 /** Memory with nothing in it, as built: the head and its line, then the empty card offering an import. */
 const settingsMemory = () =>

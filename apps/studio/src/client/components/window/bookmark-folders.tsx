@@ -430,7 +430,11 @@ export function BookmarkNameDialog({
       }}
       open
     >
-      <DialogContent maxWidth="24rem" showCloseButton={false}>
+      <DialogContent
+        edits={value === name ? undefined : "unsaved"}
+        maxWidth="24rem"
+        showCloseButton={false}
+      >
         <form
           className="flex flex-col gap-4"
           onSubmit={(event) => {

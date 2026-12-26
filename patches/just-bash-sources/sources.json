@@ -33,12 +33,6 @@
       "diff": "ls-plain-listing-3.6.0.diff"
     },
     {
-      "name": "awk printf",
-      "pulls": [
-        { "number": 450, "commit": "efa05f62e5f3a598535878e0c8ee10310792e502" }
-      ]
-    },
-    {
       "name": "rmdir",
       "pulls": [
         { "number": 527, "commit": "056504a6923f8dab1b059cc60df6d0d7490d661f" }
@@ -152,20 +146,27 @@
       "diff": "lost-files-3.6.4.diff"
     },
     {
-      "name": "sed in place",
-      "diff": "sed-in-place-3.6.4.diff"
-    },
-    {
       "name": "read text",
       "diff": "read-text-3.6.4.diff"
     },
     {
-      "name": "awk separators",
-      "diff": "awk-separators-3.6.4.diff"
-    },
-    {
       "name": "process substitution folder",
       "diff": "process-substitution-dir-3.6.4.diff"
+    },
+    { "name": "empty operands", "diff": "empty-operands-3.6.4.diff" },
+    { "name": "heredoc text", "diff": "heredoc-text-3.6.4.diff" },
+    {
+      "name": "command name",
+      "pulls": [
+        { "number": 683, "commit": "5a2414ab4fcbb3d234fa223c0705acb9918c8f20" }
+      ]
+    },
+    { "name": "env exports", "diff": "env-exports-3.6.4.diff" },
+    { "name": "yq in place", "diff": "yq-in-place-3.6.4.diff" },
+    {
+      "name": "command directories",
+      "diff": "command-directories-3.6.4.diff",
+      "ports": [691, 398]
     }
   ]
 }

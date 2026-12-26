@@ -90,6 +90,21 @@ export function takeKeyboardOnArrival(targetId: BrowserTargetId) {
 }
 
 /**
+ * Makes the page up on a side of a tab group the person's as they come to
+ * it, when it has the keyboard already: an agent's press can put it there
+ * first.
+ */
+export function claimPageUpOn(side: Element) {
+  const targetId = pageOfSide(side);
+  if (
+    targetId !== null &&
+    document.activeElement === pool.readyGuestOf(targetId)
+  ) {
+    takeKeyboardOnArrival(targetId);
+  }
+}
+
+/**
  * Pages the person sent the keyboard into from the keys, by target, with
  * when the send lapses: an arrow into the page beside a folder, or one that
  * stepped from a page to the next file's. Unlike an heir's, the claim holds
@@ -174,14 +189,21 @@ export function passKeyboardTo(targetId: BrowserTargetId) {
     focusPage(guest);
     return;
   }
-  if (lapses === undefined || Date.now() > lapses || !isKeyboardNowhere()) {
+  // A page an agent's command already put the keyboard in still becomes the
+  // person's, or the keyboard would leave it as the agent goes quiet.
+  if (
+    lapses === undefined ||
+    Date.now() > lapses ||
+    (document.activeElement !== guest && !isKeyboardNowhere())
+  ) {
     return;
   }
   notePersonInPage(guest);
   // Main hears of the person taking a page from its element's focus event
   // (`browser-pool.ts`), which a guest focused here does not always fire:
   // the element becomes the active one and the window loses focus to the
-  // guest with no event. Main is told directly then.
+  // guest with no event, or it was the active one already. Main is told
+  // directly then.
   let isFocusHeard = false;
   const hear = () => {
     isFocusHeard = true;
@@ -191,10 +213,12 @@ export function passKeyboardTo(targetId: BrowserTargetId) {
   guest.removeEventListener("focus", hear);
   // oxlint-disable-next-line typescript/no-unnecessary-condition -- set by the focus listener while focus() runs
   if (!isFocusHeard && document.activeElement === guest) {
-    rpcClient.browser.syncFocus.call({ focused: true, targetId }).catch(() => {
-      // Bookkeeping the person did not ask for: a lost report costs at
-      // most a false alarm in main's log.
-    });
+    rpcClient.browser.syncFocus
+      .call({ byPerson: true, focused: true, targetId })
+      .catch(() => {
+        // Bookkeeping the person did not ask for: a lost report costs at
+        // most a keyboard handed back from an agent's page they are in.
+      });
   }
 }
 

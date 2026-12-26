@@ -22,7 +22,15 @@
   ],
   "home": "https://home.atlassian.com",
   "category": "tasks",
-  "aliases": ["jira", "confluence", "compass", "loom"],
+  "aliases": [
+    "jira",
+    "jira software",
+    "jira service management",
+    "jira cloud",
+    "confluence",
+    "compass",
+    "loom"
+  ],
   "family": "atlassian",
   "tier": "listed",
   "rank": 41,

@@ -73,6 +73,8 @@ export {
 export { askTargetName } from "./lib/permissions/ask-target";
 export { placeLine } from "./lib/location-words";
 export { isLocalNetworkHost, isWebAppAddress } from "./lib/apps/app-address";
+export { ownWayId, splitWay } from "./lib/apps/app-ways";
+export { isSameRow, rowAsk } from "./lib/apps/card-row";
 export { onSameSite } from "./lib/apps/same-site";
 export { gatherTurns } from "./lib/activity/turns";
 export { ActionSchema } from "./lib/actions/schema";
@@ -173,6 +175,13 @@ export {
   type TurnStep,
   turnsOf,
 } from "./lib/transcript/turns-of";
+export {
+  doneCount,
+  type TaskBox,
+  taskBoxesOf,
+  type TaskRow,
+} from "./lib/transcript/task-boxes";
+export { savedFilesOf } from "./lib/transcript/saved-files";
 export { type TurnVideos, turnVideosOf } from "./lib/transcript/turn-videos";
 export { imageModelName } from "./lib/transcript/image-models";
 export { latestStepIn } from "./lib/chat/step-label";
@@ -212,15 +221,12 @@ export {
   isChatFileHref,
 } from "./lib/chat-file-href";
 export { isDriveHref } from "./lib/normalize-chat-file-path";
-export {
-  isAddressableChatFilePath,
-  isFolderPath,
-  nameOfPath,
-} from "./lib/chat-file-path";
+export { isAddressableChatFilePath, isFolderPath } from "./lib/chat-file-path";
 export { readWebSearchResults } from "./lib/web-search-results";
 export {
   chooseAnswer,
   chooseInReply,
+  chooseWithdrawn,
   type ChooseQuestion,
   chooseQuestions,
 } from "./lib/choose-call";

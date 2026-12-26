@@ -10,7 +10,6 @@ import { chatTitle } from "../chat-info";
 import { chatIds, chatLoggedSince, sessionOfChat } from "../record-folders";
 import { getCurrentDate } from "../get-current-date";
 import { deviceAskStates, workingElsewhere } from "./tasks-elsewhere";
-import { turnEndedAt } from "./turn-ended-at";
 
 /**
  * A task or a chat's turn another computer of the workspace was asked to
@@ -73,10 +72,7 @@ export async function askedWorkOn(
         continue;
       }
       const turn = askOfKind(state.ask, "turn");
-      if (
-        turn &&
-        (await turnRunning(chatId, chatSessionId, turn.turn.message))
-      ) {
+      if (turn && (await turnRunning(chatId, chatSessionId, turn))) {
         const title = await chatTitle(chatId);
         work.push({
           at: turn.at,
@@ -91,26 +87,27 @@ export async function askedWorkOn(
   return work.toSorted((a, b) => b.at.getTime() - a.at.getTime());
 }
 
-/** Whether the chat's turn for a message is still at work, as its records say. */
+/**
+ * Whether the chat's turn a computer took an ask for is still at work, as
+ * its records say: from the take until it is over or at rest on a card, or
+ * the chat went on past it.
+ */
 async function turnRunning(
   chatId: ChatId,
   chatSessionId: StoreId.Session,
-  message: StoreId.Message,
+  { device, id, turn }: NonNullable<ReturnType<typeof askOfKind<"turn">>>,
 ): Promise<boolean> {
   const ref = { chatId, sessionId: chatSessionId };
-  const history = await ChatReads.history(ref);
-  if (history.isErr()) {
-    return false;
-  }
-  const messages = history.value.messages;
-  const at = messages.findIndex(({ id }) => id === message);
-  if (at === -1) {
-    return false;
-  }
-  const session = await ChatReads.session(ref);
-  const stopped =
-    session.isOk() && session.value.stoppedBy
-      ? { at: session.value.updatedAt ?? session.value.createdAt }
-      : undefined;
-  return turnEndedAt(messages.slice(at), stopped) === undefined;
+  const ids: StoreId.Message[] = (await ChatReads.messageIds(ref)).unwrapOr([]);
+  const asked = ids.indexOf(turn.message);
+  const turns = (await ChatReads.turns(ref))
+    .unwrapOr([])
+    .filter(({ message }) => ids.indexOf(message) >= asked);
+  const at = turns.findLastIndex(
+    (each) => each.ask === id && each.device === device,
+  );
+  return (
+    asked !== -1 &&
+    turns.slice(Math.max(at, 0)).every(({ standing }) => standing === "atWork")
+  );
 }

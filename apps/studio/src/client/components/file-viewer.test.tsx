@@ -56,6 +56,8 @@ vi.mock("@/client/lib/computer-file-url", () => ({
   // The file's own pictures are read at the address it is shown at, which no
   // watch follows here.
   hostPathOfComputerFileUrl: () => undefined,
+  versionOfComputerFileUrl: (url: string) =>
+    new URL(url).searchParams.get("version") ?? "",
 }));
 // The card for a file with no preview asks the system for its picture in the
 // app's theme.

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { cutNote } from "../cut-note";
 import { type MacAppBackend, type ScriptLanguage } from "./backend";
 
 /** A call the tool turns down, in words the agent can act on. */
@@ -87,27 +88,21 @@ export function inputRefusal(error: z.ZodError): ToolRefusal {
   );
 }
 
-/** A tool from its schemas and what it runs, its input parsed strictly so a misspelled key is named. */
-export function defineTool<
-  In extends z.ZodRawShape,
-  Out extends z.ZodRawShape,
->(spec: {
-  automation?: (keyof In & string)[] | true;
-  description: string;
-  files?: (keyof In & string)[];
-  folders?: (keyof In & string)[];
-  input: In;
-  name: string;
-  output: Out;
-  readOnly: boolean;
-  reachesApp?: false;
-  run: (
-    input: z.output<z.ZodObject<In>>,
-    context: ToolContext,
-  ) => Promise<{ structured: z.output<z.ZodObject<Out>>; text?: string }>;
-}): MacAppTool {
+/**
+ * A tool from its schemas and what it runs, its input parsed strictly so a
+ * misspelled key is named. One that takes a `limit` names the list the limit
+ * cuts (`limited`): its answer then says under `more` when there was more.
+ */
+export function defineTool<In extends z.ZodRawShape, Out extends z.ZodRawShape>(
+  spec: ToolSpec<In, Out> &
+    ("limit" extends keyof In ? { limited: object } : unknown),
+): MacAppTool {
+  const { limited } = spec;
   const input = z.strictObject(spec.input);
-  const output = z.object(spec.output);
+  const output = z.object({
+    ...spec.output,
+    ...(limited && { more: z.string().optional() }),
+  });
   return {
     args: Object.entries(spec.input).map(([name, schema]) => ({
       name,
@@ -119,10 +114,43 @@ export function defineTool<
       if (!parsed.success) {
         throw inputRefusal(parsed.error);
       }
-      const answer = await spec.run(parsed.data, context);
+      const asked = LimitInput.parse(parsed.data).limit;
+      const limit = limited && (asked ?? limited.default ?? Infinity);
+      const answer = await spec.run(
+        parsed.data,
+        context,
+        limit === undefined ? Infinity : limit + 1,
+      );
+      const structured: Record<string, unknown> = { ...answer.structured };
+      const found = limited && structured[limited.list];
+      if (limited && limit !== undefined && Array.isArray(found)) {
+        const shown = found.slice(0, limit);
+        structured[limited.list] = shown;
+        const { missed, more = found.length > limit, total } = answer;
+        const said = [
+          ...(more
+            ? [
+                cutNote({
+                  rest: "Pass a larger limit, or narrow the call, for the rest.",
+                  shown: shown.length,
+                  total,
+                  what: limited.list,
+                }),
+              ]
+            : []),
+          ...(missed === undefined ? [] : [missed]),
+        ];
+        if (said.length > 0) {
+          structured.more = said.join(" ");
+        }
+      }
       return {
-        structured: answer.structured,
-        text: answer.text ?? JSON.stringify(answer.structured, null, 2),
+        structured,
+        text:
+          answer.text ??
+          [JSON.stringify(structured, null, 2), ...(answer.after ?? [])].join(
+            "\n\n",
+          ),
       };
     },
     description: spec.description,
@@ -134,6 +162,44 @@ export function defineTool<
     reachesApp: spec.reachesApp ?? true,
     readOnly: spec.readOnly,
   };
+}
+
+const LimitInput = z.object({ limit: z.number().optional() });
+
+interface ToolSpec<In extends z.ZodRawShape, Out extends z.ZodRawShape> {
+  automation?: (keyof In & string)[] | true;
+  description: string;
+  files?: (keyof In & string)[];
+  folders?: (keyof In & string)[];
+  input: In;
+  /** For a tool that takes a `limit`: the list in its answer that it cuts, and the limit where none is given. */
+  limited?: { default?: number; list: keyof Out & string };
+  name: string;
+  output: Out;
+  readOnly: boolean;
+  reachesApp?: false;
+  /**
+   * `take` is how many of the limited list to ask the app for: one more than
+   * the limit, which is how the answer knows there are more. `Infinity`
+   * where there is no limit.
+   */
+  run: (
+    input: z.output<z.ZodObject<In>>,
+    context: ToolContext,
+    take: number,
+  ) => Promise<{
+    /** Lines the text ends with, after the data. */
+    after?: string[];
+    /** What the app itself left unread, and how to reach it, beside what the limit cut. */
+    missed?: string;
+    /** Whether there were more than the limit, where the list's length doesn't show it. */
+    more?: boolean;
+    structured: z.output<z.ZodObject<Out>>;
+    /** In place of the data as JSON. */
+    text?: string;
+    /** How many there are in all, where the app said. */
+    total?: number;
+  }>;
 }
 
 /** One of the Mac's own apps as a bundled MCP app. */
@@ -152,14 +218,15 @@ export interface MacAppDefinition {
 
 /**
  * Flags for the helper, from the values given: `--name value` for each, a
- * bare `--name` for `true`, nothing for what was left out. The helper reads
- * any word that starts with `--` as a flag, so a value that does is refused.
+ * bare `--name` for `true`, nothing for what was left out or for `Infinity`,
+ * a limit that is none. The helper reads any word that starts with `--` as a
+ * flag, so a value that does is refused.
  */
 export function helperFlags(
   values: Record<string, boolean | number | string | undefined>,
 ): string[] {
   return Object.entries(values).flatMap(([name, value]) => {
-    if (value === undefined || value === false) {
+    if (value === undefined || value === false || value === Infinity) {
       return [];
     }
     if (value === true) {

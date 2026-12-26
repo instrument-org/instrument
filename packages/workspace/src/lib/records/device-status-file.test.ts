@@ -58,6 +58,7 @@ describe("deviceStatusFile", () => {
         "launchedAt": undefined,
         "locked": false,
         "power": "plugged-in",
+        "showsNotices": undefined,
         "since": "2026-11-12T17:40:00.000Z",
         "state": "awake",
         "stopsTurns": undefined,
@@ -199,6 +200,7 @@ describe("readDeviceState", () => {
         ...awake,
         inUse: true,
         launchedAt: awake.since,
+        showsNotices: true,
         stopsTurns: true,
         takesTasks: true,
         takesTurns: true,
@@ -214,6 +216,7 @@ describe("readDeviceState", () => {
       state: "awake",
       takesTasks: true,
       inUse: true,
+      showsNotices: true,
       stopsTurns: true,
       takesTurns: true,
     });
@@ -246,6 +249,7 @@ describe("readDeviceState", () => {
       state: "asleep",
       takesTasks: false,
       inUse: false,
+      showsNotices: false,
       stopsTurns: false,
       takesTurns: false,
     });

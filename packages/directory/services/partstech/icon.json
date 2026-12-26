@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://partstech.com/icons/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "919eb74c556f5da95783ba7f255f4e785718dc95b570febe6c2cf629b49510b2",
+    "ink": {
+      "height": 0.859,
+      "light": 0.46,
+      "solidity": 0.624,
+      "width": 0.984,
+      "x": 0.016,
+      "y": 0.078
+    }
+  }
+}

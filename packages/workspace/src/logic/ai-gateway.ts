@@ -11,6 +11,7 @@ import {
 import { Hono } from "hono";
 
 import { type HostedLeases, type WorkspaceConfig } from "../types";
+import { joinHostedLine } from "../lib/hosted-line";
 import { report } from "../lib/reporter";
 
 type Fetch = typeof globalThis.fetch;
@@ -77,6 +78,7 @@ export function aiGatewayFetchOf({
     c.set("reportPlatformRefusal", workspaceConfig.reportPlatformRefusal);
     if (workspaceConfig.hostedLimiter) {
       c.set("hostedLimiter", limiterOverLeases(workspaceConfig.hostedLimiter));
+      c.set("joinHostedLine", joinHostedLine);
     }
     c.set("clientInfo", {
       clientArch: process.arch,

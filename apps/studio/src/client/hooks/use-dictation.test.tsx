@@ -411,10 +411,78 @@ describe("useDictation", () => {
     act(() => {
       result.current.stop({ onLanded: () => order.push("send") });
     });
-    expect(result.current.phase).toEqual({ kind: "transcribing" });
+    expect(result.current.phase).toEqual({ kind: "transcribing", sends: true });
     await waitFor(() => {
       expect(order).toEqual(["words", "send"]);
     });
+  });
+
+  it("sends once when Send is pressed twice while the words are on their way", async () => {
+    mocks.open.mockResolvedValue(fakeCapture());
+    let transcribedAs: (value: { ok: true; text: string }) => void = () =>
+      undefined;
+    const transcribed = new Promise<{ ok: true; text: string }>((resolve) => {
+      transcribedAs = resolve;
+    });
+    mocks.transcribe.mockReturnValue(transcribed);
+    const order: string[] = [];
+    const { onText, result } = setup();
+    onText.mockImplementation(() => order.push("words"));
+    await startRecording(result);
+
+    act(() => {
+      result.current.stop();
+    });
+    expect(result.current.phase).toEqual({ kind: "transcribing" });
+    act(() => {
+      result.current.stop({ onLanded: () => order.push("send") });
+      result.current.stop({ onLanded: () => order.push("send") });
+    });
+    expect(result.current.phase).toEqual({ kind: "transcribing", sends: true });
+    expect(order).toEqual([]);
+    await act(async () => {
+      transcribedAs({ ok: true, text: "Hello there." });
+      await transcribed;
+    });
+    await waitFor(() => {
+      expect(order).toEqual(["words", "send"]);
+    });
+    expect(mocks.transcribe).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not send a later take for a Send pressed on one with no words", async () => {
+    mocks.open.mockImplementation(() => Promise.resolve(fakeCapture()));
+    let nothingAs: (value: { ok: true; text: string }) => void = () =>
+      undefined;
+    const nothing = new Promise<{ ok: true; text: string }>((resolve) => {
+      nothingAs = resolve;
+    });
+    mocks.transcribe.mockReturnValueOnce(nothing);
+    const onLanded = vi.fn();
+    const { onText, result } = setup();
+    await startRecording(result);
+    act(() => {
+      result.current.stop();
+    });
+    act(() => {
+      result.current.stop({ onLanded });
+    });
+    await act(async () => {
+      nothingAs({ ok: true, text: " " });
+      await nothing;
+    });
+    await waitFor(() => {
+      expect(result.current.phase.kind).toBe("idle");
+    });
+
+    await startRecording(result);
+    act(() => {
+      result.current.stop();
+    });
+    await waitFor(() => {
+      expect(onText).toHaveBeenCalled();
+    });
+    expect(onLanded).not.toHaveBeenCalled();
   });
 
   it("does not send when nothing was heard", async () => {
@@ -1065,9 +1133,9 @@ describe("useDictation with a live stream", () => {
 describe("sendDuringDictation", () => {
   it.each<[DictationPhase, ReturnType<typeof sendDuringDictation>]>([
     [{ kind: "idle" }, "send"],
-    [{ kind: "recording" }, "stop-then-send"],
+    [{ kind: "recording" }, "land-then-send"],
     [{ kind: "starting" }, "wait"],
-    [{ kind: "transcribing" }, "wait"],
+    [{ kind: "transcribing" }, "land-then-send"],
   ])("Enter or Send while %j does %s", (phase, action) => {
     expect(sendDuringDictation(phase)).toBe(action);
   });

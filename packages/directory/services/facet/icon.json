@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://app.facetwealth.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.672,
+      "light": 1,
+      "solidity": 0.521,
+      "width": 0.672,
+      "x": 0.172,
+      "y": 0.172
+    },
+    "digest": "6f645b02b74a36971b4b489829a7c93f41469fda7ab29a6aaf2d3adad248be90",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

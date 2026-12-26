@@ -1,0 +1,18 @@
+{
+  "slug": "cvent",
+  "name": "Cvent",
+  "tagline": "Event registration and planning.",
+  "benefit": "check event registrations",
+  "description": "Cvent is event management software: registration, attendees, venues, event websites, and surveys. Reached on the web: the user signs in to cvent.com in Instrument's browser.",
+  "domain": "cvent.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.cvent.com",
+  "category": "calendar",
+  "tier": "listed",
+  "examples": [
+    "How many people have registered?",
+    "Who registered this week?",
+    "Which sessions are full?"
+  ]
+}

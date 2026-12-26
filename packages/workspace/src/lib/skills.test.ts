@@ -10,6 +10,7 @@ import {
   findBrokenSkills,
   findSkills,
   getSkillSources,
+  FILE_LIST_LIMIT,
   listSkillFiles,
   parseFrontmatter,
   resolveSkillName,
@@ -293,6 +294,26 @@ describe("listSkillFiles", () => {
       "package.json",
       "scripts/run.ts",
     ]);
+  });
+});
+
+describe("listSkillFiles at its limit", () => {
+  it.each([
+    [FILE_LIST_LIMIT, false],
+    [FILE_LIST_LIMIT + 1, true],
+  ])("of %i files says whether it left any out", async (count, truncated) => {
+    const root = await tempDir("skill-many-");
+    await Promise.all(
+      Array.from({ length: count }, (_, i) =>
+        fs.writeFile(path.join(root, `${i}.md`), ""),
+      ),
+    );
+    const listed = await listSkillFiles(
+      AbsolutePathSchema.parse(root),
+      AbortSignal.timeout(5000),
+    );
+    expect(listed.files).toHaveLength(FILE_LIST_LIMIT);
+    expect(listed.truncated).toBe(truncated);
   });
 });
 

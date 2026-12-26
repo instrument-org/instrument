@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://web-cdn.bitrise.io/version-352450/media/images/apple-touch-icon-D1XpiGH6.png",
+  "license": "trademark",
+  "look": {
+    "digest": "5c7a83cf405e94d34aec72473582452a21307436991dac475136071646a35bcc",
+    "ink": {
+      "height": 1,
+      "light": 0.164,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "slug": "covidence",
+  "name": "Covidence",
+  "tagline": "Systematic review screening.",
+  "benefit": "check your review’s progress",
+  "description": "Covidence manages systematic reviews: importing references, screening studies, resolving conflicts, and extracting data. Reached on the web: the user signs in to covidence.org in Instrument's browser.",
+  "domain": "covidence.org",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.covidence.org",
+  "category": "research",
+  "tier": "listed",
+  "examples": [
+    "How many studies are left to screen?",
+    "Which conflicts need a decision?",
+    "Which studies were excluded, and why?"
+  ]
+}

@@ -1,6 +1,6 @@
 import { adminOutcome } from "../admin-outcome";
 import { bookmarkChangeLines } from "../bookmark-change-lines";
-import { APP_NAME, chatAddressOf } from "@instrument-org/shared";
+import { shownName, APP_NAME, chatAddressOf } from "@instrument-org/shared";
 import { stripDictatedMarks } from "@instrument-org/shared/dictated-text";
 import { renderPastedAsText } from "@instrument-org/shared/pasted-text";
 import { z } from "zod";
@@ -104,7 +104,13 @@ const MONTHS = [
 
 /** What a `connect_app` card asked for. */
 const ConnectInputSchema = z.union([
-  z.object({ reason: z.string().optional(), slugs: z.array(z.string()) }),
+  z.object({
+    addresses: z
+      .array(z.object({ address: z.string(), app: z.string() }))
+      .optional(),
+    reason: z.string().optional(),
+    slugs: z.array(z.string()),
+  }),
   // A call recorded before one call could name several apps.
   z.object({ reason: z.string().optional(), slug: z.string() }),
 ]);
@@ -442,7 +448,7 @@ const DATA_BLOCKS: {
     }
   },
   printAnswer: (part) => {
-    const name = part.data.file.split(/[\\/]/).pop() ?? part.data.file;
+    const name = shownName(part.data.file);
     switch (part.data.result) {
       case "printed":
         return `Printed “${name}”${part.data.settings ? ` (${part.data.settings})` : ""}.`;
@@ -614,7 +620,14 @@ function card(part: SessionMessagePart.ToolPart): string | undefined {
   }
   const { reason } = asked.data;
   const slugs = "slugs" in asked.data ? asked.data.slugs : [asked.data.slug];
-  return `Asked to connect ${slugs.join(", ")}.${reason === undefined ? "" : ` ${reason}`}`;
+  const { addresses = [] } = "slugs" in asked.data ? asked.data : {};
+  return [
+    ...(slugs.length === 0 ? [] : [`Asked to connect ${slugs.join(", ")}.`]),
+    ...addresses.map(
+      ({ address, app }) => `Asked to send the ${app} key to ${address}.`,
+    ),
+    ...(reason === undefined ? [] : [reason]),
+  ].join(" ");
 }
 
 /**

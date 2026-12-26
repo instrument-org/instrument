@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://cdn.prod.website-files.com/64fb1ecdb172d34a9b9f0cd5/65a93da2d427e2fd6374d51a_PDL-Favicon_256x256.png",
+  "license": "trademark",
+  "look": {
+    "digest": "a7f660ae89610b760080bd72c87d827c440eb9496e987084b1f77e44353680ba",
+    "ink": {
+      "height": 1,
+      "light": 0.55,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

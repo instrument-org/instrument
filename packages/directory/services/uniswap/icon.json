@@ -1,0 +1,24 @@
+{
+  "source": "site",
+  "url": "https://cdn.app.uniswap.org/images/192x192_App_Icon.png",
+  "license": "trademark",
+  "look": {
+    "cutoutInk": {
+      "height": 0.531,
+      "light": 0.003,
+      "solidity": 0.326,
+      "width": 0.469,
+      "x": 0.266,
+      "y": 0.203
+    },
+    "digest": "f2cac096ed0052736cbad1e4f4758d454ed52524ab94e42e76046b93380f738b",
+    "ink": {
+      "height": 1,
+      "light": 0.955,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

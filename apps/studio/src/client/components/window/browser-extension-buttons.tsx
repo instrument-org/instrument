@@ -524,7 +524,7 @@ export function FoldedExtensionsItems({
         }}
       >
         <AdBlockingShield className="size-4" isBlocking={blocking.on} />
-        Ad blocking
+        Ad Blocking
       </DropdownMenuItem>
       {extensions.map((extension) => (
         <DropdownMenuItem
@@ -567,7 +567,7 @@ function AdBlockingRow({ onActivate }: { onActivate: () => void }) {
         type="button"
       >
         <AdBlockingShield className="size-5" isBlocking={adBlocking.on} />
-        <span className="truncate">Ad blocking</span>
+        <span className="truncate">Ad Blocking</span>
       </button>
       <PinButton
         onPinnedChange={adBlocking.setPinned}

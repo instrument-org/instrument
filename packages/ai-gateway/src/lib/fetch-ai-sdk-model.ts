@@ -11,6 +11,7 @@ import { aiSDKForProviderConfig } from "./ai-sdk-for-provider-config";
 import { TypedError } from "./errors";
 import { fetchModel } from "./fetch-model";
 import { type ModelCache } from "./model-cache";
+import { withPlainToolFailures } from "./plain-tool-failures";
 import { type ModelRoutes } from "./route-model";
 
 export async function fetchAISDKModel({
@@ -63,9 +64,11 @@ export async function fetchAISDKModel({
     }
 
     const sdk = await aiSDKForProviderConfig(routed, gatewayFetch, {
+      drawsPictures: (modelId) =>
+        modelId === model.providerId && model.drawsPictures === true,
       sourceModelIdOf: (modelId) =>
         modelId === model.providerId ? model.sourceModelId : undefined,
     });
-    return sdk(model.providerId);
+    return withPlainToolFailures(sdk(model.providerId));
   });
 }

@@ -392,9 +392,17 @@ const live = {
 // `<webview>` guests, so keyboard commands (zoom, back/forward) trust this
 // instead of asking the guest directly.
 const syncFocus = base
-  .input(z.object({ focused: z.boolean(), targetId: BrowserTargetIdSchema }))
+  .input(
+    z.object({
+      byPerson: z.boolean().optional(),
+      focused: z.boolean(),
+      targetId: BrowserTargetIdSchema,
+    }),
+  )
   .handler(({ input }) => {
-    getBrowserViewManager().setGuestFocus(input.targetId, input.focused);
+    getBrowserViewManager().setGuestFocus(input.targetId, input.focused, {
+      byPerson: input.byPerson,
+    });
   });
 
 // Whether a slot shows a guest or the pool parks it, reported by the pool on

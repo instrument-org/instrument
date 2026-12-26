@@ -17,7 +17,7 @@ A host overlay above the `<webview>` was the earlier plan. It kept the page from
 ## When it is there
 
 - It comes in with the agent's first work in the page (`isPageWork`: input, a navigation, a script, a snapshot or a read, not agent-browser attaching to every tab it can see): at the middle of the page, popping up from small, or at the first point it clicks.
-- It stays, at the last place it acted, for as long as an agent with a turn running has driven the tab (`isDrivenByWorkingAgent`, asked once a second), through the agent's thinking between steps. While the agent thinks it holds still and a band of light crosses it, as the glint crosses the chat's working line, so it reads as working rather than idle.
+- It stays, at the last place it acted, for as long as an agent with a turn running has driven the tab (`isDrivenByWorkingAgent`, asked once a second), through the agent's thinking between steps. While the agent thinks it floats a few pixels around that place and a band of light crosses it, as the glint crosses the chat's working line, so it reads as working rather than idle.
 - A document the tab loads meanwhile gets it back at the same point (`carryAgentPointer` on `dom-ready`), since a click on a link takes the old document, and the pointer drawn in it, with it.
 - It shrinks and fades out once no agent at work drives the tab: when the turn ends.
 - Claude in Chrome's pointer was the closest reference: it shows for the whole run, travels curved paths timed by distance, holds the click until it lands, and names the action on a label.
@@ -31,7 +31,7 @@ A host overlay above the `<webview>` was the earlier plan. It kept the page from
 - One act is in flight per tab, and a move replaces a move waiting, so a drag never queues behind a slow page. A page that does not answer in a second is given up on.
 - A frame's commands are in the frame's coordinates: they keep the pointer in the page but do not move it.
 - The agent's own `Page.captureScreenshot` hides it for the capture: in the agent's picture it would only cover what it is looking at.
-- With reduced motion it jumps rather than glides, and no light crosses it.
+- With reduced motion it jumps rather than glides, does not float, and no light crosses it.
 
 ## Checked in the running app
 
@@ -47,4 +47,4 @@ On macOS, against a local test page, github.com, Wikipedia and a form:
 
 - [ ] Device preview ("View as") and a cross-origin frame, both expected to be right by construction or left alone, never looked at.
 - [ ] Windows and Linux.
-- [ ] Whether the light crossing the dart stays welcome over many turns, and shows at its real size on busy pages.
+- [ ] Whether the float and the light crossing the dart stay welcome over many turns, and the light shows at its real size on busy pages.

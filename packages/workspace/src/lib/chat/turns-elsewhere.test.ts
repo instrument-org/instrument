@@ -299,6 +299,21 @@ async function answers(chat: { chatId: ChatId; sessionId: StoreId.Session }) {
   }));
 }
 
+/** Writes the file of the device `askedHere` asks from, which says what it is. */
+async function askerRuns(platform: "darwin" | "ios") {
+  const { devicesDir } = runningDevicesFolder();
+  await fs.mkdir(path.join(devicesDir, DEVICE_B), { recursive: true });
+  await fs.writeFile(
+    path.join(devicesDir, DEVICE_B, "device.json"),
+    JSON.stringify({
+      device: DEVICE_B,
+      format: 1,
+      name: "Another device",
+      platform,
+    }),
+  );
+}
+
 describe("a turn asked of this computer", () => {
   it("is taken once and run once", async () => {
     const chat = await chatWithMessage();
@@ -323,20 +338,40 @@ describe("a turn asked of this computer", () => {
       ask,
       result: "taken",
     });
-    const { devicesDir } = runningDevicesFolder();
-    await fs.mkdir(path.join(devicesDir, DEVICE_B), { recursive: true });
-    await fs.writeFile(
-      path.join(devicesDir, DEVICE_B, "device.json"),
-      JSON.stringify({
-        device: DEVICE_B,
-        format: 1,
-        name: "iPhone",
-        platform: "ios",
-      }),
-    );
+    await askerRuns("ios");
     expect(await endsTurnAskedByPhone(chat.chatId)).toBe(true);
     expect(await endsTurnAskedByPhone(chat.chatId)).toBe(false);
   });
+
+  it.runIf(process.platform === "darwin")(
+    "is logged once when a phone asked, as it is first read",
+    async () => {
+      const lines = vi.spyOn(console, "info").mockImplementation(() => {});
+      const { actions } = actionsFor();
+      await askerRuns("darwin");
+      const fromComputer = await chatWithMessage();
+      await askedHere(fromComputer);
+      await answerAsksHere(fromComputer.chatId, actions);
+      await askerRuns("ios");
+      // Its file has not arrived, so it is read again before it is answered.
+      const chat = await chatWithMessage("attachments/m1/notes.txt");
+      const at = new Date();
+      await askedHere(chat, at);
+
+      await answerAsksHere(chat.chatId, actions);
+      await answerAsksHere(chat.chatId, actions);
+
+      await vi.waitFor(() => {
+        expect(lines.mock.calls).toEqual([
+          [
+            expect.stringContaining(
+              `Phone request ${chat.messageId} by folder: asked ${at.toISOString()}, arrived `,
+            ),
+          ],
+        ]);
+      });
+    },
+  );
 
   it("is refused when this computer cannot run its model", async () => {
     const chat = await chatWithMessage();
@@ -491,6 +526,58 @@ describe("a turn asked of this computer", () => {
     expect(ran).toEqual([]);
   });
 
+  it("is not run again once it was stopped before it replied", async () => {
+    const chat = await chatWithMessage();
+    const id = await askedHere(chat);
+    await taken(chat, id);
+    const after = await notesFor(chat.chatId, chat.sessionId, id);
+    for (const written of [
+      await ChatWrites.turnBegan(chat.chatId, chat.sessionId, { after }),
+      await ChatWrites.turnEnded(chat.chatId, chat.sessionId, "stopped"),
+    ]) {
+      if (written.isErr()) throw written.error;
+    }
+    const { actions, ran } = actionsFor();
+
+    await answerAsksHere(chat.chatId, actions);
+
+    expect(ran).toEqual([]);
+  });
+
+  it("is not started again once the chat has gone on here since it was cut off", async () => {
+    const chat = await chatWithMessage();
+    const id = await askedHere(chat);
+    await taken(chat, id);
+    await notesFor(chat.chatId, chat.sessionId, id);
+    await chatWithMessageIn(chat);
+    await replied(chat, "stop");
+    const { actions, ran } = actionsFor();
+
+    await answerAsksHere(chat.chatId, actions);
+
+    expect(ran).toEqual([]);
+  });
+
+  it("is over where it failed to start, as its records name it", async () => {
+    const chat = await chatWithMessage();
+    const ask = await askedHere(chat);
+    await taken(chat, ask);
+    // A failed turn is written without the actor.
+    const workspaceRef = {} as unknown as Workspace;
+
+    await askActionsFor(workspaceRef).failTurn(chat.chatId, chat.sessionId, {
+      ask,
+      message: chat.messageId,
+    });
+
+    expect((await ChatReads.turns(chat))._unsafeUnwrap().at(-1)).toMatchObject({
+      ask,
+      ended: { how: "failed" },
+      message: chat.messageId,
+      standing: "over",
+    });
+  });
+
   it("ends with an error reply when the model it took is gone at the next look", async () => {
     const chat = await chatWithMessage();
     const id = await askedHere(chat);
@@ -503,7 +590,7 @@ describe("a turn asked of this computer", () => {
     expect(failed).toEqual([chat.chatId]);
   });
 
-  it("runs on this computer's default model when the ask names none", async () => {
+  it("runs on this computer's default model when the ask names none, or one it lacks", async () => {
     setWorkspaceConfig({
       ...getWorkspaceConfig(),
       defaultModelURI: () =>
@@ -516,9 +603,10 @@ describe("a turn asked of this computer", () => {
     // The model is read without the actor.
     const workspaceRef = {} as unknown as Workspace;
 
-    expect(await askActionsFor(workspaceRef).turnModel(undefined)).toBe(
-      RUNNABLE,
-    );
+    const { turnModel } = askActionsFor(workspaceRef);
+    expect(await turnModel(undefined)).toBe(RUNNABLE);
+    // This computer has no connection that lists it.
+    expect(await turnModel(SONNET)).toBe(RUNNABLE);
   });
 
   it("writes its notes after a message from a computer whose clock is ahead", async () => {
@@ -587,6 +675,38 @@ describe("a turn asked of this computer", () => {
       { kind: "stop", status: "taken" },
     ]);
   });
+
+  it("is stopped without starting again when a crash cut it off before it replied", async () => {
+    const chat = await chatWithMessage();
+    const id = await askedHere(chat);
+    await taken(chat, id);
+    const after = await notesFor(chat.chatId, chat.sessionId, id);
+    for (const written of [
+      await ChatWrites.turnBegan(chat.chatId, chat.sessionId, { after }),
+      await ChatWrites.turnEnded(chat.chatId, chat.sessionId, "cutOff"),
+      await ChatWrites.deviceAsk(chat.chatId, chat.sessionId, {
+        at: new Date(),
+        device: chatRecords().device,
+        from: DEVICE_B,
+        id: "stop-1",
+        kind: "stop",
+        stop: { ask: id, by: "person", session: chat.sessionId },
+      }),
+    ]) {
+      if (written.isErr()) throw written.error;
+    }
+    const { actions, ran, stopped } = actionsFor();
+
+    await answerAsksHere(chat.chatId, actions);
+
+    expect(ran).toEqual([]);
+    expect(stopped).toEqual([]);
+    const asks = (await ChatReads.deviceAsks(chat))._unsafeUnwrap();
+    expect(asks.at(-1)).toMatchObject({
+      answer: { reason: "unstarted" },
+      status: "taken",
+    });
+  });
 });
 
 describe("a stop naming the message whose turn it stops", () => {
@@ -639,6 +759,10 @@ describe("a stop naming the message whose turn it stops", () => {
 
   it("stops the turn that also reads a message added while it ran", async () => {
     const chat = await chatWithMessage();
+    const began = await ChatWrites.turnBegan(chat.chatId, chat.sessionId, {
+      after: chat.messageId,
+    });
+    if (began.isErr()) throw began.error;
     await replied(chat);
     await chatWithMessageIn(chat);
     const { stopped } = await stopAsked(chat);
@@ -795,6 +919,22 @@ describe("a turn this computer asked of another", () => {
     expect((await ChatReads.messageIds(chat))._unsafeUnwrap()).toContain(
       chat.messageId,
     );
+  });
+
+  it("stays sent once the computer it was moved from has begun on it", async () => {
+    const chat = await chatWithMessage(undefined, "draft-1");
+    const began = await ChatWrites.turnBegan(chat.chatId, chat.sessionId, {
+      after: chat.messageId,
+    });
+    if (began.isErr()) throw began.error;
+    await askTurnElsewhere({
+      chatId: chat.chatId,
+      device: DEVICE_B,
+      message: chat.messageId,
+      model: SONNET,
+    });
+
+    expect(await takeBackAskedTurn(chat.chatId, chat.messageId)).toBe("sent");
   });
 
   it("asks the same computer again with Try again, on the model chosen", async () => {

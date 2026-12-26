@@ -1,0 +1,18 @@
+{
+  "slug": "wufoo",
+  "name": "Wufoo",
+  "tagline": "Online forms and entries.",
+  "benefit": "check your forms and entries",
+  "description": "Wufoo is an online form builder: registrations, applications, surveys, contact forms, and payment forms. Reached on the web: the user signs in to wufoo.com in Instrument's browser.",
+  "domain": "wufoo.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.wufoo.com",
+  "category": "data",
+  "tier": "listed",
+  "examples": [
+    "How many entries came in this week?",
+    "Summarize the latest entries",
+    "Which forms are still open?"
+  ]
+}

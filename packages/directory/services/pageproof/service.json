@@ -1,0 +1,18 @@
+{
+  "slug": "pageproof",
+  "name": "PageProof",
+  "tagline": "Review and approval for creative work.",
+  "benefit": "check proofs waiting for you",
+  "description": "PageProof is online proofing software: reviewers mark up and approve designs, documents, video, and web pages. Reached on the web: the user signs in to pageproof.com in Instrument's browser.",
+  "domain": "pageproof.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.pageproof.com",
+  "category": "design",
+  "tier": "listed",
+  "examples": [
+    "Which proofs are waiting for me?",
+    "Summarize the comments on this proof",
+    "Who hasn’t approved yet?"
+  ]
+}

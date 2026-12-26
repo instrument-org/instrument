@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://cdn.addevent.com/images/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "382bd26a37ffd284254b88a7433562ce3b5b0a46e8453c33ecb36e83d37338df",
+    "ink": {
+      "height": 0.938,
+      "light": 0,
+      "solidity": 0.547,
+      "width": 1,
+      "x": 0,
+      "y": 0.016
+    }
+  }
+}

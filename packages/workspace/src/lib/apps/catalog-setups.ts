@@ -1,14 +1,22 @@
+import { omit } from "radashi";
+
 import { type MacAppDefinition } from "../mac-apps/tool";
+import { ownWayId } from "./app-ways";
 import {
   type AppCatalogEntry,
   type AppWay,
+  type CatalogApi,
+  catalogApi,
+  catalogEntryForApp,
+  knownAddressAt,
   serviceManifestFields,
 } from "./catalog";
-import { AppManifestSchema } from "./manifest";
+import { type AppManifest, AppManifestSchema } from "./manifest";
 import { describeLocalLaunch } from "./mcp/local-server";
-import { guidePlaceholdersLeft, guideSkeleton } from "./store";
+import { type AppInfo, guidePlaceholdersLeft, guideSkeleton } from "./store";
 import { catalogWays } from "./ways";
 import {
+  catalogKeyPlacement,
   catalogKeyWayIn,
   catalogWayIn,
   type CatalogWayIn,
@@ -176,4 +184,94 @@ export function catalogOtherWays(
   return others.length === 0 || agent === undefined
     ? []
     : [...others, agent].map(({ id, label, line }) => ({ id, label, line }));
+}
+
+/** A way the directory lists for an app's service, ready to be set up. */
+export interface ListedWay {
+  /** What the service calls the key it takes, where it takes one. */
+  keyName?: string;
+  manifest: AppManifest;
+}
+
+/**
+ * The way the directory lists for the app's service beside the one it is set
+ * up on, complete enough to connect with nothing looked up: its API
+ * (`catalogApi`), or its server's tools. It keeps the person's own address of
+ * the service (`home`), which the app has or its site is at.
+ */
+export function listedWay(
+  { manifest, slug }: Pick<AppInfo, "manifest" | "slug">,
+  id: string,
+): ListedWay | undefined {
+  const entry = catalogEntryForApp(slug, manifest);
+  if (entry === undefined || ownWayId(manifest) === id) {
+    return undefined;
+  }
+  const api = id === "api" ? catalogApi(entry) : undefined;
+  const way = id === "tools" ? catalogWayIn(entry) : undefined;
+  const setup = api
+    ? apiManifest(entry, api)
+    : way?.kind === "mcp" || way?.kind === "local"
+      ? manifestFor(entry, way, serviceFields(entry))
+      : undefined;
+  const address =
+    manifest.type === "web"
+      ? knownAddressAt(entry, manifest.url)
+      : "home" in manifest
+        ? manifest.home
+        : undefined;
+  const candidate = AppManifestSchema.safeParse(
+    setup && address !== undefined ? atOwnAddress(setup, address) : setup,
+  );
+  return candidate.success
+    ? {
+        ...(api?.keyName !== undefined && { keyName: api.keyName }),
+        manifest: candidate.data,
+      }
+    : undefined;
+}
+
+/** The setup of a service's API as the directory gives it whole; undefined where it names no place this build can put its key. */
+function apiManifest(entry: AppCatalogEntry, api: CatalogApi) {
+  const auth = catalogKeyPlacement(api.auth);
+  if (auth === undefined) {
+    return undefined;
+  }
+  return {
+    ...serviceFields(entry),
+    auth: parseAuth(auth, "api"),
+    ...(api.headers && { headers: api.headers }),
+    test: apiTest(api),
+    type: "api",
+    url: api.endpoint,
+  };
+}
+
+/** The request that proves a key for a listed API, as a setup has it. */
+export function apiTest({ test: { body, method, path } }: CatalogApi) {
+  return {
+    ...(body !== undefined && {
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+    ...(method && { method }),
+    path,
+  };
+}
+
+/** What a setup says of the service itself, for the one app of it. */
+export function serviceFields(entry: AppCatalogEntry) {
+  return serviceManifestFields(entry, { anotherAccount: false, web: false });
+}
+
+/** A setup from the directory moved to the person's own address of the service: where a web app is, and what a hosted one opens. */
+export function atOwnAddress(
+  setup: Record<string, unknown>,
+  address: string,
+): Record<string, unknown> {
+  return setup.type === "web"
+    ? // The vendor's sign-in page signs in to nothing at the person's own address.
+      { ...omit(setup, ["signIn"]), url: address }
+    : setup.type === "mcp" || setup.type === "api"
+      ? { ...setup, home: address }
+      : setup;
 }

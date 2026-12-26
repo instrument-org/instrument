@@ -565,13 +565,15 @@ describe("the keyboard given back from a page", () => {
 
   // A press anywhere in the window takes the keyboard from a page in the
   // browser process, and the page's blur comes back through main: on a busy
-  // window, after the frame that follows the click.
+  // window, after the frame that follows the click. The window's own focus
+  // comes ahead of it, or alone.
   it.each([
     { blurs: "with the press", late: false },
     { blurs: "after the click's frame", late: true },
+    { blurs: "only as the window's own focus", late: true, unheard: true },
   ])(
     "goes back to the page after a button press when its blur comes $blurs",
-    async ({ late }) => {
+    async ({ late, unheard = false }) => {
       const { page } = windowWithPages({ composer: false });
       const button = document.createElement("button");
       button.textContent = "Close Tab Group";
@@ -588,7 +590,15 @@ describe("the keyboard given back from a page", () => {
       await frames(2);
       if (late) {
         expect(at()).toBe("Page");
+        const swallow = (event: Event) => {
+          event.stopImmediatePropagation();
+        };
+        if (unheard) {
+          window.addEventListener("blur", swallow, { capture: true });
+        }
         page.blur();
+        window.removeEventListener("blur", swallow, { capture: true });
+        window.dispatchEvent(new FocusEvent("focus"));
         await frames(2);
       }
 

@@ -1,5 +1,6 @@
 import {
   commandMenuAllTabsAtom,
+  commandMenuInPicturesAtom,
   commandMenuOpenAtom,
   openCommandMenuOnAllTabs,
 } from "@/client/atoms/command-menu";
@@ -139,6 +140,24 @@ describe("going back from All Tabs", () => {
     openCommandMenuOnAllTabs();
     await expect.element(field("Search tabs")).toHaveFocus();
     expect(page.getByRole("button", { name: "Back" }).elements()).toEqual([]);
+
+    await userEvent.keyboard("{Escape}");
+    expect(store.get(commandMenuOpenAtom)).toBe(false);
+  });
+
+  it("steps out from among the pictures on Escape before it closes", async () => {
+    const store = await renderMenu({
+      isOpen: false,
+      store: getDefaultStore(),
+    });
+    openCommandMenuOnAllTabs();
+    await expect.element(field("Search tabs")).toHaveFocus();
+    store.set(commandMenuInPicturesAtom, true);
+    expect(page.getByRole("button", { name: "Back" }).elements()).toEqual([]);
+
+    await userEvent.keyboard("{Escape}");
+    expect(store.get(commandMenuInPicturesAtom)).toBe(false);
+    expect(store.get(commandMenuOpenAtom)).toBe(true);
 
     await userEvent.keyboard("{Escape}");
     expect(store.get(commandMenuOpenAtom)).toBe(false);

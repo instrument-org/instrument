@@ -1,10 +1,10 @@
 name: Sync download mirror
 
-# Copies each pinned Darkline and LibreOffice build the mirror lacks from its
-# original host into `mirror/` in the release bucket, after checking it
-# against the SHA-256 the app pins. A key under `mirror/` is written once and
+# Copies each pinned LibreOffice build the mirror lacks from its original
+# host into `mirror/` in the release bucket, after checking it against the
+# SHA-256 the app pins. A key under `mirror/` is written once and
 # never replaced: older builds pin it, so every upload is conditional on the
-# key not existing yet. Run it after bumping either pin. The Python builds
+# key not existing yet. Run it after bumping the pin. The Python builds
 # uv downloads are synced from the internal repo.
 
 on:

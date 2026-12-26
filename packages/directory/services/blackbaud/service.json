@@ -1,0 +1,18 @@
+{
+  "slug": "blackbaud",
+  "name": "Blackbaud",
+  "tagline": "Donors and finances for nonprofits.",
+  "benefit": "check donors, gifts and campaigns",
+  "description": "Blackbaud makes software for nonprofits and schools, including Raiser’s Edge NXT, Financial Edge NXT, and school systems, behind one sign-in. Reached on the web: the user signs in to blackbaud.com in Instrument's browser.",
+  "domain": "blackbaud.com",
+  "authMethods": [],
+  "interfaces": [],
+  "home": "https://app.blackbaud.com",
+  "category": "data",
+  "tier": "listed",
+  "examples": [
+    "Who gave for the first time this month?",
+    "Which donors haven’t given this year?",
+    "How is our campaign doing?"
+  ]
+}

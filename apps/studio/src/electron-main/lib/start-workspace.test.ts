@@ -118,6 +118,7 @@ vi.mock("./create-workspace-actor", () => ({
 }));
 vi.mock("./device-status", () => ({
   startDeviceStatus: counted("startDeviceStatus"),
+  whenOtherDeviceUsesWorkspace: vi.fn(),
   whenPhoneUsesWorkspace: vi.fn(),
 }));
 vi.mock("./capture-server-exception", () => ({
@@ -125,6 +126,11 @@ vi.mock("./capture-server-exception", () => ({
 }));
 vi.mock("./electron-logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn() },
+}));
+vi.mock("./notices", () => ({ checkDisks: vi.fn() }));
+vi.mock("./feedback-question", () => ({ askOnceChatFinished: vi.fn() }));
+vi.mock("./phone-request-timing", () => ({
+  startPhoneRequestTiming: vi.fn(),
 }));
 vi.mock("./follow-host", () => ({ followHost: vi.fn() }));
 vi.mock("./get-workspace-folder", () => ({

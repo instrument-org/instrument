@@ -41,7 +41,7 @@ const changedByLanding = new Set(
 //
 // `agent-browser` lives in `@instrument-org/workspace`'s deps (not studio's),
 // so resolve it relative to that package's `package.json` instead of
-// `apps/studio`. ffmpeg, 7-Zip, jq and sqlite3 are the copies
+// `apps/studio`. ffmpeg, 7-Zip, gawk, jq, sed and sqlite3 are the copies
 // `ffmpeg:download`, `7zip:download` and `data-tools:download` vendor here.
 const workspacePkgRequire = createRequire(
   require.resolve("@instrument-org/workspace/package.json"),
@@ -51,6 +51,7 @@ const GLOBAL_DEFINES = {
   __AGENT_BROWSER_DIR__: path.dirname(
     workspacePkgRequire.resolve("agent-browser/package.json"),
   ),
+  __DARKLINE_DIR__: path.resolve(__dirname, "resources/darkline"),
   __DATA_TOOLS_DIR__: path.resolve(__dirname, "resources/data-tools"),
   __FFMPEG_DIR__: path.resolve(__dirname, "resources/ffmpeg"),
   __PDFIUM_WASM_PATH__: workspacePkgRequire.resolve(
@@ -116,6 +117,10 @@ export default defineConfig({
     // (every core but one per run) lets a handful of runs exhaust its memory.
     // CI has the machine to itself; `--maxWorkers` on the command line wins.
     maxWorkers: process.env.CI ? undefined : "25%",
+    globalSetup: [
+      "../../scripts/test-turn.ts",
+      "../../scripts/test-temp-folder.ts",
+    ],
     // On CI a test that passed only on a retry is named with the errors of its
     // failed attempts. It fails the run only on a landing's run and only in a
     // file the landing changes (ci.yml lists them in LANDING_CHANGED_FILES);

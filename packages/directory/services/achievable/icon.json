@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://app.achievable.me/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "1a4343a0fa4e5768aac393eb3363e1e396bd69fc2bcd780e4f2b999af367b0fc",
+    "ink": {
+      "height": 1,
+      "light": 0.102,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

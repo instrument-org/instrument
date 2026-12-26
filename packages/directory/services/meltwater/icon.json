@@ -1,0 +1,16 @@
+{
+  "source": "site",
+  "url": "https://www.meltwater.com/apple-touch-icon.png",
+  "license": "trademark",
+  "look": {
+    "digest": "423b928e7a14a0ada0c8c2893578ef8ea0ebab829d02ce996e998baa4e0d32a8",
+    "ink": {
+      "height": 1,
+      "light": 1,
+      "solidity": 1,
+      "width": 1,
+      "x": 0,
+      "y": 0
+    }
+  }
+}

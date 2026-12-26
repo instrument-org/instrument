@@ -16,7 +16,7 @@ import {
   parseRecordFileName,
 } from "../file-names";
 import { ChatFold, type FoldedSession } from "../fold";
-import { partFromRecord, partToRecord, type SaveBlob } from "../part-blobs";
+import { partFromRecord, partToRecord } from "../part-blobs";
 import { type LogRecord, type SettingRecord, RECORD_FORMAT } from "../record";
 import {
   chatRecordFormat,
@@ -404,6 +404,10 @@ const RESTATES = {
   cardEdit: false,
   deviceAsk: false,
   deviceAnswer: false,
+  turnBegan: false,
+  turnEnded: false,
+  delete: false,
+  putBack: false,
 } satisfies Record<LogRecord["t"] | SettingRecord["t"], boolean>;
 
 /**
@@ -486,8 +490,7 @@ async function writeRecords(
   options: ConvertOptions,
 ): Promise<Written> {
   const written: Written = { messages: 0, parts: 0, refused: [] };
-  const save = (bytes: Uint8Array, mediaType: string) =>
-    writeBlob(work, bytes, mediaType);
+  const save: SaveBlob = (name, bytes) => writeBlob(work, name, bytes);
   const settings: Unsequenced<SettingRecord>[] = [];
   for (const entry of read.sessions) {
     const name = logFileName(entry.session.id, options.deviceId);
@@ -517,6 +520,8 @@ async function writeRecords(
   await syncDirectory(work);
   return written;
 }
+
+type SaveBlob = (name: string, bytes: Uint8Array) => Promise<void>;
 
 /** Writes a file's records in order, syncs it, and says which it refused. */
 async function writeFile(
@@ -645,7 +650,10 @@ async function partRecord(
   { part, stored }: ChatDbPart,
   save: SaveBlob,
 ): Promise<SessionMessagePart.Type> {
-  const written = await partToRecord(part, save);
+  const { blobs, part: written } = partToRecord(part);
+  for (const [name, bytes] of blobs) {
+    await save(name, bytes);
+  }
   const swapped: { output?: unknown } =
     written !== part && isToolPart(written) ? { output: written.output } : {};
   // The row's own payload, which no type here describes once its shape has

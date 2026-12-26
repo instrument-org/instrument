@@ -24,6 +24,7 @@ import {
   directoryKeyWay,
 } from "./catalog-setups";
 import {
+  addWay,
   setUpAgainIfUnreachable,
   setUpFromDirectory,
   setUpSite,
@@ -31,11 +32,12 @@ import {
 } from "./set-up";
 import { lookupAppKeys } from "./credential-origin";
 import { recordConnection } from "./connection";
-import { loadApp } from "./store";
+import { appOffers } from "./offers";
+import { webInsteadUrl } from "./site";
+import { listWays, loadApp, readAppGuide } from "./store";
 import { runAppTest } from "./test-app";
-import { appUpdate } from "./update-connection";
 import { AppSlugSchema, manifestHash } from "./manifest";
-import { appHomeFor } from "./site";
+import { wayReference } from "./way-reference";
 
 // An open server is tested on the spot; here the test stands in for it.
 vi.mock("./test-app", () => ({
@@ -76,7 +78,7 @@ describe("setUpFromDirectory", () => {
     ).toBe("needs-sign-in");
   });
 
-  it("sets a service that signs in directly up on its site, with the sign-in left as an update", async () => {
+  it("sets a service that signs in directly up on its site, with the sign-in left to add", async () => {
     expect(await setUpFromDirectory({ way: "site", slug: "linear" })).toEqual({
       kind: "set-up",
       slug: "linear",
@@ -88,11 +90,8 @@ describe("setUpFromDirectory", () => {
       url: "https://linear.app",
     });
     expect(
-      appUpdate({ manifest, slug: AppSlugSchema.parse("linear") })?.manifest,
-    ).toMatchObject({
-      type: "mcp",
-      url: "https://mcp.linear.app/mcp",
-    });
+      appOffers({ manifest, slug: AppSlugSchema.parse("linear") }),
+    ).toEqual([{ id: "tools", kind: "sign-in" }]);
   });
 
   it("passes by an id whose setup cannot be read", async () => {
@@ -411,6 +410,292 @@ describe("a key beside the sign-in", () => {
   });
 });
 
+describe("addWay", () => {
+  const MCP = "https://mcp.plotwise.example/mcp";
+  const API = "https://api.plotwise.example";
+  const KEYED = {
+    adds: "Set reminders on plots",
+    auth: "header:X-Plot-Token",
+    conventions: "Bodies are JSON.",
+    endpoint: API,
+    endpoints: "- `PUT /plots/<number>/reminder`",
+    keyName: "plot token",
+    keyPage: "https://plotwise.example/settings/tokens",
+    test: { account: "user.email", path: "/me" },
+  };
+
+  /** A made-up service with a hosted server, and whatever else a case gives it. */
+  async function plotwise({
+    connected = true,
+    ...fields
+  }: { connected?: boolean } & Record<string, unknown> = {}) {
+    applyServedAppCatalog({
+      ...seed,
+      entries: [
+        ...seed.entries,
+        {
+          authMethods: [{ label: "Sign in", type: "oauth2" }],
+          category: "home",
+          description: "Runs a community garden.",
+          domain: "plotwise.example",
+          interfaces: [
+            {
+              auth: "oauth",
+              endpoint: MCP,
+              format: "mcp",
+              name: "Plotwise MCP",
+            },
+          ],
+          name: "Plotwise",
+          slug: "plotwise",
+          tagline: "Community garden plots.",
+          tier: "listed",
+          ...fields,
+        },
+      ],
+    });
+    onTestFinished(resetServedAppCatalog);
+    await seedApp("plotwise", {
+      guide: "The garden on Elm Street.",
+      name: "Plotwise",
+      setup: {
+        account: "Elm Street",
+        auth: { kind: "oauth" },
+        service: "plotwise",
+        type: "mcp",
+        url: MCP,
+      },
+    });
+    if (connected) {
+      await recordConnection("plotwise", { status: "connected" });
+    }
+  }
+
+  async function standing(slug: string) {
+    return (await getWorkspaceConfig().apps.connections.get(slug))?.status;
+  }
+
+  it("adds the directory's API beside a connected app, leaving the app as it is", async () => {
+    await plotwise({ api: KEYED });
+    const before = (await loadApp("plotwise"))._unsafeUnwrap();
+
+    expect(await addWay("plotwise", "api")).toEqual({
+      kind: "ready",
+      slug: "plotwise.api",
+      wrote: true,
+    });
+
+    expect(await manifestOf("plotwise.api")).toEqual({
+      auth: { header: "X-Plot-Token", kind: "header" },
+      service: "plotwise",
+      test: { path: "/me" },
+      type: "api",
+      url: API,
+    });
+    expect(await standing("plotwise.api")).toBe("needs-key");
+    expect((await loadApp("plotwise"))._unsafeUnwrap()).toMatchObject({
+      manifest: before.manifest,
+      manifestHash: before.manifestHash,
+    });
+    expect(await standing("plotwise")).toBe("connected");
+    expect(await addWay("plotwise", "api")).toEqual({
+      kind: "ready",
+      slug: "plotwise.api",
+      wrote: false,
+    });
+  });
+
+  it.each([
+    [
+      "the site it is worked on",
+      { type: "web", url: "https://elm-street.plotwise.example/plots" },
+    ],
+    [
+      "its own setup's",
+      {
+        auth: { kind: "oauth" },
+        home: "https://elm-street.plotwise.example",
+        type: "mcp",
+        url: MCP,
+      },
+    ],
+  ])(
+    "keeps the person's own address of the service, from %s",
+    async (_, setup) => {
+      await plotwise({
+        addresses: ["https://*.plotwise.example"],
+        api: KEYED,
+        home: "https://www.plotwise.example/start",
+      });
+      await seedApp("plotwise", {
+        name: "Plotwise",
+        setup: { ...setup, service: "plotwise" },
+      });
+      const id = setup.type === "web" ? "tools" : "api";
+      await addWay("plotwise", id);
+
+      expect(
+        webInsteadUrl(`plotwise.${id}`, await manifestOf(`plotwise.${id}`)),
+      ).toBe("https://elm-street.plotwise.example");
+    },
+  );
+
+  it("hands over its guide with nothing a site alone would have", async () => {
+    await setUpFromDirectory({ slug: "asana", way: "site" });
+    await recordConnection("asana", { status: "connected" });
+    const guide = async () => readAppGuide(AppSlugSchema.parse("asana"));
+    const alone = await guide();
+    expect(alone).toContain(" call or request reaches it.");
+
+    await addWay("asana", "tools");
+    expect(await guide()).toBe(
+      alone?.replace(" No `instrument app` call or request reaches it.", ""),
+    );
+  });
+
+  it("reads an added API's reference from the directory as it stands", async () => {
+    await plotwise({ api: KEYED });
+    await addWay("plotwise", "api");
+    const reference = async () =>
+      wayReference((await loadApp("plotwise.api"))._unsafeUnwrap());
+    expect(await reference()).toMatchInlineSnapshot(`
+      "Its API is at https://api.plotwise.example: \`instrument app request plotwise GET /path\`, a body after the path: \`POST /path '<json>'\`.
+
+      ## Endpoints
+
+      - \`PUT /plots/<number>/reminder\`
+
+      ## Conventions
+
+      Bodies are JSON.
+      "
+    `);
+
+    await plotwise({ api: { ...KEYED, endpoints: "- `GET /beds`" } });
+    expect(await reference()).toContain("GET /beds");
+  });
+
+  it("makes the API the setup of an app that has connected nowhere, keeping its account", async () => {
+    await plotwise({ api: KEYED, connected: false });
+
+    expect(await addWay("plotwise", "api")).toEqual({
+      kind: "ready",
+      slug: "plotwise",
+      wrote: true,
+    });
+    const app = (await loadApp("plotwise"))._unsafeUnwrap();
+    expect(await listWays()).toEqual([]);
+    expect(app.manifest).toMatchObject({ account: "Elm Street", url: API });
+    expect(await readAppGuide(app.slug)).toContain(
+      "PUT /plots/<number>/reminder",
+    );
+    expect(await standing("plotwise")).toBe("needs-key");
+  });
+
+  it("puts a way with an id of its own beside an app that has connected nowhere", async () => {
+    await plotwise({ connected: false });
+    const manifest = {
+      auth: { kind: "bearer" as const },
+      test: { path: "/me" },
+      type: "api" as const,
+      url: "https://stats.plotwise.example",
+    };
+
+    expect(await addWay("plotwise", "stats", { manifest })).toEqual({
+      kind: "ready",
+      slug: "plotwise.stats",
+      wrote: true,
+    });
+    expect((await manifestOf("plotwise")).type).toBe("mcp");
+  });
+
+  it("takes the app itself for the way its own setup is", async () => {
+    await plotwise();
+    expect(await addWay("plotwise", "tools")).toEqual({
+      kind: "ready",
+      slug: "plotwise",
+      wrote: false,
+    });
+  });
+
+  it("refuses an address another connection of the app is at the same way", async () => {
+    await plotwise({ api: KEYED });
+    await addWay("plotwise", "api");
+
+    expect(
+      await addWay("plotwise", "stats", {
+        manifest: await manifestOf("plotwise.api"),
+      }),
+    ).toMatchInlineSnapshot(`
+      {
+        "kind": "refused",
+        "message": ""plotwise.api" is already set up at https://api.plotwise.example, so there is nothing to add: use it, or change it with \`instrument app setup plotwise.api\`.",
+      }
+    `);
+  });
+
+  it("leaves a connected way on the setup it has", async () => {
+    await plotwise({ api: KEYED });
+    await addWay("plotwise", "api");
+    await recordConnection("plotwise.api", { status: "connected" });
+
+    await plotwise({
+      api: { ...KEYED, endpoint: "https://v2.plotwise.example" },
+    });
+    expect(await addWay("plotwise", "api")).toMatchObject({ kind: "refused" });
+    expect(await manifestOf("plotwise.api")).toMatchObject({ url: API });
+  });
+
+  it("adds an API at the address the service's server is at", async () => {
+    await plotwise({
+      api: { ...KEYED, endpoint: "https://mcp.plotwise.example" },
+    });
+    expect(await addWay("plotwise", "api")).toMatchObject({
+      kind: "ready",
+      slug: "plotwise.api",
+    });
+  });
+
+  it("asks for no key where the service's terms bar it", async () => {
+    await plotwise({ api: KEYED, barsUserKeys: true });
+    expect(await addWay("plotwise", "api")).toMatchInlineSnapshot(`
+      {
+        "kind": "refused",
+        "message": "Plotwise's terms bar asking people for a key to its API, so never ask the user for one. Only where they say they have a key and want it used: \`instrument app new plotwise.api --api <base-url> --auth bearer --test <path>\`, then connect_app with "plotwise.api".",
+      }
+    `);
+    expect((await loadApp("plotwise.api")).isErr()).toBe(true);
+  });
+
+  it("says where the directory lists no such way", async () => {
+    await plotwise();
+    expect(await addWay("plotwise", "api")).toEqual({ kind: "not-listed" });
+  });
+
+  it("tests a way that wants nothing of the person", async () => {
+    await plotwise({
+      interfaces: [
+        { auth: "none", endpoint: MCP, format: "mcp", name: "Plotwise MCP" },
+      ],
+    });
+    await seedApp("plotwise", {
+      guide: "",
+      name: "Plotwise",
+      setup: {
+        auth: { kind: "bearer" },
+        service: "plotwise",
+        test: { path: "/me" },
+        type: "api",
+        url: API,
+      },
+    });
+    await addWay("plotwise", "tools");
+    expect(vi.mocked(runAppTest)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ slug: "plotwise.tools" }),
+    );
+  });
+});
+
 describe("catalogEntryLocalServer", () => {
   it("says nothing for a way in whose setup cannot be built", () => {
     const [entry] = getAppCatalog();
@@ -454,21 +739,6 @@ describe("adding a service from the person's own address of it", () => {
     expect(await manifestOf("sanity")).toMatchObject({
       url: "https://www.sanity.io/manage",
     });
-  });
-
-  it("offers the direct sign-in as its update, which still opens that address", async () => {
-    await setUpFromDirectory({ address, slug: "sanity", way: "site" });
-    const { manifest, slug } = (await loadApp("sanity"))._unsafeUnwrap();
-    const update = appUpdate({ manifest, slug });
-    expect(update?.manifest).toEqual({
-      auth: { kind: "oauth" },
-      home: STUDIO,
-      service: "sanity",
-      type: "mcp",
-      url: "https://mcp.sanity.io",
-    });
-    expect(update?.guide).toContain(STUDIO);
-    expect(appHomeFor(slug, update?.manifest ?? manifest)).toBe(STUDIO);
   });
 
   it("pins the connection to the same digest with that address or without, as builds that don't read it take it", () => {

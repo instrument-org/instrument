@@ -47,6 +47,7 @@ const KIND_BY_CODE = new Map<string, ProviderErrorKind>([
   ["invalid_image_format", "unsendable-content"], // OpenAI
   ["invalid_image_mode", "unsendable-content"], // OpenAI
   ["invalid_image_url", "unsendable-content"], // OpenAI
+  ["media_processing_failed", "unsendable-content"], // Anthropic, in `error.details`, for a PDF
   ["model_context_window_exceeded", "context-overflow"], // z.ai
   ["overloaded_error", "transient"], // Anthropic `error.type`
   ["permission_error", "auth"], // Anthropic `error.type`
@@ -193,6 +194,22 @@ const UNSENDABLE_CONTENT_PATTERNS = [
 ];
 
 /**
+ * A model that takes no images, as each server says it:
+ *
+ * - LM Studio: "Model does not support images. Please use a model that does."
+ * - llama.cpp, behind Jan and LocalAI: "image input is not supported"
+ * - Ollama: "this model is missing data required for image input"
+ * - OpenRouter: "No endpoints found that support image input"
+ * - DeepSeek: "unknown variant `image_url`, expected `text`"
+ * - OpenAI: "image_url is only supported by certain models"
+ * - Groq: "messages[1].content must be a string"
+ * - vLLM: "At most 0 image(s) may be provided in one request."
+ */
+const NO_IMAGE_INPUT_PATTERN =
+  // oxlint-disable-next-line studio/no-word-matching -- the model servers' own errors; none has a code for this, only a bare 400, 404 or 500
+  /model does not support images?\b(?!\/)|image input is not supported|missing data required for image input|no endpoints found that support image input|unknown variant `image_url`, expected `text`|image_url is only supported by certain models|content must be a string|at most 0 image\(s\)/i;
+
+/**
  * The `unsendable-content` codes that name one file the provider would not
  * take, as against a limit on the account
  * (`subscription_sharing_unsupported_capability`).
@@ -212,6 +229,7 @@ const ONE_FILE_CODES = new Set([
   "invalid_image_format",
   "invalid_image_mode",
   "invalid_image_url",
+  "media_processing_failed",
   "unsupported_image_media_type",
 ]);
 
@@ -331,6 +349,18 @@ export function providerErrorCodes(error: unknown): string[] {
     return structuredCodes(error.responseBody);
   }
   return readStreamedError(error)?.codes ?? [];
+}
+
+/**
+ * Whether a refusal says the model takes no images at all. Matched in the
+ * words alone, since the status differs by server: a 400, a 404 from
+ * OpenRouter, a 500 from llama.cpp.
+ */
+export function refusesImageInput(error: unknown) {
+  const evidence = APICallError.isInstance(error)
+    ? apiCallEvidence(error)
+    : readStreamedError(error);
+  return evidence !== undefined && NO_IMAGE_INPUT_PATTERN.test(evidence.text);
 }
 
 /**
@@ -459,10 +489,11 @@ function readStreamedError(error: unknown) {
  * Every field a provider might have put a code in, in the order they are worth
  * trusting. OpenAI uses `error.code`, Anthropic uses `error.type`, and the
  * top-level `type` is the last place left to look. Google names its status in
- * `error.status` and the specific reason in `error.details[].reason`; Azure
- * puts its own under `error.innererror.code`, OpenRouter its upstream's
- * under `error.metadata.error_type` or `error.error_type`, and Alibaba Model
- * Studio its own in a top-level `code`.
+ * `error.status` and the specific reason in `error.details[].reason`, as
+ * Anthropic sometimes does its own in `error.details.error_code`; Azure puts
+ * its own under `error.innererror.code`, OpenRouter its upstream's under
+ * `error.metadata.error_type` or `error.error_type`, and Alibaba Model Studio
+ * its own in a top-level `code`.
  */
 function structuredCodes(responseBody: string | undefined) {
   if (!responseBody) {
@@ -486,6 +517,7 @@ function structuredCodes(responseBody: string | undefined) {
     ...(Array.isArray(details)
       ? details.map((detail: unknown) => asString(property(detail, "reason")))
       : []),
+    asString(property(details, "error_code")),
     asString(property(property(error, "innererror"), "code")),
     asString(property(property(error, "metadata"), "error_type")),
     asString(property(error, "error_type")),

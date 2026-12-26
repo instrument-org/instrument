@@ -47,6 +47,8 @@ import { turnNoteFor } from "../lib/turn-note";
 import { DEFAULT_MAX_OUTPUT_TOKENS } from "../lib/llm-token-limits";
 import { mediaDigest } from "../lib/refused-media";
 import { SESSION_CONTEXT_VERSION } from "../lib/session-baseline";
+import { filesNamedIn } from "../lib/parse-files-block";
+import { workDir } from "../lib/work-dir";
 import { RelativePathSchema } from "../schemas/paths";
 import { type SessionMessage } from "../schemas/session/message";
 import { SessionMessagePart } from "../schemas/session/message-part";
@@ -164,8 +166,10 @@ describe("llmRequestLogic", () => {
     finishReason = "stop",
     getMessages = () => Promise.resolve(mockMessages),
     modelContextLength,
+    assumesImageInput,
     modelFeatures,
     modelProvider,
+    modelReasoning,
     onChunkReceived,
     provider = OUR_PROVIDER_CONFIG.type,
     providerMetadata,
@@ -177,9 +181,11 @@ describe("llmRequestLogic", () => {
     finishReason?: "length" | "stop";
     getMessages?: () => Promise<SessionMessage.ContextWithParts[]>;
     modelContextLength?: number;
+    assumesImageInput?: boolean;
     modelFeatures?: AIGatewayModel.ModelFeatures[];
     /** The connection the chat's model is on, where it differs from `provider`'s. */
     modelProvider?: AIProviderType;
+    modelReasoning?: AIGatewayModel.Reasoning;
     onChunkReceived?: () => void;
     provider?: AIProviderType;
     /** What the step's finish carries from the provider. */
@@ -226,10 +232,12 @@ describe("llmRequestLogic", () => {
       ...(modelContextLength !== undefined && {
         contextLength: modelContextLength,
       }),
+      assumesImageInput,
       features: modelFeatures,
       provider:
         modelProvider ??
         (provider === "anthropic" ? "anthropic" : OUR_PROVIDER_CONFIG.type),
+      reasoning: modelReasoning,
     });
 
     // A chat of this case's own: every case writes into the same session, and
@@ -1389,6 +1397,31 @@ describe("llmRequestLogic", () => {
     });
   });
 
+  it("keeps a model's thinking levels on its reply, without their descriptions", async () => {
+    const levels = {
+      defaultEffort: "medium",
+      efforts: ["low", "medium"],
+      enabledByDefault: true,
+      mandatory: false,
+    };
+    const { messages } = await createAndRunTestMachine({
+      chunks: [
+        { id: "1", type: "text-start" },
+        { delta: "Hello", id: "1", type: "text-delta" },
+        { id: "1", type: "text-end" },
+      ],
+      modelReasoning: {
+        ...levels,
+        descriptions: { low: "Quick answers", medium: "Balanced" },
+      },
+    });
+
+    const reply = messages.at(-1);
+    expect(
+      reply?.role === "assistant" && reply.metadata.aiGatewayModel?.reasoning,
+    ).toEqual(levels);
+  });
+
   // A reply is held in the turn's memory while it arrives and written as it
   // settles, so what these cases watch is the cadence a call's input is
   // parsed on, and what the turn's end writes of a reply that never settled.
@@ -2418,6 +2451,42 @@ describe("llmRequestLogic", () => {
     ).toEqual(["done Looking it up.", "done Found it."]);
   });
 
+  it("saves a picture the model draws and shows it where it was drawn, once", async () => {
+    const picture = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00]);
+    const drawn = {
+      data: { data: new Uint8Array(picture), type: "data" as const },
+      mediaType: "image/png",
+      type: "file" as const,
+    };
+    const testMachine = await createTestMachine({
+      chunks: [
+        { id: "t", type: "text-start" },
+        { delta: "Here it is.", id: "t", type: "text-delta" },
+        drawn,
+        drawn,
+        { delta: "Want it warmer?", id: "t", type: "text-delta" },
+        { id: "t", type: "text-end" },
+      ],
+    });
+    const { messages } = await runTestMachine(testMachine);
+
+    const said =
+      messages
+        .at(-1)
+        ?.parts.flatMap((part) =>
+          part.type === "text" ? [`${part.state} ${part.text}`] : [],
+        ) ?? [];
+    expect(said).toEqual([
+      "done Here it is.",
+      expect.stringMatching(/^done ```files\npictures\/\w{12}\.png\n```$/),
+      "done Want it warmer?",
+    ]);
+    const [saved = ""] = filesNamedIn((said[1] ?? "").replace("done ", ""));
+    expect(
+      await fs.readFile(path.join(workDir(testMachine.chatId), saved)),
+    ).toEqual(picture);
+  });
+
   it("refuses a Grok model's call to a tool that does not exist, rather than taking it for a search", async () => {
     const { messages } = await createAndRunTestMachine({
       chunks: [
@@ -2509,10 +2578,13 @@ describe("llmRequestLogic", () => {
      * result no accepted request carried yet.
      */
     async function seedReads({
+      callPrefix = "",
       chatId,
       images,
       modelId = "mock-model-id",
     }: {
+      /** Tells a second seeding's calls from the first's. */
+      callPrefix?: string;
       chatId: ChatId;
       images: string[];
       modelId?: string;
@@ -2581,7 +2653,7 @@ describe("llmRequestLogic", () => {
                 width: 64,
               },
               state: "output-available",
-              toolCallId: `${index + 1}`,
+              toolCallId: `${callPrefix}${index + 1}`,
               type: "tool-read_file",
             }),
           ],
@@ -2591,7 +2663,10 @@ describe("llmRequestLogic", () => {
     }
 
     /** A request per answer, refused where the answer is an error. */
-    async function chatAnswering(answers: (Error | "accept")[]) {
+    async function chatAnswering(
+      answers: (Error | "accept")[],
+      { assumesImageInput }: { assumesImageInput?: boolean } = {},
+    ) {
       const sent: string[] = [];
       const testMachine = await createTestMachine({
         beforeStream: (prompt) => {
@@ -2607,6 +2682,7 @@ describe("llmRequestLogic", () => {
           { delta: "Done.", id: "1", type: "text-delta" },
           { id: "1", type: "text-end" },
         ],
+        assumesImageInput,
         modelFeatures: ["inputImage", "inputText", "outputText", "tools"],
       });
       const step = async () => {
@@ -2641,17 +2717,47 @@ describe("llmRequestLogic", () => {
       for (const prompt of chat.sent.slice(1)) {
         expect(prompt).not.toContain(poisoned);
         expect(prompt).toContain(
-          "image/png omitted: the model's provider refused it",
+          "image/png omitted: the model's provider refused the request",
         );
       }
     });
 
-    it("blames only the image the request newly carried, and stops when refused again", async () => {
+    it("sends a refused image once more when it is read again", async () => {
+      const image = poisonedPng(64);
+      const chat = await chatAnswering([
+        claudeRefusal(),
+        "accept",
+        claudeRefusal(),
+        "accept",
+        "accept",
+      ]);
+      const { chatId } = chat.testMachine;
+      await seedReads({ chatId, images: [image] });
+      await chat.step();
+      await chat.step();
+
+      // Only the new read is sent: where it was refused it stays left out.
+      await seedReads({ callPrefix: "again-", chatId, images: [image] });
+      const refusedAgain = await chat.step();
+      expect(chat.sent[2]?.split(image)).toHaveLength(2);
+      expect(chat.sent[2]).toContain("image/png omitted");
+      expect(refusedAgain.metadata.refusedMedia).toEqual([digestOf(image)]);
+
+      for (const _ of [1, 2]) {
+        expect((await chat.step()).metadata.error).toBeUndefined();
+      }
+      for (const prompt of chat.sent.slice(3)) {
+        expect(prompt).not.toContain(image);
+      }
+    });
+
+    it("blames the image the request newly carried first, then the older ones", async () => {
       const older = poisonedPng(64);
       const newer = poisonedPng(65);
       const chat = await chatAnswering([
         claudeRefusal(),
         claudeRefusal(),
+        "accept",
         "accept",
       ]);
       await seedReads({
@@ -2662,18 +2768,92 @@ describe("llmRequestLogic", () => {
       const first = await chat.step();
       expect(first.metadata.refusedMedia).toEqual([digestOf(newer)]);
 
-      // The retry leaves out only the newer image, and its refusal names
-      // nothing new, so the turn stops.
+      // The retry leaves out only the newer image, so its refusal is of the
+      // older one: a model the chat moved to may refuse what the last took.
       const second = await chat.step();
       expect(chat.sent[1]).toContain(older);
       expect(chat.sent[1]).not.toContain(newer);
+      expect(second.metadata.refusedMedia).toEqual([digestOf(older)]);
+      expect(getErrorAction(second)).toEqual({ type: "retry" });
+
+      // Both stay out from there on, so refusals in a row come to an end.
+      for (const _ of [1, 2]) {
+        expect((await chat.step()).metadata.error).toBeUndefined();
+      }
+      for (const prompt of chat.sent.slice(2)) {
+        expect(prompt).not.toContain(older);
+        expect(prompt).not.toContain(newer);
+      }
+    });
+
+    it("stops when a refusal has no media left to blame", async () => {
+      const chat = await chatAnswering([claudeRefusal(), claudeRefusal()]);
+      await seedReads({
+        chatId: chat.testMachine.chatId,
+        images: [poisonedPng(64)],
+      });
+
+      await chat.step();
+      const second = await chat.step();
       expect(second.metadata.refusedMedia).toBeUndefined();
       expect(getErrorAction(second)).toEqual({ type: "stop" });
+    });
 
-      // The guess was never confirmed, so the next turn sends both again.
-      await chat.step();
-      expect(chat.sent[2]).toContain(older);
-      expect(chat.sent[2]).toContain(newer);
+    it("sends a model no more images once it says it takes none", async () => {
+      const [first, second, later] = [64, 65, 66].map(poisonedPng);
+      const chat = await chatAnswering([
+        // LM Studio's words.
+        new APICallError({
+          message:
+            "Model does not support images. Please use a model that does.",
+          requestBodyValues: {},
+          statusCode: 400,
+          url: "http://localhost:1234/v1/chat/completions",
+        }),
+        "accept",
+        "accept",
+      ]);
+      const { chatId } = chat.testMachine;
+      await seedReads({
+        chatId,
+        images: [first ?? "", second ?? ""],
+        modelId: "another-model-id",
+      });
+
+      const refusal = await chat.step();
+      expect(refusal.metadata.refusedMedia).toBeUndefined();
+      expect(getErrorAction(refusal)).toEqual({ type: "retry" });
+
+      // Not one of them goes again, one read since included.
+      expect((await chat.step()).metadata.error).toBeUndefined();
+      await seedReads({
+        callPrefix: "later-",
+        chatId,
+        images: [later ?? ""],
+      });
+      expect((await chat.step()).metadata.error).toBeUndefined();
+      for (const prompt of chat.sent.slice(1)) {
+        expect(prompt).not.toMatch(
+          new RegExp([first, second, later].join("|").replaceAll("+", "\\+")),
+        );
+        expect(prompt).toContain("your model lacks image input capability");
+      }
+    });
+
+    it("blames every image for a 400 nothing names from a model only taken to read them", async () => {
+      const images = [poisonedPng(64), poisonedPng(65)];
+      const chat = await chatAnswering([unnamedRefusal(), "accept"], {
+        assumesImageInput: true,
+      });
+      await seedReads({
+        chatId: chat.testMachine.chatId,
+        images,
+        modelId: "another-model-id",
+      });
+
+      const refusal = await chat.step();
+      expect(refusal.metadata.refusedMedia).toEqual(images.map(digestOf));
+      expect((await chat.step()).metadata.error).toBeUndefined();
     });
 
     it("blames nothing for a limit on the request's images as a whole", async () => {

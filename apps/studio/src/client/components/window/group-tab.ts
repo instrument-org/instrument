@@ -36,3 +36,13 @@ export const GroupTabContext = createContext<GroupTab | null>(null);
 export function useGroupTab(): GroupTab | null {
   return useContext(GroupTabContext);
 }
+
+/**
+ * Opens a new tab beside this one, making a split of its group: the browser's
+ * start page beside a chat or a task. None where the group is split already.
+ * Apart from `GroupTab`, which every screen reads and would draw again as a
+ * split opens or closes.
+ */
+export const NewTabBesideContext = createContext<(() => void) | undefined>(
+  undefined,
+);

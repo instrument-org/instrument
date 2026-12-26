@@ -466,6 +466,44 @@ describe("an API app signed in with Instrument's Microsoft client", () => {
     );
   });
 
+  it("reports a lapse it could not record", async () => {
+    const setUp = await setUpFromDirectory({ slug: "outlook" });
+    if (setUp.kind !== "set-up") {
+      throw new Error("Expected Outlook to be set up from the directory");
+    }
+    const config = getWorkspaceConfig();
+    const captureException = vi.fn();
+    const refused = new Error("the disk is full");
+    setWorkspaceConfig({
+      ...config,
+      apps: {
+        ...config.apps,
+        connections: {
+          ...config.apps.connections,
+          set: (slug, connection) =>
+            connection.ended === "expired"
+              ? Promise.reject(refused)
+              : config.apps.connections.set(slug, connection),
+        },
+      },
+      captureException,
+    });
+    (
+      await beginMcpOAuth({
+        lapseMs: 0,
+        redirectUrl: LOOPBACK,
+        relayRedirectUrl,
+        relayTokenUrl,
+        slug: setUp.slug,
+        store,
+      })
+    )._unsafeUnwrap();
+    await vi.waitFor(() => {
+      expect(captureException).toHaveBeenCalledWith(refused);
+    });
+    setWorkspaceConfig(config);
+  });
+
   it("lapses a sign-in nobody finishes, and tells the chat the web is next", async () => {
     const heard: { name: string; slug: string }[] = [];
     const stop = publisher.subscribe("app.event", (event) => {

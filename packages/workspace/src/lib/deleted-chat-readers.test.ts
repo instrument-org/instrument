@@ -576,7 +576,6 @@ describe("a deleted chat", () => {
           },
         ]).then(({ undone }) => undone),
     ],
-    ["chat/children", ({ id }) => listChildTasks(id)],
     ["chat/children (role)", ({ id, session }) => sessionRole(id, session)],
     ["chat/left-open", ({ id }) => leftOpenOf(id)],
     ["chat/tab-cap", ({ id }) => closeTabsOverCap(id)],
@@ -607,10 +606,6 @@ describe("a deleted chat", () => {
         ).then(({ stdout }) => stdout),
     ],
     [
-      "rpc/routes/chat",
-      ({ id }) => call(chatRoutes.state, { id }, { context }),
-    ],
-    [
       "rpc/routes/chat/export",
       ({ id }) => call(chatRoutes.markdown, { id }, { context }),
     ],
@@ -628,8 +623,8 @@ describe("a deleted chat", () => {
     expect(answers[0]).not.toBe(answers[2]);
   });
 
-  it("has its conversation read by a tab on it", async () => {
-    const { id, session } = deleted;
+  it("has its conversation, tasks and state read by a tab on it", async () => {
+    const { id, session, task } = deleted;
 
     const messages = await call(
       messageRoutes.list,
@@ -641,6 +636,10 @@ describe("a deleted chat", () => {
       "user",
       "assistant",
     ]);
+    expect((await listChildTasks(id)).map((each) => each.id)).toEqual([task]);
+    await expect(
+      call(chatRoutes.state, { id }, { context }),
+    ).resolves.toMatchObject({ ratedReplies: {} });
   });
 
   /** The names and bytes of all a chat has: its records and its work folder. */

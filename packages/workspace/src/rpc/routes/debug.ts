@@ -7,7 +7,7 @@ import { lastLoadedSkillDir } from "../../lib/loaded-skill";
 import { StoreId } from "../../schemas/store-id";
 import { ChatIdSchema } from "../../schemas/chat-id";
 import { base } from "../base";
-import { resolveChat } from "../../lib/record-folders";
+import { chatDir, resolveChat } from "../../lib/record-folders";
 
 /**
  * Per stream, so one runaway command cannot pin the message port. Generous
@@ -72,6 +72,8 @@ const runBash = base
     }),
   )
   .handler(async ({ input, signal }) => {
+    // Throws for a chat that is deleted, which runs nothing.
+    chatDir(input.chatId);
     // A chat's own shell, with the commands the chat runs, for the chat's
     // agent; a task's otherwise, the way the bash tool builds it.
     const chatId = resolveChat(input.chatId);

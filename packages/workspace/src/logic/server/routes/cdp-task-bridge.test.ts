@@ -121,6 +121,7 @@ vi.mock("../../../lib/chat-record", () => ({
 vi.mock("../../../lib/record-folders", () => ({
   chatDir: (id: string) => `/tmp/chats/${id}`,
   deletedChats: () => [],
+  recordsDir: (id: string) => `/tmp/chats/${id}`,
   resolveChat: (id: string) => id,
 }));
 vi.mock("../../../lib/chat/tab-cap", () => ({

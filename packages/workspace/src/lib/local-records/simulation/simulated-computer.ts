@@ -5,7 +5,11 @@ import { vi } from "vitest";
 
 import { type ChatId, ChatIdSchema } from "../../../schemas/chat-id";
 import { type StoreId } from "../../../schemas/store-id";
+import { judgeChat, judgeChatNow } from "../../chat-deletion";
+import { createWriteQueue } from "../../create-write-queue";
+import { NO_PURGES } from "../../purged-chats";
 import { RecordArrivals } from "../../records/arrivals";
+import { putBackKeptByUnarchive } from "../../records/put-back-kept-by-unarchive";
 import { ChatRecords } from "../../records/chat-records";
 import { type DeviceId } from "../../records/device-id";
 import { settingsFileName } from "../../records/file-names";
@@ -49,9 +53,13 @@ const SESSION = sessionId(1);
  * shares. All of it is the app's own code but the parts named here:
  *
  * - The Trash is a folder, `trash/`.
- * - `trashChat` and `putBackChat` are only the steps of theirs that move the
- *   records (`chat-trash.ts`), and what the app does around them to the chat's
+ * - `trashChat` and `putBackChat`, which a computer on a build that deletes by
+ *   the Trash runs, are only the steps of theirs that move the records
+ *   (`chat-trash.ts`), and what the app does around them to the chat's
  *   records, since the rest stops agents and tabs a round has none of.
+ * - `delete-chat.ts` and the chat index's part in it are written out again
+ *   below in a few lines each, over this computer's records, since the app's
+ *   own keep one workspace's for the whole process.
  */
 export class SimulatedComputer {
   /** Files in the workspace folder whose contents are only in the cloud here. */
@@ -66,6 +74,10 @@ export class SimulatedComputer {
   #client: CopierClient | undefined;
   readonly #clockMs: () => number;
   #copier: SimulatedProcess;
+  /** The chats the app has judged deleted. */
+  readonly #deleted = new Set<ChatId>();
+  /** One delete, put back or arrival of a chat at a time, as `delete-chat.ts` has them. */
+  #inTurn = createWriteQueue();
   /** Closes `workspace.db`. */
   readonly #closeDatabase: () => void;
   /** `workspace.db`, in memory, so open from one copier to the next. */
@@ -76,7 +88,12 @@ export class SimulatedComputer {
   readonly #machineDir: string;
   #main: SimulatedProcess;
   readonly #onError: (error: unknown) => void;
+  readonly #onStopping: (chat: ChatId) => () => void;
   #records: ChatRecords | undefined;
+  /** The chats with a turn under way in the app. */
+  #running = new Set<ChatId>();
+  /** Whether this computer's build deletes a chat by moving it to the Trash, and knows no other way. */
+  readonly usesTrash: boolean;
 
   constructor({
     clockMs,
@@ -86,6 +103,8 @@ export class SimulatedComputer {
     machineDir,
     name,
     onError,
+    onStopping,
+    usesTrash,
   }: {
     /** This computer's clock, which can be off. */
     clockMs: () => number;
@@ -97,6 +116,9 @@ export class SimulatedComputer {
     name: string;
     /** Told what the chats' records report. */
     onError: (error: unknown) => void;
+    /** Told as a delete begins to stop the chat's turn, answering what to call once that is written. */
+    onStopping: (chat: ChatId) => () => void;
+    usesTrash: boolean;
   }) {
     this.name = name;
     this.device = device;
@@ -107,6 +129,8 @@ export class SimulatedComputer {
     this.#folderDir = folderDir;
     this.#machineDir = machineDir;
     this.#onError = onError;
+    this.#onStopping = onStopping;
+    this.usesTrash = usesTrash;
     this.#main = newProcess();
     this.#copier = newProcess();
     for (const dir of [
@@ -134,9 +158,29 @@ export class SimulatedComputer {
     return path.join(this.layout.chatsDir, chat);
   }
 
-  /** Whether the app lists the chat. */
+  /** Whether the chat's records are here. */
   has(chat: ChatId): boolean {
     return fs.existsSync(this.chatDir(chat));
+  }
+
+  /** Whether the app lists the chat: its session has begun, and it is not deleted. */
+  lists(chat: ChatId): boolean {
+    return (
+      this.has(chat) &&
+      !this.#deleted.has(chat) &&
+      fs
+        .readdirSync(this.chatDir(chat))
+        .some(
+          (name) =>
+            name.startsWith(SESSION) &&
+            recordsIn(path.join(this.chatDir(chat), name))[0]?.t === "session",
+        )
+    );
+  }
+
+  /** Whether the app has the chat among the deleted ones, to put back. */
+  hasDeleted(chat: ChatId): boolean {
+    return this.has(chat) && this.#deleted.has(chat);
   }
 
   isInTrash(chat: ChatId): boolean {
@@ -220,6 +264,7 @@ export class SimulatedComputer {
         ({ role }) => role === "user",
       )?.id;
       if (message) {
+        this.#running.add(chat);
         await records.turnBegan(chat, SESSION, { after: message });
       }
     });
@@ -239,6 +284,7 @@ export class SimulatedComputer {
         assistantMessage(SESSION, messageId(reply), at, { finishedAt: at }),
       );
       await records.turnEnded(chat, SESSION, how);
+      this.#running.delete(chat);
     });
   }
 
@@ -264,6 +310,24 @@ export class SimulatedComputer {
       shown = titleIn(await records.read(chat));
     });
     return shown;
+  }
+
+  /** Archives the chat, or unarchives one shown as archived, and answers whether the app shows it so. */
+  async archive(chat: ChatId, isArchived: boolean): Promise<boolean> {
+    let shown = isArchived;
+    await this.#inApp(async (records) => {
+      if (isArchived && !this.usesTrash) {
+        await putBackKeptByUnarchive(records, chat, SESSION);
+      }
+      await records.setting(chat, SESSION, {
+        field: "archived",
+        value: isArchived,
+      });
+      shown =
+        (await records.read(chat)).chat.sessions[0]?.settings.archived?.value ??
+        false;
+    });
+    return this.usesTrash || shown === isArchived;
   }
 
   /** The chat as the app shows it, which holds it open. */
@@ -299,6 +363,127 @@ export class SimulatedComputer {
   /** Has the copier do all it has waiting, sending what this computer wrote. */
   async send(): Promise<void> {
     await runAs(this.#main, () => this.#client?.settled());
+  }
+
+  /** Deletes the chats by a mark each, as `deleteChat` does, one after another as with a project. */
+  async delete(
+    chats: readonly ChatId[],
+    onDeleting: (chat: ChatId) => (isDone: boolean) => void,
+  ): Promise<void> {
+    for (const chat of chats) {
+      const landed = onDeleting(chat);
+      const isDone = await this.#inApp((records) =>
+        this.#inTurn(chat, async () => {
+          await this.#stopTurn(records, chat);
+          const failed = await failureOf(records.deleted(chat, SESSION));
+          await this.#hideIfDeleted(records, chat);
+          if (failed) {
+            throw failed;
+          }
+        }),
+      );
+      landed(isDone);
+    }
+  }
+
+  /** Puts the deleted chats back, as `putBackDeletedChat` does. */
+  async putBackDeleted(
+    chats: readonly ChatId[],
+    onPutBack: (chat: ChatId, isDone: boolean) => void,
+  ): Promise<void> {
+    for (const chat of chats) {
+      const isDone = await this.#inApp((records) =>
+        this.#inTurn(chat, async () => {
+          const failed = await failureOf(records.putBack(chat, SESSION));
+          await this.#judge(chat);
+          if (failed) {
+            throw failed;
+          }
+        }),
+      );
+      onPutBack(chat, isDone);
+    }
+  }
+
+  /** `takeDeletion` in `delete-chat.ts`. */
+  #takeDeletion(records: ChatRecords, chat: ChatId): Promise<unknown> {
+    return this.#inTurn(chat, async () => {
+      if (this.#deleted.has(chat)) {
+        return this.#judge(chat);
+      }
+      await records.landed(chat);
+      if (await this.#isDeletedInFiles(chat)) {
+        await this.#stopTurn(records, chat);
+        await this.#hideIfDeleted(records, chat);
+      }
+      return undefined;
+    });
+  }
+
+  /** `hideIfDeleted` in `delete-chat.ts`. */
+  async #hideIfDeleted(records: ChatRecords, chat: ChatId): Promise<void> {
+    await records.landed(chat);
+    if (await this.#judge(chat)) {
+      await records.close(chat);
+      await this.#judge(chat);
+    }
+  }
+
+  /** Judges the chat from its files and keeps the answer, as the index does. */
+  async #judge(chat: ChatId): Promise<boolean> {
+    const isDeleted = await this.#isDeletedInFiles(chat);
+    if (isDeleted) {
+      this.#deleted.add(chat);
+    } else {
+      this.#deleted.delete(chat);
+    }
+    return isDeleted;
+  }
+
+  async #isDeletedInFiles(chat: ChatId): Promise<boolean> {
+    return typeof (await judgeChat(this.#judged(chat))) === "number";
+  }
+
+  #judged(chat: ChatId): Parameters<typeof judgeChat>[0] {
+    return {
+      chat,
+      dir: this.chatDir(chat),
+      purges: NO_PURGES,
+      session: SESSION,
+    };
+  }
+
+  /** What `withChatStopped` leaves in the records of a chat with a turn under way. */
+  async #stopTurn(records: ChatRecords, chat: ChatId): Promise<void> {
+    if (this.#running.has(chat)) {
+      const stopped = this.#onStopping(chat);
+      await records.turnEnded(chat, SESSION, "stopped");
+      this.#running.delete(chat);
+      stopped();
+    }
+  }
+
+  /** Judges every chat here as the app starts, before it lists any, as the index does (`loadChatIndex`). */
+  #judgeAll(): void {
+    for (const name of fs.readdirSync(this.layout.chatsDir)) {
+      const { data: chat } = ChatIdSchema.safeParse(name);
+      if (chat && typeof judgeChatNow(this.#judged(chat)) === "number") {
+        this.#deleted.add(chat);
+      } else if (chat) {
+        this.#deleted.delete(chat);
+      }
+    }
+  }
+
+  /** `finishDeletes` in `delete-chat.ts`. */
+  async #finishDeletes(records: ChatRecords): Promise<void> {
+    for (const chat of this.#deleted) {
+      await this.#inTurn(chat, async () => {
+        if (this.#deleted.has(chat)) {
+          await records.finishDelete(chat, SESSION);
+        }
+      });
+    }
   }
 
   /** Deletes the chat, as `trashChat` moves its records. */
@@ -435,6 +620,8 @@ export class SimulatedComputer {
   #launch(): void {
     const main = newProcess();
     this.#main = main;
+    this.#inTurn = createWriteQueue();
+    this.#running = new Set();
     this.launches++;
     runAs(main, () => {
       const records = new ChatRecords({
@@ -455,10 +642,18 @@ export class SimulatedComputer {
       const arrivals = new RecordArrivals({
         chatsDir: this.layout.chatsDir,
         device: this.device,
-        onArrival: async ({ chat }) => {
-          await records.catchUp(ChatIdSchema.parse(chat));
+        onArrival: async ({ chat: name }) => {
+          const chat = ChatIdSchema.parse(name);
+          await records.catchUp(chat);
+          if (!this.usesTrash) {
+            await this.#takeDeletion(records, chat);
+          }
         },
-        onGone: (chat) => records.close(ChatIdSchema.parse(chat)),
+        onGone: (name) => {
+          const chat = ChatIdSchema.parse(name);
+          this.#deleted.delete(chat);
+          return records.close(chat);
+        },
         watch: false,
       });
       client.onChatFiles((files) => {
@@ -466,6 +661,11 @@ export class SimulatedComputer {
       });
       client.start();
       void arrivals.start();
+      if (!this.usesTrash) {
+        this.#judgeAll();
+        // Refused as the app quits, and done at the next launch.
+        this.#finishDeletes(records).catch(() => undefined);
+      }
       this.#records = records;
       this.#client = client;
       this.#arrivals = arrivals;
@@ -547,6 +747,15 @@ function newProcess(): SimulatedProcess {
   return { alive: true, openFiles: new Set() };
 }
 
+async function failureOf(writing: Promise<void>): Promise<Error | undefined> {
+  try {
+    await writing;
+    return undefined;
+  } catch (error) {
+    return error instanceof Error ? error : new Error(String(error));
+  }
+}
+
 function titleIn(read: Awaited<ReturnType<ChatRecords["read"]>>) {
   return read.chat.sessions[0]?.settings.title?.value.text;
 }
@@ -561,10 +770,19 @@ export function seqsIn(file: string): number[] {
   return recordsIn(file).map(({ seq }) => seq);
 }
 
+/** The few fields of a record a round looks at. */
+export interface RoundRecord {
+  archived?: { at: string; wrote: boolean };
+  at?: string;
+  field?: string;
+  message?: { id: string; role: string };
+  seq: number;
+  t?: string;
+  value?: boolean | { text?: string };
+}
+
 /** Each record of a file, the lines a crash cut short left out. */
-export function recordsIn(
-  file: string,
-): { message?: { id: string }; seq: number; value?: { text?: string } }[] {
+export function recordsIn(file: string): RoundRecord[] {
   if (!fs.existsSync(file)) {
     return [];
   }
@@ -573,8 +791,8 @@ export function recordsIn(
     .split("\n")
     .flatMap((line) => {
       try {
-        // `as`: the few fields a round looks at.
-        return [JSON.parse(line) as { seq: number }];
+        // `as`: a line the app wrote.
+        return [JSON.parse(line) as RoundRecord];
       } catch {
         return [];
       }

@@ -69,7 +69,6 @@ export function OtherComputersRows({
             >
               <GroupRowLines
                 chatTitles={shell.chatTitles}
-                isOnScreen={false}
                 name={group.name}
                 sides={sides}
               />

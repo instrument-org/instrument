@@ -1,4 +1,3 @@
-import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
 import { hasReplyWaitingAtom } from "@/client/drafts/store";
 import { chatHref } from "@/shared/window/window-href";
 import { FileOpenContext } from "@/client/components/file-open-context";
@@ -18,7 +17,6 @@ import {
 import { PlaceItems } from "./place-items";
 import { DraftWord } from "./draft-word";
 import { withoutPathQuotes } from "@/client/lib/path-text";
-import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { formatAbsoluteTime } from "@/client/lib/relative-time";
 import { cn } from "@/client/lib/utils";
 import { type ChatId } from "@instrument-org/workspace/client";
@@ -27,7 +25,6 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/PencilSimple";
 import { StarIcon } from "@phosphor-icons/react/Star";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
 import { TrashIcon } from "@phosphor-icons/react/Trash";
-import { WarningCircleIcon } from "@phosphor-icons/react/WarningCircle";
 import { bookmarkedChatsAtom } from "@/client/bookmarks/store";
 import { useAtomValue } from "jotai";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -44,7 +41,7 @@ import { ChatCopyMenu } from "./chat-copy-menu";
 import { ChatMessageCount } from "./chat-message-count";
 import { chatMenuGroups } from "./chat-actions";
 import { type RowDensity } from "./chat-list-view";
-import { ChatMarkDot, chatStateIcon, isAtWork } from "./chat-mark";
+import { ChatMark } from "./chat-mark";
 import { ChatTitleField } from "./chat-title";
 import { useContentDrag } from "./drag/content-drag";
 import {
@@ -76,8 +73,8 @@ const PICKER_LEAVE_MS = 250;
  * One chat in the inbox, and the door into it: a click anywhere on it
  * opens the chat beside the list (a chat is never a tab, so no gesture
  * asks for one), a right click raises its menu, and the keyboard opens it
- * with Enter. The title in semibold while there is something unseen in it,
- * which is the only mark unread wears,
+ * with Enter. The chat's mark leads the title (`ChatMark`), which is in
+ * semibold while there is something unseen in it, as the mark's dot shows,
  * the word Draft after it in red while a reply waits unsent in the
  * chat, the way mail marks a conversation with a draft in it,
  * the project it is filed under as a pill in the row's corner, the agent's
@@ -88,8 +85,8 @@ const PICKER_LEAVE_MS = 250;
  * the apps and sites as marks beside them, fading out at the row's edge,
  * with the time in the row's bottom corner. A chat kept as a bookmark wears
  * a filled star past its project. Where the chat
- * stands is said by the latest line alone: shimmering while it works, behind
- * the asking bubble while it waits on the user. No avatar,
+ * stands is said by its mark, and in words by the latest line, shimmering
+ * while it works. No avatar,
  * no name: every row here is the user's. The marks, the tag
  * control that stands in front of the title while the pointer is on the
  * row, and the actions that stand over the corner then (putting the chat
@@ -107,7 +104,6 @@ export function ChatRow({
   isOpen,
   isPlain = false,
   isProjectShown = true,
-  mark,
   now,
   onDelete,
   onNewProject,
@@ -135,11 +131,6 @@ export function ChatRow({
   isPlain?: boolean;
   /** Whether the row names the project the chat is filed under: not in the list of that project, which already says it. */
   isProjectShown?: boolean;
-  /**
-   * The chat's mark ahead of its title, which wears the row's dot
-   * (`ChatMarkIcon`) in place of the gutter's.
-   */
-  mark?: ReactNode;
   /** The moment the row's time is read against. */
   now: Date;
   /**
@@ -234,9 +225,6 @@ export function ChatRow({
   // control in the corner's bar.
   const shownProject = isProjectShown ? filed : undefined;
   const projectWords = shownProject && <ProjectWords project={shownProject} />;
-  // A one-line row with no mark has no line to say the chat is at work, so
-  // its title shimmers, as a one-line group row's does.
-  const isTitleAtWork = density === "one" && !mark && isAtWork(chat);
   // The title takes only its own width, so the draft's word stands right
   // after it and keeps its place as the title truncates before it.
   const title = rename.isEditing ? (
@@ -261,11 +249,7 @@ export function ChatRow({
         className={cn(
           "min-w-0 truncate text-[13px] leading-5 tracking-[-0.005em]",
           isUnseen ? "font-semibold" : "font-medium",
-          isTitleAtWork
-            ? "shiny-text [--shimmer-base:var(--muted-foreground)]"
-            : isUnseen
-              ? "text-foreground"
-              : "text-foreground/85",
+          isUnseen ? "text-foreground" : "text-foreground/85",
           titleArrival.className,
         )}
         onAnimationEnd={titleArrival.onAnimationEnd}
@@ -274,14 +258,8 @@ export function ChatRow({
           ranges={wordRanges(chat.title, search)}
           text={chat.title}
         />
-        {isTitleAtWork && <ShimmerSweep text={chat.title} />}
       </span>
       {hasDraft && <DraftWord />}
-      {/* A one-line row has no line for the question or the stop, and here
-        no mark. */}
-      {density === "one" &&
-        !mark &&
-        chatStateIcon(chat, "size-3.5 shrink-0 text-foreground/80")}
     </>
   );
   // When the user last messaged the chat, which the list is ordered by, at
@@ -370,9 +348,9 @@ export function ChatRow({
                 isPlain ? "gap-2" : "gap-1.5",
               )}
             >
-              {mark && (
-                <span className="flex shrink-0 text-foreground/65">{mark}</span>
-              )}
+              <span className="grid w-4 shrink-0 place-items-center text-foreground/65">
+                <ChatMark chat={chat} />
+              </span>
               {title}
               {/* At one line the project stands just before the time, so
                   every title starts at the same edge. */}
@@ -462,7 +440,6 @@ export function ChatRow({
               </div>
             )}
           </div>
-          {!mark && <RowDot chat={chat} />}
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent
@@ -521,22 +498,6 @@ function isBusy(chat: Chat) {
     chat.status === "limited" ||
     chat.status === "waiting" ||
     chat.status === "working"
-  );
-}
-
-/**
- * The dot in the row's gutter: green while the chat has something not yet
- * seen. It springs in as the chat turns unread.
- */
-function RowDot({ chat }: { chat: Chat }) {
-  const { dotRef } = useDotArrival(chat.unread);
-  if (!chat.unread) {
-    return null;
-  }
-  return (
-    <span className="absolute top-4.5 left-1.5 flex size-1.5">
-      <ChatMarkDot className="static size-1.5" ref={dotRef} />
-    </span>
   );
 }
 
@@ -681,11 +642,12 @@ function HoldsInChat({
 
 /**
  * The agent's latest line: the step while it works, in brand; that its turn
- * stopped on an error, behind a red warning glyph, or short of one, in muted;
- * the question while it waits, behind the asking bubble, both in gray; and
- * otherwise, a chat the user stopped included, the last reply's first words,
- * in muted. Nothing when an idle or stopped chat has said nothing yet. One
- * line that truncates, rolling on to each new line as the transcript's do.
+ * stopped on an error, in red, or short of one, in muted; the question while
+ * it waits, in gray; and otherwise, a chat the user stopped included, the last
+ * reply's first words, in muted. Nothing when an idle or stopped chat has said
+ * nothing yet. Words alone, since the chat's mark already has the state's
+ * badge. One line that truncates, rolling on to each new line as the
+ * transcript's do.
  */
 export function Peek({
   chat,
@@ -722,30 +684,21 @@ export function Peek({
           <WorkingPeek chat={chat} />
         ) : isFailed ? (
           // The turn never got its reply out, which nothing else on the row
-          // would say: the latest line is whatever came before it.
-          <>
-            <WarningCircleIcon
-              className="size-3.5 shrink-0 text-error-700 dark:text-error-300"
-              weight="bold"
-            />
-            <span className="min-w-0 truncate text-error-700 dark:text-error-300">
-              Stopped on an error
-            </span>
-          </>
+          // would put in words: the latest line is whatever came before it.
+          <span className="min-w-0 truncate text-error-700 dark:text-error-300">
+            Stopped on an error
+          </span>
         ) : isStoppedShort ? (
           <span className="min-w-0 truncate text-muted-foreground">
             {stoppedForText(chat)}
           </span>
         ) : isWaiting ? (
-          <>
-            <ChatAskIcon className="size-3.5 shrink-0 text-foreground/80" />
-            <span className="min-w-0 truncate text-foreground/80">
-              <Marked
-                search={search}
-                text={chat.latest?.text || "Waiting on you"}
-              />
-            </span>
-          </>
+          <span className="min-w-0 truncate text-foreground/80">
+            <Marked
+              search={search}
+              text={chat.latest?.text || "Waiting on you"}
+            />
+          </span>
         ) : (
           <span className="min-w-0 truncate text-muted-foreground">
             <Marked

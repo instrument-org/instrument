@@ -212,8 +212,8 @@ export function WellHead({
           type="button"
         >
           <WellName count={count} isFolded={isFolded} project={project} />
-          {/* The asking bubble a waiting chat's tab and row wear, in the
-              amber of a tab's waiting glint. */}
+          {/* The asking bubble a page waiting on the person has on its tab, in
+              the amber of that tab's glint. */}
           {isFolded && isWaiting && (
             <span
               aria-label="Waiting on you"

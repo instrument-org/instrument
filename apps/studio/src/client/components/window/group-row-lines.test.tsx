@@ -49,7 +49,6 @@ function renderRow(tabs: readonly [WindowTab, ...WindowTab[]]) {
     >
       <GroupRowLines
         chatTitles={new Map()}
-        isOnScreen={false}
         name="Make a page"
         sides={[{ tabs, up: tabs[0] }]}
       />
@@ -110,11 +109,7 @@ describe("another computer's row", () => {
     }
     renderWithProviders(
       <RowSourcesContext value={{ chats: [], drafts: [] }}>
-        <GroupRowLines
-          chatTitles={new Map()}
-          isOnScreen={false}
-          sides={sides}
-        />
+        <GroupRowLines chatTitles={new Map()} sides={sides} />
       </RowSourcesContext>,
     );
     expect(screen.getByText("Garden plans")).toBeTruthy();
@@ -150,23 +145,19 @@ describe("a chat's row", () => {
     ["failed", true],
     ["limited", true],
     ["idle", false],
-  ] as const)(
-    "of a %s chat wears the stopped bubble: %s",
-    (status, stopped) => {
-      renderWithProviders(
-        <RowSourcesContext value={{ chats: [chat(status)], drafts: [] }}>
-          <GroupRowLines
-            chatTitles={new Map()}
-            isOnScreen={false}
-            sides={[{ tabs: [tab], up: tab }]}
-          />
-        </RowSourcesContext>,
-      );
-      expect(document.querySelector("[data-chat-stopped]") !== null).toBe(
-        stopped,
-      );
-    },
-  );
+  ] as const)("of a %s chat has the stopped badge: %s", (status, stopped) => {
+    renderWithProviders(
+      <RowSourcesContext value={{ chats: [chat(status)], drafts: [] }}>
+        <GroupRowLines
+          chatTitles={new Map()}
+          sides={[{ tabs: [tab], up: tab }]}
+        />
+      </RowSourcesContext>,
+    );
+    expect(document.querySelector('[data-chat-badge="stopped"]') !== null).toBe(
+      stopped,
+    );
+  });
 });
 
 describe("a group of two chats", () => {
@@ -197,46 +188,92 @@ describe("a group of two chats", () => {
   });
   const atWork = { status: "working", working: true } as const;
 
+  const lead = "lead";
+  const other = "other";
+
   it.each<
-    [string, Partial<Chat>, Partial<Chat>, { dots: number; spinners: number }]
+    [
+      string,
+      Partial<Chat>,
+      Partial<Chat>,
+      { badges: string[]; dots: string[]; spinners: string[] },
+    ]
   >([
-    ["the other at work", {}, atWork, { dots: 0, spinners: 1 }],
-    ["the other unread", {}, { unread: true }, { dots: 1, spinners: 0 }],
+    [
+      "the other at work",
+      {},
+      atWork,
+      { badges: [], dots: [], spinners: [lead] },
+    ],
+    [
+      "the other unread",
+      {},
+      { unread: true },
+      { badges: [], dots: [other], spinners: [] },
+    ],
     [
       "the other at work and unread",
       {},
       { ...atWork, unread: true },
-      { dots: 1, spinners: 1 },
+      { badges: [], dots: [other], spinners: [lead] },
     ],
     [
       "the other asking",
       {},
       { status: "waiting", working: true },
-      { dots: 0, spinners: 0 },
+      { badges: [other], dots: [], spinners: [] },
     ],
-    ["the lead at work", atWork, {}, { dots: 0, spinners: 1 }],
-    ["both at work", atWork, atWork, { dots: 0, spinners: 1 }],
+    [
+      "the lead at work",
+      atWork,
+      {},
+      { badges: [], dots: [], spinners: [lead] },
+    ],
+    [
+      "both at work",
+      atWork,
+      atWork,
+      { badges: [], dots: [], spinners: [lead] },
+    ],
+    [
+      "the lead asking and unread, the other at work",
+      { status: "waiting", unread: true },
+      atWork,
+      { badges: [lead], dots: [lead], spinners: [other] },
+    ],
+    [
+      "the lead stopped, the other at work",
+      { status: "failed" },
+      atWork,
+      { badges: [lead], dots: [], spinners: [other] },
+    ],
   ])(
-    "with %s: the dot is for unread alone, and one spinner stands for work",
-    (_, lead, other, expected) => {
+    "with %s: one spinner stands for work and never covers the lead's badge",
+    (_, leadState, otherState, expected) => {
       const tabs = [tabOf(leadId, 1), tabOf(otherId, 2)] as const;
       renderWithProviders(
         <RowSourcesContext
           value={{
-            chats: [chat(leadId, lead), chat(otherId, other)],
+            chats: [chat(leadId, leadState), chat(otherId, otherState)],
             drafts: [],
           }}
         >
           <GroupRowLines
             chatTitles={new Map()}
-            isOnScreen={false}
             sides={[{ tabs, up: tabs[0] }]}
           />
         </RowSourcesContext>,
       );
+      // Which line's mark has it: the lead's is on the first, the other's on the second.
+      const lines = [...document.querySelectorAll("[data-row-half] > div")];
+      const marksWith = (selector: string) =>
+        [lead, other].filter((_name, index) =>
+          lines[index]?.querySelector(selector),
+        );
       expect({
-        dots: document.querySelectorAll('[data-chat-mark="unread"]').length,
-        spinners: document.querySelectorAll("[data-chat-working]").length,
+        badges: marksWith("[data-chat-badge]"),
+        dots: marksWith('[data-chat-mark="unread"]'),
+        spinners: marksWith("[data-chat-working]"),
       }).toEqual(expected);
     },
   );
@@ -271,13 +308,7 @@ describe("the time under a chat's icon", () => {
     working: false,
     ...state,
   });
-  const timeIn = (
-    lead: Partial<Chat>,
-    {
-      isOnScreen = false,
-      other,
-    }: { isOnScreen?: boolean; other?: Partial<Chat> } = {},
-  ) => {
+  const timeIn = (lead: Partial<Chat>, other?: Partial<Chat>) => {
     const tabs: [WindowTab, ...WindowTab[]] = [
       tabOf(leadId),
       ...(other ? [tabOf(otherId)] : []),
@@ -291,7 +322,6 @@ describe("the time under a chat's icon", () => {
       >
         <GroupRowLines
           chatTitles={new Map()}
-          isOnScreen={isOnScreen}
           isTimeShown
           sides={[{ tabs, up: tabs[0] }]}
         />
@@ -329,18 +359,15 @@ describe("the time under a chat's icon", () => {
     expect(timeIn({ status: "waiting", statusSince: ago(0.5) })).toBeNull();
   });
 
-  it("is left out of a reply already read, or on screen", () => {
+  it("is left out of a reply already read", () => {
     expect(timeIn({ statusSince: ago(14) })).toBeNull();
-    expect(
-      timeIn({ statusSince: ago(14), unread: true }, { isOnScreen: true }),
-    ).toBeNull();
   });
 
   it("is left out under a spinner another chat of the group turns", () => {
     expect(
       timeIn(
-        { status: "failed", statusSince: ago(14) },
-        { other: { status: "working", statusSince: ago(3), working: true } },
+        { statusSince: ago(14), unread: true },
+        { status: "working", statusSince: ago(3), working: true },
       ),
     ).toBeNull();
   });

@@ -1436,7 +1436,6 @@ export function GroupRow({
       }
       held={held}
       isCloseShown={isCloseShown}
-      isOnScreen={isUp}
       isTimeShown={isTimeShown}
       name={name}
       nameField={

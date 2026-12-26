@@ -1,37 +1,9 @@
-import { ChatAskIcon } from "@/client/components/icons/chat-ask-icon";
-import { ChatStoppedIcon } from "@/client/components/icons/chat-stopped-icon";
 import { Spinner } from "@/client/components/ui/spinner";
 import { type Chat } from "@/client/components/window/chats";
 import { useDotArrival } from "@/client/hooks/use-dot-arrival";
 import { cn } from "@/client/lib/utils";
-import { type ReactNode, type Ref } from "react";
 
-/**
- * The green dot on a chat's icon while the chat has something not yet seen,
- * and only then: work is a spinner in the icon's place (`ChatMarkIcon`), and a question
- * waiting on the person is the icon's to say (`ChatAskIcon`), so a chat can
- * be unread and asking, or unread and at work, at once. `ref` is for
- * `useDotArrival`, which springs in a chat's dot as it turns unread.
- */
-export function ChatMarkDot({
-  className,
-  ref,
-}: {
-  className?: string;
-  ref?: Ref<HTMLSpanElement>;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "absolute -top-0.5 -right-1 size-2.5 rounded-full bg-brand-500",
-        className,
-      )}
-      data-chat-mark="unread"
-      ref={ref}
-    />
-  );
-}
+import { ChatTypeIcon } from "./chat-glyph";
 
 /** Whether a chat is at work: its turn runs and no question waits on the person. */
 export function isAtWork(
@@ -40,10 +12,7 @@ export function isAtWork(
   return chat?.working === true && !isAsking(chat);
 }
 
-/**
- * Whether a chat's icon is the asking bubble wherever it stands: the chat
- * waits on the person, read or not, on screen or not.
- */
+/** Whether a chat waits on the person, read or not, on screen or not. */
 export function isAsking(chat: Pick<Chat, "status"> | undefined): boolean {
   return chat?.status === "waiting";
 }
@@ -53,64 +22,138 @@ function isStopped(chat: Pick<Chat, "status"> | undefined): boolean {
   return chat?.status === "failed" || chat?.status === "limited";
 }
 
-/**
- * The icon that stands in for a chat's plain bubble while its state is the
- * icon's to say, wherever the chat is drawn: the asking bubble while it waits
- * on the person, the stopped one once its last turn failed or ran into a
- * limit.
- */
-export function chatStateIcon(
+/** The badge a chat's mark has: a question mark while it waits on the person, an exclamation mark once its last turn stopped short. */
+export function chatBadgeOf(
   chat: Pick<Chat, "status"> | undefined,
-  className?: string,
-): ReactNode {
+): "asking" | "stopped" | undefined {
   if (isAsking(chat)) {
-    return <ChatAskIcon className={className} />;
+    return "asking";
   }
-  return isStopped(chat) ? (
-    <ChatStoppedIcon className={className} />
-  ) : undefined;
+  return isStopped(chat) ? "stopped" : undefined;
+}
+
+/** What is cut out of the icon around the 8px dot at its top right corner, which sits 2px over it and 4px past it. */
+const DOT_CUT =
+  "radial-gradient(circle 5.5px at 100% 2px, transparent 5px, black 5.5px)";
+/** The same around the 10px badge at its lower right corner, 4px under it and 5px past it. */
+const BADGE_CUT =
+  "radial-gradient(circle 6.5px at 100% calc(100% - 1px), transparent 6px, black 6.5px)";
+
+/**
+ * One chat's mark, wherever it stands for the chat. The icon says what kind
+ * of chat it is and stays whatever the chat's state is (`ChatTypeIcon`). A
+ * badge at its lower right says the chat waits on the person or stopped
+ * short, and a green dot at its top right says there is something in it not
+ * yet seen and nothing else, so a chat can be unread and asking at once. Work
+ * is the one state that takes the icon's place (`WorkingMark`), since it
+ * clears by itself. A question outranks work, and work a stop. A chat the
+ * list has not read yet is a plain bubble.
+ *
+ * The icon is cut away around the dot and the badge, so they read apart on any
+ * background; both reach past the icon's box, so what holds a mark leaves 5px
+ * at its right and must not clip it. `className` is for the type icon alone,
+ * to fade it and leave the badge and the dot at full strength.
+ */
+export function ChatMark({
+  chat,
+  className,
+  isWorking = isAtWork(chat),
+  size = 14,
+}: {
+  chat:
+    | Pick<Chat, "branched" | "schedule" | "status" | "unread" | "working">
+    | undefined;
+  className?: string;
+  /** Whether the spinner is up, where a chat's work is not said by its own mark (`GroupRowLines`). */
+  isWorking?: boolean;
+  /** The icon's size, in px. */
+  size?: 14 | 16;
+}) {
+  const isUnread = chat?.unread === true;
+  const { dotRef } = useDotArrival(isUnread);
+  const badge = isWorking ? undefined : chatBadgeOf(chat);
+  const cuts = [...(isUnread ? [DOT_CUT] : []), ...(badge ? [BADGE_CUT] : [])];
+  return (
+    <span
+      className={cn(
+        "relative flex shrink-0",
+        size === 16 ? "size-4" : "size-3.5",
+      )}
+    >
+      <span
+        className="grid size-full place-items-center"
+        style={
+          cuts.length > 0
+            ? { maskComposite: "intersect", maskImage: cuts.join(", ") }
+            : undefined
+        }
+      >
+        {isWorking ? (
+          <WorkingMark />
+        ) : (
+          <ChatTypeIcon chat={chat} className={cn("size-full", className)} />
+        )}
+      </span>
+      {badge && <StateBadge badge={badge} />}
+      {isUnread && (
+        <span
+          aria-hidden
+          className="absolute -top-0.5 -right-1 size-2 rounded-full bg-brand-500"
+          data-chat-mark="unread"
+          ref={dotRef}
+        />
+      )}
+    </span>
+  );
 }
 
 /**
- * One chat's icon wherever it stands for the chat (its tab in a strip, its
- * mark in a sidebar row, its row of the bookmarks bar's Chats menu or of the
- * command menu), with the unread dot on its corner. The icon is cut away
- * around the dot, so the two read apart on any background. The dot springs
- * in as the chat turns unread while the icon is on screen. `isWorking` puts
- * the app's spinner in the icon's place, thin and in the ink the icon sits in;
- * it turns by a transform on its own layer, so nothing repaints for it.
+ * The app's spinner in a mark's place while a chat or a task works, thin and
+ * in the ink the mark sits in. It turns by a transform on its own layer, so
+ * nothing repaints for it. Hidden from screen readers, as the dot and the
+ * badge are: the row's words say it.
  */
-export function ChatMarkIcon({
-  icon,
-  isUnread,
-  isWorking = false,
-}: {
-  icon: ReactNode;
-  isUnread: boolean;
-  isWorking?: boolean;
-}) {
-  const { dotRef } = useDotArrival(isUnread);
-  const drawn = isWorking ? (
-    // Hidden from screen readers as the dot is: the row's words say it.
-    <span
-      aria-hidden
-      className="grid size-4 shrink-0 place-items-center"
-      data-chat-working=""
-    >
+export function WorkingMark() {
+  return (
+    <span aria-hidden className="flex shrink-0" data-chat-working="">
       <Spinner className="size-3.5" delay={0} thickness={1.5} />
     </span>
-  ) : (
-    icon
   );
-  if (!isUnread) {
-    return drawn;
-  }
+}
+
+/** The badge's mark, drawn in white in its 10px disc. */
+function StateBadge({ badge }: { badge: "asking" | "stopped" }) {
   return (
-    <span className="relative flex shrink-0">
-      <span className="flex mask-[radial-gradient(circle_5.5px_at_100%_2px,transparent_5px,black)]">
-        {drawn}
-      </span>
-      <ChatMarkDot className="size-2" ref={dotRef} />
+    <span
+      aria-hidden
+      className={cn(
+        "absolute -right-1.25 -bottom-1 size-2.5 rounded-full",
+        badge === "asking" ? "bg-warning-500" : "bg-destructive",
+      )}
+      data-chat-badge={badge}
+    >
+      <svg
+        fill="none"
+        stroke="white"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.35"
+        // Sized here since a row can size every icon in it.
+        style={{ height: 10, width: 10 }}
+        viewBox="0 0 10 10"
+      >
+        {badge === "asking" ? (
+          <>
+            <path d="M3.6 3.9a1.45 1.45 0 1 1 2.05 1.35c-.45.2-.65.45-.65.9" />
+            <path d="M5 7.75v.01" strokeWidth="1.5" />
+          </>
+        ) : (
+          <>
+            <path d="M5 2.5v3" />
+            <path d="M5 7.5v.01" strokeWidth="1.6" />
+          </>
+        )}
+      </svg>
     </span>
   );
 }

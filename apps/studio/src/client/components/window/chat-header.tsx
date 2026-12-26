@@ -4,12 +4,9 @@ import {
   DropdownMenuTrigger,
 } from "@/client/components/ui/dropdown-menu";
 import { MenuScrollArea } from "@/client/components/ui/menu-scroll-area";
-import { hasRunLeft } from "@/client/lib/schedule-times";
 import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { chatAddressOf } from "@instrument-org/shared";
-import { GitBranchIcon } from "@phosphor-icons/react/GitBranch";
-import { ClockIcon } from "@phosphor-icons/react/Clock";
 import { PlusIcon } from "@phosphor-icons/react/Plus";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { CardsThreeIcon } from "@phosphor-icons/react/CardsThree";
@@ -38,6 +35,8 @@ import { useScheduleInBox } from "./schedule-in-box";
 import { type ChatHeadAsk, listChatHead } from "./chat-head-requests";
 import { useDropToFit } from "../../hooks/use-drop-to-fit";
 import { ChatCrumb, HEAD_DROPS } from "./chat-crumb";
+import { chatTypeOf } from "./chat-glyph";
+import { ChatMark } from "./chat-mark";
 import {
   CHAT_TITLE_GROUP,
   ChatMenuCaret,
@@ -150,21 +149,22 @@ function layoutWidthOf(element: HTMLElement | null) {
 }
 
 /**
- * The clock before the title while the chat's schedule has a run left,
- * dimmed while it is paused. On its own so reading the clock leaves the
- * head's render pure.
+ * The chat's mark before the title, for a scheduled chat or a branch. A plain
+ * chat's head has none: the bubble would say only that a chat is a chat. On
+ * its own so reading the time leaves the head's render pure.
  */
-function ScheduleClock({ schedule }: { schedule: Chat["schedule"] }) {
-  if (!hasRunLeft(schedule, Date.now())) {
+function HeadMark({ chat }: { chat: Chat }) {
+  const type = chatTypeOf(chat);
+  if (type === "chat") {
     return null;
   }
   return (
-    <ClockIcon
-      className={cn(
-        "mr-1 size-4 shrink-0 self-center",
-        schedule.paused ? "text-foreground/30" : "text-foreground/65",
-      )}
-    />
+    <span
+      className="mr-2.5 flex shrink-0 self-center text-foreground/65"
+      {...(type === "branch" && { "aria-label": "Branch", role: "img" })}
+    >
+      <ChatMark chat={chat} size={16} />
+    </span>
   );
 }
 
@@ -283,12 +283,7 @@ function ChatHeading({
         projects={projects}
       />
       <h2 className="flex min-w-0" ref={headingRef}>
-        {chat.branched && (
-          <GitBranchIcon
-            aria-label="Branch"
-            className="mr-1 size-3.5 shrink-0 self-center text-muted-foreground"
-          />
-        )}
+        <HeadMark chat={chat} />
         {/* The room the title asks for: its words up to the cap, and the
             padding and caret its group adds past its own pulled-back edges. */}
         <span
@@ -319,7 +314,6 @@ function ChatHeading({
               setMenuOpen(true);
             }}
           >
-            <ScheduleClock schedule={chat.schedule} />
             <ChatTitleButton
               {...titleDrag}
               arrival={titleArrival}

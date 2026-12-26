@@ -22,7 +22,7 @@ import { createContext, type ReactNode, use, useEffect, useState } from "react";
 
 import { useAppsBySlug } from "./apps-by-slug";
 import { chatListOptions } from "./chat-list-query";
-import { chatStateIcon } from "./chat-mark";
+import { ChatMark } from "./chat-mark";
 import { type Chat, draftName } from "./chats";
 import { useTasksOf } from "./child-tasks-query";
 import { FadeTitle } from "./fade-title";
@@ -421,14 +421,20 @@ function usePageLoad(tab: WindowTab): PageLoad | undefined {
   return state?.target === targetId ? state.load : undefined;
 }
 
-/** A tab's own mark, as its tab in a strip wears it: a page's favicon, an asking chat's bubble, else its kind's. */
+/**
+ * A tab's own mark, as its tab in a strip wears it: a page's favicon, a
+ * chat's mark with its state (`ChatMark`), else its kind's.
+ */
 export function TabMark({
   appsBySlug,
   chatTitles,
+  isWorking,
   tab,
 }: {
   appsBySlug: ReturnType<typeof useAppsBySlug>;
   chatTitles: Map<ChatId, string>;
+  /** Whether a chat's mark is the spinner, where that is not the chat's own to say (`ChatMark`). */
+  isWorking?: boolean;
   tab: WindowTab;
 }) {
   const [chatUp] = useChatsUpIn(tab.group ?? "");
@@ -461,15 +467,13 @@ export function TabMark({
       />
     );
   }
-  const stateIcon =
-    chat === undefined
-      ? undefined
-      : chatStateIcon(
-          chats.find((each) => each.id === chat),
-          "size-3.5 shrink-0",
-        );
-  if (stateIcon) {
-    return stateIcon;
+  if (chat !== undefined) {
+    return (
+      <ChatMark
+        chat={chats.find((each) => each.id === chat)}
+        isWorking={isWorking}
+      />
+    );
   }
   // Every mark is capped at the slot's 14px, so a larger one (a 16px version
   // badge) never spills into the count beside it.

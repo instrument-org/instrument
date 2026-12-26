@@ -814,7 +814,6 @@ export function AllTabsMenu({
                     <GroupOption
                       group={group}
                       id={`${listId}-${group.group}`}
-                      isHere={group.group === here}
                       isPicked={group === current}
                       key={group.group}
                       onClose={() => {
@@ -895,7 +894,6 @@ export function AllTabsMenu({
 function GroupOption({
   group,
   id,
-  isHere,
   isPicked,
   onClose,
   onMove,
@@ -903,7 +901,6 @@ function GroupOption({
 }: {
   group: ListedGroup;
   id: string;
-  isHere: boolean;
   isPicked: boolean;
   onClose: () => void;
   onMove: (group: string, event: MouseEvent) => void;
@@ -938,7 +935,6 @@ function GroupOption({
           run: onClose,
         }}
         held={own?.lead}
-        isOnScreen={isHere}
         name={own?.name}
         pin={
           pin.kind === "group"

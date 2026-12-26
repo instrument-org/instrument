@@ -15,10 +15,10 @@ import {
 import { type ReactNode, useState } from "react";
 
 import { useAppsBySlug } from "./apps-by-slug";
-import { ChatMarkIcon, isAtWork } from "./chat-mark";
+import { chatBadgeOf, isAtWork, WorkingMark } from "./chat-mark";
 import { ProjectWords } from "./chat-row";
 import { ChatTime } from "./chat-time";
-import { type Project } from "./chats";
+import { type Chat, type Project } from "./chats";
 import { ProjectMark } from "./project-mark";
 import { FadeTitle } from "./fade-title";
 import {
@@ -56,7 +56,7 @@ const MOST_MARKS = 5;
  * lines lay out as one (`contents`), the title first, then the other tabs'
  * marks, then the controls at the row's end. The words under the title are
  * left out, all but the word that a page failed or a task stopped, which no
- * mark says; a stopped chat's bubble says it. The title of a chat at work
+ * mark says; a stopped chat's badge says it. The title of a chat at work
  * shimmers as its line does. A group's name is left out with them.
  */
 const ONE_LINE_ROW =
@@ -86,7 +86,7 @@ interface MarkRun {
  * are one mark and their count, standing where the first of them would, and a tab on the very thing the lead tab is
  * on (one file open twice, a second new tab) has none. Only the first few marks are drawn, so
  * a group of many tabs still shows its title. While any chat in the group
- * works, the lead tab's mark is a spinner, whichever chat it is.
+ * works, one mark is a spinner (`spinningTabOf`).
  * A row whose lead chat is filed under a project its place in the sidebar
  * doesn't show (`shownProject`) opens its second line with that project's
  * name in its ink, as a chat row in the side panel names its project; a
@@ -110,7 +110,6 @@ export function GroupRowLines({
   end,
   held,
   isCloseShown = false,
-  isOnScreen,
   isTimeShown = false,
   name,
   nameField,
@@ -128,8 +127,6 @@ export function GroupRowLines({
   /** The tab held for the group to go by (`GroupOwn.lead`); none for one that is not open. */
   held?: string | undefined;
   isCloseShown?: boolean;
-  /** Whether the group is up: the tabs in front then wear no unread dot, as in their strips. */
-  isOnScreen: boolean;
   /** Whether the lead chat's time stands under its mark (`ChatTime`). */
   isTimeShown?: boolean;
   /** The name the group was given (`GroupOwn.name`). */
@@ -213,34 +210,24 @@ export function GroupRowLines({
     }, []);
   const chatOf = (chatId: ChatId | undefined) =>
     chats.find((each) => each.id === chatId);
-  // One spinner for the whole group, in the lead tab's mark, while any chat
-  // in it works; the other tabs' marks stay still.
-  const isGroupWorking = sides.some((side) =>
-    side.tabs.some((tab) => isAtWork(chatOf(chatOfTab(tab)))),
+  const spinning = spinningTabOf(
+    lead,
+    sides.flatMap((side) => side.tabs),
+    (tab) => chatOf(chatOfTab(tab)),
   );
-  const stateOf = (chatId: ChatId | undefined, tab: WindowTab) => {
-    const isSeen = isOnScreen && sides.some((side) => side.up.id === tab.id);
-    return {
-      isUnread: chatOf(chatId)?.unread === true && !isSeen,
-      isWorking: tab.id === lead.id && isGroupWorking,
-    };
-  };
   const markOf = (tab: WindowTab) => {
-    const chat = chatOfTab(tab);
-    return (
-      <ChatMarkIcon
-        {...stateOf(chat, tab)}
-        icon={
-          isPageOfWell(tab, well) ? (
-            <NewTabGlyph />
-          ) : (
-            <TabMark
-              appsBySlug={appsBySlug}
-              chatTitles={chatTitles}
-              tab={tab}
-            />
-          )
-        }
+    const isWorking = tab.id === spinning?.id;
+    if (isWorking && chatOfTab(tab) === undefined) {
+      return <WorkingMark />;
+    }
+    return isPageOfWell(tab, well) ? (
+      <NewTabGlyph />
+    ) : (
+      <TabMark
+        appsBySlug={appsBySlug}
+        chatTitles={chatTitles}
+        isWorking={isWorking}
+        tab={tab}
       />
     );
   };
@@ -259,17 +246,23 @@ export function GroupRowLines({
       )}
     >
       {others.map((run) => (
-        <CountedMark count={run.count} key={run.tab.id}>
-          {markOf(run.tab)}
-        </CountedMark>
+        // A badge reaches 5px past its mark, so the next one stands clear.
+        <span
+          className={cn(
+            "flex shrink-0",
+            chatBadgeOf(chatOf(chatOfTab(run.tab))) && "not-last:mr-1",
+          )}
+          key={run.tab.id}
+        >
+          <CountedMark count={run.count}>{markOf(run.tab)}</CountedMark>
+        </span>
       ))}
     </span>
   );
   const leadChat = chatOf(chatOfTab(lead));
-  const leadState = stateOf(leadChat?.id, lead);
   // Under a spinner that is another chat's, the lead's own time would read as
   // how long that one has worked.
-  const isTimeOfMark = !leadState.isWorking || isAtWork(leadChat);
+  const isTimeOfMark = spinning?.id !== lead.id || isAtWork(leadChat);
   const isNameShown = name !== undefined && !isNamedDraft;
   // A one-line row has no line to say its lead chat is at work, so there the
   // title shimmers. Under a name the mark says it.
@@ -425,11 +418,7 @@ export function GroupRowLines({
           )}
         >
           {isTimeShown && leadChat && isTimeOfMark && (
-            <ChatTime
-              chat={leadChat}
-              className={ONE_LINE_HIDDEN}
-              isUnread={leadState.isUnread}
-            />
+            <ChatTime chat={leadChat} className={ONE_LINE_HIDDEN} />
           )}
           {!nameField && shownProject && (
             <>
@@ -472,6 +461,22 @@ export function GroupRowLines({
       )}
     </div>
   );
+}
+
+/**
+ * The tab of a group's row whose mark is the spinner: one for the whole group
+ * while any chat in it works, the other marks staying still. It is the lead's,
+ * whichever chat works, unless the lead chat has a badge (it asks, or it
+ * stopped), which the spinner would cover: then it is the first working
+ * chat's own. The one place that puts a spinner on a mark beside the lead's.
+ */
+function spinningTabOf(
+  lead: WindowTab,
+  tabs: readonly WindowTab[],
+  chatOf: (tab: WindowTab) => Chat | undefined,
+): undefined | WindowTab {
+  const working = tabs.find((tab) => isAtWork(chatOf(tab)));
+  return working && chatBadgeOf(chatOf(lead)) === undefined ? lead : working;
 }
 
 /**

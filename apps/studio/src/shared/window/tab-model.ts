@@ -1101,6 +1101,44 @@ export function chatOfTab(tab: WindowTab): ChatId | undefined {
   return screen.kind === "chat" ? screen.chat : undefined;
 }
 
+/** The chat a tab shows any of: a chat's tab, or one on a task of it or on what it read. */
+export function chatShownIn(tab: WindowTab): ChatId | undefined {
+  if (tab.kind !== "screen") {
+    return undefined;
+  }
+  const screen = matchScreen(tab.href);
+  return screen.kind === "chat" ||
+    screen.kind === "context" ||
+    screen.kind === "task"
+    ? screen.chat
+    : undefined;
+}
+
+/**
+ * Whether a tab goes with a chat: it shows some of it (`chatShownIn`), or
+ * something in its work folder, which is named by the chat's id.
+ */
+export function isTabOfChat(tab: WindowTab, chat: ChatId): boolean {
+  if (chatShownIn(tab) === chat) {
+    return true;
+  }
+  const address = addressOfTab(tab) ?? "";
+  const screen = tab.kind === "screen" ? matchScreen(address) : undefined;
+  const places =
+    screen?.kind === "computer"
+      ? [
+          screen.root,
+          screen.path,
+          screen.file ?? "",
+          // A copy the chat kept of a file, shown over it.
+          screen.version ?? "",
+        ]
+      : address.startsWith("file:")
+        ? [address]
+        : [];
+  return places.some((place) => place.split(/[/\\?#]/u).includes(chat));
+}
+
 /**
  * Whether a tab is a chat's. A chat's tab stays on its chat: what would go
  * there opens right after it.

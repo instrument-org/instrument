@@ -295,7 +295,7 @@
     "convertWorkspaceChats": ["lib/convert-chat-records.ts"],
     "countOwnActivity": ["rpc/routes/activity.ts"],
     "createProject": ["getting-started/make-getting-started.ts"],
-    "deletedChats": ["lib/problem-reports.ts"],
+    "deletedChatsStopped": ["rpc/routes/files.ts"],
     "describeLocalLaunch": ["rpc/routes/apps.ts"],
     "disconnectApp": ["rpc/routes/apps.ts"],
     "disconnectWholeApp": ["rpc/routes/apps.ts"],

@@ -91,6 +91,7 @@ import { base } from "@/electron-main/rpc/base";
 import {
   allowThroughProtection as allowProgramsThroughProtection,
   confirmedBlock,
+  deletedChatsStopped,
   getMimeType,
   isOurProgram,
 } from "@instrument-org/workspace/electron";
@@ -902,6 +903,9 @@ const trashProjectFolder = base
     if ("refused" in judged) {
       throw errors.PROTECTED({ message: judged.refused });
     }
+    // The project's chats may have been deleted just before, with a turn or a
+    // server of theirs still at work in the folder.
+    await deletedChatsStopped();
     try {
       return {
         journalId: await trashJournaled(judged.folder, { onlyById: true }),

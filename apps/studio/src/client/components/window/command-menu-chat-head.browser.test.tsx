@@ -116,7 +116,6 @@ async function renderChatWithMenu() {
     >
       <ChatHeader
         chat={CHAT}
-        onDeleted={() => undefined}
         onNewProject={() => undefined}
         onSetProject={() => undefined}
         onOpenProject={() => undefined}

@@ -1,3 +1,4 @@
+import { deletedChatsAtom } from "@/client/atoms/deleted-chats";
 import { type AppPlace } from "@/client/atoms/window";
 import { APPS_HREF, BROWSER_HREF } from "@/shared/window/window-tab";
 import { useFilesStartHref } from "@/client/hooks/use-files-start-href";
@@ -10,7 +11,7 @@ import { type Tab, type TabsModel } from "@/shared/tabs";
 import { rpcClient } from "@/client/rpc/client";
 import { folderHref, walkedToPlace } from "@/shared/computer-href";
 import { type TabId } from "@/shared/tabs";
-import { getDefaultStore, useAtom, useStore } from "jotai";
+import { atom, getDefaultStore, useAtom, useStore } from "jotai";
 import { selectAtom } from "jotai/utils";
 import { isEqual } from "radashi";
 
@@ -22,6 +23,8 @@ import {
   INBOX_HREF,
   keptTabsOf,
 } from "@/shared/window/app-tab-ops";
+import { withoutTabs } from "@/shared/window/closed-tabs";
+import { isTabOfChat } from "@/shared/window/tab-model";
 import { openLinkAddress } from "./open-link-address";
 import { matchScreen, showsSame } from "@/shared/window/window-href";
 
@@ -70,14 +73,25 @@ const appTabs = mainKeptAtom<TabsModel, AppTabCommand>(
  */
 export const appTabsAtom = appTabs.atom;
 
+const closedListAtom = selectAtom(appTabsAtom, (model) => model.recentlyClosed);
+
 /**
- * The window's closed list alone, the same array until something closes or
- * comes back, so what lists it leaves a tab's walk to another address be.
+ * The window's closed list alone, without the tabs of deleted chats, which
+ * would come back on nothing. The same array until something closes or comes
+ * back, so what lists it leaves a tab's walk to another address be.
  */
-export const recentlyClosedAtom = selectAtom(
-  appTabsAtom,
-  (model) => model.recentlyClosed,
-);
+export const recentlyClosedAtom = atom((get) => {
+  const closed = get(closedListAtom);
+  const deleted = get(deletedChatsAtom);
+  return deleted.size === 0
+    ? closed
+    : closed.flatMap(
+        (entry) =>
+          withoutTabs(entry, (tab) =>
+            [...deleted.keys()].some((chat) => isTabOfChat(tab, chat)),
+          ) ?? [],
+      );
+});
 
 /** The window's tabs set whole, as a test starts from them: nothing a window does, which asks main one named change at a time. */
 export const seedAppTabsAtom = appTabs.seed;

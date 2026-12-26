@@ -44,7 +44,6 @@ import {
   chatModelURI,
   chatSessions,
   chatStartedWithApp,
-  deletedChats,
   listMemories,
   memoryDir,
   namedAppAccounts,
@@ -565,7 +564,7 @@ function reportKnownValues({
   }
   let chats: string[] = [];
   try {
-    chats = [...chatIds(), ...deletedChats()];
+    chats = chatIds();
   } catch {
     // No workspace open yet, as on a report from setup.
   }

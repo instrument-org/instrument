@@ -47,7 +47,6 @@ async function renderHeader() {
   const { store } = await renderInBrowser(
     <ChatHeader
       chat={CHAT}
-      onDeleted={() => undefined}
       onNewProject={() => undefined}
       onOpenProject={() => undefined}
       onShowChats={() => undefined}
@@ -170,7 +169,6 @@ it.each([
       <div style={{ display: "flex", width }}>
         <ChatHeader
           chat={{ ...CHAT, project: "work", title }}
-          onDeleted={() => undefined}
           onNewProject={() => undefined}
           onOpenProject={() => undefined}
           onShowChats={() => undefined}

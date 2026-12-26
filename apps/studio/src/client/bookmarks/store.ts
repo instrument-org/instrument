@@ -9,10 +9,12 @@ import {
   type BookmarksSnapshot,
   OTHER_ROOT,
 } from "@/shared/bookmarks";
-import { instrumentLinkOf } from "@instrument-org/shared";
 import { atom } from "jotai";
 
+import { deletedChatsAtom } from "@/client/atoms/deleted-chats";
+
 import { keptPaths } from "@/shared/bookmark-address";
+import { chatOfBookmark } from "@/shared/chat-bookmarks";
 import { loggedBookmarkChanges } from "./logged-changes";
 import { windowApi } from "@/shared/window-api";
 
@@ -36,8 +38,20 @@ const mirror = createOpMirror({
     applyBookmarkOps(snapshot, pending),
 });
 
-/** Every bookmark and every folder of the bar, in order, as this window shows them. */
-export const bookmarksStateAtom = mirror.shownAtom;
+/** Every bookmark and every folder of the bar, in order, as this window shows them: none of a deleted chat's, which main removes once the chat is gone for good. */
+export const bookmarksStateAtom = atom((get) => {
+  const shown = get(mirror.shownAtom);
+  const deleted = get(deletedChatsAtom);
+  return deleted.size === 0
+    ? shown
+    : {
+        ...shown,
+        bookmarks: shown.bookmarks.filter((bookmark) => {
+          const chat = chatOfBookmark(bookmark);
+          return chat === undefined || !deleted.has(chat);
+        }),
+      };
+});
 
 /** Every bookmark, on the bar or in a folder, in order, as this window shows them. */
 export const bookmarksAtom = atom((get) => get(bookmarksStateAtom).bookmarks);
@@ -49,9 +63,9 @@ export const keptPathsAtom = atom((get) => keptPaths(get(bookmarksAtom)));
 export const bookmarkedChatsAtom = atom((get) => {
   const ids = new Set<string>();
   for (const bookmark of get(bookmarksAtom)) {
-    const link = instrumentLinkOf(bookmark.url);
-    if (link?.kind === "chat") {
-      ids.add(link.name);
+    const chat = chatOfBookmark(bookmark);
+    if (chat !== undefined) {
+      ids.add(chat);
     }
   }
   return ids;

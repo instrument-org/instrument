@@ -16,7 +16,7 @@ const calls = vi.hoisted(() => ({
   ensure: vi.fn((): Promise<void> => Promise.resolve()),
   listed: vi.fn((_input: unknown) => Promise.resolve([] as unknown[])),
   router: true,
-  trash: vi.fn((_input: unknown) => Promise.resolve({})),
+  discard: vi.fn((_input: unknown) => Promise.resolve({})),
   turn: vi.fn<(href: string) => void>(),
   warn: vi.fn(),
 }));
@@ -32,7 +32,7 @@ vi.mock("@/client/rpc/client", async () => ({
           },
         },
         session: { queryKey: () => ["session"] },
-        trash: { call: calls.trash },
+        discard: { call: calls.discard },
       },
       message: {
         create: { mutationOptions: () => ({ mutationFn: calls.create }) },
@@ -297,10 +297,10 @@ describe("a first send that fails", () => {
   it("takes away the chat it made when nothing was stored in it", async () => {
     calls.create.mockRejectedValueOnce(new Error("no model"));
     calls.listed.mockResolvedValueOnce([]);
-    calls.trash.mockClear();
+    calls.discard.mockClear();
     send();
     await waitFor(() => {
-      expect(calls.trash).toHaveBeenCalledWith({
+      expect(calls.discard).toHaveBeenCalledWith({
         id: calls.chat,
         unsent: true,
       });
@@ -310,13 +310,13 @@ describe("a first send that fails", () => {
   it("keeps the chat when the send stored its message before failing", async () => {
     calls.create.mockRejectedValueOnce(new Error("no model"));
     calls.listed.mockResolvedValueOnce([{ id: "message" }]);
-    calls.trash.mockClear();
+    calls.discard.mockClear();
     send();
     await waitFor(() => {
       expect(calls.listed).toHaveBeenCalled();
     });
     await act(() => Promise.resolve());
-    expect(calls.trash).not.toHaveBeenCalled();
+    expect(calls.discard).not.toHaveBeenCalled();
   });
 });
 
@@ -395,7 +395,7 @@ describe("a draft sent from another device", () => {
   it("writes nothing when claimed while its chat was made, and takes that chat away", async () => {
     const { drafts, id, store } = render();
     calls.create.mockClear();
-    calls.trash.mockClear();
+    calls.discard.mockClear();
     calls.listed.mockResolvedValueOnce([]);
     calls.ensure.mockImplementationOnce(() =>
       store.set(applyDraftOpsAtom, [claimedElsewhere(id)]),
@@ -408,7 +408,7 @@ describe("a draft sent from another device", () => {
     );
 
     await waitFor(() => {
-      expect(calls.trash).toHaveBeenCalledWith({
+      expect(calls.discard).toHaveBeenCalledWith({
         id: calls.chat,
         unsent: true,
       });

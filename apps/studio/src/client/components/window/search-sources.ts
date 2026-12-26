@@ -9,10 +9,7 @@ import {
   parentSegmentFromPath,
   instrumentLinkOf,
 } from "@instrument-org/shared";
-import {
-  type ChatId,
-  type DeletedChat,
-} from "@instrument-org/workspace/client";
+import { type ChatId } from "@instrument-org/workspace/client";
 import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
 
@@ -82,8 +79,7 @@ type NamedOf<Kind extends SearchThing["kind"]> = Named<
  * Favorites, a bookmark. Open is
  * what a tab of this window shows. Use is how lately and how often each was
  * opened (`usageOf`). A chat is also found by what its row in the chat list
- * shows besides its title (`shownBesideTitle`). The deleted chats are apart
- * (`deletedChats`), found by their titles alone, the last deleted first. Pages older than the
+ * shows besides its title (`shownBesideTitle`). Pages older than the
  * recent ones are found too when their title or address has every word
  * typed. Read off the disk and history only while `enabled`.
  */
@@ -114,10 +110,6 @@ export function useSearchSources({
   const { data: chats = [] } = useQuery({
     ...chatListOptions(),
     subscribed: enabled,
-  });
-  const { data: deleted = [] } = useQuery({
-    ...rpcClient.workspace.chats.live.deleted.experimental_liveOptions(),
-    enabled,
   });
   const keptPaths = useAtomValue(keptPathsAtom);
   const chatTitles = new Map(chats.map((chat) => [chat.id, chat.title]));
@@ -275,12 +267,6 @@ export function useSearchSources({
       text: textOfChat(chat),
       value: chat,
     }));
-  const deletedChats: Named<DeletedChat>[] = deleted.map((chat) => ({
-    id: `chat:${chat.id}`,
-    name: chat.title,
-    use: usageOf({ at: chat.deletedAt ?? 0 }, now),
-    value: chat,
-  }));
   const chatsNamed: NamedOf<"chat">[] = chats
     .filter((chat) => !chatsLeading.has(chat.id) && isListedChat(chat))
     .map((chat) => ({
@@ -413,7 +399,6 @@ export function useSearchSources({
     bookmarkPages,
     chatTitles,
     chats,
-    deletedChats,
     frontTab,
     groupRows,
     named: {

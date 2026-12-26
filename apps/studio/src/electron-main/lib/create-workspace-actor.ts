@@ -34,6 +34,7 @@ import {
   applyDraftOpsInMain,
   saveUnsavedDrafts,
 } from "@/electron-main/drafts/serve-drafts";
+import { removeChatBookmarks } from "@/electron-main/bookmarks/remove-chat-bookmarks";
 import { startAppSignInChecks } from "@/electron-main/lib/app-sign-in-check";
 import { guideStepOf } from "@/electron-main/browser-view/page-guides";
 import { hostedLimiter } from "@/electron-main/lib/hosted-limiter";
@@ -397,6 +398,7 @@ export async function createWorkspaceActor(deviceId: DeviceId) {
       ...CLOUD_FILE_CHECKS,
       // oxlint-disable-next-line no-restricted-properties -- only chat records and work folders, which are in folders nothing syncs
       trashItem: (pathToTrash) => shell.trashItem(pathToTrash),
+      onChatRemoved: removeChatBookmarks,
       trashItemUndoably: (at) => trashJournaled(at, { onlyById: true }),
       putBackFromTrash: putBackJournaled,
       documentReader: {

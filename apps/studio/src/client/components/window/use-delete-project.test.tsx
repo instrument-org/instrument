@@ -1,7 +1,10 @@
 import type { ToastKind, ToastOptions } from "@/client/lib/toast-list";
+import { deletedChatsAtom } from "@/client/atoms/deleted-chats";
+import { getDefaultStore } from "jotai";
 import { ChatIdSchema } from "@instrument-org/workspace/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
+import { withResolvers } from "radashi";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const { answers, shown } = vi.hoisted(() => ({
@@ -70,11 +73,44 @@ function deleteTravel({ folderName }: { folderName?: string } = {}) {
   );
 }
 
+/** Main's answer to a delete of every chat but one whose id has `kept` in it. */
+function deletesAllBut(kept?: string) {
+  answers.set("workspace.chats.delete", (input) => {
+    // `as`: what the route takes.
+    const { ids } = input as { ids: string[] };
+    const failed = ids.filter((id) => kept !== undefined && id.includes(kept));
+    return {
+      deleted: ids.filter((id) => !failed.includes(id)),
+      failed,
+      listed: null,
+      offer: "offer",
+    };
+  });
+}
+
+/** Presses the toast's Undo. */
+async function undo(title: string) {
+  const { action } = await toastSaying(title);
+  if (typeof action !== "object" || action === null || !("onClick" in action)) {
+    throw new Error("The toast has no Undo");
+  }
+  Reflect.apply(action.onClick, undefined, []);
+}
+
 beforeEach(() => {
+  getDefaultStore().set(deletedChatsAtom, new Map());
   shown.length = 0;
   answers.clear();
   answers.set("workspace.projects.retire", () => null);
   answers.set("workspace.projects.restore", () => null);
+});
+
+it("deletes the chats in one, under one toast that is up before main has answered", async () => {
+  const asked = vi.fn(() => new Promise(() => undefined));
+  answers.set("workspace.chats.delete", asked);
+  deleteTravel();
+  await toastSaying("Deleted “Travel” and 3 chats");
+  expect(asked.mock.calls).toEqual([[{ ids: CHATS.map(({ id }) => id) }]]);
 });
 
 it("names the first chat that would not delete, and how many more", async () => {
@@ -85,29 +121,56 @@ it("names the first chat that would not delete, and how many more", async () => 
   });
 });
 
-it("says only what went, where the folder and a chat did not", async () => {
+it("says which chat stayed, and that the folder did", async () => {
   answers.set("files.trashProjectFolder", refuse);
-  answers.set("workspace.chats.delete", (input) =>
-    JSON.stringify(input).includes("oslo") ? refuse() : null,
-  );
+  deletesAllBut("oslo");
   deleteTravel({ folderName: "Travel" });
-  expect(
-    (await toastSaying("Deleted “Travel” and 2 chats")).description,
-  ).toBeUndefined();
+  expect(await toastSaying("Couldn’t delete a chat")).toMatchObject({
+    line: "Oslo",
+  });
+  await waitFor(() => {
+    expect(String(shown.at(-1)?.title)).toMatch(/^Couldn’t move the folder/);
+  });
 });
 
-it("says once which chats Undo could not put back", async () => {
-  answers.set("workspace.chats.delete", () => null);
-  answers.set("workspace.chats.putBack", (input) =>
-    JSON.stringify(input).includes("lisbon") ? null : refuse(),
-  );
-  deleteTravel();
-  const { action } = await toastSaying("Deleted “Travel” and 3 chats");
-  if (typeof action !== "object" || action === null || !("onClick" in action)) {
-    throw new Error("The toast has no Undo");
+it("restores the project, its chats and its folder with one Undo, the folder once it is in the Trash", async () => {
+  deletesAllBut();
+  const trashed = withResolvers<{ journalId: string }>();
+  answers.set("files.trashProjectFolder", () => trashed.promise);
+  const restored: string[] = [];
+  for (const route of [
+    "workspace.projects.restore",
+    "workspace.chats.undoDelete",
+    "files.undo",
+  ]) {
+    answers.set(route, () => {
+      restored.push(route);
+      return { failed: [], listed: null };
+    });
   }
-  Reflect.apply(action.onClick, undefined, []);
-  expect(await toastSaying("Couldn’t put 2 chats back")).toMatchObject({
+  deleteTravel({ folderName: "Travel" });
+  await undo("Deleted “Travel” and 3 chats");
+  await waitFor(() => {
+    expect(restored).toEqual([
+      "workspace.projects.restore",
+      "workspace.chats.undoDelete",
+    ]);
+  });
+  trashed.resolve({ journalId: "folder" });
+  await waitFor(() => {
+    expect(restored.at(-1)).toBe("files.undo");
+  });
+});
+
+it("says once which chats Undo could not restore", async () => {
+  deletesAllBut();
+  answers.set("workspace.chats.undoDelete", () => ({
+    failed: CHATS.slice(1).map(({ id }) => id),
+    listed: null,
+  }));
+  deleteTravel();
+  await undo("Deleted “Travel” and 3 chats");
+  expect(await toastSaying("Couldn’t restore 2 chats")).toMatchObject({
     line: "Tokyo and 1 more",
   });
 });

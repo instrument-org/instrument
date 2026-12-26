@@ -6,7 +6,7 @@ import { StoreId } from "../../schemas/store-id";
 import { type DeviceId } from "./device-id";
 import { inRunOrder } from "./run-order";
 
-// Runs on every read of a chat while a write is pending, so its cost has to
+// Runs each time a record is folded into the session, so its cost has to
 // follow the chat's length and not the length times the messages sent from
 // another computer.
 it("reads each message a few times however many were asked of a computer", () => {

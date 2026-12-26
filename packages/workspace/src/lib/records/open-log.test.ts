@@ -23,6 +23,7 @@ const dir = withTempDir("records-open-log");
 const session = sessionId(1);
 const HEADER: OpenLogOptions["header"] = {
   app: "0.0.0-test",
+  at: at(0),
   chat: CHAT,
   createdAt: at(0),
   device: DEVICE_A,

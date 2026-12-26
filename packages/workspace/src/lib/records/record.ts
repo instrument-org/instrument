@@ -355,6 +355,11 @@ export function recordLine(record: LogRecord | SettingRecord): string {
   return `${JSON.stringify({ t, seq, at, ...rest }, finiteNumbers)}\n`;
 }
 
+/** The line of the same record at another `seq`, which comes before anything the record holds. */
+export function lineWithSeq(line: string, seq: number): string {
+  return line.replace(/"seq":\d+/, `"seq":${seq}`);
+}
+
 /**
  * The message as a log keeps it: what reading its line back gives, so a field
  * its schema does not list, which no reader would see, takes no room in the

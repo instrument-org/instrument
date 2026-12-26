@@ -37,7 +37,7 @@ export function tailHash(bytes: Uint8Array): string {
 
 /**
  * Told of each write a writer makes to its file once the bytes are in it:
- * the bytes, and where in the file they start. Records appended together are
+ * the bytes, and where in the file they start. Lines appended together are
  * one write, and so is the newline a burst adds after a line a crash cut
  * short.
  */
@@ -94,6 +94,12 @@ export function chatRecordFormat(
   };
 }
 
+/** A line already made, its newline and its `seq` in it. */
+export interface MadeLine {
+  readonly line: string;
+  readonly seq: number;
+}
+
 type Op<R> =
   | {
       kind: "commit";
@@ -101,10 +107,16 @@ type Op<R> =
       resolve: () => void;
     }
   | {
-      kind: "lines";
-      records: readonly Unsequenced<R>[];
+      kind: "line";
+      record: Unsequenced<R>;
       reject: (error: unknown) => void;
       resolve: (seq: number) => void;
+    }
+  | {
+      kind: "made";
+      lines: readonly MadeLine[];
+      reject: (error: unknown) => void;
+      resolve: () => void;
     };
 
 /**
@@ -116,12 +128,13 @@ type Op<R> =
  *   handle opened `O_APPEND`, and appends queue behind each other, so lines
  *   never interleave and no line is ever read back to be changed.
  * - An append the disk has room for only part of is taken back off the end
- *   of the file, so records appended together are all in it or none are.
+ *   of the file, so lines appended together are all in it or none are.
  * - The handle is opened for a burst of appends and closed once the queue
  *   is empty, since OneDrive will not sync a file an app holds open.
  * - Before a burst's first line, a file that does not end in `\n` gets one,
  *   so a line a crash cut short stays a line of its own that readers skip.
- * - `seq` carries on from the last record the file holds.
+ * - `seq` carries on from the last record the file holds, and a line that
+ *   comes with one of its own (`appendLines`) has to be past it.
  * - `commit()` syncs the file to disk once the lines queued before it are
  *   written. Commits that queue together share one sync.
  */
@@ -171,22 +184,25 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
    * back is refused without writing anything.
    */
   append(record: Unsequenced<R>): Promise<number> {
-    return this.appendTogether([record]);
+    const refusal = this.#format.refusal(record);
+    if (refusal) {
+      return Promise.reject(new Error(refusal));
+    }
+    return new Promise((resolve, reject) => {
+      this.#pending.push({ kind: "line", record, reject, resolve });
+      this.#drain();
+    });
   }
 
   /**
-   * Appends records in one write, so a failed one leaves none of them in the
-   * file, and answers with the last one's `seq`, as `append` does.
+   * Appends lines already made in one write, so a failed one leaves none of
+   * them in the file. Each `seq` is past the one before it, and the first may
+   * skip some, those of lines before it whose write failed, but one the file
+   * has had is refused.
    */
-  appendTogether(records: readonly Unsequenced<R>[]): Promise<number> {
-    for (const record of records) {
-      const refusal = this.#format.refusal(record);
-      if (refusal) {
-        return Promise.reject(new Error(refusal));
-      }
-    }
+  appendLines(lines: readonly MadeLine[]): Promise<void> {
     return new Promise((resolve, reject) => {
-      this.#pending.push({ kind: "lines", records, reject, resolve });
+      this.#pending.push({ kind: "made", lines, reject, resolve });
       this.#drain();
     });
   }
@@ -257,16 +273,32 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
         commits = true;
         continue;
       }
-      const misplaced = op.records
-        .map((record, index) =>
-          this.#format.misplaced?.(record, this.#lastSeq + index),
-        )
-        .find((why) => why !== undefined);
+      if (op.kind === "made") {
+        const [first] = op.lines;
+        const last = op.lines.at(-1);
+        if (first && last) {
+          if (first.seq <= this.#lastSeq) {
+            op.reject(
+              new Error(
+                `${this.path} is at seq ${this.#lastSeq}, past ${first.seq}`,
+              ),
+            );
+            continue;
+          }
+          const text = op.lines.map(({ line }) => line).join("");
+          await this.#writeLines(handle, text, last.seq);
+        }
+        op.resolve();
+        continue;
+      }
+      const misplaced = this.#format.misplaced?.(op.record, this.#lastSeq);
       if (misplaced) {
         op.reject(new Error(misplaced));
         continue;
       }
-      op.resolve(await this.#writeLines(handle, op.records));
+      const seq = this.#lastSeq + 1;
+      await this.#writeLines(handle, this.#format.line(op.record, seq), seq);
+      op.resolve(seq);
     }
     if (commits && this.#dirty) {
       await handle.sync();
@@ -282,20 +314,14 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
 
   async #writeLines(
     handle: FileHandle,
-    records: readonly Unsequenced<R>[],
-  ): Promise<number> {
-    const first = this.#lastSeq + 1;
-    const lines = Buffer.from(
-      records
-        .map((record, index) => this.#format.line(record, first + index))
-        .join(""),
-    );
+    lines: string,
+    lastSeq: number,
+  ): Promise<void> {
     // Taken before the write: lines cut short can still hold these seqs, and
     // the next ones must not reuse them.
-    this.#lastSeq += records.length;
+    this.#lastSeq = lastSeq;
     this.#dirty = true;
-    await this.#append(handle, lines);
-    return this.#lastSeq;
+    await this.#append(handle, Buffer.from(lines));
   }
 
   /** Gives a file whose last line was cut short the newline it is missing. */

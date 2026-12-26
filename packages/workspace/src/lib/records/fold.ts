@@ -42,6 +42,8 @@ import { inRunOrder } from "./run-order";
 import { type SessionStop, standingStop } from "./standing-stop";
 import {
   type LogRecord,
+  parseLogLine,
+  parseSettingLine,
   type SettingField,
   type SettingRecord,
   type SessionHeader,
@@ -79,7 +81,9 @@ import {
  *   deleted.
  *
  * A fold takes each file as it grows, from where it last stopped, and comes
- * to the same chat however the files and their bytes arrived. A session is
+ * to the same chat however the files and their bytes arrived. A line this
+ * device is about to append can be folded before it is in its file
+ * (`queue`), at the place it will have there. A session is
  * built again only once a record of its own, or a setting on it, arrives,
  * and of its transcript only the messages those records are of, unless one
  * takes messages out.
@@ -281,8 +285,10 @@ interface FileState {
   cursor: ReadCursor;
   /** The highest `seq` in what was read, of a line this build reads or not. */
   highestSeq: number;
-  /** A log's header, read with its first line, which places its records. */
+  /** A log's header, read or queued as its first line, which places its records. */
   header?: SessionHeader;
+  /** The lines folded and not yet read from the file (`queue`), in order. */
+  queued: { line: string; seq: number }[];
   refused?: LogRefusal;
   skipped: number;
   /** The last bytes folded, up to the cursor. */
@@ -307,6 +313,7 @@ function moveCursor(
   ]);
   file.cursor = to;
   file.highestSeq = Math.max(file.highestSeq, highestSeq);
+  file.queued = file.queued.filter(({ seq }) => seq > to.lastSeq);
 }
 
 export class ChatFold {
@@ -359,7 +366,7 @@ export class ChatFold {
     return this.#files.get(name)?.tail ?? NO_BYTES;
   }
 
-  /** What has been read of a file, for whoever goes on to append to it. */
+  /** What has been read of a file, and nothing queued for it, for whoever opens it to append. */
   fileRead(name: string): FileRead | undefined {
     const file = this.#files.get(name);
     return (
@@ -385,13 +392,7 @@ export class ChatFold {
     if (!parsed) {
       return;
     }
-    const file = this.#files.get(name) ?? {
-      cursor: FILE_START,
-      highestSeq: -1,
-      skipped: 0,
-      tail: NO_BYTES,
-    };
-    this.#files.set(name, file);
+    const file = this.#file(name);
     // More of a log with no header may still be lines that keep the chat listed.
     if (file.refused && file.refused !== "no-session-header") {
       return;
@@ -401,6 +402,17 @@ export class ChatFold {
       return;
     }
     const fresh = bytes.subarray(alreadyRead);
+    const [next] = file.queued;
+    if (next && Buffer.from(next.line).equals(fresh)) {
+      // Folded as it was queued.
+      const offset = file.cursor.offset + fresh.length;
+      moveCursor(
+        file,
+        { cursor: { lastSeq: next.seq, offset }, highestSeq: next.seq },
+        fresh,
+      );
+      return;
+    }
     if (parsed.kind === "settings") {
       const read = readSettings(fresh, file.cursor);
       moveCursor(file, read, fresh);
@@ -448,6 +460,116 @@ export class ChatFold {
     }
   }
 
+  /**
+   * Folds a line about to be appended to one of this device's files, at the
+   * place it will have there, so that `add` changes nothing once it is
+   * handed the line. A log's header has to be queued, or read, before its
+   * other records. Answers with the record as it reads, and with nothing
+   * for a line that would not read back, which is not folded.
+   */
+  queue(name: string, line: string): LogRecord | SettingRecord | undefined {
+    const parsed = parseRecordFileName(name);
+    // As a read has it, without its newline.
+    const text = line.slice(0, -1);
+    const record =
+      parsed?.kind === "settings" ? parseSettingLine(text) : parseLogLine(text);
+    if (!parsed || !record) {
+      return undefined;
+    }
+    const file = this.#file(name);
+    if (record.seq <= file.cursor.lastSeq) {
+      return record;
+    }
+    if (record.t === "session") {
+      file.header ??= record;
+    }
+    if (record.t === "set") {
+      this.#addSetting(record, text);
+    } else if (parsed.kind === "log" && file.header) {
+      this.#addLogRecord(file.header, parsed.stem, record, text);
+    } else {
+      // Read once it is in the file, if the file then has a header.
+      return record;
+    }
+    file.queued.push({ line, seq: record.seq });
+    return record;
+  }
+
+  /** The `seq` after the last one in a file, or queued for it. */
+  nextSeq(name: string): number {
+    const file = this.#files.get(name);
+    return file
+      ? Math.max(file.highestSeq, file.queued.at(-1)?.seq ?? -1) + 1
+      : 0;
+  }
+
+  /**
+   * A device's logs of a session, queued ones included: the highest number
+   * any of them has, and the newest that is no conflict copy, with its
+   * header where it has one this build reads.
+   */
+  logsOf(
+    session: StoreId.Session,
+    device: DeviceId,
+  ): { highest: number; newest?: { header?: SessionHeader; name: string } } {
+    let highest = 0;
+    let newest: { generation: number; name: string } | undefined;
+    for (const name of this.#files.keys()) {
+      const parsed = parseRecordFileName(name);
+      if (
+        parsed?.kind !== "log" ||
+        parsed.session !== session ||
+        parsed.device !== device
+      ) {
+        continue;
+      }
+      const { copy, generation } = parsed;
+      highest = Math.max(highest, generation);
+      if (copy === undefined && generation > (newest?.generation ?? 0)) {
+        newest = { generation, name };
+      }
+    }
+    const header = newest && this.#files.get(newest.name)?.header;
+    return {
+      highest,
+      ...(newest && {
+        newest: { name: newest.name, ...(header && { header }) },
+      }),
+    };
+  }
+
+  /** Whether the chat has the session. */
+  has(session: StoreId.Session): boolean {
+    return (this.#sessions.get(session)?.headers.size ?? 0) > 0;
+  }
+
+  /** A part of a message that stands in the session. */
+  part(
+    session: StoreId.Session,
+    id: StoreId.Part,
+  ): SessionMessagePart.Type | undefined {
+    const state = this.#sessions.get(session);
+    const part = state?.parts.get(id)?.value.value;
+    const message = part?.metadata.messageId;
+    return message !== undefined &&
+      state?.messages.has(message) &&
+      !state.retracted.has(message)
+      ? part
+      : undefined;
+  }
+
+  #file(name: string): FileState {
+    const file = this.#files.get(name) ?? {
+      cursor: FILE_START,
+      highestSeq: -1,
+      queued: [],
+      skipped: 0,
+      tail: NO_BYTES,
+    };
+    this.#files.set(name, file);
+    return file;
+  }
+
   /** Notes the lines of a log this build could not read that may keep the chat listed. */
   #keepUnread(
     session: string,
@@ -488,8 +610,8 @@ export class ChatFold {
 
   /**
    * What a log of the session that this device starts now carries on from:
-   * every log of it folded so far, with the last `seq` read of each, and
-   * what their headers say their writers had read.
+   * every log of it folded so far, with the last `seq` read of each or
+   * queued for it, and what their headers say their writers had read.
    */
   continuesFor(id: StoreId.Session): Record<string, number> {
     const session = this.#sessions.get(id);
@@ -509,14 +631,19 @@ export class ChatFold {
    * What this device has read of the session: every log of it folded so far,
    * by stem, with the last `seq` read of each. A `delete` and a `purged`
    * entry say this of the chat's own session, and never what a header says
-   * another device had read, which may not have arrived here.
+   * another device had read, which may not have arrived here, nor a record
+   * only queued: its write may fail, and a later one take its `seq`.
    */
   seqsRead(id: StoreId.Session): SeqsRead {
-    const seqs = [...(this.#sessions.get(id)?.seqs ?? [])];
+    const read = new Map<string, number>();
+    for (const [name, { cursor, header }] of this.#files) {
+      const parsed = parseRecordFileName(name);
+      if (parsed?.kind === "log" && header?.id === id && cursor.lastSeq >= 0) {
+        raise(read, parsed.stem, cursor.lastSeq);
+      }
+    }
     return Object.fromEntries(
-      seqs
-        .map(([stem, { last }]) => [stem, last] as const)
-        .toSorted(([a], [b]) => compare([a], [b])),
+      [...read].toSorted(([a], [b]) => compare([a], [b])),
     );
   }
 

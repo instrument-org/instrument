@@ -9,11 +9,9 @@ import { StoppedLine } from "@/client/components/stopped-line";
 import { LiveTranscriptSurface } from "@/client/components/transcript/live-surface";
 import { useKeptTranscript } from "@/client/components/transcript/kept-transcripts";
 import { Transcript } from "@/client/components/transcript/transcript";
-import { TURN_GAP } from "@/client/components/transcript/row-gaps";
 import { useTranscriptFeed } from "@/client/components/transcript/use-transcript-feed";
 import { Spinner } from "@/client/components/ui/spinner";
 import { ChatSessionProvider } from "@/client/hooks/use-chat-session";
-import { cn } from "@/client/lib/utils";
 import { rpcClient } from "@/client/rpc/client";
 import { fileHref, folderHref } from "@/shared/computer-href";
 import {
@@ -38,20 +36,16 @@ const noop = () => {
  * at its end while the task works: the chat's conversation it carries on
  * from, then its own. Nothing to type into: the user talks to the chat,
  * which talks to the task, so this is how they look over its shoulder and
- * not a second conversation. Also a deleted chat's own (`DeletedChat`), with
- * what stands in its composer's place under it.
+ * not a second conversation.
  */
 export function ChildTranscript({
   chat,
-  foot,
   isWorking,
   lead,
   sessionId,
   stoppedBy,
 }: {
   chat: ChatId;
-  /** Stands under the messages, as wide as they are, where a chat's composer does. */
-  foot?: ReactNode;
   isWorking: boolean;
   /** A line at the top of its messages, scrolled with them. */
   lead?: ReactNode;
@@ -84,15 +78,9 @@ export function ChildTranscript({
             data-transcript
             onCopy={copyTranscriptSelection}
           >
-            {/* A task has no composer below, so its last turn gets more room
-                above the pane's edge than a chat's does. */}
-            <MessageScrollerContent
-              className={cn(
-                "mx-auto w-full max-w-3xl p-4 [--transcript-room:100cqi]",
-                foot ? "pb-8" : "gap-2 pb-16",
-              )}
-              style={foot ? { gap: TURN_GAP } : undefined}
-            >
+            {/* No composer below, so the last turn gets more room above the
+                pane's edge than a chat's does. */}
+            <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-2 p-4 pb-16 [--transcript-room:100cqi]">
               {lead}
               {/* Names the task and session for the links inside, so a page
                   the task names offers its browser as well as the user's. */}
@@ -131,9 +119,6 @@ export function ChildTranscript({
               mask, so the scrollbar it clears stays crisp. */}
           <div className="pointer-events-none absolute right-3 bottom-0 left-0 h-6 bg-linear-to-t from-background to-transparent" />
         </MessageScroller>
-        {foot && (
-          <div className="mx-auto w-full max-w-3xl px-3 pb-3">{foot}</div>
-        )}
       </MessageScrollerProvider>
     </div>
   );

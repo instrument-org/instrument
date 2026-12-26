@@ -193,7 +193,8 @@ import {
 import { useTranscriptFeed } from "../transcript/use-transcript-feed";
 import { UserMessage } from "../user-message";
 import { ChatSeparatorRow } from "../chat-separator";
-import { setArchived, trashChat } from "../window/chat-actions";
+import { setArchived } from "../window/chat-actions";
+import { discardChat } from "../window/delete-chat";
 import { chatListed, chatListOptions } from "../window/chat-list-query";
 import { askChatHead } from "../window/chat-head-requests";
 import { ChatLoading } from "../window/chat-loading";
@@ -1198,7 +1199,7 @@ export function ChatConversation({
    * it join it in the box, one message per line, so a run of queued
    * messages comes back as one. A chat's opening draft, coming back alone with nothing
    * typed since and no reply waiting, turns the tab back into the new chat it
-   * was sent from, and the chat, left with nothing, goes to the Trash.
+   * was sent from, and the chat, left with nothing, is removed.
    */
   const giveBack = ({ draftIds }: TakenBack) => {
     const stored = store.get(draftsAtom);
@@ -1228,7 +1229,7 @@ export function ChatConversation({
     ) {
       releaseDraft(draftId);
       router.history.replace(newChatHref(draftId));
-      trashChat(queryClient, replyChatId).catch(captureException);
+      discardChat(queryClient, replyChatId).catch(captureException);
       return;
     }
     const taken = takeBackReply({

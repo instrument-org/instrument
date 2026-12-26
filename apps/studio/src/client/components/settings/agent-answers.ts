@@ -51,9 +51,6 @@ export const SETTING_ANSWERS = {
   "default-model": {
     not: "the model chats run on, which decides what the person is billed",
   },
-  "deleted-chats": {
-    not: "puts deleted chats back, which `instrument settings` never does",
-  },
   "dictation-language": "dictation-language",
   "dictation-microphone": "dictation-microphone",
   "dictation-sounds": "dictation-sounds",

@@ -10,7 +10,6 @@ import { chatListOptions } from "./chat-list-query";
 import { keepSidebar, keptSidebar } from "./kept-sidebar";
 import { chatRowLines } from "./row-lines";
 import { useTaskTitles } from "./task-titles";
-import { deletedChatTitlesAtom } from "./use-chat-chrome";
 import { windowTabsAtom } from "./window-tabs";
 
 /**
@@ -26,7 +25,6 @@ export function KeepSidebar() {
   ).data;
   const appsBySlug = useAppsBySlug();
   const taskTitles = useTaskTitles();
-  const deletedTitles = useAtomValue(deletedChatTitlesAtom);
   useEffect(() => {
     const was = keptSidebar();
     const screens = tabs.flatMap((tab) =>
@@ -50,10 +48,7 @@ export function KeepSidebar() {
       chats: chatIds.flatMap((id) => {
         const chat = chats?.find((each) => each.id === id);
         if (!chat) {
-          const title = deletedTitles.get(id);
-          return title === undefined
-            ? was.chats.filter((each) => each.id === id)
-            : [{ id, title }];
+          return was.chats.filter((each) => each.id === id);
         }
         const { line, strong, tone } = chatRowLines(chat, chat.title);
         return [
@@ -74,6 +69,6 @@ export function KeepSidebar() {
         return title === undefined ? [] : [{ id, title }];
       }),
     });
-  }, [tabs, chats, projects, appsBySlug, taskTitles, deletedTitles]);
+  }, [tabs, chats, projects, appsBySlug, taskTitles]);
   return null;
 }

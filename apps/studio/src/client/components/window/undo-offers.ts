@@ -3,11 +3,10 @@ import { toast } from "@/client/lib/toast";
 import type { ToastOptions } from "@/client/lib/toast-list";
 
 /**
- * The toast offering Undo for each journal entry it would take back, or each
- * deleted chat, by its id. An undo by any route (the toast's own button, ⌘Z
- * in any Files tab, a chat's Put Back) withdraws that entry from its toast,
- * and the toast goes once nothing on it is left to undo, so no Undo is left
- * on screen for something already put back.
+ * The toast offering Undo for each journal entry it would take back. An undo
+ * by any route (the toast's own button, ⌘Z in any Files tab) withdraws that
+ * entry from its toast, and the toast goes once nothing on it is left to
+ * undo, so no Undo is left on screen for something already put back.
  */
 const offers = new Map<string, number | string>();
 

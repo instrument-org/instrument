@@ -231,44 +231,6 @@ describe("what the command menu lists first", () => {
   });
 });
 
-describe("a deleted chat", () => {
-  it("is found by its title under everything else, the last deleted first and three at most, and opens", async () => {
-    shell.active = {
-      href: chatHref(REVIEW.id),
-      id: "review-tab",
-      kind: "screen",
-    };
-    const deleted = ["Phone case", "Phone plan", "Phone stand", "Phone lens"];
-    answers.set(
-      "workspace.chats.live.deleted",
-      deleted.map((title, index) => ({
-        deletedAt: NOW - index * 3_600_000,
-        id: ChatIdSchema.parse(`2026-11-1${index}-deleted`),
-        title,
-      })),
-    );
-    renderWithProviders(<MenuRows words="phone" />);
-
-    const row = await screen.findByRole("button", { name: "Phone plan" });
-    expect(listed()).toMatchInlineSnapshot(`
-      [
-        "# Chats",
-        "New wireframes for the phone",
-        "Search the web for “phone”",
-        "Start a chat",
-        "# Deleted chats",
-        "Phone case",
-        "Phone plan",
-        "Phone stand",
-      ]
-    `);
-    fireEvent.click(row);
-    expect(openScreen.mock.calls).toEqual([
-      [chatHref(ChatIdSchema.parse("2026-11-11-deleted")), "newGroup"],
-    ]);
-  });
-});
-
 describe("one of the app's own pages", () => {
   it.each([
     ["chats", "Chats"],

@@ -8,8 +8,11 @@ import {
   reopeningOf,
   sidebarPlaceOf,
   withGroupClosed,
+  withoutTabs,
+  withSideClosed,
   withTabClosed,
 } from "./closed-tabs";
+import { closedSideOf } from "./closed-entry";
 import { listedWith, listedWithout } from "./tab-group-list-ops";
 import {
   closeTab,
@@ -202,5 +205,67 @@ describe("a tab group closed and reopened", () => {
     expect(
       listedAfterReopen(["a", "b", "c"], "b", () => ["x", "y"]).listed,
     ).toEqual(["again", "x", "y"]);
+  });
+});
+
+describe("a closed entry without some of its tabs", () => {
+  const entryOf = (state: WindowTabs) =>
+    withGroupClosed(emptyTabsModel(), groupLayoutOf(state, G), state.tabs, {
+      id: TabIdSchema.parse("closed"),
+      pathname: "/",
+    }).recentlyClosed[0];
+  /** What comes back of a group closed with these tabs, without those named. */
+  const backWithout = (state: WindowTabs, ...left: string[]) => {
+    const entry = entryOf(state);
+    const some = entry && withoutTabs(entry, ({ id }) => left.includes(id));
+    const reopening =
+      some && reopeningOf(some, { again: (each) => each, isOpen: () => false });
+    return reopening?.kind === "group"
+      ? shape(
+          restoreGroup(
+            { activeByGroup: {}, tabs: [] },
+            G,
+            reopening.tabs,
+            reopening.ups,
+          ),
+        )
+      : reopening;
+  };
+  const group: WindowTabs = {
+    activeByGroup: { [G]: "cherry" },
+    besideByGroup: { [G]: "banana" },
+    tabs: [page("apple"), page("banana"), page("cherry", 1), page("fig", 1)],
+  };
+
+  it("has the same tabs up as it had, by tab and never by place", () => {
+    expect(backWithout(group, "apple")).toEqual(["*banana", "*cherry fig"]);
+  });
+
+  it("has the same tab up on a side closed alone", () => {
+    const layout = groupLayoutOf(group, G);
+    const [entry] = withSideClosed(
+      emptyTabsModel(),
+      layout,
+      0,
+      layout.sides[0]?.tabs ?? [],
+      { id: TabIdSchema.parse("closed"), pathname: "/" },
+    ).recentlyClosed;
+    const left = entry && withoutTabs(entry, ({ id }) => id === "apple");
+    expect(left && closedSideOf(left)).toMatchObject({
+      tabs: [{ id: "banana" }],
+      up: 0,
+    });
+  });
+
+  it("is none once every tab is left out, a tab closed alone too", () => {
+    const [, , , fig] = group.tabs;
+    const place = { id: TabIdSchema.parse("closed"), pathname: "/" };
+    const alone =
+      fig &&
+      withTabClosed(emptyTabsModel(), groupLayoutOf(group, G), fig, place);
+    for (const entry of [entryOf(group), alone?.recentlyClosed[0]]) {
+      expect(entry).toBeDefined();
+      expect(entry && withoutTabs(entry, () => true)).toBeUndefined();
+    }
   });
 });

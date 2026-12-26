@@ -23,10 +23,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "@/client/lib/toast";
-import {
-  newBookmarkPlace,
-  removeChatBookmarkOps,
-} from "@/client/bookmarks/edit";
+import { newBookmarkPlace } from "@/client/bookmarks/edit";
+import { chatOfBookmark, removeChatBookmarkOps } from "@/shared/chat-bookmarks";
 import {
   applyBookmarkOpsAtom,
   bookmarkedChatsAtom,
@@ -34,7 +32,7 @@ import {
   lastBookmarkFolderAtom,
 } from "@/client/bookmarks/store";
 import { type Bookmarks } from "@/shared/bookmarks";
-import { chatAddressOf, instrumentLinkOf } from "@instrument-org/shared";
+import { chatAddressOf } from "@instrument-org/shared";
 import { answerCommands } from "@/client/lib/keyboard-place";
 import { useAtomValue, useStore } from "jotai";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -396,10 +394,7 @@ export function useChatBookmarkChord(
 
 /** The first bookmark of a chat's address, if it is kept. */
 function chatBookmarkOf(state: Bookmarks, chat: ChatId) {
-  return state.bookmarks.find((bookmark) => {
-    const link = instrumentLinkOf(bookmark.url);
-    return link?.kind === "chat" && link.name === chat;
-  });
+  return state.bookmarks.find((bookmark) => chatOfBookmark(bookmark) === chat);
 }
 
 /**
@@ -446,31 +441,4 @@ export function setArchived(
       );
     },
   );
-}
-
-/**
- * The chats this window put in the trash, by id: one gone for any other
- * reason (taken away on another computer, in another window) is what its tab
- * says went.
- */
-export const trashedHere = new Set<ChatId>();
-
-/**
- * Puts a chat with nothing in it in the trash: the row leaves the list at
- * once and stays out until the list has it gone, and the chat's session is
- * no longer read. Throws where the trash refused it, the row back in the
- * list.
- */
-export async function trashChat(queryClient: QueryClient, id: ChatId) {
-  trashedHere.add(id);
-  const painting = paintChatRow(queryClient, id, "gone");
-  try {
-    painting.landed(await rpcClient.workspace.chats.trash.call({ id }));
-  } catch (error) {
-    painting.failed();
-    throw error;
-  }
-  queryClient.removeQueries({
-    queryKey: rpcClient.workspace.chats.session.queryKey({ input: { id } }),
-  });
 }

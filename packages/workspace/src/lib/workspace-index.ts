@@ -189,6 +189,9 @@ const indexTables = workspaceTables((database) => {
   }
   return {
     database,
+    forget: TABLES.map((table) =>
+      database.prepare(`DELETE FROM ${table} WHERE id = ?`),
+    ),
     read: new Map<string, StatementSync>(
       TABLES.map((table) => [
         table,
@@ -252,6 +255,17 @@ export function keptDeletions(file: string): KeptDeletions {
           : undefined;
     },
   };
+}
+
+/** Forgets what the index kept of sessions whose chat is gone. */
+export function forgetIndexed(sessions: readonly StoreId.Session[]): void {
+  guarded(() => {
+    for (const statement of indexTables()?.forget ?? []) {
+      for (const session of sessions) {
+        statement.run(session);
+      }
+    }
+  });
 }
 
 /** Whether a failure to read or write the index has been reported this process. */

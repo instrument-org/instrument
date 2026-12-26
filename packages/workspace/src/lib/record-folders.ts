@@ -25,6 +25,7 @@ import { type MadeOver } from "./records/deletion";
 import { type DeviceId } from "./records/device-id";
 import { parseRecordFileName } from "./records/file-names";
 import { TypedError } from "./errors";
+import { removingBeside } from "./local-records/local-layout";
 import { recordChanged } from "./record-changes";
 import { shellPath } from "./shell-path";
 import { getWorkspaceConfig } from "./workspace-config";
@@ -63,6 +64,13 @@ interface Index {
   deleted: Map<ChatId, { at: number; session: StoreId.Session }>;
   /** The chats found deleted as the index was read, with no answer kept from before. */
   foundDeleted: ChatId[];
+  /**
+   * The chats deleted whose work is still being stopped: in no list, and
+   * still a chat by its id to what stops it.
+   */
+  leaving: Set<ChatId>;
+  /** The chats whose folders are being removed for good, in no list and no answer. */
+  removing: Set<string>;
   /** Keeps answers for the next launch, where this one reads kept ones. */
   keep?: KeptDeletions["keep"] | undefined;
   /** Every purge the devices folder had when last read. */
@@ -81,7 +89,9 @@ function emptyIndex(root: string, purges: Purges = NO_PURGES): Index {
     chats: new Map(),
     deleted: new Map(),
     foundDeleted: [],
+    leaving: new Set(),
     purges,
+    removing: new Set(),
     root,
     sessions: new Map(),
     stamps: new Map(),
@@ -180,6 +190,7 @@ export function chatIdTaken(id: string): boolean {
     parsed.data === WINDOW_ID ||
     known.chats.has(parsed.data) ||
     known.purges.has(purgedChatKey(parsed.data)) ||
+    known.removing.has(parsed.data) ||
     fs.existsSync(folderOf(parsed.data)) ||
     legacyTaskTaken(parsed.data)
   );
@@ -195,7 +206,46 @@ function legacyTaskTaken(id: ChatId): boolean {
 
 /** Every chat's id. */
 export function chatIds(): ChatId[] {
-  return [...read().chats.keys()];
+  const { chats, leaving } = read();
+  return [...chats.keys()].filter((id) => !leaving.has(id));
+}
+
+/** Takes a chat just deleted out of every list, while what it was doing is stopped. */
+export function leaveLists(id: ChatId): void {
+  read().leaving.add(id);
+}
+
+/** Ends what `leaveLists` began: the chat is among the deleted, or listed again. */
+export function doneLeaving(id: ChatId): void {
+  read().leaving.delete(id);
+}
+
+/** Whether a chat was deleted and its work is still being stopped. */
+export function isChatLeaving(id: ChatId): boolean {
+  return read().leaving.has(id);
+}
+
+/**
+ * Leaves a chat's folder, by its name, out of every answer while it is
+ * removed for good (`remove-chat-folders.ts`).
+ */
+export function leaveOut(name: string): void {
+  const known = read();
+  const id = ChatIdSchema.safeParse(name);
+  if (id.success) {
+    forgetChat(id.data);
+  }
+  known.removing.add(name);
+}
+
+/** Ends `leaveOut`: the folder is gone, or is a chat again, found when next asked for. */
+export function doneLeavingOut(name: string): void {
+  read().removing.delete(name);
+}
+
+/** Whether a chat's folder, by its name, is being removed for good. */
+export function isLeftOut(name: string): boolean {
+  return read().removing.has(name);
 }
 
 /** Every deleted chat's id, whose folders are still here, the last deleted first. */
@@ -303,6 +353,7 @@ export function inWorkspaceFolderChats(file: AbsolutePath): AbsolutePath {
 export function forgetChat(id: ChatId): void {
   const known = read();
   known.deleted.delete(id);
+  known.leaving.delete(id);
   known.stamps.delete(id);
   const sessionId = known.chats.get(id);
   if (sessionId) {
@@ -329,9 +380,12 @@ export async function loadChatIndex(
   { kept }: { kept?: KeptDeletions | undefined } = {},
 ): Promise<void> {
   const known = emptyIndex(root, await readPurges(devicesBeside(root)));
+  known.removing = new Set(await dirsIn(removingBeside(root)));
   const skipped: string[] = [];
   const later: string[] = [];
-  const names = (await dirsIn(root)).filter((name) => !withheld.has(name));
+  const names = (await dirsIn(root)).filter(
+    (name) => !withheld.has(name) && !known.removing.has(name),
+  );
   const sessions = await Promise.all(
     names.map((name) =>
       ChatIdSchema.safeParse(name).success
@@ -547,18 +601,6 @@ export function resolveChat(id: string): ChatId | undefined {
 /** The session a chat's record holds. */
 export function sessionOfChat(id: ChatId): StoreId.Session | undefined {
   return read().chats.get(id);
-}
-
-/**
- * The session a chat's records hold, a deleted chat's too: for what is shown
- * of a chat, which a tab on a deleted one still shows. What runs in a chat or
- * writes to it asks {@link sessionOfChat}, which has none for a deleted one.
- */
-export function sessionInRecords(id: ChatId): StoreId.Session | undefined {
-  // Resolved first, which looks on disk for an id the index does not know.
-  return resolveChat(id) === undefined
-    ? deletedChat(id)?.session
-    : sessionOfChat(id);
 }
 
 /**
@@ -819,7 +861,12 @@ function readWhenHere(known: Index, folder: string): void {
  */
 function discover(known: Index, id: ChatId): ChatId | undefined {
   const folder = path.join(known.root, id);
-  if (known.deleted.has(id) || withheld.has(id) || !isDir(folder)) {
+  if (
+    known.deleted.has(id) ||
+    known.removing.has(id) ||
+    withheld.has(id) ||
+    !isDir(folder)
+  ) {
     return undefined;
   }
   const sessionId = sessionInNow(folder);

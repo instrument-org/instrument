@@ -5,7 +5,7 @@ import { WINDOW_ID } from "../schemas/window-id";
 import { sessionRole } from "./chat/children";
 import { chatReach } from "./permissions/chat-rules";
 import { type Rules } from "./permissions/rules";
-import { recordsDir } from "./record-folders";
+import { chatDir } from "./record-folders";
 import { workDir } from "./work-dir";
 import {
   buildWorkspaceFsLayout,
@@ -40,7 +40,7 @@ export function roleLayout({
     rules,
     chatHostRoot: workDir(chatId),
     // The window keeps no attachments or notes of a chat's.
-    ...(chatId !== WINDOW_ID && { recordHostRoot: recordsDir(chatId) }),
+    ...(chatId !== WINDOW_ID && { recordHostRoot: chatDir(chatId) }),
   });
 }
 

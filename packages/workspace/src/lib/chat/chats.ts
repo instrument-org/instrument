@@ -14,7 +14,6 @@ import { SessionMessage } from "../../schemas/session/message";
 import { isTypedByUser } from "../typed-by-user";
 import { StoreId } from "../../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../../schemas/chat-id";
-import { UNTITLED_CHAT_TITLE } from "../../constants";
 import { ChatReads } from "../chat-reads";
 import { splitWay } from "../apps/app-ways";
 import { listApps } from "../apps/store";
@@ -24,7 +23,7 @@ import { isUntitledChatSessionTitle } from "../generate-session-title";
 import { pathsNamedInMessage } from "../paths-named-in-message";
 import { type AskState, askStates, movedPastOf } from "./ask-states";
 import { cardLine, sortAsks } from "./asks";
-import { deletedChat, purgesOfChat, sessionOfChat } from "../record-folders";
+import { isChatLeaving, purgesOfChat, sessionOfChat } from "../record-folders";
 import { askOfKind } from "../../schemas/device-ask";
 import { getWorkspaceConfig } from "../workspace-config";
 import { type SessionTurn } from "../records/session-turns";
@@ -293,7 +292,9 @@ export async function listedChats(
   const shared = knownApps === undefined ? await loadShared() : { knownApps };
   const read = (among: readonly ChatId[]) =>
     parallel({ limit: READ_LIMIT }, among, async (chatId) => {
-      const sessionId = sessionOfChat(chatId);
+      const sessionId = isChatLeaving(chatId)
+        ? undefined
+        : sessionOfChat(chatId);
       const digest = sessionId && (await chatDigest(chatId, sessionId));
       const row = digest ? await chatFor(digest, chatId, shared) : undefined;
       onRow?.(chatId, row);
@@ -312,38 +313,6 @@ export async function listedChats(
     }
   }
   return listed;
-}
-
-/** A deleted chat, as Settings and search name it. */
-export const DeletedChatSchema = z.object({
-  /** When it was deleted, in ms; absent where nothing says. */
-  deletedAt: z.number().optional(),
-  id: ChatIdSchema,
-  title: z.string(),
-});
-export type DeletedChat = z.output<typeof DeletedChatSchema>;
-
-/** The deleted chats named, in the order given: one put back meanwhile is left out. */
-export async function listDeletedChats(
-  ids: readonly ChatId[],
-): Promise<DeletedChat[]> {
-  const rows = await parallel({ limit: READ_LIMIT }, ids, async (id) => {
-    const deleted = deletedChat(id);
-    if (!deleted) {
-      return [];
-    }
-    const digest = await chatDigest(id, deleted.session);
-    return [
-      {
-        ...(deleted.at > 0 && { deletedAt: deleted.at }),
-        id,
-        title: digest
-          ? shownTitleFrom(digest.session.title, digest.firstAsk)
-          : UNTITLED_CHAT_TITLE,
-      },
-    ];
-  });
-  return rows.flat();
 }
 
 /**

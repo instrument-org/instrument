@@ -37,7 +37,7 @@ const filed = vi.hoisted(() => ({ project: undefined as string | undefined }));
 
 vi.mock(import("../record-folders"), async (importOriginal) => ({
   ...(await importOriginal()),
-  sessionInRecords: () => StoreId.newSessionId(),
+  sessionOfChat: () => StoreId.newSessionId(),
 }));
 vi.mock(import("../chat-reads"), () => ({
   ChatReads: {

@@ -84,6 +84,28 @@ export function recordMessageChanged(
   });
 }
 
+/**
+ * A step in a chat's deletion, for the windows with a tab on it and the Undo
+ * offered: `deleted` as it leaves the lists, by the person here or by another
+ * computer; `back` as it is listed again; `removed` once nothing of it is
+ * left here.
+ */
+export type ChatDeletion =
+  | { by: "elsewhere" | "here"; chat: ChatId; did: "deleted" }
+  | { chat: ChatId; did: "back" | "removed" };
+
+/** Says a step in a chat's deletion. */
+export function chatDeletion(step: ChatDeletion): void {
+  publisher.publish("chat.deletion", step);
+}
+
+/** Hears every step in every chat's deletion; answers the stop. */
+export function onChatDeletion(
+  listener: (step: ChatDeletion) => void,
+): () => void {
+  return publisher.subscribe("chat.deletion", listener);
+}
+
 /** Says that a chat is gone, once the index has forgotten it. */
 export function recordRemoved(id: ChatId): void {
   publisher.publish("record.changed", { id, kind: "removed" });

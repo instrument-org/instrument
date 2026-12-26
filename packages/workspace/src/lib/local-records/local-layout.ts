@@ -1,6 +1,11 @@
 import path from "node:path";
 import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
 
+/** The local copy's folder of the chats being removed for good, beside its chats folder. */
+export function removingBeside(chatsDir: string): string {
+  return path.join(path.dirname(chatsDir), "removing");
+}
+
 /**
  * Where the local copy of a workspace's records is, in its machine folder:
  *
@@ -9,6 +14,10 @@ import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
  * - `arriving/<id>/`, a chat the copier is taking in from the workspace
  *   folder for the first time, moved into `chats/` once every log and
  *   setting of it is here, so a chat is never listed part read;
+ * - `removing/<id>/`, a chat being removed for good (`remove-chat-folders.ts`),
+ *   made before anything of it goes and gone last: the copier leaves the chat
+ *   alone but for taking it out of the workspace folder, the index leaves it
+ *   out, and the next launch finishes it;
  * - `trashed/<id>`, an empty file saying a chat trashed here is still to be
  *   taken out of the workspace folder, so the copier neither takes it in
  *   again nor sends it;
@@ -32,14 +41,34 @@ import { WORKSPACE_MACHINE_ENTRIES } from "@instrument-org/shared";
  */
 export function localRecordsLayout(machineDir: string) {
   const root = path.join(machineDir, WORKSPACE_MACHINE_ENTRIES.records);
+  const chatsDir = path.join(root, "chats");
   return {
     arrivingDir: path.join(root, "arriving"),
-    chatsDir: path.join(root, "chats"),
+    asidesDir: path.join(root, "asides"),
+    chatsDir,
     devicesDir: path.join(root, "devices"),
+    removingDir: removingBeside(chatsDir),
     root,
     trashedDir: path.join(root, "trashed"),
     trashedFromFolderDir: path.join(root, "trashed-from-folder"),
     removedDir: path.join(root, "removed"),
     unlistedDir: path.join(root, "unlisted"),
   };
+}
+
+/**
+ * The folders the local copy can have some of a chat in: listed, on its way
+ * in, or moved aside or kept when the chat's folder went. Whether a chat a
+ * computer purged stays is judged from all of them.
+ */
+export function copyDirs({
+  arrivingDir,
+  chatsDir,
+  removedDir,
+  trashedFromFolderDir,
+}: Pick<
+  ReturnType<typeof localRecordsLayout>,
+  "arrivingDir" | "chatsDir" | "removedDir" | "trashedFromFolderDir"
+>): string[] {
+  return [chatsDir, arrivingDir, removedDir, trashedFromFolderDir];
 }

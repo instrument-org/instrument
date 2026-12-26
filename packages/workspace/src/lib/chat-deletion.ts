@@ -4,7 +4,15 @@ import path from "node:path";
 import { type ChatId } from "../schemas/chat-id";
 import { type StoreId } from "../schemas/store-id";
 import { type Purges, purgesOf } from "./purged-chats";
-import { deletedAt, isPurged } from "./records/deletion";
+import {
+  deletedAt,
+  type DeletionFacts,
+  deletesTogether,
+  isDeletedBy,
+  isPurged,
+  type MadeOver,
+} from "./records/deletion";
+import { type DeviceId } from "./records/device-id";
 import { parseRecordFileName } from "./records/file-names";
 import { foldChat } from "./records/fold";
 import { foldChatInFolder } from "./records/fold-folder";
@@ -38,7 +46,15 @@ const DELETE_LINE = Buffer.from('{"t":"delete"');
 export async function judgeChat(
   judged: Judged,
 ): Promise<null | number | undefined> {
-  const { dir, session } = judged;
+  const files = await readJudged(judged.dir, judged.session);
+  return files && judgeRead(files, judged);
+}
+
+/** The files a chat is judged from, or none where one could not be read. */
+async function readJudged(
+  dir: string,
+  session: StoreId.Session,
+): Promise<ReadFile[] | undefined> {
   const files: ReadFile[] = [];
   try {
     for (const name of judgedNames(await fs.promises.readdir(dir), session)) {
@@ -52,7 +68,7 @@ export async function judgeChat(
   } catch {
     return undefined;
   }
-  return judgeRead(files, judged);
+  return files;
 }
 
 /* oxlint-disable studio/no-sync-content-read -- synchronous on purpose: discover runs under resolveChat, which is synchronous, and passes over a file kept by name only. */
@@ -129,12 +145,43 @@ function judgedNames(
     .toSorted();
 }
 
+/** What a chat's own session says of its being deleted, and its deletes as one; none where it has none or a file of it could not be read. */
+export async function deletesIn(
+  dir: string,
+  session: StoreId.Session,
+): Promise<{ deletes: MadeOver; facts: DeletionFacts } | undefined> {
+  const facts = (await ownSessionIn(dir, session))?.deletion;
+  const deletes = deletesTogether(facts);
+  return facts && deletes && { deletes, facts };
+}
+
+/**
+ * Whether a deleted chat is one a device deleted itself, or one the purges
+ * alone had read all of, rather than one it only heard another delete.
+ */
+export async function deletedByDevice(
+  dir: string,
+  session: StoreId.Session,
+  device: DeviceId,
+  purges: readonly MadeOver[],
+): Promise<boolean> {
+  const own = await ownSessionIn(dir, session);
+  return (
+    own !== undefined && (isDeletedBy(own, device) || isPurged(own, purges))
+  );
+}
+
+async function ownSessionIn(dir: string, session: StoreId.Session) {
+  const files = await readJudged(dir, session);
+  return files && foldChat(files).sessions.find(({ id }) => id === session);
+}
+
 /**
  * Whether any of a purged chat's copies on this computer, each in one of
  * `dirs`, holds something no purge had read, so the chat stays: a message of
- * the person's, a put back, or a delete of its own that still has its days
- * to run. Undefined while none has the chat's own session, or a file of one
- * cannot be read.
+ * the person's or a put back. What is left of a chat that was still arriving
+ * as it was purged, with none of its own session, holds neither. Undefined
+ * while a file of a copy cannot be read.
  */
 export async function copiesStay(
   chat: ChatId,
@@ -151,10 +198,9 @@ export async function copiesStay(
           : undefined,
       ),
     );
-    const found = copies.filter((own) => own !== undefined);
-    return found.length === 0
-      ? undefined
-      : found.some((own) => !isPurged(own, purgesOf(purges, chat)));
+    return copies.some(
+      (own) => own !== undefined && !isPurged(own, purgesOf(purges, chat)),
+    );
   } catch {
     return undefined;
   }

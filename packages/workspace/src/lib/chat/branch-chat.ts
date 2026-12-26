@@ -7,7 +7,6 @@ import { type Session } from "../../schemas/session";
 import { type SessionMessage } from "../../schemas/session/message";
 import { StoreId } from "../../schemas/store-id";
 import { chatAttachmentsDir } from "../chat-dir-utils";
-import { chatGone } from "../chat-gone";
 import { ChatReads } from "../chat-reads";
 import {
   chatModelChoice,
@@ -19,13 +18,13 @@ import { ChatWrites } from "../chat-writes";
 import { TypedError } from "../errors";
 import { copyHandoffNotes } from "../handoff-notes";
 import {
-  forgetChatPermissions,
   readChatPermissions,
   updateChatPermissions,
 } from "../permissions/rules";
 import { chatDir, sessionOfChat } from "../record-folders";
 import { BLOBS_FOLDER_NAME, blobPath, isBlobName } from "../records/blobs";
-import { writingChatRecords } from "../records/chat-records";
+import { recordRemoved } from "../record-changes";
+import { removeChatFolders } from "../remove-chat-folders";
 import { getWorkspaceConfig } from "../workspace-config";
 import { chatPlaces } from "./chat-for-agent";
 import { ensureChat } from "./chat-records";
@@ -179,22 +178,19 @@ export async function branchChat({
 }
 
 /**
- * Removes a branch that was never finished: its records are deleted
+ * Removes a branch that was never finished, from the workspace folder too,
+ * where the copier may have sent some of it: its records are deleted
  * outright rather than put in the trash, where the person would find part of
- * a conversation, and this computer forgets what the branch was allowed. It
- * has no work folder yet, since no command has run in it.
+ * a conversation.
  */
 async function removeBranch(branch: ChatId): Promise<void> {
-  const records = chatDir(branch);
-  // Nothing more is written to it until the index has forgotten it: an
-  // append landing after its folder went would make the folder again.
-  const release = await writingChatRecords()?.refuse(branch);
-  try {
-    await fs.rm(records, { force: true, recursive: true });
-    await forgetChatPermissions(branch);
-    await chatGone(branch);
-  } finally {
-    release?.();
+  const removed = await removeChatFolders(branch, { isScratch: true });
+  recordRemoved(branch);
+  if (removed !== "gone") {
+    // Its note has the next launch, or the next sweep, finish it.
+    getWorkspaceConfig().captureException(
+      new Error("An unfinished branch could not be removed yet"),
+    );
   }
 }
 

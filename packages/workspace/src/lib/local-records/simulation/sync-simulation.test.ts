@@ -9,13 +9,14 @@ import {
 } from "vitest";
 
 import { withTempDir } from "../../../test/helpers/temp-dir";
+import { knowsPurges } from "./simulated-files";
 import { runRound } from "./simulated-round";
 
 /**
  * Two computers share a workspace folder, and whatever a seed has happen to
  * them, every message said is on both in the end, every turn an app wrote
- * down reads the same on both, and a chat is deleted exactly when some delete
- * had read all of it. Each round is a test of its own, and one that
+ * down reads the same on both, and a chat is deleted, and removed for good,
+ * exactly when some delete had read all of it. Each round is a test of its own, and one that
  * fails says what happened in it, in order.
  *
  * `SYNC_SIMULATION_ROUNDS` runs more rounds and `SYNC_SIMULATION_FROM` starts
@@ -46,12 +47,24 @@ vi.mock(import("../real-timers"), () => ({
   realSetTimeout: (() => ({ unref: () => undefined })) as never,
 }));
 
+// A build that deletes by the Trash has none of this.
+vi.mock(import("../held-chats"), async (importOriginal) => {
+  const { HeldChats } = await importOriginal();
+  return {
+    HeldChats: class extends HeldChats {
+      override read() {
+        return knowsPurges() ? super.read() : Promise.resolve();
+      }
+    },
+  };
+});
+
 const dir = withTempDir("sync-simulation");
 
 /** Rounds that ended as `known-trash-races.ts` or `deletion-check.ts` says one may. */
 const knownRaces: number[] = [];
 /** The deletes of every round, as `RoundResult.deletes` counts them. */
-const deletes = { stood: 0, undone: 0 };
+const deletes = { removed: 0, stood: 0, undone: 0 };
 
 beforeEach(() => {
   names.made = 0;
@@ -76,6 +89,7 @@ describe("two computers sharing a workspace folder", () => {
     { timeout: 60_000 },
     async (seed) => {
       const { broken, known, story, ...round } = await runRound(seed, dir.path);
+      deletes.removed += round.deletes.removed;
       deletes.stood += round.deletes.stood;
       deletes.undone += round.deletes.undone;
       if (known.length > 0) {
@@ -91,7 +105,7 @@ describe("two computers sharing a workspace folder", () => {
   afterAll(() => {
     if (process.env.SYNC_SIMULATION_ROUNDS !== undefined) {
       console.info(
-        `${knownRaces.length} of ${ROUNDS} rounds ended in a known race: ${knownRaces.join(", ")}. ${deletes.stood} chats ended deleted, and ${deletes.undone} came back from a delete.`,
+        `${knownRaces.length} of ${ROUNDS} rounds ended in a known race: ${knownRaces.join(", ")}. ${deletes.removed} chats were removed for good, ${deletes.stood} ended deleted, and ${deletes.undone} came back from a delete.`,
       );
     }
   });

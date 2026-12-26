@@ -6,7 +6,7 @@ import { AbsolutePathSchema } from "../../schemas/paths";
 import { pathExists } from "../path-exists";
 import { WINDOW_ID } from "../../schemas/window-id";
 import { ChatReads } from "../chat-reads";
-import { sessionInRecords } from "../record-folders";
+import { sessionOfChat } from "../record-folders";
 import { chatGrants } from "./grants";
 import { type PlaceId, placePaths } from "../permissions/places";
 import { readPermissionSettings } from "../permissions/rules";
@@ -126,7 +126,7 @@ function standingFolder(folderPath: string): MountedFolder.Type {
 export async function filedProject(
   chatId: ChatId,
 ): Promise<ListedProject | undefined> {
-  const sessionId = sessionInRecords(chatId);
+  const sessionId = sessionOfChat(chatId);
   if (!sessionId) {
     return undefined;
   }

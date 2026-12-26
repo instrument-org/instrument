@@ -385,7 +385,13 @@ export const workspaceMachine = setup({
         });
       },
     },
+    // A chat being deleted takes no message and starts no turn: a session
+    // still ending would run what it is sent as another turn.
     addMessage: [
+      {
+        guard: ({ context, event }) =>
+          context.chatsBeingTrashed.includes(event.value.id),
+      },
       {
         actions: ({ context, event }) => {
           const targetRef = findLiveSessionRef(context, event.value);
@@ -512,6 +518,10 @@ export const workspaceMachine = setup({
       }),
     },
     runTurn: [
+      {
+        guard: ({ context, event }) =>
+          context.chatsBeingTrashed.includes(event.value.id),
+      },
       {
         guard: ({ context, event }) =>
           event.value.ifIdle === true &&

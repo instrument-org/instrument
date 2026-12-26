@@ -3,17 +3,27 @@ import { noop } from "radashi";
 
 import { type WorkspaceActorRef } from "../machines/workspace";
 import { type ChatId } from "../schemas/chat-id";
+import { type StoreId } from "../schemas/store-id";
 import { type WorkspaceConfig } from "../types";
-import { createWriteQueue } from "./create-write-queue";
+import { onChatInTurn } from "./chat-turns";
 import { TypedError } from "./errors";
-import { recordChanged, recordRemoved } from "./record-changes";
+import { forgetSeenDeleted } from "./deleted-chats-seen";
+import {
+  type FilesChoice,
+  forgetFilesChoice,
+  keepFilesChoice,
+} from "./kept-files";
+import { chatDeletion, recordChanged, recordRemoved } from "./record-changes";
 import {
   chatsFoundDeleted,
   chatsToJudgeAgain,
   deletedChat,
+  doneLeaving,
   isChatDeleted,
+  isChatLeaving,
   judgeChatAgain,
   keepFoundDeleted,
+  leaveLists,
   sessionOfChat,
 } from "./record-folders";
 import { chatRecords, writingChatRecords } from "./records/chat-records";
@@ -26,79 +36,176 @@ import { getWorkspaceConfig } from "./workspace-config";
  * either. Whether a chat is deleted is read from its records
  * (`records/deletion.ts`), so each of these writes there, or finds it
  * written, and has the index judge the chat again; nothing of the chat's
- * moves. One at a time for each chat, so an older answer never lands over a
- * newer one.
+ * moves until it is removed for good (`remove-deleted-chats.ts`). One at a
+ * time for each chat, so an older answer never lands over a newer one.
  */
-const inTurn = createWriteQueue();
+
+/** The chats deleted whose work is being stopped, each until it is. */
+const stopping = new Map<ChatId, Promise<void>>();
+
+/** Answers once nothing of a chat deleted here is still being stopped. */
+export function chatStopped(id: ChatId): Promise<void> {
+  return stopping.get(id) ?? Promise.resolve();
+}
 
 /**
- * Deletes a chat with every task it started: stops them (`withChatStopped`),
- * then writes that it is deleted. Its records, its work folder and what it
- * was allowed stay, so a chat put back goes on as it was.
+ * Deletes a chat with every task it started. The mark is written first, and
+ * once it is, the chat is out of every list and this answers; what the chat
+ * was doing is stopped after it (`stopDeleted`), so a quit on the way ends in
+ * a deleted chat all the same. Its records, its work folder and what it was
+ * allowed stay, so a chat put back goes on as it was. One already deleted is
+ * left as it is.
  *
- * Fails with the chat still listed where the delete could not be written, or
- * where a message of the person's, or a put back, came in as it was.
+ * Fails with the chat listed and its work going on where the delete could
+ * not be written, or where a message of the person's, or a put back, came in
+ * from another computer as it was.
  */
 export function deleteChat({
+  files,
   id,
+  isDiscard = false,
   workspaceConfig,
   workspaceRef,
 }: {
+  /** What the person chose for the files the chat made, where they were asked. */
+  files?: FilesChoice;
   id: ChatId;
+  /** A chat with nothing in it, which its own window takes off the screen. */
+  isDiscard?: boolean;
   workspaceConfig: WorkspaceConfig;
   workspaceRef: WorkspaceActorRef;
 }): ResultAsync<void, TypedError.Type> {
   return ResultAsync.fromPromise(
-    inTurn(id, async () => {
-      if (isChatDeleted(id)) {
+    onChatInTurn(id, async () => {
+      if (isChatDeleted(id) || isChatLeaving(id)) {
         return;
       }
       const session = sessionOfChat(id);
       if (session === undefined) {
         throw new TypedError.NotFound("That chat is not there any more.");
       }
-      if (workspaceRef.getSnapshot().context.chatsBeingTrashed.includes(id)) {
-        throw new TypedError.Conflict("That chat is already being deleted.");
-      }
-      const written = await withChatStopped(
-        { id, workspaceConfig, workspaceRef },
-        async () => {
-          const failed = await failureOf(chatRecords().deleted(id, session));
-          return { failed, isDeleted: await hideIfDeleted(id) };
-        },
-      );
+      await keepFilesChoice(id, files);
+      const failed = await failureOf(chatRecords().deleted(id, session));
       // Its files say it where the record landed and only syncing it failed.
-      if (!written.isDeleted) {
+      const isDeleted = () => judgeChatAgain(id, { hides: false });
+      if (
+        !(await isDeleted()) &&
+        (failed || !(await isDeletedWithOwn(id, session, isDeleted)))
+      ) {
+        forgetFilesChoice(id);
         throw (
-          written.failed ??
-          new TypedError.Conflict("Something new came into the chat.")
+          failed ?? new TypedError.Conflict("Something new came into the chat.")
         );
       }
+      stopDeleted({ id, isDiscard, session, workspaceConfig, workspaceRef });
     }),
     typed,
   );
 }
 
-/** Puts a deleted chat back, so it is listed again with its tasks. */
+/**
+ * Takes a chat its files say is deleted out of every list, then stops what
+ * it was doing, refusing it messages meanwhile (`withChatStopped`), and has
+ * the index hold it as deleted. What the agent wrote as it was cut off keeps
+ * no chat listed. A message of the person's that was on its way into this
+ * computer's log as they deleted the chat goes with it
+ * (`isDeletedWithOwn`); one that came from another computer brings the chat
+ * back.
+ */
+function stopDeleted({
+  id,
+  isDiscard = false,
+  session,
+  workspaceConfig,
+  workspaceRef,
+}: {
+  id: ChatId;
+  isDiscard?: boolean;
+  /** The chat's session, where the delete was made here. */
+  session?: StoreId.Session;
+  workspaceConfig: WorkspaceConfig;
+  workspaceRef: WorkspaceActorRef;
+}): void {
+  leaveLists(id);
+  recordRemoved(id);
+  if (!isDiscard) {
+    chatDeletion({
+      by: session === undefined ? "elsewhere" : "here",
+      chat: id,
+      did: "deleted",
+    });
+  }
+  const stopped = withChatStopped({ id, workspaceConfig, workspaceRef }, () =>
+    onChatInTurn(id, async () => {
+      // Put back while it was being stopped.
+      if (!isChatLeaving(id)) {
+        return;
+      }
+      if (!(await hideIfDeleted(id)) && session !== undefined) {
+        await isDeletedWithOwn(id, session, () => hideIfDeleted(id));
+      }
+      if (isChatDeleted(id)) {
+        doneLeaving(id);
+      } else {
+        backInLists(id);
+      }
+    }),
+  )
+    .catch((error: unknown) => {
+      backInLists(id);
+      workspaceConfig.captureException(error);
+    })
+    .finally(() => {
+      if (stopping.get(id) === stopped) {
+        stopping.delete(id);
+      }
+    });
+  stopping.set(id, stopped);
+}
+
+/**
+ * Deletes again a chat that a message written on this computer as the delete
+ * was kept, this time over that message too, and answers whether that did it
+ * (`isDeleted`). A message from another computer keeps the chat still.
+ */
+async function isDeletedWithOwn(
+  id: ChatId,
+  session: StoreId.Session,
+  isDeleted: () => Promise<boolean>,
+): Promise<boolean> {
+  await failureOf(chatRecords().deleted(id, session, { ofThisDevice: true }));
+  return isDeleted();
+}
+
+/** Has every list read a chat again that was deleted and is not. */
+function backInLists(id: ChatId): void {
+  doneLeaving(id);
+  forgetSeenDeleted(id);
+  forgetFilesChoice(id);
+  recordChanged(id, "session");
+  chatDeletion({ chat: id, did: "back" });
+}
+
+/** Puts a deleted chat back, so it is listed again with its tasks. What was stopped stays stopped. */
 export function putBackDeletedChat(
   id: ChatId,
 ): ResultAsync<void, TypedError.Type> {
   return ResultAsync.fromPromise(
-    inTurn(id, async () => {
-      const deleted = deletedChat(id);
-      if (deleted === undefined) {
+    onChatInTurn(id, async () => {
+      const session =
+        deletedChat(id)?.session ??
+        (isChatLeaving(id) ? sessionOfChat(id) : undefined);
+      if (session === undefined) {
         if (sessionOfChat(id) === undefined) {
           throw new TypedError.NotFound("That chat is not there any more.");
         }
         return;
       }
-      const failed = await failureOf(
-        chatRecords().putBack(id, deleted.session),
-      );
-      if (await judgeChatAgain(id)) {
+      const failed = await failureOf(chatRecords().putBack(id, session));
+      if (await judgeChatAgain(id, { hides: !isChatLeaving(id) })) {
         throw failed ?? new TypedError.Conflict("The chat was deleted again.");
       }
-      recordChanged(id, "session");
+      backInLists(id);
     }),
     typed,
   );
@@ -106,29 +213,36 @@ export function putBackDeletedChat(
 
 /**
  * Takes what another computer's files say of a chat's being deleted, and
- * answers whether it is. One deleted there is stopped here as one deleted
- * here is, then goes from the lists; what was being written to it here lands
+ * answers whether it is. One deleted there leaves the lists and is stopped
+ * here as one deleted here is; what was being written to it here lands
  * first, and where that is a message of the person's the chat stays. One put
  * back is said changed, so the lists read it again.
  */
 export function takeDeletion(id: ChatId): Promise<boolean> {
-  return inTurn(id, async () => {
+  return onChatInTurn(id, async () => {
     if (isChatDeleted(id)) {
       const isStill = await judgeChatAgain(id);
       if (!isStill) {
-        recordChanged(id, "session");
+        backInLists(id);
       }
       return isStill;
     }
     await writingChatRecords()?.landed(id);
-    if (!(await judgeChatAgain(id, { hides: false }))) {
-      return false;
+    const isDeleted = await judgeChatAgain(id, { hides: false });
+    if (isChatLeaving(id)) {
+      if (!isDeleted) {
+        backInLists(id);
+      }
+      return isDeleted;
     }
-    const workspaceConfig = getWorkspaceConfig();
-    return withChatStopped(
-      { id, workspaceConfig, workspaceRef: getWorkspaceActorRef() },
-      () => hideIfDeleted(id),
-    );
+    if (isDeleted) {
+      stopDeleted({
+        id,
+        workspaceConfig: getWorkspaceConfig(),
+        workspaceRef: getWorkspaceActorRef(),
+      });
+    }
+    return isDeleted;
   });
 }
 
@@ -146,7 +260,7 @@ export async function takeDeletions(): Promise<void> {
 /** Finishes each delete the app went in the middle of (`ChatRecords.finishDelete`). */
 export async function finishDeletes(): Promise<void> {
   for (const id of chatsFoundDeleted()) {
-    await inTurn(id, async () => {
+    await onChatInTurn(id, async () => {
       const deleted = deletedChat(id);
       if (deleted) {
         await writingChatRecords()?.finishDelete(id, deleted.session);
@@ -159,9 +273,8 @@ export async function finishDeletes(): Promise<void> {
 }
 
 /**
- * Judges a listed chat from its files, and answers whether it is deleted. A
- * deleted one goes from the lists and from memory as one whose folder went
- * does (`chatGone`).
+ * Judges a chat from its files and answers whether it is deleted, letting go
+ * of its records where it is.
  */
 async function hideIfDeleted(id: ChatId): Promise<boolean> {
   const records = writingChatRecords();
@@ -171,12 +284,7 @@ async function hideIfDeleted(id: ChatId): Promise<boolean> {
   }
   await records?.close(id).catch(noop);
   // What was being written as it went may be a message of the person's.
-  if (await judgeChatAgain(id)) {
-    recordRemoved(id);
-    return true;
-  }
-  recordChanged(id, "session");
-  return false;
+  return judgeChatAgain(id);
 }
 
 /** What a write failed with, or none for one that is on disk. */

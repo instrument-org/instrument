@@ -3,6 +3,7 @@ import {
   ModelChoiceSchema,
 } from "@instrument-org/ai-gateway";
 import { call, eventIterator, ORPCError } from "@orpc/server";
+import { max } from "radashi";
 import { z } from "zod";
 
 import { TypedError } from "../../lib/errors";
@@ -43,8 +44,6 @@ import {
 import { ChangesCardSchema, markCardUndone } from "../../lib/chat/card-undone";
 import {
   chatById,
-  DeletedChatSchema,
-  listDeletedChats,
   markChatRead,
   markChatUnread,
   renameChat,
@@ -77,14 +76,18 @@ import { SessionMessageDataPart } from "../../schemas/session/message-data-part"
 import { recordChanges } from "../../lib/record-changes";
 import {
   chatOfSession,
-  deletedChat,
-  deletedChats,
   resolveChat,
-  sessionInRecords,
   sessionOfChat,
 } from "../../lib/record-folders";
 import { deleteChat, putBackDeletedChat } from "../../lib/delete-chat";
-import { trashChat } from "../../lib/trash-chat";
+import { removeForGood } from "../../lib/remove-deleted-chats";
+import { FilesChoiceSchema } from "../../lib/kept-files";
+import { MadeFileSchema, madeFilesOf } from "../../lib/made-files";
+import {
+  offerUndo,
+  takeUndoOffer,
+  undoOfferStands,
+} from "../../lib/undo-offers";
 import {
   FileVersionHistorySchema,
   fileVersionHistory,
@@ -211,7 +214,7 @@ async function* liveChildTasks(
   chatId: ChatId,
   signal: AbortSignal | undefined,
 ): AsyncGenerator<ChildTask[]> {
-  const own = sessionInRecords(chatId);
+  const own = sessionOfChat(chatId);
   let whole = false;
   const named = new Set<StoreId.Session>();
   // Heard at publish, ahead of the batch that carries it, so the batch that
@@ -267,16 +270,17 @@ async function* liveChildTasks(
 
 /**
  * A chat's tasks once, as the live list's first answer. The id must be a
- * chat's, a deleted one's included: nothing lists every chat's tasks.
+ * chat's: nothing lists every chat's tasks.
  */
 const childTasksRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(ChildTaskSchema.array())
   .handler(async ({ errors, input }) => {
-    if (sessionInRecords(input.id) === undefined) {
+    const chatId = resolveChat(input.id);
+    if (!chatId) {
       throw errors.NOT_FOUND({ message: "That chat is not there any more." });
     }
-    return await childTasks(input.id);
+    return await childTasks(chatId);
   });
 
 /** A chat's tasks, re-read whenever one of them may have changed. */
@@ -284,10 +288,11 @@ const liveChildTasksRoute = base
   .input(z.object({ id: ChatIdSchema }))
   .output(eventIterator(ChildTaskSchema.array()))
   .handler(async function* ({ errors, input, signal }) {
-    if (sessionInRecords(input.id) === undefined) {
+    const chatId = resolveChat(input.id);
+    if (!chatId) {
       throw errors.NOT_FOUND({ message: "That chat is not there any more." });
     }
-    yield* distinct(liveChildTasks(input.id, signal));
+    yield* distinct(liveChildTasks(chatId, signal));
   });
 
 /**
@@ -303,7 +308,8 @@ const liveTaskTitlesRoute = base
     ),
   )
   .handler(async function* ({ errors, input, signal }) {
-    if (sessionInRecords(input.id) === undefined) {
+    const chatId = resolveChat(input.id);
+    if (!chatId) {
       throw errors.NOT_FOUND({ message: "That chat is not there any more." });
     }
     yield* distinct(
@@ -311,13 +317,13 @@ const liveTaskTitlesRoute = base
         changes: [
           recordChanges(signal, {
             keep: (change) =>
-              change.id === input.id &&
+              change.id === chatId &&
               (change.kind === "session" || change.kind === "removed"),
             live: false,
           }),
         ],
         read: async () =>
-          (await listChildTasks(input.id)).map(({ id, title }) => ({
+          (await listChildTasks(chatId)).map(({ id, title }) => ({
             id,
             title,
           })),
@@ -847,31 +853,14 @@ const branchChatRoute = base
 
 /**
  * A chat's session, which its transcript is read and its messages are sent
- * through, or none for an id that is no chat's. A deleted chat's is answered
- * apart (`deleted`): its transcript can be read, and it takes no messages
- * until it is put back.
+ * through, or none for an id that is no chat's.
  */
 const chatSessionRoute = base
   .input(z.object({ id: ChatIdSchema }))
-  .output(
-    z.object({
-      deleted: z
-        .object({ sessionId: StoreId.SessionSchema, title: z.string() })
-        .optional(),
-      sessionId: StoreId.SessionSchema.nullable(),
-    }),
-  )
-  .handler(async ({ input }) => {
+  .output(z.object({ sessionId: StoreId.SessionSchema.nullable() }))
+  .handler(({ input }) => {
     const chatId = resolveChat(input.id);
-    const deleted = deletedChat(input.id);
-    const [named] = deleted ? await listDeletedChats([input.id]) : [];
-    return {
-      ...(deleted &&
-        named && {
-          deleted: { sessionId: deleted.session, title: named.title },
-        }),
-      sessionId: (chatId && sessionOfChat(chatId)) ?? null,
-    };
+    return { sessionId: (chatId && sessionOfChat(chatId)) ?? null };
   });
 
 /**
@@ -952,71 +941,154 @@ const chatOfSessionRoute = base
   .handler(({ input }) => ({ id: chatOfSession(input.sessionId) ?? null }));
 
 /**
- * Deletes a chat with every task it started: their work stops, and the chat
- * leaves every list. Everything of it stays where it is, for `putBack`.
- * Answers with where the live chat list stands once the chat has left it.
+ * The files chats made and handed to the person that are still on this
+ * computer, for the question before they are deleted; none where there is
+ * nothing to ask.
  */
-const deleteChatRoute = base
-  .input(z.object({ id: ChatIdSchema }))
-  .output(ListedAtSchema)
+const madeFilesRoute = base
+  .input(z.object({ ids: ChatIdSchema.array().min(1) }))
+  .output(MadeFileSchema.array())
+  .handler(({ input }) => madeFilesOf(input.ids));
+
+/**
+ * Deletes chats, each with every task it started: they are out of every list
+ * as this answers, and their work stops after it. Answers which were deleted
+ * and which could not be, with one Undo for all of them, and where the live
+ * chat list stands once they have left it. The Undo is the window's to hold
+ * open (`undoOffer`), and once it is over the chats are removed for good,
+ * and what the person chose for the files they made is done (`madeFiles`).
+ */
+const deleteChatsRoute = base
+  .input(
+    z.object({
+      files: z
+        .object({
+          choice: FilesChoiceSchema.shape.choice,
+          files: MadeFileSchema.array(),
+        })
+        .optional(),
+      ids: ChatIdSchema.array().min(1),
+    }),
+  )
+  .output(
+    z.object({
+      deleted: ChatIdSchema.array(),
+      failed: ChatIdSchema.array(),
+      listed: ListedAtSchema,
+      /** The Undo's id; none where nothing was deleted. */
+      offer: z.string().optional(),
+    }),
+  )
   .handler(async ({ context, errors, input }) => {
-    // Read before it goes, when its title is the list's to give.
-    const title = await chatTitle(input.id);
-    const result = await deleteChat({ ...context, id: input.id });
-    if (result.isErr()) {
-      throw toORPCError(result.error, errors);
-    }
-    recordChatChange(input.id, title, { did: "trashed" });
-    return await refreshChatRow(input.id);
-  });
-
-/**
- * Puts a deleted chat back in the lists with its tasks. Answers with where
- * the live chat list stands once the chat is in it again.
- */
-const putBackChatRoute = base
-  .input(z.object({ id: ChatIdSchema }))
-  .output(ListedAtSchema)
-  .handler(async ({ errors, input }) => {
-    const result = await putBackDeletedChat(input.id);
-    if (result.isErr()) {
-      throw toORPCError(result.error, errors);
-    }
-    recordChatChange(input.id, await chatTitle(input.id), { did: "put back" });
-    return await refreshChatRow(input.id);
-  });
-
-/**
- * The deleted chats, the last deleted first, read again as one is deleted or
- * put back, here or on another of the person's computers.
- */
-const liveDeletedChatsRoute = base
-  .output(eventIterator(DeletedChatSchema.array()))
-  .handler(async function* ({ signal }) {
-    let ids = new Set<ChatId>();
-    yield* distinct(
-      liveRead({
-        changes: [
-          recordChanges(signal, {
-            // One put back is said changed, as a listed chat is on every write.
-            keep: ({ id, kind }) => kind === "removed" || ids.has(id),
-            live: false,
-          }),
-        ],
-        read: () => {
-          ids = new Set(deletedChats());
-          return listDeletedChats([...ids]);
-        },
+    const tried = await Promise.all(
+      input.ids.map(async (id) => {
+        // Read before it goes, when its title is the list's to give.
+        const title = await chatTitle(id);
+        const result = await deleteChat({
+          ...context,
+          files: input.files && {
+            choice: input.files.choice,
+            files: input.files.files.filter(({ chat }) => chat === id),
+          },
+          id,
+        });
+        if (result.isOk()) {
+          recordChatChange(id, title, { did: "trashed" });
+        }
+        return { id, result };
       }),
     );
+    const failed = tried.filter(({ result }) => result.isErr());
+    const deleted = tried
+      .filter(({ result }) => result.isOk())
+      .map(({ id }) => id);
+    const first = failed[0]?.result;
+    if (deleted.length === 0 && first?.isErr() === true) {
+      throw toORPCError(first.error, errors);
+    }
+    return {
+      deleted,
+      failed: failed.map(({ id }) => id),
+      listed: await refreshRows(input.ids),
+      offer: offerUndo(deleted, (chats) => {
+        for (const id of chats) {
+          removeForGood(id);
+        }
+      }),
+    };
+  });
+
+/** Reads chats' rows again, and answers with where the live chat list stands once it has. */
+async function refreshRows(ids: readonly ChatId[]) {
+  const listed = await Promise.all(ids.map((id) => refreshChatRow(id)));
+  return max(
+    listed.filter((at) => at !== null),
+    ({ rev }) => rev,
+  );
+}
+
+/**
+ * Stands for as long as an Undo can be pressed, and is over as it ends. The
+ * window that shows the Undo reads this until its toast goes, which is what
+ * ends it (`lib/undo-offers.ts`).
+ */
+const liveUndoOfferRoute = base
+  .input(z.object({ offer: z.string() }))
+  .output(eventIterator(z.object({ stands: z.literal(true) })))
+  .handler(async function* ({ input, signal }) {
+    yield* undoOfferStands(input.offer, signal);
   });
 
 /**
- * Takes a chat with nothing in it away to the Trash: one a first send made
- * before failing (`unsent`), or whose only message the person took back.
- * Answers with where the live chat list stands once the chat has left it.
+ * Restores the chats an Undo is for, with their tasks, and answers with where
+ * the live chat list stands once they are in it again. Those that could not
+ * be restored are named, and the Undo stands for them still.
  */
-const trashChatRoute = base
+const undoDeleteRoute = base
+  .input(z.object({ offer: z.string() }))
+  .output(z.object({ failed: ChatIdSchema.array(), listed: ListedAtSchema }))
+  .handler(async ({ errors, input }) => {
+    const taken = await takeUndoOffer(input.offer, async (id) => {
+      const result = await putBackDeletedChat(id);
+      if (result.isOk()) {
+        recordChatChange(id, await chatTitle(id), { did: "put back" });
+      }
+    });
+    if (!taken) {
+      throw errors.NOT_FOUND({ message: "That can’t be undone any more." });
+    }
+    return {
+      failed: taken.failed,
+      listed: await refreshRows([...taken.back, ...taken.failed]),
+    };
+  });
+
+const ChatDeletionSchema = z.discriminatedUnion("did", [
+  z.object({
+    by: z.enum(["elsewhere", "here"]),
+    chat: ChatIdSchema,
+    did: z.literal("deleted"),
+  }),
+  z.object({ chat: ChatIdSchema, did: z.enum(["back", "removed"]) }),
+]);
+
+/**
+ * Each step in any chat's deletion as it happens, here or on another of the
+ * person's computers, for the windows to close its tabs and bring them back.
+ */
+const liveDeletionsRoute = base
+  .output(eventIterator(ChatDeletionSchema))
+  .handler(async function* ({ signal }) {
+    yield* publisher.subscribe("chat.deletion", { signal });
+  });
+
+/**
+ * Takes a chat with nothing in it away for good, with no Undo: one a first
+ * send made before failing (`unsent`), or whose only message the person took
+ * back. Answers with where the live chat list stands once the chat has left
+ * it.
+ */
+const discardChatRoute = base
   .input(
     z.object({
       id: ChatIdSchema,
@@ -1026,20 +1098,13 @@ const trashChatRoute = base
   )
   .output(ListedAtSchema)
   .handler(async ({ context, errors, input }) => {
-    const id = resolveChat(input.id);
-    if (!id) {
-      throw errors.NOT_FOUND({ message: "That chat is not there any more." });
-    }
-    // Read before it goes, which takes its records with it.
+    const { id } = input;
     const title = input.unsent === true ? undefined : await chatTitle(id);
-    const result = await trashChat({
-      id,
-      workspaceConfig: context.workspaceConfig,
-      workspaceRef: context.workspaceRef,
-    });
+    const result = await deleteChat({ ...context, id, isDiscard: true });
     if (result.isErr()) {
       throw toORPCError(result.error, errors);
     }
+    removeForGood(id);
     recordChatChange(id, title, { did: "trashed" });
     return await refreshChatRow(id);
   });
@@ -1429,14 +1494,16 @@ export const chats = {
   branch: branchChatRoute,
   byId: chatByIdRoute,
   cardEdit: cardEditRoute,
-  delete: deleteChatRoute,
+  delete: deleteChatsRoute,
+  madeFiles: madeFilesRoute,
+  discard: discardChatRoute,
   ensure: ensureChatRoute,
   fileVersions: fileVersionsRoute,
   live: {
     ...chatRoutes.live,
     asks: liveAsksRoute,
     cardEdits: liveCardEditsRoute,
-    deleted: liveDeletedChatsRoute,
+    deletions: liveDeletionsRoute,
     nextMessages: liveNextMessagesRoute,
     signIn: liveSignInRoute,
     rows: liveChatRowsRoute,
@@ -1444,6 +1511,7 @@ export const chats = {
     taskTitles: liveTaskTitlesRoute,
     ticks: liveTicksRoute,
     turnElsewhere: turnElsewhereRoutes.liveTurnElsewhere,
+    undoOffer: liveUndoOfferRoute,
   },
   changeSchedule: changeScheduleRoute,
   scheduleComputer: scheduleComputerRoute,
@@ -1463,12 +1531,11 @@ export const chats = {
   star: starChatRoute,
   tasks: childTasksRoute,
   tick: tickRoute,
-  putBack: putBackChatRoute,
-  trash: trashChatRoute,
   unarchive: unarchiveChatRoute,
   errorsForAgent,
   undoableReplies: undoableRepliesRoute,
   undoChanges: undoChatChangesRoute,
+  undoDelete: undoDeleteRoute,
   undoReplyFiles: undoReplyFilesRoute,
   unread: unreadChatRoute,
 };

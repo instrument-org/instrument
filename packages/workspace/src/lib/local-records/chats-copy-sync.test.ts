@@ -100,6 +100,7 @@ function computer(
     layout: chatsLayout({
       arrivingDir: path.join(local, "arriving"),
       chatsDir,
+      removingDir: path.join(local, "removing"),
       trashedDir: path.join(local, "trashed"),
     }),
     localDir: chatsDir,

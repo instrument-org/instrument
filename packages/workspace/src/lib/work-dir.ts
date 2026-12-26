@@ -7,7 +7,7 @@ import { WINDOW_ID } from "../schemas/window-id";
 import { type WorkDir, WorkDirSchema } from "../schemas/paths";
 import { noFollowFlag } from "./open-flags";
 import { openOwnFile, openOwnFileToRead, ownFolder } from "./own-file";
-import { recordsDir } from "./record-folders";
+import { chatDir } from "./record-folders";
 import { getWorkspaceConfig } from "./workspace-config";
 
 /**
@@ -18,16 +18,15 @@ import { getWorkspaceConfig } from "./workspace-config";
  * the chat's records (`chatDir`) and from the app's own data. The chat's first
  * command makes it, and a later one makes it again, empty, once it was
  * removed: by the person, or by the app when the chat came to rest with
- * nothing in it (`reapWorkDir`). A deleted chat keeps its own, for the files
- * a tab on it shows. An id no chat has throws `TypedError.NotFound`, as
- * `recordsDir` does; the window's, which reads paths where no chat is in
- * view, has one as a chat's would be.
+ * nothing in it (`reapWorkDir`). An id no chat has throws
+ * `TypedError.NotFound`, as `chatDir` does; the window's, which reads paths
+ * where no chat is in view, has one as a chat's would be.
  */
 export function workDir(id: ChatId): WorkDir {
   // Asked first for the id alone: it names no folder for a chat that is not
   // there.
   if (id !== WINDOW_ID) {
-    recordsDir(id);
+    chatDir(id);
   }
   return WorkDirSchema.parse(
     path.join(getWorkspaceConfig().workFoldersDir, id),

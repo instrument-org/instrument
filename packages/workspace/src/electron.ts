@@ -441,7 +441,6 @@ export { getBrowserSessionDir } from "./lib/chat-dir-utils";
 export {
   chatDir,
   chatIds,
-  deletedChats,
   loadChatIndex,
   withholdChats,
 } from "./lib/record-folders";

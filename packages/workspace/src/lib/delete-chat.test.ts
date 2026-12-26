@@ -9,16 +9,22 @@ import { AbsolutePathSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { markChat } from "../test/helpers/chat-marks";
 import { chatFor } from "../test/helpers/chat-record";
-import { chatTaskFor } from "../test/helpers/chat-task";
+import { chatTaskFor, writtenIn } from "../test/helpers/chat-task";
 import { fakeWorkspaceRef } from "../test/helpers/fake-workspace-ref";
 import { withTempDir } from "../test/helpers/temp-dir";
 import { readActions } from "./actions/read";
 import { ChatWrites } from "./chat-writes";
 import { listChildTasks } from "./chat/children";
 import { grantFolder } from "./chat/grants";
-import { deleteChat, putBackDeletedChat, takeDeletion } from "./delete-chat";
+import {
+  chatStopped,
+  deleteChat,
+  putBackDeletedChat,
+  takeDeletion,
+} from "./delete-chat";
 import { TypedError } from "./errors";
 import { readPermissionSettings } from "./permissions/rules";
+import { onChatDeletion } from "./record-changes";
 import {
   chatIds,
   deletedChats,
@@ -59,12 +65,39 @@ beforeEach(async () => {
   });
 });
 
-const erase = (workspaceRef = fakeWorkspaceRef()) =>
+const marked = (workspaceRef = fakeWorkspaceRef()) =>
   deleteChat({ id: chat, workspaceConfig: getWorkspaceConfig(), workspaceRef });
+
+/** Deletes the chat, and answers once its work is stopped too. */
+async function erase(workspaceRef = fakeWorkspaceRef()) {
+  const result = await marked(workspaceRef);
+  await chatStopped(chat);
+  return result;
+}
 
 const where = () => ({ deleted: deletedChats(), listed: chatIds() });
 const deleted = () => ({ deleted: [chat], listed: [] });
 const listed = () => ({ deleted: [], listed: [chat] });
+
+/** The person saying something in the chat here. */
+const say = () =>
+  ChatWrites.saveMessage(
+    userMessage(session, StoreId.newMessageId(), new Date()),
+    chat,
+  );
+
+/** A message the person typed on another computer coming in. */
+const fromElsewhere = () =>
+  fs.writeFile(
+    path.join(recordsDir(chat), logFileName(session, DEVICE_B, 1)),
+    recordLine(header(0, { chat, device: DEVICE_B, id: session })) +
+      recordLine(
+        messageRecord(
+          1,
+          userMessage(session, StoreId.newMessageId(), new Date()),
+        ),
+      ),
+  );
 
 /** What is said of the chat from now on. */
 function said(): string[] {
@@ -124,27 +157,76 @@ describe("deleteChat", () => {
     expect((await listChildTasks(chat)).map(({ id }) => id)).toEqual([task]);
   });
 
-  it("writes that the chat is deleted once its sessions have ended, refusing it messages until then", async () => {
+  it("is out of every list before its work has stopped, and takes no message meanwhile", async () => {
     let running = true;
     const sent: string[] = [];
-    const wrote = vi.spyOn(chatRecords(), "deleted");
-    const deleting = erase(fakeWorkspaceRef({ running: () => running, sent }));
-    await vi.waitFor(() => {
-      expect(sent).toEqual(["prepareToTrashChat"]);
-    });
-    expect(where()).toEqual(listed());
+    const kinds = said();
+    (
+      await marked(fakeWorkspaceRef({ running: () => running, sent }))
+    )._unsafeUnwrap();
 
-    wrote.mockImplementationOnce(async (...args) => {
-      expect(running).toBe(false);
-      expect(sent).toEqual(["prepareToTrashChat"]);
-      wrote.mockRestore();
-      await chatRecords().deleted(...args);
-    });
+    expect(chatIds()).toEqual([]);
+    expect(kinds).toEqual(["removed"]);
+    expect(sent).toEqual(["prepareToTrashChat"]);
+    // One already deleted is no trouble to a second window.
+    expect((await marked()).isOk()).toBe(true);
+    expect(await written("delete")).toBe(1);
+    // A turn cut off writes how it ended, which keeps no chat, and neither
+    // does a message the person had sent as they deleted it.
+    await writtenIn(chat);
+    (await say())._unsafeUnwrap();
+
     running = false;
-    (await deleting)._unsafeUnwrap();
-
+    await chatStopped(chat);
     expect(where()).toEqual(deleted());
     expect(sent).toEqual(["prepareToTrashChat", "removeChatBeingTrashed"]);
+  });
+
+  it("takes a message of the person's that was on its way as they deleted the chat with it", async () => {
+    const records = chatRecords();
+    const write = records.deleted.bind(records);
+    vi.spyOn(records, "deleted").mockImplementationOnce(async (...args) => {
+      await write(...args);
+      void say();
+    });
+
+    (await erase())._unsafeUnwrap();
+
+    expect(where()).toEqual(deleted());
+  });
+
+  it("brings the chat back, its lists told, where a message came from another computer as it was stopped", async () => {
+    let running = true;
+    const kinds = said();
+    const steps: string[] = [];
+    onTestFinished(
+      onChatDeletion(({ did }) => {
+        steps.push(did);
+      }),
+    );
+    (
+      await marked(fakeWorkspaceRef({ running: () => running }))
+    )._unsafeUnwrap();
+    await fromElsewhere();
+    running = false;
+    await chatStopped(chat);
+
+    expect(where()).toEqual(listed());
+    expect(kinds).toEqual(["removed", "session"]);
+    expect(steps).toEqual(["deleted", "back"]);
+  });
+
+  it("is undone while its work is still being stopped", async () => {
+    let running = true;
+    (
+      await marked(fakeWorkspaceRef({ running: () => running }))
+    )._unsafeUnwrap();
+    (await putBackDeletedChat(chat))._unsafeUnwrap();
+    expect(where()).toEqual(listed());
+    running = false;
+    await chatStopped(chat);
+    expect(where()).toEqual(listed());
+    expect((await say()).isOk()).toBe(true);
   });
 
   it("writes one delete for two asked for at once", async () => {
@@ -189,16 +271,7 @@ describe("deleteChat", () => {
     const write = records.deleted.bind(records);
     vi.spyOn(records, "deleted").mockImplementationOnce(async (...args) => {
       await write(...args);
-      await fs.writeFile(
-        path.join(recordsDir(chat), logFileName(session, DEVICE_B, 1)),
-        recordLine(header(0, { chat, device: DEVICE_B, id: session })) +
-          recordLine(
-            messageRecord(
-              1,
-              userMessage(session, StoreId.newMessageId(), new Date()),
-            ),
-          ),
-      );
+      await fromElsewhere();
     });
 
     const failure = (await erase())._unsafeUnwrapErr();
@@ -208,11 +281,6 @@ describe("deleteChat", () => {
   });
 
   it("leaves the chat to take nothing until it is put back", async () => {
-    const say = () =>
-      ChatWrites.saveMessage(
-        userMessage(session, StoreId.newMessageId(), new Date()),
-        chat,
-      );
     const messages = await written("message");
     (await erase())._unsafeUnwrap();
 

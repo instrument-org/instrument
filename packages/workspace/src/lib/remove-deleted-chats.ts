@@ -1,0 +1,251 @@
+import path from "node:path";
+import ms from "ms";
+
+import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
+import { copiesStay, deletedByDevice, deletesIn } from "./chat-deletion";
+import { onChatInTurn } from "./chat-turns";
+import { chatStopped } from "./delete-chat";
+import { chatSeenDeleted, forgetSeenDeleted } from "./deleted-chats-seen";
+import { copyDirs, localRecordsLayout } from "./local-records/local-layout";
+import { installedRecordsCopier } from "./local-records/held-copies";
+import { recordPurge } from "./purged-chats-store";
+import { chatDeletion, recordChanged } from "./record-changes";
+import {
+  chatsCopy,
+  chatsDir,
+  deletedChat,
+  deletedChats,
+  isLeftOut,
+  judgeChatAgain,
+  purgesOfChat,
+  readPurgesAgain,
+  resolveChat,
+} from "./record-folders";
+import { isPurged } from "./records/deletion";
+import {
+  finishWorkFolders,
+  namesRemoving,
+  removeChatFolders,
+} from "./remove-chat-folders";
+import { isUndoOffered } from "./undo-offers";
+import { getWorkspaceConfig } from "./workspace-config";
+
+/**
+ * Removes deleted chats for good, and goes on until it has: tried again
+ * after a few seconds, then minutes, then every few minutes while the app
+ * runs and at each launch, whatever was in the way (a file held open, a
+ * workspace folder that is missing or signed out, an app that quit). Nothing
+ * of it is said to the person, for whom the chat is gone; a failure is logged.
+ *
+ * - The computer a chat was deleted on removes it once its Undo has gone
+ *   (`undo-offers.ts`), and at a launch at once.
+ * - Any other computer removes its own copy as soon as the first one's
+ *   `purged` entry arrives, and removes the chat itself a day after it first
+ *   saw it deleted, by its own clock, for a computer that never comes back.
+ */
+
+/** How long after another computer deleted a chat this one removes it, where that one has not. */
+const ELSEWHERE_MS = ms("1 day");
+/** The waits before a removal that could not be finished is tried again; past them, it is with each sweep. */
+const RETRY_MS = [ms("5 seconds"), ms("30 seconds"), ms("2 minutes")];
+const SWEEP_EVERY_MS = ms("10 minutes");
+/** How many times in one try a chat still being written to elsewhere is read again. */
+const READS = 5;
+
+/** A chat being removed: how many times it was tried, and its next try, or whether it is asked for again while one is under way. */
+interface Removal {
+  isAskedAgain: boolean;
+  timer?: NodeJS.Timeout;
+  tries: number;
+}
+
+/** The chats being removed, by folder name. */
+const owed = new Map<string, Removal>();
+/** One removal at a time, so a project's worth of chats never holds up the disk. */
+let working: Promise<void> = Promise.resolve();
+let sweeping: NodeJS.Timeout | undefined;
+
+/** Removes a deleted chat for good, now and until it is done: its Undo is gone. */
+export function removeForGood(name: string): void {
+  const before = owed.get(name);
+  if (before && before.timer === undefined) {
+    before.isAskedAgain = true;
+    return;
+  }
+  clearTimeout(before?.timer);
+  const removal: Removal = { isAskedAgain: false, tries: before?.tries ?? 0 };
+  owed.set(name, removal);
+  working = working.then(async () => {
+    const isDone = await remove(name).catch((error: unknown) => {
+      if (removal.tries === 0) {
+        getWorkspaceConfig().captureException(
+          new Error("A deleted chat could not be removed yet", {
+            cause: error,
+          }),
+        );
+      }
+      return false;
+    });
+    if (isDone) {
+      owed.delete(name);
+      // Asked for as it was being kept, which its Undo going changes.
+      if (removal.isAskedAgain) {
+        removeForGood(name);
+      }
+      return;
+    }
+    const wait = RETRY_MS[removal.tries];
+    removal.tries += 1;
+    if (wait === undefined) {
+      // The next sweep finds it again.
+      owed.delete(name);
+      return;
+    }
+    removal.timer = setTimeout(() => {
+      removeForGood(name);
+    }, wait);
+    removal.timer.unref();
+  });
+}
+
+/** Finishes what an earlier launch left to remove, then looks again every few minutes. */
+export async function startRemovals(): Promise<void> {
+  stopRemovals();
+  sweeping = setInterval(() => {
+    sweep().catch(getWorkspaceConfig().captureException);
+  }, SWEEP_EVERY_MS);
+  sweeping.unref();
+  await sweep();
+}
+
+export function stopRemovals(): void {
+  clearInterval(sweeping);
+  sweeping = undefined;
+  for (const { timer } of owed.values()) {
+    clearTimeout(timer);
+  }
+  owed.clear();
+}
+
+/** Answers once every removal owed now has been tried; for tests. */
+export async function removalsTried(): Promise<void> {
+  await working;
+}
+
+/** Removes every chat whose time has come. */
+async function sweep(): Promise<void> {
+  for (const name of await namesRemoving()) {
+    removeForGood(name);
+  }
+  await finishWorkFolders((name) => resolveChat(name) !== undefined);
+  for (const id of deletedChats()) {
+    if (!isUndoOffered(id) && (await isDue(id))) {
+      removeForGood(id);
+    }
+  }
+}
+
+/** Whether a deleted chat is this computer's to remove now. */
+async function isDue(id: ChatId): Promise<boolean> {
+  const session = deletedChat(id)?.session;
+  if (session === undefined) {
+    return false;
+  }
+  const { deviceId } = getWorkspaceConfig();
+  const dir = path.join(chatsDir(), id);
+  return (
+    (await deletedByDevice(dir, session, deviceId, purgesOfChat(id))) ||
+    Date.now() - chatSeenDeleted(id) >= ELSEWHERE_MS
+  );
+}
+
+/** Removes a chat by its folder's name, and answers whether nothing is left to do. */
+async function remove(name: string): Promise<boolean> {
+  const chat = ChatIdSchema.safeParse(name);
+  if (!chat.success) {
+    return (await removeChatFolders(name)) === "gone";
+  }
+  const id = chat.data;
+  await chatStopped(id);
+  return onChatInTurn(id, async () => {
+    for (let read = 0; read < READS; read += 1) {
+      const done = isLeftOut(name)
+        ? await removeChatFolders(name)
+        : await removeJudged(id);
+      if (done === "gone") {
+        forgetSeenDeleted(id);
+        await getWorkspaceConfig().onChatRemoved?.(id);
+        chatDeletion({ chat: id, did: "removed" });
+      }
+      if (done !== "changed") {
+        return done !== "later";
+      }
+    }
+    return false;
+  });
+}
+
+/**
+ * Removes a chat once it is still deleted by everything this computer can
+ * read of it now, the workspace folder's copy included: this computer's
+ * `purged` entry first, saying what the deletes it carries out had read, so
+ * every other computer can tell its own copy from a message nobody had seen.
+ * Answers `kept` for one that is not to go.
+ */
+async function removeJudged(id: ChatId) {
+  if (isUndoOffered(id)) {
+    return "kept";
+  }
+  const copier = installedRecordsCopier();
+  if (chatsCopy() !== undefined) {
+    if (!copier) {
+      return "later";
+    }
+    await copier.lookAt(id);
+  }
+  const deleted = deletedChat(id);
+  if (deleted) {
+    if (!(await judgeChatAgain(id))) {
+      chatDeletion({ chat: id, did: "back" });
+      recordChanged(id, "session");
+      return "kept";
+    }
+    const deletion = await deletesIn(
+      path.join(chatsDir(), id),
+      deleted.session,
+    );
+    if (!deletion && purgesOfChat(id).length === 0) {
+      return "later";
+    }
+    if (deletion && !isPurged({ deletion: deletion.facts }, purgesOfChat(id))) {
+      await recordPurge(id, deletion.deletes);
+    }
+  } else if (resolveChat(id) !== undefined) {
+    return "kept";
+  }
+  const purges = await readPurgesAgain();
+  if (purgesOfChat(id).length === 0) {
+    // Nothing says it was deleted.
+    return "kept";
+  }
+  const dirs = copyDirsOf(id);
+  const stays = await copiesStay(id, dirs, purges);
+  if (stays) {
+    copier?.judged(id, true);
+    return "kept";
+  }
+  if (stays === undefined) {
+    // A copy cannot be read yet.
+    return "later";
+  }
+  return removeChatFolders(id);
+}
+
+/** The folders this computer can have some of a chat in. */
+export function copyDirsOf(name: string): string[] {
+  const dirs =
+    chatsCopy() === undefined
+      ? [chatsDir()]
+      : copyDirs(localRecordsLayout(getWorkspaceConfig().workspaceMachineDir));
+  return dirs.map((dir) => path.join(dir, name));
+}

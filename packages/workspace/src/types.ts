@@ -834,6 +834,10 @@ export interface WorkspaceConfig {
    * just read. Absent, its block count alone tells (`keptByNameOnly`).
    */
   isDataless?: (file: string, stats: Stats) => boolean;
+  /** Told once a deleted chat was removed for good, for what the app keeps elsewhere that leads to it. */
+  onChatRemoved?: (chat: ChatId) => Promise<void> | void;
+  /** The person's Downloads folder, where a file kept from a deleted chat's work folder goes. Absent, it goes to the Trash. */
+  downloadsDir?: AbsolutePath;
   trashItem: (path: AbsolutePath) => Promise<void>;
   /**
    * Moves a thing to the Trash where Undo can put it back, answering the id

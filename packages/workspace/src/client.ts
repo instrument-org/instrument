@@ -310,7 +310,6 @@ export {
   parseBrowserTargetId,
 } from "./types";
 export type { ChildTask } from "./rpc/routes/chats";
-export type { DeletedChat } from "./lib/chat/chats";
 export type { PrintAsk, ReplyRating, SignInAsk } from "./schemas/chat-state";
 export type { PrintSettings } from "./schemas/print-settings";
 export type { ChatState } from "./lib/chat/chat-state";

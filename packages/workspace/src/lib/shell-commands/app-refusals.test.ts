@@ -4,7 +4,7 @@ import {
   encodeUtf8ToBytes,
   InMemoryFs,
 } from "just-bash";
-import { okAsync } from "neverthrow";
+import { okAsync, type Result } from "neverthrow";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChatIdSchema } from "../../schemas/chat-id";
@@ -119,10 +119,18 @@ interface Setting {
   slug: string;
 }
 
+/** What a result has, or its error thrown with what it says, which `_unsafeUnwrap` leaves out. */
+function valueOf<T>(result: Result<T, { message: string }>): T {
+  if (result.isErr()) {
+    throw new Error(result.error.message);
+  }
+  return result.value;
+}
+
 async function setUp({ further, own, slug }: Setting) {
   await forgetApps();
   const atItsAddress = async (name: string) =>
-    credentialOrigin((await loadApp(name))._unsafeUnwrap().manifest);
+    credentialOrigin(valueOf(await loadApp(name)).manifest);
   const memory = createMemoryAppsConfig();
   setWorkspaceConfig({
     ...getWorkspaceConfig(),
@@ -181,7 +189,7 @@ async function setUp({ further, own, slug }: Setting) {
     const record = STANDINGS[standing];
     if (record !== undefined) {
       await getWorkspaceConfig().apps.connections.set(name, {
-        manifestHash: (await loadApp(name))._unsafeUnwrap().manifestHash,
+        manifestHash: valueOf(await loadApp(name)).manifestHash,
         updatedAt: 1,
         ...record,
       } as AppConnection);
@@ -215,7 +223,7 @@ async function inChat(role: "chat" | "task") {
         sessionId,
         signal: AbortSignal.timeout(10_000),
       });
-      const [asked] = connectAppResults(result._unsafeUnwrap());
+      const [asked] = connectAppResults(valueOf(result));
       return asked?.state === "failure" ? asked.message : undefined;
     },
     run: (args: string[], stdin?: string) =>

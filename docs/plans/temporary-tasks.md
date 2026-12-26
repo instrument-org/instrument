@@ -89,7 +89,7 @@ A task carrying `node_modules` and a virtual environment is tens of thousands of
 1. **Rename** `tasks/<id>` to `tasks/.reaping-<id>`. One atomic operation regardless of size. Because `get-tasks` globs `*/` and glob skips dot-prefixed entries by default, the task leaves the product the instant the rename lands. Confirm this against the broken-task sweeper in Settings, Storage, so a folder being reaped is never surfaced as a corrupted task.
 2. **Reap** with a recursive removal in the background, after quit or at the next launch.
 
-Reuse the ordering already established in [`trash-task`](../../packages/workspace/src/lib/trash-chat.ts), which is load bearing and hard won: wait for the browser view and the agent-browser daemon to reap so the profile is unlocked, dispose the store handle, and remove `node_modules` first because pnpm hard links break deletion on Windows. Removing the automatic runtime boot behavior will shrink the `node_modules` pressure that motivated that ordering, but rename-then-reap remains correct regardless, because it is about not blocking quit rather than about size.
+Reuse the ordering already established in `trash-task`, which is load bearing and hard won: wait for the browser view and the agent-browser daemon to reap so the profile is unlocked, dispose the store handle, and remove `node_modules` first because pnpm hard links break deletion on Windows. Removing the automatic runtime boot behavior will shrink the `node_modules` pressure that motivated that ordering, but rename-then-reap remains correct regardless, because it is about not blocking quit rather than about size.
 
 Delete with a real recursive removal, **not** `shell.trashItem`. The current path files a deleted task into the system trash, which for a temporary task would be a comic failure.
 
@@ -123,7 +123,7 @@ Item 1 first, because everything else reads the predicate.
 | 2 | Memory driver behind the existing storage seam | `session-store-storage.ts` | Small |
 | 3 | Settings adapter, memory or file backing, plus the naming refactor below | [`task-record.ts`](../../packages/workspace/src/lib/chat-record.ts) | Medium |
 | 4 | Per-task in-memory partition; `partitionDir` becomes a directory-or-name union | [`browser-view/`](../../apps/studio/src/electron-main/browser-view/) | Medium |
-| 5 | Rename-then-reap deletion, recursive removal rather than the system trash | [`trash-task.ts`](../../packages/workspace/src/lib/trash-chat.ts) | Small |
+| 5 | Rename-then-reap deletion, recursive removal rather than the system trash | `trash-task.ts` | Small |
 | 6 | Quit hook and name-pattern boot sweep, ordered ahead of the layout migration | [`create-workspace-actor.ts`](../../apps/studio/src/electron-main/lib/create-workspace-actor.ts) | Medium |
 | 7 | Disable zip export for temporary tasks | `rpc/routes/task/` | Tiny |
 | 8 | Stale-task landing state after a restart; exclude from recently-closed tabs | [`app-tab-ops.ts`](../../apps/studio/src/shared/window/app-tab-ops.ts), router | Small |

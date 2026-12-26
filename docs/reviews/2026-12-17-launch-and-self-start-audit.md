@@ -124,7 +124,7 @@ Five readers each took one lens: self-start and environment leaks, respawn and r
 
 - Status: fixed
 - Impact: medium (the chat is passed over by the copier, or an hour later removed from the workspace folder with no Trash entry)
-- Where: [trash-chat.ts](/packages/workspace/src/lib/trash-chat.ts), [copier.ts](/packages/workspace/src/lib/local-records/copier.ts)
+- Where: trash-chat.ts, [copier.ts](/packages/workspace/src/lib/local-records/copier.ts)
 - Verification: reproduced by a test that ends the app between the note and the move. A launch drops the note of any chat still in the local copy, and the copier drops one an hour old in place of removing the chat.
 
 ### P. Disk use that only grows

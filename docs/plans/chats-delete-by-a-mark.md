@@ -1,8 +1,8 @@
 # Plan: chats delete by a mark
 
-Status: open. Steps 1 and 2 are built: Delete Chat writes the mark and Undo takes it back. Nothing removes a deleted chat yet.
+Status: open. Steps 1 to 4 are built: Delete Chat writes the mark, Undo takes it back, and once Undo has gone the chat and its work folder are removed for good on every computer. Steps 5 and 6 are not built.
 
-Delete means gone. The chat leaves every list as the menu item is pressed, a toast offers Undo for half a minute at most, and then its conversation is deleted from this computer, from the workspace folder and from every other computer. The files the agent made for it go to the system Trash, since they are ordinary files and often the only copy. Keeping a chat out of the way is what Archive is for.
+Delete means gone. The chat, its tabs and its bookmarks go as the menu item is pressed, a toast offers Undo for as long as it is up, and then the chat is deleted from this computer, from the workspace folder and from every other computer. Nothing of it waits in the app, and there is no list of deleted chats. Keeping a chat out of the way is what Archive is for.
 
 Up to 3.1, Delete Chat moves the chat's record folder and its work folder to the system Trash (`trashChat`), and the copier follows them there: `trashed/`, `trashed-from-folder/` and `removed/` in the local copy (`local-records/local-layout.ts`), put-back asides merged back on return, and Finder's Put Back as the way back. Every crash and every second device opens a window between a rename and a merge, and more than thirty commits since mid-November each closed one. In the Trash a chat is a folder named by its id, so the way back it offers is one nobody takes.
 
@@ -12,38 +12,58 @@ Paths below are under `packages/workspace/src/` unless they say otherwise.
 
 | | Today (3.1) | After |
 | --- | --- | --- |
-| Pressing Delete on an idle chat | Its folder moves to the Trash, then the row goes. | The row goes, a mark is written, the toast offers Undo. |
-| On a chat that is working | Asks first, then the row waits while the chat stops. | Asks first. The row goes at once; where stopping takes a moment the toast says so until it is done, then offers Undo. |
-| Undo | Moves two folders back out of the Trash and merges what came meanwhile. | Writes one line. Offered while it can work and not a moment longer. The tabs the delete closed come back in their places. |
-| The conversation, a minute later | In the Trash of the computer it was deleted on, until that is emptied. | Gone from this computer and from the workspace folder. |
-| The work folder | In the Trash. | In the Trash. |
+| Pressing Delete on an idle chat | The row goes. Its tab and the toast wait for its folder to reach the Trash. From some places the tab stays, on a chat that no longer exists. | The row, its tabs and the toast change together, whichever button was pressed. |
+| On a chat that is working | Asks first. The tab and the toast wait up to about 8 seconds for it to stop. | Asks first, then the same as an idle one. The mark is written first and the work is stopped behind it. |
+| Undo | Moves two folders back out of the Trash and merges what came meanwhile. The tab, what its agent had open and its permissions stay gone. | Writes one line. Nothing else was touched yet, so its permissions, schedule, bookmarks and work folder are as they were, and its tabs come back in their places. The turn that was stopped stays stopped. |
+| How long Undo works | While the toast is up. | The same, and main decides: it removes nothing until the toast has gone. |
+| The conversation after that | In the Trash of the computer it was deleted on, until that is emptied. | Gone from this computer and from the workspace folder. |
+| Files in the person's folders, whoever made or edited them | Stay. | Stay, and Delete says nothing of them. |
+| The work folder | In the Trash. | Deleted for good with the chat. Delete asks first where a reply handed the person a file that is in it and nowhere else. |
+| What led to the chat | A bookmark opens a dead page, and Reopen Closed Tab brings back a dead tab. | Bookmarks go with the chat, Reopen Closed Tab passes over it, and a tab brought back on a chat that is gone closes itself. |
 | Another computer | Finds the folder gone, moves its copy to `removed/` for 30 days, and leaves the work folder and permissions for good. | Removes its own copy, the work folder and permissions as soon as it hears. |
 | The app quits or crashes on the way | Depends on which rename it was between. | The next launch finishes it. |
 | The deleting computer never comes back | Whatever it had sent stands. | Another computer finishes it after a day. |
 | Something typed on another computer, unread when it was deleted | Moved to the Trash, or merged back, by which copy is seen first. | Brings the chat back whole, everywhere. |
 | A chat that cannot be read, a branch stopped partway | Comes back from the workspace folder at the next start. | Gone from both. |
-| A project with its chats | Each chat trashed; an undo for the lot. | The same path as one chat, one Undo. |
+| A project with its chats | Each chat trashed in turn, then one toast. | One delete for all of them, one toast at the press, one Undo. |
 
 ## The life of a delete
 
-1. **Listed.** Delete is pressed. The window drops the row and closes its tabs on the chat, and the chat refuses new messages.
-2. **Marked.** The `delete` is written before anything is stopped, so a quit or crash from here on still ends in a deleted chat. Then the chat and its tasks are stopped, its background processes killed, its agent's tabs and browser sessions closed, its answers kept in the action log (`with-chat-stopped.ts`), and it leaves the index. Where a message of the person's own was still on its way into the log, a second `delete` is written that had read it.
-3. **Undo is on offer** until a time the delete answers with (`undoUntil`), 30 seconds after it finished. A toast goes away after 8 seconds, and hovering, holding it or leaving the window pauses that, so the time is what ends it: the toast is taken down then whatever holds it. Undo writes `putBack`, and everything is as it was, since nothing has been touched.
-4. **Removed.** Five seconds past that time, so a press just before it is never late: the `purged` entry, then the workspace folder's copy, the local one, the work folder, permissions and location, and the rows in `workspace.db` ([Removing](#removing)).
+1. **Pressed.** The window takes away the row, the chat's tabs in every group, its tasks' tabs and those its agent opened, its bookmarks and what the closed list has of it, and raises the toast. The main process has not answered yet, and there is no state in between to show: the next step is one line written.
+2. **Marked.** The `delete` is written before anything is stopped, so a quit or crash from here on still ends in a deleted chat, and the chat leaves the index, which refuses it new messages. The answer goes back with the id of the Undo on offer. Every other window hears of the delete and closes its own tabs on the chat.
+3. **Stopped, behind it** (`stopDeleted`). The chat's turn and its tasks' are cut off, its processes killed and its agent's browser sessions closed (`with-chat-stopped.ts`). What a cut-off turn writes is no message of the person's, so it brings nothing back. Where a message of theirs was still on its way into the log, a second `delete` is written that had read it.
+4. **Undo is on offer** (`undo-offers.ts`). The window holds the offer open for as long as the toast is up, so a toast that ran out, was closed or was pushed out, a window that closed and a renderer that crashed all end it the same way. Hovering and a hidden window pause a toast, so an offer ends after a minute whatever holds it. Main takes it off the screen first and removes the chats two seconds later, so an Undo that can be pressed always works. A project's chats share one offer. Undo writes `putBack`.
+5. **Removed**, once the offer is over ([Removing](#removing)). A quit ends the offer too, and the next launch removes the chat: quitting is not made to wait for it.
 
-A delete whose mark cannot be written changes nothing: the row comes back and the toast says so. The chat goes on running, since nothing was stopped before the mark.
+A delete whose mark cannot be written changes nothing: the row and the tabs come back and a toast says the chat could not be deleted, with Try again. The chat goes on running, since nothing was stopped before the mark.
 
-After step 2 nothing asks and nothing is shown. A removal that cannot be finished is tried again after seconds, then minutes, then at each launch, for as long as it takes.
+After step 5 begins nothing asks and nothing is shown. A removal that cannot be finished is tried again after seconds, then minutes, then every ten minutes and at each launch, for as long as it takes, and the first failure is logged.
+
+### What it asks
+
+Delete is one press, but for two things that Undo or a second look can't make up for:
+
+| The chat | Title | Line | Buttons |
+| --- | --- | --- | --- |
+| Is at work | Stop and delete the chat? | Deleting “<title>” stops what it’s working on. | Cancel, Stop and Delete |
+| Handed over a file that is only in its work folder | Delete “<title>”? | Its working files will be deleted too. | Show Working Files, Cancel, Delete Chat |
+| Both | Stop and delete “<title>”? | It’s still working. Its working files will be deleted too. | Show Working Files, Cancel, Stop and Delete Chat |
+
+Show Working Files opens the folder in Files and deletes nothing. Delete Project says the line under its chats box where any of the chats has such files.
+
+`chats.workFoldersWithOnlyCopies` (`lib/only-copies.ts`) answers which work folders have such a file: one a reply's files fence listed, still there, not a kept version in `Versions/`, and with no file of the same name and size handed over from outside the folder. It only decides whether to ask, never what is deleted, so it may be wrong either way, and the window deletes with no question where the answer takes more than 50 ms.
+
+Delete does not offer the files a chat made in the person's own folders. A program the agent ran can make a file with nothing recorded, and one the chat only edited looks much the same, so the app cannot say which are the chat's.
 
 ### Who removes, and when
 
 - **The computer it was deleted on**, once Undo has gone. At launch, at once: a chat some `delete` in this computer's own logs covers (`isDeletedBy`) and that is still here was on its way.
-- **Any other computer that has read the mark**, a day after it first did, by its own clock (`chat_deletions.seen_at`; losing the row only waits longer). It is there for a computer that never comes back, and for the iPhone, which writes marks and removes nothing.
+- **Any other computer that has read the mark**, a day after it first did, by its own clock (`lib/deleted-chats-seen.ts`; losing the note only waits longer). It is there for a computer that never comes back, and for the iPhone, which writes marks and removes nothing.
 - **Every computer, as soon as a `purged` entry arrives** that had read everything in its copy.
 
 ### What brings a chat back
 
-Only a message of the person's or an Undo that no `delete` had read. A reply, a task's result, an app's note or a turn that was still running on another computer never does. A message found once the entry is written brings the chat back whole: the computer that has it sends every device's files, its own and the ones it holds. A computer that had already removed the chat takes it in as it takes in any chat, without its work folder, which is in its Trash.
+Only a message of the person's or an Undo that no `delete` had read. A reply, a task's result, an app's note or a turn that was still running on another computer never does. A message found once the entry is written brings the chat back whole: the computer that has it sends every device's files, its own and the ones it holds. A computer that had already removed the chat takes it in as it takes in any chat, without its work folder or its bookmarks.
 
 ## The mark
 
@@ -82,16 +102,16 @@ The index, `lib/record-folders.ts`. A deleted chat leaves `chatIds`, `resolveCha
 
 One test deletes a chat and asks every reader: the lists, the agent's own commands, what acts by itself (schedules, wakes, asks, apps' events), and what goes by id. These read folders and leave a deleted chat out themselves:
 
-- `lib/workspace-fs-layout.ts`: `$INSTRUMENT_CHATS` opens every chat's records to the agent, so `layoutRules` closes both folders of each deleted chat still on disk. That is seconds here and a day at most elsewhere, so it closes the hundred deleted last and no more: past some hundreds, macOS and Linux refuse to start any program at all.
+- `lib/workspace-fs-layout.ts`: `$INSTRUMENT_CHATS` opens every chat's records to the agent, so `layoutRules` closes both folders of each deleted chat still on disk. That is a minute here and a day at most elsewhere, so it closes the hundred deleted last and no more: past some hundreds, macOS and Linux refuse to start any program at all.
 - `lib/invalid-chat-folders.ts`: a deleted chat is not a folder it cannot read.
 - `lib/drafts/send.ts` (`settleSentDrafts`): a draft whose message is in a deleted chat was sent.
 - The iPhone app reads the records itself, so it is an older build until it learns the two types. `lib/records/fixtures/phone/` has a deleted chat.
 
-A tab open on a chat deleted on another computer closes with “The chat was deleted”, as it does today for one whose folder went.
+In a window, `deletedChatsAtom` is that one place: Delete sets it at the press, and `live.deletions` for a delete made in another window or on another computer. `useDeletedChatTabs` closes and brings back the tabs by it, and the bookmarks and the closed list are read through it, so no caller of Delete has anything of its own to tidy up. A tab open on a chat deleted anywhere else closes with “The chat was deleted”.
 
 ## Removing
 
-One function, `removeChatFolders` (`lib/remove-chat-folders.ts`), takes a chat's folders away: for a delete, for one another computer purged, for a chat that cannot be read, for a branch stopped partway, and for a new chat with nothing sent in it. Nothing else removes a folder under `chatsDir()`, which a test that reads the source checks.
+One function, `removeChatFolders` (`lib/remove-chat-folders.ts`), takes a chat's folders away: for a delete, for one another computer purged, for a chat that cannot be read, for a branch stopped partway, and for a new chat with nothing sent in it. Nothing else in the app removes a folder in the chats folder, but for the copier following an older build's delete.
 
 In order, each safe to run again:
 
@@ -100,15 +120,16 @@ In order, each safe to run again:
 3. **A note, `removing/<id>/`** in the local copy. While it is there the copier neither takes in, places, sends nor follows the chat, and the index leaves it out. It is what the next launch finishes by, and goes last.
 4. **The workspace folder's copy**, by the copier, which sends the entry first. It compares each log and settings file there with what this computer took in: one with more in it is answered as changed, the note goes, the copier takes it in, and it starts again from 1. A file still downloading, or a folder that is missing or not answering, waits. The copier's own leavings go with it: `arriving/`, `removed/`, `trashed-from-folder/`, `asides/chats/` and its rows.
 5. **The local copy**, renamed into the note's folder in one step and deleted there, so no half of it is ever read as a chat. A file something holds open, as on Windows, fails the rename and is tried again.
-6. **The work folder**, to the system Trash (checked by `ownWorkFolder`), or deleted where it has no files.
-7. **What names the chat on this computer**: its permissions and location, its rows in `workspace.db`, a reply waiting in its box.
-8. **The note.**
+6. **What this computer keeps of the chat**: its permissions and location, the videos still being made for it, its rows in `workspace.db`.
+7. **The work folder**, deleted, with the copies of the person's files in its `Versions/`, which only the chat offers. A folder reached through a link is not the chat's and is left. One that will not go yet, with a file in it held open, stays noted in `removing/.work/`, and the chat itself is gone all the same.
+8. **What the app keeps elsewhere that leads to it** (`onChatRemoved`): its bookmarks.
+9. **The note.** Windows hear that the chat is gone, and drop what their closed lists have of it.
 
 **On another computer** the entry starts the same steps from 3. The copier holds a chat with an entry (`held-chats.ts`), taking its files in and doing nothing else with it, until the index has judged it. Where the entries alone had read every message of the person's and every put back, it is removed. Where that takes a delete still in the copy as well, the chat stays deleted there until that delete is carried out. Otherwise the chat stays and is sent whole.
 
-**A chat that cannot be read** has no log to put a mark in, and an entry could not say what it had read, so it has steps 3 to 8 alone. Its records go to the system Trash, since nobody can say what is in them. Another computer finds the folder gone and follows that, as today. A folder whose name no chat can have is the copier's to skip, so only the local one goes.
+**A chat that cannot be read** has no log to put a mark in, and an entry could not say what it had read, so it has steps 3 to 9 alone. Its records and its whole work folder go to the system Trash, since nobody can say what is in them, and the button in Settings › Storage says Move to Trash. Another computer finds the folder gone and follows that, as today. A folder whose name no chat can have is the copier's to skip, so only the local one goes.
 
-**A new chat with nothing sent in it, one whose only message was taken back, and a branch stopped partway** go at once: the mark where there is a log to put it in, then the steps, with no Undo.
+**A new chat with nothing sent in it, one whose only message was taken back, and a branch stopped partway** go at once (`chats.discard`): steps 3 to 9, with no Undo and no entry, since no other computer has anything of the person's in one.
 
 A list of purged ids alone, or one that forgets after a year, would lose a reply made on a computer that was offline past the removal.
 
@@ -116,7 +137,8 @@ A list of purged ids alone, or one that forgets after a year, would lose a reply
 
 - **History's action log** is its own feature and keeps its lines: what the person did in the app, with the chat's title at the time. [`action-log.md`](../architecture/action-log.md) says what is in it.
 - **The `purged` entry**, a hash and numbers.
-- **The work folder** in the system Trash, until that is emptied.
+- **Files in the person's own folders**, whoever made them.
+- **A reply written in the chat's box and never sent**, which stays in Drafts.
 - **Copies outside the app**: a sync service's own trash and version history, Time Machine, and a page or file the chat made elsewhere.
 
 `chat-leaves-nothing.test.ts` puts a string of its own in a chat's title, messages, task, attachment and work file, removes the chat, and searches the workspace folder, the machine folder and the local copy for it.
@@ -190,8 +212,8 @@ The seeded simulation of two whole computers (real records, real copier, real re
 
 1. **Done.** **Read the marks.** The record types, the rule in the fold, the kept answer, the index, arrivals, and `purged` with the copier's hold and judging.
 2. **Done.** **Write the marks.** Delete, Undo, a project's delete, and stopping a chat another computer deleted.
-3. **Remove the chat.** *Proof:* the simulation with a computer offline past it, a day passing and a crash between any two steps; copier tests that end it mid-removal; a chat that cannot be read, and a branch stopped partway, each gone from both folders after the copier starts again; the search for what is left.
-4. **Delete, Undo and the working chat in the window.** *Proof:* one session in the app.
+3. **Done.** **Remove the chat.** *Proof:* the simulation with a computer offline past it, a day passing and a crash between any two steps; copier tests that end it mid-removal; a chat that cannot be read, and a branch stopped partway, each gone from both folders after the copier starts again; the search for what is left.
+4. **Done.** **Delete, Undo and the working chat in the window.** *Proof:* one session in the app.
 5. **A folder an older build took away, and the migration.** *Proof:* the simulation with one computer on the previous release's copier; a machine folder holding every row of the table, migrated twice.
 6. **Remove the trash moves.** *Proof:* the simulation with no trash allowance between two newer builds.
 

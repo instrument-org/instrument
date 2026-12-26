@@ -55,7 +55,7 @@ export interface SavedHistory {
 }
 
 /** Whether a page can be brought back on another launch: a web page or a file. */
-function isSavable(url: string) {
+export function isSavable(url: string) {
   const protocol = URL.parse(url)?.protocol;
   return protocol === "https:" || protocol === "http:" || protocol === "file:";
 }

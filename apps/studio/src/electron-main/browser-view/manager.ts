@@ -135,6 +135,7 @@ import { pageIdentities } from "./page-identity";
 import {
   createSavedHistories,
   historyToSave,
+  isSavable,
   SAVED_HISTORIES_FILE,
   type SavedHistory,
 } from "./saved-histories";
@@ -651,33 +652,54 @@ function createBrowserViewManager(): BrowserViewManager {
       keptSessionStorage.readSaved();
     }
   };
-  const historiesToSave = (): [BrowserTargetId, SavedHistory][] => {
+  // The tabs whose histories are kept for the next launch, each with how to
+  // read its history. Which they are is told by the page each stands on, since
+  // reading a live guest's whole history takes in every page's state.
+  const tabsToSave = () => {
     readSavedHistories();
+    type ReadHistory =
+      | null
+      | undefined
+      | { entries: NavigationEntry[]; index: number };
+    const saved = new Map<BrowserTargetId, () => ReadHistory>();
     // A person who keeps no history keeps no tab's pages behind it either.
     if (!keepsHistory()) {
-      return [];
+      return saved;
     }
-    const saved = new Map<BrowserTargetId, SavedHistory>();
     const save = (
       targetId: BrowserTargetId,
-      history: null | { entries: NavigationEntry[]; index: number },
+      url: string | undefined,
+      read: () => ReadHistory,
     ) => {
-      const kept = history && historyToSave(history.entries, history.index);
-      if (kept) {
+      if (url !== undefined && isSavable(url)) {
         saved.delete(targetId);
-        saved.set(targetId, kept);
+        saved.set(targetId, read);
       }
     };
     for (const [targetId, history] of keptHistories.all()) {
-      save(targetId, history);
+      save(targetId, history.entries[history.index]?.url, () => history);
     }
-    for (const entry of entries.values()) {
-      if (!entry.spare) {
-        save(entry.targetId, historyOfGuest(entry.targetId) ?? entry.returnTo);
+    for (const { returnTo, spare, targetId } of entries.values()) {
+      if (spare) {
+        continue;
+      }
+      const url = pageOfGuest(targetId);
+      if (url === null) {
+        save(targetId, returnTo?.entries[returnTo.index]?.url, () => returnTo);
+      } else {
+        save(targetId, url, () => historyOfGuest(targetId));
       }
     }
-    return [...saved];
+    return saved;
   };
+  const historiesToSave = () =>
+    [...tabsToSave()].flatMap(
+      ([targetId, read]): [BrowserTargetId, SavedHistory][] => {
+        const history = read();
+        const kept = history && historyToSave(history.entries, history.index);
+        return kept ? [[targetId, kept]] : [];
+      },
+    );
   // Set once a quit has saved them, so the guests closing after it save
   // nothing over what they had.
   let isQuitting = false;
@@ -688,8 +710,7 @@ function createBrowserViewManager(): BrowserViewManager {
   };
   // The tabs whose `sessionStorage` is kept for the next launch: those whose
   // histories are.
-  const sessionStorageToSave = () =>
-    historiesToSave().map(([targetId]) => targetId);
+  const sessionStorageToSave = () => tabsToSave().keys();
   /** Reads a live page's `sessionStorage` into what its tab keeps, unless its guest has gone meanwhile. */
   const readSessionStorageOf = async (targetId: BrowserTargetId) => {
     const guest = liveGuestOf(targetId);
@@ -2028,6 +2049,17 @@ function createBrowserViewManager(): BrowserViewManager {
         .executeJavaScript(`scrollTo(${scroll.x}, ${scroll.y})`)
         .catch(() => undefined);
     }
+  }
+
+  /** The address a live guest stands on in its history; null where it has been nowhere, as `historyOfGuest` is. */
+  function pageOfGuest(targetId: BrowserTargetId) {
+    const history = liveGuestOf(targetId)?.navigationHistory;
+    // Null for a guest with no pages yet, whatever Electron's type says.
+    const page = history?.getEntryAtIndex(history.getActiveIndex()) as
+      | NavigationEntry
+      | null
+      | undefined;
+    return !page || page.url === "about:blank" ? null : page.url;
   }
 
   /** A live guest's whole history. */

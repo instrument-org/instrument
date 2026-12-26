@@ -15,6 +15,13 @@ const pages = new Set<HTMLElement>();
 const heldIn = new Map<HTMLElement, HTMLElement>();
 /** The slides under way: what lays each one's rail out as the slide leaves it. */
 const slides = new Set<() => () => void>();
+/** How many slides have begun since the window opened. */
+let slidesBegun = 0;
+
+/** Whether a rail is sliding, and how many slides have begun: a count that has moved on says one came and went. */
+export function railSlides() {
+  return { begun: slidesBegun, isSliding: slides.size > 0 };
+}
 
 /**
  * A part of the window that script lays out from the room there is, which
@@ -135,6 +142,7 @@ export function holdPageWidths(
     }
   }
   slides.add(layOutEnd);
+  slidesBegun += 1;
   const ends = readAtEnds(() => outer.map(({ frame }) => widthOf(frame)));
   for (const part of parts) {
     part.hold();

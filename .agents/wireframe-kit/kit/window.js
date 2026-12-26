@@ -380,10 +380,9 @@ const panelBookmarks = ({ bar = BAR_BOOKMARKS, rows = PANEL_BOOKMARKS, float = f
  * of two, the one with the keyboard, `focused`, wears the ink line, the last unless told),
  * `panel` (sidePanel(), or "" for none), `over` (a layer over everything: menus,
  * popovers, dialogs, Settings, ⌘K, a floating side panel), `peek` (the sidebar laid
- * over the card with a shadow, as it slides out over a closed sidebar while the group
- * modifier is held), `dark`. `pc` draws the window on Windows and Linux: the menu bar and
- * the system's buttons in a 32px band over the card and the side panel, and the sidebar
- * from sidebar({ pc: true }) unless one is passed.
+ * over the card with a shadow), `dark`. `pc` draws the window on Windows and Linux: the
+ * menu bar and the system's buttons in a 32px band over the card and the side panel, and
+ * the sidebar from sidebar({ pc: true }) unless one is passed.
  */
 const appWindow = ({ pc = false, sidebar: side = sidebar({ pc }), body = chatSide(), sides, focused = sides?.length === 2 ? 1 : -1, panel = "", over = "", peek = false, dark = false } = {}) => {
   const cards = sides

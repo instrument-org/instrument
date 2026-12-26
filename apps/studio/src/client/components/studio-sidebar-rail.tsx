@@ -110,12 +110,6 @@ function landRoomSlide({
  * in over what is beside it on the same motion, and a press anywhere outside
  * it, or Escape, puts it away through `onCollapse`.
  *
- * Open only for a look (`isPeeking`), it lies over the content the same way
- * from the start of its slide out to the end of its slide back, with no
- * cover and nothing to resize. A look that ends with the pointer over the
- * panel stays out until the pointer leaves it, so a row can still be
- * clicked.
- *
  * `side` is the window edge it stands at, which it slides out past and is
  * resized away from.
  */
@@ -125,9 +119,8 @@ export function StudioSidebarRail({
   contentKey,
   handleOn = "gutter",
   isAtOnce = false,
-  isOpen: isOpenAsked,
+  isOpen,
   isOverlay = false,
-  isPeeking: isPeekingAsked = false,
   label = "Resize sidebar",
   onCollapse,
   panelClassName,
@@ -150,8 +143,6 @@ export function StudioSidebarRail({
   isOpen: boolean;
   /** Whether it lies over the content beside it rather than taking room from it, for a box too narrow to share. */
   isOverlay?: boolean;
-  /** Whether it is open only for a look, over the content, while it is otherwise closed. */
-  isPeeking?: boolean;
   label?: string;
   onCollapse: () => void;
   panelClassName?: string;
@@ -161,23 +152,6 @@ export function StudioSidebarRail({
   /** Where its width is kept. */
   widthAtom: WritableAtom<number, [number], void>;
 }) {
-  // A look let go with the pointer over the panel, kept out until the
-  // pointer leaves. The pointer counts as over only once it moves there
-  // during the look, since the panel slides in under wherever it rests.
-  const [isPointerOver, setPointerOver] = useState(false);
-  const [isLookKept, setLookKept] = useState(false);
-  const [isLookAsked, setLookAsked] = useState(isPeekingAsked);
-  if (isLookAsked !== isPeekingAsked) {
-    setLookAsked(isPeekingAsked);
-    setLookKept(!isPeekingAsked && !isOpenAsked && isPointerOver);
-    if (isPeekingAsked) {
-      setPointerOver(false);
-    }
-  }
-  const isKept = isLookKept && !isOpenAsked;
-  const isOpen = isOpenAsked || isKept;
-  const isPeeking = isPeekingAsked || isKept;
-
   const storedWidth = useAtomValue(widthAtom);
   const setStoredWidth = useSetAtom(widthAtom);
   const clampWidth = (value: number) =>
@@ -195,26 +169,14 @@ export function StudioSidebarRail({
   // Whether it is sliding shut, so children it drops once closed stay for
   // the slide. Set as the close is rendered, so they never leave for a frame
   // before it, and cleared once the slide lands.
-  const [shown, setShown] = useState({ contentKey, isOpen, isPeeking });
+  const [shown, setShown] = useState({ contentKey, isOpen });
   const [isSlidingShut, setSlidingShut] = useState(false);
-  // Whether the slide shut under way ends a look, which lies over the
-  // content until it lands.
-  const [isPeekSlidingShut, setPeekSlidingShut] = useState(false);
-  if (
-    shown.isOpen !== isOpen ||
-    shown.contentKey !== contentKey ||
-    shown.isPeeking !== isPeeking
-  ) {
-    setShown({ contentKey, isOpen, isPeeking });
-    if (shown.isOpen !== isOpen || shown.contentKey !== contentKey) {
-      const slidesShut =
-        !isOpen && shown.isOpen && shown.contentKey === contentKey && !isAtOnce;
-      setSlidingShut(slidesShut);
-      setPeekSlidingShut(slidesShut && shown.isPeeking);
-    }
+  if (shown.isOpen !== isOpen || shown.contentKey !== contentKey) {
+    setShown({ contentKey, isOpen });
+    setSlidingShut(
+      !isOpen && shown.isOpen && shown.contentKey === contentKey && !isAtOnce,
+    );
   }
-  /** Whether it lies over the content now, for want of room or for a look. */
-  const isOver = isOverlay || isPeeking || (isSlidingShut && isPeekSlidingShut);
   const opacity = useMotionValue(isOpen ? 1 : 0);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -271,12 +233,6 @@ export function StudioSidebarRail({
     opacity.set(1);
   }
 
-  // Whether it lies over the content matters to the slide only while open.
-  // A look's slide shut ends by no longer lying over it, and sliding shut
-  // again from there would start a spring at the panel's target carrying the
-  // last one's speed, which moves the panel back in for a moment.
-  const isOverWhileOpen = isOpen && isOver;
-
   // Slide the panel in/out when the open state flips. Width changes while open
   // are driven directly by their handlers, so this only reacts to open/close. A
   // drag drives the width by hand and a mid-drag collapse animates itself, so
@@ -316,7 +272,7 @@ export function StudioSidebarRail({
     }
     const controls: AnimationPlaybackControls[] = [];
     // The room it reserves once the slide lands.
-    const room = isOpen && !isOverWhileOpen ? currentStoredWidth() : 0;
+    const room = isOpen && !isOverlay ? currentStoredWidth() : 0;
     const releasePages = holdPagesThroughSlide({
       container: containerRef.current,
       layoutWidth,
@@ -329,15 +285,11 @@ export function StudioSidebarRail({
       // can't leave the panel translated out or dimmed. Only when genuinely
       // closed (no reserved layout width) pre-size the panel so it slides in at
       // full width instead of growing from 0.
-      if (layoutWidth.get() === 0 || isOverWhileOpen) {
+      if (layoutWidth.get() === 0 || isOverlay) {
         panelWidth.set(width);
       }
       controls.push(
-        animate(
-          layoutWidth,
-          isOverWhileOpen ? 0 : width,
-          RAIL_SLIDE_TRANSITION,
-        ),
+        animate(layoutWidth, isOverlay ? 0 : width, RAIL_SLIDE_TRANSITION),
         animate(panelWidth, width, RAIL_SLIDE_TRANSITION),
         animate(panelX, 0, RAIL_SLIDE_TRANSITION),
         animate(opacity, 1, RAIL_FADE_TRANSITION),
@@ -350,7 +302,6 @@ export function StudioSidebarRail({
       );
       void Promise.all(controls.map((control) => control.finished)).then(() => {
         setSlidingShut(false);
-        setPeekSlidingShut(false);
       });
     }
     widthAnimationsRef.current = controls;
@@ -372,7 +323,6 @@ export function StudioSidebarRail({
     away,
     contentKey,
     isOpen,
-    isOverWhileOpen,
     isOverlay,
     layoutWidth,
     opacity,
@@ -399,13 +349,13 @@ export function StudioSidebarRail({
     if (!isOpen || draggingRef.current || collapsingRef.current) return;
     if (
       panelWidth.get() === shownWidth &&
-      layoutWidth.get() === (isOver ? 0 : shownWidth) &&
+      layoutWidth.get() === (isOverlay ? 0 : shownWidth) &&
       panelX.get() === 0
     ) {
       return;
     }
     stopWidthAnimations();
-    layoutWidth.set(isOver ? 0 : shownWidth);
+    layoutWidth.set(isOverlay ? 0 : shownWidth);
     panelWidth.set(shownWidth);
     panelX.set(0);
   });
@@ -420,7 +370,7 @@ export function StudioSidebarRail({
   const drawStoredWidth = useEffectEvent(() => {
     if (!isOpen || draggingRef.current || collapsingRef.current) return;
     stopWidthAnimations();
-    layoutWidth.set(isOver ? 0 : shownWidth);
+    layoutWidth.set(isOverlay ? 0 : shownWidth);
     panelWidth.set(shownWidth);
     panelX.set(0);
   });
@@ -434,10 +384,10 @@ export function StudioSidebarRail({
     <motion.div
       className={cn(
         "flex h-full shrink-0",
-        isOver ? "pointer-events-none absolute inset-0 z-30" : "relative",
+        isOverlay ? "pointer-events-none absolute inset-0 z-30" : "relative",
       )}
       ref={containerRef}
-      style={{ opacity, width: isOver ? "auto" : layoutWidth }}
+      style={{ opacity, width: isOverlay ? "auto" : layoutWidth }}
     >
       {isOverlay && isOpen && (
         <button
@@ -451,13 +401,13 @@ export function StudioSidebarRail({
       <motion.div
         className={cn(
           "h-full overflow-hidden",
-          isOver &&
+          isOverlay &&
             (side === "left"
               ? "absolute inset-y-0 left-0"
               : "absolute inset-y-0 right-0"),
-          !isOver && "relative",
+          !isOverlay && "relative",
         )}
-        style={{ width: isOver ? panelWidth : "100%" }}
+        style={{ width: isOverlay ? panelWidth : "100%" }}
       >
         {/* select-none only on chrome; content/modal text stays selectable
             so users can copy messages, code, and files. */}
@@ -466,10 +416,8 @@ export function StudioSidebarRail({
             "absolute inset-y-0 flex h-full flex-col border-border bg-sidebar select-none",
             side === "left" ? "left-0 border-r" : "right-0 border-l",
             panelClassName,
-            (isOverlay || isPeeking) && "pointer-events-auto",
-            isOver && "shadow-xl-soft",
+            isOverlay && "pointer-events-auto shadow-xl-soft",
           )}
-          data-peek={isPeeking ? "" : undefined}
           // Put away while closed, so nothing clipped out of sight takes the
           // keyboard.
           inert={!isOpen}
@@ -483,23 +431,12 @@ export function StudioSidebarRail({
                 }
               : undefined
           }
-          onPointerLeave={() => {
-            setPointerOver(false);
-            setLookKept(false);
-          }}
-          onPointerMove={
-            isPeeking && !isPointerOver
-              ? () => {
-                  setPointerOver(true);
-                }
-              : undefined
-          }
           style={{ width: panelWidth, x: panelX }}
         >
           {(!unmountsWhenClosed || isOpen || isSlidingShut) && children}
         </motion.div>
       </motion.div>
-      {isOpen && !isOver && (
+      {isOpen && !isOverlay && (
         <ResizeHandle
           anchor={() => {
             const rect = containerRef.current?.getBoundingClientRect();

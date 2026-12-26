@@ -217,18 +217,13 @@ const cmdkGroups = async (/** @type {any} */ h) => {
   await wait(600);
 };
 
-/** cmdkGroups with the sidebar hidden, brought back before the groups are put away. `up` is words in the row of the group to bring up first. */
-const groupsNoSidebar = async (/** @type {any} */ h, /** @type {string | undefined} */ up) => {
+/** cmdkGroups with the sidebar hidden, brought back before the groups are put away. */
+const groupsNoSidebar = async (/** @type {any} */ h) => {
   h.after(async () => {
     await h.app.eval(`document.querySelector('button[aria-label="Show the sidebar"]')?.click()`);
     await wait(600);
   });
   await cmdkGroups(h);
-  if (up) {
-    await h.app.eval(`[...document.querySelectorAll('nav[aria-label="Tab groups"] [data-group-row]')].find((e) => e.textContent.includes(${JSON.stringify(up)})).setAttribute('data-snap-row', '')`);
-    await h.app.click({ selector: "[data-snap-row]" }, "group row");
-    await wait(1200);
-  }
   await h.app.click({ selector: 'button[aria-label="Hide the sidebar"]' });
   await wait(600);
 };
@@ -1150,21 +1145,6 @@ export const STATES = {
         if (await h.app.eval(`!!document.querySelector('button[aria-label="Show the sidebar"]')`)) await h.app.click({ selector: 'button[aria-label="Show the sidebar"]' });
         await h.oneGroup();
       });
-    },
-  },
-  "tg-sidebar-peek-pages": {
-    about: "The sidebar hidden and slid out by holding Control over Zendesk and Intercom pricing split side by side, with four tab groups open.",
-    themes: ["light"],
-    run: async (h) => {
-      const key = { code: "ControlLeft", key: "Control", windowsVirtualKeyCode: 17 };
-      h.after(async () => {
-        await h.app.cdp.send("Input.dispatchKeyEvent", { ...key, type: "keyUp" });
-        await wait(600);
-      });
-      await groupsNoSidebar(h, "zendesk.com");
-      await h.app.eval(`document.activeElement?.blur()`);
-      await h.app.cdp.send("Input.dispatchKeyEvent", { ...key, modifiers: 2, type: "rawKeyDown" });
-      await wait(1200);
     },
   },
   "tg-pages-strip-no-sidebar": {

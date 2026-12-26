@@ -1,5 +1,4 @@
 import { formatAcceleratorText } from "@/client/lib/format-accelerator";
-import { isTypingInto } from "@/client/lib/is-typing-into";
 import { currentOs } from "@/client/lib/utils";
 import { type PageKey } from "@/shared/page-key";
 import { atom, useSetAtom } from "jotai";
@@ -14,13 +13,6 @@ import { useEffect } from "react";
 export type HeldHint = "groups" | "tabs";
 
 export const heldHintAtom = atom<HeldHint | undefined>(undefined);
-
-/**
- * Whether the held group modifier slides a closed sidebar out over the
- * content to show its numbers: only for a hold begun with nothing taking
- * typing, since people hold Control to edit text.
- */
-export const sidebarPeekAtom = atom(false);
 
 /**
  * The sidebar's rows of groups in the order it shows them, for the group
@@ -89,13 +81,7 @@ function isGroupChord(event: HoldKey, isMac: boolean): boolean {
  * modifier, any key let go, a pointer press, or the window's blur cancels the
  * delay and takes the hint down. A group chord pressed and let go while the
  * group numbers show keeps them up, so the next one can follow until the
- * modifier is let go, and so does a press in the peeked sidebar with the
- * modifier still down, which picks a group the same way.
- *
- * `onChange` also says whether the hint peeks the closed sidebar out
- * (`sidebarPeekAtom`): a "groups" hold whose key went somewhere that takes
- * no typing. A key whose landing is unknown, as one a browser page had,
- * counts as typing.
+ * modifier is let go.
  *
  * Alt held with the pointer on an item an Alt-click opens outside the app
  * (`isOnOutsideItem`) starts no hold: there it shows only that item's line
@@ -116,14 +102,14 @@ export function createModifierHold({
 }: {
   delayMs?: number;
   isMac: boolean;
-  onChange: (hint: HeldHint | undefined, peeks: boolean) => void;
+  onChange: (hint: HeldHint | undefined) => void;
   timers?: {
     clear: (handle: ReturnType<typeof setTimeout>) => void;
     set: (run: () => void, ms: number) => ReturnType<typeof setTimeout>;
   };
 }) {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let held: { hint: HeldHint; key: string; peeks: boolean } | undefined;
+  let held: { hint: HeldHint; key: string } | undefined;
   let shown: HeldHint | undefined;
   const reset = () => {
     if (timer !== undefined) {
@@ -133,7 +119,7 @@ export function createModifierHold({
     held = undefined;
     if (shown !== undefined) {
       shown = undefined;
-      onChange(undefined, false);
+      onChange(undefined);
     }
   };
   return {
@@ -146,10 +132,7 @@ export function createModifierHold({
     },
     keydown: (
       event: HoldKey,
-      {
-        isOnOutsideItem = false,
-        isTyping = true,
-      }: { isOnOutsideItem?: boolean; isTyping?: boolean } = {},
+      { isOnOutsideItem = false }: { isOnOutsideItem?: boolean } = {},
     ) => {
       // The modifier's own repeat while it is still held alone.
       if (event.repeat && held?.key === event.key) {
@@ -167,12 +150,12 @@ export function createModifierHold({
       ) {
         return;
       }
-      held = { hint, key: event.key, peeks: hint === "groups" && !isTyping };
+      held = { hint, key: event.key };
       timer = timers.set(() => {
         timer = undefined;
         if (held) {
           shown = held.hint;
-          onChange(shown, held.peeks);
+          onChange(shown);
         }
       }, delayMs);
     },
@@ -182,12 +165,7 @@ export function createModifierHold({
       }
       reset();
     },
-    pointerdown: ({ isInPeek = false }: { isInPeek?: boolean } = {}) => {
-      if (isInPeek && shown === "groups") {
-        return;
-      }
-      reset();
-    },
+    pointerdown: reset,
   };
 }
 
@@ -264,15 +242,10 @@ export function holdPageKey(key: PageKey) {
 /** Puts the held modifier's numbers up and down as the window's keys go (`heldHintAtom`). */
 export function useHeldChordHints() {
   const setHint = useSetAtom(heldHintAtom);
-  const setPeek = useSetAtom(sidebarPeekAtom);
   useEffect(() => {
-    const isMac = currentOs() === "mac";
     const hold = createModifierHold({
-      isMac,
-      onChange: (hint, peeks) => {
-        setHint(hint);
-        setPeek(peeks);
-      },
+      isMac: currentOs() === "mac",
+      onChange: setHint,
     });
     windowHold = hold;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -280,47 +253,20 @@ export function useHeldChordHints() {
         isOnOutsideItem:
           event.key === "Alt" &&
           document.querySelector("[data-opens-outside]:hover") !== null,
-        isTyping: isTypingInto(event.target),
       });
     };
     const onBlur = () => {
       hold.blur();
     };
     // A ⌃-click is a right click on a Mac, and a ⌘-click another key
-    // joining, so a press of the pointer ends the hold, except a press in
-    // the peeked sidebar with the group modifier still down.
-    const isInPeek = (event: MouseEvent) =>
-      (isMac ? event.ctrlKey : event.altKey) &&
-      event.target instanceof Element &&
-      event.target.closest("[data-peek]") !== null;
-    const onPointerDown = (event: PointerEvent) => {
-      hold.pointerdown({ isInPeek: isInPeek(event) });
-    };
-    // There a ⌃-click is a click, so a row can be picked with ⌃ still held.
-    // A right click (button 2) still opens the menu.
-    const onContextMenu = (event: MouseEvent) => {
-      if (!isMac || event.button !== 0 || !isInPeek(event)) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      event.target?.dispatchEvent(
-        new MouseEvent("click", {
-          bubbles: true,
-          cancelable: true,
-          clientX: event.clientX,
-          clientY: event.clientY,
-          screenX: event.screenX,
-          screenY: event.screenY,
-          view: window,
-        }),
-      );
+    // joining, so a press of the pointer ends the hold.
+    const onPointerDown = () => {
+      hold.pointerdown();
     };
     window.addEventListener("keydown", onKeyDown, { capture: true });
     window.addEventListener("keyup", hold.keyup, { capture: true });
     window.addEventListener("blur", onBlur);
     window.addEventListener("pointerdown", onPointerDown, { capture: true });
-    window.addEventListener("contextmenu", onContextMenu, { capture: true });
     return () => {
       window.removeEventListener("keydown", onKeyDown, { capture: true });
       window.removeEventListener("keyup", hold.keyup, { capture: true });
@@ -328,13 +274,10 @@ export function useHeldChordHints() {
       window.removeEventListener("pointerdown", onPointerDown, {
         capture: true,
       });
-      window.removeEventListener("contextmenu", onContextMenu, {
-        capture: true,
-      });
       hold.blur();
       if (windowHold === hold) {
         windowHold = undefined;
       }
     };
-  }, [setHint, setPeek]);
+  }, [setHint]);
 }

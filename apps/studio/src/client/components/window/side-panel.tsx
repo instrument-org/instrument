@@ -155,6 +155,7 @@ import {
   shortActivityLabel,
   withBookmarks,
 } from "./chats";
+import { ChatMarkIcon, chatStateIcon, isAtWork } from "./chat-mark";
 import { useShowChatGroup } from "./chat-group";
 import { useDeleteChat } from "./delete-chat";
 import { holds } from "./drag/landing";
@@ -946,6 +947,9 @@ function PanelHome({
   const apps = useOwnApps().toSorted((a, b) => a.name.localeCompare(b.name));
   const picked = usePickedToSetUp();
   const chats = useListedChats();
+  const scheduled = useScheduledRows(group);
+  const inScheduled = new Set(scheduled.shown.map(({ chat }) => chat.id));
+  const unscheduled = chats.filter((chat) => !inScheduled.has(chat.id));
   const files = useFilesRows();
   const frequent = useFrequentSites();
   const bookmarks = useAtomValue(bookmarksStateAtom);
@@ -978,7 +982,7 @@ function PanelHome({
   ] = dealRows(
     room,
     [
-      Math.max(0, chats.length - 1),
+      Math.max(0, unscheduled.length - 1),
       files.count,
       frequent.length,
       Math.max(0, bookmarkRows - 1),
@@ -1018,13 +1022,14 @@ function PanelHome({
             ),
             chats: (
               <ChatsSection
-                chats={chats}
+                chats={unscheduled}
                 group={group}
                 onAll={() => {
                   onAll("chats");
                 }}
                 open={openScreen}
                 shown={1 + chatsMore}
+                total={chats.length}
               />
             ),
             files: (
@@ -1040,7 +1045,11 @@ function PanelHome({
                 className="flex shrink-0 flex-col empty:hidden"
                 ref={scheduledRef}
               >
-                <ScheduledSection group={group} open={openScreen} />
+                <ScheduledSection
+                  group={group}
+                  open={openScreen}
+                  {...scheduled}
+                />
               </div>
             ),
             web: (
@@ -1559,30 +1568,15 @@ const SCHEDULED_SHOWN = 4;
 const SCHEDULED_CLOCK_MS = 60_000;
 
 /**
- * The chats whose schedule has a run left, soonest first, above Chats: each row
- * with the clock and its next run in the date column, its schedule in a
- * tooltip, and Run Now, Pause and Stop Scheduling on a right-click. Cut off
- * after {@link SCHEDULED_SHOWN}; the heading lists every one, as the menu
- * bar's All Scheduled Chats does.
+ * The chats whose schedule has a run left, soonest first, and the ones the
+ * panel's Scheduled section shows, which its Chats section leaves out.
  */
-function ScheduledSection({
-  group,
-  open,
-}: {
-  group: string;
-  open: OpenAddress;
-}) {
+function useScheduledRows(group: string) {
   const { data } = useQuery(chatListOptions());
   const isOn = useAtomValue(featuresAtom).scheduled_chats;
-  const appWindow = useWindow();
-  const openChat = useOpenChat(group, open);
-  const [isAll, setAll] = useAtom(sidePanelScheduledWholeAtom(group));
-  const change = useMutation(
-    rpcClient.workspace.chats.changeSchedule.mutationOptions(),
-  );
-  const runNow = useMutation(rpcClient.schedules.runNow.mutationOptions());
+  const isAll = useAtomValue(sidePanelScheduledWholeAtom(group));
   const now = useNow(SCHEDULED_CLOCK_MS);
-  const scheduled = (data ?? [])
+  const scheduled = (isOn ? (data ?? []) : [])
     .flatMap((chat) => {
       const { schedule } = chat;
       if (!schedule || chat.archived) {
@@ -1599,6 +1593,38 @@ function ScheduledSection({
         (a.schedule.paused ? Infinity : a.next) -
         (b.schedule.paused ? Infinity : b.next),
     );
+  return {
+    now,
+    scheduled,
+    shown: isAll ? scheduled : scheduled.slice(0, SCHEDULED_SHOWN),
+  };
+}
+
+/**
+ * The scheduled chats, soonest first, above Chats: each row with the chat's
+ * mark, a clock until the chat is at work, asking or stopped, and its next run
+ * in the date column, its schedule in a tooltip, and Run Now, Pause and Stop
+ * Scheduling on a right-click. Cut off after {@link SCHEDULED_SHOWN}; the
+ * heading lists every one, as the menu bar's All Scheduled Chats does.
+ */
+function ScheduledSection({
+  group,
+  now,
+  open,
+  scheduled,
+  shown,
+}: ReturnType<typeof useScheduledRows> & {
+  group: string;
+  open: OpenAddress;
+}) {
+  const isOn = useAtomValue(featuresAtom).scheduled_chats;
+  const appWindow = useWindow();
+  const openChat = useOpenChat(group, open);
+  const setAll = useSetAtom(sidePanelScheduledWholeAtom(group));
+  const change = useMutation(
+    rpcClient.workspace.chats.changeSchedule.mutationOptions(),
+  );
+  const runNow = useMutation(rpcClient.schedules.runNow.mutationOptions());
   const devices = [
     ...new Set(scheduled.map(({ schedule }) => schedule.runsOn)),
   ];
@@ -1637,7 +1663,6 @@ function ScheduledSection({
       </div>
     );
   }
-  const shown = isAll ? scheduled : scheduled.slice(0, SCHEDULED_SHOWN);
   const toggle = () => {
     setAll((all) => !all);
   };
@@ -1656,13 +1681,21 @@ function ScheduledSection({
                   }}
                   type="button"
                 >
-                  <ClockIcon
-                    className={cn(
-                      "size-4 shrink-0",
-                      schedule.paused
-                        ? "text-foreground/30"
-                        : "text-foreground/65",
-                    )}
+                  <ChatMarkIcon
+                    icon={
+                      <span className="grid size-4 shrink-0 place-items-center text-foreground/65">
+                        {chatStateIcon(chat, "size-4") ?? (
+                          <ClockIcon
+                            className={cn(
+                              "size-4",
+                              schedule.paused && "text-foreground/30",
+                            )}
+                          />
+                        )}
+                      </span>
+                    }
+                    isUnread={chat.unread}
+                    isWorking={isAtWork(chat)}
                   />
                   <span className="min-w-0 flex-1 truncate">{chat.title}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">
@@ -1722,31 +1755,37 @@ function ScheduledSection({
   );
 }
 
-/** The newest `shown` of `chats`, or a line saying there are none yet. */
+/**
+ * The newest `shown` of `chats`, those not in the Scheduled section above, or
+ * a line saying there are none yet. `total` counts the scheduled ones too, as
+ * the list the heading opens has them.
+ */
 function ChatsSection({
   chats,
   group,
   onAll,
   open,
   shown,
+  total,
 }: {
   chats: Chat[];
   group: string;
   onAll: () => void;
   open: OpenAddress;
   shown: number;
+  total: number;
 }) {
   const row = useChatRow(group, open);
   // One box, which the upgrade introduction's coach mark rings.
   return (
     <div className="flex shrink-0 flex-col" data-side-panel-chats="">
       <Heading
-        count={chats.length > shown ? chats.length : undefined}
+        count={chats.length > shown ? total : undefined}
         opens={{ onClick: onAll }}
       >
         Chats
       </Heading>
-      {chats.length === 0 ? (
+      {total === 0 ? (
         <div className={EMPTY_SLOT}>
           <ChatsCircleIcon className="size-4 shrink-0" />
           No chats yet

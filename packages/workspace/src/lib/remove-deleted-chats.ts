@@ -1,8 +1,15 @@
+import fs from "node:fs";
 import path from "node:path";
 import ms from "ms";
 
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
-import { copiesStay, deletedByDevice, deletesIn } from "./chat-deletion";
+import { type StoreId } from "../schemas/store-id";
+import {
+  copiesStay,
+  deletedByDevice,
+  deletesIn,
+  deletesThatStand,
+} from "./chat-deletion";
 import { onChatInTurn } from "./chat-turns";
 import { chatStopped } from "./delete-chat";
 import { chatSeenDeleted, forgetSeenDeleted } from "./deleted-chats-seen";
@@ -11,6 +18,7 @@ import { installedRecordsCopier } from "./local-records/held-copies";
 import { recordPurge } from "./purged-chats-store";
 import { chatDeletion, recordChanged } from "./record-changes";
 import {
+  chatSessionIn,
   chatsCopy,
   chatsDir,
   deletedChat,
@@ -143,20 +151,64 @@ async function sweep(): Promise<void> {
   }
   await finishWorkFolders((name) => resolveChat(name) !== undefined);
   for (const id of deletedChats()) {
-    if (!isUndoOffered(id) && (await isDue(id))) {
+    const session = deletedChat(id)?.session;
+    if (
+      session !== undefined &&
+      !isUndoOffered(id) &&
+      (await isDue(id, path.join(chatsDir(), id), session))
+    ) {
+      removeForGood(id);
+    }
+  }
+  await removeSetAside();
+}
+
+/**
+ * Removes the deleted chats an older build on another computer took out of
+ * the workspace folder before this one had removed them. The copier has set
+ * their copies here aside (`removed/`), where the index has none of them, so
+ * they are judged from there. One with something its delete had not read is
+ * left as every chat an older build deletes is.
+ */
+async function removeSetAside(): Promise<void> {
+  if (chatsCopy() === undefined) {
+    return;
+  }
+  const { removedDir } = localRecordsLayout(
+    getWorkspaceConfig().workspaceMachineDir,
+  );
+  const names = await fs.promises.readdir(removedDir).catch(() => []);
+  for (const name of names) {
+    const { data: id } = ChatIdSchema.safeParse(name);
+    // One with an entry the copier names itself (`HeldChats`).
+    if (
+      id === undefined ||
+      isUndoOffered(id) ||
+      purgesOfChat(id).length > 0 ||
+      resolveChat(id) !== undefined
+    ) {
+      continue;
+    }
+    const dir = path.join(removedDir, name);
+    const session = await chatSessionIn(dir);
+    if (session === undefined) {
+      continue;
+    }
+    const deletes = await deletesThatStand(id, dir, session);
+    if (deletes && (await isDue(id, dir, session))) {
+      await recordPurge(id, deletes);
       removeForGood(id);
     }
   }
 }
 
-/** Whether a deleted chat is this computer's to remove now. */
-async function isDue(id: ChatId): Promise<boolean> {
-  const session = deletedChat(id)?.session;
-  if (session === undefined) {
-    return false;
-  }
+/** Whether a deleted chat, with its records in `dir`, is this computer's to remove now. */
+async function isDue(
+  id: ChatId,
+  dir: string,
+  session: StoreId.Session,
+): Promise<boolean> {
   const { deviceId } = getWorkspaceConfig();
-  const dir = path.join(chatsDir(), id);
   return (
     (await deletedByDevice(dir, session, deviceId, purgesOfChat(id))) ||
     Date.now() - chatSeenDeleted(id) >= ELSEWHERE_MS

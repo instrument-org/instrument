@@ -290,7 +290,8 @@ describe("a chat deleted here", () => {
 
     // One for each thing a removal writes or takes away.
     expect(points).toBeGreaterThan(5);
-  });
+    // One launch for each, many on a busy computer.
+  }, 30_000);
 
   it("goes a few seconds later where a program held one of its files open, with nothing said but a report", async () => {
     await deleted();
@@ -447,6 +448,64 @@ describe("a chat deleted here", () => {
       deleted: [],
       listed: [chat],
     });
+    expect(await purged()).toBe(0);
+  });
+});
+
+describe("a chat an older build took out of the workspace folder", () => {
+  /** Has the copier find the folder without the chat, as another computer's Trash leaves it. */
+  async function takenOut() {
+    await fs.rm(inDir(FOLDER, chat), { recursive: true });
+    await installedRecordsCopier()?.lookAt(chat);
+    await vi.waitFor(async () => {
+      expect(await fs.readdir(inDir("machine", "records", "removed"))).toEqual([
+        chat,
+      ]);
+    });
+    forgetChatFolders();
+    await loadChatIndex();
+  }
+
+  it("goes for good where it was deleted here too, with its work folder", async () => {
+    await madeInWorkFolder();
+    await markChat(recordsDir(chat), "delete", {
+      device: chatRecords().device,
+    });
+    await installedRecordsCopier()?.settled();
+    await takenOut();
+    expect(deletedChats()).toEqual([]);
+
+    await startRemovals();
+    await removalsTried();
+
+    expect(await leftOf(chat)).toEqual([]);
+    expect(await purged()).toBe(1);
+  });
+
+  it("is only set aside where it has a message its delete had not read", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await markChat(recordsDir(chat), "delete", {
+      device: chatRecords().device,
+    });
+    await fs.writeFile(
+      path.join(recordsDir(chat), logFileName(session, DEVICE_B, 1)),
+      recordLine(header(0, { chat, device: DEVICE_B, id: session })) +
+        recordLine(
+          messageRecord(
+            1,
+            userMessage(session, StoreId.newMessageId(), new Date()),
+          ),
+        ),
+    );
+    await installedRecordsCopier()?.settled();
+    await takenOut();
+
+    // Long enough that a chat deleted elsewhere would go.
+    await relaunch();
+    vi.setSystemTime(Date.now() + ms("25 hours"));
+    await relaunch();
+
+    expect(await leftOf(chat)).not.toEqual([]);
     expect(await purged()).toBe(0);
   });
 });

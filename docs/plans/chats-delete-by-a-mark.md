@@ -149,7 +149,7 @@ A list of purged ids alone, or one that forgets after a year, would lose a reply
 An older build cannot be taught, so while one is in use:
 
 - **It replies in a deleted chat while offline and comes back after the removal.** It follows the folder's absence and moves its copy, reply included, to its own `removed/`, which it empties after 30 days. Updating it within that time brings the chat back (Migration). Otherwise the reply is lost.
-- **It deletes its own way**, by taking the folder out, which says nothing about what it had read. A newer build follows that as today, moving its copy to `removed/`.
+- **It deletes its own way**, by taking the folder out, which says nothing about what it had read. A newer build follows that as today, moving its copy to `removed/`. Where the copy is also deleted by a mark that had read all of it, as when both computers delete the chat at about the same time, the newer build removes it from there for good (`removeSetAside`), with its work folder.
 
 These hold for every build:
 

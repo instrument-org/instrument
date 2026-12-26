@@ -37,6 +37,7 @@ import {
   keepAppFile,
   recordAppBeside,
   recordAppGuideBeside,
+  recordAppPage,
   recordFileAnswer,
   saveAppFile,
 } from "../apps/kept-files";
@@ -1573,6 +1574,7 @@ export const appsRequest = defineCapability({
         { body: output.body, headers: output.headers, status: output.status },
       );
     }
+    recordAppPage({ body: output.body, sent: sent.body, url: output.url });
     if (file) {
       recordFileAnswer({ bytes: file, mimeType: output.content_type });
     }

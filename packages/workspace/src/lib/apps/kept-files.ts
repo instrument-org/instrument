@@ -8,6 +8,7 @@ import { type ChatId } from "../../schemas/chat-id";
 import { formatBytes } from "../format-bytes";
 import { shellPath } from "../shell-path";
 import { workDir, writeOwnWorkFile } from "../work-dir";
+import { noteUnreadPages } from "./unread-pages";
 
 /**
  * What an app's answer has besides its data, for the bash call that asked:
@@ -30,6 +31,14 @@ export function recordAppBeside(line: string): void {
 /** An app's guide beside an answer, ahead of the rest, since a long list is cut at its end. */
 export function recordAppGuideBeside(line: string): void {
   besides.getStore()?.unshift(line);
+}
+
+/** Says beside the data that an answer is one page of several, until the call reads the rest. */
+export function recordAppPage(page: Parameters<typeof noteUnreadPages>[1]) {
+  const lines = besides.getStore();
+  if (lines) {
+    noteUnreadPages(lines, page);
+  }
 }
 
 /** An app's answer that is one file and nothing else. */

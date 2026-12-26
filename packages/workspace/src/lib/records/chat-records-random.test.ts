@@ -71,6 +71,8 @@ interface QueuedLine {
   stands: "failed" | "failing" | "queued";
   /** Whether its file has been asked to take it, and will say how that went. */
   isAppending?: true;
+  /** Which opening of its session's log it was queued for, counted from 1. */
+  opening?: number;
   /** What was asked for that it is of. */
   write?: symbol;
 }
@@ -83,6 +85,8 @@ interface Run {
   dir: string;
   /** By the record without its `seq`, which a line placed anew has another of. */
   lines: Map<string, QueuedLine>;
+  /** How often the service set out to open each session's log, and how many of those `openLog` has been called for. */
+  openings: Map<string, { asked: number; called: number }>;
   service: ChatRecords;
 }
 
@@ -164,6 +168,12 @@ function currentRun(): Run {
     throw new Error("Chat records were used outside a run");
   }
   return run;
+}
+
+function openingsOf({ openings }: Run, session: string) {
+  const known = openings.get(session) ?? { asked: 0, called: 0 };
+  openings.set(session, known);
+  return known;
 }
 
 function bodyOf(line: string): string {
@@ -329,12 +339,14 @@ beforeEach(async () => {
   const actual = await vi.importActual<typeof openLogs>("./open-log");
   vi.mocked(openLogs.openLog).mockImplementation(async (options) => {
     const run = currentRun();
-    const ofLog = ({ file }: QueuedLine) => {
-      const parsed = parseRecordFileName(file);
+    const openings = openingsOf(run, options.header.id);
+    const opening = ++openings.called;
+    const ofLog = (queued: QueuedLine) => {
+      const parsed = parseRecordFileName(queued.file);
       return (
         parsed?.kind === "log" &&
         parsed.session === options.header.id &&
-        parsed.device === options.header.device
+        queued.opening === opening
       );
     };
     try {
@@ -390,10 +402,18 @@ beforeEach(async () => {
       }
     },
   );
-  const { chat, queue } = ChatFold.prototype;
+  const { chat, continuesFor, queue } = ChatFold.prototype;
+  // Asked once for each opening of a log, before any line is queued for it.
+  vi.spyOn(ChatFold.prototype, "continuesFor").mockImplementation(
+    function (this: ChatFold, session) {
+      openingsOf(currentRun(), session).asked += 1;
+      return continuesFor.call(this, session);
+    },
+  );
   vi.spyOn(ChatFold.prototype, "queue").mockImplementation(
     function (this: ChatFold, file, line) {
-      const { dir, lines } = currentRun();
+      const run = currentRun();
+      const { dir, lines } = run;
       const record = queue.call(this, file, line);
       if (record?.t === "delete") {
         // What it had read is in the files, never only on its way to them.
@@ -410,10 +430,14 @@ beforeEach(async () => {
       } else {
         counts.lines += 1;
         const write = context.getStore()?.write;
+        const parsed = parseRecordFileName(file);
         lines.set(body, {
           file,
           line,
           stands: "queued",
+          ...(parsed?.kind === "log" && {
+            opening: openingsOf(run, parsed.session).asked,
+          }),
           ...(write && { write }),
         });
       }
@@ -453,6 +477,7 @@ function newRun(dir: string, device: DeviceId, from?: Run): Run {
     cursors: new Map(from?.cursors),
     dir,
     lines: new Map(),
+    openings: new Map(),
     service: new ChatRecords({
       app: "0.0.0-test",
       device,

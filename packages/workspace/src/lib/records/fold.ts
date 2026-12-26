@@ -481,7 +481,10 @@ export class ChatFold {
       return record;
     }
     if (record.t === "session") {
-      file.header ??= record;
+      if (file.header) {
+        return record;
+      }
+      file.header = record;
     }
     if (record.t === "set") {
       this.#addSetting(record, text);

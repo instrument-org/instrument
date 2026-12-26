@@ -986,6 +986,55 @@ describe("a file that is not as the chat was folded from", () => {
     expect((await service.read(CHAT)).chat).toEqual(await onDisk());
   });
 
+  it("keeps a message for a log another write was to start, where that start failed", async () => {
+    const { service } = records;
+    await sent(service, 1);
+    await fromElsewhere(2);
+    await service.catchUp(CHAT);
+    const starts = [withResolvers<void>(), withResolvers<void>()];
+    let started = 0;
+    vi.spyOn(fs, "open").mockImplementation(async (file, ...rest) => {
+      if (rest[0] === "wx") {
+        await starts[started++]?.promise;
+      }
+      return open(file, ...rest);
+    });
+    const failing = sent(service, 3);
+    // Has the log opened again before the next write to it.
+    await settingFromElsewhere({ field: "starred", value: true });
+    await service.catchUp(CHAT);
+    const sending = sent(service, 4);
+    starts[0]?.reject(new Error("No space left"));
+    await expect(failing).rejects.toThrow("No space left");
+
+    expect(ids((await read()).messages)).toEqual([1, 2, 4].map(messageId));
+    starts[1]?.resolve();
+    await sending;
+    expect((await service.read(CHAT)).chat).toEqual(await onDisk());
+  });
+
+  it("has a log's own header where another write carries on in it as it is started", async () => {
+    const { service } = records;
+    await sent(service, 1);
+    await fromElsewhere(2);
+    await service.catchUp(CHAT);
+    holdAppends();
+    const starting = sent(service, 3);
+    // Has the log opened again before the next write to it.
+    await settingFromElsewhere({ field: "starred", value: true });
+    await service.catchUp(CHAT);
+    const sending = service.retract(
+      CHAT,
+      SESSION,
+      [messageId(3)],
+      messageId(3),
+    );
+    releaseAppends();
+    await Promise.all([starting, sending]);
+
+    expect((await service.read(CHAT)).chat).toEqual(await onDisk());
+  });
+
   it("has a write go after the last record of a log put back since", async () => {
     const { service } = records;
     await service.close(CHAT);

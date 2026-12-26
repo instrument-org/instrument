@@ -1471,7 +1471,6 @@ export class ChatRecords {
     const name = carriesOn
       ? newest.name
       : logFileName(sessionId, this.device, highest + 1);
-    const nextSeq = carriesOn ? chat.fold.nextSeq(name) : 0;
     // Opened again once what was queued for the log it had has landed, or two
     // writers would be at one file. Taken now: the write about to be queued
     // waits on this, so it must not be among what this waits on.
@@ -1479,32 +1478,44 @@ export class ChatRecords {
     const file: OwnFile = {
       end: 0,
       name,
-      nextSeq,
+      nextSeq: 0,
       writer: Promise.resolve(behind).then(() =>
-        this.#openLog(chat, sessionId, { file, first, header }),
+        this.#openLog(chat, sessionId, { carriesOn, file, first, header }),
       ),
     };
     file.writer.catch(noop);
     chat.logs.set(sessionId, file);
-    const first = carriesOn
-      ? undefined
-      : queueLine(chat, file, headerRecord(header));
+    // One that carries on in a log not in its file yet has a header too, or
+    // its lines would have none if the write that starts that log failed.
+    const first =
+      carriesOn && chat.fold.cursor(name).offset > 0
+        ? undefined
+        : queueLine(chat, file, headerRecord(header));
+    if (carriesOn) {
+      file.nextSeq = chat.fold.nextSeq(name);
+    }
     return file;
   }
 
   /**
    * Opens the log `file` stands for, `first` being the header queued for one
-   * to be started. Where the files say another log, or more in it than was
-   * read, its queued lines are placed anew before any is written.
+   * that is not in its file yet. Where the files say another log, or more in
+   * it than was read, its queued lines are placed anew before any is written.
    */
   async #openLog(
     chat: OpenChat,
     sessionId: StoreId.Session,
     {
+      carriesOn,
       file,
       first,
       header,
-    }: { file: OwnFile; first: QueuedLine | undefined; header: LogHeader },
+    }: {
+      carriesOn: boolean;
+      file: OwnFile;
+      first: QueuedLine | undefined;
+      header: LogHeader;
+    },
   ): Promise<LogWriter> {
     try {
       // Where this device last left the log, read once what was queued for it
@@ -1533,7 +1544,7 @@ export class ChatRecords {
       const { lastSeq, tailHash: hash } = writer.cursor();
       const isAsFolded =
         name === file.name &&
-        (first
+        (first && !carriesOn
           ? hash === tailHash(Buffer.from(first.line))
           : isAsRead(chat, file, { lastSeq }));
       if (!isAsFolded) {
@@ -1547,7 +1558,9 @@ export class ChatRecords {
         });
       } else if (first) {
         chat.queue.delete(first);
-        wrote(chat, file, Buffer.from(first.line), 0);
+        if (!carriesOn) {
+          wrote(chat, file, Buffer.from(first.line), 0);
+        }
       }
       return writer;
     } catch (error) {

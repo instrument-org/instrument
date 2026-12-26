@@ -702,11 +702,17 @@ export async function prepareModelMessages({
   // the same reason: a refusal an earlier reset already answered sits before
   // that boundary, and reading past it would reset the session again on every
   // turn over a request nothing is sending any more.
+  //
+  // Held against the whole window rather than the provider's working limit
+  // below it (`autoCompactTokenLimit`): a history past the limit alone, as one
+  // brought from a model that allows more, is still one this model can read,
+  // so there it is cleared or summarized like any other near its step.
   const occupancy = occupancyOf(nonContextMessages, model);
+  const wholeWindow = usableContextTokens(contextLength);
   const filledTheWindow =
-    usable !== undefined &&
+    wholeWindow !== undefined &&
     occupancy?.modelId === model.canonicalId &&
-    occupancy.tokens >= usable &&
+    occupancy.tokens >= wholeWindow &&
     measuredSinceClearing(nonContextMessages);
   const rolloverIsWarranted =
     filledTheWindow || contextOverflowNeedsRollover(nonContextMessages);

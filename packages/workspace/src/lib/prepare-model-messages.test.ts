@@ -2494,6 +2494,30 @@ describe("prepareModelMessages", () => {
         ).toContain("Answered a first question.");
       });
 
+      // A chat brought from a model with a higher working limit: 1,500 is past
+      // this one's 1,000 and well inside the 8,000 its window can take.
+      it.each([
+        ["past the working limit alone, summarizes", 1500, 1],
+        ["past the whole window, rolls over with no summary", 8000, 0],
+      ])("%s", async (_, inputTokens, summaries) => {
+        await save(userMessage("First question"));
+        for (let index = 0; index < 4; index++) {
+          await save(assistantMessageWithUsage(`turn ${index}`, inputTokens));
+        }
+        const summarize = vi.fn(() =>
+          Promise.resolve({ summary: "Answered a first question.", usage: {} }),
+        );
+
+        const messages = await prepareWith(summarize, {
+          ...createMockAIGatewayModel({ contextLength: 10_000 }),
+          autoCompactTokenLimit: 1000,
+        });
+
+        expect(summarize).toHaveBeenCalledTimes(summaries);
+        expect(await storedBoundary()).toBeDefined();
+        expect(modelTexts(messages).join("\n")).not.toContain("turn 0");
+      });
+
       it.each(stepCases)(
         "%s, rolls over onto a summary written from the request itself once nothing is left to clear",
         async (_, model) => {

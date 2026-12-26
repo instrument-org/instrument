@@ -28,12 +28,17 @@ import { GenerateVideo } from "../../tools/generate-video";
 import { ChatReads } from "../chat-reads";
 import { ChatWrites } from "../chat-writes";
 import { setChatModel } from "../chat-settings";
-import { sessionOfChat } from "../record-folders";
+import {
+  forgetChatFolders,
+  loadChatIndex,
+  sessionOfChat,
+} from "../record-folders";
 import { scheduledRunVerdict } from "../schedule/run-verdict";
 import { setWorkspaceActorRef } from "../workspace-actor-ref";
 import { workDir } from "../work-dir";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
 import {
+  forgetVideosOf,
   startVideoJobs,
   videoRequestsAnswered,
   videosInTheMaking,
@@ -230,6 +235,30 @@ describe("a video asked for", () => {
     expect(await told()).toEqual([]);
     await over();
     expect(videosInTheMaking(chatId)).toEqual([]);
+  });
+
+  it("is forgotten with a chat removed while the provider was being asked", async () => {
+    let answer = (_check: VideoCheck) => {};
+    check.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    await ask();
+    await vi.waitFor(() => expect(check).toHaveBeenCalled());
+
+    await fs.rm(path.join(root.path, "chats", chatId), { recursive: true });
+    forgetChatFolders();
+    await loadChatIndex();
+    await forgetVideosOf(chatId);
+    answer({ reason: "The prompt was refused.", status: "failed" });
+    check.mockResolvedValue({ status: "pending" });
+    // One asked for after the answer is written after anything the answer writes.
+    chatId = await chatFor(StoreId.newSessionId());
+    const later = await ask();
+
+    expect(Object.keys(await kept())).toEqual([later.partId]);
   });
 
   it("keeps a scheduled run from being nudged until it is made", async () => {

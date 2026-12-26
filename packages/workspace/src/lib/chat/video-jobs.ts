@@ -336,6 +336,10 @@ async function outcomeOf(
   });
   const { connection } = job.model;
   const standing = await standingOf(job);
+  if (!resolveChat(job.chatId)) {
+    // Deleted meanwhile, when what came of it would be kept for nobody.
+    return undefined;
+  }
   /** What came of it once it has gone wrong `pace.tries` times in a row. */
   const wrong = (reason: string) => {
     const times = (wentWrong.get(id) ?? 0) + 1;

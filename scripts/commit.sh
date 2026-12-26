@@ -69,6 +69,21 @@ cd "$top"
 # change.
 paths=$(cut -f1 <<< "$specs" | LC_ALL=C sort -u)
 
+# Brings the shared index to the commit for its paths, waiting up to 30 seconds
+# for another session's git command to let go of the index. An index left on
+# the old version would have the next plain `git commit` undo this one.
+match_index() {
+  local tries=0
+  until tr '\n' '\0' <<< "$paths" | xargs -0 git reset -q -- 2> /dev/null; do
+    tries=$((tries + 1))
+    if ((tries >= 60)); then
+      echo "commit: the commit landed, but the shared index stayed locked and still has the old version of its files; do not commit again, run: git reset -q -- $(tr '\n' ' ' <<< "$paths")" >&2
+      return 0
+    fi
+    sleep 0.5
+  done
+}
+
 index_dir=$(mktemp -d)
 trap 'rm -rf "$index_dir"' EXIT
 subject=$(head -1 "$message")
@@ -108,7 +123,7 @@ if [[ -n "$amend" ]]; then
   git update-ref -m "commit (amend): $subject" HEAD "$commit" "$amend" 2> /dev/null ||
     fail "the branch moved while amending; make a new commit instead"
   if [[ -n "$specs" ]]; then
-    tr '\n' '\0' <<< "$paths" | xargs -0 git reset -q --
+    match_index
   fi
   git log -1 --format='commit: %h %s (replaces '"$(git rev-parse --short "$amend")"')' "$commit"
   exit 0
@@ -147,7 +162,7 @@ for attempt in 1 2 3 4 5; do
 
   # Moves the branch only if it is still at the commit's parent.
   if git update-ref -m "commit: $subject" HEAD "$commit" "$base" 2> /dev/null; then
-    tr '\n' '\0' <<< "$paths" | xargs -0 git reset -q --
+    match_index
     git log -1 --format='commit: %h %s' "$commit"
     # The Commits-to contracts of the commits that wrote the lines this one
     # changes, as a landing shows them. Shown, never enforced.

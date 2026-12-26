@@ -7,7 +7,6 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { CHAT_VARIABLE, FOLDER_VARIABLES } from "../constants";
-import { DARKLINE_VERSION } from "./darkline/manifest";
 import { SKILL_COPY_IGNORE } from "./skill-artifact-ignore";
 import { MANAGED_PYTHON_VERSION } from "./uv";
 
@@ -89,16 +88,5 @@ describe("the skills the app ships", () => {
       }
     }
     expect(refusing).toEqual([]);
-  });
-
-  it("are tested against the Darkline the app runs", async () => {
-    const workflow = await readFile(
-      path.join(REGISTRY, ".github/workflows/ci.yml"),
-      "utf8",
-    );
-    const installed = [
-      ...workflow.matchAll(/darkline\/releases\/download\/v([\d.]+)\//g),
-    ].map((match) => match[1]);
-    expect(installed).toEqual([DARKLINE_VERSION]);
   });
 });

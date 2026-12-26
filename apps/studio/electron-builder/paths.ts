@@ -4,6 +4,8 @@ import { Arch } from "electron-builder";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
+import { darklineProgram } from "./darkline-release";
+
 export type ElectronPlatform = "darwin" | "linux" | "win32";
 
 export function isElectronPlatform(value: string): value is ElectronPlatform {
@@ -141,6 +143,22 @@ export function resolvePackagedSevenZipDir(
     resolveUnpackedDir(appOutDir, platformName),
     "resources",
     "7zip",
+  );
+}
+
+/**
+ * The packaged Darkline within the unpacked tree, vendored into
+ * `resources/darkline/` by scripts/download-darkline.ts.
+ */
+export function resolvePackagedDarkline(
+  appOutDir: string,
+  platformName: ElectronPlatform,
+) {
+  return path.join(
+    resolveUnpackedDir(appOutDir, platformName),
+    "resources",
+    "darkline",
+    darklineProgram(platformName),
   );
 }
 

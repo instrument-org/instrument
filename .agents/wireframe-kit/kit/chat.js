@@ -4,7 +4,7 @@
 // reply's words and table (prose.tsx); the rest of the transcript, its boxes and the cards over the composer 2026-12-23 beside the running app
 // in both themes: a stand-in model raising each card, and the transcript, question and
 // notices debug pages. The head: chat-header.tsx, chat-crumb.tsx, chat-title.tsx,
-// feedback-button.tsx, running-work-list.tsx. The box and the line every piece of a chat
+// browser-beside-button.tsx, running-work-list.tsx. The box and the line every piece of a chat
 // is built on: chat-box.tsx, chat-line.tsx, globals.css, warning-mark.tsx. The
 // transcript: chat-screen.tsx, transcript.tsx, row-gaps.ts, turn-view.tsx,
 // chat-separator.tsx, user-message.tsx, when-done-cluster.tsx, assistant-message.tsx,
@@ -542,8 +542,8 @@ const panelToggle = `<span class="grid size-7 shrink-0 place-items-center text-f
 const headGlyph = (icon, { dim = false } = {}) =>
   `<span class="grid size-7 shrink-0 place-items-center rounded-lg ${dim ? "text-foreground/30" : "text-foreground/60"}"><i class="ph ph-${icon} text-[16px]"></i></span>`;
 
-/** Feedback at the end of a chat's or a task's head (feedback-button.tsx): the one word button there, 28px, outlined. */
-const feedbackButton = `<span class="mr-1 flex @max-xl/head:hidden h-7 shrink-0 items-center rounded-lg px-2.5 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset">Feedback</span>`;
+/** Browser at the end of a chat's or a task's head while its group has one side (browser-beside-button.tsx): the one word button there, 28px, outlined. */
+const browserButton = `<span class="mr-0.5 flex @max-xl/head:hidden h-7 shrink-0 items-center gap-1.5 rounded-lg pr-2.5 pl-2 text-[13px] font-medium text-foreground/75 ring-1 ring-foreground/12 ring-inset"><i class="ph ph-globe text-[14px] text-muted-foreground"></i>Browser</span>`;
 
 /**
  * A chat's 40px head (chat-header.tsx, chat-crumb.tsx): the sidebar toggle (`toggle`),
@@ -552,12 +552,12 @@ const feedbackButton = `<span class="mr-1 flex @max-xl/head:hidden h-7 shrink-0 
  * turns into a caret under the pointer and changes the project (`crumbHover` draws that,
  * both halves lit), the title with its caret (the chat's menu), the two held to 384px
  * so a long title truncates, then at the right
- * `right` (a proposal's own controls), Feedback (`feedback`), New Tab's +, and then ×
+ * `right` (a proposal's own controls), Browser (`browser`, none on a side of a split group), New Tab's +, and then ×
  * when `close` (a side of a split group) or else Show Side Panel, which `panel` (the
  * panel shown) hides. `branched` puts the branch mark before the title of a chat
  * branched from another's reply.
  */
-const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", feedback = true, close = false, toggle = true, panel = false, crumbHover = false, branched = false } = {}) => {
+const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", browser = true, close = false, toggle = true, panel = false, crumbHover = false, branched = false } = {}) => {
   const t = project ? projectByName(project) : null;
   const fill = crumbHover ? "bg-foreground/5" : "";
   const crumb = `<span class="mr-1.5 -ml-1.5 flex h-8 max-w-1/2 min-w-0 shrink-0 items-center"><span class="flex h-8 min-w-0 items-center gap-1.5 rounded-l-lg pr-1 pl-1.5 text-sm ${fill} ${t ? "text-(--project-tint-ink)" : "text-muted-foreground"}" ${t ? `style="${projectTint(t.color)}"` : ""}>${t ? projectMark(t, "md") : `<i class="ph ph-chats-circle shrink-0 text-[16px]"></i>`}<span class="max-w-40 min-w-0 truncate @max-[26rem]/head:hidden">${t ? t.name : "Chats"}</span></span><span class="flex h-8 w-5 shrink-0 items-center justify-center rounded-r-lg ${fill}">${crumbHover ? `<i class="ph ph-caret-down text-[12px] text-muted-foreground"></i>` : `<span class="text-sm text-foreground/30">/</span>`}</span></span>`;
@@ -565,7 +565,7 @@ const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", feed
   <div class="@container/head flex h-10 w-full min-w-0 shrink-0 items-center gap-x-2 bg-background pr-1.5 pl-1.5">
     ${toggle ? `<span class="flex shrink-0 items-center pr-1">${sidebarToggle}</span>` : `<span class="w-2.5"></span>`}
     <div class="flex h-8 min-w-0 flex-1 items-center">${crumb}<span class="flex h-8 max-w-96 min-w-0 items-center text-sm font-medium">${branched ? `<i class="ph ph-git-branch mr-1 shrink-0 text-[14px] text-muted-foreground"></i>` : ""}<span class="min-w-0 truncate pr-0.5">${title}</span><span class="grid h-8 shrink-0 place-items-center px-1"><i class="ph ph-caret-down text-[12px] text-muted-foreground"></i></span></span></div>
-    <div class="flex shrink-0 items-center gap-1">${right}${feedback ? feedbackButton : ""}</div>
+    <div class="flex shrink-0 items-center gap-1">${right}${browser && !close ? browserButton : ""}</div>
     <div class="flex shrink-0 items-center gap-0.5">${headGlyph("plus")}${close ? headGlyph("x") : panel ? "" : panelToggle}</div>
   </div>`;
 };
@@ -573,8 +573,8 @@ const chatHead = (title = PRICING_TITLE, { project = "Pricing", right = "", feed
 /**
  * A task opened in its own tab (task-page.tsx): headed like its chat, with the chat's
  * project crumb, the chat's title in muted ink (a press brings up the chat's tab), "/",
- * the task's check-square and title, then Feedback, + and Show Side Panel (or × with
- * `close`). `status` is the centered line over the task's messages (taskStatusLine).
+ * the task's check-square and title, then Browser, + and Show Side Panel (or × with
+ * `close`, and no Browser). `status` is the centered line over the task's messages (taskStatusLine).
  */
 const taskHead = (title = "Competitor pricing pages", { chat = PRICING_TITLE, project = "Pricing", close = false, toggle = true, panel = false } = {}) => {
   const t = project ? projectByName(project) : null;
@@ -583,7 +583,7 @@ const taskHead = (title = "Competitor pricing pages", { chat = PRICING_TITLE, pr
   <div class="@container/head flex h-10 w-full min-w-0 shrink-0 items-center gap-x-1 bg-background pr-2 pl-1.5">
     ${toggle ? `<span class="flex shrink-0 items-center pr-2">${sidebarToggle}</span>` : `<span class="w-2.5"></span>`}
     <div class="flex h-8 min-w-0 flex-1 items-center text-sm">${crumb}<span class="-ml-1.5 max-w-56 min-w-0 shrink truncate px-1.5 text-muted-foreground">${chat}</span><span class="w-5 shrink-0 text-center text-foreground/30">/</span><span class="flex min-w-0 items-center gap-1.5"><i class="ph ph-check-square shrink-0 text-[14px] text-muted-foreground"></i><span class="min-w-0 truncate font-medium">${title}</span></span></div>
-    <div class="flex shrink-0 items-center gap-1">${feedbackButton}</div>
+    <div class="flex shrink-0 items-center gap-1">${close ? "" : browserButton}</div>
     <div class="flex shrink-0 items-center gap-0.5">${headGlyph("plus")}${close ? headGlyph("x") : panel ? "" : panelToggle}</div>
   </div>`;
 };

@@ -27,6 +27,7 @@ import path from "node:path";
 
 import type { ElectronPlatform } from "./paths";
 
+import { DARKLINE_VERSION } from "./darkline-release";
 import { FFMPEG_RELEASE, FFMPEG_VERSION } from "./ffmpeg-release";
 import { GAWK_RELEASE, GAWK_VERSION } from "./gawk-release";
 import { SED_RELEASE, SED_VERSION } from "./sed-release";
@@ -50,6 +51,7 @@ const VSCODE_RIPGREP_VERSION = "1.18.0";
 const RIPGREP_TAG = "15.0.0";
 const JQ_VERSION = "1.8.2";
 const UV_VERSION = "0.12.4";
+const DARKLINE_TEXTS_VERSION = "1.6.1";
 
 type PackageJson = { version: string };
 
@@ -262,6 +264,19 @@ export const THIRD_PARTY_COMPONENTS: ThirdPartyComponent[] = [
     pin: { installed: uvVersion, version: UV_VERSION },
     ships: ["resources/uv/"],
     version: uvVersion,
+  },
+  {
+    // Vendored by scripts/download-darkline.ts. The texts are the repository's
+    // at the release's tag, since its archives carry none.
+    checkedIn: ["LICENSE-APACHE", "LICENSE-MIT"],
+    files: [],
+    id: "darkline",
+    license: () => "MIT OR Apache-2.0",
+    name: "Darkline",
+    origin: { dir: path.join(STUDIO_DIR, "resources", "darkline") },
+    pin: { installed: () => DARKLINE_VERSION, version: DARKLINE_TEXTS_VERSION },
+    ships: ["resources/darkline/"],
+    version: () => DARKLINE_VERSION,
   },
   {
     files: ["LICENSE.md"],

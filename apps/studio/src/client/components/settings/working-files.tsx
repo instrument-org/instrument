@@ -381,7 +381,7 @@ async function putBack(
     }
   }
   if (failure !== undefined) {
-    toast.error("Couldn’t put the working files back", {
+    toast.error("Couldn’t restore the working files", {
       cause: failure,
       description: `They’re in the ${osConventions().trash}.`,
       line: titlesLine(stuck),

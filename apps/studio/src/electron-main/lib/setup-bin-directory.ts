@@ -30,6 +30,15 @@ export function getUvBinPath(): string {
   return getResourcePath("uv", binaryName);
 }
 
+// Darkline is vendored into `resources/darkline/` (see
+// scripts/download-darkline.ts) and deep-signed beside uv.
+function getDarklinePath(): string {
+  return getResourcePath(
+    "darkline",
+    process.platform === "win32" ? "darkline.exe" : "darkline",
+  );
+}
+
 // The uutils binaries are vendored into `resources/uutils/` (see
 // scripts/download-uutils.ts) and deep-signed beside uv.
 export function getUutilsDir(): string {
@@ -255,6 +264,12 @@ function getBinaryConfigs(): BinaryConfig[] {
       getTargetPath: getUvBinPath,
       name: "uv",
     },
+    // The `darkline` command runs the program itself; this is for a script
+    // that starts it by name, as the pdf skill's do.
+    {
+      getTargetPath: getDarklinePath,
+      name: "darkline",
+    },
   ];
 }
 
@@ -277,7 +292,7 @@ function getRipgrepBinaryPath(): string {
  * program starting them without a shell finds. git is not one: dugite's
  * `git.exe` finds the rest of git from where it is.
  */
-const HARDLINKED = new Set(["rg", "uv"]);
+const HARDLINKED = new Set(["darkline", "rg", "uv"]);
 
 async function linkDirect(
   binDir: string,

@@ -671,9 +671,6 @@ function startBackgroundWork(started: Promise<boolean>): void {
     start.linkOfficeIfInstalled().catch((error: unknown) => {
       logger.warn("Could not link soffice", error);
     });
-    start.linkDarklineIfInstalled().catch((error: unknown) => {
-      logger.warn("Could not link darkline", error);
-    });
   });
 }
 

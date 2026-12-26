@@ -58,7 +58,11 @@ import {
   FileVersionRows,
   versionHref,
 } from "./file-versions";
-import { type GroupTab, GroupTabContext } from "./group-tab";
+import {
+  type GroupTab,
+  GroupTabContext,
+  NewTabBesideContext,
+} from "./group-tab";
 import { useSteadyCallbacks } from "@/client/hooks/use-steady-callbacks";
 import {
   liveFileAddress,
@@ -101,7 +105,7 @@ export function GroupItem({
   group,
   hasKeyboard = true,
   isShown = true,
-  onChatBeside,
+  onNewTabBeside,
   onPageChrome,
   onPageHost,
   up,
@@ -114,8 +118,8 @@ export function GroupItem({
   hasKeyboard?: boolean;
   /** Whether it is on screen; false while the pane it stands in is put away, which keeps it mounted. */
   isShown?: boolean;
-  /** A new chat beside it, for a group of one side; a page, a folder, a file or the web's start offers it in its field. */
-  onChatBeside?: () => void;
+  /** A new tab beside it, for a group of one side: a chat beside a page, a folder, a file or the web's start, which offer it in their row, and the browser beside a chat or a task, in its head. */
+  onNewTabBeside?: () => void;
   /** Where the address row takes the page's reload and controls while a page is up; nothing otherwise. */
   onPageChrome: (slots: PageChromeSlots | undefined) => void;
   /** The element the page is drawn into, while a page is up. */
@@ -380,8 +384,8 @@ export function GroupItem({
           {...(location.kind === "file"
             ? { liveAddress: () => liveAddressOf(location.path) }
             : {})}
-          {...(onChatBeside && (isPage || isFiles || isWebStart)
-            ? { chat: <ChatBesideButton onClick={onChatBeside} /> }
+          {...(onNewTabBeside && (isPage || isFiles || isWebStart)
+            ? { chat: <ChatBesideButton onClick={onNewTabBeside} /> }
             : {})}
           // A folder's list starts right under the row, so the row keeps its
           // rule there for the list's dividers to meet; every other screen
@@ -619,7 +623,9 @@ export function GroupItem({
     </AskedField>
   ) : null;
   const content = router ? (
-    <RouterProvider key={reloads} router={router} />
+    <NewTabBesideContext value={onNewTabBeside}>
+      <RouterProvider key={reloads} router={router} />
+    </NewTabBesideContext>
   ) : null;
   return (
     <Bare

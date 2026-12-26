@@ -1,3 +1,5 @@
+import { setImmediate } from "node:timers/promises";
+
 import {
   createCommandContext,
   EMPTY_BYTES,
@@ -129,6 +131,12 @@ function valueOf<T>(result: Result<T, { message: string }>): T {
 
 async function setUp({ further, own, slug }: Setting) {
   await forgetApps();
+  // A further connection written in the same millisecond as its app's removal
+  // is read as the removed app's (`holds`), so the clock is let past it.
+  const removed = (await appsStore()).deletedAt(appKey(slug))?.getTime() ?? 0;
+  while (Date.now() <= removed) {
+    await setImmediate();
+  }
   const atItsAddress = async (name: string) =>
     credentialOrigin(valueOf(await loadApp(name)).manifest);
   const memory = createMemoryAppsConfig();

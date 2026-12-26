@@ -29,9 +29,13 @@ const UNSEEN = new RegExp(
 const DRAWN =
   /^[\u0600-\u0605\u06DD\u070F\u0890\u0891\u08E2\u{110BD}\u{110CD}]$/u;
 
-/** What an emoji joiner joins: one emoji to the next, after any skin tone or emoji selector. */
+/**
+ * What an emoji joiner joins: one emoji to the next, after any skin tone or
+ * emoji selector. Alternatives, since Node 26's V8 finds no character past
+ * U+FFFF with a class before `$` (nodejs/node#68197).
+ */
 const BEFORE_EMOJI_JOINER =
-  /[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F]$/u;
+  /(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\uFE0F)$/u;
 const AFTER_EMOJI_JOINER = /^\p{Extended_Pictographic}/u;
 
 /** The scripts whose words are spelled with the zero-width joiner and non-joiner. */

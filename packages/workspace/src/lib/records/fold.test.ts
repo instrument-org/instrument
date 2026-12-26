@@ -150,6 +150,14 @@ describe("foldChat", () => {
       [messageId(3), 0],
     ]);
     expect(session?.rollover?.after).toBe(messageId(1));
+    // They can still be looked back at, so they have writers.
+    expect([...(session?.writtenBy.keys() ?? [])].toSorted()).toEqual([
+      messageId(1),
+      messageId(2),
+      messageId(3),
+      messageId(4),
+      partId(2),
+    ]);
   });
 
   it("keeps the newest rollover, stop and sites", () => {
@@ -549,6 +557,16 @@ describe("ChatFold", () => {
         { t: "retract", seq: 4, at: at(4), messages: [messageId(9)] },
         messageRecord(5, user(2)),
         { t: "sites", seq: 6, at: at(6), visited: ["example.com"] },
+        messageRecord(7, user(3)),
+        // The same part, of another message.
+        partRecord(8, text(3, 1, "hello from here")),
+        {
+          t: "retract",
+          seq: 9,
+          at: at(9),
+          messages: [messageId(2), messageId(3)],
+          edited: messageId(2),
+        },
       ]),
       log(DEVICE_B, [
         header(0, {
@@ -575,6 +593,7 @@ describe("ChatFold", () => {
 
     for (let round = 0; round < 50; round++) {
       const fold = new ChatFold();
+      const handedOver: [FoldedChat, FoldedChat][] = [];
       const delivered = new Map(files.map(({ name }) => [name, 0]));
       while ([...delivered].some(([name, size]) => size < sizeOf(name))) {
         const { bytes, name } = random.pick(files);
@@ -586,21 +605,103 @@ describe("ChatFold", () => {
         const from = random.int(0, fold.cursor(name).offset);
         fold.add(name, bytes.subarray(from, size), from);
 
-        expect(fold.chat()).toEqual(
-          foldChat(
-            files.map((each) => ({
-              ...each,
-              bytes: each.bytes.subarray(0, delivered.get(each.name)),
-            })),
-          ),
+        const wholly = foldChat(
+          files.map((each) => ({
+            ...each,
+            bytes: each.bytes.subarray(0, delivered.get(each.name)),
+          })),
         );
+        expect(fold.chat()).toEqual(wholly);
+        handedOver.push([fold.chat(), wholly]);
       }
       expect(fold.chat()).toEqual(foldChat(files));
+      // What it handed over before is as it was then.
+      for (const [chat, wholly] of handedOver) {
+        expect(chat).toEqual(wholly);
+      }
     }
 
     function sizeOf(name: string) {
       return files.find((each) => each.name === name)?.bytes.length ?? 0;
     }
+  });
+
+  describe("with a line queued for a file", () => {
+    const NAME = logFileName(chatSession, DEVICE_A);
+    const line = (n: number) => recordLine(messageRecord(n, user(n)));
+
+    it("reads what the file has in its place, too", () => {
+      const fold = new ChatFold();
+      fold.add(NAME, Buffer.from(recordLine(HEADER_A)), 0);
+      fold.queue(NAME, line(2));
+      fold.add(NAME, Buffer.from(line(1)), recordLine(HEADER_A).length);
+
+      expect(messageIds(fold.chat())?.map(([id]) => id)).toEqual([
+        messageId(1),
+        messageId(2),
+      ]);
+    });
+
+    it("reads it from the file where the log had no header as it was queued", () => {
+      const fold = new ChatFold();
+      expect(fold.queue(NAME, line(1))).toBeDefined();
+      expect(fold.chat().sessions).toEqual([]);
+      fold.add(NAME, Buffer.from(recordLine(HEADER_A)), 0);
+      fold.add(NAME, Buffer.from(line(1)), recordLine(HEADER_A).length);
+
+      expect(messageIds(fold.chat())).toEqual([[messageId(1), []]]);
+    });
+
+    it("passes over one whose place the file is past, as a read of it would", () => {
+      const fold = new ChatFold();
+      fold.add(NAME, Buffer.from(recordLine(HEADER_A) + line(2)), 0);
+      fold.queue(NAME, line(1));
+
+      expect(messageIds(fold.chat())).toEqual([[messageId(2), []]]);
+    });
+
+    it("gives the next one a place past it, and past a newer build's line", () => {
+      const fold = new ChatFold();
+      expect(fold.nextSeq(NAME)).toBe(0);
+      fold.add(
+        NAME,
+        Buffer.from(
+          `${recordLine(HEADER_A)}{"t":"later","seq":4,"at":"2026-10-14T12:00:00.000Z"}\n`,
+        ),
+        0,
+      );
+      expect(fold.nextSeq(NAME)).toBe(5);
+      fold.queue(NAME, line(5));
+      expect(fold.nextSeq(NAME)).toBe(6);
+    });
+  });
+
+  it("names a device's newest log of a session, and the highest number any has", () => {
+    const fold = new ChatFold();
+    const second = header(0, {
+      continues: { [DEVICE_A]: 0 },
+      device: DEVICE_A,
+      id: chatSession,
+    });
+    const nameOf = (generation: number) =>
+      logFileName(chatSession, DEVICE_A, generation);
+    fold.add(nameOf(1), Buffer.from(recordLine(HEADER_A)), 0);
+    fold.queue(nameOf(2), recordLine(second));
+    fold.add(
+      nameOf(3).replace(".jsonl", " (conflicted copy).jsonl"),
+      Buffer.from(recordLine(second)),
+      0,
+    );
+    fold.add(
+      logFileName(chatSession, DEVICE_B, 4),
+      Buffer.from(recordLine({ ...second, device: DEVICE_B })),
+      0,
+    );
+
+    expect(fold.logsOf(chatSession, DEVICE_A)).toEqual({
+      highest: 3,
+      newest: { header: second, name: nameOf(2) },
+    });
   });
 
   it("leaves bytes that start past where it stopped for a read from there", () => {

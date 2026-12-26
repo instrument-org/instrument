@@ -1,24 +1,23 @@
-import fs from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 
 import { SessionMessagePart } from "../../schemas/session/message-part";
-import { withTempDir } from "../../test/helpers/temp-dir";
-import { blobPath, writeBlob } from "./blobs";
 import {
-  type LoadBlob,
   partFromRecord,
+  partFromRecordWithoutUnread,
   partToRecord,
-  type SaveBlob,
 } from "./part-blobs";
 import { at, messageId, partId, sessionId, textPart } from "./test-records";
 
-const dir = withTempDir("records-part-blobs");
-
 const IMAGE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2, 3, 250, 251]);
 
-const save: SaveBlob = (bytes, mediaType) =>
-  writeBlob(dir.path, bytes, mediaType);
-const load: LoadBlob = (name) => fs.readFile(blobPath(dir.path, name));
+function loadFrom(blobs: ReadonlyMap<string, Uint8Array>) {
+  return (name: string) => {
+    const bytes = blobs.get(name);
+    return bytes
+      ? Promise.resolve(bytes)
+      : Promise.reject(new Error(`No blob ${name}`));
+  };
+}
 
 describe("partToRecord", () => {
   it("moves an image a tool read into a blob and back", async () => {
@@ -30,7 +29,7 @@ describe("partToRecord", () => {
       state: "image",
     });
 
-    const record = await partToRecord(part, save);
+    const { blobs, part: record } = partToRecord(part);
 
     expect(record).toMatchObject({
       output: {
@@ -42,7 +41,9 @@ describe("partToRecord", () => {
       },
     });
     expect(JSON.stringify(record)).not.toContain("base64Data");
-    await expect(partFromRecord(record, load)).resolves.toEqual(part);
+    await expect(partFromRecord(record, loadFrom(blobs))).resolves.toEqual(
+      part,
+    );
   });
 
   it("finds bytes anywhere in the output", async () => {
@@ -50,10 +51,12 @@ describe("partToRecord", () => {
       pages: [{ base64Data: IMAGE.toString("base64"), mimeType: "image/png" }],
     });
 
-    const record = await partToRecord(part, save);
+    const { blobs, part: record } = partToRecord(part);
 
     expect(JSON.stringify(record)).not.toContain("base64Data");
-    await expect(partFromRecord(record, load)).resolves.toEqual(part);
+    await expect(partFromRecord(record, loadFrom(blobs))).resolves.toEqual(
+      part,
+    );
   });
 
   it.each([
@@ -62,17 +65,47 @@ describe("partToRecord", () => {
       { base64Data: IMAGE.toString("base64"), mediaType: "image/png" },
     ],
     ["base64 Node would not write", { base64Data: "iVBOR w0K" }],
-  ])("keeps bytes inline in %s", async (_name, output) => {
+  ])("keeps bytes inline in %s", (_name, output) => {
     const part = readFilePart(output);
 
-    await expect(partToRecord(part, save)).resolves.toBe(part);
+    expect(partToRecord(part)).toEqual({ blobs: new Map(), part });
   });
 
   it("leaves a part with no output as it is", async () => {
     const part = textPart(sessionId(1), messageId(1), partId(1), "hi", at(1));
 
-    await expect(partToRecord(part, save)).resolves.toBe(part);
-    await expect(partFromRecord(part, load)).resolves.toBe(part);
+    expect(partToRecord(part).part).toBe(part);
+    await expect(partFromRecord(part, loadFrom(new Map()))).resolves.toBe(part);
+  });
+});
+
+describe("partFromRecordWithoutUnread", () => {
+  it("leaves out only the file that could not be read", async () => {
+    const { part: record } = partToRecord(
+      readFilePart({
+        screenshots: [
+          { base64Data: IMAGE.toString("base64"), mimeType: "image/png" },
+        ],
+        stdout: "Done",
+      }),
+    );
+
+    await expect(
+      partFromRecordWithoutUnread(record, loadFrom(new Map())),
+    ).resolves.toMatchObject({ output: { screenshots: [], stdout: "Done" } });
+  });
+
+  it("answers nothing where the output was the file", async () => {
+    const { part: record } = partToRecord(
+      readFilePart({
+        base64Data: IMAGE.toString("base64"),
+        mimeType: "image/png",
+      }),
+    );
+
+    await expect(
+      partFromRecordWithoutUnread(record, loadFrom(new Map())),
+    ).resolves.toBeUndefined();
   });
 });
 

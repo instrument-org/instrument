@@ -30,11 +30,14 @@ import { type DeviceId } from "./device-id";
 import { parseRecordFileName } from "./file-names";
 import { FILE_START, type ReadCursor, type UnreadLine } from "./read-lines";
 import { type LogRead, readLog, readSettings } from "./read-records";
+import { TAIL_BYTES } from "./record-writer";
 import { type TurnRecord } from "./recorded-turns";
 import { inRunOrder } from "./run-order";
 import { type SessionStop, standingStop } from "./standing-stop";
 import {
   type LogRecord,
+  parseLogLine,
+  parseSettingLine,
   type SettingField,
   type SettingRecord,
   type SessionHeader,
@@ -72,8 +75,12 @@ import {
  *   deleted.
  *
  * A fold takes each file as it grows, from where it last stopped, and comes
- * to the same chat however the files and their bytes arrived. A session is
- * built again only once a record of its own, or a setting on it, arrives.
+ * to the same chat however the files and their bytes arrived. A line this
+ * device is about to append can be folded before it is in its file
+ * (`queue`), at the place it will have there. A session is
+ * built again only once a record of its own, or a setting on it, arrives,
+ * and of its transcript only the messages those records are of, unless one
+ * takes messages out.
  */
 
 /**
@@ -195,6 +202,12 @@ interface SessionState {
   headers: Map<string, Newest<SessionHeader>>;
   messages: Map<string, Newest<Written<SessionMessage.Type>>>;
   parts: Map<string, Newest<Written<SessionMessagePart.Type>>>;
+  /** The ids of the parts that name each message, by the message's id. */
+  partIds: Map<string, Set<string>>;
+  /** The transcript as last built, until a record takes messages out of it. */
+  transcript?: Transcript;
+  /** The messages a record of theirs arrived for since the transcript was built. */
+  touched: Set<string>;
   retracted: Set<string>;
   /** What each edit took out, by the message edited. */
   edits: Map<StoreId.Message, Set<StoreId.Message>>;
@@ -223,6 +236,21 @@ interface SessionState {
   updatedAt: number;
 }
 
+/** A session's messages, each list oldest first. */
+interface Transcript {
+  /** What each edit took out, by the message edited. */
+  earlierVersions: Map<StoreId.Message, SessionMessage.WithParts[]>;
+  /** What stands, by id. */
+  messages: SessionMessage.WithParts[];
+  replacedBaselines: SessionMessage.WithParts[];
+}
+
+/** The device that wrote a built message, then its parts', in their order. */
+const writers = new WeakMap<
+  SessionMessage.WithParts,
+  readonly [DeviceId, ...DeviceId[]]
+>();
+
 type SettingState = {
   [F in SettingField]?: Newest<Extract<SettingRecord, { field: F }>>;
 } & {
@@ -235,10 +263,26 @@ type LogRefusal =
   | "header-names-another-log"
   | Extract<LogRead, { kind: "refused" }>["reason"];
 
+/** What a fold has read of a file. */
+export interface FileRead {
+  /** A log's header; none for a log it does not read, or a settings file. */
+  header?: SessionHeader;
+  /** The highest `seq` in it, of a line this build reads or not. */
+  lastSeq: number;
+  /** How many bytes of it were read, up to the end of its last whole line. */
+  size: number;
+  /** The last of those bytes, `TAIL_BYTES` at most. */
+  tail: Uint8Array;
+}
+
 interface FileState {
   cursor: ReadCursor;
-  /** A log's header, read with its first line, which places its records. */
+  /** The highest `seq` in what was read, of a line this build reads or not. */
+  highestSeq: number;
+  /** A log's header, read or queued as its first line, which places its records. */
   header?: SessionHeader;
+  /** The lines folded and not yet read from the file (`queue`), in order. */
+  queued: { line: string; seq: number }[];
   refused?: LogRefusal;
   skipped: number;
   /** The last bytes folded, up to the cursor. */
@@ -247,11 +291,12 @@ interface FileState {
 
 const NO_BYTES = new Uint8Array();
 
-/** How many of the last bytes folded of a file are kept, to tell one that grew from one replaced. */
-const TAIL_BYTES = 4096;
-
 /** Moves a file's cursor past what a read took of `bytes`, which start at it. */
-function moveCursor(file: FileState, to: ReadCursor, bytes: Uint8Array): void {
+function moveCursor(
+  file: FileState,
+  { cursor: to, highestSeq }: { cursor: ReadCursor; highestSeq: number },
+  bytes: Uint8Array,
+): void {
   const taken = bytes.subarray(0, to.offset - file.cursor.offset);
   // Copied, so a file's few last bytes never keep the whole of a read.
   file.tail = Buffer.concat([
@@ -261,6 +306,8 @@ function moveCursor(file: FileState, to: ReadCursor, bytes: Uint8Array): void {
     taken.subarray(Math.max(0, taken.length - TAIL_BYTES)),
   ]);
   file.cursor = to;
+  file.highestSeq = Math.max(file.highestSeq, highestSeq);
+  file.queued = file.queued.filter(({ seq }) => seq > to.lastSeq);
 }
 
 export class ChatFold {
@@ -313,6 +360,19 @@ export class ChatFold {
     return this.#files.get(name)?.tail ?? NO_BYTES;
   }
 
+  /** What has been read of a file, and nothing queued for it, for whoever opens it to append. */
+  fileRead(name: string): FileRead | undefined {
+    const file = this.#files.get(name);
+    return (
+      file && {
+        ...(file.header && file.cursor.offset > 0 && { header: file.header }),
+        lastSeq: file.highestSeq,
+        size: file.cursor.offset,
+        tail: file.tail,
+      }
+    );
+  }
+
   /**
    * Folds a file's bytes that start `at` bytes into it: the whole file at 0,
    * or what it grew by from where a read began. Bytes before the cursor were
@@ -326,12 +386,7 @@ export class ChatFold {
     if (!parsed) {
       return;
     }
-    const file = this.#files.get(name) ?? {
-      cursor: FILE_START,
-      skipped: 0,
-      tail: NO_BYTES,
-    };
-    this.#files.set(name, file);
+    const file = this.#file(name);
     // More of a log with no header may still be lines that keep the chat listed.
     if (file.refused && file.refused !== "no-session-header") {
       return;
@@ -341,9 +396,20 @@ export class ChatFold {
       return;
     }
     const fresh = bytes.subarray(alreadyRead);
+    const [next] = file.queued;
+    if (next && Buffer.from(next.line).equals(fresh)) {
+      // Folded as it was queued.
+      const offset = file.cursor.offset + fresh.length;
+      moveCursor(
+        file,
+        { cursor: { lastSeq: next.seq, offset }, highestSeq: next.seq },
+        fresh,
+      );
+      return;
+    }
     if (parsed.kind === "settings") {
       const read = readSettings(fresh, file.cursor);
-      moveCursor(file, read.cursor, fresh);
+      moveCursor(file, read, fresh);
       file.skipped += read.skipped;
       this.#tellMidRecord(name, read.midRecord);
       for (const { line, record } of read.records) {
@@ -376,7 +442,7 @@ export class ChatFold {
       }
       file.header = first;
     }
-    moveCursor(file, read.cursor, fresh);
+    moveCursor(file, read, fresh);
     file.skipped += read.skipped;
     this.#tellMidRecord(name, read.midRecord);
     const { header } = file;
@@ -386,6 +452,119 @@ export class ChatFold {
     for (const { line, record } of read.records) {
       this.#addLogRecord(header, parsed.stem, record, line);
     }
+  }
+
+  /**
+   * Folds a line about to be appended to one of this device's files, at the
+   * place it will have there, so that `add` changes nothing once it is
+   * handed the line. A log's header has to be queued, or read, before its
+   * other records. Answers with the record as it reads, and with nothing
+   * for a line that would not read back, which is not folded.
+   */
+  queue(name: string, line: string): LogRecord | SettingRecord | undefined {
+    const parsed = parseRecordFileName(name);
+    // As a read has it, without its newline.
+    const text = line.slice(0, -1);
+    const record =
+      parsed?.kind === "settings" ? parseSettingLine(text) : parseLogLine(text);
+    if (!parsed || !record) {
+      return undefined;
+    }
+    const file = this.#file(name);
+    if (record.seq <= file.cursor.lastSeq) {
+      return record;
+    }
+    if (record.t === "session") {
+      if (file.header) {
+        return record;
+      }
+      file.header = record;
+    }
+    if (record.t === "set") {
+      this.#addSetting(record, text);
+    } else if (parsed.kind === "log" && file.header) {
+      this.#addLogRecord(file.header, parsed.stem, record, text);
+    } else {
+      // Read once it is in the file, if the file then has a header.
+      return record;
+    }
+    file.queued.push({ line, seq: record.seq });
+    return record;
+  }
+
+  /** The `seq` after the last one in a file, or queued for it. */
+  nextSeq(name: string): number {
+    const file = this.#files.get(name);
+    return file
+      ? Math.max(file.highestSeq, file.queued.at(-1)?.seq ?? -1) + 1
+      : 0;
+  }
+
+  /**
+   * A device's logs of a session, queued ones included: the highest number
+   * any of them has, and the newest that is no conflict copy, with its
+   * header where it has one this build reads.
+   */
+  logsOf(
+    session: StoreId.Session,
+    device: DeviceId,
+  ): { highest: number; newest?: { header?: SessionHeader; name: string } } {
+    let highest = 0;
+    let newest: { generation: number; name: string } | undefined;
+    for (const name of this.#files.keys()) {
+      const parsed = parseRecordFileName(name);
+      if (
+        parsed?.kind !== "log" ||
+        parsed.session !== session ||
+        parsed.device !== device
+      ) {
+        continue;
+      }
+      const { copy, generation } = parsed;
+      highest = Math.max(highest, generation);
+      if (copy === undefined && generation > (newest?.generation ?? 0)) {
+        newest = { generation, name };
+      }
+    }
+    const header = newest && this.#files.get(newest.name)?.header;
+    return {
+      highest,
+      ...(newest && {
+        newest: { name: newest.name, ...(header && { header }) },
+      }),
+    };
+  }
+
+  /** Whether the chat has the session. */
+  has(session: StoreId.Session): boolean {
+    return (this.#sessions.get(session)?.headers.size ?? 0) > 0;
+  }
+
+  /** A part of a message that stands in the session. */
+  part(
+    session: StoreId.Session,
+    id: StoreId.Part,
+  ): SessionMessagePart.Type | undefined {
+    const state = this.#sessions.get(session);
+    const part = state?.parts.get(id)?.value.value;
+    const message = part?.metadata.messageId;
+    return message !== undefined &&
+      state?.messages.has(message) &&
+      !state.retracted.has(message)
+      ? part
+      : undefined;
+  }
+
+  #file(name: string): FileState {
+    const file = this.#files.get(name) ?? {
+      cursor: FILE_START,
+      highestSeq: -1,
+      queued: [],
+      skipped: 0,
+      tail: NO_BYTES,
+    };
+    this.#files.set(name, file);
+    return file;
   }
 
   /** Notes the lines of a log this build could not read that may keep the chat listed. */
@@ -428,8 +607,8 @@ export class ChatFold {
 
   /**
    * What a log of the session that this device starts now carries on from:
-   * every log of it folded so far, with the last `seq` read of each, and
-   * what their headers say their writers had read.
+   * every log of it folded so far, with the last `seq` read of each or
+   * queued for it, and what their headers say their writers had read.
    */
   continuesFor(id: StoreId.Session): Record<string, number> {
     const session = this.#sessions.get(id);
@@ -449,14 +628,19 @@ export class ChatFold {
    * What this device has read of the session: every log of it folded so far,
    * by stem, with the last `seq` read of each. A `delete` and a `purged`
    * entry say this of the chat's own session, and never what a header says
-   * another device had read, which may not have arrived here.
+   * another device had read, which may not have arrived here, nor a record
+   * only queued: its write may fail, and a later one take its `seq`.
    */
   seqsRead(id: StoreId.Session): SeqsRead {
-    const seqs = [...(this.#sessions.get(id)?.seqs ?? [])];
+    const read = new Map<string, number>();
+    for (const [name, { cursor, header }] of this.#files) {
+      const parsed = parseRecordFileName(name);
+      if (parsed?.kind === "log" && header?.id === id && cursor.lastSeq >= 0) {
+        raise(read, parsed.stem, cursor.lastSeq);
+      }
+    }
     return Object.fromEntries(
-      seqs
-        .map(([stem, { last }]) => [stem, last] as const)
-        .toSorted(([a], [b]) => compare([a], [b])),
+      [...read].toSorted(([a], [b]) => compare([a], [b])),
     );
   }
 
@@ -549,16 +733,27 @@ export class ChatFold {
             place,
           );
         }
+        session.touched.add(record.message.id);
         break;
-      case "part":
+      case "part": {
+        const { id, messageId } = record.part.metadata;
+        const before = session.parts.get(id)?.value.value.metadata.messageId;
         keepNewest(
           session.parts,
-          record.part.metadata.id,
+          id,
           { device: header.device, value: this.#readPart(record.part) },
           place,
         );
+        const ids = session.partIds.get(messageId) ?? new Set();
+        session.partIds.set(messageId, ids.add(id));
+        session.touched.add(messageId);
+        if (before !== undefined) {
+          session.touched.add(before);
+        }
         break;
+      }
       case "retract":
+        delete session.transcript;
         for (const id of record.messages) {
           session.retracted.add(id);
         }
@@ -764,11 +959,13 @@ export class ChatFold {
       keeps: new Map(),
       messages: new Map(),
       parts: new Map(),
+      partIds: new Map(),
       retracted: new Set(),
       rollovers: new Map(),
       seqs: new Map(),
       stops: new Map(),
       ticks: new Map(),
+      touched: new Set(),
       turnRecords: [],
       updatedAt: 0,
     };
@@ -1001,19 +1198,22 @@ function folded(
   session: SessionState,
   settings: SettingState,
 ): FoldedSession {
-  const {
-    earlierVersions,
-    messages: byId,
-    replacedBaselines,
-    writtenBy,
-  } = messagesOf(session);
+  const transcript = transcriptOf(session);
+  const { earlierVersions, replacedBaselines } = transcript;
   const deviceAsks = [...session.deviceAsks.values()].map(({ value }) => value);
-  const messages = inRunOrder(byId, { deviceAsks, writtenBy });
+  const writerOf = {
+    get: (id: string) => session.messages.get(id)?.value.device,
+  };
+  const messages = inRunOrder(transcript.messages, {
+    deviceAsks,
+    writtenBy: writerOf,
+  });
+  let writtenBy: Map<string, DeviceId> | undefined;
   const rollover = rolloverOf(session);
   const stops = [...session.stops.values()]
     .toSorted((a, b) => compare(a.place, b.place))
     .map(({ value }) => value);
-  const stopped = standingStop(stops, messages, writtenBy);
+  const stopped = standingStop(stops, messages, writerOf);
   const turnRecords = session.turnRecords
     .filter(({ value }) => !session.retracted.has(value.turn))
     .toSorted((a, b) => compare(a.place, b.place))
@@ -1069,7 +1269,10 @@ function folded(
     ...(turnRecords.length > 0 && { turnRecords }),
     ...(header.startedAs === undefined ? {} : { startedAs: header.startedAs }),
     updatedAt: new Date(session.updatedAt),
-    writtenBy,
+    // Made when asked for, since few readers do and it names every part.
+    get writtenBy() {
+      return (writtenBy ??= writersOf(transcript));
+    },
   };
 }
 
@@ -1112,57 +1315,99 @@ function rolloverOf(session: SessionState): FoldedSession["rollover"] {
   return newest?.value;
 }
 
-function messagesOf(session: SessionState): {
-  earlierVersions: Map<StoreId.Message, SessionMessage.WithParts[]>;
-  messages: SessionMessage.WithParts[];
-  replacedBaselines: SessionMessage.WithParts[];
-  writtenBy: Map<string, DeviceId>;
-} {
-  const parts = new Map<string, Written<SessionMessagePart.Type>[]>();
-  for (const { value } of session.parts.values()) {
-    const list = parts.get(value.value.metadata.messageId) ?? [];
-    list.push(value);
-    parts.set(value.value.metadata.messageId, list);
+/**
+ * The session's transcript: the one last built with the messages touched
+ * since put in it, or every message built where a record took any out.
+ */
+function transcriptOf(session: SessionState): Transcript {
+  const { retracted, touched, transcript: known } = session;
+  if (known && touched.size === 0) {
+    return known;
   }
-  const writtenBy = new Map<string, DeviceId>();
-  const keptAside = new Set<string>(
-    [...session.edits.values()].flatMap((taken) => [...taken]),
-  );
-  const all = [...session.messages.values()]
-    .map(({ value }) => value)
-    .toSorted((a, b) => compare([a.value.id], [b.value.id]))
-    .map(({ device, value: message }) => {
-      // A message taken out is written by nobody, unless it can be looked
-      // back at.
-      const isKept =
-        !session.retracted.has(message.id) || keptAside.has(message.id);
-      if (isKept) {
-        writtenBy.set(message.id, device);
-      }
-      const own = (parts.get(message.id) ?? []).toSorted((a, b) =>
-        compare([a.value.metadata.id], [b.value.metadata.id]),
-      );
-      for (const part of own) {
-        if (isKept) {
-          writtenBy.set(part.value.metadata.id, part.device);
-        }
-      }
-      return { ...message, parts: own.map(({ value }) => value) };
-    });
-  const earlierVersions = new Map(
-    [...session.edits].map(([edited, taken]) => [
-      edited,
-      all.filter(({ id }) => taken.has(id)),
-    ]),
-  );
+  const transcript =
+    known && ![...touched].some((id) => retracted.has(id))
+      ? { ...known, messages: withMessages(known.messages, session, touched) }
+      : builtWhole(session);
+  touched.clear();
+  session.transcript = transcript;
+  return transcript;
+}
+
+function builtWhole(session: SessionState): Transcript {
+  const all = [...session.messages.keys()]
+    .toSorted((a, b) => compare([a], [b]))
+    .flatMap((id) => builtMessage(session, id) ?? []);
   return {
-    earlierVersions,
+    earlierVersions: new Map(
+      [...session.edits].map(([edited, taken]) => [
+        edited,
+        all.filter(({ id }) => taken.has(id)),
+      ]),
+    ),
     messages: all.filter(({ id }) => !session.retracted.has(id)),
     replacedBaselines: all.filter(
       ({ id, role }) => role === "session-context" && session.retracted.has(id),
     ),
-    writtenBy,
   };
+}
+
+/** The messages, in order by id, with the ones of `ids` as they now are. */
+function withMessages(
+  messages: readonly SessionMessage.WithParts[],
+  session: SessionState,
+  ids: Iterable<string>,
+): SessionMessage.WithParts[] {
+  const next = [...messages];
+  for (const id of ids) {
+    const message = builtMessage(session, id);
+    if (message) {
+      const before = next.findLastIndex((each) => each.id < id);
+      const isThere = next[before + 1]?.id === id;
+      next.splice(before + 1, isThere ? 1 : 0, message);
+    }
+  }
+  return next;
+}
+
+/** A message with its parts, or nothing while only parts of it have arrived. */
+function builtMessage(
+  session: SessionState,
+  id: string,
+): SessionMessage.WithParts | undefined {
+  const message = session.messages.get(id)?.value;
+  if (!message) {
+    return undefined;
+  }
+  const own = [...(session.partIds.get(id) ?? [])]
+    .flatMap((partId) => {
+      const part = session.parts.get(partId)?.value;
+      return part?.value.metadata.messageId === id ? [part] : [];
+    })
+    .toSorted((a, b) => compare([a.value.metadata.id], [b.value.metadata.id]));
+  const built = { ...message.value, parts: own.map(({ value }) => value) };
+  writers.set(built, [message.device, ...own.map(({ device }) => device)]);
+  return built;
+}
+
+/** Who wrote each message of a transcript and its parts, edited ones too; one taken out otherwise was written by nobody. */
+function writersOf({
+  earlierVersions,
+  messages,
+}: Transcript): Map<string, DeviceId> {
+  const writtenBy = new Map<string, DeviceId>();
+  for (const message of [...earlierVersions.values(), messages].flat()) {
+    const [writer, ...ofParts] = writers.get(message) ?? [];
+    if (writer !== undefined) {
+      writtenBy.set(message.id, writer);
+    }
+    for (const [index, part] of message.parts.entries()) {
+      const device = ofParts[index];
+      if (device !== undefined) {
+        writtenBy.set(part.metadata.id, device);
+      }
+    }
+  }
+  return writtenBy;
 }
 
 function foldedSettings(

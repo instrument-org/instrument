@@ -21,7 +21,7 @@ export function inRunOrder(
     writtenBy,
   }: {
     deviceAsks: readonly DeviceAsk[] | undefined;
-    writtenBy: ReadonlyMap<string, DeviceId>;
+    writtenBy: Pick<ReadonlyMap<string, DeviceId>, "get">;
   },
 ): SessionMessage.WithParts[] {
   const asks = (deviceAsks ?? []).flatMap((each) => {
@@ -35,7 +35,7 @@ export function inRunOrder(
   // Each run's messages, by the ask it was for, or by the message it began
   // from where it was asked nothing. Looking a run up here rather than going
   // through the session for each notes message keeps a long chat's cost to
-  // its length, as this runs on every read while a write is pending.
+  // its length, as this runs each time a record is folded into the session.
   const byAsk = group(messages, ({ id }) => runs.get(id)?.ask ?? "");
   const byMessage = group(messages, ({ id }) => runs.get(id)?.message ?? "");
   const askById = new Map(asks.map((ask) => [ask.id, ask]));
@@ -82,7 +82,7 @@ export function inRunOrder(
  */
 function runsOf(
   messages: readonly SessionMessage.WithParts[],
-  writtenBy: ReadonlyMap<string, DeviceId>,
+  writtenBy: Pick<ReadonlyMap<string, DeviceId>, "get">,
 ): Map<StoreId.Message, { ask?: string; message?: StoreId.Message }> {
   const openers = new Map<
     DeviceId | undefined,

@@ -2605,6 +2605,14 @@ try {
         `Flags: ${[...FLAGS].join(", ")}`,
     );
   }
+  // Without its name, one of these is read as absent, and the command goes to
+  // the developer's own workspace.
+  for (const name of ["--workspace", "--clean-room", "--scenario", "--as"]) {
+    const value = flag(process.argv, name);
+    if (argv.includes(name) && (!value || value.startsWith("--"))) {
+      fail(`${name} needs a name after it, as ${name} my-check.`);
+    }
+  }
   if (!COMMANDS.has(command)) {
     fail(
       `Unknown command ${JSON.stringify(command)}.\n${USAGE}`,

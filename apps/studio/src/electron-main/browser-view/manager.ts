@@ -252,6 +252,7 @@ import {
   guestWindowOpenHandler,
   isBlankPopup,
   isFileUrl,
+  needsOwnTab,
   newTabOpenOf,
   newWindowOpenOf,
   pageAddressOfLink,
@@ -1069,8 +1070,26 @@ function createBrowserViewManager(): BrowserViewManager {
         return { tabId };
       };
       // A tab-open gets a tab of its own, as a browser does, while a person
-      // rather than an agent is driving the page.
-      const newTab = byAgent ? null : newTabOpenOf(details, pageDocument());
+      // rather than an agent is driving the page. An agent's gets one, behind
+      // and named in its result as a popup is, only where its page can't go
+      // there itself.
+      const newTab =
+        byAgent && !needsOwnTab(details)
+          ? null
+          : newTabOpenOf(details, pageDocument());
+      if (newTab && byAgent && mayOpenFromPage(newTab.url)) {
+        const { url } = newTab;
+        const { tabId = StoreId.newTabId() } = signInTab(url);
+        publisher.publish("browser.open-in-new-tab", {
+          background: true,
+          byAgent: true,
+          tabId,
+          targetId,
+          url,
+        });
+        notePageOpenedTab(targetId, { tabId, url });
+        return response;
+      }
       if (newTab && mayOpenFromPage(newTab.url)) {
         publisher.publish("browser.open-in-new-tab", {
           ...newTab,

@@ -23,7 +23,7 @@ export interface SessionStop {
 export function standingStop(
   stops: readonly SessionStop[],
   messages: readonly SessionMessage.WithParts[],
-  writtenBy: ReadonlyMap<string, DeviceId>,
+  writtenBy: Pick<ReadonlyMap<string, DeviceId>, "get">,
 ): { at: Date; by: Stopper } | undefined {
   const stop = stops.findLast(
     ({ device, turn }) =>

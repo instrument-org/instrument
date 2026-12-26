@@ -7,6 +7,7 @@ import {
   parseRecordFileName,
   settingsFileName,
 } from "./file-names";
+import { type FileRead } from "./fold";
 import { readLog, readSettings } from "./read-records";
 import {
   type LogRecord,
@@ -16,9 +17,11 @@ import {
 } from "./record";
 import {
   type LogCursor,
+  type MadeLine,
   type OnWrite,
   chatRecordFormat,
   RecordWriter,
+  TAIL_BYTES,
   tailHash,
   type Unsequenced,
 } from "./record-writer";
@@ -29,9 +32,7 @@ export interface LogWriter {
   append(
     record: Unsequenced<Exclude<LogRecord, SessionHeader>>,
   ): Promise<number>;
-  appendTogether(
-    records: readonly Unsequenced<Exclude<LogRecord, SessionHeader>>[],
-  ): Promise<number>;
+  appendLines(lines: readonly MadeLine[]): Promise<void>;
   commit(): Promise<void>;
   cursor(): LogCursor;
 }
@@ -39,20 +40,43 @@ export interface LogWriter {
 export interface SettingsWriter {
   readonly path: string;
   append(record: Unsequenced<SettingRecord>): Promise<number>;
+  appendLines(lines: readonly MadeLine[]): Promise<void>;
   commit(): Promise<void>;
+  cursor(): LogCursor;
 }
 
-type Header = Omit<SessionHeader, "at" | "format" | "seq" | "t">;
+/** What a log says first, but for what every log says there. */
+export type LogHeader = Omit<SessionHeader, "format" | "seq" | "t">;
+
+/** A log's first record. */
+export function headerRecord({
+  at,
+  continues,
+  ...header
+}: LogHeader): Unsequenced<SessionHeader> {
+  return {
+    t: "session",
+    at,
+    format: RECORD_FORMAT,
+    ...header,
+    ...(continues && { continues }),
+  };
+}
 
 export interface OpenLogOptions {
   /** The chat's record folder. */
   dir: string;
   /**
+   * What the chat's fold has read of a file (`fileRead`), which spares a log
+   * that is still as it was read being read whole again.
+   */
+  fileRead?: (name: string) => FileRead | undefined;
+  /**
    * What this device's log of the session says first, with everything the
    * device has read of the session's logs as `continues` (`continuesFor` on
    * its fold). Written only when a log is started.
    */
-  header: Header;
+  header: LogHeader;
   /** Where this device last left its newest log of the session (`own-log-cursors.ts`). */
   last?: { cursor: LogCursor; name: string };
   /** Told where the log stands each time its lines are synced to disk. */
@@ -82,6 +106,7 @@ export interface OpenLogOptions {
  */
 export async function openLog({
   dir,
+  fileRead,
   header,
   last,
   onCommit,
@@ -111,7 +136,17 @@ export async function openLog({
   // A cursor for an older log than the newest says nothing about the newest,
   // which the index has not seen yet; its header is checked all the same.
   const cursor = last?.name === newest.name ? last.cursor : undefined;
-  const current = await readOwnLog(dir, newest, header, cursor);
+  const read = fileRead?.(newest.name);
+  const current =
+    read?.header && (await isAsRead(path.join(dir, newest.name), read, cursor))
+      ? {
+          bytes: read.tail,
+          header: read.header,
+          kind: "log" as const,
+          lastSeq: read.lastSeq,
+          size: read.size,
+        }
+      : await readOwnLog(dir, newest, header, cursor);
   if (current.kind === "unrecognized") {
     return start(cursor ? { [newest.stem]: cursor.lastSeq } : {});
   }
@@ -148,7 +183,10 @@ export async function openSettingsFile(
 type OwnLogName = { generation: number; name: string; stem: string };
 
 /** A log name, when it is one of this device's logs of the session. */
-function ownLog(name: string, header: Header): OwnLogName | undefined {
+export function ownLog(
+  name: string,
+  header: Pick<LogHeader, "device" | "id">,
+): OwnLogName | undefined {
   const parsed = parseRecordFileName(name);
   return parsed?.kind === "log" &&
     parsed.session === header.id &&
@@ -164,7 +202,7 @@ function ownLog(name: string, header: Header): OwnLogName | undefined {
  */
 async function ownLogs(
   dir: string,
-  header: Header,
+  header: LogHeader,
 ): Promise<{ highest: number; newest?: OwnLogName }> {
   let newest: OwnLogName | undefined;
   let highest = 0;
@@ -189,7 +227,7 @@ type OwnLog =
 async function readOwnLog(
   dir: string,
   log: OwnLogName,
-  header: Header,
+  header: LogHeader,
   cursor: LogCursor | undefined,
 ): Promise<OwnLog> {
   const bytes = await readIfThere(path.join(dir, log.name));
@@ -213,8 +251,45 @@ async function readOwnLog(
   return { bytes, header: first, kind: "log", lastSeq: read.highestSeq };
 }
 
+/**
+ * Whether a log is as long as when it was read and still ends in the bytes
+ * it ended in, and where the device last left it still has what it had
+ * there: all that `readOwnLog` would find, from the two places it could
+ * differ in.
+ */
+async function isAsRead(
+  file: string,
+  { size, tail }: FileRead,
+  cursor: LogCursor | undefined,
+): Promise<boolean> {
+  // One that cannot be opened is `readOwnLog`'s to say why.
+  const handle = await fs.open(file, "r").catch(() => undefined);
+  if (!handle) {
+    return false;
+  }
+  try {
+    const before = async (end: number, count: number) => {
+      const bytes = Buffer.alloc(Math.min(end, count));
+      await handle.read(bytes, 0, bytes.length, end - bytes.length);
+      return bytes;
+    };
+    return (
+      (await handle.stat()).size === size &&
+      (await before(size, tail.length)).equals(tail) &&
+      (cursor === undefined ||
+        (cursor.size <= size &&
+          tailHash(await before(cursor.size, TAIL_BYTES)) === cursor.tailHash))
+    );
+  } finally {
+    await handle.close();
+  }
+}
+
 /** Whether the device has read more of other devices' logs than its log's header says. */
-function readMoreThan(wanted: Header, current: SessionHeader): boolean {
+export function readMoreThan(
+  wanted: Pick<LogHeader, "continues" | "device">,
+  current: SessionHeader,
+): boolean {
   return Object.entries(wanted.continues ?? {}).some(
     ([stem, seq]) =>
       !stem.startsWith(wanted.device) &&
@@ -222,7 +297,7 @@ function readMoreThan(wanted: Header, current: SessionHeader): boolean {
   );
 }
 
-function withSeen(
+export function withSeen(
   continues: Record<string, number> | undefined,
   seen: Record<string, number>,
 ): Record<string, number> | undefined {
@@ -236,7 +311,7 @@ function withSeen(
 async function startLog(
   dir: string,
   name: string,
-  { continues, ...header }: Header,
+  header: LogHeader,
   told: Pick<OpenLogOptions, "onCommit" | "onWrite">,
 ): Promise<LogWriter> {
   const file = path.join(dir, name);
@@ -249,13 +324,7 @@ async function startLog(
     { bytes: new Uint8Array(), lastSeq: -1 },
     told,
   );
-  await writer.append({
-    t: "session",
-    at: new Date(),
-    format: RECORD_FORMAT,
-    ...header,
-    ...(continues && { continues }),
-  });
+  await writer.append(headerRecord(header));
   return writer;
 }
 

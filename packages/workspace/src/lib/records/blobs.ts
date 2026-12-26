@@ -22,7 +22,7 @@ const BLOB_NAME = /^sha256-[0-9a-f]{64}\.[0-9a-z]+$/;
 /** Blob writes under way in this process, by path, so two of one share it. */
 const writing = new Map<string, Promise<void>>();
 
-/** Whether a name is one `writeBlob` gives. */
+/** Whether a name is one `blobName` gives. */
 export function isBlobName(name: string): boolean {
   return BLOB_NAME.test(name);
 }
@@ -31,19 +31,10 @@ export function blobPath(dir: string, name: string): string {
   return path.join(dir, BLOBS_FOLDER_NAME, name);
 }
 
-/**
- * Writes bytes into `<dir>/blobs/` and answers with their name: through a
- * temporary name the sync engines skip (`.~<name>.tmp`), synced to disk,
- * then renamed into place.
- */
-export function writeBlob(
-  dir: string,
-  bytes: Uint8Array,
-  mediaType: string,
-): Promise<string> {
+/** The name bytes are kept under in `<dir>/blobs/`. */
+export function blobName(bytes: Uint8Array, mediaType: string): string {
   const hex = createHash("sha256").update(bytes).digest("hex");
-  const name = `sha256-${hex}.${mime.extension(mediaType) || "bin"}`;
-  return writeNamed(dir, name, bytes).then(() => name);
+  return `sha256-${hex}.${mime.extension(mediaType) || "bin"}`;
 }
 
 /**
@@ -64,7 +55,7 @@ export function writeDerivedBlob(
   name: string,
   bytes: Uint8Array,
 ): Promise<void> {
-  return writeNamed(dir, name, bytes);
+  return writeBlob(dir, name, bytes);
 }
 
 /**
@@ -126,7 +117,12 @@ export async function readBlob(
   }
 }
 
-function writeNamed(
+/**
+ * Writes bytes into `<dir>/blobs/` under the name `blobName` gave them:
+ * through a temporary name the sync engines skip (`.~<name>.tmp`), synced to
+ * disk, then renamed into place.
+ */
+export function writeBlob(
   dir: string,
   name: string,
   bytes: Uint8Array,

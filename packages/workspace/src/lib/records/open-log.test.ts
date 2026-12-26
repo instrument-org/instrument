@@ -1,12 +1,13 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { withTempDir } from "../../test/helpers/temp-dir";
 import { logFileName } from "./file-names";
+import { ChatFold } from "./fold";
 import { openLog, type OpenLogOptions } from "./open-log";
 import { readLog } from "./read-records";
-import { type SessionHeader } from "./record";
+import { recordLine, type SessionHeader } from "./record";
 import {
   at,
   CHAT,
@@ -22,6 +23,7 @@ const dir = withTempDir("records-open-log");
 const session = sessionId(1);
 const HEADER: OpenLogOptions["header"] = {
   app: "0.0.0-test",
+  at: at(0),
   chat: CHAT,
   createdAt: at(0),
   device: DEVICE_A,
@@ -176,6 +178,92 @@ describe("openLog", () => {
     expect(path.basename(log.path)).toBe(logFileName(session, DEVICE_A, 3));
     expect(await headerOf(logFileName(session, DEVICE_A, 3))).toMatchObject({
       continues: { [`${DEVICE_A}.2`]: 7 },
+    });
+  });
+
+  describe("a log the chat's fold has read", () => {
+    /** What a fold of the log as it now is has read. */
+    async function folded() {
+      const fold = new ChatFold();
+      fold.add(FIRST, await fs.readFile(path.join(dir.path, FIRST)), 0);
+      return (name: string) => fold.fileRead(name);
+    }
+
+    it("is carried on in without being read whole", async () => {
+      const last = await written(40);
+      const fileRead = await folded();
+      // Lines since the last sync, so where the device left it is not its end.
+      const more = await openLog({ dir: dir.path, header: HEADER });
+      await more.append(message(41));
+      const afterMore = await folded();
+      const readFile = vi.spyOn(fs, "readFile");
+
+      const log = await openLog({
+        dir: dir.path,
+        fileRead: afterMore,
+        header: HEADER,
+        last,
+      });
+      expect(readFile).not.toHaveBeenCalled();
+      expect(log.cursor()).toEqual(more.cursor());
+      await expect(log.append(message(42))).resolves.toBe(42);
+
+      // It has grown past what this one read.
+      const grown = await openLog({ dir: dir.path, fileRead, header: HEADER });
+      expect(readFile).toHaveBeenCalled();
+      await expect(grown.append(message(43))).resolves.toBe(43);
+    });
+
+    it("is read again where it no longer ends as it did", async () => {
+      await written(2);
+      const fileRead = await folded();
+      const file = path.join(dir.path, FIRST);
+      const text = await fs.readFile(file, "utf8");
+      await fs.writeFile(file, text.replace('"seq":2', '"seq":7'));
+
+      const log = await openLog({ dir: dir.path, fileRead, header: HEADER });
+
+      await expect(log.append(message(3))).resolves.toBe(8);
+    });
+
+    it("goes on past a line of a newer build's", async () => {
+      await written(2);
+      await fs.appendFile(
+        path.join(dir.path, FIRST),
+        `${JSON.stringify({ t: "newer", seq: 3, at: at(3) })}\n`,
+      );
+
+      const log = await openLog({
+        dir: dir.path,
+        fileRead: await folded(),
+        header: HEADER,
+      });
+
+      await expect(log.append(message(4))).resolves.toBe(4);
+    });
+
+    it("is not carried on in where the device left it otherwise", async () => {
+      const last = await written(40);
+      const file = path.join(dir.path, FIRST);
+      const text = await fs.readFile(file, "utf8");
+      const more = message(41);
+      // The last line synced reads otherwise, further from the end than the fold keeps.
+      await fs.writeFile(
+        file,
+        text.replace('"seq":40', '"seq":50') +
+          Array.from({ length: 40 }, (_, n) =>
+            recordLine({ ...more, seq: 51 + n }),
+          ).join(""),
+      );
+
+      const log = await openLog({
+        dir: dir.path,
+        fileRead: await folded(),
+        header: HEADER,
+        last,
+      });
+
+      expect(path.basename(log.path)).toBe(SECOND);
     });
   });
 

@@ -92,6 +92,22 @@ describe("guestWindowOpenHandler", () => {
     ).toBe("allow");
   });
 
+  // Allowing one lets a later page exit the app (`asksForNoOpener`).
+  it.each([
+    { features: "noopener,width=600,height=400", url: "https://example.com/" },
+    { features: "width=600, noreferrer=yes", url: "https://example.com/" },
+    { features: "width=600,noopener", url: "about:blank" },
+  ])("opens no popup that asks for no opener: $features", (overrides) => {
+    expect(guestWindowOpenHandler(details(overrides)).action).toBe("deny");
+  });
+
+  it("opens a popup that turns noopener off", () => {
+    expect(
+      guestWindowOpenHandler(details({ features: "noopener=0,width=600" }))
+        .action,
+    ).toBe("allow");
+  });
+
   it("opens no popup for a Shift-click, which names no features", () => {
     expect(guestWindowOpenHandler(details({})).action).toBe("deny");
   });
@@ -246,6 +262,33 @@ describe("newTabOpenOf", () => {
       from: FILE_PAGE,
       name: "a sign-in popup",
       overrides: { disposition: "new-window" },
+    },
+    {
+      expected: { background: false, url: "https://example.com/share" },
+      from: "https://example.org/",
+      name: "a popup that asks for no opener",
+      overrides: {
+        features: "noopener,width=600,height=400",
+        url: "https://example.com/share",
+      },
+    },
+    {
+      expected: { background: false, url: "blob:https://example.org/1f2e" },
+      from: "https://example.org/",
+      name: "a file the page made",
+      overrides: {
+        disposition: "foreground-tab",
+        url: "blob:https://example.org/1f2e",
+      },
+    },
+    {
+      expected: { background: false, url: "blob:https://example.org/1f2e" },
+      from: "https://example.org/",
+      name: "a file the page made, in a popup with a size",
+      overrides: {
+        features: "width=800,height=600",
+        url: "blob:https://example.org/1f2e",
+      },
     },
   ] satisfies {
     expected: null | { background: boolean; url: string };

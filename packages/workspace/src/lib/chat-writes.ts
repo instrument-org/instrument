@@ -228,7 +228,9 @@ export namespace ChatWrites {
 
   /**
    * One of the session's settings, in this device's settings file. A value
-   * the session already has writes nothing.
+   * the session already has writes nothing. Written once what has come in
+   * from other computers is read: one of theirs not read yet would win over
+   * this one where the clock here runs behind theirs.
    */
   export function setting(
     chatId: ChatId,
@@ -236,7 +238,12 @@ export namespace ChatWrites {
     change: SettingChange,
   ): ResultAsync<void, TypedError.Storage> {
     return records(chatId).andThen((writing) =>
-      wrote(writing.setting(chatId, sessionId, change), undefined),
+      wrote(
+        writing
+          .catchUp(chatId)
+          .then(() => writing.setting(chatId, sessionId, change)),
+        undefined,
+      ),
     );
   }
 

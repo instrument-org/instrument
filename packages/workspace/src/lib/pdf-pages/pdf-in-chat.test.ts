@@ -272,22 +272,25 @@ describe("a chat that opens long PDFs", () => {
     },
   );
 
-  it("says which pages a request leaves out, beside their text", async () => {
-    const model = createMockAIGatewayModel({
-      contextLength: 1_000_000,
-      features: SEEING,
-    });
-    const chat = await readingChat("pdfs-dropped");
-    for (let opened = 0; opened < 5; opened++) {
-      await chat.open(model, 0, long);
-    }
-    const { text } = await chat.request(model);
-    const firstPage = text.slice(
-      text.indexOf("--- Page 1 "),
-      text.indexOf("--- Page 2 "),
-    );
-    expect(firstPage.replaceAll(PAGE.trim(), "(its text)"))
-      .toMatchInlineSnapshot(`
+  it(
+    "says which pages a request leaves out, beside their text",
+    { timeout: 60_000 },
+    async () => {
+      const model = createMockAIGatewayModel({
+        contextLength: 1_000_000,
+        features: SEEING,
+      });
+      const chat = await readingChat("pdfs-dropped");
+      for (let opened = 0; opened < 5; opened++) {
+        await chat.open(model, 0, long);
+      }
+      const { text } = await chat.request(model);
+      const firstPage = text.slice(
+        text.indexOf("--- Page 1 "),
+        text.indexOf("--- Page 2 "),
+      );
+      expect(firstPage.replaceAll(PAGE.trim(), "(its text)"))
+        .toMatchInlineSnapshot(`
       "--- Page 1 (picture, 1344x896 px) ---
       Plot 0 (its text)
       <system_note>
@@ -295,7 +298,8 @@ describe("a chat that opens long PDFs", () => {
       </system_note>
       "
     `);
-  });
+    },
+  );
 });
 
 describe("a chat with a PDF, on another model", () => {

@@ -61,7 +61,10 @@ export function DeleteChatModal() {
       }}
       open
     >
-      <AlertDialogContent>
+      {/* Three buttons in a row need more than a dialog's usual width. */}
+      <AlertDialogContent
+        maxWidth={workFolder && isAtWork ? "36rem" : undefined}
+      >
         <AlertDialogHeader lead={<GlyphLead icon={ChatCircleIcon} />}>
           <AlertDialogTitle>{words.title}</AlertDialogTitle>
           <AlertDialogDescription>{words.line}</AlertDialogDescription>

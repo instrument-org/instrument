@@ -596,7 +596,7 @@ export class SimulatedComputer {
     await this.#inTurn(chat, async () => {
       for (let read = 0; read < READS; read += 1) {
         const done = this.#leftOut.has(chat)
-          ? await removeFolders(chat, this.#removalPlace(records))
+          ? await this.#removeFolders(records, chat)
           : await this.#removeJudged(records, chat);
         if (done === "gone") {
           this.#seenDeleted.delete(chat);
@@ -642,7 +642,20 @@ export class SimulatedComputer {
     if (stays === undefined) {
       return "later";
     }
-    return removeFolders(chat, this.#removalPlace(records));
+    return this.#removeFolders(records, chat);
+  }
+
+  /** `removeChatFolders` with `staysHere` in `remove-deleted-chats.ts`. */
+  #removeFolders(records: ChatRecords, chat: ChatId) {
+    return removeFolders(chat, this.#removalPlace(records), {
+      stays: async () => {
+        this.#purges = await readPurges(this.layout.devicesDir);
+        return (
+          purgesOf(this.#purges, chat).length > 0 &&
+          copiesStay(chat, this.#copyDirs(chat), this.#purges)
+        );
+      },
+    });
   }
 
   /** `recordPurge` in `purged-chats-store.ts`. */

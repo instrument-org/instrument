@@ -226,7 +226,7 @@ async function remove(name: string): Promise<boolean> {
   return onChatInTurn(id, async () => {
     for (let read = 0; read < READS; read += 1) {
       const done = isLeftOut(name)
-        ? await removeChatFolders(name)
+        ? await removeChatFolders(name, { stays: () => staysHere(id) })
         : await removeJudged(id);
       if (done === "gone") {
         forgetSeenDeleted(id);
@@ -283,8 +283,7 @@ async function removeJudged(id: ChatId) {
     // Nothing says it was deleted.
     return "kept";
   }
-  const dirs = copyDirsOf(id);
-  const stays = await copiesStay(id, dirs, purges);
+  const stays = await copiesStay(id, copyDirsOf(id), purges);
   if (stays) {
     copier?.judged(id, true);
     return "kept";
@@ -293,7 +292,13 @@ async function removeJudged(id: ChatId) {
     // A copy cannot be read yet.
     return "later";
   }
-  return removeChatFolders(id);
+  return removeChatFolders(id, { stays: () => staysHere(id) });
+}
+
+/** Whether a chat being removed has something here no `purged` entry had read; never for one with no entry, which goes whatever it has. */
+async function staysHere(id: ChatId): Promise<boolean | undefined> {
+  const purges = await readPurgesAgain();
+  return purgesOfChat(id).length > 0 && copiesStay(id, copyDirsOf(id), purges);
 }
 
 /** The folders this computer can have some of a chat in. */

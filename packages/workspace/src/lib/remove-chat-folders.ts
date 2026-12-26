@@ -44,7 +44,8 @@ const WORK = ".work";
  * A note in `removing/` is made first and goes last, so a removal cut short
  * anywhere is known at the next launch (`namesRemoving`) and each step is
  * safe to run again. Answers `changed`, with the chat as it was, where the
- * workspace folder has more of it than this computer had read, and `later`
+ * workspace folder has more of it than this computer had read, or `stays`
+ * says something keeps it, and `later`
  * where the workspace folder can't be reached; throws where something here
  * will not go yet, a file another program holds open. Both leave the note,
  * for another try.
@@ -53,7 +54,7 @@ const WORK = ".work";
  */
 export async function removeChatFolders(
   name: string,
-  { toTrash = false }: RemovalOptions = {},
+  options: RemovalOptions = {},
 ): Promise<Removed> {
   const { workFoldersDir } = getWorkspaceConfig();
   return removeFolders(
@@ -77,11 +78,17 @@ export async function removeChatFolders(
       toTrash: (item) => toTrashForGood(getWorkspaceConfig(), item),
       workFoldersDir,
     },
-    { toTrash },
+    options,
   );
 }
 
 interface RemovalOptions {
+  /**
+   * Whether the chat has something here that keeps it, or nothing where that
+   * cannot be read yet. Asked once the copier leaves the chat alone, since a
+   * message can come in between the caller's own look and the note.
+   */
+  stays?: () => Promise<boolean | undefined>;
   /** Whether nobody could read the chat, so nobody can say what is in it, and its folders go to the Trash. */
   toTrash?: boolean;
 }
@@ -89,7 +96,13 @@ interface RemovalOptions {
 /** What a removal asks of the app on a computer, which a simulated one answers for itself. */
 export interface RemovalPlace extends WorkPlace {
   /** Takes a chat out of the workspace folder; none where the chats are read there. */
-  copier: { removeForGood(chat: string): Promise<Removed> } | undefined;
+  copier:
+    | {
+        /** Answers once the copier has done all it had begun with the chat. */
+        lookAt(chat: string): Promise<unknown>;
+        removeForGood(chat: string): Promise<Removed>;
+      }
+    | undefined;
   doneLeavingOut(name: string): void;
   /** Forgets all this computer keeps of a chat beside its folders. */
   forget(chat: ChatId): Promise<void>;
@@ -111,6 +124,7 @@ interface WorkPlace {
 
 /** Stands in for a copier that is not running yet. */
 const NO_COPIER: NonNullable<RemovalPlace["copier"]> = {
+  lookAt: () => Promise.resolve(),
   removeForGood: () => Promise.resolve("later"),
 };
 
@@ -118,7 +132,7 @@ const NO_COPIER: NonNullable<RemovalPlace["copier"]> = {
 export async function removeFolders(
   name: string,
   place: RemovalPlace,
-  { toTrash = false }: RemovalOptions = {},
+  { stays, toTrash = false }: RemovalOptions = {},
 ): Promise<Removed> {
   const chat = ChatIdSchema.safeParse(name);
   const removingAll = removingBeside(place.chatsDir);
@@ -133,7 +147,17 @@ export async function removeFolders(
     }
     place.leaveOut(name);
     if (chat.success && place.copier) {
-      const removed = await place.copier.removeForGood(name);
+      let doesStay: boolean | undefined = false;
+      if (stays) {
+        await place.copier.lookAt(name);
+        doesStay = await stays();
+      }
+      if (doesStay === undefined) {
+        return "later";
+      }
+      const removed = doesStay
+        ? "changed"
+        : await place.copier.removeForGood(name);
       if (removed === "changed") {
         await fs.promises.rm(removing, { force: true, recursive: true });
         place.doneLeavingOut(name);

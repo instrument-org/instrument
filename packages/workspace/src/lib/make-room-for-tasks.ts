@@ -4,6 +4,7 @@ import { type ChatId } from "../schemas/chat-id";
 import { SessionMessage } from "../schemas/session/message";
 import { type StoreId } from "../schemas/store-id";
 import { TOOLS_FOR_MODEL_OUTPUT } from "../tools/all";
+import { ChatReads } from "./chat-reads";
 import { readModelWindow } from "./model-window";
 import { clearForTasks } from "./tool-result-clearing";
 import { getWorkspaceConfig } from "./workspace-config";
@@ -41,7 +42,16 @@ export async function madeRoomForTasks({
     ) {
       return false;
     }
-    const before = messages.slice(0, -1);
+    // With the files its calls returned, as the request sends them: a file
+    // whose bytes are left in its blob is counted as a line of text.
+    const withBytes = await ChatReads.withBytes({
+      chatId,
+      messages: messages.slice(0, -1),
+    });
+    if (withBytes.isErr()) {
+      return false;
+    }
+    const before = withBytes.value;
     return await clearForTasks({
       before,
       calling,

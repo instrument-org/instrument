@@ -1535,7 +1535,8 @@ export function createWords(app, config = {}) {
     step(`size ${width}x${height}`, async () => {
       await rpc("debug.drive.resize", { height, width });
       await settle();
-      return evaluate("({ width: innerWidth, height: innerHeight })");
+      // In the window's px, as it was asked for: the app zooms its page.
+      return evaluate("(({ api }, at = (px) => Math.round(px * (api?.pageZoom?.() ?? 1))) => ({ width: at(innerWidth), height: at(innerHeight) }))(window)");
     });
 
   /** @word goto(address, { newTab }): opens an app address (/chats, instrument://settings) in the tab up */

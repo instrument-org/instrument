@@ -68,8 +68,8 @@ function numberInOrder<
 /**
  * Every file version the chat recorded, in its own session and its tasks',
  * oldest first, each numbered among its file's, with the ask each reply
- * answered and where each file is now. A task's transcript carries its
- * parent's messages up to where it started, so a part is counted once.
+ * answered and where each file is now. Each session is read for its own
+ * messages alone: a task's parent is a session of the chat too.
  * The versions of messages an edit took out count too: they were the file's.
  */
 export async function versionRecords(chatId: ChatId): Promise<VersionRecord[]> {
@@ -100,6 +100,7 @@ async function fileRecords(
     const read = await ChatReads.transcript({
       chatId,
       earlierVersions: true,
+      inherited: false,
       sessionId,
     });
     if (read.isErr()) {

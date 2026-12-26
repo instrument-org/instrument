@@ -20,6 +20,7 @@ import { type CloseChord } from "@/client/atoms/tab-navigation-block";
 import {
   commandMenuAllTabsAtom,
   commandMenuBackAtom,
+  commandMenuEscapeAtom,
   commandMenuOpenAtom,
   commandMenuMovingTabAtom,
   commandMenuPageAtom,
@@ -2367,10 +2368,10 @@ export function CommandMenu(picks: CommandMenuPicks) {
         onEscapeKeyDown={(event) => {
           if (
             store.get(commandMenuOpenAtom) &&
-            store.get(commandMenuBackAtom)
+            store.get(commandMenuEscapeAtom)
           ) {
             event.preventDefault();
-            store.set(commandMenuBackAtom);
+            store.set(commandMenuEscapeAtom);
           }
         }}
         showCloseButton={false}

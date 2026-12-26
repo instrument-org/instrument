@@ -1,5 +1,6 @@
 import {
   commandMenuAllTabsAtom,
+  commandMenuEscapeAtom,
   commandMenuTabActionsAtom,
 } from "@/client/atoms/command-menu";
 import {
@@ -10,7 +11,7 @@ import { groupLayoutOf } from "@/shared/window/tab-model";
 import { type WindowTab } from "@/shared/window/window-tab";
 import { renderWithDefaultStore } from "@/tests/render";
 import { installWindowStubs } from "@/tests/window-stubs";
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { getDefaultStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -149,8 +150,19 @@ function press(chord: ChordAnswer["chord"]) {
   });
 }
 
+/** The list the field moves through: the tab groups, or the actions in their place. */
+const menuList = () =>
+  within(
+    screen.queryByRole("listbox", { name: "Actions" }) ??
+      screen.getByRole("listbox", { name: "Tab groups" }),
+  );
 const pickedRow = () =>
-  screen.getByRole("option", { selected: true }).textContent;
+  menuList().getByRole("option", { selected: true }).textContent;
+/** The tab ringed among the pictures. */
+const ringed = () =>
+  within(screen.getByRole("listbox", { name: "Tabs" })).getByRole("option", {
+    selected: true,
+  }).textContent;
 
 afterEach(() => {
   installWindowStubs();
@@ -172,6 +184,8 @@ describe("All Tabs' close chords", () => {
       page("c", "reviews", "Reviews"),
     ];
     renderWithDefaultStore(<Menu />);
+    // In among the pictures, then along them.
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "ArrowRight" });
     fireEvent.keyDown(screen.getByRole("textbox"), { key: "ArrowRight" });
 
     press("closeTab");
@@ -257,7 +271,9 @@ function askForActions() {
 }
 
 const options = () =>
-  screen.getAllByRole("option").map((option) => option.textContent);
+  menuList()
+    .getAllByRole("option")
+    .map((option) => option.textContent);
 
 describe("All Tabs' actions", () => {
   const twoGroups = () => {
@@ -438,15 +454,88 @@ describe("All Tabs' list", () => {
     expect(pickedRow()).toContain("Plans draft");
   });
 
-  it("steps back along the tab group's tabs with Left", () => {
+  /** One tab group of `count` tabs, called 1, 2 and so on. */
+  const tabsOf = (count: number) => {
+    win.groups = ["plans"];
+    win.tabs = Array.from({ length: count }, (_each, at) =>
+      page(`t${(at + 1).toString()}`, "plans", (at + 1).toString()),
+    );
+  };
+
+  it.each([
+    // Two across: 1 2 / 3 4.
+    { count: 4, keys: "Right Right Down Left Up", tabs: "1 2 4 3 1" },
+    // Three across, the last row short: 1 2 3 / 4 5.
+    { count: 5, keys: "Right Right Right Right Down", tabs: "1 2 3 3 5" },
+    // Nothing is under the last row, nor over the first.
+    { count: 5, keys: "Right Up Down Down", tabs: "1 1 4 4" },
+  ])(
+    "goes among $count pictures by where they stand: $keys",
+    ({ count, keys, tabs }) => {
+      tabsOf(count);
+      renderWithDefaultStore(<Menu showTab={showTab} />);
+
+      const went = keys.split(" ").map((name) => {
+        key(`Arrow${name}`);
+        return ringed();
+      });
+
+      expect(went.join(" ")).toBe(tabs);
+      key("Enter");
+      expect(shown()).toEqual([`t${tabs.split(" ").at(-1) ?? ""}`]);
+    },
+  );
+
+  it.each([
+    ["Left at a row's start", () => key("ArrowLeft")],
+    [
+      "Escape",
+      () => {
+        act(() => {
+          getDefaultStore().set(commandMenuEscapeAtom);
+        });
+      },
+    ],
+  ])("steps out of the pictures on %s, to the tab in front", (_by, out) => {
+    threeGroups();
+    renderWithDefaultStore(<Menu showTab={showTab} />);
+    key("ArrowRight");
+    key("ArrowDown");
+    expect(pickedRow()).toContain("Plans draft");
+
+    out();
+    key("ArrowDown");
+
+    expect(pickedRow()).toContain("Reviews");
+  });
+
+  it("rings the tab after the one a close took", () => {
+    tabsOf(3);
+    const { rerender } = renderWithDefaultStore(<Menu showTab={showTab} />);
+    key("ArrowRight");
+    key("ArrowRight");
+    expect(ringed()).toBe("2");
+
+    press("closeTab");
+    win.tabs = win.tabs.filter((tab) => tab.id !== "t2");
+    rerender(<Menu showTab={() => undefined} />);
+
+    expect(ringed()).toBe("3");
+  });
+
+  it("closes a tab from the X on its picture and a tab group from its row's", () => {
     threeGroups();
     renderWithDefaultStore(<Menu showTab={showTab} />);
 
-    key("ArrowRight");
-    key("ArrowLeft");
-    key("Enter");
+    fireEvent.click(screen.getByRole("button", { name: "Close Plans final" }));
+    expect(shell.requestClose).toHaveBeenCalledExactlyOnceWith("b");
 
-    expect(shown()).toEqual(["a"]);
+    const row = screen.getByRole("option", { name: /Reviews/ });
+    fireEvent.click(
+      within(row).getByRole("button", { name: "Close Tab Group" }),
+    );
+    expect(closeGroups).toHaveBeenCalledExactlyOnceWith(["reviews"]);
+    expect(close).not.toHaveBeenCalled();
   });
 
   it("lists the tab groups the words find, the tab they found picked", () => {
@@ -470,12 +559,11 @@ describe("All Tabs' list", () => {
     expect(key("ArrowRight")).toBe(true);
     field().setSelectionRange(5, 5);
     expect(key("ArrowRight")).toBe(false);
-    // Left walks back to the first tab, and is the caret's again once a
-    // press there has found no tab before it.
-    expect(key("ArrowLeft")).toBe(false);
+    // Left steps out of the pictures, and is the caret's again from there.
     expect(key("ArrowLeft")).toBe(false);
     expect(key("ArrowLeft")).toBe(true);
 
+    key("ArrowRight");
     key("ArrowRight");
     key("Enter");
     expect(shown()).toEqual(["b"]);

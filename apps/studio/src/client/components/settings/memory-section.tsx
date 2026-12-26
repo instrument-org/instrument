@@ -603,7 +603,7 @@ async function putMemoriesBack(
   try {
     await rpcClient.workspace.memory.putBack.call({ memories });
   } catch (error) {
-    toast.error("Couldn’t put the memories back", { cause: error });
+    toast.error("Couldn’t restore the memories", { cause: error });
   }
 }
 

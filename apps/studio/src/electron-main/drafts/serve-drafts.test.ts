@@ -62,7 +62,7 @@ it("finds a phone using the workspace in main's place, with no workspace config 
     JSON.stringify({ name: "iPhone", platform: "ios" }),
   );
 
-  openDrafts(HERE);
+  openDrafts(HERE, { onDiskFull: vi.fn() });
 
   await vi.waitFor(() => {
     expect(whenWorkspaceHasPhone).toHaveBeenCalled();
@@ -105,7 +105,7 @@ it("applies a window's change sent while the workspace starts once its drafts ar
     seq: 1,
   });
   copier = place.startMainPlace({ device: HERE, rootDir: workspace.dir });
-  drafts.openDrafts(HERE);
+  drafts.openDrafts(HERE, { onDiskFull: vi.fn() });
   started();
   await applied;
 
@@ -137,7 +137,7 @@ async function launch(started: Promise<void>) {
     /** Opens the drafts, with main's place set as the start sets it. */
     open: () => {
       copier = place.startMainPlace({ device: HERE, rootDir: workspace.dir });
-      drafts.openDrafts(HERE);
+      drafts.openDrafts(HERE, { onDiskFull: vi.fn() });
     },
   };
 }

@@ -106,12 +106,12 @@ JSON-RPC 2.0, one connection from main per run of the host, `hello` first (`Host
 | `config.windowCamera.frame` | call | electron |
 | `config.windowCamera.pageShows` | call | electron |
 | `services.copier.changes` | stream | shared-limit |
+| `services.copier.chatFiles` | stream | shared-limit |
 | `services.copier.chatPutBack` | call | shared-limit |
 | `services.copier.chatTrashed` | call | shared-limit |
 | `services.copier.fetched` | call | shared-limit |
 | `services.copier.look` | call | shared-limit |
 | `services.copier.lookedOnce` | call | shared-limit |
-| `services.copier.ownChatFiles` | stream | shared-limit |
 | `services.copier.ownReady` | call | shared-limit |
 | `services.copier.settled` | call | shared-limit |
 | `services.copier.statuses` | stream | shared-limit |

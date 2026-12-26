@@ -48,7 +48,7 @@ class CopierFromMain implements RecordsCopier {
   readonly #changed = new Set<(files: ReadonlySet<string>) => void>();
   readonly #copier: CopierService;
   readonly #machineDir: string;
-  readonly #ownChatFiles = new Set<(files: readonly string[]) => void>();
+  readonly #chatFiles = new Set<(files: readonly string[]) => void>();
   #status: CopyStatus | undefined;
   readonly #statusListeners = new Set<(status: CopyStatus) => void>();
 
@@ -67,8 +67,8 @@ class CopierFromMain implements RecordsCopier {
     this.#follow("changes", copier.changes(signal), (files) => {
       tell(this.#changed, new Set(files));
     });
-    this.#follow("ownChatFiles", copier.ownChatFiles(signal), (files) => {
-      tell(this.#ownChatFiles, files);
+    this.#follow("chatFiles", copier.chatFiles(signal), (files) => {
+      tell(this.#chatFiles, files);
     });
   }
 
@@ -105,10 +105,10 @@ class CopierFromMain implements RecordsCopier {
     return this.#copier.lookedOnce();
   }
 
-  onOwnChatFiles(listener: (files: readonly string[]) => void): () => void {
-    this.#ownChatFiles.add(listener);
+  onChatFiles(listener: (files: readonly string[]) => void): () => void {
+    this.#chatFiles.add(listener);
     return () => {
-      this.#ownChatFiles.delete(listener);
+      this.#chatFiles.delete(listener);
     };
   }
 

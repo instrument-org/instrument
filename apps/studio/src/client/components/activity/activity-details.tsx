@@ -501,7 +501,7 @@ function ActionDetails({
             <FolderFact label="To" path={folderOf(first)} />
           )}
         </>,
-        "Put back",
+        "Restored",
       );
     }
     case "change": {

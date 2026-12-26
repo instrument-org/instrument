@@ -65,7 +65,7 @@ function withTrash(): WorkspaceConfig {
     putBackFromTrash: (id) => {
       const at = from.get(id);
       if (at === undefined) {
-        throw new Error("That was already put back.");
+        throw new Error("That was already restored.");
       }
       fs.renameSync(path.join(trash, id), at);
       from.delete(id);

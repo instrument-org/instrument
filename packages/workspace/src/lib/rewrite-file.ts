@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { renameWhenAllowed } from "./json-record-file";
+
 /** How many times a write is built again for a file that changed under it. */
 const ATTEMPTS = 3;
 
@@ -23,10 +25,7 @@ export function rewriteFileSync(
 ): void {
   const dir = path.dirname(file);
   fs.mkdirSync(dir, { recursive: true });
-  const temporary = path.join(
-    dir,
-    `.~${path.basename(file)}.${process.pid.toString()}.tmp`,
-  );
+  const temporary = temporaryPath(file);
   for (let attempt = 1; ; attempt++) {
     const current = readIfThere(file);
     try {
@@ -49,6 +48,44 @@ export function rewriteFileSync(
       throw error;
     }
   }
+}
+
+/**
+ * Writes a text file of the person's whole, whatever it holds: a full disk
+ * or a crash partway leaves the file as it was, as with
+ * {@link rewriteFileSync}. A link at `file` stays, and the file it leads to
+ * is the one written (a `CLAUDE.md` that is a link to `AGENTS.md`). The file
+ * keeps its permissions.
+ */
+export async function replaceTextFile(
+  file: string,
+  text: string,
+): Promise<void> {
+  const target = await fs.promises.realpath(file).catch(() => file);
+  const mode = await fs.promises.stat(target).then(
+    (stats) => stats.mode,
+    () => undefined,
+  );
+  const temporary = temporaryPath(target);
+  try {
+    await fs.promises.rm(temporary, { force: true });
+    await fs.promises.writeFile(temporary, text, { flag: "wx", flush: true });
+    if (mode !== undefined) {
+      await fs.promises.chmod(temporary, mode);
+    }
+    await renameWhenAllowed(temporary, target);
+  } catch (error) {
+    await fs.promises.rm(temporary, { force: true });
+    throw error;
+  }
+}
+
+/** A temp name beside the file, which no sync engine carries. */
+function temporaryPath(file: string): string {
+  return path.join(
+    path.dirname(file),
+    `.~${path.basename(file)}.${process.pid.toString()}.tmp`,
+  );
 }
 
 function readIfThere(file: string): string | undefined {

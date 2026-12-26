@@ -128,15 +128,15 @@
       "description": "The document viewers apps/studio embeds, one package per format. They publish under the @extend-ai npm scope from repositories in the extend-hq GitHub org, so neither name leads to the other.",
       "references": {
         "@extend-ai/react-xlsx": {
-          "source": "npm:@extend-ai/react-xlsx@0.15.0",
+          "source": "npm:@extend-ai/react-xlsx@0.26.1",
           "description": "Spreadsheet viewer. src/types.ts carries the props, src/controller.tsx the hook driving them, and src/xlsx-worker.ts with src/wasm.ts the worker that parses a workbook."
         },
         "@extend-ai/react-docx": {
-          "source": "npm:@extend-ai/react-docx@0.15.0",
+          "source": "npm:@extend-ai/react-docx@0.15.5",
           "description": "Word viewer and editor, the react-viewer package of a monorepo whose sibling packages hold the document model, the OOXML reader, and the layout engine. src/editor.tsx is the editing surface."
         },
         "@extend-ai/react-pptx": {
-          "source": "npm:@extend-ai/react-pptx@0.1.2",
+          "source": "npm:@extend-ai/react-pptx@0.7.0",
           "description": "Slide viewer. src/ReactPptxViewer.tsx is the component, src/types.ts its props, and src/parse.ts the deck reader behind them."
         }
       }

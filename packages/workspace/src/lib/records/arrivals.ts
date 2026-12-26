@@ -18,9 +18,12 @@ import { readLog, readSettings } from "./read-records";
  * record folders behind the app's back, and nothing else here reads a chat's
  * folder again once it is folded.
  *
- * Three things look, all of them only at the record folders, which hold
+ * Four things look, all of them only at the record folders, which hold
  * nothing but what the app and its other devices write:
  *
+ * - The copier says which files it took in (`filesArrived`), so an arrival
+ *   does not wait on the system's file events, which can come minutes late
+ *   or never, nor on a window being in front.
  * - One recursive watch on the chats folder where the system watches a
  *   tree with one handle (macOS, Windows). On Linux, where a recursive
  *   watch costs a handle per folder, the chats folder itself is watched for
@@ -34,7 +37,7 @@ import { readLog, readSettings } from "./read-records";
  *
  * This device's own files are left to its writes, which keep its fold
  * current and say what they changed, but for one the copier took into a
- * chat already here (`ownArrived`): a log the local copy lacked, as after a
+ * chat already here (`filesArrived`): a log the local copy lacked, as after a
  * restore, or a copy of one set aside. An arrival only says what moved; it
  * never starts a turn. A chat's folder found gone, whoever took it, is said
  * apart from an arrival (`onGone`).
@@ -246,18 +249,30 @@ export class RecordArrivals {
   }
 
   /**
-   * Looks at this device's files the copier took into chats a look already
-   * knows (`chat/name`), which a look otherwise leaves to this device's
-   * writes. A chat no look has seen is folded whole when first read.
+   * Looks at the chats whose files the copier took in (`chat/name`). One of
+   * this device's, which a look otherwise leaves to this device's writes,
+   * is read in a chat a look already knows; a chat no look has seen is
+   * folded whole when first read.
    */
-  ownArrived(files: Iterable<string>): void {
+  filesArrived(files: Iterable<string>): void {
     const chats = new Set<string>();
     for (const file of files) {
       const [chat, name, ...deeper] = file.split("/");
+      if (chat === undefined || name === undefined || deeper.length > 0) {
+        continue;
+      }
+      if (this.#looksAt(name)) {
+        // One still on its way has no folder here yet, which a look would
+        // say is gone.
+        if (
+          this.#files.has(chat) ||
+          fs.existsSync(path.join(this.#chatsDir, chat))
+        ) {
+          chats.add(chat);
+        }
+        continue;
+      }
       if (
-        chat === undefined ||
-        name === undefined ||
-        deeper.length > 0 ||
         !this.#files.has(chat) ||
         parseRecordFileName(name)?.device !== this.#device
       ) {

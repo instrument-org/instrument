@@ -12,6 +12,7 @@ import {
   type QuoteSelectionRef,
 } from "@/client/components/transcript/quote-selection";
 import { quotesOf } from "@/shared/message-quotes";
+import { type FeedbackTag } from "@/shared/problem-reports";
 import {
   type PromptDraftKey,
   promptDraftRefAtom,
@@ -717,9 +718,9 @@ export function ChatConversation({
   const sendStopFeedback =
     preferences?.offerFeedback === false
       ? undefined
-      : () => {
+      : (tag: FeedbackTag) => {
           openReportDialog(
-            feedbackReport({ chatId: id, surface: "stopped", tag: "bad" }),
+            feedbackReport({ chatId: id, surface: "stopped", tag }),
           );
         };
   const { data: isArchived = false } = useQuery({

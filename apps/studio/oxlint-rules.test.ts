@@ -1194,6 +1194,8 @@ new RuleTester({
     "const row = { title: `Couldn’t log in to ${site}` };",
     "toast.error('Couldn’t start the background task');",
     "const line = <p>Includes our models.</p>;",
+    "const line = <Button>Put Back</Button>;",
+    "toast.error('Couldn’t put the chat back');",
   ].map((code) => ({ code, errors: [{ messageId: "term" }] })),
   valid: [
     "const line = <p>Open Instrument when you log in to this computer.</p>;",

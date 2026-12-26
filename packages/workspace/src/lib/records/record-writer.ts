@@ -37,8 +37,9 @@ export function tailHash(bytes: Uint8Array): string {
 
 /**
  * Told of each write a writer makes to its file once the bytes are in it:
- * the bytes, and where in the file they start. A line is one write, and so
- * is the newline a burst adds after a line a crash cut short.
+ * the bytes, and where in the file they start. Records appended together are
+ * one write, and so is the newline a burst adds after a line a crash cut
+ * short.
  */
 export type OnWrite = (bytes: Uint8Array, offset: number) => void;
 
@@ -100,8 +101,8 @@ type Op<R> =
       resolve: () => void;
     }
   | {
-      kind: "line";
-      record: Unsequenced<R>;
+      kind: "lines";
+      records: readonly Unsequenced<R>[];
       reject: (error: unknown) => void;
       resolve: (seq: number) => void;
     };
@@ -111,9 +112,11 @@ type Op<R> =
  * device's log of a synced store. One writer per file in the process, which
  * is the file's only writer anywhere:
  *
- * - Each record is one `write()` of its whole line, newline included, to a
+ * - Each append is one `write()` of its whole lines, newlines included, to a
  *   handle opened `O_APPEND`, and appends queue behind each other, so lines
  *   never interleave and no line is ever read back to be changed.
+ * - An append the disk has room for only part of is taken back off the end
+ *   of the file, so records appended together are all in it or none are.
  * - The handle is opened for a burst of appends and closed once the queue
  *   is empty, since OneDrive will not sync a file an app holds open.
  * - Before a burst's first line, a file that does not end in `\n` gets one,
@@ -168,12 +171,22 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
    * back is refused without writing anything.
    */
   append(record: Unsequenced<R>): Promise<number> {
-    const refusal = this.#format.refusal(record);
-    if (refusal) {
-      return Promise.reject(new Error(refusal));
+    return this.appendTogether([record]);
+  }
+
+  /**
+   * Appends records in one write, so a failed one leaves none of them in the
+   * file, and answers with the last one's `seq`, as `append` does.
+   */
+  appendTogether(records: readonly Unsequenced<R>[]): Promise<number> {
+    for (const record of records) {
+      const refusal = this.#format.refusal(record);
+      if (refusal) {
+        return Promise.reject(new Error(refusal));
+      }
     }
     return new Promise((resolve, reject) => {
-      this.#pending.push({ kind: "line", record, reject, resolve });
+      this.#pending.push({ kind: "lines", records, reject, resolve });
       this.#drain();
     });
   }
@@ -244,12 +257,16 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
         commits = true;
         continue;
       }
-      const misplaced = this.#format.misplaced?.(op.record, this.#lastSeq);
+      const misplaced = op.records
+        .map((record, index) =>
+          this.#format.misplaced?.(record, this.#lastSeq + index),
+        )
+        .find((why) => why !== undefined);
       if (misplaced) {
         op.reject(new Error(misplaced));
         continue;
       }
-      op.resolve(await this.#writeLine(handle, op.record));
+      op.resolve(await this.#writeLines(handle, op.records));
     }
     if (commits && this.#dirty) {
       await handle.sync();
@@ -263,18 +280,22 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
     }
   }
 
-  async #writeLine(
+  async #writeLines(
     handle: FileHandle,
-    record: Unsequenced<R>,
+    records: readonly Unsequenced<R>[],
   ): Promise<number> {
-    const seq = this.#lastSeq + 1;
-    const line = Buffer.from(this.#format.line(record, seq));
-    // Taken before the write: a line cut short still holds this seq, and the
-    // next one must not reuse it.
-    this.#lastSeq = seq;
+    const first = this.#lastSeq + 1;
+    const lines = Buffer.from(
+      records
+        .map((record, index) => this.#format.line(record, first + index))
+        .join(""),
+    );
+    // Taken before the write: lines cut short can still hold these seqs, and
+    // the next ones must not reuse them.
+    this.#lastSeq += records.length;
     this.#dirty = true;
-    await this.#append(handle, line);
-    return seq;
+    await this.#append(handle, lines);
+    return this.#lastSeq;
   }
 
   /** Gives a file whose last line was cut short the newline it is missing. */
@@ -296,6 +317,10 @@ export class RecordWriter<R = LogRecord | SettingRecord> {
     const offset = this.#size;
     const { bytesWritten } = await handle.write(bytes);
     if (bytesWritten !== bytes.length) {
+      // Takes no room, so it works on the full disk that cut the write short.
+      // By path, since Windows refuses it on a handle opened to append. Where
+      // it fails, the next burst ends the cut line with a newline.
+      await fs.truncate(this.path, offset).catch(() => undefined);
       throw new Error(
         `Wrote ${bytesWritten} of ${bytes.length} bytes to ${this.path}`,
       );

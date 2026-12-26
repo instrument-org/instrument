@@ -43,6 +43,7 @@ import { startDeviceStatus, whenPhoneUsesWorkspace } from "./device-status";
 import { captureServerException } from "./capture-server-exception";
 import { logger } from "./electron-logger";
 import { followHost } from "./follow-host";
+import { checkDisks } from "./notices";
 import {
   getWorkspaceFolder,
   workspaceMachineDir,
@@ -164,7 +165,9 @@ export function startWorkspace(): Promise<void> {
     });
     await timeBootStep("adoptFinderView", adoptFinderViewOnce);
     startStepOnce("openDrafts", () => {
-      openDrafts(deviceId);
+      openDrafts(deviceId, {
+        onDiskFull: () => void checkDisks({ saveFailed: true }),
+      });
     });
     startOnce("settleLaunchSends", () =>
       settleLaunchSends(deviceId, recordsCopier),

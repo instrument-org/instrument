@@ -634,7 +634,12 @@ export class ChatRecords {
     );
   }
 
-  /** A message and its parts, which every read sees together. */
+  /**
+   * A message and its parts, which every read sees together: one write to
+   * the log, so one that fails (a full disk, a picture that could not be
+   * kept) leaves nothing of the message rather than a message without its
+   * words.
+   */
   appendMessageWithParts(
     chatId: ChatId,
     { parts, ...message }: SessionMessage.WithParts,
@@ -650,15 +655,15 @@ export class ChatRecords {
           `Parts ${strays.map((part) => part.metadata.id).join(", ")} are not message ${message.id}'s`,
         );
       }
-      // One sync after the last line, since the message and its parts are one commit.
-      const commit =
-        isCommitMessage(message) || parts.some((part) => isCommitPart(part));
-      return Promise.all([
-        this.#message(chat, message, commit && parts.length === 0),
-        ...parts.map((part, index) =>
-          this.#part(chat, part, commit && index === parts.length - 1),
-        ),
-      ]).then(noop);
+      return this.#logTogether(
+        chat,
+        message.metadata.sessionId,
+        [
+          this.#messageRecord(chat, message),
+          ...parts.map((part) => this.#partRecord(chat, part)),
+        ],
+        isCommitMessage(message) || parts.some((part) => isCommitPart(part)),
+      );
     });
   }
 
@@ -1074,7 +1079,13 @@ export class ChatRecords {
       });
       recordChanged(chat.id, "session");
       const file = this.#settingsFile(chat);
-      const written = this.#append(chat, "settings", file, () => record, false);
+      const written = this.#append(
+        chat,
+        "settings",
+        file,
+        (writer) => Promise.resolve({ written: writer.append(record) }),
+        false,
+      );
       return this.#track(
         chat,
         this.#landed(chat, sessionId, written, {
@@ -1192,9 +1203,18 @@ export class ChatRecords {
     message: SessionMessage.Type,
     commit: boolean,
   ): Promise<void> {
+    return this.#log(
+      chat,
+      message.metadata.sessionId,
+      this.#messageRecord(chat, message),
+      commit,
+    );
+  }
+
+  #messageRecord(chat: OpenChat, message: SessionMessage.Type): QueuedRecord {
     const sessionId = message.metadata.sessionId;
     const at = this.#now();
-    return this.#log(chat, sessionId, {
+    return {
       at,
       changed: () =>
         recordMessageChanged(chat.id, {
@@ -1202,7 +1222,6 @@ export class ChatRecords {
           removed: false,
           sessionId,
         }),
-      commit,
       hold: (session, ticket) => {
         session.messages.set(message.id, { ticket, value: message });
         return (held) => {
@@ -1212,7 +1231,7 @@ export class ChatRecords {
         };
       },
       record: () => ({ t: "message", at, message: messageToRecord(message) }),
-    });
+    };
   }
 
   #part(
@@ -1220,9 +1239,18 @@ export class ChatRecords {
     part: SessionMessagePart.Type,
     commit: boolean,
   ): Promise<void> {
+    return this.#log(
+      chat,
+      part.metadata.sessionId,
+      this.#partRecord(chat, part),
+      commit,
+    );
+  }
+
+  #partRecord(chat: OpenChat, part: SessionMessagePart.Type): QueuedRecord {
     const { id, messageId, sessionId } = part.metadata;
     const at = this.#now();
-    return this.#log(chat, sessionId, {
+    return {
       ...(!isDeveloperNotePart(part) && { at }),
       changed: () =>
         recordMessageChanged(chat.id, {
@@ -1230,7 +1258,6 @@ export class ChatRecords {
           removed: false,
           sessionId,
         }),
-      commit,
       hold: (session, ticket) => {
         session.parts.set(id, { ticket, value: part });
         return (held) => {
@@ -1249,53 +1276,67 @@ export class ChatRecords {
           (bytes, mediaType) => writeBlob(chat.dir, bytes, mediaType),
         ),
       }),
-    });
+    };
   }
 
-  /**
-   * Queues a record for a session's log: held as pending in this tick,
-   * announced, appended in call order, and let go once the fold has it or
-   * the write failed.
-   */
   #log(
     chat: OpenChat,
     sessionId: StoreId.Session,
-    {
-      at,
-      changed,
-      commit = false,
-      hold,
-      record,
-    }: {
-      /** When the session was last active, for a record that says it was. */
-      at?: Date;
-      changed: () => void;
-      commit?: boolean;
-      hold: (
-        session: PendingSession,
-        ticket: number,
-      ) => (held: PendingSession) => void;
-      record: () => LogBody | Promise<LogBody>;
-    },
+    record: QueuedRecord,
+    commit = false,
+  ): Promise<void> {
+    return this.#logTogether(chat, sessionId, [record], commit);
+  }
+
+  /**
+   * Queues records for a session's log, all of them written or none: held as
+   * pending in this tick, announced, appended in call order, and let go once
+   * the fold has them or the write failed. `commit` syncs them to disk.
+   */
+  #logTogether(
+    chat: OpenChat,
+    sessionId: StoreId.Session,
+    records: readonly QueuedRecord[],
+    commit: boolean,
   ): Promise<void> {
     requireSession(chat, sessionId);
     const pending = pendingOf(chat, sessionId);
-    if (at !== undefined) {
-      pending.at = Math.max(pending.at, at.getTime());
-    }
-    const release = hold(pending, this.#nextTicket());
-    changed();
+    const releases = records.map(({ at, changed, hold }) => {
+      if (at !== undefined) {
+        pending.at = Math.max(pending.at, at.getTime());
+      }
+      const release = hold(pending, this.#nextTicket());
+      changed();
+      return release;
+    });
     const file = this.#logFile(chat, sessionId);
     const written = this.#append(
       chat,
       `log ${sessionId}`,
       file,
-      record,
+      async (writer) => {
+        const bodies: LogBody[] = [];
+        for (const { record } of records) {
+          bodies.push(await record());
+        }
+        return { written: writer.appendTogether(bodies) };
+      },
       commit,
     );
     return this.#track(
       chat,
-      this.#landed(chat, sessionId, written, { changed, release }),
+      this.#landed(chat, sessionId, written, {
+        changed: () => {
+          for (const { changed } of records) {
+            changed();
+          }
+        },
+        release: (held) => {
+          for (const release of releases) {
+            release(held);
+          }
+        },
+      }),
     );
   }
 
@@ -1320,25 +1361,23 @@ export class ChatRecords {
   }
 
   /**
-   * Appends to a file behind every record queued for it before, making each
-   * ready (its blobs written) in turn, and resolves once the line is in the
-   * file and the fold, and synced when it is a commit point.
+   * Appends to a file behind every append queued for it before, and resolves
+   * once the lines are in the file and the fold, and synced when it is a
+   * commit point. `append` makes its records ready (their blobs written) and
+   * answers with the write under way, which is not waited for before the
+   * next append starts, so the two go in the same burst.
    */
-  #append<R>(
+  #append<W extends { commit(): Promise<void> }>(
     chat: OpenChat,
     key: string,
-    file: FileState<{
-      append(record: R): Promise<number>;
-      commit(): Promise<void>;
-    }>,
-    record: () => Promise<R> | R,
+    file: FileState<W>,
+    append: (writer: W) => Promise<{ written: Promise<number> }>,
     commit: boolean,
   ): Promise<void> {
     const queued = (chat.chains.get(key) ?? Promise.resolve()).then(
       async () => {
         const writer = await file.writer;
-        // Not awaited, so the records queued behind it go in the same burst.
-        return { writer, written: writer.append(await record()) };
+        return { writer, ...(await append(writer)) };
       },
     );
     chat.chains.set(key, queued.catch(noop));
@@ -1776,6 +1815,18 @@ export class ChatRecords {
     this.#ticket += 1;
     return this.#ticket;
   }
+}
+
+/** A record on its way into a session's log, as `#log` queues it. */
+interface QueuedRecord {
+  /** When the session was last active, for a record that says it was. */
+  at?: Date;
+  changed: () => void;
+  hold: (
+    session: PendingSession,
+    ticket: number,
+  ) => (held: PendingSession) => void;
+  record: () => LogBody | Promise<LogBody>;
 }
 
 interface LiveState {

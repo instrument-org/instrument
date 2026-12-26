@@ -664,8 +664,8 @@ async function undoPlacing(
     const why = error instanceof Error ? error.message : String(error);
     throw new UndoRefusedError(
       stuck.length === 0
-        ? `Undo stopped partway, so everything was put back as it was: ${why}`
-        : `Undo stopped partway, and ${stuck.map(nameOf).join(", ")} couldn’t be put back: ${why}`,
+        ? `Undo stopped partway, so nothing changed: ${why}`
+        : `Undo stopped partway, and ${stuck.map(nameOf).join(", ")} couldn’t be restored: ${why}`,
       { permanent: false },
     );
   }

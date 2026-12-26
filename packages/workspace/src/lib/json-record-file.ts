@@ -79,7 +79,7 @@ export function readJsonRecordSync(file: string): JsonRecordRead {
  * one that is late. POSIX has no such failure and loses nothing by asking
  * again.
  */
-async function renameWhenAllowed(
+export async function renameWhenAllowed(
   temporary: string,
   target: string,
 ): Promise<void> {

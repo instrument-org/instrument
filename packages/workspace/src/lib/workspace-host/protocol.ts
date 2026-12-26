@@ -598,8 +598,8 @@ export interface CopierService {
   look(): Promise<void>;
   /** Settles once the copier has looked at the workspace folder once. */
   lookedOnce(): Promise<void>;
-  /** Each list of this device's chat files the copier took in or set aside (`onOwnChatFiles`). */
-  ownChatFiles(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
+  /** Each list of chat files, any device's, the copier took in or set aside (`onChatFiles`). */
+  chatFiles(signal: AbortSignal): Promise<AsyncIterable<string[]>>;
   ownReady(file: string, waitMs: number): Promise<void>;
   /** Answers once the copier has nothing waiting; for tests. */
   settled(): Promise<void>;
@@ -765,7 +765,7 @@ export const MAIN_ROWS = {
       fetched: "call",
       look: "call",
       lookedOnce: "call",
-      ownChatFiles: "stream",
+      chatFiles: "stream",
       ownReady: "call",
       settled: "call",
       statuses: "stream",
@@ -914,12 +914,12 @@ export const WHY_IN_MAIN = {
   "config.windowCamera.frame": "electron",
   "config.windowCamera.pageShows": "electron",
   "services.copier.changes": "shared-limit",
+  "services.copier.chatFiles": "shared-limit",
   "services.copier.chatPutBack": "shared-limit",
   "services.copier.chatTrashed": "shared-limit",
   "services.copier.fetched": "shared-limit",
   "services.copier.look": "shared-limit",
   "services.copier.lookedOnce": "shared-limit",
-  "services.copier.ownChatFiles": "shared-limit",
   "services.copier.ownReady": "shared-limit",
   "services.copier.settled": "shared-limit",
   "services.copier.statuses": "shared-limit",

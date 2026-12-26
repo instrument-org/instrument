@@ -75,8 +75,8 @@ export interface RecordsCopier extends DevicesCopy {
   look(): void;
   /** Answers once a copier has looked through the whole workspace folder. */
   lookedOnce(): Promise<void>;
-  /** Hears of this device's files of a chat the copier took in or set aside; answers the stop. */
-  onOwnChatFiles(listener: (files: readonly string[]) => void): () => void;
+  /** Hears of the files of a chat, any device's, the copier took in or set aside; answers the stop. */
+  onChatFiles(listener: (files: readonly string[]) => void): () => void;
   /** Hears each status the copier says; answers the stop. */
   onStatus(listener: (status: CopyStatus) => void): () => void;
   /** Answers once the copier has nothing waiting; for tests. */
@@ -125,7 +125,7 @@ export class CopierClient implements RecordsCopier {
   readonly #callWaitMs: number;
   #connection: CopierConnection | undefined;
   readonly #changed = new Set<(files: ReadonlySet<string>) => void>();
-  readonly #ownChatFiles = new Set<(files: readonly string[]) => void>();
+  readonly #chatFiles = new Set<(files: readonly string[]) => void>();
   readonly #connect: () => CopierConnection;
   #ends = 0;
   readonly #machineDir: string;
@@ -242,14 +242,14 @@ export class CopierClient implements RecordsCopier {
   }
 
   /**
-   * Hears of this device's log and settings files of a chat that the copier
-   * took in or set aside (`chat/name`), which no write here made; answers the
-   * stop.
+   * Hears of the log and settings files of a chat, any device's, that the
+   * copier took in or set aside (`chat/name`), which no write here made;
+   * answers the stop.
    */
-  onOwnChatFiles(listener: (files: readonly string[]) => void): () => void {
-    this.#ownChatFiles.add(listener);
+  onChatFiles(listener: (files: readonly string[]) => void): () => void {
+    this.#chatFiles.add(listener);
     return () => {
-      this.#ownChatFiles.delete(listener);
+      this.#chatFiles.delete(listener);
     };
   }
 
@@ -462,8 +462,8 @@ export class CopierClient implements RecordsCopier {
         }
         break;
       }
-      case "ownChatFiles":
-        for (const listener of this.#ownChatFiles) {
+      case "chatFiles":
+        for (const listener of this.#chatFiles) {
           try {
             listener(message.files);
           } catch (error) {

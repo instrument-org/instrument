@@ -89,8 +89,8 @@ export const FromCopierSchema = z.discriminatedUnion("t", [
   }),
   /** Files of the devices folder the copier took in or set aside. */
   z.object({ files: z.array(z.string()), t: z.literal("changed") }),
-  /** This device's log and settings files of the chats the copier took in or set aside (`chat/name`). */
-  z.object({ files: z.array(z.string()), t: z.literal("ownChatFiles") }),
+  /** Every device's log and settings files of the chats the copier took in or set aside (`chat/name`). */
+  z.object({ files: z.array(z.string()), t: z.literal("chatFiles") }),
   z.object({ status: CopyStatusSchema, t: z.literal("status") }),
   /** What the copier has to say of its work, for main's log. */
   z.object({ message: z.string(), t: z.literal("note") }),

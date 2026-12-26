@@ -76,11 +76,11 @@ export function copierServiceOf(copier: () => CopierClient): CopierService {
       return Promise.resolve();
     },
     lookedOnce: () => copier().lookedOnce(),
-    ownChatFiles: (signal) =>
+    chatFiles: (signal) =>
       Promise.resolve(
         heardUntil<string[]>(
           (listener) =>
-            copier().onOwnChatFiles((files) => {
+            copier().onChatFiles((files) => {
               listener([...files]);
             }),
           signal,

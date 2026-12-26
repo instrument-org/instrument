@@ -619,6 +619,46 @@ describe("notices", () => {
     expect((await notices.listNotices())[0]?.id).not.toBe(low?.id);
   });
 
+  it("warns loudly while a disk is full, and goes quiet once there is room to save", async () => {
+    const MB = 1024 ** 2;
+    const disk = (free: number) => ({
+      folder: "/workspace",
+      free: free * MB,
+      total: 500 * 1024 * MB,
+    });
+    const notices = await load();
+
+    // Dismissed while it was only low: a full disk still says so.
+    notices.noteDiskSpace([disk(3000)]);
+    notices.dismissNotice((await notices.listNotices())[0]?.id ?? "");
+    notices.noteDiskSpace([disk(12)]);
+    const [full] = await notices.listNotices();
+    expect(full).toMatchObject({
+      severity: "critical",
+      title: "Your disk is full",
+    });
+    expect(await notices.claimNoticeToast(full?.id ?? "")).toBe(true);
+
+    // Over the line, but not by much more than it had: the same notice.
+    notices.noteDiskSpace([disk(110)]);
+    expect(await notices.listNotices()).toMatchObject([{ id: full?.id }]);
+
+    notices.noteDiskSpace([disk(900)]);
+    expect(await notices.listNotices()).toEqual([]);
+
+    // A save the system refused with space still shown as free.
+    notices.noteDiskSpace([disk(900)], { saveFailed: true });
+    expect(await notices.listNotices()).toMatchObject([
+      { title: "Your disk is full" },
+    ]);
+    notices.noteDiskSpace([disk(950)]);
+    expect(await notices.listNotices()).toMatchObject([
+      { title: "Your disk is full" },
+    ]);
+    notices.noteDiskSpace([disk(1100)]);
+    expect(await notices.listNotices()).toEqual([]);
+  });
+
   it("warns loudly while the agent's programs have no sandbox, and comes back with the next build", async () => {
     const notices = await load();
     sandbox.off = "user-namespaces-closed";

@@ -166,7 +166,7 @@ export async function putBackMemories(
 ): Promise<void> {
   const { putBackFromTrash } = getWorkspaceConfig();
   if (!putBackFromTrash) {
-    throw new Error("Those memories can't be put back.");
+    throw new Error("Those memories can’t be restored.");
   }
   const outcomes = await Promise.allSettled(
     memories.map(async (memory) => {

@@ -268,12 +268,16 @@ describe("the host's records copier, through main", () => {
     expect(fs.readdirSync(local().trashedDir)).toEqual([chat]);
   });
 
-  it("tells of a log of this device's the copier took into a chat already here", async () => {
+  it("tells of each device's log the copier took into a chat already here", async () => {
     const chat = "2026-12-03-bread-starter-9x2k";
     const { deviceId } = place();
     const theirs = `${sessionId(1)}.${DEVICE_B}.jsonl`;
-    write(path.join(local().chatsDir, chat, theirs), "here");
-    write(dataDir("chats", chat, theirs), "here");
+    const line = recordLine(header(0, { device: DEVICE_B, id: sessionId(1) }));
+    write(path.join(local().chatsDir, chat, theirs), line);
+    write(
+      dataDir("chats", chat, theirs),
+      line + recordLine(header(1, { device: DEVICE_B, id: sessionId(1) })),
+    );
     const own = `${sessionId(2)}.${deviceId}.jsonl`;
     write(
       dataDir("chats", chat, own),
@@ -281,15 +285,16 @@ describe("the host's records copier, through main", () => {
     );
     const { copier, copiers } = hostCopierOverMain();
     const heard: string[] = [];
-    copier.onOwnChatFiles((files) => {
+    copier.onChatFiles((files) => {
       heard.push(...files);
     });
 
     await copiers.at(-1)?.chats.takeInGroup(chat);
 
     await vi.waitFor(() => {
-      expect(heard).toContain(`${chat}/${own}`);
+      expect(heard.toSorted()).toEqual(
+        [`${chat}/${own}`, `${chat}/${theirs}`].toSorted(),
+      );
     });
-    expect(heard).not.toContain(`${chat}/${theirs}`);
   });
 });

@@ -28,6 +28,7 @@ const SESSION_2 = sessionId(2);
 let chatsDir = "";
 let reader: ChatRecords;
 let arrived: Arrival[];
+let gone: string[];
 let arrivals: RecordArrivals;
 
 function recordsDir(chat: string = CHAT) {
@@ -56,11 +57,15 @@ beforeEach(async () => {
     fsync: false,
   });
   arrived = [];
+  gone = [];
   arrivals = new RecordArrivals({
     chatsDir,
     device: DEVICE_A,
     onArrival: (arrival) => {
       arrived.push(arrival);
+    },
+    onGone: (chat) => {
+      gone.push(chat);
     },
     watch: false,
   });
@@ -168,7 +173,7 @@ describe("another device's records reaching a running app", () => {
     await arrivals.look();
     expect(arrived).toEqual([]);
 
-    arrivals.ownArrived([`${CHAT}/${own}`, `another-chat/${own}`]);
+    arrivals.filesArrived([`${CHAT}/${own}`, `another-chat/${own}`]);
     await arrivals.look([]);
     const held = await reader.catchUp(CHAT);
 
@@ -182,6 +187,28 @@ describe("another device's records reaching a running app", () => {
     ]);
     expect(held).toBe(true);
     expect(await messageIds(reader, SESSION_2)).toEqual([messageId(3)]);
+  });
+
+  it("folds another device's message the copier says it took in, with no watch or window to say so", async () => {
+    await otherDeviceStarted();
+    await arrivals.start();
+    const theirs = logFileName(SESSION, DEVICE_B);
+    await fs.appendFile(
+      path.join(recordsDir(), theirs),
+      lines(messageRecord(2, userMessage(SESSION, messageId(2), at(2)))),
+    );
+
+    // The second chat is still on its way, with no folder here yet.
+    arrivals.filesArrived([`${CHAT}/${theirs}`, `another-chat/${theirs}`]);
+    await arrivals.look([]);
+
+    expect(arrived.map(({ chat, messages }) => ({ chat, messages }))).toEqual([
+      {
+        chat: CHAT,
+        messages: [{ id: messageId(2), removed: false, sessionId: SESSION }],
+      },
+    ]);
+    expect(gone).toEqual([]);
   });
 
   // A file with contents and no blocks on disk is how macOS shows one kept in

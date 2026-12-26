@@ -29,6 +29,9 @@ export interface LogWriter {
   append(
     record: Unsequenced<Exclude<LogRecord, SessionHeader>>,
   ): Promise<number>;
+  appendTogether(
+    records: readonly Unsequenced<Exclude<LogRecord, SessionHeader>>[],
+  ): Promise<number>;
   commit(): Promise<void>;
   cursor(): LogCursor;
 }

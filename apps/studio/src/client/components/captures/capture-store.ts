@@ -147,7 +147,7 @@ export async function trashCapture(capture: Capture) {
             capturesChanged();
           })
           .catch((error: unknown) => {
-            toast.error("Couldn’t put the capture back", { cause: error });
+            toast.error("Couldn’t restore the capture", { cause: error });
           });
       },
     },

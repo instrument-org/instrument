@@ -137,6 +137,10 @@ import { windowOnActiveSpace } from "@/electron-main/windows/window-on-space";
 import { macIsOnActiveSpace } from "@/electron-main/lib/mac-native";
 import { createWaitingSpare } from "@/electron-main/windows/waiting-spare";
 import { commandWindow } from "@/electron-main/windows/window-command";
+import {
+  goBackToFullScreen,
+  returnToFullScreen,
+} from "@/electron-main/windows/full-screen-return";
 import { trackWindowBounds } from "@/electron-main/windows/window-bounds";
 import { folderHref } from "@/shared/computer-href";
 import { is } from "@electron-toolkit/utils";
@@ -928,10 +932,17 @@ export function restoreAppWindows({
           front.focus();
         }
       }
+      const focused = BrowserWindow.getFocusedWindow();
+      if (focused) {
+        goBackToFullScreen(focused);
+      }
     };
     for (const window of windows) {
       window.once("ready-to-show", onUp);
     }
+  } else if (front) {
+    // Focused since before boot, where it came up early.
+    goBackToFullScreen(front);
   }
 }
 
@@ -1067,6 +1078,7 @@ export function adoptSpareWindow(adopted: SpareWindow) {
   }
   setWindowState(id, {
     bounds: window.getBounds(),
+    isFullScreen: false,
     isMaximized: window.isMaximized(),
   });
   publisher.publish("windows.changed", null);
@@ -1433,7 +1445,14 @@ function createAppWindow(
 
   const tracked = trackWindowBounds(window, id, {
     isHeld: () => spareOf(webContentsId) !== undefined,
+    opened: {
+      bounds: bounds ?? remembered.bounds,
+      isMaximized: !bounds && remembered.isMaximized,
+    },
   });
+  if (!bounds && remembered.isFullScreen) {
+    returnToFullScreen(window, { isHeld: () => comingToFront !== null });
+  }
   // Moved or resized, maybe, while boot ran.
   if (early) {
     tracked.saveSoon();

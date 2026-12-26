@@ -212,7 +212,7 @@ const config: Configuration = {
     // for a dark one (`icon-looks.ts`), as the build assembled them from the
     // directory package's `services/` (electron.vite.config.ts).
     {
-      filter: ["*.png", "*.svg", "looks.json", "dark/*.png"],
+      filter: ["*.svg", "*.webp", "looks.json", "dark/*.webp"],
       from: "../../packages/directory/directory-icons",
       to: PACKAGED_RESOURCES.directoryIcons,
     },

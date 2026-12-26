@@ -15,8 +15,8 @@ const UNPACKAGED_DIRECTORY_ICONS_DIR = path.resolve(
   DIRECTORY_ICONS_DIR_NAME,
 );
 
-/** A cutout's file name under `dark/`: a slug's PNG. */
-const CUTOUT_FILE_PATTERN = /^[a-z0-9][a-z0-9-]*\.png$/;
+/** A cutout's file name under `dark/`: a slug's WebP. */
+const CUTOUT_FILE_PATTERN = /^[a-z0-9][a-z0-9-]*\.webp$/;
 
 /** The directory's icons: the directory package's folder, copied under resources once packaged. */
 export function getDirectoryIconsDir(): string {
@@ -65,13 +65,14 @@ export async function directoryIconDataUri(
 
 /** An icon file's bytes as a data address, typed by its name. */
 export function iconDataUri(bytes: Buffer, fileName: string): string {
-  const type = fileName.endsWith(".svg") ? "image/svg+xml" : "image/png";
+  const extension = path.extname(fileName).slice(1);
+  const type = extension === "svg" ? "image/svg+xml" : `image/${extension}`;
   return `data:${type};base64,${bytes.toString("base64")}`;
 }
 
 /** A shipped icon's cutout for a dark plate (`icon-looks.ts`), by the address it is drawn from. */
 export function directoryCutoutUrl(slug: string): string {
-  return directoryIconUrl(`${SHIPPED_CUTOUTS_DIR}/${slug}.png`);
+  return directoryIconUrl(`${SHIPPED_CUTOUTS_DIR}/${slug}.webp`);
 }
 
 /** One of the directory's icons, by its file name, or its cutout under `dark/`. */
@@ -103,7 +104,7 @@ export async function handleDirectoryIconRequest({
                 "default-src 'none'; style-src 'unsafe-inline'",
               "Content-Type": "image/svg+xml",
             }
-          : { "Content-Type": "image/png" }),
+          : { "Content-Type": "image/webp" }),
       },
     });
   } catch {

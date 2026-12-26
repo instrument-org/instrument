@@ -137,6 +137,7 @@ A list of purged ids alone, or one that forgets after a year, would lose a reply
 
 - **History's action log** is its own feature and keeps its lines: what the person did in the app, with the chat's title at the time. [`action-log.md`](../architecture/action-log.md) says what is in it.
 - **The `purged` entry**, a hash and numbers.
+- **The chat's id, in lines other features only append to.** An id has up to 24 characters of the chat's first words. The AI usage record counts by it (`activity/<month>.jsonl`, and its index in `workspace.db`), a removed bookmark's old line has it and the chat's title, and another chat's log has it where that chat's agent was told which tabs were open.
 - **Files in the person's own folders**, whoever made them.
 - **A reply written in the chat's box and never sent**, which stays in Drafts.
 - **Copies outside the app**: a sync service's own trash and version history, Time Machine, and a page or file the chat made elsewhere.

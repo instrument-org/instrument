@@ -798,3 +798,287 @@ describe("Anthropic thinking it cannot verify", () => {
     expect(sent).toHaveLength(1);
   });
 });
+
+describe("encrypted reasoning a provider cannot read", () => {
+  const oldReasoning = {
+    encrypted_content: "sealed-under-the-old-account",
+    id: "rs_1",
+    summary: [],
+    type: "reasoning",
+  };
+  const newReasoning = {
+    ...oldReasoning,
+    encrypted_content: "sealed-under-the-new-account",
+    id: "rs_2",
+  };
+  const callFields = {
+    arguments: "{}",
+    call_id: "call_1",
+    name: "look",
+    type: "function_call",
+  };
+  const call = { ...callFields, id: "fc_1" };
+  const result = {
+    call_id: "call_1",
+    output: "ok",
+    type: "function_call_output",
+  };
+  const message = { content: "Done", id: "msg_1", role: "assistant" };
+  const question = {
+    content: [{ text: "Go on", type: "input_text" }],
+    role: "user",
+  };
+  const history = [oldReasoning, call, result, message, question];
+  const historyWithout = [
+    callFields,
+    result,
+    { content: "Done", role: "assistant" },
+    question,
+  ];
+
+  const openAIError = {
+    code: "invalid_encrypted_content",
+    message:
+      "The encrypted content for item rs_1 could not be verified. Reason: Encrypted content could not be decrypted or parsed.",
+    param: "input",
+    type: "invalid_request_error",
+  };
+  const refused =
+    (body: unknown, status = 400) =>
+    () =>
+      Response.json(body, { status });
+  const events = (...list: object[]) =>
+    new Response(
+      list.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(""),
+      { headers: { "content-type": "text/event-stream" } },
+    );
+  const created = { response: { id: "resp_1" }, type: "response.created" };
+  const completed = {
+    response: { id: "resp_1", output: [] },
+    type: "response.completed",
+  };
+  const answered = () => events(created, completed);
+
+  // Indented, so a body the gateway parsed and wrote again would differ.
+  const requestText = (input: unknown[]) =>
+    JSON.stringify({ input, model: "a-model", stream: true }, null, 1);
+
+  /** Sends one request per entry of `inputs` as one session, and returns what the provider was sent. */
+  async function send(
+    type: "chatgpt-account" | "openai" | "opencode-zen" | "x-ai",
+    replies: (() => Response)[],
+    {
+      inputs = [history],
+      sessionId,
+    }: { inputs?: unknown[][]; sessionId: string },
+  ) {
+    const sent: { input: unknown[]; model: string }[] = [];
+    const sentText: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (input, init) => {
+        const request = new Request(input, init);
+        const bytes = Buffer.from(await request.arrayBuffer());
+        expect(request.headers.get("content-length")).toBe(
+          String(bytes.byteLength),
+        );
+        const text = (
+          request.headers.get("content-encoding") === "zstd"
+            ? zstdDecompressSync(bytes)
+            : bytes
+        ).toString("utf8");
+        sentText.push(text);
+        sent.push(JSON.parse(text) as (typeof sent)[number]);
+        return (replies.shift() ?? answered)();
+      }),
+    );
+    const gateway = gatewayWith({
+      apiKey: "key",
+      cacheIdentifier: type,
+      id: AIProviderConfigId(type),
+      type,
+    });
+    let status = 0;
+    let text = "";
+    for (const input of inputs) {
+      const response = await gateway.request(
+        `${AI_GATEWAY_API_PATH}${PROVIDERS_PATH}/${type}/responses`,
+        {
+          body: requestText(input),
+          headers: {
+            authorization: "Bearer internal-gateway-key",
+            [CLIENT_TURN_SESSION_ID_HEADER]: sessionId,
+          },
+          method: "POST",
+        },
+      );
+      status = response.status;
+      text = await response.text();
+    }
+    return { sent, sentText, status, text };
+  }
+
+  it.each([
+    ["OpenAI's code", "openai", refused({ error: openAIError })],
+    [
+      "OpenAI's error inside a gateway's message",
+      "openai",
+      refused({
+        error: {
+          code: 400,
+          message: JSON.stringify({
+            error: { ...openAIError, message: "Bad request" },
+          }),
+        },
+      }),
+    ],
+    [
+      "xAI, which gives no code",
+      "x-ai",
+      refused({
+        code: "Client specified an invalid argument",
+        error:
+          "Could not decrypt the provided encrypted_content. Ensure the value is the unmodified encrypted_content from a previous response.",
+      }),
+    ],
+    [
+      "OpenCode Zen",
+      "opencode-zen",
+      refused({
+        error: {
+          message:
+            "Error from provider (Console): Upstream request failed: [invalid_request_error] reasoning `encrypted_content` was not issued to this caller",
+        },
+      }),
+    ],
+    [
+      "a ChatGPT account's error event after a 200",
+      "chatgpt-account",
+      () =>
+        events(created, {
+          error: openAIError,
+          status: 400,
+          type: "error",
+        }),
+    ],
+    [
+      "a failed response after a 200",
+      "chatgpt-account",
+      () =>
+        events(created, {
+          response: { error: openAIError, id: "resp_1", status: "failed" },
+          type: "response.failed",
+        }),
+    ],
+    [
+      "a ChatGPT account's 400",
+      "chatgpt-account",
+      refused({ error: openAIError }),
+    ],
+  ] as const)(
+    "sends the request again without it: %s",
+    async (name, type, reply) => {
+      const { sent, status, text } = await send(type, [reply], {
+        sessionId: name,
+      });
+
+      expect(status).toBe(200);
+      expect(text).toBe(await answered().text());
+      expect(sent.map(({ input }) => input)).toEqual([history, historyWithout]);
+      // Nothing else about the request differs, the model included.
+      expect({ ...sent[1], input: [] }).toEqual({ ...sent[0], input: [] });
+    },
+  );
+
+  it("passes on a second refusal", async () => {
+    const reply = refused({ error: openAIError });
+    const { sent, status } = await send("openai", [reply, reply, reply], {
+      sessionId: "ses_twice",
+    });
+
+    expect(status).toBe(400);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("leaves out what was refused, and only that, for the rest of the session", async () => {
+    const inputs = [history, [...history, newReasoning, call, result]];
+    const { sent } = await send("openai", [refused({ error: openAIError })], {
+      inputs,
+      sessionId: "ses_refused",
+    });
+    const other = await send("openai", [], { inputs, sessionId: "ses_other" });
+
+    expect(sent.map(({ input }) => input)).toEqual([
+      history,
+      historyWithout,
+      [...historyWithout, newReasoning, callFields, result],
+    ]);
+    expect(other.sentText).toEqual(inputs.map(requestText));
+  });
+
+  it.each([
+    [
+      "another 400",
+      refused({
+        error: {
+          code: "invalid_request_error",
+          message: "Unknown parameter: 'input[0].encrypted_content'.",
+        },
+      }),
+    ],
+    [
+      "the same words with another status",
+      refused({ error: openAIError }, 500),
+    ],
+    [
+      "an ordinary error event",
+      () =>
+        events(created, {
+          error: { code: "server_error", message: "Try again" },
+          type: "error",
+        }),
+    ],
+    [
+      "a refusal once output has begun",
+      () =>
+        events(
+          created,
+          { type: "response.output_text.delta" },
+          {
+            error: openAIError,
+            type: "error",
+          },
+        ),
+    ],
+    [
+      "a failed response whose instructions quote the refusal",
+      () =>
+        events(created, {
+          response: {
+            error: { code: "server_error", message: "Try again" },
+            instructions: JSON.stringify(openAIError),
+          },
+          type: "response.failed",
+        }),
+    ],
+  ])("passes %s through unsent again", async (name, reply) => {
+    const { sent, status, text } = await send("openai", [reply], {
+      sessionId: name,
+    });
+
+    expect(sent).toHaveLength(1);
+    expect(status).toBe(reply().status);
+    expect(text).toBe(await reply().text());
+  });
+
+  it("passes a refusal on when the request carries no reasoning to drop", async () => {
+    const { sent, status } = await send(
+      "openai",
+      [refused({ error: openAIError })],
+      { inputs: [[question]], sessionId: "ses_no_reasoning" },
+    );
+
+    expect(status).toBe(400);
+    expect(sent).toHaveLength(1);
+  });
+});

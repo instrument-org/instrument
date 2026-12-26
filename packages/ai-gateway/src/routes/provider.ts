@@ -26,6 +26,7 @@ import {
   isStaleThinkingRefusal,
 } from "../lib/providers/anthropic-stale-thinking";
 import { apiURL } from "../lib/providers/api-url";
+import { withoutEncryptedReasoning } from "../lib/providers/encrypted-reasoning";
 import {
   guardResponsesStream,
   type StreamEndedEarly,
@@ -49,6 +50,7 @@ import { type AIGatewayEnv } from "../types";
 export const providerApp = new Hono<AIGatewayEnv>();
 
 const zstdCompress = promisify(zlib.zstdCompress);
+const zstdDecompress = promisify(zlib.zstdDecompress);
 
 providerApp.all("/:providerConfigId/*", async (context) => {
   const { providerConfigId } = context.req.param();
@@ -135,15 +137,15 @@ providerApp.all("/:providerConfigId/*", async (context) => {
       headers.set("session-id", sessionId);
     }
     const upstream = await guardResponsesStream({
+      ...(await responsesSends(targetUrl, {
+        body,
+        compressed,
+        config,
+        context,
+        headers,
+        sessionId: turnSessionId ?? sessionId,
+      })),
       onEndedEarly: reportEndedEarly,
-      send: sendingAgainOnRefusedKey(
-        sendHeldBody(targetUrl, {
-          body,
-          headers,
-          signal: context.req.raw.signal,
-        }),
-        { config, context, headers },
-      ),
       signal: context.req.raw.signal,
     });
     const answered = await withoutRetryOnSpentLimit(upstream);
@@ -182,15 +184,15 @@ providerApp.all("/:providerConfigId/*", async (context) => {
     // Held so it can be sent again; a Responses request is JSON.
     response = isResponsesRequest
       ? await guardResponsesStream({
+          ...(await responsesSends(targetUrl, {
+            body: await holdBody(context.req.raw.body),
+            compressed: false,
+            config,
+            context,
+            headers,
+            sessionId: turnSessionId ?? sessionId,
+          })),
           onEndedEarly: reportEndedEarly,
-          send: sendingAgainOnRefusedKey(
-            sendHeldBody(targetUrl, {
-              body: await holdBody(context.req.raw.body),
-              headers,
-              signal: context.req.raw.signal,
-            }),
-            { config, context, headers },
-          ),
           signal: context.req.raw.signal,
         })
       : config.type === "anthropic" &&
@@ -249,15 +251,102 @@ async function chatGPTAccountBody(
   });
   const text = JSON.stringify(body);
   try {
-    const bytes = await zstdCompress(text);
-    return {
-      body: { chunks: [bytes], length: bytes.byteLength },
-      compressed: true,
-      streamed,
-    };
+    return { body: await compressedBody(text), compressed: true, streamed };
   } catch {
     return { body: bodyOfText(text), compressed: false, streamed };
   }
+}
+
+async function compressedBody(text: string): Promise<HeldBody> {
+  const bytes = await zstdCompress(text);
+  return { chunks: [bytes], length: bytes.byteLength };
+}
+
+/**
+ * The encrypted reasoning each session has had refused since the app started,
+ * by digest.
+ */
+const unreadableReasoning = new Map<string, ReadonlySet<string>>();
+
+/**
+ * The send of a Responses request, and what takes the encrypted reasoning out
+ * of it for a provider that refused it (`namesUnreadableReasoning`). Without
+ * that, a chat whose account or key was replaced would be refused on every
+ * turn from then on.
+ *
+ * The refused items stay in the chat, so a session's later requests leave
+ * them out from the start. Only those: the provider can read what the model
+ * reasons after a refusal, and a turn loses its plan without it. All of a
+ * refused request's reasoning counts as refused, since the refusal names one
+ * item at most. A session never refused has its body sent on unread.
+ */
+async function responsesSends(
+  url: URL,
+  {
+    body,
+    compressed,
+    config,
+    context,
+    headers,
+    sessionId,
+  }: {
+    body: HeldBody;
+    compressed: boolean;
+    config: AIGatewayProviderConfig.Type;
+    context: Context<AIGatewayEnv>;
+    headers: Headers;
+    sessionId: null | string;
+  },
+): Promise<{
+  dropEncryptedReasoning: () => Promise<boolean>;
+  send: () => Promise<Response>;
+}> {
+  let held = body;
+  const drop = async (unreadable?: ReadonlySet<string>) => {
+    const bytes = Buffer.concat(held.chunks);
+    const without = withoutEncryptedReasoning(
+      (compressed ? await zstdDecompress(bytes) : bytes).toString("utf8"),
+      unreadable,
+    );
+    if (!without) {
+      return [];
+    }
+    held = compressed
+      ? await compressedBody(without.text)
+      : bodyOfText(without.text);
+    return without.dropped;
+  };
+  const refused = sessionId && unreadableReasoning.get(sessionId);
+  if (refused) {
+    await drop(refused);
+  }
+  return {
+    dropEncryptedReasoning: async () => {
+      const dropped = await drop();
+      if (dropped.length === 0) {
+        return false;
+      }
+      if (sessionId) {
+        unreadableReasoning.set(
+          sessionId,
+          new Set([...(unreadableReasoning.get(sessionId) ?? []), ...dropped]),
+        );
+      }
+      console.warn(
+        "[ai-gateway] The provider refused reasoning it could not read; sending again without it",
+      );
+      return true;
+    },
+    send: sendingAgainOnRefusedKey(
+      () =>
+        sendHeldBody(url, {
+          body: held,
+          headers,
+          signal: context.req.raw.signal,
+        })(),
+      { config, context, headers },
+    ),
+  };
 }
 
 /**

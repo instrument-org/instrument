@@ -1,7 +1,10 @@
 import { type Chat } from "./chats";
 
 /** A chat at work, as main reads it to hold the computer awake and to say which turns a crash of the host cut off. */
-export type ChatAtWork = Pick<Chat, "id" | "title">;
+export type ChatAtWork = Pick<Chat, "id" | "title"> & {
+  /** All that works in it has long been waiting for the internet to come back (`waitsLongOffline`). */
+  offline?: true;
+};
 
 /**
  * The chats at work (`Chat.working`), in the list's order, whatever their

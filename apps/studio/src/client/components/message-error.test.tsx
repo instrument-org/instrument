@@ -795,6 +795,8 @@ describe("MessageError", () => {
         provider: "openrouter",
       });
       expect(screen.getByText(/You’re offline/)).toBeTruthy();
+      // The running turn tries by itself, and wouldn't hear a press.
+      expect(screen.queryByRole("button", { name: "Try now" })).toBeNull();
     });
 
     it("gives way once a later attempt has said something", () => {

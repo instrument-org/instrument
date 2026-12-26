@@ -16,6 +16,7 @@ import { latestStepIn } from "./step-label";
 import { type LeftRunning } from "./left-running";
 import { type ChatId } from "../../schemas/chat-id";
 import { awakeMs } from "../awake-clock";
+import { waitsLongForConnection } from "../connection-wait";
 
 const RunningTaskSchema = z.object({
   /** What the task is doing this moment, in its agent's own label, when it gave one. */
@@ -56,6 +57,26 @@ export function isWorking(chatId: ChatId, sessionId?: StoreId.Session) {
         (sessionId === undefined || actor.sessionId === sessionId) &&
         actor.tags.includes("agent.alive"),
     )
+  );
+}
+
+/**
+ * Whether every agent at work in the chat has long been waiting for the
+ * internet to come back (`waitsLongForConnection`), so nothing in it moves.
+ */
+export function waitsLongOffline(chatId: ChatId): boolean {
+  const status = getChatAgentStatus({
+    id: chatId,
+    workspaceRef: getWorkspaceRef(),
+  });
+  const alive = status.isOk()
+    ? status.value.sessionActors.filter((actor) =>
+        actor.tags.includes("agent.alive"),
+      )
+    : [];
+  return (
+    alive.length > 0 &&
+    alive.every((actor) => waitsLongForConnection(actor.sessionId))
   );
 }
 

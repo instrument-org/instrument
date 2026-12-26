@@ -1,5 +1,6 @@
+import ms from "ms";
 import { noop } from "radashi";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type AnyActorRef,
   createActor,
@@ -10,9 +11,15 @@ import {
 } from "xstate";
 
 import { instrumentAgent } from "../agents/instrument";
+import { resetAwakeClock, startAwakeClock } from "../lib/awake-clock";
 import { ChatReads } from "../lib/chat-reads";
 import { ChatWrites } from "../lib/chat-writes";
+import { noteConnection, resetConnectionDrops } from "../lib/connection-drops";
 import { isToolPart } from "../lib/is-tool-part";
+import {
+  getWorkspaceConfig,
+  setWorkspaceConfig,
+} from "../lib/workspace-config";
 import { type SessionMessage } from "../schemas/session/message";
 import { type SessionMessagePart } from "../schemas/session/message-part";
 import { StoreId } from "../schemas/store-id";
@@ -629,6 +636,199 @@ describe("agentMachine", () => {
     await waitFor(actor, (state) => state.matches("Done"));
 
     expect(requests).toBe(6);
+  });
+
+  describe("with no answer from the provider", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      noteConnection(true);
+      resetConnectionDrops();
+      resetAwakeClock();
+      vi.useRealTimers();
+    });
+
+    type StoredError = NonNullable<
+      SessionMessage.Assistant["metadata"]["error"]
+    >;
+
+    /** As the gateway relays a connection that never opened. */
+    const unreachable: StoredError = {
+      classification: "transient",
+      kind: "api-call",
+      message: "fetch failed",
+      name: "AI_APICallError",
+      statusCode: 500,
+      url: "https://example.com",
+    };
+
+    /** A turn whose requests end as `answer` says, by how many it has made: an error, or a reply. */
+    function turn(
+      answer: (request: number) => Promise<StoredError | undefined>,
+      provider = model.params.provider,
+    ) {
+      const runSessionId = StoreId.newSessionId();
+      const run = { requests: 0 };
+      const actor = createActor(
+        agentMachine.provide({
+          actors: {
+            llmRequestLogic: fromPromise(async () => {
+              run.requests += 1;
+              const error = await answer(run.requests);
+              const base = createAssistantMessage(
+                StoreId.newMessageId(),
+                runSessionId,
+              );
+              const message: SessionMessage.Assistant = {
+                ...base,
+                metadata: {
+                  ...base.metadata,
+                  aiGatewayModel: {
+                    ...model,
+                    params: { ...model.params, provider },
+                  },
+                  error,
+                },
+              };
+              return { message, parts: noParts };
+            }),
+            endTurn: fromPromise(() => Promise.resolve()),
+            onFinish: fromPromise(() => Promise.resolve()),
+            onStart: fromPromise(() => Promise.resolve()),
+            shouldContinue: fromPromise(
+              (): Promise<ShouldContinueResult> =>
+                Promise.resolve({
+                  continue: false,
+                  outputLimitContinuations: 0,
+                }),
+            ),
+            finalizeDanglingToolCalls: fromPromise(() => Promise.resolve()),
+          },
+        }),
+        {
+          input: createAgentInput({
+            parentMessageId: StoreId.newMessageId(),
+            sessionId: runSessionId,
+          }),
+        },
+      );
+      actor.start();
+      return { actor, run };
+    }
+
+    const failing = (error: StoredError) => () => Promise.resolve(error);
+
+    it.each([
+      { error: unreachable, heardAt: 4, provider: undefined },
+      // Claude Code's own retries spent, which ends the turn online.
+      {
+        error: { ...unreachable, message: "API Error", statusCode: 502 },
+        heardAt: 1,
+        provider: "claude-account" as const,
+      },
+    ])(
+      "waits out a lost connection past the retry budget, then has all of it ($provider)",
+      async ({ error, heardAt, provider }) => {
+        const failsUntil = { request: Infinity };
+        const { actor, run } = turn((request) => {
+          // The app hears of a drop some tries into it.
+          if (request === heardAt) {
+            noteConnection(false);
+          }
+          return Promise.resolve(
+            request < failsUntil.request ? error : undefined,
+          );
+        }, provider);
+
+        await vi.advanceTimersByTimeAsync(ms("1 hour"));
+        expect(actor.getSnapshot().matches("WaitingForConnection")).toBe(true);
+        // Tried now and then all the same, at least every 8 minutes.
+        expect(run.requests - heardAt).toBe(11);
+
+        failsUntil.request = run.requests + (provider ? 1 : 6);
+        noteConnection(true);
+        await vi.advanceTimersByTimeAsync(ms("1 minute"));
+        expect(actor.getSnapshot().matches("Done")).toBe(true);
+        expect(run.requests).toBe(failsUntil.request);
+      },
+    );
+
+    it("goes on when a provider answers a computer that reads as offline", async () => {
+      noteConnection(false);
+      const { actor, run } = turn((request) =>
+        Promise.resolve(request === 1 ? unreachable : undefined),
+      );
+      await vi.advanceTimersByTimeAsync(ms("30 seconds"));
+      expect(actor.getSnapshot().matches("Done")).toBe(true);
+      expect(run.requests).toBe(2);
+    });
+
+    it("ends at once when stopped while it waits", async () => {
+      noteConnection(false);
+      const { actor, run } = turn(failing(unreachable));
+      await vi.advanceTimersByTimeAsync(ms("10 seconds"));
+      actor.send({ type: "stop" });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(actor.getSnapshot().matches("Done")).toBe(true);
+
+      noteConnection(true);
+      await vi.advanceTimersByTimeAsync(ms("1 minute"));
+      expect(run.requests).toBe(1);
+    });
+
+    it("ends on the error once it has waited six hours", async () => {
+      noteConnection(false);
+      const { actor } = turn(failing(unreachable));
+      await vi.advanceTimersByTimeAsync(ms("5.5 hours"));
+      expect(actor.getSnapshot().matches("Done")).toBe(false);
+      await vi.advanceTimersByTimeAsync(ms("1 hour"));
+      expect(actor.getSnapshot().matches("Done")).toBe(true);
+    });
+
+    it("spends its tries on a service that is down, and on a local model whatever the connection", async () => {
+      const down = turn(failing(unreachable));
+      await vi.advanceTimersByTimeAsync(ms("1 minute"));
+      expect(down.actor.getSnapshot().matches("Done")).toBe(true);
+      expect(down.run.requests).toBe(6);
+
+      const config = getWorkspaceConfig();
+      setWorkspaceConfig({
+        ...config,
+        getAIProviderConfigs: () =>
+          config.getAIProviderConfigs().map((connection) => ({
+            ...connection,
+            baseURL: "http://localhost:11434/v1",
+          })),
+      });
+      try {
+        noteConnection(false);
+        const local = turn(failing(unreachable));
+        await vi.advanceTimersByTimeAsync(ms("1 minute"));
+        expect(local.actor.getSnapshot().matches("Done")).toBe(true);
+        expect(local.run.requests).toBe(6);
+      } finally {
+        setWorkspaceConfig(config);
+      }
+    });
+
+    it("spends no try on a request the computer slept through", async () => {
+      startAwakeClock();
+      const { actor, run } = turn((request) => {
+        if (request <= 3) {
+          vi.setSystemTime(Date.now() + ms("15 minutes"));
+        }
+        return Promise.resolve(unreachable);
+      });
+      // The last sleep's end, and the moments after it, spend none either.
+      await vi.advanceTimersByTimeAsync(ms("20 seconds"));
+      expect(run.requests).toBeGreaterThan(6);
+      expect(actor.getSnapshot().matches("Done")).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(ms("2 minutes"));
+      expect(actor.getSnapshot().matches("Done")).toBe(true);
+    });
   });
 
   // The retry after a refusal for size is the one that rolls the window over;

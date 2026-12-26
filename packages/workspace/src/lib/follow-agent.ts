@@ -9,6 +9,7 @@ import {
   followChatFacts,
 } from "./agent-facts";
 import { type AgentNews, onAgentNews } from "./agent-news";
+import { onConnectionWaitChange } from "./connection-wait";
 import { tellDraftsWritten } from "./drafts/under-way";
 import { onRunsUnderWayChange } from "./schedule/runs-under-way";
 import { onTabActsChange } from "./tab-activity";
@@ -50,6 +51,7 @@ export function followAgent(signal: AbortSignal | undefined) {
     }),
     onTabActsChange(moved),
     onRunsUnderWayChange(moved),
+    onConnectionWaitChange(moved),
     publisher.subscribe("record.changed", ({ kind }) => {
       if (kind === "agent") {
         moved();

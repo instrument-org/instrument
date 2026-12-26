@@ -1,3 +1,4 @@
+import ms from "ms";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -12,7 +13,9 @@ import { removeChatsDir } from "../../test/helpers/remove-chats-dir";
 import { withTestRecords } from "../../test/helpers/with-test-records";
 import { forgetChatFolders } from "../record-folders";
 import { getWorkspaceConfig, setWorkspaceConfig } from "../workspace-config";
-import { chatActivity } from "./activity";
+import { noteConnection, resetConnectionDrops } from "../connection-drops";
+import { startConnectionWait } from "../connection-wait";
+import { chatActivity, waitsLongOffline } from "./activity";
 
 const atWork = vi.hoisted(() => new Set<string>());
 
@@ -75,4 +78,32 @@ it("lists the tasks at work oldest first, whichever of them wrote last", async (
 
   const { running } = await chatActivity(chatId);
   expect(running.map((task) => task.title)).toEqual(["First", "Second"]);
+});
+
+it("reads as long offline only once every agent at work has waited for the connection a while", async () => {
+  const chatId = await chatFor(StoreId.newSessionId());
+  const [waiting, building] = [StoreId.newSessionId(), StoreId.newSessionId()];
+  vi.useFakeTimers();
+  try {
+    noteConnection(false);
+    startConnectionWait(waiting);
+    atWork.add(waiting);
+    atWork.add(building);
+    vi.advanceTimersByTime(ms("4 minutes"));
+    atWork.delete(building);
+    expect(waitsLongOffline(chatId)).toBe(false);
+
+    vi.advanceTimersByTime(ms("1 minute"));
+    expect(waitsLongOffline(chatId)).toBe(true);
+    // Another of its agents works on with no internet.
+    atWork.add(building);
+    expect(waitsLongOffline(chatId)).toBe(false);
+
+    atWork.delete(building);
+    noteConnection(true);
+    expect(waitsLongOffline(chatId)).toBe(false);
+  } finally {
+    resetConnectionDrops();
+    vi.useRealTimers();
+  }
 });

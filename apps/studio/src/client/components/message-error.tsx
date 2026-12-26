@@ -215,10 +215,12 @@ export function MessageError({
     return (
       <OnlineRetryNotice
         onTryNow={
-          onRunAgain &&
-          (() => {
-            onRunAgain({ ifIdle: true });
-          })
+          // A turn still running tries by itself.
+          onRunAgain && !isAgentRunning
+            ? () => {
+                onRunAgain({ ifIdle: true });
+              }
+            : undefined
         }
         retry={onlineRetry}
       />

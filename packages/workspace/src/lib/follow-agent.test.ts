@@ -1,3 +1,4 @@
+import ms from "ms";
 import path from "node:path";
 import { afterEach, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 
@@ -15,6 +16,8 @@ import { recordAsk } from "./chat/asks";
 import { sessionOfChat } from "./record-folders";
 import { ChatReads } from "./chat-reads";
 import { ChatWrites } from "./chat-writes";
+import { noteConnection, resetConnectionDrops } from "./connection-drops";
+import { startConnectionWait } from "./connection-wait";
 import {
   draftsUnderWayIn,
   forgetDraft,
@@ -178,6 +181,36 @@ it("opens with the facts whole, and sends them again as they differ", async () =
   tellApp({ chatId, ended: "waiting", type: "scheduledRunEnded" });
   await expect.poll(() => main.news().at(-1)?.type).toBe("scheduledRunEnded");
   expect(main.facts()).toHaveLength(sent);
+});
+
+it("says a chat at work is long offline, and back, with nothing else moving", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    resetConnectionDrops();
+    vi.useRealTimers();
+  });
+  const sessionId = StoreId.newSessionId();
+  const chatId = await chatFor(sessionId);
+  await said(sessionId, "user", "Compare the ferry times.");
+  alive.add(sessionId);
+  const main = await listen();
+  const offline = () => {
+    const chats = main.facts().at(-1)?.atWork.chats;
+    return chats === undefined || chats === "not read"
+      ? chats
+      : chats.map((chat) => [chat.id, chat.offline]);
+  };
+  await expect.poll(offline).toEqual([[chatId, undefined]]);
+
+  noteConnection(false);
+  startConnectionWait(sessionId);
+  vi.setSystemTime(Date.now() + ms("5 minutes"));
+  // Its next try, which failed as the first did.
+  startConnectionWait(sessionId);
+  await expect.poll(offline).toEqual([[chatId, true]]);
+
+  noteConnection(true);
+  await expect.poll(offline).toEqual([[chatId, undefined]]);
 });
 
 it("keeps every piece of news for a reader that falls behind, in order", async () => {

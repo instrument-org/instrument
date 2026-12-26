@@ -19,8 +19,9 @@ import ms from "ms";
 // address, and nothing announces one, so it is asked again on this timer too.
 // It can also keep saying there is no connection after one came up (an app
 // opened at login, before the network), so while it says that the platform
-// API is asked on this timer as well.
-const ONLINE_CHECK_INTERVAL = ms("30 seconds");
+// API is asked on this timer as well. Shorter than the tries a chat's request
+// gets last, so the workspace hears of a drop before a turn gives up on it.
+const ONLINE_CHECK_INTERVAL = ms("15 seconds");
 
 /**
  * The one status the window's corner shows. Offline takes the OS reporting no

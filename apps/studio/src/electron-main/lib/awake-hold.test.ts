@@ -58,3 +58,17 @@ it("holds the system awake, and not its screen, while a chat works or a schedule
   });
   expect(held.size).toBe(0);
 });
+
+it("lets go of a chat long offline, its scheduled run included, until it is back", () => {
+  const { atWork, schedules } = facts(["news"], ["news"]);
+  awakeHoldReader.facts?.({
+    atWork: {
+      ...atWork,
+      chats: atWork.chats.map((chat) => ({ ...chat, offline: true })),
+    },
+    schedules,
+  });
+  expect(held.size).toBe(0);
+  expect(hears(["news"], ["news"])).toHaveLength(1);
+  expect(hears([])).toEqual([]);
+});

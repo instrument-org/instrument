@@ -1,4 +1,5 @@
 import { type BrowserTargetId } from "../types";
+import { waitsLongOffline } from "./chat/activity";
 import { type ChatAtWork, chatsAtWorkOf } from "./chat/chats-at-work";
 import { pagesWorkedIn } from "./chat/driven-tabs";
 import { liveChatListAsRead } from "./chat/live-chat-list";
@@ -43,7 +44,15 @@ export const CHATS_NOT_READ: ChatFacts = { any: "not read", chats: "not read" };
 /** The facts as they stand now, with `read` of the chats: everything else is in memory. */
 export function agentFacts(read: ChatFacts): AgentFacts {
   return {
-    atWork: { chats: read.chats, pages: pagesWorkedIn() },
+    atWork: {
+      chats:
+        read.chats === "not read"
+          ? "not read"
+          : read.chats.map((chat) =>
+              waitsLongOffline(chat.id) ? { ...chat, offline: true } : chat,
+            ),
+      pages: pagesWorkedIn(),
+    },
     schedules: { any: read.any, underWay: runsUnderWay() },
   };
 }

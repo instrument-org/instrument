@@ -15,7 +15,26 @@ import {
   syncedFileName,
   syncedLine,
 } from "../../lib/synced-store/synced-record";
+import { type KeptDeletions } from "../../lib/record-folders";
 import { type ChatId } from "../../schemas/chat-id";
+import { type StoreId } from "../../schemas/store-id";
+
+/** Answers kept for the next launch, as `workspace.db` keeps them, in `rows` by session. */
+export function keptInMemory() {
+  const rows = new Map<
+    StoreId.Session,
+    { deletedAt: null | number; stamp: string }
+  >();
+  const kept: KeptDeletions = {
+    keep: (judged) => {
+      for (const { session, ...row } of judged) {
+        rows.set(session, row);
+      }
+    },
+    read: (session) => rows.get(session),
+  };
+  return { kept, rows };
+}
 
 /** The chat in a record folder, and what a computer that has all of it has read of its own session. */
 export async function readWhole(dir: string) {

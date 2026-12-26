@@ -9,7 +9,7 @@ import { AbsolutePathSchema, WorkspaceDirSchema } from "../schemas/paths";
 import { StoreId } from "../schemas/store-id";
 import { type ChatId, ChatIdSchema } from "../schemas/chat-id";
 import { WINDOW_ID } from "../schemas/window-id";
-import { markChat, purgeChat } from "../test/helpers/chat-marks";
+import { keptInMemory, markChat, purgeChat } from "../test/helpers/chat-marks";
 import { TypedError } from "./errors";
 import { chatFolderName } from "./chat-folder-name";
 import { chatSessions, chatTitle, getChatInfos } from "./chat-info";
@@ -34,13 +34,14 @@ import {
   chatSessionIn,
   chatIdTaken,
   chatOfSession,
+  chatsFoundDeleted,
   chatsToJudgeAgain,
   deletedChats,
   forgetChat,
   forgetChatFolders,
   isChatDeleted,
   judgeChatAgain,
-  type KeptDeletions,
+  keepFoundDeleted,
   loadChatIndex,
   placeChat,
   readPurgesAgain,
@@ -551,17 +552,16 @@ describe("a deleted chat", () => {
 
   it("is judged from its files again only once they or its purges change", async () => {
     const { dir, kept } = await oneOfTwoDeleted();
-    const rows = new Map<string, { deletedAt: null | number; stamp: string }>();
-    const keeps = {
-      keep: (judged: Parameters<KeptDeletions["keep"]>[0]) => {
-        for (const { session, ...row } of judged) {
-          rows.set(session, row);
-        }
-      },
-      read: (session: StoreId.Session) => rows.get(session),
-    };
+    const { kept: keeps, rows } = keptInMemory();
     await loadChatIndex(undefined, { kept: keeps });
     expect(deletedChats()).toEqual([DELETED]);
+
+    // One found deleted is found so again until its delete is finished.
+    await loadChatIndex(undefined, { kept: keeps });
+    expect(chatsFoundDeleted()).toEqual([DELETED]);
+    keepFoundDeleted();
+    await loadChatIndex(undefined, { kept: keeps });
+    expect(chatsFoundDeleted()).toEqual([]);
 
     // The kept answers turned round, so an answer read from them shows.
     for (const [session, row] of rows) {

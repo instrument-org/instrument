@@ -106,6 +106,11 @@ interface Reading {
 }
 
 const context = new AsyncLocalStorage<{
+  /**
+   * The lines queued for a file this write has just opened, which are refused
+   * if the chat cannot be read again to give them their places in it.
+   */
+  opened?: ((queued: QueuedLine) => boolean) | undefined;
   reading?: Reading;
   run: Run;
 }>();
@@ -163,6 +168,13 @@ function currentRun(): Run {
     throw new Error("Chat records were used outside a run");
   }
   return run;
+}
+
+function openedNow(opened: ((queued: QueuedLine) => boolean) | undefined) {
+  const store = context.getStore();
+  if (store) {
+    store.opened = opened;
+  }
 }
 
 function openingsOf({ openings }: Run, session: string) {
@@ -305,7 +317,15 @@ beforeEach(async () => {
   vi.spyOn(fs, "readFile").mockImplementation(async (...args) => {
     await pause();
     if (String(args[0]).endsWith(".jsonl")) {
-      failIf(String(args[0]), "read again");
+      try {
+        failIf(String(args[0]), "read again");
+      } catch (error) {
+        const store = context.getStore();
+        if (store?.opened) {
+          fail(store.run, store.opened);
+        }
+        throw error;
+      }
     }
     return readFile(...args);
   });
@@ -346,6 +366,7 @@ beforeEach(async () => {
           queued.line.startsWith('{"t":"session"') &&
           !written.includes(queued.line),
       );
+      openedNow(ofLog);
       return writer;
     } catch (error) {
       fail(run, ofLog);
@@ -354,10 +375,14 @@ beforeEach(async () => {
   });
   vi.mocked(openLogs.openSettingsFile).mockImplementation(async (...args) => {
     const run = currentRun();
+    const ofSettings = ({ file }: QueuedLine) =>
+      parseRecordFileName(file)?.kind === "settings";
     try {
-      return await actual.openSettingsFile(...args);
+      const writer = await actual.openSettingsFile(...args);
+      openedNow(ofSettings);
+      return writer;
     } catch (error) {
-      fail(run, ({ file }) => parseRecordFileName(file)?.kind === "settings");
+      fail(run, ofSettings);
       throw error;
     }
   });
@@ -375,6 +400,7 @@ beforeEach(async () => {
     async function (this: RecordWriter, lines) {
       const run = currentRun();
       const written = new Set(lines.map(({ line }) => line));
+      openedNow(undefined);
       try {
         await appendLines.call(this, lines);
       } catch (error) {

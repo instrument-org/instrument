@@ -1284,4 +1284,35 @@ describe("a file that is not as the chat was folded from", () => {
     expect((await service.read(CHAT)).chat).toEqual(await onDisk());
     release();
   });
+
+  it("refuses a setting whose file has more in it than the chat could be folded again from", async () => {
+    const { service } = records;
+    const file = path.join(records.dirOf(CHAT), settingsFileName(DEVICE_A));
+    const titled = (text: string) =>
+      service.setting(CHAT, SESSION, {
+        field: "title",
+        value: { auto: false, text },
+      });
+    await titled("First");
+    const kept = await fs.readFile(file);
+    await service.close(CHAT);
+    await fs.rm(file);
+    const release = await service.open(CHAT);
+    await fs.writeFile(file, kept);
+    let reads = 0;
+    vi.spyOn(fs, "readFile").mockImplementation((...args) =>
+      // Read once to open it, and again to fold the chat.
+      String(args[0]) === file && ++reads === 2
+        ? Promise.reject(new Error("Not permitted"))
+        : readFile(...args),
+    );
+
+    await expect(titled("Second")).rejects.toThrow("Not permitted");
+    expect(sessionOf(await read()).title).toBe("First");
+
+    await titled("Third");
+    expect(sessionOf(await read()).title).toBe("Third");
+    expect((await service.read(CHAT)).chat).toEqual(await onDisk());
+    release();
+  });
 });

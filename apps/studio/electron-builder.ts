@@ -131,6 +131,9 @@ const config: Configuration = {
     // one HiDPI TIFF; the window takes the 1x image's size. Drawn by
     // `scripts/generate-dmg-background.ts` around these positions.
     background: "background.png",
+    // LZFSE: smaller than the default zlib and as quick to read. LZMA is a
+    // fifth smaller again, but copying the app out of it takes a minute.
+    format: "ULFO",
     contents: [
       { ...DMG_LAYOUT.appIcon, type: "file" },
       { ...DMG_LAYOUT.applicationsIcon, path: "/Applications", type: "link" },

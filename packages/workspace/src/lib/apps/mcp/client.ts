@@ -17,6 +17,7 @@ import {
 import { type Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import {
   ErrorCode,
+  ListToolsResultSchema,
   McpError,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
@@ -368,7 +369,12 @@ async function everyTool(client: Client): Promise<Tool[]> {
   const tools: Tool[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < TOOL_PAGES_MAX; page++) {
-    const result = await client.listTools(cursor ? { cursor } : {});
+    // A plain request, since the SDK's `listTools` compiles every tool's output
+    // schema, blocking the thread, for a check only its own `callTool` makes.
+    const result = await client.request(
+      { method: "tools/list", params: cursor ? { cursor } : {} },
+      ListToolsResultSchema,
+    );
     tools.push(...result.tools);
     cursor = result.nextCursor;
     if (!cursor) {

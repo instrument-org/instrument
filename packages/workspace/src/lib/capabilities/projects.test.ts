@@ -360,12 +360,13 @@ EOF`;
       instructions: "Run the tests before every commit.",
     });
     expect(fs.readdirSync(outside)).toEqual(["AGENTS.md"]);
-    const { created: _created, ...record } =
-      projectRecords(await projectsStore()).get(site?.id ?? "") ?? {};
-    expect(record).toEqual({
+    // Its hints also have a shown path where the temp folder is in the home folder.
+    const record = projectRecords(await projectsStore()).get(site?.id ?? "");
+    expect(record).toMatchObject({
       hints: { folderName: path.basename(outside) },
       name: "Site",
     });
+    expect(record).not.toHaveProperty("home");
   });
 
   it.skipIf(process.platform === "win32")(

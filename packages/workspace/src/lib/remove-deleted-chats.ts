@@ -29,6 +29,7 @@ import {
 } from "./remove-chat-folders";
 import { isUndoOffered } from "./undo-offers";
 import { getWorkspaceConfig } from "./workspace-config";
+import { forgetDeletedRows } from "./workspace-db";
 
 /**
  * Removes deleted chats for good, and goes on until it has: tried again
@@ -91,6 +92,9 @@ export function removeForGood(name: string): void {
       // Asked for as it was being kept, which its Undo going changes.
       if (removal.isAskedAgain) {
         removeForGood(name);
+      }
+      if (owed.size === 0) {
+        forgetDeletedRows();
       }
       return;
     }

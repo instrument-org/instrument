@@ -44,17 +44,20 @@ it("says nothing unless the person's stop holds", () => {
   expect(text(undefined)).toBe("");
 });
 
-it("drops the link while asking for feedback is off", () => {
+it("asks nothing while asking for feedback is off", () => {
   expect(text({})).toBe("You stopped Instrument.");
+  expect(screen.queryAllByRole("button")).toEqual([]);
 });
 
-it("opens Send feedback from its link", () => {
+it.each([
+  ["Too slow", "slow"],
+  ["Wrong direction", "bad"],
+  ["Something else", "other"],
+])("opens Send feedback from %s with the topic %s", (name, tag) => {
   const onSendFeedback = vi.fn();
-  expect(text({ onSendFeedback })).toBe(
-    "You stopped Instrument. If it wasn’t working as expected, please send feedback.",
-  );
-  fireEvent.click(screen.getByRole("button", { name: "send feedback" }));
-  expect(onSendFeedback).toHaveBeenCalledOnce();
+  text({ onSendFeedback });
+  fireEvent.click(screen.getByRole("button", { name }));
+  expect(onSendFeedback.mock.calls).toEqual([[tag]]);
 });
 
 it("hands the grid the chat and the file the stopped turn wrote", () => {

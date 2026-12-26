@@ -69,12 +69,8 @@ interface QueuedLine {
    * hear of it, when a read may still have it or not.
    */
   stands: "failed" | "failing" | "queued";
-  /** Whether its file has been asked to take it, and will say how that went. */
-  isAppending?: true;
   /** Which opening of its session's log it was queued for, counted from 1. */
   opening?: number;
-  /** What was asked for that it is of. */
-  write?: symbol;
 }
 
 /** One process's records of the chat, over a folder of its own. */
@@ -112,7 +108,6 @@ interface Reading {
 const context = new AsyncLocalStorage<{
   reading?: Reading;
   run: Run;
-  write?: symbol;
 }>();
 const counts = {
   crashes: 0,
@@ -189,17 +184,6 @@ function fail(run: Run, which: (queued: QueuedLine) => boolean): void {
         queued.stands = "failed";
       });
     }
-  }
-}
-
-/** Marks what the write under way queued and no file was asked to take, for one that failed. */
-function failWrite(): void {
-  const store = context.getStore();
-  if (store?.write) {
-    fail(
-      store.run,
-      ({ isAppending, write }) => write === store.write && !isAppending,
-    );
   }
 }
 
@@ -391,11 +375,6 @@ beforeEach(async () => {
     async function (this: RecordWriter, lines) {
       const run = currentRun();
       const written = new Set(lines.map(({ line }) => line));
-      for (const queued of run.lines.values()) {
-        if (written.has(queued.line)) {
-          queued.isAppending = true;
-        }
-      }
       try {
         await appendLines.call(this, lines);
       } catch (error) {
@@ -447,7 +426,6 @@ beforeEach(async () => {
         Object.assign(known, { file, line });
       } else {
         counts.lines += 1;
-        const write = context.getStore()?.write;
         const parsed = parseRecordFileName(file);
         lines.set(body, {
           file,
@@ -456,7 +434,6 @@ beforeEach(async () => {
           ...(parsed?.kind === "log" && {
             opening: openingsOf(run, parsed.session).asked,
           }),
-          ...(write && { write }),
         });
       }
       return record;
@@ -501,7 +478,7 @@ function newRun(dir: string, device: DeviceId, from?: Run): Run {
       device,
       dirOf: () => dir,
       now: () => new Date(at(0).getTime() + ++clock),
-      onError: failWrite,
+      onError: noop,
       refoldRestMs: 0,
     }),
   };
@@ -580,10 +557,11 @@ async function checkAtRest(run: Run): Promise<void> {
       .map((line) => Number(/^\{"t":"\w+","seq":(\d+)/.exec(line)?.[1]));
     expect(given).toEqual([...new Set(given)].toSorted((a, b) => a - b));
     if (bytes.toString().startsWith('{"t":"session"') && given.length > 0) {
-      expect([name, readTo?.get(name)]).toEqual([
-        name,
-        bytes.lastIndexOf("\n") + 1,
-      ]);
+      // All but a line cut short and ended since, which has no record.
+      const unread = bytes
+        .subarray(readTo?.get(name) ?? 0, bytes.lastIndexOf("\n") + 1)
+        .toString();
+      expect([name, unread.split("\n").filter(isWhole)]).toEqual([name, []]);
     }
   }
 }
@@ -848,20 +826,15 @@ async function askForOne(
         : (own.at(-1) ?? random.pick(own));
   counts.writes += 1;
   try {
-    await context.run({ run, write: Symbol("write") }, async () => {
-      try {
-        await WRITES[random.pick(KINDS)]({
-          message,
-          n,
-          random,
-          service: run.service,
-          session,
-          written,
-        });
-      } catch (error) {
-        failWrite();
-        throw error;
-      }
+    await context.run({ run }, async () => {
+      await WRITES[random.pick(KINDS)]({
+        message,
+        n,
+        random,
+        service: run.service,
+        session,
+        written,
+      });
     });
   } catch (error) {
     if (

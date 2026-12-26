@@ -109,7 +109,7 @@ Which version of Instrument you have, updates, what it sends when something goes
 - **Open source** (`open-source`): View the source, and the licenses of what it ships with. On it: View source on GitHub (`view-source`), Third-party licenses (`third-party-licenses`).
 - **Diagnostic log** (`diagnostic-log`): A log on this computer to send with a problem report. On it: View log (`view-log`).
 - **Send error reports automatically** (`send-error-reports`): Send crash and error reports without asking. Chats never are.
-- **Ask for feedback** (`offer-feedback`): Instrument asks how a chat went, and offers to report a problem. You can change it.
+- **Ask for feedback** (`offer-feedback`): Instrument asks how it’s working for you, and offers to report a problem. You can change it.
 - **Help count active users** (`count-active-users`): A daily count of the copies of Instrument in use, without anything that identifies you.
 
 ### Labs (`labs`)

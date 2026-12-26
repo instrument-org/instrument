@@ -141,6 +141,7 @@ import { asksToMoveToApplications } from "./lib/move-to-applications";
 import { waitForAnswer } from "./lib/startup-stages";
 import { startAppCatalog } from "./lib/app-catalog";
 import { startModelSettings } from "./lib/model-settings";
+import { startFeedbackQuestion } from "./lib/feedback-question";
 import { startNotices } from "./lib/notices";
 import { sendPendingAutomatically } from "./lib/problem-reports";
 import { requestQuitApproval, withdrawQuitApproval } from "./lib/quit";
@@ -662,6 +663,7 @@ async function bootstrapPrimaryInstance() {
 
   // Notices from us for this build and account, for Help.
   startNotices();
+  startFeedbackQuestion();
 
   // The app directory as we serve it now, in place of the one built in.
   startAppCatalog();

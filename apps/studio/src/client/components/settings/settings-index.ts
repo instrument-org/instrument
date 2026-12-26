@@ -209,7 +209,7 @@ export const SETTINGS_INDEX = [
     title: "Send error reports automatically",
   },
   {
-    detail: `${APP_NAME} asks how a chat went, and offers to report a problem.`,
+    detail: `${APP_NAME} asks how it’s working for you, and offers to report a problem.`,
     id: "offer-feedback",
     tab: "About",
     title: "Ask for feedback",

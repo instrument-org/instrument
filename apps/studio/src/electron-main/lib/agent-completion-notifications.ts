@@ -297,6 +297,7 @@ export function showAgentCompletionTestNotification() {
 export function startAgentCompletionNotifications({
   canRevealChat,
   deviceId,
+  onFinished,
   revealChat,
   whenPhone,
   workspaceConfig,
@@ -306,6 +307,8 @@ export function startAgentCompletionNotifications({
   canRevealChat: () => boolean;
   /** This computer, which its notices to a phone are filed under. */
   deviceId: DeviceId;
+  /** Hears each chat that came to rest without anyone stopping it. */
+  onFinished: () => void;
   /**
    * What a click on a notification does. Supplied by the caller: which window
    * a chat is shown in is the app's business, and reaching the modules that
@@ -637,6 +640,9 @@ export function startAgentCompletionNotifications({
         for await (const event of chatSettles({
           maxBuffered: MAX_BUFFERED_COMPLETION_EVENTS,
         })) {
+          if (event.by === undefined) {
+            onFinished();
+          }
           await showNotification(event);
         }
       } catch (error) {

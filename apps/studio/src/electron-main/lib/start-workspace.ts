@@ -39,6 +39,7 @@ import {
   startAgentCompletionNotifications,
   unmarkTurnFromPhone,
 } from "./agent-completion-notifications";
+import { askOnceChatFinished } from "./feedback-question";
 import { timeBootStep, timeBootStepSync } from "./boot-timing";
 import { createWorkspaceActor } from "./create-workspace-actor";
 import { startDeviceStatus, whenPhoneUsesWorkspace } from "./device-status";
@@ -235,6 +236,7 @@ export function startWorkspace(): Promise<void> {
         // running; elsewhere no window means the app is quitting.
         canRevealChat: () => !quitsWithLastWindow() || getAppWindow() !== null,
         deviceId,
+        onFinished: askOnceChatFinished,
         revealChat,
         whenPhone: whenPhoneUsesWorkspace,
         workspaceConfig,

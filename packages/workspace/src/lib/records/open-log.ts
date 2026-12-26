@@ -100,6 +100,10 @@ export interface OpenLogOptions {
  *   carries on from, so carrying on after another device wrote takes a new
  *   log that says so; without it the fold reads the two devices' turns as
  *   written side by side, and flags the session as forked.
+ * - The device has read lines past the file's end under its name: a copy of
+ *   it holds what an older build wrote there, set aside. A line added here
+ *   would take a number one of those has, and be taken for read by whatever
+ *   had read the copy (a `delete`).
  *
  * Call it again once the fold has read another device's newer records of
  * the session, since the writer may then be for a new file.
@@ -150,7 +154,8 @@ export async function openLog({
   if (current.kind === "unrecognized") {
     return start(cursor ? { [newest.stem]: cursor.lastSeq } : {});
   }
-  if (readMoreThan(header, current.header)) {
+  const readTo = header.continues?.[newest.stem] ?? -1;
+  if (readMoreThan(header, current.header) || readTo > current.lastSeq) {
     return start({
       ...current.header.continues,
       [newest.stem]: current.lastSeq,

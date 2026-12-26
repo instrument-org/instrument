@@ -11,6 +11,7 @@ import { learnedIn } from "./memory/learned-in";
 import {
   listMemoriesAtHand,
   type Memory,
+  MEMORY_TEXT_MAX,
   memoryDigests,
   memoryDir,
 } from "./memory/store";
@@ -19,8 +20,6 @@ import { getWorkspaceConfig } from "./workspace-config";
 
 /** How many memories a whole note lists before the rest are counted. */
 const MEMORIES_IN_NOTE = 64;
-/** How much of a memory the note carries, which most fit whole. */
-const TEXT_IN_NOTE = 500;
 
 /**
  * Each memory the session's model was last told of, by name, with a digest of
@@ -188,10 +187,11 @@ async function noteRows(memories: Memory[]) {
       at: memory.at,
       ...(from ? { from } : {}),
       name: memory.name,
-      // On one line, as each memory is one row of the note's list.
+      // On one line, as each memory is one row of the note's list, and whole
+      // for any the app saved: only a longer file written by hand is cut.
       text: cutText(
         memory.text.replaceAll(/\s+/g, " ").trim(),
-        TEXT_IN_NOTE,
+        MEMORY_TEXT_MAX,
         `\`${MEMORY_COMMAND.name} show ${memory.name}\` has the rest`,
       ),
     };

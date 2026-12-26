@@ -19,42 +19,24 @@ import {
   tabPlaceText,
 } from "./agent-browser-follow-up";
 
-// Recorded from agent-browser 0.38.1 (`snapshot -i --delta`) against a local
+// Recorded from agent-browser 0.45.1 (`snapshot -i --delta`) against a local
 // fixture page.
 const FULL = [
   '- heading "Form" [level=1, ref=e1]',
   '- button "Add" [ref=e2]',
+  '- button "Remove me" [ref=e3]',
   '- link "Next page" [ref=e4]',
   '- checkbox "Agree" [checked=false, ref=e5]',
   "",
 ].join("\n");
 const UNCHANGED = "unchanged (revision 7)\n";
-const DELTA = `{
-  "baseRevision": 8,
-  "changes": [
-    {
-      "node": {
-        "name": "Confirm",
-        "role": "button"
-      },
-      "op": "add",
-      "ref": "@e50"
-    },
-    {
-      "op": "remove",
-      "ref": "@e8"
-    }
-  ],
-  "kind": "delta",
-  "revision": 9,
-  "treeChange": {
-    "deleteCount": 1,
-    "lines": [
-      "- button \\"Confirm\\" [ref=e50]"
-    ],
-    "startLine": 2
-  }
-}
+const DELTA = `delta r2→r3
+@@ line 3
+- - button "Remove me" [ref=e3]
++ - button "Confirm" [ref=e23]
+
++ @e23
+removed: @e3
 `;
 
 describe("pageEffect", () => {
@@ -659,56 +641,62 @@ describe("parseFollowUpSnapshot", () => {
 
   it("keeps a delta's tree lines and removed refs", () => {
     expect(parseFollowUpSnapshot(DELTA, "click")?.text).toMatchInlineSnapshot(`
-      "No longer on the page: @e8
-      - button "Confirm" [ref=e50]"
+      "No longer on the page: @e3
+      - button "Confirm" [ref=e23]"
     `);
   });
 
   it("tells a delta with a long changed region as the controls it changed", () => {
-    const long = JSON.stringify({
-      baseRevision: 3,
-      changes: [
-        { node: { name: "Save", role: "button" }, op: "add", ref: "@e90" },
-        { field: "name", op: "replace", ref: "@e4", value: "Page 2" },
-        { op: "remove", ref: "@e7" },
-      ],
-      kind: "delta",
-      revision: 4,
-      treeChange: {
-        deleteCount: 300,
-        lines: Array.from(
-          { length: 300 },
-          (_, index) => `- link "Row ${index}" [ref=e${index + 100}]`,
-        ),
-        startLine: 1,
-      },
-    });
+    // A change at each end of a page, which the CLI gives as all between them.
+    const long = [
+      "delta r3→r4",
+      "@@ line 2 (-300 lines)",
+      '+ - link "Page 2" [ref=e4]',
+      ...Array.from(
+        { length: 300 },
+        (_, index) => `+ - link "Row ${index}" [ref=e${index + 100}]`,
+      ),
+      '+   - button "Save [ref=e100]" [disabled, ref=e90]',
+      "",
+      "+ @e90",
+      "~ @e4 name: Page 2",
+      "removed: @e7",
+    ].join("\n");
     const parsed = parseFollowUpSnapshot(long, "click");
     expect(parsed).toMatchObject({ kind: "delta", summarized: true });
     expect(parsed?.text).toMatchInlineSnapshot(`
       "No longer on the page: @e7
-      - button "Save" [ref=e90]
-      - @e4 name is now "Page 2""
+      - @e4 name is now "Page 2"
+      - button "Save [ref=e100]" [disabled, ref=e90]"
     `);
     expect(parsed && pageAfterText(parsed)).toMatchInlineSnapshot(`
       "Page after \`click\` (\`agent-browser snapshot -i --delta\`, run for you): much of the page changed since its last snapshot, so below are only the controls added, removed or renamed. A control's state (checked, expanded, its value) is not compared here. Run \`agent-browser snapshot -i\` for the page as it is now, or add \`-s <selector>\` for one region.
       No longer on the page: @e7
-      - button "Save" [ref=e90]
-      - @e4 name is now "Page 2""
+      - @e4 name is now "Page 2"
+      - button "Save [ref=e100]" [disabled, ref=e90]"
     `);
   });
 
-  it("counts the removed refs past what fits rather than listing them all", () => {
-    const removedMany = JSON.stringify({
-      baseRevision: 3,
-      changes: Array.from({ length: 300 }, (_, index) => ({
-        op: "remove",
-        ref: `@e${index + 1}`,
-      })),
+  it("reads a field's own text in a delta as the page's, whatever it looks like", () => {
+    const pasted = [
+      "delta r1→r2",
+      "@@ line 2",
+      '- - textbox "Notes" [ref=e2]',
+      '+ - textbox "Notes" [ref=e2]: Shopping',
+      "+ ",
+      "+ @e9",
+      "+ removed: @e3",
+    ].join("\n");
+    expect(parseFollowUpSnapshot(pasted, "press")).toEqual({
+      after: "press",
       kind: "delta",
-      revision: 4,
-      treeChange: { deleteCount: 300, lines: [], startLine: 0 },
+      text: '- textbox "Notes" [ref=e2]: Shopping\n\n@e9\nremoved: @e3',
     });
+  });
+
+  it("counts the removed refs past what fits rather than listing them all", () => {
+    const refs = Array.from({ length: 300 }, (_, index) => `@e${index + 1}`);
+    const removedMany = `delta r3→r4\n@@ line 1 (-300 lines)\nremoved: ${refs.join(", ")}`;
     const text = parseFollowUpSnapshot(removedMany, "click")?.text ?? "";
     expect(text.length).toBeLessThan(600);
     expect(text).toMatch(/, and \d+ more$/);
@@ -1037,6 +1025,7 @@ describe("pageAfterText", () => {
       "Page after \`open\` (\`agent-browser snapshot -i --delta\`, run for you). Act on these refs directly instead of taking another snapshot; run one only for what this leaves out (\`snapshot -i --urls\` for link addresses).
       - heading "Form" [level=1, ref=e1]
       - button "Add" [ref=e2]
+      - button "Remove me" [ref=e3]
       - link "Next page" [ref=e4]
       - checkbox "Agree" [checked=false, ref=e5]"
     `);
@@ -1077,8 +1066,8 @@ describe("pageAfterText", () => {
     ).toMatchInlineSnapshot(`
       "Page after \`click\` on “Sign in”, http://127.0.0.1:8731/signin.html (\`agent-browser snapshot -i --delta\`, run for you): only what changed since the page's last snapshot is below, and every other element and ref is as it was. If you no longer have that snapshot, run \`agent-browser snapshot -i\`.
       The page's own message: That password is wrong.
-      No longer on the page: @e8
-      - button "Confirm" [ref=e50]"
+      No longer on the page: @e3
+      - button "Confirm" [ref=e23]"
     `);
   });
 
@@ -1114,8 +1103,8 @@ describe("pageAfterText", () => {
   it("renders a delta", () => {
     expect(rendered(DELTA, "click")).toMatchInlineSnapshot(`
       "Page after \`click\` (\`agent-browser snapshot -i --delta\`, run for you): only what changed since the page's last snapshot is below, and every other element and ref is as it was. If you no longer have that snapshot, run \`agent-browser snapshot -i\`.
-      No longer on the page: @e8
-      - button "Confirm" [ref=e50]"
+      No longer on the page: @e3
+      - button "Confirm" [ref=e23]"
     `);
   });
 });

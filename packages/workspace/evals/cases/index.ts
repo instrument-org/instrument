@@ -10,6 +10,7 @@ import { FILES_FOLDER_EVALS } from "./files-folder";
 import { WORKSPACE_INSTRUCTIONS_EVALS } from "./workspace-instructions";
 import { ACTIVITY_CONTEXT_EVALS } from "./activity-context";
 import { AI_REQUESTS_EVALS } from "./ai-requests";
+import { ATTACHED_PHOTOS_EVALS } from "./attached-photos";
 import { APP_ACCOUNTS_EVALS } from "./app-accounts";
 import { APP_OWN_FOLDERS_EVALS } from "./app-own-folders";
 import { APP_IMPORT_FILE_EVALS } from "./app-import-file";
@@ -59,6 +60,7 @@ import { BROWSER_TYPING_EVALS } from "./browser-typing";
 import { VIEWPORT_WIDTH_EVALS } from "./viewport-width";
 import { CHAT_HISTORY_EVALS } from "./chat-history";
 import { OWN_RECORD_EVALS } from "./own-record";
+import { LOOK_BACK_EVALS } from "./look-back";
 import { ASKING_EVALS } from "./asking";
 import { BOOKMARKS_EVALS } from "./bookmarks";
 import { CHATS_ORGANIZE_EVALS } from "./chats-organize";
@@ -219,6 +221,7 @@ export const EVALS = [
   ...GROUP_LAYOUT_EVALS,
   ...HANDOFF_EVALS,
   ...HIDDEN_ERRORS_EVALS,
+  ...ATTACHED_PHOTOS_EVALS,
   ...IMAGE_BUDGET_EVALS,
   ...IMAGE_OPTIONS_EVALS,
   ...IMAGE_REFERENCES_EVALS,
@@ -236,6 +239,7 @@ export const EVALS = [
   ...MESSAGE_BLOCK_EVALS,
   ...MESSAGE_SEND_EVALS,
   ...CHAT_EVALS,
+  ...LOOK_BACK_EVALS,
   ...OUTBOUND_EVALS,
   ...PDF_SKILL_EVALS,
   ...OFFICE_SKILLS_EVALS,

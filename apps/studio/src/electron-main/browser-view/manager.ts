@@ -495,7 +495,7 @@ export interface BrowserViewManager {
   // Resolves once the document a guest's main frame is loading is ready to
   // read, at once for a guest not loading one, after `waitMs` at most.
   pageLoaded: (targetId: BrowserTargetId, waitMs: number) => Promise<void>;
-  // What is selected in a guest's page and the control its cursor is in,
+  // What is selected in a guest's page and the text field its cursor is in,
   // in whichever frame they are, for a message sent beside it; undefined
   // for a guest that is not up or did not answer.
   readPageWords: (targetId: BrowserTargetId) => Promise<PageWords | undefined>;
@@ -3527,7 +3527,7 @@ function createBrowserViewManager(): BrowserViewManager {
       }
       try {
         savedHistories.writeNow(historiesToSave());
-        keptSessionStorage.writeNow(sessionStorageToSave());
+        void keptSessionStorage.writeNow(sessionStorageToSave());
       } catch (error) {
         log.warn(`quit: could not save the tabs' histories: ${String(error)}`);
       }
@@ -3543,7 +3543,7 @@ function createBrowserViewManager(): BrowserViewManager {
         }),
       );
       keptSessionStorage.forgetOrigins(isForgotten);
-      keptSessionStorage.writeNow(sessionStorageToSave());
+      await keptSessionStorage.writeNow(sessionStorageToSave());
     },
     closePagesForQuit: async () => {
       // A popup left in a window of its own has no entry, and closes too.
@@ -3565,7 +3565,7 @@ function createBrowserViewManager(): BrowserViewManager {
       await Promise.all(
         live.map(({ targetId }) => readSessionStorageOf(targetId)),
       );
-      keptSessionStorage.writeNow(sessionStorageToSave());
+      await keptSessionStorage.writeNow(sessionStorageToSave());
       await Promise.all([
         ...live.map(({ guest }) => closePageAfterAsking(guest)),
         ...popupWindows.map((contents) => closePageAfterAsking(contents)),

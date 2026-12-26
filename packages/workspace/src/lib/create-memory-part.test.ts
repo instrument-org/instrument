@@ -123,12 +123,14 @@ describe("createMemoryPart", () => {
   });
 
   it("cuts a long memory and names the command that shows the rest", async () => {
-    await saveMemory(memoryDir(), { name: "roofer", text: "a".repeat(501) });
+    // Past what a save allows, as only a file written by hand can be.
+    await fs.mkdir(memoryDir(), { recursive: true });
+    await fs.writeFile(path.join(memoryDir(), "roofer.md"), "a".repeat(2001));
     expect(await build()).toMatchObject({
       data: {
         memories: [
           {
-            text: `${"a".repeat(500)}… [cut at 500 of 501 characters; \`instrument memory show roofer\` has the rest]`,
+            text: `${"a".repeat(2000)}… [cut at 2,000 of 2,001 characters; \`instrument memory show roofer\` has the rest]`,
           },
         ],
       },

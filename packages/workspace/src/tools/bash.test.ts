@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { spillLargeOutput } from "../lib/shell-output-spill";
+import { ChatIdSchema } from "../schemas/chat-id";
 import { RelativePathSchema } from "../schemas/paths";
 import { BashTool } from "./bash";
 
@@ -36,6 +37,16 @@ const promotedLead = (output: Partial<Output>) =>
   renderedText(output).split("\n<instrument-system-note>")[0] ?? "";
 
 const LONG_OUTPUT = ("x".repeat(199) + "\n").repeat(300);
+
+it("gives a command the least wait there is, whatever shorter one the call asks for", () => {
+  // The 10 s floor and the 30 s of slack a call's timeout has over its wait.
+  expect(
+    BashTool.timeoutMs({
+      chatId: ChatIdSchema.parse("01k00000000000000000000000"),
+      input: { command: "make", yieldMs: 1 },
+    }),
+  ).toBe(40_000);
+});
 
 describe("BashTool toModelOutput", () => {
   it("says a command printed nothing, with its duration in ms or seconds", () => {

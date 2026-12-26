@@ -43,8 +43,6 @@ export interface ChatTabs {
    * left it.
    */
   standing?: Set<string>;
-  /** The tab up on the side with the keyboard while the chat's group is on screen: the one the person is working in. */
-  workedIn?: string;
 }
 
 /**
@@ -106,7 +104,6 @@ export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
     )
     .slice(0, isInGroup ? 1 : undefined);
   const onScreen = new Set<string>();
-  let workedIn: string | undefined;
   for (const group of groups) {
     for (const tab of group.sides.flatMap((side) => side.tabs)) {
       if (isInGroup) {
@@ -116,11 +113,6 @@ export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
         onScreen.add(tab.id);
       }
     }
-    if (group.isShown !== false && group.outOfSight === undefined) {
-      workedIn ??= group.sides[group.focused]?.tabs.find(
-        (tab) => tab.isUp === true,
-      )?.id;
-    }
   }
   const layout = answer.read?.layout;
   return {
@@ -128,7 +120,6 @@ export async function chatTabs(chatId: ChatId): Promise<ChatTabs | undefined> {
     onScreen,
     pages,
     ...(isInGroup ? { standing } : {}),
-    ...(workedIn === undefined ? {} : { workedIn }),
   };
 }
 

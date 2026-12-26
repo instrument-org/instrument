@@ -1,6 +1,7 @@
 /**
- * Where every `task.*` capability exists: the chat's session alone. A task
- * reports to its chat, and there are no tasks within a task.
+ * Where starting, steering and listing tasks exists: the chat's session
+ * alone. A task reports to its chat, and there are no tasks within a task; it
+ * may read what another of the chat's tasks did (`task.log`).
  */
 export const TASKS_ARE_THE_CHATS = {
   roleRefusal:

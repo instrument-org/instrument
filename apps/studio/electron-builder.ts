@@ -131,6 +131,9 @@ const config: Configuration = {
     // one HiDPI TIFF; the window takes the 1x image's size. Drawn by
     // `scripts/generate-dmg-background.ts` around these positions.
     background: "background.png",
+    // LZFSE: smaller than the default zlib and as quick to read. LZMA is a
+    // fifth smaller again, but copying the app out of it takes a minute.
+    format: "ULFO",
     contents: [
       { ...DMG_LAYOUT.appIcon, type: "file" },
       { ...DMG_LAYOUT.applicationsIcon, path: "/Applications", type: "link" },
@@ -209,7 +212,7 @@ const config: Configuration = {
     // for a dark one (`icon-looks.ts`), as the build assembled them from the
     // directory package's `services/` (electron.vite.config.ts).
     {
-      filter: ["*.png", "*.svg", "looks.json", "dark/*.png"],
+      filter: ["*.svg", "*.webp", "looks.json", "dark/*.webp"],
       from: "../../packages/directory/directory-icons",
       to: PACKAGED_RESOURCES.directoryIcons,
     },

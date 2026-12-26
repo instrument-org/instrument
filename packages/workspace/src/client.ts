@@ -103,7 +103,6 @@ export type { TakenBack } from "./lib/chat/take-back";
 export {
   activityLine,
   activityWords,
-  countsLine,
   foldedActivityLines,
   stepLine,
   toolLabel,

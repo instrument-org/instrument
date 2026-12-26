@@ -124,6 +124,7 @@ import {
   interruptedByUser,
   interruptibleWait,
   MESSAGE_GRACE_MS,
+  MIN_YIELD_MS,
   type WaitInterrupt,
 } from "../lib/wait-interrupts";
 import { awakeMs } from "../lib/awake-clock";
@@ -136,7 +137,6 @@ import { dropsBetween } from "../lib/connection-drops";
  * that costs a second call to wait out.
  */
 const DEFAULT_YIELD_MS = ms("2 minutes");
-const MIN_YIELD_MS = 250;
 /**
  * Beyond this, holding a tool call open is worse than polling. Chosen to still
  * cover a cold dependency install inline, the longest thing a foreground call
@@ -476,10 +476,6 @@ const bashCapability = defineCapability({
         "Run the command as an administrator, outside the sandbox: only for a change only an administrator can make (the time zone, a system setting, installing for every user). The user sees the exact command on a card, allows it, then answers the system's own password prompt. Your turn ends with the call, and their answer wakes you. Never put sudo in the command or ask for a password.",
     }),
     command: z.string().meta({ description: "The bash command to run" }),
-    counts: z.string().optional().meta({
-      description:
-        'When the command works through many things, what each one that succeeds counts as, a plural phrase in the past tense: "rows added". Instrument does the counting, and the user watches it rise on the step.',
-    }),
     yieldMs: z
       .number()
       .optional()
@@ -578,7 +574,6 @@ const bashCapability = defineCapability({
         });
         openStepFacts({
           chatId,
-          label: input.counts,
           messageId,
           sessionId,
           step: partId,

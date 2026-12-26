@@ -23,6 +23,7 @@ import {
 } from "./agent-pointer";
 import { guests } from "./guest-registry";
 import { answerAgentDialog, noteAgentLeaving } from "./page-dialogs";
+import { capturedPixels } from "../lib/captured-pixels";
 import { captureFrame, FrameNotDrawnError } from "./capture-frame";
 import {
   DEFAULT_VIEWPORT_HEIGHT,
@@ -682,7 +683,8 @@ export async function captureViewportFrame(
     }
     throw error;
   }
-  return { data: image.toBitmap(), ...image.getSize() };
+  const { bitmap, height, width } = capturedPixels(image);
+  return { data: bitmap, height, width };
 }
 
 /** What each held guest's agent pointer comes back with once its last hold is let go (`holdCapture`). */

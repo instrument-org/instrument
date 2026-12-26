@@ -2,7 +2,7 @@
  * Measures every icon the directory ships for how the app draws it on a
  * plate, and writes what it found in each service's folder beside its icon:
  * the `look` in `icon.json` (the icon's ink, in each scheme an SVG draws
- * differently in, with its bytes' digest) and `cutout.png`, the logo of an
+ * differently in, with its bytes' digest) and `cutout.webp`, the logo of an
  * icon drawn on a white tile cut from the tile for a dark plate. The app
  * reads both as they are, assembled into the folder it ships
  * (`assemble-directory.ts`), so it never reads an icon's pixels to draw it.
@@ -41,6 +41,7 @@ import {
   writeDirectoryIcons,
 } from "../../../packages/directory/scripts/assemble-directory.ts";
 import { type ShippedIconLooksSchema } from "../src/shared/icon-look.ts";
+import { encodeWebp } from "./icon-webp.ts";
 import {
   CUT_SIDE,
   type Pixels,
@@ -116,32 +117,8 @@ async function draw(
   };
 }
 
-/** Pixels as a PNG, encoded by the page. */
-async function encodePng(page: Page, pixels: Pixels): Promise<Buffer> {
-  const url: string = await page.evaluate(
-    ({ data, height, width }) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("no 2d context");
-      const bytes = Uint8ClampedArray.from(atob(data), (char) =>
-        char.charCodeAt(0),
-      );
-      context.putImageData(new ImageData(bytes, width, height), 0, 0);
-      return canvas.toDataURL("image/png");
-    },
-    {
-      data: Buffer.from(pixels.data).toString("base64"),
-      height: pixels.height,
-      width: pixels.width,
-    },
-  );
-  return Buffer.from(url.slice(url.indexOf(",") + 1), "base64");
-}
-
 function dataUrl(bytes: Buffer, kind: string) {
-  const type = kind === "svg" ? "image/svg+xml" : "image/png";
+  const type = kind === "svg" ? "image/svg+xml" : "image/webp";
   return `data:${type};base64,${bytes.toString("base64")}`;
 }
 
@@ -183,12 +160,15 @@ async function main() {
       let cutoutInk: IconInk | undefined;
       const cutoutFile = path.join(folder, CUTOUT_FILE);
       if (cutout) {
-        const png = await encodePng(page, cutout);
+        const webp = encodeWebp(cutout);
         cutoutInk = inkOf(
-          await draw(page, dataUrl(png, "png"), { ...sample, scheme: "dark" }),
+          await draw(page, dataUrl(webp, "webp"), {
+            ...sample,
+            scheme: "dark",
+          }),
         );
         if (cutoutInk) {
-          await fs.writeFile(cutoutFile, png);
+          await fs.writeFile(cutoutFile, webp);
           cutouts += 1;
         }
       }

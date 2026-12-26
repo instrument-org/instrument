@@ -16,7 +16,7 @@ const HOME = /^\/?~(?=\/|$)/;
 export function fromHome(
   linkPath: string,
   home: string,
-  hostPaths: path.PlatformPath,
+  hostPaths: typeof path,
 ): string {
   const tilde = HOME.exec(linkPath);
   if (tilde === null) {

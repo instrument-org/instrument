@@ -2,6 +2,7 @@ import { type AIGatewayModel } from "@instrument-org/ai-gateway";
 import { thisDevice } from "./chat/asks";
 import { type ModelMessage } from "ai";
 import { err, ok, type Result } from "neverthrow";
+import path from "node:path";
 import { alphabetical, sift } from "radashi";
 
 import { type AnyAgent } from "../agents/types";
@@ -26,13 +27,11 @@ import {
   sendsSomething,
 } from "./apply-context-rollover";
 import {
-  computeContextBudget,
   contextOccupancyFromMessages,
   usableContextTokens,
 } from "./context-budget";
 import { ChatWrites } from "./chat-writes";
 import { createMemoryPart } from "./create-memory-part";
-import { contextBudgetNotice } from "../model-text/request/context-budget-notice";
 import { contextOverflowNeedsRollover } from "./context-overflow";
 import {
   dropRepeatingReplies,
@@ -64,8 +63,10 @@ import {
   standingRefusals,
 } from "./refused-media";
 import { chatDir, shellChatsCopy } from "./record-folders";
+import { openOwnFileToRead } from "./own-file";
 import { ownHistory } from "./records/fold";
 import { removeCrossModelReasoningDetails } from "./remove-cross-model-reasoning-details";
+import { measureImage } from "./render-image";
 import { searchesAsOurOwn } from "./searches-as-our-own";
 import { sanitizeModelText } from "./sanitize-model-text";
 import { sessionBaseline } from "./session-baseline";
@@ -74,8 +75,8 @@ import { whileSummarizing } from "./while-summarizing";
 import { markRepeatSearchSources } from "./repeat-search-sources";
 import {
   clearOldToolResults,
+  firstClearedThroughCall,
   measuredSinceClearing,
-  messagesSinceClearing,
   toolResultsClearedThrough,
   withCarriedResultsCapped,
 } from "./tool-result-clearing";
@@ -681,21 +682,14 @@ export async function prepareModelMessages({
   let rolledOverAfterMessageId = sent.after;
   let nonContextMessages = sent.messages;
 
-  let budget = computeContextBudget({
-    autoCompactTokenLimit,
-    contextLength,
-    modelId: model.canonicalId,
-    occupancy: occupancyOf(nonContextMessages, model),
-  });
-
   // A rollover spends history, so the verdict it acts on has to be a count this
   // model reported. On the first turn after a switch the newest count came from
   // the model before it, measured by a different tokenizer against a different
   // window, and a roomy model's count held against a smaller one's window reads
-  // as exhausted whether or not it is. That is enough to warn the agent while
-  // it can still write handoff notes, which is the entire mechanism for
-  // carrying a task across a reset, and not enough to reset on. One turn later
-  // the current model has reported its own count and the ordinary path applies.
+  // as exhausted whether or not it is. So it is not enough to reset on, and
+  // neither is a count from before a clearing, which describes a request no
+  // longer being sent. One turn later the current model has reported its own
+  // count and the ordinary path applies.
   //
   // Unless the provider refused the request for size, which is the case the
   // deferral cannot survive on its own: a refused turn reports no usage, so the
@@ -708,9 +702,20 @@ export async function prepareModelMessages({
   // the same reason: a refusal an earlier reset already answered sits before
   // that boundary, and reading past it would reset the session again on every
   // turn over a request nothing is sending any more.
+  //
+  // Held against the whole window rather than the provider's working limit
+  // below it (`autoCompactTokenLimit`): a history past the limit alone, as one
+  // brought from a model that allows more, is still one this model can read,
+  // so there it is cleared or summarized like any other near its step.
+  const occupancy = occupancyOf(nonContextMessages, model);
+  const wholeWindow = usableContextTokens(contextLength);
+  const filledTheWindow =
+    wholeWindow !== undefined &&
+    occupancy?.modelId === model.canonicalId &&
+    occupancy.tokens >= wholeWindow &&
+    measuredSinceClearing(nonContextMessages);
   const rolloverIsWarranted =
-    (budget.status === "exhausted" && budget.occupancySource === "measured") ||
-    contextOverflowNeedsRollover(nonContextMessages);
+    filledTheWindow || contextOverflowNeedsRollover(nonContextMessages);
 
   if (rolloverIsWarranted && contextRolloverWouldReclaim(nonContextMessages)) {
     if (readOnly) {
@@ -730,12 +735,6 @@ export async function prepareModelMessages({
     if (rolled !== undefined) {
       rolledOverAfterMessageId = rolled.boundary;
       nonContextMessages = rolled.narrowed;
-      budget = computeContextBudget({
-        autoCompactTokenLimit,
-        contextLength,
-        modelId: model.canonicalId,
-        occupancy: occupancyOf(nonContextMessages, model),
-      });
     }
   }
 
@@ -798,6 +797,12 @@ export async function prepareModelMessages({
       chatsCopy: shellChatsCopy(),
       ...(onNote && { onNote }),
       onOtherComputer: await callsLeftElsewhere(chatId, nonContextMessages),
+      pictures: await attachedPictures({
+        after: rolledOverAfterMessageId,
+        chatId,
+        messages: nonContextMessages,
+        model: modelHere,
+      }),
       shellPath,
       workspaceRoot: getWorkspaceConfig().rootDir,
     },
@@ -889,6 +894,7 @@ export async function prepareModelMessages({
   const limitedMessages = await limitModelMedia(acceptedMessages);
 
   const cachedModelMessages = addCacheControlToMessages({
+    keptThroughCall: firstClearedThroughCall(nonContextMessages),
     messages: await sanitizeModelText(limitedMessages),
     model,
   });
@@ -986,29 +992,6 @@ export async function prepareModelMessages({
     }
   }
 
-  // After the rollover notice: that one says what the window is missing and
-  // hands back the notes, and this one says how much room what remains has
-  // left. Read the other way around, the instruction to write notes arrives
-  // before the agent has been given the ones it already wrote. Its count moves
-  // every step, so it is added again when its status changes and not for a
-  // new count alone. A clearing gives room back, so a count from before one
-  // says nothing of this request, and a notice from before one is said again
-  // when the room runs out again.
-  const notice = contextBudgetNotice(
-    budget,
-    agentHandoffNotesPath(chatId, sessionId),
-  );
-
-  if (
-    notice !== undefined &&
-    measuredSinceClearing(nonContextMessages) &&
-    lastSaid(messagesSinceClearing(orderedMessages), "budget", ownIds)
-      ?.status !== budget.status
-  ) {
-    await makeHandoffNotesFolder(chatId);
-    preparedMessages.push(requestNote("budget", notice, budget.status));
-  }
-
   const time = await timeNoticeDue({
     chatId,
     messages: allNonContextMessages,
@@ -1023,6 +1006,83 @@ export async function prepareModelMessages({
   }
 
   return ok(preparedMessages);
+}
+
+/**
+ * The pictures the window's messages show the model, by stored path, for a
+ * model that takes images. Of the messages carried across a rollover only the
+ * newest from the person keeps its own; the others are named by path, so
+ * pictures do not follow a chat through every window it has. Measured from the
+ * boundary, so a later message never changes what an earlier one is sent as.
+ */
+async function attachedPictures({
+  after,
+  chatId,
+  messages,
+  model,
+}: {
+  after: StoreId.Message | undefined;
+  chatId: ChatId;
+  messages: readonly SessionMessage.WithParts[];
+  model: AIGatewayModel.Type;
+}): Promise<Map<string, string>> {
+  const pictures = new Map<string, string>();
+  if (!model.features.includes("inputImage")) {
+    return pictures;
+  }
+  const isCarried = (message: SessionMessage.WithParts) =>
+    after !== undefined && message.id <= after;
+  // The app's own notes to the agent are user messages too, with neither
+  // words nor files.
+  const newestCarried = messages.findLast(
+    (message) =>
+      message.role === "user" &&
+      isCarried(message) &&
+      message.parts.some(
+        (part) => part.type === "text" || part.type === "data-attachments",
+      ),
+  );
+  const folder = chatDir(chatId);
+  for (const message of messages) {
+    if (isCarried(message) && message !== newestCarried) {
+      continue;
+    }
+    for (const part of message.parts) {
+      if (part.type !== "data-attachments") {
+        continue;
+      }
+      for (const { filePath, shown } of part.data.files) {
+        const url =
+          shown &&
+          (await pictureUrl({
+            file: path.join(folder, filePath),
+            folder,
+          }).catch(() => undefined));
+        if (url !== undefined) {
+          pictures.set(filePath, url);
+        }
+      }
+    }
+  }
+  return pictures;
+}
+
+/**
+ * A picture in one of the app's own folders as a `data:` URL, or undefined for
+ * a file that is no longer one.
+ */
+async function pictureUrl(given: {
+  file: string;
+  folder: string;
+}): Promise<string | undefined> {
+  const handle = await openOwnFileToRead(given);
+  try {
+    const bytes = await handle.readFile();
+    const mediaType = measureImage(bytes)?.mediaType;
+    return mediaType && `data:${mediaType};base64,${bytes.toString("base64")}`;
+  } finally {
+    await handle.close();
+  }
 }
 
 /**

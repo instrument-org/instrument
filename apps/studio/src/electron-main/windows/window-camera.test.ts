@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { windowCamera } from "./window-camera";
 
-/** A window one point wide on a 2x screen, with the pointer outside it, whose frame is two pixels. */
+/** A window one point wide on a 2x screen, with the pointer outside it, whose frame is two pixels each way. */
 const shown = vi.hoisted(() => ({
   window: { getContentBounds: () => ({ height: 1, width: 1, x: 0, y: 0 }) },
 }));
@@ -14,8 +14,9 @@ vi.mock("electron", () => ({
 vi.mock("../browser-view/capture-frame", () => ({
   captureFrame: () =>
     Promise.resolve({
-      getSize: () => ({ height: 2, width: 2 }),
-      toBitmap: () => Buffer.from([1, 2, 3, 4]),
+      getScaleFactors: () => [2],
+      getSize: () => ({ height: 1, width: 1 }),
+      toBitmap: () => Buffer.alloc(16, 7),
     }),
 }));
 vi.mock("../lib/electron-logger", () => ({
@@ -87,7 +88,7 @@ describe("windowCamera.frame", () => {
     const captured = await windowCamera.capture(1);
     expect(captured).toEqual({ frameId: expect.any(String) });
     expect(await windowCamera.frame(captured?.frameId ?? "")).toEqual({
-      data: Buffer.from([1, 2, 3, 4]),
+      data: Buffer.alloc(16, 7),
       height: 2,
       scale: 2,
       width: 2,

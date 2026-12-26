@@ -142,7 +142,7 @@ export async function seedChatHistory({
  * mark with its summary on the newest message, then the boundary on the
  * session.
  */
-async function drawRollover({
+export async function drawRollover({
   boundary,
   chatId,
   sessionId,

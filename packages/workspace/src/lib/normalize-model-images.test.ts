@@ -1,4 +1,4 @@
-import type { ModelMessage } from "ai";
+import { convertToModelMessages, type ModelMessage } from "ai";
 
 import { execa } from "execa";
 import fs from "node:fs/promises";
@@ -119,6 +119,36 @@ describe("normalizeModelImages", () => {
     expect(imageDataOf(result)?.startsWith("data:image/png;base64,")).toBe(
       true,
     );
+  }, 60_000);
+
+  it("resizes a data URL file part as the SDK converts it", async () => {
+    const messages = await convertToModelMessages([
+      {
+        parts: [
+          {
+            mediaType: "image/png",
+            type: "file",
+            url: `data:image/png;base64,${oversized}`,
+          },
+        ],
+        role: "user",
+      },
+    ]);
+
+    const [result] = await normalizeModelImages({ messages });
+
+    const data =
+      typeof result?.content !== "string" &&
+      result?.content[0]?.type === "file" &&
+      result.content[0].data;
+    if (!data || typeof data !== "object" || !("type" in data)) {
+      throw new Error("No tagged file part came back");
+    }
+    expect(
+      data.type === "data" &&
+        typeof data.data === "string" &&
+        measureImage(Buffer.from(data.data, "base64")),
+    ).toMatchObject({ height: 819, width: 1456 });
   }, 60_000);
 
   it.each([["file-data"], ["image-data"]] as const)(

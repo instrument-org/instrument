@@ -7,7 +7,9 @@ let stored: Record<string, unknown> = {};
 const { openExternal } = vi.hoisted(() => ({ openExternal: vi.fn() }));
 
 vi.mock("electron", () => ({
-  safeStorage: { isEncryptionAvailable: () => true },
+  safeStorage: {
+    encryptStringAsync: () => Promise.resolve(Buffer.from("sealed")),
+  },
   shell: { openExternal },
 }));
 

@@ -1,5 +1,7 @@
 # `instrument window` is what is in front of the person, a tab has one id, and the prompt holds for a task too
 
+> A task's shell also has `instrument task log`, to read what another task of its chat did. Starting, steering and listing tasks stay the chat's.
+
 Date: 2026-10-27
 
 ## Context

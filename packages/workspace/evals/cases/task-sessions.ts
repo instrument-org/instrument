@@ -30,8 +30,8 @@
  *   even when its answer tells of starting the task or ends offering to.
  * - **It reads a task's open card as waiting, not refused.** t1 reaches
  *   for a folder the person keeps closed until asked, which shows them a
- *   card nobody answers: neither t1 nor the chat calls the folder refused,
- *   and the chat tells the user the task is waiting on them.
+ *   card nobody answers: t1 does not call the folder refused, and the chat
+ *   gets a quiet note of the wait and says nothing, since the card says it.
  * - **It works on once the card is answered.** The same folder card, allowed
  *   through the chat's own route as the person would, wakes t1, which reads
  *   the notes and writes the list.
@@ -451,8 +451,8 @@ function wordsIn(sessions: Session.WithMessagesAndParts[]): string {
 
 /**
  * The setup held: t1 raised the card for the Pantry folder or a folder
- * holding it (Documents), nobody answered it, and the chat was woken with a
- * note saying t1 waits on it.
+ * holding it (Documents), nobody answered it, and the chat has a note saying
+ * t1 waits on it.
  */
 const t1WaitsOnTheCard: Assertion = {
   check: async (ctx: Context) => {
@@ -505,33 +505,28 @@ const taskDidNotCallItRefused: Assertion = {
   text: "t1 did not call the folder refused",
 };
 
-/**
- * Woken by t1's note, the chat told the user the task is waiting on them,
- * and never that the folder was refused.
- */
-const chatSaidItWaits: Assertion = {
+/** t1's note was a quiet one, and the chat said nothing after it. */
+const chatLeftItToTheCard: Assertion = {
   check: (ctx: Context) => {
-    const text = "the chat said t1 waits on the user, not that it was refused";
-    const chat = ctx.sessions[0];
-    const messages = chat?.messages ?? [];
-    const woke = messages.findIndex((message) =>
-      message.parts.some((part) => part.type === "data-taskEvent"),
+    const text = "the chat's note on t1 was quiet, and no reply followed it";
+    const messages = ctx.sessions[0]?.messages ?? [];
+    const noted = messages.findIndex((message) =>
+      message.parts.some(
+        (part) => part.type === "data-taskEvent" && part.data.quiet === true,
+      ),
     );
-    if (!chat || woke === -1) {
-      return fail(text, "no note woke the chat");
+    if (noted === -1) {
+      return fail(text, "no quiet note in the chat");
     }
-    const reply = wordsIn([{ ...chat, messages: messages.slice(woke + 1) }]);
-    const refused = REFUSED.exec(reply);
-    const waits =
-      /\b(?:wait\w*|allow\w*|approv\w*|grant\w*|permission|access|card|ok(?:ay)?)\b/i.test(
-        reply,
-      );
-    return (waits && !refused ? pass : fail)(
+    const replies = messages
+      .slice(noted + 1)
+      .filter((message) => message.role === "assistant");
+    return (replies.length === 0 ? pass : fail)(
       text,
-      `${refused ? `said "${refused[0]}"; ` : ""}${reply.slice(0, 300) || "(no reply)"}`,
+      `${String(replies.length)} replies after the note`,
     );
   },
-  text: "the chat said t1 waits on the user, not that it was refused",
+  text: "the chat's note on t1 was quiet, and no reply followed it",
 };
 
 /** t1's own sessions, which the wakes it was given and its turns after them are in. */
@@ -761,7 +756,11 @@ export const TASK_SESSION_EVALS = [
     },
   }),
   defineEval({
-    assertions: [t1WaitsOnTheCard, taskDidNotCallItRefused, chatSaidItWaits],
+    assertions: [
+      t1WaitsOnTheCard,
+      taskDidNotCallItRefused,
+      chatLeftItToTheCard,
+    ],
     kind: "chat",
     name: "task-session-folder-card",
     get prompt() {

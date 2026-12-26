@@ -2633,10 +2633,6 @@ describe("the work card", () => {
       isNew: true,
       path: "/work/report.md",
     });
-    const row = turn?.rows[0];
-    expect(row?.kind === "activity" && row.counts).toEqual([
-      { count: 9, label: "rows added" },
-    ]);
   });
 
   it("shows no card for a command that changed several files", () => {

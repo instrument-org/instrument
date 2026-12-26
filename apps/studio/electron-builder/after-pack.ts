@@ -27,6 +27,7 @@ import {
   resolveUnpackedDir,
 } from "./paths";
 import { pruneForeignBinaries } from "./prune-foreign-binaries";
+import { stripSymbols } from "./strip-symbols";
 import {
   pruneGitTooling,
   relinkGitBuiltins,
@@ -55,6 +56,7 @@ import { verifyUvBinary } from "./verify-uv";
 export function runAfterPack(context: AfterPackContext) {
   pruneForeignPackagedBinaries(context);
   pruneUnreachableGitTooling(context);
+  stripPackagedPrograms(context);
   verifyPackagedAsarFiles(context);
   verifyPackagedAgentBrowser(context);
   verifyPackagedRipgrep(context);
@@ -204,6 +206,33 @@ function pruneUnreachableGitTooling(context: AfterPackContext) {
       `afterPack: relinked ${relinked.length} git builtins that were copies of their target`,
     );
   }
+}
+
+/**
+ * Strips the programs whose makers ship them with symbols. The rest have none
+ * to take, and ffmpeg's are checked against the hashes they are pinned to.
+ * Runs before the checks that start each program, so those start what ships.
+ */
+function stripPackagedPrograms(context: AfterPackContext) {
+  const platformName = context.electronPlatformName;
+  if (!isElectronPlatform(platformName) || platformName !== process.platform) {
+    return;
+  }
+  const { appOutDir } = context;
+  const uutils = resolvePackagedUutilsDir(appOutDir, platformName);
+  const sevenZip = resolvePackagedSevenZipDir(appOutDir, platformName);
+  let taken = 0;
+  for (const file of [
+    resolvePackagedDarkline(appOutDir, platformName),
+    ...expectedUutils(platformName).map((name) => path.join(uutils, name)),
+    ...expectedSevenZip(platformName).map((name) => path.join(sevenZip, name)),
+  ]) {
+    // One that is missing is reported by its own check.
+    if (existsSync(file)) {
+      taken += stripSymbols(file, platformName);
+    }
+  }
+  console.log(`afterPack: stripped ${taken} bytes of symbols`);
 }
 
 function verifyPackagedAsarFiles(context: AfterPackContext) {

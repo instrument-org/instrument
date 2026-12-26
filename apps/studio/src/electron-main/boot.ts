@@ -3,10 +3,11 @@
 // The main process's entry. It loads the app in stages: what has to come
 // before `ready`, the first window, then the rest. Whatever this file imports
 // statically loads before any of those, so it imports nothing of the app's
-// but the launch's clock, where its data goes, the crash capture and how the
-// launches before this one went.
+// but the launch's clock, where its data goes, the crash capture, how the
+// launches before this one went and the keyring's check.
 import { app, safeStorage } from "electron";
 
+import { hasKeyring } from "./lib/keyring";
 import { noteReady } from "./lib/launch-clock";
 import {
   recoveryReason,
@@ -132,7 +133,7 @@ async function startApp() {
             await import("./windows/keychain-guide");
           await waitForAnswer(() =>
             guideKeychainPrompt({
-              readKeychain: () => safeStorage.isEncryptionAvailable(),
+              readKeychain: () => hasKeyring(),
               stillAsks: async () =>
                 (
                   await import("./lib/keychain-check").then(
@@ -142,11 +143,11 @@ async function startApp() {
             }),
           );
         } else if (process.platform === "darwin" && app.isPackaged) {
-          const read = () => safeStorage.isEncryptionAvailable();
+          const read = () => hasKeyring();
           // The Mac may still ask, as to unlock the keychain or where the
           // check couldn't tell, and holds the launch until it is answered.
           if (keychain?.item === "readable") {
-            read();
+            await read();
           } else {
             await waitForAnswer(read);
           }
@@ -176,7 +177,7 @@ async function startApp() {
         // not be reached, and whether it gave a key.
         if (process.platform === "linux") {
           const backend = safeStorage.getSelectedStorageBackend();
-          if (safeStorage.isEncryptionAvailable()) {
+          if (await hasKeyring()) {
             console.info(`Keyring: ${backend}, encryption available`);
           } else {
             console.warn(

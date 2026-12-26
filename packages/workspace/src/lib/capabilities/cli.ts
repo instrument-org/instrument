@@ -769,7 +769,7 @@ export function runSubcommand(
 /**
  * Why a role has none of an `instrument` command's capabilities, in the
  * words its first one refuses with, or nothing when it has any: a task's
- * `instrument task`. Such a command is left out of `instrument`'s listing
+ * `instrument computers`. Such a command is left out of `instrument`'s listing
  * for that role, and answers every call with this.
  */
 export function commandRefusal(

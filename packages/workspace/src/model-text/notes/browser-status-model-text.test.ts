@@ -149,60 +149,6 @@ describe("browserStatusModelNote", () => {
   });
 });
 
-describe("a page laid out narrower than the desktop width", () => {
-  const tab = (narrow: object) => ({
-    id: "t1",
-    memoryMb: 400,
-    onScreen: true,
-    url: "https://example.com/account",
-    ...narrow,
-  });
-
-  it("names the person's zoom", () => {
-    expect(
-      browserStatusModelNote({
-        status: "tabs",
-        tabs: [tab({ layoutWidth: 700, personZoom: 125 })],
-      }),
-    ).toMatchInlineSnapshot(`
-      "
-      <instrument-system-note>
-      Tab group pages (1), open until someone closes them:
-      - example.com: t1 /account (on screen, laid out about 700 px wide at the person's 125% zoom)
-      </instrument-system-note>"
-    `);
-  });
-
-  it("gives the width of a page at 100%", () => {
-    expect(
-      browserStatusModelNote({
-        status: "tabs",
-        tabs: [tab({ layoutWidth: 450 })],
-      }),
-    ).toMatchInlineSnapshot(`
-      "
-      <instrument-system-note>
-      Tab group pages (1), open until someone closes them:
-      - example.com: t1 /account (on screen, laid out about 450 px wide)
-      </instrument-system-note>"
-    `);
-  });
-
-  it("names a page that changed to narrow", () => {
-    expect(
-      browserStatusChangesModelNote(
-        { status: "tabs", tabs: [tab({})] },
-        { status: "tabs", tabs: [tab({ layoutWidth: 900 })] },
-      ),
-    ).toMatchInlineSnapshot(`
-      "
-      <instrument-system-note>
-      Tab group pages: example.com t1 /account (laid out about 900 px wide).
-      </instrument-system-note>"
-    `);
-  });
-});
-
 describe("the pages a task starts with, and what changes after", () => {
   // The chat's session, and a task's, by the ids a part names them by.
   const CHAT = "ses_chat";

@@ -45,7 +45,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Whether Darkline has earned a place in the app's own screens](darkline-in-the-app.md): open · Check after: 2027-03-01 · Last checked: never
 - [Why reply streams drop partway](dropped-reply-streams.md): closed 2026-12-20: no production source exists to check, and neither the reports nor local logs show one · Last checked: 2026-12-20
 - [Whether Electron fixes a cold `<webview>` stalling another window](electron-cold-webview-stall.md): open · Check after: 2027-01-15, or at the next Electron upgrade · Last checked: 2026-12-08
-- [Whether Electron has fixed the container recalc CHECK that kills renderers](electron-container-recalc-crash.md): open · Check after: 2027-01-05, when Electron 46 is due, or at the next Electron 45 release · Last checked: 2026-12-26
+- [Whether Electron has fixed the container recalc CHECK that kills renderers](electron-container-recalc-crash.md): open · Check after: 2027-01-05, when Electron 46 stable is due · Last checked: 2026-12-26
 - [Whether Electron lets extensions block requests beside the browser's own listeners](electron-extension-request-fixes.md): open · Check after: 2027-01-15, or at the next Electron upgrade · Last checked: 2026-12-19
 - [Whether extension native helpers stay one per connection](extension-native-helpers.md): closed 2026-12-20: one helper per connection holds · Check after: 2026-12-16 · Last checked: 2026-12-19
 - [What the sidebar's question tells us](feedback-question-answers.md): open · Check after: 2027-01-25, once a release with the question has been out for a few weeks · Last checked: never
@@ -80,7 +80,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Which RPC procedures send a window megabytes](rpc-payload-sizes.md): open · Check after: 2027-01-05, once `history.live.recent` and `apps.live.catalog` send less · Last checked: 2026-12-20
 - [Whether the bundled 7-Zip needs a newer release](seven-zip-security-releases.md): open · Check after: 2027-03-15 · Last checked: 2026-12-14
 - [How many skills the agent saves on its own, and how many get used](skills-the-agent-saves.md): closed 2026-12-11, the note removed (finding) · Check after: 2026-12-12 · Last checked: 2026-12-11
-- [Why Slack's MCP sign-in lapses within a day](slack-sign-in-lapses.md): open · Check after: 12 hours past the first Slack sign-in redeemed through our API · Last checked: 2026-12-25
+- [Why Slack's MCP sign-in lapses within a day](slack-sign-in-lapses.md): open · Check after: 2026-12-27 · Last checked: 2026-12-26
 - [What a chat waits on when a person can't switch to it](slow-chat-opens.md): open · Check after: 2027-01-16, or the next report of a chat that would not open from a build that logs the line · Last checked: never
 - [Which work makes the app's own window drop frames or answer input late](slow-frames.md): open: the first name to lead is fixed and long frames remain · Check after: 2027-01-06, counting only builds from 3.1.13 on, the laptop included · Last check...
 - [Whether the stacking guardrails help agents or get in their way](stacking-guardrails.md): open · Check after: 2027-01-07, the one extension;
@@ -92,6 +92,7 @@ Each entry is the follow-up's title and the opening of its own `Status:` line.
 - [Why finished replies show no suggestions](suggestion-skips.md): open · Check after: a week of daily use on a build that suggests for every chat once a phone uses the workspace · Last checked: 2026-12-23
 - [Which processes stay busy in real use, and whether tab sleep ended the hidden-tab cost](sustained-cpu-and-tab-sleep.md): closed as answered: no sustained-CPU episode in about two weeks of daily use, and tab sleep holds (see Result) · Last checked: 2026-11-08
 - [Whether a task's page card still shows only the site's icon](task-card-page-pictures.md): closed 2026-12-10 · Check after: 2026-11-22, after a week on a beta carrying the fix below · Last checked: 2026-12-10
+- [Whether the in-app browser can ship with Widevine](widevine-in-the-app-browser.md): open · Check after: 2027-01-19, or when castLabs publishes a stable Electron 46 build, once the app itself is on stable Electron 46 · Last checked: 2026-12-26
 - [Whether chats use instrument window look, and whether its pictures help](window-look-use.md): open · Check after: 2027-01-06 · Last checked: never
 - [Whether the app's own windows or its pages grow renderer memory](window-renderer-memory.md): open: one window passed a gigabyte on 10 of 16 days and gave the memory back · Check after: when a heap snapshot has been taken on a disposable instance with...
 - [Why some Windows differential updates fail](windows-differential-update-failures.md): closed 2026-10-24: the failures are a stale base, every one recovered with a full download, and nothing needs changing · Last checked: 2026-10-24

@@ -19,7 +19,7 @@ The directory began as a list of services with an MCP server or an API, so it li
 - A sign-in card for a website goes up only once the chat has opened the site (`connect_app` refuses before), since the person is often signed in there already and nothing else can see that. A job the site does signed out, such as searching a store, needs no app and no card.
 - Its suggestions are questions about the person's own data on the site ("Which orders arrive this week?"), the same rule as every row's.
 - Services that move money or hold health records are listed and never featured, as the plan already says. Government services and health portals wait for categories of their own.
-- The agent is told of websites by count and a rule. A chat's context names the services the directory reaches directly, says how many websites it lists besides, and says to look a site up by name when a request is about the person's own account there (`buildAppsContextText`); a count alone left the site unused. A listing nobody narrowed gives each category's websites by id on one line (`isWebsiteEntry`), since a line each ran past what a command's output keeps.
+- The agent is told of websites by count and a rule. A chat's context gives the number of services the directory reaches directly and the number of websites, and says when to look each up by name (`buildAppsContextText`); a count alone left the site unused. A listing nobody narrowed gives each category's websites by id on one line (`isWebsiteEntry`), since a line each ran past what a command's output keeps.
 
 ## Alternatives
 

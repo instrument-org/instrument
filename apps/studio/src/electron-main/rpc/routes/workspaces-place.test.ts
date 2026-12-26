@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { resolveLaunchWorkspace } from "../../lib/open-workspace";
+import * as run from "../../lib/workspace-run";
+import * as lib from "../../lib/workspaces";
 import { type InitialRPCContext } from "../context";
+import * as route from "./workspaces";
 
 const mocks = vi.hoisted(() => ({
   answerSetupByPlacing: vi.fn(),
@@ -79,24 +83,16 @@ const log = { info: () => {}, warn: () => {} };
 
 let root: string;
 let home: string;
-// Fresh per test: which workspace the process runs is module state.
-let lib: typeof import("../../lib/workspaces");
-let run: typeof import("../../lib/workspace-run");
-let route: typeof import("./workspaces");
 
-beforeEach(async () => {
-  vi.resetModules();
+beforeEach(() => {
   mocks.setupUp = false;
-  lib = await import("../../lib/workspaces");
-  run = await import("../../lib/workspace-run");
-  route = await import("./workspaces");
-  const { resolveLaunchWorkspace } = await import("../../lib/open-workspace");
   root = fs.mkdtempSync(path.join(tmpdir(), "workspaces-place-"));
   mocks.userDataDir = path.join(root, "userData");
   home = path.join(root, "home");
   fs.mkdirSync(mocks.userDataDir);
   fs.mkdirSync(path.join(home, "Documents"), { recursive: true });
-  // A first launch, as setup-environment leaves it.
+  // A first launch, as setup-environment leaves it. Beginning a run replaces
+  // the one the test before left.
   const launched = resolveLaunchWorkspace({
     log,
     packaged: false,

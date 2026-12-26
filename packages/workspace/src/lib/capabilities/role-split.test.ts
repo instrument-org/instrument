@@ -27,10 +27,13 @@ async function shell(role: "chat" | "task", command: string) {
 // A chat and its tasks run one agent with one prompt; what sets a task's
 // shell apart is the role each capability names, checked on every surface.
 describe("a task's instrument", () => {
-  it("lists no task command, and refuses one with what to do instead", async () => {
+  it("reads another task's log, and refuses the rest of the task command with what to do instead", async () => {
     const listed = await shell("task", "instrument");
-    expect(listed.stdout).not.toMatch(/^ {2}task /m);
-    expect(listed.stdout).toMatch(/^ {2}memory /m);
+    expect(listed.stdout).toMatch(/^ {2}task /m);
+
+    const log = await shell("task", "instrument task log t1");
+    expect(log.exitCode).toBe(1);
+    expect(log.stderr).toContain('no task "t1" of yours');
 
     const refused = await shell("task", "instrument task list");
     expect(refused.exitCode).toBe(1);

@@ -195,7 +195,6 @@
             "src/lib/shell-commands/office.ts": 1,
             "src/lib/shell-commands/pipe-stage.ts": 1,
             "src/lib/tool-fs.ts": 1,
-            "src/lib/transcript/step-facts.ts": 1,
             "src/lib/transcript/transcript-message.ts": 1,
             "src/lib/uv.ts": 1,
             "src/model-text/commands/ignored-builds-note.ts": 1,

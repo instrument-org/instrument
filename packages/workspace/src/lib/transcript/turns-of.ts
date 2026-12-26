@@ -49,8 +49,6 @@ export interface TurnStep extends StepPart {
 export interface ActivityRow {
   /** The apps its calls reached, in the order they first did. */
   apps: string[];
-  /** Each label's count across the activity, the newest first. */
-  counts: { count: number; label: string }[];
   endedAt?: Date;
   /** The turn ended in words straight after a blocked step: a dead end, which opens by itself. */
   endsBlocked?: true;
@@ -325,8 +323,9 @@ export function turnsOf(
   { isRunning, personFiles, sessionId, videosInTheMaking = [] }: TurnsOfOptions,
   cache?: TurnsCache,
 ): Turn[] {
-  // A task's finish that waits for the rest of its box draws nothing, and
-  // must neither open a turn nor sit between a reply and what follows it.
+  // A task's finish that waits for the rest of its box, or its turn's end on a
+  // folder card, draws nothing, and must neither open a turn nor sit between a
+  // reply and what follows it.
   const messages = all.filter((message) => !isQuietTaskNote(message));
   const slices = turnSlices(messages);
   // Once a turn is running, whatever it is on is past what the app closed on.
@@ -1469,7 +1468,6 @@ function isThought(step: StepPart): boolean {
 function newActivity(step: StepPart): ActivityRow {
   return {
     apps: [],
-    counts: [],
     files: [],
     id: step.metadata.id,
     imageModels: [],
@@ -1517,14 +1515,6 @@ function addStep(
   }
   row.apps = unique([...row.apps, ...facts.apps.map((call) => call.app)]);
   row.sites = unique([...row.sites, ...facts.hosts]);
-  for (const counted of facts.counts) {
-    const known = row.counts.find((each) => each.label === counted.label);
-    if (known) {
-      known.count += counted.count;
-    } else {
-      row.counts.unshift({ ...counted });
-    }
-  }
 }
 
 /**

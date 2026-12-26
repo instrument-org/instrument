@@ -14,7 +14,8 @@ vi.mock("@/electron-main/lib/electron-logger", () => ({
   createScopedLogger: () => ({ info: () => undefined }),
 }));
 
-// A 2x frame per capture, each settled by the test. Its JPEG names where it
+// A 2x frame per capture, each settled by the test: measured and cut in the
+// window's points, and in plain pixels once resized. Its JPEG names where it
 // was cut and how wide it was made.
 const frames = vi.hoisted(() => [] as ((name: string) => void)[]);
 vi.mock("@/electron-main/browser-view/capture-frame", () => ({
@@ -24,8 +25,11 @@ vi.mock("@/electron-main/browser-view/capture-frame", () => ({
   ) =>
     new Promise((resolve) => {
       frames.push((name) => {
-        const size = { width: rect.width * 2 };
-        const image = (said: string, width: number): unknown => ({
+        const image = (
+          said: string,
+          width: number,
+          scale: number,
+        ): unknown => ({
           crop: (cut: {
             height: number;
             width: number;
@@ -35,13 +39,15 @@ vi.mock("@/electron-main/browser-view/capture-frame", () => ({
             image(
               `${said} ${cut.x},${cut.y} ${cut.width}x${cut.height}`,
               cut.width,
+              scale,
             ),
+          getScaleFactors: () => [scale],
           getSize: () => ({ width }),
           resize: (to: { width: number }) =>
-            image(`${said} at ${to.width}`, to.width),
+            image(`${said} at ${to.width}`, to.width, 1),
           toJPEG: () => Buffer.from(said),
         });
-        resolve(image(name, size.width));
+        resolve(image(name, rect.width, 2));
       });
     }),
 }));
@@ -110,7 +116,7 @@ afterAll(() => {
 });
 
 describe("tab pictures", () => {
-  it("cuts each part from one frame, in the frame's own pixels", async () => {
+  it("cuts each part from one frame, no wider than the pixels it has", async () => {
     const pictures = await load();
     const kept = await taken(pictures, [
       a,
@@ -123,8 +129,8 @@ describe("tab pictures", () => {
     ]);
     expect(frames).toHaveLength(1);
     expect(shown(kept)).toEqual([
-      "frame 0,0 1600x800 at 1280",
-      "frame 800,200 400x800 at 400",
+      "frame 0,0 800x400 at 1280",
+      "frame 400,100 200x400 at 400",
     ]);
   });
 
@@ -290,7 +296,7 @@ describe("tab pictures", () => {
     const name = kept?.url?.split("/").at(-1) ?? "";
     expect(kept?.url).toMatch(/^[a-z-]+:\/\/tab-picture\/[^/]+$/);
     expect((await pictures.pictureBytes(name))?.toString()).toBe(
-      "frame 0,0 1600x800 at 1280",
+      "frame 0,0 800x400 at 1280",
     );
     fs.writeFileSync(path.join(folder, "secret.jpg"), "secret");
     expect(await pictures.pictureBytes("../secret.jpg")).toBeUndefined();

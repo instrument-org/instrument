@@ -215,7 +215,6 @@ describe("the quit", () => {
       );
       openStepFacts({
         chatId,
-        label: undefined,
         messageId: message,
         sessionId: session,
         step,

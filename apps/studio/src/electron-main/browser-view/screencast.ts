@@ -2,6 +2,7 @@ import type { Bitmap } from "@instrument-org/workspace/electron";
 
 import type { BrowserEntry } from "./entry";
 
+import { capturedPixels } from "../lib/captured-pixels";
 import { captureFrame } from "./capture-frame";
 
 /** The longest one frame is waited for. */
@@ -41,5 +42,6 @@ export async function captureScreencastFrame(
     forceDraw: true,
     rect: { ...rect, x: 0, y: 0 },
   });
-  return { data: image.toBitmap(), ...image.getSize() };
+  const { bitmap, height, width } = capturedPixels(image);
+  return { data: bitmap, height, width };
 }

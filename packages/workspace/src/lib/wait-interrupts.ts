@@ -21,6 +21,14 @@ const waitsBySession = new Map<StoreId.Session, Set<AbortController>>();
 export const MESSAGE_GRACE_MS: number = 10_000;
 
 /**
+ * The least a bash call waits for its command, whatever `yieldMs` asks: most
+ * commands a shorter wait sent to the background ended within it, and going
+ * back for one can cost a step. A trailing `&` asks for the background at
+ * once and does not wait.
+ */
+export const MIN_YIELD_MS: number = 10_000;
+
+/**
  * Who wrote the message that ended a wait, carried as the signal's `reason`:
  * the person typing into the chat, or anything else (the chat writing to its
  * task, a task's finish waking the chat).

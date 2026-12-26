@@ -50,6 +50,7 @@ import {
 import { isWorking } from "./activity";
 import { askActionsFor } from "./ask-actions";
 import { chatTurnElsewhere } from "./chats";
+import { saveNote } from "./wake-queue";
 
 const SONNET = {
   id: "claude-sonnet-5-5",
@@ -977,6 +978,30 @@ describe("a turn this computer asked of another", () => {
 
     expect(await askedTurnEnded(chat.chatId)).toBe(true);
     expect(await askedTurnEnded(chat.chatId)).toBe(false);
+  });
+
+  it("is over once answered, though a note of a task that starts no turn follows", async () => {
+    const chat = await askedThere();
+    await answerAsksHere(chat.chatId, actionsFor().actions);
+    await replied(chat, "stop");
+    const event = {
+      sessionId: StoreId.newSessionId(),
+      status: "done" as const,
+      title: "List the pantry",
+    };
+    for (const data of [
+      {
+        events: [{ ...event, needs: ["folder: Pantry"] }],
+        quiet: true as const,
+      },
+      { events: [{ ...event, stoppedBy: "person" as const }] },
+    ]) {
+      await saveNote(chat.chatId, chat.sessionId, {
+        data,
+        type: "data-taskEvent",
+      });
+      expect(await turnElsewhere(chat.chatId)).toBeUndefined();
+    }
   });
 
   it("runs here with Run here, after the message, taking the ask back", async () => {

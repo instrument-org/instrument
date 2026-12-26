@@ -918,7 +918,7 @@ const readPageText = base
   .handler(({ input }) => getBrowserViewManager().readPageText(input.targetId));
 
 /**
- * What is selected in a tab's page and the control its cursor is in,
+ * What is selected in a tab's page and the text field its cursor is in,
  * whichever frame they are in, for a message sent beside it.
  */
 const readPageWords = base

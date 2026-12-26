@@ -8,7 +8,8 @@ Byte-stable prompts are necessary but not sufficient for reliable prompt-cache r
 
 ## Current behavior
 
-- Anthropic-family requests add ephemeral cache control to the first two system messages and the final two non-system messages. No independent cache point is placed at the end of the stable tool-definition block.
+- Anthropic-family requests add ephemeral cache control to the first two system messages, the result where the window's first clearing of old tool results ends (`firstClearedThroughCall`), and the final two non-system messages, or only the final one where that would make five marks. The mark at the first clearing is what a later clearing reads its front back from; it uses the last of the four marks a request may carry. No independent cache point is placed at the end of the stable tool-definition block.
+- On a Claude account our marks are not sent, and Claude Code places its own: two on the system prompt and one on the newest message. It also adds an Environment message after the newest message of each new process. A clearing starts a new process from our history, which has no such message, so a later clearing reads little beyond the system prompt and tools from cache. A mark of ours there could make five, which the API refuses on every retry, so the account path is left alone until that can be ruled out.
 - Direct OpenAI Responses requests disable storage and request encrypted reasoning content for supported reasoning models. They do not receive a stable session-level prompt cache key.
 - The provider-options helper (`providerOptionsForModel`) accepts only a model and its reasoning settings, so it cannot derive any session-affinity value without a signature change.
 - Routing through a gateway or aggregator can send identical requests to different upstream workers or providers unless that route exposes and receives a stable affinity key.

@@ -132,7 +132,6 @@ const call = (explanation: string): TurnStep => ({
 
 const activity = (steps: TurnStep[], title?: string): ActivityRow => ({
   apps: [],
-  counts: [{ count: 3, label: "pages" }],
   files: [],
   id: StoreId.newPartId(),
   imageModels: [],
@@ -200,7 +199,6 @@ describe("FoldedActivityView", () => {
       />,
     );
     expect(screen.getByText("Checking competitors' list prices")).toBeTruthy();
-    expect(screen.getByText("3 pages")).toBeTruthy();
     expect(
       screen.getAllByRole("button").map((button) => button.textContent),
     ).toEqual(["Opening Zendesk's pricing page", "Opening Intercom's"]);
@@ -213,7 +211,6 @@ describe("FoldedActivityView", () => {
         row={activity([call("Multiplying each plan by ten seats")])}
       />,
     );
-    expect(screen.queryByText("3 pages")).toBeNull();
     expect(
       screen.getAllByRole("button").map((button) => button.textContent),
     ).toEqual(["Multiplying each plan by ten seats"]);
@@ -229,7 +226,6 @@ describe("FoldedActivityView", () => {
         )}
       />,
     );
-    expect(screen.queryByText("3 pages")).toBeNull();
     expect(
       screen.getAllByRole("button").map((button) => button.textContent),
     ).toEqual(["Reading your plan sheet"]);

@@ -21,8 +21,9 @@ import { getToolByType } from "../tools/all";
 
 /**
  * Why a run was stopped: the user stopped it, the chat stopped one of its
- * tasks with `instrument task stop`, the user wrote again while the conversation was
- * still replying, which starts the reply over, or the app is quitting.
+ * tasks with `instrument task stop`, a newer message started the reply over
+ * (the user's, or the chat's to its task with `instrument task send --now`),
+ * or the app is quitting.
  */
 export type StopReason = "chat" | "manual" | "quit" | "superseded";
 

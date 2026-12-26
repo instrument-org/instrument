@@ -447,7 +447,6 @@ describe("dispatch", () => {
     const partId = StoreId.newPartId();
     openStepFacts({
       chatId: scope.chatId,
-      label: undefined,
       messageId: StoreId.newMessageId(),
       sessionId: scope.sessionId,
       step: partId,
@@ -613,7 +612,7 @@ describe("the registry", () => {
   });
 
   // The chat's and a task's shells differ only by these: a task reads the
-  // window and the memories, and changes neither, and has no tasks.
+  // window, the memories and another task's log, and changes none of them.
   it("leaves out of a task what only the chat has, each saying what to do instead", () => {
     expect(
       Object.fromEntries(
@@ -664,7 +663,6 @@ describe("the registry", () => {
         "question.withdraw": "only the chat asks the user questions, and only it takes one down.",
         "settings.set": "only the chat changes the user's settings. Say in your report what the chat should change.",
         "task.list": "you are a task the chat started, and the chat alone starts and steers tasks. Do your assignment here, and say in your report what is left.",
-        "task.log": "you are a task the chat started, and the chat alone starts and steers tasks. Do your assignment here, and say in your report what is left.",
         "task.new": "you are a task the chat started, and the chat alone starts and steers tasks. Do your assignment here, and say in your report what is left.",
         "task.send": "you are a task the chat started, and the chat alone starts and steers tasks. Do your assignment here, and say in your report what is left.",
         "task.stop": "you are a task the chat started, and the chat alone starts and steers tasks. Do your assignment here, and say in your report what is left.",

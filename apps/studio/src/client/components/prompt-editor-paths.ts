@@ -78,7 +78,8 @@ export function pathDecorations(doc: ProseMirrorNode, platform: string) {
         Decoration.widget(start + from, () => iconOf(fileName), {
           ignoreSelection: true,
           key: `path-icon:${fileName ?? "/"}`,
-          side: -1,
+          // After the caret at the path's start, where a letter typed goes.
+          side: 1,
         }),
         Decoration.inline(start + from, start + to, {
           class: PATH_CLASS_NAME,

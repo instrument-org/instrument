@@ -47,6 +47,8 @@ export async function seed(
   at: Date,
   text: string,
   extra: (messageId: StoreId.Message) => SessionMessagePart.Type[] = () => [],
+  /** What the reply's request measured, and the model that counted it. */
+  measured?: { inputTokens: number; modelId: string },
 ) {
   const id = StoreId.newMessageId();
   const textPart = {
@@ -74,9 +76,25 @@ export async function seed(
             createdAt: at,
             finishReason: "stop" as const,
             finishedAt: at,
-            modelId: "seeded",
+            modelId: measured?.modelId ?? "seeded",
             providerId: "seeded",
             sessionId,
+            ...(measured && {
+              usage: {
+                inputTokenDetails: {
+                  cacheReadTokens: undefined,
+                  cacheWriteTokens: undefined,
+                  noCacheTokens: undefined,
+                },
+                inputTokens: measured.inputTokens,
+                outputTokenDetails: {
+                  reasoningTokens: undefined,
+                  textTokens: undefined,
+                },
+                outputTokens: 100,
+                totalTokens: measured.inputTokens + 100,
+              },
+            }),
           },
           parts,
           role: "assistant" as const,

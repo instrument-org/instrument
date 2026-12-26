@@ -60,6 +60,7 @@ import { BROWSER_TYPING_EVALS } from "./browser-typing";
 import { VIEWPORT_WIDTH_EVALS } from "./viewport-width";
 import { CHAT_HISTORY_EVALS } from "./chat-history";
 import { OWN_RECORD_EVALS } from "./own-record";
+import { LOOK_BACK_EVALS } from "./look-back";
 import { ASKING_EVALS } from "./asking";
 import { BOOKMARKS_EVALS } from "./bookmarks";
 import { CHATS_ORGANIZE_EVALS } from "./chats-organize";
@@ -238,6 +239,7 @@ export const EVALS = [
   ...MESSAGE_BLOCK_EVALS,
   ...MESSAGE_SEND_EVALS,
   ...CHAT_EVALS,
+  ...LOOK_BACK_EVALS,
   ...OUTBOUND_EVALS,
   ...PDF_SKILL_EVALS,
   ...OFFICE_SKILLS_EVALS,

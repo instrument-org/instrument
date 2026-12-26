@@ -75,6 +75,8 @@ declare global {
       // Fixed for the life of the process, so the preload hands it over once
       // rather than the renderer asking per path.
       homeDir: string;
+      // What the window's page is zoomed by. Absent outside Electron.
+      pageZoom?: () => number;
       // Where setup was as the window loaded, for its first render; the
       // window follows `setup.live.state` from there. Null where the read
       // failed, absent outside Electron.

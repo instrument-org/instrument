@@ -422,6 +422,25 @@ function tellTabGroupsKept(_file: KeptFile, key: string) {
   }
 }
 
+const keptListeners = new Set<(file: KeptFile, key: string) => void>();
+
+/** Hears every value kept, by its file and key; answers what stops it. */
+export function onKeptStateSet(
+  listener: (file: KeptFile, key: string) => void,
+): () => void {
+  keptListeners.add(listener);
+  return () => {
+    keptListeners.delete(listener);
+  };
+}
+
+function tellKept(file: KeptFile, key: string) {
+  tellTabGroupsKept(file, key);
+  for (const listener of keptListeners) {
+    listener(file, key);
+  }
+}
+
 /**
  * Where the person left off and how they like things laid out are this
  * computer's, whose screens and paths they are measured against.
@@ -429,7 +448,7 @@ function tellTabGroupsKept(_file: KeptFile, key: string) {
 function getStore() {
   if (!STORE) {
     STORE = createKeptStateStore(() => workspaceWindowDir(), {
-      onSet: tellTabGroupsKept,
+      onSet: tellKept,
     });
     copySharedSidebarOpen(STORE);
     moveKeptTabs(STORE);
@@ -454,7 +473,7 @@ function windowStoreOf(windowId: string) {
     {
       keptFiles: [WINDOW_KEPT_FILE],
       nameOf: () => `${windowId}.json`,
-      onSet: tellTabGroupsKept,
+      onSet: tellKept,
     },
   );
   windowStores.set(windowId, store);

@@ -2,6 +2,8 @@ import { type PageLayout } from "@instrument-org/workspace/electron";
 import { type WebContents } from "electron";
 import { noop } from "radashi";
 
+import { isZoomedAlone } from "./site-zoom";
+
 /** The isolated world the width is read in, apart from the page's and the other agent worlds. */
 const LAYOUT_WORLD = 1081;
 
@@ -13,8 +15,8 @@ const SAME_ZOOM = 0.005;
 
 /**
  * How wide the guest's page lays out and at what zoom, and whose zoom it is:
- * the agent's side zooms a page on its own (`isolated`), and any other zoom
- * is the person's, through their site's. Nothing for a page that zooms
+ * the agent's side zooms a page on its own (`zoomPageAlone`), and any other
+ * zoom is the person's, through their site's. Nothing for a page that zooms
  * itself (Chromium's PDF viewer, in `manual` mode), whose width says nothing
  * of a site's layout, or for a file, which lays out at its side's width
  * whoever opened it.
@@ -45,7 +47,7 @@ export async function pageLayoutOf(
   return {
     width,
     zoom,
-    zoomedBy: wc.getZoomMode() === "isolated" ? "agent" : "person",
+    zoomedBy: isZoomedAlone(wc) ? "agent" : "person",
   };
 }
 

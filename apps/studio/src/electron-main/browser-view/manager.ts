@@ -203,6 +203,8 @@ import {
   applySiteZoom,
   rejoinSiteZoom,
   siteZoomKey,
+  startPageZoom,
+  zoomPageAlone,
   zoomPageForPerson,
 } from "./site-zoom";
 import { followGuestState, publishGuestState } from "./guest-state";
@@ -906,7 +908,7 @@ function createBrowserViewManager(): BrowserViewManager {
   }
 
   // Tells the windows that the zoom of the page in `targetId` moved, and with
-  // it every page on the same site, which Chromium zooms together.
+  // it every page on the same site, which is zoomed with it.
   function tellZoomMoved(targetId: BrowserTargetId) {
     const page = entries.get(targetId)?.webContents;
     const key = page && !page.isDestroyed() ? siteZoomKey(page.getURL()) : null;
@@ -1091,6 +1093,7 @@ function createBrowserViewManager(): BrowserViewManager {
     // Muted until a person uses the page or an agent unmutes it on purpose
     // (`tab-sound.ts`).
     startMuted(guest);
+    startPageZoom(guest);
     // Keep the guest's timers and animations running while the Studio window
     // is minimized or occluded (e.g. the agent works while the user is in
     // another app). It does not guarantee frames: a guest in a window covered
@@ -1883,6 +1886,7 @@ function createBrowserViewManager(): BrowserViewManager {
         webPreferences.experimentalFeatures = false;
         webPreferences.webSecurity = true;
         webPreferences.transparent = false;
+        webPreferences.zoomMode = "isolated";
         delete webPreferences.preload;
         pendingAttachQueue.push(null);
         return;
@@ -1946,6 +1950,8 @@ function createBrowserViewManager(): BrowserViewManager {
       // behavior, which also covers the gap before a page paints its own
       // background (runtime-compiled CSS, slow loads, about:blank).
       webPreferences.transparent = false;
+      // A zoom of its own from its first page, rather than the window's.
+      webPreferences.zoomMode = "isolated";
       // Pages stretch past their edge and spring back on macOS, as they do in
       // Chrome and Safari.
       webPreferences.scrollBounce = true;
@@ -1976,6 +1982,7 @@ function createBrowserViewManager(): BrowserViewManager {
     host.on("did-attach-webview", (_event, guest) => {
       const entry = pendingAttachQueue.shift();
       if (!entry) {
+        startPageZoom(guest);
         return;
       }
       if (!advanceEntry(entry, "didAttach")) {
@@ -3017,10 +3024,7 @@ function createBrowserViewManager(): BrowserViewManager {
       if (!guest || guest.isDestroyed()) {
         return;
       }
-      if (guest.getZoomMode() !== "isolated") {
-        guest.setZoomMode("isolated");
-      }
-      guest.setZoomFactor(factor);
+      zoomPageAlone(guest, factor);
       publishGuestState(guest);
     },
     setGuestShown: (targetId, shown) => {

@@ -57,10 +57,9 @@ export function createOtherWindowViewMenu({
       { role: "reload" as const },
       { role: "forceReload" as const },
       { type: "separator" as const },
-      // Custom CSS `zoom` (not Electron's native page zoom), so these windows
-      // share the app's zoom mechanism and persisted level. See
-      // WindowZoomRoot. Rendered out of the app's own zoom, the app
-      // leaves embedded web content untouched and independent of it.
+      // Not the menu's own zoom roles, which zoom the page in front alone:
+      // these step the app's kept zoom, which every window follows
+      // (`app-zoom.ts`) and the pages open in them do not.
       {
         ...WINDOW_MENU_SHORTCUTS.actualSize,
         ...menuSymbol("1.magnifyingglass"),

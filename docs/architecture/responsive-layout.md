@@ -19,7 +19,7 @@ They compound. A zoomed-in window with a wide sidebar out can leave a page a few
 @container/app-content
 ```
 
-It is a per-tab flex box inside the portal container, itself inside the window's card beside the sidebar, inside the zoom root — so its inline size already accounts for both distortions above. A page adapts to it by prefixing utilities with the container instead of a viewport breakpoint:
+It is a per-tab flex box inside the portal container, itself inside the window's card beside the sidebar, so its inline size already accounts for the sidebar, the side panel, split sides and the zoom. A page adapts to it by prefixing utilities with the container instead of a viewport breakpoint:
 
 ```
 lg:px-8   ->  @5xl/app-content:px-8

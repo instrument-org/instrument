@@ -10,10 +10,10 @@ const TRAFFIC_LIGHT_X = 12;
  * Centers a window's macOS traffic lights for the zoom its UI is drawn at.
  *
  * Every window that puts chrome behind the buttons keeps a TOOLBAR_HEIGHT band
- * across its top, and the renderer scales that band with CSS `zoom`. The buttons
- * are drawn by the system over the web contents in real pixels, so they don't
- * scale with it: the window has to re-center them each time the renderer reports
- * a new zoom, or they sit high in a tall band and hang out of a short one.
+ * across its top, which the page's zoom scales. The buttons are drawn by the
+ * system over the web contents in real pixels, so they don't scale with it: they
+ * are centered again as the zoom changes, or they sit high in a tall band and
+ * hang out of a short one.
  */
 export function setTrafficLightForZoom(
   window: BrowserWindow | null,

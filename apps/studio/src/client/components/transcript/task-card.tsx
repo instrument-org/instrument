@@ -7,7 +7,7 @@ import {
 } from "@instrument-org/workspace/client";
 import { ArrowDownIcon } from "@phosphor-icons/react/ArrowDown";
 import { CheckIcon } from "@phosphor-icons/react/Check";
-import { PauseIcon } from "@phosphor-icons/react/Pause";
+import { QuestionIcon } from "@phosphor-icons/react/Question";
 import { StopIcon } from "@phosphor-icons/react/Stop";
 import { StopCircleIcon } from "@phosphor-icons/react/StopCircle";
 import { AnimatePresence } from "motion/react";
@@ -263,7 +263,7 @@ export function TaskMark({ standing }: { standing: TaskStanding }) {
       return <StopCircleIcon className="size-4 text-faint-foreground" />;
     }
     case "waiting": {
-      return <PauseIcon className="size-4 text-faint-foreground" />;
+      return <QuestionIcon className="size-4 text-faint-foreground" />;
     }
   }
 }
